@@ -1282,3 +1282,26 @@ test('a run hears its worker leave and may answer early', async () => {
   await serving
   assertEquals(answered, true)
 })
+
+test('a drain that hands its runs on starts new work beside one still going', async () => {
+  let a = proc(store())
+  let slow = Promise.withResolvers<void>()
+  let held: Promise<unknown>[] = []
+  let hold = (run: Promise<unknown>) => void held.push(run)
+  a.fx.handle({
+    post_note: async (e) => {
+      a.ran.push(e.entity.eid)
+      if (e.entity.eid == 'slow') await slow.promise
+    },
+  })
+  try {
+    await a.g.apply([post('slow')])
+    await a.fx.work(a.g, undefined, { hold })
+    await a.g.apply([post('quick')])
+    await a.fx.work(a.g, undefined, { hold })
+    await until(() => a.ran.includes('quick'))
+  } finally {
+    slow.resolve()
+    await Promise.all(held)
+  }
+})

@@ -2,14 +2,12 @@
 // A space's Operator's object (build.ts), on the stand-in: its doors, its
 // wake and its wipe, and the old builder door that forwards a line into the
 // person's conversation.
-import { PLATFORM_OBJECT } from './machine.ts'
 import { operatorCalling } from '@yaks/operator/operator-calling'
 import { outdated } from '@yaks/operator/operator-outdated'
 import { operatorHistory } from '@yaks/operator/operator-history'
 import { operatorSettle } from '@yaks/operator/operator-open'
 import { operatorRemove } from '@yaks/operator/operator-removing'
 import { requestAsk } from '@yaks/selling/support-contract'
-import { updatesFound, updatesRead } from '@yaks/dashboard/updates-read'
 import { operatorInspect } from '@yaks/operator/operator-inspect'
 import { confirmedOf, contactConfirm } from '@yaks/operator/operator-consent'
 import {
@@ -29,24 +27,16 @@ import {
   taskAdd,
   tasksOf,
 } from '@yaks/operator/operator-tasks-page'
-import { asked } from '../../packages/durable-object/testing.ts'
-import { Pair } from '../../packages/workerd/testing.ts'
-import { running } from '@yaks/durable-object/object'
-import { col, select, table } from '@yaks/sql'
 import {
   assert,
   assertEquals,
   assertRejects,
   assertStringIncludes,
 } from '@std/assert'
-import * as apps from './apps.ts'
 import { Builder } from './build.ts'
 import {
-  builderOf,
   type Held,
   KEPT,
-  NOBODY,
-  OWED,
   seated,
   storeApply,
   storeCall,
@@ -61,27 +51,13 @@ import {
   storeSettle,
   storeSkillCopy,
   storeSupport,
-  woken,
 } from './build-door.ts'
 import { WAKE, WARM } from '@yaks/store/door'
-import { RETRY } from '@yaks/durable-object/alarm'
-import { driver } from '@yaks/durable-object/sql'
-import { tables } from '@yaks/sqlite/physical'
 import { directory } from './directory.ts'
 import * as dirPart from './directory.ts'
-import { EPOCH, STALL } from '@yaks/directory/directory-copy'
 import type { Env } from './env.ts'
-import {
-  ai,
-  modelPage,
-  platform,
-  preparedPlatform,
-  state,
-  type Turn,
-} from './testing.ts'
-import { rootOf } from '@yaks/operator/operator-root'
+import { ai, modelPage, preparedPlatform, state, type Turn } from './testing.ts'
 import { clock, test, until } from '@yaks/testing'
-import { servingCopy } from './serving-probe.ts'
 import { line } from '@yaks/query'
 import { sign } from '@yaks/identity/token'
 import type { Bundle } from '@yaks/graph'
@@ -90,17 +66,10 @@ import { operatorStore } from './operator-store.ts'
 import { GRAPH } from './operator-graph.ts'
 import { letterRows } from './operator-channels.ts'
 import { endpoints } from './endpoints.ts'
-import { redone, within } from '@yaks/workerd/defects'
-import { restarting } from '@yaks/directory/running'
-import { operatorRecovery } from './build-door.ts'
 import { draftEid } from '@yaks/draft'
-import { chatPath } from '@yaks/platform/routes'
-import { trashSpace } from './erase.ts'
 import modelWorker, { Room as ModelRoom } from './model/index.ts'
 import { spaceDoor } from './relay-door.ts'
 import { roomsOf } from './staff-probe.ts'
-import { d1 } from '../../packages/d1/testing.ts'
-import type { D1Like } from '@yaks/d1'
 
 let SECRET = 'a probe secret'
 let ADA = 'a0000000-0000-4000-8000-0000000000ad'
@@ -166,38 +135,6 @@ let seeded = async (
     },
   }
 }
-
-// A page drawn before the New app screen asked the Operator posts its line
-// to the space's old builder door (M-37853): it is said in Ada's
-// conversation as a request for a new app, and she is sent there.
-let tabled = select({ cols: [col('name')], from: table('sqlite_master') })
-
-test('a line posted to the old builder door goes to the Operator as a new app', async () => {
-  let o = await seeded()
-  o.bound()
-  let form = new FormData()
-  form.set('say', 'a recipe box please')
-  let out = await apps.fetch(
-    new Request('https://ada.yaks.app/api/build', {
-      method: 'POST',
-      body: form,
-      headers: { cookie: await as(ADA) },
-    }),
-    o.env,
-  )
-  assertEquals(out.status, 303)
-  let to = new URL(out.headers.get('location')!)
-  let request = to.pathname.split('/').at(-1)!
-  assertEquals(to.pathname, chatPath('ada', request))
-  let store = await operatorStore(o.ctx.storage)
-  let [asked] = await store.g.read(line`.entity.eid=${request}&*`)
-  assertEquals(asked.doc, {
-    title: 'a recipe box please',
-    body: 'a recipe box please',
-  })
-  let { new_app, page } = asked.operator_screen as Record<string, unknown>
-  assertEquals([new_app, page], [true, 'https://yaks.app/manage/ada/new'])
-})
 
 test('the inline contact form reaches the Builder’s contact confirmation command', async () => {
   let o = await seeded()
@@ -290,52 +227,6 @@ test('the inline contact form reaches the Builder’s contact confirmation comma
   assertEquals(sent.length, 2)
 })
 
-test('the old builder door refuses a stranger, and takes only a post', async () => {
-  let { env } = await seeded()
-  let r = await apps.fetch(
-    new Request('https://ada.yaks.app/api/build', { method: 'POST' }),
-    env,
-  )
-  assertEquals(r.status, 401)
-  let said = await r.json() as { error: { code: string; message: string } }
-  assertEquals(said.error.code, 'not_a_writer')
-  assertEquals(said.error.message, NOBODY)
-  let socket = await apps.fetch(
-    new Request('https://ada.yaks.app/api/build', {
-      headers: { upgrade: 'websocket' },
-    }),
-    env,
-  )
-  assertEquals(socket.status, 405)
-})
-
-// An object's directory reads, the `held`th of them kept from answering
-// until let go: a seat read still under way.
-let holding = (o: { env: Env }, held: number) => {
-  let gate = Promise.withResolvers<void>()
-  let reads = 0
-  let { STORE } = o.env
-  o.env.STORE = {
-    ...STORE,
-    idFromName: (name) => STORE.idFromName(name),
-    get: (id) => {
-      let stub = STORE.get(id)
-      return {
-        ...stub,
-        fetch: async (req: Request) => {
-          if (reads++ == held) await gate.promise
-          return stub.fetch(req)
-        },
-      } as typeof stub
-    },
-  }
-  return {
-    asked: () => reads > held,
-    reads: () => reads,
-    go: () => gate.resolve(),
-  }
-}
-
 // A page's read of its conversation, as the store's /query is asked it.
 let pageRead = (
   space: string,
@@ -350,25 +241,6 @@ let pageRead = (
     }),
   })
 
-test('a cold Builder reads Updates with the seat it was given and no directory round trip', async () => {
-  let o = await seeded([], {
-    VAULT: d1() as unknown as D1Like,
-    VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))),
-  })
-  let directory = holding(o, Infinity)
-  let response = await o.object.fetch(
-    new Request('https://builder/api/query', {
-      method: 'POST',
-      headers: seated(o.space, o.held),
-      body: JSON.stringify({ q: updatesRead({ space: o.space.eid }) }),
-    }),
-  )
-  assertEquals(response.status, 200)
-  let found = updatesFound(await response.json())
-  assertEquals([found?.updates, found?.waiting], [[], 0])
-  assertEquals(directory.reads(), 0)
-})
-
 test('the kernel’s own read inspects nothing for a member who is not the platform’s admin', async () => {
   let o = await seeded()
   let response = await o.object.fetch(
@@ -382,22 +254,6 @@ test('the kernel’s own read inspects nothing for a member who is not the platf
   )
   assertEquals(response.status, 200)
   assertEquals(await response.json(), [])
-})
-
-test('a new incarnation makes its store while a seat read is under way', async () => {
-  let o = await seeded()
-  // What its storage ran before the seat read answered, and in all.
-  let ran = 0
-  let { sql } = o.ctx.storage
-  let exec = sql.exec.bind(sql)
-  sql.exec = (...args) => (ran++, exec(...args))
-  let seat = holding(o, 0)
-  let read = o.object.fetch(pageRead(o.space.eid)).then((r) => r.text())
-  await until(() => seat.asked())
-  let held = ran
-  seat.go()
-  await read
-  assert(held > (ran - held) / 2, `${held} of ${ran} ran before the seat`)
 })
 
 // What a new incarnation owes (a step a deploy reset under its reply) is taken
@@ -416,25 +272,6 @@ let posted = (o: Awaited<ReturnType<typeof seeded>>, path: string) =>
 
 let armed = async (o: { ctx: ReturnType<typeof state> }) =>
   (await o.ctx.storage.getAlarm()) != null
-
-test('an alarm from before the Builder was named clears itself when its space is trashed', async () => {
-  let o = await seeded()
-  await (await o.object.fetch(pageRead(o.space.eid))).text()
-  await trashSpace(o.env, dirOf(o.env), o.space, o.held)
-  await o.ctx.storage.setAlarm(Date.now())
-  await o.object.alarm()
-  assertEquals(await armed(o), false)
-  assertEquals(o.ctx.pending.size, 0)
-})
-
-test('wakes that arrive together still take up owed work', async () => {
-  let o = await seeded()
-  await (await o.object.fetch(pageRead(o.space.eid))).text()
-  await Promise.all(o.ctx.pending)
-  let woke = await Promise.all([posted(o, WAKE), posted(o, WAKE)])
-  await Promise.all(o.ctx.pending)
-  assertEquals([woke.map((r) => r.status), await armed(o)], [[204, 204], true])
-})
 
 // A wake answers while the space's standing is still being read: the read
 // runs behind the answer (waitUntil), so a slow directory holds no 204.
@@ -466,431 +303,6 @@ test('a wake answers while the space’s standing is still being read', async ()
     [woke, answered, asked > 0, await armed(o)],
     [204, true, true, true],
   )
-})
-
-test('a wake starts nothing the Operator of a trashed space owes', async () => {
-  let o = await seeded()
-  await (await o.object.fetch(pageRead(o.space.eid))).text()
-  await Promise.all(o.ctx.pending)
-  await trashSpace(o.env, dirOf(o.env), o.space, o.held)
-  await o.ctx.storage.deleteAlarm()
-  assertEquals((await posted(o, WAKE)).status, 204)
-  assertEquals(await armed(o), false)
-})
-
-test('an alarm delivered after a space is erased does not open the Builder store', async () => {
-  let { env } = platform(SECRET)
-  let ctx = Object.assign(state('', false), {
-    id: { name: crypto.randomUUID() },
-  })
-  using storage = ctx.storage
-  let object = new Builder(ctx, env)
-  await storage.setAlarm(Date.now())
-  await object.alarm()
-  assertEquals(await armed({ ctx }), false)
-  assertEquals(ctx.pending.size, 0)
-  assertEquals(
-    asked(storage, tabled)
-      .some((row) => row.name == 'entity'),
-    false,
-  )
-})
-
-test('a directory failure leaves a delayed alarm for the Operator', async () => {
-  let { env } = platform(SECRET)
-  let get = env.STORE.get.bind(env.STORE)
-  env.STORE.get = (id) =>
-    String(id) == PLATFORM_OBJECT
-      ? {
-        fetch: () => Promise.reject(new Error('Durable Object is overloaded')),
-      }
-      : get(id)
-  let ctx = Object.assign(state('', false), {
-    id: { name: crypto.randomUUID() },
-  })
-  using storage = ctx.storage
-  let object = new Builder(ctx, env)
-  let now = Date.now()
-  await object.alarm()
-  assert((await storage.getAlarm())! >= now + RETRY)
-})
-
-test('an alarm sees an erased space in the serving copy while the directory is paused', async () => {
-  let id = crypto.randomUUID()
-  let time = clock()
-  let copy = servingCopy()
-  assert(await copy.put(0, line`.entity.eid=${id}`, '[]'))
-  let reply = Promise.withResolvers<Response>()
-  let directory = { fetch: () => reply.promise }
-  let { env } = platform(SECRET, {
-    CLOCK: time,
-    DIRECTORY: directory,
-    SERVING_COPY: { idFromName: (name) => name, get: () => copy },
-  })
-  let get = env.STORE.get.bind(env.STORE)
-  env.STORE.get = (name) =>
-    String(name) == PLATFORM_OBJECT ? directory : get(name)
-  let ctx = Object.assign(state('', false), { id: { name: id } })
-  using storage = ctx.storage
-  await storage.setAlarm(Date.now())
-  let alarm = new Builder(ctx, env).alarm()
-  try {
-    await time.advance(STALL)
-    await time.advance(0)
-    assertEquals(await armed({ ctx }), false)
-  } finally {
-    reply.resolve(Response.json([], { headers: { [EPOCH]: '0' } }))
-    await alarm
-  }
-})
-
-// What the wiped incarnation opened knew the file before it was emptied, so
-// the object restarts rather than read tables that are gone (T-222): once
-// the kernel has its answer, never under the wipe that asked, and what the
-// work under way fails with is a reset, which the instance reports none of.
-test('a wiped Builder drops its alarm and restarts, and the next incarnation finds nothing', async () => {
-  let o = await seeded()
-  await (await o.object.fetch(pageRead(o.space.eid))).text()
-  await Promise.all(o.ctx.pending)
-  let failed: boolean[] = [], abort = o.ctx.abort
-  o.ctx.abort = (why?: string) => {
-    failed.push(redone(new Error(why), () => restarting(o.ctx)))
-    abort()
-  }
-  let wiped = await o.object.fetch(
-    new Request('https://builder/wipe', {
-      method: 'POST',
-      headers: { 'x-yak-kernel': '1' },
-    }),
-  )
-  assertEquals(o.ctx.pitr.aborts, 0)
-  assertEquals(await wiped.json(), { ok: true })
-  assertEquals(
-    [await armed(o), o.ctx.pitr.aborts, failed],
-    [false, 1, [true]],
-  )
-  let tables = asked(o.ctx.storage, tabled)
-    .map((r) => String(r.name)).filter((n) => !/^(_cf_|sqlite_)/.test(n))
-  assertEquals(tables, [])
-})
-
-// A space's Operator is put back to a moment as an app's store is
-// (bookmarks.ts, recover.ts): the kernel's alone, the bookmark it is told to
-// wake at, and the restart that wakes it there.
-test("a space's Operator is put back at the kernel's word alone", async () => {
-  let o = await seeded()
-  let at = (path: string, init: RequestInit = {}, kernel = true) =>
-    o.object.fetch(
-      new Request(`https://builder${path}`, {
-        ...init,
-        headers: kernel ? { 'x-yak-kernel': '1' } : {},
-      }),
-    )
-  assertEquals((await at('/restore', {}, false)).status, 403)
-  let { from, to } = await (await at('/restore?at=' + new Date().toISOString()))
-    .json()
-  assert(from && to, 'no bookmarks')
-  let put = await at('/restore', {
-    method: 'POST',
-    body: JSON.stringify({ bookmark: to }),
-  })
-  assertEquals(await put.json(), { undo: `undo-${to}` })
-  assertEquals(o.ctx.pitr.restore, to)
-  await (await at('/restart', { method: 'POST' })).body?.cancel()
-  assertEquals(o.ctx.pitr.aborts, 1)
-  // The alarm put back moves, since the runtime schedules only a new time.
-  let due = Date.now() - 1000
-  await o.ctx.storage.setAlarm(due)
-  await at('/revive', { method: 'POST' })
-  assertEquals(await o.ctx.storage.getAlarm(), due - 1)
-})
-
-test('a restored Operator is revived once its restart has reset it', async () => {
-  let paths: string[] = []
-  let reset = Object.assign(new Error('reset'), { durableObjectReset: true })
-  let env = {
-    BUILDER: {
-      idFromName: (name: string) => name,
-      get: () => ({
-        fetch: (request: Request) => {
-          let { pathname } = new URL(request.url)
-          paths.push(pathname)
-          return pathname == '/restart'
-            ? Promise.reject(reset)
-            : Promise.resolve(new Response(null, { status: 204 }))
-        },
-      }),
-    },
-  } as unknown as Parameters<typeof operatorRecovery>[0]
-  let failed = await operatorRecovery(env, crypto.randomUUID())
-    .consume('/restart', (r) => Promise.resolve(r.status), { method: 'POST' })
-    .catch((error) => error)
-  assertEquals([failed, paths], [reset, ['/restart', '/revive']])
-})
-
-test('a preparation leaves storage untouched and a wake takes up owed work after the read', async () => {
-  let o = await seeded()
-  let sql = driver(o.ctx.storage)
-  let beforeWarm = tables(sql)
-  let prepared = await posted(o, WARM)
-  assertEquals(prepared.status, 204)
-  assertEquals(tables(sql), beforeWarm)
-  let read = await o.object.fetch(pageRead(o.space.eid))
-  await read.text()
-  await Promise.all(o.ctx.pending)
-  let before = await armed(o)
-  let woke = await posted(o, WAKE)
-  let after = await o.object.fetch(pageRead(o.space.eid))
-  await after.text()
-  assertEquals(
-    [read.headers.has(OWED), before, woke.status, await armed(o)],
-    [true, false, 204, true],
-  )
-  assertEquals(after.headers.has(OWED), false)
-})
-
-// The report of an isolate killed for its memory names what ran then
-// (@yaks/durable-object `running`).
-let names = () => running().map((r) => r.name)
-
-test('a focused tab names the work its say starts until that work ends', async () => {
-  let o = await seeded()
-  await (await o.object.fetch(pageRead(o.space.eid))).text()
-  let ws = new Pair()[1]
-  ws.serializeAttachment({ read: { person: ADA } })
-  o.ctx.acceptWebSocket(ws)
-  o.object.webSocketMessage(
-    ws,
-    JSON.stringify({ tab: { visible: true, focused: true } }),
-  )
-  let during = names()
-  assert(during.includes('warm'), during.join())
-  assert(during.includes('whereabouts'), during.join())
-  await o.ctx.settled()
-  await until(() => !names().some((n) => ['warm', 'whereabouts'].includes(n)))
-})
-
-test('a session’s step is named while its model is asked', async () => {
-  let o = await seeded([{ text: 'Done.' }])
-  let model = o.env.AI as unknown as { run: (...a: unknown[]) => unknown }
-  let run = model.run.bind(model), during: string[] = []
-  model.run = (...args) => {
-    during.push(...names())
-    return run(...args)
-  }
-  let sent = await o.object.fetch(
-    new Request('https://builder/operator/receive', {
-      method: 'POST',
-      headers: { 'x-space-eid': o.space.eid, 'x-yak-person': ADA },
-      body: JSON.stringify({ say: 'hello', request: { channel: 'web' } }),
-    }),
-  )
-  await sent.text()
-  await (await posted(o, WAKE)).body?.cancel()
-  await o.ctx.settled()
-  assert(
-    during.some((n) => ['session_input', 'session_run'].includes(n)),
-    during.join(),
-  )
-  assert(!names().some((n) => n.startsWith('session_')), names().join())
-})
-
-test('opening a large conversation history leaves its recent messages readable', async () => {
-  let o = await seeded()
-  let store = await operatorStore(o.ctx.storage)
-  let open = rootOf(o.space.eid, ADA)
-  await store.g.apply([{
-    entity: { eid: open },
-    session: { id: open },
-    operator_session: { space: o.space.eid, person: ADA, conversation: true },
-  }])
-  for (let i = 1; i <= 48; i++) {
-    await store.g.apply([{
-      entity: { eid: crypto.randomUUID() },
-      entry: { session: open, seq: i },
-      // about 290 KB each, 13 MiB together: past a read's 12 MiB page
-      content: { body: 'Long earlier message. '.repeat(6600) },
-    }])
-  }
-  await store.g.apply(Array.from({ length: 40 }, (_, i) => ({
-    entity: { eid: crypto.randomUUID() },
-    entry: { session: open, seq: i + 49 },
-    content: { body: `Recent message ${i + 1}` },
-  })))
-  let read = (args: { from?: number } = {}) =>
-    o.object.fetch(
-      pageRead(o.space.eid, {}, { open, ...args }),
-    )
-  let history = await read({ from: 0 })
-  assertEquals(history.status, 400)
-  assertStringIncludes((await history.json()).message, 'too large to read')
-  let recent = await read()
-  assertEquals(recent.status, 200)
-  let html = readingOf(await recent.json())?.html ?? ''
-  assertStringIncludes(html, 'Recent message 40')
-  assert(!html.includes('Long earlier message'))
-})
-
-test('a wake beside an answer still under way leaves the work to the wake behind that answer', async () => {
-  let o = await seeded()
-  let seat = holding(o, 0)
-  let read = o.object.fetch(pageRead(o.space.eid))
-  await until(() => seat.asked())
-  await (await posted(o, WAKE)).body?.cancel()
-  let beside = await armed(o)
-  seat.go()
-  let answer = await read
-  await answer.text()
-  await posted(o, WAKE)
-  await Promise.all(o.ctx.pending)
-  assertEquals([beside, answer.headers.has(OWED), await armed(o)], [
-    false,
-    true,
-    true,
-  ])
-})
-
-test('the door wakes a space’s object behind an answer that says it owes work', async () => {
-  let o = await seeded([], { CLOCK: clock(Date.now()) })
-  // The wake goes on behind the answer; the runtime keeps it, as this does.
-  let behind: Promise<void>[] = []
-  let answer = await within(
-    {},
-    {},
-    () => builderOf(o.env, o.space.eid)(() => pageRead(o.space.eid)),
-    undefined,
-    { retain: (work) => behind.push(work) },
-  )
-  assertEquals(answer.status, 200)
-  await Promise.all(behind)
-  let ctx = [...o.states].find(([name]) => name.startsWith('builder '))![1]
-  await Promise.all(ctx.pending)
-  assertEquals(await armed({ ctx }), true)
-})
-
-test('speculative wakes share a space window, and owed work still gets its wake', async () => {
-  let { env } = platform(SECRET)
-  let one = crypto.randomUUID(), two = crypto.randomUUID()
-  let wakes: string[] = [], pending: Promise<void>[] = []
-  env.BUILDER = {
-    idFromName: (name) => name,
-    get: (id) => ({
-      fetch: (req) => {
-        if (new URL(req.url).pathname == WAKE) {
-          wakes.push(String(id))
-          return Promise.resolve(new Response(null, { status: 204 }))
-        }
-        return Promise.resolve(
-          new Response('ok', { headers: { [OWED]: '1' } }),
-        )
-      },
-    }),
-  }
-  await within(
-    {},
-    {},
-    async () => {
-      for (let n = 0; n < 20; n++) woken(env, one)
-      woken(env, two)
-      let answer = await builderOf(env, one)(() =>
-        new Request('https://builder/api/query')
-      )
-      await answer.body?.cancel()
-    },
-    undefined,
-    { retain: (work) => pending.push(work) },
-  )
-  await Promise.all(pending)
-  assertEquals(wakes, [one, two, one])
-})
-
-test('starting the Builder is the kernel’s alone', async () => {
-  let o = await seeded()
-  for (let path of [WAKE, WARM]) {
-    let r = await o.object.fetch(new Request(`https://builder${path}`))
-    assertEquals(r.status, 403)
-    await r.body?.cancel()
-  }
-})
-
-// Its first request, before anything has made the Operator: the write owes
-// the Operator's run all the same.
-test('a cold send confirms its request before the caller wakes the Operator', async () => {
-  let o = await seeded([{ text: 'Done.' }])
-  let model = o.env.AI as unknown as ReturnType<typeof ai>
-  let r = await o.object.fetch(
-    new Request('https://builder/operator/receive', {
-      method: 'POST',
-      headers: { 'x-space-eid': o.space.eid, 'x-yak-person': ADA },
-      body: JSON.stringify({ say: 'hello', request: { channel: 'web' } }),
-    }),
-  )
-  assertEquals([r.status, r.headers.has(OWED), model.asked.length], [
-    202,
-    true,
-    0,
-  ])
-  await r.body?.cancel()
-  assertEquals(await armed(o), true)
-  assertEquals((await posted(o, WAKE)).status, 204)
-  while (o.ctx.pending.size) await Promise.all(o.ctx.pending)
-  assertEquals(model.asked.length, 1)
-})
-
-// A long step in one conversation held a line in another until it ended: 71 s
-// in production (T-10783).
-test("a line is taken up while another conversation's step outlasts the alarm's slice", async () => {
-  // Moved before the object is made, whose alarm keeps the clock it finds.
-  let real = Date.now, ahead = 0
-  Date.now = () => real() + ahead
-  using _clock = { [Symbol.dispose]: () => void (Date.now = real) }
-  let o = await seeded([{ text: 'One.' }, { text: 'Two.' }])
-  let bo = crypto.randomUUID()
-  await dirOf(o.env).apply({
-    entities: [
-      { entity: { eid: bo }, person: {} },
-      {
-        entity: { eid: '$seat' },
-        member: { space: o.space.eid, person: bo, role: 'editor' },
-      },
-    ],
-  }, { 'x-yak-kernel': '1' })
-  let gate = Promise.withResolvers<void>(), asked: string[] = []
-  let model = o.env.AI as unknown as { run: (...a: unknown[]) => unknown }
-  let run = model.run.bind(model)
-  model.run = async (...args) => {
-    // A step's request offers tools; an embedding's or a title's has none.
-    let said = JSON.stringify(args[1])
-    if ((args[1] as { tools?: unknown }).tools) {
-      let slow = said.includes('slow words')
-      asked.push(slow ? 'slow' : 'quick')
-      if (slow) await gate.promise
-    }
-    return run(...args)
-  }
-  let say = async (person: string, words: string) => {
-    let r = await o.object.fetch(
-      new Request('https://builder/operator/receive', {
-        method: 'POST',
-        headers: { 'x-space-eid': o.space.eid, 'x-yak-person': person },
-        body: JSON.stringify({ say: words, request: { channel: 'web' } }),
-      }),
-    )
-    await r.body?.cancel()
-    assertEquals(r.status, 202)
-  }
-  try {
-    await say(ADA, 'slow words')
-    await o.object.alarm()
-    await until(() => asked.includes('slow'))
-    ahead = 11_000
-    await say(bo, 'quick words')
-    await o.object.alarm()
-    await until(() => asked.includes('quick'))
-  } finally {
-    gate.resolve()
-    while (o.ctx.pending.size) await Promise.all(o.ctx.pending)
-  }
 })
 
 // The space is switched between two incarnations of its object, as a deploy
@@ -966,44 +378,6 @@ test('a conversation begun in the object goes on in yak-model once its space is 
   assertEquals(new Set(sessions).size, 1)
   assert(relayed.includes('operator_arrive'), relayed.join())
   assert(relayed.includes('session_run'), relayed.join())
-})
-
-// A write holds an object's answer until storage confirms it.
-test('a new incarnation answers a chat page writing nothing first', async () => {
-  let o = await seeded()
-  o.env.CF_VERSION_METADATA = { id: 'v1', timestamp: '2026-11-07T00:00:00Z' }
-  await o.object.fetch(pageRead(o.space.eid)).then((r) => r.text())
-  while (o.ctx.pending.size) await Promise.all(o.ctx.pending)
-  let wrote: string[] = []
-  let { sql } = o.ctx.storage
-  let exec = sql.exec.bind(sql)
-  sql.exec = (query, ...args) => {
-    if (!/^\s*(select|pragma)/i.test(query)) wrote.push(query)
-    return exec(query, ...args)
-  }
-  let again = new Builder(o.ctx, o.env)
-  let answer = await again.fetch(
-    pageRead(o.space.eid),
-  )
-  await answer.text()
-  assertEquals(wrote, [])
-})
-
-test('an object takes the space and seat the kernel read, and reads them itself only for a caller that read none', async () => {
-  let o = await seeded()
-  let seat = holding(o, Infinity)
-  let ask = async (headers: Record<string, string>) => {
-    let r = await o.object.fetch(
-      pageRead(o.space.eid, headers),
-    )
-    await r.body?.cancel()
-    return [r.status, seat.reads()]
-  }
-  assertEquals([
-    await ask(seated(o.space, { person: ADA, role: 'owner' })),
-    await ask(seated(o.space, { person: ADA, role: 'viewer' })),
-    await ask({}),
-  ], [[200, 0], [403, 0], [200, 1]])
 })
 
 test('an Operator stops answering a person as soon as their seat is removed', async () => {

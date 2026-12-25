@@ -1,3 +1,4 @@
+import { named } from './operator-named.ts'
 import { steering } from './operator-steering.ts'
 import { handoffsTool } from './operator-handoff-door.ts'
 import { offers, reaches, sendReach } from './operator-session-send.ts'
@@ -1820,23 +1821,6 @@ export let runtime = <
       steps.add(tally)
       traced(tally)
     })
-
-  // Each handler run through `timed` by its own name alone: a session's id in it
-  // would make every session a kind of work of its own in the object's bill.
-  let named = (
-    handlers: Handlers,
-    timed: NonNullable<Options<Ctx>['timed']>,
-  ): Handlers =>
-    Object.fromEntries(
-      Object.entries(handlers).map(([name, run]) => [
-        name,
-        Object.assign(
-          (...args: Parameters<typeof run>) =>
-            timed(name, async () => await run(...args)),
-          run,
-        ),
-      ]),
-    )
 
   // How long a step took to ask its model and hear its answer, and the round
   // trips it made on the way, in the Worker's logs: store hops, bucket reads,

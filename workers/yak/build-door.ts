@@ -25,7 +25,7 @@ import { audit } from '@yaks/admin/action'
 import { appStore, type Directory, directoryOf, stamping } from './directory.ts'
 import type { Asking, Merges } from '@yaks/release/draft-merge'
 import { jittered, retried } from '@yaks/durable-object/resets'
-import { type Level, level } from '@yaks/member'
+import { type Level } from '@yaks/member'
 import {
   ahead,
   callOf,
@@ -79,13 +79,40 @@ import type { Env } from './env.ts'
 import { type Who } from './session.ts'
 import { acting, asCaller, type Calls, vouched } from '@yaks/platform/caller'
 import { SKILL_ROWS, skillsIn } from '@yaks/persona/skills'
-import { url } from '@yaks/platform/host'
-import { chatPath, managePath } from '@yaks/platform/routes'
 import { answered } from '@yaks/store/meta'
-import { type Door, finite } from '@yaks/durable-object/door'
+import type { Door } from '@yaks/durable-object/door'
 import { system, within } from '@yaks/fp'
 import { refuse, rejected } from '@yaks/tools/arguments'
 import type { Happened } from '@yaks/platform/directory-types'
+
+import {
+  CONTENT_APP,
+  NOBODY,
+  NOT_A_WRITER,
+  READY,
+  SEAT,
+  SEATED,
+  seated,
+  seatOf,
+  SPACE,
+  WITHHOLDS,
+} from '@yaks/operator/operator-seat'
+import { followed, OWED } from '@yaks/operator/operator-incarnation'
+import { recovery } from '@yaks/operator/operator-reset'
+
+export {
+  CONTENT_APP,
+  NOBODY,
+  NOT_A_WRITER,
+  OWED,
+  READY,
+  SEAT,
+  SEATED,
+  seated,
+  seatOf,
+  SPACE,
+  WITHHOLDS,
+}
 
 /** What a socket remembers about itself across a hibernation: who is on the
  * other end, and which space they opened it in. The attachment is the only
@@ -110,9 +137,6 @@ export type Held = {
   opens?: string
 }
 
-/** The header the kernel says what the asking agent withholds in. */
-export let WITHHOLDS = 'x-yak-withholds'
-
 /** The agent the kernel says asks for `person` (`storeDoor`), as a
  * {@link Held} carries it: none where the person asks with their own hand. */
 export let askedBy = (
@@ -134,12 +158,6 @@ export let askedBy = (
  * @yaks/durable-object's `sockets` keeps it, rather than a `Held`. */
 export let paged = (attached: unknown): boolean =>
   !!attached && typeof attached == 'object' && 'read' in attached
-
-/** The header the kernel names the space with at the handshake — the object's
- * own name is that eid, and this is how it learns it. */
-export let SPACE = 'x-space-eid'
-
-export let READY = '/operator/ready'
 
 export let operatorReady = async (
   env: Env,
@@ -164,12 +182,6 @@ export let operatorReady = async (
   }
 }
 
-/** The header the kernel says the space it read in, beside its vouch for the
- * asker's seat there (@yaks/platform/caller `vouched`): the object takes the kernel's
- * word for both, as a store does, rather than reading them again. */
-export let SEAT = 'x-yak-seat'
-export let CONTENT_APP = 'x-yak-content-app'
-
 /** The header on a write the kernel made itself, having kept the bytes it
  * names. `carried` takes it off a browser's. */
 export let KEPT = 'x-yak-kept'
@@ -178,30 +190,6 @@ export let KEPT = 'x-yak-kept'
  * the whole store, having recorded it (admin.ts `inspecting`). `carried` takes
  * it off a browser's. */
 export let INSPECT = 'x-yak-inspect'
-
-/** The headers saying `space` and `who`'s seat in it (`SEAT`). */
-export let seated = (space: Space, who: Who): Record<string, string> => ({
-  [SPACE]: space.eid,
-  // A header holds Latin-1 alone, and a title or a name may not.
-  [SEAT]: encodeURIComponent(JSON.stringify(space)),
-  ...who.contentApp ? { [CONTENT_APP]: who.contentApp } : {},
-  ...who.withholds
-    ? { [WITHHOLDS]: encodeURIComponent(JSON.stringify(who.withholds)) }
-    : {},
-  ...vouched(who),
-})
-
-/** The space and seat the kernel said (`seated`), or null where it said
- * none: a caller that read no seat, whose word is only who is asking. */
-export let seatOf = (headers: Headers) => {
-  let space = headers.get(SEAT)
-  let role = headers.get('x-yak-role')
-  return space == null ? null : {
-    space: JSON.parse(decodeURIComponent(space)) as Space,
-    role: role ? level(role) : null,
-    administrative: headers.get('x-yak-administrative') == '1',
-  }
-}
 
 /** A request carried on to the object, with none of the words the kernel
  * vouches in left from its caller: the kernel says those itself. */
@@ -212,15 +200,6 @@ export let carried = (to: string, req: Request): Request => {
   }
   return out
 }
-
-/** Nobody is refused at the handshake rather than mid-conversation. */
-export let NOBODY = 'sign in to build here'
-export let NOT_A_WRITER = 'only a member who writes can build here'
-
-/** The header an answer says its object owes work in: what an incarnation
- * takes up from the one before it (build.ts `#owed`), which the object starts
- * on a wake, never behind an answer someone waits for. */
-export let OWED = 'x-yak-owed'
 
 /** This space's object. The name is the space's eid, which never moves — a
  * slug does. A request's waits on it are its `operator_wait` (@yaks/workerd/timing).
@@ -237,28 +216,8 @@ export let builderOf = (env: Env, space: string) => {
   return async (
     make: () => Request,
     options?: FetchCall,
-  ): Promise<Response> => {
-    let answer = await ask(make, options)
-    if (!answer.headers.has(OWED)) return answer
-    let live = !answer.body || answer.status == 101 ||
-      /ndjson|event-stream/.test(answer.headers.get('content-type') ?? '')
-    if (live) {
-      wake(env, space)
-      return answer
-    }
-    if (finite(answer)) {
-      let had = new Response(await answer.arrayBuffer(), answer)
-      wake(env, space)
-      return had
-    }
-    // A file has arrived once its last byte has passed.
-    return new Response(
-      answer.body!.pipeThrough(
-        new TransformStream({ flush: () => wake(env, space) }),
-      ),
-      answer,
-    )
-  }
+  ): Promise<Response> =>
+    followed(await ask(make, options), () => wake(env, space))
 }
 
 type Wiring = Pick<Env, 'BUILDER' | 'CLOCK'>
@@ -391,10 +350,6 @@ export let noting = (
  * 204 while one watches the space, 410 once none does. */
 export let heard = (env: Wiring, space: string) => signal(env, space, HEARD)
 
-/** The Builder path the directory tells of a seat in its space moving
- * (@yaks/directory/seats-effects), kernel only. */
-export let SEATED = '/seated'
-
 /** The Builder's failure answer to a seat moving. */
 class Unseated extends Error {
   constructor(status: number) {
@@ -462,61 +417,17 @@ export let wiped = async (env: Env, space: string) => {
 export let operatorRecovery = (
   env: Env,
   space: string,
-): Pick<Door, 'consume'> => ({
-  consume: async (path, read, init, headers) => {
-    try {
-      return await read(
-        await builderOf(env, space)(() =>
-          new Request('http://builder' + path, {
-            ...init as RequestInit,
-            headers: { ...headers, 'x-yak-kernel': '1', [SPACE]: space },
-          }), { replayable: false }),
-      )
-    } finally {
-      if (path == '/restart') {
-        await reviveBuilder(env, space).catch((error) =>
-          caught(error, { request: 'operator revive', space })
-        )
-      }
-    }
-  },
-})
-
-/**
- * A line posted to a space's old builder door, `/api/build` (ladder.ts
- * `BUILD`), by a page drawn before the New app screen sent its words to the
- * Operator (M-37853): said in the person's conversation as that screen says
- * it, and the person sent to that conversation.
- *
- * apps.ts is the only caller, and it has already said who is asking.
- */
-export let forwarded = async (
-  env: Env,
-  space: Space,
-  req: Request,
-  who: Who,
-): Promise<Response> => {
-  let form = await req.formData()
-  let say = String(form.get('say') ?? '').trim()
-  let request = crypto.randomUUID()
-  if (say) {
-    await storeSend(env, space, who, {
-      id: request,
-      say,
-      request: {
-        channel: 'chat',
-        page: url(env, managePath('new', space.slug)),
-        new_app: true,
-      },
-    })
-  }
-  return new Response(null, {
-    status: 303,
-    headers: {
-      location: url(env, chatPath(space.slug, say ? request : undefined)),
-    },
+): Pick<Door, 'consume'> =>
+  recovery({
+    send: (path, init, headers) =>
+      builderOf(env, space)(() =>
+        new Request('http://builder' + path, {
+          ...init,
+          headers: { ...headers, 'x-yak-kernel': '1', [SPACE]: space },
+        }), { replayable: false }),
+    revive: () => reviveBuilder(env, space),
+    report: (error) => caught(error, { request: 'operator revive', space }),
   })
-}
 
 // The space's Operator store through its @yaks/api (operator-api.ts), asked as
 // `who`: its answer, or the refusal thrown.

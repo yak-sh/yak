@@ -17,7 +17,7 @@ import { appActing } from '@yaks/connector/app-acts'
 import { lentStore } from './machine.ts'
 import { gitLoan } from '@yaks/directory/directory-git'
 import { appRoleStanding } from './directory.ts'
-import { ADDRESS, signInAt } from '@yaks/platform/routes'
+import { ADDRESS } from '@yaks/platform/routes'
 import { copyOf } from '@yaks/directory/directory-copy'
 // The app-serving part: `<space>.yaks.app/<app>/…` — the deploy seam's first
 // hosted implementation (D-32318 §v1 sequencing). One fetch handler: it
@@ -47,7 +47,8 @@ import { copyOf } from '@yaks/directory/directory-copy'
 // per app: a page in a loop is a bug to see once, not a write flood. What the
 // door refused on purpose never becomes one (@yaks/tracker/report `meant`): a
 // signed-out visitor sent to sign in is the platform working.
-import { forwarded, NOBODY, NOT_A_WRITER } from './build-door.ts'
+import { storeSend } from './build-door.ts'
+import { oldDoor } from '@yaks/operator/operator-old-door'
 export { folderMove } from '@yaks/serving/app-file'
 import { keptAsset } from '@yaks/release/release-files'
 import { appStore, directory, url as urlOf } from './directory.ts'
@@ -76,8 +77,6 @@ import {
   whoIs,
 } from './session.ts'
 import { agentAnswer, appActs } from '@yaks/connector/app-agent'
-import { json } from '@yaks/tracker/refused'
-import { writes } from '@yaks/member'
 import { type Clock } from '@yaks/workerd/timing'
 import { asked, data as edgeData, shown } from './page-cache.ts'
 import { noted } from './unseen.ts'
@@ -334,11 +333,12 @@ export let { fetch, query, edged, index, closed, shut }: AppServing<Env> =
       return manage(req, env, c)
     },
     build: (req, env, space, who) =>
-      !who.person
-        ? json(401, 'not_a_writer', NOBODY, signInAt(req.url, env))
-        : !writes(who.role)
-        ? json(403, 'not_a_writer', NOT_A_WRITER)
-        : forwarded(env, space, req, who),
+      oldDoor(req, {
+        env,
+        slug: space.slug,
+        who,
+        send: (sending) => storeSend(env, space, who, sending),
+      }),
     sidecarFold: async (req, env, dir, person) =>
       (await import('./sidecar-fold.ts'))
         .sidecarFold(req, dir, person, env.CLOCK),

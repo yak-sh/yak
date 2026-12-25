@@ -14,6 +14,14 @@ answer it. `operator-approval-answer` checks and applies an answer, so links,
 cards, Updates and chat controls share the same checks. The host lends the tool
 catalog, signing secret, chat accounts and access to the space store.
 
+## The Operator's object
+
+A space's Operator runs in one Durable Object, and the object's decisions live
+here: `operator-seat` admits a request by the kernel's word or the person's
+seat, `operator-incarnation` says when owed work starts and whether an alarm
+rings, `operator-reset` empties and restores the object, `operator-named` names
+the work it runs, and `operator-old-door` takes a line posted to `/api/build`.
+
 ## The Operator store
 
 The `@yaks/operator` facets supply the store's vocabulary and graph rules;

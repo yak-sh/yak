@@ -959,12 +959,8 @@ export let appServing = <E extends ServingEnv>(
     if (step.to == 'closed') return closed(req, env, dir, space)
     // The space's old builder door, still posted to by a page drawn before
     // the New app screen asked the Operator (M-37853): its line is forwarded
-    // into the person's conversation (build-door.ts `forwarded`). Its socket
-    // is gone, so such a page's script falls back to posting the form.
+    // into the person's conversation (@yaks/operator/operator-old-door).
     if (step.to == 'build') {
-      if (req.method != 'POST') {
-        return new Response(null, { status: 405, headers: { allow: 'POST' } })
-      }
       let who = await c.time(
         'who',
         () => host.whoIs(req, env, seatOf, space.eid, dir),

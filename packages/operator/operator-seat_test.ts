@@ -1,0 +1,91 @@
+// Who a space's Operator's object lets in, on the kernel's word or a seat it
+// reads itself.
+import { QueryPage } from '@yaks/durable-object'
+import type { Space } from '@yaks/platform/directory-types'
+import { equal, ok, test, throws } from '@yaks/testing'
+import { type Access, admitted, kernelOnly, seated } from './operator-seat.ts'
+import { tooLarge } from './operator-seat.ts'
+
+let space = { eid: 'sp', slug: 'ada', title: 'Ada’s 🌻' } as unknown as Space
+
+let asked = (headers: Record<string, string>) =>
+  new Request('https://builder/api/query', { headers })
+let bare = { 'x-space-eid': 'sp', 'x-yak-person': 'ada' }
+
+let ask = async (
+  headers: Record<string, string>,
+  access: Access = { space, role: 'owner' },
+  viewing = false,
+) => {
+  let reads = 0
+  let got = await admitted(asked(headers), {
+    open: () => Promise.resolve('store'),
+    seat: () => (reads++, access),
+    viewing: () => viewing,
+    panel: false,
+  })
+  return [got.refused ? got.refused.status : got.role, reads]
+}
+
+test('a seat the kernel said is taken, and one it did not is read', async () => {
+  let said = (role: 'owner' | 'viewer') =>
+    seated(space, { person: 'ada', role })
+  equal([
+    await ask(said('owner')),
+    await ask(said('viewer')),
+    await ask(said('viewer'), {}, true),
+    await ask(bare),
+    await ask(bare, { space, role: null }),
+    await ask(bare, { space: null }),
+    await ask(bare, { space, role: null, administrative: true }),
+    await ask({ 'x-space-eid': 'sp' }),
+  ], [
+    ['owner', 0],
+    [403, 0],
+    ['viewer', 0],
+    ['owner', 1],
+    [403, 1],
+    [404, 1],
+    ['owner', 1],
+    [401, 0],
+  ])
+})
+
+test('the store opens while the seat is still being read', async () => {
+  let seat = Promise.withResolvers<Access>()
+  let opened = false
+  let got = admitted(asked(bare), {
+    open: () => Promise.resolve(opened = true),
+    seat: () => seat.promise,
+    viewing: () => false,
+    panel: false,
+  })
+  ok(opened)
+  seat.resolve({ space, role: 'editor' })
+  let answer = await got
+  equal(!answer.refused && answer.role, 'editor')
+})
+
+test('the kernel’s own paths answer nobody without its word', () => {
+  let at = (path: string, kernel?: string) =>
+    kernelOnly(
+      new Request(`https://builder${path}`, {
+        headers: kernel ? { 'x-yak-kernel': kernel } : {},
+      }),
+      ['/copy'],
+    )?.status
+  equal(
+    ['/wake', '/warm', '/restore', '/wipe', '/copy', '/api/query'].map((p) =>
+      at(p)
+    ),
+    [403, 403, 403, 403, 403, undefined],
+  )
+  equal(at('/wake', '1'), undefined)
+})
+
+test('a read too large to hold is refused in words, not failed', async () => {
+  let answer = tooLarge(new QueryPage(1, 2))
+  equal(answer.status, 400)
+  ok((await answer.json()).message.includes('too large to read'))
+  throws(() => tooLarge(new TypeError('broken')))
+})

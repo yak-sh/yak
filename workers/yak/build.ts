@@ -25,15 +25,10 @@ import type { Press } from './operator-approvals.ts'
 import {
   type Hibernation,
   queryMemory,
-  QueryPage,
   sharedReads,
   type Wire,
 } from '@yaks/durable-object'
-import {
-  clearStorage,
-  type DurableStorage,
-  freely,
-} from '@yaks/durable-object/sql'
+import { type DurableStorage, freely } from '@yaks/durable-object/sql'
 import { type Alarms, RETRY, tick } from '@yaks/durable-object/alarm'
 import { heaviest, meter } from '@yaks/durable-object/ceiling'
 import { Durable, type Spec } from '@yaks/durable-object/object'
@@ -78,15 +73,23 @@ import {
 import {
   askedBy,
   NOBODY,
-  NOT_A_WRITER,
   OWED,
   paged,
   READY,
   SEATED,
-  seatOf,
   SPACE,
 } from './build-door.ts'
 import { keyed, keysOn } from './platform-keys.ts'
+
+import { admitted, kernelOnly, tooLarge } from '@yaks/operator/operator-seat'
+import {
+  alarmed,
+  type Incarnation,
+  incarnation,
+  standing,
+} from '@yaks/operator/operator-incarnation'
+import { emptied, wipedAnswer } from '@yaks/operator/operator-reset'
+import { tabStarts } from '@yaks/operator/operator-named'
 
 /**
  * The slice of a `DurableObjectState` this object needs: its SQLite, and its
@@ -167,15 +170,9 @@ export class Builder extends Durable {
   // write starts more only within this slice, so a chain of runs doesn't go on
   // inside one event; the alarm it arms opens the next.
   #until = 0
-  // What this incarnation takes up from the one before it (`#stored`), on a
-  // wake or its alarm, which nobody waits on: every answer it gives meanwhile
-  // says so (build-door.ts `OWED`), and its caller wakes it once it has the
-  // answer.
-  #owed?: () => void
-  // The answers this incarnation is giving now, until each has been read.
-  #asked = 0
-  // Which of those are wakes: nobody waits on one, so it holds no work back.
-  #waking = 0
+  // What this incarnation takes up from the one before it (`#stored`), and
+  // the answers it is giving meanwhile.
+  #life: Incarnation
   // What the object's large reads hold together, through body delivery: a
   // conversation, which can retain transcript rows, helper histories and its
   // rendered reply at once, and the admin's queries (`GRAPH`), whose answer
@@ -198,6 +195,11 @@ export class Builder extends Durable {
     // storage's ceiling.
     super(ctx)
     this.#ctx = ctx
+    this.#life = incarnation({
+      stands: () => this.#standing(),
+      hold: (work) => this.#ctx.waitUntil?.(work),
+      report: (e, during) => caught(e, { request: `operator ${during}` }),
+    })
     this.ceiling
     // The Operator holds the overlay while it works so it sees refreshed
     // provider keys. Reads of its store need only the Worker bindings.
@@ -239,9 +241,8 @@ export class Builder extends Durable {
    */
   async wipe() {
     let ctx = this.#ctx
-    this.#owed = undefined
-    await ctx.storage.deleteAlarm?.()
-    await clearStorage(ctx.storage)
+    this.#life.forget()
+    await emptied(ctx.storage)
     this.#operator = undefined
     this.#store = undefined
     this.#frames = undefined
@@ -270,17 +271,16 @@ export class Builder extends Durable {
     let arrived = Date.now()
     let cold = !this.#store
     let url = new URL(request.url)
+    let shut = kernelOnly(request, [COPY, GRAPH])
+    if (shut) return shut
     // A warm start has no answer to protect from the Operator's work.
     if (url.pathname == WARM) {
-      if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)
       let [{ operatorPlan }] = await storeParts()
       await operatorPlan()
       return new Response(null, { status: 204 })
     }
     let tally: Tally = new Map()
-    this.#asked++
-    let waking = url.pathname == WAKE
-    if (waking) this.#waking++
+    let leave = this.#life.enter(url.pathname == WAKE)
     let answer
     try {
       answer = await tallying(
@@ -291,7 +291,7 @@ export class Builder extends Durable {
       // An object past the rows it may read or write (@yaks/durable-object
       // `bounded`) answers how long to wait, at whichever door met it.
       if (!stopped(e)) {
-        this.#gone(waking)
+        leave()
         throw e
       }
       answer = refuse(e)
@@ -300,14 +300,9 @@ export class Builder extends Durable {
     for (let [name, value] of Object.entries(reported(tally))) {
       headers.set(name, value)
     }
-    if (this.#owed) headers.set(OWED, '1')
+    if (this.#life.owes()) headers.set(OWED, '1')
     // Under way until its caller has read it (`onceRead`).
-    return onceRead(headed(answer, headers), () => this.#gone(waking))
-  }
-
-  #gone(waking: boolean) {
-    this.#asked--
-    if (waking) this.#waking--
+    return onceRead(headed(answer, headers), leave)
   }
 
   async #answer(
@@ -317,7 +312,6 @@ export class Builder extends Durable {
     cold: boolean,
   ): Promise<Response> {
     if (url.pathname == READY && request.method == 'POST') {
-      if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)
       let { on, person } = await request.json() as {
         on: 'machine' | 'funds'
         person?: string
@@ -346,31 +340,18 @@ export class Builder extends Durable {
       }
     }
     if (url.pathname == WAKE) {
-      if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)
       // A stopped object answers its wake with how long to wait, as any read
       // there would (stopped_test.ts), before the 204 claims the work.
       let stop = this.ceiling.refusal(false)
       if (stop) throw stop
-      // The caller wakes us again once it has any other answer still under
-      // way. The store opens behind the answer, and the owed work starts once
-      // it has: a slow backfill or directory read holds no 204 (T-11101).
-      // Claimed before the hand-off, so the work runs even where a context
-      // has no waitUntil: the optional call must not skip building it.
-      let owed = this.#stored()
-        .then(() => {
-          if (this.#asked == this.#waking) this.#resume()
-        })
-        .catch((e) => {
-          if (!stopped(e)) caught(e, { request: 'operator wake' })
-        })
-      this.#ctx.waitUntil?.(owed)
-      return new Response(null, { status: 204 })
+      // The store opens behind the answer, so a slow backfill or directory
+      // read holds no 204 (T-11101).
+      return this.#life.wake(() => this.#stored())
     }
     // An app a subscription watches committed (graph.ts `#herald`): each
     // subscription over the space looks again a beat later. Nobody watching
     // the space is said with 410, so the app stops telling.
     if (url.pathname == HEARD && request.method == 'POST') {
-      if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)
       let { store } = await this.#stored()
       let { heard } = await import('@yaks/operator/operator-schedules')
       let at = await heard(store, false)
@@ -382,7 +363,6 @@ export class Builder extends Durable {
     // holds its person's seat as it is now. A socket never reads its seat
     // on a frame, so this is how one taken away closes it.
     if (url.pathname == SEATED && request.method == 'POST') {
-      if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)
       let { store, door } = await this.#stored()
       let { heard } = await import('@yaks/operator/operator-schedules')
       let [at] = await Promise.all([heard(store, false), door.reseat()])
@@ -390,7 +370,6 @@ export class Builder extends Durable {
       return new Response(null, { status: 204 })
     }
     if (url.pathname == '/revive') {
-      if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)
       this.#revivals++
       // A restore puts back an alarm nothing scheduled.
       await this.clock.renew()
@@ -402,20 +381,12 @@ export class Builder extends Durable {
       // deleted and there may be no membership left to read. The header cannot
       // arrive from outside — `joining` strips it from the request it carries
       // over, the way door.ts strips it at a store's door.
-      if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)
-      await this.wipe()
-      // Restarted before the kernel has its answer, the object fails the
-      // wipe that asked, and the space's deletion with it.
-      return onceRead(
-        Response.json({ ok: true }),
-        () => restart(this.#ctx, WIPED),
-      )
+      return wipedAnswer(this.#ctx, () => this.wipe())
     }
     // Where the Operator's storage is, and putting it back there
     // (bookmarks.ts, recover.ts): store_restore with `operator`. The kernel's
     // alone, as an app store's is.
     if (url.pathname == '/restore') {
-      if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)
       let store = `operator ${request.headers.get(SPACE) ?? ''}`
       return bookmarks(
         this.#ctx.storage as Bookmarked,
@@ -426,14 +397,12 @@ export class Builder extends Durable {
     // The restart that wakes a restored object at its bookmark: this request
     // is failed by it, and the caller reads that as done (recover.ts).
     if (url.pathname == '/restart' && request.method == 'POST') {
-      if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)
       restart(this.#ctx, RESTORING)
       return Response.json({ ok: true })
     }
     if (url.pathname == COPY) {
       // The platform's admin's, through the kernel (sweep.ts): a read of the
       // file as it stands, made by no Operator, counted and never stopped.
-      if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)
       return copying(freely(this.#ctx.storage), await request.json())
     }
     // The platform's admin reading or writing the Operator's store, through
@@ -442,7 +411,6 @@ export class Builder extends Durable {
     // The answer names the version this object runs, which can be older than
     // the one deployed.
     if (url.pathname == GRAPH) {
-      if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)
       let running = this.#env.CF_VERSION_METADATA?.id
       let headers = running ? { [WORKER_VERSION]: running } : undefined
       let asked = await request.json() as Graphed
@@ -482,7 +450,6 @@ export class Builder extends Durable {
     // What a published skill's rounds measured, for its public page
     // (skill-page.ts): the kernel's to ask, by no person.
     if (url.pathname == '/skill/results') {
-      if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)
       let space = request.headers.get(SPACE)
       if (!space) return no(403, NOBODY)
       let { roundsMeasured } = await import('@yaks/trial/round')
@@ -795,7 +762,7 @@ export class Builder extends Durable {
   ): Promise<Level | null> {
     let access = await this.#seat(eid, person, administrative)
     if (!access.space) return null
-    return access.administrative ? 'owner' : access.role ?? null
+    return administrative ? 'owner' : access.role ?? null
   }
 
   // Whether the person a socket was opened for still writes in its space: a
@@ -814,41 +781,28 @@ export class Builder extends Durable {
     arrived: number,
     cold: boolean,
   ): Promise<Response> {
-    let person = request.headers.get('x-yak-person')
-    let spaceId = request.headers.get(SPACE)
-    if (!person || !spaceId) return no(401, NOBODY)
-    let reading = this.#stored()
-    reading.catch(() => {})
-    // The space and the person's seat in it, as the kernel read them; read
-    // here, in one read, for a caller that read none. Read here for every
-    // request, it was a round trip on each chat page, asked only once a new
-    // incarnation had made its Operator: a runtime sends a request when the
-    // code before it yields (T-149700).
-    let access = seatOf(request.headers) ?? await this.#seat(
-      spaceId,
-      person,
-      request.headers.get('x-yak-administrative') == '1',
-    )
-    let space = access.space
-    if (!space) return no(404, 'that space is gone')
-    let role = access.administrative ? 'owner' as const : access.role ?? null
     let path = new URL(request.url).pathname
-    let { CONTENT_APP, INSPECT, KEPT } = await import('./build-door.ts')
-    let contentApp = request.headers.get(CONTENT_APP) ?? undefined
-    let inContentPanel = API.test(path) || path == '/operator/receive'
-    if (
-      contentApp ? !inContentPanel : !writes(role) && !(role == 'viewer' &&
-        await (await import('./operator-api.ts')).viewing(request))
-    ) {
-      return no(403, NOT_A_WRITER)
-    }
-    let read = await reading
+    // Read here for every request, the seat was a round trip on each chat
+    // page, asked only once a new incarnation had made its Operator: a
+    // runtime sends a request when the code before it yields (T-149700).
+    let asked = await admitted(request, {
+      open: () => this.#stored(),
+      seat: (space, person, administrative) =>
+        this.#seat(space, person, administrative),
+      viewing: async (request) =>
+        await (await import('./operator-api.ts')).viewing(request),
+      panel: API.test(path) || path == '/operator/receive',
+    })
+    if (asked.refused) return asked.refused
+    let { person, spaceId, space, role, administrative, contentApp } = asked
+    let read = asked.opened
+    let { INSPECT, KEPT } = await import('./build-door.ts')
     let awake = Date.now()
     let held = {
       person,
       role,
       space: spaceId,
-      administrative: access.administrative,
+      administrative,
       called: space.operator,
       contentApp,
       ...askedBy(request.headers, person),
@@ -879,11 +833,7 @@ export class Builder extends Durable {
           request.signal,
         )
       } catch (e) {
-        if (!(e instanceof QueryPage)) throw e
-        return no(
-          400,
-          'This conversation view is too large to read at once. Reopen it from its newest messages without loading earlier history.',
-        )
+        return tooLarge(e)
       }
     }
     // What taking in the words of `turn` cost.
@@ -904,7 +854,7 @@ export class Builder extends Durable {
         person,
         space: spaceId,
         contentApp,
-        ...access.administrative && request.headers.get(INSPECT) == '1'
+        ...administrative && request.headers.get(INSPECT) == '1'
           ? { whole: true }
           : {},
         search: async (q: string) => {
@@ -950,7 +900,7 @@ export class Builder extends Durable {
               )
               return activeRepairs(read.store.g, spaceId, ids)
             },
-            ...access.administrative
+            ...administrative
               ? {
                 inspect: async (asked: Inspecting) => {
                   let { inspectIn } = await import('./operator-host.ts')
@@ -1054,7 +1004,7 @@ export class Builder extends Durable {
       return await read.door.answer(
         request,
         asker,
-        access.administrative,
+        administrative,
         contentApp ? 'editor' : role,
       )
     }
@@ -1166,13 +1116,12 @@ export class Builder extends Durable {
         // write starts the Operator, the caller wakes it after receiving the
         // receipt. Keep a durable alarm in case that caller disappears.
         let nudge = () => {
-          if (!this.#operator && this.#asked) {
-            this.#arming = this.clock.arm(Date.now() + SLICE)
-            this.#owed = drive
-          } else {
-            this.#arming = this.clock.arm(Date.now())
-            drive()
-          }
+          this.#arming = this.#life.nudge({
+            working: !!this.#operator,
+            drive,
+            arm: (at) => this.clock.arm(at),
+            slice: SLICE,
+          })
         }
         let chat = once(async () =>
           (await import('./chat.ts')).chatters(this.#env, 'operator')
@@ -1366,10 +1315,10 @@ export class Builder extends Durable {
         // build-door.ts `builderOf`), rather than whenever the person next says
         // something. Worked, not only armed: an alarm the reset cut off can hold
         // the next one back for minutes.
-        this.#owed = () => {
+        this.#life.owe(() => {
           this.#arming = this.clock.arm(Date.now())
           drive()
-        }
+        })
         hop('operator_boot_wait', Date.now() - starting)
         return {
           store,
@@ -1452,54 +1401,29 @@ export class Builder extends Durable {
     )
   }
 
-  // The incarnation's owed work, started once, where nobody waits on an
-  // answer: the runtime sends one on in turns of the object's event loop, and
-  // the Operator's start-up run as the answer was read, or on a timer as the
-  // handler returned, held a first visit to /manage/checks 81-140 ms
-  // (T-149700).
-  //
-  // The work is claimed before the directory is asked whether the space
-  // stands, so a wake beside this one never leaves it to neither. A space in
-  // the trash starts nothing: its restore arms the alarm (`/revive`).
-  #resume() {
-    let owed = this.#owed
-    if (!owed) return
-    this.#owed = undefined
-    let work = this.#standing().then((standing) => {
-      if (standing) owed()
-    }).catch((e) => caught(e, { request: 'operator resume' }))
-    this.#ctx.waitUntil?.(work)
-  }
-
-  // Whether the space stands, so its Operator may work: one in the trash
-  // starts nothing until it is restored (`/revive`), however its store came to
-  // be opened. Nothing where the directory cannot say yet, with an alarm armed
-  // to ask again.
-  async #standing(): Promise<boolean | undefined> {
-    try {
-      let eid = this.ctx.id?.name
-      if (!eid) {
-        // An older alarm can arrive without the object's name.
+  // Whether the space stands (@yaks/operator/operator-incarnation).
+  #standing(): Promise<boolean | undefined> {
+    return standing({
+      name: this.ctx.id?.name,
+      // An older alarm can arrive without the object's name.
+      kept: async () => {
         let { spaceOf } = await import('@yaks/operator/operator-root')
-        eid = await spaceOf((await this.#stored()).store)
-      }
-      let space = eid ? await dirPart.directoryAt(this.#env).at(eid) : null
-      return !!space && !space.trashed
-    } catch (error) {
-      caught(error, { request: 'operator admission' })
-      let wait = stopped(error) ? error.retry.after : RETRY
-      await this.clock.arm(Date.now() + wait)
-    }
+        return spaceOf((await this.#stored()).store)
+      },
+      at: (eid) => dirPart.directoryAt(this.#env).at(eid),
+      arm: (at) => this.clock.arm(at),
+      report: (error) => caught(error, { request: 'operator admission' }),
+    })
   }
 
   override async alarm(): Promise<void> {
     if (this.ceiling.stopped(true)) return await super.alarm()
-    let revivals = this.#revivals
-    let standing = await this.#standing()
-    if (standing == null) return
-    if (standing) return await super.alarm()
-    // Leave a restore's alarm in place if it overtook the directory read.
-    if (revivals == this.#revivals) await this.#ctx.storage.deleteAlarm?.()
+    await alarmed({
+      revivals: () => this.#revivals,
+      stands: () => this.#standing(),
+      ring: () => super.alarm(),
+      clear: () => this.#ctx.storage.deleteAlarm?.(),
+    })
   }
 
   // What the package's object opens: the Operator, and what its alarm works
@@ -1521,7 +1445,7 @@ export class Builder extends Durable {
           // The alarm drains owed work in this slice. A wake's extra arm is
           // for the caller that starts work outside an alarm.
           owed: () => {
-            this.#owed = undefined
+            this.#life.forget()
             return null
           },
           // The runs its workers have not come for, rung for again.
@@ -1938,8 +1862,9 @@ export class Builder extends Durable {
       let person = (held as Paged).read?.person
       if (said && person) {
         let { tab, warm } = said
+        let starts = tabStarts(said, !!this.#operator)
         if (!warm) ws.serializeAttachment({ ...held, tab })
-        if (tab.visible && tab.focused && (!warm || !this.#operator)) {
+        if (starts.warm) {
           // Measured as the object's other frames are: a tab's say that
           // computed 1.4 s of CPU just before the jeff Builder's isolate was
           // reset logged no line (bug 39d70e26), since only the API's frames
@@ -1959,7 +1884,7 @@ export class Builder extends Durable {
             ).catch((e) => caught(e, { request: 'operator warm' })),
           )
         }
-        if (warm) return
+        if (!starts.present) return
         return void this.#measured(
           'yak operator socket work',
           'whereabouts',
@@ -2015,11 +1940,6 @@ let unstopped = <T>(forget: () => void, make: () => Promise<T>): Promise<T> => {
 // `/operator/`: an object on code from before them reads none of them as an
 // Operator request it would run.
 let API = /^\/api\/(apply|query|vocab|ws|waiting\/ws)$/
-
-// What the work under way when its space was deleted fails with: a reset's
-// words (@yaks/durable-object `moved`), so the instance reports none of it
-// and a caller sends it again, as for any other reset.
-let WIPED = 'Durable Object reset because its space was deleted'
 
 let no = (status: number, message: string) =>
   Response.json({ error: 'Refused', message }, { status })
