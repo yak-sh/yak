@@ -83,3 +83,7 @@ test('an empty Deno config formats with Deno defaults', async () => {
     './code.ts',
   ])
 })
+
+test('a change wholly excluded runs no formatting at all', () => {
+  equal(formatting(['./notes/a.md'], { fmt: { exclude: ['notes'] } }), [])
+})

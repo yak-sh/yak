@@ -139,12 +139,9 @@ export let run: Run = (args, cwd) => execute('git', args, cwd)
 export let format: Run = async (files, cwd) => {
   try {
     let found = await formatConfig(cwd)
-    if (!found) return { ok: true, code: 0, out: '', err: '' }
-    return execute(
-      system.execPath(),
-      formatting(files, found.config, found.file),
-      cwd,
-    )
+    let args = found ? formatting(files, found.config, found.file) : []
+    if (!args.length) return { ok: true, code: 0, out: '', err: '' }
+    return execute(system.execPath(), args, cwd)
   } catch (e) {
     return { ok: false, code: 1, out: '', err: String(e) }
   }

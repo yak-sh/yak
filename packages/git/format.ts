@@ -57,14 +57,18 @@ export let formatting = (
   let root = object(config) ? config : {}
   let fmt = object(root.fmt) ? root.fmt : {}
   let globs = [...new Set([...paths(root.exclude), ...paths(fmt.exclude)])]
-  return [
-    'fmt',
-    '--config',
-    file,
-    '--permit-no-files',
-    ...globs.map((path) => '--ignore=' + path),
-    ...files.filter((path) => !excluded(globs, path)),
-  ]
+  let kept = files.filter((path) => !excluded(globs, path))
+  // Deno given no path formats the whole checkout.
+  return kept.length
+    ? [
+      'fmt',
+      '--config',
+      file,
+      '--permit-no-files',
+      ...globs.map((path) => '--ignore=' + path),
+      ...kept,
+    ]
+    : []
 }
 
 let read = (path: string) =>
