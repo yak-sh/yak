@@ -181,27 +181,6 @@
             "wrap"
           ]
         },
-        "began": {
-          "$id": "urn:uuid:d049ab88-a088-4d43-9030-2e2d8123e4ec",
-          "type": "string",
-          "format": "date-time",
-          "stamped": true,
-          "description": "when the run under way began; null once it ends"
-        },
-        "since": {
-          "$id": "urn:uuid:1b8ed35c-7568-4907-b4b8-4cab947a1675",
-          "type": "string",
-          "format": "date-time",
-          "stamped": true,
-          "description": "when the first of the runs in a row that died unfinished, or that Cloudflare could not answer, began; null once one finishes"
-        },
-        "reported": {
-          "$id": "urn:uuid:c796db63-5f1e-41d1-b2ac-1196311b3843",
-          "type": "string",
-          "format": "date-time",
-          "stamped": true,
-          "description": "when the runs since `since` that Cloudflare could not answer were reported as an outage, once; null once one finishes"
-        },
         "through": {
           "$id": "urn:uuid:f7d61ff3-567f-40ac-b7ad-e5191b1beb09",
           "type": "string",

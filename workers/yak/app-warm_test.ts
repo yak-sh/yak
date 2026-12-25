@@ -6,7 +6,7 @@ import { warmApp, warmApps } from './app-warm.ts'
 import { WARMING } from '@yaks/release/app-worker-shim'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { STUCK } from './wake.ts'
+import { OUTAGE } from '@yaks/effects'
 
 // An environment whose dispatch namespace records each start it is sent, and
 // fails them with `fails`, one each, until it runs out.
@@ -107,7 +107,7 @@ test('a start the namespace refuses in its own words is tried on the next draw, 
 })
 
 test('a start refused for as long as a wake is reported once, then waits', async () => {
-  let { reported } = await draws(STUCK / 2, OPAQUE, OPAQUE, OPAQUE, OPAQUE)
+  let { reported } = await draws(OUTAGE / 2, OPAQUE, OPAQUE, OPAQUE, OPAQUE)
   equal(reported.length, 1)
   ok(reported[0].includes('the runtime has refused its start since'))
 })

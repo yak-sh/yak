@@ -13,7 +13,7 @@ import { nowhere } from '@yaks/workerd/app-runner'
 import { ahead } from '@yaks/platform/door'
 import { wake } from './used.ts'
 import { refusals } from '@yaks/durable-object/resets'
-import { STUCK } from './wake.ts'
+import { OUTAGE } from '@yaks/effects'
 
 // An app started in the last minute is still up: a page drawn again, or a
 // side drawn on every page, starts it once a minute, not once a view.
@@ -25,8 +25,8 @@ let warm = new Map<string, number>()
 // end: a lookup of a script never uploaded hung 5 s and failed so, twice a
 // minute apart, between lookups that answered `Worker not found` (bug
 // e1871a99). The next draw starts the app again, so a start is reported once
-// refused for as long as a wake is (wake.ts `STUCK`).
-let refused = refusals(STUCK, {
+// refused for as long as a wake is (@yaks/effects `OUTAGE`).
+let refused = refusals(OUTAGE, {
   what: (key) => `app start ${key}`,
   act: 'its start',
   next: 'the next draw',

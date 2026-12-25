@@ -49,7 +49,7 @@ upload_source_maps = true
 # Operator step in flight on its object (operator-store.ts `drain`): eight
 # concurrent model steps at a few seconds each outran 30 s, and the runtime's
 # kill took each step and tool call with it (bug 4a9916fb).
-# The git_collect job (jobs.ts) reads every commit and tree a standing app or
+# The git_collect run (@yaks/git/effects) reads every commit and tree a standing app or
 # space reaches before it removes an erased one's Git objects, one bucket read
 # each: more than the default 10,000 calls an invocation.
 [limits]

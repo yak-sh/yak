@@ -1,7 +1,6 @@
 import { PLATFORM_OBJECT } from './machine.ts'
 import { line } from '@yaks/query'
 import { system } from '@yaks/fp'
-import { BucketUnavailable } from '@yaks/blob'
 // The clock, as every store now keeps it (D-37562): a wake row is owed at an
 // instant, a write to one arms the object's own alarm, and the alarm fires
 // what is due and comes back for the next. There is no heartbeat to drive, so
@@ -25,8 +24,7 @@ import { storeOf } from './speaks.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import type { Env } from './env.ts'
-import { MORE, reporting, resumed, STEP, STUCK } from './wake.ts'
-import { Unavailable } from '@yaks/cloudflare/api'
+import { OUTAGE } from '@yaks/effects'
 import { appStore, storeName } from './directory.ts'
 import { trash, trashSpace, untrash, untrashSpace } from './erase.ts'
 import { ADA, platform as probe, seeded } from './serving-probe.ts'
@@ -163,265 +161,6 @@ test('seeded wake rows survive a directory restart without rewinding or resuming
     (await meta(p.env).query('.wake')).map((row) => row.entity.eid).sort(),
     ids,
   )
-})
-
-test('a job is marked begun on its row while it runs, and cleared after', async () => {
-  let marks: unknown[] = []
-  let META = {
-    apply: (b: Bundle[], headers?: Record<string, string>) => {
-      assertEquals(headers, KERNEL)
-      marks.push(b[0].sweep)
-      return Promise.resolve(b)
-    },
-  }
-  let row = {
-    entity: { eid: 'yak-trash' },
-    sweep: { kind: 'trash' },
-    wake: { every: '@daily' },
-  }
-  await reporting({ META } as unknown as Env, row, () => {
-    assertEquals(marks.length, 1)
-    return Promise.resolve()
-  })
-  assert((marks[0] as { began: string }).began)
-  assertEquals(marks[1], { began: null, since: null, reported: null })
-})
-
-// A day with more to do than one alarm can hold: the run is told when it has
-// gone a step, and one that stops there fires its row again, unless paused.
-let stepped = async (wake: Record<string, unknown>, answer: unknown) => {
-  let writes: Bundle[] = []
-  let META = {
-    apply: (b: Bundle[]) => (writes.push(b[0]), Promise.resolve(b)),
-  }
-  let row = { entity: { eid: 'yak-trash' }, sweep: { kind: 'trash' }, wake }
-  let now = at('04:20'), told: boolean[] = []
-  await reporting({ META } as unknown as Env, row, (spent) => {
-    told.push(spent())
-    now += STEP
-    told.push(spent())
-    return Promise.resolve(answer)
-  }, () => now)
-  return { told, ended: writes[1] }
-}
-
-test('a run with more to do than a step stops, and its row fires again', async () => {
-  let every = '20 4 * * *'
-  let more = await stepped({ at: iso('04:20'), every }, MORE)
-  assertEquals(more.told, [false, true])
-  assertEquals(more.ended.sweep, { began: null, since: null, reported: null })
-  assert((more.ended.wake as { at: string }).at)
-  assertEquals(
-    (await stepped({ at: iso('04:20'), every }, 3)).ended.wake,
-    undefined,
-  )
-  assertEquals(
-    (await stepped({ at: null, every }, MORE)).ended.wake,
-    undefined,
-  )
-})
-
-// A remake's row is one per release: spent once its run finishes, it is
-// deleted, so the rows every alarm reads stay the ones still owed.
-test('a one-shot row is deleted once its run finishes, and kept while it has more', async () => {
-  assertEquals((await stepped({ at: null }, undefined)).ended, {
-    entity: { eid: 'yak-trash' },
-    $delete: true,
-  })
-  assert(((await stepped({ at: null }, MORE)).ended.wake as { at: string }).at)
-})
-
-// A run Cloudflare could not answer through every resend, on a row holding
-// `sweep`, at `now`: the marks it ends with, and what it reported.
-let down = new Unavailable(
-  'analytics: HTTP 500: Internal authentication error',
-)
-let ran = async (
-  sweep: Record<string, string | null>,
-  now: number,
-  run: () => Promise<unknown> = () => Promise.reject(down),
-) => {
-  let ended: unknown
-  let reported: [string, string?][] = []
-  let META = {
-    apply: (b: Bundle[]) => (ended = b[0].sweep, Promise.resolve(b)),
-  }
-  let row = {
-    entity: { eid: 'yak-kills' },
-    sweep: { kind: 'kills', ...sweep },
-    wake: { every: '@hourly' },
-  }
-  let warn = console.warn
-  console.warn = () => {}
-  try {
-    await reporting({ META } as unknown as Env, row, run, () => now, (_, e) => {
-      let { message, cause } = e as Error
-      reported.push([message, (cause as Error | undefined)?.message])
-      return Promise.resolve()
-    }).catch(() => {})
-  } finally {
-    console.warn = warn
-  }
-  return { ended, reported }
-}
-
-test('a run Cloudflare could not answer is reported once no run has finished for STUCK, once', async () => {
-  let began = iso('05:00'), since = new Date(at('05:00') - STUCK).toISOString()
-  // Inside the allowance it starts or continues the streak, and says nothing.
-  assertEquals(await ran({}, at('05:00')), {
-    ended: { began: null, since: began, reported: null },
-    reported: [],
-  })
-  // Once no run has finished for STUCK, it is reported with its cause.
-  assertEquals(await ran({ since }, at('05:00')), {
-    ended: { began: null, since, reported: began },
-    reported: [[
-      `wake kills: no run has finished since ${since}; ` +
-      `the run begun ${began} was not answered`,
-      down.message,
-    ]],
-  })
-  // Reported, it says nothing more; a run that finishes ends the streak.
-  let told = { since, reported: began }
-  assertEquals((await ran(told, at('05:05'))).reported, [])
-  assertEquals(
-    (await ran(told, at('05:10'), () => Promise.resolve())).ended,
-    { began: null, since: null, reported: null },
-  )
-  // Any other failure is reported at once.
-  let refused = () => Promise.reject(new Error('analytics: HTTP 403'))
-  assertEquals((await ran({}, at('05:00'), refused)).reported, [[
-    'analytics: HTTP 403',
-    undefined,
-  ]])
-})
-
-// A one-shot row whose run was not answered, after a streak begun at
-// `since`: the instant it is armed to run again, if any.
-let retried = async (since: string, wake: Record<string, unknown>) => {
-  let writes: Bundle[] = []
-  let META = {
-    apply: (b: Bundle[]) => (writes.push(b[0]), Promise.resolve(b)),
-  }
-  let row = {
-    entity: { eid: 'remake-1' },
-    sweep: { kind: 'remake', since },
-    wake,
-  }
-  let warn = console.warn
-  console.warn = () => {}
-  try {
-    await reporting(
-      { META } as unknown as Env,
-      row,
-      () => Promise.reject(down),
-      () => at('05:00'),
-      () => Promise.resolve(),
-    )
-  } finally {
-    console.warn = warn
-  }
-  return (writes.at(-1)!.wake as { at?: string } | undefined)?.at
-}
-
-test('an unanswered one-shot runs again, later the longer it has gone unanswered', async () => {
-  let after = (minutes: number) =>
-    retried(new Date(at('05:00') - minutes * 60_000).toISOString(), {
-      at: null,
-    })
-  assertEquals(
-    await retried(iso('05:00'), { at: null }),
-    '2026-09-07T05:00:30.000Z',
-  )
-  assertEquals(await after(2), '2026-09-07T05:02:00.000Z')
-  assertEquals(await after(40), '2026-09-07T05:05:00.000Z')
-  // A recurring job's next run is its next instant.
-  assertEquals(
-    await retried(iso('05:00'), { at: null, every: '0 * * * *' }),
-    undefined,
-  )
-})
-
-test('a job whose R2 retries ran out reports a lasting outage once with its cause', async () => {
-  let error = new Error(
-    'head: We encountered an internal error. Please try again. (10001)',
-  )
-  let run = () => Promise.reject(new BucketUnavailable(error))
-  let began = iso('05:00'), since = new Date(at('05:00') - STUCK).toISOString()
-  assertEquals((await ran({}, at('05:00'), run)).reported, [])
-  let lasted = await ran({ since }, at('05:00'), run)
-  assertEquals(lasted.reported.length, 1)
-  assertEquals(lasted.reported[0][1], error.message)
-  assertEquals(
-    (await ran({ since, reported: began }, at('05:05'), run)).reported,
-    [],
-  )
-  assertEquals(
-    (await ran(
-      {},
-      at('05:00'),
-      () => Promise.reject(new Error('other: HTTP 500')),
-    )).reported,
-    [['other: HTTP 500', undefined]],
-  )
-})
-
-// The runtime moved the directory to a new instance in the middle of its
-// hourly reading and retried the alarm on the new one. The reading's
-// occurrence was spent, so that retry is what runs it again. A move is
-// expected and says nothing; a job no run has finished for `STUCK` does.
-// `resumed` over a directory holding one meter row, as the alarm calls it.
-let BORN = at('06:00')
-let died = async (
-  sweep: { began: string; since?: string | null },
-  wake: { at: string | null; every?: string } = { at: iso('05:00') },
-  deployed: number | null = null,
-) => {
-  let row: Bundle = {
-    entity: { eid: 'yak-meter' },
-    sweep: { kind: 'meter', ...sweep },
-    wake,
-  }
-  let writes: Bundle[] = []
-  let reported: string[] = []
-  let graph = {
-    read: () => Promise.resolve([row]),
-    apply: (b: Bundle[]) => (writes.push(...b), Promise.resolve(b)),
-  }
-  await resumed(
-    graph as never,
-    BORN,
-    (_job, e) => (reported.push(e.message), Promise.resolve()),
-    deployed,
-  )
-  return { writes, reported }
-}
-
-test('a job its instance died in runs again at the next alarm, reported once stuck', async () => {
-  let began = iso('05:55'), since = new Date(BORN - STUCK).toISOString()
-  // A death inside the streak's allowance says nothing, and fires the job now.
-  let quiet = await died({ began })
-  assertEquals(quiet.reported, [])
-  assertEquals(quiet.writes[0].sweep, { began: null, since: began })
-  assert((quiet.writes[0].wake as { at: string }).at)
-  // Once no run has finished for STUCK, it is reported.
-  let stuck = await died({ began, since })
-  assertEquals(stuck.reported, [
-    `wake meter: no run has finished since ${since}; ` +
-    `the run begun ${began} died unfinished`,
-  ])
-  assertEquals(stuck.writes[0].sweep, { began: null, since })
-  // A deploy inside the allowance starts it over: the burst killed the run.
-  let burst = await died({ began, since }, undefined, at('05:50'))
-  assertEquals(burst.reported, [])
-  assertEquals(burst.writes[0].sweep, { began: null, since })
-  // A run this incarnation began is still going, and a paused job stays so.
-  assertEquals((await died({ began: iso('06:01') })).writes, [])
-  let paused = await died({ began }, { at: null, every: 'daily' })
-  assertEquals(paused.writes[0].wake, undefined)
-  // A one-shot wake's firing cleared its `at`; the run it died in fires again.
-  let once = await died({ began }, { at: null })
-  assert((once.writes[0].wake as { at: string }).at)
 })
 
 test('the meter wake owes one reading, up to the hour it fired', async () => {
@@ -609,8 +348,8 @@ test('a refused wake stays due, says why in the break log, and is tried again', 
 
 // A deploy moving the directory's serving copy fails every fenced write in
 // the runtime's own words for minutes (T-1630): each tick is a line in the
-// log, the wake is reported once it has been refused for STUCK, and once.
-test('a wake the runtime refuses is reported only once refused for STUCK', async () => {
+// log, the wake is reported once it has been refused for OUTAGE, and once.
+test('a wake the runtime refuses is reported only once refused for OUTAGE', async () => {
   let rows: Bundle[] = []
   let p = platform('wake moving', {
     CLOCK: { ...system, now: () => at('05:00') },
@@ -649,15 +388,15 @@ test('a wake the runtime refuses is reported only once refused for STUCK', async
       .map((r) => (r.exception as { value: string }).value)
   }
   assertEquals(await told(at('05:00')), [])
-  assertEquals(await told(at('05:00') + STUCK - 1), [])
+  assertEquals(await told(at('05:00') + OUTAGE - 1), [])
   let since = iso('05:00')
-  assertEquals(await told(at('05:00') + STUCK), [
+  assertEquals(await told(at('05:00') + OUTAGE), [
     `wake yak-meter: the runtime has refused its firing since ${since}`,
   ])
-  assertEquals(await told(at('05:00') + STUCK + Store.RETRY), [])
+  assertEquals(await told(at('05:00') + OUTAGE + Store.RETRY), [])
   // The wake fires once the runtime answers, and a new streak starts afresh.
   moving = false
-  assertEquals(await told(at('05:00') + STUCK + 2 * Store.RETRY), [])
+  assertEquals(await told(at('05:00') + OUTAGE + 2 * Store.RETRY), [])
   assert((await wake(p.env, 'yak-meter')).wake.at! > since)
 })
 

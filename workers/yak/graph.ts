@@ -429,7 +429,7 @@ import { answerOf, toolEid } from '@yaks/tools/result'
 import { OPEN, runner } from '@yaks/tools'
 import { commands, type ToolDef, type Tools } from '@yaks/tools/declared'
 import { readTools } from '@yaks/connector/app-commands'
-import { due, lapsed, rousing, soonest, tick, type Ticked } from '@yaks/wake'
+import { rousing, soonest, tick, type Ticked } from '@yaks/wake'
 import { armed } from '@yaks/wake/cloudflare'
 import {
   asking,
@@ -469,7 +469,7 @@ import {
   tabSaid,
   tabsState,
 } from '@yaks/notify/whereabouts'
-import { refusals, resumed } from './wake.ts'
+import { refusals } from './wake.ts'
 import { ledger } from './ledger.ts'
 import {
   ACROSS,
@@ -1229,24 +1229,6 @@ let effectsTimed = <T>(run: () => T): T => {
   let out = run()
   return (isPromise(out) ? elapsed('apply_effects_wait', () => out) : out) as T
 }
-
-// A write a request waits on answers once it commits. The directory's
-// effects call other objects (Operators, stores, the mail queue), and some of
-// those read the directory back before they answer, so a write that waited on
-// them held every request behind it (bug 73244693). There, only an effect
-// that finishes the write itself runs before the answer: a key's seal, whose
-// writer is told it is saved (@yaks/secrets). The rest run after it, kept
-// alive past the answer by the object's own state, as all its work past an
-// answer is, and counted on no request's waits (lib/hops.ts `apart`). The
-// object's own work, such as a job its alarm's write starts, runs in that
-// work as before (`answering` holds only a request's write).
-let answering = new AsyncLocalStorage<boolean>()
-let FINISHING = new Set(['@yaks/secrets'])
-let directoryApart =
-  (keep: (work: Promise<void>) => void) => (plugin: string) =>
-    answering.getStore() && !FINISHING.has(plugin)
-      ? (run: () => Promise<void>) => keep(apart(run))
-      : undefined
 
 export class Store extends Durable {
   #load: Load
@@ -2681,9 +2663,6 @@ export class Store extends Durable {
             if (revision != null) this.#turns.committed(revision)
             return effectsTimed(effects)
           },
-          ...meta
-            ? { apart: directoryApart((work) => this.#ctx.waitUntil?.(work)) }
-            : {},
           report: (error, { phase, plugin }) =>
             defect(error, { request: `${plugin} ${phase}`, store: name }),
           ...(own ? {} : {
@@ -4850,37 +4829,6 @@ export class Store extends Durable {
     return fired
   }
 
-  // The directory's due wakes, fired one at a time beside the alarm that found
-  // them, which comes back when they end. An instance that dies meanwhile
-  // leaves its job marked begun, and the next one fires it again (`resumed`).
-  #wakeWork: Promise<void> | null = null
-  #workingWakes = () => {
-    let work = apart(() =>
-      this.#alarmJob('wakes', async () => {
-        let leave = await this.#enter(false)
-        try {
-          let now = this.#now(), fired = await this.#fire(now)
-          return earliest(
-            await soonest(this.#graph, now),
-            this.#again(fired, now),
-          )
-        } finally {
-          leave()
-        }
-      })
-    ).catch((error) => {
-      defect(error, { request: 'alarm wakes', store: this.#name() })
-      return this.#now() + resting(error, Store.RETRY)
-    }).then((next) => {
-      this.#wakeWork = null
-      return this.#arm(next)
-    }).catch((error) =>
-      defect(error, { request: 'wake arming', store: this.#name() })
-    )
-    this.#wakeWork = work
-    this.#ctx.waitUntil?.(work)
-  }
-
   // Each refused wake's streak, reported once it lasts (wake.ts `refusals`).
   #refusals = refusals()
 
@@ -4888,11 +4836,8 @@ export class Store extends Durable {
   #again = (fired: Ticked, now: number) =>
     fired.refused.length ? now + Store.RETRY : null
 
-  // When this incarnation began: a platform job marked begun before it was
-  // begun by an instance that is gone (wake.ts `resumed`).
+  // When this incarnation began.
   #born: number
-  // Whether this incarnation's alarm has fired its dead jobs again.
-  #resumed = false
   // Whom this incarnation's tool claims name (`execution.by`).
   #incarnation = mint()
   // Whether this incarnation has taken up the calls earlier ones left
@@ -5164,43 +5109,16 @@ export class Store extends Durable {
       }
       return null
     }),
-    // A platform job an instance died in the middle of fires again in this
-    // ring: @yaks/wake spent its occurrence, so nothing else runs it before
-    // the next one (wake.ts `resumed`). Only a run begun before this
-    // incarnation was born can have died, so one pass finds them all.
-    resumed: this.#own(async () => {
-      if (this.kind != 'directory' || this.#resumed) return null
-      await resumed(
-        this.#firing,
-        this.#born,
-        (job, e) => this.#broke(`wake ${job}`, e),
-        this.#versionAt(),
-      )
-      this.#resumed = true
-      return null
-    }),
     // The runs a stack's workers have not come for, rung for again.
     workers: this.#own(() => this.#effectsReady ? this.#effects.ring() : null),
+    // Firing is a write; what a wake asks for is a run its commit owes.
     wakes: this.#own(async () => {
       let now = this.#now()
-      if (this.kind != 'directory') {
-        let fired = await this.#fire(now)
-        return earliest(
-          await soonest(this.#graph, now),
-          this.#again(fired, now),
-        )
-      }
-      // A platform job runs as its wake's write is observed, for minutes in
-      // the meter's case, so the directory's wakes are worked beside the
-      // slice: waited for here, they would hold the effects work below, and a
-      // sign-in letter with it.
-      if (this.#wakeWork) return now + Store.RETRY
-      if (
-        !(await due(this.#graph, now)).length &&
-        !(await lapsed(this.#graph, now)).length
-      ) return await soonest(this.#graph, now)
-      this.#workingWakes()
-      return now + Store.RETRY
+      let fired = await this.#fire(now)
+      return earliest(
+        await soonest(this.#graph, now),
+        this.#again(fired, now),
+      )
     }),
     effects: this.#own(async () => {
       let now = this.#now()
@@ -5402,11 +5320,6 @@ export class Store extends Durable {
   // The Worker version this object runs under, which is a platform store's
   // release (`#select`).
   #version = () => this.#bind.CF_VERSION_METADATA?.id ?? null
-  #versionAt = () => {
-    let at = Date.parse(this.#bind.CF_VERSION_METADATA?.timestamp ?? '')
-    return Number.isNaN(at) ? null : at
-  }
-
   // ---- the mover (mover.ts, D-45640) ---------------------------------------
   //
   // Rows brought into a new shape after this object has booted, from its
@@ -7214,7 +7127,7 @@ export class Store extends Durable {
           if (writing) {
             answer = await elapsed(
               'apply_wait',
-              () => answering.run(true, () => this.#log.write(request)),
+              () => this.#log.write(request),
             )
             // The runtime already holds the directory's response for SQLite.
             // Measure that wait here so it shows beside the apply and vault.
