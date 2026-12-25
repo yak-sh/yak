@@ -9,7 +9,7 @@ import {
   digest,
 } from '@yaks/resend/box-wire'
 import { decoded } from '@yaks/resend/receive'
-import { background, caught } from '@yaks/workerd/defects'
+import { background, caught, observer } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 import { left, waiting } from '@yaks/workerd/waits'
 import { dropMailSender, hasMailSender, setMailSender } from './mail-sender.ts'
@@ -65,7 +65,10 @@ export let box = async (request: Request, env: Env): Promise<Response> => {
       completion,
       async (incoming, source) => {
         let text = new TextEncoder()
-        let letters = await decoded(incoming, env.MAIL_FETCH)
+        let letters = await decoded(incoming, {
+          fetch: env.MAIL_FETCH,
+          observe: observer(),
+        })
         for (let letter of letters) {
           letter.sources = [...letter.sources ?? [], {
             name: 'event.json',

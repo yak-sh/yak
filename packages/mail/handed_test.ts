@@ -54,3 +54,10 @@ test('a call cut off is unsure whether the letter left', async () => {
   }
   equal((await handed(door).send(m).catch((e) => e)) instanceof Unsure, true)
 })
+
+test('an outage an observer counted is still counted on the other side', async () => {
+  let cause = Object.assign(new Error('down'), { counted: true })
+  let got = await across(new Unsent('busy', 5, undefined, { cause }))
+  equal([got instanceof Unsent, got.counted], [true, true])
+  equal((await across(new Unsent('busy'))).counted, undefined)
+})

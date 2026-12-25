@@ -14,6 +14,33 @@ import {
  * slower pace (429), rather than refusing the request. */
 export let passing = (status: number): boolean => status >= 500 || status == 429
 
+/// unconnected(new TypeError('client error (Connect): tls handshake eof')) -> true
+/// unconnected(new TypeError('connection closed before message completed')) -> false
+/** Whether a failed fetch never reached the service, which proves it took
+ * nothing. Deno names the phase, `client error (Connect)`, for a refused
+ * connection, a DNS failure and a broken TLS handshake alike; no other
+ * failure says so. */
+export let unconnected = (error: unknown): boolean =>
+  error instanceof Error && /\(Connect\)/.test(error.message)
+
+/// retryAfter(new Headers({ 'retry-after': '7' })) -> 7000
+/// retryAfter(new Headers({ 'retry-after': '0.2' })) -> 200
+/// retryAfter(new Headers({ 'retry-after': 'soon' })) -> undefined
+/// retryAfter(new Headers({ 'retry-after': 'Thu, 01 Jan 1970 00:00:09 GMT' }), 2000) -> 7000
+/** The wait a service names in Retry-After, in milliseconds, whether it gave
+ * seconds or a date. */
+export let retryAfter = (
+  headers: Headers,
+  now: number = Date.now(),
+): number | undefined => {
+  let said = headers.get('retry-after')?.trim()
+  if (!said) return undefined
+  let after = /^\d+(\.\d+)?$/.test(said)
+    ? Number(said) * 1000
+    : Math.max(0, Date.parse(said) - now)
+  return Number.isFinite(after) ? after : undefined
+}
+
 /** An operation's `attempts` and `retryDelay`: one more attempt after each of
  * `pauses`. A 429 is asked again only after the Retry-After it names, and only
  * when that is no longer than the longest pause. */
@@ -24,8 +51,8 @@ export let backoff = (
   retryDelay: ({ response }: Failure, retry: number) => {
     let pause = pauses[retry - 1]
     if (!(response instanceof Response) || response.status != 429) return pause
-    let asked = Number(response.headers.get('retry-after') || NaN) * 1000
-    return asked >= 0 && asked <= Math.max(...pauses)
+    let asked = retryAfter(response.headers)
+    return asked != null && asked <= Math.max(...pauses)
       ? Math.max(asked, pause)
       : undefined
   },

@@ -111,11 +111,16 @@ test('a refused push falls back to email, retains its subscription and completes
   equal(await fallback.runs(), [])
   equal(await fallback.store.g.read('.effect.state=pending'), [])
   await fallback.work()
-  equal([fallback.letters.length, fallback.calls(), fallback.reports.length], [
-    1,
-    1,
-    0,
-  ])
+  equal([fallback.letters.length, fallback.calls()], [1, 1])
+  // The tracker hears that the mail service answered, and of no failure.
+  equal(
+    fallback.reports.map((row) => [
+      (row.outside as Comp)?.operation,
+      !!(row.outside as Comp)?.answered,
+      row.error,
+    ]),
+    [['email binding', true, undefined]],
+  )
 })
 
 test('a push outage with no fallback is recorded and retried without bouncing or reporting a bug', async () => {

@@ -7,8 +7,16 @@
 import { type Config, holding, type Options } from '@yaks/host/config'
 import type { Lends } from '@yaks/host/lending'
 import { loans } from '@yaks/host/loans'
+import { observer } from '@yaks/workerd/defects'
 import { posts } from './config.ts'
 import { load } from './gateway-load.ts'
+
+// What a provider hears of the invocation that calls it, read as it calls.
+let host = {
+  get observed() {
+    return observer()
+  },
+}
 
 /** What `config`'s providers lend of one kind, by name, with `add` beside
  * their options: what the Worker lends one call, such as the tags a letter's
@@ -19,4 +27,4 @@ export let lent = <K extends keyof Lends>(
   config: Config = posts.apps,
   add: Options = {},
 ): Promise<Readonly<Record<string, Lends[K]>>> =>
-  loans(config, holding(env), load, kind, add)
+  loans(config, holding(env), load, kind, add, host)

@@ -17,7 +17,7 @@ type Options = {
 }
 
 export let service = async (
-  host: Pick<Host, 'vault' | 'report'>,
+  host: Pick<Host, 'vault' | 'report' | 'observed'>,
   options: Options = {},
   signal: AbortSignal = AbortSignal.abort(),
 ): Promise<void> => {
@@ -59,7 +59,7 @@ export let service = async (
     if (!page.jobs.length) return page.cursor
     let token = options.box?.token
     if (!token) throw new Error('The box Resend credential is unavailable')
-    let provider = { token, fetch: bounded }
+    let provider = { token, observe: host.observed }
     let domain = domains(provider)
     if (!host.vault) throw new Error('Resend box needs a local vault')
     let keys = sendingKeys(provider, host.vault)
@@ -112,10 +112,3 @@ export let service = async (
     if (!once) await sleep(cursor ? 1000 : 15_000, signal)
   } while (!signal.aborted)
 }
-
-let bounded: typeof fetch = (input, init) =>
-  fetch(input, {
-    ...init,
-    redirect: 'manual',
-    signal: AbortSignal.timeout(15_000),
-  })

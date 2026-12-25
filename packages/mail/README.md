@@ -106,7 +106,9 @@ hands it over a second time only to a sender that delivers one key once
 the message never left rejects with `Unsent` (`@yaks/host/senders`): the handler
 gives the claim back, writes the reason to `deliver.waiting` and fails the run,
 so the pool hands it over again after `retry.after` (six tries). The provider
-senders reject that way for a failed connection and a 429.
+senders reject that way for a connection never made and a 429. A dropped
+connection or a 5xx rejects as `Unsure`, since the letter may have left. A
+sender that makes one request gets these outcomes from `posted` (`./posted`).
 
 The handler records the outcome through a second `graph.apply()` call, trusted,
 since `delivered` and `bounced` are server-owned, so a failed send does not roll

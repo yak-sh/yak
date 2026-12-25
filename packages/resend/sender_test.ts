@@ -87,6 +87,7 @@ test('only a definite nonacceptance permits a Resend retry', async () => {
     })
     let error = await sender.send(message).catch((e) => e)
     equal(error instanceof Unsent, [429, 401, 403].includes(status))
+    equal(error instanceof Unsure, status >= 500)
     equal(error.message.includes('private echoed content'), false)
     equal(calls, 1)
     if (status == 429) equal(error.retry.after, 7000)
@@ -113,6 +114,7 @@ test('only a definite nonacceptance permits a Resend retry', async () => {
       fetch: () => Promise.reject(new TypeError(reason)),
     }).send(message).catch((e) => e)
     equal(error instanceof Unsent, reason.includes('(Connect)'))
+    equal(error instanceof Unsure, !reason.includes('(Connect)'))
   }
 })
 

@@ -1,3 +1,4 @@
+import { system } from '@yaks/fp'
 import { equal, test } from '@yaks/testing'
 import { EXPO, pushAll, RECEIPTS, receipts, Unpushed, vapidKey } from './mod.ts'
 import { closing, said } from './notice.ts'
@@ -42,6 +43,7 @@ test('one push reaches browsers and phones, a phone through Expo as the notifica
     sound: 'default',
     priority: 'high',
     collapseId: 'reply-1',
+    tag: 'reply-1',
     data: { url: notice.url, tag: 'reply-1' },
   })
 })
@@ -115,4 +117,56 @@ test('a receipt says what Apple or Google did with a message Expo took', async (
     () => Promise.resolve(new Response('', { status: 503 })),
   ).catch((e) => e as Unpushed)
   equal((down as Unpushed).retry, { after: 1000 })
+})
+
+test('a message goes once whatever Expo does, and a receipt read outlasts a hiccup', async () => {
+  let watch = { clock: { ...system, pause: () => Promise.resolve() } }
+  let asked = 0
+  let answering = (...answers: (() => Response)[]) => {
+    asked = 0
+    return async () => await answers[Math.min(asked++, answers.length - 1)]()
+  }
+  let down = () => new Response('', { status: 503 })
+  let limited = () => new Response('', { status: 429 })
+  let dropped = () => {
+    throw new TypeError('connection closed')
+  }
+  for (let failed of [down, limited, dropped]) {
+    let { refused } = await pushAll(
+      [phone],
+      said(notice),
+      vapid,
+      answering(failed),
+      watch,
+    )
+    equal([asked, refused instanceof Unpushed], [1, true])
+  }
+  let read = () => Response.json({ data: { t1: { status: 'ok' } } })
+  for (let failed of [down, dropped]) {
+    equal(
+      (await receipts(['t1'], answering(failed, read), watch)).get('t1'),
+      'ok',
+    )
+    equal(asked, 2)
+  }
+  await receipts(['t1'], answering(limited), watch).catch((e) => e)
+  equal(asked, 1)
+})
+
+test('only a push known not to have been taken may be sent again', async () => {
+  for (
+    let [why, retry] of [
+      ['client error (Connect): refused', { after: 1000 }],
+      ['connection closed', undefined],
+    ] as const
+  ) {
+    let { refused } = await pushAll(
+      [phone],
+      said(notice),
+      vapid,
+      () => Promise.reject(new TypeError(why)),
+    )
+    let { status, retry: got } = refused as Unpushed
+    equal([status, got], [0, retry])
+  }
 })

@@ -1680,6 +1680,9 @@ importers:
       '@yaks/mail':
         specifier: 0.2.43
         version: link:../mail
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       postal-mime:
         specifier: 3.0.0
         version: 3.0.0
@@ -4863,6 +4866,9 @@ importers:
       '@yaks/notify':
         specifier: 0.2.43
         version: link:../notify
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
@@ -6742,6 +6748,9 @@ importers:
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab
@@ -7182,6 +7191,9 @@ importers:
       '@yaks/mail':
         specifier: 0.2.43
         version: link:../mail
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/secrets':
         specifier: 0.2.43
         version: link:../secrets

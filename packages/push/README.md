@@ -30,9 +30,11 @@ message pushed to it. A browser's message is encrypted for that one browser (RFC
 
 `vapidKey()` mints the site's VAPID key, which the site keeps secret.
 `publicKey(key)` is the `applicationServerKey` a page subscribes with.
-`push(subscription, payload, vapid, send?)` encrypts `payload` (at most `MOST`
-bytes), signs a VAPID token for the endpoint's origin, good for twelve hours,
-and posts it through `send` (`fetch` by default).
+`push(subscription, payload, vapid, send?, watch?)` encrypts `payload` (at most
+`MOST` bytes), signs a VAPID token for the endpoint's origin, good for twelve
+hours, and posts it once through `send` (`fetch` by default).
+`watch{observe, clock}` hears how the push service fared
+([@yaks/outside](../outside/README.md)).
 
 This example uses [`@yaks/push/testing`](#testing) for a browser with keys of
 its own, and reads back what the push service was handed:
@@ -59,10 +61,13 @@ equal(got.key, publicKey(vapid.key))
 ```
 
 `push` answers `sent` once the push service took the message and `gone` when it
-answered 404 or 410. Any other answer throws `Unpushed` with its `status`.
-Timeouts (408), rate limits (429) and outages (5xx) also carry `retry{after}` in
-milliseconds, from `Retry-After` or one second by default. A host can retry
-then, or fall back to another channel, without dropping the subscription.
+answered 404 or 410. Any other answer throws `Unpushed` with its `status`, 0
+where none came. Timeouts (408), rate limits (429), outages (5xx) and a
+connection never made also carry `retry{after}` in milliseconds, from
+`Retry-After` or one second by default. A host can retry then, or fall back to
+another channel, without dropping the subscription. A request that ended with no
+answer carries no `retry`, since it may have been taken. A repeat under the same
+tag replaces the notification already shown.
 
 ```ts
 import { equal } from '@yaks/testing'
@@ -137,10 +142,10 @@ to.
 
 Expo taking a message is not Apple or Google taking it: their refusal comes only
 in Expo's **receipt** for the message. `pushAll` answers the **tickets**
-(`{token, id}`) of the messages Expo took, and `receipts(ids, send?)` reads
-their receipts from Expo (`RECEIPTS`): `ok`, 410 for a phone that no longer has
-the token, or an `Unpushed` refusal. A ticket with no receipt yet is absent from
-the answer; Expo keeps a receipt for a day.
+(`{token, id}`) of the messages Expo took, and `receipts(ids, send?, watch?)`
+reads their receipts from Expo (`RECEIPTS`): `ok`, 410 for a phone that no
+longer has the token, or an `Unpushed` refusal. A ticket with no receipt yet is
+absent from the answer; Expo keeps a receipt for a day.
 
 ```ts
 import { equal } from '@yaks/testing'

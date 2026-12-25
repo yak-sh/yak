@@ -26,6 +26,7 @@ import {
   type MailDomains,
   type Sender,
 } from '@yaks/host/senders'
+import type { Host } from '@yaks/host'
 import { type Binding, bound } from './binding.ts'
 import type { Inbound } from './receive.ts'
 import { type Account, configured } from './sender.ts'
@@ -39,12 +40,17 @@ export type Options = Partial<Account> & {
 /** The `cloudflare` sender, built from these options at every letter, and
  * the `binding` sender where the options name a binding. */
 export let senders = (
-  _host: unknown,
+  host: Pick<Host, 'observed'> | null,
   options: Options = {},
 ): Record<string, Sender> => ({
-  cloudflare: afresh(() => configured(options)),
+  cloudflare: afresh(() => configured({ ...options, observe: host?.observed })),
   ...Object.hasOwn(options, 'binding')
-    ? { binding: { send: (m) => bound(options.binding).send(m) } }
+    ? {
+      binding: {
+        send: (m) =>
+          bound(options.binding, { observe: host?.observed }).send(m),
+      },
+    }
     : {},
 })
 

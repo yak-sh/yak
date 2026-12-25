@@ -4205,6 +4205,7 @@
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/host@0.2.43",
             "npm:@yaks/mail@0.2.43",
+            "npm:@yaks/outside@0.2.43",
             "npm:@yaks/testing@0.2.43",
             "npm:postal-mime@3.0.0"
           ]
@@ -5533,6 +5534,7 @@
             "npm:@yaks/kernel@0.2.43",
             "npm:@yaks/model@0.2.43",
             "npm:@yaks/notify@0.2.43",
+            "npm:@yaks/outside@0.2.43",
             "npm:@yaks/project@0.2.43",
             "npm:@yaks/query@0.2.43",
             "npm:@yaks/ram@0.2.43",
@@ -6332,6 +6334,7 @@
           "dependencies": [
             "npm:@jsr/std__assert@1",
             "npm:@yaks/graph@0.2.43",
+            "npm:@yaks/outside@0.2.43",
             "npm:@yaks/testing@0.2.43",
             "npm:@yaks/vocab@0.2.43",
             "npm:preact@10.29.7"
@@ -6521,6 +6524,7 @@
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/host@0.2.43",
             "npm:@yaks/mail@0.2.43",
+            "npm:@yaks/outside@0.2.43",
             "npm:@yaks/secrets@0.2.43",
             "npm:@yaks/testing@0.2.43"
           ]

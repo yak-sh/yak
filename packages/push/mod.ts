@@ -13,7 +13,8 @@ import {
   sendDevice,
   type Ticket,
 } from './device.ts'
-import { Unpushed } from './unpushed.ts'
+import { posted, type Send, type Watch } from './post.ts'
+import type { Unpushed } from './unpushed.ts'
 
 export {
   type Device,
@@ -27,6 +28,7 @@ export {
   receipts,
   type Ticket,
 } from './device.ts'
+export type { Send, Watch } from './post.ts'
 export { Unpushed } from './unpushed.ts'
 
 /** What a browser's `PushSubscription.toJSON()` holds: where to push, and
@@ -272,38 +274,49 @@ export let pushRequest = async (
   })
 }
 
+// The push services browsers subscribe with, which fail apart from each other.
+let SERVICES: [RegExp, string][] = [
+  [/(^|\.)googleapis\.com$/, 'google'],
+  [/(^|\.)push\.apple\.com$/, 'apple'],
+  [/(^|\.)push\.services\.mozilla\.com$/, 'mozilla'],
+  [/(^|\.)notify\.windows\.com$/, 'microsoft'],
+]
+
 let sending = async (
   sub: Subscription,
   payload: string,
   vapid: Vapid,
-  send: (request: Request) => Promise<Response> = (r) => fetch(r),
+  send?: Send,
+  watch: Watch = {},
 ): Promise<'sent' | Gone> => {
-  let response = await send(await pushRequest(sub, payload, vapid))
-  let why = await response.text().catch(() => '')
-  if (response.ok) return 'sent'
-  if (response.status == 404 || response.status == 410) return response.status
-  let later = response.headers.get('retry-after')
-  let after = later == null
-    ? 1000
-    : /^\d+$/.test(later)
-    ? Number(later) * 1000
-    : Math.max(0, Date.parse(later) - Date.now())
-  throw new Unpushed(
-    response.status,
-    why.slice(0, 200),
-    Number.isFinite(after) ? after : 1000,
+  let request = await pushRequest(sub, payload, vapid)
+  let { hostname } = new URL(sub.endpoint)
+  let scope = SERVICES.find(([at]) => at.test(hostname))?.[1]
+  // An endpoint is whatever a page posted: a host nobody knows is no service
+  // whose outage is ours to follow.
+  let got = await posted(
+    { service: 'web push', name: 'send', scope },
+    () => request,
+    send,
+    scope ? watch : { ...watch, observe: undefined },
   )
+  if (typeof got == 'string') return 'sent'
+  if (got.status == 404 || got.status == 410) return got.status
+  throw got
 }
 
 /** Push `payload` to `sub` through `send`: `sent` once the service took it,
- * `gone` when the subscription is dead, and {@link Unpushed} otherwise. */
+ * `gone` when the subscription is dead, and {@link Unpushed} otherwise. It is
+ * sent once: Web Push has no idempotency key, so whether to send it again is
+ * the host's to decide. */
 export let push = async (
   sub: Subscription,
   payload: string,
   vapid: Vapid,
-  send?: (request: Request) => Promise<Response>,
+  send?: Send,
+  watch?: Watch,
 ): Promise<Pushed> =>
-  await sending(sub, payload, vapid, send) == 'sent' ? 'sent' : 'gone'
+  await sending(sub, payload, vapid, send, watch) == 'sent' ? 'sent' : 'gone'
 
 /** How one message pushed to several browsers went: those that took it,
  * those whose subscription is gone, the first refusal of any other, and the
@@ -325,14 +338,15 @@ export let pushAll = async (
   browsers: Target[],
   payload: string | ((browser: Target) => string),
   vapid: Vapid,
-  send?: (request: Request) => Promise<Response>,
+  send?: Send,
+  watch?: Watch,
 ): Promise<Spread> => {
   let outcomes = await Promise.allSettled(
     browsers.map((b) => {
       let said = typeof payload == 'string' ? payload : payload(b)
       return isDevice(b)
-        ? sendDevice(b, said, send)
-        : sending(b, said, vapid, send)
+        ? sendDevice(b, said, send, watch)
+        : sending(b, said, vapid, send, watch)
     }),
   )
   let failed = outcomes.find((o) => o.status == 'rejected')

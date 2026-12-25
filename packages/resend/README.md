@@ -52,10 +52,12 @@ none, so restrict it only for a service that sends from a single domain. A
 refused key (401, 403) rejects as `Unsent`, so its letters wait for a repaired
 key instead of bouncing. A validation refusal (400, 422) that names a reader, as
 Resend answers a letter to example.com, rejects as `Undeliverable`: the letter
-bounces with Resend's message as its reason. Any other refusal rejects with the
-status and Resend's error name, never its body. The envelope supplies the
-sender's address, including a customer's verified custom domain. There is no
-fixed platform domain.
+bounces with Resend's message as its reason. A dropped connection, a 5xx or a
+missing confirmation rejects as `Unsure`, since the letter may have left:
+@yaks/mail sends it again only under the same `key`, which Resend takes once.
+Any other refusal rejects with the status and Resend's error name, never its
+body. The envelope supplies the sender's address, including a customer's
+verified custom domain. There is no fixed platform domain.
 
 ## Delivery receipts
 
@@ -139,18 +141,19 @@ the notices named `resend` instead: they verify a request with the same
 
 ## Mail domains
 
-`domains({token, base?, fetch?})` lends `@yaks/host`'s `MailDomains` over
-Resend's Domains API: `setup(name)` adds a domain with sending and receiving
-both on, or turns on whichever an existing one lacks; `read(name)` answers its
-records, each fully qualified with whether Resend has `arrived` it, and starts
-Resend's check when some record has not arrived and none is being checked;
-`remove(name)` deletes it. A caller names a domain only by its name: Resend's id
-is looked up at each call and never returned. Managing domains needs a
-`full_access` key; a sending key is refused. As a plugin, the graph facet lends
-these as the mail domains named `resend`, with the key from `domains.token` read
-at each call, and `base` and `fetch` shared with the sender. `./testing` holds
-`domainsApi()`, a stand-in for the API that names its records the way Resend
-does.
+`domains({token, base?, fetch?, observe?, clock?})` lends `@yaks/host`'s
+`MailDomains` over Resend's Domains API: `setup(name)` adds a domain with
+sending and receiving both on, or turns on whichever an existing one lacks;
+`read(name)` answers its records, each fully qualified with whether Resend has
+`arrived` it, and starts Resend's check when some record has not arrived and
+none is being checked; `remove(name)` deletes it. A caller names a domain only
+by its name: Resend's id is looked up at each call and never returned. A GET,
+PATCH or DELETE that Resend fails on its side is sent up to three times; a POST
+is sent once. Managing domains needs a `full_access` key; a sending key is
+refused. As a plugin, the graph facet lends these as the mail domains named
+`resend`, with the key from `domains.token` read at each call, and `base` and
+`fetch` shared with the sender. `./testing` holds `domainsApi()`, a stand-in for
+the API that names its records the way Resend does.
 
 ```ts
 import { domains } from '@yaks/resend/domains'

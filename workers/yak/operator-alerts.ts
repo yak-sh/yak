@@ -67,7 +67,7 @@ import { alerted, signed } from '@yaks/mail/letters'
 import { chatShowing } from '@yaks/operator/operator-panel'
 import { chatPath, logoPath, managePath, talkPath } from '@yaks/platform/routes'
 import { listsOf, needCount, updateAnchor } from './operator-lists.ts'
-import { caught } from '@yaks/workerd/defects'
+import { caught, observer } from '@yaks/workerd/defects'
 import { type Ctx } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import type { Direct } from './chat.ts'
@@ -466,6 +466,8 @@ let ticketed = (person: string, sender: string) => (t: Ticket): Bundle => ({
   push_ticket: { person, sender, ...t, at: new Date().toISOString() },
 })
 
+let watch = () => ({ observe: observer() })
+
 /** How long after Expo took a message its receipt is read, and read again
  * while Expo has none yet; Expo keeps a receipt for a day. */
 export let RECEIPT = 15 * 60_000
@@ -487,7 +489,7 @@ export let receipted = async (
 ): Promise<number | undefined> => {
   let age = now - Date.parse(ticket.at)
   if (age < RECEIPT) return RECEIPT - age
-  let receipt = (await receipts([ticket.id], send)).get(ticket.id)
+  let receipt = (await receipts([ticket.id], send, watch())).get(ticket.id)
   if (receipt == 'ok') return
   if (receipt == undefined) {
     if (age < KEPT) return RECEIPT
@@ -529,6 +531,8 @@ export let pushed = async (
     browsers,
     payload,
     vapid,
+    undefined,
+    watch(),
   )
   await Promise.all([
     ...losses.map((b) =>

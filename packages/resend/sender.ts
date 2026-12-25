@@ -4,6 +4,9 @@
 import { mailHeaders, Undeliverable, Unsent, Unsure } from '@yaks/host/senders'
 import type { Message, Sender } from '@yaks/host/senders'
 import { toBase64 } from '@yaks/fp'
+import { posted } from '@yaks/mail/posted'
+import type { Observe } from '@yaks/outside'
+import { retryAfter } from '@yaks/outside/http'
 import { type Fetch, root, said as error } from './api.ts'
 
 /** Credentials and the HTTP boundary, supplied by the host. */
@@ -12,6 +15,8 @@ export type Resend = {
   base?: string
   fetch?: Fetch
   tags?: Record<string, string>
+  /** hears how Resend fares (@yaks/outside) */
+  observe?: Observe
 }
 
 let payload = (m: Message, tags: Record<string, string>) => ({
@@ -38,6 +43,9 @@ let payload = (m: Message, tags: Record<string, string>) => ({
     : {}),
 })
 
+let coded = ({ status }: Response, { name }: { name: string }) =>
+  `HTTP ${status}${name ? ` ${name}` : ''}`
+
 // Whether Resend's message is about the letter's readers: it names the `to`
 // `cc` or `bcc` field, or one of their addresses.
 let naming = (message: string, m: Message) =>
@@ -46,42 +54,60 @@ let naming = (message: string, m: Message) =>
     !!a && message.toLowerCase().includes(a.toLowerCase())
   )
 
-/** Resend's sending API. Only a refusal known to precede acceptance retries
- * (a dropped connection, a 429, a refused key), and a refusal of the letter's
- * recipient is {@link Undeliverable};
- * an uncertain response never causes another send or another provider to send.
+let idOf = (raw: string): unknown => {
+  try {
+    return (JSON.parse(raw) as { id?: unknown } | null)?.id
+  } catch {
+    return undefined
+  }
+}
+
+/** Resend's sending API. Each `send` is one request. A failure known to
+ * precede acceptance (a connection never made, a 429, a refused key) is
+ * {@link Unsent}, and a refusal of the letter's recipient
+ * {@link Undeliverable}. An uncertain one (a dropped connection, a 5xx, no
+ * confirmation) is {@link Unsure}: the delivery sends it again only under the
+ * same `key`, and no other provider ever does.
  * Resend exposes the RFC Message-ID through webhooks and retrieval, rather
  * than its send response. An accepted letter therefore has an empty receipt.
  * A message's `key` goes as Resend's `Idempotency-Key`, which it keeps for 24
  * hours (https://resend.com/docs/dashboard/emails/idempotency-keys). */
 export let resend = (
-  { token, base, fetch: call, tags = {} }: Resend,
+  { token, base, fetch: go = fetch, tags = {}, observe }: Resend,
 ): Sender => ({
   once: () => true,
   send: async (m) => {
-    let response = await (call ?? fetch)(`${root(base)}/emails`, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${token}`,
-        'content-type': 'application/json',
-        ...m.key ? { 'idempotency-key': m.key } : {},
+    let { response, said, raw } = await posted(
+      { service: 'resend', name: 'POST emails', attemptTimeout: 30_000 },
+      async (signal) => {
+        let response = await go(`${root(base)}/emails`, {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${token}`,
+            'content-type': 'application/json',
+            ...m.key ? { 'idempotency-key': m.key } : {},
+          },
+          body: JSON.stringify(payload(m, tags)),
+          signal,
+        })
+        let said = await error(response)
+        if (response.status == 429) {
+          throw new Unsent(
+            'Sending is paused for a moment. It goes shortly.',
+            retryAfter(response.headers) || 1000,
+          )
+        }
+        if (response.status >= 500) {
+          throw new Unsure(
+            'The letter may have left: the mail service did not answer.',
+            1000,
+            { cause: coded(response, said) },
+          )
+        }
+        return { response, said, raw: response.ok ? await response.text() : '' }
       },
-      body: JSON.stringify(payload(m, tags)),
-    }).catch((error) => {
-      if (/\(Connect\)/.test(String(error))) {
-        throw new Unsent(`not sent: ${String(error)}`)
-      }
-      throw error
-    })
-    if (response.status == 429) {
-      let seconds = Number(response.headers.get('retry-after'))
-      throw new Unsent(
-        'Sending is paused for a moment. It goes shortly.',
-        seconds > 0 ? seconds * 1000 : 1000,
-        'The mail service has not accepted the letter (HTTP 429)',
-      )
-    }
-    let said = await error(response)
+      { observe },
+    )
     if (said.name == 'concurrent_idempotent_requests') {
       throw new Unsure('The mail service is still taking this letter.', 5000)
     }
@@ -119,15 +145,15 @@ export let resend = (
       // Resend's code for it, is neither.
       throw new Error(
         'The letter did not leave: the mail service did not accept it.',
-        { cause: `HTTP ${response.status}${said.name ? ` ${said.name}` : ''}` },
+        { cause: coded(response, said) },
       )
     }
-    let answer: unknown = await response.json()
-    if (
-      !answer || typeof answer != 'object' || !('id' in answer) ||
-      typeof answer.id != 'string' || !answer.id
-    ) {
-      throw new Error('The letter may have left: no confirmation came back.')
+    let id = idOf(raw)
+    if (typeof id != 'string' || !id) {
+      throw new Unsure(
+        'The letter may have left: no confirmation came back.',
+        1000,
+      )
     }
     return {}
   },

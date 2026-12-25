@@ -6,7 +6,7 @@ import {
   type Notice,
   Unsigned,
 } from '@yaks/host/senders'
-import { type Fetch, root } from './api.ts'
+import { type Answer, ask, type Door, root } from './api.ts'
 
 export { Unsigned }
 
@@ -38,13 +38,12 @@ type ReceivedEmail = {
   attachments?: unknown[]
   data?: { download_url: string; filename?: string; content_type?: string }[]
 }
-export type Receiving = {
+export type Receiving = Door & {
   /** a `full_access` key: a sending key cannot read received mail */
   token?: string
   /** Hand authenticated arrivals off to the host for later retrieval. */
   defer?: boolean
   base?: string
-  fetch?: Fetch
 }
 
 let bytes = (value: string) =>
@@ -115,6 +114,15 @@ export let receipt = (
 // One address out of either shape, `Ann <ann@example.com>` or bare.
 let address = (said: string) => (/<([^>]+)>/.exec(said)?.[1] ?? said).trim()
 
+// The body of an answer, or a failure that says its status.
+let held = <T>({ body, status, counted }: Answer<T>, failed: string): T => {
+  if (body !== undefined) return body
+  throw Object.assign(
+    new Error(`${failed} (HTTP ${status})`),
+    counted ? { counted } : {},
+  )
+}
+
 /** Receive full content and attachments, one letter for each recipient it
  * names: its To, Cc and Bcc, and those Resend received it for. This
  * explicitly needs a receiving credential: a sending-only key cannot retrieve
@@ -122,8 +130,7 @@ let address = (said: string) => (/<([^>]+)>/.exec(said)?.[1] ?? said).trim()
 export let received = async (
   options: Receiving,
   email: string,
-): Promise<Incoming[]> =>
-  decoded(await retrieved(options, email), options.fetch)
+): Promise<Incoming[]> => decoded(await retrieved(options, email), options)
 
 /** The provider responses needed to relay a received letter. Attachment
  * bytes travel separately from the provider's expiring download URLs. */
@@ -134,14 +141,15 @@ export let retrieved = async (
   email: string,
 ): Promise<Retrieved> => {
   if (!options.token) throw new Error('Resend receiving key is not configured')
-  let go = options.fetch ?? fetch
   let get = async (path: string) => {
-    let res = await go(`${root(options.base)}${path}`, {
-      headers: { authorization: `Bearer ${options.token}` },
-      redirect: 'manual',
-    })
-    if (!res.ok) throw new Error(`Resend receive failed (HTTP ${res.status})`)
-    return await res.text()
+    let answer = await ask(
+      { name: 'GET emails/receiving', replay: { kind: 'read' } },
+      `${root(options.base)}${path}`,
+      { headers: { authorization: `Bearer ${options.token}` } },
+      (r) => r.text(),
+      options,
+    )
+    return held(answer, 'Resend receive failed')
   }
   let path = `/emails/receiving/${encodeURIComponent(email)}`
   let mail = await get(path)
@@ -156,7 +164,7 @@ export let retrieved = async (
 
 export let decoded = async (
   raw: Retrieved,
-  go: Fetch = fetch,
+  door: Door = {},
 ): Promise<Incoming[]> => {
   let mail = JSON.parse(raw.mail) as ReceivedEmail
   let attached = raw.attachments
@@ -183,14 +191,17 @@ export let decoded = async (
     if (url.protocol != 'https:') {
       throw new Error('Resend attachment needs HTTPS')
     }
-    let response = await go(url.href, { redirect: 'manual' })
-    if (!response.ok) {
-      throw new Error(`Resend attachment failed (HTTP ${response.status})`)
-    }
+    let answer = await ask(
+      { name: 'GET attachment', replay: { kind: 'read' }, timeout: 60_000 },
+      url.href,
+      {},
+      async (r) => new Uint8Array(await r.arrayBuffer()),
+      door,
+    )
     attachments.push({
       name: a.filename ?? '',
       type: a.content_type ?? 'application/octet-stream',
-      bytes: new Uint8Array(await response.arrayBuffer()),
+      bytes: held(answer, 'Resend attachment failed'),
     })
   }
   let headers = new Headers(mail.headers ?? {})

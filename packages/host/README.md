@@ -692,10 +692,10 @@ for (let { via, at } of places) await keepers[via].keep(at, 'k1')
 equal(held.get('team/mail-key'), 'k1')
 ```
 
-`loans(config, reveal, load, kind)` (`@yaks/host/loans`) loads the providers a
-config names and answers what they lend, for a host that composes no graph for
-them. `lent(kind, config, borrow)` (`@yaks/host/lending`) picks the one the
-config chooses (`via`) and borrows once per environment.
+`loans(config, reveal, load, kind, add?, host?)` (`@yaks/host/loans`) loads the
+providers a config names and answers what they lend, for a host that composes no
+graph for them. `lent(kind, config, borrow)` (`@yaks/host/lending`) picks the
+one the config chooses (`via`) and borrows once per environment.
 
 ## Child stacks
 

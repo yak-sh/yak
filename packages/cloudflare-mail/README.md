@@ -60,8 +60,11 @@ equal(urls, [
 
 A failure says whether the letter may have left. An HTTP 429, or a connection
 that never reached the API, throws `Unsent`, so the letter is sent again later.
-Any other failure may have left, so it is not retried, and its message carries
-the status and the start of the response.
+A 5xx, a dropped connection or no answer within a minute throws `Unsure`: the
+letter may have left, and Email Sending takes no idempotency key, so it is never
+sent again. Any other answer is a refusal. The message carries the status and
+the start of the response. Each letter is one request, and `observe` hears how
+the API fared ([@yaks/outside](../outside/README.md)).
 
 ```ts
 import { cloudflare } from '@yaks/cloudflare-mail'
@@ -113,8 +116,9 @@ match(
 ## Sending through the Workers binding
 
 `bound(binding)` sends through a Worker's Email Sending binding, which carries
-its own authorization. The binding's rate-limit refusal throws `Unsent`. Without
-a binding, sending throws.
+its own authorization. The binding's rate-limit refusal throws `Unsent`, and its
+internal error or an error with no code `Unsure`. Without a binding, sending
+throws.
 
 ```ts
 import { bound } from '@yaks/cloudflare-mail'

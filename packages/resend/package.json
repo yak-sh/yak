@@ -16,6 +16,7 @@
   "description": "Resend sending, signed webhook receipts and incoming messages at the portable mail boundary.",
   "type": "module",
   "dependencies": {
+    "@yaks/outside": "0.2.43",
     "@yaks/api": "0.2.43",
     "@yaks/blob": "0.2.43",
     "@yaks/fp": "0.2.43",

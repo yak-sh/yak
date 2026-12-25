@@ -5,6 +5,8 @@
 // (./notice.ts `said`, `declared`, `refreshed`, `closing`) are read here as
 // the one notification a phone shows (`nativeOf`).
 import { identityEid } from '@yaks/graph/identity'
+import type { Operation } from '@yaks/outside'
+import { posted, type Send, type Watch } from './post.ts'
 import { Unpushed } from './unpushed.ts'
 
 /** A phone app's push token, as the app's `getExpoPushTokenAsync` gave it. */
@@ -139,31 +141,43 @@ let refusal = (answer: Answer | undefined, why: string) => {
   )
 }
 
-let posted = async (
+// Expo takes no idempotency key, so a message is posted once.
+let SENDING: Operation = { service: 'expo', name: 'send' }
+// Reading receipts changes nothing. A rate limit is left to the next read.
+let READING: Operation = {
+  service: 'expo',
+  name: 'receipts',
+  replay: { kind: 'read' },
+  attempts: 3,
+  retryDelay: ({ error }, retry) =>
+    error instanceof Unpushed && error.status == 429
+      ? undefined
+      : 500 * 2 ** (retry - 1),
+}
+
+let asked = async (
   url: string,
+  operation: Operation,
   body: unknown,
-  send: (request: Request) => Promise<Response>,
-) => {
-  let response = await send(
-    new Request(url, {
-      method: 'POST',
-      headers: {
-        accept: 'application/json',
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify(body),
-    }),
+  send?: Send,
+  watch?: Watch,
+): Promise<string> => {
+  let got = await posted(
+    operation,
+    () =>
+      new Request(url, {
+        method: 'POST',
+        headers: {
+          accept: 'application/json',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      }),
+    send,
+    watch,
   )
-  let why = await response.text().catch(() => '')
-  if (!response.ok) {
-    let later = Number(response.headers.get('retry-after'))
-    throw new Unpushed(
-      response.status,
-      why.slice(0, 200),
-      later > 0 ? later * 1000 : 1000,
-    )
-  }
-  return why
+  if (typeof got != 'string') throw got
+  return got
 }
 
 /**
@@ -177,23 +191,32 @@ let posted = async (
 export let sendDevice = async (
   device: Device,
   payload: string,
-  send: (request: Request) => Promise<Response> = (r) => fetch(r),
+  send?: Send,
+  watch?: Watch,
 ): Promise<Ticket | 'sent' | 410> => {
   let message = nativeOf(payload)
   if (!message) return 'sent'
   let { data, ...shown } = message
-  let why = await posted(EXPO, {
-    to: device.token,
-    ...shown,
-    ...shown.title
-      ? {
-        sound: 'default',
-        priority: 'high',
-        ...data?.tag ? { collapseId: data.tag.slice(0, 64) } : {},
-      }
-      : {},
-    ...data ? { data } : {},
-  }, send)
+  let why = await asked(
+    EXPO,
+    SENDING,
+    {
+      to: device.token,
+      ...shown,
+      ...shown.title
+        ? {
+          sound: 'default',
+          priority: 'high',
+          ...data?.tag
+            ? { collapseId: data.tag.slice(0, 64), tag: data.tag }
+            : {},
+        }
+        : {},
+      ...data ? { data } : {},
+    },
+    send,
+    watch,
+  )
   let got = parsed<{ data?: Answer | Answer[] }>(why)
   let ticket = Array.isArray(got.data) ? got.data[0] : got.data
   if (ticket?.status == 'ok') {
@@ -232,11 +255,18 @@ let BATCH = 1000
  */
 export let receipts = async (
   ids: string[],
-  send: (request: Request) => Promise<Response> = (r) => fetch(r),
+  send?: Send,
+  watch?: Watch,
 ): Promise<Map<string, Receipt>> => {
   let heard = new Map<string, Receipt>()
   for (let i = 0; i < ids.length; i += BATCH) {
-    let why = await posted(RECEIPTS, { ids: ids.slice(i, i + BATCH) }, send)
+    let why = await asked(
+      RECEIPTS,
+      READING,
+      { ids: ids.slice(i, i + BATCH) },
+      send,
+      watch,
+    )
     let got = parsed<{ data?: Record<string, Answer> }>(why).data ?? {}
     for (let [id, answer] of Object.entries(got)) {
       heard.set(id, answer?.status == 'ok' ? 'ok' : refusal(answer, why))

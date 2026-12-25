@@ -79,6 +79,10 @@ let answer = await http(
 equal([answer.status, sent], [200, 2])
 ```
 
+Also in `@yaks/outside/http`, `unconnected(error)` says whether a failed fetch
+never reached the service, the proof a write needs before it goes again, and
+`retryAfter(headers)` reads the wait a service names, in milliseconds.
+
 ## Compatibility
 
 Portable TypeScript using `AbortController`, `AbortSignal`, `DOMException` and

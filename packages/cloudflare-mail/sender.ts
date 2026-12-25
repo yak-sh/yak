@@ -13,15 +13,18 @@
 // Message-ID; the receipt returns the unbracketed one the next reply threads
 // on.
 //
-// A failure says whether the letter left. A fetch that fails while connecting
-// never reached the API (Deno names the phase, `client error (Connect)`, for a
-// refused connection, a DNS failure and a broken TLS handshake alike), and a
-// 429 is the API declining to take it yet. Both reject as `Unsent`, so the
-// letter is tried again; anything else may have left, and is a bounce.
+// A failure says whether the letter left (@yaks/mail/posted). A connection
+// that was never made, and a 429, the API declining to take it yet, reject as
+// `Unsent`, so the letter is tried again. A 5xx, a dropped connection or a
+// timeout may have left: Email Sending takes no idempotency key, so that is
+// `Unsure`, never sent again.
 
 import { toBase64 } from '@yaks/fp'
-import { mailHeaders, Unsent } from '@yaks/host/senders'
+import { mailHeaders, Unsent, Unsure } from '@yaks/host/senders'
 import type { Message, Receipt, Sender } from '@yaks/host/senders'
+import { posted } from '@yaks/mail/posted'
+import type { Observe } from '@yaks/outside'
+import { retryAfter } from '@yaks/outside/http'
 
 /** A file as Email Sending takes it, over REST and through the binding. */
 export type Enclosure = {
@@ -106,6 +109,8 @@ export type Account = {
   base?: string
   /** the fetch to call through (default: the global one) */
   fetch?: Fetch
+  /** hears how the API fares (@yaks/outside) */
+  observe?: Observe
 }
 
 // What the API answers with, as far as this file reads it.
@@ -119,17 +124,6 @@ let parse = (raw: string): Answer => {
   }
 }
 
-let said = (err: unknown) => String((err as Error)?.message ?? err)
-
-// The connect phase, as Deno's fetch names it in the rejection.
-let connecting = (err: unknown) => /\(Connect\)/.test(said(err))
-
-// A 429's Retry-After, in seconds, as the wait before the next try.
-let wait = (res: Response) => {
-  let s = Number(res.headers.get('retry-after'))
-  return s > 0 ? s * 1000 : 1000
-}
-
 /**
  * One Email Sending request: the API's one client here, for a caller that
  * builds its own {@link Payload} (several recipients, a display name, a
@@ -138,34 +132,50 @@ let wait = (res: Response) => {
  * A failure rejects with the status and the start of the response body, which
  * is what gets written to the letter as `bounced.reason` — so a bounce records
  * what the API reported, not just "send failed". A letter that never reached
- * the API, or that it declined with a 429, rejects as `Unsent` instead.
+ * the API, or that it declined with a 429, rejects as `Unsent` instead, and
+ * one that may have left, as `Unsure`.
  */
 export let deliver = (
-  { account, token, base, fetch: call }: Account,
+  { account, token, base, fetch: go = fetch, observe }: Account,
 ): (body: Payload) => Promise<Receipt> => {
   let root = (base ?? 'https://api.cloudflare.com/client/v4').replace(
     /\/+$/,
     '',
   )
-  let go: Fetch = call ?? fetch
   return async (body: Payload): Promise<Receipt> => {
-    let res = await go(`${root}/accounts/${account}/email/sending/send`, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${token}`,
-        'content-type': 'application/json',
+    let { status, raw } = await posted(
+      {
+        service: 'cloudflare',
+        name: 'POST email/sending',
+        attemptTimeout: 60_000,
       },
-      body: JSON.stringify(body),
-    }).catch((err) => {
-      throw connecting(err) ? new Unsent(`not sent: ${said(err)}`) : err
-    })
-    let raw = await res.text()
+      async (signal) => {
+        let res = await go(`${root}/accounts/${account}/email/sending/send`, {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${token}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify(body),
+          signal,
+        })
+        let { status } = res, raw = await res.text(), start = raw.slice(0, 200)
+        if (status == 429) {
+          throw new Unsent(
+            `not sent (HTTP 429): ${start}`,
+            retryAfter(res.headers) || 1000,
+          )
+        }
+        if (status >= 500) {
+          throw new Unsure(`send failed (HTTP ${status}): ${start}`, 1000)
+        }
+        return { status, raw }
+      },
+      { observe },
+    )
     let answer = parse(raw)
-    if (res.status == 429) {
-      throw new Unsent(`not sent (HTTP 429): ${raw.slice(0, 200)}`, wait(res))
-    }
-    if (!res.ok || !answer.success) {
-      throw new Error(`send failed (HTTP ${res.status}): ${raw.slice(0, 200)}`)
+    if (status >= 300 || !answer.success) {
+      throw new Error(`send failed (HTTP ${status}): ${raw.slice(0, 200)}`)
     }
     let id = String(answer.result?.message_id ?? '').replace(/[<>]/g, '')
     return id ? { id } : {}

@@ -10,6 +10,7 @@ import {
   type Reveal,
 } from './config.ts'
 import type { Load } from './facets.ts'
+import type { Host } from './mod.ts'
 import { lending, type Lends } from './lending.ts'
 import { taking } from './words.ts'
 
@@ -24,6 +25,7 @@ let beside = (options: Options, add: Options): Options =>
  * What `config`'s providers lend of one kind, by name. Their secrets and
  * bindings are read through `reveal` as they are accessed, and `add` stands
  * beside their options: what a host lends one call, such as a letter's tags.
+ * `host` is what the providers may use of their host, such as `observed`.
  *
  * ```ts
  * import { loans } from '@yaks/host/loans'
@@ -48,9 +50,10 @@ export let loans = async <K extends keyof Lends>(
   load: Load,
   kind: K,
   add: Options = {},
+  host: Partial<Host> = {},
 ): Promise<Readonly<Record<string, Lends[K]>>> => {
   let plugins: Configured[] = configured(config, reveal).map((
     [plugin, options, words, facets],
   ) => [plugin, beside(options, add), words, facets])
-  return lending(await taking(plugins, 'graph', load), {}, kind) ?? {}
+  return lending(await taking(plugins, 'graph', load), host, kind) ?? {}
 }

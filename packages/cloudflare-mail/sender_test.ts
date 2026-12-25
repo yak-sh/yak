@@ -3,7 +3,8 @@ import { assertEquals, assertRejects } from '@std/assert'
 import { cloudflare, type Fetch, payload } from './sender.ts'
 import { bound } from './binding.ts'
 import { senders } from './graph.ts'
-import { type Message, Unsent } from '@yaks/host/senders'
+import { type Message, Unsent, Unsure } from '@yaks/host/senders'
+import type { Observation } from '@yaks/outside'
 
 let m: Message = {
   from: 'hello@books.example',
@@ -184,3 +185,71 @@ test("Cloudflare carries a letter's files through REST and the binding", async (
   }).send(letter)
   assertEquals(seen, files)
 })
+
+// What `send` rejected as, how often it asked, and what the observer heard.
+let failing = async (
+  send: (
+    asked: () => void,
+    observe: (e: Observation) => void,
+  ) => Promise<unknown>,
+) => {
+  let asked = 0, heard: (boolean | string)[] = []
+  let error = await send(
+    () => void asked++,
+    (e) => void heard.push(e.kind == 'answered' ? e.kind : e.transient),
+  ).catch((e) => e)
+  return [(error as Error).constructor, asked, heard]
+}
+
+for (
+  let [what, answer, outcome, heard] of [
+    ['a 429', () => new Response('', { status: 429 }), Unsent, true],
+    ['a 503', () => new Response('', { status: 503 }), Unsure, true],
+    [
+      'a dropped connection',
+      () => {
+        throw new TypeError('connection closed')
+      },
+      Unsure,
+      true,
+    ],
+    ['a 403', () => new Response('{}', { status: 403 }), Error, 'answered'],
+  ] as const
+) {
+  test(`REST: ${what} is one request and ${outcome.name}`, async () => {
+    assertEquals(
+      await failing((asked, observe) =>
+        cloudflare({
+          account: 'a',
+          token: 't',
+          observe,
+          fetch: async () => (asked(), await answer()),
+        }).send(m)
+      ),
+      [outcome, 1, [heard]],
+    )
+  })
+}
+
+for (
+  let [code, outcome, heard] of [
+    ['E_RATE_LIMIT_EXCEEDED', Unsent, true],
+    ['E_INTERNAL_SERVER_ERROR', Unsure, true],
+    [undefined, Unsure, true],
+    ['E_SENDER_NOT_VERIFIED', Error, 'answered'],
+  ] as const
+) {
+  test(`the binding: ${code ?? 'no code'} is one send and ${outcome.name}`, async () => {
+    assertEquals(
+      await failing((asked, observe) =>
+        bound({
+          send: () => {
+            asked()
+            return Promise.reject(Object.assign(new Error('no'), { code }))
+          },
+        }, { observe }).send(m)
+      ),
+      [outcome, 1, [heard]],
+    )
+  })
+}

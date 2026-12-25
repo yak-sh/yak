@@ -10,6 +10,7 @@ import {
   type Notices,
   type Sender,
 } from '@yaks/host/senders'
+import type { Host } from '@yaks/host'
 import { lent } from './domains.ts'
 import type { Options } from './options.ts'
 import { notification } from './receive.ts'
@@ -17,14 +18,16 @@ import { configured } from './sender.ts'
 
 /** The `resend` sender, built from these options at every letter. */
 export let senders = (
-  _host: unknown,
+  host: Pick<Host, 'observed'> | null,
   options: Options = {},
-): Record<string, Sender> => ({ resend: afresh(() => configured(options)) })
+): Record<string, Sender> => ({
+  resend: afresh(() => configured({ ...options, observe: host?.observed })),
+})
 
 /** The `resend` notices, verified with `receipts.secret` as it reads then,
  * and a received letter read with `receiving.token` where options name one. */
 export let notices = (
-  _host: unknown,
+  host: Pick<Host, 'observed'> | null,
   options: Options = {},
 ): Record<string, Notices> => ({
   resend: (request) =>
@@ -36,6 +39,7 @@ export let notices = (
         defer: options.receiving.defer,
         base: options.base,
         fetch: options.fetch,
+        observe: host?.observed,
       },
     ),
 })
@@ -43,12 +47,13 @@ export let notices = (
 /** The `resend` mail domains, set up with `domains.token` as it reads at
  * each call. */
 export let mailDomains = (
-  _host: unknown,
+  host: Pick<Host, 'observed'> | null,
   options: Options = {},
 ): Record<string, MailDomains> => ({
   resend: lent(() => ({
     token: options.domains?.token,
     base: options.base,
     fetch: options.fetch,
+    observe: host?.observed,
   })),
 })
