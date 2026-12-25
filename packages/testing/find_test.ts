@@ -1,5 +1,5 @@
 import { equal, test } from './mod.ts'
-import { discover, find } from './find.ts'
+import { discover, find, walk } from './find.ts'
 
 let dir = Deno.makeTempDirSync({ prefix: 'yaks-find-' })
 let files = {
@@ -58,6 +58,10 @@ test('discovery retains the same runnable pages and shares their parsed examples
       },
     ],
   })
+})
+
+test('a path named twice gives each file once', async () => {
+  equal(await walk([dir, dir]), await walk([dir]))
 })
 
 test('a page keeps what it was scanned for until its status changes, and a store keeps pages a run did not walk', async () => {
