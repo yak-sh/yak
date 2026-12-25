@@ -240,27 +240,6 @@ test('a machine that cannot be reached, or cannot take the work, leaves the run 
   }
 })
 
-test('a run whose command comes to nothing makes the machine ready and runs none', async () => {
-  let scripts: string[] = []
-  let code = await elsewhere(Promise.resolve(undefined), {
-    from: () => say(local, 'rev-parse', 'HEAD~1'),
-    diff: () => Promise.resolve(new Uint8Array()),
-    named: () => Promise.resolve('local://'),
-    connect: () =>
-      Promise.resolve({
-        execute: (script: string) => {
-          scripts.push(script)
-          return roomy.execute(script)
-        },
-      }),
-    whole: false,
-  })
-  equal(code, undefined)
-  // Room claimed, the change staged, and both cleared.
-  equal(scripts.length, 3)
-  ok(scripts[2].includes('rm -rf'))
-})
-
 // A scoped run that finds no room there runs here at once: the gate does not
 // wait on a shared machine for work it can do here.
 test('a scoped run with no room there runs here at once, without waiting', async () => {

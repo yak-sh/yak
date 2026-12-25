@@ -317,12 +317,10 @@ export type Options = {
  * answer its exit code; or nothing, once said why, when it ran nowhere and
  * the caller is to run it here. A run that loses its machine partway is ended
  * there where it can be, and the caller runs it here from the start; an
- * interrupted one is ended there, and answers as interrupted. An `argv` still
- * being worked out has the machine made ready meanwhile, and one that comes to
- * nothing runs nothing there.
+ * interrupted one is ended there, and answers as interrupted.
  */
 export let elsewhere = async (
-  argv: string[] | Promise<string[] | undefined>,
+  argv: string[],
   {
     from,
     env = {},
@@ -374,8 +372,6 @@ export let elsewhere = async (
     let staging = whole ? prepare(id, at, diff) : stage(id, diff)
     let dir = (await transport.execute(staging)).trim()
     if (!dir.startsWith('/')) throw new Error('the machine named no run')
-    let line = await argv
-    if (!line) return interrupted ? 130 : undefined
     let vocab = loadVocab([processDoc])
     let workspace = executionWorkspace(
       graph({ storage: ram(vocab), vocab }),
@@ -388,7 +384,7 @@ export let elsewhere = async (
       },
     )
     if (interrupted) return 130
-    let cmd = command(line, whole ? { ...env, DENO_DIR: `${dir}/deno` } : env)
+    let cmd = command(argv, whole ? { ...env, DENO_DIR: `${dir}/deno` } : env)
     let process = await workspace.start(whole ? cmd : scoped(id, at, cmd))
     end = () => workspace.kill(process, 'SIGTERM').catch(() => {})
     if (interrupted) await end()
