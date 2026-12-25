@@ -527,7 +527,7 @@ let spawn = async (req, env, v, themes) => {
   return new Response(
     beast
       ? `${name ?? 'A creature'} stands ${spot}, at level ${lvl}.`
-      : `A spot shimmers ${spot}, awaiting ${word.trim()}, at level ${lvl}.`,
+      : `A creature takes shape ${spot}: ${word.trim()}, at level ${lvl}.`,
   )
 }
 

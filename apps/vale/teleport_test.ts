@@ -259,6 +259,7 @@ test('an active hero moves once and a returning hero keeps the move', () => {
     who: () => null,
     falls: () => [],
     spawned: () => [],
+    spawnFailures: () => [],
     follow: () => {},
     players: () => [],
     settled: () => true,

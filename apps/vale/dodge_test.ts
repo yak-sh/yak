@@ -32,6 +32,7 @@ test('dodging sideways moves without turning the hero', () => {
     who: () => null,
     falls: () => [],
     spawned: () => [],
+    spawnFailures: () => [],
     follow: () => {},
     players: () => [],
     settled: () => true,

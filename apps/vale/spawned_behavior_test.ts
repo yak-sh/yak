@@ -6,13 +6,13 @@ import { useBeasts } from './beasts.ts'
 import { comp } from './bundle.ts'
 import { rows as beasts } from './beasts_fixture.ts'
 import { seedDesigns } from './designs_fixture.ts'
-import { useFigures } from './figure.ts'
+import { figureOf, FIGURES, useFigures } from './figure.ts'
 import { rows as figures } from './figures_fixture.ts'
 import type { Intent } from './input.ts'
 import type { Bundle, Net } from './net.ts'
 import { game } from './play.ts'
 import { rest, sheltered } from './sim.ts'
-import { homeOf, useSpawnKinds } from './spawn.ts'
+import { homeOf, standIn, useSpawnKinds } from './spawn.ts'
 import { vale } from './terrain.ts'
 
 let still: Intent = {
@@ -100,6 +100,7 @@ test('a generated spawn wanders, chases and bites within village shelter', () =>
       who: () => null,
       falls: () => [],
       spawned: () => [spawn],
+      spawnFailures: () => [],
       follow: () => {},
       players: () => [],
       settled: () => true,
@@ -142,6 +143,94 @@ test('a generated spawn wanders, chases and bites within village shelter', () =>
       hurt = frame().vitals.hp < hp
     }
     assert(hurt, 'the spawned creature must land its bite inside shelter')
+  } finally {
+    seedDesigns()
+    useSpawnKinds([])
+  }
+})
+
+test('a described spawn stands at once in a lent figure and swaps to its own', () => {
+  seedDesigns()
+  useSpawnKinds([])
+  try {
+    // Fresh ids: what a page has lent is kept by eid.
+    let eid = 'forming-spawn', made = 'forming-kind'
+    let asked = { ...spawn, entity: { eid }, doc: { body: 'a polar bear' } }
+    let failures: Bundle[] = [], fallen: Bundle[] = []
+    let position = { level: 'mossvale', x: 146, y: 6.25, z: 134, at: 1000 }
+    let net = {
+      client: {
+        ent: (id: string) =>
+          id == 'hero'
+            ? { entity: { eid: id }, player: {}, position }
+            : undefined,
+        watch: () => ({ value: [] }),
+      },
+      hero: 'hero',
+      now: () => 1000,
+      mine: () => [],
+      who: () => null,
+      falls: () => fallen,
+      spawned: () => [asked],
+      spawnFailures: () => failures,
+      follow: () => {},
+      players: () => [],
+      settled: () => true,
+      keep: () => {},
+      tick: () => {},
+      move: () => {},
+    } as unknown as Net
+    let v = vale(), play = game(net)
+    let frame = () => play.frame(v, still, 0, 0.016)!
+    let mob = (f: ReturnType<typeof frame>) => f.mobs.find((m) => m.eid == eid)
+
+    let first = frame()
+    assertEquals(first.forming.map((m) => [m.eid, m.name]), [
+      [eid, 'a polar bear'],
+    ])
+    assertEquals(mob(first), undefined)
+    let worn = figureOf(eid)
+    assert(worn)
+    assertEquals(worn, FIGURES[standIn('a polar bear', eid)!])
+
+    // Its build failed: it goes, and comes back on a retry.
+    failures = [{
+      entity: { eid: 'forming-build' },
+      failed: { reason: 'no' },
+      build: { variant: 'main', for: eid },
+    }]
+    assertEquals(frame().forming, [])
+    failures = []
+
+    // Its kind is known: the same creature, in the same figure, can be fought.
+    useBeasts([...beasts, {
+      entity: { eid: made },
+      beast_design: { name: 'Polar bear' },
+      combat: { lvl: 1, hp: 36, dmg: 3, speed: 2, reach: 1, aggro: 3, xp: 12 },
+    }])
+    useSpawnKinds([
+      {
+        entity: { eid: made },
+        built: { current: true, slot: 'kind', build: 'forming-build' },
+      },
+      {
+        entity: { eid: 'forming-build' },
+        build: { variant: 'main', for: eid },
+      },
+    ])
+    let known = frame()
+    assertEquals(known.forming, [])
+    assertEquals(mob(known)?.beast, made)
+    assertEquals(
+      [mob(known)!.body.x, mob(known)!.body.z],
+      [first.forming[0].body.x, first.forming[0].body.z],
+    )
+    assertEquals(figureOf(made), worn)
+
+    // Its own figure lands.
+    let own = { ...figures[0].figure, of: made }
+    useFigures([...figures, { entity: { eid: 'forming-figure' }, figure: own }])
+    assertEquals<unknown>(figureOf(made), own)
   } finally {
     seedDesigns()
     useSpawnKinds([])

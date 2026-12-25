@@ -5,7 +5,9 @@
 // creatures are derived on every page instead (homes.ts). The row's eid is
 // the creature's, so the slain row that names it keeps it down for good.
 import { placeOf } from './area.ts'
+import { type Beast, BEASTS } from './beasts.ts'
 import { comp, str } from './bundle.ts'
+import { FIGURES, lend, lenderOf } from './figure.ts'
 import type { Home } from './homes.ts'
 import type { Bundle } from './net.ts'
 import { nameIn } from './names.ts'
@@ -233,6 +235,91 @@ export let kindOf = (row: Bundle): string | undefined => {
   let beast = comp(row, 'spawned').beast
   return typeof beast == 'string' ? beast : kinds.get(row.entity.eid)
 }
+
+let wordsOf = (text: string) =>
+  text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w)
+
+/**
+ * The creature whose figure a new one wears while its own is made: one of the
+ * kind its description asks for, or else any that is no boss. `seed` picks
+ * among equals, so every page picks the same.
+ *
+ * ```ts
+ * import { seedDesigns } from './designs_fixture.ts'
+ * seedDesigns()
+ * import { assert, assertEquals } from '@std/assert'
+ * import { BEASTS } from './beasts.ts'
+ * let worn = (text: string) => BEASTS[standIn(text, 'e1')!].name
+ * assertEquals(worn('a large polar bear'), 'Brown bear')
+ * assertEquals(worn('boar'), 'Bristleboar')
+ * assert(worn('a teapot with legs'))
+ * ```
+ */
+export let standIn = (text: string, seed: string): string | undefined => {
+  let asked = wordsOf(text)
+  let kin = (b: Beast) => {
+    let last = wordsOf(b.name).at(-1) ?? ''
+    return asked.some((w) => w == last || w.length > 3 && last.endsWith(w))
+  }
+  let drawn = Object.values(BEASTS).filter((b) =>
+    FIGURES[b.eid] && !b.combat?.boss
+  )
+  let alike = drawn.filter(kin)
+  return (alike.length ? alike : drawn)
+    .map((b): [number, string] => [hashOf(seed + b.eid), b.eid])
+    .sort(([a], [b]) => b - a)[0]?.[1]
+}
+
+// The kind of a spawn, once this page has its design as well.
+let designed = (row: Bundle) => BEASTS[kindOf(row) ?? '']
+
+/** Lend a figure to every spawned creature whose own is not made yet: to the
+ * spawn itself while its kind is being invented, then to that kind. */
+export let lendFigures = (rows: Bundle[]) => {
+  for (let row of rows) {
+    let eid = row.entity.eid, beast = designed(row)
+    lend(
+      beast?.eid ?? eid,
+      () =>
+        lenderOf(eid) ??
+          standIn(str(comp(row, 'doc').body) || beast?.name || '', eid),
+    )
+  }
+}
+
+/** A described creature whose kind is still being invented: it wanders as it
+ * will once it has one, but can't be fought. */
+export type Forming = {
+  eid: string
+  /** the words it was asked for in */
+  name: string
+  home: [number, number]
+  roam: number
+  seed: number
+}
+
+/** The creatures still being invented within `r` metres of (x, z), of `rows`,
+ * leaving out those whose build failed. */
+export let formingNear = (
+  rows: Bundle[],
+  failures: Bundle[],
+  x: number,
+  z: number,
+  r: number,
+): Forming[] =>
+  pendingSpawns(rows.filter((row) => !designed(row)), () => false, failures)
+    .filter((p) => Math.hypot(p.x - x, p.z - z) < r)
+    .map((p) => {
+      let row = rows.find((row) => row.entity.eid == p.eid)!
+      let { roam } = comp(row, 'spawned')
+      return {
+        eid: p.eid,
+        name: str(comp(row, 'doc').body),
+        home: [p.x, p.z],
+        roam: typeof roam == 'number' ? roam : ROAM,
+        seed: hashOf(p.eid),
+      }
+    })
 
 /** A pending spot keeps shimmering until its species has a figure or its build fails. */
 export let pendingSpawns = (

@@ -6,7 +6,7 @@
 // and the water nearest the ears. sound.ts makes the sounds.
 import type { Body } from '@yaks/voxel/walker'
 import { BEASTS } from './beasts.ts'
-import { FIGURES, sizeOf } from './figure.ts'
+import { figureOf, sizeOf } from './figure.ts'
 import { isA } from './features.ts'
 import type { Spot } from './levels.ts'
 import type { Mob, Other, Vec3 } from './play.ts'
@@ -144,7 +144,7 @@ export let noises = () => {
     }
     let bites = new Map<string, number>(), calls = new Map<string, number>()
     for (let m of f.mobs) {
-      let beast = BEASTS[m.beast], fig = FIGURES[m.beast]
+      let beast = BEASTS[m.beast], fig = figureOf(m.beast)
       if (!beast || !fig || m.down) continue
       let { gait, size } = fig
       walk(m.eid, m.body, gait, size, beast.step)

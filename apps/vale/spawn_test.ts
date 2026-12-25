@@ -125,7 +125,7 @@ test('/spawn keeps a description at the hero until its current main kind', async
   let { wrote, ask } = store(playing)
   let said = await ask('owner', 'a spider with a tophat')
   assertEquals(said.status, 200)
-  assertStringIncludes(await said.text(), 'shimmers in front of you')
+  assertStringIncludes(await said.text(), 'takes shape in front of you')
   assertEquals(wrote[0].doc, { body: 'a spider with a tophat' })
   assertEquals(wrote[0].spawned, {
     lvl: heroLevel(kills, []),

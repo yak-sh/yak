@@ -21,7 +21,7 @@ import * as THREE from 'three'
 import { ABILITIES } from './abilities.ts'
 import { effect } from './ability-effects.ts'
 import { BEASTS } from './beasts.ts'
-import { type Figure, FIGURES } from './figure.ts'
+import { type Figure, figureOf } from './figure.ts'
 import { skull } from './danger.ts'
 import {
   type Act,
@@ -363,6 +363,8 @@ export let cast = (
     if (!n) figures.set(f, n = String(++made))
     return n
   }
+  // Small things are lost in the haze sooner than big ones.
+  let hazed = (near: number, f: Figure) => near > Math.min(75, 30 + 25 * f.size)
   let actor = (key: string, make: () => Puppet, look = ''): Actor => {
     let a = actors.get(key)
     if (a && a.look != look) {
@@ -639,10 +641,8 @@ export let cast = (
       mark.visible = false
       for (let w of warns.values()) w.zone.visible = w.fill.visible = false
       for (let m of f.mobs) {
-        let b = BEASTS[m.beast], fig = FIGURES[m.beast]
-        // Small things are lost in the haze sooner than big ones; one with no
-        // figure yet is not drawn.
-        if (!b || !fig || m.near > Math.min(75, 30 + 25 * fig.size)) continue
+        let b = BEASTS[m.beast], fig = figureOf(m.beast)
+        if (!b || !fig || hazed(m.near, fig)) continue
         let a = actor(m.eid, () => puppet(fig), drawn(fig))
         let gone = m.down ? (f.now - m.since) / 1000 : 0
         // A fallen creature lies a moment, sinks into the moss, and is gone
@@ -705,6 +705,29 @@ export let cast = (
               bar(m.hp / m.most, 'Plate_Bar-foe')
             }<small>${labels(m.statuses, f.now)}</small>`,
             `Plate Plate-foe${b.combat?.boss ? ' Plate-boss' : ''}`,
+          )
+        }
+      }
+
+      // The creatures still being invented, each in a figure lent to it. The
+      // same actor goes on once its kind is known, and is made again when its
+      // own figure lands.
+      for (let m of f.forming) {
+        let fig = figureOf(m.eid)
+        if (!fig || hazed(m.near, fig)) continue
+        let a = actor(m.eid, () => puppet(fig), drawn(fig))
+        glide(a, m.body.x, m.body.y, m.body.z, m.body.yaw, dt, 16)
+        play(a, {}, t, dt)
+        if (m.near < 12) {
+          plates.plate(
+            m.eid,
+            head(a, 0.15),
+            `<span><b class=Plate_Name>${
+              esc(
+                m.name.length > 32 ? `${m.name.slice(0, 31).trim()}…` : m.name,
+              )
+            }</b></span><small>Taking shape</small>`,
+            'Plate Plate-foe',
           )
         }
       }

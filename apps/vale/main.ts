@@ -27,7 +27,7 @@ import { bar } from './bar.ts'
 import { board } from './board.ts'
 import { useBeasts, useDens } from './beasts.ts'
 import { useNames } from './names.ts'
-import { FIGURES, sizeOf } from './figure.ts'
+import { figureOf, FIGURES, sizeOf } from './figure.ts'
 import { pendingSpawns } from './spawn.ts'
 import { aim, bearing, type Cam, depth, moveLook, steer } from '@yaks/stage/cam'
 import { cast } from './cast.ts'
@@ -664,7 +664,7 @@ let react = (e: Event, heroAt: THREE.Vector3) => {
     let m = stage.headOf(e.eid)
     dust.emit(
       m ?? p(e.at),
-      FIGURES[e.beast]?.dust ?? 0xd8c8a8,
+      figureOf(e.beast)?.dust ?? 0xd8c8a8,
       e.great ? 14 : 7,
       {
         speed: 3.5,
@@ -710,7 +710,7 @@ let react = (e: Event, heroAt: THREE.Vector3) => {
     sound.hurt(net.hero)
     cam.shake = Math.max(cam.shake, 0.18)
   } else if (e.type == 'fall') {
-    dust.emit(p(e.at), FIGURES[e.beast]?.dust ?? 0xaaaaaa, 22, {
+    dust.emit(p(e.at), figureOf(e.beast)?.dust ?? 0xaaaaaa, 22, {
       speed: 4,
       up: 4,
       life: 0.9,

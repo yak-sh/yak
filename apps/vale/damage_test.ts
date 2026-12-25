@@ -64,6 +64,7 @@ test('damage off revives and protects until damage is turned on', () => {
     who: () => null,
     falls: () => [],
     spawned: () => [],
+    spawnFailures: () => [],
     follow: () => {},
     players: () => [],
     settled: () => true,

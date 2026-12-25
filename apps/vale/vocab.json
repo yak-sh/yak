@@ -1260,7 +1260,7 @@
       "component": true,
       "type": "object",
       "floor": "owner",
-      "description": "One creature an owner put at a spot with /spawn; the row's eid is the creature's. It wanders roam metres from x, z as a den's creature wanders from its home, fights at lvl, its spawner's level when it was spawned, and stays down once a slain row names it. Its place says the land and chunk it stands in (spawn.ts). With no beast, doc.body asks the creature builder; its current main kind output supplies the species through build.for. Until that kind has a figure, the spot shimmers.",
+      "description": "One creature an owner put at a spot with /spawn; the row's eid is the creature's. It wanders roam metres from x, z as a den's creature wanders from its home, fights at lvl, its spawner's level when it was spawned, and stays down once a slain row names it. Its place says the land and chunk it stands in (spawn.ts). With no beast, doc.body asks the creature builder; its current main kind output supplies the species through build.for. Until that kind has a figure of its own, the creature wears one Mossvale already has and the spot shimmers.",
       "properties": {
         "beast": {
           "type": "string",

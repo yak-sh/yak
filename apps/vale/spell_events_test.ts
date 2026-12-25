@@ -53,6 +53,7 @@ let encounter = (item: string, gap: number) => {
     players: () => [],
     falls: () => [],
     spawned: () => [],
+    spawnFailures: () => [],
     nearReady: () => false,
     settled: () => false,
     follow: () => {},

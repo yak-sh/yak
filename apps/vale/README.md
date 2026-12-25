@@ -58,6 +58,11 @@ default direction. Wildlife positions only relay. Teleport requests carry a
 rhythm derived in each page. Human dialogue asks a model; playing nearby creates
 no autonomous model turn or world clock.
 
+A creature `/spawn` describes stands there at once, in the figure of a creature
+Mossvale already has (spawn.ts `standIn`: one of the kind asked for, else any).
+It can't be fought until the builder has made its kind, and it swaps to its own
+figure when that lands.
+
 A villager's row (`villager`, `character`) is seeded with the app, so every
 player reads it. What a player says to one, and the reply, is in a transcript of
 their own with that villager (`talk`), which nobody else reads, the app's

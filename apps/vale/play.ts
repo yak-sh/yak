@@ -45,7 +45,7 @@ import {
 import { following, pulse, received, within } from '@yaks/game'
 import { type Area, areas, planted } from './areas.ts'
 import { type Slot, SLOTS } from './arms.ts'
-import { FIGURES, sizeOf } from './figure.ts'
+import { sizeOf } from './figure.ts'
 import { fighter, foeOf } from './danger.ts'
 import { heed } from './gaze.ts'
 import {
@@ -61,7 +61,7 @@ import {
   wornOf,
 } from './gear.ts'
 import { homesNear } from './homes.ts'
-import { spawnedNear } from './spawn.ts'
+import { formingNear, lendFigures, spawnedNear } from './spawn.ts'
 import { publish, pulses, replay } from './combat.ts'
 import type { Intent } from './input.ts'
 import { ITEMS } from './items.ts'
@@ -224,6 +224,9 @@ export type Mob = {
   respawn?: number
 }
 
+/** A creature within sight whose kind is still being invented (spawn.ts). */
+export type Shaping = { eid: string; name: string; body: Body; near: number }
+
 /** Another player within sight, as this frame sees them. */
 export type Other = {
   statuses: Status[]
@@ -288,6 +291,7 @@ export type Frame = {
   teleported: string | null
   sheet: Sheet
   mobs: Mob[]
+  forming: Shaping[]
   others: Other[]
   drops: Drop[]
   givers: Giver[]
@@ -1090,11 +1094,22 @@ export let game = (
       let statuses = [...peerStatuses, ...fought.statuses]
 
       // The creatures living within sight: the dens', and those spawned.
+      let spawned = net.spawned()
+      lendFigures(spawned)
       let homes = [
         ...homesNear(body.x, body.z, SIGHT),
-        ...spawnedNear(net.spawned(), body.x, body.z, SIGHT)
-          .filter((home) => !!FIGURES[home.beast]),
+        ...spawnedNear(spawned, body.x, body.z, SIGHT),
       ]
+      let forming = formingNear(
+        spawned.filter((row) => !falls.has(row.entity.eid)),
+        net.spawnFailures(),
+        body.x,
+        body.z,
+        SIGHT,
+      ).map(({ eid, name, home, roam, seed }): Shaping => {
+        let at = rest(v, home, roam, seed, now, false)
+        return { eid, name, body: at, near: dist(at, body) }
+      })
       let mobs: Mob[] = []
       for (let h of homes) {
         let beast = h.lvl ? fighter(h.beast, h.lvl) : foeOf(h.beast, h.level)
@@ -2061,6 +2076,7 @@ export let game = (
         teleported,
         sheet: s,
         mobs,
+        forming,
         others,
         drops: lying,
         givers,

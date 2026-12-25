@@ -37,6 +37,26 @@ export let useFigures = (rows: Bundle[]) => {
   }))
 }
 
-/** How big the game takes a creature to be, by its eid: its figure's size,
- * or 1 while it has no figure. */
-export let sizeOf = (beast: string) => FIGURES[beast]?.size ?? 1
+// Whose figure a creature wears until its own is made (spawn.ts
+// `lendFigures`), by the wearer's eid.
+let lent = new Map<string, string>()
+
+/** Lend `to` the figure of the creature `from` names, until its own is
+ * installed. The first loan stands, so it never changes from frame to frame. */
+export let lend = (to: string, from: () => string | undefined) => {
+  if (FIGURES[to] || lent.has(to)) return
+  let owner = from()
+  if (owner) lent.set(to, owner)
+}
+
+/** The creature whose figure `beast` was lent. */
+export let lenderOf = (beast: string) => lent.get(beast)
+
+/** The figure a creature is drawn in, by its eid: its own, or the one lent
+ * to it meanwhile. */
+export let figureOf = (beast: string): Figure | undefined =>
+  FIGURES[beast] ?? FIGURES[lent.get(beast) ?? '']
+
+/** How big the game takes a creature to be, by its eid: the size of the
+ * figure it is drawn in, or 1 while it has none. */
+export let sizeOf = (beast: string) => figureOf(beast)?.size ?? 1

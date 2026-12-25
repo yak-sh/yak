@@ -59,6 +59,7 @@ let frame = {
   body: { x: 0, z: 0 },
   sheet,
   mobs: [],
+  forming: [],
   others: [],
   givers: [near],
   talk: near,
