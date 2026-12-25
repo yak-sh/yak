@@ -1706,7 +1706,7 @@ rows. Console telemetry remains enabled.
 
 A "database is locked" report also names the process holding the graph's write
 lock and what its main thread is waiting on, where Linux lists it
-(`/proc/locks`).
+(`/proc/locks`), or says why the lookup failed.
 
 ```ts
 import { reporter } from './report.ts'

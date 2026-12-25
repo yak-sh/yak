@@ -8,17 +8,28 @@ import { writer } from './locks.ts'
 import { kernelWait } from './stall_wait.ts'
 import { named, type Proc, proc } from './stall_writes.ts'
 
+// SQLite keeps `-shm` beside the file it opened, which a symlink's own name is
+// not: the box's graph is one.
+let shared = (db: string): number =>
+  disk.statSync(`${disk.realPathSync(db)}-shm`).ino
+
 /** The process holding `db`'s write lock and what its main thread is doing,
- * or that none does any more. Nothing where the platform lists no locks or
- * `db` has no WAL. The file is only looked up, never opened: closing it would
- * drop this process's own locks on it. */
+ * or that none does any more, or why it could not be looked up. Nothing where
+ * the platform lists no locks. The file is only looked up, never opened:
+ * closing it would drop this process's own locks on it. */
 export let holder = async (
   db: string,
   from: Proc = proc,
-  inode: (path: string) => number = (path) => disk.statSync(path).ino,
+  inode: (db: string) => number = shared,
 ): Promise<string | undefined> => {
+  let locks: string
   try {
-    let pid = writer(from.read('/proc/locks'), inode(`${db}-shm`))
+    locks = from.read('/proc/locks')
+  } catch {
+    return // no such list here
+  }
+  try {
+    let pid = writer(locks, inode(db))
     if (!pid) return `none by the time of this report, on ${db}`
     let who = named(from, pid)
     let { state } = await kernelWait(
@@ -26,7 +37,9 @@ export let holder = async (
       (path) => Promise.resolve(from.read(path)),
     )
     return `${who}, main thread ${state}, on ${db}`
-  } catch { /* no such list here, or no such file */ }
+  } catch (error) {
+    return `unknown, on ${db}: ${String(error).slice(0, 180)}`
+  }
 }
 
 /** Adds the lock's holder to an error that says `db` was locked, where its
