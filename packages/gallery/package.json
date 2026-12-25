@@ -9,6 +9,7 @@
     "./gallery-reputation": "./gallery-reputation.ts",
     "./gallery-review": "./gallery-review.ts",
     "./gallery-tools": "./gallery-tools.ts",
+    "./install-page": "./install-page.ts",
     "./shelf": "./shelf.ts",
     "./showcase": "./showcase.ts",
     "./tools": "./tools.ts",
@@ -26,19 +27,26 @@
     "@yaks/effects": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
+    "@yaks/host": "0.2.43",
     "@yaks/id": "0.2.43",
+    "@yaks/member": "0.2.43",
     "@yaks/platform": "0.2.43",
     "@yaks/release": "0.2.43",
     "@yaks/selling": "0.2.43",
     "@yaks/store": "0.2.43",
     "@yaks/text": "0.2.43",
     "@yaks/tools": "0.2.43",
+    "@yaks/ui": "0.2.43",
     "@yaks/visits": "0.2.43",
     "@yaks/vocab": "0.2.43",
     "@yaks/workerd": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/testing": "0.2.43"
+    "@yaks/testing": "0.2.43",
+    "react": "19.3.0"
+  },
+  "peerDependencies": {
+    "react": "^18.3.0 || ^19.0.0"
   }
 }

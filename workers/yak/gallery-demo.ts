@@ -1,12 +1,10 @@
 import { ours } from '@yaks/gallery/gallery-review'
+import { copyOf } from '@yaks/gallery/install-page'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Args, Ctx, Out } from './tool.ts'
 
 import { DEMO } from '@yaks/gallery/gallery-listings'
 export { DEMO }
-
-export let copyOf = (apps: App[], source: App) =>
-  apps.find((app) => !app.trashed && app.installed?.of == source.eid)
 
 /** Install code into the demo space, private and published, so each stranger
  * there reads its sample and writes in a store of their own

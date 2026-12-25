@@ -27,3 +27,10 @@ of its own is compiled by today's.
 
 Where a copy lands and the sandbox it can be put in are every door's, so they
 stay in `@yaks/platform/installs`.
+
+## The install page
+
+`@yaks/gallery/install-page` is the page where a person installs a listed app:
+`installPage(host)` asks which space the copy goes in, sends a buyer to the
+maker's checkout and back, and installs the release they paid for. The host
+lends sign-in, the site's page, payments and the install itself.

@@ -61,7 +61,7 @@ import {
 import { apex } from '@yaks/platform/host'
 import { mcpReplView } from '@yaks/connector/mcp-repl'
 import { INVITE, INVITED, PLATFORM_WORDS } from '@yaks/platform/names'
-import { START } from '@yaks/platform/routes'
+import { INSTALL, START } from '@yaks/platform/routes'
 import * as pageReport from './page-report.ts'
 import { PATH as REPORT_PATH } from '@yaks/serving/page-report'
 import { INTERACTION_PATH } from '@yaks/timing/interaction'
@@ -563,7 +563,7 @@ export let routes = (env: Env): Passing[] => {
       if (isHome(req, path, page)) funnel.step(env, 'home', req)
       return page
     }, 'GET'),
-    ...on(install.PATH, (req) => install.answer(req, env, listed())),
+    ...on(INSTALL, (req) => install.answer(req, env, listed())),
     // A published app's own page (app-page.ts): read from the offers on every
     // visit, so an unpublished app's page is gone the moment it is. A listed
     // skill's (skill-page.ts) and a publisher's (publisher-page.ts) are too.
