@@ -168,6 +168,7 @@ with the whole call, before anything is written. These are the reserved paths:
     /login      /login/*      /connect      /mcp        /deploy
     /_yaks      /_yaks/*      /_app-guide.css           /_app-specimens.js
     /api/*      /*/api/*      /platform     /platform/*
+    /_app-controls.css
 
 On a space's hostname the platform answers some of them itself, ahead of every
 app (step 1 of the routing order):
@@ -178,7 +179,9 @@ app (step 1 of the routing order):
   endpoints, at two addresses.
 - `/_yaks/hooks/...`, where a service's webhooks arrive, and `/_yaks/signin`,
   the front page's sign-in page.
-- `/_app-guide.css` and `/_app-specimens.js`, the style guide's assets.
+- `/_app-guide.css` and `/_app-specimens.js`, the style guide's assets, and
+  `/_app-controls.css`, the older address of its sheet, kept for releases that
+  link it.
 - `POST /deploy`, a zip dropped on the space's page. A request to `/deploy` with
   any other method goes to the app named `deploy`, or to the front page.
 

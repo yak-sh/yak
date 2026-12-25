@@ -61,11 +61,14 @@ test("an app's page is served with only the sheets it links, on every origin it 
     assert(etag)
     let held = await k.at(name, sheet, { headers: { 'if-none-match': etag } })
     assertEquals(held.status, 304)
-    for (let gone of ['/_app-controls.css', '/_app-defaults.css']) {
-      let asked = await k.at(name, gone)
-      await asked.body?.cancel()
-      assert(asked.status >= 400, `${name}${gone} answered ${asked.status}`)
-    }
+    // Releases from before `@yaks/ui/stock` link the sheet by this address.
+    let linked = await k.at(name, '/_app-controls.css')
+    assertEquals(linked.status, 200)
+    assertStringIncludes(linked.headers.get('content-type') ?? '', 'text/css')
+    assertEquals(await linked.text(), css)
+    let gone = await k.at(name, '/_app-defaults.css')
+    await gone.body?.cancel()
+    assert(gone.status >= 400, `${name} answered ${gone.status}`)
   }
   await loaded(preview.host, preview.pathname)
   await agent.tool('app_deploy', { space, app })

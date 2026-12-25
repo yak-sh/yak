@@ -16,6 +16,7 @@ import { kits as friends } from '@yaks/friends/ui'
 import { kits as member } from '@yaks/member/ui'
 import { dressed } from '@yaks/ui/routes'
 import {
+  APP_CONTROLS_CSS,
   APP_GUIDE_CSS,
   APP_SHELL_CSS,
   APP_SPECIMENS_JS,
@@ -200,6 +201,7 @@ export let kit = async (): Promise<Asset[]> => {
   })
   return [
     { name: APP_GUIDE_CSS.slice(1), body: () => appGuideSheet },
+    { name: APP_CONTROLS_CSS.slice(1), body: () => appGuideSheet },
     { name: APP_SPECIMENS_JS.slice(1), body: appSpecimens },
     { name: '_button.css', body: () => buttons },
     { name: '_feedback.css', body: () => feedback },

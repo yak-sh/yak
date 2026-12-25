@@ -818,7 +818,16 @@ export let OURS = '/_yaks'
 export let APP_GUIDE_CSS = '/_app-guide.css'
 export let APP_SPECIMENS_JS = '/_app-specimens.js'
 
-export let APP_GUIDE_ASSETS = [APP_GUIDE_CSS, APP_SPECIMENS_JS]
+/** The guide's sheet at the address apps linked it by before `@yaks/ui/stock`.
+ * Kept versions and published releases still link it, and are never rewritten,
+ * so it keeps answering. No page is given it. */
+export let APP_CONTROLS_CSS = '/_app-controls.css'
+
+export let APP_GUIDE_ASSETS = [
+  APP_GUIDE_CSS,
+  APP_SPECIMENS_JS,
+  APP_CONTROLS_CSS,
+]
 
 /** A read of a style guide asset at its shared address. */
 export let appGuideRead = (method: string, path: string): boolean =>
