@@ -7,6 +7,8 @@
     "./vocab": "./vocab.ts",
     "./tools": "./tools.ts",
     "./graph": "./graph.ts",
+    "./effects": "./effects.ts",
+    "./door": "./door.ts",
     "./service": "./service.ts",
     "./neighbours": "./neighbours.ts"
   },

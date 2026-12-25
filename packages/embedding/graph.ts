@@ -18,7 +18,10 @@
 // here rather than by the store. The one thing `./vocab` does declare is the
 // index's check (./tools.ts), which is a tool and not a component.
 
-import type { Graph, Plugin } from '@yaks/graph'
+import type { Bundle, Comp, Graph, Hook, Plugin, Tx } from '@yaks/graph'
+import { owe } from '@yaks/effects'
+import { after } from '@yaks/fp'
+import { queues } from './owed.ts'
 import type { Reply } from '@yaks/tools'
 import type { Derived, Extension, Selection } from '@yaks/sql'
 import type { Vocab } from '@yaks/vocab'
@@ -51,13 +54,49 @@ export let schema = (host?: { storage: { statements?: Statements } }): Stmt[] =>
  * `apply()`: nothing a client writes is a vector, and the vectors are kept in
  * step with the text off the write path. */
 export let plugins = (_host?: unknown, options: Options = {}): Plugin[] => {
-  let sleeper = options.sleeper
-  return sleeper
-    ? [{
-      name: '@yaks/embedding',
-      hooks: { effect: (bundles) => sleeper.wrote(bundles) },
-    }]
-    : []
+  let { sleeper, pooled, owes } = options
+  return [
+    ...sleeper
+      ? [{
+        name: '@yaks/embedding',
+        hooks: { effect: (bundles: Bundle[]) => sleeper.wrote(bundles) },
+      }]
+      : [],
+    ...pooled && owes
+      ? [{ name: '@yaks/embedding', hooks: { commit: owing(owes) } }]
+      : [],
+  ]
+}
+
+/** Whether a run of `embed_texts` is still to start, and so will read what is
+ * queued now. One under way may have read the queue already. */
+export let awaited = (tx: Pick<Tx, 'read'>): boolean | Promise<boolean> =>
+  after(
+    tx.read('.effect.handler=embed_texts&.effect.state=pending', {
+      unordered: true,
+    }, ['effect']),
+    (runs) =>
+      runs.some(({ effect }) => {
+        let run = effect as Comp
+        return !run.lease_owner && (!run.attempts || !!run.next)
+      }),
+  )
+
+// A write that queues a text owes a run in its own transaction.
+let owing = (owes: NonNullable<Options['owes']>): Hook =>
+(
+  bundles,
+  tx,
+  _error,
+  context,
+) => {
+  let fields = owes()
+  if (!fields || !queues(fields, bundles)) return bundles
+  return after(awaited(tx), (waits) =>
+    waits ? bundles : after(
+      owe(tx, context, 'embed_texts', bundles[0].entity.eid),
+      () => bundles,
+    ))
 }
 
 /** The `.near` and `.order=similar` compiler, over the vectors this server

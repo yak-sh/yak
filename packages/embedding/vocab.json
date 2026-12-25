@@ -9,6 +9,13 @@
   "title": "embedding",
   "instructions": "A tool call that creates something is answered with the nearest few existing entities of its kind, each a `hit` whose `near` names the new one. When one of them is the same thing, keep the one that stands: update it, and delete the new one.",
   "$defs": {
+    "embed_texts": {
+      "effect": true,
+      "start": true,
+      "option": "pooled",
+      "resource": { "key": "embedding", "slots": 1 },
+      "description": "Embed the texts whose vectors are owed, a batch at a time. A write that queues a text owes a run, and so does a deploy."
+    },
     "vector_check": {
       "tool": true,
       "noun": "vector",

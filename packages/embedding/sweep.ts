@@ -241,9 +241,17 @@ export let put = (
   source: Pick<Source, 'owner' | 'entity' | 'text'>,
   model: string,
   vec: Float32Array,
+): boolean =>
+  stored(db, { ...source, hash: hash(model, source.text) }, model, vec)
+
+let stored = (
+  db: Statements,
+  source: { owner: number; entity: Eid; hash: string },
+  model: string,
+  vec: Float32Array,
 ): boolean => {
   let fresh = (k: string) => col(k, 'excluded')
-  let stored = unit(vec)
+  let units = unit(vec)
   let wrote = db.query({
     t: 'insert',
     into: TABLE,
@@ -252,8 +260,8 @@ export let put = (
       cols: [
         col('id'),
         val(model),
-        val(hash(model, source.text)),
-        val(pack(stored)),
+        val(source.hash),
+        val(pack(units)),
       ],
       from: table('entity'),
       where: and(
@@ -272,7 +280,7 @@ export let put = (
     }],
     returning: [col('owner')],
   }).length > 0
-  if (wrote) code(db, source.owner, stored)
+  if (wrote) code(db, source.owner, units)
   return wrote
 }
 
@@ -315,7 +323,7 @@ export let remodel = (
 // The vectors for a batch of texts, asked for together; a text the embedder
 // refused is its `Refused`. The embedder isolates each refusal when it
 // batches requests. Anything else stops the sweep.
-let embedAll = (
+export let embedAll = (
   embedder: Embedder,
   texts: string[],
 ): Promise<(Float32Array | Refused)[]> => {
@@ -355,6 +363,40 @@ export let sweep = async (
   queued?: Due[],
 ): Promise<Swept> => {
   let { model } = embedder
+  let todo = await take(db, fields, model, limit, queued)
+  let got = await embedAll(embedder, todo.map((t) => t.text))
+  let made = todo.map(({ text: _, ...t }, i) => {
+    let vec = got[i]
+    return { ...t, vec: vec instanceof Refused ? null : vec }
+  })
+  let fresh = await keep(db, model, made)
+  let refused = todo.flatMap(({ entity }, i) => {
+    let error = got[i]
+    return error instanceof Refused ? [{ entity, error }] : []
+  })
+  return { fresh, left: left(db), refused }
+}
+
+/** A queued text to embed: its owner, the count it was read at, and the hash
+ * its vector is kept under. */
+export type Taken = Due & { entity: Eid; text: string; hash: string }
+
+/** What a {@link Taken} text came to: its vector, or null where the model
+ * refused it. */
+export type Made = Omit<Taken, 'text'> & { vec: Float32Array | null }
+
+/**
+ * The newest `limit` queued entities whose text `model` has yet to embed, each
+ * still queued until {@link keep}. Those with no text lose their vector, and
+ * they and those whose text did not change are settled here.
+ */
+export let take = async (
+  db: Statements,
+  fields: Field[],
+  model: string,
+  limit = BATCH,
+  queued?: Due[],
+): Promise<Taken[]> => {
   // A host may have just read the first batch to decide whether to start.
   // Trigger changes can queue more text, so only reuse it while they stood.
   let moved = await watch(db, fields)
@@ -366,34 +408,43 @@ export let sweep = async (
   let by = new Map(
     sources(db, fields, owed.map((d) => d.owner)).map((s) => [s.owner, s]),
   )
-  let todo = owed.flatMap((d) => {
+  let todo: Taken[] = [], rest: Due[] = []
+  for (let d of owed) {
     let s = by.get(d.owner)
-    return s && s.had != hash(model, s.text) ? [{ d, s }] : []
-  })
-  let got = await embedAll(embedder, todo.map(({ s }) => s.text))
-  let refused: Swept['refused'] = []
-  let fresh = 0
-  await db.atomic(() => {
-    let shape = got.find((v) => v instanceof Float32Array)
-    if (shape instanceof Float32Array) prepare(db, shape.length)
-    todo.forEach(({ d, s }, i) => {
-      let v = got[i]
-      if (v instanceof Refused) {
-        refused.push({ entity: s.entity, error: v })
-        drop(db, d.owner)
-      } else if (put(db, s, model, v)) fresh++
-      paid(db, d)
+    let key = s && hash(model, s.text)
+    if (!s || !key || s.had == key) rest.push(d)
+    else todo.push({ ...d, entity: s.entity, text: s.text, hash: key })
+  }
+  if (rest.length) {
+    await db.atomic(() => {
+      for (let d of rest) {
+        if (!by.has(d.owner)) drop(db, d.owner)
+        paid(db, d)
+      }
     })
-    // What was queued and has nothing to embed: no text, deleted, or no longer
-    // wearing a field. What has text that did not change is settled as it is.
-    let taken = new Set(todo.map((t) => t.d))
-    for (let d of owed) {
-      if (taken.has(d)) continue
-      if (!by.has(d.owner)) drop(db, d.owner)
-      paid(db, d)
+  }
+  return todo
+}
+
+/** Keep what {@link take}'s texts came to and settle each, unless a write
+ * queued it again meanwhile. Answers how many vectors were stored. */
+export let keep = async (
+  db: Statements,
+  model: string,
+  made: Made[],
+): Promise<number> => {
+  let fresh = 0
+  if (!made.length) return fresh
+  await db.atomic(() => {
+    let shape = made.find((m) => m.vec)?.vec
+    if (shape) prepare(db, shape.length)
+    for (let m of made) {
+      if (!m.vec) drop(db, m.owner)
+      else if (stored(db, m, model, m.vec)) fresh++
+      paid(db, m)
     }
   })
-  return { fresh, left: left(db), refused }
+  return fresh
 }
 
 // A turn for the rest of the thread between batches of codes.

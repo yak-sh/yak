@@ -104,6 +104,12 @@ export type Options = {
    * that host, which a committed write starts. A host that stays up runs
    * `./service` instead. */
   sleeper?: Pick<Sleeper, 'wrote'>
+  /** whether the `embed_texts` effect embeds what is owed, instead of a service
+   * or a `sleeper` */
+  pooled?: boolean
+  /** with `pooled`, the texts whose write owes a run, lent by the host: null
+   * while it has no embedder */
+  owes?: () => Field[] | null
   /** the private image index in a read that has authorized its use, lent by
    * the host that keeps one */
   image?: () => ImageIndex | undefined
