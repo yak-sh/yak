@@ -55,7 +55,7 @@ let standing = (s: Standing) =>
     : s.failed
     ? `failed after ${s.moved ?? 0}: ${s.failed}`
     : s.done
-    ? `done, ${s.moved} moved`
+    ? `done ${s.done.slice(0, 10)}, ${s.moved} moved`
     : `${s.moved ?? 0} moved so far`
 
 /** One rule's line in one store. */

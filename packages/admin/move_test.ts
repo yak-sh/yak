@@ -47,10 +47,10 @@ test('a mover reports forwarded records apart from rows it visited', async () =>
         live: true,
         moved: 5,
         forwarded: 2,
-        done: 'now',
+        done: '2026-12-14T10:00:00.000Z',
       },
     ),
-    'directory  forward/1  done, 5 moved, 2 forwarded',
+    'directory  forward/1  done 2026-12-14, 5 moved, 2 forwarded',
   )
   let failed = {
     mark: rule.mark,
