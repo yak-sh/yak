@@ -1,3 +1,9 @@
+import { type Graph, graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { executionComputed } from '@yaks/tools'
+import { sessions } from '@yaks/session'
+import { statusComputed } from '@yaks/session/state'
+import { attemptComputed } from '../session/attempt.ts'
 // Landing a fixer's patch without a model: each step through doors in memory,
 // and the lander's first model turn only where one stops.
 import { equal, ok, test } from '@yaks/testing'
@@ -37,7 +43,9 @@ type World = {
 
 let THREAD = '4c1de0b7-52a4-4f0e-8d63-7a90b1c2d3e4'
 
-let office = async (world: World = {}) => {
+// Every plugin's words, loaded once; each case then has a graph of its own in
+// memory, with no database to open.
+let { vocab } = await (async () => {
   let config = at()
   let host = await compose(
     { ...config, plugins: [...config.plugins!, '@yaks/mail'] },
@@ -45,7 +53,24 @@ let office = async (world: World = {}) => {
     undefined,
     {},
   )
-  let h = { g: host.graph, close: () => host.close() }
+  await host.close()
+  return host
+})()
+
+let office = async (world: World = {}) => {
+  let g: Graph = graph({
+    vocab,
+    storage: ram(vocab, {
+      number: true,
+      computed: {
+        ...attemptComputed,
+        ...executionComputed,
+        ...statusComputed,
+      },
+    }),
+    plugins: [sessions()],
+  })
+  let h = { g, close: () => {} }
   await h.g.apply([
     { entity: { eid: 'fixer' }, session: {} },
     {
