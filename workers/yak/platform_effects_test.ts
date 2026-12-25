@@ -26,6 +26,7 @@ let manifest = {
     },
   },
 }
+let relayed = new Set<string>()
 let app = await vale(
   () => ({
     response: 'from Workers AI',
@@ -33,6 +34,7 @@ let app = await vale(
   }),
   {
     deploy: false,
+    steps: (effect) => void relayed.add(effect),
     env: { WORKBENCH: box.WORKBENCH },
   },
 )
@@ -89,4 +91,12 @@ test('workspace effects give a store command a durable handle and an exit', asyn
   let waited = await call('wait', { process })
   assertEquals(value(waited).exit, { code: null })
   assertStringIncludes(body(waited), 'running output')
+})
+
+test('yak-steps claims every operation', () => {
+  assertEquals(
+    ['fetch', 'read', 'shell', 'stop', 'wait', 'write']
+      .filter((name) => !relayed.has(name)),
+    [],
+  )
 })

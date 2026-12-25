@@ -41,7 +41,9 @@ export let vale = async (
     deploy = true,
     dormancy = false,
     // told of each effect yak-steps has run, which it is bound for where given
-    steps = undefined as ((effect: string) => void) | undefined,
+    steps = undefined as
+      | ((effect: string) => void | Promise<never>)
+      | undefined,
   } = {},
 ) => {
   let asked: Asked[] = []
