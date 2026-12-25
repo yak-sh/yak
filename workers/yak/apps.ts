@@ -142,7 +142,7 @@ let DOORS = /* @__PURE__ */ new Map<string, () => Promise<Answer>>([
   ['notices', async () => (await import('./notices.ts')).notices],
   ['operator', async () => {
     let [{ chat, record, send, tell }, { startPanel }] = await Promise.all([
-      import('./app-operator.ts'),
+      import('./app-operator-host.ts'),
       import('./operator-panel.ts'),
     ])
     return async (asked) =>

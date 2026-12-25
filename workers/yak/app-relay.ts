@@ -3,6 +3,8 @@
 // store that rang instead of inside it. The keys, the
 // uploads and the Operators they need are here.
 import type { Caller } from '@yaks/release/app-operations'
+import { readTools } from '@yaks/connector/app-commands'
+import type { VocabDoc } from '@yaks/vocab'
 import { answering } from '@yaks/effects/invocation'
 import { turnsOver } from '@yaks/session/turn-door'
 import { callsOver } from '@yaks/tools/call-door'
@@ -123,15 +125,16 @@ export let appRelay = (env: Env): Relays<AppAbout> => ({
     // Its words are those the store that rang holds now, which a release's kept
     // declaration may lack.
     let turn = TURNS.has(effect)
-      ? await import('./app-turns.ts').then(async (turns) => ({
-        ...turns,
-        said: await turns.declared(door),
-      }))
+      ? await Promise.all([declares(door, '/vocab'), declares(door, '/tools')])
+        .then(([manifest, tools]) => ({
+          manifest: JSON.parse(manifest) as VocabDoc,
+          tools: readTools(tools),
+        }))
       : undefined
     let graph = {
       ...graphOver(metaOf(door, KERNEL)),
       vocab: appVocab(
-        turn?.said.manifest ?? JSON.parse(await declares(door, '/vocab')),
+        turn?.manifest ?? JSON.parse(await declares(door, '/vocab')),
       ),
     }
     let at = {
@@ -155,7 +158,26 @@ export let appRelay = (env: Env): Relays<AppAbout> => ({
         KERNEL,
       )
     let handlers = turn
-      ? turn.turning(at, { env, space, app, door, ...turn.said })
+      ? await Promise.all([
+        import('@yaks/session/model-effects'),
+        import('./app-commanding.ts'),
+        import('./models.ts'),
+      ]).then(([{ forInvocation }, { commanding }, { appModels }]) => {
+        let { turns, command } = commanding({ env, space, app, door })
+        return forInvocation(() =>
+          appModels({
+            ...at,
+            // A turn signs what it writes, which `/apply` would sign over.
+            graph: { ...at.graph, address: turns.address, apply: turns.apply },
+            as: turns.as,
+            command,
+            commands: () => turn.tools,
+            manifest: () => turn.manifest,
+            broke: (what, error) =>
+              void caught(error, { request: what, store: at.name }),
+          })
+        )
+      })
       : FACES.has(effect)
       ? (await import('./app-faces.ts')).facing({
         env,

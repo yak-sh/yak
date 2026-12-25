@@ -54,7 +54,7 @@ let documents = (at: Stored): Documents => ({
 
 let operator = (at: Stored): Operator => ({
   updates: async () =>
-    await (await import('./app-decisions.ts')).updating(at)(),
+    await (await import('./app-operator-host.ts')).updating(at)(),
 })
 
 let platform = (at: Stored): Platform => ({ noticing: noticing(at) })
@@ -81,7 +81,7 @@ let speech = (at: Stored): Speech => ({
 
 let workflow = (at: Stored): Workflow => ({
   deliver: async (review) =>
-    await (await import('./app-operator.ts')).reviewHandoff(at)(review),
+    await (await import('./app-operator-host.ts')).reviewHandoff(at)(review),
 })
 
 let loans: Record<string, (at: Stored) => object> = {

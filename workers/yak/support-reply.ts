@@ -26,6 +26,7 @@
 import { SUPPORT_CHANNEL } from '@yaks/operator/operator-trust'
 import { workingAt } from '@yaks/operator/operator-working'
 import { type Row } from '@yaks/platform/directory-row'
+import type { Space } from '@yaks/platform/directory-types'
 import { line } from '@yaks/query'
 import { type Message, noted, placed, type Thread } from '@yaks/feedback/thread'
 import { placesOf } from '@yaks/directory/commit-place'
@@ -145,7 +146,6 @@ export let toOperator = async (
   let reply = derivedEid(`app-feedback-answer|${eid}`)
   try {
     if (unanswered(t, eid, reply)) {
-      let { firstAnswer } = await import('./app-feedback.ts')
       let words = await firstAnswer(env, space, slug, t, eid)
       let current = words && await read(store, t.eid)
       if (words && current && unanswered(current, eid, reply)) {
@@ -296,4 +296,51 @@ export let heard = async (
     ...a.by ? { $actor: { by: a.by, ...a.via ? { via: a.via } : {} } } : {},
   }], { trusted: true })
   return { session: filed }
+}
+
+export let firstAnswer = async (
+  env: Env,
+  space: Space,
+  app: string,
+  thread: Thread,
+  message: string,
+): Promise<string | undefined> => {
+  let [
+    { firstAnswer: answer },
+    { operatorProviders },
+    { accounted },
+    { operatorChoice },
+    { keyed },
+    { platform, served },
+  ] = await Promise.all([
+    import('@yaks/operator/app-feedback'),
+    import('./config.ts'),
+    import('./meter.ts'),
+    import('./operator-lent.ts'),
+    import('./platform-keys.ts'),
+    import('./providers.ts'),
+  ])
+  return answer(
+    async (thread) => {
+      env = await keyed(env)
+      let { provider, name } = operatorChoice(env)
+      let model = served(env, () => platform(env), operatorProviders)[provider]
+      let ask = accounted(
+        env,
+        () => Promise.resolve(space),
+        model,
+        undefined,
+        () =>
+          Promise.resolve({
+            visitor: thread.person ?? thread.eid,
+            person: thread.person ?? undefined,
+          }),
+        provider,
+      )
+      return { ask, name }
+    },
+    app,
+    thread,
+    message,
+  )
 }

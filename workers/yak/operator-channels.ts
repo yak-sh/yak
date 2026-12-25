@@ -2047,7 +2047,7 @@ export let handleChannels = (
       // queued by older code. Relay them without reading the owner's context
       // or starting a turn that could use their tools.
       if (request.channel == 'app' && space) {
-        let { told } = await import('./app-operator.ts')
+        let { told } = await import('@yaks/operator/app-operator')
         await told(
           operator.store,
           request,
@@ -2387,8 +2387,8 @@ export let handleChannels = (
     // An app's question answered: written on the app's row as theirs
     // (app-decisions.ts).
     app_decision_answer: async (event) => {
-      let { answered } = await import('./app-decisions.ts')
-      await answered(env, g, event.entity.eid)
+      let { decisionAnswered } = await import('./app-operator-host.ts')
+      await decisionAnswered(env, g, event.entity.eid)
     },
     // A question of a released draft's merge answered: once all are, the
     // merge runs with their picks (draft-merge.ts `settled`).

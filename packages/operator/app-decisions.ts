@@ -21,72 +21,58 @@ import {
   type AppAnswer,
   type AppAsking,
   keepAppAnswer,
-} from '@yaks/operator/app-decision'
-import type { Updates } from '@yaks/operator/app-decision-ask'
-import { appStore, directoryOf } from './directory.ts'
-import { builderOf, SPACE } from './build-door.ts'
-import type { Stored } from './graph.ts'
-import type { Env } from './env.ts'
-import { KERNEL, metaOf } from '@yaks/store/meta'
+} from './app-decision.ts'
+import type { Updates } from './app-decision-ask.ts'
+import { KERNEL, type Meta } from '@yaks/store/meta'
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
 
-let telling = (env: Env, space: string) => {
-  let builder = builderOf(env, space)
-  return async (message: AppAsking | AppAnswer) => {
-    let answer = 'decided' in message
-    let path = answer
-      ? '/operator/app-decision/answer'
-      : '/operator/app-decision'
-    let res = await builder(() =>
-      new Request('https://builder' + path, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          ...KERNEL,
-          [SPACE]: space,
-        },
-        body: JSON.stringify(message),
-      })
-    )
-    await res.body?.cancel()
-    if (res.ok) return
-    let error = new Error(`the Operator could not take ${path} (${res.status})`)
-    // A Builder still on the previous deploy may have no answer route yet.
-    throw answer && res.status == 404
-      ? Object.assign(error, { retry: { after: 300_000 } })
-      : error
-  }
-}
-
-/** The way from this app's store to its space's Updates, null where it holds
- * no app or runs a preview. */
-export let updating = (at: Stored) => async (): Promise<Updates | null> => {
-  let { STORE } = at.env
-  if (!STORE || !at.app || at.context) return null
-  let dir = directoryOf(STORE)
-  let found = await dir.appAt(at.app)
-  return found && {
-    app: at.app,
-    tell: telling(at.env as unknown as Env, found.space.eid),
-    owner: () => dir.asked(found.space),
-  }
+/** Post an app decision or answer to the Operator store. */
+export let telling = (
+  builder: (request: () => Request) => Promise<Response>,
+  space: string,
+): Updates['tell'] =>
+async (message: AppAsking | AppAnswer) => {
+  let answer = 'decided' in message
+  let path = answer ? '/operator/app-decision/answer' : '/operator/app-decision'
+  let res = await builder(() =>
+    new Request('https://builder' + path, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...KERNEL,
+        'x-space-eid': space,
+      },
+      body: JSON.stringify(message),
+    })
+  )
+  await res.body?.cancel()
+  if (res.ok) return
+  let error = new Error(`the Operator could not take ${path} (${res.status})`)
+  // A Builder still on the previous deploy may have no answer route yet.
+  throw answer && res.status == 404
+    ? Object.assign(error, { retry: { after: 300_000 } })
+    : error
 }
 
 /** The Operator store's `app_decision_answer` effect: the person answered
  * question `eid`, so their answer is written on the app's row as theirs. */
-export let answered = async (env: Env, g: Graph, eid: string) => {
+export let answered = async (
+  storeAt: (app: string) => Promise<Pick<Meta, 'apply'> | null>,
+  g: Graph,
+  eid: string,
+): Promise<void> => {
   let [row] = await g.get([eid])
   let link = comp(row, 'app_decision')
   let person = comp(row, 'filed')?.assignee
   let answer = comp(row, 'decided')
   if (!link || !person || answer?.by != person || !answer.choice) return
   let app = String(link.app), eidInApp = String(link.row)
-  let found = await directoryOf(env.STORE).appAt(app)
-  if (!found) return
+  let store = await storeAt(app)
+  if (!store) return
   try {
-    await metaOf(appStore(env.STORE, found.space, found.app, env)).apply([{
+    await store.apply([{
       entity: { eid: eidInApp },
       decided: answer,
       $was: { decided: { '': null } },

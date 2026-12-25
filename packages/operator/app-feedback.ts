@@ -1,39 +1,17 @@
-import { ModelError } from '@yaks/model'
+import { type Model, ModelError } from '@yaks/model'
 import { appAnswer } from '@yaks/feedback/routing'
-import type { Space } from '@yaks/platform/directory-types'
-import { operatorProviders } from './config.ts'
-import type { Env } from './env.ts'
-import { accounted } from './meter.ts'
-import { operatorChoice } from './operator-lent.ts'
-import { keyed } from './platform-keys.ts'
-import { platform, served } from './providers.ts'
 import type { Thread } from '@yaks/feedback/thread'
 
 /** A short first answer from the Operator. The only context is what the
  * visitor can already read in their own support conversation. */
 export let firstAnswer = async (
-  env: Env,
-  space: Space,
+  forThread: (thread: Thread) => Promise<{ ask: Model; name: string }>,
   app: string,
   thread: Thread,
   message: string,
 ): Promise<string | undefined> => {
   let { instructions, text } = appAnswer(thread, app, message)
-  env = await keyed(env)
-  let { provider, name } = operatorChoice(env)
-  let model = served(env, () => platform(env), operatorProviders)[provider]
-  let ask = accounted(
-    env,
-    () => Promise.resolve(space),
-    model,
-    undefined,
-    () =>
-      Promise.resolve({
-        visitor: thread.person ?? thread.eid,
-        person: thread.person ?? undefined,
-      }),
-    provider,
-  )
+  let { ask, name } = await forThread(thread)
   try {
     let reply = await ask({
       model: name,

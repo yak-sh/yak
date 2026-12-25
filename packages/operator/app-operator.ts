@@ -21,39 +21,54 @@
 // words would reach the owners' Operator, so whatever a page may ask goes
 // through the worker, which decides. When to tell is the app's own: a worker
 // route its schedule calls (public/docs/wakes.md) or one a visitor reaches.
-import { type Request as Intake } from '@yaks/operator/operator-receive'
-import { attachedOf } from '@yaks/operator/operator-files'
-import { operatorRetry, retryOf } from '@yaks/operator/operator-retry'
+import { type Request as Intake } from './operator-receive.ts'
+import { attachedOf, type File } from './operator-files.ts'
+import { operatorRetry, retryOf } from './operator-retry.ts'
 import { derivedEid } from '@yaks/graph/identity'
-import { wholeObject } from '@yaks/blob'
-import { sleep } from '@yaks/fp'
+import { type Bucket, type Put, wholeObject } from '@yaks/blob'
+import { type Clock, sleep } from '@yaks/fp'
 import type { Bundle } from '@yaks/graph'
 import { line } from '@yaks/query'
 import type { ReviewDelivery } from '@yaks/workflow/effects'
-import type { Answer } from './apps.ts'
-import { appStore, directory, directoryOf, walkTo } from './directory.ts'
+import type { Answer } from '@yaks/serving/api-answers'
+import type { Directory } from '@yaks/platform/directory-client'
+import type { Door } from '@yaks/durable-object/door'
+import { walkTo } from '@yaks/platform/platform-helpers'
 import type { App, Space } from '@yaks/platform/directory-types'
-import * as dirPart from './directory.ts'
 import { itsApp } from '@yaks/release/app-worker-grant'
-import { bound, type Env } from './env.ts'
 import { writes } from '@yaks/member'
 import { chatPath } from '@yaks/platform/routes'
-import { OPERATOR_CONTEXT_LIMIT } from '@yaks/operator/operator-door'
-import { url } from '@yaks/platform/host'
-import { keepFile } from './operator-channels.ts'
-import { PAGE } from '@yaks/operator/operator-trust'
-import type { OperatorStore } from '@yaks/operator/operator-store'
-import {
-  recordInput,
-  recordStatuses,
-  recordThread,
-} from '@yaks/operator/operator-record'
+import { OPERATOR_CONTEXT_LIMIT } from './operator-door.ts'
+import { appUrl, type Host, url } from '@yaks/platform/host'
+import { PAGE } from './operator-trust.ts'
+import type { OperatorStore } from './operator-store.ts'
+import { recordInput, recordStatuses, recordThread } from './operator-record.ts'
 import { aboutPath } from '@yaks/dashboard/space-switch'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import { blobKey } from '@yaks/serving/app-uploads'
-import { type Who } from './session.ts'
-import { vouched } from '@yaks/platform/caller'
-import type { Stored } from './graph.ts'
+import { vouched, type Who } from '@yaks/platform/caller'
+import type { Sending } from './operator-send.ts'
+import type { Graph } from '@yaks/graph'
+
+type OperatorDoor = (request: () => Request) => Promise<Response>
+
+/** The app and Operator stores, caller directory, and attachment storage. */
+export type AppOperator = {
+  site: Host
+  secret?: string
+  clock?: Clock
+  blobs: Pick<Bucket, 'get'>
+  directory: () => Pick<Directory, 'seat' | 'provenance' | 'owners'>
+  appStore: (space: Space, app: App) => Door
+  builder: (space: string) => OperatorDoor
+  apply: (space: Space, who: Who, bundles: Bundle[]) => Promise<Bundle[]>
+  reads: (space: Space, who: Who) => Promise<Pick<Graph, 'read' | 'get'>>
+  send: (space: Space, who: Who, words: Sending) => Promise<Bundle[]>
+  keep: (space: Space, name: string, mime: string, sent: Put) => Promise<File>
+  model: (
+    space: Space,
+  ) => Promise<{ provider: string; model: string } | undefined>
+}
 
 /** App words wait in each owner's conversation as information, starting no
  * model turn and posting no Update. `conversing` is the owner's conversation,
@@ -66,7 +81,7 @@ export let told = async (
   words: string,
   owners: string[],
   conversing: (person: string) => Promise<{ session: string; fresh?: Bundle }>,
-) => {
+): Promise<void> => {
   let notices = await Promise.all(owners.map(async (person) => {
     let { session, fresh } = await conversing(person)
     // Keep the original receipt id for the recipient of a queued request.
@@ -107,14 +122,14 @@ let SHA = /^[0-9a-f]{64}$/
 let eid = (value: unknown): value is string =>
   typeof value == 'string' && EID.test(value)
 
-let recordActor = async (env: Env, space: Space, person: string) => {
-  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
+let recordActor = async (host: AppOperator, space: Space, person: string) => {
+  let dir = host.directory()
   let role = (await dir.seat(space.eid, person)).role ?? null
   return writes(role) ? { person, role } : undefined
 }
 
 /** A private Operator conversation about one record in the calling app. */
-export let record: Answer = async (
+export let record: Answer<AppOperator> = async (
   { env, req, path, space, app, who, json, refuse },
 ) => {
   let retry = path == '/operator/record/retry'
@@ -126,7 +141,6 @@ export let record: Answer = async (
       return await refuse('not_a_writer')
     }
   }
-  let { storeApply, storeReads } = await import('./build-door.ts')
   if (retry) {
     if (req.method != 'POST') return json(405, 'method_not_allowed')
     let sent = await req.json().catch(() => null) as
@@ -135,14 +149,15 @@ export let record: Answer = async (
     if (!eid(sent?.request)) return json(400, 'arguments')
     // A request the store has none of for them is a 404 here, which published
     // apps' code reads; the store's door says it as a refusal.
-    let rows = await storeApply(env, space, who, [
+    let rows = await env.apply(space, who, [
       operatorRetry(String(sent!.request), { app: app.slug }),
     ]).catch((e) => e?.status == 403 ? null : Promise.reject(e))
     return rows
       ? Response.json(retryOf(rows))
       : Response.json({ message: 'That request is missing.' }, { status: 404 })
   }
-  let address = (id: string) => url(env, aboutPath(space.slug, app.slug, id))
+  let address = (id: string) =>
+    url(env.site, aboutPath(space.slug, app.slug, id))
   if (req.method == 'GET' && !cameFromApp) {
     let items = new URL(req.url).searchParams.getAll('item')
     if (!items.length || items.length > 100 || !items.every(eid)) {
@@ -154,7 +169,7 @@ export let record: Answer = async (
       ) => [recordThread(space.eid, app.eid, who.person!, item), item]),
     )
     let statuses = await recordStatuses(
-      storeReads(env, space, who),
+      await env.reads(space, who),
       [...byThread.keys()],
     )
     return Response.json(
@@ -191,7 +206,7 @@ export let record: Answer = async (
       'Name an app record and provide its context.',
     )
   }
-  let graph = metaOf(appStore(env.STORE, space, app, env), {
+  let graph = metaOf(env.appStore(space, app), {
     ...KERNEL,
     ...vouched(who),
   })
@@ -229,7 +244,7 @@ export let record: Answer = async (
 
 let deliverRecord = async (
   { env, space, app, actor, page, read }: {
-    env: Env
+    env: AppOperator
     space: Space
     app: App
     actor: Who
@@ -259,14 +274,13 @@ let deliverRecord = async (
     let blob = file?.blob
     if (!blob || !SHA.test(blob)) return
     let kept = await wholeObject(
-      env.BLOBS,
+      env.blobs,
       blobKey(space, app, blob),
-      (ms) => sleep(ms, undefined, env.CLOCK),
+      (ms) => sleep(ms, undefined, env.clock),
     )
     if (!kept) throw new Error('App record attachment bytes are missing.')
     files.push(
-      await keepFile(
-        env,
+      await env.keep(
         space,
         file?.name || 'Record',
         file?.mime || 'application/octet-stream',
@@ -276,8 +290,7 @@ let deliverRecord = async (
   }
   let thread = recordThread(space.eid, app.eid, actor.person!, item)
   let request = recordInput(thread, event ?? item)
-  let { storeSend } = await import('./build-door.ts')
-  await storeSend(env, space, actor, {
+  await env.send(space, actor, {
     id: request,
     say,
     files: files.map(attachedOf),
@@ -293,93 +306,67 @@ let deliverRecord = async (
 }
 
 /** Deliver a workflow review as the person who saved the submission. */
-export let reviewHandoff =
-  (at: Stored) => async (review: ReviewDelivery): Promise<void> => {
-    if (at.context || !at.app || !at.env.STORE) return
-    let env = at.env as Env
-    let found = await directoryOf(env.STORE).appAt(at.app)
-    if (!found) throw new Error('The lookup’s app could not be found.')
-    let { space, app } = found
-    let actor = await recordActor(env, space, review.by)
-    if (!actor) {
-      throw new Error('The lookup submitter no longer has a writing seat.')
-    }
-    let page = new URL(review.path ?? '', dirPart.url(space, app, env))
-    page.searchParams.set('id', review.item)
-    let request = await deliverRecord({
-      env,
-      space,
-      app,
-      actor,
-      page: page.href,
-      read: async (ids) => await at.graph.get(ids, ['attachment']),
-    }, {
-      item: review.item,
-      event: review.attempt,
-      attachments: review.attachments,
-      say: review.prompt,
-      context: {
-        title: review.title,
-        attempt: review.attempt,
-        evidence: review.evidence,
-        recordUrl: page.href,
-      },
-    })
-    if (!request) {
-      throw new Error('A saved lookup attachment could not be found.')
-    }
+export let reviewHandoff = (
+  env: AppOperator,
+  appAt: () => Promise<{ space: Space; app: App } | null>,
+  graph: Pick<Graph, 'get'>,
+): (review: ReviewDelivery) => Promise<void> =>
+async (review) => {
+  let found = await appAt()
+  if (!found) throw new Error('The lookup’s app could not be found.')
+  let { space, app } = found
+  let actor = await recordActor(env, space, review.by)
+  if (!actor) {
+    throw new Error('The lookup submitter no longer has a writing seat.')
   }
+  let page = new URL(review.path ?? '', appUrl(space, app, env.site))
+  page.searchParams.set('id', review.item)
+  let request = await deliverRecord({
+    env,
+    space,
+    app,
+    actor,
+    page: page.href,
+    read: async (ids) => await graph.get(ids, ['attachment']),
+  }, {
+    item: review.item,
+    event: review.attempt,
+    attachments: review.attachments,
+    say: review.prompt,
+    context: {
+      title: review.title,
+      attempt: review.attempt,
+      evidence: review.evidence,
+      recordUrl: page.href,
+    },
+  })
+  if (!request) {
+    throw new Error('A saved lookup attachment could not be found.')
+  }
+}
 
-export let chat: Answer = async (asked) => {
+/** The app's visitor chat, using the app store's session runner. */
+export let chat: Answer<AppOperator> = async (asked) => {
   if (asked.path != '/operator/chat') return null
   let { env, app, space, req } = asked
-  let { visitorChat } = await import('@yaks/operator/visitor-chat')
-  let { visitorStream } = await import('@yaks/operator/visitor-stream')
-  let door = appStore(env.STORE, space, app, env)
-  if (!env.SESSION_SECRET) return asked.json(503, 'unavailable')
+  let [{ visitorChat }, { visitorStream }] = await Promise.all([
+    import('./visitor-chat.ts'),
+    import('./visitor-stream.ts'),
+  ])
+  let door = env.appStore(space, app)
+  if (!env.secret) return asked.json(503, 'unavailable')
   return visitorChat({
     ...asked,
-    secret: env.SESSION_SECRET,
-    root: dirPart.url(space, app, env),
+    secret: env.secret,
+    root: appUrl(space, app, env.site),
     store: metaOf(door),
     stream: (session, thread, agent) =>
       visitorStream(door, session, thread, agent, req.signal),
-    model: async () => {
-      let [
-        { BASE, namedBy },
-        { heldBases },
-        { agents, serving },
-        { ready },
-        { keyed },
-        { beyondPlan },
-        { paid },
-        { listPrice },
-      ] = await Promise.all([
-        import('@yaks/model/app-models'),
-        import('./operator-persona.ts'),
-        import('./config.ts'),
-        import('./providers.ts'),
-        import('./platform-keys.ts'),
-        import('@yaks/billing/standing'),
-        import('@yaks/platform/plans'),
-        import('@yaks/model'),
-      ])
-      let base = await namedBy(heldBases(env), BASE)
-      let keys = await keyed(env)
-      // The chat asks on yaks.app's key, so it asks a model the space's plan
-      // pays for rather than be refused one.
-      return [
-        ...base ? [base] : [],
-        ...paid(space.tier) ? agents.operator : agents.free,
-      ].find(({ provider, model }) =>
-        ready(keys, provider, serving) &&
-        !beyondPlan(space, model, listPrice(model)?.output ?? 0)
-      )
-    },
+    model: () => env.model(space),
   })
 }
 
-export let send: Answer = async (
+export let send: Answer<AppOperator> = async (
   { env, req, path, space, app, who, json, refuse },
 ) => {
   if (path != '/operator/send') return null
@@ -408,11 +395,8 @@ export let send: Answer = async (
     )
   }
   let request = crypto.randomUUID()
-  let [{ storeSend }, author] = await Promise.all([
-    import('./build-door.ts'),
-    authorOf(env, space, app),
-  ])
-  await storeSend(env, space, who, {
+  let author = await authorOf(env, space, app)
+  await env.send(space, who, {
     id: request,
     say,
     request: {
@@ -425,21 +409,23 @@ export let send: Answer = async (
   })
   return Response.json({
     request,
-    conversation: url(env, chatPath(space.slug, request)),
+    conversation: url(env.site, chatPath(space.slug, request)),
   }, { status: 202 })
 }
 
 // What the person who last put an app live is called, else whoever made it:
 // whose code a page's words come from.
-let authorOf = async (env: Env, space: Space, app: App) => {
-  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
+let authorOf = async (env: AppOperator, space: Space, app: App) => {
+  let dir = env.directory()
   let { of, writers } = await dir.provenance(walkTo(space.slug, space.eid))
   let stamps = of.get(app.eid)
   let by = stamps?.deployed?.by ?? stamps?.made?.by
   return by ? writers.get(by) : undefined
 }
 
-export let tell: Answer = async ({ env, req, path, space, app, who, json }) => {
+export let tell: Answer<AppOperator> = async (
+  { env, req, path, space, app, who, json },
+) => {
   if (path != '/operator/tell') return null
   if (req.method != 'POST') return json(405, 'method_not_allowed')
   if (!itsApp(who, app)) {
@@ -461,31 +447,29 @@ export let tell: Answer = async ({ env, req, path, space, app, who, json }) => {
       `tell says something (at most ${SAY} characters) and names it by a key (at most ${KEY})`,
     )
   }
-  let [owner] = await directory(bound(env.DIRECTORY, dirPart.fetch, env))
-    .owners(space)
+  let [owner] = await env.directory().owners(space)
   if (!owner) {
     return json(404, 'no_owner', `${space.slug} has no owner to tell`)
   }
-  return await appNotice(env, space, app, owner, key, say)
+  return await appNotice(env.builder(space.eid), space, app, owner, key, say)
 }
 
 /** Record information from an app for the space's Operator. */
 export let appNotice = async (
-  env: Env,
+  builder: OperatorDoor,
   space: Space,
   app: Pick<App, 'eid' | 'slug'>,
   owner: string,
   key: string,
   say: string,
-) => {
-  let { builderOf, SPACE } = await import('./build-door.ts')
-  let r = await builderOf(env, space.eid)(() =>
+): Promise<Response> => {
+  let r = await builder(() =>
     new Request('https://builder/operator/receive', {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
         'x-yak-person': owner,
-        [SPACE]: space.eid,
+        'x-space-eid': space.eid,
       },
       body: JSON.stringify({
         say: `The app ${app.slug} says: ${say}`,

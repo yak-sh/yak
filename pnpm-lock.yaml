@@ -5867,6 +5867,9 @@ importers:
       '@yaks/workerd':
         specifier: 0.2.43
         version: link:../workerd
+      '@yaks/workflow':
+        specifier: 0.2.43
+        version: link:../workflow
       lucide:
         specifier: 1.31.0
         version: 1.31.0

@@ -187,6 +187,15 @@ equal(goPath(billing, 'ada'), '/manage/ada/billing')
 equal(destination({ kind: 'manage', tab: 'nowhere' }), undefined)
 ```
 
+## App Operator API
+
+`app-operator` handles app requests to `/api/operator/`: visitor chat, page
+messages, record conversations and notices from an app's worker. The host
+provides store access, the caller directory, attachment storage and model
+selection. `app-decisions` delivers workflow decisions and their answers between
+an app store and its space's Operator store. `app-feedback` asks an accounted
+model for a first reply using only the visitor's feedback thread.
+
 ## Reading an app being made
 
 `@yaks/operator/canvas-read` reads what the app beside a conversation is made

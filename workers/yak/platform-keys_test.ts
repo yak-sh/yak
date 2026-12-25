@@ -465,7 +465,7 @@ test('feedback titles and first answers use the Operator key held only by its co
     await summary(env, k.dir, words, k.owner.person),
     'Board scrolls sideways',
   )
-  let { firstAnswer } = await import('./app-feedback.ts')
+  let { firstAnswer } = await import('./support-reply.ts')
   let space = (await k.dir.own(k.owner.person))!
   assertEquals(
     await firstAnswer(env, space, 'board', thread, thread.eid),

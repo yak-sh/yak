@@ -5974,6 +5974,7 @@
             "npm:@yaks/vocab@0.2.43",
             "npm:@yaks/wake@0.2.43",
             "npm:@yaks/workerd@0.2.43",
+            "npm:@yaks/workflow@0.2.43",
             "npm:linkedom@~0.18.12",
             "npm:lucide@1.31.0",
             "npm:react-dom@19.3.0",

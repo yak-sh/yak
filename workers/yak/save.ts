@@ -1,7 +1,7 @@
+import { proposalHost } from './connector-tools.ts'
 // What saving an app's words from its page (@yaks/release/page-save) is lent
 // here: its releases, its proposals and the owners' Operators.
 import { pageSaves } from '@yaks/release/page-save'
-import { proposalHost } from './app-proposals.ts'
 import { releaseHost } from './release-host.ts'
 import type { Ctx } from './tool.ts'
 
@@ -12,7 +12,7 @@ export let saves = pageSaves<Ctx>((ctx) => ({
   // (support-reply.ts). A member's own note waits to be read.
   noted: async ({ space, app, owners, id, said, member }) => {
     if (member) {
-      let { appNotice } = await import('./app-operator.ts')
+      let { appNotice } = await import('./app-operator-host.ts')
       return await appNotice(ctx.env, space, app, owners[0], id, said)
     }
     let { recordEvent } = await import('./build-door.ts')

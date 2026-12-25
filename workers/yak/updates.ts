@@ -11,7 +11,6 @@ import {
   answerProposal,
   proposalUpdates,
 } from '@yaks/release/app-proposal-updates'
-import { proposalHost } from './app-proposals.ts'
 import {
   answerFriend,
   friendUpdates,
@@ -82,7 +81,11 @@ export let updatesDesk = (env: Env, held?: Directory): Desk<Who> => {
         transferUpdates(dir(), space, who, history),
         friendUpdates(dir(), space, who),
         proposalUpdates(
-          proposalHost({ env, dir: dir(), person: who.person ?? '' }),
+          (await import('./connector-tools.ts')).proposalHost({
+            env,
+            dir: dir(),
+            person: who.person ?? '',
+          }),
           space,
           who,
           files,
@@ -91,9 +94,9 @@ export let updatesDesk = (env: Env, held?: Directory): Desk<Who> => {
     messages: (space, who, q) => messageUpdates(dir(), space, who, q),
     seated: (person) => Promise.resolve(dir().seated(person)),
     seat: (space, person) => dir().seat(space, person, true),
-    proposal: (space, who, proposal, verdict, reason) =>
+    proposal: async (space, who, proposal, verdict, reason) =>
       answerProposal(
-        proposalHost({
+        (await import('./connector-tools.ts')).proposalHost({
           env,
           dir: directoryOf(env.STORE, env),
           person: who.person ?? '',

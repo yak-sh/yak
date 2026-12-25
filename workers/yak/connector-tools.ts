@@ -1,3 +1,4 @@
+import type { Proposing } from '@yaks/release/app-proposal-tool'
 import { lentStore } from './machine.ts'
 import { connectorOf } from '@yaks/connector/connector-roster'
 import { permit, previewing } from './newcomer.ts'
@@ -13,7 +14,6 @@ import type { Operated } from '@yaks/operator/operator-tools'
 import { operatorsHost } from './operator-tools.ts'
 import type { Numbered } from '@yaks/phone/number-tools'
 import { numberHost, type NumberRows } from './number-host.ts'
-import { proposalHost } from './app-proposals.ts'
 import type { Befriending } from '@yaks/friends/tools'
 import { friendHost } from './friends.ts'
 import { invitation } from './referral.ts'
@@ -81,6 +81,8 @@ import {
 } from './connections.ts'
 import { addingAt, pageOf } from '@yaks/connections/connection-reads'
 import {
+  appRoleFor,
+  appRoleReviewer,
   appRoleRows,
   mailbox,
   stamp,
@@ -381,6 +383,34 @@ declare let HTMLRewriter: { new (): LinkRewriter }
 
 let lent = async (ctx: Ctx) =>
   (await import('./release-host.ts')).releaseHost(ctx)
+
+export let proposalHost = (ctx: Ctx): Proposing => ({
+  person: ctx.person,
+  actor: ctx.who?.actor,
+  instrument: ctx.who?.instrument,
+  site: ctx.env,
+  clock: ctx.env.CLOCK,
+  // A getter, since reacquiring a target replaces the caller's directory.
+  get directory() {
+    return ctx.dir
+  },
+  standing: (space, app, person) =>
+    appRoleFor(ctx.env, ctx.dir, space, app, person),
+  reviewer: (space, app, role) => appRoleReviewer(ctx.env, space, app, role),
+  roles: (space, app) => appRoleRows(ctx.env, space, app),
+  release: () => lent({ ...ctx, buildApp: 'member' }),
+  drafting: async () =>
+    (await import('./draft-files.ts')).draftHost(ctx.env, ctx.dir),
+  queue: async (space, app, proposal) =>
+    await (await import('./operator-proposal.ts')).queueProposalReview(
+      ctx.env,
+      space,
+      app,
+      proposal,
+    ),
+  only: ctx.contentApp,
+  scope: ctx.proposalReview,
+})
 
 // What the app tools and the publishing tools work over, the first with the
 // gallery lent to it.

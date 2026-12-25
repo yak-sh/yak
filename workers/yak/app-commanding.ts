@@ -1,5 +1,5 @@
 // An app's commands run by this Worker for a store that owes them, by a turn
-// (./app-turns.ts) or a recorded call (./app-calls.ts). The store judges the
+// (./app-relay.ts) or a recorded call (./app-calls.ts). The store judges the
 // caller and does a command that needs only its graph (@yaks/session/turn-door);
 // one that calls the app's own worker runs here.
 import type { Bundle, Comp } from '@yaks/graph'

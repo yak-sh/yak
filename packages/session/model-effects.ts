@@ -246,6 +246,21 @@ export type Options = {
   }
 }
 
+/** Bind the model effects to one relay invocation's transcript lease. */
+export let forInvocation = (
+  appModels: () => AppModels | undefined,
+): Handlers => {
+  let holder = crypto.randomUUID()
+  return effects(null, {
+    store: {
+      appModels: () => {
+        let models = appModels()
+        return models && { ...models, holder }
+      },
+    },
+  })
+}
+
 /** An app store without a provider host owes no model effects. */
 export let effects = (_host: unknown, { store }: Options): Handlers => {
   let models = store.appModels

@@ -5,6 +5,9 @@
   "exports": {
     "./tools": "./tools.ts",
     "./app-working": "./app-working.ts",
+    "./app-operator": "./app-operator.ts",
+    "./app-decisions": "./app-decisions.ts",
+    "./app-feedback": "./app-feedback.ts",
     "./operator-jump": "./operator-jump.ts",
     "./operator-arrival": "./operator-arrival.ts",
     "./operator-event": "./operator-event.ts",
@@ -303,6 +306,7 @@
     "@yaks/vocab": "0.2.43",
     "@yaks/wake": "0.2.43",
     "@yaks/workerd": "0.2.43",
+    "@yaks/workflow": "0.2.43",
     "lucide": "1.31.0",
     "react-dom": "19.3.0"
   },
