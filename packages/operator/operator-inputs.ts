@@ -3,17 +3,15 @@
 // bytes every step shows at once share one allowance (`showing`).
 import { line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
-import { smallObject } from '@yaks/blob'
-import { sleep } from '@yaks/fp'
+import { type Bucket, smallObject } from '@yaks/blob'
+import { type Clock, sleep } from '@yaks/fp'
 import { type Item, type Model, modelReads } from '@yaks/model'
-import type { Env } from './env.ts'
 import type { Space } from '@yaks/platform/directory-types'
-import type { OperatorStore } from '@yaks/operator/operator-store'
-import { owns } from '@yaks/operator/operator-access'
+import type { OperatorStore } from './operator-store.ts'
+import { owns } from './operator-access.ts'
 import { attachmentKey } from '@yaks/serving/space-file'
-import { asIs, fileText, type Shown } from './operator-channels.ts'
 import { sharing, SHOWN, shownCost } from '@yaks/session/shown'
-import { type File, filesOf, keptOf } from '@yaks/operator/operator-files'
+import { type File, filesOf, keptOf } from './operator-files.ts'
 import { attachmentId } from '@yaks/serving/space-file'
 import { refuse } from '@yaks/tools/arguments'
 
@@ -118,21 +116,38 @@ export let attached = (
  * anchored under an earlier projection is sent whole once. */
 export let PROJECTION = 'text documents and grouped message parts'
 
+/** Reads the bounded bytes and extracted text a model may see. */
+export type Reading = {
+  bytes: Pick<Bucket, 'get'>
+  clock?: Clock
+  asIs: (
+    model: { reads: Record<string, number>; converts?: boolean },
+    file: File,
+  ) => boolean
+  fileText: (space: Space, file: File) => Promise<string>
+}
+
+export type FileContext = (
+  window: Bundle[],
+  entries: Bundle[],
+  current: { model: Model; name: string; session: string },
+) => Promise<Map<string, Item[]>>
+
 /** Cache bytes and conversions for one wake. Each step resolves capabilities
  * anew, so a model change can take a document natively or need its text. */
 export let fileContext = (
   store: Store,
-  env: Env,
+  reading: Reading,
   spaceOf: (session: string) => Promise<Space>,
-) => {
+): FileContext => {
   let bytes = new Map<string, Promise<Uint8Array>>()
   let texts = new Map<string, Promise<string>>()
   let bytesOf = (file: File) => {
     let held = bytes.get(file.key) ?? smallObject(
-      env.BLOBS,
+      reading.bytes,
       file.key,
       file.size!,
-      (ms) => sleep(ms, undefined, env.CLOCK),
+      (ms) => sleep(ms, undefined, reading.clock),
     ).then((kept) => {
       if (kept === undefined) {
         throw Error(
@@ -150,7 +165,7 @@ export let fileContext = (
   // as they are first read, so no later step reads them again.
   let textOf = (file: File, space: Space, message: string) => {
     let key = textKey(file)
-    let held = texts.get(key) ?? fileText(env, space, file).then(
+    let held = texts.get(key) ?? reading.fileText(space, file).then(
       async (text) => {
         let uses = await store.g.read(
           line`.attachment.message=${message}&.attachment.artifact=${
@@ -189,7 +204,7 @@ export let fileContext = (
         modelReads(current.model, current.name),
         spaceOf(current.session),
       ])
-      let shown: Shown = { reads, converts: !!current.model.converts }
+      let shown = { reads, converts: !!current.model.converts }
       // Which files are shown as they are is settled in order before any is
       // read, and then every line's files are read at once. Read a line at a
       // time, a conversation of about twenty pictures waited 1.2 s on R2
@@ -200,7 +215,7 @@ export let fileContext = (
         message,
         files: files.map((attached) => {
           let file = keptOf(at, attached)
-          if (!asIs(shown, file)) {
+          if (!reading.asIs(shown, file)) {
             converted.add(textKey(file))
             return { file, as: 'text' as const }
           }

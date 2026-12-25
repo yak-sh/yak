@@ -103,7 +103,13 @@ test("a conversation's files are read from the bucket at once, not a line at a t
   let model = Object.assign(() => {}, { reads: { 'image/png': 1024 } })
   let context = fileContext(
     { g } as never,
-    { BLOBS } as never,
+    {
+      bytes: BLOBS as never,
+      asIs: ({ reads }, { mime, size }) => size! <= (reads[mime] ?? -1),
+      fileText: () => {
+        throw Error('Expected native image bytes')
+      },
+    },
     () => Promise.resolve({ store: 'ada' } as never),
   )
   let shown = await context(lines as never, [], {

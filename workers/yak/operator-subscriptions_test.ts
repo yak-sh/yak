@@ -19,7 +19,7 @@ import {
   wakeCall,
 } from './operator-testing.ts'
 import { rootOf } from '@yaks/operator/operator-root'
-import { heard, uncadenced } from './operator-schedules.ts'
+import { heard, uncadenced } from '@yaks/operator/operator-schedules'
 import { ownCommits, watchRecords } from '@yaks/operator/operator-watches'
 import { SOON, tick, wakeOf } from '@yaks/wake'
 import { durable } from '../../packages/durable-object/testing.ts'

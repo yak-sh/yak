@@ -18,19 +18,18 @@
 // rests until the next. The tools that set, list
 // and cancel them are @yaks/wake's, lent what is the turn's (operator.ts
 // `Wakes`).
-import { workingFrom, workingRow } from '@yaks/operator/operator-working'
-import { spaceOf } from '@yaks/operator/operator-root'
+import { workingFrom, workingRow } from './operator-working.ts'
+import { spaceOf } from './operator-root.ts'
 import { line } from '@yaks/query'
 import { type Bundle, derivedEid } from '@yaks/graph'
 import { occurrenceOf, stir, type Wake, watchOf } from '@yaks/wake'
 import { conclude, run } from '@yaks/wake/run'
 import { type Runner } from '@yaks/tools'
 import { defect } from '@yaks/workerd/defects'
-import { fire } from './operator-channels.ts'
-import type { Ask } from '@yaks/operator/operator-working'
-import type { Give } from '@yaks/operator/operator-given'
+import type { Ask } from './operator-working.ts'
+import type { Give } from './operator-given.ts'
 import { inputOf } from '@yaks/session/intake'
-import type { OperatorStore } from '@yaks/operator/operator-store'
+import type { OperatorStore } from './operator-store.ts'
 import type { Withholds } from '@yaks/model'
 
 type Store = Pick<OperatorStore, 'g'>
@@ -42,7 +41,11 @@ let wakeOf = (b: Bundle) => b.wake as Wake
  * itself (`ownCommits`). Each such subscription looks again a beat later
  * (@yaks/wake `stir`). Answers when the soonest looks, in epoch ms, or null
  * when none watches there. */
-export let heard = (store: Store, mine: boolean, now = Date.now()) =>
+export let heard = (
+  store: Store,
+  mine: boolean,
+  now = Date.now(),
+): Promise<number | null> =>
   stir(
     {
       read: (q, o) => store.g.read(q, o),
@@ -113,7 +116,7 @@ export let finished = async (
   text: string,
   give: Give,
   error?: string,
-) => {
+): Promise<void> => {
   let { g } = store
   let [current] = await g.get([row.entity.eid])
   if (!current?.occurrence || current.completed || current.failed) return
@@ -141,6 +144,14 @@ export type Capabilities = {
   ) => Promise<void>
   /** gives the person's conversation the wake's words */
   give: Give
+  /** deliver a firing's note through the space's channels */
+  fire: (
+    give: Give,
+    row: Bundle,
+    channel: string,
+    at: string,
+    what?: string,
+  ) => Promise<void>
 }
 
 /** What an occurrence of a `heard` wake reads first, so its call, a script
@@ -170,7 +181,7 @@ export let fired = async (
   row: Bundle,
   at: string,
   capabilities: Capabilities,
-) => {
+): Promise<void> => {
   let wake = wakeOf(row)
   if (!wake?.for) return
   let ask: Ask = {
@@ -190,7 +201,7 @@ export let fired = async (
       } answers differently now.\n${watch.changes ?? ''}`
       : watch?.changes ?? ''
     let channel = watch ? 'subscription' : 'wake'
-    await fire(capabilities.give, row, channel, at, changes)
+    await capabilities.fire(capabilities.give, row, channel, at, changes)
     return
   }
   let heard = !!row.heard
@@ -211,7 +222,7 @@ export let fired = async (
   let outcome = row.call
     ? `Call outcome${error ? ' (failed)' : ''}:\n${text}`
     : ''
-  await fire(capabilities.give, row, 'wake', at, outcome)
+  await capabilities.fire(capabilities.give, row, 'wake', at, outcome)
   let [current] = await store.g.get([occurrence])
   if (error) await failed(store, current, text, error, capabilities.give)
   if (wake.brief) {
