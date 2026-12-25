@@ -2224,8 +2224,15 @@ test("a sign-in Nango won't start is said plainly, and is reported as ours", asy
     {},
     () => s.post({ do: 'add', integration: 'gmail' }),
   )
-  // The answer names the occurrence it was filed as, for the page's trail.
-  let [[occurrence]] = reported
+  // The queue also receives health rows from successful Nango calls.
+  // The answer names the failure occurrence, not the first row sent.
+  let occurrences = reported.flat().filter((row) => row.error)
+  assertEquals(occurrences.length, 1)
+  let [occurrence] = occurrences
+  assertStringIncludes(
+    String(comp(occurrence, 'exception').value),
+    'Nango refused POST /connect/sessions: 400',
+  )
   assertEquals(said, {
     say: 'The sign-in could not start. We’ve been told and are fixing it.',
     no: true,
