@@ -148,6 +148,23 @@ test('a step that cannot run is reported once, never by the write rewriting it',
   equal(said.map((s) => s.match(/step (\w+)/)?.[1]), ['count'])
 })
 
+test('a scheduled step that cannot be asked fails its run, and says why', async () => {
+  let { g, apply, read, settle } = fixture()
+  await apply([{
+    entity: { eid: 'remind' },
+    step: {
+      match: '$o .order, counts>=1',
+      write: [{ entity: { eid: '$n' }, note: { text: '$o' } }],
+    },
+    wake: { at: '2026-11-27T00:00:00Z' },
+  }])
+  await tick(g, Date.parse('2026-11-27T01:00:00Z'))
+  await settle()
+  let [run] = await read('.effect.handler=step_fire&*')
+  let { error } = (run?.effect ?? {}) as Comp
+  equal(/step remind cannot run/.test(String(error)), true, String(error))
+})
+
 test('a person’s step is a task, and the next step matches its completion', async () => {
   let { apply, read, flow } = fixture()
   await flow('orders', {

@@ -256,6 +256,11 @@ export type Report = (error: unknown) => void
 // are read as stored, so a write rewriting or deleting a step's row would
 // otherwise report the very match it replaces.
 type Tell = (s: Step, e: unknown) => void
+let unasked = (s: Step, e: unknown): Error =>
+  new Error(
+    `step ${s.eid} cannot run: ${e instanceof Error ? e.message : e}`,
+    { cause: e },
+  )
 let told = new Set<string>()
 let teller = (report: Report, batch: Bundle[]): Tell => {
   let fixing = new Set(
@@ -265,13 +270,14 @@ let teller = (report: Report, batch: Bundle[]): Tell => {
     let said = `${s.eid} ${s.match}`
     if (fixing.has(s.eid) || told.has(said)) return
     told.add(said)
-    report(
-      new Error(
-        `step ${s.eid} cannot run: ${e instanceof Error ? e.message : e}`,
-        { cause: e },
-      ),
-    )
+    report(unasked(s, e))
   }
+}
+
+// A step run after the write has no write to refuse, so one that cannot be
+// asked fails its run: told as matching nothing, it would end as done.
+let failing: Tell = (s, e) => {
+  throw unasked(s, e)
 }
 
 // `f`, or what `fail` makes of its error, thrown or rejected.
@@ -532,7 +538,7 @@ export let handlers = (vocab: Vocab): Handlers => ({
       let same = (r: Row) =>
         r.binding.entities.every((x, i) => (x ?? '') == (binding[i] ?? ''))
       return after(
-        s ? bound(tx, vocab, [s], anchor) : [],
+        s ? bound(tx, vocab, [s], anchor, failing) : [],
         (rows) => perform(write, tx, rows.filter(same), who, depth, done),
       )
     })
@@ -550,8 +556,10 @@ export let handlers = (vocab: Vocab): Handlers => ({
         ([row]) => (row?.fired as Comp | undefined)?.at,
       )
       return after(at, (at) =>
-        after(bound(tx, vocab, [step], []), (rows) => {
-          if (typeof at != 'string') return perform(write, tx, rows, who, 1)
+        after(bound(tx, vocab, [step], [], failing), (rows) => {
+          if (typeof at != 'string') {
+            return perform(write, tx, rows, who, 1)
+          }
           let firing = occurrenceOf(step.eid, at)
           let occurrence = {
             entity: { eid: firing },
@@ -588,7 +596,7 @@ export let rerun = (
     if (!w) {
       throw new Error(`step ${step} is in no workflow, so it has no cases`)
     }
-    return after(bound(tx, g.vocab, [s], []), (rows) =>
+    return after(bound(tx, g.vocab, [s], [], failing), (rows) =>
       after(
         each(rows, [] as Bundle[], (out, row) =>
           after(caseOf(tx, w, row.binding, out), (kase) =>
