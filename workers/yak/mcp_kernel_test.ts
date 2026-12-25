@@ -31,6 +31,7 @@ import { compiler } from '../../packages/esbuild/testing.ts'
 import { Builder } from './build.ts'
 import type { Env } from './env.ts'
 import { SpaceSteps } from './index.ts'
+import modelWorker, { Room as ModelRoom } from './model/index.ts'
 import { GRAPH } from './operator-graph.ts'
 import { letterRows } from './operator-channels.ts'
 import type { spaceDoor } from './relay-door.ts'
@@ -339,12 +340,12 @@ async (asked: unknown) => {
 
 test("an Operator's letter is sent by yak-letters from its space, once", async () => {
   let at = (await k.dir.space(space))!
-  let { BUILDER, LETTERS } = k.env
+  // Counted on the binding itself: a store already open keeps the one it was
+  // given.
+  let { BUILDER } = k.env, bell = k.env.LETTERS!, ring = bell.fetch
   let rings = 0
-  k.env.LETTERS = {
-    fetch: (request: Request) => (rings++, LETTERS!.fetch(request)),
-  } as unknown as Env['LETTERS']
-  cleanup(() => void (k.env.LETTERS = LETTERS))
+  bell.fetch = (...said) => (rings++, ring.apply(bell, said))
+  cleanup(() => void (bell.fetch = ring))
   let graph = operator(BUILDER!.get(BUILDER!.idFromName(at.eid)), at.eid)
   let eid = crypto.randomUUID(), to = `${unique('bea')}@example.com`
   await graph({
@@ -471,8 +472,11 @@ test('a conversation begun in the object goes on in yak-model once its space is 
     while (await worked())
     assertEquals((await replies()).length, count)
   }
+  // Left only what nobody waits on, the object keeps the conversation, though
+  // yak-model asks for its steps too.
+  env.OPERATOR_QUIET_SPACES = eid
   await say('first words', 1)
-  assertEquals(relayed, [])
+  assertEquals([...new Set(relayed)].sort(), ['operator_named', 'tally_days'])
   env.OPERATOR_STEPS_SPACES = eid
   object = new Builder(ctx, env)
   await say('second words', 2)
