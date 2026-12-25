@@ -53,6 +53,20 @@ export type AuthOptions = {
     as?: string,
   ) => Promise<Callback | undefined>
 }
+/** Whether a service sends a person signing in to `i` back to `at`: only where
+ * its client is registered to, which is the loopback address unless the client
+ * says otherwise. An integration with no client of its own is sent anywhere. */
+export let returnsTo = async (
+  vault: Vault,
+  read: Parameters<typeof known>[0],
+  i: Integration,
+  at?: string,
+): Promise<boolean> => {
+  if (!at || i.client_id) return false
+  let client = await clientOf(vault, read, i)
+  return !client || client.redirect == at
+}
+
 export let authorize = (
   h: { graph: Graph; vault: Vault; owner?: Eid },
   options: AuthOptions = {},
@@ -96,13 +110,11 @@ export let authorize = (
         if (found) target = { integration: found.name }
       }
       if (!target) throw new Refused('Unknown integration')
-      // A service sends a person back only where its client is registered to,
-      // which is the loopback address unless the client says otherwise.
       let i = await known(h.graph.read, target.integration)
-      let client = i && await clientOf(h.vault, h.graph.read, i)
-      let elsewhere = target.redirect || i?.client_id ||
-        client && client.redirect != at?.returns
-      let door = elsewhere ? undefined : at?.returns
+      let door = !target.redirect &&
+          (!i || await returnsTo(h.vault, h.graph.read, i, at?.returns))
+        ? at?.returns
+        : undefined
       target = {
         ...target,
         redirect: target.redirect ?? door ??

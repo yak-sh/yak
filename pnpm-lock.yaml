@@ -1763,6 +1763,9 @@ importers:
       '@yaks/html':
         specifier: 0.2.43
         version: link:../html
+      '@yaks/inspect':
+        specifier: 0.2.43
+        version: link:../inspect
       '@yaks/mail':
         specifier: 0.2.43
         version: link:../mail

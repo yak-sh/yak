@@ -1667,6 +1667,7 @@ let mcpLine = (s: McpPage['servers'][number]) =>
   s.machine ? `${s.url} on your machine` : s.url
 
 let mcpDetails = (
+  env: Host,
   s: McpPage['servers'][number],
   m: McpPage,
   on: boolean,
@@ -1751,7 +1752,7 @@ let mcpDetails = (
         remove ? sending(remove, pressed(remove), 'Card_Form') : null,
       ),
       h(Card.Sub, null, mcpLine(s)),
-      s.machine ? null : h(
+      s.machine || solo(env) ? null : h(
         Card.Sub,
         { as: 'div' },
         s.everyone
@@ -1767,7 +1768,9 @@ let mcpDetails = (
         ? h(
           Notice,
           null,
-          'This MCP server cannot sign in through yaks.app. ',
+          `This MCP server cannot sign in through ${
+            solo(env) ? 'this page' : 'yaks.app'
+          }. `,
           alternative
             ? h('a', { href: alternative }, `Open ${s.alternative.title}`)
             : null,
@@ -1813,8 +1816,12 @@ let mcpDetails = (
 // Who the space's Operator uses a server with, chosen as it is connected. A
 // built service signed in to is named by its `title`, and starts as theirs
 // alone; any other server's choice follows what it turns out to take.
-let whoUses = (at: string, title?: string) =>
-  labeled(
+// Whether this host is one person's own server, which has no space Operator, no
+// apps and nobody else to choose for.
+let solo = (env: Host) => !!env.CONNECTIONS_PAGE
+
+let whoUses = (env: Host, at: string, title?: string) =>
+  solo(env) ? null : labeled(
     `${at}-for-everyone`,
     `Who can use ${title ?? 'the server'} through the space Operator`,
     [
@@ -1844,7 +1851,12 @@ let whoUses = (at: string, title?: string) =>
       : 'Left unchosen: only you for a server you sign in to, everyone for one that takes a key or nothing.',
   )
 
-let addMcp = (on: boolean, action: string, redirect?: string) =>
+let addMcp = (
+  env: Host,
+  on: boolean,
+  action: string,
+  redirect?: string,
+) =>
   h(
     ConnectionForm,
     { method: 'post', action },
@@ -1861,9 +1873,11 @@ let addMcp = (on: boolean, action: string, redirect?: string) =>
         required: true,
         placeholder: 'https://example.com/mcp',
       }),
-      'yaks.app names the server and checks whether the server requires a sign-in or key.',
+      solo(env)
+        ? 'The MCP server is named for you, and checked for whether it requires a sign-in or key.'
+        : 'yaks.app names the server and checks whether the server requires a sign-in or key.',
     ),
-    whoUses('mcp'),
+    whoUses(env, 'mcp'),
     h(
       More,
       null,
@@ -1889,7 +1903,9 @@ let addMcp = (on: boolean, action: string, redirect?: string) =>
             name: 'client_id',
             placeholder: 'Paste the ID from your provider',
           }),
-          `For a server you sign in to that registers no client for yaks.app: one made in its developer portal, with the redirect URI ${redirect}.`,
+          `For a server you sign in to that registers no client for ${
+            solo(env) ? 'this page' : 'yaks.app'
+          }: one made in its developer portal, with the redirect URI ${redirect}.`,
         ),
         on
           ? labeled(
@@ -1916,7 +1932,9 @@ let addMcp = (on: boolean, action: string, redirect?: string) =>
               type: 'password',
               autocomplete: 'off',
             }),
-            'Enter the header for the server’s key. Leave blank to let yaks.app check whether the server requires a key.',
+            `Enter the header for the server’s key. Leave blank to let ${
+              solo(env) ? 'this page' : 'yaks.app'
+            } check whether the server requires a key.`,
           )
           : null,
         labeled(
@@ -2156,7 +2174,7 @@ export let connectionsView = (
           ConnectionForm,
           { method: 'post', action },
           held('url', i.face.mcp),
-          i.keyed ? null : whoUses(`add-${i.name}`, i.face.title),
+          i.keyed ? null : whoUses(env, `add-${i.name}`, i.face.title),
           h(
             Form.Actions,
             null,
@@ -2402,7 +2420,7 @@ export let connectionsView = (
     other?: (slug: string) => string,
     server = false,
   ) => [
-    h(
+    solo(env) ? null : h(
       Card.Sub,
       null,
       server
@@ -2453,6 +2471,7 @@ export let connectionsView = (
     let to = new URL(action, context)
     to.searchParams.set('mcp', s.id)
     return mcpDetails(
+      env,
       s,
       c.mcp!,
       c.on,
@@ -2477,7 +2496,7 @@ export let connectionsView = (
           Modal.Body,
           null,
           h(Modal.Head, { title: 'Add an MCP server', close }),
-          h(Modal.Main, null, addMcp(c.on, action, c.mcp?.redirect)),
+          h(Modal.Main, null, addMcp(env, c.on, action, c.mcp?.redirect)),
         ),
       ],
       [

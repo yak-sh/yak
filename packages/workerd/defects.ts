@@ -55,6 +55,8 @@ type Invocation = {
   // What the isolate runs now (@yaks/durable-object `running`), told with a
   // kill for its limits, whose own frame never says what it was.
   running?: () => string | undefined
+  // Where a host with no tracker binding hears a failure: its own reporter.
+  report?: (error: unknown, tags: Tags) => unknown
 }
 let context = new AsyncLocalStorage<Invocation>()
 let reporters = new WeakMap<object, Coalesced>()
@@ -188,6 +190,8 @@ export let within = <T>(
     origin?: ReturnType<typeof origin>
     replaced?: () => boolean
     running?: () => string | undefined
+    /** a server's own reporter, told each failure in place of the queue */
+    report?: (error: unknown, tags: Tags) => unknown
   } = {},
 ): T => {
   let parent = context.getStore()
@@ -201,6 +205,7 @@ export let within = <T>(
     origin: options.origin ?? parent?.origin,
     replaced: options.replaced ?? parent?.replaced,
     running: options.running ?? parent?.running,
+    report: options.report ?? parent?.report,
   }
   return context.run(invocation, () => {
     let failed = (error: unknown): never => {
@@ -539,6 +544,14 @@ export let filed = (
   details: Details = {},
 ): Bundle | undefined => {
   let invocation = context.getStore()
+  if (invocation?.report) {
+    if (error && typeof error == 'object') {
+      if (invocation.seen.has(error)) return
+      invocation.seen.add(error)
+    }
+    void invocation.report(error, { ...invocation.tags, ...tags })
+    return
+  }
   if (
     !invocation?.env.ERRORS || redone(error, invocation.replaced) ||
     stopped(error)

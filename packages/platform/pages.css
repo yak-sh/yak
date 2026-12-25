@@ -3,6 +3,7 @@
    page holds is a part of @yaks/ui's kit, drawn in the person's skin. */
 @import url('site.css');
 @import url('_connected-activity.css');
+@import url('_connections.css');
 
 @layer base {
   * {
@@ -482,42 +483,6 @@
   }
   .Desk_Content {
     max-width: 52rem;
-  }
-  /* Each section of a connection, and its trash, ruled off from what is
-     above it in pencil, as the parts of one thing are. */
-  .Connection_Section {
-    clear: both;
-    padding-block-start: var(--card-gap);
-    margin-block-start: var(--card-gap);
-  }
-  :is(.Connection_Section, .Connection_Trash) {
-    position: relative;
-  }
-  :is(.Connection_Section, .Connection_Trash)::before {
-    content: '';
-    position: absolute;
-    inset: calc(-1 * var(--room)) 0 auto;
-    height: calc(var(--stroke) + 2 * var(--room));
-    background: var(--rule);
-    filter: var(--drawn);
-    pointer-events: none;
-  }
-  .Connection_Section > .Section_Title {
-    font-size: 1rem;
-  }
-  .Connection_Section > .Card_Sub {
-    margin: 0;
-  }
-  .Connection_Section > .Connection_Attach {
-    margin-block-start: var(--half-gap);
-  }
-  .Connection_Trash {
-    padding-block-start: var(--half-gap);
-  }
-  .Connection_TrashItems:not([hidden]) {
-    display: grid;
-    gap: var(--half-gap);
-    margin-block-start: var(--half-gap);
   }
 
   .Identity_Cards {
@@ -1340,11 +1305,6 @@
 }
 
 @layer sections {
-  /* The connect dialog's space switcher is sized to the space it shows. */
-  .Connect_Space {
-    width: fit-content;
-    max-width: 100%;
-  }
   /* On a phone the side (@yaks/dashboard/Sidebar) stands still under the
      page, which slides aside by its width to uncover it (@yaks/ui
      Layer-under). */

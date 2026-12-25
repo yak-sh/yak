@@ -134,7 +134,11 @@ let Authorization = () => {
   return (
     <Section>
       <Section.Title>Sign-ins</Section.Title>
-      <Section.Sub>Connect a provider using its sign-in link.</Section.Sub>
+      <Section.Sub>
+        Services are connected on the <a href='/connections'>Connections</a>
+        {' '}
+        page. Sign in here to one that can't send you back to it.
+      </Section.Sub>
       <Rows>
         {state.names.map((name) => (
           <Rows.Item key={name}>
@@ -202,7 +206,6 @@ export let Configuration = () => {
       ? `.secret ${vocab.comp('connection') ? '!connection ' : ''}*`
       : '',
   )
-  let connections = useQuery(vocab.comp('connection') ? '.connection *' : '')
   return (
     <>
       <Section>
@@ -216,19 +219,7 @@ export let Configuration = () => {
           <Secret />
         </Rows>
       </Section>
-      {vocab.comp('connection') && (
-        <>
-          <Authorization />
-          <Section>
-            <Section.Title>Connections</Section.Title>
-            <Rows>
-              {connections.map((e) => (
-                <Entity key={e.eid} eid={e.eid} view='Tile' />
-              ))}
-            </Rows>
-          </Section>
-        </>
-      )}
+      {vocab.comp('connection') && <Authorization />}
     </>
   )
 }

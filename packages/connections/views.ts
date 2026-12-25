@@ -7,6 +7,28 @@ import type { Shown } from '@yaks/render/views'
 import { integrationEid } from './identity.ts'
 import { standing } from './answers.ts'
 import type { Bundle } from '@yaks/render'
+import type { Line } from '@yaks/ui/SideNav'
+import type { View } from '@yaks/inspect'
+// @ts-types="@yaks/ui/lucide"
+import Plug from 'lucide/dist/esm/icons/plug.mjs'
+
+/** The Connections page (./page.ts), loaded only by an interface that draws
+ * it. */
+export let inspectViews = (): Promise<View[]> =>
+  import('./page.ts').then((m) => m.inspectViews)
+
+/** The page a browsing app's sidebar offers. */
+export let places: Line[] = [
+  {
+    href: '/connections',
+    label: 'Connections',
+    icon: Plug,
+    page: { view: 'Connections.Page' },
+  },
+]
+
+/** The glyph it wears there. */
+export let icons = { plug: Plug }
 
 type Connection = { integration: string; account?: string }
 let connection = (b: Bundle) => b.connection as Connection

@@ -1227,6 +1227,9 @@ its configured person. It needs a vault.
   integration carries (`client_id`, as OpenAI's does), returns to the loopback
   address, and its return URL is pasted by hand. A sign-in under way is kept in
   memory, and a restart forgets it.
+- `POST /connections/page` reads the Connections page and does what is pressed
+  on it, for a page of the same host only. `POST /connections` takes an icon's
+  file, and `/connections/logo/*` draws each service's logo.
 - `POST /connections/hooks/<connection>` keeps a webhook as a `hook` in this
   graph, where @yaks/hook is composed too. An integration that names a
   `signature` has each request checked against the connection's key, and one
@@ -1234,6 +1237,15 @@ its configured person. It needs a vault.
 
 A service has to reach the server to deliver a webhook, so one behind
 @yaks/tunnel opens `/connections/hooks/*` in the tunnel's `routes`.
+
+The page is the one yaks.app draws (below), bound by `servedPage`
+(`@yaks/connections/served`) to the server's own graph, vault and blobs. Its
+configured person owns every connection, so it has no spaces, apps, plans or
+recovery keys to show. `@yaks/connections/views` offers it to a browsing app as
+the place `/connections`. A sign-in begun there waits in the vault, so a restart
+does not lose it. A service whose client is registered to another address is
+refused before the person leaves, and is signed in to from `/config` or with
+`yak auth`.
 
 `webhook(options)` (`@yaks/connections/webhook`) is the check and the write
 alone, for a host with addresses of its own. yaks.app calls it for

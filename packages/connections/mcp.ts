@@ -55,6 +55,7 @@ import {
   spendsAt,
 } from './integrations.ts'
 import { mcpIntegration as integration } from './mcp-retirement.ts'
+import type { Shown } from './mcp-shown.ts'
 import { mcpAlternative, useIntegration } from './mcp-signin.ts'
 
 let refuse = (code: string, text: string) => new CallError(code, text)
@@ -158,35 +159,7 @@ export type Configured = {
   commands: RemoteCommand[]
   needs?: 'sign-in' | 'key'
 }
-/** One server a person keeps, as their connections page shows it. `status`
- * is how its connection (`connection`) stands: `needed` while it holds no
- * credential, `broken` where the server refused the one it holds, else
- * `connected`; `open` where it asked for no credential yet, and `machine` for
- * one reached through a tunnel. */
-export type Shown = {
-  id: string
-  name: string
-  url: string
-  machine?: string
-  enabled: boolean
-  allow?: string[]
-  header?: string
-  trashed: boolean
-  /** whether it serves everyone the space's Operator works with */
-  everyone: boolean
-  status:
-    | 'open'
-    | 'machine'
-    | 'needed'
-    | 'connected'
-    | 'broken'
-    | 'unavailable'
-  alternative?: { name: string; title: string }
-  connection?: string
-  /** whether its credential is a key the person gives, rather than a
-   * sign-in; absent where it asked for neither */
-  keyed?: boolean
-}
+export type { Shown } from './mcp-shown.ts'
 /** One list a server offers, as `mcp_connect` takes it. */
 export type Offered = {
   title: string

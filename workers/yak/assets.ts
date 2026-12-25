@@ -447,6 +447,10 @@ export let ASSETS: Asset[] = [
     name: '_connected-activity.css',
     file: here('../../packages/connector/connected-activity.css'),
   },
+  {
+    name: '_connections.css',
+    file: here('../../packages/connections/connections.css'),
+  },
   { name: 'style.css', named: true },
   {
     name: '_pages-layout.css',

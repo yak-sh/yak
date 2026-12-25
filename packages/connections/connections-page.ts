@@ -31,7 +31,7 @@ import type { Why } from './why.ts'
 import type { Tier } from '@yaks/platform/plans'
 import type { Host } from '@yaks/platform/host'
 import { managePath } from '@yaks/platform/routes'
-import type { Shown as RemoteServer } from './mcp.ts'
+import type { Shown as RemoteServer } from './mcp-shown.ts'
 
 /** One thing a person gives to connect a pasted-key service, and the one a
  * service that declares none asks for: its key (@yaks/connections `Field`). */
