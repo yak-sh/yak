@@ -26,6 +26,8 @@ import { derivedEid } from '@yaks/graph/identity'
 import {
   among,
   and,
+  call,
+  cell,
   col,
   type Column,
   eq,
@@ -110,10 +112,14 @@ export let wordTable: Stmt = {
   withoutRowid: true,
 }
 
-// The rows of one insert: three literals each, so a statement stays well
-// short of workerd's length, and its text, the print a store installs by,
-// changes when a word does.
+// The rows of one insert, so a statement stays well short of workerd's length.
 let BATCH = 200
+
+// Rows as one JSON literal, read back by `json_each`. It is written into the
+// statement rather than bound, so the statement's text, the print a store
+// installs by, changes when a word does. Every start renders these statements
+// for that print, and a node per value made them its largest part.
+let listed = (rows: unknown[]) => call('json_each', [lit(JSON.stringify(rows))])
 
 /** The statements bringing {@link WORDS} to `vocab`'s words, whatever stood
  * there: each component by its identity and by its label, each property by
@@ -156,14 +162,20 @@ export let words = (reading: Vocab): Stmt[] => {
         where: and(
           ...i ? [op('>=', key, lit(batch[0][0]))] : [],
           ...next ? [op('<', key, lit(next[0][0]))] : [],
-          not(among(key, batch.map(([recorded]) => lit(recorded)))),
+          not(among(
+            key,
+            select({
+              cols: [col('value')],
+              from: listed(batch.map(([recorded]) => recorded)),
+            }),
+          )),
         ),
       },
       {
         t: 'insert',
         into: WORDS,
         cols: ['recorded', 'label', 'row'],
-        rows: batch.map((r) => r.map(lit)),
+        q: select({ cols: [cell(0), cell(1), cell(2)], from: listed(batch) }),
         upsert: [{
           on: [key],
           set: {
