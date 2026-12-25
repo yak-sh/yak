@@ -268,7 +268,7 @@ let shop: typeof fetch = (input, init) => {
     : at == '/number_orders'
     ? { data: { id: 'order-1', status: 'pending' } }
     : at == '/phone_numbers' && init?.method == 'GET'
-    ? { data: [{ id: 'number-1' }] }
+    ? { data: [{ id: 'number-1', phone_number: FREE, status: 'active' }] }
     : at.startsWith('/messaging_tollfree')
     ? {
       id: 'tfv-1',
@@ -374,4 +374,42 @@ test('telnyx numbers find, buy onto the profile, release and verify', async () =
     additionalInformation: '',
     isvReseller: 'yaks.app',
   })
+})
+
+test('an order Telnyx does not answer is pending until the number is active, and is placed once', async () => {
+  let placed = 0
+  let answer = () => new Response('', { status: 504 })
+  let listed: object[] = []
+  let n = numbers({
+    key: 'k',
+    profile: 'yaks.app',
+    fetch: (input) => {
+      let path = new URL(String(input)).pathname
+      if (path.endsWith('/number_orders')) {
+        placed++
+        return Promise.resolve(answer())
+      }
+      return Promise.resolve(Response.json({
+        data: path.endsWith('/phone_numbers') ? listed : [{ id: 'profile-1' }],
+      }))
+    },
+  })
+  assertEquals(await n.buy(FREE), {
+    number: FREE,
+    order: '',
+    status: 'pending',
+  })
+  assertEquals(placed, 1)
+  assertEquals(await n.ordered!(FREE), false)
+  for (let status of ['purchase-pending', 'purchase-failed', 'active']) {
+    listed = [{ id: 'number-1', phone_number: FREE, status }]
+    assertEquals(await n.ordered!(FREE), status == 'active')
+  }
+  assertEquals(placed, 1)
+
+  // An order Telnyx turned down bought nothing.
+  answer = () => new Response('', { status: 429 })
+  await assertRejects(() => n.buy(FREE), Unsent)
+  answer = () => Response.json({ data: { id: 'order-1', status: 'failure' } })
+  await assertRejects(() => n.buy(FREE), Error, 'could not complete the order')
 })

@@ -55,6 +55,7 @@ import type { Env } from './env.ts'
 
 let FREE = '+18335550100'
 let held = new Set<string>()
+let unansweredTelnyx = false
 let calls: string[] = []
 let filed: Record<string, unknown>[] = []
 let telnyx = endpoints(globalThis).open(async (req) => {
@@ -87,11 +88,18 @@ let telnyx = endpoints(globalThis).open(async (req) => {
     })
   }
   if (path == '/number_orders') {
+    if (unansweredTelnyx) return new Response('', { status: 504 })
     held.add(body.phone_numbers[0].phone_number)
     return Response.json({ data: { id: 'order-1', status: 'success' } })
   }
   if (path == '/phone_numbers' && req.method == 'GET') {
-    return Response.json({ data: [{ id: 'number-1' }] })
+    return Response.json({
+      data: [...held].map((phone_number) => ({
+        id: 'number-1',
+        phone_number,
+        status: 'active',
+      })),
+    })
   }
   if (path == '/phone_numbers/number-1') {
     held.delete(FREE)
@@ -455,7 +463,6 @@ test('a space finds, buys, verifies, assigns and releases a toll-free number of 
     assertEquals(held.size, 0)
   } finally {
     await k.stop()
-    await telnyx.stop()
   }
 })
 
@@ -612,6 +619,49 @@ let voipmsApi = endpoints(globalThis).open((req) => {
       return ok({ cdr: vms.cdr })
   }
   return Response.json({ status: 'invalid_method' })
+})
+
+test('a Telnyx order with no answer keeps its line and budget hold until the number shows', async () => {
+  let env!: Env
+  let k = await fresh({}, (e) => {
+    env = e
+    Object.assign(e, {
+      PHONE_SENDER: { via: 'telnyx', number: '+18005550199' },
+      TELNYX_API: telnyx.url,
+      TELNYX_API_KEY: 'a-key',
+    })
+  })
+  try {
+    held.clear()
+    let slug = unique('lost')
+    let { cookie, eids } = await seed(k, [{ slug, apps: [] }])
+    let agent = connector(k, cookie)
+    let buy = () => agent.tool('number_buy', { space: slug, number: FREE })
+    let placed = () => calls.filter((c) => c == 'POST /number_orders').length
+    let before = placed()
+    unansweredTelnyx = true
+    try {
+      assertStringIncludes(await buy(), 'still confirming')
+      assertStringIncludes(await buy(), 'still confirming')
+    } finally {
+      unansweredTelnyx = false
+    }
+    assertEquals(placed() - before, 1)
+    await orders(env, new Date())
+    let [waiting] = await k.dir.lines({ eid: eids[slug] })
+    assert(waiting.ordering)
+    held.add(FREE)
+    await orders(env, new Date())
+    let [bought] = await k.dir.lines({ eid: eids[slug] })
+    assertEquals(bought.eid, waiting.eid)
+    assert(!bought.ordering)
+    assertEquals((await k.dir.at(eids[slug]))?.meter?.texts, 3)
+    assertEquals(placed() - before, 1)
+  } finally {
+    held.clear()
+    await k.stop()
+    await telnyx.stop()
+  }
 })
 
 test('a space buys a local voip.ms number by area code at its price and our margin, hears texts at it, signs a softphone in and gives it back', async () => {

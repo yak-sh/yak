@@ -28,6 +28,7 @@ import {
   type Text,
   texted,
   type TollFree,
+  Unanswered,
   type Verification,
 } from '@yaks/phone'
 
@@ -504,11 +505,18 @@ export let numbers = (
   { profile, ...account }: Account & Pick<Telnyx, 'profile'>,
 ): Numbers => {
   let call = requester(account)
-  let held = async (number: string) => {
+  let holding = async (number: string) => {
     let found = await call(
       `/phone_numbers?filter[phone_number]=${encodeURIComponent(number)}`,
     )
-    let id = (found.data as unknown as { id?: string }[])?.[0]?.id
+    return ((found.data ?? []) as unknown as {
+      id?: string
+      phone_number?: string
+      status?: string
+    }[]).find((n) => n.phone_number == number)
+  }
+  let held = async (number: string) => {
+    let id = (await holding(number))?.id
     if (!id) throw new Error(`Telnyx holds no number ${number} here`)
     return id
   }
@@ -550,17 +558,31 @@ export let numbers = (
       )
     },
     buy: async (number) => {
-      let said = await call('/number_orders', {
-        phone_numbers: [{ phone_number: number }],
-        messaging_profile_id: await profileOf(call, profile),
-      })
+      let messaging_profile_id = await profileOf(call, profile)
+      let said: Said
+      try {
+        said = await call('/number_orders', {
+          phone_numbers: [{ phone_number: number }],
+          messaging_profile_id,
+        })
+      } catch (error) {
+        // Telnyx may have placed an order it did not answer: `ordered` finds
+        // the number once the account holds it.
+        if (!(error instanceof Unanswered)) throw error
+        return { number, order: '', status: 'pending' }
+      }
       let order = said.data as { id?: string; status?: string } | undefined
+      if (order?.status == 'failure') {
+        throw new Error(`Telnyx could not complete the order for ${number}`)
+      }
       return {
         number,
         order: String(order?.id ?? ''),
         status: order?.status == 'success' ? 'held' : 'pending',
       }
     },
+    // A number still being bought, or whose purchase failed, is listed too.
+    ordered: async (number) => (await holding(number))?.status == 'active',
     release: async (number) => {
       await call(`/phone_numbers/${await held(number)}`, undefined, 'DELETE')
     },
