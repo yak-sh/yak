@@ -818,7 +818,8 @@ export let OURS = '/_yaks'
 export let APP_GUIDE_CSS = '/_app-guide.css'
 export let APP_SPECIMENS_JS = '/_app-specimens.js'
 
-/** The guide's sheet at the address apps linked it by before `@yaks/ui/stock`.
+/** The kit's controls at the address apps linked them by before
+ * `@yaks/ui/stock` (@yaks/ui `appControlsStylesheet`).
  * Kept versions and published releases still link it, and are never rewritten,
  * so it keeps answering. No page is given it. */
 export let APP_CONTROLS_CSS = '/_app-controls.css'

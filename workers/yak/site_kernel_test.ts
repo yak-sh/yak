@@ -65,7 +65,12 @@ test("an app's page is served with only the sheets it links, on every origin it 
     let linked = await k.at(name, '/_app-controls.css')
     assertEquals(linked.status, 200)
     assertStringIncludes(linked.headers.get('content-type') ?? '', 'text/css')
-    assertEquals(await linked.text(), css)
+    let controls = await linked.text()
+    assertStringIncludes(
+      controls,
+      '@layer yak-defaults, yak-app, yak-controls;',
+    )
+    assertEquals(controls.includes('@layer kit-base'), false)
     let gone = await k.at(name, '/_app-defaults.css')
     await gone.body?.cancel()
     assert(gone.status >= 400, `${name} answered ${gone.status}`)

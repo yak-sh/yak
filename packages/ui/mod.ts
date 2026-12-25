@@ -42,6 +42,7 @@ export { linen, linenLight } from './linen.ts'
 export { rosepine } from './rosepine.ts'
 export {
   addresses,
+  appControlsStylesheet,
   appGuide,
   appGuideParts,
   buttonStylesheet,

@@ -180,8 +180,7 @@ app (step 1 of the routing order):
 - `/_yaks/hooks/...`, where a service's webhooks arrive, and `/_yaks/signin`,
   the front page's sign-in page.
 - `/_app-guide.css` and `/_app-specimens.js`, the style guide's assets, and
-  `/_app-controls.css`, the older address of its sheet, kept for releases that
-  link it.
+  `/_app-controls.css`, the kit's controls as older releases link them.
 - `POST /deploy`, a zip dropped on the space's page. A request to `/deploy` with
   any other method goes to the app named `deploy`, or to the front page.
 

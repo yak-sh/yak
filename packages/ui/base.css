@@ -1,230 +1,234 @@
 /* The document's defaults: what an element looks like before any component
    says otherwise. Everything here is :where(), zero specificity, so any
-   component rule wins. What every theme derives (the half gap, the type
-   scale, the touch floor) is derived.css, dressed with the theme whatever
-   the skin. */
+   component rule wins. It sits in a layer of its own, so a page that keeps
+   its rules in a layer (`@layer yak-app`) wins too: an unlayered rule beats
+   every layered one, whatever its specificity. What every theme derives (the
+   half gap, the type scale, the touch floor) is derived.css, dressed with the
+   theme whatever the skin. */
+@layer kit-base {
+  /* Border-box everywhere: a width is the box you see. */
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
 
-/* Border-box everywhere: a width is the box you see. */
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-:where(html) {
-  scroll-behavior: smooth;
-}
-@media (prefers-reduced-motion: reduce) {
   :where(html) {
-    scroll-behavior: auto;
+    scroll-behavior: smooth;
   }
-}
-
-:where(body) {
-  margin: 0;
-  font: var(--size)/1.5 var(--font);
-  background: var(--bg);
-  color: var(--text);
-}
-
-/* A control is pressed, not read: clicking or tapping one never selects its
-   words. */
-:where(button, summary, label, select, [role='button'], [role='tab'], [role='menuitem'], .Button) {
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-/* Where the keyboard is: vim's cursor (@yaks/ux/keys marks the item it
-   stands on) and whatever a key gave the focus wear the theme's accent ring,
-   plain to see in every theme. A part that rings its own focus says so and
-   wins. */
-:where([data-cursor], :focus-visible, .KitGuide [data-example='focus']) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* A page that names the kit (data-yak-kit on its root) gets its native
-   choices and dialogs in the theme too, not only its parts. */
-:where([data-yak-kit]) :where(input[type='checkbox'], input[type='radio'], input[type='range']) {
-  accent-color: var(--accent);
-}
-
-:where([data-yak-kit]) :where(dialog:not(.Layer, .Modal), [popover]:not(.Layer, .Modal, .Popover_Body)) {
-  box-sizing: border-box;
-  max-inline-size: min(42rem, calc(100% - 2 * var(--gap)));
-  padding: var(--gap);
-  background: var(--card);
-  color: var(--text);
-  border: 1px solid var(--border2);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-}
-
-:where([data-yak-kit]) :where(dialog:not(.Layer, .Modal))::backdrop {
-  background: color-mix(in srgb, var(--bg) 72%, transparent);
-}
-
-/* Prose, wherever it lands: documents, comments and messages all speak the
-   same HTML (marked, GFM). */
-:where(p, ul, ol, pre, blockquote) {
-  margin: 0 0 var(--gap);
-}
-:where(p, blockquote, h1, h2, h3, h4, h5, h6) {
-  max-width: var(--measure);
-}
-:where(h1, h2, h3, h4, h5, h6) {
-  margin: var(--gap) 0 var(--half-gap);
-  line-height: 1.25;
-}
-:where(h1) {
-  font-size: var(--h1);
-}
-:where(h2) {
-  font-size: var(--h2);
-}
-:where(h3) {
-  font-size: var(--h3);
-}
-:where(h4, h5, h6) {
-  font-size: var(--size);
-}
-:where(small) {
-  font-size: var(--small);
-}
-:where(p, ul, ol, pre, blockquote, table, h1, h2, h3):first-child,
-:where(h4, h5, h6):first-child {
-  margin-top: 0;
-}
-:where(p, ul, ol, pre, blockquote, table, h1, h2, h3):last-child,
-:where(h4, h5, h6):last-child {
-  margin-bottom: 0;
-}
-:where(code, pre, kbd) {
-  font-family: var(--mono);
-}
-:where(code) {
-  background: var(--soft);
-  padding: 0 3px;
-  border-radius: calc(var(--radius) / 2);
-}
-:where(pre code) {
-  display: block;
-  padding: var(--half-gap);
-  overflow: auto;
-}
-:where(table) {
-  border-collapse: collapse;
-  margin: 0.5em 0;
-  font-size: inherit;
-}
-:where(th, td) {
-  border: 1px solid var(--border2);
-  padding: 2px 8px;
-  text-align: left;
-}
-:where(th) {
-  background: var(--soft);
-}
-:where(blockquote) {
-  padding: 2px var(--half-gap);
-  border-left: 2px solid var(--border2);
-  color: var(--text);
-}
-
-/* Syntax, as highlight.js names it. */
-:where(.hljs-keyword, .hljs-selector-tag) {
-  color: var(--keyword);
-}
-:where(.hljs-number) {
-  color: var(--number);
-}
-:where(.hljs-literal) {
-  color: var(--literal);
-}
-:where(.hljs-string) {
-  color: var(--string);
-}
-:where(.hljs-title) {
-  color: var(--fn);
-}
-:where(.hljs-section) {
-  color: var(--heading);
-  font-weight: 700;
-}
-:where(.hljs-built_in, .hljs-type) {
-  color: var(--type);
-}
-:where(.hljs-attr, .hljs-variable) {
-  color: var(--attr);
-}
-:where(.hljs-addition) {
-  color: var(--positive);
-}
-:where(.hljs-comment, .hljs-meta) {
-  color: var(--muted);
-}
-:where(.hljs-comment) {
-  font-style: italic;
-}
-:where(.hljs-deletion) {
-  color: var(--negative);
-}
-
-/* A textarea fills its available width and grows with its text, then
-   scrolls once it reaches its height limit. */
-:where(textarea) {
-  field-sizing: content;
-  width: 100%;
-  max-block-size: 60vh;
-  overflow-y: auto;
-}
-
-/* In-place editing: the same node and the same look, plus a caret and a
-   seam around the text. */
-[contenteditable='plaintext-only'] {
-  user-select: text;
-  display: inline-block; /* one rectangle, so the outline hugs the edit */
-  outline: 1px solid var(--accent);
-  outline-offset: 2px;
-  caret-color: var(--accent);
-  cursor: text;
-  white-space: pre-wrap; /* a multiline source keeps its newlines */
-}
-
-/* Thin, square, two-tone scrollbars. The motion token changes only their
-   paint, keeping the same scrollbar geometry throughout a transition. */
-*::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
-}
-*::-webkit-scrollbar-track,
-*::-webkit-scrollbar-corner {
-  background: color-mix(in srgb, var(--surface) var(--scrollbar-ink, 100%),
-    transparent);
-}
-*::-webkit-scrollbar-thumb {
-  transition: --press-tint var(--motion-fast) var(--ease-out);
-  background: linear-gradient(
-    color-mix(in srgb, var(--press-tint) var(--scrollbar-ink, 100%),
-    transparent) 0 0
-  ),
-    color-mix(in srgb, var(--border2) var(--scrollbar-ink, 100%), transparent);
-  border: 1px solid color-mix(in srgb, var(--bg) var(--scrollbar-ink, 100%),
-    transparent);
-}
-@media (hover: hover) and (pointer: fine) {
-  *::-webkit-scrollbar-thumb:hover:not(:active) {
-    --press-tint: var(--hover);
+  @media (prefers-reduced-motion: reduce) {
+    :where(html) {
+      scroll-behavior: auto;
+    }
   }
-}
-*::-webkit-scrollbar-thumb:active {
-  --press-tint: var(--pressed);
-}
-@supports not selector(::-webkit-scrollbar) {
-  :where(*) {
-    scrollbar-color: color-mix(in srgb, var(--border2, GrayText)
-      var(--scrollbar-ink, 100%), transparent)
-      color-mix(in srgb, var(--surface, Canvas) var(--scrollbar-ink, 100%),
+
+  :where(body) {
+    margin: 0;
+    font: var(--size)/1.5 var(--font);
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  /* A control is pressed, not read: clicking or tapping one never selects its
+     words. */
+  :where(button, summary, label, select, [role='button'], [role='tab'], [role='menuitem'], .Button) {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* Where the keyboard is: vim's cursor (@yaks/ux/keys marks the item it
+     stands on) and whatever a key gave the focus wear the theme's accent ring,
+     plain to see in every theme. A part that rings its own focus says so and
+     wins. */
+  :where([data-cursor], :focus-visible, .KitGuide [data-example='focus']) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* A page that names the kit (data-yak-kit on its root) gets its native
+     choices and dialogs in the theme too, not only its parts. */
+  :where([data-yak-kit]) :where(input[type='checkbox'], input[type='radio'], input[type='range']) {
+    accent-color: var(--accent);
+  }
+
+  :where([data-yak-kit]) :where(dialog:not(.Layer, .Modal), [popover]:not(.Layer, .Modal, .Popover_Body)) {
+    box-sizing: border-box;
+    max-inline-size: min(42rem, calc(100% - 2 * var(--gap)));
+    padding: var(--gap);
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+
+  :where([data-yak-kit]) :where(dialog:not(.Layer, .Modal))::backdrop {
+    background: color-mix(in srgb, var(--bg) 72%, transparent);
+  }
+
+  /* Prose, wherever it lands: documents, comments and messages all speak the
+     same HTML (marked, GFM). */
+  :where(p, ul, ol, pre, blockquote) {
+    margin: 0 0 var(--gap);
+  }
+  :where(p, blockquote, h1, h2, h3, h4, h5, h6) {
+    max-width: var(--measure);
+  }
+  :where(h1, h2, h3, h4, h5, h6) {
+    margin: var(--gap) 0 var(--half-gap);
+    line-height: 1.25;
+  }
+  :where(h1) {
+    font-size: var(--h1);
+  }
+  :where(h2) {
+    font-size: var(--h2);
+  }
+  :where(h3) {
+    font-size: var(--h3);
+  }
+  :where(h4, h5, h6) {
+    font-size: var(--size);
+  }
+  :where(small) {
+    font-size: var(--small);
+  }
+  :where(p, ul, ol, pre, blockquote, table, h1, h2, h3):first-child,
+  :where(h4, h5, h6):first-child {
+    margin-top: 0;
+  }
+  :where(p, ul, ol, pre, blockquote, table, h1, h2, h3):last-child,
+  :where(h4, h5, h6):last-child {
+    margin-bottom: 0;
+  }
+  :where(code, pre, kbd) {
+    font-family: var(--mono);
+  }
+  :where(code) {
+    background: var(--soft);
+    padding: 0 3px;
+    border-radius: calc(var(--radius) / 2);
+  }
+  :where(pre code) {
+    display: block;
+    padding: var(--half-gap);
+    overflow: auto;
+  }
+  :where(table) {
+    border-collapse: collapse;
+    margin: 0.5em 0;
+    font-size: inherit;
+  }
+  :where(th, td) {
+    border: 1px solid var(--border2);
+    padding: 2px 8px;
+    text-align: left;
+  }
+  :where(th) {
+    background: var(--soft);
+  }
+  :where(blockquote) {
+    padding: 2px var(--half-gap);
+    border-left: 2px solid var(--border2);
+    color: var(--text);
+  }
+
+  /* Syntax, as highlight.js names it. */
+  :where(.hljs-keyword, .hljs-selector-tag) {
+    color: var(--keyword);
+  }
+  :where(.hljs-number) {
+    color: var(--number);
+  }
+  :where(.hljs-literal) {
+    color: var(--literal);
+  }
+  :where(.hljs-string) {
+    color: var(--string);
+  }
+  :where(.hljs-title) {
+    color: var(--fn);
+  }
+  :where(.hljs-section) {
+    color: var(--heading);
+    font-weight: 700;
+  }
+  :where(.hljs-built_in, .hljs-type) {
+    color: var(--type);
+  }
+  :where(.hljs-attr, .hljs-variable) {
+    color: var(--attr);
+  }
+  :where(.hljs-addition) {
+    color: var(--positive);
+  }
+  :where(.hljs-comment, .hljs-meta) {
+    color: var(--muted);
+  }
+  :where(.hljs-comment) {
+    font-style: italic;
+  }
+  :where(.hljs-deletion) {
+    color: var(--negative);
+  }
+
+  /* A textarea fills its available width and grows with its text, then
+     scrolls once it reaches its height limit. */
+  :where(textarea) {
+    field-sizing: content;
+    width: 100%;
+    max-block-size: 60vh;
+    overflow-y: auto;
+  }
+
+  /* In-place editing: the same node and the same look, plus a caret and a
+     seam around the text. */
+  [contenteditable='plaintext-only'] {
+    user-select: text;
+    display: inline-block; /* one rectangle, so the outline hugs the edit */
+    outline: 1px solid var(--accent);
+    outline-offset: 2px;
+    caret-color: var(--accent);
+    cursor: text;
+    white-space: pre-wrap; /* a multiline source keeps its newlines */
+  }
+
+  /* Thin, square, two-tone scrollbars. The motion token changes only their
+     paint, keeping the same scrollbar geometry throughout a transition. */
+  *::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+  *::-webkit-scrollbar-track,
+  *::-webkit-scrollbar-corner {
+    background: color-mix(in srgb, var(--surface) var(--scrollbar-ink, 100%),
       transparent);
+  }
+  *::-webkit-scrollbar-thumb {
+    transition: --press-tint var(--motion-fast) var(--ease-out);
+    background: linear-gradient(
+      color-mix(in srgb, var(--press-tint) var(--scrollbar-ink, 100%),
+      transparent) 0 0
+    ),
+      color-mix(in srgb, var(--border2) var(--scrollbar-ink, 100%),
+      transparent);
+    border: 1px solid color-mix(in srgb, var(--bg) var(--scrollbar-ink, 100%),
+      transparent);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    *::-webkit-scrollbar-thumb:hover:not(:active) {
+      --press-tint: var(--hover);
+    }
+  }
+  *::-webkit-scrollbar-thumb:active {
+    --press-tint: var(--pressed);
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    :where(*) {
+      scrollbar-color: color-mix(in srgb, var(--border2, GrayText)
+        var(--scrollbar-ink, 100%), transparent)
+        color-mix(in srgb, var(--surface, Canvas) var(--scrollbar-ink, 100%),
+        transparent);
+    }
   }
 }

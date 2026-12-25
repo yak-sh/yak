@@ -452,3 +452,21 @@ export let appGuideParts: string[] = [
 ]
 
 export let appGuide: Composition = { kits, theme: linen }
+
+/** The sheet releases from before `@yaks/ui/stock` link: the theme beneath the
+ * app's own `yak-app` layer and the kit's controls above it, with none of the
+ * document's defaults (base.css), which those pages were never drawn with. */
+export let appControlsStylesheet = async (): Promise<string> => {
+  let [[[, theme], ...parts], native] = await Promise.all([
+    sheets(appGuide),
+    read(here('./app-controls.css')),
+  ])
+  let paint = parts.filter(([name]) => name != 'base').map(([, css]) => css)
+  let controls = [...paint, native].join('\n').replaceAll(
+    ':where([data-yak-kit])',
+    ':where(:root, [data-yak-kit])',
+  )
+  return `@layer yak-defaults, yak-app, yak-controls;
+@layer yak-defaults {\n${theme}\n}
+@layer yak-controls {\n${controls}\n}`
+}
