@@ -224,6 +224,9 @@ var __resolve = (from) => (s) => {
   )
 }
 
+export let failureText = (said: string): string =>
+  said.length <= 4000 ? said : `${said.slice(0, 1000)}\n…\n${said.slice(-2997)}`
+
 let ran = async (program: string, args: string[], cwd: string) => {
   let { success, stderr } = await command(program, {
     args,
@@ -234,7 +237,7 @@ let ran = async (program: string, args: string[], cwd: string) => {
     stderr: 'piped',
   }).output()
   let said = new TextDecoder().decode(stderr)
-  if (!success) throw new Error(`${program} failed: ${said.slice(0, 4000)}`)
+  if (!success) throw new Error(`${program} failed: ${failureText(said)}`)
 }
 
 /** Freeze the CLI for the config at `path`, which says `text`, into `out`. */
