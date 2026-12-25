@@ -36,7 +36,7 @@ form those searches do not match could be missing.
 | Cloudflare command-line tools       |       7 | subprocess        | T-11162        |
 | Compiler package registry           |       2 | HTTP              | T-11162        |
 | DNS and domain checks               |       3 | HTTP, resolver    | T-11162        |
-| Cloudflare Workers AI               |      11 | binding, HTTP     | T-11163        |
+| Cloudflare Workers AI               |      11 | binding, HTTP     | T-11241        |
 | Cloudflare Browser Run              |       2 | binding           | T-11163        |
 | Cloudflare Images, Media and Stream |      13 | binding, HTTP     | T-11163        |
 | Cloudflare Realtime                 |       1 | HTTP              | T-11163        |
@@ -59,7 +59,8 @@ form those searches do not match could be missing.
 | Migration task | Doors |
 | -------------- | ----: |
 | T-11162        |    19 |
-| T-11163        |    88 |
+| T-11163        |    77 |
+| T-11241        |    11 |
 | T-11245        |     5 |
 | T-11166        |    21 |
 | T-11183        |     3 |
@@ -124,7 +125,7 @@ T-11162. Doors: 3.
 
 ### Cloudflare Workers AI
 
-T-11163. Doors: 11.
+T-11241. Doors: 11.
 
 | File                               | Lines                                                                                                                                                                                                                                                                                                                                                         | Calls                      | Repeats today            |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ------------------------ |
