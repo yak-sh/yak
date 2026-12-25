@@ -688,7 +688,6 @@ export let domains = beside({
     tools: '@yaks/admin/rates',
   },
   'yak/kernel': { worker: './facets/kernel-worker.ts' },
-  'yak/documents': { effects: './facets/documents-effects.ts' },
   '@yaks/directory': {
     effects: './facets/directory-effects.ts',
   },

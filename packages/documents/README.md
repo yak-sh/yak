@@ -20,8 +20,8 @@ equal(supported('photo.png', 'image/png'), false)
 
 ## Converters
 
-The host lends a `converter` (`Reading`, `@yaks/documents/extracting`), and a
-store whose host lends none extracts nothing.
+The host lends a `converter` (`Lent`, `@yaks/documents/effects`), and a store
+whose host lends none extracts nothing.
 
 | converter                                                       | what it reads                                                                                 |
 | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -34,16 +34,15 @@ refuses one that unpacks to more than 64 MiB.
 
 ## Store plugin
 
-A store config names the plugin `yak/documents`, and @yaks/platform's facet
-table resolves it here:
+A store config lists `@yaks/documents`:
 
 - `./graph` keeps a document's pages with it (`documentPages`), in a store whose
   words have `document_page`.
 - `./effects` runs `metadata_extract`, which keeps the metadata embedded in an
-  upload's bytes (`./metadata-effect`; a host may lend `pdfMetadata` to read a
-  PDF's elsewhere), and `document_extract` with the converter the host lends, or
-  with `local`. A host that lends its own composes `./extracting` instead, so it
-  never bundles the local reader.
+  upload's bytes (`./metadata-effect`), and `document_extract`, which reads its
+  text through the converter the host lends. A host may also lend `pdfMetadata`
+  to read a PDF's metadata elsewhere, and `uploads` where the upload door's
+  bytes are apart from its artifacts.
 
 ## Search and questions
 

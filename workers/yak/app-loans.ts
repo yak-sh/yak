@@ -2,6 +2,8 @@
 // plugin: the doors to its directory, its space's Operator, its uploads and its
 // providers. Each is reached as it is first used, not as the store wakes.
 import type { Lent as Directory } from '@yaks/directory/effects'
+import type { Lent as Documents } from '@yaks/documents/effects'
+import { rasterMetadata } from '@yaks/documents/pdf-metadata'
 import type { Lent as Operator } from '@yaks/operator/effects'
 import type { Lent as Platform } from '@yaks/platform/effects'
 import type { Lent as Selling } from '@yaks/selling/effects'
@@ -29,6 +31,24 @@ let directory = (at: Stored): Directory => ({
     if (!on) return
     let { withdrew } = await import('./withdrawn.ts')
     await withdrew(on, on.app)
+  },
+})
+
+// An upload is read through the Worker's models, metered to the app's space,
+// from the bytes the app's upload door keeps.
+let documents = (at: Stored): Documents => ({
+  converter: async (file) =>
+    await (await import('./documents.ts')).converter(at)(file),
+  pdfMetadata: at.env.RASTER && rasterMetadata(at.env.RASTER),
+  uploads: async () => {
+    let { STORE, BLOBS } = at.env
+    let { directoryOf } = await import('./directory.ts')
+    let found = STORE && at.app && await directoryOf(STORE).appAt(at.app)
+    if (!found || !BLOBS) {
+      throw new Error('This store has no bound app storage')
+    }
+    let { uploadBlobs } = await import('./uploads.ts')
+    return uploadBlobs(BLOBS, found.space, found.app)
   },
 })
 
@@ -66,6 +86,7 @@ let workflow = (at: Stored): Workflow => ({
 
 let loans: Record<string, (at: Stored) => object> = {
   '@yaks/directory': directory,
+  '@yaks/documents': documents,
   '@yaks/operator': operator,
   '@yaks/platform': platform,
   '@yaks/selling': selling,

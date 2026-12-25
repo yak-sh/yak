@@ -249,7 +249,7 @@ test('a later alarm runs available work while a document is still extracting', a
   let began = false
   let deleted = false
   let extracting: Load = async (plugin, facet) =>
-    plugin == 'yak/documents' && facet == 'effects'
+    plugin == '@yaks/documents' && facet == 'effects'
       ? {
         effects: () => ({
           document_extract: async () => {
@@ -479,7 +479,7 @@ test('a run open across a pool replacement holds up no other effect', async () =
   let held = Promise.withResolvers<void>()
   let extracted = 0, deleted = false
   let controlled: Load = async (plugin, facet) =>
-    facet == 'effects' && plugin == 'yak/documents'
+    facet == 'effects' && plugin == '@yaks/documents'
       ? {
         effects: () => ({
           document_extract: async () => {

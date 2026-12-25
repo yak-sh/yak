@@ -269,7 +269,7 @@ let appStack: Plug[] = [
   { use: '@yaks/speech', facets: ['effects'] },
   // Fundraising's words, which an app's store holds, and its refunds.
   { use: '@yaks/selling', facets: ['vocab', 'effects'] },
-  { use: 'yak/documents', facets: ['graph', 'effects'] },
+  { use: '@yaks/documents', facets: ['graph', 'effects'] },
   { use: 'yak/models', with: {} },
   {
     use: '@yaks/identity',

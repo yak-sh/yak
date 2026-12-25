@@ -1,10 +1,9 @@
 import type { Host } from '@yaks/platform/host'
 import type { Purgers } from '@yaks/workerd/purge'
-import type { Host as Running } from '@yaks/host'
 // What a host lends an app store's own graph facets: the work a committed
 // write owes where the store runs. yaks.app's Store lends its own (workers/yak
 // graph.ts `Stored`); another host lends what it has.
-import type { Blobs, Loaded } from '@yaks/blob'
+import type { Loaded } from '@yaks/blob'
 import type { Telling } from '@yaks/fts/telling'
 import type { Bundle, Comp, Graph, Tx } from '@yaks/graph'
 import type { Children } from '@yaks/host/children'
@@ -91,8 +90,6 @@ export type Lent = {
   appModels?: () => AppModels | undefined | Promise<AppModels | undefined>
   /** Turn a request at the model route into an authenticated app request. */
   modelRequest?: (request: Request) => Promise<ModelRequest>
-  /** The bytes behind this app’s upload door, if separate from host artifacts. */
-  uploadBlobs?: () => Blobs | Promise<Blobs>
 }
 
 /** The options each of these facets is bound with. */
@@ -124,10 +121,3 @@ export type Lend = <O extends Record<string, unknown>>(
   plugin: string,
   options: O,
 ) => O
-
-/** Where a store's uploads are: the upload door's own bytes where the host
- * lends them, else the host's artifacts. */
-export let uploadsOf =
-  (host: Pick<Running, 'artifacts'>, store: Lent) =>
-  (): Blobs | Promise<Blobs> =>
-    store.uploadBlobs ? store.uploadBlobs() : host.artifacts

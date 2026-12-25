@@ -39,6 +39,7 @@ import { read } from '@yaks/yaml'
 import { commandsOf } from '@yaks/connector/app-commands'
 import { appConfig } from '@yaks/platform/config'
 import { resolved } from '@yaks/platform/facets'
+import { local } from '@yaks/documents/document-local'
 import { bare, lends } from '@yaks/store/lent'
 import { pages, published } from '@yaks/platform/fingerprint'
 import { appDocs, manifest, owned, owns, VOCABS } from '@yaks/store/manifest'
@@ -321,6 +322,16 @@ export let opened = async (
     runner,
     report: (error) => host?.report?.(error),
   })
+  let lend = lends({
+    ...bare(name, vocab),
+    file,
+    worker,
+    modules: modulesOf(
+      dir,
+      at.modules ?? disk.join(dir, KEPT, 'modules'),
+      at.catalog,
+    ),
+  })
   return host = await compose(config, roles, resolved(load), {
     appRunner: runner,
     docs,
@@ -331,15 +342,10 @@ export let opened = async (
         commandsOf(source, vocab, name, host.graph.vocab.all, manifestFile),
         worker?.command,
       ),
-    options: lends({
-      ...bare(name, vocab),
-      file,
-      worker,
-      modules: modulesOf(
-        dir,
-        at.modules ?? disk.join(dir, KEPT, 'modules'),
-        at.catalog,
-      ),
+    // An upload is read on this machine, with no model.
+    options: (plugin, own) => ({
+      ...lend(plugin, own),
+      ...plugin == '@yaks/documents' ? { converter: local } : {},
     }),
   })
 }

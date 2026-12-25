@@ -11,6 +11,7 @@ import { effects as builders } from '@yaks/builders/effects'
 import { STAND } from '@yaks/builders/stand'
 import type { Relays } from '@yaks/directory/relay'
 import { relaying } from '@yaks/directory/relay'
+import { effects as documents } from '@yaks/documents/effects'
 import type { Handlers } from '@yaks/effects'
 import type { Graph, ReadTx } from '@yaks/graph'
 import type { Host } from '@yaks/host'
@@ -26,7 +27,6 @@ import { effects as workflow } from '@yaks/workflow/effects'
 import { loansOf } from './app-loans.ts'
 import { appStore, directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
-import { effects as documents } from './facets/documents-effects.ts'
 import type { Stored } from './graph.ts'
 import { declares, graphOver, reaching } from './relay-graph.ts'
 import { appVocab } from './vocab.ts'
@@ -44,7 +44,7 @@ let handlersOf = (
     ...operator(at, lent('@yaks/operator')),
     ...speech(at, lent('@yaks/speech')),
     ...selling(at, lent('@yaks/selling')),
-    ...documents({ graph: at.graph } as Host, { store: at }),
+    ...documents({ graph: at.graph } as Host, lent('@yaks/documents')),
     ...builders({ vocab: at.graph.vocab }, { image: SANDBOX_IMAGE, stand }),
     ...workflow({ vocab: at.graph.vocab }, loansOf('@yaks/workflow', at)),
   }

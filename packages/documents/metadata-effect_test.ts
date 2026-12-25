@@ -8,10 +8,9 @@ import { effectDoc } from '@yaks/effects/vocab'
 import { graph } from '@yaks/graph'
 import type { Host } from '@yaks/host'
 import { kernelDoc } from '@yaks/platform/app-vocab'
-import { bare } from '@yaks/store/lent'
 import { ram } from '@yaks/ram'
 import { loadVocab, metaDoc } from '@yaks/vocab'
-import { extracting } from './extracting.ts'
+import { effects } from './effects.ts'
 import { metadataBackfill } from './metadata-effect.ts'
 
 // A row written before the scan existed. Replaying backfill after the scan
@@ -36,11 +35,8 @@ test('backfill scans existing upload bytes through the durable effect pool', asy
     write: (rows) => g.apply(rows, { trusted: true }),
   })
   let g = graph({ storage, vocab, plugins: [fx] })
-  let { metadata_extract } = extracting(
+  let { metadata_extract } = effects(
     { graph: g, artifacts: blobs } as Host,
-    {
-      store: bare('archive', {}),
-    },
   )
   fx.handle({ metadata_extract })
   let missing = await g.read(metadataBackfill.find)

@@ -16,7 +16,6 @@
     "./raster-pdf": "./raster-pdf.ts",
     "./graph": "./graph.ts",
     "./effects": "./effects.ts",
-    "./extracting": "./extracting.ts",
     "./metadata-effect": "./metadata-effect.ts",
     "./pdf-metadata": "./pdf-metadata.ts"
   },
@@ -37,7 +36,6 @@
     "@yaks/member": "0.2.43",
     "@yaks/platform": "0.2.43",
     "@yaks/query": "0.2.43",
-    "@yaks/store": "0.2.43",
     "@yaks/tools": "0.2.43",
     "@yaks/vocab": "0.2.43",
     "exifreader": "4.56.0",

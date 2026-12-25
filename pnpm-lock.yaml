@@ -2562,9 +2562,6 @@ importers:
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
-      '@yaks/store':
-        specifier: 0.2.43
-        version: link:../store
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
@@ -6741,6 +6738,9 @@ importers:
       '@yaks/directory':
         specifier: 0.2.43
         version: link:../directory
+      '@yaks/documents':
+        specifier: 0.2.43
+        version: link:../documents
       '@yaks/durable-object':
         specifier: 0.2.43
         version: link:../durable-object
