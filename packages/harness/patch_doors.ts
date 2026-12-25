@@ -1,5 +1,6 @@
 // What landing a patch (./patch_land.ts) does on this host: Git in the lander's
 // checkout, a sandbox for the patch's tests, and the host's own tools.
+import { dirname } from 'node:path/posix'
 import * as io from '@yaks/file/io'
 import { mint } from '@yaks/graph'
 import { run } from '@yaks/git/land'
@@ -9,6 +10,7 @@ import { actorOf } from '@yaks/session'
 import { answerOf, faultOf, toolEid } from '@yaks/tools/result'
 import { valueIn } from '@yaks/tools/value'
 import type { Isolation } from './isolated.ts'
+import type { Keep } from './patch.ts'
 import type { Doors } from './patch_land.ts'
 
 // A patch's tests that run longer than this are a model's to look at.
@@ -18,21 +20,26 @@ let quote = (s: string) => `'${s.replaceAll("'", "'\\''")}'`
 let body = (b: Record<string, unknown>) =>
   String((b.content as { body?: string } | undefined)?.body ?? '')
 
+/** Keeps a diff in a file of its own under the host's temporary directory,
+ * whose cleaner removes it. */
+export let keepPatch: Keep = async (diff) => {
+  let file = `${await io.makeTempDir({ prefix: 'yak-patch-' })}/patch.diff`
+  await io.writeTextFile(file, diff)
+  return file
+}
+
 export let outsideDoors = (
   host: Host,
   isolation: Promise<Isolation>,
-): Pick<Doors, 'git' | 'apply' | 'check' | 'call'> => ({
+): Pick<Doors, 'git' | 'apply' | 'keep' | 'check' | 'call'> => ({
   git: run,
+  keep: keepPatch,
   apply: async (cwd, diff) => {
-    let dir = await io.makeTempDir({ prefix: 'yak-patch-' })
+    let file = await keepPatch(diff)
     try {
-      await io.writeTextFile(`${dir}/patch.diff`, diff)
-      return await run(
-        ['apply', '--index', '--binary', `${dir}/patch.diff`],
-        cwd,
-      )
+      return await run(['apply', '--index', '--binary', file], cwd)
     } finally {
-      await io.remove(dir, { recursive: true })
+      await io.remove(dirname(file), { recursive: true })
     }
   },
   check: async (from, diff, paths) => {

@@ -25,7 +25,8 @@ import * as io from '@yaks/file/io'
 import type { Workspace } from '@yaks/machine'
 import { machineTools } from '@yaks/machine/tools'
 import { processWorkspace } from '@yaks/machine/targets'
-import { checkpointed, patches, submitPatch } from './patch.ts'
+import { checkpointed, type Keep, patches, submitPatch } from './patch.ts'
+import { keepPatch } from './patch_doors.ts'
 import { exposed } from './exposed.ts'
 import { workspaceTool } from './tools.ts'
 import { command } from '@yaks/process/command'
@@ -104,6 +105,9 @@ export type Isolation = {
    * changed paths. With it a fixer's patch lands without a model
    * (./patch_land.ts); without it a lander's model lands each. */
   check?: string
+  /** Where a diff handed to a model is written for it to apply; a temporary
+   * file where absent. */
+  keep?: Keep
   /** Additional host tools for a helper assigned verified mail on a route.
    * The tools still decide which records that mail authorizes. */
   mailTools?: { to: string; from: string; tools: string[] }[]
@@ -653,6 +657,7 @@ export let isolate = (
             box,
             saved,
             isolation.landing ?? LANDING,
+            isolation.keep ?? keepPatch,
             !!isolation.check,
           ),
         ]

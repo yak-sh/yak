@@ -19,7 +19,7 @@ import { human } from '@yaks/id'
 import { waitingThreads } from '@yaks/mail/work'
 import type { Attempt, Handlers } from '@yaks/effects'
 import type { Ran, Run } from '@yaks/git/land'
-import { review } from './patch.ts'
+import { type Keep, review } from './patch.ts'
 
 /** What a host tool answered: its words, its data, and whether it refused. */
 export type Answer = {
@@ -35,6 +35,8 @@ export type Doors = {
   git: Run
   /** Apply the diff to a checkout and its index, exactly or not at all. */
   apply: (cwd: string, diff: string) => Promise<Ran>
+  /** Put the diff in a file the lander's model can apply. */
+  keep: Keep
   /** Run the patch's tests over commit `from`, away from the host. */
   check: (
     from: string,
@@ -185,6 +187,8 @@ export let patchLanding = (
     let lander = String(patch.lander)
     let [owner] = await g.get([lander], ['lands'])
     let threads = await waitingThreads(g, g.vocab, task.entity.eid)
+    let diff = String(patch.diff ?? '')
+    let kept = diff ? { diff, file: await doors.keep(diff) } : undefined
     await g.apply([
       { entity: row.entity, patch_stopped: { step, said } },
       {
@@ -201,7 +205,7 @@ export let patchLanding = (
               String(comp(owner, 'lands')?.from),
               human(g.vocab)(task),
               String(patch.summary),
-              String(patch.diff),
+              kept,
               fix?.bug as string | undefined,
               threads,
             ),

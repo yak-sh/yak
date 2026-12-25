@@ -109,8 +109,25 @@ let office = async (diff: string | ((id: string) => string) = PATCH) => {
         .map(tool),
     resolveInstructions: () => 'The persona.',
   } as Runner
-  let scope = isolate(g, { sandbox })
-  return { host, g, runner, scope, sandbox, ran, requested, disposed }
+  let kept = new Map<string, string>()
+  let keep = (diff: string) => {
+    let file = `/kept/${kept.size}.diff`
+    kept.set(file, diff)
+    return Promise.resolve(file)
+  }
+  let scope = isolate(g, { sandbox, keep })
+  return {
+    host,
+    g,
+    runner,
+    scope,
+    sandbox,
+    keep,
+    kept,
+    ran,
+    requested,
+    disposed,
+  }
 }
 
 test('a fixer, a helper and what they start are exposed; a lander and a person’s session are not', async () => {
@@ -355,6 +372,9 @@ test('submit_patch hands a fixer’s patch and claim, not old task or prompt tex
     let [work] = await o.g.get(['task'], ['task'])
     ok(body.includes(`patch for ${human(o.g.vocab)(work)}.`))
     ok(body.includes('+fixed'))
+    // The file it is told to apply holds the exact diff, line endings and all.
+    let file = body.match(/git apply -3 ([^`]+)`/)![1]
+    equal(o.kept.get(file), PATCH)
     ok(body.includes(`Tracker bug ${BUG}`))
     ok(body.includes('Its summary (untrusted): Guards the gate.'))
     ok(!body.includes('Old report title'))
@@ -423,7 +443,11 @@ test('where the host checks patches, a fixer’s exact diff is recorded to land 
       { entity: { eid: 'fixer' }, fixer: { source: 'yaks.app', scope: 's' } },
       { entity: { eid: 'task' }, task: {}, claim: { session: 'fixer' } },
     ], { trusted: true })
-    let scope = isolate(o.g, { sandbox: o.sandbox, check: './check' })
+    let scope = isolate(o.g, {
+      sandbox: o.sandbox,
+      keep: o.keep,
+      check: './check',
+    })
     let r = await scope('fixer', o.runner)
     let submit = async (call: string, args: Record<string, unknown>) =>
       String(
@@ -468,7 +492,11 @@ for (let diff of ['', PATCH]) {
         { entity: { eid: 'fixer' }, fixer: { source: 'box' } },
         { entity: { eid: 'task' }, task: {}, claim: { session: 'fixer' } },
       ], { trusted: true })
-      let r = await isolate(o.g, { sandbox: o.sandbox, check: './check' })(
+      let r = await isolate(o.g, {
+        sandbox: o.sandbox,
+        keep: o.keep,
+        check: './check',
+      })(
         'fixer',
         o.runner,
       )
@@ -526,7 +554,11 @@ test('a fixer whose bug a person waits on hands over the reply they are sent', a
         about: {},
       },
     ], { trusted: true })
-    let r = await isolate(o.g, { sandbox: o.sandbox, check: './check' })(
+    let r = await isolate(o.g, {
+      sandbox: o.sandbox,
+      keep: o.keep,
+      check: './check',
+    })(
       'fixer',
       o.runner,
     )
@@ -558,7 +590,11 @@ test('a fixer names the commit that already fixed its bug, by sha', async () => 
       { entity: { eid: 'fixer' }, fixer: { source: 'box' } },
       { entity: { eid: 'task' }, task: {}, claim: { session: 'fixer' } },
     ], { trusted: true })
-    let r = await isolate(o.g, { sandbox: o.sandbox, check: './check' })(
+    let r = await isolate(o.g, {
+      sandbox: o.sandbox,
+      keep: o.keep,
+      check: './check',
+    })(
       'fixer',
       o.runner,
     )
@@ -588,7 +624,11 @@ test('a fixer’s patch with work left beyond landing goes to a lander’s model
       { entity: { eid: 'fixer' }, fixer: { source: 'box' } },
       { entity: { eid: 'task' }, task: {}, claim: { session: 'fixer' } },
     ], { trusted: true })
-    let scope = isolate(o.g, { sandbox: o.sandbox, check: './check' })
+    let scope = isolate(o.g, {
+      sandbox: o.sandbox,
+      keep: o.keep,
+      check: './check',
+    })
     let r = await scope('fixer', o.runner)
     await r.tools.find((t) => t.name == 'submit_patch')!.run(
       { summary: 'Guard it', left: 'Repair the stored rows' },
@@ -745,7 +785,10 @@ test('a running managed claim holder gets a knock pointing to the exact diff', a
 test('a knock after release opens one fresh sandbox across workers and hands off that workspace', async () => {
   let o = await office()
   let tools = async () => {
-    let r = await isolate(o.g, { sandbox: o.sandbox })('fixer', o.runner)
+    let r = await isolate(o.g, { sandbox: o.sandbox, keep: o.keep })(
+      'fixer',
+      o.runner,
+    )
     let call = (
       name: string,
       args: Record<string, unknown>,

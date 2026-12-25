@@ -120,6 +120,10 @@ let office = async (world: World = {}) => {
       equal(diff, DIFF)
       return Promise.resolve(world.apply ?? ran())
     },
+    keep: (diff) => {
+      equal(diff, DIFF)
+      return Promise.resolve('/kept/patch.diff')
+    },
     check: (from, diff, paths) => {
       did.push('check')
       equal([from, diff, paths], [MAIN, DIFF, ['x.ts']])
@@ -304,6 +308,7 @@ for (
       equal(turns[0].using, { grade: 'small', work: 'code' })
       let body = String((turns[0].content as Comp).body)
       ok(body.includes('Nothing landed.') && body.includes(DIFF))
+      ok(body.includes('git apply -3 /kept/patch.diff'))
       ok(!o.did.includes('restart') && !o.did.includes('bug_resolve'))
     } finally {
       await o.h.close()

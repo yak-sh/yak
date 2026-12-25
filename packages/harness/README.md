@@ -1585,6 +1585,10 @@ Two endings without a fix start no model either:
 A fixer whose work needs more than landing says so in `left`, and the lander's
 model takes it all.
 
+A model handed a patch gets the diff in its message to read, and the path of a
+temporary file on the host holding exactly that diff to `git apply`, so it never
+copies the diff out by hand.
+
 The sandbox is disposed when the transcript ends or hands off its patch. Its
 instructions are the runner's with a note on where it works. An exposed fixer
 gets no host checkout. The plugin's `isolation` option says what the sandbox is:
