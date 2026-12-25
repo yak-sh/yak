@@ -66,7 +66,9 @@ nothing: leave them out.
   (`Panes`), a canvas with its panels and toolbar (`AppShell`), cards or rows in
   as many columns as fit. The page, its `main` and the wrappers around the work
   take no `max-width`, not even a generous one. Only text meant to be read, such
-  as an article or a doc, keeps a narrow column at `--measure`.
+  as an article or a doc, keeps a narrow column: set `max-width: var(--measure)`
+  on that column, or draw it with the kit's `Body`. The kit leaves a plain
+  paragraph or heading as wide as what holds it.
 - Build for the phone first, where panes stack into one column, then for a wide
   monitor. Check both with `app_preview(app, width: 390)` and
   `app_preview(app, width: 2560)`.

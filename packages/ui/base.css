@@ -71,9 +71,6 @@
   :where(p, ul, ol, pre, blockquote) {
     margin: 0 0 var(--gap);
   }
-  :where(p, blockquote, h1, h2, h3, h4, h5, h6) {
-    max-width: var(--measure);
-  }
   :where(h1, h2, h3, h4, h5, h6) {
     margin: var(--gap) 0 var(--half-gap);
     line-height: 1.25;
