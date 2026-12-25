@@ -51,4 +51,8 @@ test("a worker's reads keep every route, and what it lands forgets those it may 
   equal(await kept('s', land([{ entity: { eid: 's' }, space: {} }])), false)
   equal(await kept('s', land([{ entity: { eid: 'a' }, app: {} }])), false)
   equal(await kept('s', door('land', {})), false)
+  let write = (eid: string) =>
+    door('write', { how: {}, bundles: [{ entity: { eid }, space: {} }] })
+  equal(await kept('s', write('t')), true)
+  equal(await kept('s', write('s')), false)
 })

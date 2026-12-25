@@ -571,7 +571,10 @@ claim by its own clock and rows.
   each with its row, its target as the store holds it, a `token` and how long
   the claim stands (`hold`).
 - `renew(run, token)` holds the claim longer.
-- `land(run, token, bundles)` writes before the run ends and keeps the claim.
+- `land(run, token, bundles, how)` writes before the run ends and keeps the
+  claim. `landing(opts)` (`@yaks/effects/work`) makes `how` from an apply's
+  options and refuses a callback, which cannot cross; `below` is a condition
+  that can.
 - `answer(run, token, {bundles, failure, defer})` writes what the run came to
   and settles it, in one apply. Writes the graph refuses are that attempt's
   failure.

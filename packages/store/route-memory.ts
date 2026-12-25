@@ -137,7 +137,7 @@ let READS = new Set([
   '/effects/bindings',
   '/effects/scoped',
 ])
-let NAMED = new Set(['/effects/land', '/effects/book'])
+let NAMED = new Set(['/effects/land', '/effects/write', '/effects/book'])
 
 /** A request to the directory's store, sent by `send`: a write forgets the
  * routes it may move, whichever door made it. A read goes straight through.

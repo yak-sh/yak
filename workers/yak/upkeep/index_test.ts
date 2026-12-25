@@ -1,6 +1,6 @@
 // The directory, yak-upkeep and the kernel's `Upkeep`, each reached only as its
 // binding reaches it: what a directory write owes once an owner leaves a seat.
-import { line } from '@yaks/query'
+import { line, parse } from '@yaks/query'
 import { cleanup, equal, test, until } from '@yaks/testing'
 import { SEATED } from '../build-door.ts'
 import { appStore, stamp } from '../directory.ts'
@@ -516,6 +516,15 @@ test("a relayed write keeps its signer and its depths, under its run's claim", a
     $step: '32',
   }]))
   equal(/in a chain after a commit/.test(looped), true, looped)
+
+  // A write's options cross with it: one whose condition fails writes nothing.
+  let kept = form('Kept')
+  let below = (count: number) => ({
+    query: parse(`.entity.eid=${deep.entity.eid}`),
+    count,
+  })
+  equal(await land!(await held(3), [kept], { below: below(1) }), [])
+  equal((await land!(await held(3), [kept], { below: below(2) })).length, 1)
 
   let lost = { ...await held(0), token: crypto.randomUUID() }
   let late = await refused(land!(lost, [form('Late')]))

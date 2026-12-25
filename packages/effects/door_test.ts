@@ -1,9 +1,16 @@
 // Workers that open no graph, over one store: who gets a run, what an answer
 // writes, and what a lost claim may no longer do.
-import { type Bundle, type Comp, graph, match, type Storage } from '@yaks/graph'
+import {
+  type ApplyOpts,
+  type Bundle,
+  type Comp,
+  graph,
+  match,
+  type Storage,
+} from '@yaks/graph'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
-import { and, eq } from '@yaks/query'
+import { and, eq, parse } from '@yaks/query'
 import { ram } from '@yaks/ram'
 import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
@@ -13,7 +20,7 @@ import { stringify } from '@yaks/vocab/wire'
 import { type Claimed, claimed, doors } from './door.ts'
 import { effects, type Handlers, type Opts } from './registry.ts'
 import { pooledBlog } from './testing.ts'
-import { remote, worker, type WorkerOpts } from './work.ts'
+import { landing, remote, worker, type WorkerOpts } from './work.ts'
 
 let vocab = loadVocab([...pooledBlog.docs, {
   $defs: {
@@ -44,7 +51,10 @@ let making =
       ...opts,
     }).handle(handlers)
     let g = graph({ storage: kept(), vocab, plugins: [fx] })
-    let served = doors(() => fx)
+    let served = doors(() => fx, () => (applied) => [{
+      entity: { eid: 'p1' },
+      post: { title: `worded: ${title(applied.find((b) => b.post))}` },
+    }])
     let go = async (path: string, init?: RequestInit) => {
       let request = new Request(`http://store${path}`, init)
       let url = new URL(request.url)
@@ -315,6 +325,41 @@ for (let [kind, kept] of Object.entries(stores)) {
     equal((second.target?.post as Comp).body, 'tried')
   })
 
+  test(`a landed write keeps the options it was made with (${kind})`, async () => {
+    let { g, store, get } = made()
+    await g.apply([post])
+    let { run, token } = one(await store.claim(ask('a')))
+    let write = (patch: Partial<Bundle>, how: ApplyOpts) =>
+      store.land(
+        run,
+        token,
+        [{ entity: { eid: 'p1' }, ...patch }],
+        landing(how),
+      )
+    let body = async () => ((await get('p1')).post as Comp).body
+    let below = (count: number) => ({
+      query: parse('.post.title=Hello'),
+      count,
+    })
+    await write({ post: { body: 'quiet' } }, { trusted: true, stamp: false })
+    equal([await body(), (await get('p1')).updated], ['quiet', undefined])
+    equal(
+      await write({ post: { body: 'late' } }, { below: below(1) }),
+      [],
+    )
+    equal(await body(), 'quiet')
+    await write({ post: { body: 'room' } }, { below: below(2) })
+    equal(await body(), 'room')
+    let dated = { created: { at: '2020-01-01T00:00:00.000Z' } }
+    let err = await write(dated, {}).then(() => undefined, (e) => e)
+    ok(err instanceof Refused, `expected Refused, got ${err}`)
+    await write(dated, { trusted: true })
+    equal((await get('p1')).created, dated.created)
+    // The store's words, whatever the worker's receipt would say.
+    await write({ post: { title: 'Said' } }, { receipt: () => [] })
+    equal(title(await get('p1')), 'worded: Said')
+  })
+
   test(`the store’s own pool leaves a worker’s run alone (${kind})`, async () => {
     let swept: string[] = []
     let { g, fx, store, runs, time } = made({}, {
@@ -490,6 +535,27 @@ test('a remote lookup of an empty eid finds no row and asks for none', async () 
     throw new Error('asked the store')
   })
   equal(await tx.get(['']), [])
+})
+
+test("a write's callback is refused before it is sent, never dropped", () => {
+  let refused = (how: ApplyOpts) => {
+    try {
+      landing(how)
+    } catch {
+      return true
+    }
+    return false
+  }
+  equal(
+    [
+      { when: () => true },
+      { expand: () => [] },
+      { deferEffects: () => {} },
+      { branch: 1 },
+      { trusted: true },
+    ].map(refused),
+    [true, true, true, true, false],
+  )
 })
 
 test('a write its store refuses reaches the handler as a Refused, saying where', async () => {

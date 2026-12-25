@@ -2,6 +2,7 @@
 // (@yaks/host `workers`): the effects door, and its committed rows whole. Its
 // host answers these paths to requests it trusts and to nobody else.
 import { doors } from '@yaks/effects'
+import { saying } from '@yaks/tools/call-door'
 import { whole } from '@yaks/query'
 import { stringify } from '@yaks/vocab/wire'
 import type { OperatorStore } from './operator-store.ts'
@@ -29,5 +30,5 @@ export let workerDoor = async (
     })
   }
   if (request.method != 'POST') return
-  return await doors(() => fx)[url.pathname]?.(request, g)
+  return await doors(() => fx, saying)[url.pathname]?.(request, g)
 }

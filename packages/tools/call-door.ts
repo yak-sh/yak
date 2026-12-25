@@ -56,9 +56,11 @@ let told = (value: unknown) =>
     headers: { 'content-type': 'application/json' },
   })
 
-// The words of an answer as it was written, on the result the batch holds
-// (./runner.ts `land`).
-let saying = (bundles: Bundle[]) => {
+/** The receipt that words an answer as it was written, on the result the batch
+ * holds (./runner.ts `land`); none where it holds no result. */
+export let saying = (
+  bundles: Bundle[],
+): ((applied: Bundle[]) => Bundle[]) | undefined => {
   let ended = bundles.find((b) => b.result)
   if (!ended) return undefined
   let call = String((ended.result as Comp).call)

@@ -11,12 +11,14 @@
 import { ending } from './cleanup.ts'
 import type {
   Access,
+  ApplyOpts,
   Below,
   Bundle,
   Comp,
   Eid,
   ReadOpts,
   ReadTx,
+  WriteOpts,
 } from '@yaks/graph'
 import { backoff, groupBy, system } from '@yaks/fp'
 import { Refused, Stale } from '@yaks/graph/errors'
@@ -85,12 +87,23 @@ export type Door = {
    * run's first (`Attempt.progressed`). */
   renew: (run: Eid, token: string, progressed?: boolean) => Promise<void>
   /** Write before the run ends, and keep the claim: what must be on record
-   * before the handler reaches outside. */
-  land: (run: Eid, token: string, bundles: Bundle[]) => Promise<Bundle[]>
+   * before the handler reaches outside. Trusted unless `how` says not. */
+  land: (
+    run: Eid,
+    token: string,
+    bundles: Bundle[],
+    how?: Landing,
+  ) => Promise<Bundle[]>
   /** Write what the run answered and settle it, in one apply. Writes the
    * graph refuses are this attempt's failure. */
   answer: (run: Eid, token: string, answer: Answer) => Promise<Ended>
 }
+
+/** How a landed write is made. Over the wire a `receipt` is the store's own
+ * wording of the answer written ({@link doors}), whatever the worker's says. */
+export type Landing =
+  & Omit<WriteOpts, 'branch'>
+  & Pick<ApplyOpts, 'receipt'>
 
 /** Whether `err` says a worker's claim on `run` is no longer its own. */
 export let lapsed = (err: unknown, run: Eid): boolean =>
@@ -174,6 +187,7 @@ export let door = (g: Access, opts: Opts): Door => {
     row: Comp,
     bundles: Bundle[],
     settle: Partial<Bundle> = {},
+    how: Landing = {},
   ): Promise<Bundle[]> => {
     let held: Bundle = {
       ...settle,
@@ -185,7 +199,7 @@ export let door = (g: Access, opts: Opts): Door => {
     }
     let batch = marked([held, ...bundles], Number(row.generation ?? 0) + 1)
     try {
-      let applied = await g.apply(batch, { trusted: true })
+      let applied = await g.apply(batch, { trusted: true, ...how })
       return applied.filter((b) => b.entity.eid != run)
     } catch (err) {
       // Erased since it was read, the run is refused as naming nothing.
@@ -405,8 +419,8 @@ export let door = (g: Access, opts: Opts): Door => {
         throw new Stale(run, 'effect', 'lease_token', null)
       }
     },
-    land: async (run, token, bundles) =>
-      await under(run, token, await mine(run, token), bundles),
+    land: async (run, token, bundles, how) =>
+      await under(run, token, await mine(run, token), bundles, {}, how),
     answer: async (run, token, answer) => {
       let handler = ''
       let ended = await freely(async () => {
@@ -456,6 +470,7 @@ export let PATHS = {
   claim: '/effects/claim',
   renew: '/effects/renew',
   land: '/effects/land',
+  write: '/effects/write',
   answer: '/effects/answer',
   read: '/effects/read',
   bindings: '/effects/bindings',
@@ -480,6 +495,8 @@ type Said = {
   progressed?: boolean
   bundles: Bundle[]
   answer: Answer
+  how?: Omit<Landing, 'receipt'>
+  say?: boolean
 }
 
 let told = (value: unknown) =>
@@ -555,9 +572,11 @@ export let claimed = async (
 
 /** The door's paths, for a host to serve to requests it trusts and to nobody
  * else (@yaks/api `Options.trusted`): an answer's writes are the store's own.
- * What a verb throws is the host's to answer. */
+ * What a verb throws is the host's to answer. `saying` words the receipt of an
+ * answer a worker lands; a store without it refuses to. */
 export let doors = (
   fx: () => { door: (g: Access) => Door },
+  saying?: (bundles: Bundle[]) => ApplyOpts['receipt'],
 ): Record<string, (request: Request, graph: Access) => Promise<Response>> => {
   let serve =
     (run: (door: Door, said: Said & Ask) => Promise<unknown>) =>
@@ -573,6 +592,14 @@ export let doors = (
     [PATHS.claim]: serve((d, ask) => d.claim(ask)),
     [PATHS.renew]: serve((d, s) => d.renew(s.run, s.token, s.progressed)),
     [PATHS.land]: serve((d, s) => d.land(s.run, s.token, s.bundles)),
+    [PATHS.write]: serve((d, s) => {
+      if (s.say && !saying) throw new Error('this store words no receipt')
+      let receipt = s.say ? saying!(s.bundles) : undefined
+      return d.land(s.run, s.token, s.bundles, {
+        ...s.how,
+        ...receipt ? { receipt } : {},
+      })
+    }),
     [PATHS.answer]: serve((d, s) => d.answer(s.run, s.token, s.answer)),
     [PATHS.read]: wholly,
     [PATHS.bindings]: matched,

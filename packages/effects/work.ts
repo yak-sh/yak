@@ -4,7 +4,14 @@
 // the run's answer, in one apply, so a run answered late writes nothing at
 // all. What must be on record before the handler reaches outside, or is read
 // back by it, is landed first (`Attempt.land`).
-import type { Access, Bundle, Eid, ReadOpts, ReadTx } from '@yaks/graph'
+import type {
+  Access,
+  ApplyOpts,
+  Bundle,
+  Eid,
+  ReadOpts,
+  ReadTx,
+} from '@yaks/graph'
 import { backoff, type Clock, system } from '@yaks/fp'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { and, eq, every, list, stringify as text, want } from '@yaks/query'
@@ -14,6 +21,7 @@ import {
   type Answer,
   type Claimed,
   type Door,
+  type Landing,
   lapsed,
   PATHS,
   type Scoped,
@@ -75,6 +83,19 @@ export let scope = (opts: ReadOpts = {}): ReadOpts | undefined => {
     : undefined
 }
 
+/** A write's options as they cross to its store. A callback cannot, so one is
+ * refused rather than dropped: `below` says as data what `when` checks. */
+export let landing = (opts: ApplyOpts = {}): Landing => {
+  let { when, expand, deferEffects, branch, parent: _, ...how } = opts
+  if (when || expand || deferEffects) {
+    throw new Error("a write over a store's door carries no callback")
+  }
+  if (branch != null) {
+    throw new Error("a store's door writes no branch: ask the branch's own")
+  }
+  return { ...how, trusted: !!how.trusted }
+}
+
 /** A store reached over HTTP. `go` carries a request to it with whatever makes
  * the store trust this worker, and `query` is where that reads committed rows
  * whole (default `/query`). `vocab` decodes binary properties. */
@@ -109,8 +130,23 @@ export let remote = (
       })),
     renew: (run, token, progressed) =>
       post(PATHS.renew, { run, token, progressed }),
-    land: async (run, token, bundles) =>
-      rows(await post<Bundle[]>(PATHS.land, { run, token, bundles })),
+    // A store on older code would drop the options, so a write that has any
+    // goes to a path only a store that keeps them serves.
+    land: async (run, token, bundles, opts) => {
+      if (!opts) {
+        return rows(await post<Bundle[]>(PATHS.land, { run, token, bundles }))
+      }
+      let { receipt, ...how } = opts
+      return rows(
+        await post<Bundle[]>(PATHS.write, {
+          run,
+          token,
+          bundles,
+          how,
+          say: !!receipt,
+        }),
+      )
+    },
     answer: (run, token, answer) => post(PATHS.answer, { run, token, answer }),
     read: ((q, o) =>
       scoped({

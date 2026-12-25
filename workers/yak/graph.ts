@@ -416,7 +416,7 @@ import { type Anatomy, anatomy } from '@yaks/code/anatomy'
 import { workerAnatomy } from './anatomy.ts'
 import { answerOf, toolEid } from '@yaks/tools/result'
 import { OPEN, runner } from '@yaks/tools'
-import { callDoor, type Calls } from '@yaks/tools/call-door'
+import { callDoor, type Calls, saying } from '@yaks/tools/call-door'
 import { queueDoor } from '@yaks/embedding/door'
 import type { Lent as Embeds } from '@yaks/embedding/effects'
 import { lexiconDoor } from '@yaks/directory/lexicon'
@@ -3149,7 +3149,7 @@ export class Store extends Durable {
       ...branch == null
         ? {
           trusted: {
-            ...doors(() => this.#effects),
+            ...doors(() => this.#effects, saying),
             ...standDoor(() => this.#host),
             ...turnDoor(() => this.#modelTurns),
             ...faceDoor(() => this.#faceWork),

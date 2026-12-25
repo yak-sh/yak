@@ -1,8 +1,8 @@
 // A store's graph as its own handlers use it, over its door: every property, as
 // it now stands, each write the kernel's.
 import type { Claim } from '@yaks/effects'
-import { remote, scope } from '@yaks/effects/work'
-import type { Bundle, ReadOpts } from '@yaks/graph'
+import { landing, remote, scope } from '@yaks/effects/work'
+import type { ApplyOpts, Bundle, ReadOpts } from '@yaks/graph'
 import { line, stringify } from '@yaks/query'
 import { KERNEL, type Meta } from '@yaks/store/meta'
 import type { Go } from '@yaks/tools/over'
@@ -95,13 +95,14 @@ export let graphOver = (store: Meta) => {
       }
       return out
     },
-    apply: (rows: Bundle[]) => store.apply(rows, KERNEL),
+    apply: (rows: Bundle[], { stamp, check }: ApplyOpts = {}) =>
+      store.apply(rows, KERNEL, { stamp, check }),
     ...doors && {
       bindings: doors.tx.bindings,
       rows: doors.rows,
       book: doors.book,
-      land: ({ run, token }: Claim, rows: Bundle[]) =>
-        doors.land(run, token, rows),
+      land: ({ run, token }: Claim, rows: Bundle[], opts?: ApplyOpts) =>
+        doors.land(run, token, rows, opts && landing(opts)),
     },
   }
   return {
