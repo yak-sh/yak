@@ -422,7 +422,10 @@ gave it makes that call for the first file alone. A file is therefore recorded
 with what it was seen to ask for, and with what any module it loads had already
 asked for in its runtime (`inherited` in `reads.ts`). A loader that keeps a
 module for callers that never load the loader itself says so on each hit, with
-`imported` from `@yaks/fp/imports`.
+`imported` from `@yaks/fp/imports`. What a module registers in another as it
+loads is nothing anyone asked for: a file that reads that registry without
+loading the module is not selected by a change to it, so a test fills what it
+reads itself.
 
 In this repository, `deno task test` chooses what runs before it starts
 anything, then starts one runner runtime for each platform holding a file that

@@ -1,5 +1,6 @@
 /** Selected facets share a dependency graph, without importing optional roles
  * or turning a broken exported facet into an absent one. */
+import { watchImports } from '@yaks/fp/imports'
 import { equal, ok, test, throws } from '@yaks/testing'
 import { subpath, subpaths } from './config.ts'
 
@@ -45,4 +46,18 @@ test('an absent file facet does not break another selected module', async () => 
   await throws(() =>
     subpaths([[plugin, 'missing.ts']], [`${plugin}/missing.ts`])
   )
+})
+
+test('a module one caller loaded is still said to each later one', async () => {
+  let plugin = at('facets')
+  await subpath(plugin, 'vocab.ts')
+  let said: string[] = []
+  let off = watchImports((specifier) => said.push(specifier))
+  let spec = import.meta.resolve(`${plugin}/vocab.ts`)
+  await subpath(plugin, 'vocab.ts')
+  ok(said.includes(spec))
+  said.length = 0
+  await subpaths([[plugin, 'vocab.ts']])
+  off()
+  ok(said.includes(spec))
 })
