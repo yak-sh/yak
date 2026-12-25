@@ -334,6 +334,25 @@ test('a contact card’s refusal is answered on the card', async () => {
   equal(confirmedOf(await apply([form], card)), { refused: 'Tick the box.' })
 })
 
+test('a contact card’s form asks for its contact’s confirmation', async () => {
+  let said = {
+    contact: id(),
+    number: '+12695550142',
+    agreed: true,
+    code: '123456',
+  }
+  let asked: unknown[] = []
+  let card = {
+    ...browser,
+    confirm: (c: unknown) => (
+      asked.push(c), Promise.resolve({ confirmed: said.number })
+    ),
+  }
+  let answer = await apply([contactConfirm(said)], card)
+  equal(asked, [said])
+  equal(confirmedOf(answer), { confirmed: said.number })
+})
+
 test('a search is answered for the asker’s own space alone', async () => {
   let asker = {
     ...browser,

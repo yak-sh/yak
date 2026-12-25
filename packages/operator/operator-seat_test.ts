@@ -51,6 +51,14 @@ test('a seat the kernel said is taken, and one it did not is read', async () => 
   ])
 })
 
+test('a seat removed stops being answered at the next request', async () => {
+  let access: Access = { space, role: 'editor' }
+  let asking = () => ask(bare, access)
+  equal(await asking(), ['editor', 1])
+  access = { space, role: null }
+  equal(await asking(), [403, 1])
+})
+
 test('the store opens while the seat is still being read', async () => {
   let seat = Promise.withResolvers<Access>()
   let opened = false

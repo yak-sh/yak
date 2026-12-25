@@ -1,7 +1,8 @@
 // Every vocab.json the guide teaches loads as an app's store loads it
 // (@yaks/store/store-words), over the two packages' words every store has: what
-// a manifest declares does not depend on the rest of a store's words. Each
-// example is found when the file loads, so a case times only its own loading.
+// a manifest declares does not depend on the rest of a store's words, past the
+// names it may not take, which are checked over the Worker's own. Each example
+// is found when the file loads, so a case times only its own loading.
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { docs as docDocs } from '@yaks/doc/vocab'
@@ -11,6 +12,7 @@ import { storesOf } from '@yaks/store/store-words'
 import { parseTools } from '@yaks/tools/declared'
 import type { VocabDoc } from '@yaks/vocab'
 import { PAGES } from './guide.ts'
+import { reserved, unsaid } from '../../workers/yak/vocab.ts'
 
 let { appVocab } = storesOf({
   stacks: {
@@ -69,6 +71,13 @@ let examples = sources.flatMap(([where, text]) =>
     [`${where} #${i + 1} (${Object.keys(m.$defs!).join(', ')})`, m] as const
   )
 )
+
+// The names a deploy refuses, read from the Worker's whole words once.
+reserved()
+
+test('no example of vocab.json declares a word the platform already has', () => {
+  for (let [where, m] of examples) unsaid(m, {}, where)
+})
 
 test('the guide has its examples of vocab.json', () => {
   // The guide is full of them; finding almost none means the extractor broke,
