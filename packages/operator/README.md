@@ -6,6 +6,14 @@ carries, its tools, settings and the chat beside an app. A host lends the
 stores, channels and platform capabilities; the package supplies the Operator's
 graph, tools, views and browser code.
 
+## Approvals
+
+`operator-approval-policy` checks whether a tool call needs approval.
+`operator-approval-ask` records the request and routes it to the people who may
+answer it. `operator-approval-answer` checks and applies an answer, so links,
+cards, Updates and chat controls share the same checks. The host lends the tool
+catalog, signing secret, chat accounts and access to the space store.
+
 ## The Operator store
 
 The `@yaks/operator` facets supply the store's vocabulary and graph rules;

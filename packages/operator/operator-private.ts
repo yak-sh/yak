@@ -13,15 +13,10 @@
 import type { Bundle, Comp } from '@yaks/graph'
 import { accountEid, type Answer, type Press, PRIVATE } from '@yaks/chat'
 import type { Control } from '@yaks/host/senders'
-import {
-  type Approval,
-  type approvals,
-  digestOf,
-  ROOM,
-  type Standing,
-} from './operator-approvals.ts'
-import type { OperatorStore } from '@yaks/operator/operator-store'
-import { WAS } from '@yaks/operator/operator-approval-card'
+import { ROOM } from './operator-approval-ask.ts'
+import { type Approval, digestOf, WAS } from './operator-approval-card.ts'
+import type { Approve, Standing } from './operator-approval-answer.ts'
+import type { OperatorStore } from './operator-store.ts'
 
 type Store = Pick<OperatorStore, 'g'>
 
@@ -58,7 +53,7 @@ let standing = (s: Standing, who?: string | null): string => {
  * of a control the Operator never posted says so. */
 export let pressAnswer = async (
   store: Store,
-  approve: ReturnType<typeof approvals>,
+  approve: Approve,
   { via, press, who }: { via: string; press: Press; who?: string | null },
 ): Promise<Answer> => {
   let { control } = press

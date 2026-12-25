@@ -676,7 +676,9 @@ export class Builder extends Durable {
           // room, by the person whose account pressed it, if any, answered
           // for the presser alone (chat.ts `pressedOn`).
           if (url.pathname == '/operator/press') {
-            let { pressAnswer } = await import('./operator-private.ts')
+            let { pressAnswer } = await import(
+              '@yaks/operator/operator-private'
+            )
             let operator = await this.#work()
             let answer = await pressAnswer(
               operator.store,

@@ -25,11 +25,11 @@ import {
 } from '@yaks/graph'
 import { answerAs, asked, waiting } from '@yaks/task'
 import { nameOf } from '@yaks/mcp-client'
-import { kindOf, textOf, type Tool } from '@yaks/session'
+import type { Tool } from '@yaks/session'
 import type { Calling } from '@yaks/tunnel/hosted'
 import { runConnectedCommand } from './connected-mcp.ts'
 import type { Listed } from '@yaks/operator/operator-lists'
-import { spoken } from '@yaks/operator/operator-draw'
+import { ownWords } from '@yaks/operator/operator-own-words'
 import type { OperatorStore } from '@yaks/operator/operator-store'
 import { type Ctx } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
@@ -40,44 +40,6 @@ let comp = (b: Bundle | undefined, name: string) =>
     | undefined
 
 type Store = OperatorStore
-
-/**
- * The words of a conversation's line as `person` gave them, or undefined for
- * a line that is not their own: the Operator's, a helper's, the platform's,
- * and words another writer is named for (an outside agent's, a letter's, a
- * caller's on the phone, which the platform does not take for the person's).
- * They come as the conversation draws them (operator-draw.ts `spoken`):
- * without the framing the model reads before them and the notes put after.
- *
- * ```ts
- * import { equal } from '@yaks/testing'
- * import { ownWords } from './operator-relay.ts'
- * let line = (b: object) => ({
- *   entity: { eid: 'e' }, entry: { session: 's' }, created: { by: 'ada' },
- *   content: { body: 'Ship it.' }, ...b,
- * })
- * equal(ownWords(line({}), 'ada'), 'Ship it.')
- * equal(ownWords(line({
- *   content: { body: 'By text: Ship it.' },
- *   channel: { name: 'text', framing: 'By text: ' },
- * }), 'ada'), 'Ship it.')
- * equal(ownWords(line({}), 'bob'), undefined)
- * equal(ownWords(line({ system: {} }), 'ada'), undefined)
- * equal(ownWords(line({ output: { source: 'a' } }), 'ada'), undefined)
- * equal(ownWords(line({ entry: { session: 's', from: 'an outside agent' } }), 'ada'), undefined)
- * equal(ownWords(line({ operator_call: { call: 'c', asked: true } }), 'ada'), undefined)
- * ```
- */
-export let ownWords = (
-  line: Bundle | undefined,
-  person: string,
-): string | undefined =>
-  line && person && comp(line, 'created')?.by == person &&
-    kindOf(line) == 'input' &&
-    !['system', 'notice', 'operator_call'].some((c) => c in line) &&
-    !comp(line, 'entry')?.from
-    ? spoken(line, textOf(line)).trim() || undefined
-    : undefined
 
 // How far back the newest of their messages is looked for.
 let RECENT = 64
