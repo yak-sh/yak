@@ -1403,10 +1403,14 @@ export let pick = async (
   integration: string,
   as?: string,
 ): Promise<Bundle | undefined> => {
-  let found = (await read(
-    line`.${CONNECTION}.owner=${owner}${sub(ALL)}&.order=created.at`,
-  ))
-    .filter((b) => comp(b, CONNECTION).integration == integration && !b[MINTED])
+  // Neither read needs the other's answer.
+  let [all, [person]] = await Promise.all([
+    read(line`.${CONNECTION}.owner=${owner}${sub(ALL)}&.order=created.at`),
+    as ? [] : read(line`.entity.eid=${owner}&*`),
+  ])
+  let found = all.filter((b) =>
+    comp(b, CONNECTION).integration == integration && !b[MINTED]
+  )
   let address = (b: Bundle) =>
     String(comp(b, CONNECTION).account ?? '').toLowerCase()
   if (as) {
@@ -1433,7 +1437,6 @@ export let pick = async (
     }
     return matches[0]
   }
-  let [person] = await read(line`.entity.eid=${owner}&*`)
   let own = String(comp(person, 'email').address ?? '').toLowerCase()
   return found.find((b) => own && address(b) == own) ?? found[0]
 }

@@ -675,9 +675,9 @@ export let remoteCommands = (
         mcp_server: { ...comp(r, 'mcp_server'), allow: '[]' },
       }))
     })
-  let servers = async () => {
+  let servers = async (found?: Bundle[]) => {
     let all = (await Promise.all(
-      (await offerable(await reachable())).map(serverOf)
+      (await offerable(found ?? await reachable())).map(serverOf)
         .filter((s) => s != null).map(reached),
     )).filter((s) => s != null)
     checkNamespaces(all.map((s) => s.server))
@@ -1106,10 +1106,8 @@ export let remoteCommands = (
   // What an offer was made under: the server's settings, and whether its
   // connection held a good credential. Under anything else it is not offered
   // again, so a sign-in asked for is gone once the person has signed in.
-  let under = async (s: Reached) => {
-    let held = s.server.machine
-      ? undefined
-      : await pick(host.graph.read, whose(s), integration(s.id))
+  let under = async (s: Reached, connection?: Promise<Bundle | undefined>) => {
+    let held = s.server.machine ? undefined : await connection
     return JSON.stringify([s.label, s.server, holds(held), !!held?.refused])
   }
   // `at` is when the server gave it, absent on one kept before that was said.
@@ -1154,8 +1152,24 @@ export let remoteCommands = (
     }
   }
   let catalogue = async () => {
-    let all = await servers()
     let { listings } = host
+    let rows = await reachable()
+    // A server's connection needs only its row, so it is read beside the vault
+    // rather than after it: a conversation's first step waits on both.
+    let connections = new Map(
+      (listings ? rows : []).filter((r) => !comp(r, 'mcp_server').machine)
+        .map((r) => {
+          let id = r.entity.eid
+          let held = pick(
+            host.graph.read,
+            String(comp(r, 'mcp_server').owner),
+            integration(id),
+          )
+          held.catch(() => {})
+          return [id, held]
+        }),
+    )
+    let all = await servers(rows)
     let found = await Promise.all(all.map(async (s) => {
       if (!listings) return (await asking(s)).offer
       let kept = recalled(s)
@@ -1163,7 +1177,7 @@ export let remoteCommands = (
       // A server that will be asked is asked beside the read of its settings.
       let asked = fresh ? undefined : asking(s)
       asked?.catch(() => {})
-      let now = await under(s)
+      let now = await under(s, connections.get(s.id))
       let was = kept?.under == now ? kept.offer : undefined
       if (was && fresh) return was
       let live = (asked ?? asking(s)).then(({ offer, stands }) => {

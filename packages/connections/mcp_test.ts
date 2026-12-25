@@ -955,6 +955,51 @@ test('a catalogue gives what a slow server last offered, and never past a change
   assertEquals(failures, [])
 })
 
+test('a catalogue reads its servers’ connections beside the vault, not after it', async () => {
+  let { host, person, failures } = await setup()
+  let f = fixture(), read: string[] = []
+  let gate = Promise.withResolvers<void>()
+  await remoteCommands(person, host, { fetch: f.fetcher }).configure({
+    name: 'Books',
+    url: 'https://books.test/mcp',
+  })
+  let graph: typeof host.graph = {
+    ...host.graph,
+    read: (q) => {
+      read.push(String(q))
+      return host.graph.read(q)
+    },
+  }
+  let rows = new Map<string, string>()
+  let listed = remoteCommands(person, {
+    ...host,
+    graph,
+    vault: {
+      ...host.vault,
+      read: async (eid) => {
+        await gate.promise
+        return host.vault.read(eid)
+      },
+    },
+    listings: {
+      get: (k) => rows.get(k),
+      set: (k, v) => void rows.set(k, v),
+      retain: () => {},
+    },
+  }, { fetch: f.fetcher }).catalogue()
+  await new Promise((r) => setTimeout(r, 20))
+  let early = [...read]
+  gate.resolve()
+  assertEquals((await listed).commands.length, 1)
+  assertEquals(
+    [`.connection.owner=${person}`, `.entity.eid=${person}`].map((q) =>
+      early.some((asked) => asked.startsWith(q))
+    ),
+    [true, true],
+  )
+  assertEquals(failures, [])
+})
+
 test('a catalogue asks a server again only once its kept offer is a minute old, or its settings changed', async () => {
   let { host, person, failures } = await setup()
   let f = fixture('Read me first.')
