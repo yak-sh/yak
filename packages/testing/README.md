@@ -134,6 +134,9 @@ asked ends: a fixture that costs more to make than to keep, such as a kernel,
 serves every file loaded after it until then. It ends as one more test of the
 file that asked last, `<path> releases`, said only when it fails.
 
+The runner also collects tests declared with `Deno.test` and its `ignore` and
+`only`, and runs them as it does `test`'s. `only` does not narrow a run.
+
 Outside the runner, declarations register with `Deno.test` when it is available.
 In a runtime without `Deno.test`, declarations need the runner's collection
 mechanism to be executed.

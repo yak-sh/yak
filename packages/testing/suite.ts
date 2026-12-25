@@ -3,6 +3,7 @@
 // it loads declares and runs the lot in one runtime. A module loaded by
 // anything else, `deno test` or an editor, hands each test to Deno.test.
 import * as assertions from './assert.ts'
+import { bare } from './bare.ts'
 
 /** A test's tags, which a run is filtered by, and whether it is skipped. */
 export type Options = { tags?: string[]; skip?: boolean }
@@ -21,9 +22,12 @@ let file = ''
 // Whether a stack has been read since the module now loading was named.
 let mapped = false
 
-/** Starts collecting: every test declared from now on lands in the list
- * returned, instead of going to Deno.test. */
-export let collect = (): Test[] => tests = []
+/** Starts collecting: every test declared from now on, with `test` or with
+ * Deno.test itself, lands in the list returned. */
+export let collect = (): Test[] => {
+  if (globalThis.Deno) Object.assign(globalThis.Deno, { test: bare(test) })
+  return tests = []
+}
 
 /** Names the module whose declarations follow, and opens its scope
  * (`afterAll`). */
