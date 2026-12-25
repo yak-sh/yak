@@ -98,7 +98,9 @@ the kernel does what needs one.
   letters, outreach trials and the refusal report. For each app's Store it does
   what that owes outside itself (@yaks/platform/app-upkeep): a form, a guest's
   writes or a withdrawn upload told to the directory, a death told to the
-  space's other apps, and a lapsed call closed at Realtime.
+  space's other apps, and a lapsed call closed at Realtime. The kernel runs for
+  it, over that Store's door (`app-relay.ts`), its refunds, its decisions asked
+  in Updates, its recordings heard and its uploads read.
 - `yak-account` (`account/`, bound as `ACCOUNT`) registers, renews and looks
   after domains (@yaks/directory/domains-effects) and keeps connections
   (@yaks/directory/connections-effects), through the kernel's `Account`. It also

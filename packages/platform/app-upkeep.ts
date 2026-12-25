@@ -45,21 +45,8 @@ export let plugins: Plug[] = [
   },
 ]
 
-/** What it has the code of. A store deploys first, so an effect is here, live,
- * before a store leaves it to this worker. */
-export let able: Config['workers'] = { upkeep: { plugins } }
-
 /** The worker that does it. */
-export let workers: Config['workers'] = {
-  upkeep: {
-    plugins: plugins.map((plug) =>
-      typeof plug == 'string' || !plug.words ? plug : {
-        ...plug,
-        words: plug.words.filter((word) => !relayed.includes(word)),
-      }
-    ),
-  },
-}
+export let workers: Config['workers'] = { upkeep: { plugins } }
 
 /** What each plugin is lent for the app store `of`, whose work goes through
  * `door`. A store that holds no app owes nobody. */

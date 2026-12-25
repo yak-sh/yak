@@ -146,7 +146,7 @@ export let upkeepWorker = <Env extends object>(
           plugins: [billing, directory, ...others],
           workers,
         },
-        app: { plugins: app.plugins, workers: app.able },
+        app: { plugins: app.plugins, workers: app.workers },
       },
     },
     load,

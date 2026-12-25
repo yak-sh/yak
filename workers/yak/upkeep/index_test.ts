@@ -7,6 +7,7 @@ import { appStore, stamp } from '../directory.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import type { Env } from '../env.ts'
 import { fresh, letters, recording, seed, signIn } from '../probe.ts'
+import { relayDoor } from '../relay-door.ts'
 import { meta } from '../speaks.ts'
 import { appUpkeep, kills, pages, seats, trash, upkeep } from '../upkeep.ts'
 import worker, { Room } from './index.ts'
@@ -21,6 +22,7 @@ let env!: Env
 let k = await fresh({}, (given: Env) => {
   env = given
   env.PURGER = PURGER
+  Object.assign(env, { STRIPE_KEY: 'sk_test' })
   let builder = env.BUILDER!
   env.BUILDER = {
     idFromName: (name: string) => builder.idFromName(name),
@@ -47,6 +49,7 @@ let k = await fresh({}, (given: Env) => {
       },
     ]),
   )
+  let door = relayDoor(env)
   let rooms = new Map<string, Room>()
   let bound = {
     STORE: env.STORE,
@@ -58,6 +61,11 @@ let k = await fresh({}, (given: Env) => {
       ...pages(env),
       ...asked,
       ...forApps,
+      ...door,
+      effectFor: (...said: Parameters<typeof door.effectFor>) => {
+        did.push([said[1], said[0].app, said[0].store])
+        return door.effectFor(...said)
+      },
       ownersLeft: (space: string, gone: string[]) => {
         left.push([space, ...gone])
         return asked.ownersLeft(space, gone)
@@ -211,7 +219,7 @@ test("a preview's rows are never told of as its live app's", async () => {
   await expiring.body?.cancel()
   let draft = metaOf(door, KERNEL)
   let gone = crypto.randomUUID(), sha = 'cd'.repeat(32)
-  let mine = () => did.filter((d) => d[1] == eid).map((d) => d[0])
+  let mine = () => did.filter((d) => d[1] == eid)
   await k.settled()
   let before = mine().length
   await draft.apply([
@@ -233,5 +241,149 @@ test("a preview's rows are never told of as its live app's", async () => {
     label: "the preview's runs taken",
     timeout: 5_000,
   })
-  equal(mine().slice(before), [])
+  // Its upload is read in its own store, and nothing is told of it.
+  equal(
+    mine().slice(before).filter((d) =>
+      d[0] != 'metadata_extract' || d[2] != app.store
+    ),
+    [],
+  )
+})
+
+test("yak-upkeep has the kernel read an app's uploads, hear its recordings and ask its decisions", async () => {
+  let slug = `relay${crypto.randomUUID().slice(0, 6)}`
+  let them = await seed(k, [{ slug, apps: ['club'] }])
+  let eid = them.eids[`${slug}/club`]
+  let space = (await k.dir.at(them.eids[slug]))!
+  let club = metaOf(
+    appStore(env.STORE, space, (await k.dir.app(space, 'club'))!, env),
+    KERNEL,
+  )
+  let sent = await k.at(`${slug}.yaks.app`, '/club/api/blob', {
+    method: 'POST',
+    headers: {
+      cookie: them.cookie,
+      'content-type': 'text/plain',
+      'x-yak-name': 'minutes.txt',
+    },
+    body: 'The fire engine costs 500 dollars.',
+  })
+  equal(sent.status, 200)
+  await sent.body?.cancel()
+  let [file] = await club.query('.attachment&*', { trusted: true, live: true })
+  await club.apply([
+    {
+      entity: file.entity,
+      hearing: { at: new Date().toISOString() },
+    },
+    {
+      entity: { eid: crypto.randomUUID() },
+      decision: { question: 'Buy the engine?' },
+    },
+  ])
+  let names = [
+    'decision_ask',
+    'document_extract',
+    'metadata_extract',
+    'speech_hear',
+  ]
+  await until(
+    async () =>
+      !(await club.query(line`.effect.handler=${names}`, {
+        trusted: true,
+        live: true,
+      })).length,
+    { label: 'the relayed runs settled', timeout: 8_000 },
+  )
+  equal(
+    [...new Set(did.filter((d) => d[1] == eid).map((d) => String(d[0])))]
+      .filter((name) => names.includes(name)).sort(),
+    names,
+  )
+  equal(
+    (await club.query('.metadata', { trusted: true, live: true })).length,
+    1,
+  )
+  equal(
+    (await club.query('.document_text', { trusted: true, live: true })).length,
+    1,
+  )
+})
+
+test('yak-upkeep has the kernel refund a sale, once', async () => {
+  let slug = `refund${crypto.randomUUID().slice(0, 6)}`
+  let them = await seed(k, [{ slug, apps: ['club'] }])
+  let space = (await k.dir.at(them.eids[slug]))!
+  let club = metaOf(
+    appStore(env.STORE, space, (await k.dir.app(space, 'club'))!, env),
+    KERNEL,
+  )
+  let made: { on: string | null; key: string | null; fields: unknown }[] = []
+  let fetched = globalThis.fetch
+  globalThis.fetch = async (to, init) => {
+    let request = new Request(to, init)
+    if (new URL(request.url).host != 'api.stripe.com') return fetched(request)
+    if (request.method == 'GET') {
+      return Response.json({ data: [], has_more: false })
+    }
+    let sent = Object.fromEntries(new URLSearchParams(await request.text()))
+    made.push({
+      on: request.headers.get('stripe-account'),
+      key: request.headers.get('idempotency-key'),
+      fields: [sent.payment_intent, sent.amount, sent['metadata[request]']],
+    })
+    return Response.json({
+      id: 're_1',
+      payment_intent: sent.payment_intent,
+      amount: Number(sent.amount),
+      status: 'succeeded',
+    })
+  }
+  let order = crypto.randomUUID(), request = crypto.randomUUID()
+  try {
+    await club.apply([{
+      entity: { eid: order },
+      order: {
+        intent: 'pi_1',
+        account: 'acct_1',
+        total_cents: 2700,
+        fee_cents: 67,
+        status: 'paid',
+      },
+    }])
+    await club.apply([{
+      entity: { eid: request },
+      refund_request: { order, amount: 500, reason: '' },
+    }])
+    let row = async () =>
+      (await club.query(line`.entity.eid=${request}&*`, {
+        trusted: true,
+        live: true,
+      }))[0]
+    await until(async () => (await row()).completed, {
+      label: 'the refund recorded',
+      timeout: 8_000,
+    })
+    // Asked again once made, it asks the provider nothing.
+    await club.apply([{
+      entity: { eid: request },
+      refund_retry: { at: new Date().toISOString() },
+    }])
+    await until(
+      async () =>
+        !(await club.query('.effect.handler=refund_sale', {
+          trusted: true,
+          live: true,
+        })).length,
+      { label: 'the runs settled', timeout: 8_000 },
+    )
+  } finally {
+    globalThis.fetch = fetched
+  }
+  equal(made, [{
+    on: 'acct_1',
+    key: request,
+    fields: ['pi_1', '500', request],
+  }])
+  equal(did.filter((d) => d[0] == 'refund_sale').length, 2)
 })
