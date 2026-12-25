@@ -21,6 +21,8 @@ export let testing = () => {
   })
   let CODE_MODE: NonNullable<Env['CODE_MODE']> = async (modules, bridge) => {
     seen.runs++
+    // The hosted evaluator holds the run's budget through `prepare`.
+    await bridge.prepare(() => Promise.resolve())
     // Each file's globals are its own Worker's: kept on a fresh object the
     // program is handed in place of `globalThis`.
     let key = `app test ${crypto.randomUUID()}`

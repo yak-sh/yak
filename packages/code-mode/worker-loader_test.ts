@@ -91,6 +91,45 @@ test('evaluator tells the caller a run a reset cut off may have changed state, a
   equal(runs, 1)
 })
 
+test("evaluator holds a run's budget as the host's work, before the script runs", async () => {
+  let order: string[] = []
+  let loader: Loader = {
+    load: () => ({
+      getDurableObjectClass: () => undefined,
+      getEntrypoint: () => ({
+        run: () => {
+          order.push('script')
+          return Object.assign(Promise.resolve('done'), {
+            [Symbol.dispose]: () => {},
+          })
+        },
+      }),
+    }),
+  }
+  let evaluate = evaluator(loader, (bridge) => bridge, {
+    permit: () => {
+      order.push('hold')
+      return Promise.resolve(() => Promise.resolve(true))
+    },
+  })
+  let timed: Bridge = {
+    ...bridge,
+    prepare: async (work) => {
+      order.push('prepare')
+      let out = await work()
+      order.push('prepared')
+      return out
+    },
+  }
+  equal(
+    await evaluate({}, timed, new AbortController().signal, {
+      bill: { call: 'a call' },
+    }),
+    'done',
+  )
+  equal(order, ['prepare', 'hold', 'prepared', 'script'])
+})
+
 test('evaluator refuses an expired invocation before loading code', async () => {
   let f = fixture(() => {
     throw new Error('must not run')

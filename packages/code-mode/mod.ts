@@ -82,7 +82,7 @@ export type Timed = {
    * `ready` (standing up each nested call's tool and recording its possible
    * effects before it runs), `calls` (the time at least one nested call
    * was running), `hear` (asking `Options.hears` of the nested answers, given
-   * one), `prepare` (the host's work before the script runs, through the
+   * one), `script_prepare` (the host's work before the script runs, through the
    * bridge's `prepare`), `read` (a kept result the script reads back, from
    * the store), `settle` (waiting for nested calls the script left
    * running when it returned), and the rest of its run, the script's own
@@ -105,7 +105,7 @@ export type Evaluate = (
     read(id: string): Promise<unknown>
     file?(app: string, args: string): Promise<Result>
     /** The host's own work before the script runs (its space for a bill, a
-     * retry's reservation). It is timed as `prepare`, not as the script's
+     * retry's reservation). It is timed as `script_prepare`, not as the script's
      * `command`. */
     prepare<T>(work: () => Promise<T>): Promise<T>
   },

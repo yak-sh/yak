@@ -137,10 +137,18 @@ export let suiteRan = async (
       // time is the app's doing, so the call's budget leaves it out.
       run: (modules, bridge) =>
         c.sum(RAN)(() =>
-          evaluate(modules, bridge as Parameters<Evaluate>[1], signal, {
-            bill: { space, person: ctx.person, call: mint() },
-            isolated: true,
-          })
+          evaluate(
+            modules,
+            {
+              ...bridge as Omit<Parameters<Evaluate>[1], 'prepare'>,
+              prepare: (work) => work(),
+            },
+            signal,
+            {
+              bill: { space, person: ctx.person, call: mint() },
+              isolated: true,
+            },
+          )
         ),
       fatal: (error) => signal.aborted || !failing(error),
       doing: (path) => ctx.doing?.(`running ${path}`),

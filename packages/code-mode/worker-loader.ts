@@ -137,7 +137,11 @@ async (modules, bridge, signal, running = {}) => {
     if (repl && !repls) {
       throw new CallError('unavailable', 'no REPL is bound here')
     }
-    release = bill && permit ? await permit(bill) : undefined
+    // The hold is the host's work, so it is timed as `script_prepare` and not
+    // as the script's own command (bug bdf40021).
+    release = bill && permit
+      ? await bridge.prepare(() => permit(bill))
+      : undefined
     signal.throwIfAborted()
     let started = () => {
       let { repl: _, ...rest } = running
