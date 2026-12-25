@@ -204,7 +204,9 @@ export let observe = (root: string = system.cwd()): {
   let off = watchImports((specifier) => {
     if (!specifier.startsWith('file:')) return
     let by = caller()
-    ask(by ? path(by, root) ?? '' : '', specifier)
+    // A page's example is the runner's file, whose ask is its own.
+    let from = by ? path(by, root) : ''
+    from == undefined ? record(specifier) : ask(from, specifier)
   })
   // The door's own `import()` is said by its callers above, the runner loads
   // files to run them and keeps none for another, and a parent that is no file
