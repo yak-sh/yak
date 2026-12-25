@@ -106,7 +106,7 @@ test('a cold runner offers the tools and instructions its host kept, and calls o
   let { h, release } = await host()
   let persona = identityEid('persona', ['kept context'])
   let session = identityEid('session', ['kept context'])
-  let kept = new Map<string, string>()
+  let kept = new Map<string, string>(), writes = 0
   let value = 'first', scope = 'owner'
   let pending = Promise.resolve()
   let retained: Promise<void>[] = []
@@ -122,7 +122,7 @@ test('a cold runner offers the tools and instructions its host kept, and calls o
         retain: (work) => void retained.push(work),
         kept: {
           get: (s, part) => kept.get(`${part} ${s}`),
-          set: (s, part, v) => void kept.set(`${part} ${s}`, v),
+          set: (s, part, v) => void (writes++, kept.set(`${part} ${s}`, v)),
         },
       },
       instructions: async () => (await pending, value),
@@ -141,6 +141,11 @@ test('a cold runner offers the tools and instructions its host kept, and calls o
   try {
     await runner().warmContext(session)
     await Promise.all(retained)
+    // Another isolate reading the same again writes nothing.
+    assertEquals(writes, 2)
+    await runner().warmContext(session)
+    await Promise.all(retained)
+    assertEquals(writes, 2)
     // A new isolate, its servers slow and changed: it offers what was kept.
     let change = Promise.withResolvers<void>()
     pending = change.promise
@@ -167,6 +172,67 @@ test('a cold runner offers the tools and instructions its host kept, and calls o
       (await other.toolSnapshot!('ask', session, session, []))[0].binding,
       'reader',
     )
+  } finally {
+    release()
+  }
+})
+
+// A runner whose remote server offers one tool, bound to what `at` says now.
+let serving = (
+  h: Parameters<typeof lend>[0]['h'],
+  at: { value: string },
+  reuse = false,
+) =>
+  lend({
+    h,
+    model: echo,
+    name: 'echo',
+    resultText: () => Promise.resolve(''),
+    ...reuse
+      ? { reuseContext: { scope: () => 'owner', retain: () => {} } }
+      : {},
+    remote: () => {
+      let binding = at.value
+      return Promise.resolve([{
+        name: 'lookup',
+        binding,
+        description: 'Look up the current value.',
+        parameters: { type: 'object', properties: {} },
+        run: () => binding,
+      }])
+    },
+  })
+
+test('sessions offered the same tool hold one declaration of it', async () => {
+  let { h, release } = await host()
+  let sessions = ['one', 'two'].map((n) => identityEid('session', [n]))
+  let runner = serving(h, { value: 'first' }, true)
+  try {
+    for (let s of sessions) await runner.warmContext(s)
+    let [[one], [two]] = await Promise.all(
+      sessions.map((s) => runner.toolSnapshot!('ask', s, s, [])),
+    )
+    assertEquals(one.binding, 'first')
+    assertEquals(one.parameters === two.parameters, true)
+  } finally {
+    release()
+  }
+})
+
+test('a session keeps what it was offered until a model step settles it', async () => {
+  let { h, release } = await host()
+  let session = identityEid('session', ['settling'])
+  let at = { value: 'first' }
+  let runner = serving(h, at)
+  let called = async () =>
+    (await runner.toolSnapshot!('call', session, session, []))[0].binding
+  try {
+    await runner.toolSnapshot!('ask', session, session, [])
+    at.value = 'second'
+    await runner.each!({ did: 'asked', status: 'running', added: [] }, session)
+    assertEquals(await called(), 'first')
+    await runner.each!({ did: 'asked', status: 'settled', added: [] }, session)
+    assertEquals(await called(), 'second')
   } finally {
     release()
   }

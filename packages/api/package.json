@@ -20,6 +20,7 @@
     "./log": "./log.ts",
     "./receipts": "./receipts.ts",
     "./reached": "./reached.ts",
+    "./pool": "./pool.ts",
     "./recall": "./recall.ts"
   },
   "license": "Apache-2.0",

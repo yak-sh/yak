@@ -61,6 +61,10 @@ literal, and one holding a quote, a backslash or a control character is refused.
 `@yaks/sql/query` adds query binding and compilation. The root export also
 includes rule matching, death cascades, and statement batching.
 
+`@yaks/sql/held` provides `held(limit, more)`, a cache bounded by the characters
+it holds, which lets go of what was asked for longest ago. It is not the `held`
+of `@yaks/sql`, which converts a boolean operand to its stored form.
+
 ## Exports
 
 All exports are available from `@yaks/sql`; the table groups them by purpose.

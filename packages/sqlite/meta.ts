@@ -21,6 +21,7 @@ import {
   table,
   val,
 } from '@yaks/sql/core'
+import { type Held as Bounded, held as bounded } from '@yaks/sql/held'
 import { keyed } from './beside.ts'
 import { META } from './layout.ts'
 
@@ -35,19 +36,26 @@ export type Meta = {
 
 let rows = (driver: Driver) => keyed(driver, META)
 
+/** How many characters of keys and values a connection holds. The facts asked
+ * for before every read are short; a host may also keep long values here (an
+ * Operator's tool lists are 400,000 characters a conversation), and those are
+ * read from the table each time. */
+let HOLDS = 256 * 1024
+
 /** Bind the key/value interface to a driver. A value read is held by the
- * driver's connection until something it cannot vouch for moves the table's
- * data (@yaks/sql `revision`: another statement writing it, a rollback, DDL,
- * another connection's commit); a write through here keeps what is held
- * current instead, so one store's bookkeeping does not send every other key
- * back to SQLite. */
+ * driver's connection, up to `HOLDS`, until something it cannot vouch for
+ * moves the table's data (@yaks/sql `revision`: another statement writing it,
+ * a rollback, DDL, another connection's commit); a write through here keeps
+ * what is held current instead, so one store's bookkeeping does not send every
+ * other key back to SQLite. */
 export let meta = (driver: Driver): Meta & {
   setAll: (values: Record<string, string>) => void
 } => ({
   get: (k) => {
     let { values } = holding(driver)
-    if (!values.has(k)) values.set(k, read(driver, k))
-    return values.get(k)
+    let found = values.get(k)
+    if (!found) values.set(k, found = { value: read(driver, k) })
+    return found.value
   },
   set: (k, v) => {
     let kept = keeping(driver, () => rows(driver).set(k, v))
@@ -91,7 +99,8 @@ export let read = (driver: Driver, k: string): string | undefined =>
 // it at.
 type Held = {
   at: number
-  values: Map<string, string | undefined>
+  /** each key read, with no value for one the table lacks */
+  values: Bounded<{ value?: string }>
   /** each prefix read, its keys and values in key order */
   ranges: Map<string, [string, string][]>
 }
@@ -100,7 +109,14 @@ let holding = (driver: Driver): Held => {
   let at = revision(driver, 'data', META), on = driver.connection ?? driver
   let kept = held.get(on)
   if (kept?.at !== at) {
-    held.set(on, kept = { at, values: new Map(), ranges: new Map() })
+    held.set(
+      on,
+      kept = {
+        at,
+        values: bounded(HOLDS, ({ value }) => value?.length ?? 0),
+        ranges: new Map(),
+      },
+    )
   }
   return kept
 }
@@ -131,7 +147,7 @@ let keeping = (
 }
 
 let changed = (kept: Held, key: string, value?: string) => {
-  kept.values.set(key, value)
+  kept.values.set(key, { value })
   for (let prefix of kept.ranges.keys()) {
     if (key.startsWith(prefix)) kept.ranges.delete(prefix)
   }

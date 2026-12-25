@@ -141,6 +141,22 @@ test('a write to one key leaves every other read held', () => {
   assertEquals(reads, 1)
 })
 
+test('a long value is read from the table each time, and short ones stay held', () => {
+  let d = installed()
+  let m = meta(d)
+  let long = 'x'.repeat(300_000)
+  m.set('short', '1')
+  m.set('long', 'was short')
+  m.set('long', long)
+  let reads = 0
+  let query = d.query
+  d.query = (s) => (s.t == 'select' && reads++, query(s))
+  assertEquals([m.get('long') == long, m.get('long') == long], [true, true])
+  assertEquals(reads, 2)
+  assertEquals(m.get('short'), '1')
+  assertEquals(reads, 2)
+})
+
 test('a batch refreshes each key and the ranges it changed', () => {
   let d = installed()
   let m = meta(d)

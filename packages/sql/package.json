@@ -7,6 +7,7 @@
     "./analytics": "./analytics.ts",
     "./core": "./core.ts",
     "./engine": "./engine.ts",
+    "./held": "./held.ts",
     "./operands": "./operands.ts",
     "./query": "./query.ts"
   },

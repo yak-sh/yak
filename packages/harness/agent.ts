@@ -44,6 +44,7 @@ import {
   type Request,
   TOOL,
 } from '@yaks/model'
+import { pool } from '@yaks/api/pool'
 import { resultTool, valueReaders } from './results.ts'
 import { toolEid } from '@yaks/tools/result'
 import {
@@ -269,11 +270,12 @@ let refreshed = <T>(
   cache: ContextReuse,
   part: 'tools' | 'instructions',
   report: (error: unknown, where: Where) => void,
+  // What of a reading is held for the session's next ask.
+  holds: (current: T) => T = (current) => current,
 ) => {
   let held = new Map<Eid, {
     scope: string
     value?: { current: T; revision: number }
-    kept?: string
   }>()
   let warming = new Set<Eid>()
   let revision = 0
@@ -284,22 +286,20 @@ let refreshed = <T>(
       if (!said) return
       let was = JSON.parse(said) as { scope: string; current: T }
       if (was.scope !== scope) return
-      return { value: { current: was.current, revision: 0 }, kept: said }
+      return { value: { current: holds(was.current), revision: 0 } }
     } catch (error) {
       report(error, { phase: `kept-${part}`, session })
     }
   }
-  let keep = (
-    session: Eid,
-    next: { scope: string; kept?: string },
-    current: T,
-  ) => {
+  // Compared with what the host kept, never with a copy held here: a tool list
+  // runs to 400,000 characters, and an isolate answers many sessions.
+  let keep = (session: Eid, scope: string, current: T) => {
     if (!cache.kept) return
     try {
-      let said = JSON.stringify({ scope: next.scope, current })
-      if (said === next.kept) return
-      cache.kept.set(session, part, said)
-      next.kept = said
+      let said = JSON.stringify({ scope, current })
+      if (said !== cache.kept.get(session, part)) {
+        cache.kept.set(session, part, said)
+      }
     } catch (error) {
       report(error, { phase: `keep-${part}`, session })
     }
@@ -313,7 +313,6 @@ let refreshed = <T>(
     let next: {
       scope: string
       value?: { current: T; revision: number }
-      kept?: string
     } = last?.scope === scope
       ? last
       : { scope, value: undefined, ...stored(session, scope) }
@@ -325,8 +324,8 @@ let refreshed = <T>(
     let saved = fresh.then(
       (current) => {
         if (started > (next.value?.revision ?? 0)) {
-          next.value = { current, revision: started }
-          keep(session, next, current)
+          next.value = { current: holds(current), revision: started }
+          keep(session, scope, current)
         }
       },
       (error) => {
@@ -347,6 +346,18 @@ let refreshed = <T>(
       }
     },
   })
+}
+
+// Tools as they are held between asks: declarations alone, as a kept list has
+// them (`currentTools` runs the fresh tool), one copy of each however many
+// sessions are offered it.
+let declarations = () => {
+  let one = pool<Tool>()
+  return (tools: Tool[]): Tool[] =>
+    tools.map((tool) => {
+      let said = JSON.stringify(tool)
+      return one(`${tool.name} ${said.length}`, JSON.parse(said))
+    })
 }
 
 // A cached declaration can be sent to the model immediately. Its call uses
@@ -506,7 +517,8 @@ export let lend = <H extends Host>(
   ]
   let remote = opts.remote ?? (() => Promise.resolve([]))
   let reuse = opts.reuseContext
-  let remoteContext = reuse && refreshed(remote, reuse, 'tools', report)
+  let remoteContext = reuse &&
+    refreshed(remote, reuse, 'tools', report, declarations())
   let requestInstructions = opts.cachePrefix && (async (session: Eid) => {
     let { persona, ...cache } = opts.cachePrefix!
     let [layers, added] = await Promise.all([
@@ -531,6 +543,15 @@ export let lend = <H extends Host>(
   // else: the calls an ask issued run on the handlers it was offered.
   const offered = new Map<Eid, Tool[]>()
   const offerSessions = new Map<Eid, Eid>()
+  // A session a model's step settled has no call open, so nothing will ask for
+  // what it was offered: its next ask is offered its tools anew.
+  let settle = (session: Eid) => {
+    for (let [key, of] of offerSessions) {
+      if (of != session) continue
+      offered.delete(key)
+      offerSessions.delete(key)
+    }
+  }
   // Seeded by the first step, not when lent: a host lends the runner while it
   // is being put together, before anything may be written in its name.
   let seeded: unknown
@@ -733,7 +754,12 @@ export let lend = <H extends Host>(
       ((entry) => outputView(h.g, entry, opts.outputLimit)),
     report: (error, session, phase) => report(error, { session, phase }),
     ...opts.refused ? { refused: opts.refused } : {},
-    each: opts.each,
+    each: async (step, session) => {
+      if (session && step.did == 'asked' && step.status == 'settled') {
+        settle(session)
+      }
+      await opts.each?.(step, session)
+    },
     recoverSettled: recoverSettled(h.g, h.report),
     hold: opts.hold,
   }
