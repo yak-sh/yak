@@ -1151,3 +1151,13 @@ test('a header naming the tool a call was sent under agrees with it, and no othe
   }
   assertEquals([await status('command'), await status()], [200, 400])
 })
+
+test('initialize speaks the older version a client asks for', async () => {
+  let door = mcp({ graph: shopGraph(), authenticate: () => ada })
+  let hello = await (await door(rpc('initialize', {
+    protocolVersion: '2025-03-26',
+    capabilities: {},
+    clientInfo: { name: 'shop', version: '0' },
+  }))).json()
+  assertEquals(hello.result.protocolVersion, '2025-03-26')
+})
