@@ -119,9 +119,11 @@ With one member, a read is that member's own answer. With several:
 
 Ranked hits interleave member by member. An `.order=` and its window run over
 the merged bundles with @yaks/match, in the union of the members' words, since
-the property sorted by may live in another member. `.count` counts the composed
-set. A word two spaces declare with different properties is two words, so a
-bundle wearing both is answered once per space.
+the property sorted by may live in another member. With a `.limit=`, every match
+is read for that property alone, and only the rows the window keeps are gathered
+whole. `.count` counts the composed set. A word two spaces declare with
+different properties is two words, so a bundle wearing both is answered once per
+space.
 
 A member that refuses or fails is left out of the answer, and reported through
 `silent`. One that answers 503 fails the read, and so does a line every member

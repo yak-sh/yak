@@ -193,6 +193,63 @@ test('alternatives select across homes before counting, ordering or paging', asy
   )
 })
 
+test('an ordered window reads whole only the rows it keeps', async () => {
+  let { fan, books, loans } = await setup()
+  let all = Array.from(
+    { length: 20 },
+    (_, i) => `b${String(i).padStart(2, '0')}`,
+  )
+  await books.apply(
+    all.map((eid, i) => ({
+      entity: { eid },
+      book: { pages: 1000 + (i >> 1) },
+      doc: { title: `Book ${i}` },
+    })),
+    false,
+  )
+  // The order can be by a word only the other member holds.
+  await loans.apply(
+    all.map((eid, i) => ({
+      entity: { eid },
+      loan: { to: `r${String(99 - i)}` },
+    })),
+    false,
+  )
+  let whole = 0
+  let told = (m: Member): Member => ({
+    ...m,
+    read: async (line, ...rest) => {
+      let out = await m.read(line, ...rest)
+      if (!line.includes('.fields=')) whole += (out as Bundle[]).length
+      return out
+    },
+  })
+  let both = [told(books), told(loans)]
+  for (
+    let line of [
+      '.book&.order=-book.pages',
+      '.book&.order=book.pages',
+      '.book&.order=loan.to',
+      '.book&?loan&.order=-loan.to&*',
+      '.book&.order=-book.pages&.fields=doc.title',
+      '(.book.pages>1002|.loan.to=Ann)&.order=-book.pages',
+      '.book&!doc&.order=-book.pages',
+    ]
+  ) {
+    let every = await fan.read(both, line) as Bundle[]
+    let first = await fan.read(both, `${line}&.limit=3`)
+    assertEquals(first, every.slice(0, 3), line)
+    // Each page after a cursor continues the one sequence, ties included.
+    let cursor = every[Math.min(1, every.length - 1)].entity.eid
+    whole = 0
+    let next = await fan.read(both, `${line}&.after=${cursor}&.limit=3`)
+    assertEquals(next, every.slice(2, 5), line)
+    if (every.length > 5) {
+      assertEquals(whole <= 8, true, `${line} read ${whole} whole rows`)
+    }
+  }
+})
+
 test('an exclusion narrows what the other parts select, in every member, and is never asked alone', async () => {
   let { fan, books, loans } = await setup()
   await books.apply([

@@ -532,7 +532,12 @@ export type Ask = {
   live?: boolean
 }
 
-type Gather = Ask & { include?: Map<Member, string[]> }
+// `include` is the computed properties a whole row is asked for beside it;
+// `only` is the properties read instead of the row, by member.
+type Gather = Ask & {
+  include?: Map<Member, string[]>
+  only?: Map<Member, string[]>
+}
 
 /** Which members declare which word, the words two spaces mean two things
  * by, and the union of every member's words. */
@@ -897,7 +902,7 @@ export let reach = (words: Words): Reach => {
   let heardOf = async (
     members: Member[],
     eids: string[],
-    { said, live = false, include }: Gather,
+    { said, live = false, include, only }: Gather,
   ): Promise<Heard[]> => {
     let order = new Map(members.map((m, i) => [m.at, i]))
     let ids = new Map(members.map((m) => [m.at, seat(m)]))
@@ -917,6 +922,8 @@ export let reach = (words: Words): Reach => {
     let line = (who: Member, list: string[]) => {
       if (!list.length) return null
       let ids = `.entity.eid=${list.join(',')}`
+      let alone = only?.get(who)
+      if (alone) return `${ids}&.fields=${alone.join(',')}`
       let fields = include?.get(who)
       return fields?.length ? `${ids}&${fields.join('&')}&*` : ids
     }
@@ -1341,13 +1348,26 @@ export let reach = (words: Words): Reach => {
     let sorted = sorting(orders, vocab)
     let p = planned(line, vocab)
     let speak = (name: string) => speakers(name, said, members)
-    let { need, no } = selecting(parts, plain.some(filters))
-    // One line per part, for a line that is not `compound`.
+    let searched = plain.some(filters)
+    let { need, no } = selecting(parts, searched)
+    // One line per part, for a line that is not `compound`. Only its eids are
+    // wanted: whole, a store answered every row it held of a word to have
+    // three of them kept (bug 0f70f696). A part of nothing but denials is
+    // asked whole, since a member leaves a row of bare stamps out of a whole
+    // answer and not out of a projected one, and so is a search, whose hits
+    // carry their rank.
     let lines = (): [Member[], string][] =>
       need.length
-        ? need.map((
-          [name, part],
-        ) => [speak(name), [...part.segs, ...plain].join('&')])
+        ? need.map(([name, part]) => [
+          speak(name),
+          (searched || denials(part.segs.flatMap((seg) => parse(seg).clauses))
+            ? [...part.segs, ...plain]
+            : [
+              ...part.segs,
+              ...plain.filter((seg) => seg != '*'),
+              '.fields=entity.eid',
+            ]).join('&'),
+        ])
         : [[members, plain.join('&')]]
     let ranks = new Map<string, unknown>()
     // The eids each member answered under a denial, by the denial: it holds
@@ -1464,6 +1484,46 @@ export let reach = (words: Words): Reach => {
     let from = !or && named.length && !p
       ? members.filter((m) => asks.has(m))
       : members
+    // An ordered window is chosen by its order alone: every match is read for
+    // that one property, and whole only where the window keeps it. Gathered
+    // whole first, a store holding thousands of long rows ran out of memory
+    // answering `.limit=3` (bug 0f70f696). The rows kept are sorted and cut
+    // again below, so the cursor's own row stays among them. A path through a
+    // reference is sorted by rows the window may drop, and a word two spaces
+    // mean two things by has a value in each, so those are read whole.
+    let path = order?.split('.') ?? []
+    if (
+      by && limit != null && eids.length > limit && path.length == 2 &&
+      !apart.has(by)
+    ) {
+      let speaks = new Set(speak(by))
+      // The number breaks the order's ties, where a member keeps one.
+      let only = new Map(own.map(({ m, doc }) => [m, [
+        'entity.eid',
+        ...core.prop('entity', 'num') || doc.$defs?.entity?.properties?.num
+          ? ['entity.num']
+          : [],
+        ...speaks.has(m) ? [order!] : [],
+      ]]))
+      let { bundles: keyed } = await gatheredRows(from, eids, {
+        live,
+        only,
+      })
+      let sequence = sorting({
+        segs: orders.segs.filter((s) => orderWord(s) == 'order'),
+        order: true,
+      }, vocab)(keyed)
+      let { after } = windowOf(parse(orders.segs.join('&')))
+      let at = after == null
+        ? -1
+        : sequence.findIndex(({ entity }) =>
+          (typeof after == 'number' ? entity.num : entity.eid) == after
+        )
+      let kept = new Set(
+        sequence.slice(Math.max(at, 0), at + 1 + limit).map(eidOf),
+      )
+      eids = eids.filter((eid) => kept.has(eid))
+    }
     let { bundles } = await gatheredRows(
       from,
       eids,
