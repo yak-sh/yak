@@ -1,32 +1,30 @@
-import { compose } from '@yaks/cli/host'
 import { link } from '@yaks/edge'
+import { kernel } from '@yaks/kernel'
 import type { Comp } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { accountEid, limitRows, type Model, ModelError } from '@yaks/model'
 import { line } from '@yaks/query'
 import { equal, test, until } from '@yaks/testing'
-import { tick } from '@yaks/wake'
+import { tick, wakes } from '@yaks/wake'
+import { wakeDoc } from '@yaks/wake/vocab'
 import { effects } from '@yaks/workflow/effects'
+import { plugins as workflows } from '@yaks/workflow/graph'
+import { workflowDoc } from '@yaks/workflow/vocab'
 import { seed } from './agent.ts'
 import { HARNESS } from '@yaks/session/default'
 import { local } from './local.ts'
 import { hosted } from './store.ts'
-import { at, waiting } from './testing.ts'
+import { memoryHost } from './memory_host.ts'
+import { waiting } from './testing.ts'
 
 let provider = (name: string) => identityEid('provider', [name])
 let model = (name: string) => identityEid('model', [name])
 
 test('a scheduled native turn selects a measured subscription, over pace when none is under, and waits while every one would spend money', async () => {
-  let config = at()
-  let host = await compose({
-    ...config,
-    plugins: [
-      ...config.plugins!,
-      '@yaks/journal',
-      '@yaks/wake',
-      '@yaks/workflow',
-    ],
-  }, ['graph'])
+  let host = memoryHost({
+    docs: [wakeDoc, workflowDoc],
+    plugins: () => [kernel(), wakes(), ...workflows({})],
+  })
   let g = host.graph
   host.fx.handle(effects(host))
   let asked: string[] = []
@@ -54,7 +52,7 @@ test('a scheduled native turn selects a measured subscription, over pace when no
       },
     )
   let a = await local({
-    h: hosted(host, () => host.close()),
+    h: hosted(host, host.close),
     providers: { codex: plan('codex'), claude: plan('claude') },
   })
   let claudeHome = '/fixture/claude', codexHome = '/fixture/codex'

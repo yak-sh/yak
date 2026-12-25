@@ -6,29 +6,13 @@ import { mcp } from '@yaks/mcp'
 import { conversations } from '@yaks/session/conversations'
 import { sessionDoc } from '@yaks/session/vocab'
 import { runs } from '@yaks/session/tools'
-import { at } from './testing.ts'
-import { compose } from '@yaks/cli/host'
-import { hosted } from './store.ts'
-import { HARNESS } from '@yaks/session/default'
+import { goalDoc } from '@yaks/goal/vocab'
+import { kernel } from '@yaks/kernel'
+import { models } from '@yaks/model'
+import { memory } from './memory.ts'
 
 export let conversationFixture = async () => {
-  let config = at()
-  config.plugins = [...config.plugins!, '@yaks/goal']
-  let host = await compose(config, ['graph'])
-  let h = hosted(host, () => host.close())
-  await h.g.apply([
-    { entity: { eid: '$model' }, model: { name: 'fake' } },
-    { entity: { eid: '$provider' }, provider: { name: 'openai' } },
-    {
-      entity: { eid: '$serves' },
-      edge: { from: '$provider', to: '$model' },
-      serves: { name: 'fake' },
-    },
-    {
-      entity: { eid: HARNESS },
-      using: { provider: '$provider', model: '$model' },
-    },
-  ], { trusted: true })
+  let h = memory({ docs: [goalDoc], plugins: () => [kernel(), models()] })
   let owner = crypto.randomUUID(), other = crypto.randomUUID()
   let project = crypto.randomUUID(), elsewhere = crypto.randomUUID()
   let persona = crypto.randomUUID()

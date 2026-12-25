@@ -3,7 +3,7 @@
 import * as fs from '@yaks/file/io'
 
 import { type Runner, running } from '@yaks/session'
-import { compose, type Config } from '@yaks/cli/host'
+import type { Config } from '@yaks/cli/host'
 import { install } from '@yaks/connections'
 import { type Harness, hosted } from './store.ts'
 import { type ComponentType } from 'react'
@@ -75,6 +75,9 @@ export let harness = async (
   db = ':memory:',
   lease?: number,
 ): Promise<Harness & { sql: import('@yaks/sql').Statements }> => {
+  // Loaded when a graph is composed, so a test that wants only the fixtures
+  // above and below loads no host.
+  let { compose } = await import('@yaks/cli/host')
   let host = await compose(at(db, lease), ['graph'], undefined, {})
   let g = host.graph
   await g.apply(await install(g.read), { trusted: true })
@@ -206,3 +209,4 @@ export let attachedWorkspace = async (
 }
 
 export { memory } from './memory.ts'
+export { memoryHost } from './memory_host.ts'

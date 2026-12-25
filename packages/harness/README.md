@@ -86,11 +86,11 @@ names another, and each of its asks is told the topic tree compiled from it
 (what `yak topic read` prints) after the persona's text. A question the topic
 already answers is answered with no tool call.
 
-`local()` runs the harness over a graph a config composed:
+`local()` runs the harness over a host's graph, here one held in memory:
 
 ```ts
-import { compose } from '@yaks/cli/host'
-import { hosted, local } from '@yaks/harness/local'
+import { local } from '@yaks/harness/local'
+import { memory } from '@yaks/harness/testing'
 import type { Model } from '@yaks/model'
 
 // A local model for this example; replace it with a provider adapter.
@@ -99,23 +99,9 @@ let model: Model = async (request) => ({
   model: request.model,
   items: [{ kind: 'assistant', text: 'pong' }],
 })
-// A config naming a graph in memory, made of the packages listed above.
-let words = ['kernel', 'id', 'secrets', 'edge', 'blob', 'doc', 'effects']
-let work = ['task', 'project', 'session', 'tools', 'model', 'openai']
-let more = [
-  'openrouter',
-  'machine',
-  'process',
-  'context',
-  'connections',
-  'mcp-client',
-]
-let plugins = [...words, ...work, ...more, 'git', 'harness']
-  .map((p) => `@yaks/${p}`)
-let host = await compose({ db: ':memory:', plugins }, ['graph'])
 let a = await local({
   name: 'example-model',
-  h: hosted(host, () => host.close()),
+  h: memory(),
   model,
   tools: [],
 })
@@ -169,8 +155,9 @@ and a runtime check.
 
 `agent()` needs only a graph, its effects, its vocabulary and the process
 working it. `memory()` from `@yaks/harness/testing` is such a host over a graph
-held in memory, with no config or plugin to load, and `harness()` composes the
-plugins over SQLite. This example and several below use the first:
+held in memory, with no config or plugin to load, `memoryHost()` is the host its
+effects and routes take over that graph, and `harness()` composes the plugins
+over SQLite. This example and several below use the first:
 
 ```ts
 import { agent } from '@yaks/harness'
@@ -916,25 +903,20 @@ a person's messages. Stored content and UI transcript text stay unchanged.
 
 A host that lists `@yaks/harness` takes its tools from `@yaks/harness/tools`
 (`runs(host)`) and handles the `session_run` effect with
-`@yaks/harness/effects`. Here the host is composed in memory, and a stand-in
-answers in place of the provider's API:
+`@yaks/harness/effects`. Here the host is one over a graph in memory
+(`memoryHost()` from `@yaks/harness/testing`), and a stand-in answers in place
+of the provider's API:
 
 ```ts
-import { compose } from '@yaks/cli/host'
 import { identityEid } from '@yaks/graph'
 import { seed } from '@yaks/harness'
 import { HARNESS } from '@yaks/session/default'
 import { effects } from '@yaks/harness/effects'
-import { at } from '@yaks/harness/testing'
+import { memoryHost } from '@yaks/harness/testing'
 import { runs } from '@yaks/session/tools'
 import { equal } from '@yaks/testing'
 
-// The config's own harness effects are left out, to lend ours a stand-in.
-let config = at()
-config.plugins = config.plugins!.map((p) =>
-  p == '@yaks/harness' ? { use: p, facets: ['vocab', 'graph'] } : p
-)
-let host = await compose(config, ['graph', 'effects'])
+let host = memoryHost({ named: ['@yaks/openai'] })
 let frames = [{
   type: 'response.output_item.done',
   item: {
@@ -985,7 +967,6 @@ try {
   equal(reply.content, { body: 'pong' })
   equal((await host.graph.read('.session')).length, 1)
 } finally {
-  host.stop()
   await host.close()
   await work
 }
@@ -2368,14 +2349,13 @@ The other host sends a step with
 `forwarding`:
 
 ```ts
-import { compose } from '@yaks/cli/host'
 import { link } from '@yaks/edge'
 import { identityEid } from '@yaks/graph'
 import { routes } from '@yaks/harness/routes'
 import type { Model } from '@yaks/model'
 import { forwarding } from '@yaks/model/step'
 import { equal } from '@yaks/testing'
-import { at } from '@yaks/harness/testing'
+import { memoryHost } from '@yaks/harness/testing'
 
 let model: Model = (request) =>
   Promise.resolve({
@@ -2383,7 +2363,7 @@ let model: Model = (request) =>
     model: request.model,
     items: [{ kind: 'assistant', text: `echo as ${request.model}` }],
   })
-let host = await compose(at(), ['graph'])
+let host = memoryHost()
 let provider = identityEid('provider', ['echo'])
 let small = identityEid('model', ['small'])
 await host.graph.apply([
@@ -2446,7 +2426,6 @@ The other host asks for a turn with `forwarding` on the `TURN` path. The
 says whom a request is from:
 
 ```ts
-import { compose } from '@yaks/cli/host'
 import { link } from '@yaks/edge'
 import { identityEid } from '@yaks/graph'
 import { hosted, local } from '@yaks/harness/local'
@@ -2455,7 +2434,7 @@ import { routes } from '@yaks/harness/routes'
 import type { Model } from '@yaks/model'
 import { forwarding, TURN } from '@yaks/model/step'
 import { equal } from '@yaks/testing'
-import { at } from '@yaks/harness/testing'
+import { memoryHost } from '@yaks/harness/testing'
 
 let model: Model = (request) =>
   Promise.resolve({
@@ -2463,7 +2442,7 @@ let model: Model = (request) =>
     model: request.model,
     items: [{ kind: 'assistant', text: 'Two tasks are open.' }],
   })
-let host = await compose(at(), ['graph'])
+let host = memoryHost()
 let provider = identityEid('provider', ['openai'])
 let small = identityEid('model', ['small'])
 let by = crypto.randomUUID(), persona = crypto.randomUUID()
@@ -2483,7 +2462,7 @@ await host.graph.apply([
   },
 ], { trusted: true })
 let a = await local({
-  h: hosted(host, () => host.close()),
+  h: hosted(host, host.close),
   providers: { openai: model },
   tools: [],
 })

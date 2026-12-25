@@ -1,21 +1,14 @@
 // A draining native worker keeps its provider alive for a request already
 // admitted, including a fresh connection after a reset. No request leaves here.
-import { compose } from '@yaks/cli/host'
 import { type Comp, identityEid } from '@yaks/graph'
-import { equal, test } from '@yaks/testing'
+import { equal, test, tick } from '@yaks/testing'
 import { effects } from './effects.ts'
 import { seed } from './agent.ts'
-import { at } from './testing.ts'
+import { memoryHost } from './memory_host.ts'
 import { HARNESS } from '@yaks/session/default'
 
 let observed = await (async () => {
-  let config = at()
-  config.plugins = config.plugins!.map((plugin) =>
-    plugin == '@yaks/harness'
-      ? { use: '@yaks/harness', facets: ['vocab', 'graph'] }
-      : plugin
-  )
-  let host = await compose(config, ['graph', 'effects'])
+  let host = memoryHost({ named: ['@yaks/openai'] })
   let started = Promise.withResolvers<void>()
   let release = Promise.withResolvers<void>()
   let fetched = 0, closed = 0
@@ -83,20 +76,18 @@ let observed = await (async () => {
         content: { body: 'finish the admitted request' },
       },
     ], { trusted: true })
-    let output = ''
-    host.defer(async () => {
-      let rows = await host.graph.read('.entry.session=session .output *')
-      output = rows.map((row) => (row.content as Comp)?.body).join('')
-    })
     work = host.fx.work(host.graph, host.stopping)
     await started.promise
-    host.stop()
-    let before = closed
+    // Told to stop, the worker still holds the connection its request is on.
     let closing = host.close()
+    await tick()
+    let before = closed
     release.resolve()
     await closing
     ended = true
     await work
+    let rows = await host.graph.read('.entry.session=session .output *')
+    let output = rows.map((row) => (row.content as Comp)?.body).join('')
     return { before, closed, fetched, output }
   } finally {
     release.resolve()

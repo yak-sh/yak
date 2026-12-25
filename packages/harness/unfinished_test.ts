@@ -10,6 +10,7 @@ import { ram } from '@yaks/ram'
 import { answer, currentStatus, running } from '@yaks/session'
 import { sessionDoc, sessions, statusComputed } from '@yaks/session'
 import { equal, match, test } from '@yaks/testing'
+import { toolEid } from '@yaks/tools'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { wakeDoc } from '@yaks/wake/vocab'
 import { loadVocab } from '@yaks/vocab'
@@ -209,7 +210,7 @@ let fixture = async (mode: string) => {
         )
       }
       if (
-        asks == 4 && mode == 'resumed' || asks == 16 && mode == 'long'
+        asks == 4 && mode == 'resumed'
       ) {
         await g.apply([{ entity: { eid: task }, completed: {} }], {
           trusted: true,
@@ -230,14 +231,6 @@ let fixture = async (mode: string) => {
               args: '{}',
             }]
             : [],
-          ...asks % 2 == 0 && asks < 16 && mode.startsWith('long')
-            ? Array.from({ length: 10 }, (_, n) => ({
-              kind: 'call' as const,
-              id: `look-${asks}-${n}`,
-              name: 'look',
-              args: '{}',
-            }))
-            : [],
         ],
       }
     },
@@ -247,7 +240,34 @@ let fixture = async (mode: string) => {
     // Force the runner to reach settlement before the asynchronous spend check.
     ...mode == 'hard-limit' ? { spend_check: () => {} } : {},
   })
+  let rows = 0
+  let entry = (rest: Omit<Bundle, 'entity'>): Bundle => ({
+    entity: { eid: `row-${++rows}` },
+    entry: { session },
+    ...rest,
+  })
   return {
+    reports,
+    held: async () => ((await g.get([task]))[0].claim as Comp)?.session,
+    // A stretch of work written as rows, with no model turn: `calls` answered
+    // calls and the reply after them, then recovery as the runner asks for it.
+    pause: async (calls: number) => {
+      let work = Array.from({ length: calls }, () => {
+        let call = entry({ call: { to: toolEid('look'), args: {} } })
+        return [
+          call,
+          entry({
+            result: { call: call.entity.eid },
+            content: { body: 'seen' },
+          }),
+        ]
+      }).flat()
+      await g.apply([
+        ...work,
+        entry({ content: { body: latest }, output: { source: 'go' } }),
+      ], { trusted: true })
+      return runner.recoverSettled(session)
+    },
     run: async () => {
       await answer(g, session, runner)
       await fx.work(g)
@@ -316,16 +336,19 @@ for (let mode of ['resumed', 'resumed-unfinished']) {
 
 // Seven stretches of work, a pause after each: more than the reminders a
 // session gets for a call or two.
-for (let mode of ['long', 'long-unfinished']) {
-  let f = await fixture(mode)
-  test(`long work keeps its claim through every pause when ${mode}`, async () => {
-    let { work, reports, asks } = await f.run()
-    equal(asks, 16)
-    equal(!!work.completed, mode == 'long')
-    equal(work.claim, undefined)
-    equal(reports.length, mode == 'long' ? 0 : 1)
-  })
+let long = await fixture('long')
+let kept: unknown[] = []
+for (let n = 0; n < 7; n++) {
+  kept.push([await long.pause(10), await long.held(), long.reports.length])
 }
+test('long work keeps its claim through every pause', () => {
+  equal(kept, Array(7).fill([true, session, 0]))
+})
+
+let spent = [await long.pause(9), await long.held(), long.reports.length]
+test('past those reminders, a shorter stretch hands the work back', () => {
+  equal(spent, [false, undefined, 1])
+})
 
 let looping = await fixture('looping')
 test('a session whose calls never close its task is handed back', async () => {

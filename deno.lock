@@ -5154,6 +5154,7 @@
             "npm:@yaks/file@0.2.43",
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/git@0.2.43",
+            "npm:@yaks/goal@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/host@0.2.43",
             "npm:@yaks/id@0.2.43",
@@ -5197,6 +5198,7 @@
             "npm:@yaks/ux@0.2.43",
             "npm:@yaks/vocab@0.2.43",
             "npm:@yaks/wake@0.2.43",
+            "npm:@yaks/workflow@0.2.43",
             "npm:preact@10.29.7",
             "npm:react@19.3.0"
           ]

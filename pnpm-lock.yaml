@@ -4067,6 +4067,9 @@ importers:
       '@yaks/dom':
         specifier: 0.2.43
         version: link:../dom
+      '@yaks/goal':
+        specifier: 0.2.43
+        version: link:../goal
       '@yaks/model-cli':
         specifier: 0.2.33
         version: link:../model-cli
@@ -4085,6 +4088,9 @@ importers:
       '@yaks/tunnel':
         specifier: 0.2.43
         version: link:../tunnel
+      '@yaks/workflow':
+        specifier: 0.2.43
+        version: link:../workflow
       react:
         specifier: 19.3.0
         version: 19.3.0

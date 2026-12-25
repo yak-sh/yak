@@ -11,7 +11,13 @@ import { effectDoc, type Effects, effects } from '@yaks/effects'
 import { fileDoc } from '@yaks/file/vocab'
 import type { Host } from '@yaks/host'
 import { gitDoc } from '@yaks/git/vocab'
-import { type Eid, type Graph, graph, identityEid } from '@yaks/graph'
+import {
+  type Eid,
+  type Graph,
+  graph,
+  identityEid,
+  type Plugin,
+} from '@yaks/graph'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel/vocab'
 import { keys } from '@yaks/key'
 import { keyDoc, keyKeywords } from '@yaks/key/vocab'
@@ -36,10 +42,10 @@ import { taskDoc } from '@yaks/task/vocab'
 import { executionComputed } from '@yaks/tools'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { topicDoc } from '@yaks/topic/vocab'
-import { loadVocab, type Vocab } from '@yaks/vocab'
+import { loadVocab, type Vocab, type VocabDoc } from '@yaks/vocab'
 import { docs as harnessDocs } from './vocab.ts'
 
-export let vocab: Vocab = loadVocab([
+let DOCS: VocabDoc[] = [
   kernelDoc,
   provenanceDoc,
   docDoc,
@@ -66,10 +72,20 @@ export let vocab: Vocab = loadVocab([
   mcpDoc,
   gitDoc,
   ...harnessDocs,
-], [kernelKeywords, edgeKeywords, blobKeywords, keyKeywords])
+]
+let loaded = (more: VocabDoc[] = []): Vocab =>
+  loadVocab(
+    [...DOCS, ...more],
+    [kernelKeywords, edgeKeywords, blobKeywords, keyKeywords],
+  )
 
-/** A new host, as `agent()` takes one. */
-export let memory = (): {
+export let vocab: Vocab = loaded()
+
+/** A new host, as `agent()` takes one. A test that needs more of a box's graph
+ * names the other packages' words in `docs` and their plugins in `plugins`. */
+export let memory = (
+  more: { docs?: VocabDoc[]; plugins?: (vocab: Vocab) => Plugin[] } = {},
+): {
   g: Graph
   fx: Effects
   vocab: Vocab
@@ -81,7 +97,8 @@ export let memory = (): {
   sandboxes: NonNullable<Host['sandboxes']>
   close: () => void
 } => {
-  let storage = ram(vocab, {
+  let words = more.docs ? loaded(more.docs) : vocab
+  let storage = ram(words, {
     computed: {
       ...attemptComputed,
       ...executionComputed,
@@ -89,14 +106,20 @@ export let memory = (): {
     },
   })
   let me = identityEid('model', ['memory-host'])
-  let fx = effects(vocab, {
+  let fx = effects(words, {
     owner: me,
     write: (b) => g.apply(b, { trusted: true }),
   })
   let g: Graph = graph({
     storage,
-    vocab,
-    plugins: [keys(vocab), aliases(), sessions(), fx],
+    vocab: words,
+    plugins: [
+      ...more.plugins?.(words) ?? [],
+      keys(words),
+      aliases(),
+      sessions(),
+      fx,
+    ],
   })
   // What an agent lent no model asks, as a box's graph names its default.
   let provider = identityEid('provider', ['openai'])
@@ -114,7 +137,7 @@ export let memory = (): {
   return {
     g,
     fx,
-    vocab,
+    vocab: words,
     me,
     store: storage,
     vault: ramVault(),

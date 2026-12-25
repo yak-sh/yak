@@ -1,13 +1,16 @@
-// A brief's session run to its end on a composed box graph, with a scripted
+// A brief's session run to its end on a host in memory, with a scripted
 // provider: `wake_list` says how each run ended, and a knock says one failed.
-import { compose } from '@yaks/cli/host'
 import { type Comp, identityEid } from '@yaks/graph'
 import { HARNESS } from '@yaks/session/default'
 import { equal, ok, test } from '@yaks/testing'
 import { toolEid } from '@yaks/tools'
 import { effects } from './effects.ts'
 import { seed } from './agent.ts'
-import { at } from './testing.ts'
+import { loadTools } from '@yaks/graph/tools'
+import { wakes } from '@yaks/wake'
+import { runs as wakeRuns } from '@yaks/wake/tools'
+import { wakeDoc } from '@yaks/wake/vocab'
+import { memoryHost } from './memory_host.ts'
 
 let fired = '2030-01-01T00:00:00.000Z'
 
@@ -40,14 +43,21 @@ let provider: typeof fetch = async (url, init) => {
 }
 
 let { runs, knocks } = await (async () => {
-  let config = at()
-  config.plugins = config.plugins!.map((plugin) =>
-    plugin == '@yaks/harness'
-      ? { use: '@yaks/harness', facets: ['vocab', 'graph'] }
-      : plugin
-  )
-  config.plugins.push('@yaks/wake')
-  let host = await compose(config, ['graph', 'effects'])
+  let host = memoryHost({
+    named: ['@yaks/openai'],
+    docs: [wakeDoc],
+    plugins: () => [wakes()],
+    tools: (host) => [
+      ...loadTools(wakeDoc, wakeRuns(host)),
+      {
+        name: 'broken',
+        description: 'Fail.',
+        run: () => {
+          throw new Error('weekly import broke')
+        },
+      },
+    ],
+  })
   let g = host.graph
   host.fx.handle(effects(host, {
     env: (name) => name == 'OPENAI_API_KEY' ? 'fixture-key' : undefined,
@@ -73,10 +83,7 @@ let { runs, knocks } = await (async () => {
       { entity: { eid: 'me' }, session: {} },
       wake('good', 'Check it.'),
       wake('refused', 'Refuse this brief.'),
-      wake('broken', 'Check the call.', {
-        to: toolEid('graph_query'),
-        args: { q: '.nosuchcomponent' },
-      }),
+      wake('broken', 'Check the call.', { to: toolEid('broken'), args: {} }),
     ], { trusted: true })
     await g.apply(
       ['good', 'refused', 'broken'].map((eid) => ({
@@ -87,6 +94,7 @@ let { runs, knocks } = await (async () => {
     )
     await host.fx.work(g)
     await host.fx.idle()
+    await host.runner.ensure()
     let listed = await host.runner.call({
       entity: { eid: crypto.randomUUID() },
       call: { to: toolEid('wake_list'), args: {} },

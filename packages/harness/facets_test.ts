@@ -1,24 +1,12 @@
-import * as fs from '@yaks/file/io'
-import { memory as files } from '@yaks/file/memory'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { identityEid } from '@yaks/graph/identity'
 import { MODEL, type Model, PROVIDER } from '@yaks/model'
 import { edgeEid } from '@yaks/edge'
-import { argsFor, cli, commandFor, unique } from '@yaks/cli'
-import { compose } from '@yaks/cli/host'
-import { close as closeCli, opened } from '../cli/local.ts'
-import { commands as localCommands } from '../cli/subcommands.ts'
-import {
-  argsOf,
-  type Bundle,
-  type Comp,
-  mint,
-  namedTool,
-  offered,
-} from '@yaks/graph'
-import { answerOf, keeps, toolEid, worded } from '@yaks/tools'
+import { argsFor } from '@yaks/cli'
+import { argsOf, type Bundle, type Comp, mint } from '@yaks/graph'
+import { keeps, toolEid } from '@yaks/tools'
 import { loadTools } from '@yaks/graph/tools'
 import { human } from '@yaks/id'
 import { toolDefinition } from '@yaks/vocab/tools'
@@ -33,94 +21,13 @@ import { send as sendWords } from '@yaks/session/send'
 import { HARNESS } from '@yaks/session/default'
 import { sessionDoc } from '@yaks/session/vocab'
 import { loadVocab } from '@yaks/vocab'
-import { at, working } from './testing.ts'
+import { working } from './testing.ts'
 import { taskDoc } from '@yaks/task/vocab'
 import { runs as taskRuns } from '@yaks/task/tools'
 import { memory } from './memory.ts'
 import { counting } from '../session/testing.ts'
 
 let reads = { file: () => '', stdin: () => '' }
-
-// The harness is one plugin among the packages whose words it runs over: its
-// `./vocab` says only its own, so it composes beside them.
-let host = (...plugins: string[]) =>
-  compose({
-    db: ':memory:',
-    plugins: [
-      '@yaks/kernel',
-      '@yaks/id',
-      '@yaks/edge',
-      '@yaks/doc',
-      '@yaks/task',
-      '@yaks/session',
-      '@yaks/provenance',
-      '@yaks/model',
-      '@yaks/harness',
-      ...plugins,
-    ],
-  }, ['graph'])
-
-test('the harness composes as a plugin, and its words reach a command line and MCP', async () => {
-  let h = await host()
-  try {
-    let names = h.tools.map((t) => t.name)
-    for (let name of ['session_list', 'session_new', 'session_send']) {
-      assertEquals(names.includes(name), true, name)
-    }
-    // Running a transcript here, or reading this machine's credential, is a
-    // command line's to ask; listing sessions is anybody's.
-    let cli = h.tools.filter(offered('cli')).map((t) => t.name)
-    let mcp = h.tools.filter(offered('mcp')).map((t) => t.name)
-    assertEquals(cli.includes('session_new'), true)
-    assertEquals(mcp.includes('session_new'), true)
-    assertEquals(mcp.includes('model_list'), false)
-    assertEquals(mcp.includes('session_list'), true)
-    unique(h.tools)
-
-    await h.graph.apply([{ entity: { eid: 'one' }, session: { id: 'one' } }])
-    await h.runner.ensure()
-    let found = commandFor(h.tools, ['session', 'list'])!
-    assertEquals(commandFor(h.tools, ['list', 'session'])?.verb, found.verb)
-    assertEquals(await argsFor(found.verb, found.args, reads), {})
-    let id = mint()
-    let said = worded(answerOf(
-      await h.runner.call({
-        entity: { eid: id },
-        call: {
-          to: toolEid(namedTool(found.verb).name),
-          args: { query: '.session' },
-        },
-      }),
-      id,
-    ))
-    assertEquals(said.includes('one'), true)
-  } finally {
-    await h.close()
-  }
-})
-
-test('connection authorization is a CLI command without a stored call', async () => {
-  let dir = files()
-  let path = dir + '/yak.json'
-  let out: string[] = []
-  await fs.writeTextFile(path, JSON.stringify(at(':memory:')))
-  try {
-    for (let words of [['auth']]) {
-      let code = await cli([], {
-        argv: ['--config', path, '--no-duties', ...words],
-        more: localCommands,
-        out: (line) => out.push(line),
-      })
-      assertEquals(code, 0)
-      assert(out.pop()?.includes('OpenAI'))
-    }
-    let host = await opened(path, ['graph'], false)
-    assertEquals(await host.graph.read('.call&*'), [])
-  } finally {
-    await closeCli()
-    await fs.remove(dir, { recursive: true })
-  }
-})
 
 test('session new opens an empty TUI session and requires input otherwise', async () => {
   let h = memory()

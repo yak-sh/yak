@@ -88,6 +88,7 @@
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
     "@yaks/benchmark": "0.2.43",
     "@yaks/dom": "0.2.43",
+    "@yaks/goal": "0.2.43",
     "@yaks/notify": "0.2.43",
     "@yaks/model-cli": "0.2.33",
     "@yaks/openai": "0.2.43",
@@ -97,6 +98,7 @@
     "@yaks/testing": "0.2.43",
     "@yaks/tracker": "0.2.43",
     "@yaks/tunnel": "0.2.43",
+    "@yaks/workflow": "0.2.43",
     "react": "19.3.0",
     "@preact/signals": "2.9.4"
   },
