@@ -111,6 +111,10 @@ export let ids = {
 }
 
 let computed = { ...executionComputed, ...attemptComputed }
+/** A RAM store that computes what a session's store computes. */
+export let transcripts = (vocab: Vocab): Storage =>
+  ram(vocab, { computed: { ...computed, ...statusComputed } })
+
 let bootstrap = (() => {
   let s = ram(pages, { number: true, computed })
   let { ada, bo, run1, run2, p1, p2 } = ids

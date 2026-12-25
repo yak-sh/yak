@@ -5,6 +5,7 @@
 // on its own children steps aside (`waiting`) so they can be admitted, and
 // queues again for its place when the wait is over.
 
+import { dispatchStatus } from './place.ts'
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { guarded, token } from '@yaks/graph/guard'
 import { absent, and, eq, list, or, present, want } from '@yaks/query'
@@ -14,14 +15,7 @@ import { changes } from './wait.ts'
 
 let dispatch = (b: Bundle | undefined) => b?.dispatch as Comp | undefined
 
-/** During expansion the old server's value wins. After conversion only marks
- * remain; no dispatch means no place, not a queued root. */
-export let dispatchStatus = (b: Bundle | undefined): unknown => {
-  let d = dispatch(b)
-  if (!d) return null
-  return d.state ??
-    (b?.waiting ? 'waiting' : b?.admitted ? 'active' : 'queued')
-}
+export { dispatchStatus }
 
 // What admission reads of a transcript: its place and the marks naming it,
 // never the rest it wears (a session's computed status reads every entry).

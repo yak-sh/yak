@@ -10,8 +10,6 @@ import {
   identityEid,
   type Plugin,
 } from '@yaks/graph'
-import { storage } from '@yaks/sqlite'
-import { mem } from '../sqlite/testing.ts'
 import { effectDoc, effects, enqueue, LEASE, leaseEid } from '@yaks/effects'
 import { loadVocab, pick } from '@yaks/vocab'
 import { kernelDoc } from '@yaks/kernel/vocab'
@@ -22,9 +20,10 @@ import { fileOf } from '@yaks/file'
 import { toolEid } from '@yaks/tools'
 import { test } from '@yaks/testing'
 import { sessionDoc } from './comp.ts'
+import { transcripts } from './testing.ts'
 import { sessions } from './plugin.ts'
 import { react, transcript } from './react.ts'
-import { kindOf, sessionDerived, statusOf } from './status.ts'
+import { kindOf, statusOf } from './status.ts'
 import { answers } from './providers.ts'
 import { RUN, type Runner, running, settle } from './run.ts'
 
@@ -41,8 +40,7 @@ let M = identityEid('model', ['fake-recovery'])
 let external = fileOf('disk', 'external-transcript.jsonl')
 
 let fixture = (bundles: Bundle[], watch?: Plugin) => {
-  let s = storage(mem(), vocab, { derived: sessionDerived(vocab) })
-  s.install()
+  let s = transcripts(vocab)
   graph({ storage: s, vocab }).apply([
     { entity: { eid: P }, provider: { name: 'fake' } },
     { entity: { eid: M }, model: { name: 'fake-recovery' } },

@@ -2,10 +2,9 @@
 // once and leaves the tree running; a limit lets the step in flight finish,
 // stops the tree and says where each session stopped.
 
+import { system } from '@yaks/fp'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { type Bundle, type Comp, graph, identityEid } from '@yaks/graph'
-import { storage } from '@yaks/sqlite'
-import { mem } from '../sqlite/testing.ts'
 import { edgeDoc, edgeKeywords } from '@yaks/edge'
 import { effectDoc, effects } from '@yaks/effects'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
@@ -21,12 +20,12 @@ import { toolsDoc } from '@yaks/tools/vocab'
 import { line } from '@yaks/query'
 import { test, until } from '@yaks/testing'
 import { sessionDoc } from './comp.ts'
+import { transcripts } from './testing.ts'
 import { loadTools } from '@yaks/graph/tools'
 import { answerOf, runner, toolEid } from '@yaks/tools'
 import { mint } from '@yaks/graph'
 import { runs } from './tools.ts'
 import { sessions } from './plugin.ts'
-import { sessionDerived } from './status.ts'
 import { answers } from './providers.ts'
 import { sessionTools } from './children.ts'
 import { running } from './run.ts'
@@ -74,12 +73,12 @@ let withTasks = loadVocab([
 let P = identityEid('provider', ['fake'])
 let M = identityEid('model', ['fake-1'])
 
-let world = async (model: Model, schema = vocab) => {
+let world = async (model: Model, schema = vocab, clock = system) => {
   let vocab = schema
-  let s = storage(mem(), vocab, { derived: sessionDerived(vocab) })
-  s.install()
+  let s = transcripts(vocab)
   let fx = effects(vocab, {
     owner: 'w1',
+    clock,
     write: (b) => g.apply(b, { trusted: true }),
   })
   let g = graph({ storage: s, vocab, plugins: [sessions(), fx] })
@@ -173,8 +172,8 @@ test('each alert knocks its setter once, when the tree reaches it', async () => 
 
 test('a hard limit lets the step in flight finish, then stops the tree', async () => {
   let gate = Promise.withResolvers<void>()
-  let asked = 0
-  let w = await world(async (req) => {
+  let asked = 0, late = 0
+  let model: Model = async (req) => {
     asked++
     await gate.promise
     req.signal?.throwIfAborted()
@@ -183,7 +182,9 @@ test('a hard limit lets the step in flight finish, then stops the tree', async (
       model: req.model,
       items: [{ kind: 'assistant', text: 'half way' }],
     }
-  })
+  }
+  let now = () => Date.now() + late
+  let w = await world(model, vocab, { ...system, now })
   await alerting(w)({ limit: '$2' })
   await w.g.apply([{
     entity: { eid: 'go' },
@@ -191,15 +192,17 @@ test('a hard limit lets the step in flight finish, then stops the tree', async (
     content: { body: 'go' },
     using: { provider: P, model: M },
   }])
-  let stopping = new AbortController()
-  let working = w.fx.work(w.g, stopping.signal)
+  let working = w.fx.work(w.g)
   await until(() => asked == 1)
   await w.g.apply([cost('a', 'root', 3)], { trusted: true })
   await until(async () => (await w.g.read('.stop')).length > 0)
   gate.resolve()
-  await until(async () => (await knocks(w)).length > 0, { timeout: 5000 })
-  stopping.abort()
   await working
+  await w.fx.idle()
+  // The knock that waited out the step is due a while later.
+  late = 60_000
+  await w.fx.work(w.g)
+  await w.fx.idle()
   let [[to, body]] = await knocks(w)
   assertEquals(to, 'boss')
   assertStringIncludes(body, 'Hard limit $2.00 reached')

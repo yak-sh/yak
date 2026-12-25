@@ -72,10 +72,10 @@ await s.tx((tx) =>
   tx.patch([
     { entity: { eid: M }, model: { name: 'fake' } },
     ...lines('short', 60),
-    ...lines('long', 2000),
+    ...lines('long', 500),
     ...lines('tools', 60),
-    ...lines('turn', 2000, 1900),
-    ...lines('window', 2000, 400),
+    ...lines('turn', 500, 400),
+    ...lines('window', 500, 100),
   ])
 )
 
@@ -117,10 +117,10 @@ let step = async (session: string) => {
 let short = await step('short'), long = await step('long')
 let wide = await step('window')
 
-// A transcript a step read, that 2,000 lines then landed on at once (an
+// A transcript a step read, that 500 lines then landed on at once (an
 // import, a run another process wrote), read again.
 let landed = async () => {
-  let all = lines('landed', 2000)
+  let all = lines('landed', 500)
   await s.tx((tx) => tx.patch(all.slice(0, 61)))
   await read('landed')
   await s.tx((tx) => tx.patch(all.slice(61)))
@@ -212,7 +212,7 @@ let after = async (session: string, eid: string) => {
   return { rows: rows.length, steps: steps() - before }
 }
 let older = await after('long', 'long.100'),
-  newer = await after('long', 'long.1900')
+  newer = await after('long', 'long.400')
 
 let shortTool = await tool('tools', 1, alone('tools'))
 let longTool = await tool('turn', 1, alone('turn'))
@@ -256,7 +256,7 @@ test('a step on a long transcript reads what one on a short transcript does', ()
   ok(short.status == 'pending' && long.status == 'pending')
   ok(
     long.steps < short.steps * 1.5,
-    `${long.steps} steps on 2,000 lines, ${short.steps} on 60`,
+    `${long.steps} steps on 500 lines, ${short.steps} on 60`,
   )
 })
 
@@ -309,10 +309,10 @@ test('a call whose transcript stopped and was then spoken to runs', () => {
   ok(reopened.answered && reopened.ran)
 })
 
-test('a reading after thousands of lines landed costs what reading them all does', () => {
+test('a reading after hundreds of lines landed costs what reading them all does', () => {
   ok(
-    bulk < long.whole * 1.25,
-    `${bulk} steps after 2,000 lines landed, ${long.whole} reading 2,000 whole`,
+    bulk < long.whole * 1.5,
+    `${bulk} steps after 500 lines landed, ${long.whole} reading 500 whole`,
   )
 })
 

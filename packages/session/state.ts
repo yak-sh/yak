@@ -4,6 +4,7 @@ import { type Built, line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Computed } from '@yaks/match'
 import { cachedPrefixExpires } from '@yaks/model/cache'
+import { dispatchStatus } from './place.ts'
 import { stoppedNotice } from './claude-control.ts'
 import {
   ASK,
@@ -384,6 +385,7 @@ let entriesSay = (entries: Bundle[]): TranscriptStatus => {
  * above over the session's entries, as @yaks/sqlite derives it (./status.ts),
  * so a query filtering on it answers alike in both. */
 export let statusComputed: Computed = {
+  'dispatch.status': (s) => dispatchStatus(s),
   'session.status': (s, among) =>
     statusOf(
       among.list.filter((b) =>

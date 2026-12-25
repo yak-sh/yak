@@ -4,8 +4,8 @@
 // bound, and one waiting on its own gives up its place; an entry landing as a
 // run lets go is still answered; a withdrawn request is aborted; a worker
 // coming up finds what a restart left owed.
-// Processes here are graphs over one in-memory SQLite store, which computes a
-// transcript's status the way a box's does.
+// Processes here are graphs over one RAM store, which computes a transcript's
+// status as a box's database does.
 
 import { system } from '@yaks/fp'
 import { assert, assertEquals } from '@std/assert'
@@ -18,8 +18,6 @@ import {
   Refused,
   type Storage,
 } from '@yaks/graph'
-import { storage } from '@yaks/sqlite'
-import { mem } from '../sqlite/testing.ts'
 import { effectDoc, effects, enqueue, LEASE, leaseEid } from '@yaks/effects'
 import { readAhead, recording } from '@yaks/effects/ahead'
 import { answering, requestEffect } from '@yaks/effects/invocation'
@@ -38,8 +36,9 @@ import { toolEid } from '@yaks/tools'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { sessionDoc } from './comp.ts'
 import { sessions } from './plugin.ts'
+import { transcripts } from './testing.ts'
 import { transcript } from './react.ts'
-import { kindOf, sessionDerived, statusOf, textOf } from './status.ts'
+import { kindOf, statusOf, textOf } from './status.ts'
 import { answers } from './providers.ts'
 import { replyOf } from './answer.ts'
 import { sessionTools } from './children.ts'
@@ -77,8 +76,7 @@ let seedWorkers = (g: Graph) =>
   g.apply(['w1', 'w2'].map((eid) => ({ entity: { eid }, stand: {} })))
 
 let store = (): Storage => {
-  let s = storage(mem(), vocab, { derived: sessionDerived(vocab) })
-  s.install()
+  let s = transcripts(vocab)
   let g = graph({ storage: s, vocab })
   seedWorkers(g)
   g.apply([
@@ -801,8 +799,7 @@ test('a graph with tasks and no claims runs its transcripts', async () => {
     modelDoc,
     stand,
   ])
-  let s = storage(mem(), words, { derived: sessionDerived(words) })
-  s.install()
+  let s = transcripts(words)
   let reported: unknown[] = []
   let fx = effects(words, { report: (e) => void reported.push(e) })
   let g = graph({ storage: s, vocab: words, plugins: [sessions(), fx] })

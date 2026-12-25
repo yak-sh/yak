@@ -394,7 +394,7 @@ snapshots the project's lineage persona, goals, recent work and up to 24 recent
 human inputs linked to the project, separately from the exact first input. No
 caller-supplied actor, machine or model is accepted.
 
-```ts
+```ts ignore
 import { agent } from '@yaks/harness'
 import { conversations } from '@yaks/session/conversations'
 import type { Model } from '@yaks/model'

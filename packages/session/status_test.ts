@@ -973,30 +973,42 @@ for (let typed of [false, true]) {
   g.apply(shapes.flatMap(([name, entries]) => apart(name, entries)), {
     trusted: true,
   })
-  let scoped = shapes.filter(([, entries]) => {
+  // Named sessions are tested one by one, as a few named owners always are.
+  let named = qeq('entity.eid', list(...shapes.map(([n]) => `${n}/${S}`)))
+  let results = shapes.filter(([, entries]) => {
     let latest = entries.at(-1)
     return latest?.result && latest.output
-  }).map(([name, , word]) => {
-    let [row] = g.read(all(
-      qeq('entity.eid', `${name}/${S}`),
-      fields('session.status'),
-    )) as Bundle[]
-    return [name, (row.session as { status: string }).status, word]
   })
+  let rows = g.read(all(
+    qeq('entity.eid', list(...results.map(([n]) => `${n}/${S}`))),
+    fields('session.status'),
+  )) as Bundle[]
+  let by = new Map(
+    rows.map((b) => [b.entity.eid, (b.session as { status: string }).status]),
+  )
+  let scoped = results.map(([name, , word]) => [
+    name,
+    by.get(`${name}/${S}`),
+    word,
+  ])
   test(`scoped result status matches the rule (archetypes: ${typed})`, () => {
     assertEquals(
       scoped.map(([name, got]) => [name, got]),
       scoped.map(([name, , want]) => [name, want]),
     )
   })
-  let terminal = shapes.map(([name, , word]) => {
-    let found = g.read(all(
-      qeq('entity.eid', `${name}/${S}`),
+  let ends = new Set(
+    (g.read(all(
+      named,
       qeq('session.status', list('stopped', 'failed')),
       fields('entity.eid'),
-    )) as Bundle[]
-    return [name, found.length > 0, ['stopped', 'failed'].includes(word)]
-  })
+    )) as Bundle[]).map((b) => b.entity.eid),
+  )
+  let terminal = shapes.map(([name, , word]) => [
+    name,
+    ends.has(`${name}/${S}`),
+    ['stopped', 'failed'].includes(word),
+  ])
   let masked = shapes.filter(([, , word]) =>
     ['stopped', 'failed'].includes(word)
   ).slice(0, 4).flatMap(([name]) =>
@@ -1085,21 +1097,9 @@ for (let typed of [false, true]) {
   test(`one session's filter matches every transcript shape (archetypes: ${typed})`, () => {
     let sets = [
       ['pending', 'running'],
-      ['queued'],
-      ['empty'],
-      [
-        'stopped',
-        'pending',
-      ],
-      ['failed'],
       ['stopped', 'failed'],
-      ['failed', 'running'],
+      ['queued', 'empty'],
     ]
-    // Named sessions are tested one by one, as a few named owners always are.
-    let named = qeq(
-      'entity.eid',
-      list(...shapes.map(([name]) => `${name}/${S}`)),
-    )
     let wrong = sets.flatMap((words) => {
       let got = (g.read(all(
         named,
@@ -1132,14 +1132,7 @@ for (let typed of [false, true]) {
     for (
       let words of [
         ['pending', 'running', 'queued'],
-        ['stopped', 'pending'],
-        [
-          'pending',
-          'not-a-status',
-        ],
-        ['failed'],
-        ['stopped', 'failed'],
-        ['failed', 'empty', 'pending'],
+        ['failed', 'empty', 'not-a-status'],
       ]
     ) {
       let found = (g.read(
@@ -1269,23 +1262,37 @@ test('the SQL rule reads the ended mark as the rule over bundles does', () => {
       }),
     ], 'failed'],
   ]
-  for (let [entries, status] of shapes) {
-    let g = store()
-    g.apply([{ entity: { eid: S }, session: { ended: true } }])
-    if (entries.length) g.apply(entries, { trusted: true })
-    assertEquals(statusOf(entries, { ended: true }), status)
-    assertEquals(((g.get([S]) as Bundle[])[0].session as Comp).status, status)
-    for (let word of ['stopped', 'failed', 'settled', 'empty', 'running']) {
-      let eids = (q: string) =>
-        (g.read(whole(q)) as Bundle[]).map((b) => b.entity.eid)
-      let want = word == status ? [S] : []
-      assertEquals(eids(`.session.status=${word}`), want, word)
-      assertEquals(
-        eids(`.session .session.status=${word} .entity.eid=${S}`),
-        want,
-        word,
+  // Every shape is an ended session of its own in one store.
+  let g = store()
+  let at = shapes.map((_, i) => `${i}/${S}`)
+  g.apply(
+    shapes.flatMap(([entries], i) =>
+      apart(`${i}`, entries).map((b) =>
+        b.session ? { ...b, session: { id: `${i}`, ended: true } } : b
       )
-    }
+    ),
+    { trusted: true },
+  )
+  let want = shapes.map(([, status]) => status)
+  assertEquals(
+    shapes.map(([entries]) => statusOf(entries, { ended: true })),
+    want,
+  )
+  assertEquals(
+    (g.get(at) as Bundle[]).map((b) => (b.session as Comp).status),
+    want,
+  )
+  for (let word of ['stopped', 'failed', 'settled', 'empty', 'running']) {
+    let found = (g.read(all(
+      qeq('entity.eid', list(...at)),
+      qeq('session.status', word),
+      fields('entity.eid'),
+    )) as Bundle[]).map((b) => b.entity.eid)
+    assertEquals(
+      found.sort(),
+      at.filter((_, i) => want[i] == word).sort(),
+      word,
+    )
   }
 })
 

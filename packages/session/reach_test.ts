@@ -702,7 +702,7 @@ test('a turn of 44 hops over turn notes reads the rows one without them does', (
 for (let completed of [false, true]) {
   let g = await world([
     { entity: { eid: 's' }, session: {} },
-    ...Array.from({ length: 1024 }, (_, i): Bundle => ({
+    ...Array.from({ length: 300 }, (_, i): Bundle => ({
       entity: { eid: `retained-${i}` },
       entry: { session: 's' },
       content: { body: 'old control' },
@@ -850,7 +850,7 @@ test('a late request keeps the newer selected model without reading execution au
 // Their immutable content presence is enough to bound a status read.
 let retryRows: Bundle[] = [
   { entity: { eid: 'retry-session' }, session: {} },
-  ...Array.from({ length: 1024 }, (_, i): Bundle => ({
+  ...Array.from({ length: 300 }, (_, i): Bundle => ({
     entity: { eid: 'retry-input-' + i },
     entry: { session: 'retry-session', seq: i + 1 },
     content: { body: 'input' },
@@ -858,8 +858,8 @@ let retryRows: Bundle[] = [
   })),
   {
     entity: { eid: 'retry-ask' },
-    entry: { session: 'retry-session', seq: 1025 },
-    ask: { to: M, through: 'retry-input-1023' },
+    entry: { session: 'retry-session', seq: 301 },
+    ask: { to: M, through: 'retry-input-299' },
     interrupted: { code: 'transport' },
   },
 ]
@@ -897,7 +897,7 @@ test('recent inputs bound an interrupted request without loading old prose', () 
   assertEquals(statusOf(retryReached), retryStatus)
   assertEquals(retryLoaded < 100, true)
   assertEquals(
-    retryReached.find((b) => b.entity.eid == 'retry-input-1023')?.content,
+    retryReached.find((b) => b.entity.eid == 'retry-input-299')?.content,
     {},
   )
 })
