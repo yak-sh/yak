@@ -863,7 +863,6 @@ the calls of the immediate builders its outputs set off.
 | `@yaks/builders/effects`  | `watches` and `effects`, the work done after a commit                                                                                           |
 | `@yaks/builders/model`    | `modelTool`, `modelToolEid`, `render` and `handles`                                                                                             |
 | `@yaks/builders/agent`    | `agentTool`, `agentToolEid`, `waiting` and `reply`                                                                                              |
-| `@yaks/builders/takes`    | `frozenMove` and `takeMove`, for moving stored rows                                                                                             |
 | `@yaks/builders/tools`    | the `builder build` and `builder supply` tools' runs, and `build`                                                                               |
 | `@yaks/builders/cli`      | what the `yak` command line needs for those tools                                                                                               |
 | `@yaks/builders/workflow` | `workflow`, a workflow's steps in stages                                                                                                        |

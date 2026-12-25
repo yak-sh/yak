@@ -114,7 +114,6 @@ import { cleanup, type Clock as Virtual, tick } from '@yaks/testing'
 import type { Env } from './env.ts'
 import { Store } from './graph.ts'
 import { RULES } from './mover.ts'
-import { sessionMove } from './session-move.ts'
 import { inProcess } from '@yaks/durable-object/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 
@@ -184,7 +183,7 @@ let slotted = (k: string, v: string): Insert => ({
  * by: none stands done, as each does in a store this code raised (mover.ts
  * `born`). */
 export let older = (held: Held) => {
-  for (let { mark } of [...RULES, sessionMove()]) {
+  for (let { mark } of RULES) {
     keyed(db(held), 'yak_kv').del(mark)
   }
 }

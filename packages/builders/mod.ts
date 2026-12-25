@@ -19,5 +19,3 @@ export { type Supply, supply } from './supply.ts'
 export { preserve } from './preserve.ts'
 
 export { choices, choose } from './choice.ts'
-
-export { frozenMove, takeMove } from './takes.ts'

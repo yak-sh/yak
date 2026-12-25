@@ -7,7 +7,6 @@
     "./vocab": "./vocab.ts",
     "./effects": "./effects.ts",
     "./stand": "./stand.ts",
-    "./takes": "./takes.ts",
     "./model": "./model.ts",
     "./agent": "./agent.ts",
     "./shell": "./shell.ts",

@@ -5,61 +5,9 @@
 // {@link unworded}, {@link respelled}). The schema its words compose is
 // store-schema.ts's. {@link BOUNDARIES} names the stored shapes this code
 // reads, for `yak admin deploys`.
-import { type Line, line, sub } from '@yaks/query'
 import type { Driver } from '@yaks/sql'
 import { columns, occupied, unseat } from '@yaks/sqlite'
 import type { Vocab } from '@yaks/vocab'
-
-import type { Bundle, Comp } from '@yaks/graph'
-import { token } from '@yaks/graph/sha256'
-import type { Rule } from './mover.ts'
-
-// T-65228: app stores never composed mail_inbox. T-65357 stopped owing new
-// runs and ignores these old ones when arming alarms. The owner invokes
-// the live mover explicitly; reading an app never runs cleanup.
-// Restrict it to the reported archive-change shape, never-started/unclaimed,
-// recorded before the owner-confirmed T-65357 deployment on October 4, 2026.
-let DEAD_MAIL_BEFORE = '2026-10-04T19:07:36.000Z'
-let deadMailFind =
-  line`.effect.handler=mail_inbox&.effect.state=pending&.effect.kind=changed&.effect.comp=archived&.effect.attempts=0&.effect.at<${DEAD_MAIL_BEFORE}&!effect.lease_owner&!effect.lease_token&!effect.lease_expiry`
-
-/** Remove only the dead run component, not its entity or its target/archive.
- * Guards also protect an attempt/claim made after selection. Keeping other
- * components avoids deleting unrelated data attached to the run entity. */
-export let deadMailInboxMove = (row: Bundle): Bundle[] => {
-  let e = row.effect as Comp | undefined
-  if (
-    !e || e.handler != 'mail_inbox' || e.state != 'pending' ||
-    e.kind != 'changed' || e.comp != 'archived' || e.attempts !== 0 ||
-    typeof e.at != 'string' || e.at >= DEAD_MAIL_BEFORE ||
-    ['lease_owner', 'lease_token', 'lease_expiry'].some((p) => e[p] != null)
-  ) return []
-  return [{
-    entity: row.entity,
-    effect: null,
-    $was: {
-      effect: Object.fromEntries([
-        'handler',
-        'state',
-        'kind',
-        'comp',
-        'at',
-        'attempts',
-        'lease_owner',
-        'lease_token',
-        'lease_expiry',
-      ].map((p) => [p, token(e[p] ?? null)])),
-    },
-  }]
-}
-
-/** Dead unhandled runs; the owner activates the app mover explicitly. */
-export let deadMailInboxRule: Rule & { find: Line } = {
-  mark: 'yak/store/dead-mail-inbox/1',
-  live: 'apps',
-  find: line`${sub(deadMailFind)}&*`,
-  move: deadMailInboxMove,
-}
 
 /** The five type words the short manifest used, and the JSON Schema each
  * meant. Frozen here rather than read off vocab.ts: what a stored slot meant is
@@ -335,10 +283,10 @@ export let BOUNDARIES = [
   // app's editors (form-mail-move.ts, T-157871).
   'yak/store/form-mail/1',
   // Every phone row text sign-up created is kept to the app's editors
-  // (form-phone-move.ts, T-159292).
+  // (T-159292).
   'yak/store/form-phone/1',
   // Every address only a letter names is kept to the app's editors, as the
-  // letter is (recipient-move.ts, T-159245).
+  // letter is (T-159245).
   'yak/store/recipient/1',
   // Every person and relation a sign-up created is kept to the app's editors
   // (form-guest-move.ts, T-159339).

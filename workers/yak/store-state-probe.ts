@@ -9,7 +9,6 @@ import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { StoreKind } from '@yaks/store/store-words'
 import { fitOf, KV, passed, shapeOf } from './store-schema.ts'
 import { born, RULES } from './mover.ts'
-import { sessionMove } from './session-move.ts'
 import { meant } from './vocab.ts'
 
 // A new test object's installed schema is what a store's first wake leaves:
@@ -46,7 +45,7 @@ export let durable = (at = '', declaration: string | null = null) => {
     let at = new Date().toISOString()
     for (
       let [mark, stamp] of born(
-        [...RULES, sessionMove()],
+        RULES,
         kind,
         (comp) => defs[comp]?.component === true,
         at,

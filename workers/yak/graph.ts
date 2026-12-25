@@ -109,7 +109,6 @@ import {
   sessionRows,
   sessionStep,
 } from '@yaks/session/lens'
-import { sessionMove } from './session-move.ts'
 import { bytesOf, statements } from '@yaks/sqlite'
 import {
   CREDENTIAL_DRAFT_MOVE,
@@ -5772,8 +5771,7 @@ export class Store extends Durable {
   // releases, and still run.
   #bornMoved = () => {
     let at = new Date(this.#now()).toISOString()
-    let code = [...this.#rules, sessionMove()]
-    let complete = born(code, this.kind, this.#declares, at)
+    let complete = born(this.#rules, this.kind, this.#declares, at)
     this.#slots.writeAll(complete.map(([mark, stamp]) => [
       mark,
       JSON.stringify(stamp),
@@ -5807,7 +5805,6 @@ export class Store extends Durable {
     let declared = this.#declares
     return [
       ...this.#rules,
-      sessionMove(),
       ...(this.#lensMove ? [this.#lensMove] : []),
       ...this.#privacyMoves,
     ].filter((r) => owes(r, this.kind, declared))

@@ -17,18 +17,7 @@ import { storage as sqliteStorage } from '@yaks/sqlite'
 import { blobRead, blobs, sqliteBlobs } from '@yaks/blob'
 import { metaKeywords } from '@yaks/store/manifest-words'
 import { KERNEL, metaOf } from '@yaks/store/meta'
-import {
-  batch,
-  dispatchMove,
-  dispatchRule,
-  doneEffectsRule,
-  takeRule,
-} from './mover.ts'
-import { keyed } from '@yaks/key'
-import { buildOf, inputKey } from '@yaks/builders'
-import { toolEid } from '@yaks/tools'
-import { deadMailInboxMove, deadMailInboxRule } from './migrate.ts'
-import { importedRule, importedSource } from './imported-move.ts'
+import { batch, dispatchMove, dispatchRule } from './mover.ts'
 import { type Rule } from './mover.ts'
 import { older, seededState, state } from './testing.ts'
 import { driver } from '@yaks/durable-object'
@@ -177,106 +166,6 @@ let movingStore = async (
 
 let count = async (s: { query: (q: string) => Promise<Bundle[]> }, q: string) =>
   (await s.query(q)).length
-
-test('builder take rehearsal preserves a store, then conversion moves with no calls', async () => {
-  let s = await store(0, { ...takeRule, live: undefined })
-  let binding = {
-    entities: ['source'],
-    vars: { s: 'source', description: 'a turtle' },
-  }
-  await s.apply([
-    { entity: { eid: toolEid('no-call') }, tool: { name: 'no-call' } },
-    {
-      entity: { eid: 'recipe' },
-      builder: {
-        query: '$s .doc.title=Source, doc.body=$description',
-        to: toolEid('no-call'),
-        immediate: true,
-      },
-      staged: {},
-    },
-    { entity: { eid: 'source' }, doc: { title: 'Source', body: 'a turtle' } },
-    {
-      entity: { eid: 'build' },
-      build: {
-        builder: 'recipe',
-        call: 'call',
-        key: 'kept-attempt',
-        inputs: 'old-fingerprint',
-        variant: 'main',
-        match: '["source"]',
-      },
-    },
-    {
-      entity: { eid: 'call' },
-      call: { to: toolEid('no-call'), source: 'build', args: { binding } },
-      completed: {},
-    },
-    {
-      entity: { eid: 'take' },
-      built: {
-        build: 'build',
-        slot: 'kind',
-        call: 'call',
-        key: 'kept-attempt',
-        inputs: 'old-fingerprint',
-      },
-      doc: { body: 'keep this design' },
-    },
-    keyed('output_of', 'take', 'build/kind'),
-    keyed('build_of', 'build', buildOf('recipe', '["source"]')),
-    {
-      entity: { eid: 'ancient-build' },
-      build: { builder: 'recipe', call: null },
-    },
-    {
-      entity: { eid: 'ancient-output' },
-      built: { build: 'ancient-build', slot: 'summary', call: null },
-      doc: { body: 'historical pre-call output' },
-    },
-    keyed('output_of', 'ancient-output', 'ancient-build/summary'),
-  ])
-  // Activate a selected binding with its old paid attempt already recorded.
-  await s.apply([{ entity: { eid: 'recipe' }, staged: null }])
-  await s.apply([{
-    entity: { eid: 'source' },
-    was: { word: 'gameplay moved' },
-  }])
-  assertEquals(await count(s, '.call'), 1)
-  let before = await s.query('*&!effect&!archetype')
-  let [report] = await s.rehearse()
-  assertEquals([report.rows, report.moved, report.failed], [2, 2, undefined])
-  assertEquals(await s.query('*&!effect&!archetype'), before)
-  // Not yet live, the rule moves nothing from the alarm.
-  await s.alarm()
-  assertEquals(
-    (await s.moves()).find((r) => r.mark == takeRule.mark),
-    { mark: takeRule.mark, live: false },
-  )
-  s.wake({ ...takeRule, live: 'apps' })
-  await s.alarm()
-  let [take] = await s.query('.entity.eid=take&*')
-  assertEquals(take.doc, { body: 'keep this design' })
-  assertEquals((take.built as Comp).inputs, inputKey(binding))
-  assertEquals(
-    (await s.query('.built.current=true')).map((r) => r.entity.eid),
-    ['take'],
-  )
-  assertEquals(await count(s, '.call'), 1)
-  assertEquals(await count(s, '.built'), 2)
-  assertEquals(
-    await s.query('.entity.eid=ancient-build,ancient-output&*'),
-    before.filter((r) =>
-      ['ancient-build', 'ancient-output'].includes(r.entity.eid)
-    ),
-  )
-  let [key] = await s.query('.output_of&.key.of=take&*')
-  assertEquals(key.key, { of: 'take', value: 'build/kind/call' })
-  let after = await s.query('*&!effect&!archetype')
-  let [second] = await s.rehearse()
-  assertEquals(second.failed, undefined)
-  assertEquals(await s.query('*&!effect&!archetype'), after)
-})
 
 test('a live rule moves every row from the alarm, and says it is done', async () => {
   let rows = 5 * BATCH
@@ -714,144 +603,6 @@ test('a refused contraction unwinds its data batch and retries after wake', asyn
   assert(!s.columns('was').includes('word'))
 })
 
-// Near misses include work that could still be legitimate.
-let DEAD = 2 * BATCH + 2
-let deadMail = (eid: string, props: Comp = {}): Bundle => ({
-  entity: { eid },
-  effect: {
-    handler: 'mail_inbox',
-    target: 'archive-target',
-    state: 'pending',
-    kind: 'changed',
-    comp: 'archived',
-    attempts: 0,
-    at: '2026-10-03T21:38:00.000Z',
-    generation: 0,
-    touched: ['archived'],
-    ...props,
-  },
-})
-
-let deadEid = (i: number) =>
-  `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`
-
-let deadMailStore = async () => {
-  let s = await store(0, deadMailInboxRule)
-  let dead = Array.from(
-    { length: DEAD },
-    (_, i) => deadMail(deadEid(i)),
-  )
-  // A run carrying another component keeps it; only effect is removed.
-  dead[0].doc = { title: 'preserve attached data' }
-  let kept = [
-    deadMail('other-handler', { handler: 'other' }),
-    deadMail('done', { state: 'done' }),
-    deadMail('failed', { state: 'failed' }),
-    deadMail('created', { kind: 'created' }),
-    deadMail('other-comp', { comp: 'comment' }),
-    deadMail('attempted', { attempts: 1 }),
-    deadMail('claimed', { lease_owner: 'worker' }),
-    deadMail('claim-token', { lease_token: 'claim' }),
-    deadMail('claim-expiry', { lease_expiry: '2026-10-04T20:00:00.000Z' }),
-    deadMail('new', { at: '2026-10-04T19:07:36.001Z' }),
-    deadMail('cutoff', { at: '2026-10-04T19:07:36.000Z' }),
-    deadMail('no-time', { at: null }),
-    deadMail('no-attempts', { attempts: null }),
-    {
-      entity: { eid: 'archive-target' },
-      doc: { title: 'Do not touch the archived target' },
-      archived: {},
-    },
-    { entity: { eid: 'other-target' }, doc: { title: 'Do not touch' } },
-  ]
-  await s.apply([...kept, ...dead])
-  return s
-}
-
-let remainingEffects = async (s: Awaited<ReturnType<typeof store>>) =>
-  await count(s, '.effect')
-
-test('dead mail rehearsal rolls back all its batches before explicit activation', async () => {
-  let s = await deadMailStore()
-  let before = await s.query('*')
-  let [r] = await s.rehearse()
-  assertEquals([r.rows, r.moved, r.batches, r.failed], [
-    DEAD,
-    DEAD,
-    3,
-    undefined,
-  ])
-  assertEquals(await s.query('*'), before)
-  assertEquals(await remainingEffects(s), DEAD + 13)
-  assertEquals(await count(s, '.effect.state=pending'), DEAD + 11)
-  assertEquals((await s.moves())[0].live, true)
-})
-
-test('synthetic cleanup removes only dead runs and a second pass moves zero', async () => {
-  let s = await deadMailStore()
-  let candidates = await s.query(deadMailInboxRule.find)
-  assertEquals(candidates.length, DEAD)
-  let ids = new Set(candidates.map((b) => b.entity.eid))
-  let before = (await s.query('*')).filter((b) => !ids.has(b.entity.eid))
-  let preserved = new Set(before.map((b) => b.entity.eid))
-  let [attached] = await s.query(`.entity.eid=${deadEid(0)}&*`)
-  // Activation is exercised in this synthetic Store only; no hosted mover
-  // door is invoked. The owner invokes the live mover after deployment.
-  s.wake({ ...deadMailInboxRule, live: 'apps' })
-  await s.alarm()
-  assertEquals(await s.query(deadMailInboxRule.find), [])
-  assertEquals(await remainingEffects(s), 13)
-  assertEquals(await count(s, '.effect.state=pending'), 11)
-  assertEquals(
-    (await s.query('*')).filter((b) => preserved.has(b.entity.eid)),
-    before,
-  )
-  let [after] = await s.query(`.entity.eid=${deadEid(0)}&*`)
-  assertEquals(after.doc, attached.doc)
-  assertEquals(after.effect, undefined)
-  assertEquals([(await s.moves())[0].moved, !!(await s.moves())[0].done], [
-    DEAD,
-    true,
-  ])
-  let once = await s.query('*')
-  assertEquals((await s.rehearse())[0].rows, 0)
-  assertEquals((await s.rehearse())[0].moved, 0)
-  await s.alarm()
-  assertEquals(await s.query('*'), once)
-})
-
-test('dead mail cleanup refuses a claim or changed selection after reading', async () => {
-  let s = await store(0, deadMailInboxRule)
-  await s.apply([{
-    entity: { eid: 'archive-target' },
-    doc: { title: 'Target' },
-  }])
-  for (
-    let [prop, value] of Object.entries({
-      handler: 'other',
-      state: 'done',
-      kind: 'created',
-      comp: 'comment',
-      at: '2026-10-04T19:07:36.001Z',
-      attempts: 1,
-      lease_owner: 'worker',
-      lease_token: 'claim',
-      lease_expiry: '2026-10-04T20:00:00.000Z',
-    })
-  ) {
-    let eid = `race-${prop}`
-    await s.apply([deadMail(eid), deadMail('batch-peer')])
-    let rows = await s.query(deadMailInboxRule.find)
-    let patch = rows.flatMap(deadMailInboxMove)
-    await s.apply([{ entity: { eid }, effect: { [prop]: value } }])
-    let before = await s.query('*')
-    await assertRejects(() => s.apply(patch), Stale, `effect.${prop}`)
-    assertEquals(await s.query('*'), before)
-  }
-  assertEquals(deadMailInboxMove({ entity: { eid: 'absent' } }), [])
-  assertEquals(deadMailInboxMove(deadMail('new', { attempts: 1 })), [])
-})
-
 test('a mover past its share of a window waits for the window to end', async () => {
   let at = { t: 0 }
   let s = await movingStore(120, {}, [rule()], {
@@ -866,39 +617,6 @@ test('a mover past its share of a window waits for the window to end', async () 
   at.t = 60_000
   await s.alarm()
   assertEquals(await count(s, '.was'), 0)
-})
-
-test('legacy done effect cleanup moves done runs, never human data or failures', async () => {
-  let s = await store(0, doneEffectsRule)
-  await s.apply([
-    { entity: { eid: 'done' }, effect: { state: 'done' } },
-    {
-      entity: { eid: 'human' },
-      effect: { state: 'done' },
-      was: { word: 'keep this' },
-    },
-    {
-      entity: { eid: 'failed' },
-      effect: { state: 'failed', error: 'keep failure' },
-    },
-    { entity: { eid: 'pending' }, effect: { state: 'pending' } },
-  ])
-  let before = await s.query('.effect&*')
-  let [report] = await s.rehearse()
-  assertEquals(report.rows, 2)
-  assertEquals(report.failed, undefined)
-  assertEquals(await s.query('.effect&*'), before)
-  s.wake(doneEffectsRule)
-  for (let i = 0; i < 5 && (await s.query('.effect.state=done')).length; i++) {
-    await s.alarm()
-  }
-  assertEquals(await s.query('.effect.state=done'), [])
-  assertEquals((await s.query('.was'))[0].was, { word: 'keep this' })
-  assertEquals(
-    ((await s.query('.effect.state=failed'))[0].effect as Comp)?.error,
-    'keep failure',
-  )
-  assertEquals((await s.query('.effect.state=pending')).length, 1)
 })
 
 // Store setup and alarms are fixture preparation; the timed test checks their
@@ -1206,18 +924,38 @@ await proof(
   },
 )
 
+// A word the store's own vocabulary has let go, read only while its rule moves.
+let goneSource: VocabDoc = {
+  $defs: {
+    gone: {
+      component: true,
+      type: 'object',
+      properties: { source: { type: 'string' }, line: { type: 'number' } },
+    },
+  },
+}
+let goneRule: Rule = {
+  mark: 'yak/store/gone/1',
+  core: ['gone'],
+  live: 'apps',
+  find: line`.gone`,
+  source: goneSource,
+  move: (row) => [{ entity: { eid: row.entity.eid }, gone: null }],
+  drop: ['gone.source', 'gone.line'],
+}
+
 await proof(
-  'retired imported rows are cleared and shed, and a store without them is done',
+  'retired rows are cleared and shed, and a store without them is done',
   async (equal, ok) => {
-    let s = await store(0, importedRule)
+    let s = await store(0, goneRule)
     await s.source([
       {
         entity: { eid: 'read' },
         doc: { title: 'kept' },
-        imported: { source: '/a.jsonl', line: 3 },
+        gone: { source: '/a.jsonl', line: 3 },
       },
-      { entity: { eid: 'bare' }, imported: {} },
-    ], importedSource)
+      { entity: { eid: 'bare' }, gone: {} },
+    ], goneSource)
     let before = await s.query('*')
     let [rehearsed] = await s.rehearse()
     equal([rehearsed.rows, rehearsed.moved, rehearsed.failed], [
@@ -1226,25 +964,25 @@ await proof(
       undefined,
     ])
     equal(await s.query('*'), before)
-    ok(s.columns('imported').includes('source'))
-    s.wake(importedRule)
+    ok(s.columns('gone').includes('source'))
+    s.wake(goneRule)
     await s.alarm()
     let [moved] = await s.moves()
     equal([moved.moved, moved.failed, !!moved.done], [2, undefined, true])
-    equal(s.columns('imported'), ['entity'])
+    equal(s.columns('gone'), ['entity'])
     equal((await s.query('.entity.eid=read&*'))[0].doc, { title: 'kept' })
     equal((await s.rehearse())[0].rows, 0)
 
-    let fresh = await store(0, importedRule)
+    let fresh = await store(0, goneRule)
     let [none] = await fresh.rehearse()
-    equal([none.rows, none.failed, none.unspoken], [0, undefined, 'imported'])
+    equal([none.rows, none.failed, none.unspoken], [0, undefined, 'gone'])
     await fresh.alarm()
     let [done] = await fresh.moves()
     equal([done.moved, done.failed, !!done.done, done.unspoken], [
       0,
       undefined,
       true,
-      'imported',
+      'gone',
     ])
   },
 )

@@ -54,18 +54,10 @@ import type { Settled } from '@yaks/sql'
 import { Unknown, type VocabDoc } from '@yaks/vocab'
 import type { StoreKind } from '@yaks/store/store-words'
 import type { Mark, Rehearsal, Stamp } from '@yaks/admin/mover'
-import { deadMailInboxRule } from './migrate.ts'
-import { doneRun } from '../../packages/effects/cleanup.ts'
-import { frozenMove, takeMove } from '@yaks/builders/takes'
-import { keyEid } from '@yaks/key'
 import { metadataBackfill } from '@yaks/documents/metadata-effect'
-import { importedRule } from './imported-move.ts'
-import { phoneRule } from './phone-move.ts'
 import { operatorNameRule } from './operator-name.ts'
-import { describedRule } from './described-move.ts'
 import { trialCompMove } from '@yaks/billing/plan-trial-graph'
 import { dateDirect } from '@yaks/chat'
-import { recipientRule } from './recipient-move.ts'
 import {
   directoryHoldsMove,
   directoryIndexMove,
@@ -148,60 +140,11 @@ export let dispatchRule: Rule & { find: Line } = {
   move: dispatchMove,
 }
 
-/** Runs left `done` from before the pool deleted a run once it succeeded.
- * Each is deleted, or loses only `effect` where it carries more. */
-export let doneEffectsRule: Rule = {
-  mark: 'yak/store/done-effects/1',
-  live: 'apps',
-  find: ql`.effect.state=done&*`,
-  move: doneRun,
-}
-
-/** Fingerprints changed before retained takes were restored. Visit existing
- * builds and outputs once; the converter returns only the necessary patches.
- * Calls and output content are read as evidence and never rewritten. */
-export let takeRule: Rule = {
-  mark: 'yak/store/builder-takes/19',
-  live: 'apps',
-  find: ql`.build.call&*|.built.call&*`,
-  move: (row, read) => {
-    if (!read) throw new Error('take conversion needs its build and call')
-    let made = row.built as Comp | undefined
-    if (!made) {
-      let call = (row.build as Comp).call
-      return frozenMove(
-        row,
-        call ? read(ql`.entity.eid=${String(call)}&*`)[0] : undefined,
-      )
-    }
-    let old = `${made.build}/${made.slot}`
-    let value = `${old}/${made.call}`
-    return takeMove(row, [
-      ...read(
-        ql`.entity.eid=${[
-          String(made.build),
-          String(made.call),
-          keyEid('output_of', old),
-          keyEid('output_of', value),
-        ]}&*`,
-      ),
-      ...read(ql`.built.build=${String(made.build)}&.chosen&*`),
-    ])
-  },
-}
-
 /** Every rule a release carries. A rule leaves in the release after the sweep
  * reports every store done with it, with the old words it moved out of. */
 export let RULES: Rule[] = [
-  deadMailInboxRule,
-  doneEffectsRule,
-  takeRule,
   metadataBackfill,
-  importedRule,
   operatorNameRule,
-  phoneRule,
-  describedRule,
-  recipientRule,
   returnedRule,
   {
     ...directoryIndexMove,

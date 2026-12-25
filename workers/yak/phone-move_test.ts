@@ -2,7 +2,6 @@ import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { operatorMemory } from './operator-testing.ts'
 import { phoneMove, phoneTexts } from '@yaks/operator/phone-move'
-import { phoneRule } from './phone-move.ts'
 import { textOf } from './operator-channels.ts'
 
 let store = operatorMemory()
@@ -41,28 +40,4 @@ test('legacy voip.ms texts keep their words, identity, delivery and conversation
   assertEquals(answer?.entity.eid, sent)
   assertEquals(phoneMove(moved), [])
   assertEquals(once.length, 1)
-})
-
-let old = crypto.randomUUID()
-await store.g.apply([{
-  entity: { eid: old },
-  doc: { body: 'An earlier text.' },
-  text: { from: '+12695550100', to: '+12695550142', message_id: 'legacy' },
-}])
-let before = (await store.g.read(phoneRule.find)).length
-await store.g.apply(
-  (await store.g.read(phoneRule.find)).flatMap((row) => phoneRule.move(row)),
-)
-let after = (await store.g.read(phoneRule.find)).length
-let [receipt] = await store.g.get([old])
-
-test('the app migration preserves the message and receipt, leaves one transport shape and drains its query', () => {
-  assertEquals([before, after], [1, 0])
-  assertEquals(receipt.doc, { body: 'An earlier text.' })
-  assertEquals(receipt.text, {
-    from: '+12695550100',
-    to: '+12695550142',
-    message_id: 'legacy',
-    via: 'telnyx',
-  })
 })
