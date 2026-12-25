@@ -7,11 +7,13 @@ import { assertEquals } from '@std/assert'
 import type { Bundle, Comp } from '@yaks/graph'
 import {
   type ChildLimits,
+  deliverChild,
   type Runner,
   sessionTools,
   settle,
 } from '@yaks/session'
 import { pages, transcriptGraph } from '../session/testing.ts'
+import { agent } from './agent.ts'
 
 /** Two parents, each with calls to answer, and tools bound to `limits`. */
 let pool = async (limits: ChildLimits) => {
@@ -138,4 +140,40 @@ test('a queued fork keeps its anchor, and its call replayed starts and prepares 
   await settle(g, fork, { ...r, maxChildren: 1 })
   assertEquals(((await g.get([fork]))[0].fork as Comp).from, 'input')
   assertEquals(prepared, [fork])
+})
+
+let before = await pool({ maxChildren: 0 })
+let left = [await before.start(0), await before.start(1, 'fork')]
+
+test('a restart wakes what was queued, prepares it once and reports it once', async () => {
+  let { r, prepared } = before
+  // Another process's hold on the same store: none of this one's locks or passes.
+  let g = { ...before.g }
+  let host = agent({
+    h: {
+      g,
+      vocab: pages,
+      me: 'worker',
+      fx: {
+        handle: () => {},
+        work: () => Promise.resolve(),
+        stop: () => Promise.resolve(),
+      } as never,
+    },
+    model: r.model,
+    maxChildren: 0,
+  })
+  let woken = await host.resume()
+  assertEquals(left.filter((id) => !woken.includes(id)), [])
+  await host.close()
+  for (let id of left) await settle(g, id, { ...r, maxChildren: 1 })
+  assertEquals(prepared, left)
+  assertEquals(((await g.get([left[1]]))[0].fork as Comp).from, 'input')
+  let next = { ...before.g }
+  for (let id of left) await deliverChild(next, id)
+  assertEquals(
+    (await next.read('.delivery&*')).map((b) => (b.delivery as Comp).child)
+      .sort(),
+    [...left].sort(),
+  )
 })

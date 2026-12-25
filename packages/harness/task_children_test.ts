@@ -19,6 +19,8 @@ import { loadVocab } from '@yaks/vocab'
 import { sessionDoc } from '../session/comp.ts'
 import { sessions } from '../session/plugin.ts'
 import { statusComputed } from '../session/status.ts'
+import { running } from '../session/run.ts'
+import { effectDoc, type Event } from '@yaks/effects'
 
 let dependency = '00000000-0000-4000-8000-000000000001'
 let laterEditor = '00000000-0000-4000-8000-000000000002'
@@ -35,6 +37,7 @@ let vocab = loadVocab([
   contextDoc,
   taskDoc,
   edgeDoc,
+  effectDoc,
 ], [kernelKeywords, edgeKeywords])
 let memory = () => ({
   g: graph({
@@ -329,12 +332,31 @@ for (let finish of ['complete', 'unlink']) {
       },
     ])
     await deliverChild(h.g, child) // incomplete task still reports the child settling
+    let fired: Comp = { from: 'work', to: 'dep' }
+    let event: Event = finish == 'complete'
+      ? { kind: 'created', name: 'completed', entity: { eid: 'dep' } }
+      : {
+        kind: 'removed',
+        name: 'edge',
+        entity: { eid: dependency },
+        before: { entity: { eid: dependency }, edge: fired },
+      }
     await h.g.apply(
       finish == 'complete'
         ? [{ entity: { eid: 'dep' }, completed: {} }]
         : [{ entity: { eid: dependency }, tombstone: {} }] as Bundle[],
     )
-    await deliverChild(h.g, child)
+    // What the commit's `session_run` runs, over the change it raised.
+    let handlers = running(h.g, {
+      holder: 'other',
+      tools: [],
+      model: () => Promise.reject(new Error('no turn is taken here')),
+    })
+    await handlers.session_run(
+      event,
+      h.g.outside,
+      (b) => h.g.apply(b, { trusted: true }),
+    )
     let receipt = (await transcript(h.g, 'p')).find((b) =>
       b.entity.eid == derivedEid(`delivery:${child}:task:work:done`)
     )!

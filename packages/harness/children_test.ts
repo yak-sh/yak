@@ -4,26 +4,39 @@ import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
-import { deliverChild, sessionTools, textOf } from '@yaks/session'
+import {
+  deliverChild,
+  sessionTools,
+  statusOf,
+  textOf,
+  transcript,
+} from '@yaks/session'
 import { pages, transcriptGraph } from '../session/testing.ts'
+import { agent } from './agent.ts'
 
 /** A parent session whose latest ask made the call a tool answers. */
 let parent = async () => {
   let g = transcriptGraph(pages)
   let entries: Bundle[] = [
     {
-      entity: { eid: 'input' },
+      entity: { eid: 'rules' },
       entry: { session: 'p', seq: 1 },
+      prompt: { scope: 'shared' },
+      content: { body: 'shared snapshot' },
+    },
+    {
+      entity: { eid: 'input' },
+      entry: { session: 'p', seq: 2 },
       content: { body: 'parent context' },
     },
     {
       entity: { eid: 'ask' },
-      entry: { session: 'p', seq: 2 },
+      entry: { session: 'p', seq: 3 },
       ask: { through: 'input' },
     },
     {
       entity: { eid: 'call' },
-      entry: { session: 'p', seq: 3 },
+      entry: { session: 'p', seq: 4 },
       call: { source: 'ask' },
     },
   ]
@@ -31,7 +44,7 @@ let parent = async () => {
   let tools = sessionTools(g)
   let ctx = {
     session: 'p',
-    call: entries[2],
+    call: entries[3],
     entries: () => Promise.resolve(entries),
   }
   return {
@@ -45,7 +58,7 @@ let entriesOf = (g: Graph, session: string) =>
 
 for (let kind of ['fork', 'spawn']) {
   let { g, ctx, tool } = await parent()
-  test(`${kind} records its parent and hands the child its words and settings`, async () => {
+  test(`${kind} records its parent and hands the child its words, context and settings`, async () => {
     let child = String(
       await tool(kind).run({
         prompt: 'child work',
@@ -64,8 +77,124 @@ for (let kind of ['fork', 'spawn']) {
     let said = entries.map(textOf).join('\n')
     assert(said.includes('child work'))
     assert(said.includes('child instructions'))
+    // A fork reads the conversation up to the ask that called it, never the
+    // call still open, and is told it is a fork; a spawn starts clean.
+    let read = await transcript(g, child)
+    assertEquals(
+      read.some((b) => textOf(b) == 'parent context'),
+      kind == 'fork',
+    )
+    assert(!read.some((b) => b.call))
+    assertEquals(
+      read.some((b) => textOf(b).startsWith('You are a fork')),
+      kind == 'fork',
+    )
+    assert(read.some((b) => textOf(b) == 'shared snapshot'))
   })
 }
+
+// A parent whose spawn was answered at once, waiting on a second ask (`busy`)
+// or on the `wait` call that ask made, and its child settled.
+let busy = async (waiting: boolean) => {
+  let { g, ctx, tool } = await parent()
+  await g.apply([
+    {
+      entity: { eid: 'input' },
+      using: {},
+    },
+    {
+      entity: { eid: 'started' },
+      entry: { session: 'p', seq: 5 },
+      result: { call: 'call' },
+      content: { body: 'c' },
+    },
+    {
+      entity: { eid: 'again' },
+      entry: { session: 'p', seq: 6 },
+      ask: { through: 'started' },
+    },
+    ...waiting
+      ? [{
+        entity: { eid: 'waiting' },
+        entry: { session: 'p', seq: 7 },
+        call: { source: 'again' },
+      }]
+      : [],
+    {
+      entity: { eid: 'c' },
+      session: {},
+      spawned: { parent: 'p', call: 'call' },
+    },
+    {
+      entity: { eid: 'c:input' },
+      entry: { session: 'c', seq: 1 },
+      content: { body: 'go' },
+      using: {},
+    },
+    {
+      entity: { eid: 'out' },
+      entry: { session: 'c', seq: 2 },
+      content: { body: 'child final' },
+      output: { source: 'ask' },
+    },
+  ])
+  return { g, ctx, tool }
+}
+let asking = await busy(false)
+
+test("a child's report is queued behind the parent's ask in flight and owes it a turn", async () => {
+  let { g } = asking
+  await deliverChild(g, 'c')
+  await g.apply([{
+    entity: { eid: 'interim' },
+    entry: { session: 'p' },
+    content: { body: 'interim' },
+    output: { source: 'again' },
+  }])
+  let entries = await entriesOf(g, 'p')
+  let seqs = entries.map((b) => (b.entry as Comp).seq)
+  assertEquals(new Set(seqs).size, entries.length)
+  let reports = entries.filter((b) => b.delivery)
+  assertEquals(reports.map((b) => 'using' in b), [true])
+  assertEquals(statusOf(entries), 'pending')
+})
+
+let waiting = await busy(true)
+
+test("a wait open while the child's report queues behind it answers with the child's words", async () => {
+  let { g, ctx, tool } = waiting
+  await deliverChild(g, 'c')
+  assertEquals(await g.read('.result.call=waiting&*'), [])
+  let [got] = JSON.parse(String(
+    await tool('wait').run({ children: ['c'], timeout: 0 }, {
+      ...ctx,
+      call: { entity: { eid: 'waiting' } },
+    }),
+  ))
+  assertEquals([got.status, got.output], ['settled', 'child final'])
+})
+
+let capped = await parent()
+
+test('a host starts no root session past its cap', async () => {
+  let a = agent({
+    h: {
+      g: capped.g,
+      vocab: capped.g.vocab,
+      me: 'host',
+      // No effects are worked: nothing here takes a turn.
+      fx: {
+        handle: () => {},
+        work: () => Promise.resolve(),
+        stop: () => Promise.resolve(),
+      } as never,
+    },
+    model: () => Promise.reject(new Error('no turn is taken here')),
+    maxSessions: 0,
+  })
+  await assertRejects(() => a.start('one'), Error, 'live session cap (0)')
+  await a.close()
+})
 
 let foreign = await parent()
 await foreign.g.apply([
@@ -205,12 +334,12 @@ test('a child naming a model nothing knows asks the provider in force, which ser
 let tiered = await parent()
 let using = {
   entity: { eid: 'using' },
-  entry: { session: 'p', seq: 4 },
+  entry: { session: 'p', seq: 5 },
   using: { grade: 'strong', work: 'code' },
 }
 await tiered.g.apply([using, {
   entity: { eid: 'call2' },
-  entry: { session: 'p', seq: 5 },
+  entry: { session: 'p', seq: 6 },
   call: {},
 }])
 
