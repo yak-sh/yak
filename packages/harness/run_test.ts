@@ -7,7 +7,7 @@ import { react, statusOf, transcript, UnknownSession } from '@yaks/session'
 import { agent, seed } from './agent.ts'
 import { sessionTitle } from '@yaks/session'
 import { sessionTree } from './tree.ts'
-import { memory } from './memory_testing.ts'
+import { memory } from './memory.ts'
 import { test, until } from '@yaks/testing'
 
 // A model that answers with whatever it was last told, so a test can see the

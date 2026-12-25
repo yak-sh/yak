@@ -8,7 +8,7 @@ import { type Model, ModelError } from '@yaks/model'
 import { listing, OPENAI } from '@yaks/openai'
 import { statusOf } from '@yaks/session'
 import { agent, lend } from './agent.ts'
-import { memory } from './memory_testing.ts'
+import { memory } from './memory.ts'
 
 let echo: Model = (req) =>
   Promise.resolve({

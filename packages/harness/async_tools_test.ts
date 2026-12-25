@@ -5,7 +5,7 @@ import type { Item, Model, Request } from '@yaks/model'
 import { PENDING, react, saidOf, statusOf } from '@yaks/session'
 import { test, until } from '@yaks/testing'
 import { agent, lend, seed } from './agent.ts'
-import { memory } from './memory_testing.ts'
+import { memory } from './memory.ts'
 
 // Prepare each independent real graph/effects scenario before cases are timed.
 // A case checks captured decisions/outcomes, not worker startup, polling latency

@@ -6,7 +6,7 @@ import { valueRange, valueSearch, valueTools } from '@yaks/blob'
 import { transcript } from '@yaks/session'
 import type { Request } from '@yaks/model'
 import { agent } from './agent.ts'
-import { memory } from './memory_testing.ts'
+import { memory } from './memory.ts'
 
 test('large outputs snapshot transparently, survive source mutation', async () => {
   const h = memory()

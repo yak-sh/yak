@@ -168,14 +168,15 @@ and a runtime check.
   its terminal view.
 
 `agent()` needs only a graph, its effects, its vocabulary and the process
-working it. This example and the ones below use `harness()` from
-`@yaks/harness/testing`, which composes a graph in memory:
+working it. `memory()` from `@yaks/harness/testing` is such a host over a graph
+held in memory, with no config or plugin to load, and `harness()` composes the
+plugins over SQLite. This example and several below use the first:
 
 ```ts
 import { agent } from '@yaks/harness'
 import type { Model } from '@yaks/model'
 import { equal } from '@yaks/testing'
-import { harness } from '@yaks/harness/testing'
+import { memory } from '@yaks/harness/testing'
 
 let model: Model = (request) =>
   Promise.resolve({
@@ -183,7 +184,7 @@ let model: Model = (request) =>
     model: request.model,
     items: [{ kind: 'assistant', text: 'pong' }],
   })
-let { g, fx, vocab, me, close } = await harness()
+let { g, fx, vocab, me, close } = memory()
 let a = agent({ h: { g, fx, vocab, me }, model, release: close })
 try {
   let s = await a.start('reply with the word pong')
@@ -237,7 +238,7 @@ A host's own tool is one more entry in `tools`. A result longer than
 import { agent } from '@yaks/harness'
 import type { Model, Request } from '@yaks/model'
 import { equal } from '@yaks/testing'
-import { harness } from '@yaks/harness/testing'
+import { memory } from '@yaks/harness/testing'
 
 let requests: Request[] = []
 let model: Model = (request) => {
@@ -250,7 +251,7 @@ let model: Model = (request) => {
       : [{ kind: 'assistant', text: 'done' }],
   })
 }
-let { g, fx, vocab, me, close } = await harness()
+let { g, fx, vocab, me, close } = memory()
 let greet = {
   name: 'greet',
   description: 'Greet a person.',
@@ -322,7 +323,7 @@ import { agent } from '@yaks/harness'
 import type { Model, Request } from '@yaks/model'
 import { PENDING } from '@yaks/session'
 import { equal, until } from '@yaks/testing'
-import { harness } from '@yaks/harness/testing'
+import { memory } from '@yaks/harness/testing'
 
 let requests: Request[] = []
 let model: Model = (request) => {
@@ -342,7 +343,7 @@ let build = {
   parameters: { type: 'object' },
   run: () => built.promise,
 }
-let { g, fx, vocab, me, close } = await harness()
+let { g, fx, vocab, me, close } = memory()
 let a = agent({
   h: { g, fx, vocab, me },
   model,
@@ -683,7 +684,7 @@ one transcript, and each input reaches the model under its
 import { agent } from '@yaks/harness'
 import type { Model, Request } from '@yaks/model'
 import { equal } from '@yaks/testing'
-import { harness } from '@yaks/harness/testing'
+import { memory } from '@yaks/harness/testing'
 
 let last: Request | undefined
 let model: Model = (request) => {
@@ -694,7 +695,7 @@ let model: Model = (request) => {
     items: [{ kind: 'assistant', text: 'ok' }],
   })
 }
-let { g, fx, vocab, me, close } = await harness()
+let { g, fx, vocab, me, close } = memory()
 let a = agent({
   h: { g, fx, vocab, me },
   model,
@@ -1030,7 +1031,7 @@ Fork/spawn calls themselves are idempotent by call id.
 import { agent } from '@yaks/harness'
 import type { Model } from '@yaks/model'
 import { equal } from '@yaks/testing'
-import { harness } from '@yaks/harness/testing'
+import { memory } from '@yaks/harness/testing'
 
 let model: Model = (request) =>
   Promise.resolve({
@@ -1038,7 +1039,7 @@ let model: Model = (request) =>
     model: request.model,
     items: [{ kind: 'assistant', text: 'ok' }],
   })
-let { g, fx, vocab, me, close } = await harness()
+let { g, fx, vocab, me, close } = memory()
 let reported: unknown[] = []
 let a = agent({
   h: { g, fx, vocab, me, report: (error) => void reported.push(error) },
@@ -1066,7 +1067,7 @@ comes back into the parent's transcript:
 
 ```ts
 import { agent } from '@yaks/harness'
-import { harness } from '@yaks/harness/testing'
+import { memory } from '@yaks/harness/testing'
 import type { Model } from '@yaks/model'
 import { sessionTools } from '@yaks/session'
 import { equal, until } from '@yaks/testing'
@@ -1096,7 +1097,7 @@ let model: Model = (request) => {
       ],
   })
 }
-let { g, fx, vocab, me, close } = await harness()
+let { g, fx, vocab, me, close } = memory()
 let a = agent({
   h: { g, fx, vocab, me },
   model,
@@ -2062,7 +2063,7 @@ action.
 import { agent } from '@yaks/harness'
 import type { Model } from '@yaks/model'
 import { equal } from '@yaks/testing'
-import { harness } from '@yaks/harness/testing'
+import { memory } from '@yaks/harness/testing'
 
 let model: Model = (request) =>
   Promise.resolve({
@@ -2070,7 +2071,7 @@ let model: Model = (request) =>
     model: request.model,
     items: [{ kind: 'assistant', text: 'ok' }],
   })
-let { g, fx, vocab, me, close } = await harness()
+let { g, fx, vocab, me, close } = memory()
 let a = agent({ h: { g, fx, vocab, me }, model, release: close })
 try {
   let s = await a.start('hello')

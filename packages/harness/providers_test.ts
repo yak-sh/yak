@@ -7,7 +7,7 @@ import { toolEid } from '@yaks/tools'
 import { sessionTools } from '@yaks/session'
 import { agent, seed } from './agent.ts'
 import { local } from './local.ts'
-import { memory } from './memory_testing.ts'
+import { memory } from './memory.ts'
 import { harness } from './testing.ts'
 
 const P = (name: string) => identityEid('provider', [name])

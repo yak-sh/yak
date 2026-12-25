@@ -32,7 +32,7 @@ import { HARNESS } from '@yaks/session/default'
 import { sessionDoc } from '@yaks/session/vocab'
 import { loadVocab } from '@yaks/vocab'
 import { at, harness, working } from './testing.ts'
-import { memory } from './memory_testing.ts'
+import { memory } from './memory.ts'
 import { counting } from '../session/testing.ts'
 
 let reads = { file: () => '', stdin: () => '' }

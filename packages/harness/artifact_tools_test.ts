@@ -9,7 +9,7 @@ import type { Item, Reply, Request } from '@yaks/model'
 import { artifactBytes, memoryBlobs } from '@yaks/blob'
 import { artifactStore } from '@yaks/blob/identify'
 import { harness } from './testing.ts'
-import { memory } from './memory_testing.ts'
+import { memory } from './memory.ts'
 
 const png = Uint8Array.from(
   atob(

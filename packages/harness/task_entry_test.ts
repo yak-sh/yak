@@ -5,7 +5,7 @@ import { assert, assertEquals, assertRejects } from '@std/assert'
 import { type Comp, identityEid } from '@yaks/graph'
 import { taskEntry, transcript } from '@yaks/session'
 import { agent } from './agent.ts'
-import { memory } from './memory_testing.ts'
+import { memory } from './memory.ts'
 
 let M = identityEid('model', ['fake'])
 

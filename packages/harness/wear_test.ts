@@ -10,7 +10,7 @@ import { toolEid } from '@yaks/tools/result'
 import { agent } from './agent.ts'
 import { begin } from '@yaks/session/begin'
 import { dropsFor } from './worn.ts'
-import { memory } from './memory_testing.ts'
+import { memory } from './memory.ts'
 
 let h = memory()
 let bases = memory()

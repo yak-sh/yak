@@ -5,7 +5,7 @@ import { equal, test } from '@yaks/testing'
 import { prefixCacheMark, type Reply, type Request } from '@yaks/model'
 import { agent } from './agent.ts'
 import { begin } from '@yaks/session/begin'
-import { memory } from './memory_testing.ts'
+import { memory } from './memory.ts'
 
 // Two turns, the context changing between them, on a provider whose cache
 // lasts `retention` seconds from each request, or that says when it expires.

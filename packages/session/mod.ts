@@ -68,6 +68,7 @@
  */
 
 export * from './comp.ts'
+export { attemptComputed } from './attempt.ts'
 export * from './bounce.ts'
 export * from './lease.ts'
 export * from './audit.ts'

@@ -5,7 +5,7 @@ import { core, inputSchemaOf } from '@yaks/mcp/tools'
 import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { wordsOf } from '@yaks/session'
 import { short, unnamed } from '@yaks/id'
-import { memory } from './memory_testing.ts'
+import { memory } from './memory.ts'
 import { agent } from './agent.ts'
 
 let body = (b: Bundle | undefined) => (b?.content as Comp | undefined)?.body

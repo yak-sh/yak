@@ -5,7 +5,7 @@ import { agent, seed } from './agent.ts'
 import { identityEid } from '@yaks/graph'
 import { edgeEid } from '@yaks/edge'
 import { sessionTools, usingBefore } from '@yaks/session'
-import { memory } from './memory_testing.ts'
+import { memory } from './memory.ts'
 
 const M = (name: string) => identityEid('model', [name])
 

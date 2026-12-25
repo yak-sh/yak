@@ -204,3 +204,5 @@ export let attachedWorkspace = async (
     workspaces: { connect: (_workspace: string) => Promise.resolve(files) },
   }
 }
+
+export { memory } from './memory.ts'

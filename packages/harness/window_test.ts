@@ -1,4 +1,4 @@
-import { memory } from './memory_testing.ts'
+import { memory } from './memory.ts'
 import { derivedEid } from '@yaks/graph/identity'
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'

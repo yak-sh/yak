@@ -1,10 +1,10 @@
-/** The session runner over a graph in memory (./memory_testing.ts), for
+/** The session runner over a graph in memory (./memory.ts), for
  * checking what a turn writes with no pool or composed host. */
 
 import { identityEid } from '@yaks/graph'
 import { type Deps, settle, transcript } from '@yaks/session'
 import { passing } from '../session/run.ts'
-import { memory as host } from './memory_testing.ts'
+import { memory as host } from './memory.ts'
 
 /** The provider and model every input here asks for. */
 export let using = {

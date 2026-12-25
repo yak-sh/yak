@@ -10,7 +10,7 @@ import { line } from '@yaks/query'
 import { textOf } from '@yaks/session'
 import { agent, seed } from './agent.ts'
 import { HARNESS } from '@yaks/session/default'
-import { memory } from './memory_testing.ts'
+import { memory } from './memory.ts'
 import { runs as sessionRuns } from '@yaks/session/tools'
 
 let mint = () => crypto.randomUUID()
