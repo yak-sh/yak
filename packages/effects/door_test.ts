@@ -118,6 +118,17 @@ for (let [kind, kept] of Object.entries(stores)) {
     equal(await store.claim(ask('a')), [])
   })
 
+  test(`a store that hired workers gives them only what it left them (${kind})`, async () => {
+    let { g, fx, store, runs } = made()
+    fx.hire({ workers: { away: ['print'] }, ring: () => {}, graph: () => g })
+    await g.apply([post, { entity: { eid: 'o1' }, order: {} }])
+    equal((await runs('post_note')).length, 1)
+    let got = await store.claim(
+      ask('a', { handlers: ['post_note', 'print'], n: 4 }),
+    )
+    equal(got.map((c) => c.effect.handler), ['print'])
+  })
+
   test(`a claim stands until it lapses or its run is answered (${kind})`, async () => {
     let { g, store, time } = made()
     await g.apply([post])

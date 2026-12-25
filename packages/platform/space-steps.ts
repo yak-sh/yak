@@ -59,15 +59,37 @@ export let relayed: Record<string, string[]> = {
  * same thing a second time. */
 export let once = ['operator_alert', 'operator_deliver']
 
+/** Those nobody waits on, by the plugin that declares them: a store may leave
+ * it these and keep its conversations' steps. */
+export let unwaited: Record<string, string[]> = {
+  '@yaks/operator': [
+    'operator_alert_answered',
+    'operator_alert_read',
+    'operator_line_point',
+    'operator_named',
+  ],
+  '@yaks/session': ['session_brief_failed'],
+  '@yaks/trial': ['round_run'],
+  '@yaks/spend': ['tally_days'],
+}
+
+let running = (effects: Record<string, string[]>): Plug[] =>
+  Object.entries(effects).map(([use, words]) => ({
+    use,
+    facets: ['vocab', 'effects'],
+    words,
+  }))
+
 /** The plugins whose effects it runs, as an Operator's store composes them. */
-export let plugins: Plug[] = Object.entries(relayed).map(([use, words]) => ({
-  use,
-  facets: ['vocab', 'effects'],
-  words,
-}))
+export let plugins: Plug[] = running(relayed)
 
 /** What it has the code of. It deploys, and is seen to run, before a store
  * leaves any of these to it. */
 export let able: NonNullable<Config['workers']> = {
   model: { realtime: true, plugins },
+}
+
+/** The same worker, left only what nobody waits on. */
+export let quiet: NonNullable<Config['workers']> = {
+  model: { plugins: running(unwaited) },
 }

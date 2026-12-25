@@ -66,6 +66,7 @@ import { load, vocabFacets } from './operator-load.ts'
 import {
   inMemory,
   planFor,
+  quietAway,
   stepsAway,
   wordsFor,
 } from '@yaks/operator/operator-plan'
@@ -126,7 +127,9 @@ export let OUTAGE = 'operator:embedding-outage'
 /** The Operator's store as its object composes it, made once an isolate. */
 export let operatorPlan = planFor(operatorConfig, load, words)
 
-// The same store where a bell is lent for its `model` worker.
+// The same store where a bell is lent for its `model` worker: left what nobody
+// waits on, or its conversations' steps too.
+let quietPlan = planFor(quietAway(operatorConfig), load, words)
 let steppedPlan = planFor(stepsAway(operatorConfig), load, words)
 
 /** The same composition over rows in memory (@yaks/operator/operator-plan
@@ -160,10 +163,17 @@ export let operatorStore = async (
   // `space` is the object's own name, where the runtime gave it.
   lends: Pick<Bound, 'senders' | 'chatters' | 'chatter' | 'bells'> & {
     space?: string
+    /** whether its `model` worker is left its conversations' steps too */
+    steps?: boolean
   } = {},
   vectors?: Vectors,
 ): Promise<OperatorStore> => {
-  let plan = await (lends.bells?.model ? steppedPlan : operatorPlan)()
+  let plan =
+    await (!lends.bells?.model
+      ? operatorPlan
+      : lends.steps
+      ? steppedPlan
+      : quietPlan)()
   let sql = driver(durable)
   let layout = bindStorage(sql, operatorVocab)
   let stood = false, fitted = false

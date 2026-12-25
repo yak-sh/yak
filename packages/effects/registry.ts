@@ -1314,15 +1314,19 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
       return {
         ...own,
         // A single owner's pool writes no claim, so nothing would show a
-        // worker that a run is going here: it is given no effect this process
-        // has the code of, unless that was left to workers (`hire`).
+        // worker that a run is going here. A store that left effects to
+        // workers (`hire`) gives them those alone: its own code may be
+        // registered later than a worker asks. One that left none gives any
+        // it has no code of.
         claim: (ask) =>
           own.claim(
             opts.singleOwner
               ? {
                 ...ask,
                 handlers: ask.handlers.filter((name) =>
-                  theirs.has(name) || !slots.some((s) => s.id == name && s.run)
+                  bell
+                    ? theirs.has(name)
+                    : !slots.some((s) => s.id == name && s.run)
                 ),
               }
               : ask,

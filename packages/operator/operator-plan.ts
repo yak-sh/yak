@@ -10,7 +10,7 @@ import type { Assembly } from '@yaks/host/assembly'
 import { vocabsOf } from '@yaks/host/vocabs'
 import { type Words, wordsOf } from '@yaks/host/words'
 import { planned } from '@yaks/durable-object/compose'
-import { able } from '@yaks/platform/space-steps'
+import { able, quiet } from '@yaks/platform/space-steps'
 
 /** The words `config` names, read without loading any graph facet. */
 export let wordsFor = (
@@ -34,6 +34,12 @@ export let planFor =
 export let stepsAway = (config: Config): Config => ({
   ...config,
   workers: { ...config.workers, ...able },
+})
+
+/** `config` with only the effects nobody waits on left to that worker. */
+export let quietAway = (config: Config): Config => ({
+  ...config,
+  workers: { ...config.workers, ...quiet },
 })
 
 /** `config` as it composes over memory, where a body stays the text it was

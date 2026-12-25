@@ -164,8 +164,11 @@ test('a conversation begun in the object goes on in yak-model once its space is 
     while (await worked())
     assertEquals((await replies()).length, count)
   }
+  // Left only what nobody waits on, the object keeps the conversation, though
+  // yak-model asks for its steps too.
+  o.env.OPERATOR_QUIET_SPACES = o.space.eid
   await say('first words', 1)
-  assertEquals(relayed, [])
+  assertEquals([...new Set(relayed)].sort(), ['operator_named', 'tally_days'])
   o.env.OPERATOR_STEPS_SPACES = o.space.eid
   object = new Builder(o.ctx, o.env)
   await say('second words', 2)
