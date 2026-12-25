@@ -355,6 +355,12 @@ export type Options = {
   /** how an apply's effects run once it commits, such as timed by its host:
    * `run` is the whole effect phase, and what it answers is the apply's. */
   observing?: <T>(run: () => T) => T
+  /** where a plugin's effect runs after the apply has answered, for a host
+   * whose writes must not wait on it, such as one whose effects call other
+   * objects that call it back. Answering nothing, the plugin's effect runs
+   * before the answer, as every effect does by default. One run apart adds
+   * nothing to the apply's answer; its failure is reported as any effect's. */
+  apart?: (plugin: string) => ((run: () => Promise<void>) => void) | undefined
   /** where a failing effect is reported (default: `console.error`) */
   report?: (err: unknown, at: { phase: Phase; plugin: string }) => void
   /** how to generate an id for an entity written under an alias, when no
@@ -1183,6 +1189,19 @@ export let graph = (opts: Options): Graph => {
         return failed(e)
       }
     }
+    // One plugin's effect: before the answer, or after it where the host
+    // runs that plugin's apart (`GraphOpts.apart`).
+    let observedBy = (
+      plugin: string,
+      b: Bundle[],
+      run: () => ReturnType<Step>,
+    ) => {
+      let apart = opts.apart?.(plugin)
+      if (!apart) return observed(plugin, b, run)
+      apart(async () => void await observed(plugin, b, run))
+      return b
+    }
+
     let effects = (applied: Bundle[]) => {
       let rules: [string, Rule][] = []
       for (let p of plugins) {
@@ -1216,7 +1235,7 @@ export let graph = (opts: Options): Graph => {
               ]),
             )
             return each(rules, applied, (b, [plugin, rule]) =>
-              observed(plugin, b, () =>
+              observedBy(plugin, b, () =>
                 after(
                   fire([rule], {
                     vocab,
@@ -1245,7 +1264,7 @@ export let graph = (opts: Options): Graph => {
             let hook = scopedHook(owner, original)
             return !relevant(hook, out)
               ? out
-              : observed(plugin, out, () =>
+              : observedBy(plugin, out, () =>
                 tracing && live(tracing) && peek(g)
                   ? timed(
                     'effect',

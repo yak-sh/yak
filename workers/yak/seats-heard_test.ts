@@ -1,5 +1,5 @@
 // A directory write answers once it commits, before its effects' calls to
-// other objects (graph.ts `effectsApart`). A seat written in a space tells
+// other objects (graph.ts `directoryApart`). A seat written in a space tells
 // its Operator (@yaks/directory/directory-graph `seatsHeard`), and hearing reads
 // the space's seats back from the directory.
 import { test, until } from '@yaks/testing'
