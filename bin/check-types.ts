@@ -843,13 +843,13 @@ let program = async (
   left = new Set<string>(),
 ) => {
   let docs = on.examples ? await examples(roots) : []
+  let inputs = [...roots, ...docs]
   let graph = `${on.dir}/graph.${Deno.pid}.ts`
   let tsconfig = `${on.dir}/tsconfig.${Deno.pid}.json`
   try {
     put(
       graph,
-      [...roots, ...docs]
-        .map((r) => `import '${relative(on.dir, `${CHECKOUT}/${r}`)}'\n`)
+      inputs.map((r) => `import '${relative(on.dir, `${CHECKOUT}/${r}`)}'\n`)
         .join(''),
     )
     let resolve = async () => {
@@ -876,16 +876,18 @@ let program = async (
     let settings = on.config ?? on.importMap
     let own = settings &&
       shared(on.hosted ? `${on.name}-workerd` : on.name, settings)
+    // Examples need the same resolution as source files, including imports
+    // only an example names. Otherwise tsc follows workspace symlinks for them.
     let [found, globals] = await Promise.all([
       own
-        ? remembered(resolve, ...own)(roots, snapshot?.said)
+        ? remembered(resolve, ...own)(inputs, snapshot?.said)
         : (async () =>
           await snapshot?.info(
-            [...roots, ...docs],
+            inputs,
             Object.values(MADE).flat(),
           ) ??
             await remembered(resolve, GRAPH, graphSeed())(
-              [...roots, ...docs],
+              inputs,
               snapshot?.said,
             ))(),
       on.globals(),
@@ -964,7 +966,7 @@ let program = async (
       graphed,
       CHECKOUT,
       on.dir,
-      [...roots, ...docs],
+      inputs,
       manifests,
       on.options,
       Object.keys(globals),
