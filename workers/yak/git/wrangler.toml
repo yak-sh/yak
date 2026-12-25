@@ -49,6 +49,19 @@ name = "STORE"
 class_name = "Store"
 script_name = "yak"
 
+# The objects it works in. An update waits for the runs a room holds.
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[durable_objects.code_update_strategy]
+mode = "deferred"
+max_delay = 1800
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
 [[queues.consumers]]
 queue = "yak-git"
 max_batch_size = 1
@@ -90,8 +103,6 @@ name = "STORE"
 class_name = "Store"
 script_name = "yak-staging"
 
-# The objects it works in. An update waits for the runs a room holds. Without
-# them it works while it holds the Queue's message, as production's does.
 [[env.staging.durable_objects.bindings]]
 name = "ROOMS"
 class_name = "Room"
