@@ -47,7 +47,7 @@
           "$id": "urn:uuid:421cd90d-8d82-401a-b6d1-d6b4b7d2bfd8",
           "type": "string",
           "stamped": true,
-          "description": "What it cost the caller. A warning is a failure near its line, such as a press a little past its budget: it opens no bug, and the daily digest's chart counts it.",
+          "description": "What it cost the caller. A warning is a failure near its line, such as a press a little past its budget: the daily digest's chart counts it, and it opens no bug unless it is a service that has not answered for fifteen minutes or more.",
           "enum": [
             "fatal",
             "error",

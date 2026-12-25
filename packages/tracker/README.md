@@ -462,16 +462,24 @@ interval can reopen its bug if it starts at or after the fix went live
 commit is kept on the occurrence for diagnosis. A sample spanning the deploy
 still counts and keeps the resolution in place.
 
-An occurrence whose `error.level` is `warning` joins no bug. Examples include a
-press or open slower than its budget but within twice it, a Slow turn, a storage
-Scan, and a SlowRead. The digest counts warnings on the day they occur. Grouping
-deletes warnings older than the chart's fourteen days.
+An occurrence whose `error.level` is `warning` joins no bug, except a service's
+silence that lasts (below). Examples include a press or open slower than its
+budget but within twice it, a Slow turn, a storage Scan, and a SlowRead. The
+digest counts warnings on the day they occur. Grouping deletes warnings older
+than the chart's fourteen days.
 
 A failure with status 503 (`unheard`) is a warning unless its catch names a
 level. Code that retries one and still fails, where the cause can only be ours,
 reports it with `level: 'error'` before throwing it, so it opens a bug while its
 caller may still ask again. The compiler's catalog check does
 (`packages/esbuild/host/app-compiler.ts`, `serving`).
+
+An `Unsent` warning, a service that did not answer, joins a bug once its silence
+lasts: the same fault also arrived in the fifteen minutes before it (`LASTING`)
+and in the fifteen before those. A brief 503 stays a warning. Later warnings
+join that bug while the fault keeps arriving, and after the bug is resolved they
+reopen it by the same rule as any occurrence. `ServFail` (a customer's own DNS)
+and `Busy` (a call still running) never open one.
 
 `retained(rows, count)` is that choice on its own, and `trim(graph, bug, count)`
 applies it:

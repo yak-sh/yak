@@ -51,8 +51,8 @@ export let STATUS: Record<string, number> = {
   Bounced: 409,
   // @yaks/host/senders' `Unsent`: a service out in the world that did not
   // answer for now (slow, a 5xx, a 429). The same call is taken later, so it
-  // is answered and retried. A warning: the tracker counts it and files it
-  // under no bug.
+  // is answered and retried. A warning: the tracker counts it, and files it
+  // under a bug only once it lasts (@yaks/tracker/group `lasts`).
   Unsent: 503,
   // @yaks/domains/doh's: SERVFAIL for a name, such as one whose own
   // nameservers do not answer. Not a fault of ours: a warning, never a bug.
@@ -66,5 +66,5 @@ export let status = (err: unknown): number =>
   (err instanceof Error ? STATUS[err.name] : undefined) ?? 500
 
 /** Whether an error is a service that did not answer for now (status 503):
- * asked again later, and reported as a warning, never a bug. */
+ * asked again later, and reported as a warning. */
 export let unheard = (err: unknown): boolean => status(err) == 503
