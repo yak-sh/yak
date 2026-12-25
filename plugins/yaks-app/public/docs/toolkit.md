@@ -40,7 +40,8 @@ draft or the live files. `app_versions` lists an app's releases; `app_list`
 shows the apps you can reach.
 
 To inspect an app's store, a space owner calls `store_inspect`.
-`admin_store_inspect` is for platform admins and takes the same arguments.
+`admin_store_inspect` is for platform admins and takes the same arguments, and
+`recovery`, which reads the bookmark of the store's present state.
 
 <!-- Everything below is the packages' and pages' own words, written by gen.ts. -->
 

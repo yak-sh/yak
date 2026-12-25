@@ -179,7 +179,7 @@
         "done": "Checked how much an app holds",
         "icon": "look"
       },
-      "description": "Platform-admin only. If you own the space but are not a platform admin, use store_inspect with the same arguments. Inspect bounded table row counts and index names for an app store in any space. Use space and an app slug, or the eid of a retained app. Name eid to inspect physical row presence, since and until to count deletions, or seq to dry-run a held write.",
+      "description": "Platform-admin only. If you own the space but are not a platform admin, use store_inspect with the same arguments. Inspect bounded table row counts and index names for an app store in any space. Use space and an app slug, or the eid of a retained app. Name eid to inspect physical row presence, since and until to count deletions, or seq to dry-run a held write. Set recovery to read the bookmark of the store's present state, a point Cloudflare keeps for 30 days, without restoring anything: take one just before a risky write.",
       "surfaces": [
         "mcp"
       ],
@@ -217,6 +217,10 @@
           "type": "integer",
           "minimum": 0,
           "description": "the next a previous page of the window returned"
+        },
+        "recovery": {
+          "type": "boolean",
+          "description": "true to answer only the bookmark of where the store stands now"
         }
       },
       "required": [

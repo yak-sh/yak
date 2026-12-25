@@ -114,9 +114,12 @@ let fixture = async (
     valid: (revision) => Promise.resolve(core.valid(revision)),
   }
   let ctx = state(PLATFORM_STORE, from?.open ?? true)
+  let made = [ctx]
   cleanup(async () => {
-    await ctx.settled()
-    ctx.storage[Symbol.dispose]()
+    for (let each of made) {
+      await each.settled()
+      each.storage[Symbol.dispose]()
+    }
   })
   // The storage's confirmation that a write is durable.
   Object.assign(ctx.storage, { sync: () => beforeSync() })
@@ -227,6 +230,7 @@ let fixture = async (
     at,
     keys,
     env,
+    epoch: () => Number(slot(ctx, 'directory-revision')),
     committed: () => ({
       access: db(ctx).query(select({ from: table('app') }))[0].access,
       epoch: slot(ctx, 'directory-revision'),
@@ -301,6 +305,18 @@ let fixture = async (
     // revision its copy confirmed (directory-copy.ts `fenceTurns`).
     restartPrimary: ({ unconfirmed = false } = {}) => {
       if (unconfirmed) keep(ctx, 'directory-confirmed', '0')
+      store = new Store(ctx, env, rules)
+    },
+    // The directory's storage as it stands, and the directory started again
+    // from it as a restore does: the copy keeps what it has heard since.
+    point: async () => {
+      await ctx.settled()
+      return ctx.storage.checkpoint()
+    },
+    rewind: async (point: Checkpoint) => {
+      await ctx.settled()
+      ctx = state(PLATFORM_STORE, point)
+      made.push(ctx)
       store = new Store(ctx, env, rules)
     },
     restart: () => {
@@ -2168,3 +2184,59 @@ await proof(
     }
   },
 )
+
+// A directory put back to a point two writes ago, under a copy that heard both
+// and holds a row from after the point.
+let rewound = async () => {
+  let f = await fixture()
+  let write = async (title: string) => {
+    let wrote = await f.live([{ entity: { eid: 'app' }, doc: { title } }])
+    await wrote.body?.cancel()
+    await f.settle()
+    return wrote.status
+  }
+  let point = await f.point()
+  await write('Later')
+  await write('Last')
+  let ahead = f.epoch()
+  ok(f.core().put(ahead, '.app', 'after the point'))
+  await f.rewind(point)
+  return { f, write, ahead }
+}
+
+await proof('a rewound directory leaves its copy open and ahead', async () => {
+  let { f, ahead } = await rewound()
+  let epoch = f.epoch()
+  let held = f.core().read('.app')
+  return () => {
+    ok(epoch < ahead)
+    equal(held, { revision: ahead, body: 'after the point' })
+  }
+})
+
+await proof(
+  'a write first after a rewind passes every revision given',
+  async () => {
+    let { f, write, ahead } = await rewound()
+    let status = await write('Again')
+    let epoch = f.epoch()
+    return () => {
+      equal(status, 200)
+      ok(epoch > ahead)
+      ok(unavailable(f))
+    }
+  },
+)
+
+await proof('a mend first after a rewind gives a revision again', async () => {
+  let { f, write, ahead } = await rewound()
+  await (await f.read(true)).body?.cancel()
+  let lowered = f.fence()
+  let status = await write('Again')
+  let epoch = f.epoch()
+  return () => {
+    equal(lowered, { revision: f.initial, blocked: false })
+    equal(status, 200)
+    ok(epoch <= ahead)
+  }
+})

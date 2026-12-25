@@ -1731,6 +1731,52 @@ app's own vocabulary shadows the configured words in its store. New internal
 control documents carry `reserved: false`: their effects compose without taking
 names away from app components.
 
+## The directory's recovery point
+
+Take one just before a risky write to the directory (`yak/platform`), and keep
+the answer outside the directory, on the task the write is for:
+
+```sh
+yak --host yaks.app admin_store_inspect --space yak --app platform --recovery --as admin@bot.yak.sh
+```
+
+It answers `{"recovery": {"bookmark": "…"}}`, Cloudflare's name for the state
+the object's storage is in, and changes nothing. Cloudflare keeps the history
+for 30 days. Keep the bookmark, not the time: a bookmark looked up by time can
+stand earlier than the time asked for and lose rows written before it (T-10450).
+
+**No door restores the live directory.** `/restore` refuses it (graph.ts
+`#recovery`), so going back needs a release that admits it, and that release has
+to deal with what follows. A restore to an exact bookmark was checked on
+Cloudflare on 2026-12-25 with a throwaway app store and made-up rows: the rows
+from before the bookmark stood and the one written after it was gone. The
+directory's own restore was run in memory only (directory-fence_test.ts).
+
+A restore puts the directory's revision (`directory-revision`), its fences
+(`directory-fences`, `directory-confirmed`) and its regional leases back with
+the rows. What heard from it since stays ahead:
+
+- **The serving copy** stays open at the newer revision and can answer with rows
+  the restore removed, until the directory's next write or mend empties it.
+- **App stores** keep the newest revision they accepted (`policy`) and answer
+  503 to anything older (@yaks/directory/app-serving-authority), so every app
+  used since the point is down until the directory's revision reaches its own.
+- **A write first** repairs both. The copy grants a revision above the one it
+  holds, so the directory commits above everything it gave out before.
+- **A mend first** makes it worse. It lowers the copy to the restored revision,
+  and later writes give out the same revision numbers again for different rows.
+  Any signed read the copy refuses can ask for a mend.
+- **Regional copies** (read from the code, not run): a lease granted since the
+  point can go on answering until it expires, at most 30 seconds. A copy that
+  heard a later epoch refuses fills until the directory's epoch passes it.
+
+So a release that restores the directory reads `directory-revision` and the
+current bookmark first and keeps both outside it, restores, and has the new
+instance raise its revision above the kept one before it answers any request.
+Everything written since the point is lost, sign-ins and access changes
+included, and an effect still owed at the point is owed again, so a letter
+already sent can be sent twice.
+
 ## Store archetypes
 
 User apps, the platform directory, and the Git object store compose the same

@@ -61,3 +61,39 @@ test('one invocation rechecking a reader on many sockets asks the directory once
   await invocation()
   equal(trips, 2)
 })
+
+test('an app that accepted a revision refuses a directory put back below it', async () => {
+  let at = 0
+  let words: Record<string, string> = { app, policy: '3', access: 'private' }
+  let learn = (revision: string) => {
+    let store = servingAuthority({
+      read: (word) => words[word] ?? null,
+      write: (word, value) => void (words[word] = value),
+      hold: () => {},
+      copy: () => ({}),
+      directory: () => ({}),
+      now: () => at += 20_000,
+      transport: () => ({
+        fetch: () =>
+          Promise.resolve(
+            Response.json([{
+              entity: { eid: app },
+              app: { access: 'private' },
+            }], { headers: { [EPOCH]: revision } }),
+          ),
+      }),
+      vouch: () => {},
+      atomic: (run) => run(),
+      bind: () => {},
+      mode: () => {},
+    })
+    return store.learn(
+      new Request('https://app.test', {
+        headers: { 'x-yak-app': app, 'x-yak-policy': revision },
+      }),
+    ).then(() => 200, (e) => e.status)
+  }
+  equal(await learn('1'), 503)
+  equal(await learn('4'), 200)
+  equal(words.policy, '4')
+})

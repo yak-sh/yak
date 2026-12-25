@@ -285,8 +285,9 @@ and `store_merge` do.
 `store_inspect`, `store_writes`, `store_retry` and `store_effect_retry` let a
 space's owner see a store's size and the writes it kept, and retry a write or a
 failed effect. `store_trace` and `admin_store_inspect` are the platform admin's.
-They ask the store through `@yaks/store/store-inspect` and
-`@yaks/store/write-log`.
+`admin_store_inspect` with `recovery` answers the bookmark of where a store
+stands (`mark`, `@yaks/store/store-recovery`) and moves nothing. They ask the
+store through `@yaks/store/store-inspect` and `@yaks/store/write-log`.
 
 ## Rows from a CSV
 

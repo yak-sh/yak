@@ -55,6 +55,15 @@ test('an inspection carries a deletion window and its continuation to the store'
   ])
 })
 
+test('an admin reads the bookmark of where a store stands, moving nothing', async () => {
+  let { asked, call } = reaching({ from: 'at-now', to: '' }, 'viewer', true)
+  equal(
+    (await call('admin_store_inspect', { recovery: true })).value,
+    { recovery: { bookmark: 'at-now' } },
+  )
+  equal(asked, [{ path: '/restore', method: undefined }])
+})
+
 test('a retry says where the write or the failed runs were', async () => {
   let writes = reaching({ writes: [], seq: 3 })
   equal(

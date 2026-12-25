@@ -20,6 +20,7 @@ import {
   type Reach,
   saying,
 } from '@yaks/platform/tool-reach'
+import { mark } from './store-recovery.ts'
 import { inspect, retry, retryEffects, said } from './write-log.ts'
 
 type Reached = Pick<Reach, 'admin' | 'app' | 'retained'>
@@ -122,7 +123,13 @@ export let logRuns = (reach: Reached): Runs => ({
         ' with the same arguments.',
       ),
     )
-    return await inspection(await reach.retained(args, true), args)
+    let at = await reach.retained(args, true)
+    // Where the store stands now, the directory's included: read, never moved.
+    if (args.recovery === true) {
+      let { from } = await mark(at.store)
+      return saying('', { recovery: { bookmark: from } })
+    }
+    return await inspection(at, args)
   },
 
   store_writes: async (call) => {
