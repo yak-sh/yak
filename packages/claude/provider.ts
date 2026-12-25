@@ -39,6 +39,7 @@ export let providers = (
               env: lent.env,
               signIn: lent.signIn,
               accountToken: lent.accountToken,
+              observe: lent.observe,
               ...options,
               web,
             })
@@ -54,6 +55,7 @@ export let providers = (
                 claude({
                   env: lent.env,
                   accountToken: lent.accountToken,
+                  observe: lent.observe,
                   web,
                   subscriptionOnly: true,
                 })

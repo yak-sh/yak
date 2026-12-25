@@ -15,6 +15,7 @@
     "@yaks/file": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/model": "0.2.43",
+    "@yaks/outside": "0.2.43",
     "@yaks/process": "0.2.43",
     "@yaks/vocab": "0.2.43"
   },

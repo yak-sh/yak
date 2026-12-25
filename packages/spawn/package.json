@@ -30,6 +30,7 @@
     "@yaks/machine": "0.2.43",
     "@yaks/memory": "0.2.43",
     "@yaks/model": "0.2.43",
+    "@yaks/outside": "0.2.43",
     "@yaks/persona": "0.2.43",
     "@yaks/process": "0.2.43",
     "@yaks/query": "0.2.43",

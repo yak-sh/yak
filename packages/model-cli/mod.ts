@@ -83,7 +83,7 @@ export let cliModel = (
   vendor: Vendor,
   options: Options,
   env: (name: string) => string | undefined,
-  execute: Run = run,
+  execute: Run = (call) => run(call, { service: vendor }),
 ): Model => {
   let protocol = protocols[vendor]
   let command = options.command ?? protocol.command

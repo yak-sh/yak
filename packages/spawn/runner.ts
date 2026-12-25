@@ -14,7 +14,12 @@
 // are given to it, and the defaults at the bottom of this file are the only
 // places it touches the machine.
 
-import { command } from '@yaks/process/command'
+import {
+  type ChildProcess,
+  command,
+  type CommandOptions,
+} from '@yaks/process/command'
+import { call, type Observe, original } from '@yaks/outside'
 import * as disk from '@yaks/file/io'
 import { adapters } from './adapters.ts'
 import { type Handed, handedOf } from './machines.ts'
@@ -186,23 +191,47 @@ export async function* linesOf(
   if (rest) yield rest
 }
 
+type Spawn = (program: string, options: CommandOptions) => Pick<
+  ChildProcess,
+  'pid' | 'stdout' | 'started' | 'status'
+>
+let spawn: Spawn = (program, options) => command(program, options).spawn()
+
 /** Start a CLI as a child of this process, its output read line by line and
  * what it says on stderr left to this process's own. */
-export let launching: Runner['launch'] = async (argv, { cwd, env }) => {
+export let launching: (
+  argv: string[],
+  settings: Parameters<Runner['launch']>[1],
+  options?: { spawn?: Spawn; observe?: Observe },
+) => Promise<Child> = async (argv, { cwd, env }, options) => {
   let [program, ...args] = argv
-  let child = command(program, {
-    args,
-    cwd,
-    env,
-    stdin: 'null',
-    stdout: 'piped',
-    stderr: 'inherit',
-  }).spawn()
-  await child.started
-  return {
-    pid: child.pid,
-    lines: linesOf(child.stdout),
-    done: child.status.then((s) => s.signal ? null : s.code),
+  try {
+    return await call({
+      service: 'agent-cli',
+      name: 'start agent process',
+      replay: { kind: 'never' },
+      stream: true,
+    }, async () => {
+      let child = (options?.spawn ?? spawn)(program, {
+        args,
+        cwd,
+        env,
+        stdin: 'null',
+        stdout: 'piped',
+        stderr: 'inherit',
+      })
+      // A failure to start can reject both promises. Expose the exit only
+      // after startup, but handle its rejection even if startup fails.
+      child.status.catch(() => {})
+      await child.started
+      return {
+        pid: child.pid,
+        lines: linesOf(child.stdout),
+        done: child.status.then((s) => s.signal ? null : s.code),
+      }
+    }, { observe: options?.observe })
+  } catch (error) {
+    throw original(error)
   }
 }
 

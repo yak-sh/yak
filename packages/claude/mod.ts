@@ -1,3 +1,4 @@
+import { call, original } from '@yaks/outside'
 import { trashIfNotEmpty } from '@yaks/process/trash'
 import { toBase64 } from '@yaks/fp'
 import { READS, standing } from '@yaks/anthropic/reads'
@@ -59,6 +60,8 @@ export type Options = {
   /** offer the CLI's own web search and page fetch ({@link WEB}) */
   web?: boolean
   clock?: Parameters<typeof watchdog>[1]
+  /** local CLI startup observations, not model responses */
+  observe?: Lent['observe']
   spawn?: (program: string, options: CommandOptions) => Child
 }
 
@@ -582,47 +585,59 @@ let webbed = (opts: Options, req: Request) =>
 let start = async (opts: Options, req: Request) => {
   let token = req.account && await opts.accountToken?.(req.account)
   let cwd = await io.makeTempDir({ prefix: 'yak-claude-' })
-  let child = (opts.spawn ?? spawn)(opts.command ?? 'claude', {
-    args: [
-      ...opts.args ?? [],
-      ...argv(req.model, req.effort ?? standing(req.model), webbed(opts, req)),
-    ],
-    cwd,
-    stdin: 'piped',
-    stdout: 'piped',
-    stderr: 'piped',
-    // Its own process group: a signal to the host's group leaves the step in
-    // flight to the host, which drains.
-    detached: true,
-    clearEnv: opts.subscriptionOnly,
-    env: {
-      ...opts.subscriptionOnly
-        ? {
-          HOME: opts.env?.('HOME') ?? '',
-          PATH: opts.env?.('PATH') ?? '/usr/bin:/bin',
-          CLAUDE_CONFIG_DIR: req.account!,
-          ...token ? { [ACCOUNTS.claude.token]: token } : {},
-        }
-        : signedIn(opts, req.account, token),
-      ...CACHE_ENV,
-      ...STEP_ENV,
-      CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
-      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
-    },
-  })
-  let proc: Proc = { child, cwd, ended: false }
-  let ended = () => {
-    proc.ended = true
-  }
-  child.status.then(ended, ended)
-  await child.started.catch(async (error) => {
+  try {
+    let options: CommandOptions = {
+      args: [
+        ...opts.args ?? [],
+        ...argv(
+          req.model,
+          req.effort ?? standing(req.model),
+          webbed(opts, req),
+        ),
+      ],
+      cwd,
+      stdin: 'piped',
+      stdout: 'piped',
+      stderr: 'piped',
+      // Its own process group: a signal to the host's group leaves the step in
+      // flight to the host, which drains.
+      detached: true,
+      clearEnv: opts.subscriptionOnly,
+      env: {
+        ...opts.subscriptionOnly
+          ? {
+            HOME: opts.env?.('HOME') ?? '',
+            PATH: opts.env?.('PATH') ?? '/usr/bin:/bin',
+            CLAUDE_CONFIG_DIR: req.account!,
+            ...token ? { [ACCOUNTS.claude.token]: token } : {},
+          }
+          : signedIn(opts, req.account, token),
+        ...CACHE_ENV,
+        ...STEP_ENV,
+        CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+      },
+    }
+    return await call({
+      service: 'claude-code',
+      name: 'start model process',
+      replay: { kind: 'never' },
+    }, async () => {
+      let child = (opts.spawn ?? spawn)(opts.command ?? 'claude', options)
+      let proc: Proc = { child, cwd, ended: false }
+      let ended = () => {
+        proc.ended = true
+      }
+      child.status.then(ended, ended)
+      await child.started
+      // A spare cannot hold its host open while waiting for a turn.
+      child.unref()
+      return proc
+    }, { clock: opts.clock, observe: opts.observe })
+  } catch (error) {
     await trashIfNotEmpty(cwd)
-    throw error
-  })
-  // A process waiting for its step never holds its host open; it ends when
-  // the host does, and its stdin with it.
-  child.unref()
-  return proc
+    throw original(error)
+  }
 }
 
 let end = async (proc: Proc) => {

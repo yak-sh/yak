@@ -4086,6 +4086,7 @@
             "npm:@yaks/file@0.2.43",
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/model@0.2.43",
+            "npm:@yaks/outside@0.2.43",
             "npm:@yaks/process@0.2.43",
             "npm:@yaks/testing@0.2.43",
             "npm:@yaks/vocab@0.2.43"
@@ -5779,6 +5780,7 @@
             "npm:@jsr/std__assert@1",
             "npm:@yaks/file@0.2.43",
             "npm:@yaks/model@0.2.43",
+            "npm:@yaks/outside@0.2.43",
             "npm:@yaks/process@0.2.43",
             "npm:@yaks/testing@0.2.43"
           ]
@@ -6807,6 +6809,7 @@
             "npm:@yaks/model@0.2.43",
             "npm:@yaks/names@0.2.43",
             "npm:@yaks/notify@0.2.43",
+            "npm:@yaks/outside@0.2.43",
             "npm:@yaks/persona@0.2.43",
             "npm:@yaks/process@0.2.43",
             "npm:@yaks/project@0.2.43",

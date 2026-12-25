@@ -326,6 +326,12 @@ T-11183. Doors: 3.
 
 T-11184. Doors: 3.
 
+All three doors use `@yaks/outside` without replay. For Claude Code and the
+agent runner, the operation observes process startup, not the later model reply
+or agent exit. For the other model CLIs it observes the collected process
+result. The callers still interpret CLI output and own session recovery. An
+ambiguous CLI exit does not by itself establish an upstream outage.
+
 | File                            | Lines                                                                                                               | Calls                            | Repeats today |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ------------- |
 | `packages/claude/mod.ts`        | [549](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/claude/mod.ts#L549)      | Claude Code, as a model          | none          |

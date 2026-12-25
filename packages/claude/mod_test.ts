@@ -3,6 +3,7 @@ import { clock, test, until } from '@yaks/testing'
 import { ModelError, modelReads } from '@yaks/model'
 import type { Reply, Request, TextDelta } from '@yaks/model'
 import { execPath } from 'node:process'
+import type { Observation } from '@yaks/outside'
 import {
   argv,
   claude,
@@ -188,6 +189,28 @@ test('an already cancelled request never submits', async () => {
     DOMException,
   )
   assertEquals(submitted, false)
+})
+
+test('a failed Claude startup is observed once and keeps the missing-CLI error', async () => {
+  let missing = Object.assign(new Error('not installed'), { code: 'ENOENT' })
+  let events: Observation[] = []
+  let launches = 0
+  await using model = claude({
+    command: '/private/claude',
+    observe: (event) => {
+      events.push(event)
+    },
+    spawn: () => {
+      launches++
+      throw missing
+    },
+  })
+  let error = await assertRejects(() => model(req), ModelError)
+  assertEquals(error.code, 'claude_missing')
+  assertEquals(launches, 1)
+  assertEquals(events.map(({ service, kind }) => [service, kind]), [
+    ['claude-code', 'attempt-failed'],
+  ])
 })
 
 test('a quiet Claude pipe ends its request and child at the stall deadline', async () => {
