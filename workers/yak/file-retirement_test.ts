@@ -12,7 +12,6 @@ import {
   purgedPrefix,
   reclaimed,
   retiring,
-  retiringPrefix,
 } from '@yaks/blob/retirement'
 import { pruned } from '@yaks/release/written'
 import { GRACE } from '@yaks/release/release-record'
