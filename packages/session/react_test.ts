@@ -1162,6 +1162,38 @@ test('a fork replays visible history instead of inheriting its parent’s hidden
   assertEquals(statusOf(await transcript(g, ids.s)), 'settled')
 })
 
+test('a fork reads its context once for its first request', async () => {
+  let g = world()
+  let { model, asked } = scripted([says('r1', 'done'), says('r2', 'again')])
+  let read: string[] = []
+  let deps: Deps = {
+    model,
+    tools: [echo],
+    mint,
+    turnItems: ({ session }) => {
+      read.push(session)
+      return Promise.resolve([])
+    },
+  }
+  await rest(g, ids.s, deps)
+  let ask = (await transcript(g, ids.s)).find((b) => kindOf(b) == 'ask')!
+  await g.apply([
+    {
+      entity: { eid: ids.f },
+      session: { id: 'two' },
+      fork: { from: ask.entity.eid },
+    },
+    {
+      entity: { eid: 'f1' },
+      entry: { session: ids.f, seq: 3 },
+      content: { body: 'and once more' },
+    },
+  ])
+  assertEquals(await rest(g, ids.f, deps), 'settled')
+  assertEquals(asked.length, 2)
+  assertEquals(read, [ids.s, ids.f])
+})
+
 test('a fork replays an older request that offered fork, then continues from its own reply', async () => {
   let g = world()
   let { model, asked } = scripted([

@@ -780,7 +780,10 @@ export let reading = async (
     ...turn
       ? {
         anchored: async (ask: Bundle) => {
-          let yes = !(deps.elideCold && pastCache([ask], session)) &&
+          // A fork continues from no ask of its parent's, so reading from
+          // one would only have the step taken again on the whole.
+          let yes = comp(ask, ENTRY)?.session === session &&
+            !(deps.elideCold && pastCache([ask], session)) &&
             await continues(ask)
           if (yes) anchored = ask.entity.eid
           return yes
