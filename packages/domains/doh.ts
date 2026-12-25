@@ -9,6 +9,7 @@
  */
 
 import { Unsent } from '@yaks/host/senders'
+import { AttemptFailure, call, CallFailed, type Options } from '@yaks/outside'
 
 /** A DNS record type a lookup asks for. */
 export type Type =
@@ -68,7 +69,12 @@ export let answered = (reply: Reply, name: string, type: Type): Reply => {
   let said = `${type} lookup for ${name} answered DNS status ${reply.Status}`
   let options = { cause: reply }
   if (reply.Status == 2) throw new ServFail(said, options)
-  if (reply.Status == 5) throw new Unsent(said, undefined, undefined, options)
+  if (reply.Status == 5) {
+    throw Object.assign(
+      new Unsent(said, undefined, undefined, options),
+      counted.has(reply) ? { counted: true } : {},
+    )
+  }
   throw new Error(said, options)
 }
 
@@ -99,20 +105,85 @@ export let CLOUDFLARE = 'https://cloudflare-dns.com/dns-query'
 export let plain = (name: string): string =>
   name.toLowerCase().replace(/[.]$/, '')
 
-/** A `Resolve` that asks `api` through `fetch`. It throws when the server
- * answers anything but 2xx: a failure the host reports, not an answer. */
-export let doh =
-  (fetch: Fetch, api: string = CLOUDFLARE): Resolve => async (name, type) => {
-    let at = new URL(api)
-    at.searchParams.set('name', name)
-    at.searchParams.set('type', type)
-    let r = await fetch(at, {
-      headers: { accept: 'application/dns-json' },
-      signal: AbortSignal.timeout(5000),
-    })
-    if (!r.ok) {
-      await r.body?.cancel()
-      throw new Error(`${type} lookup for ${name} answered ${r.status}`)
+// The REFUSED replies an observer was told of.
+let counted = new WeakSet<Reply>()
+
+// One lookup's whole budget, however many times it is asked.
+let WAIT = 5000
+
+/** A `Resolve` that asks `api` through `fetch`, again when the server did not
+ * answer: a dropped connection, a 5xx or a 429, or REFUSED, all within one
+ * lookup's five seconds. A server that never answers is `Unsent`; REFUSED to
+ * the last is the reply, for {@link answered} to judge. SERVFAIL is the
+ * server's answer about the name, and is taken at once. Any other status, or a
+ * body that is not JSON, throws a plain `Error`. */
+export let doh = (
+  fetch: Fetch,
+  api: string = CLOUDFLARE,
+  options: Pick<Options, 'observe' | 'clock'> = {},
+): Resolve =>
+async (name, type) => {
+  let at = new URL(api)
+  at.searchParams.set('name', name)
+  at.searchParams.set('type', type)
+  let said = `${type} lookup for ${name}`
+  let unanswered = new WeakSet<object>()
+  try {
+    return await call(
+      {
+        service: 'dns',
+        name: 'lookup',
+        replay: { kind: 'read' },
+        attempts: 3,
+        totalTimeout: WAIT,
+        transient: ({ response, error }) =>
+          !!response || !(error instanceof Mistaken),
+        retryDelay: (_, retry) => retry * 200,
+      },
+      async (signal) => {
+        let r = await fetch(at, {
+          headers: { accept: 'application/dns-json' },
+          signal,
+        })
+        if (!r.ok) {
+          await r.body?.cancel()
+          let why = `${said} answered ${r.status}`
+          throw r.status >= 500 || r.status == 429
+            ? new Error(why)
+            : new Mistaken(why)
+        }
+        let body = await r.text()
+        let reply: Reply
+        try {
+          reply = JSON.parse(body)
+        } catch (cause) {
+          throw new Mistaken(`${said} answered no JSON`, { cause })
+        }
+        if (reply.Status == 5) {
+          unanswered.add(reply)
+          throw new AttemptFailure({ response: reply })
+        }
+        return reply
+      },
+      options,
+    )
+  } catch (e) {
+    if (!(e instanceof CallFailed)) throw e
+    let { raw } = e
+    if (raw instanceof Mistaken) throw raw
+    if (Object(raw) === raw && unanswered.has(raw as object)) {
+      if (e.counted) counted.add(raw as Reply)
+      return raw as Reply
     }
-    return await r.json() as Reply
+    let why = raw instanceof Error ? raw.message : String(raw)
+    throw new Unsent(
+      why.startsWith(said) ? why : `${said} failed: ${why}`,
+      undefined,
+      undefined,
+      { cause: e },
+    )
   }
+}
+
+// An answer that would be the same if it were asked for again.
+class Mistaken extends Error {}

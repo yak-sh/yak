@@ -1,8 +1,13 @@
 /** Portable boundary for bounded outside-service calls and health evidence. @module */
 import { type Clock, system } from '@yaks/fp'
 
-/** Whether and how an operation may be replayed after an ambiguous failure. */
+/** Whether and how an operation may be replayed after an ambiguous failure: a
+ * `read` changes nothing, an `idempotent` write leaves the same state however
+ * often it is sent (a PUT of the whole value, a DELETE by name), and an
+ * `idempotency` key has the provider take the write once. */
 export type Replay = { kind: 'never' } | { kind: 'read' } | {
+  kind: 'idempotent'
+} | {
   kind: 'idempotency'
   key: string
   supported: true
@@ -18,7 +23,9 @@ export type Operation = {
   attempts?: number
   attemptTimeout?: number
   totalTimeout?: number
-  retryDelay?: (failure: Failure, retry: number) => number
+  /** how long to wait before attempt `retry + 1`, none by default; undefined
+   * ends the call there, as when the service names a wait too long to take */
+  retryDelay?: (failure: Failure, retry: number) => number | undefined
   /** how long it may keep failing, with no answer between, before the failure
    * is a bug: {@link REPORT_AFTER} by default */
   reportAfter?: number
@@ -95,7 +102,7 @@ export class AttemptFailure extends Error {
     this.failure = failure
   }
 }
-let pause = (clock: Clock, ms: number, signal: AbortSignal): Promise<void> =>
+let waited = (clock: Clock, ms: number, signal: AbortSignal): Promise<void> =>
   new Promise((resolve, reject) => {
     if (signal.aborted) return reject(signal.reason)
     let cancel = clock.after(ms, () => {
@@ -109,6 +116,11 @@ let pause = (clock: Clock, ms: number, signal: AbortSignal): Promise<void> =>
     }
     signal.addEventListener('abort', abort, { once: true })
   })
+// A clock with a pause of its own passes a retry's wait its own way.
+let pause = (clock: Clock, ms: number, signal: AbortSignal): Promise<void> =>
+  clock.pause
+    ? settledByAbort(clock.pause(ms), signal)
+    : waited(clock, ms, signal)
 let settledByAbort = <T>(
   promise: Promise<T>,
   signal: AbortSignal,
@@ -204,18 +216,24 @@ export let call = async <T>(
           attempt: number,
           transient,
         })
-        let replayable = replay.kind == 'read' ||
+        let replayable = replay.kind == 'read' || replay.kind == 'idempotent' ||
           (replay.kind == 'idempotency' && replay.supported && !!replay.key)
         if (!transient || !replayable || number >= max) {
           throw ended()
         }
-        try {
-          await failure.cancel?.()
-        } catch { /* body cancellation is best-effort */ }
-        let delay = Math.max(0, operation.retryDelay?.(failure, number) ?? 0)
+        let asked = operation.retryDelay
+          ? operation.retryDelay(failure, number)
+          : 0
+        if (asked == null) throw ended()
+        let delay = Math.max(0, asked)
         if (
           clock.now() - started + delay >= (operation.totalTimeout ?? Infinity)
         ) throw ended()
+        // Released only once it is replayed: a call that ends here hands its
+        // last response to the caller, body and all.
+        try {
+          await failure.cancel?.()
+        } catch { /* body cancellation is best-effort */ }
         await pause(clock, delay, controller.signal)
       } finally {
         timer?.()

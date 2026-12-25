@@ -68,3 +68,23 @@ test('registry credentials ride out an unreached Cloudflare API, and a refusal s
   await throws(ensure, 'wrangler containers exited 1')
   equal(waits, 2)
 })
+
+test('an image push is sent again, three times at most', async () => {
+  let push = async (...answers: boolean[]) => {
+    let pushes = 0
+    let got = await imaged({
+      wrangler: ['wrangler'],
+      name: 'compiler:inputs-one',
+      context: '/compiler',
+      has: () => Promise.resolve(false),
+      go: (cmd) =>
+        Promise.resolve({
+          ok: cmd[1] != 'push' || answers[pushes++],
+          out: cmd[0] == 'wrangler' ? credentials : '',
+        }),
+    }).then(() => 'pushed', (e) => /failed three times/.test(e.message))
+    return [pushes, got]
+  }
+  equal(await push(false, false, true), [3, 'pushed'])
+  equal(await push(false, false, false, true), [3, true])
+})

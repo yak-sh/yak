@@ -8,8 +8,11 @@ An operation names a stable service and operation, supplies transient
 classification, replay policy, attempt and total timeouts, retry delay and
 reporting threshold. Unknown or non-replayable calls use
 `replay: { kind: 'never' }`. A live stream is marked `stream: true` and is never
-retried. Ambiguous reads may use `read`; ambiguous writes may use `idempotency`
-only with a provider-supported stable key.
+retried. Ambiguous reads may use `read`. An ambiguous write may use `idempotent`
+when sending it again leaves the same state (a PUT of the whole value, a DELETE
+by name), or `idempotency` with a provider-supported stable key. `retryDelay`
+answers how long to wait before the next attempt, or undefined to end the call
+there, its last response still readable.
 
 `NotAccepted` preserves explicit evidence that a call was not accepted and is
 never retried. Other failures are ambiguous. `CallFailed.raw` is the last

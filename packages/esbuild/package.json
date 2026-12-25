@@ -32,6 +32,7 @@
   "license": "Apache-2.0",
   "description": "Compiles an app's TypeScript and npm imports: the module graph of its files, what a deploy must compile, and the compile itself with native esbuild, which yaks.app runs in a container.",
   "dependencies": {
+    "@yaks/outside": "0.2.43",
     "@noble/hashes": "2.4.0",
     "@yaks/blob": "0.2.43",
     "@yaks/cloudflare": "0.2.43",

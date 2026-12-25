@@ -558,7 +558,7 @@ let kept = <T>(
     let res = await site.fetch(new Request(key))
     if (!res.ok) {
       throw failure(
-        res.status,
+        res,
         `analytics ${res.status}: ${(await res.text()).slice(0, 200)}`,
       )
     }

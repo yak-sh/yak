@@ -71,7 +71,7 @@ let asking = async (env: Engine, sql: string): Promise<Rows> => {
   let said = await res.text()
   if (res.status == 404) return []
   if (!res.ok) {
-    throw failure(res.status, `analytics ${res.status}: ${said.slice(0, 200)}`)
+    throw failure(res, `analytics ${res.status}: ${said.slice(0, 200)}`)
   }
   return (JSON.parse(said) as Said).data ?? []
 }

@@ -510,6 +510,9 @@ importers:
       '@yaks/operator':
         specifier: 0.2.43
         version: link:../operator
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform
@@ -1628,6 +1631,9 @@ importers:
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/process':
         specifier: 0.2.43
         version: link:../process
@@ -2675,6 +2681,9 @@ importers:
       '@yaks/host':
         specifier: 0.2.43
         version: link:../host
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
@@ -2829,6 +2838,9 @@ importers:
       '@yaks/kernel':
         specifier: 0.2.43
         version: link:../kernel
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/provenance':
         specifier: 0.2.43
         version: link:../provenance
@@ -3092,6 +3104,9 @@ importers:
       '@yaks/host':
         specifier: 0.2.43
         version: link:../host
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/sqlite':
         specifier: 0.2.43
         version: link:../sqlite

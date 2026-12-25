@@ -27,6 +27,7 @@
   },
   "description": "Platform operations on yaks.app as a selected connection: sign-in links, fee, stores, deploys, logs, rollback and revert, and the platform admin's reads of every space. Unpublished: installed into the box's own yak.",
   "dependencies": {
+    "@yaks/outside": "0.2.43",
     "@yaks/api": "0.2.43",
     "@yaks/billing": "0.2.43",
     "@yaks/blob": "0.2.43",

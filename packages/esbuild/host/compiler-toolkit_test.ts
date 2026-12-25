@@ -2,7 +2,8 @@ import { equal, test } from '@yaks/testing'
 import type { Toolkits } from '@yaks/esbuild/plan'
 import { within } from '@yaks/workerd/defects'
 import { IMPORTS, type Released } from './built.ts'
-import { current, stale, type ToolkitEnv } from './compiler-toolkit.ts'
+import { asset, current, stale, type ToolkitEnv } from './compiler-toolkit.ts'
+import { system } from '@yaks/fp'
 
 // A Store host's ASSETS: one binding for its isolate's life, answering for
 // whichever kernel serves now.
@@ -67,4 +68,23 @@ test('a release starting a worker at its bare address is made again, once', asyn
   equal(await outdated(basis, false, { workers, starters: {} }), false)
   equal(await outdated(basis, false, { workers: {} }), false)
   equal(await outdated(basis, true, { workers }), false)
+})
+
+test('a compiler asset outlasts a hiccup; a lasting 5xx is Unsent, a missing one null', async () => {
+  let read = async (...statuses: number[]) => {
+    let asked = 0
+    let got = await asset({
+      ASSETS: {
+        fetch: () =>
+          Promise.resolve(
+            Response.json({ v: 1 }, { status: statuses[asked++] }),
+          ),
+      },
+      CLOCK: { ...system, pause: () => Promise.resolve() },
+    } as unknown as ToolkitEnv, '/x').catch((e) => e.name)
+    return [asked, got]
+  }
+  equal(await read(503, 200), [2, { v: 1 }])
+  equal(await read(503, 503, 503), [3, 'Unsent'])
+  equal(await read(404), [1, null])
 })

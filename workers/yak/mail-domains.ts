@@ -17,7 +17,7 @@ import {
 import type { Space } from '@yaks/platform/directory-types'
 import { apex, type Host } from '@yaks/platform/host'
 import { paid } from '@yaks/platform/plans'
-import { caught } from '@yaks/workerd/defects'
+import { caught, observer } from '@yaks/workerd/defects'
 import { sharing } from '@yaks/workerd/shared'
 import { mailDomains as config } from './config.ts'
 import { type Directory, directoryOf, stamp } from './directory.ts'
@@ -54,7 +54,11 @@ let ports = (env: object) => ({
 export let domainMail = (env: Partial<Env>): Attached =>
   attached({
     ...ports(env),
-    resolve: (name, type) => doh(globalThis.fetch, env.DNS_API)(name, type),
+    resolve: (name, type) =>
+      doh(globalThis.fetch, env.DNS_API, {
+        observe: observer(),
+        clock: env.CLOCK,
+      })(name, type),
   })
 
 /** The mail of spaces' subdomains, which the Plus plan has: a free space keeps

@@ -915,9 +915,10 @@ starting at or after the deploy can reopen it.
 
 An hourly query retries after five minutes. The storage query takes a fresh
 reading at the next minute. A 5xx or 429 also retries within each look
-(@yaks/cloudflare/api `resent`). After ten minutes of failed looks the watch
-reports the outage. Other failures, including a 401 or 403, are reported at
-once.
+(@yaks/cloudflare/api `resent`). The tracker counts those failures and opens the
+bug of an outage that lasts; where nothing counts them, the watch reports it
+after ten minutes of failed looks. Other failures, including a 401 or 403, are
+reported at once.
 
 ```json
 {

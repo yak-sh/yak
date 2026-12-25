@@ -8,7 +8,7 @@
 // turns into the same throw as a refused call; a 200 whose `errors` say
 // Cloudflare failed inside ("Internal server error") is `Unavailable`, an
 // outage the next run reads past.
-import { sleep } from '@yaks/fp'
+import type { Observe } from '@yaks/outside'
 import { failure, resent, Unavailable } from './api.ts'
 
 /** The analytics token, and where its reads go. */
@@ -38,8 +38,9 @@ export let ask = async <T>(
   env: Analytics,
   query: string,
   variables: Record<string, unknown>,
-  wait: (ms: number) => Promise<void> = sleep,
+  wait?: (ms: number) => Promise<void>,
   go: typeof fetch = fetch,
+  observe?: Observe,
 ): Promise<Answer<T>> => {
   let r = await resent(
     `${api(env)}/graphql`,
@@ -51,12 +52,12 @@ export let ask = async <T>(
       },
       body: JSON.stringify({ query, variables }),
     },
-    { idempotent: true, fetch: go },
+    { idempotent: true, fetch: go, observe },
     wait,
   )
   if (!r.ok) {
     throw failure(
-      r.status,
+      r,
       `analytics: HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`,
     )
   }

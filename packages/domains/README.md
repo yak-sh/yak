@@ -253,10 +253,13 @@ equal(ready({ records: [{ type: 'MX', name: 'ada.com', value: 'mx' }] }), false)
 
 ## Looking DNS up (`./doh`)
 
-- `doh(fetch, api?)`: a `Resolve`, `(name, type) => Promise<Reply>`, that asks a
-  DNS over HTTPS server through `fetch` and reads its JSON answer. It throws
-  when the server answers anything but 2xx. The server defaults to Cloudflare's,
-  as `CLOUDFLARE`.
+- `doh(fetch, api?, {observe?, clock?})`: a `Resolve`,
+  `(name, type) => Promise<Reply>`, that asks a DNS over HTTPS server through
+  `fetch` and reads its JSON answer. A dropped connection, a 5xx, a 429 or
+  REFUSED is asked again, three times at most within five seconds, and a server
+  that still does not answer is `Unsent`. Any other status, or a body that is
+  not JSON, throws a plain `Error`. The server defaults to Cloudflare's, as
+  `CLOUDFLARE`.
 - `answered(reply, name, type)`: the reply, when DNS answered with records or
   "no such name". Any other status throws. SERVFAIL throws `ServFail`: the
   name's own nameservers did not answer, so a host asks again later and files no

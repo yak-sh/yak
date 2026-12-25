@@ -2,7 +2,8 @@
 // with one status each time, or drops (`null`), and what the caller gets.
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { answered, resent } from './api.ts'
+import type { Observation } from '@yaks/outside'
+import { answered, resent, Unavailable } from './api.ts'
 
 type Call = [string, number | null, boolean?, string?, boolean?]
 
@@ -49,7 +50,7 @@ test("Cloudflare's own failures are sent again; a refusal once, a 429 after the 
     [['PUT', 400], [1, 400, []]],
     [['DELETE', 403], [1, 403, []]],
     [['POST', 500], [1, 500, []]],
-    [['PATCH', null], [1, 'TypeError', []]],
+    [['PATCH', null], [1, 'Unavailable', []]],
     // A slower pace: sent again after the wait it names, and not at all
     // without one or past the longest pause.
     [['DELETE', 429, undefined, '1'], [4, 429, [1_000, 1_000, 1_000]]],
@@ -136,4 +137,40 @@ test('a send left unanswered past its timeout is sent again, as a dropped connec
   } finally {
     globalThis.fetch = was
   }
+})
+
+test('each failed send is counted under its operation, and the error it ends in is not counted again', async () => {
+  let url =
+    'https://api.cloudflare.com/client/v4/accounts/secret-account/d1/database/d/query'
+  let run = async (statuses: number[], observed = true) => {
+    let seen: Observation[] = []
+    let error = await resent(url, {}, {
+      fetch: () =>
+        Promise.resolve(
+          Response.json({ success: true, result: 1 }, {
+            status: statuses.shift(),
+          }),
+        ),
+      observe: observed ? (event) => void seen.push(event) : undefined,
+    }, () => Promise.resolve()).then(answered).then(() => null, (e) => e)
+    return { seen, error }
+  }
+  let hiccup = await run([500, 200])
+  assertEquals(hiccup.error, null)
+  assertEquals(hiccup.seen.map((e) => [e.kind, e.operation]), [
+    ['attempt-failed', 'GET d1'],
+    ['answered', 'GET d1'],
+  ])
+  assertEquals(JSON.stringify(hiccup.seen).includes('secret-account'), false)
+  let lasting = await run(Array(5).fill(503))
+  assertEquals(lasting.seen.length, 5)
+  assertEquals([lasting.error instanceof Unavailable, lasting.error.counted], [
+    true,
+    true,
+  ])
+  assertEquals((await run(Array(5).fill(503), false)).error.counted, false)
+  // A refusal is an answer: the service is up, and the error is reported.
+  let refused = await run([403])
+  assertEquals(refused.seen.map((e) => e.kind), ['answered'])
+  assertEquals(refused.error instanceof Unavailable, false)
 })

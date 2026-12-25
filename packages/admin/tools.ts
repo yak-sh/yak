@@ -449,7 +449,13 @@ export let review = async (bearer: string, call: Bundle): Promise<string> => {
 export let runs = (
   host: Pick<
     Host,
-    'vault' | 'config' | 'graph' | 'stopping' | 'fetch' | 'report'
+    | 'vault'
+    | 'config'
+    | 'graph'
+    | 'stopping'
+    | 'fetch'
+    | 'report'
+    | 'observed'
   >,
   options: Pick<Options, 'copy' | 'copyFrom'> & { files?: Files } = {},
 ): Runs => {
@@ -495,6 +501,7 @@ export let runs = (
       (await workersLogin(host.vault)).CLOUDFLARE_API_TOKEN,
       host.fetch,
       named,
+      host.observed,
     )
   let verb = (run: Verb) => async (call: Bundle, graph: Graph) => {
     let keep: Bundle[] = []
@@ -1819,6 +1826,7 @@ export let runs = (
           host.stopping,
           login,
           await deployed(),
+          host.observed,
         ),
       )
     }),

@@ -37,7 +37,6 @@ import {
   type DeliveryResult,
   sendWork,
 } from '@yaks/connector/connected-work'
-import { resent } from '@yaks/cloudflare/api'
 import { type AppAccount, namespace } from '@yaks/cloudflare/app-scripts'
 import { linkOf } from '@yaks/connections/machine'
 import type { Bundle } from '@yaks/graph'
@@ -167,7 +166,7 @@ export type SpaceTunnels<E extends TunnelEnv> = {
 // every Cloudflare call does (@yaks/cloudflare/api).
 export let account = (env: TunnelEnv): Api | null =>
   env.CF_TUNNEL_TOKEN && env.CF_ACCOUNT
-    ? { account: env.CF_ACCOUNT, token: env.CF_TUNNEL_TOKEN, fetch: resent }
+    ? { account: env.CF_ACCOUNT, token: env.CF_TUNNEL_TOKEN }
     : null
 
 // The gateways, in the namespace the apps' workers live in and uploaded with
@@ -176,7 +175,7 @@ export let account = (env: TunnelEnv): Api | null =>
 export let front = (env: TunnelEnv): ReturnType<typeof gateways> | null =>
   env.CF_WORKERS_TOKEN && env.CF_ACCOUNT
     ? gateways(
-      { account: env.CF_ACCOUNT, token: env.CF_WORKERS_TOKEN, fetch: resent },
+      { account: env.CF_ACCOUNT, token: env.CF_WORKERS_TOKEN },
       namespace(env),
     )
     : null

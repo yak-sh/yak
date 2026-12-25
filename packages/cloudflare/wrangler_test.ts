@@ -2,6 +2,7 @@
 // what a failed run throws.
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
+import type { Observation } from '@yaks/outside'
 import { command, failure, retried } from './wrangler.ts'
 
 test('the subcommand is the first argument past the --env flag, wherever it sits', () => {
@@ -149,4 +150,39 @@ test("a deploy's failed triggers are each judged, whichever answered last", () =
     false,
   )
   assertEquals(judged([internal], []), false)
+})
+
+test('only a command declared replayable is run again, and each API failure is counted', async () => {
+  let down = {
+    code: 1,
+    output:
+      '✘ [ERROR] A request to the Cloudflare API (/accounts/a/x) failed.\n\n  Slow down [code: 971]',
+  }
+  let refused = { code: 1, output: '✘ [ERROR] Not logged in.' }
+  let run = async (args: string[], ...results: typeof down[]) => {
+    let runs = 0, seen: (boolean | string)[] = []
+    let { code } = await retried(args, () => {
+      runs++
+      return Promise.resolve(results.shift()!)
+    }, {
+      wait: () => Promise.resolve(),
+      observe: (e: Observation) =>
+        void seen.push(e.kind == 'answered' ? e.kind : e.transient),
+    })
+    return [code, runs, seen]
+  }
+  let fine = { code: 0, output: '' }
+  assertEquals(await run(['versions', 'upload'], down, fine), [0, 2, [
+    true,
+    'answered',
+  ]])
+  assertEquals(await run(['deploy'], down, down, down), [1, 3, [
+    true,
+    true,
+    true,
+  ]])
+  assertEquals(await run(['secret', 'put', 'deploy'], down, fine), [1, 1, [
+    true,
+  ]])
+  assertEquals(await run(['deploy'], refused, fine), [1, 1, [false]])
 })

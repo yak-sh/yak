@@ -20,7 +20,8 @@ import { stripVTControlCharacters } from 'node:util'
 import pinned from 'wrangler/package.json' with { type: 'json' }
 import * as io from '@yaks/file/io'
 import { command as program } from '@yaks/process/command'
-import { backoff, sleep } from '@yaks/fp'
+import { backoff, sleep, system } from '@yaks/fp'
+import { AttemptFailure, call, CallFailed, type Observe } from '@yaks/outside'
 
 export let WRANGLER_VERSION = pinned.version
 export let WRANGLER: string[] = [
@@ -67,6 +68,26 @@ export let command = (args: string[]): string | undefined => {
     if (args[i] == '--env' || args[i] == '-e') i++
     else if (!args[i].startsWith('--env=')) return args[i]
   }
+}
+
+// The commands a new process may run again after one failed on the way: a read
+// changes nothing, and each of the others leaves the account the same however
+// often it is run (an upload that serves nothing, a named version put live, a
+// Worker's whole set of triggers, a credential that expires).
+let REPLAYABLE = [
+  ...['deploy', 'versions upload', 'versions deploy', 'triggers deploy'],
+  ...['rollback', 'containers registries credentials'],
+  ...['deployments list', 'deployments status'],
+  ...['versions list', 'versions view'],
+]
+
+/// replayable(['--env', 's', 'versions', 'upload', '-c', 'b.toml']) -> true
+/// replayable(['deploy', '--message', 'm']) -> true
+/// replayable(['secret', 'put', 'deploy']) -> false
+/** Whether an argument list names a command {@link retried} may run again. */
+export let replayable = (args: string[]): boolean => {
+  let said = args.slice(args.indexOf(command(args) ?? '')).join(' ')
+  return REPLAYABLE.some((c) => said == c || said.startsWith(`${c} `))
 }
 
 export type StepResult = { code: number; output: string; log?: string }
@@ -202,8 +223,14 @@ export let logged = async <T extends StepResult>(
 }
 
 /** What a failed Wrangler run throws. Cloudflare's API failing is one
- * fault, whichever endpoint and caller met it, so one outage files one bug. */
-export let failure = (args: string[], result: StepResult): Error => {
+ * fault, whichever endpoint and caller met it, so one outage files one bug.
+ * `counted` says an observer was told of each failed run, so the error is not
+ * reported on top of them. */
+export let failure = (
+  args: string[],
+  result: StepResult,
+  counted = false,
+): Error => {
   let output = stripVTControlCharacters(result.output)
   if (!transient(result)) {
     return new Error(
@@ -213,7 +240,7 @@ export let failure = (args: string[], result: StepResult): Error => {
   let request = REQUEST.exec(output)?.[0]
   return Object.assign(
     new Error(`Cloudflare's API failed${request ? `: ${request}` : ''}`),
-    { fault: 'cloudflare api failed' },
+    { fault: 'cloudflare api failed', ...counted ? { counted } : {} },
   )
 }
 
@@ -227,31 +254,54 @@ export let DEPLOY_ATTEMPTS = 10
 /** Run Wrangler until it succeeds, fails for good, or a passing Cloudflare
  * API outage outlasts `attempts`, each retry waiting longer than the last. An
  * interrupted run (130, 143) is never retried; `execute` sees an aborted
- * signal itself, since `wait` returns as soon as it aborts. This is the one
- * place a transient API failure is retried, for every deploy door and for
- * every read the box makes. */
+ * signal itself, since `wait` returns as soon as it aborts. Only a command
+ * declared {@link replayable} is run again. `observe` hears each run
+ * Cloudflare's API failed. This is the one place a transient API failure is
+ * retried, for every deploy door and for every read the box makes. */
 export let retried = async <T extends StepResult>(
   args: string[],
   execute: () => Promise<T>,
-  { wait = sleep, signal, attempts = 3 }: {
+  { wait = sleep, signal, attempts = 3, observe }: {
     wait?: typeof sleep
     signal?: AbortSignal
     attempts?: number
+    observe?: Observe
   } = {},
 ): Promise<T> => {
-  for (let attempt = 1;; attempt++) {
-    let result = await execute()
-    if (
-      !result.code || result.code == 130 || result.code == 143 ||
-      attempt >= attempts || !transient(result)
-    ) return result
-    let ms = backoff(attempt)
-    console.log(
-      `Temporary Cloudflare API failure; retrying Wrangler ${
-        command(args)
-      } (attempt ${attempt + 1}/${attempts}) in ${ms / 1000}s`,
+  let ended = ({ code }: StepResult) => !code || code == 130 || code == 143
+  try {
+    return await call(
+      {
+        service: 'cloudflare',
+        name: `wrangler ${command(args)}`,
+        replay: { kind: replayable(args) ? 'idempotent' : 'never' },
+        attempts,
+        transient: ({ response }) =>
+          !!response && !ended(response as T) && transient(response as T),
+        retryDelay: (_, attempt) => {
+          let ms = backoff(attempt)
+          console.log(
+            `Temporary Cloudflare API failure; retrying Wrangler ${
+              command(args)
+            } (attempt ${attempt + 1}/${attempts}) in ${ms / 1000}s`,
+          )
+          return ms
+        },
+      },
+      async () => {
+        let result = await execute()
+        if (result.code) throw new AttemptFailure({ response: result })
+        return result
+      },
+      { observe, clock: { ...system, pause: (ms) => wait(ms, signal) } },
     )
-    await wait(ms, signal)
+  } catch (e) {
+    if (!(e instanceof CallFailed)) throw e
+    // A run that finished answers its result; one that threw, what it threw.
+    if (Object(e.raw).code != null && 'output' in Object(e.raw)) {
+      return e.raw as T
+    }
+    throw e.raw
   }
 }
 

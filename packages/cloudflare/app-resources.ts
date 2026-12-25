@@ -82,7 +82,7 @@ let api = async (
   let denied = !passing(r.status) && ([401, 403].includes(r.status) ||
     /authenticat|authoriz|permission|access denied/i.test(why))
   throw failure(
-    r.status,
+    r,
     `cloudflare ${type}: ${why}` +
       (denied
         ? ` — CF_WORKERS_TOKEN needs ${scopes[type]}; token scopes: ${SCOPES}`

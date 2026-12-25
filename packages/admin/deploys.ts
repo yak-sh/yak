@@ -15,6 +15,7 @@ import {
   WRANGLER,
 } from '@yaks/cloudflare/wrangler'
 import { resent } from '@yaks/cloudflare/api'
+import type { Observe } from '@yaks/outside'
 import {
   asking,
   commitIn,
@@ -590,10 +591,11 @@ export let wrangler = async (
   root: string,
   args: string[],
   stopping: AbortSignal,
-  { run = ran, wait = sleep, login = {} }: {
+  { run = ran, wait = sleep, login = {}, observe }: {
     run?: typeof ran
     wait?: typeof sleep
     login?: Login
+    observe?: Observe
   } = {},
 ) => {
   let [cmd, ...argv] = [...WRANGLER, ...args]
@@ -603,9 +605,9 @@ export let wrangler = async (
       logged((log) =>
         run(`${root}/workers/yak`, cmd, argv, stopping, { ...login, ...log })
       ),
-    { wait, signal: stopping },
+    { wait, signal: stopping, observe },
   )
-  if (r.code) throw failure(args, r)
+  if (r.code) throw failure(args, r, !!observe)
   return r.stdout
 }
 
@@ -627,6 +629,7 @@ export let sources = (
   token: string,
   go: typeof fetch = fetch,
   named?: (script: string) => string,
+  observe?: Observe,
 ): Sources => {
   let ask = asking(
     root,
@@ -635,7 +638,7 @@ export let sources = (
       resent(
         url,
         { ...init, signal: stopping },
-        { fetch: go },
+        { fetch: go, observe },
         (ms) => sleep(ms, stopping),
       ),
     { named },
@@ -822,6 +825,7 @@ export let rollback = async (
   stopping: AbortSignal,
   login: Login,
   from: Sources,
+  observe?: Observe,
 ) => {
   let target = rollbackTarget(await deploys(from), want)
   out(
@@ -835,7 +839,7 @@ export let rollback = async (
         `yaks.app emergency rollback to ${target.commit?.sha}: build path broken`,
       ],
       stopping,
-      { login },
+      { login, observe },
     ),
   )
   let rolled = `${target.id} (${target.commit?.sha ?? 'unknown commit'}) serves`

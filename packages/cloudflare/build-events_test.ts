@@ -467,7 +467,7 @@ test('builds: a failed hook request does not disclose its credential', async () 
       (await within(env, {}, () => rebuild(env), clock())).said,
       'failed to reach deploy hook',
     )
-    assertEquals(sent.length, 1)
+    assertEquals(sent.filter((row) => row.error).length, 1)
     assertEquals(
       JSON.stringify(sent).includes('https://hook.test/secret'),
       false,

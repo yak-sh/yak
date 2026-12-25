@@ -72,7 +72,7 @@ import {
   unopened,
   unswitched,
 } from '@yaks/domains/settings'
-import { background, caught } from '@yaks/workerd/defects'
+import { background, caught, observer } from '@yaks/workerd/defects'
 import { platformSpace } from '@yaks/platform/names'
 import { running } from '@yaks/directory/running'
 import { pause, within } from '@yaks/fp'
@@ -181,7 +181,10 @@ export let ownership = async (env: Env, record: Partial<Rec> | null) => {
 // What DNS answers for one name and type: `doh` in @yaks/domains asks the server
 // `env.DNS_API` names. `fetch` is read at the call, so a stub of it is heard.
 export let lookup = (env: Env, name: string, type: Type): Promise<Reply> =>
-  doh(globalThis.fetch, env.DNS_API)(name, type)
+  doh(globalThis.fetch, env.DNS_API, {
+    observe: observer(),
+    clock: env.CLOCK,
+  })(name, type)
 
 /** Where `host`'s DNS is managed: the zone holding it and that zone's
  * nameservers, found by asking for the NS records of the name and of each

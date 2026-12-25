@@ -1,6 +1,7 @@
 import { ask, said } from '@yaks/cloudflare/analytics'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Host } from '@yaks/host'
+import type { Observe } from '@yaks/outside'
 import { ADMIN } from '@yaks/platform/bots'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { listed } from '@yaks/query'
@@ -62,17 +63,25 @@ let TAIL =
 export let readTail = (
   account: string,
   token: () => string | undefined,
+  observe?: Observe,
 ): ReadTail =>
 async (id, since, until) => {
   let credential = token()
   if (!credential) return
   return said(
-    await ask<Answer>({ CF_ANALYTICS_TOKEN: credential }, TAIL, {
-      account,
-      ...id,
-      since: new Date(since).toISOString(),
-      until: new Date(until).toISOString(),
-    }),
+    await ask<Answer>(
+      { CF_ANALYTICS_TOKEN: credential },
+      TAIL,
+      {
+        account,
+        ...id,
+        since: new Date(since).toISOString(),
+        until: new Date(until).toISOString(),
+      },
+      undefined,
+      undefined,
+      observe,
+    ),
   )
 }
 

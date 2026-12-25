@@ -23,7 +23,7 @@ import {
   type WindowClock,
 } from '@yaks/tracker/report'
 import { health } from '@yaks/tracker/outside'
-import type { Observation } from '@yaks/outside'
+import type { Observation, Observe } from '@yaks/outside'
 import { Pending } from '@yaks/api/log'
 import { fenced, killed, moved } from '@yaks/durable-object/resets'
 import { QUEUE_WAITS } from '@yaks/durable-object/binding-waits'
@@ -604,6 +604,15 @@ export let observed = (event: Observation): void => {
     let sending = Promise.resolve(sinkOf(invocation)(rows))
     invocation.retain?.(sending)
   }
+}
+
+/** {@link observed} where something hears it, for `call`'s `observe`. Where
+ * nothing does (a deploy's own process, an entry with a reporter and no
+ * observer) it is undefined, so the failure is not marked counted and its
+ * report stands. */
+export let observer = (): Observe | undefined => {
+  let invocation = context.getStore()
+  return invocation?.observe || invocation?.env.ERRORS ? observed : undefined
 }
 
 /** Sends a page's trail (@yaks/tracker/report `trail`) to the occurrence

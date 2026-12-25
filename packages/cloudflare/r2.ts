@@ -51,7 +51,7 @@ export let bucket = (
       if (r.status == 404) return void await r.body?.cancel()
       if (!r.ok) {
         await r.body?.cancel()
-        throw failure(r.status, `R2 ${name} ${key} answered ${r.status}`)
+        throw failure(r, `R2 ${name} ${key} answered ${r.status}`)
       }
       return new Uint8Array(await r.arrayBuffer())
     },

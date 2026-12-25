@@ -3,6 +3,8 @@
 import * as system from '@yaks/process/system'
 import { command as spawnCommand } from '@yaks/process/command'
 import { sleep } from '@yaks/fp'
+import { call, CallFailed } from '@yaks/outside'
+import { resent } from './api.ts'
 import { DEPLOY_ATTEMPTS, failure, retried } from './wrangler.ts'
 
 export let REGISTRY: string = 'registry.cloudflare.com'
@@ -53,7 +55,7 @@ let run: Run = async ([cmd, ...args], input) => {
 let held = async (ref: string, password: string) => {
   let [, account, name] = ref.split('/')
   let [repo, tag] = name.split(':')
-  let r = await fetch(
+  let r = await resent(
     `https://${REGISTRY}/v2/${account}/${repo}/manifests/${tag}`,
     {
       method: 'HEAD',
@@ -67,6 +69,7 @@ let held = async (ref: string, password: string) => {
         ].join(', '),
       },
     },
+    { operation: 'container manifest' },
   )
   if (r.status == 404) return false
   if (r.ok) return true
@@ -172,8 +175,16 @@ export let imaged = async (
   if (dry) return from
   // The push is what timed out; a second or third try resumes it, since the
   // layers that made it already exist.
-  for (let i = 0; i < 3; i++) {
-    if ((await go(['docker', 'push', from])).ok) return from
-  }
-  throw new Error(`docker push ${from} failed three times`)
+  let push = async () => void await must(go, ['docker', 'push', from])
+  return await call({
+    service: 'cloudflare',
+    name: 'container push',
+    // The image is named by its source, so a second push is the same one.
+    replay: { kind: 'idempotent' },
+    attempts: 3,
+    transient: () => true,
+  }, push).then(() => from, (e) => {
+    if (!(e instanceof CallFailed)) throw e
+    throw new Error(`docker push ${from} failed three times`)
+  })
 }

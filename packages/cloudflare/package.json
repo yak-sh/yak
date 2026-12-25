@@ -46,6 +46,7 @@
   "license": "Apache-2.0",
   "description": "Cloudflare's account API, its registrar, analytics, Workers Builds deploy hooks and the pinned wrangler, as every Worker door and the box's admin share them.",
   "dependencies": {
+    "@yaks/outside": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/tools": "0.2.43",
     "@yaks/d1": "0.2.43",

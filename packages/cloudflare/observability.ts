@@ -109,7 +109,7 @@ export let telemetry = async (
   }
   if (!response.ok) {
     await response.body?.cancel()
-    throw failure(response.status, `Workers Logs answered ${response.status}`)
+    throw failure(response, `Workers Logs answered ${response.status}`)
   }
   let answer = await response.json() as {
     success?: boolean

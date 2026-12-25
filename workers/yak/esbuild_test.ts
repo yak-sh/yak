@@ -2373,6 +2373,13 @@ test('a compiler job cut off or answered otherwise than sealed is asked again, a
   let cutTwice = asking(lost, lost, good)
   await assertRejects(() => job(cutTwice.env, '{}'), Unsent, 'cut off twice')
   assertEquals(cutTwice.asked.length, 2)
+  // The compiler Worker has already sent this one to a second container.
+  let stopped = asking(
+    () => Promise.resolve(new Response('no container', { status: 503 })),
+    good,
+  )
+  await assertRejects(() => job(stopped.env, '{}'), Unsent, 'yak-esbuild 503')
+  assertEquals(stopped.asked.length, 1)
   let broke = asking(() => Promise.reject(new Error('boom')), good)
   await assertRejects(() => job(broke.env, '{}'), Error, 'boom')
   assertEquals(broke.asked.length, 1)

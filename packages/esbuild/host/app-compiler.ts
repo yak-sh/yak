@@ -40,6 +40,7 @@ import { compilerStages } from './stages.ts'
 import { keptPack, pagePacks, Unpacked } from './packs.ts'
 import { type Catalog, pins, plan, Unplanned } from '../mod.ts'
 import { resolved } from '../resolve.ts'
+import { asked as registered } from './registry.ts'
 import { toolkits } from '../plan.ts'
 import type { CompiledPackage, Toolkit } from '../compile.ts'
 import { type Compile, type KeptPackage, PACKER, Unexported } from '../file.ts'
@@ -60,15 +61,17 @@ import {
 } from './hashed.ts'
 import { KILLED, opened, PACKED_BY, REPLACED, UNKNOWN } from '../container.ts'
 import { ESM, type Module } from '@yaks/cloudflare/app-scripts'
-import { background, caught, defect } from '@yaks/workerd/defects'
+import { background, caught, defect, observer } from '@yaks/workerd/defects'
 import { Unsent } from '@yaks/host/senders'
+import { AttemptFailure, call, CallFailed } from '@yaks/outside'
 import { refuse } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { digest } from '@yaks/graph/sha256'
 import { fillable, noted, valid as sharedPath } from './package-files.ts'
 import {
-  ASSET_ORIGIN,
+  asset,
   current,
+  cut,
   maker,
   RECORD,
   reread,
@@ -183,7 +186,9 @@ let serving = async (env: Env): Promise<Catalog> => {
     try {
       return await agreed(env)
     } catch (e) {
-      if (!(e instanceof Disagree)) throw e
+      if (!(e instanceof Disagree)) {
+        throw e instanceof Unsent ? unsent('', e) : e
+      }
       if (tries >= AGREE.tries) {
         // Two kernels agree again within the tries, so this is ours to fix: a
         // bug, where an `Unsent` alone is a warning (T-10870).
@@ -200,15 +205,10 @@ let agreed = async (env: Env) => {
   let made = await maker(env)
   for (let old of catalogs.keys()) if (old != made) catalogs.delete(old)
   return sharing(catalogs, made, async () => {
-    let r = await env.ASSETS.fetch(
-      new Request(ASSET_ORIGIN + '/_compiler/packages.json'),
-    )
-    if (!r.ok) {
-      await r.body?.cancel()
-      let error = new Error(`compiler catalog ${r.status}`)
-      throw r.status >= 500 ? unsent('', error) : error
-    }
-    let catalog = await r.json() as Catalog
+    let catalog = await asset(env, '/_compiler/packages.json') as
+      | Catalog
+      | null
+    if (!catalog) throw new Error('no compiler catalog among the assets')
     let other = Object.entries(toolkits(catalog)).some(([name, { version }]) =>
       !!kit[name] && kit[name].version != version
     )
@@ -338,52 +338,79 @@ let UNREACHED = "The deploy could not reach the compiler for this app's " +
   'TypeScript and npm imports; the draft remains private and the last ' +
   'release still serves — deploy again'
 
-let unsent = (why: string, e: unknown) =>
-  new Unsent(`${UNREACHED} (${why}${e instanceof Error ? e.message : e})`)
-
-// The runtime cut the call off on its way, as when a deploy replaces the
-// compiler mid-answer, and says to send it again.
-let cut = (e: unknown) => Object(e).retryable === true
+let unsent = (why: string, e: unknown, cause: unknown = e) =>
+  new Unsent(
+    `${UNREACHED} (${why}${e instanceof Error ? e.message : e})`,
+    undefined,
+    undefined,
+    { cause },
+  )
 
 /** A job posted to the compiler, and its answer as the container sealed it
  * (@yaks/esbuild/container `sealed`). A job compiles the same each time it is
  * sent (@yaks/esbuild/forward), so one the runtime cut off is sent again, and
  * so is one whose answer arrived otherwise than sealed: bytes have arrived
  * with some moved elsewhere in the body, still JSON (bug 7d531594). Either is
- * `Unsent` the second time. */
+ * `Unsent` the second time, and so at once is a job whose container stopped
+ * (`REPLACED`). */
 export let job = async (
   env: Pick<Env, 'ESBUILD'>,
   body: string,
 ): Promise<Response> => {
-  for (let tries = 0;; tries++) {
-    let r: Response, bytes: Uint8Array<ArrayBuffer> | null
-    try {
-      r = await env.ESBUILD!.fetch(
-        new Request('https://esbuild.invalid/', {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            'x-yak-compiler-job': '1',
-          },
-          body,
-        }),
-      )
-      bytes = await opened(r)
-    } catch (e) {
-      if (!cut(e)) throw e
-      if (tries) throw unsent('it was cut off twice: ', e)
-      continue
+  try {
+    return await call(
+      {
+        service: 'compiler',
+        name: 'job',
+        // Nothing is kept until its answer is whole, so it goes again.
+        replay: { kind: 'read' },
+        attempts: 2,
+        transient: ({ error, response }) =>
+          !!response || error instanceof Damaged || cut(error),
+        // The compiler Worker has already sent a job whose container stopped
+        // to another one (@yaks/esbuild/forward).
+        retryDelay: ({ response }) => response ? undefined : 0,
+      },
+      async () => {
+        let r = await env.ESBUILD!.fetch(
+          new Request('https://esbuild.invalid/', {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              'x-yak-compiler-job': '1',
+            },
+            body,
+          }),
+        )
+        let bytes = await opened(r)
+        if (!bytes) throw new Damaged()
+        let answer = new Response(bytes, {
+          status: r.status,
+          statusText: r.statusText,
+          headers: r.headers,
+        })
+        if (r.status == REPLACED) throw new AttemptFailure({ response: answer })
+        return answer
+      },
+      { observe: observer() },
+    )
+  } catch (e) {
+    if (!(e instanceof CallFailed)) throw e
+    let { raw } = e
+    if (raw instanceof Response) {
+      let said = (await raw.text()).slice(0, 400)
+      throw unsent(`yak-esbuild ${raw.status}: `, said, e)
     }
-    if (bytes) {
-      return new Response(bytes, {
-        status: r.status,
-        statusText: r.statusText,
-        headers: r.headers,
-      })
+    if (raw instanceof Damaged) {
+      throw unsent('its answer arrived damaged twice', '', e)
     }
-    if (tries) throw unsent('its answer arrived damaged twice', '')
+    if (cut(raw)) throw unsent('it was cut off twice: ', raw, e)
+    throw raw
   }
 }
+
+// An answer that arrived otherwise than its container sealed it.
+class Damaged extends Error {}
 
 /** The compiler, over the binding. An interrupted or unreachable compiler
  * is `Unsent`, so a remake's run tries again (@yaks/effects `patient`). The
@@ -422,9 +449,6 @@ let asked = async (
     }
   }
   let said = (await r.text()).slice(0, 400)
-  if (r.status == REPLACED) {
-    throw new Unsent(`${UNREACHED} (yak-esbuild ${r.status}: ${said})`)
-  }
   caught(new Error(`yak-esbuild ${r.status}: ${said}`), {
     request: 'esbuild',
     app: app.slug,
@@ -555,7 +579,8 @@ export let compiling =
       return env.ESBUILD.compiled(path, source, options)
     },
     store: host.objects(env.BLOBS),
-    resolve: async (want) => (await resolved(want)).pins,
+    resolve: async (want) =>
+      (await resolved(want, undefined, undefined, registered)).pins,
     // A package version packed in the container: kept once for the platform,
     // so a release or preview waits on one only where nobody has packed it.
     pack: ({ name, version, toolkit, subpath }) =>

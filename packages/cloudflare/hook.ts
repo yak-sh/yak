@@ -5,6 +5,8 @@
 // `success`, `already_exists`, and the pending build is the one that deploys.
 // That answer started nothing, so no place counts it as a start.
 
+import { AttemptFailure, call, CallFailed, type Options } from '@yaks/outside'
+
 type Answer = {
   success?: boolean
   errors?: { message?: string }[]
@@ -38,4 +40,39 @@ export let hooked = (status: number, body: unknown): Hooked => {
       }`,
       build: a.result?.build_uuid,
     }
+}
+
+/** POST the deploy hook at `url`, and read its answer. It is sent once: a
+ * build it started before its answer was lost may already be running, and the
+ * hook would start another. One that cannot be reached throws, and what it
+ * throws can carry the URL, which is the hook's credential. */
+export let pressed = async (
+  url: string,
+  { fetch: go = fetch, timeout, ...options }:
+    & Pick<Options, 'signal' | 'observe'>
+    & { fetch?: typeof fetch; timeout?: number } = {},
+): Promise<Hooked> => {
+  let read = async (r: Response) =>
+    hooked(r.status, await r.json().catch(() => null))
+  try {
+    return await call(
+      {
+        service: 'cloudflare',
+        name: 'deploy hook',
+        attemptTimeout: timeout,
+        transient: () => true,
+      },
+      async (signal) => {
+        let r = await go(url, { method: 'POST', signal })
+        if (r.status >= 500) throw new AttemptFailure({ response: r })
+        return await read(r)
+      },
+      options,
+    )
+  } catch (e) {
+    if (e instanceof CallFailed && e.raw instanceof Response) {
+      return await read(e.raw)
+    }
+    throw e
+  }
 }

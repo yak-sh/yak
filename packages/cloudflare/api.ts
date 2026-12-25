@@ -3,7 +3,15 @@
 // names: scripts, D1, R2 and Vectorize, analytics, custom hostnames, tunnels,
 // build logs and Email Sending.
 // A probe points it at its Cloudflare stand-in; production uses Cloudflare.
-import { sleep } from '@yaks/fp'
+import { system } from '@yaks/fp'
+import {
+  AttemptFailure,
+  call,
+  CallFailed,
+  type Failure,
+  type Observe,
+} from '@yaks/outside'
+import { observer } from '@yaks/workerd/defects'
 
 /** Where a call reaches the account: Cloudflare's API, unless WORKERS_API
  * aims a probe somewhere else, and the account it names. */
@@ -62,27 +70,60 @@ export let passing = (status: number) => status >= 500 || status == 429
  * not broken, until it lasts. */
 export class Unavailable extends Error {
   override name = 'Unavailable'
+  /** an observer was told of each failed send (@yaks/outside `CallFailed`),
+   * so a reporter that meets this has nothing to add */
+  counted: boolean
+  constructor(
+    message: string,
+    { cause, counted }: { cause?: unknown; counted?: boolean } = {},
+  ) {
+    super(message, cause === undefined ? undefined : { cause })
+    this.counted = counted ??
+      (cause as { counted?: boolean } | undefined)?.counted === true
+  }
 }
+
+// The answers handed back as failures an observer has counted.
+let counted = new WeakSet<object>()
 
 /** What a call Cloudflare did not answer with success is thrown as:
  * {@link Unavailable} when the failure was its own, else an Error, since it
- * refused the call. Either carries the answer's `status`.
+ * refused the call. Either carries the answer's `status`. The answer itself is
+ * passed, so one {@link resent} has counted is not counted again.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
- * assertEquals(failure(500, 'down').name, 'Unavailable')
- * assertEquals(failure(403, 'no').name, 'Error')
- * assertEquals(failure(403, 'no').status, 403)
+ * assertEquals(failure({ status: 500 }, 'down').name, 'Unavailable')
+ * assertEquals(failure({ status: 403 }, 'no').name, 'Error')
+ * assertEquals(failure({ status: 403 }, 'no').status, 403)
  * ```
  */
 export let failure = (
-  status: number,
+  answer: { status: number },
   message: string,
 ): Error & { status: number } =>
   Object.assign(
-    passing(status) ? new Unavailable(message) : new Error(message),
-    { status },
+    passing(answer.status)
+      ? new Unavailable(message, { counted: counted.has(answer) })
+      : new Error(message),
+    { status: answer.status },
   )
+
+/// operationOf('GET', 'https://api.cloudflare.com/client/v4/accounts/a1/workers/scripts/yak/versions') -> 'GET workers/scripts'
+/// operationOf('POST', 'https://api.cloudflare.com/client/v4/accounts/a1/d1/database/d2/query') -> 'POST d1'
+/// operationOf('PATCH', 'https://api.cloudflare.com/client/v4/zones/z1/custom_hostnames/h2') -> 'PATCH custom_hostnames'
+/// operationOf('GET', 'https://api.cloudflare.com/client/v4/zones?name=ada.com') -> 'GET zones'
+/// operationOf('POST', 'https://api.cloudflare.com/client/v4/graphql') -> 'POST graphql'
+/** What a call is counted as: its method and the product its path is under,
+ * never an account, a zone or anything else the path names. */
+export let operationOf = (method: string, url: string): string => {
+  let parts = new URL(url).pathname.replace(/^\/client\/v4(?=\/)/, '')
+    .split('/').filter(Boolean)
+  let under = ['accounts', 'zones'].includes(parts[0]) && parts.length > 2
+    ? parts.slice(2)
+    : parts
+  return `${method} ${under.slice(0, under[0] == 'workers' ? 2 : 1).join('/')}`
+}
 
 /** The wait a 429 names in Retry-After (seconds), if it is one a resend
  * rides out: none past `longest`. */
@@ -107,9 +148,10 @@ let paced = (r: Response, longest: number) => {
  * spends more of the limit. A `patient` caller, a deploy door that has
  * minutes to spare, waits the block out instead: each 429 is sent again
  * after the Retry-After it names, up to five minutes, or else after the next
- * of {@link BLOCKED}. The last answer is the caller's; a connection
- * still dropping after the last pause is thrown as {@link Unavailable}, and
- * a call sent once throws what its fetch threw. */
+ * of {@link BLOCKED}. The last answer is the caller's, and a connection that
+ * dropped on the last send is thrown as {@link Unavailable}. Each failed send
+ * is told to `observe`, by default the invocation's observer, under the
+ * operation {@link operationOf} names. */
 export let resent = async (
   url: string,
   init: RequestInit = {},
@@ -120,6 +162,8 @@ export let resent = async (
     patient = false,
     resends = Infinity,
     fetch: go = fetch,
+    observe = observer(),
+    operation = operationOf((init.method ?? 'GET').toUpperCase(), url),
   }: {
     idempotent?: boolean
     timeout?: number
@@ -127,42 +171,66 @@ export let resent = async (
     patient?: boolean
     resends?: number
     fetch?: typeof fetch
+    observe?: Observe
+    operation?: string
   } = {},
-  wait: (ms: number) => Promise<void> = sleep,
+  wait?: (ms: number) => Promise<void>,
 ): Promise<Response> => {
   let again = idempotent && !(init.body instanceof ReadableStream)
-  let signal = (own?: AbortSignal | null) => {
-    if (timeout == null) return own
-    let timer = AbortSignal.timeout(timeout)
-    return own ? AbortSignal.any([own, timer]) : timer
-  }
   let waited = 0
-  for (let sent = 0;; sent++) {
-    let pause = again && sent < resends ? PAUSES[sent] : undefined
-    try {
-      let r = await go(url, { ...init, signal: signal(init.signal) })
-      if (r.status == 429 && pause != null) {
-        let blocked = paced(r, BLOCK) ?? BLOCKED[sent]
-        pause = patient
-          ? waited + blocked <= PATIENCE ? blocked : undefined
-          : sent < RATE_LIMIT_RESENDS
-          ? paced(r, PAUSES.at(-1)!)
-          : undefined
-      }
-      if (pause == null || !passing(r.status) || answers.includes(r.status)) {
-        return r
-      }
-      await r.body?.cancel()
-    } catch (e) {
-      if (!again || init.signal?.aborted) throw e
-      if (pause == null) {
-        throw new Unavailable(e instanceof Error ? e.message : String(e), {
-          cause: e,
-        })
-      }
+  let retryDelay = ({ response }: Failure, sent: number) => {
+    let pause: number | undefined = PAUSES[sent - 1]
+    if (response instanceof Response && response.status == 429) {
+      let blocked = paced(response, BLOCK) ?? BLOCKED[sent - 1]
+      pause = patient
+        ? waited + blocked <= PATIENCE ? blocked : undefined
+        : sent <= RATE_LIMIT_RESENDS
+        ? paced(response, PAUSES.at(-1)!)
+        : undefined
     }
-    waited += pause
-    await wait(pause)
+    waited += pause ?? 0
+    return pause
+  }
+  try {
+    return await call(
+      {
+        service: 'cloudflare',
+        name: operation,
+        replay: { kind: again ? 'idempotent' : 'never' },
+        attempts: Math.min(resends, PAUSES.length) + 1,
+        // A send that threw reached no answer, and one that answered fails
+        // here only on a passing status.
+        transient: () => true,
+        retryDelay,
+      },
+      async (scoped) => {
+        // The signals go with the answer, so they still stop its body.
+        let signals = [scoped]
+        if (init.signal) signals.push(init.signal)
+        if (timeout != null) signals.push(AbortSignal.timeout(timeout))
+        let r = await go(url, { ...init, signal: AbortSignal.any(signals) })
+        if (!passing(r.status) || answers.includes(r.status)) return r
+        throw new AttemptFailure({
+          response: r,
+          cancel: () => r.body?.cancel(),
+        })
+      },
+      {
+        signal: init.signal ?? undefined,
+        observe,
+        clock: wait && { ...system, pause: wait },
+      },
+    )
+  } catch (e) {
+    if (!(e instanceof CallFailed)) throw e
+    let { raw } = e
+    if (raw instanceof Response) {
+      if (e.counted) counted.add(raw)
+      return raw
+    }
+    throw new Unavailable(raw instanceof Error ? raw.message : String(raw), {
+      cause: e,
+    })
   }
 }
 
@@ -212,7 +280,7 @@ export let replied = async (
   }
   let why = said?.errors?.map((e) => e.message).filter(Boolean).join('; ')
   throw failure(
-    r.status,
+    r,
     `cloudflare: ${why || body.slice(0, 400) || r.status}`,
   )
 }

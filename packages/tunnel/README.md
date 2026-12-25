@@ -62,7 +62,8 @@ Entry points:
 ## Making a tunnel
 
 `connect` makes a pair and answers its ids and token; `disconnect` removes it.
-`api.fetch` replaces the global `fetch`, so this account is a stand-in:
+`api.fetch` replaces `resent` (`@yaks/cloudflare/api`), so this account is a
+stand-in:
 
 ```ts
 import { equal } from '@yaks/testing'

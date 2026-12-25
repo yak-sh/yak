@@ -72,52 +72,54 @@ client or named caller does after a failure. "None" means no repeat was found
 there; an effect that calls the client can still run again. It does not mean
 that a repeat is safe: each migration declares that per operation.
 
+`call` marks a door moved onto [@yaks/outside](../packages/outside/README.md).
+
 ### Cloudflare account API
 
 T-11162. Doors: 7.
 
-| File                                  | Lines                                                                                                                       | Calls                                                                                                                                 | Repeats today |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `packages/cloudflare/api.ts`          | [143](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/api.ts#L143)          | `resent`, under the scripts, zones, hostnames, D1, R2, Queues, registrar, analytics, telemetry, builds, tenant and source-map clients | retries       |
-| `packages/cloudflare/app-account.ts`  | [77](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/app-account.ts#L77)    | the app account relay's own request                                                                                                   | none          |
-| `packages/tunnel/cloudflare.ts`       | [62](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/tunnel/cloudflare.ts#L62)         | tunnels, VPC services and gateway scripts                                                                                             | none          |
-| `packages/cloudflare/image.ts`        | [56](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/image.ts#L56)          | container registry manifest check                                                                                                     | none          |
-| `packages/cloudflare/build-events.ts` | [198](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/build-events.ts#L198) | Workers Builds deploy hook                                                                                                            | none          |
-| `packages/admin/service.ts`           | [459](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/admin/service.ts#L459)           | Workers Builds deploy hook, from the deploy catch-up                                                                                  | reschedules   |
-| `packages/durable-object/relocate.ts` | [169](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/durable-object/relocate.ts#L169) | the location `cf.json` names                                                                                                          | none          |
+| File                                  | Lines                                                                                                                       | Calls                                                                                                                                 | Repeats today                  |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `packages/cloudflare/api.ts`          | [143](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/api.ts#L143)          | `resent`, under the scripts, zones, hostnames, D1, R2, Queues, registrar, analytics, telemetry, builds, tenant and source-map clients | `call`                         |
+| `packages/cloudflare/app-account.ts`  | [77](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/app-account.ts#L77)    | the app account relay's own request                                                                                                   | `call`, on the calling side    |
+| `packages/tunnel/cloudflare.ts`       | [62](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/tunnel/cloudflare.ts#L62)         | tunnels, VPC services and gateway scripts                                                                                             | `call`, through `resent`       |
+| `packages/cloudflare/image.ts`        | [56](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/image.ts#L56)          | container registry manifest check                                                                                                     | `call`, through `resent`       |
+| `packages/cloudflare/build-events.ts` | [198](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/build-events.ts#L198) | Workers Builds deploy hook                                                                                                            | `call`, sent once              |
+| `packages/admin/service.ts`           | [459](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/admin/service.ts#L459)           | Workers Builds deploy hook, from the deploy catch-up                                                                                  | `call`, sent once; reschedules |
+| `packages/durable-object/relocate.ts` | [169](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/durable-object/relocate.ts#L169) | the location `cf.json` names                                                                                                          | `call`                         |
 
 ### Cloudflare command-line tools
 
 T-11162. Doors: 7.
 
-| File                              | Lines                                                                                                                   | Calls                                                   | Repeats today                 |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | ----------------------------- |
-| `packages/cloudflare/deploy.ts`   | [369](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/deploy.ts#L369)   | Wrangler deploys, uploads and secrets                   | `retried`                     |
-| `packages/cloudflare/wrangler.ts` | [56](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/wrangler.ts#L56)   | Wrangler for the tracker and model Workers              | release.ts repeats the deploy |
-| `packages/cloudflare/deployed.ts` | [83](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/deployed.ts#L83)   | `wrangler auth token`                                   | none                          |
-| `packages/cloudflare/siblings.ts` | [152](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/siblings.ts#L152) | Wrangler reads of sibling Workers                       | none                          |
-| `packages/cloudflare/image.ts`    | [30](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/image.ts#L30)      | `docker push`, registry login and `wrangler containers` | `retried`; three pushes       |
-| `packages/admin/subprocess.ts`    | [41](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/admin/subprocess.ts#L41)      | Wrangler, `git` against origin and `gh api`             | `retried` for Wrangler        |
-| `packages/tunnel/service.ts`      | [69](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/tunnel/service.ts#L69)        | `cloudflared`                                           | restarts with a growing pause |
+| File                              | Lines                                                                                                                   | Calls                                                   | Repeats today                    |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | -------------------------------- |
+| `packages/cloudflare/deploy.ts`   | [369](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/deploy.ts#L369)   | Wrangler deploys, uploads and secrets                   | `call`, for a replayable command |
+| `packages/cloudflare/wrangler.ts` | [56](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/wrangler.ts#L56)   | Wrangler for the tracker and model Workers              | release.ts repeats the deploy    |
+| `packages/cloudflare/deployed.ts` | [83](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/deployed.ts#L83)   | `wrangler auth token`                                   | none                             |
+| `packages/cloudflare/siblings.ts` | [152](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/siblings.ts#L152) | Wrangler reads of sibling Workers                       | none                             |
+| `packages/cloudflare/image.ts`    | [30](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/image.ts#L30)      | `docker push`, registry login and `wrangler containers` | `call`, except registry login    |
+| `packages/admin/subprocess.ts`    | [41](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/admin/subprocess.ts#L41)      | Wrangler, `git` against origin and `gh api`             | `call` for Wrangler              |
+| `packages/tunnel/service.ts`      | [69](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/tunnel/service.ts#L69)        | `cloudflared`                                           | restarts with a growing pause    |
 
 ### Compiler package registry
 
 T-11162. Doors: 2.
 
-| File                                     | Lines                                                                                                                        | Calls                                                | Repeats today                       |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ----------------------------------- |
-| `packages/esbuild/resolve.ts`            | [47](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/esbuild/resolve.ts#L47)            | npm metadata and tarballs, for resolve.ts and npm.ts | app-compiler.ts resends the compile |
-| `packages/esbuild/host/package-files.ts` | [58](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/esbuild/host/package-files.ts#L58) | a package's tarball                                  | none                                |
+| File                                     | Lines                                                                                                                        | Calls                                                | Repeats today                           |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | --------------------------------------- |
+| `packages/esbuild/resolve.ts`            | [47](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/esbuild/resolve.ts#L47)            | npm metadata and tarballs, for resolve.ts and npm.ts | `call` on a host; none in the container |
+| `packages/esbuild/host/package-files.ts` | [58](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/esbuild/host/package-files.ts#L58) | a package's tarball                                  | `call`                                  |
 
 ### DNS and domain checks
 
 T-11162. Doors: 3.
 
-| File                         | Lines                                                                                                              | Calls                                      | Repeats today       |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ | ------------------- |
-| `packages/domains/doh.ts`    | [109](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/domains/doh.ts#L109)    | DNS over HTTPS, for domains and mail       | `Unsent` on REFUSED |
-| `packages/admin/service.ts`  | [242](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/admin/service.ts#L242)  | system resolver, for the Git remote's host | none                |
-| `workers/yak/domain-zone.ts` | [302](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/workers/yak/domain-zone.ts#L302) | one look at a customer's address           | none                |
+| File                         | Lines                                                                                                              | Calls                                      | Repeats today |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ | ------------- |
+| `packages/domains/doh.ts`    | [109](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/domains/doh.ts#L109)    | DNS over HTTPS, for domains and mail       | `call`        |
+| `packages/admin/service.ts`  | [242](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/admin/service.ts#L242)  | system resolver, for the Git remote's host | none          |
+| `workers/yak/domain-zone.ts` | [302](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/workers/yak/domain-zone.ts#L302) | one look at a customer's address           | none          |
 
 ### Cloudflare Workers AI
 

@@ -103,6 +103,7 @@ export let resolved = async (
   want: Record<string, string>,
   get: typeof fetch = fetch,
   registry: string = REGISTRY,
+  through: typeof asked = asked,
 ): Promise<{ pins: Record<string, string>; warnings: string[] }> => {
   let pins: Record<string, string> = {}
   let warnings: string[] = []
@@ -111,7 +112,7 @@ export let resolved = async (
     url: string,
     read: (response: Response) => Promise<T>,
     init?: RequestInit,
-  ) => asked(get, url, read, init)
+  ) => through(get, url, read, init)
   let one = (name: string, range: string): Promise<void> => {
     let running = pending.get(name)
     if (running) return running

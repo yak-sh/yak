@@ -36,10 +36,12 @@ connection, which a send unanswered within `timeout` counts as), with up to 14.5
 seconds of waiting for a 5xx or dropped connection and up to three resends for
 a 429. A `patient` caller (a deploy door) waits out the five minutes Cloudflare
 blocks a token that went over the rate limit: a 429 is sent again after its
-Retry-After, or after 30 s, 1, 2 and 3 minutes. `failure(status, message)`
-throws `Unavailable` for Cloudflare's own failure and an `Error` for a refusal;
+Retry-After, or after 30 s, 1, 2 and 3 minutes. `failure(answer, message)` makes
+an `Unavailable` of Cloudflare's own failure and an `Error` of a refusal;
 `passing(status)` tells the two apart. An `Unavailable` is an outage, not a
-broken call.
+broken call. Each failed send is told to `observe`, by default the Worker
+invocation's observer (`@yaks/workerd/defects` `observer`), and an `Unavailable`
+whose sends were all told is `counted`, so reporting it adds nothing.
 
 ```ts
 import {
@@ -66,7 +68,7 @@ equal(await answered(response), ['api'])
 equal(sent, 2)
 
 equal([passing(503), passing(403)], [true, false])
-match(failure(503, 'down'), Unavailable)
+match(failure({ status: 503 }, 'down'), Unavailable)
 await throws(
   () =>
     answered(Response.json(
@@ -540,11 +542,13 @@ equal(scrub('API_TOKEN=abc123'), 'API_TOKEN=[redacted]')
 `WRANGLER_VERSION` its version. `command(args)` is the subcommand past any
 `--env`; `failure(args, result)` is what a failed run throws, one
 `cloudflare api failed` fault whichever endpoint met Cloudflare's outage;
-`retried(args, execute, {attempts?})` runs a step again with backoff while that
-outage lasts. `versionMessage(commit, began)` and `beganIn(message)` write and
-read the `began:` line a deploy door leaves on a version;
-`noted(message, ...lines)` adds lines, cutting the subject so that every line
-fits the 1,000 characters (`MESSAGE`) Cloudflare keeps of a message.
+`retried(args, execute, {attempts?, observe?})` runs a step again with backoff
+while that outage lasts, if `replayable(args)` says the command leaves the same
+state however often it runs; any other command runs once.
+`versionMessage(commit, began)` and `beganIn(message)` write and read the
+`began:` line a deploy door leaves on a version; `noted(message, ...lines)` adds
+lines, cutting the subject so that every line fits the 1,000 characters
+(`MESSAGE`) Cloudflare keeps of a message.
 
 ```ts
 import {

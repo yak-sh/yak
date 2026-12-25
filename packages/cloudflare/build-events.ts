@@ -19,10 +19,10 @@ import type { Bundle } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
 import { type Built as Line, line } from '@yaks/query'
-import { caught, deliverDefect } from '@yaks/workerd/defects'
+import { caught, deliverDefect, observer } from '@yaks/workerd/defects'
 import type { Account } from './api.ts'
 import { buildUrl as dashboard, deployed, workerBuildLogs } from './builds.ts'
-import { type Hooked, hooked } from './hook.ts'
+import { type Hooked, pressed } from './hook.ts'
 
 /** The bindings a Worker that hears of its builds holds. */
 export type Env = Account & {
@@ -195,13 +195,14 @@ export let first = async (
 export let rebuild = async (env: Env): Promise<Hooked> => {
   if (!env.BUILD_HOOK) return { started: false, said: 'no BUILD_HOOK' }
   try {
-    let r = await fetch(env.BUILD_HOOK, { method: 'POST' })
-    return hooked(r.status, await r.json().catch(() => null))
-  } catch {
+    return await pressed(env.BUILD_HOOK, { observe: observer() })
+  } catch (e) {
     // Transport errors can include the deploy hook's credential-bearing URL.
-    caught(new Error('failed to reach deploy hook'), {
-      request: 'rebuild deploy hook',
-    })
+    if (!(e as { counted?: boolean }).counted) {
+      caught(new Error('failed to reach deploy hook'), {
+        request: 'rebuild deploy hook',
+      })
+    }
     return { started: false, said: 'failed to reach deploy hook' }
   }
 }

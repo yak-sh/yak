@@ -55,13 +55,16 @@ let filled = async (raw: Objects, path: string) => {
   if (!note) return null
   let home: Home = JSON.parse(new TextDecoder().decode(note))
   if (home.paths && !home.paths.includes(want)) return null
-  let r = await globalThis.fetch(home.tarball)
-  if (!r.ok || !r.body) {
-    throw new Error(`${home.tarball} answered ${r.status}`)
-  }
   // Loaded by the first fill, never by an isolate's start.
-  let { unpacked } = await import('../unpack.ts')
-  let got = await unpacked(r.body, want)
+  let [{ unpacked }, { asked }] = await Promise.all([
+    import('../unpack.ts'),
+    import('./registry.ts'),
+  ])
+  let got = await asked(globalThis.fetch, home.tarball, async (r) => {
+    if (r.ok && r.body) return await unpacked(r.body, want)
+    await r.body?.cancel()
+    throw new Error(`${home.tarball} answered ${r.status}`)
+  })
   if (got.sha256 != sha256) {
     throw new Error(`${home.tarball} is not the tarball ${sha256} names`)
   }

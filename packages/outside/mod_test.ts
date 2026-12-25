@@ -186,3 +186,38 @@ Deno.test('outside respects Retry-After via classified delay', async () => {
   await time.advance(1)
   equal(await pending, 'ok')
 })
+
+Deno.test('outside sends an idempotent write again, waiting as its clock says to', async () => {
+  let waits: number[] = [], count = 0
+  let got = await call(
+    operation({ replay: { kind: 'idempotent' } }),
+    () => ++count == 1 ? Promise.reject('temporary') : Promise.resolve('ok'),
+    {
+      clock: {
+        ...clock(),
+        pause: (ms) => {
+          waits.push(ms)
+          return Promise.resolve()
+        },
+      },
+    },
+  )
+  equal([got, count, waits], ['ok', 2, [10]])
+})
+
+Deno.test('outside ends where no delay is given, its last response unreleased', async () => {
+  let count = 0, released = 0
+  let response = { status: 429 }
+  let failed = await call(
+    operation({ transient: () => true, retryDelay: () => undefined }),
+    () => {
+      count++
+      return Promise.reject(
+        new AttemptFailure({ response, cancel: () => void released++ }),
+      )
+    },
+    { clock: clock() },
+  ).catch((e) => e)
+  ok(failed instanceof CallFailed)
+  equal([failed.raw === response, count, released], [true, 1, 0])
+})

@@ -135,7 +135,8 @@ import {
 import { ask, said as answered } from '@yaks/cloudflare/analytics'
 import { Unavailable } from '@yaks/cloudflare/api'
 import { serving, shaIn } from '@yaks/cloudflare/deployed'
-import { hooked } from '@yaks/cloudflare/hook'
+import { pressed } from '@yaks/cloudflare/hook'
+import type { Observe } from '@yaks/outside'
 
 /** How long the service waits between looks at main. */
 export let EVERY = 60_000
@@ -317,7 +318,7 @@ let appTree = async (
 export let box = (
   options: Options,
   stopping: AbortSignal,
-  host: Pick<Host, 'graph' | 'vault' | 'config'>,
+  host: Pick<Host, 'graph' | 'vault' | 'config' | 'observed'>,
   dir = checkout,
   go: typeof fetch = fetch,
   wrangle = wrangler,
@@ -339,6 +340,7 @@ export let box = (
     JSON.parse(
       await wrangle(dir, [...args, '--json'], stopping, {
         login: await workersLogin(host.vault),
+        observe: host.observed,
       }),
     )
   // A commit this checkout lacks comes with its trees, never its blobs.
@@ -456,11 +458,12 @@ export let box = (
       let hook = options.hook
       if (!hook) return 'no deploy hook is configured, so none was started'
       try {
-        let r = await go(hook, {
-          method: 'POST',
-          signal: AbortSignal.any([stopping, AbortSignal.timeout(20_000)]),
-        })
-        return hooked(r.status, await r.json().catch(() => null)).said
+        return (await pressed(hook, {
+          fetch: go,
+          signal: stopping,
+          timeout: 20_000,
+          observe: host.observed,
+        })).said
       } catch {
         if (stopping.aborted) throw new Interrupted('shut down', 'signal')
         // A transport error can carry the hook's URL, which is its credential.
@@ -785,11 +788,11 @@ let SETTLED: Step[] = ['live', 'held', 'done']
 /** Watch main and Cloudflare usage until shutdown. An already aborted
  * signal runs each look once for a one-shot command. */
 export let service = async (
-  host: Pick<Host, 'graph' | 'vault' | 'config' | 'report'>,
+  host: Pick<Host, 'graph' | 'vault' | 'config' | 'report' | 'observed'>,
   options: Options = {},
   signal: AbortSignal = AbortSignal.abort(),
   doors: Doors = box(options, signal, host),
-  usage: Usage = analytics(options),
+  usage: Usage = analytics(options, host.observed),
 ): Promise<void> => {
   let report: Report = async (error, context) => {
     try {
@@ -963,14 +966,21 @@ export type Usage =
   | undefined
 
 /** Cloudflare's analytics, with the token read each time it is asked. */
-export let analytics = (options: Options): Usage => {
+export let analytics = (options: Options, observe?: Observe): Usage => {
   let account = options.account
   if (!account) return undefined
   let read = async (query: string, vars: Record<string, string>) => {
     let token = options.analytics
     if (!token) return undefined
     let data = answered(
-      await ask<Answer>({ CF_ANALYTICS_TOKEN: token }, query, vars),
+      await ask<Answer>(
+        { CF_ANALYTICS_TOKEN: token },
+        query,
+        vars,
+        undefined,
+        undefined,
+        observe,
+      ),
     )
     if (!data) throw new Error('analytics answered no data')
     return data
@@ -978,7 +988,7 @@ export let analytics = (options: Options): Usage => {
   return {
     hour: (since) => read(QUERY, variables(account, since)),
     burst: (since) => read(BURST_QUERY, burstVariables(account, since)),
-    tail: readTail(account, () => options.analytics),
+    tail: readTail(account, () => options.analytics, observe),
     activity: (id, since, until) =>
       read(ACTIVITY, {
         account,
@@ -1112,11 +1122,15 @@ let watch = async (
       } catch (error) {
         // A failure is reported once until a look succeeds again.
         // Cloudflare's own failures through every retry (`Unavailable`)
-        // are logged until the outage lasts OUTAGE. Other failures are
-        // reported at once.
+        // are logged: the tracker opens the bug of those it counted, and one
+        // it did not count is reported once the outage lasts OUTAGE. Other
+        // failures are reported at once.
         down ??= at
         let outage = error instanceof Unavailable
-        if (outage && doors.now() - down < OUTAGE) {
+        if (
+          error instanceof Unavailable &&
+          (error.counted || doors.now() - down < OUTAGE)
+        ) {
           console.warn(`@yaks/admin — usage watch: ${String(error)}`)
         } else if (!told) {
           told = true

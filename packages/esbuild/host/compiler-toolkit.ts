@@ -24,11 +24,14 @@ import { pinnedToolkit, repairable } from './hashed.ts'
 import { sharing } from '@yaks/workerd/shared'
 import type { Bound as Fetcher } from '@yaks/workerd/fetch'
 import { BUILT, IMPORTS, type Released } from './built.ts'
-import { invocationKey } from '@yaks/workerd/defects'
+import { invocationKey, observer } from '@yaks/workerd/defects'
+import { Unsent } from '@yaks/host/senders'
+import { AttemptFailure, call, CallFailed } from '@yaks/outside'
+import type { Clock } from '@yaks/fp'
 import { digest } from '@yaks/graph/sha256'
 
 /** What reading the toolkit takes from a host. */
-export type ToolkitEnv = { ASSETS: Fetcher }
+export type ToolkitEnv = { ASSETS: Fetcher; CLOCK?: Clock }
 
 // The assets binding answers by path, whatever the host asked for.
 export let ASSET_ORIGIN: string = 'https://assets.invalid'
@@ -46,12 +49,48 @@ let COMPILED = `${BUILT}.compile.json`
 // old one, whose modules lacked what the app imported. A kernel whose assets
 // hold no toolkit.json (a probe's) reads the digests out of its catalog.
 let kits = new WeakMap<object, WeakMap<Fetcher, Toolkits>>()
-let asset = async (env: ToolkitEnv, path: string) => {
-  let r = await env.ASSETS.fetch(new Request(ASSET_ORIGIN + path))
-  if (r.ok) return await r.json()
-  await r.body?.cancel()
-  return null
+
+/** One of the serving kernel's compiler assets, or null where it has none by
+ * that path. A 5xx, or a call the runtime cut off, is asked again; one that
+ * lasts is `Unsent`. */
+export let asset = async (env: ToolkitEnv, path: string): Promise<unknown> => {
+  try {
+    return await call(
+      {
+        service: 'cloudflare',
+        name: 'compiler assets',
+        replay: { kind: 'read' },
+        attempts: 3,
+        transient: ({ response, error }) => !!response || cut(error),
+        retryDelay: (_, retry) => retry * 250,
+      },
+      async () => {
+        let r = await env.ASSETS.fetch(new Request(ASSET_ORIGIN + path))
+        if (r.ok) return await r.json()
+        await r.body?.cancel()
+        if (r.status >= 500) throw new AttemptFailure({ response: r })
+        return null
+      },
+      { observe: observer(), clock: env.CLOCK },
+    )
+  } catch (e) {
+    if (!(e instanceof CallFailed)) throw e
+    let { raw } = e
+    if (!(raw instanceof Response) && !cut(raw)) throw raw
+    throw new Unsent(
+      `compiler catalog ${
+        raw instanceof Response ? raw.status : (raw as Error).message
+      }`,
+      undefined,
+      undefined,
+      { cause: e },
+    )
+  }
 }
+
+/** Whether the runtime cut a call off on its way, as when a deploy replaces
+ * the Worker answering it, and says to send it again. */
+export let cut = (e: unknown): boolean => Object(e).retryable === true
 
 /** The toolkit the kernel serving now compiles with. */
 export let current = (

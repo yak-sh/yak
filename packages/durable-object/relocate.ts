@@ -38,6 +38,7 @@
 // What a move ran stops neither end afterwards: the old object goes on
 // serving through `prepare`, and the new one takes writes as soon as it is
 // named.
+import { call } from '@yaks/outside'
 import {
   align,
   arrived,
@@ -166,8 +167,22 @@ let arrive = async (
 
 // Where this object stands: its own egress names the colo it runs in.
 let standing = async () => {
-  let trace = await (await fetch('https://workers.cloudflare.com/cf.json'))
-    .json() as { colo?: string; city?: string }
+  let trace = await call({
+    service: 'cloudflare',
+    name: 'colo',
+    replay: { kind: 'read' },
+    attempts: 3,
+    attemptTimeout: 5000,
+    transient: ({ error }) => !(error instanceof SyntaxError),
+    retryDelay: (_, retry) => retry * 250,
+  }, async (signal) => {
+    let r = await fetch('https://workers.cloudflare.com/cf.json', { signal })
+    if (!r.ok) {
+      await r.body?.cancel()
+      throw new Error(`cf.json answered ${r.status}`)
+    }
+    return await r.json() as { colo?: string; city?: string }
+  })
   return Response.json({ object: trace.colo, city: trace.city })
 }
 

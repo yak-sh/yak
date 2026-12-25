@@ -41,9 +41,8 @@ export let liveCommits = async (env: Env): Promise<string[]> => {
           headers: { authorization: `Bearer ${env.CF_WORKERS_TOKEN}` },
           // `answered` refuses a redirect. workerd throws on `error`.
           redirect: 'manual',
-          signal: AbortSignal.timeout(WAIT),
         },
-        { resends: 0 },
+        { resends: 0, timeout: WAIT },
       ),
     ) as Record<string, unknown>
   let serving = sole((await ask('/deployments')).deployments)

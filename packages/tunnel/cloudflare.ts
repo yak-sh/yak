@@ -22,13 +22,15 @@
 // (https://developers.cloudflare.com/workers-vpc/configuration/vpc-services/);
 // the one a gateway is uploaded with needs Workers Scripts Edit and the
 // Connectivity Directory Bind role.
+import { failure, passing, resent } from '@yaks/cloudflare/api'
 import { GATEWAY } from './gateway.ts'
 
 /** The account, and the token its calls are made with. */
 export type Api = {
   account: string
   token: string
-  /** the fetch the calls go through; the global one when left out */
+  /** the fetch the calls go through; @yaks/cloudflare/api `resent` when left
+   * out, which asks again what may be asked again */
   fetch?: (url: string, init: RequestInit) => Promise<Response>
 }
 
@@ -59,7 +61,7 @@ let call = async (
   body?: unknown,
 ): Promise<unknown> => {
   let json = body !== undefined && !(body instanceof FormData)
-  let r = await (api.fetch ?? fetch)(
+  let r = await (api.fetch ?? resent)(
     `https://api.cloudflare.com/client/v4/accounts/${api.account}${path}`,
     {
       method,
@@ -81,7 +83,10 @@ let call = async (
   }
   if (r.ok && said?.success) return said.result
   let why = said?.errors?.map((e) => e.message).filter(Boolean).join('; ')
-  throw new Error(`cloudflare: ${why || text.slice(0, 400) || r.status}`)
+  let message = `cloudflare: ${why || text.slice(0, 400) || r.status}`
+  // A refusal keeps its words and not its status, which a door would relay as
+  // the asker's own mistake.
+  throw passing(r.status) ? failure(r, message) : new Error(message)
 }
 
 let field = (v: unknown, name: string): string => {
