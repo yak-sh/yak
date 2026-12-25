@@ -8,6 +8,7 @@
     "./answers": "./answers.ts",
     "./api-answers": "./api-answers.ts",
     "./store-api": "./store-api.ts",
+    "./app-access": "./app-access.ts",
     "./app-file": "./app-file.ts",
     "./app-icons": "./app-icons.ts",
     "./app-pages": "./app-pages.ts",

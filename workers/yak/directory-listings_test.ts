@@ -1,11 +1,8 @@
 // Site.fetch listing requests over the seeded directory and its public
 // copy. Run the integration while loading; the timed cases inspect results.
 import { clock, equal, ok, test } from '@yaks/testing'
-import {
-  anonymousPage,
-  type ServingCopyDoor,
-  STALL,
-} from '@yaks/directory/directory-copy'
+import { type ServingCopyDoor, STALL } from '@yaks/directory/directory-copy'
+import { anonymousPage } from '@yaks/identity/browser-cookie'
 import { directory, url } from './directory.ts'
 import * as dirPart from './directory.ts'
 import { prefixOf } from '@yaks/blob/file-root'

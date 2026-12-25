@@ -24,7 +24,6 @@ import { background, defect, invocationKey } from '@yaks/workerd/defects'
 import { apart, elapsed, spanned } from '@yaks/workerd/hops'
 import { waiting } from '@yaks/workerd/waits'
 import { setImmediate } from 'node:timers'
-import { possiblePerson } from '@yaks/identity/browser-cookie'
 import type { Region, RegionalDoor } from '@yaks/serving/regional-route'
 
 export {
@@ -81,13 +80,3 @@ export let servingDirectory: (
   via: Fetcher,
   options?: ServingDirectoryOptions,
 ) => ReturnType<DirectoryReads['servingDirectory']> = reads.servingDirectory
-
-/** Public-only rendering, never a cookie's standing. */
-export let anonymousRead = (req: Request): boolean =>
-  (req.method == 'GET' || req.method == 'HEAD') &&
-  !possiblePerson(req) &&
-  !['authorization', 'upgrade', 'x-yak-caller'].some((h) => req.headers.has(h))
-
-export let anonymousPage = (req: Request): boolean =>
-  anonymousRead(req) &&
-  !/\/(?:api|_web)(?:\/|$)|\/~/.test(new URL(req.url).pathname)

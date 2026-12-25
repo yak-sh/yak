@@ -164,3 +164,13 @@ export let possiblePerson = (req: Request): boolean => {
     return true
   }
 }
+
+/** Public-only rendering, never a cookie's standing. */
+export let anonymousRead = (req: Request): boolean =>
+  (req.method == 'GET' || req.method == 'HEAD') &&
+  !possiblePerson(req) &&
+  !['authorization', 'upgrade', 'x-yak-caller'].some((h) => req.headers.has(h))
+
+export let anonymousPage = (req: Request): boolean =>
+  anonymousRead(req) &&
+  !/\/(?:api|_web)(?:\/|$)|\/~/.test(new URL(req.url).pathname)

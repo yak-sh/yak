@@ -1,3 +1,12 @@
+import { appAccess, queryAnswer, routeApp } from './app-access.ts'
+import {
+  type AppRoute,
+  browserClaims,
+  checking,
+  publicData,
+  seatOn,
+  visitReads,
+} from '@yaks/serving/app-access'
 import type {
   Answer as AnswerOf,
   Asked as AskedOf,
@@ -6,12 +15,11 @@ import type { FirstWrite } from '@yaks/serving/store-api'
 import {
   apiAllowed,
   apiAsk,
-  formPath,
   redirect,
   rejection,
   waiting,
 } from '@yaks/serving/api-answers'
-import { appRows, named, queried, queryStore, storeApi } from './store-api.ts'
+import { named, queried, queryStore, storeApi } from './store-api.ts'
 import { asset, kept, nothingAt, reported } from './app-pages.ts'
 import {
   fromAppGuide,
@@ -39,14 +47,12 @@ import {
   sidecarOf,
   wearing,
 } from '@yaks/serving/page-corner'
-import { childrenOf, lentStore } from './machine.ts'
+import { lentStore } from './machine.ts'
 import { gitLoan } from '@yaks/directory/directory-git'
-import { meta } from './speaks.ts'
 import type { Given, Handed } from '@yaks/connector/app-command'
 import { appRoleStanding } from './directory.ts'
 import { releasesPrefix } from '@yaks/blob/file-root'
 import { carried, fitted, unpacked } from '@yaks/visits/arrival'
-import { browsersOf } from '@yaks/identity/attribution'
 import {
   ADDRESS,
   APP_WARM,
@@ -56,7 +62,6 @@ import {
   dashboardPath,
   decodedPath,
   domainOf,
-  hostOf,
   MANIFEST,
   MOUNT,
   paged as pagePath,
@@ -67,12 +72,7 @@ import {
   signInAt,
 } from '@yaks/platform/routes'
 import { serves, stamped } from '@yaks/identity/site-data'
-import {
-  anonymousPage,
-  anonymousRead,
-  copyOf,
-  regionalOf,
-} from '@yaks/directory/directory-copy'
+import { copyOf } from '@yaks/directory/directory-copy'
 import type { Region } from '@yaks/serving/regional-route'
 import { APP } from '@yaks/platform/link-preview'
 // The app-serving part: `<space>.yaks.app/<app>/…` — the deploy seam's first
@@ -162,12 +162,7 @@ import type { App, Role, Space } from '@yaks/platform/directory-types'
 import { goesOn } from '@yaks/store/trash-expiry'
 import * as dirPart from './directory.ts'
 import { ahead, ran } from './dispatch.ts'
-import {
-  granted,
-  grantedStore,
-  itsApp,
-  type Visitor,
-} from '@yaks/release/app-worker-grant'
+import { itsApp, type Visitor } from '@yaks/release/app-worker-grant'
 import { bound, type Env } from './env.ts'
 import { warmApp } from './app-warm.ts'
 import { warmable } from '@yaks/serving/app-warm'
@@ -176,17 +171,6 @@ import { bodyOf, prefixed, rangedOpen, stage } from '@yaks/blob'
 import { declarationOf } from './declaration.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import { FILED } from '@yaks/api/headers'
-import { writeOwnerRefusal } from '@yaks/store/write-owner'
-import {
-  passCookie,
-  passesAfter,
-  passesHeld,
-  passesIn,
-  passOpening,
-  passRows,
-  passToken,
-  working,
-} from '@yaks/member/pass-links'
 import { batched, lined, minted } from '@yaks/store/page-wire'
 import {
   binned,
@@ -194,7 +178,6 @@ import {
   invitedTo,
   joinable as joinPage,
   nothingHere,
-  passEnded,
   spaceBinned,
   spaceIndex,
 } from './pages.ts'
@@ -202,34 +185,23 @@ import { APP_SIDECAR_FOLD, HOME_APP, platformSpace } from '@yaks/platform/names'
 import { covered } from '@yaks/serving/home-router'
 import {
   browsing,
-  newcomer,
   sessionPerson,
   sessionReading,
   type Who,
   whoIs,
 } from './session.ts'
-import { possiblePerson, SESSION } from '@yaks/identity/browser-cookie'
+import { SESSION } from '@yaks/identity/browser-cookie'
 import { nobody, vouched } from '@yaks/platform/caller'
-import { asking } from './asking.ts'
-import { held as sessionHeld } from './browser-sessions.ts'
 import { agentPage, companion, MARKDOWN_GUIDE } from '@yaks/serving/agent-page'
-import {
-  agentAnswer,
-  agentBearer,
-  agentCaller,
-  agentDenied,
-  appActs,
-} from '@yaks/connector/app-agent'
+import { agentAnswer, appActs } from '@yaks/connector/app-agent'
 import { local } from './homes.ts'
 import { dataAsset, webAsset, webPage } from '@yaks/serving/web-page'
 import {
-  appApi,
   behind,
   door,
   indexes,
   kernels,
   last,
-  rung,
   webPath,
 } from '@yaks/serving/ladder'
 import {
@@ -250,7 +222,6 @@ import {
   type Alone,
   browserImmutable,
   COPIED,
-  dataAtEdge,
   fixed,
   keepable,
   loadsAsset,
@@ -259,40 +230,15 @@ import {
   publicRead,
   recordsUse,
   uploaded,
-  versionedIcon,
   workerMaxAge,
 } from '@yaks/serving/kept'
 import { immutable } from '@yaks/platform/answers'
-import { sessionCookie } from '@yaks/identity/browser-cookie'
 import { noted } from './unseen.ts'
-import { appCodes, appReads, appStanding } from '@yaks/member/app-authority'
+import { appCodes, appReads } from '@yaks/member/app-authority'
 import { FORM } from '@yaks/forms/routes'
-import {
-  background,
-  caught,
-  failing,
-  invocationKey,
-} from '@yaks/workerd/defects'
-import {
-  atApp,
-  crowded,
-  due,
-  onSample,
-  revisited,
-  used,
-  type Visit,
-  visitable,
-  type Visiting,
-  visiting,
-  visitOf,
-} from '@yaks/visits/visits'
-import {
-  offeredSource,
-  ownOf,
-  releaseFor,
-  tellBorn,
-  toldStores,
-} from '@yaks/visits/visit-serving'
+import { background, caught, failing } from '@yaks/workerd/defects'
+import { atApp, crowded, type Visit, visitOf } from '@yaks/visits/visits'
+import { offeredSource, tellBorn, toldStores } from '@yaks/visits/visit-serving'
 import { ledgerOf } from './visit.ts'
 import { born } from './visit-birth.ts'
 import { MOVED } from '@yaks/sync'
@@ -308,18 +254,7 @@ import { commandIn, commandsIn, toolsOf, usedBy } from './app-command.ts'
 import { appMcp, isDoor } from './app-mcp.ts'
 import type { Reply } from '@yaks/connector/app-command'
 import { source, tooMany, within } from '@yaks/workerd/rate'
-import {
-  bearerOf,
-  sandboxed,
-  stored,
-  tokenOf,
-  walled,
-} from '@yaks/platform/installs'
-import { paged } from './page-token.ts'
-import { lasting, paging, type Reaches } from '@yaks/serving/page-token'
-import { opens, reaching } from '@yaks/store/attached'
-
-let visitReads = { scope: invocationKey, hold: background }
+import { sandboxed, stored, walled } from '@yaks/platform/installs'
 
 // The runtime's streaming HTML rewriter, the slice this file asks for, so
 // `deno check` reads the Worker without @cloudflare/workers-types (env.ts).
@@ -1493,12 +1428,6 @@ export let edged = async (
   return answer
 }
 
-// A release check (public/release.js, `/api/release`) reads which release is
-// out and uses no instrument, so it hands none out: the home app's is asked
-// at the apex (apex.ts), where a cookie would make every visitor one Site no
-// longer treats as a stranger (@yaks/serving/kept `stranger`).
-let checking = (path: string) => /^(?:\/[^/]+)?\/api\/release$/.test(path)
-
 let appFetch = (
   req: Request,
   env: Env,
@@ -1612,560 +1541,6 @@ let birth = async (
     !await crowded(ledgerOf(env), app.eid)
     ? await born(env, space, app, via, person)
     : null
-
-let routeApp = (
-  req: Request,
-  env: Env,
-  c: Clock,
-  edge: boolean,
-  copied: () => void,
-  visitor: Request,
-  view?: Directory,
-  kept?: typeof asked,
-  region?: Region,
-) => {
-  let url = new URL(req.url)
-  let direct = bound(env.DIRECTORY, dirPart.fetch, env)
-  let serving = copyOf(env)
-  let upload = uploaded(url.pathname)
-  let publicDataRead = dataAtEdge(req, url.pathname)
-  let nearby = region && edge && anonymousPage(req) &&
-      !req.headers.has(MOUNT) && !fixed(url.pathname) && !upload
-    ? regionalOf(env.SERVING_COPY, region)
-    : undefined
-  let dir = view ?? directory(direct, {
-    git: gitLoan(lentStore(env)),
-    copy: serving,
-    time: env.CLOCK,
-    memory: env.STORE && childrenOf(env.STORE),
-    public: edge,
-    // A versioned icon is read as a release asset is: a roster draws one per
-    // app, and each read the space from the platform store, which queued
-    // every space's reads behind it (T-8340, bug 52444713).
-    copyFirst: edge &&
-      (fixed(url.pathname) || upload || publicDataRead || versionedIcon(url)),
-    used: copied,
-    regional: region && nearby
-      ? { region, door: nearby, spaces: env.REGIONAL_ROUTE_SPACES }
-      : undefined,
-  })
-  // The person the cookie names, and a machine's bearer at an `/api/` door,
-  // read once, when a hostname names a space. Site's request carries a cookie
-  // only at a session's own key (@yaks/serving/kept `visitor`), where it
-  // serves the person their own copy of a stranger's page.
-  let ids: ReturnType<typeof identify> | undefined
-  let identify = () =>
-    Promise.all([
-      sessionPerson(req, env),
-      !edge && req.headers.has('authorization') && !bearing(req) &&
-        !agentBearer(req) &&
-        url.pathname.includes('/api/')
-        ? asking(env, req)
-        : null,
-    ]).then(([cookied, authenticated]) => ({
-      cookied,
-      authenticated,
-      person: authenticated?.who?.person ?? cookied,
-    }))
-  let identity = () => ids ??= identify()
-  let reading = req.method == 'GET' || req.method == 'HEAD'
-  // The directory as a read that names nobody asks it: the serving copy
-  // first, the directory only where the copy cannot answer. One that names
-  // nobody at all stands on the copy's kept row through a directory pause.
-  let strangers = (anonymous: boolean) =>
-    directory(direct, {
-      git: gitLoan(lentStore(env)),
-      copy: serving,
-      time: env.CLOCK,
-      copyFirst: true,
-      public: anonymous,
-      memory: env.STORE && childrenOf(env.STORE),
-    })
-  let step = rung({
-    host: hostOf(req, env),
-    method: req.method,
-    pathname: url.pathname,
-    search: url.search,
-    mount: req.headers.get(MOUNT),
-    socket: req.headers.get('upgrade') == 'websocket',
-  }, {
-    kept: async () => {
-      if (edge || !kept) return null
-      let { cookied } = await identity()
-      let session = cookied && sessionCookie(req, env)
-      return await kept(visitor, env, c, session || null)
-    },
-    // The space, the app at the address, the front page and the seat of the
-    // person the cookie names, in one read of the directory: every rung asks
-    // one of them, and asking each in turn was a round trip apiece.
-    // A gateway read that names nobody, an upload, or a recursive address
-    // seen at Site asks the serving copy first. A crawler can request many
-    // distinct URLs that need the same routing line just to return a 404.
-    // The copy answers only while it holds its
-    // revision current and no write's fence is up (directory-copy.ts
-    // `signedDirectory`), so the directory is asked once for them all. Site's
-    // fill keeps its own reading, which says what it kept from a copy.
-    page: async (space, app, path) => {
-      let { person } = await identity()
-      let recursive = edge && anonymousRead(req) && fence.loopedFromRoot(path)
-      let route = reading && (upload || !person && (!edge || recursive))
-        ? strangers(!person)
-        : dir
-      // Public data and addressed uploads use the same directory question at
-      // Site and the gateway. Only a page render needs its release view.
-      let views = edge && !upload && !publicDataRead &&
-        fileRules.page(url.pathname)
-      let data = !edge && appApi(url.pathname) &&
-        (path.startsWith('/api/') || url.pathname.startsWith('/api/'))
-      let remember = data && !checking(url.pathname) &&
-        !url.pathname.endsWith('/api/ws') && !bearing(req) &&
-        !req.headers.has('authorization') && !req.headers.has('upgrade')
-      let candidate = (page: Awaited<ReturnType<Directory['page']>>) =>
-        path.startsWith('/api/') ? page.app : !page.app ? page.home : null
-      let read = c.time(
-        'route',
-        () =>
-          route.page(
-            space,
-            app,
-            person,
-            false,
-            app && !req.headers.has(MOUNT) &&
-              (url.pathname == '/robots.txt' || url.pathname == '/sitemap.xml')
-              ? 'live'
-              : undefined,
-            views,
-            remember
-              ? (page) => {
-                let app = candidate(page)
-                if (
-                  !page.space || page.space.trashed || !app || app.trashed ||
-                  app.access == 'friends' || sandboxed(app)
-                ) return false
-                let { role } = appStanding(
-                  page.role,
-                  page.grants?.get(app.eid),
-                )
-                return (reading ? reads : edits)(mode(app.access), role)
-              }
-              : undefined,
-          ),
-        (page) =>
-          data && (path.startsWith('/api/') || !page.app)
-            ? page.remembered
-              ? '"memory"'
-              : remember
-              ? '"directory"'
-              : '"fresh"'
-            : null,
-      )
-      let credential = sessionReading(req, env, dir)
-      return (await Promise.all([read, credential]))[0]
-    },
-    // A signed-in person's own reading waits on the directory itself; what
-    // anyone is sent on by is read as a stranger's is, copy first.
-    anyone: !edge && reading && possiblePerson(req)
-      ? (space, app) =>
-        c.time('forward', () => strangers(false).page(space, app))
-      : undefined,
-    formerly: (space) => c.time('moved', () => dir.formerly(space)),
-    former: (space, app) => dir.former(space, app),
-    transferred: async (space, slug) => {
-      let at = await dir.transferredApp(space, slug)
-      return at ? { space: at.space.slug, slug: at.app.slug } : null
-    },
-  }, env)
-  return { step, identity, url, dir, direct }
-}
-
-type AppRoute = Extract<Awaited<ReturnType<typeof routeApp>['step']>, {
-  to: 'app'
-}>
-type Identity = Awaited<ReturnType<ReturnType<typeof routeApp>['identity']>>
-
-let seatOn = (
-  dir: Directory,
-  { space, read }: { space: Space; read: AppRoute['read'] },
-  person: string | null,
-) =>
-(p: string) =>
-  p == person && read.role !== undefined
-    ? Promise.resolve(read.role)
-    : dir.role(space, p)
-
-let browserClaims = (
-  route: AppRoute['read'],
-  person: string | null,
-  who: Who,
-) => who.person && who.person == person ? route.browsers : undefined
-
-let appAccess = async (
-  req: Request,
-  env: Env,
-  c: Clock,
-  dir: Directory,
-  visitor: Request,
-  step: AppRoute,
-  { person, authenticated }: Identity,
-  beforeGuest?: (
-    req: Request,
-    path: string,
-    who: Who,
-    paper: ReturnType<typeof tokenOf>,
-  ) => Promise<Response | null>,
-) => {
-  let { app, path, space, bare, read: routing } = step
-  let url = new URL(req.url)
-  let walls = sandboxed(app)
-  let seatOf = seatOn(dir, step, person)
-  // A pass's link (@yaks/member/pass-links): the browser keeps the pass for
-  // this app beside any it holds, and lands on the page the link names,
-  // while the pass works.
-  let opening = !walls && env.SESSION_SECRET ? passOpening(path) : null
-  if (opening) {
-    let secret = env.SESSION_SECRET!
-    let [pass] = await passesIn(secret, app.eid, opening.token)
-    let rows = pass ? await passRows(appRows(env, space, app), [pass]) : []
-    if (!working(rows, [pass], Date.now()).length) return passEnded(env)
-    let held = await passesHeld(req, secret, app.eid)
-    let res = redirect(`${bare}${opening.page}${url.search}`, 303)
-    res.headers.append(
-      'set-cookie',
-      passCookie(
-        await passToken(secret, app.eid, passesAfter(held, pass)),
-        bare,
-      ),
-    )
-    return res
-  }
-  let paper = tokenOf(path)
-  if (paper) {
-    let reads = req.method == 'GET' || req.method == 'HEAD'
-    if (reads && req.headers.get('sec-fetch-mode') == 'navigate') {
-      return redirect(`${bare}${paper.rest.slice(1)}${url.search}`)
-    }
-    let clean = new URL(url)
-    clean.pathname = url.pathname.slice(0, -path.length) + paper.rest
-    req = new Request(clean, req)
-    url = clean
-    path = paper.rest
-  }
-  let appHandle = storeName(space, app)
-  let store = appHandle
-  // A page token opens its own sandboxed app, and the API of any app its app
-  // is attached to (@yaks/store/attached), sandboxed or not. On an app out of the
-  // sandbox, any other token names nothing.
-  let reaches = paper || walls ? reaching(meta(env), app) : undefined
-  let opened = paper && env.SESSION_SECRET
-    ? await paged(paper.token, env, store, reaches)
-    : null
-  if (paper && !walls && !opened?.attached) return nothingHere(env)
-  if (paper && (!opened || (opened.attached && !opens(path)))) {
-    return json(401, 'not_a_reader', 'This page token does not open this app')
-  }
-  // A stranger's visit is served from the sample or from a store of their
-  // own, so the worker it ran comes back holding grants for that store and
-  // not the app's: it is served as the visit was (visit.ts `revisited`).
-  //
-  // The sample is every stranger's at once, so nothing writes there. The
-  // worker's first write for a stranger on it gives them a store of their
-  // own at the apply door, and from then on the worker is served
-  // from that store, its reads after the write included.
-  let theirs = app
-  let grant = bearing(req) && !walls
-    ? await grantedStore(req, env.SESSION_SECRET)
-    : null
-  // The store the grant must name: the app's own, or the one it revisits.
-  let minted = store
-  let sampleVisitor: Visitor | null = null
-  let moving = false
-  if (
-    grant && grant.store != store &&
-    revisited(storeName(space, app), app, grant.store)
-  ) {
-    let release = await releaseFor(dir, app, visitReads)
-    app = revisited(storeName(space, app), app, grant.store, release)!
-    store = minted = grant.store
-    let visitor = onSample(app) ? grant!.visitor : null
-    let own = visitor
-      ? await visitOf(ledgerOf(env), visitor.via, theirs.eid)
-      : null
-    if (!own) sampleVisitor = visitor
-    if (own && !own.adopted) {
-      app = revisited(storeName(space, theirs), theirs, own.store, release)!
-      store = own.store
-      moving = true
-    }
-  }
-  // The app acting as itself (`owning`) has no seat: its standing is its own.
-  let itself = await granted(
-    req,
-    env.SESSION_SECRET,
-    minted,
-    app.policy,
-    (p) => p == app!.eid ? Promise.resolve('editor') : seatOf(p),
-  )
-  if (bearing(req) && !itself) {
-    return json(
-      401,
-      'not_a_reader',
-      'This worker grant does not open this app',
-    )
-  }
-  // On the sample the worker reads and writes nothing, as the app no more
-  // than as its visitor; in the visitor's own store both are its editors.
-  if (itself && onSample(app)) itself.role = 'viewer'
-  if (itself && moving) itself.role = 'editor'
-  if (itself?.person && !itsApp(itself, app)) itself.customer = true
-  if (itself?.service) {
-    let { verifyService } = await import('./service-authority.ts')
-    if (
-      itself.service.service != app.eid ||
-      itself.person != itself.service.person ||
-      !await verifyService(env, dir, itself.service)
-    ) {
-      return json(403, 'access', 'This service authority was revoked')
-    }
-    itself.role = null
-  }
-  // Machine clients use the same login bearer as the connector. Verify it
-  // at the app door too, before the cookie/page-token path, and read the
-  // caller's membership live. A narrowed CLI grant never crosses spaces;
-  // an invalid credential never falls back to a public read or a cookie.
-  let agent = await agentCaller(
-    req,
-    path,
-    app.eid,
-    env.SESSION_SECRET,
-    (grant) => sessionHeld(env, grant, dir),
-    seatOf,
-  )
-  if (agent instanceof Response) return agent
-  let bearer: Who | undefined = agent ?? undefined
-  // A sandboxed app already accepts its one-app page bearer. Keep that
-  // credential on its existing path rather than treating it as a CLI login.
-  let pageBearer = walls && env.SESSION_SECRET && bearerOf(req)
-    ? await paged(bearerOf(req)!, env, store, reaches)
-    : null
-  if (
-    !itself && !bearer && !pageBearer && path.startsWith('/api/') &&
-    req.headers.has('authorization')
-  ) {
-    let { who: caller } = authenticated ?? await asking(env, req)
-    if (
-      !caller ||
-      (caller.spaceEid
-        ? caller.spaceEid != space.eid
-        : caller.space && caller.space != space.slug)
-    ) {
-      return json(
-        401,
-        'not_a_reader',
-        'Sign in with yak auth yaks.app for this app',
-      )
-    }
-    bearer = {
-      person: caller.person,
-      role: await seatOf(caller.person),
-      until: caller.until,
-      ...(caller.instrument ? { via: caller.instrument } : {}),
-    }
-  }
-  let who = itself ?? bearer ??
-    await c.time(
-      'who',
-      () =>
-        walls || paper
-          ? presented(
-            req,
-            env,
-            seatOf,
-            space!,
-            store,
-            paper?.token,
-            path,
-            dir,
-            reaches,
-          )
-          : whoIs(req, env, seatOf, space!.eid, dir),
-    )
-  if (path == '/api/apply' && req.method == 'POST') {
-    let changed = writeOwnerRefusal(req, who.person)
-    if (changed) return changed
-  }
-  if (person && who.person == person) {
-    who = { ...who, skin: routing.skin, sidecar: routing.sidecar }
-  }
-  if (path.startsWith('/api/') && !itsApp(who, app)) {
-    if (person && who.person == person) who = { ...who, title: routing.title }
-    let browsers = browserClaims(routing, person, who)
-    who = browsers ? { ...who, browsers } : await browsersOf(ledgerOf(env), who)
-  }
-  // And the page's own address for its relative URLs: a sandboxed page's
-  // carries a token for whoever loaded it, dying with their cookie.
-  let at = paper
-    ? `${bare}~${paper.token}/`
-    : walls && !path.startsWith('/api/') && env.SESSION_SECRET
-    ? `${bare}~${await paging(env.SESSION_SECRET, store, app.eid, {
-      person: who.person,
-      exp: lasting(who.until),
-      via: who.via,
-      session: who.session,
-      render: who.render,
-    })}/`
-    : bare
-  let earlier = app.access != 'friends' && !agent && !agentPage(req, path)
-    ? await beforeGuest?.(req, path, who, paper)
-    : null
-  if (earlier) return earlier
-  // App grants replace the seat on this app. A space owner keeps owner access.
-  if (who.person && who.role != 'owner' && !itsApp(who, app)) {
-    let { grants } = routing
-    let names = who.person == person && grants
-      ? grants.get(app.eid)
-      : await c.time('guest', async () =>
-        (await dir.appGrants(app!, who.person!)).map((g) =>
-          g.access
-        ))
-    let standing = await appRoleStanding(env, space, app, who.role, names)
-    who = { ...who, ...standing, roles: standing.roles }
-  }
-  // A browser that holds nothing on the app stands by the passes it holds
-  // that work now: a viewer, whose reads the store holds to what they open
-  // and whose uploads each pass counts (@yaks/member/pass-links).
-  if (
-    !itself && !bearer && !paper && !walls && !who.role && env.SESSION_SECRET
-  ) {
-    let held = await passesHeld(req, env.SESSION_SECRET, app.eid)
-    let passes = held.length
-      ? working(
-        await c.time('passes', () => passRows(appRows(env, space, app), held)),
-        held,
-        Date.now(),
-      )
-      : []
-    if (passes.length) who = { ...who, role: 'viewer', passes }
-  }
-  if (app.access == 'friends' && !appReads(app.access, who)) {
-    if (who.person && await dir.friendOfOwner(space.eid, who.person)) {
-      who = { ...who, friend: true }
-    } else {
-      let format = agentPage(req, path)
-      if (format) return agentDenied(env, app, who, format)
-      return path.startsWith('/api/')
-        ? apiAsk(req, env, dir, space, app, path, who).refuse('not_a_reader')
-        : who.person
-        ? nothingHere(env)
-        : redirect(appSignIn(req, env, app), 303)
-    }
-  }
-  // A stranger at a private published app is served the app from its sample,
-  // or from a store of their own once they have written (visit.ts, D-134327),
-  // unless the owner already let them in: then their way through is the
-  // click in the letter, as it was. So too for somebody the app's own rows
-  // list (join.ts): theirs is the Join button, not a copy (T-153688). Never the app's own worker coming back,
-  // nor a sandboxed app, whose page tokens each open one store, nor the form
-  // door: a form is the app's own, shown and filled by anyone (forms.ts), and
-  // a sample or a copy holds none of the app's forms.
-  let visit: Visiting | null = null
-  if (!itself && !walls && visitable(app, who) && !formPath(path, req)) {
-    let [own, release, invited] = await c.time('visit', () =>
-      Promise.all([
-        ownOf(
-          ledgerOf(env),
-          visitor,
-          who.via!,
-          app!.eid,
-          newcomer(visitor, who.via!),
-        ),
-        releaseFor(dir, app!, visitReads),
-        who.person
-          ? Promise.all([
-            waiting(dir, space!, app!, who.person, 'not_a_reader'),
-            joinable(env, dir, space!, app!, who),
-          ]).then(([letter, listed]) => !!letter || !!listed)
-          : false,
-      ]))
-    if (!invited) {
-      ;({ app, who, visit } = visiting(
-        storeName(space, app),
-        app,
-        who,
-        own,
-        release,
-      ))
-    }
-    if (own && due(own.seen)) {
-      background(used(ledgerOf(env), who.via!, app.eid))
-    }
-    // Their store is an app of their own now: the page they open is there.
-    let mine = visit == 'kept' && req.method == 'GET' &&
-        req.headers.get('sec-fetch-mode') == 'navigate'
-      ? await dir.appAt(own!.adopted!)
-      : null
-    if (mine && !mine.app.trashed && !mine.space.trashed) {
-      return redirect(
-        `${urlOf(mine.space, mine.app, env)}${path.slice(1)}${url.search}`,
-        303,
-      )
-    }
-  }
-  return {
-    req,
-    url,
-    path,
-    app,
-    who,
-    itself,
-    opened,
-    at,
-    visit,
-    minted,
-    appHandle,
-    sampleVisitor,
-  }
-}
-
-let queryAnswer = async (
-  env: Env,
-  dir: Directory,
-  c: Clock,
-  { space, app: original }: AppRoute,
-  { req, app, path, who, itself, at, opened }: Exclude<
-    Awaited<ReturnType<typeof appAccess>>,
-    Response
-  >,
-  visitor: Request,
-) => {
-  let walls = sandboxed(original)
-  // The browser still receives its new seal. Its first public read has no
-  // standing on that instrument yet, so Store sees the same read as Site.
-  let reader = !itself && !opened && app == original && !who.person &&
-      who.via && newcomer(visitor, who.via) && publicData(app, req, path)
-    ? { ...who, via: undefined }
-    : who
-  let answer = await apiAllowed(req, path, who.person, !!itself, env.API_RATE)
-    ? await c.time('api', () =>
-      queryStore(
-        apiAsk(req, env, dir, space, app, '/query', reader),
-        dir,
-        c,
-        !who.appToken && !itself && !opened?.attached && (!walls || !!opened),
-      ))
-    : tooMany()
-  if (answer.ok && !who.administrative && recordsUse(req)) {
-    scheduleBy(lentStore(env), who, app.eid)
-  }
-  let reported = reporting(answer, req, at, app)
-  return walls ? walled(reported) : reported
-}
-
-// Site reads the same public projection as the query Worker. No visitor's
-// instrument, credentials or personal copy reaches the fill. Site's key
-// preserves the page version used for a query's vocabulary.
-let publicData = (app: App, req: Request, path: string) =>
-  mode(app.access) == 'public' && !sandboxed(app) && !!app.version &&
-  dataAtEdge(req, path)
 
 let aheadOfApp = async (
   env: Env,
@@ -2285,7 +1660,8 @@ let served = async (
     siteChecked ? undefined : asked,
     region,
   )
-  let { url, dir, direct, identity } = routed
+  let { url, dir, identity } = routed
+  let direct = bound(env.DIRECTORY, dirPart.fetch, env)
   // A Site variant changes only copy selection. The app receives its own
   // request URL and query unchanged.
   let copyReq = lang ? new Request(languageAt(req.url, lang), req) : req
@@ -3233,47 +2609,6 @@ let served = async (
     page.headers.append('vary', 'Accept-Language, Cookie')
   }
   return wall(reporting(page, req, at, app))
-}
-
-// Who a sandboxed app's request is (installed.ts). Its page token, from the
-// path or a bearer, names the person, and their role is read live — the token
-// carries none. Without one, the app's `/api/` hears nobody, whatever cookie
-// came: only its page load reads the cookie, and that is what mints the token.
-let presented = async (
-  req: Request,
-  env: Env,
-  roleOf: (person: string) => Promise<Role | null>,
-  space: Space,
-  store: string,
-  token: string | undefined,
-  path: string,
-  dir?: Directory,
-  reaches?: Reaches,
-): Promise<Who> => {
-  let sent = token ?? bearerOf(req)
-  if (!sent) {
-    return path.startsWith('/api/')
-      ? nobody
-      : whoIs(req, env, roleOf, space.eid, dir)
-  }
-  let p = env.SESSION_SECRET ? await paged(sent, env, store, reaches) : null
-  if (p?.attached && !opens(path)) return nobody
-  if (!p) return whoIs(req, env, roleOf, space.eid, dir)
-  if (!p.person) {
-    return {
-      ...nobody,
-      until: p.exp,
-      ...(p.via ? { via: p.via } : {}),
-    }
-  }
-  return {
-    person: p.person,
-    role: await roleOf(p.person),
-    until: p.exp,
-    ...(p.session ? { session: p.session } : {}),
-    ...(p.render ? { render: p.render } : {}),
-    ...(p.via ? { via: p.via } : {}),
-  }
 }
 
 // What a sandboxed page is given to keep things in (installed.ts `stored`):

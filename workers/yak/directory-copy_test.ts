@@ -1,7 +1,6 @@
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import {
-  anonymousPage,
   COPY,
   EPOCH,
   fenceTurns,
@@ -17,6 +16,7 @@ import {
   type ServingCopyDoor,
   STALL,
 } from '@yaks/directory/directory-copy'
+import { anonymousPage } from '@yaks/identity/browser-cookie'
 import { within } from '@yaks/workerd/defects'
 import { PAUSED, RETIRED, ServingCopy } from '@yaks/durable-object/serving-copy'
 import { directory } from './directory.ts'
