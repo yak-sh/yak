@@ -12,7 +12,6 @@
     "./tools": "./tools.ts",
     "./consent-rows": "./consent-rows.ts",
     "./number-tools": "./number-tools.ts",
-    "./number-tools-vocab": "./number-tools-vocab.ts",
     "./resale": "./resale.ts"
   },
   "license": "Apache-2.0",

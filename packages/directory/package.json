@@ -5,6 +5,7 @@
   "name": "@yaks/directory",
   "description": "The directory store for spaces, apps and their shared state: storage configuration, reads, writes and tools.",
   "exports": {
+    "./tools": "./space-mutations-tools.ts",
     "./build": "./build.ts",
     "./kills": "./kills.ts",
     "./publishing-graph": "./publishing-graph.ts",
@@ -54,8 +55,6 @@
     "./person-lines": "./person-lines.ts",
     "./running": "./running.ts",
     "./seats-effects": "./seats-effects.ts",
-    "./space-mutations-tools": "./space-mutations-tools.ts",
-    "./space-mutations-vocab": "./space-mutations-vocab.ts",
     "./store-wake": "./store-wake.ts",
     "./sweep-vocab": "./sweep-vocab.ts",
     "./trash": "./trash.ts",

@@ -15,32 +15,12 @@ export let facets: Record<string, Specifiers> = {
   },
   'yak/files': { routes: '@yaks/serving/files-routes' },
   'yak/worker': { routes: '@yaks/serving/worker-routes' },
-  'yak/library': {
-    vocab: '@yaks/documents/library-vocab',
-    tools: '@yaks/documents/library-tools',
-  },
-  // @yaks/connections' tools that work across a person's spaces.
-  'yak/connections': {
-    vocab: '@yaks/connections/space-vocab',
-    tools: '@yaks/connections/space-tools',
-  },
-  // @yaks/member's tools that read and change one app's roles.
-  'yak/app-roles': {
-    vocab: '@yaks/member/app-role-vocab',
-    tools: '@yaks/member/app-role-tools',
-  },
-  // @yaks/member's tools that work across a person's spaces.
-  'yak/member': {
-    vocab: '@yaks/member/space-vocab',
-    tools: '@yaks/member/space-tools',
-  },
-  // @yaks/mcp-client's tools that connect a person's servers in a space.
-  'yak/mcp-servers': {
-    vocab: '@yaks/mcp-client/space-vocab',
-    tools: '@yaks/mcp-client/space-tools',
-  },
   // The names a directory still lists for these packages' own tools.
-  // TODO: delete the three at the next directory listing.
+  // TODO: delete the four at the next directory listing.
+  'yak/connections': {
+    vocab: '@yaks/connections/listed-vocab',
+    tools: '@yaks/connections/listed-tools',
+  },
   'yak/memory': {
     vocab: '@yaks/memory/listed-vocab',
     tools: '@yaks/memory/listed-tools',
@@ -57,50 +37,6 @@ export let facets: Record<string, Specifiers> = {
   'yak/wake': {
     vocab: '@yaks/wake/listed-vocab',
     tools: '@yaks/wake/listed-tools',
-  },
-  'yak/credentials': {
-    vocab: '@yaks/connections/credential-vocab',
-    tools: '@yaks/connections/credential-tools',
-  },
-  'yak/app-tools': {
-    vocab: '@yaks/connector/app-tools-vocab',
-    tools: '@yaks/release/app-tools',
-  },
-  // Publishing an app for other spaces, and the gallery, are @yaks/gallery's.
-  'yak/gallery': { vocab: '@yaks/gallery/vocab', tools: '@yaks/gallery/tools' },
-  'yak/commands': {
-    vocab: '@yaks/connector/command-tools-vocab',
-    tools: '@yaks/connector/command-tools',
-  },
-  'yak/spaces': {
-    vocab: '@yaks/directory/space-mutations-vocab',
-    tools: '@yaks/directory/space-mutations-tools',
-  },
-  'yak/screens': {
-    vocab: '@yaks/operator/screen-tools-vocab',
-    tools: '@yaks/operator/screen-tools',
-  },
-  'yak/friends': {
-    vocab: '@yaks/friends/friend-tools-vocab',
-    tools: '@yaks/friends/friend-tools',
-  },
-  // @yaks/phone's tools for a space's own numbers. The package's own `./tools`
-  // is `text_send`, so these keep a name of their own.
-  'yak/numbers': {
-    vocab: '@yaks/phone/number-tools-vocab',
-    tools: '@yaks/phone/number-tools',
-  },
-  'yak/operator-tools': {
-    vocab: '@yaks/operator/operator-tools-vocab',
-    tools: '@yaks/operator/operator-tools',
-  },
-  'yak/gmail-mailbox': {
-    vocab: '@yaks/connections/gmail-mailbox-tool-vocab',
-    tools: '@yaks/connections/gmail-mailbox-tool',
-  },
-  'yak/support': {
-    vocab: '@yaks/connector/support-tools-vocab',
-    tools: '@yaks/connector/support-tools',
   },
 }
 

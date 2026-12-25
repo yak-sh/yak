@@ -228,7 +228,7 @@ export let connectorOf = <C extends Rostering>(
       run: async (ctx, args) => {
         // The app tools check their own, with advice for each.
         let checked =
-          ['yak/app-tools', 'yak/gallery'].includes(declared.plugin!)
+          ['@yaks/release', '@yaks/gallery'].includes(declared.plugin!)
             ? args
             : validateToolInput(
               { inputSchema },

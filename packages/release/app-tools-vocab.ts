@@ -1,7 +1,4 @@
-import { fileOperation, writesFiles } from './file-operation.ts'
-import type { Comp } from '@yaks/graph'
 import type { VocabDoc } from '@yaks/vocab'
-import { errorSelection } from '@yaks/tracker/app-errors-tool'
 import { slotted } from '@yaks/vocab/tools'
 import { TOOLS_EXAMPLE } from '@yaks/tools/declared'
 import {
@@ -17,7 +14,7 @@ import {
 import { NOTES_LIMIT } from '@yaks/serving/files'
 import { EXAMPLE } from '@yaks/store/manifest'
 import { BUILD_SECONDS } from '@yaks/platform/plans'
-import raw from './vocab/app-tools.vocab.json' with { type: 'json' }
+import raw from './app-tools.vocab.json' with { type: 'json' }
 
 let seconds = (ms: number) => String(ms / 1000)
 let { width, height, wait } = PREVIEW_VIEW
@@ -63,12 +60,3 @@ export let docs: VocabDoc[] = [{
     ),
   ),
 }]
-
-/** The app calls that can use platform-admin standing. The connector's
- * early lookup must ask with the same standing as the tool. */
-export let appAdminStanding = (name: string, args: Comp): boolean => {
-  if (name == 'app_files') return !writesFiles(fileOperation(args))
-  if (name == 'app_errors') return !errorSelection(args)
-  if (name == 'app_deploy') return args.clean_page_links != null
-  return name == 'app_versions'
-}

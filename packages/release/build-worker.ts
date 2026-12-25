@@ -6,7 +6,7 @@ import { type Rung, rung, type Working } from '@yaks/durable-object/rung'
 import type { Lent } from './effects.ts'
 
 let facets: Record<string, () => Promise<unknown>> = {
-  '@yaks/release/vocab': () => import('./vocab.ts'),
+  '@yaks/release/vocab': () => import('./owed-vocab.ts'),
   '@yaks/release/effects': () => import('./effects.ts'),
 }
 let load: Load =

@@ -255,7 +255,8 @@ package each area goes to; the move for your area is the one to do or to follow.
   declines the socket and the kernel holds it.
 - **The connector**: the tools Claude and ChatGPT call. A new tool is declared
   in the owning package's vocab and run by its `./tools` facet, listed in a
-  store's config; the older tools are in `tools.ts` and the door in `mcp.ts`,
+  store's config, or, where it works across a person's spaces, declared as
+  `named` in that vocab and named in `config.ts` `connector`; the older tools are in `tools.ts` and the door in `mcp.ts`,
   both moving to each owner's `./tools` and @yaks/mcp (T-163667);
   `plugins/yaks-app/` owns the connector prompts and guide.
 - **An app's own MCP server**: `app-mcp.ts` answers `<app>/mcp` for every app,

@@ -3,6 +3,7 @@
 // no runtime, so a browser tab loading this vocabulary loads nothing else.
 
 import type { VocabDoc } from '@yaks/vocab'
+import spaceJson from './space.vocab.json' with { type: 'json' }
 import doc from './vocab.json' with { type: 'json' }
 import manifest from './package.json' with { type: 'json' }
 
@@ -15,3 +16,7 @@ export let description: string = manifest.description
 
 /** Every document this plugin declares. */
 export let docs: VocabDoc[] = [mcpDoc]
+
+/** The tools that connect a person's MCP servers in a space (./space-tools.ts),
+ * taken by name: they need the reach a host lends. */
+export let named: VocabDoc[] = [spaceJson as VocabDoc]

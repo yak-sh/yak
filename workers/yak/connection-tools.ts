@@ -1,4 +1,4 @@
-// What yaks.app lends the integration tools (@yaks/connections/space-tools), and
+// What yaks.app lends the integration tools (@yaks/connections/tools), and
 // what a turn's approvals ask of the connections a call names.
 import { meta } from './speaks.ts'
 import { discoverIcon, suppliedIcon } from '@yaks/connections/connection-icons'
@@ -16,7 +16,7 @@ import { addAt, INTEGRATIONS, rated, rating } from './integrations.ts'
 import type { Reach } from '@yaks/connections/reach'
 import { connectionNamed, outsiders, spaceConnections } from './connections.ts'
 
-/** What the integration tools (@yaks/connections/space-tools) reach. */
+/** What the integration tools (@yaks/connections/tools) reach. */
 export let integrationsReach = (ctx: Ctx): Reach['integrations'] => ({
   page: url(ctx.env, INTEGRATIONS.path),
   find: async (words) => {

@@ -14,7 +14,7 @@ import { operatorsHost } from './operator-tools.ts'
 import type { Numbered } from '@yaks/phone/number-tools'
 import { numberHost, type NumberRows } from './number-host.ts'
 import { proposalHost } from './app-proposals.ts'
-import type { Befriending } from '@yaks/friends/friend-tools'
+import type { Befriending } from '@yaks/friends/tools'
 import { friendHost } from './friends.ts'
 import { invitation } from './referral.ts'
 import { RAN } from '@yaks/operator/operator-timing'
@@ -44,7 +44,7 @@ import { storeLoadReach } from './store-load-reach.ts'
 import { type Comp } from '@yaks/graph'
 import { line } from '@yaks/query'
 import type { Reach as Connecting } from '@yaks/connections/reach'
-import type { Reach as Serving } from '@yaks/mcp-client/space-tools'
+import type { Reach as Serving } from '@yaks/mcp-client/tools'
 import type { AppAt, Reach } from '@yaks/platform/tool-reach'
 import type { ReachingCommands } from '@yaks/connector/command-tools'
 import { KEPT_DAYS } from '@yaks/cloudflare/analytics-engine'
@@ -64,7 +64,7 @@ import { operatorRecovery } from './build-door.ts'
 import { withdrew } from './withdrawn.ts'
 import { requested } from './confirm.ts'
 import { sharedWords, trash, trashedApp, untrash } from './erase.ts'
-import type { AppWork } from '@yaks/release/app-tools'
+import type { AppWork } from '@yaks/release/tools'
 import { showcase } from '@yaks/gallery/showcase'
 import type { Publishing } from '@yaks/gallery/tools'
 import { blobPrefix } from '@yaks/blob/blob-prefix'
@@ -127,7 +127,7 @@ import { appVocab } from './vocab.ts'
 import { served } from '@yaks/release/written'
 import type { LinkRewriter } from '@yaks/serving/page-links'
 import { spaceToolReach } from './space-tool-reach.ts'
-import type { SpaceReach } from '@yaks/directory/space-mutations-tools'
+import type { SpaceReach } from '@yaks/directory/tools'
 
 // An app the caller was admitted to, as a tool reaches it.
 let appAt = (
@@ -591,7 +591,7 @@ export let { bound: connectorTools, tools: TOOLS, rows: connectorRows } =
     slots: { 'yak/guide': guideSlots },
     tools: (plugin) => load(plugin, 'tools'),
     lent: (plugin, ctx, reported) => ({
-      ...plugin == 'yak/app-tools' || plugin == 'yak/gallery'
+      ...plugin == '@yaks/release' || plugin == '@yaks/gallery'
         ? { apps: appWork(ctx, reported) }
         : {},
       reach: reachOf(ctx, reported),

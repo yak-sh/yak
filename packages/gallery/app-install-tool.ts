@@ -12,7 +12,7 @@ import {
   vetting,
 } from './app-copies.ts'
 import { released } from '@yaks/release/app-release'
-import { type Answer } from '@yaks/release/app-tools'
+import { type Answer } from '@yaks/release/tools'
 import type { Publishing } from './tools.ts'
 import { acting, vouched } from '@yaks/platform/caller'
 import { RESERVED } from '@yaks/platform/directory-names'

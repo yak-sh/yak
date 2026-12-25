@@ -538,8 +538,8 @@ equal(numbers.held.size, 0)
 
 A host that resells numbers lends them to each space: `number_find`,
 `number_buy`, `number_assign`, `number_release`, `number_verify` and
-`number_status`, declared by `@yaks/phone/number-tools-vocab` and run by
-`@yaks/phone/number-tools`. A number is bought through the lent phone whose
+`number_status`, `named` in `@yaks/phone/vocab` and run by `@yaks/phone/tools`
+where a host lends their reach. A number is bought through the lent phone whose
 `sells` names its kind, held as a `phone_line` row in the host's directory, and
 worn as `phone{number}` by the space or app that texts from it. What the tools
 read of a space, an app, the directory and the caller, the host lends them as
@@ -625,18 +625,17 @@ equal(JSON.parse(line.clear()), { event: 'clear' })
 
 ## Exports
 
-| export                           | provides                                                           |
-| -------------------------------- | ------------------------------------------------------------------ |
-| `@yaks/phone`                    | consent, keywords, segments, senders, providers, numbers and calls |
-| `@yaks/phone/mobile`             | `mobile`, `e164`, `dialing`                                        |
-| `@yaks/phone/vocab`              | the component declarations                                         |
-| `@yaks/phone/effects`            | `effects(host, options)`: sending texts and the owner's copy       |
-| `@yaks/phone/plugin`             | `lent`, `texters`, `routes`: what a provider plugin is built from  |
-| `@yaks/phone/tools`              | `runs()`: the `text_send` tool                                     |
-| `@yaks/phone/number-tools`       | `runs()`: the tools for a space's own numbers                      |
-| `@yaks/phone/number-tools-vocab` | their declarations                                                 |
-| `@yaks/phone/resale`             | `MARKUP`, `numberPrice`, `usage`, `uses`, `many`                   |
-| `@yaks/phone/consent-rows`       | `agreeing(words)`: the rows that agree to texts                    |
+| export                     | provides                                                           |
+| -------------------------- | ------------------------------------------------------------------ |
+| `@yaks/phone`              | consent, keywords, segments, senders, providers, numbers and calls |
+| `@yaks/phone/mobile`       | `mobile`, `e164`, `dialing`                                        |
+| `@yaks/phone/vocab`        | the component declarations                                         |
+| `@yaks/phone/effects`      | `effects(host, options)`: sending texts and the owner's copy       |
+| `@yaks/phone/plugin`       | `lent`, `texters`, `routes`: what a provider plugin is built from  |
+| `@yaks/phone/tools`        | `runs()`: `text_send`, and with a `reach` the number tools         |
+| `@yaks/phone/number-tools` | `runs()`: the tools for a space's own numbers                      |
+| `@yaks/phone/resale`       | `MARKUP`, `numberPrice`, `usage`, `uses`, `many`                   |
+| `@yaks/phone/consent-rows` | `agreeing(words)`: the rows that agree to texts                    |
 
 ## Limits
 

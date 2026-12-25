@@ -193,12 +193,12 @@ HTTPS except on loopback addresses. Configure only trusted MCP servers.
 
 ## Connecting a person's servers
 
-`@yaks/mcp-client/space-vocab` declares `mcp_connect` and `mcp_remove`, and
-`@yaks/mcp-client/space-tools` implements them. A host lists them only where it
-passes a `Reach` as their `reach` option: the space a call names, whether this
-channel reaches the person's servers, and how one is configured or removed.
-yaks.app lists them as the plugin `yak/mcp-servers`. A key or a sign-in is given
-on the person's connections page, never as an argument.
+`@yaks/mcp-client/vocab` declares `mcp_connect` and `mcp_remove` as `named`, so
+only a config that names them takes them, and `@yaks/mcp-client/tools`
+implements them. A host names them only where it passes a `Reach` as their
+`reach` option: the space a call names, whether this channel reaches the
+person's servers, and how one is configured or removed. A key or a sign-in is
+given on the person's connections page, never as an argument.
 
 ## Graph server definitions
 

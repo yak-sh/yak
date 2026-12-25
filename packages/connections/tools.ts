@@ -4,19 +4,24 @@
 // one is kept as (./minting.ts), `need` makes a connection with
 // none, and `list` shows the handle where one is kept. Keys and grants arrive
 // through trusted code (`connect`), never through a tool's arguments, which a
-// graph keeps as the text of a call.
+// graph keeps as the text of a call. A host that lends a caller's reach across
+// their spaces gets the tools that work there too.
 
 import { argsOf, who } from '@yaks/graph/call'
 import { signed } from '@yaks/graph/provenance'
 import type { Vault } from '@yaks/secrets'
 import { said } from '@yaks/tools/result'
 import { CallError } from '@yaks/tools/errors'
-import type { Runs } from '@yaks/graph/tools'
+import { loadTools, type Runs } from '@yaks/graph/tools'
 import { list, need } from './connections.ts'
 import { ABOUT, type About } from './integrations.ts'
 import { whyFrom } from './why.ts'
 import { mintToken } from './minting.ts'
 import { CONNECTION, MINTED } from './identity.ts'
+import { named } from './vocab.ts'
+import type { runs as credentials } from './credential-tools.ts'
+import type { runs as mailbox } from './gmail-mailbox-tool.ts'
+import type { runs as spaces } from './space-tools.ts'
 
 let str = (v: unknown): string => v == null ? '' : String(v)
 
@@ -28,6 +33,20 @@ let about = (args: Record<string, unknown>): About =>
     ABOUT.filter((k) => args[k] != null).map((k) => [k, str(args[k])]),
   )
 
+// Their code is imported by the first call of one, so a host that lends no
+// reach never loads it.
+let across = (lent: Lent): Runs =>
+  Object.fromEntries(
+    loadTools(named, async () => {
+      let facets = await Promise.all([
+        import('./space-tools.ts'),
+        import('./credential-tools.ts'),
+        import('./gmail-mailbox-tool.ts'),
+      ])
+      return Object.assign({}, ...facets.map((f) => f.runs(null, lent)))
+    }).map((t) => [t.name, t.run]),
+  )
+
 /** What minting needs of the host: the vault, and its way out. */
 export type Host = {
   vault?: Vault
@@ -35,8 +54,18 @@ export type Host = {
   report?: (e: unknown) => void
 }
 
-/** The implementations of the tools ./vocab.json declares. */
-export let runs = (host: Host = {}): Runs => ({
+/** What a host lends the tools that work across a person's spaces. */
+export type Lent = {
+  reach:
+    & Parameters<typeof spaces>[1]['reach']
+    & Parameters<typeof credentials>[1]['reach']
+    & Parameters<typeof mailbox>[1]['reach']
+}
+
+/** The implementations of the tools ./vocab.ts declares: one graph's own, and
+ * with a caller's `reach`, those across their spaces. */
+export let runs = (host: Host = {}, options: Partial<Lent> = {}): Runs => ({
+  ...options.reach ? across({ reach: options.reach }) : {},
   connection_need: (call, graph) => {
     let args = argsOf(call)
     return need(graph.read, {

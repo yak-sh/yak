@@ -1256,12 +1256,14 @@ alone, for a host with addresses of its own. yaks.app calls it for
 
 ### Tools across a person's spaces
 
-`@yaks/connections/space-vocab` declares the tools that find their space from
-the call, and `@yaks/connections/space-tools` implements them. They are apart
-from `connection_need` and `connection_list` because they need a `Reach`
-(`@yaks/connections/reach`), which the host makes for each caller and passes as
-the `reach` option: the space a call names, the caller's own connections and the
-page where one is added. yaks.app lists them as the plugin `yak/connections`.
+`@yaks/connections/vocab` declares the tools that find their space from the call
+as `named`, so only a config that names them takes them, and
+`@yaks/connections/tools` implements them. Unlike `connection_need` and
+`connection_list`, they need a `Reach` (`@yaks/connections/reach`), which the
+host makes for each caller and passes as the `reach` option: the space a call
+names, the caller's own connections and the page where one is added.
+`./listed-vocab` and `./listed-tools` are the older forms a directory still
+lists, until its next listing.
 
 - `connection_attach` lets an app use a connection its space or the caller
   keeps, and `connection_lend` lends one to the app's installed copies.
@@ -1411,9 +1413,9 @@ the space's rows from its host.
   `d1Vault`), each wait timed, or a shut vault where either is missing;
   `vaulted(env)` says which
 
-`platform_connection_import` (plugin `yak/credentials`) moves a provider key the
-host itself spends from into the connection that serves it. Its `reach` is
-`platform()`, which admits only the platform's admin.
+`platform_connection_import` moves a provider key the host itself spends from
+into the connection that serves it. Its `reach` is `platform()`, which admits
+only the platform's admin.
 
 `./leave` is the button that leaves for the payment provider's page, pressed by
 this page's upgrade and a space's payment pages alike.

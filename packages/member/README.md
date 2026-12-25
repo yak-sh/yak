@@ -840,9 +840,9 @@ turns. `./app-friend-permissions` is the access a person gives their friends on
 an app.
 
 The app role tools (`app_roles`, `role_set`, `role_remove` and `member_roles`,
-declared by `./app-role-vocab`) take `reach.roles` (`RoleReach` of
-`./app-role-tools`), one app's roles as its owner reads and changes them.
-`./app-roles` is the rows both they and the People page write.
+`named` in `./vocab`) take `reach.roles` (`RoleReach` of `./app-role-tools`),
+one app's roles as its owner reads and changes them. `./app-roles` is the rows
+both they and the People page write.
 
 `./pass-links` is a [pass](#passes) as a link: the address that hands it out,
 the cookie a browser keeps it in and the passes a request holds.
@@ -874,19 +874,18 @@ equal(referredBy(new URL(link)), { ref: 'abcde' })
 
 ## Exports
 
-| Import path                | Exports                                                                                            |
-| -------------------------- | -------------------------------------------------------------------------------------------------- |
-| `@yaks/member`             | Component definitions, access helpers, policy, write guard, plugin and error listed below.         |
-| `@yaks/member/vocab`       | `memberDoc` and `docs`, the array of vocabulary documents.                                         |
-| `@yaks/member/words`       | `role`, `level`, `mode` and the access rules over them, without the rest of the package.           |
-| `@yaks/member/seats`       | `seatRuns(host)`: `member_add` and `member_remove`, and the words they say.                        |
-| `@yaks/member/grant`       | `grantRuns(host)`: `grant`, a sign-in token as the person, and its revoke.                         |
-| `@yaks/member/space-vocab` | `docs`: the declarations of those three tools, which only a host that lends their reach lists.     |
-| `@yaks/member/space-tools` | `runs`: the three tools over the `Reach` a host lends.                                             |
-| `@yaks/member/passes`      | `passOpen`, `passLeft` and `passReads`: whether a pass works, its uploads left, and what it opens. |
-| `@yaks/member/directory`   | `directoryMembership`: the roster, grant and invitation words of a directory.                      |
-| `@yaks/member/reach`       | `reachLine` and `appStanding`: what a person's seats and grants reach.                             |
-| `@yaks/member/ui`          | `kits`: the invite pane in the style guide.                                                        |
+| Import path              | Exports                                                                                            |
+| ------------------------ | -------------------------------------------------------------------------------------------------- |
+| `@yaks/member`           | Component definitions, access helpers, policy, write guard, plugin and error listed below.         |
+| `@yaks/member/vocab`     | `memberDoc` and `docs`, the array of vocabulary documents.                                         |
+| `@yaks/member/words`     | `role`, `level`, `mode` and the access rules over them, without the rest of the package.           |
+| `@yaks/member/seats`     | `seatRuns(host)`: `member_add` and `member_remove`, and the words they say.                        |
+| `@yaks/member/grant`     | `grantRuns(host)`: `grant`, a sign-in token as the person, and its revoke.                         |
+| `@yaks/member/tools`     | `runs`: those three and the app role tools, over the reach a host lends.                           |
+| `@yaks/member/passes`    | `passOpen`, `passLeft` and `passReads`: whether a pass works, its uploads left, and what it opens. |
+| `@yaks/member/directory` | `directoryMembership`: the roster, grant and invitation words of a directory.                      |
+| `@yaks/member/reach`     | `reachLine` and `appStanding`: what a person's seats and grants reach.                             |
+| `@yaks/member/ui`        | `kits`: the invite pane in the style guide.                                                        |
 
 The main export includes:
 
@@ -937,10 +936,10 @@ the person for a few hours, perhaps narrowed to one space. A grant revokes only
 itself and never mints another, and a credential narrowed to one space manages
 no grants. The host's `Ledger` keeps, mints and revokes them.
 
-The three are declared in `space.vocab.json`, apart from the components, so a
-store that loads `@yaks/member` lists none of them. A host lists
-`@yaks/member/space-vocab` and gives `@yaks/member/space-tools` a `Reach` made
-for the caller: `seats` (a `Seating`) and `grants` (a `Granting`).
+The three are `named` in `@yaks/member/vocab`, so a store that lists
+`@yaks/member` whole takes none of them. A host names each one it offers and
+gives `@yaks/member/tools` a reach made for the caller: `seats` (a `Seating`),
+`grants` (a `Granting`) and `roles` (a `RoleReach`).
 
 ## Limits
 

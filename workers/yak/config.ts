@@ -2,6 +2,7 @@ import { PAYMENT_PREFIX } from '@yaks/platform/directory-names'
 // The packages and Worker domains each kind of store composes. Chosen words
 // preserve the vocabulary each store already holds. An app's store composes
 // @yaks/platform/config's `appConfig`.
+import type { FacetName } from '@yaks/host'
 import type { Config, Plug } from '@yaks/host/config'
 import {
   appConfig,
@@ -563,40 +564,151 @@ export let worker = {
   },
 } satisfies Config
 
+// What the connector takes of a plugin: its declarations and their code.
+let reached: FacetName[] = ['vocab', 'tools']
+
 /** The plugins whose tools the connector offers across a person's spaces
  * (connector-tools.ts), each lent the caller's reach
  * (@yaks/platform/tool-reach). A tool that works inside one store is its
- * store's instead (`worker.stacks`). */
+ * store's instead (`worker.stacks`). A package declares them as `named`, so its
+ * entry names each one it takes. */
 export let connector: Config = {
   plugins: [
-    'yak/support',
-    'yak/library',
-    'yak/screens',
-    'yak/friends',
+    { use: '@yaks/connector', facets: reached },
+    { use: '@yaks/documents', facets: reached },
+    { use: '@yaks/friends', facets: reached },
     'yak/guide',
-    { use: '@yaks/store', facets: ['vocab', 'tools'] },
-    'yak/spaces',
+    { use: '@yaks/store', facets: reached },
+    {
+      use: '@yaks/directory',
+      facets: reached,
+      words: [
+        'space_new',
+        'space_set',
+        'space_delete',
+        'space_restore',
+        'space_sell',
+        'space_donation_account',
+      ],
+    },
     '@yaks/visits',
-    'yak/commands',
-    'yak/app-tools',
-    'yak/gallery',
+    {
+      use: '@yaks/release',
+      facets: reached,
+      words: [
+        'app_preview',
+        'app_test',
+        'app_new',
+        'app_files',
+        'attachment_read',
+        'sandbox_ship',
+        'app_deploy',
+        'app_versions',
+        'app_rollback',
+        'store_restore',
+        'app_set',
+        'app_delete',
+        'app_restore',
+        'app_erase',
+        'app_errors',
+        'app_list',
+        'sandbox_shell',
+        'sandbox_wait',
+        'sandbox_stop',
+        'sandbox_write',
+        'sandbox_read',
+        'sandbox_exec',
+        'app_transfer',
+        'app_propose',
+        'app_proposals',
+        'app_proposal_review',
+      ],
+    },
+    { use: '@yaks/gallery', facets: reached },
     {
       use: '@yaks/blob',
-      facets: ['vocab', 'tools'],
+      facets: reached,
       words: ['app_upload', 'app_upload_link'],
     },
     '@yaks/maps',
-    'yak/connections',
-    'yak/mcp-servers',
-    'yak/member',
-    'yak/app-roles',
+    {
+      use: '@yaks/connections',
+      facets: reached,
+      words: [
+        'connection_attach',
+        'connection_lend',
+        'secret_set',
+        'secret_list',
+        'secret_remove',
+        'search_stats',
+        'search_inspect',
+        'search_sitemap',
+        'service_connect',
+        'integration_publish',
+        'integration_set',
+        'integration_list',
+        'platform_connection_import',
+        'space_gmail_mailbox',
+      ],
+    },
+    {
+      use: '@yaks/mcp-client',
+      facets: reached,
+      words: [
+        'mcp_connect',
+        'mcp_remove',
+      ],
+    },
+    {
+      use: '@yaks/member',
+      facets: reached,
+      words: [
+        'member_add',
+        'member_remove',
+        'grant',
+        'app_roles',
+        'role_set',
+        'role_remove',
+        'member_roles',
+      ],
+    },
     '@yaks/domains',
-    'yak/credentials',
-    'yak/numbers',
-    'yak/operator-tools',
-    'yak/gmail-mailbox',
+    {
+      use: '@yaks/phone',
+      facets: reached,
+      words: [
+        'number_find',
+        'number_buy',
+        'number_assign',
+        'number_release',
+        'number_verify',
+        'number_status',
+      ],
+    },
+    {
+      use: '@yaks/operator',
+      facets: reached,
+      words: [
+        'operator_chat',
+        'operator_run',
+        'conversation_projects',
+        'conversation_start',
+        'conversation_send',
+        'conversation_read',
+        'conversation_recent',
+        'helper_spawn',
+        'operator_read',
+        'operator_remove',
+        'operator_settle',
+        'operator_stop',
+        'operator_retry',
+        'screen_pair',
+      ],
+    },
     '@yaks/browser',
-    // TODO: delete these three at the next directory listing.
+    // Older forms of these packages' own tools, which a directory still lists.
+    // TODO: delete these four at the next directory listing.
+    'yak/connections',
     'yak/memory',
     'yak/builders',
     'yak/mail',

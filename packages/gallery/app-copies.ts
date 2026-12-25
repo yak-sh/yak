@@ -5,7 +5,7 @@ import {
   releaseFiles,
   type Releasing,
 } from '@yaks/release/app-release'
-import type { Making } from '@yaks/release/app-tools'
+import type { Making } from '@yaks/release/tools'
 import { type Who } from '@yaks/platform/caller'
 import { type App, type Space } from '@yaks/platform/directory-types'
 import { type Directory } from '@yaks/directory/directory'

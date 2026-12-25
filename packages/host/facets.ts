@@ -39,7 +39,8 @@ export type VocabFacet = {
   /** the components and tools this plugin declares */
   docs?: VocabDoc[]
   /** documents a config takes only by naming their words, never by listing the
-   * plugin whole: words that mean something else beside other packages */
+   * plugin whole: words that mean something else beside other packages, and
+   * tools that need a reach only some hosts lend */
   named?: VocabDoc[]
   /** the JSON Schema keywords those documents use (@yaks/vocab `loadVocab`) */
   keywords?: Keywords[]

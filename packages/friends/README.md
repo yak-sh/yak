@@ -1,7 +1,8 @@
 # @yaks/friends
 
 Friendship on yaks.app: asking and answering, confirmed friends, presence,
-whereabouts and conversations. `friend-tools` lends these actions to a host.
+whereabouts and conversations. `vocab` and `tools` are the `friend_*` tools,
+over the reach a host lends.
 
 The friends dock, its browser bindings and the pane framed in an app live here,
 as do the account Friends view and the sidecar. `friends-at` reads the signed-in

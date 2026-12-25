@@ -40,7 +40,7 @@ import {
 } from '@yaks/graph'
 import { MCPError, nameOf } from '@yaks/mcp-client'
 import { line } from '@yaks/query'
-import type { Reach } from '@yaks/mcp-client/space-tools'
+import type { Reach } from '@yaks/mcp-client/tools'
 import { CallError } from '@yaks/tools/errors'
 import { spanned } from '@yaks/workerd/hops'
 import type { Directory } from './connection-reads.ts'
@@ -543,7 +543,7 @@ export let connectedServers = <E extends ConnectionEnv>(
     },
   })
 
-  /** What the MCP server tools (@yaks/mcp-client/space-tools) reach, as their
+  /** What the MCP server tools (@yaks/mcp-client/tools) reach, as their
    * caller. */
   let serversReach = (ctx: ServersCtx<E>): Reach['servers'] => ({
     reached: reaches(ctx),

@@ -55,5 +55,5 @@ side: `pdf(req, library)` reads a PDF page's text and draws a scanned one, and
 
 ## Library tools
 
-The `library_*` tools (plugin `yak/library`) add, list, read and remove an app's
+The `library_*` tools (`./vocab`, `./tools`) add, list, read and remove an app's
 documents. They skip what a site's robots.txt or `noarchive` forbids.

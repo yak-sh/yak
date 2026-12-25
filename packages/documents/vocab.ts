@@ -1,4 +1,4 @@
-// The library tools' declarations, plugin `yak/library`'s.
+// The `@yaks/documents/vocab` facet: the library tools' declarations.
 import type { VocabDoc } from '@yaks/vocab'
 import libraryJson from './vocab/library.vocab.json' with { type: 'json' }
 

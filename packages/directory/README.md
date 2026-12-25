@@ -59,8 +59,8 @@ equal(await directory.count(line`.space`), 0)
   `taking` answers them in the directory's store, and `using` stamps a use on
   what a person writes there.
 - `directory-door` serves requests and seeds the directory before its first
-  write. `space-mutations-tools` implements space settings, selling and trash.
-  The host lends each tool the actions the caller can perform.
+  write. `tools` implements space settings, selling and trash, `named` in
+  `vocab`. The host lends each tool the actions the caller can perform.
 - `vocab` declares only `notify_trash` to a config that lists the package whole.
   The directory's own words are `named`, taken by name (`words` lists them),
   since `member`, `email` and others are other packages' words elsewhere.

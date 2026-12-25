@@ -2,8 +2,8 @@
 // connection_need and connection_list answer in words, over this package's own
 // tools and reads; app_secret_* are secret_* under their former names.
 //
-// TODO: delete this file and ./listed.vocab.json, and their mentions in
-// ./space-tools.ts and ./space-vocab.ts, at the next directory listing.
+// TODO: delete this file, ./listed-vocab.ts and ./listed.vocab.json at the
+// next directory listing.
 import { edgeEid } from '@yaks/edge'
 import type { Bundle, Comp } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
@@ -12,6 +12,7 @@ import { line } from '@yaks/query'
 import { holds } from './answers.ts'
 import { CONNECTION, INTEGRATION, USES } from './identity.ts'
 import { known, visitorPolicy, visitorsAllowed } from './integrations.ts'
+import { linkRuns } from './link-tools.ts'
 import { type Reach, saying, type Use } from './reach.ts'
 import { whyOf } from './why.ts'
 
@@ -42,12 +43,19 @@ let calledOn = ({ each, calls: n, cap }: Use) =>
       cap == null ? '' : ` of ${cap} allowed`
     }`
 
-/** The implementations of the tools ./listed.vocab.json declares, `now` being
- * those of the names they took since. */
-export let listedRuns = (reach: Reach, now: Runs): Runs => ({
-  app_secret_set: now.secret_set,
-  app_secret_list: now.secret_list,
-  app_secret_remove: now.secret_remove,
+// The secret tools under the names they had before.
+let secrets = (reach: Reach): Runs => {
+  let now = linkRuns(reach)
+  return {
+    app_secret_set: now.secret_set,
+    app_secret_list: now.secret_list,
+    app_secret_remove: now.secret_remove,
+  }
+}
+
+/** The implementations of the tools ./listed.vocab.json declares. */
+export let runs = (_host: unknown, { reach }: { reach: Reach }): Runs => ({
+  ...secrets(reach),
 
   connection_need: async (call) => {
     let args = argsOf(call)

@@ -1,9 +1,8 @@
 # @yaks/gallery
 
 Publishing an app for other spaces on yaks.app: listings, review, installs,
-copies and their updates. `./tools` and `./vocab` are the `yak/gallery` plugin's
-facets, so a host lends them the caller's reach and the same work it lends the
-app tools.
+copies and their updates. `./vocab` and `./tools` are its facets: a host lends
+them the caller's reach and the same work it lends the app tools.
 
 - `app-publish-tool`: `app_publish`, offering the serving release or a skill.
 - `gallery-listings`: `gallery_search` and the offers as a stranger reads them.

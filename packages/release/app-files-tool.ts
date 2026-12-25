@@ -13,7 +13,7 @@ import {
 } from './draft-files.ts'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { releaseFiles, type Releasing, rowCount, them } from './app-release.ts'
-import { fileInputs } from '@yaks/connector/app-tools-vocab'
+import { fileInputs } from './app-tools-vocab.ts'
 import { digest, token } from '@yaks/graph/sha256'
 import { size, toBase64 } from '@yaks/fp'
 import { FILE_BYTES } from '@yaks/code-mode'

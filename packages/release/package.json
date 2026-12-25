@@ -3,6 +3,7 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./tools": "./app-tools.ts",
     "./build-worker": "./build-worker.ts",
     "./effects": "./effects.ts",
     "./rewrap": "./rewrap.ts",
@@ -24,7 +25,6 @@
     "./app-starter": "./app-starter.ts",
     "./app-test-tool": "./app-test-tool.ts",
     "./app-tests": "./app-tests.ts",
-    "./app-tools": "./app-tools.ts",
     "./app-versions-tool": "./app-versions-tool.ts",
     "./app-worker-deploy": "./app-worker-deploy.ts",
     "./app-worker-grant": "./app-worker-grant.ts",

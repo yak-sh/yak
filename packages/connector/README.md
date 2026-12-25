@@ -20,10 +20,10 @@ call may do and what its answer carries.
   in the space it worked in
 - `connector-news`: what a client's `subscriptions/listen` stream hears
 - `preauth`, `anon`: what answers before anyone has signed in
-- `support-tools`, `support-tools-vocab`: `feedback` and `about`
-- `command-tools`, `command-tools-vocab`, `command-pool`: the fixed pair that
-  lists and runs the commands apps and connected sources change
-- `app-tools-vocab`: the app tools' declarations, with their limits and examples
+- `vocab`, `tools`: the declarations and code of the tools below
+- `support-tools`: `feedback` and `about`
+- `command-tools`, `command-pool`: the fixed pair that lists and runs the
+  commands apps and connected sources change
 - `address-arguments`: the names and former addresses the app and space tools
   accept
 - `file-operation`, `attachment-text`, `kit-advice`: what the app file and

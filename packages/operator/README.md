@@ -9,7 +9,8 @@ graph, tools, views and browser code.
 ## The Operator store
 
 The `@yaks/operator` facets supply the store's vocabulary and graph rules;
-`yak/operator-tools` supplies its tools, and `yak/screens` its screen tools.
+`tools` runs the Operator and screen tools, `named` in `vocab`, over the reach a
+host lends.
 
 - `vocab`, `operator-owner`, `graph`: the Operator store's own words
   (`operatorDoc`), with the `owner{person}` a person's reads are screened by;

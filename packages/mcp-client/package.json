@@ -3,12 +3,11 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./tools": "./space-tools.ts",
     ".": "./mod.ts",
     "./oauth": "./oauth.ts",
     "./servers": "./servers.ts",
     "./vocab": "./vocab.ts",
-    "./space-tools": "./space-tools.ts",
-    "./space-vocab": "./space-vocab.ts",
     "./rpc": "./rpc.ts",
     "./repl": "./repl.ts"
   },

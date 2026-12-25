@@ -3,6 +3,7 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./tools": "./tools.ts",
     "./app-working": "./app-working.ts",
     "./operator-jump": "./operator-jump.ts",
     "./operator-arrival": "./operator-arrival.ts",
@@ -70,7 +71,6 @@
     "./work-standing": "./work-standing.ts",
     "./screen-pair": "./screen-pair.ts",
     "./screen-tools": "./screen-tools.ts",
-    "./screen-tools-vocab": "./screen-tools-vocab.ts",
     "./visitor-chat": "./visitor-chat.ts",
     "./app-decision": "./app-decision.ts",
     "./vocab": "./vocab.ts",
@@ -150,7 +150,6 @@
     "./operator-tasks-page": "./operator-tasks-page.ts",
     "./operator-join": "./operator-join.ts",
     "./operator-tools": "./operator-tools.ts",
-    "./operator-tools-vocab": "./operator-tools-vocab.ts",
     "./operator-stop": "./operator-stop.ts",
     "./operator-stopped": "./operator-stopped.ts",
     "./operator-retry": "./operator-retry.ts",
