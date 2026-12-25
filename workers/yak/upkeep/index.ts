@@ -3,6 +3,7 @@
 // key: the kernel's `Upkeep` entrypoint does what needs one.
 import { upkeepWorker } from '@yaks/directory/upkeep-worker'
 import type { Upkeep } from '@yaks/billing/effects'
+import type { Kills, Trash } from '@yaks/directory/effects'
 import type { Namespace } from '@yaks/durable-object/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { type Bindings, caught } from '@yaks/workerd/defects'
@@ -12,7 +13,7 @@ import { childrenOf } from '../machine.ts'
 type Env = Bindings & {
   STORE: Namespace
   ROOMS: Namespace
-  UPKEEP: Upkeep
+  UPKEEP: Upkeep & Trash & Kills
   CF_VERSION_METADATA?: { id: string }
 }
 
@@ -23,6 +24,7 @@ let worker = upkeepWorker<Env>((env) => ({
   version: env.CF_VERSION_METADATA?.id,
   rooms: env.ROOMS,
   billing: { upkeep: env.UPKEEP },
+  directory: { trash: env.UPKEEP, kills: env.UPKEEP },
   report: (error, request) => caught(error, { request }),
 }))
 

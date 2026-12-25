@@ -14,7 +14,6 @@ import {
 import { asked, type Ended } from '@yaks/workerd/ended'
 import { unheard } from '@yaks/graph/errors'
 import { Unavailable } from '@yaks/cloudflare/api'
-import type { Env as Killing } from './kills.ts'
 import type { Options } from '@yaks/platform/lent'
 import { delivered } from './trash.ts'
 import { purging } from './pages-effects.ts'
@@ -25,8 +24,8 @@ export type Lent = {
   mourn?: (died: Eid[]) => Promise<unknown>
   /** move the app's mark that an upload is served no more */
   withdraw?: () => Promise<unknown>
-  /** what the directory's kill sweep reads Cloudflare with */
-  kills?: Killing
+  /** the directory's kill sweep */
+  kills?: Kills
   /** the directory's daily trash pass */
   trash?: Trash
 }
@@ -44,6 +43,12 @@ export type Trash = {
   due(at: string): Promise<Ended<TrashPiece[]>>
   /** do one, if it is still due */
   collect(piece: TrashPiece, at: string): Promise<Ended>
+}
+
+/** The kill sweep as its host does it, where Cloudflare's tokens are. */
+export type Kills = {
+  /** report the kills since `through`: how far it read, null for nothing */
+  swept(through: string | null): Promise<Ended<string | null>>
 }
 
 // Upkeep tried again until it is taken, at least `after` ms apart.
@@ -105,13 +110,12 @@ let collecting = (trash: Trash) =>
     )
   }, silent))
 
-let killing = (env: Killing) =>
+let killing = (kills: Kills) =>
   maintenance(patient(async ({ entity }, tx, write) => {
     let [row] = await tx.get([entity.eid], ['sweep'])
     let sweep = row?.sweep as { through?: string | null } | undefined
     if (!sweep) return
-    let { swept } = await import('./kills.ts')
-    let through = await swept(env, sweep.through, Date.now())
+    let through = await asked(() => kills.swept(sweep.through ?? null))
     if (through) await write([{ entity, sweep: { through } }])
   }, silent))
 

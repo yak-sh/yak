@@ -1,38 +1,55 @@
-// The directory's upkeep (@yaks/billing/effects) and the worker that does it
-// (@yaks/host `workers`): what its schedules owe the plans and numbers its
-// spaces hold. A slow phone company or a long sweep holds up nothing else the
+// The directory's upkeep and the worker that does it (@yaks/host `workers`):
+// what its schedules owe the meters, plans and numbers its spaces hold
+// (@yaks/billing/effects), its trash and its kill sweep (./effects.ts). A slow phone company or a long sweep holds up nothing else the
 // directory owes.
 import type { Load } from '@yaks/host'
 import type { Config, Plug } from '@yaks/host/config'
-import type { Lent } from '@yaks/billing/effects'
+import type { Lent as Billing } from '@yaks/billing/effects'
+import type { Lent as Directory } from './effects.ts'
 import { type Rung, rung, type Working } from '@yaks/durable-object/rung'
 
 let billing: Plug = { use: '@yaks/billing', facets: ['vocab', 'effects'] }
+let directory: Plug = {
+  use: '@yaks/directory',
+  facets: ['vocab', 'effects'],
+  words: ['collect_trash', 'report_kills'],
+}
 
 /** The worker that does it (./staffed.ts). */
 export let workers: Config['workers'] = {
-  upkeep: { plugins: ['@yaks/billing'] },
+  upkeep: { plugins: ['@yaks/billing', directory] },
 }
 
 let facets: Record<string, () => Promise<unknown>> = {
   '@yaks/billing/vocab': () => import('@yaks/billing/vocab'),
   '@yaks/billing/effects': () => import('@yaks/billing/effects'),
+  '@yaks/directory/vocab': () => import('./vocab.ts'),
+  '@yaks/directory/effects': () => import('./effects.ts'),
 }
 let load: Load =
   (async (plugin: string, facet: string) =>
     await facets[`${plugin}/${facet}`]?.() ?? null) as Load
 
-/** The `upkeep` Worker, given its environment and what @yaks/billing is
- * lent. */
+/** The `upkeep` Worker, given its environment and what each plugin is lent. */
 export let upkeepWorker = <Env extends object>(
-  given: (env: Env) => Omit<Rung, 'options'> & { billing: Lent },
+  given: (env: Env) => Omit<Rung, 'options'> & {
+    billing: Billing
+    directory: Pick<Directory, 'trash' | 'kills'>
+  },
 ): Working<Env> =>
   rung(
     'upkeep',
-    { stacks: { directory: { plugins: [billing], workers } } },
+    { stacks: { directory: { plugins: [billing, directory], workers } } },
     load,
     (env) => {
-      let { billing: lent, ...rest } = given(env)
-      return { ...rest, options: (_plugin, said) => ({ ...said, ...lent }) }
+      let { billing, directory, ...rest } = given(env)
+      let lent: Record<string, object> = {
+        '@yaks/billing': billing,
+        '@yaks/directory': directory,
+      }
+      return {
+        ...rest,
+        options: (plugin, said) => ({ ...said, ...lent[plugin] }),
+      }
     },
   )

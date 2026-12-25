@@ -53,8 +53,8 @@ test('each run reports the kills since the last one, and reads on from there', a
   }
   equal(through, iso('05:00'))
   equal(asked.map((v) => [v.script, v.since, v.until]), [
-    ['yak', iso('04:50'), iso('04:55')],
-    ['yak', iso('04:55'), iso('05:00')],
+    ['yak-store', iso('04:50'), iso('04:55')],
+    ['yak-store', iso('04:55'), iso('05:00')],
   ])
   let tags = (request: string) => ({
     request,
@@ -223,4 +223,22 @@ test('an object that ran out of memory is reported once from the logs, alarm or 
     ['directory', `${words} outside a request`, 'v1', iso('04:52')],
   ])
   equal(query.includes('yak,yak-store,yak-builder'), true)
+})
+
+test("the sweep asks about the stores' Worker, whichever Worker runs it", async () => {
+  let scripts: unknown[] = []
+  for (let WORKER_NAME of ['yak', 'yak-store', 'yak-staging']) {
+    await swept(
+      { ...env, WORKER_NAME },
+      iso('04:50'),
+      at('05:00'),
+      () => {},
+      wait,
+      (_env, _query, variables) => {
+        scripts.push(variables.script)
+        return Promise.resolve({ data: {} })
+      },
+    )
+  }
+  equal(scripts, ['yak-store', 'yak-store', 'yak-store-staging'])
 })

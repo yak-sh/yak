@@ -2,7 +2,7 @@
 // `Upkeep`): it needs the phone companies, the vault and the letters, whose
 // keys stay here. Each failure is answered as data, so another Worker may ask.
 import type { Upkeep } from '@yaks/billing/effects'
-import type { Trash } from '@yaks/directory/effects'
+import type { Kills, Trash } from '@yaks/directory/effects'
 import { ended } from '@yaks/workerd/ended'
 import type { Env } from './env.ts'
 import { ledgerOf } from './visit.ts'
@@ -72,5 +72,14 @@ export let trash = (env: Env): Trash => ({
       if (await trashed(env, piece, new Date(at))) {
         console.log(`yak-trash: ${piece.kind} ${piece.eid} went`)
       }
+    }, waits),
+})
+
+/** The directory's kill sweep (@yaks/directory/effects `Kills`). */
+export let kills = (env: Env): Kills => ({
+  swept: (through) =>
+    ended(async () => {
+      let { swept } = await import('@yaks/directory/kills')
+      return await swept(env, through, env.CLOCK?.now() ?? Date.now())
     }, waits),
 })

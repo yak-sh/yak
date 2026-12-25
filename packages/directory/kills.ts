@@ -174,9 +174,11 @@ let MEMORY = 'exceeded its memory limit'
 // The runtime's words, which key the bug as a kill met live does.
 let RESET = "Durable Object's isolate exceeded its memory limit and was reset."
 
+let kernelOf = (script: string) => script.replace(/-(store|builder)/, '')
+
 // The kernel and the Workers its objects run in, from any one's name.
 let scriptsOf = (script: string): string[] => {
-  let kernel = script.replace(/-(store|builder)/, '')
+  let kernel = kernelOf(script)
   return [
     kernel,
     ...(Object.keys(objectHosts) as (keyof typeof objectHosts)[])
@@ -261,7 +263,9 @@ export let swept = async (
 ): Promise<string | null> => {
   let window = span(through, now)
   if (!window || !env.CF_ANALYTICS_TOKEN) return null
-  let account = env.CF_ACCOUNT ?? '', script = env.WORKER_NAME ?? 'yak'
+  let account = env.CF_ACCOUNT ?? ''
+  // The Worker the stores run in, whichever Worker the sweep runs in.
+  let script = objectScript(kernelOf(env.WORKER_NAME ?? 'yak'), 'Store')
   let answer = await read(env, QUERY, { account, script, ...window }, wait)
   let kills = said(answer)?.viewer?.accounts?.[0]
     ?.durableObjectsInvocationsAdaptiveGroups ?? []

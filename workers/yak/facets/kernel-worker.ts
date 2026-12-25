@@ -229,8 +229,21 @@ export let classes: Record<string, Deferred> = {
   // letters stay in this Worker.
   Upkeep: entered(
     WorkerEntrypoint,
-    ['month', 'release', 'trials'],
-    async (_ctx, env) => (await import('../upkeep.ts')).upkeep(env),
+    [
+      'month',
+      'release',
+      'trials',
+      'reading',
+      'space',
+      'numbers',
+      'due',
+      'collect',
+      'swept',
+    ],
+    async (_ctx, env) => {
+      let { kills, trash, upkeep } = await import('../upkeep.ts')
+      return { ...upkeep(env), ...trash(env), ...kills(env) }
+    },
   ),
   GitPacks: entered(WorkerEntrypoint, ['refresh'], async (_ctx, env) => {
     let { refreshSpacePack } = await import('@yaks/git/app-source')
