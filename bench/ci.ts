@@ -279,6 +279,8 @@ let ERROR = 4_000
 ///   -> [{ name: 'a test', file: 'w/a_test.ts' }]
 /// failing('2026-11-06T10:58:20Z FAILED | 8 passed | 2 failed: check:fmt, check:lint (3.1s)', ['check'])
 ///   -> [{ name: 'check:fmt' }, { name: 'check:lint' }]
+/// failing('2026-11-06T10:58:20Z check:types: a.ts(1,2): error TS1: no\n2026-11-06T10:58:20Z FAILED | 8 passed | 1 failed: check:types (3.1s)', ['check'])
+///   -> [{ name: 'check:types', error: 'a.ts(1,2): error TS1: no' }]
 /// failing('2026-11-06T10:58:20Z FAILED | 0 passed | 1 failed: a (w/a_test.ts) | 0 over budget (2.0s)', ['tests'])
 ///   -> [{ name: 'tests' }]
 /// failing('2026-11-06T10:58:20Z a => ./w/a_test.ts\n2026-11-06T10:58:20Z Error: no\n2026-11-06T10:58:20Z FAILURES\n2026-11-06T10:58:20Z a => ./w/a_test.ts', ['tests'])
@@ -290,15 +292,24 @@ let ERROR = 4_000
 /** What failed in a job, from its log and the names of its failed steps: each
  * test the runner's errors name (a runtime ended for hanging names the test it
  * hung on, and each that failed before it: bin/test.ts `named`) with the
- * error printed under it, each check the checks' closing line names, else each
- * step that failed. */
+ * error printed under it, each check the checks' closing line names with the end
+ * of what it said (bin/check.ts `led`), where its errors are, else each step that
+ * failed. */
 export let failing = (log: string, steps: string[]): Failed[] => {
   let tests = new Map<string, Failed>()
   let errors = new Map<string, string[]>()
   let under: string[] | undefined
+  let checking = new Map<string, string[]>()
   for (let line of log.split('\n')) {
     let said = line.match(LINE)?.[1].replace(ANSI, '')
     if (said == undefined) continue
+    let led = said.match(/^(check:[\w:-]+): (.*)$/)
+    if (led) {
+      let lines = checking.get(led[1])
+      if (lines) lines.push(led[2])
+      else checking.set(led[1], [led[2]])
+      continue
+    }
     let named = test(said)
     // The runner names a failure again after its error; the first is kept.
     if (named) {
@@ -312,7 +323,10 @@ export let failing = (log: string, steps: string[]): Failed[] => {
     )
     if (named) tests.set(said, named)
     else if (checks) {
-      for (let name of checks[1].split(', ')) tests.set(name, { name })
+      for (let name of checks[1].split(', ')) {
+        let error = checking.get(name)?.join('\n').trim().slice(-ERROR)
+        tests.set(name, error ? { name, error } : { name })
+      }
     }
   }
   if (!tests.size) return steps.map((name) => ({ name }))

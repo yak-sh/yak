@@ -107,7 +107,7 @@ let controls = (doc: Document): () => void => {
           get: () => element.hasAttribute('selected'),
           set: (on: boolean) => {
             if (!on) return element.removeAttribute('selected')
-            let select = element.closest<HTMLSelectElement>('select')
+            let select = element.closest('select')
             if (select && !select.multiple) {
               for (let option of select.querySelectorAll('option[selected]')) {
                 option.removeAttribute('selected')
