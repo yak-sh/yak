@@ -119,6 +119,8 @@ equal(await resolve('/docs', load), { to: 'docs/' })
   HTML, links and link preview filled into its pages
 - `install-icons`, `install-browser`, `splash`, `hold`: the home-screen icons
   and splash of an installed app, and what holds a page's first paint
+- `artwork-effects`: the effects that draw a released app's missing icon and its
+  splash images
 - `installed-icons`: an installed app's manifest and icons answered, drawn from
   its release's artwork by the host's picture codec
 - `page-packs`: the packs of a built state's pages, made beside its files

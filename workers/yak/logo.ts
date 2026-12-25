@@ -1,56 +1,22 @@
-// The Settings form and space_set share the space's logo writer.
-import { bodyOf, fromChunks } from '@yaks/blob'
+// What this Worker lends a space's logo (@yaks/blob/space-logo): its bucket,
+// Images, the space's file room and the directory. The Settings form and
+// space_set share the writer.
 import {
   keepLogo,
   type LogoInput,
   type LogoSize,
-  logoSizes,
   openLogo,
-  type ResizeLogo,
+  resizing,
 } from '@yaks/blob/space-logo'
 import { caught } from '@yaks/workerd/defects'
 import type { directory } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { parts } from './form.ts'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { refuse } from '@yaks/tools/arguments'
 import { fullFiles } from './usage.ts'
 
-export { LOGO_TYPES } from '@yaks/blob/space-logo'
-
-// The Images binding accepts at most 20 MB. This is a limit on the display
-// conversion only. Originals are still kept and can be opened at full size.
-let IMAGES_INPUT = 20_000_000
-
-let thumbnail = (env: Env): ResizeLogo => async (source, size) => {
-  if (!env.IMAGES || source.size > IMAGES_INPUT) return
-  let { width, format } = logoSizes[size]
-  let stream = await source.read()
-  try {
-    let picture = await env.IMAGES.input(stream).transform({
-      width,
-      height: width,
-      ...(size == 'icon'
-        ? { fit: 'pad', background: '#ffffff' }
-        : { fit: 'scale-down' }),
-    }).output({
-      format,
-      anim: false,
-      ...(size == 'avatar' ? { quality: 85 } : {}),
-    })
-    let response = picture.response()
-    if (response.ok && response.body) return bodyOf(response)
-    await response.body?.cancel()
-    throw new Error(`Images answered ${response.status} for a space logo`)
-  } catch (error) {
-    if (!stream.locked) await stream.cancel().catch(() => {})
-    let { code } = Object(error)
-    if (code == 9412 || code == 9520) return 'invalid'
-    if (code == 9402 || code == 9413) return
-    caught(error, { request: 'resize space logo', size })
-  }
-}
+let thumbnail = (env: Env) => resizing(env.IMAGES, caught)
 
 export let logoed = async (
   env: Env,
@@ -71,26 +37,6 @@ export let logoed = async (
   )
   if (typeof logo == 'string') return logo
   await dir.badge(space, logo, headers)
-}
-
-/** The browser's file part, consumed in place while the form streams. */
-export let logoPosted = async (
-  req: Request,
-  save: (input: LogoInput | null) => Promise<string | undefined>,
-) => {
-  let form = parts(req)
-  let remove = false
-  for await (let part of form) {
-    if (part.name == 'unlogo') remove = true
-    if (part.name == 'logo' && part.filename) {
-      let file = (async function* () {
-        yield* part.body
-        while (!(await form.next()).done) continue
-      })()
-      return await save({ stream: fromChunks(file) })
-    }
-  }
-  return remove ? await save(null) : 'choose a picture for the logo'
 }
 
 export let logoImage = (env: Env, space: Space, sha: string, size?: LogoSize) =>

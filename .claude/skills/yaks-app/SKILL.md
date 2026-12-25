@@ -478,7 +478,7 @@ A query that works on yak.sh can be refused in a store.
   packages/embedding/held.ts caps vector copies at 48 MB; the vectors are
   `search-and-embeddings`). The kernel Worker has the same 128 MB, so a body
   that can be large is read as it arrives, never held whole: the drop door reads
-  its form and zip as they stream (form.ts, @yaks/blob/unzip) and pins each file as it
+  its form and zip as they stream (@yaks/blob/form, @yaks/blob/unzip) and pins each file as it
   comes out (tools.ts `pinning`).
 - **Rows read are billed.** Installation keeps planner statistics through
   @yaks/sqlite's `analyzed`: Durable Objects permit optimize but refuse

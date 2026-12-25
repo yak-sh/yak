@@ -1,4 +1,5 @@
 // A space keeps the original and its display sizes under the same digest.
+import { parts } from './form.ts'
 import {
   bodyOf,
   broken,
@@ -164,4 +165,78 @@ export let logoAt = async (
   return res.headers.has('content-encoding')
     ? { stream: res.body }
     : bodyOf(res)
+}
+
+// The Images binding accepts at most 20 MB. This is a limit on the display
+// conversion only. Originals are still kept and can be opened at full size.
+let IMAGES_INPUT = 20_000_000
+
+/** The slice of an image service a logo is resized by: Cloudflare's Images. */
+export type LogoImages = {
+  input(stream: ReadableStream<Uint8Array>): {
+    transform(o: {
+      width: number
+      height: number
+      fit: 'pad' | 'scale-down'
+      background?: string
+    }): {
+      output(o: { format: string; quality?: number; anim?: boolean }): Promise<
+        { response(): Response }
+      >
+    }
+  }
+}
+
+/** A logo's sizes drawn by `images`; without one, only the original is kept. */
+export let resizing = (
+  images: LogoImages | undefined,
+  failed: (error: unknown, tags: Record<string, string>) => unknown,
+): ResizeLogo =>
+async (source, size) => {
+  if (!images || source.size > IMAGES_INPUT) return
+  let { width, format } = logoSizes[size]
+  let stream = await source.read()
+  try {
+    let picture = await images.input(stream).transform({
+      width,
+      height: width,
+      ...(size == 'icon'
+        ? { fit: 'pad', background: '#ffffff' }
+        : { fit: 'scale-down' }),
+    }).output({
+      format,
+      anim: false,
+      ...(size == 'avatar' ? { quality: 85 } : {}),
+    })
+    let response = picture.response()
+    if (response.ok && response.body) return bodyOf(response)
+    await response.body?.cancel()
+    throw new Error(`Images answered ${response.status} for a space logo`)
+  } catch (error) {
+    if (!stream.locked) await stream.cancel().catch(() => {})
+    let { code } = Object(error)
+    if (code == 9412 || code == 9520) return 'invalid'
+    if (code == 9402 || code == 9413) return
+    failed(error, { request: 'resize space logo', size })
+  }
+}
+
+/** The browser's file part, consumed in place while the form streams. */
+export let logoPosted = async (
+  req: Request,
+  save: (input: LogoInput | null) => Promise<string | undefined>,
+): Promise<string | undefined> => {
+  let form = parts(req)
+  let remove = false
+  for await (let part of form) {
+    if (part.name == 'unlogo') remove = true
+    if (part.name == 'logo' && part.filename) {
+      let file = (async function* () {
+        yield* part.body
+        while (!(await form.next()).done) continue
+      })()
+      return await save({ stream: fromChunks(file) })
+    }
+  }
+  return remove ? await save(null) : 'choose a picture for the logo'
 }

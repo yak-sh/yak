@@ -372,7 +372,7 @@ what is past it, rather than loading it:
 | A document's text extracted (workers/yak documents.ts)                | parsed by its extractor                            | 16 MiB, refused past it                               |
 | A browser visit's mockup files (@yaks/browser/mockup)                 | the browser requests each asset after the upload   | 32 MiB, refused past it                               |
 | A letter's files (@yaks/mail files.ts)                                | sent as base64 in one request                      | 18 MiB together, refused past it                      |
-| A logo (workers/yak logo.ts)                                          | drawn into an SVG                                  | 1 MB, refused past it                                 |
+| A logo (`./space-logo`)                                               | drawn into an SVG                                  | 1 MB, refused past it                                 |
 | A published file's request (@yaks/serving/public-files)               | none: it streams                                   | the space’s available storage                         |
 | Words framed in place (workers/yak operator-page.ts)                  | drawn as a page                                    | 1 MiB; longer ones stream as text                     |
 | A Durable Object's answer (@yaks/durable-object `received`)           | sent again if a restart cuts it off                | `WHOLE`, 1 MiB; a larger one streams                  |
@@ -1034,7 +1034,10 @@ modules import nothing that holds the directory.
 - `./blob-posters`, `./stream-posters`, `./poster-backfill`: a video's preview
   picture, framed on request or queued, and the sweep that queues those without
 - `./face-input`: the private source a remote inference reads a photo from
-- `./space-logo`: a space's logo, kept at each size it is shown at
+- `./space-logo`: a space's logo, posted by a form, resized by the image service
+  a host lends and kept at each size it is shown at
+- `./form`: a multipart form's parts read as they arrive, so a file in one is
+  never held whole
 
 A link that works for whoever holds it (a picture's source for a remote resize,
 a video's for a transcoder, an upload) is signed by the `Signer` a host lends

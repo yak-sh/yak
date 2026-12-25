@@ -13,6 +13,7 @@
     "./service": "./service.ts",
     "./watched": "./watched.ts",
     "./action": "./action.ts",
+    "./app-icons": "./app-icons.ts",
     "./admin-directory-view": "./admin-directory-view.ts",
     "./admin-letters-view": "./admin-letters-view.ts",
     "./admin-replays-view": "./admin-replays-view.ts",

@@ -7,7 +7,7 @@
 // they are one stream, and whatever of a body is left is passed over on the
 // way to the next part.
 
-import { type Bytes, find, reader, until } from '@yaks/blob/reader'
+import { type Bytes, find, reader, until } from './reader.ts'
 import { refuse } from '@yaks/tools/arguments'
 
 export type Part = {
@@ -30,7 +30,7 @@ let cut = () =>
 /// said('form-data; name="file"; filename="a.zip"', 'name') -> 'file'
 /// said('form-data; name="slug"', 'filename') -> null
 /** A parameter of a header's value, as a browser quotes it. */
-export let said = (value: string, key: string) =>
+export let said = (value: string, key: string): string | null =>
   new RegExp(`(?:^|;)\\s*${key}="([^"]*)"`, 'i').exec(value)?.[1] ?? null
 
 /** The parts of the form `req` carries, as they arrive. */

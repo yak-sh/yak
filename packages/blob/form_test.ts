@@ -2,7 +2,7 @@
 // at a time, so each boundary lands across a chunk's edge somewhere.
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
-import { capped } from '@yaks/blob/reader'
+import { capped } from './reader.ts'
 import { parts } from './form.ts'
 
 // A serialized request is fixture input; the subject reads its parts. A fixed

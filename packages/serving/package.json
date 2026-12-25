@@ -14,6 +14,7 @@
     "./release-doors": "./release-doors.ts",
     "./app-file": "./app-file.ts",
     "./app-icons": "./app-icons.ts",
+    "./artwork-effects": "./artwork-effects.ts",
     "./app-pages": "./app-pages.ts",
     "./app-release": "./app-release.ts",
     "./page-corner": "./page-corner.ts",

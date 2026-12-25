@@ -21,6 +21,7 @@
     "./packed": "./packed.ts",
     "./stream": "./stream.ts",
     "./reader": "./reader.ts",
+    "./form": "./form.ts",
     "./unzip": "./unzip.ts",
     "./compare": "./compare.ts",
     "./sqlite": "./sqlite.ts",

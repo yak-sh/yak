@@ -30,8 +30,7 @@ import { issuingInvoices } from '@yaks/billing/plan-invoice'
 import { plans } from '../payments.ts'
 import { carry, toOperator } from '../support-reply.ts'
 import type { Env } from '../env.ts'
-import { drawingIcons } from './app-icons.ts'
-import { drawingSplashes } from './app-splash.ts'
+import { drawingArtwork } from './app-icons.ts'
 import { declared } from '@yaks/directory/connections-effects'
 import { connectionWork } from '../connection-work.ts'
 import { ledgerOf } from '../visit.ts'
@@ -217,8 +216,7 @@ export let owned = (at: Options['store']): Handlers => {
         contact,
       )
     }),
-    ...drawingIcons(at, dir()),
-    ...drawingSplashes(at, dir()),
+    ...drawingArtwork(at, dir()),
     ...stores
       ? {
         ...sampleEffects({

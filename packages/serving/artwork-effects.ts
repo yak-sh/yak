@@ -1,23 +1,83 @@
-// An app's splash images (@yaks/serving/splash), drawn by yak-raster when a
-// release, the app's colours or its generated icon change, and kept beside
-// its generated icon. Never drawn on a request: a page names a set only once
-// it is recorded on the app.
+// The effects that draw a released app's icon, where it brings none, and its
+// splash images (./splash.ts), when a release, the app's colours or its
+// generated icon change. Both are kept beside the app's files. Never drawn on a
+// request: a page names a set only once it is recorded on the app.
 import type { Handlers } from '@yaks/effects'
-import type { Directory, OnOffer } from '../directory.ts'
-import type { Env } from '../env.ts'
-import type { Stored } from '../graph.ts'
+import type { Directory, OnOffer } from '@yaks/platform/directory-client'
 import { prefixOf } from '@yaks/blob/file-root'
-import { fileBytes } from '@yaks/serving/file-reads'
 import { r2RawObjects } from '@yaks/platform/bucket'
-import { pictured } from '@yaks/model/raster'
-import { generatedIconKey, ICON_PNG } from '@yaks/model/app-icon'
 import { MANIFEST } from '@yaks/platform/routes'
-import { ensureSplash, pageSheets, palette } from '@yaks/serving/splash'
+import { drawn, pictured } from '@yaks/model/raster'
+import {
+  drawIcon,
+  ensureIcon,
+  generatedIconKey,
+  ICON_PNG,
+} from '@yaks/model/app-icon'
 import { singleFlight } from '@yaks/fp'
-import { defect } from '@yaks/workerd/defects'
+import { caught, defect } from '@yaks/workerd/defects'
+import { fileBytes } from './file-reads.ts'
+import { hasInstallArtwork, type IconEnv } from './installed-icons.ts'
+import { ensureSplash, pageSheets, palette } from './splash.ts'
 
-let released = ({ app, space }: OnOffer) =>
+/** What drawing an app's artwork takes of the host's bindings. */
+export type ArtworkEnv = IconEnv
+
+/** What the drawing effects take of the store that runs them. */
+export type ArtworkHost = {
+  env: ArtworkEnv
+  dir: Pick<Directory, 'appAt'>
+  /** the store the work belongs to, within which one app is drawn once */
+  scope: () => object
+  now: () => number
+  /** the model that draws an icon, and the name it is asked by */
+  artist: () => Promise<{ model: Parameters<typeof drawIcon>[0]; name: string }>
+}
+
+/** Whether an app has a release people can open. */
+export let released = ({ app, space }: OnOffer): boolean =>
   (app.version ?? 0) > 0 && !app.trashed && !space.trashed
+
+/** The effect that draws an icon for a released app that has none. */
+export let drawingIcons = (
+  { env, dir, scope, now, artist }: ArtworkHost,
+): Handlers => {
+  if (!env.RASTER || !env.BLOBS) return {}
+  let raw = r2RawObjects(env.BLOBS)
+  // One drawing at a time for each app, within this object; its own group,
+  // so an app's icon and splash never join each other's.
+  let drawing = singleFlight(scope), icons = {}
+  return {
+    app_icon_draw: async ({ entity }, _tx, write, attempt) => {
+      let record = async () =>
+        await write([{
+          entity,
+          app_icon: { drawn: new Date(now()).toISOString() },
+        }])
+      let work = () =>
+        ensureIcon({
+          live: async () => {
+            let at = await dir.appAt(entity.eid)
+            return at && released(at) ? at : null
+          },
+          authored: (at) => hasInstallArtwork(env, at.space, at.app),
+          has: raw.has,
+          draw: async (app) => {
+            let { model, name } = await artist()
+            return drawIcon(
+              model,
+              name,
+              app,
+              (svg) => drawn(env, svg, entity.eid, caught),
+            )
+          },
+          put: raw.put,
+          record: () => attempt?.retry ? attempt.retry(record) : record(),
+        })
+      await drawing(icons, entity.eid, work)
+    },
+  }
+}
 
 // The most of a page's sheets read, and of each one's bytes.
 let SHEETS = 48
@@ -26,7 +86,7 @@ let LARGEST = 512 * 1024
 /** What an app's set is drawn from: the icon its home screen wears, and its
  * background as its owner, its manifest or its start page's sheets say. */
 let inputs = async (
-  env: Env,
+  env: ArtworkEnv,
   raw: ReturnType<typeof r2RawObjects>,
   { space, app }: OnOffer,
 ) => {
@@ -97,13 +157,14 @@ let inputs = async (
 // once, bounds how many drawings do: sixteen apps drawing six images each held
 // the directory's connections, and its own requests waited behind them for up
 // to a minute.
-export let drawingSplashes = (store: Stored, dir: Directory): Handlers => {
-  if (!store.env.RASTER || !store.env.BLOBS) return {}
-  let env = store.env as Env
+export let drawingSplashes = (
+  { env, dir, scope }: Pick<ArtworkHost, 'env' | 'dir' | 'scope'>,
+): Handlers => {
+  if (!env.RASTER || !env.BLOBS) return {}
   let raw = r2RawObjects(env.BLOBS)
   // One drawing at a time for each app, within this object; its own group,
   // so an app's icon and splash never join each other's.
-  let drawing = singleFlight(() => store), splashes = {}
+  let drawing = singleFlight(scope), splashes = {}
   return {
     app_splash_draw: async ({ entity }, _tx, write, attempt) => {
       let record = (drawn: { key: string; dark: boolean }) => async () =>
