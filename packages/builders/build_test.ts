@@ -15,8 +15,9 @@ import type { Vocab } from '@yaks/vocab'
 import { edgeEid } from '@yaks/edge'
 import { CallError, type Runner, runner, toolEid } from '@yaks/tools'
 import { marksDoc } from '@yaks/kernel/vocab'
-import { ids, noon, ramShop, shop } from './testing.ts'
-import { buildFor, current, outputFor, selected } from './build.ts'
+import { ids, noon, shop } from './testing.ts'
+import { buildFor, outputFor, selected } from './build.ts'
+import { current } from './current.ts'
 import { sync } from './deps.ts'
 import { answer as answerWrites } from './answer.ts'
 import { BUILD_OF, buildOf, key, OUTPUT_OF, outputOf } from './key.ts'
@@ -184,7 +185,7 @@ let currentOf = async (g: Graph, s: string) =>
   )
 
 test('reconciliation reuses keyed owners outside build history in a batch', async () => {
-  let { g, vocab } = await ramShop({}, [], [code()])
+  let { g, vocab } = await shop({}, [], [code()])
   await g.apply([
     source('a'),
     source('b'),
@@ -228,7 +229,7 @@ test('reconciliation reuses keyed owners outside build history in a batch', asyn
 })
 
 test('a matching build without its key is history, not a reuse fallback', async () => {
-  let { g, vocab } = await ramShop({}, [], [code()])
+  let { g, vocab } = await shop({}, [], [code()])
   await g.apply([
     source('a'),
     { ...builder(), staged: {} },
@@ -253,7 +254,7 @@ test('an answer reuses keyed slot owners outside output history and resolves sib
       components: { note: { parent: '$main', text: 'Sibling' } },
     },
   ])
-  let { g, vocab, runner, failed } = await ramShop({}, [notes], [tool])
+  let { g, vocab, runner, failed } = await shop({}, [notes], [tool])
   await g.apply([source('a'), { ...builder(), staged: {} }])
   let [run] = await build(g, vocab, { builder: ids.builder }, null)
   let latestCall = String(comp(await one(g, run), 'build')?.call)
@@ -304,7 +305,7 @@ test('an answer reuses keyed slot owners outside output history and resolves sib
 })
 
 test('a matching output without its key is retained history, not a slot fallback', async () => {
-  let { g, vocab, runner, failed } = await ramShop({}, [], [code()])
+  let { g, vocab, runner, failed } = await shop({}, [], [code()])
   await g.apply([source('a'), { ...builder(), staged: {} }])
   let [run] = await build(g, vocab, { builder: ids.builder }, null)
   await g.apply([{
@@ -322,7 +323,7 @@ test('a matching output without its key is retained history, not a slot fallback
 })
 
 test('outer query bindings make independent builds and tool calls', async () => {
-  let { g, runner } = await ramShop({}, [], [code()])
+  let { g, runner } = await shop({}, [], [code()])
   await g.apply([source('a'), source('b'), builder()])
   let a = await runOf(g, ['a'])
   let b = await runOf(g, ['b'])
@@ -344,7 +345,7 @@ test('outer query bindings make independent builds and tool calls', async () => 
 })
 
 test('immediate builders matching one write each make their own build', async () => {
-  let { g } = await ramShop({}, [], [code()])
+  let { g } = await shop({}, [], [code()])
   let others = ['second', 'third'].map((eid) => ({
     ...builder(),
     entity: { eid },
@@ -362,7 +363,7 @@ test('a builder naming a tool nothing has called yet stands its row up', async (
   // A host registers its plugins' tools, and a tool's row is written when
   // something first calls it (a local stack's plugin tool).
   let late: Runner | undefined
-  let { g, failed } = await ramShop({ stand: () => late!.ensure(['code']) })
+  let { g, failed } = await shop({ stand: () => late!.ensure(['code']) })
   late = runner(g, { tools: [code()] })
   await g.apply([source('a'), builder()])
   assertEquals(failed, [])
@@ -371,7 +372,7 @@ test('a builder naming a tool nothing has called yet stands its row up', async (
 })
 
 test('nested collection changes the key, retains the build and adds a take', async () => {
-  let { g, runner } = await ramShop({}, [notes], [code()])
+  let { g, runner } = await shop({}, [notes], [code()])
   let query = '$s .doc.title=Source; [$n .note.parent=$s, note.text=$text]'
   await g.apply([source('a'), builder(query)])
   let build = await runOf(g, ['a'])
@@ -398,7 +399,7 @@ test('nested collection changes the key, retains the build and adds a take', asy
 })
 
 test('vanished bindings preserve history and returning bindings reuse it', async () => {
-  let { g, runner } = await ramShop({}, [], [code()])
+  let { g, runner } = await shop({}, [], [code()])
   await g.apply([source('a'), builder()])
   let build = await runOf(g, ['a'])
   await drive(g, runner, build)
@@ -426,7 +427,7 @@ test('vanished bindings preserve history and returning bindings reuse it', async
 })
 
 test('an answer that lands after its binding vanished is kept for its return', async () => {
-  let { g, runner } = await ramShop({}, [], [code()])
+  let { g, runner } = await shop({}, [], [code()])
   await g.apply([source('a'), builder()])
   let build = await runOf(g, ['a'])
   await g.apply([{ entity: { eid: 'a' }, doc: { title: 'Elsewhere' } }])
@@ -443,7 +444,7 @@ test('an output names a sibling output of its answer by $slot', async () => {
     { slot: 'kind', inputs: ['a'], components: { doc: { body: '$cry' } } },
     { slot: 'cry', inputs: [], components: { note: { parent: '$kind' } } },
   ])
-  let { g, runner, failed } = await ramShop({}, [notes], [kinded])
+  let { g, runner, failed } = await shop({}, [notes], [kinded])
   await g.apply([source('a'), builder()])
   let build = await runOf(g, ['a'])
   await drive(g, runner, build)
@@ -459,7 +460,7 @@ test('an output names a sibling output of its answer by $slot', async () => {
   let astray = answering([
     { slot: 'cry', inputs: [], components: { note: { parent: '$nowhere' } } },
   ])
-  let lost = await ramShop({}, [notes], [astray])
+  let lost = await shop({}, [notes], [astray])
   await lost.g.apply([source('a'), builder()])
   let astrayBuild = await runOf(lost.g, ['a'])
   await drive(lost.g, lost.runner, astrayBuild)
@@ -512,7 +513,7 @@ test('store admission fails an answer atomically and a fresh call clears the fai
     },
     { slot: 'other', inputs: [], components: { doc: { body: 'Other' } } },
   ]
-  let { g, runner, failed } = await ramShop({}, [notes], [
+  let { g, runner, failed } = await shop({}, [notes], [
     answering(() => value),
   ])
   await g.apply([source('a'), builder()])
@@ -541,7 +542,7 @@ test('store admission fails an answer atomically and a fresh call clears the fai
 
 test('a refused late answer leaves the newer successful build alone', async () => {
   let parent = 'a'
-  let { g, runner, failed } = await ramShop({}, [notes], [answering(() => [{
+  let { g, runner, failed } = await shop({}, [notes], [answering(() => [{
     slot: 'main',
     inputs: ['a'],
     components: { note: { parent } },
@@ -605,7 +606,7 @@ test('rebuild keeps earlier content, citations and consumer fields as retained h
     inputs: ['a'],
     components: { doc: { body: 'Before' }, note: { parent: 'a', text: 'Old' } },
   }, { slot: 'omitted', inputs: [], components: { doc: { body: 'Kept' } } }]
-  let { g, runner, vocab, failed } = await ramShop({}, [notes], [
+  let { g, runner, vocab, failed } = await shop({}, [notes], [
     answering(() => outputs),
   ])
   await g.apply([source('a'), builder()])
@@ -648,7 +649,7 @@ test('rebuild keeps earlier content, citations and consumer fields as retained h
 })
 
 test('a query reads what was built for an entity', async () => {
-  let { g, runner } = await ramShop({}, [], [code()])
+  let { g, runner } = await shop({}, [], [code()])
   await g.apply([source('a'), source('b'), builder()])
   for (let s of ['a', 'b']) await drive(g, runner, await runOf(g, [s]))
   let eids = async (q: string) => (await rows(g, q)).map((b) => b.entity.eid)
@@ -680,7 +681,7 @@ test('a code tool can return an artifact output without owning built rows', asyn
       },
     }],
   }
-  let { g, runner } = await ramShop({}, [], [media])
+  let { g, runner } = await shop({}, [], [media])
   await g.apply([source('a'), builder()])
   let build = await runOf(g, ['a'])
   await drive(g, runner, build)
@@ -693,7 +694,7 @@ test('a code tool can return an artifact output without owning built rows', asyn
 })
 
 test('input content changes the attempt, a tool revision does not', async () => {
-  let { g } = await ramShop({}, [], [code()])
+  let { g } = await shop({}, [], [code()])
   await g.apply([source('a'), builder()])
   let build = await runOf(g, ['a'])
   let first = comp(await one(g, build), 'build')?.key
@@ -710,7 +711,7 @@ test('input content changes the attempt, a tool revision does not', async () => 
 })
 
 test('selected content, definition edits and removed matches reconcile', async () => {
-  let { g } = await ramShop({}, [], [code()])
+  let { g } = await shop({}, [], [code()])
   await g.apply([source('a'), source('b'), builder()])
   let a = await runOf(g, ['a'])
   let first = comp(await one(g, a), 'build')?.key
@@ -736,7 +737,7 @@ test('selected content, definition edits and removed matches reconcile', async (
 })
 
 test('unrelated changes read a bounded number of rows with many builders', async () => {
-  let { g, failed } = await ramShop({}, [], [code()])
+  let { g, failed } = await shop({}, [], [code()])
   let many = Array.from({ length: 32 }, (_, i): Bundle => ({
     entity: { eid: `builder-${i}` },
     builder: {
@@ -761,7 +762,7 @@ test('unrelated changes read a bounded number of rows with many builders', async
 
 test('a builder whose stored query no longer reads fails only itself', async () => {
   let reported: unknown[] = []
-  let { g } = await ramShop({ report: (err) => void reported.push(err) }, [], [
+  let { g } = await shop({ report: (err) => void reported.push(err) }, [], [
     code(),
   ])
   // Stored before a release took project.revision away: it still listens.
@@ -787,7 +788,7 @@ test('a builder whose stored query no longer reads fails only itself', async () 
 })
 
 test('an authored using value and its admitted form have one key', async () => {
-  let { g, vocab } = await ramShop({}, [], [code()])
+  let { g, vocab } = await shop({}, [], [code()])
   let authored = { ...builder(), using: { model: ids.model } }
   await g.apply([source('a'), authored])
   let stored = await one(g, ids.builder)
@@ -813,7 +814,7 @@ test('a malformed output fails without spending automatically again', async () =
     let o = here
       ? { tools: [bad], report: (e: unknown) => reported.push(e) }
       : {}
-    let { g, runner, failed } = await ramShop(o, [], here ? [] : [bad])
+    let { g, runner, failed } = await shop(o, [], here ? [] : [bad])
     await g.apply([source('a'), builder()])
     let build = await runOf(g, ['a'])
     if (!here) await drive(g, runner, build)
@@ -835,7 +836,7 @@ for (
   ]
 ) {
   test(`a model reply ${name} fails without spending automatically again`, async () => {
-    let { g, runner, failed } = await ramShop({}, [notes])
+    let { g, runner, failed } = await shop({}, [notes])
     await g.apply([source('a'), {
       ...builder('$s .doc.title=Source', toolEid('builder_model')),
       using: { model: ids.model },
@@ -858,7 +859,7 @@ for (
 }
 
 test('a model answer fenced as Markdown code is read as its JSON', async () => {
-  let { g, runner, failed } = await ramShop({}, [notes])
+  let { g, runner, failed } = await shop({}, [notes])
   await g.apply([source('a'), {
     ...builder('$s .doc.title=Source', toolEid('builder_model')),
     using: { model: ids.model },
@@ -881,7 +882,7 @@ test('a model answer fenced as Markdown code is read as its JSON', async () => {
 })
 
 test("a model's reference to nothing is left out, and the rest of its answer kept", async () => {
-  let { g, runner, failed } = await ramShop({}, [notes])
+  let { g, runner, failed } = await shop({}, [notes])
   await g.apply([source('a'), {
     ...builder('$s .doc.title=Source', toolEid('builder_model')),
     using: { model: ids.model },
@@ -917,7 +918,7 @@ test("a model's reference to nothing is left out, and the rest of its answer kep
 })
 
 test('a model ask that completes saying nothing fails its build', async () => {
-  let { g, runner } = await ramShop()
+  let { g, runner } = await shop()
   await g.apply([source('a'), {
     ...builder('$s .doc.title=Source', toolEid('builder_model')),
     using: { model: ids.model },
@@ -934,7 +935,7 @@ test('a model ask that completes saying nothing fails its build', async () => {
 })
 
 test('a model reads ids as short handles and answers through them', async () => {
-  let { g, runner, failed } = await ramShop()
+  let { g, runner, failed } = await shop()
   await g.apply([source('a'), {
     ...builder('$s .doc.title=Source', toolEid('builder_model')),
     content: { body: 'Name $s' },
@@ -1000,7 +1001,7 @@ test('a handle stands for each id a binding holds, a reference it reads too', ()
 })
 
 test('shadow builds have distinct ids and cannot feed another builder', async () => {
-  let { g, runner, vocab } = await ramShop({}, [], [code()])
+  let { g, runner, vocab } = await shop({}, [], [code()])
   await g.apply([source('a'), builder()])
   let primary = await runOf(g, ['a'])
   await drive(g, runner, primary)
@@ -1031,7 +1032,7 @@ test('shadow builds have distinct ids and cannot feed another builder', async ()
 })
 
 test('an archived builder builds by no door until the mark is removed', async () => {
-  let { g, vocab } = await ramShop({}, [marksDoc], [code()])
+  let { g, vocab } = await shop({}, [marksDoc], [code()])
   let ask = asking(g, vocab)
   let built = async () => (await rows(g, '.build')).length
   await g.apply([source('a'), { ...builder(), archived: {} }])
@@ -1045,7 +1046,7 @@ test('an archived builder builds by no door until the mark is removed', async ()
 })
 
 test('a staged builder is built on no create, edit, wake or input change', async () => {
-  let { g, vocab } = await ramShop({}, [], [code()])
+  let { g, vocab } = await shop({}, [], [code()])
   let ask = asking(g, vocab)
   await g.apply([source('a'), { ...builder(), staged: {} }])
   await g.apply([{ entity: { eid: ids.builder }, content: { body: 'Again' } }])
@@ -1061,7 +1062,7 @@ test('a staged builder is built on no create, edit, wake or input change', async
 })
 
 test('a partial build makes the named bindings and leaves the others current', async () => {
-  let { g, runner, vocab } = await ramShop({}, [], [code()])
+  let { g, runner, vocab } = await shop({}, [], [code()])
   let ask = asking(g, vocab)
   await g.apply([source('a'), source('b'), source('c'), builder()])
   for (let s of ['a', 'b', 'c']) await drive(g, runner, await runOf(g, [s]))
@@ -1088,7 +1089,7 @@ test('a partial build makes the named bindings and leaves the others current', a
 })
 
 test('removing the staged mark builds the rest and asks no sampled binding again', async () => {
-  let { g, runner, vocab } = await ramShop({}, [], [code()])
+  let { g, runner, vocab } = await shop({}, [], [code()])
   let ask = asking(g, vocab)
   await g.apply([source('a'), source('b'), source('c'), {
     ...builder(),
@@ -1107,7 +1108,7 @@ test('removing the staged mark builds the rest and asks no sampled binding again
 })
 
 test('refusal bookkeeping does not wake an immediate builder', async () => {
-  let { g, failed } = await ramShop({}, [], [code()])
+  let { g, failed } = await shop({}, [], [code()])
   await g.apply([builder()])
   await g.apply([{
     ...source('refused'),
@@ -1123,7 +1124,7 @@ test('refusal bookkeeping does not wake an immediate builder', async () => {
 
 for (let failure of ['interrupted', 'refusal']) {
   test(`a model turn ${failure} failed for good retains its attempt without spending again`, async () => {
-    let { g, runner } = await ramShop()
+    let { g, runner } = await shop()
     await g.apply([source('a'), {
       ...builder('$s .doc.title=Source', toolEid('builder_model')),
       using: { model: ids.model },
@@ -1158,7 +1159,7 @@ for (
   ] as [string, Comp, string, string][]
 ) {
   test(`a build whose model turn ended in a ${kind} says its words`, async () => {
-    let { g, runner } = await ramShop()
+    let { g, runner } = await shop()
     await g.apply([source('a'), {
       ...builder('$s .doc.title=Source', toolEid('builder_model')),
       using: { model: ids.model },
@@ -1177,7 +1178,7 @@ for (
 
 // A build of a model builder, and a way to cut off the ask its call makes.
 let cutting = async () => {
-  let { g, runner } = await ramShop({ now: noon })
+  let { g, runner } = await shop({ now: noon })
   await g.apply([source('a'), {
     ...builder('$s .doc.title=Source', toolEid('builder_model')),
     using: { model: ids.model },
@@ -1257,7 +1258,7 @@ test('a restart that cuts off a sent request asks again as one of its tries', as
 })
 
 test('model tool opens a session using content.body, then adapts its reply', async () => {
-  let { g, runner, failed } = await ramShop()
+  let { g, runner, failed } = await shop()
   await g.apply([source('a'), {
     ...builder(
       '$s .doc.title=Source, doc.body=$description',
@@ -1384,7 +1385,7 @@ test('generated audio answers once instead of its companion prose', async () => 
 })
 
 test('prose a model writes beside a tool call is not its answer', async () => {
-  let { g, runner, failed } = await ramShop()
+  let { g, runner, failed } = await shop()
   await g.apply([source('a'), {
     ...builder('$s .doc.title=Source', toolEid('builder_model')),
     using: { model: ids.model },
@@ -1456,7 +1457,7 @@ test("a build's cost sums what its calls said and its sessions spent", async () 
 })
 
 test('a model builder renders an empty selected collection in its prompt', async () => {
-  let { g, runner, failed } = await ramShop()
+  let { g, runner, failed } = await shop()
   await g.apply([source('a'), {
     ...builder(
       '$s .doc.title=Source; [$p .doc.title=Point, .doc.body=$body]',
@@ -1582,7 +1583,7 @@ test('a chosen take is current only while its frozen inputs match, regardless of
 })
 
 test('model builder instruction prefix is shared across bindings and appended once', async () => {
-  let { g } = await ramShop()
+  let { g } = await shop()
   let tool = modelTool()
   let invoke = async (id: string, using: Comp, sending?: Comp) => {
     let call: Bundle = {
@@ -1680,7 +1681,7 @@ test('definition edits never spend; explicit outdated and rebuild select work', 
 })
 
 test('cutover preserves legacy opaque keys and all current outputs without a call', async () => {
-  let { g, runner, vocab } = await ramShop({}, [], [code()])
+  let { g, runner, vocab } = await shop({}, [], [code()])
   await g.apply([source('a'), builder()])
   let id = await runOf(g, ['a'])
   await drive(g, runner, id)
@@ -1726,7 +1727,7 @@ test('a pending legacy call answers with its frozen binding fingerprint without 
 })
 
 test('a pending legacy bracket answer retains its take and citations through the same call', async () => {
-  let { g, runner, vocab, failed } = await ramShop({}, [notes], [code()])
+  let { g, runner, vocab, failed } = await shop({}, [notes], [code()])
   await g.apply([
     source('a'),
     { entity: { eid: 'n' }, note: { parent: 'a', text: 'A turtle' } },
@@ -1764,7 +1765,7 @@ test('a pending legacy bracket answer retains its take and citations through the
 })
 
 test('legacy failed builds adopt the attempted work without a new call', async () => {
-  let { g, runner, vocab } = await ramShop({}, [], [code()])
+  let { g, runner, vocab } = await shop({}, [], [code()])
   await g.apply([source('a'), builder()])
   let id = await runOf(g, ['a'])
   await drive(g, runner, id)
@@ -1878,7 +1879,7 @@ test('late answers retain their takes without taking the current choice', async 
 
 test('builder_build stands up the row of a tool nothing has called yet', async () => {
   // A store deployed before its host gained the tool holds no row for it.
-  let { g, vocab, failed } = await ramShop()
+  let { g, vocab, failed } = await shop()
   let tools = [{ ...code(), name: 'code' }]
   let door = runs({ vocab, tools, runner: runner(g, { tools }) })
   await g.apply([source('a'), { ...builder(), staged: {} }])

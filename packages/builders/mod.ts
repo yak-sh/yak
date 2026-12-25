@@ -9,6 +9,7 @@
 export { builderDoc } from './vocab.ts'
 export * from './key.ts'
 export * from './build.ts'
+export { current } from './current.ts'
 export { modelTool, modelToolEid, render } from './model.ts'
 export { agentTool, agentToolEid } from './agent.ts'
 

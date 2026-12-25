@@ -137,10 +137,6 @@ let standing = (stored: Bundle | undefined, row: Bundle) =>
     (comp(stored, 'tool')?.[p] ?? null) == (comp(row, 'tool')?.[p] ?? null)
   )
 
-export let current = (build: Comp, built: Comp, chosen: boolean): boolean =>
-  chosen && !build.stale && built.call != null &&
-  built.inputs != null && built.inputs == build.inputs
-
 /** The entity a binding is built for: the first its outer tuple holds, which
  * `build.for` names so a query can reach it. A builder with no query has
  * none. */

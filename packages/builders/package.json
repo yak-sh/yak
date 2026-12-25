@@ -37,6 +37,7 @@
     "@yaks/kernel": "0.2.43",
     "@yaks/key": "0.2.43",
     "@yaks/machine": "0.2.43",
+    "@yaks/match": "0.2.43",
     "@yaks/query": "0.2.43",
     "@yaks/session": "0.2.43",
     "@yaks/sql": "0.2.43",

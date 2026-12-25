@@ -26,7 +26,7 @@ import {
 import { unraised } from './raise.ts'
 import { installed as received } from './meta.ts'
 import { field } from '@yaks/sql/query'
-import { type And, map, parse } from '@yaks/query/core'
+import { type And, parse, paths } from '@yaks/query/core'
 import type { Prop, Vocab } from '@yaks/vocab'
 import {
   absentDerived,
@@ -1558,17 +1558,7 @@ let requestedDerived = (
   derived: Derived,
 ): Derived => {
   let all = derivedOf(vocab, derived)
-  let wanted = new Set<string>()
-  let path = (segments: string[]) => {
-    let key = segments.join('.')
-    if (all[key]?.whole === false) wanted.add(key)
-  }
-  map(query, (clause) => {
-    if ('path' in clause) path(clause.path)
-    if (clause.kind == 'order') path(clause.value.replace(/^-/, '').split('.'))
-    if (clause.kind == 'fields') clause.fields.forEach((f) => path(f.path))
-    return clause
-  })
+  let wanted = new Set(paths(query).filter((p) => all[p]?.whole === false))
   if (!wanted.size) return derived
   let key = [...wanted].sort().join(',')
   let cache = at(explicit, derived, () => new Map())

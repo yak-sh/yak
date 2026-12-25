@@ -21,7 +21,7 @@ import { memberKeywords } from '@yaks/member'
 import { prefixes } from '@yaks/id'
 import { fenceKeywords } from './fencing.ts'
 import type { Series } from '@yaks/graph/storage'
-import { derived as builds } from '@yaks/builders/vocab'
+import { computed as built, derived as builds } from '@yaks/builders/vocab'
 import { sessionDerived } from '@yaks/session/status'
 import { computed as written, writers } from '@yaks/provenance/writers'
 import { turnKeywords } from '@yaks/provenance/turn'
@@ -59,8 +59,10 @@ export let appDerived = (vocab: Vocab, reading: Derived = {}): Derived => ({
   ...vocab.prop('authorship', 'writers') ? writers : {},
 })
 /** {@link appDerived}'s reads for an app's rows kept in memory (@yaks/ram). */
-export let appComputed = (vocab: Vocab): Computed =>
-  vocab.prop('authorship', 'writers') ? written : {}
+export let appComputed = (vocab: Vocab): Computed => ({
+  ...built(vocab),
+  ...vocab.prop('authorship', 'writers') ? written : {},
+})
 
 // The names a manifest's $defs take, save its commands and its lens steps.
 export let words = (doc: VocabDoc): [string, PropSchema][] =>

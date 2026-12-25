@@ -31,6 +31,34 @@ export let map = <C extends Clause>(clause: C, f: (c: Clause) => Clause): C => {
   return f(next) as C
 }
 
+/** The property paths a query's predicates, ordering and projection name,
+ * dotted: what a store asks before working out a value too costly to read
+ * unasked.
+ *
+ * ```ts
+ * import { parse, paths } from '@yaks/query'
+ * import { equal } from '@yaks/testing'
+ *
+ * equal(paths(parse('.build.cost>1 .order=-created.at .fields=doc.title')), [
+ *   'build.cost',
+ *   'created.at',
+ *   'doc.title',
+ * ])
+ * ```
+ */
+export let paths = (clause: Clause): string[] => {
+  let out: string[] = []
+  map(clause, (c) => {
+    if ('path' in c) out.push(c.path.join('.'))
+    if (c.kind == 'order') out.push(c.value.replace(/^-/, ''))
+    if (c.kind == 'fields') {
+      for (let f of c.fields) out.push(f.path.join('.'))
+    }
+    return c
+  })
+  return out
+}
+
 /** The words a query searches for among the rows it selects: its text
  * clauses, alone or in groups, and not a reverse-association test's, whose
  * words are about other entities.

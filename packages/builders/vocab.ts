@@ -5,15 +5,21 @@
 //
 // A builder's query selects inputs, and each output cites what it used. A build
 // writes @yaks/session's components, so a graph loading this document loads
-// those beside it. `build.cost` and `built.current` are computed, and `derived`
-// is their SQL.
+// those beside it. `build.cost`, `build.outdated` and `built.current` are
+// computed: `derived` is their SQL, `computed` their reads in memory.
 
+import type { Computed } from '@yaks/match'
 import type { Derived } from '@yaks/sql'
 import type { Vocab, VocabDoc } from '@yaks/vocab'
 import doc from './vocab.json' with { type: 'json' }
 import install from './install.vocab.json' with { type: 'json' }
-import { buildCost } from './cost.ts'
-import { buildOutdated, builtCurrent } from './current.ts'
+import { buildCost, readCost } from './cost.ts'
+import {
+  buildOutdated,
+  builtCurrent,
+  readCurrent,
+  readOutdated,
+} from './current.ts'
 import manifest from './package.json' with { type: 'json' }
 
 export { buildCost, buildOutdated, builtCurrent }
@@ -25,6 +31,13 @@ export let derived = (vocab: Vocab): Derived => ({
   'built.current': builtCurrent,
   'build.outdated': buildOutdated,
   ...vocab.prop('cost', 'dollars') ? { 'build.cost': buildCost } : {},
+})
+
+/** {@link derived}'s reads for a graph kept in memory (@yaks/ram). */
+export let computed = (vocab: Vocab): Computed => ({
+  'built.current': readCurrent,
+  'build.outdated': readOutdated,
+  ...vocab.prop('cost', 'dollars') ? { 'build.cost': readCost } : {},
 })
 
 /** The builders vocabulary, as the document `loadVocab` accepts. */

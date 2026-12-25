@@ -330,7 +330,8 @@ equal(copy.get(['b1', 'b2']).map((b) => b.entity.num), [42, undefined])
 [computed properties](../vocab/README.md#the-format) for filtering and returned
 bundles. The vocabulary's [status ladders](../vocab/README.md#kinds-and-status)
 need no function. A query on another computed property without a function throws
-`Unsupported`.
+`Unsupported`. A property declared `whole: false` is added to a returned bundle
+only when the query names it.
 
 ```ts
 import { ram } from '@yaks/ram'

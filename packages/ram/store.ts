@@ -75,6 +75,7 @@ import {
   rows as answer,
   statusOf,
 } from '@yaks/match'
+import { parse, paths } from '@yaks/query/core'
 import { extendsVocab, relabelsVocab, type Vocab } from '@yaks/vocab'
 import { bindings } from './rules.ts'
 import { records } from './records.ts'
@@ -552,7 +553,18 @@ export let ram = (vocab: Vocab, base: RamOpts = {}): Store => {
   let derived = Object.entries(base.computed ?? {}).map(([path, read]) =>
     [...path.split('.'), read] as [string, string, Computed[string]]
   )
-  let computed = (b: Bundle, among: Index, names?: string[]): Bundle => {
+  // One the vocabulary leaves out of a whole component (`whole: false`) is
+  // worked out only for a query that names it, as a database leaves it out.
+  let costly = new Set(
+    derived.filter(([c, p]) => vocab.def(c)?.properties?.[p]?.whole === false)
+      .map(([c, p]) => `${c}.${p}`),
+  )
+  let computed = (
+    b: Bundle,
+    among: Index,
+    names?: string[],
+    asked?: Set<string>,
+  ): Bundle => {
     let out = b
     for (let name of statuses) {
       if (names && !names.includes(name)) continue
@@ -563,6 +575,8 @@ export let ram = (vocab: Vocab, base: RamOpts = {}): Store => {
     for (let [name, prop, read] of derived) {
       if (names && !names.includes(name)) continue
       if (!b[name]) continue
+      let path = `${name}.${prop}`
+      if (costly.has(path) && !asked?.has(path)) continue
       let value = read(b, among)
       let comp = { ...out[name] as Comp }
       if (value == null) delete comp[prop]
@@ -630,8 +644,11 @@ export let ram = (vocab: Vocab, base: RamOpts = {}): Store => {
       graves: opts.graves,
       computed: base.computed,
     })(among)
+    let asked = costly.size
+      ? new Set(paths(typeof query == 'string' ? parse(query) : query))
+      : undefined
     let gathered = statuses.length || derived.length
-      ? found.map((b) => computed(b, among, comps))
+      ? found.map((b) => computed(b, among, comps, asked))
       : found
     return (comps ? gathered.map(only(new Set(comps))) : gathered).map(detached)
   }

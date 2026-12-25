@@ -9,6 +9,8 @@
 // session's: `.fields=build.cost` asks for it. A listing of an app's 17 builds
 // read 119,401 rows to give each its cost (bug 10bd02a0).
 
+import type { Comp } from '@yaks/graph'
+import type { Computed } from '@yaks/match'
 import type { DerivedProp } from '@yaks/sql'
 import {
   among,
@@ -56,4 +58,24 @@ export let buildCost: DerivedProp = {
       ),
     }))
   },
+}
+
+/** `build.cost` in memory (@yaks/ram): the same sum, over bundles. */
+export let readCost: Computed[string] = (b, among) => {
+  if (!b.build) return null
+  let pointing = (comp: string, prop: string, eid: string) =>
+    among.keyed
+      ? [...among.keyed(comp, prop, eid).values()]
+      : among.list.filter((x) => (x[comp] as Comp | undefined)?.[prop] === eid)
+  let spenders = pointing('call', 'source', b.entity.eid).flatMap((call) => [
+    call,
+    ...pointing('session', 'source', call.entity.eid).flatMap((s) =>
+      pointing('entry', 'session', s.entity.eid)
+    ),
+  ])
+  let spent = [...new Set(spenders)].flatMap((x) => {
+    let dollars = (x.cost as Comp | undefined)?.dollars
+    return typeof dollars == 'number' ? [dollars] : []
+  })
+  return spent.length ? spent.reduce((sum, n) => sum + n) : null
 }
