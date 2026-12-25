@@ -338,12 +338,13 @@ test('a fixer waits while its local provider is full and starts after the first 
 // A bug whose trial model runs on a plan this much used, while the default
 // model has room: what its fixer asks. `marked` is someone having confirmed a
 // localized cause on its task; `row` is what else the tracker says of the bug,
-// and `reports` its occurrences.
+// and `reports` its occurrences. `after` is a fixer that already settled on it.
 let trialled = async (
   used: number,
   marked = true,
   row: Comp = {},
   reports: Bundle[] = [],
+  after = false,
 ) => {
   let now = Date.parse('2026-10-17T14:00:00.000Z')
   let f = await off({ now: () => now })
@@ -383,9 +384,50 @@ let trialled = async (
     { entity: { eid: project }, nofix: null },
     ...marked ? [{ entity: { eid: taskEid(bug) }, low_risk: {} }] : [],
   ])
+  let settle = (session: string) =>
+    put(f.g, [{
+      entity: { eid: crypto.randomUUID() },
+      entry: { session },
+      output: {},
+      content: { body: 'What remains is on the task.' },
+    }])
+  let first = crypto.randomUUID()
+  if (after) {
+    await put(f.g, [
+      {
+        entity: { eid: first },
+        session: {},
+        native: {},
+        fixer: { bug, hits: 0 },
+        created: { at: '2026-01-01T00:00:00.000Z' },
+      },
+      {
+        entity: { eid: crypto.randomUUID() },
+        entry: { session: first },
+        content: { body: 'Fix this bug' },
+        using: { provider, model },
+        created: { at: '2026-01-01T00:00:00.000Z' },
+      },
+    ])
+    await settle(first)
+  }
   await f.replay()
-  let [entry] = await rows(f.g, 'entry')
+  let [entry] = (await rows(f.g, 'entry')).filter((row) =>
+    row.using && comp(row, 'entry').session != first
+  )
   let [task] = await f.g.get([taskEid(bug)])
+  if (after) {
+    if (entry) await settle(String(comp(entry, 'entry').session))
+    await f.replay()
+    let fixers = await count(f.g, 'fixer')
+    let asks = !entry
+      ? 'nobody'
+      : comp(entry, 'using')?.model == small
+      ? 'trial'
+      : 'default'
+    f.close()
+    return { asks, fixers }
+  }
   f.close()
   return {
     asks: comp(entry, 'using')?.model == small ? 'trial' : 'default',
@@ -397,6 +439,18 @@ let spent = await trialled(100)
 test('a low-risk bug goes to the default model while its trial model’s plan is full', () => {
   equal(roomy, { asks: 'trial', kept: true })
   equal(spent, { asks: 'default', kept: false })
+})
+let handed = {
+  marked: await trialled(10, true, {}, [], true),
+  full: await trialled(100, true, {}, [], true),
+  unmarked: await trialled(10, false, {}, [], true),
+}
+test('a settled fixer’s mark starts one new fixer without a new report', () => {
+  equal(handed, {
+    marked: { asks: 'trial', fixers: 2 },
+    full: { asks: 'default', fixers: 2 },
+    unmarked: { asks: 'nobody', fixers: 1 },
+  })
 })
 let misled = await trialled(10, false, {
   bug: { spot: 'bench/monitor.ts:189 watch' },

@@ -260,7 +260,8 @@ and `nofix`, but not cooldown, which limits new fixer starts. Stopped, failed or
 explicitly ended native sessions are not resumed, except a settled one that
 ended because its task was completed: while the bug is open, the next report or
 deployment reopens both. An open bug gets a replacement after cooldown only if
-its report count grew since the last fixer or the tracker reopened it. A deploy
+its report count grew since the last fixer, the tracker reopened it, or its task
+was newly marked `low_risk`, which starts one new fixer and no more. A deploy
 alone does not start a replacement. The same applies to a managed fixer that
 exited or never started. An old fixer without a recorded report count takes the
 current count as its baseline without starting a run.

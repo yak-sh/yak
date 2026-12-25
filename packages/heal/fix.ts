@@ -433,7 +433,12 @@ export let fixing = (g: Graph, options: Options = {}) => {
           ))[0],
           'refusal',
         )?.code == 'subscription_capacity'
-    let continuing = !reopen &&
+    // A fixer that confirmed a localized cause marked the task and stopped: the
+    // mark alone starts a new fixer, once, since that start settles the mark.
+    let mark = comp(task, 'low_risk')
+    let localized = !!latest && !!mark && !mark.model && !work.broad &&
+      !task.blocked && !task.completed && !task.cancelled
+    let continuing = !reopen && !localized &&
       (!opening || str(comp(latest, 'created')?.at) >= opening) &&
       latest?.native && !latest.exit &&
       !latest.stop && !ended &&
@@ -460,7 +465,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
         }
       }
       if (
-        latest && (hits <= previousHits ||
+        latest && !localized && (hits <= previousHits ||
           work.reported && work.reported <= str(comp(latest, 'created')?.at))
       ) return none
     }
@@ -632,7 +637,11 @@ export let fixing = (g: Graph, options: Options = {}) => {
       {
         entity: task.entity,
         claim: { session },
-        ...trial ? { low_risk: trial.mark.low_risk } : {},
+        ...trial
+          ? { low_risk: trial.mark.low_risk }
+          : mark && !mark.model && !continuing
+          ? { low_risk: null }
+          : {},
         ...(reopen || open && task.completed ? { completed: null } : {}),
         ...(reopen && task.cancelled ? { cancelled: null } : {}),
         $was: {
