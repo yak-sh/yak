@@ -150,6 +150,8 @@
     "./operator-repairs": "./operator-repairs.ts",
     "./operator-inspect": "./operator-inspect.ts",
     "./operator-history": "./operator-history.ts",
+    "./operator-host": "./operator-host.ts",
+    "./operator-reply-door": "./operator-reply-door.ts",
     "./operator-calling": "./operator-calling.ts",
     "./operator-open": "./operator-open.ts",
     "./operator-skill-copy": "./operator-skill-copy.ts",
