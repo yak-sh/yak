@@ -2312,10 +2312,12 @@ that machine's model credentials; `model_pin` is offered on both.
 orders (`session list`, `list session`) derive from the same noun and verb,
 without alias declarations. See
 [the command-line entry point and the export shape](../cli/README.md).
-`session_home` changes a session's default workspace
-([Session workspaces](#session-workspaces)), and `model_bakeoff` reports the
-trial of small models on low-risk coding tasks: per model, the tasks it ran, how
-many landed, and their tokens and dollars.
+`session_requests` compares two consecutive model requests of a session, to find
+what cost it its prompt cache: `yak session requests S-123 --at 158`. It is
+offered on a command line only. `session_home` changes a session's default
+workspace ([Session workspaces](#session-workspaces)), and `model_bakeoff`
+reports the trial of small models on low-risk coding tasks: per model, the tasks
+it ran, how many landed, and their tokens and dollars.
 
 ### Answering another host's model steps
 

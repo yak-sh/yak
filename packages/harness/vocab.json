@@ -263,6 +263,36 @@
       "description": "Report the low-risk coding trial: per model, the tasks it ran, how many landed, whether the change held, and its tokens and dollars, beside the low-risk tasks done outside the trial.",
       "input": {}
     },
+    "session_requests": {
+      "tool": true,
+      "surfaces": [
+        "cli"
+      ],
+      "noun": "session",
+      "verb": "requests",
+      "readOnly": true,
+      "title": "Compare two consecutive model requests",
+      "description": "Show whether a session's model request begins with the one before it, as a provider's prompt cache needs, and the first item that differs where it does not, beside the input and cached tokens of both. Both are built again from the transcript by the code running now, so words a release changed between them do not show; neither do files a person attached.",
+      "input": {
+        "session": {
+          "type": "string",
+          "ref": "session",
+          "description": "The session: its id (S-12), eid or registered name.",
+          "optional": false
+        },
+        "at": {
+          "type": "integer",
+          "description": "The later request's entry seq; the newest request where absent.",
+          "optional": true
+        }
+      },
+      "required": [
+        "session"
+      ],
+      "positional": [
+        "session"
+      ]
+    },
     "session_home": {
       "tool": true,
       "destructive": false,

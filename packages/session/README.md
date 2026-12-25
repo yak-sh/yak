@@ -1356,6 +1356,10 @@ equal((await spentOf(g, 'main')).dollars, 3)
 
 ## Prompt-cache observations
 
+Where one request read far less than the request before it had sent,
+`yak session requests S-123 --at 158` ([@yaks/harness](../harness/README.md))
+rebuilds both and shows the first item that differs.
+
 `yak session cache` reads request usage without keeping a second rollup. It
 reports token-weighted cached share and separate groups for session, provider,
 model and path. `--requests` adds each observation's id, time, counts and share.

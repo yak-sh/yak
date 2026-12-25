@@ -33,6 +33,8 @@ import { signins } from '@yaks/connections'
 import * as systemProcess from '@yaks/process/system'
 import { hosted } from './store.ts'
 import { sessionHome } from '@yaks/machine/targets'
+import { valued } from '@yaks/tools/value'
+import { compared } from './requests.ts'
 
 type Args = Record<string, unknown>
 let word = (args: Args, name: string): string | undefined => {
@@ -65,6 +67,18 @@ export let runs = (host?: Host): Runs => ({
       String(args.workspace),
       word(args, 'cwd'),
     )
+  },
+  session_requests: async (call, graph) => {
+    let { session, at } = argsOf(call)
+    return [valued(
+      call,
+      await compared(
+        graph,
+        String(session),
+        typeof at == 'number' ? at : undefined,
+        host?.artifacts,
+      ),
+    )]
   },
   model_list: async (call, graph) => {
     if (!host) throw new Error('model list needs a host')
