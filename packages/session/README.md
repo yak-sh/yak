@@ -1302,6 +1302,10 @@ worked several tasks counts an equal share toward each, and an operator's
 session counts toward none. Claude Code's own subagents report through the hook
 door, which adds the line to the context of the session that started them.
 
+The same reports say which commits the session landed, or that it landed none,
+read from the commits `land` recorded (`landedLine`). A landed commit is on
+main; the line does not say it is live.
+
 ## Spend alerts and limits
 
 A session's **tree** is the session and all it started: its spawned and forked

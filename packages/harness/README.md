@@ -1168,6 +1168,17 @@ releases that claim unless the session is still due to resume, for example when
 a wake is aimed at it. Dependencies, pending child or tool results, answered
 comment sessions, and work owned by Heal are left to those paths.
 
+### Tasks closed over unlanded work
+
+When a session marks its assigned task done, the harness looks at the session's
+own checkout ([`unlanded.ts`](./unlanded.ts)). If it holds uncommitted changes
+or commits that are not on main, the task opens again, still claimed, and the
+session is told once to land or discard them. If it closes the task again with
+work still there, the task is left open and unclaimed with a comment naming the
+checkout, and the tracker is told. A run that changed nothing has a clean
+checkout, so its task stays done. A checkout shared with another session, and a
+task made from a caller's own words, are not looked at.
+
 ## Session workspaces
 
 A session carries `home{workspace, cwd}`, a default target for file-and-command

@@ -14,6 +14,7 @@ import { settled, statusOf } from '@yaks/task'
 import { answerOf, type Naming } from './answer.ts'
 import { closings } from './closings.ts'
 import { costLine } from './cost-line.ts'
+import { landedLine } from './landed.ts'
 import { keptBy } from './conversation-task.ts'
 import { forkAnswer } from './fork.ts'
 import { briefTask } from './opening.ts'
@@ -79,7 +80,8 @@ export let publish = async (
     let how = outcome(task)
     let cost = costs &&
       await costLine(g, session, { task: target, status: how })
-    let text = [body, cost, closed].filter(Boolean).join('\n\n')
+    let landed = costs && await landedLine(g, session)
+    let text = [body, landed, cost, closed].filter(Boolean).join('\n\n')
     try {
       await g.apply(
         signed([{
@@ -140,6 +142,7 @@ export let kept = async (
   let body = [
     why,
     await reportOf(g, row),
+    costs && await landedLine(g, session),
     costs && await costLine(g, session, { task: target, status }),
     await closings(g, session, [target]),
   ].filter(Boolean).join('\n\n')

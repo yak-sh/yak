@@ -40,6 +40,7 @@ import { type Clock, system } from '@yaks/fp'
 import { changes } from './wait.ts'
 import { closings } from './closings.ts'
 import { costLine } from './cost-line.ts'
+import { landedLine } from './landed.ts'
 import { calledIn, childNotice, overheard } from './child-notice.ts'
 import { askedFor, steered } from './answer.ts'
 import { coldFork, forkMark, forkRequest } from './fork.ts'
@@ -989,6 +990,9 @@ export let deliverChild = async (
   ])
   let cost = costs &&
     await costLine(g, child, { task: task?.entity.eid, status })
+  // Only a helper on a task of its own is asked to land.
+  let landed = costs && task && task.entity.eid != briefTask(child) &&
+    await landedLine(g, child)
   let parent = String(link.parent)
   let [parentRow] = await g.rows(
     line`.entity.eid=${parent}&.fields=session.ended,session.task`,
@@ -1017,7 +1021,7 @@ export let deliverChild = async (
           session: parent,
         },
         content: {
-          body: [message + '\n' + context + textOf(last), cost, closed]
+          body: [message + '\n' + context + textOf(last), landed, cost, closed]
             .filter(Boolean).join('\n\n'),
         },
         delivery: {

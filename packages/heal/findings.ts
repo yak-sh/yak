@@ -34,7 +34,8 @@ export let findings = async (g: Graph, task: string, fixer: string) => {
   ))
   let text = String(comp(reply, 'content')?.body ?? '').trim()
   if (!text) return {}
-  let body = `Last reply from fixer ${fixer}:\n\n` +
+  let body =
+    `Last reply from fixer ${fixer}, whose patches are drafts until a lander lands them:\n\n` +
     text.slice(0, 4000).split('\n').map((s) => `> ${s}`).join('\n')
   let write: Bundle = {
     entity: { eid },

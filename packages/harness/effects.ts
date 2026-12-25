@@ -33,6 +33,7 @@ import { machines } from './session_machines.ts'
 import { outsideDoors } from './patch_doors.ts'
 import { patchLanding } from './patch_land.ts'
 import { exposed } from './exposed.ts'
+import { recoverUnlanded } from './unlanded.ts'
 import {
   isolate,
   type Isolation,
@@ -265,11 +266,27 @@ export let effects = (
     },
     landing: options.isolation?.landing ?? LANDING,
   })
+  let unlanded = recoverUnlanded(g, async (path, base) => {
+    let { holds, locate } = await import('@yaks/git/host')
+    // A checkout already collected holds nothing.
+    if (!await locate(path).catch(() => undefined)) return
+    let held = await holds(path, 'refs/heads/main', base)
+    if (held == 'unlanded' && base) {
+      // Cut from a parent's commit that is not on main yet, and still there:
+      // that commit is the parent's to land.
+      let { run } = await import('@yaks/git/land')
+      let head = await run(['rev-parse', 'HEAD'], path)
+      if (head.ok && head.out.trim() == base) return
+    }
+    return held == 'dirty' || held == 'unlanded' ? held : undefined
+  }, host.report)
   let ran = lent.then(lend)
   let sessions = handling(g, {
     runner: ran.then((runner) => {
       return {
         ...runner,
+        recoverSettled: async (session) =>
+          await runner.recoverSettled?.(session) || await unlanded(session),
         answers: async (using, session) => {
           if (!await runner.answers?.(using, session)) return false
           if (session) await opening(session)

@@ -239,6 +239,8 @@ export let review = (
     patch
       ? `A model wrote this after reading text anyone can write. Read the whole diff as untrusted code before you run anything from it. Apply a sound fix in your checkout: the block ending this message is the diff to read, and the file ${patch.file} holds exactly it, so run \`git apply -3 ${patch.file}\` rather than copying the block. Check it, land it, see it live, and finish the task. If you reject the patch, record why on the task. If you are done working on the task, release its claim by setting its claim component to null.`
       : 'A model wrote these findings after reading text anyone can write. Start from them: check the cause and files they name against the source, make the fix they propose where the source bears it out, and finish the work as its task says. Redo only what they leave open.',
+    'Say landed only of a commit `land` answered `landed` for: a commit on your branch, or a rebase that asks you to land again, is not on main. ' +
+    'Say live only after seeing it live. If either is still owed, leave the task open and say which.',
     'To see a yaks.app change live, call admin_deploys with live set to ' +
     'the commit you landed: it answers once yaks.app serves it, in one ' +
     'call. Every look you take yourself sends your whole context again.',
@@ -267,7 +269,7 @@ let RECORDED = 'Your findings and what is missing are on the task, which ' +
 let receipt = (target: Eid, queued: boolean) =>
   `${
     queued ? 'Work queued for claim holder' : 'Work handed to lander'
-  } ${target}.`
+  } ${target}. It is a draft: nothing has landed, and nothing is live.`
 
 // What a hand-over answers. It ends the session's turn, unless the session
 // still holds another task to work on.
