@@ -56,7 +56,7 @@ import { SessionDot } from './session_status.tsx'
 import { SearchTile } from './views/Search.tsx'
 import { Layout } from './views/Layout.tsx'
 import { Dashboard } from './views/Dashboard.tsx'
-import { Conversation } from './Chat.tsx'
+import { BoundChat } from './Chat.tsx'
 import { MemoryTile } from './views/Memory.tsx'
 import { TaskTile } from './views/TaskTile.tsx'
 import { BoardMeta, BoardTile } from './views/BoardTile.tsx'
@@ -84,18 +84,6 @@ import { Web } from './views/Web.tsx'
 import { Media } from './views/Media.tsx'
 import { ShownImage, ShownPage, ShownProse } from './views/Shown.tsx'
 import { Session, SessionRow } from './views/Session.tsx'
-import {
-  CheckpointSummary,
-  CommandFull,
-  CommandSummary,
-  EntrySummary,
-  MessageFull,
-  MessageSummary,
-  PendingSummary,
-  PromptSummary,
-  ResultFull,
-  ResultSummary,
-} from './views/Entry.tsx'
 import { Wake, WakeTitle } from './views/Wake.tsx'
 import { openRun } from './Run.tsx'
 import { viaName } from '@yaks/kernel/Comments'
@@ -197,11 +185,6 @@ define([
   },
   { view: 'Tile', match: parse('.doc .board'), Render: BoardTile },
   { view: 'Tile', match: parse('.session'), Render: SessionRow },
-  {
-    view: 'Tile',
-    match: parse('.entry .content .tool_progress'),
-    Render: PendingSummary,
-  },
   // Words said in a transcript are a passage in a list (@yaks/session's
   // views), never the message whole.
   { view: 'Tile', match: and(), Render: (props) => <ListTile {...props} /> },
@@ -263,43 +246,12 @@ define([
   // An attachment shares the artifact's face. A doc carrying one still opens
   // on Full and offers Media as a tab.
   { view: 'Media', match: parse('.attachment'), Render: Media },
-  // Entry faces use the same specificity rules as every entity view. The
-  // generic entry is the floor; facets such as bash and result override it.
-  {
-    view: 'Summary',
-    match: parse('.entry .call .bash'),
-    Render: CommandSummary,
-  },
-  {
-    view: 'Summary',
-    match: parse('.entry .prompt .content'),
-    Render: PromptSummary,
-  },
-  {
-    view: 'Summary',
-    match: parse('.entry .checkpoint .content'),
-    Render: CheckpointSummary,
-  },
-  { view: 'Summary', match: parse('.entry .result'), Render: ResultSummary },
-  {
-    view: 'Summary',
-    match: parse('.entry .content .tool_progress'),
-    Render: PendingSummary,
-  },
-  { view: 'Summary', match: parse('.entry .content'), Render: MessageSummary },
-  { view: 'Summary', match: parse('.entry'), Render: EntrySummary },
-  { view: 'Full', match: parse('.entry .call .bash'), Render: CommandFull },
-  { view: 'Full', match: parse('.entry .result'), Render: ResultFull },
+  // A line of a transcript opens on its inspector page: the entry as stored,
+  // inside its conversation (@yaks/session's views).
   {
     view: 'Full',
-    match: parse('.entry .content .tool_progress'),
-    Render: PendingSummary,
-  },
-  { view: 'Full', match: parse('.entry .content'), Render: MessageFull },
-  {
-    view: 'Entry.Debug',
     match: parse('.entry'),
-    Render: ({ e }) => <Debug e={e} tabs={false} />,
+    Render: ({ e }) => <>{renderView(e, 'Inspect.Page')}</>,
   },
   // The sections — Full's legos, internal views like Inline and Dependency.
   // Catch-all matchers on purpose: each renders nothing when its data is
@@ -332,11 +284,11 @@ define([
   { view: 'Comments', match: and(), Render: Talkback },
   // The conversation alone, which a topic's page asks for as its Ask part.
   // Named when it draws, not here: ./Chat.tsx imports this module, so when it
-  // loads first, Conversation is not yet defined while this list is made.
+  // loads first, BoundChat is not yet defined while this list is made.
   {
     view: 'Conversation',
     match: and(),
-    Render: ({ e }) => <Conversation e={e} />,
+    Render: ({ e }) => <BoundChat e={e} />,
   },
   { view: 'Card.Title', match: parse('.wake .deliver'), Render: WakeTitle },
   { view: 'Card.Title', match: parse('.doc .task'), Render: TaskTitle },

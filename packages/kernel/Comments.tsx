@@ -52,27 +52,17 @@ export let prompt = (b: Bundle, entry = false, model?: string): string => {
     ? 'comment… (the agent hears it on its next tool call)'
     : 'comment…'
 }
-/** The bundles words become. Commands remain comments, including on sessions.
- * Words commented on a session are also a knock at it, in the one row, since no
- * session hears a comment on itself (@yaks/session). */
+/** The bundles a comment's words become. Words commented on a session are also
+ * a knock at it, in the one row, since no session hears a comment on itself
+ * (@yaks/session); a command is a comment alone. */
 export let composerBundles = (
   target: string,
   body: string,
-  entry: boolean,
   eid: string = crypto.randomUUID(),
-  using?: { provider: string; model?: string; effort?: string },
   replyTo?: string,
 ): Bundle[] => {
-  let host = commentHost(), command = host.command(body.split('\n')[0])
-  if (entry && !command) {
-    return [{
-      entity: { eid },
-      entry: { session: target },
-      content: { body },
-      ...(using ? { using } : {}),
-    }]
-  }
-  let knock = !command && host.has('knock') &&
+  let host = commentHost()
+  let knock = !host.command(body.split('\n')[0]) && host.has('knock') &&
     !!comp(host.get(target), 'session')
   let from = knock ? host.me?.() : undefined
   return [{
@@ -83,35 +73,94 @@ export let composerBundles = (
   }]
 }
 
-export let commentPlace = (eid: string, entry = false, replyTo?: string) =>
-  `${eid}.${replyTo ? `reply:${replyTo}` : entry ? 'input' : 'comment'}`
+export let commentPlace = (eid: string, replyTo?: string): string =>
+  `${eid}.${replyTo ? `reply:${replyTo}` : 'comment'}`
 
 // Escape leaves the box, what is typed kept as the draft.
 let leave = editKeys({})
 
-export let Composer = ({
-  eid,
-  entry = false,
-  using,
-  replyTo,
-  onPost,
-  make,
-  placeholder,
-  submit = 'send',
-}: {
+/** The `:` commands a box offers while its first line names one: the list,
+ * what its field says of the list, and the keys that walk it and complete the
+ * line. `put` types into the box. A hook, for any box words are sent from. */
+export let useCommands = (
+  line: string,
+  put: (text: string) => void,
+  anchor: { current: HTMLElement | null },
+): {
+  list: JSX.Element
+  attrs: ReturnType<typeof comboboxAttrs>
+  key: (e: KeyboardEvent) => void
+} => {
+  let host = commentHost(), id = useId() + '-commands'
+  // The pick and a dismissal are of the line they were made on.
+  let [at, setAt] = useState({ line: '', pick: 0, dismissed: false })
+  let { pick, dismissed } = at.line == line ? at : { pick: 0, dismissed: false }
+  let choose = (pick: number) => setAt({ line, pick, dismissed: false })
+  let typing = !line.includes('\n') &&
+    (line == ':' || host.command(line))
+  let options = !typing || dismissed
+    ? []
+    : host.hints(line.slice(1)).slice(0, 6).map((hint) => ({
+      value: hint.name,
+      label: ':' + hint.name + ' ' + hint.args,
+      note: hint.about,
+    }))
+  let active = Math.min(pick, options.length - 1)
+  return {
+    attrs: comboboxAttrs(id, options, active),
+    list: (
+      <Combobox.List
+        id={id}
+        anchor={anchor}
+        side='above'
+        options={options}
+        active={active}
+        onHover={choose}
+        onChoose={(value) => put(`:${value} `)}
+        onDismiss={() => setAt({ line, pick, dismissed: true })}
+      />
+    ),
+    key: (e) => {
+      if (leave(e) || !options.length) return
+      if (e.key == 'Tab') {
+        e.preventDefault()
+        put(`:${options[active].value} `)
+      } else if (e.key == 'ArrowUp' || e.key == 'ArrowDown') {
+        e.preventDefault()
+        let to = active + (e.key == 'ArrowUp' ? -1 : 1)
+        choose(Math.max(0, Math.min(options.length - 1, to)))
+      }
+    },
+  }
+}
+
+/** The paperclip that adds files to a box. */
+export let AddFiles = (
+  { take }: { take: (files: File[]) => void },
+): JSX.Element => (
+  <Box.Attach data-tip='Add files: choose, paste, or drop'>
+    <Box.Name>Add files</Box.Name>
+    <Box.File
+      type='file'
+      multiple
+      onChange={(e: Event) => {
+        let input = e.currentTarget as HTMLInputElement
+        take([...input.files ?? []])
+        input.value = ''
+      }}
+    />
+  </Box.Attach>
+)
+
+export let Composer = ({ eid, replyTo, onPost }: {
   eid: string
-  entry?: boolean
   replyTo?: string
   onPost?: () => void
-  make?: (text: string) => Bundle[]
-  placeholder?: string
-  submit?: string
-  using?: { provider: string; model?: string; effort?: string }
 }): JSX.Element => {
   let host = commentHost(), box = useRef<HTMLTextAreaElement>(null)
   let model = host.useModel(eid)
-  let [line, setLine] = useState(''), [pick, setPick] = useState(0)
-  let place = commentPlace(eid, entry, replyTo)
+  let [line, setLine] = useState('')
+  let place = commentPlace(eid, replyTo)
   let { sync, spend } = useDraft(place, box, setLine)
   // A link goes into the draft, so one that lands after the box is gone is
   // still there when it is back.
@@ -121,69 +170,24 @@ export let Composer = ({
     (link) => drafts.type(place, attached(drafts.text(place), link)),
   )
   let taking = useTaking(files.take)
-  let typing = !line.includes('\n') && (line == ':' || host.command(line))
-  let hints = typing ? host.hints(line.slice(1)) : []
   let put = (v: string) => {
     if (!box.current) return
     box.current.value = v
     setLine(v)
-    setPick(0)
     sync(box.current)
   }
+  let commands = useCommands(line, put, box)
   let post = () => {
     let body = box.current?.value ?? ''
     if (!body.trim() || files.sending) return
-    spend(
-      make?.(body) ??
-        composerBundles(eid, body, entry, crypto.randomUUID(), using, replyTo),
-    )
+    spend(composerBundles(eid, body, crypto.randomUUID(), replyTo))
     box.current!.value = ''
     setLine('')
-    setPick(0)
     onPost?.()
-  }
-  let list = useId() + '-commands'
-  let [dismissed, dismiss] = useState(false)
-  let options = dismissed ? [] : hints.slice(0, 6).map((hint) => ({
-    value: hint.name,
-    label: ':' + hint.name + ' ' + hint.args,
-    note: hint.about,
-  }))
-  let active = Math.min(pick, options.length - 1)
-  let key = (e: KeyboardEvent) => {
-    if (sends(e)) {
-      e.preventDefault()
-      post()
-      return
-    }
-    if (leave(e)) return
-    if (!options.length) return
-    if (e.key == 'Tab') {
-      e.preventDefault()
-      let hint = options[active]
-      if (hint) put(`:${hint.value} `)
-    } else if (e.key == 'ArrowUp' || e.key == 'ArrowDown') {
-      e.preventDefault()
-      setPick((p) =>
-        Math.max(
-          0,
-          Math.min(hints.length - 1, p + (e.key == 'ArrowUp' ? 1 : -1)),
-        )
-      )
-    }
   }
   return (
     <>
-      <Combobox.List
-        id={list}
-        anchor={box}
-        side='above'
-        options={options}
-        active={active}
-        onHover={setPick}
-        onChoose={(value) => put(`:${value} `)}
-        onDismiss={() => dismiss(true)}
-      />
+      {commands.list}
       {files.error && (
         <ErrorNotice onDismiss={files.dismiss}>{files.error}</ErrorNotice>
       )}
@@ -195,38 +199,26 @@ export let Composer = ({
           post()
         }}
       >
-        {files.take && (
-          <Box.Attach data-tip='Add files: choose, paste, or drop'>
-            <Box.Name>Add files</Box.Name>
-            <Box.File
-              type='file'
-              multiple
-              onChange={(e: Event) => {
-                let input = e.currentTarget as HTMLInputElement
-                files.take!([...input.files ?? []])
-                input.value = ''
-              }}
-            />
-          </Box.Attach>
-        )}
+        {files.take && <AddFiles take={files.take} />}
         <Box.Field
           lines
           elRef={box}
-          {...comboboxAttrs(list, options, active)}
+          {...commands.attrs}
           data-eid={eid}
           onInput={(e: InputEvent) => {
             let el = e.currentTarget as HTMLTextAreaElement
             sync(el)
-            dismiss(false)
             setLine(el.value)
-            setPick(0)
           }}
-          placeholder={placeholder ??
-            (replyTo ? 'reply…' : prompt(host.get(eid), entry, model))}
-          onKeyDown={key}
+          placeholder={replyTo ? 'reply…' : prompt(host.get(eid), false, model)}
+          onKeyDown={(e: KeyboardEvent) => {
+            if (!sends(e)) return commands.key(e)
+            e.preventDefault()
+            post()
+          }}
         />
         <Box.Send type='submit' disabled={!line.trim() || !!files.sending}>
-          {submit}
+          send
         </Box.Send>
         <Box.Status role='status'>
           {files.sending ? 'Uploading…' : ''}
@@ -242,7 +234,7 @@ export let Reply = ({ c }: { c: Bundle }): JSX.Element => {
   let box = host.usePage('commentBox', c.entity.eid)
   let open = box.value && 'open' in box.value
     ? !!box.value.open
-    : !!drafts.text(commentPlace(target, false, c.entity.eid))
+    : !!drafts.text(commentPlace(target, c.entity.eid))
   return open
     ? (
       <>

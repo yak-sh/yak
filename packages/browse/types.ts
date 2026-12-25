@@ -366,44 +366,6 @@ export let uuid = () => {
   }-${h.slice(20)}`
 }
 
-// One log line, in the vocabulary the RENDERER speaks — flat and small, the
-// same six shapes whatever provider wrote it. @yaks/session's readers own the
-// dialects and turn each line into transcript entries, and entry_log.ts turns
-// those into these, so the Session view never learns a vendor:
-//   say    what the agent (or the human, resuming) actually said
-//   reason the model thinking out loud — dim, skippable
-//   tool   a tool call as a chip: name + ok/✗, its detail, its error
-//   exec   a shell command it ran — desc says what for, in its own words
-//   turn   a turn closing, with usage and duration — a divider, not content
-//   error  the run itself went wrong
-//   sys    provider housekeeping worth a dim chip: the tag names the
-//          family (thinking, hook, task, …), the text carries the gist.
-//          A view may squeeze a run of same-tag frames into one line.
-// `at` is the event's clock when the dialect (or our own writer) carries one.
-export type LogRow =
-  & { at?: string; context?: number }
-  & (
-    | { kind: 'say'; role: 'agent' | 'user'; text: string }
-    | { kind: 'reason'; text: string }
-    | {
-      kind: 'tool'
-      name: string
-      detail?: string
-      ok?: boolean
-      error?: string
-    }
-    | {
-      kind: 'exec'
-      command: string
-      desc?: string
-      exit?: number
-      status?: string
-    }
-    | { kind: 'turn'; model?: string; usage?: string; ms?: number }
-    | { kind: 'error'; text: string }
-    | { kind: 'sys'; tag: string; text?: string }
-  )
-
 // Token counts the way a human reads them: 831, 12k, 1.2M.
 export let kilo = (n: number): string =>
   n < 1000

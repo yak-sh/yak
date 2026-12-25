@@ -22,6 +22,7 @@ import {
   unsubscribe,
   useRoute,
 } from '../../live.ts'
+import { asked } from '@yaks/session/talk'
 import { parseQuery, resolveRefs } from '../../query.ts'
 import { type Ent } from '../../types.ts'
 import { resolve } from '../Entity.tsx'
@@ -35,17 +36,16 @@ import {
   SessionBudget,
   SessionContext,
   SessionDiagnostics,
-  SessionEntry,
   sessionMentions,
   SessionReferences,
   SessionRow,
   SessionSummary,
-  SessionTime,
+  spokenOf,
   threadMentions,
 } from './Session.tsx'
 
 let entryPage = (eid: string, limit = 200) => {
-  let q = `.entry.session=${eid}&.order=-entry.seq&.limit=${limit}`
+  let q = asked(eid, limit)
   return querySubscription(resolveRefs(parseQuery(q), findEid), q)!.sub
 }
 
@@ -145,62 +145,6 @@ test('session title names model and effort', () => {
   cache.value = {}
 })
 
-test('uncached graph entries keep their normalized session face', () => {
-  let { root, free } = mount(
-    <SessionEntry
-      x={{
-        eid: 'entry',
-        seq: 1,
-        line: '{}',
-        row: { kind: 'tool', name: 'Read', detail: 'src/query.ts' },
-      }}
-    />,
-  )
-  assertEquals(root.querySelector('.Entry_Name')?.textContent, 'Reading…')
-  assertEquals(root.querySelector('.Json'), null)
-  free()
-})
-
-test('session timestamps link to graph entries', () => {
-  let eid = '12345678-0000-4000-8000-000000000001'
-  cache.value = {
-    [eid]: {
-      entity: { eid, num: 0 },
-      entry: { eid, session: 'session', seq: 1 },
-    },
-  }
-  let x = {
-    eid,
-    seq: 1,
-    line: '{}',
-    row: {
-      kind: 'say' as const,
-      role: 'agent' as const,
-      text: 'done',
-      at: '2026-08-17T12:00:00Z',
-    },
-  }
-  let shown = mount(
-    <div>
-      <SessionTime x={x} />
-      <SessionTime x={{ ...x, eid: undefined }} />
-    </div>,
-  )
-  try {
-    let [linked, plain] = shown.root.querySelectorAll('.Session_When')
-    assertEquals(linked.tagName, 'A')
-    assertEquals(
-      linked.getAttribute('href'),
-      '/1234567800',
-    )
-    assertEquals(plain.tagName, 'TIME')
-    assertEquals(plain.getAttribute('href'), null)
-  } finally {
-    shown.free()
-    cache.value = {}
-  }
-})
-
 test('session context renders compactly for the sticky head', () => {
   let prior = Object.getOwnPropertyDescriptor(globalThis, 'document')
   let { document } = parseHTML('<main></main>')
@@ -284,17 +228,7 @@ test('session references dedupe entities and links in mention order', () => {
     },
   }
   assertEquals(
-    sessionMentions([
-      { row: { kind: 'say', role: 'user', text: 'T-2 https://x.test' } },
-      {
-        row: {
-          kind: 'say',
-          role: 'agent',
-          text: '[same](T-2) then https://y.test',
-        },
-      },
-      { row: { kind: 'exec', command: 'curl https://x.test' } },
-    ]),
+    sessionMentions(['T-2 https://x.test', '[same](T-2) then https://y.test']),
     [
       { kind: 'entity', id: 'T-2', eid: 'task' },
       { kind: 'link', href: 'https://x.test' },
@@ -307,23 +241,8 @@ test('session references dedupe entities and links in mention order', () => {
 test('session references keep entity ids missing from the cache', () => {
   cache.value = {}
   assertEquals(
-    sessionMentions([
-      { row: { kind: 'say', role: 'agent', text: 'See T-17123' } },
-    ]),
+    sessionMentions(['See T-17123']),
     [{ kind: 'entity', id: 'T-17123' }],
-  )
-})
-
-test('graph-native session rows contribute references', () => {
-  cache.value = {}
-  assertEquals(
-    sessionMentions([{
-      eid: 'entry',
-      seq: 1,
-      line: '{}',
-      row: { kind: 'say', role: 'agent', text: 'See T-42' },
-    }]),
-    [{ kind: 'entity', id: 'T-42' }],
   )
 })
 
@@ -345,9 +264,7 @@ test('session references link commits with actor repository context', () => {
     },
   }
   assertEquals(
-    sessionMentions([
-      { row: { kind: 'say', role: 'agent', text: 'landed `c0b1ff1`' } },
-    ], repoUrl(ent('session'))),
+    sessionMentions(['landed `c0b1ff1`'], repoUrl(ent('session'))),
     [{
       kind: 'link',
       href: 'https://github.com/acme/widget/commit/c0b1ff1',
@@ -357,33 +274,24 @@ test('session references link commits with actor repository context', () => {
 })
 
 test('session references read conversation prose only', () => {
+  let row = (body: string, comps: Record<string, unknown> = {}) => ({
+    entity: { eid: body },
+    entry: {},
+    content: { body },
+    ...comps,
+  })
   assertEquals(
-    sessionMentions([
-      { row: { kind: 'reason', text: 'https://reason.test' } },
-      {
-        row: {
-          kind: 'tool',
-          name: 'fetch',
-          detail: 'https://tool.test',
-        },
-      },
-      {
-        row: {
-          kind: 'exec',
-          command: 'curl https://exec.test',
-          status: '0',
-        },
-      },
-      { row: { kind: 'sys', tag: 'notice', text: 'https://sys.test' } },
-      {
-        row: {
-          kind: 'say',
-          role: 'agent',
-          text: 'Read https://message.test',
-        },
-      },
+    spokenOf([
+      row('asked'),
+      row('thought', { output: {}, reasoning: {} }),
+      row('called', { call: { to: 'fetch' } }),
+      row('came back', { result: { call: 'c' } }),
+      row('context', { notice: {} }),
+      row('platform', { system: {} }),
+      row('instructions', { prompt: {} }),
+      row('answered', { output: {} }),
     ]),
-    [{ kind: 'link', href: 'https://message.test' }],
+    ['asked', 'answered'],
   )
 })
 
@@ -464,13 +372,7 @@ test('mentionSig: stable on unchanged content, shifts on every input', () => {
 // to memoize the first alone — the split must stay behavior-identical to the
 // composed sessionMentions.
 test('sessionMentions == resolveMentions(threadMentions)', () => {
-  let thread = [{
-    row: {
-      kind: 'say' as const,
-      role: 'agent' as const,
-      text: 'see T-1 and T-1',
-    },
-  }]
+  let thread = ['see T-1 and T-1']
   assertEquals(
     sessionMentions(thread),
     resolveMentions(threadMentions(thread)),
@@ -710,14 +612,17 @@ test('Session explains loading, ready-empty, rows, and read failure', async () =
     return ent(eid)
   }
   let state = (m: ReturnType<typeof mount>) =>
-    m.root.querySelector('.Session_EntryState')?.textContent
+    m.root.querySelector(
+      '.Transcript > .Loading, .Transcript > .Transcript_Status, ' +
+        '.Transcript > .ErrorNotice',
+    )?.textContent
   let mounted: ReturnType<typeof mount> | undefined
   let prior = route.value
   try {
     let e = session('session-loading-copy', 7101, 'running')
     route.value = '/T-1'
     mounted = mount(<Session e={e} />)
-    assertEquals(state(mounted), 'Loading entries for S-7101…')
+    assertEquals(state(mounted), 'Loading entries…')
     // Drawn on another page, its head names it by a link to its own page.
     let id = mounted.root.querySelector('.Session_Head > .Id')
     assertEquals(
@@ -727,7 +632,7 @@ test('Session explains loading, ready-empty, rows, and read failure', async () =
 
     landSub({ sub: entryPage(e.eid), changes: [], replace: true })
     await Promise.resolve()
-    assertEquals(state(mounted), 'No entries yet')
+    assertEquals(state(mounted), 'No entries yet.')
 
     // An input and the model's answer, as @yaks/session writes them.
     let line = (
@@ -751,14 +656,21 @@ test('Session explains loading, ready-empty, rows, and read failure', async () =
     })
     await Promise.resolve()
     assertEquals(state(mounted), undefined)
-    let log = mounted.root.querySelector('.Session_Log')!
     assertEquals(
-      log.querySelector('.Entry-user .Entry_Speaker')?.textContent,
-      'input',
+      mounted.root.querySelector('#row-said .Transcript_Bubble')?.textContent
+        .trim(),
+      'what a person said',
     )
     assertEquals(
-      log.querySelector('.Entry-agent .Entry_Speaker')?.textContent,
-      'model',
+      mounted.root.querySelector('#row-answer .Transcript_Reply')?.textContent
+        .trim(),
+      'what the model said',
+    )
+    // Each line leads to its entry's own page, where it reads as stored.
+    assertEquals(
+      mounted.root.querySelector('#row-answer .Menu_More')
+        ?.getAttribute('aria-label'),
+      'Open entry 2',
     )
     mounted.free()
     mounted = undefined
@@ -766,7 +678,7 @@ test('Session explains loading, ready-empty, rows, and read failure', async () =
     e = session('session-ended-copy', 7103, 'settled')
     landSub({ sub: entryPage(e.eid), changes: [], replace: true })
     mounted = mount(<Session e={e} />)
-    assertEquals(state(mounted), 'No entries recorded')
+    assertEquals(state(mounted), 'No entries.')
     mounted.free()
     mounted = undefined
 
@@ -780,9 +692,7 @@ test('Session explains loading, ready-empty, rows, and read failure', async () =
     mounted = mount(<Session e={e} />)
     assertEquals(
       state(mounted),
-      `Entries could not be loaded: source unreadable [${
-        entryPage(e.eid)
-      }] retry`,
+      'The entries could not load. source unreadable Retry',
     )
   } finally {
     mounted?.free()
@@ -793,7 +703,7 @@ test('Session explains loading, ready-empty, rows, and read failure', async () =
   }
 })
 
-test('Session paints the newest page and loads earlier entries on demand', async () => {
+test("a session among a page's parts brings earlier lines on a press", async () => {
   let off = useRoute(() => {})
   let eid = 'long-session'
   cache.value = {
@@ -803,65 +713,50 @@ test('Session paints the newest page and loads earlier entries on demand', async
     },
   }
   resetSignals()
-  let priorStyle = Object.getOwnPropertyDescriptor(
-    globalThis,
-    'getComputedStyle',
-  )
-  let styleReads = 0
-  Object.defineProperty(globalThis, 'getComputedStyle', {
-    configurable: true,
-    value: (el: HTMLElement) => {
-      styleReads++
-      return { overflowY: el.tagName == 'MAIN' ? 'auto' : 'visible' }
-    },
-  })
-  let mounted = mount(<Session e={ent(eid)} />)
-  let initialStyleReads = styleReads
+  let mounted = mount(<Session e={ent(eid)} flow />)
   let change = (seq: number) => [
     { eid: `entry-${seq}`, name: 'entry', comp: { session: eid, seq } },
     { eid: `entry-${seq}`, name: 'content', comp: { body: `line ${seq}` } },
     { eid: `entry-${seq}`, name: 'output', comp: { source: 'ask' } },
   ]
+  let from = (first: number) =>
+    Array.from({ length: 202 - first }, (_, n) => n + first).flatMap(change)
   let lines = () =>
-    [...mounted.root.querySelectorAll('.Entry-agent')].map(
-      (x) => x.querySelector(':scope > div:last-child')?.textContent.trim(),
+    [...mounted.root.querySelectorAll('.Transcript_Reply')].map((x) =>
+      x.textContent.trim()
     )
+  let earlier = () =>
+    [...mounted.root.querySelectorAll('.Transcript > button')].find((b) =>
+      b.textContent == 'Earlier messages'
+    ) as HTMLElement | undefined
   try {
-    landSub({
-      sub: entryPage(eid),
-      replace: true,
-      changes: Array.from({ length: 200 }, (_, n) => n + 2).flatMap(change),
-    })
-    await tick()
-    assertEquals(lines().includes('line 201'), true)
-    // The growing transcript keeps its host scroller. Discovering it again
-    // here forces style/layout over all the newly mounted entry rows.
-    assertEquals(styleReads, initialStyleReads)
-    assertEquals(lines().includes('line 1'), false)
-    let earlier = mounted.root.querySelector('.Session_Earlier') as HTMLElement
-    assertEquals(earlier?.textContent, '↑ Earlier entries')
-    earlier.click()
-    await tick()
-    assertEquals(
-      mounted.root.querySelector('.Session_Earlier')?.textContent,
-      'Loading earlier entries…',
-    )
-
-    landSub({
-      sub: entryPage(eid, 400),
-      replace: true,
-      changes: Array.from({ length: 201 }, (_, n) => n + 1).flatMap(change),
-    })
-    await tick()
-    assertEquals(lines().includes('line 1'), true)
-    assertEquals(lines().includes('line 201'), true)
-    assertEquals(mounted.root.querySelector('.Session_Earlier'), null)
+    landSub({ sub: entryPage(eid), replace: true, changes: from(2) })
+    await until(() => lines().length > 0)
+    assertEquals([lines()[0], lines().at(-1)], ['line 162', 'line 201'])
+    for (let i = 0; i < 2; i++) {
+      earlier()!.click()
+      await tick()
+    }
+    // While the larger page is on its way, what is shown stays.
+    assertEquals(lines().at(-1), 'line 201')
+    landSub({ sub: entryPage(eid, 400), replace: true, changes: from(1) })
+    await until(() => lines().length == 120)
+    for (let i = 0; i < 6 && earlier(); i++) {
+      earlier()!.click()
+      await tick()
+      for (let limit of [400, 600, 800]) {
+        landSub({
+          sub: entryPage(eid, limit),
+          replace: true,
+          changes: from(1),
+        })
+      }
+      await tick()
+    }
+    assertEquals([lines()[0], lines().length], ['line 1', 201])
+    assertEquals(earlier(), undefined)
   } finally {
     mounted.free()
-    if (priorStyle) {
-      Object.defineProperty(globalThis, 'getComputedStyle', priorStyle)
-    } else {delete (globalThis as { getComputedStyle?: unknown })
-        .getComputedStyle}
     useRoute(off)
     cache.value = {}
     resetSignals()

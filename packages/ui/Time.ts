@@ -34,6 +34,7 @@ export let time = <N>(
     clock: _clock,
     title: _title,
     className,
+    elRef,
     ...props
   }: TimeProps,
 ): N | null => {
@@ -42,6 +43,7 @@ export let time = <N>(
   return at && full
     ? h('time', {
       ...props,
+      ...elRef ? { ref: elRef } : {},
       class: ['Time', className, props.class].filter(Boolean).join(' '),
       dateTime: at,
       'data-zone': timeZone,

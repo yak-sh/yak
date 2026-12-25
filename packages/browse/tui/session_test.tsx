@@ -3,7 +3,7 @@ import { domainBundle } from '../domain-host.tsx'
 import '../domain-host.tsx'
 // A graph-native Session's durable bodies must PAINT in the terminal: Markdown
 // is drawn as nodes the fake DOM holds, the same ones the web holds. This
-// mounts the shared entry renderer through the fake DOM and asserts the bodies
+// mounts the session's page through the fake DOM and asserts the bodies
 // paint, while the control-char boundary still neutralizes anything a body
 // tries to speak.
 import { test } from '@yaks/testing'
@@ -12,76 +12,96 @@ import { terminal } from './doc.ts'
 import { render } from '@yaks/react/draw'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { ansi, TElement } from '@yaks/tui'
-// Entity.tsx before Entry.tsx: the two form the registry's render cycle, and
-// entering it from Entity's side lets Entry finish initializing first (the same
-// order Session_test.tsx relies on).
 import '../components/Entity.tsx'
-import { EntryBody, type EntryLine } from '../components/views/Entry.tsx'
+import { Session } from '../components/views/Session.tsx'
+import { ux } from '../components/registry.ts'
+import { Ux } from '@yaks/ux'
+import { asked, PAGE } from '@yaks/session/talk'
+import { parseQuery, resolveRefs } from '../query.ts'
 import { pane } from './testing.ts'
 import { Branches } from '@yaks/kernel/Comments'
-import { cache, ent } from '../live.ts'
+import {
+  cache,
+  ent,
+  findEid,
+  landSub,
+  querySubscription,
+  resetSignals,
+  useRoute,
+} from '../live.ts'
+import { tick } from '../testing.ts'
 
 terminal()
 
-// The whole tree as the terminal would receive it — every line, status
-// included, so a body sitting on the last line is never mistaken for chrome.
-let paintedLines = (...entries: EntryLine[]) => {
+type Comps = Record<string, Record<string, unknown>>
+
+// The session's page as the terminal would receive it: every line, status
+// included, so a body on the last line is never mistaken for chrome.
+let painted = async (...entries: Comps[]) => {
+  let off = useRoute(() => {})
+  let eid = 'terminal-session'
+  cache.value = {
+    [eid]: {
+      entity: { eid, num: 7200, prefix: 'S' },
+      session: { eid, id: eid, status: 'settled' },
+    },
+  }
+  resetSignals()
   let root = new TElement('root')
-  render(
-    <div>{entries.map((x) => <EntryBody key={x.seq} x={x} />)}</div>,
-    root as unknown as Parameters<typeof render>[1],
-  )
-  let { lines, status } = pane(root)
-  return [...lines, status]
+  let at = root as unknown as Parameters<typeof render>[1]
+  try {
+    render(
+      <Ux host={ux}>
+        <Session e={ent(eid)} />
+      </Ux>,
+      at,
+    )
+    await tick()
+    let q = asked(eid, PAGE)
+    landSub({
+      sub: querySubscription(resolveRefs(parseQuery(q), findEid), q)!.sub,
+      replace: true,
+      changes: entries.flatMap((comps, i) =>
+        Object.entries({ entry: { session: eid, seq: i + 1 }, ...comps })
+          .map(([name, comp]) => ({ eid: `line-${i + 1}`, name, comp }))
+      ),
+    })
+    await tick()
+    let { lines, status } = pane(root)
+    return [...lines, status].map(ansi).join('\n')
+  } finally {
+    render(null, at)
+    useRoute(off)
+    cache.value = {}
+    resetSignals()
+  }
 }
 
-let painted = (...entries: EntryLine[]) =>
-  paintedLines(...entries).map(ansi).join('\n')
+let asks = (body: string): Comps => ({ content: { body } })
+let says = (body: string): Comps => ({ content: { body }, output: {} })
 
-let say = (role: 'agent' | 'user', text: string): EntryLine => ({
-  seq: 1,
-  line: '{}',
-  row: { kind: 'say', role, text },
-})
-
-test('the shared Session partition paints its bodies in the terminal', () => {
-  let out = painted(
-    say('user', 'run the tests'),
-    {
-      seq: 2,
-      line: '{}',
-      row: { kind: 'exec', command: 'deno task test', exit: 0 },
-    },
-    say('agent', 'done — **all** green'),
+test('a session paints its conversation in the terminal', async () => {
+  let out = await painted(
+    asks('run the tests'),
+    { call: { to: 'gone', args: { command: 'deno task test' } } },
+    { result: { call: 'line-2' }, content: { body: 'ok' } },
+    says('done — **all** green'),
   )
-  // the user ask, the command, and — the bug — the durable agent body
   assertStringIncludes(out, 'run the tests')
-  assertStringIncludes(out, 'deno task test')
+  assertStringIncludes(out, 'Used a tool')
   assertStringIncludes(out, 'done —')
   assertStringIncludes(out, 'all') // the **bold** word, dressed not dropped
   assertStringIncludes(out, 'green')
+  assertEquals(out.indexOf('run the tests') < out.indexOf('done —'), true)
 })
 
-test('a Session body cannot speak ANSI to the terminal', () => {
+test('a Session body cannot speak ANSI to the terminal', async () => {
   // A body carrying an OSC 52 clipboard write must reach the terminal defanged:
   // the escape stripped, only the inert text left.
-  let out = painted(say('agent', 'oops \x1b]52;c;QQ==\x07 done'))
+  let out = await painted(says('oops \x1b]52;c;QQ==\x07 done'))
   assertEquals(out.includes('\x1b]52'), false)
   assertStringIncludes(out, ']52;c;QQ==')
   assertStringIncludes(out, 'done')
-})
-
-test('terminal prose says which words are input and which are a model', () => {
-  let plain = paintedLines(
-    say('user', 'human words'),
-    say('agent', 'model words'),
-  )
-    .map((line) => line.map((span) => span.text).join(''))
-    .join('\n')
-  assertStringIncludes(plain, 'input\n')
-  assertStringIncludes(plain, 'model\n')
-  assertEquals(plain.indexOf('input') < plain.indexOf('human words'), true)
-  assertEquals(plain.indexOf('model\n') < plain.indexOf('model words'), true)
 })
 
 test('comment replies paint as nested branches in the terminal', () => {

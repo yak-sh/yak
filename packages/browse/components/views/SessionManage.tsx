@@ -1,40 +1,107 @@
 /** @jsxImportSource react */
 // A session's phone sized controls: choose the model for the next input and
 // open its children and claims without leaving the transcript.
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import type { Bundle } from '@yaks/graph'
 import { catalog, transport, usingOf } from '../../providers.ts'
 import { type Ent } from '../../types.ts'
-import { Composer, composerBundles } from '@yaks/kernel/Comments'
+import {
+  AddFiles,
+  composerBundles,
+  prompt,
+  useCommands,
+} from '@yaks/kernel/Comments'
+import { commentHost } from '@yaks/kernel/comment-host'
+import { saying } from '@yaks/session/talk'
+import { drafts } from '@yaks/draft/input'
+import { attached, useAttaching } from '@yaks/ux/attaching'
+import { domainBundle } from '../../domain-host.tsx'
 import { Entity } from '../Entity.tsx'
 import { load, providers } from '../Run.tsx'
 import { useModel } from '../subscriptions.ts'
 import { block, Button, Select } from '@yaks/ui'
-import { Answer } from '@yaks/ux'
+import { Answer, Conversation, useDraft } from '@yaks/ux'
 import { answeredOf, retryOf } from '../answered.ts'
 import { usePage } from '../useQuery.ts'
-import { subWindow } from '../../live.ts'
+import { mutate, subWindow, uuid } from '../../live.ts'
 
 let Frame = block('div', 'SessionManage', {
-  Input: 'div',
+  Choices: 'div',
   Label: 'label',
   Related: 'div',
   Group: 'details',
   Gist: 'summary',
   List: 'div',
 })
-let { Input, Label, Related, Group, Gist, List } = Frame
+let { Choices, Label, Related, Group, Gist, List } = Frame
+
+/** Stop a session: a `stop` entry in its transcript, after which the host
+ * runs nothing more in it. */
+export let stopSession = (session: string) => {
+  let stop = uuid()
+  mutate(
+    { eid: stop, name: 'entry', comp: { session } },
+    { eid: stop, name: 'stop', comp: {} },
+  )
+}
+
+/** Where what is typed to a session waits until it is sent. */
+export let inputPlace = (eid: string) => `${eid}.input`
+
+// The conversation's box, with what is this page's own handed to it: the `:`
+// commands, which stay comments, the files, and the choices over it.
+let SayTo = ({ e, model, words, children }: {
+  e: Ent
+  model?: string
+  words: (text: string) => Bundle
+  children?: ReactNode
+}) => {
+  let host = commentHost()
+  let place = inputPlace(e.eid)
+  let field = useRef<HTMLTextAreaElement>(null)
+  let commands = useCommands(
+    useDraft(place, drafts),
+    (text) => drafts.type(place, text),
+    field,
+  )
+  let files = useAttaching(
+    host.upload,
+    place,
+    (link) => drafts.type(place, attached(drafts.text(place), link)),
+  )
+  return (
+    <>
+      {commands.list}
+      <Conversation.Box
+        mod='inline'
+        place={place}
+        drafts={drafts}
+        session={e.eid}
+        words={(text) =>
+          host.command(text.split('\n')[0])
+            ? composerBundles(e.eid, text)[0]
+            : words(text)}
+        onSend={(b) => void drafts.spend(place, [b])}
+        onStop={() => stopSession(e.eid)}
+        sending={!!files.sending}
+        attached={false}
+        onFiles={files.take}
+        before={files.take && <AddFiles take={files.take} />}
+        said={files.sending ? 'Uploading…' : ''}
+        error={files.error}
+        onDismissError={files.dismiss}
+        placeholder={prompt(domainBundle(e), true, model)}
+        field={{ ...commands.attrs, elRef: field, onKeyDown: commands.key }}
+      >
+        {children}
+      </Conversation.Box>
+    </>
+  )
+}
 
 export let SessionInput = ({ e }: { e: Ent }) =>
   e.session?.transcript && !e.process
-    ? (
-      <Input>
-        <Composer
-          eid={e.eid}
-          entry
-          make={(body) => composerBundles(e.eid, body, false)}
-        />
-      </Input>
-    )
+    ? <SayTo e={e} words={(text) => composerBundles(e.eid, text)[0]} />
     : <NativeInput e={e} />
 
 let NativeInput = ({ e }: { e: Ent }) => {
@@ -60,44 +127,49 @@ let NativeInput = ({ e }: { e: Ent }) => {
     })
     : current.using
   return (
-    <Input>
-      <Label>
-        model
-        <Select
-          className='SessionManage_Select'
-          aria-label='model for next message'
-          value={choice}
-          onChange={(ev: Event) => {
-            setChoice((ev.currentTarget as HTMLSelectElement).value)
-            setEffort('')
-          }}
-        >
-          <option value=''>
-            {current.name ? `${current.name} (current)` : 'current model'}
-          </option>
-          {picks.map((p) => (
-            <option key={p.model} value={p.model}>{p.label}</option>
-          ))}
-        </Select>
-      </Label>
-      {!!pick?.efforts.length && (
+    <SayTo
+      e={e}
+      model={current.name}
+      words={(text) => saying(uuid(), e.eid, text, using)}
+    >
+      <Choices>
         <Label>
-          effort
+          model
           <Select
             className='SessionManage_Select'
-            aria-label='effort for next message'
-            value={tier}
-            onChange={(ev: Event) =>
-              setEffort((ev.currentTarget as HTMLSelectElement).value)}
+            aria-label='model for next message'
+            value={choice}
+            onChange={(ev: Event) => {
+              setChoice((ev.currentTarget as HTMLSelectElement).value)
+              setEffort('')
+            }}
           >
-            {pick.efforts.map((level) => (
-              <option key={level} value={level}>{level}</option>
+            <option value=''>
+              {current.name ? `${current.name} (current)` : 'current model'}
+            </option>
+            {picks.map((p) => (
+              <option key={p.model} value={p.model}>{p.label}</option>
             ))}
           </Select>
         </Label>
-      )}
-      <Composer eid={e.eid} entry using={using} />
-    </Input>
+        {!!pick?.efforts.length && (
+          <Label>
+            effort
+            <Select
+              className='SessionManage_Select'
+              aria-label='effort for next message'
+              value={tier}
+              onChange={(ev: Event) =>
+                setEffort((ev.currentTarget as HTMLSelectElement).value)}
+            >
+              {pick.efforts.map((level) => (
+                <option key={level} value={level}>{level}</option>
+              ))}
+            </Select>
+          </Label>
+        )}
+      </Choices>
+    </SayTo>
   )
 }
 

@@ -45,6 +45,12 @@ export type BoxProps = {
   held?: ReactNode
   /** its owner's, beside Send */
   beside?: ReactNode
+  /** its owner's, on the field itself: what a list of completions says of it
+   * (`comboboxAttrs`), its `elRef`, and the keys it hears first, a key it
+   * takes (`preventDefault`) going no further */
+  field?: Record<string, unknown> & {
+    onKeyDown?: (ev: KeyboardEvent) => void
+  }
   /** its owner's, in the form before the box */
   children?: ReactNode
   /** files pasted or dropped on it, which its owner holds; without it, it
@@ -79,6 +85,7 @@ export let Box = (
     before,
     held,
     beside,
+    field,
     children,
     onFiles,
     attached = Boolean(onFiles),
@@ -119,6 +126,7 @@ export let Box = (
         Composer.Well,
         {},
         h(Composer.Bare, {
+          ...field,
           lines: true,
           name,
           value: text,
@@ -127,7 +135,8 @@ export let Box = (
           onInput: (ev: Event) =>
             drafts.type(place, (ev.currentTarget as HTMLTextAreaElement).value),
           onKeyDown: (ev: KeyboardEvent) => {
-            if (!sends(ev)) return
+            field?.onKeyDown?.(ev)
+            if (ev.defaultPrevented || !sends(ev)) return
             ev.preventDefault()
             let form = (ev.currentTarget as HTMLTextAreaElement).form
             if (form?.requestSubmit) form.requestSubmit()

@@ -36,6 +36,8 @@ export type Answer = {
   ready: boolean
   /** why the host refused it */
   error?: string
+  /** ask a refused query again, where the host can */
+  retry?: () => void
 }
 
 /** One query a view asks: a line, answered and kept live while the view is

@@ -3555,7 +3555,7 @@ The entry points:
 | `/tools`                                                         | the code behind the `tool: true` declarations                                                                                              |
 | `/machine-tools`                                                 | the tools that need a machine's files or processes, which `/tools` finds through its host's `load`                                         |
 | `/cli`                                                           | the local context hooks                                                                                                                    |
-| `/views`, `/conversation`                                        | how a transcript is drawn                                                                                                                  |
+| `/views`, `/conversation`, `/talk`, `/inspect`                   | how a transcript is drawn                                                                                                                  |
 | `/service`                                                       | the duty that reads transcripts and delivers to native sessions                                                                            |
 | `/routes`                                                        | the hook door                                                                                                                              |
 | `/tail`, `/files`, `/parts`                                      | the importer, the transcript files each CLI keeps, and what each request carried                                                           |
@@ -3575,9 +3575,11 @@ The entry points:
 `@yaks/session/views` exports `views`, the portable renderers; `joined`, which
 entries make the lines of a conversation (a result joins the call it answers);
 `conversationKinds`, loaded when asked for; `conversationViews`, a session's
-`Conversation` view, which asks for its entries, draws each line by those kinds
-and hands them to @yaks/ux's `Conversation`, which follows its reader; `pinned`,
-the browsing app's sidebar line for the session operating each project
+`Conversation` view, which asks for its newest entries, draws each line by those
+kinds and hands them to @yaks/ux's `Conversation`, which follows its reader and
+brings earlier ones (`/talk` has the parts a page puts around it: `useEntries`,
+the same entries read once, and `saying`, the bundle sent words become);
+`pinned`, the browsing app's sidebar line for the session operating each project
 (`operating{session}`), named for its persona; and `inspectViews`, how the
 inspector (@yaks/inspect) draws an entry and a session: an entry as a turn of
 its conversation (`Inspect.Turn`), the turns either side of it

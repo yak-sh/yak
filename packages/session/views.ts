@@ -16,6 +16,7 @@ import type { Registry } from '@yaks/render'
 
 export { sessionViews as views } from './lines.ts'
 export { type Joined, joined } from './joined.ts'
+export { theirs } from './theirs.ts'
 export let conversationKinds = (): Promise<Registry<Kind>> =>
   import('./conversation.ts').then((m) => m.kinds)
 export let conversationViews = (): Promise<View[]> =>

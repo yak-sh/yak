@@ -46,6 +46,7 @@ import {
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import {
+  Button,
   type MessageApp,
   MessageOrigin,
   MessageQuote,
@@ -167,6 +168,9 @@ export type ConversationProps = {
   more?: boolean
   /** what scrolls it: the nearest scrolling place around it, or the page */
   pane?: () => HTMLElement | null
+  /** It stands among a page's other parts and scrolls with them: it leaves
+   * the page where its reader put it, and earlier lines come on a press. */
+  flow?: boolean
   /** Keep space for work below the lines. A compact chat that shows status
    * beside its composer can leave the space out. */
   reserveActivity?: boolean
@@ -323,12 +327,13 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     earlier,
     more,
     pane,
+    flow = false,
     reserveActivity = true,
     news,
     ...rest
   }: ConversationProps,
 ): JSX.Element => {
-  let { take = TAKE, away = false } = conversingOf(e)
+  let { take = TAKE, away = flow } = conversingOf(e)
   let clock = useNow()
   let previous = useRef<
     {
@@ -451,7 +456,7 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
   }
   at.current = {
     ...at.current,
-    earlier: !!(drawn.hidden || more),
+    earlier: !flow && !!(drawn.hidden || more),
     drawn: [drawn.lines.length, durable.length, earlier ?? 0, !!more].join(),
     older,
   }
@@ -648,6 +653,13 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
               : '',
         },
         beforeLines,
+        flow && (drawn.hidden || more)
+          ? h(
+            Button,
+            { type: 'button', mod: 'quiet', onClick: older },
+            'Earlier messages',
+          )
+          : null,
         h(
           Transcript.Lines,
           {},
@@ -661,7 +673,7 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
           activityRows(lines, visible),
           now == null ? null : h(Transcript.Status, { role: 'status' }, now),
         ),
-        away
+        away && !flow
           ? h(
             Transcript.Jump,
             {},

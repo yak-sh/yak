@@ -8,7 +8,7 @@ import { resolve } from '@yaks/render'
 import { loadVocab } from '@yaks/vocab'
 import type { Bundle } from '@yaks/graph'
 import type { Io, View } from '@yaks/inspect'
-import { asked, conversationViews } from './talk.ts'
+import { asked, conversationViews, PAGE } from './talk.ts'
 
 let entry = (eid: string, seq: number, comps: Record<string, unknown>) => ({
   entity: { eid },
@@ -29,6 +29,7 @@ let io = {
     return { entries: { rows: entries, ready: true } }
   },
   state: () => undefined,
+  link: (eid: string) => `/${eid}`,
   set: () => {},
 } as unknown as Io
 
@@ -42,11 +43,16 @@ let html = renderToString(
 let { document } = parseHTML(`<main>${html}</main>`)
 
 test('a session draws as its conversation, from the entries it asks for', () => {
-  equal(asks, [asked('s1')])
+  equal(asks, [asked('s1', PAGE), '.entity.eid=read&*'])
   equal(
     [...document.querySelectorAll('[id^=row-]')].map((r) => r.id),
     ['row-a', 'row-c', 'row-o'],
   )
   equal(document.querySelector('#row-o strong')?.textContent, 'it')
-  equal(document.querySelector('#row-a')?.textContent, 'Find the map')
+  equal(
+    document.querySelector('#row-a .Transcript_Bubble')?.textContent,
+    'Find the map',
+  )
+  // Each line leads to its entry's own page.
+  equal(document.querySelector('#row-o .Menu_More')?.getAttribute('href'), '/o')
 })

@@ -13,7 +13,11 @@ import { useCut } from './useQuery.ts'
 import { parse } from '@yaks/query'
 import { all, Past, schemaPages } from '@yaks/inspect'
 import { inspectViews as memoryViews } from '@yaks/memory/views'
-import { inspectViews as sessionViews } from '@yaks/session/views'
+import {
+  conversationViews,
+  inspectViews as sessionViews,
+} from '@yaks/session/views'
+import { EntryPage } from '@yaks/session/inspect'
 import { inspectViews as taskViews } from '@yaks/task/views'
 import type { Answer, Ask, Asks, Bundle, Io } from '@yaks/inspect'
 import {
@@ -24,6 +28,7 @@ import {
   owner,
   queryEids,
   querySubscription,
+  retrySubscription,
   row,
   subscriptionState,
   useHold,
@@ -118,7 +123,8 @@ let answer = (p: Plan): Answer => {
       tally: got?.live && !/\.count\b/.test(p.line) ? map : undefined,
     }
   }
-  let state = querySubscription(p.preds!, p.line)?.state
+  let read = querySubscription(p.preds!, p.line)
+  let state = read?.state
   // Local membership can name a row loaded by a narrower projection. Only
   // this query's answer establishes that its requested fields arrived.
   let rows = state && state.status != 'ready'
@@ -128,7 +134,9 @@ let answer = (p: Plan): Answer => {
   return {
     rows,
     ready: !state || state.status == 'ready',
-    error: state?.status == 'failed' ? state.reason : undefined,
+    ...state?.status == 'failed'
+      ? { error: state.reason, retry: () => retrySubscription(read!.sub) }
+      : {},
   }
 }
 
@@ -179,6 +187,13 @@ export let inspectIo: Io = {
   can: (b, view) => !!resolve(registry, b, view, vocab),
 }
 
+/** The inspector's doors, for a component of the app's own that reads what
+ * a view on its page keeps in the page graph: a hook. */
+export let useInspectIo = (): Io => {
+  useObserved(turn)
+  return inspectIo
+}
+
 // The app's registry selects the inspector's parts too: a package's more
 // specific reading wins, and io.show comes back through this same registry.
 export let adaptViews = (views: import('@yaks/inspect').View[]): Entry[] =>
@@ -197,10 +212,12 @@ export let adaptViews = (views: import('@yaks/inspect').View[]): Entry[] =>
 export let inspectViews: Entry[] = adaptViews([
   ...await memoryViews(),
   ...await sessionViews(),
+  ...await conversationViews(),
   ...await taskViews(),
   ...all,
 ].filter((r) =>
-  (r.view != 'Inspect.Page' || schemaPages.includes(r)) &&
+  (r.view != 'Inspect.Page' || schemaPages.includes(r) ||
+    r.Render == EntryPage) &&
   r.view != 'Inspect.Reference.Inline'
 ))
 

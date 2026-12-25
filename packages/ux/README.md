@@ -460,6 +460,10 @@ fills the space above the box, places short conversations at its bottom, and
 scrolls longer ones. Use `mod: 'flow'` when the surrounding page already
 scrolls.
 
+A conversation standing among a page's other parts takes `flow`: it leaves the
+page where its reader put it, and earlier lines come on a press of "Earlier
+messages". A host with no scrolling, such as a terminal, uses it too.
+
 A phone's keyboard shortens the kit surface around it (`Shell`, `Sidecar`,
 `Dock`, `Modal`), so the box sits on the keyboard and the newest lines stay in
 view. `@yaks/ui/keyboard` does this for every surface on the page.
@@ -508,10 +512,13 @@ each goes and spends the draft once the words are taken, so a send that fails
 keeps them. A box with nothing written sends nothing, unless its owner says it
 holds files (`attached`) or takes them (`onFiles`) without saying. What is the
 owner's own (files, a microphone, who the words go to) it hands the box as
-`top`, `tools` and `beside`; any other prop lands on its form, which posts as it
-is where no script runs. Given `onFiles`, the box takes files pasted or dropped
-anywhere on it and emits them, lit (`Drop-over`) while they are held over it;
-its owner holds them, within what it takes, and draws them in its slots.
+`top`, `before`, `held` and `beside`. `field` goes on the field itself: its
+`elRef`, what a list of completions says of it, and an `onKeyDown` that hears
+each key first and keeps one by calling `preventDefault`. Any other prop lands
+on its form, which posts as it is where no script runs. Given `onFiles`, the box
+takes files pasted or dropped anywhere on it and emits them, lit (`Drop-over`)
+while they are held over it; its owner holds them, within what it takes, and
+draws them in its slots.
 
 ```ts
 import { createElement as h } from 'react'

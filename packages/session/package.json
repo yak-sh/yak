@@ -13,6 +13,8 @@
     "./machine-tools": "./machine-tools.ts",
     "./views": "./views.ts",
     "./conversation": "./conversation.ts",
+    "./talk": "./talk.ts",
+    "./inspect": "./inspect.ts",
     "./scrub": "./scrub.ts",
     "./intake": "./intake.ts",
     "./answer": "./answer.ts",

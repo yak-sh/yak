@@ -1,47 +1,307 @@
 /**
  * A session drawn as its conversation, wherever a host asks the registry for
- * its `Conversation` view: it asks for the session's entries, makes them
- * lines with `joined`, draws each with the kinds of ./conversation.ts, and
- * hands them to @yaks/ux's `Conversation`, which holds where its reader is.
- * A host with words of its own (the Operator's) registers a more specific
- * `Conversation` view of its own.
+ * its `Conversation` view: it asks for the session's newest entries, makes
+ * them lines with `joined`, draws each with the kinds of ./conversation.ts,
+ * and hands them to @yaks/ux's `Conversation`, which holds where its reader is
+ * and asks for earlier ones. Each line links to its entry's own page, where
+ * the entry is read as it was stored. A page puts what is its own around it,
+ * reads the same entries with {@link useEntries}, and may stand `notes` of its
+ * own among the lines, each where its time falls. A host with words of its own
+ * (the Operator's) registers a more specific `Conversation` view of its own.
  *
  * @module
  */
 
-import { createElement as h, type JSX } from 'react'
+import { createElement as h, type JSX, type ReactNode, useRef } from 'react'
 import { parse } from '@yaks/query/core'
-import type { Props, View } from '@yaks/inspect'
+import type { Bundle, Io, Props, View } from '@yaks/inspect'
+import { define, type Registry } from '@yaks/render'
+import * as ui from '@yaks/ui'
+// @ts-types="@yaks/ui/lucide"
+import ScanSearch from 'lucide/dist/esm/icons/scan-search.mjs'
 import { Conversation, conversationAt } from '@yaks/ux'
-import { draw, joined, kinds, namer } from './conversation.ts'
-import { ENTRY } from './native.ts'
+import { conversingOf, type Line, TAKE } from '@yaks/ux/conversation'
+import { markdown } from '@yaks/ui/prose'
+import {
+  draw,
+  joined,
+  type Kind,
+  kind,
+  kinds,
+  lazyStep,
+  type Named,
+  namer,
+  type Names,
+  type Said,
+} from './conversation.ts'
+import { CALL, ENTRY } from './native.ts'
 import { SESSION } from './comp.ts'
+import { openCalls, statusOf } from './state.ts'
 
-/** What it asks for: the session's entries, in its order. */
-export let asked = (session: string): string =>
-  `.${ENTRY}.session=${session}&*&.order=${ENTRY}.seq`
+type Comp = Record<string, unknown>
+let comp = (b: Bundle | undefined, name: string) =>
+  b?.[name] as Comp | undefined
+let body = (b: Bundle) => String(comp(b, 'content')?.body ?? '')
+let seqOf = (b: Bundle) => Number(comp(b, ENTRY)?.seq ?? 0)
+
+/** What it asks for: the session's newest entries, `limit` of them. */
+export let asked = (session: string, limit: number): string =>
+  `.${ENTRY}.session=${session}&*&.order=-${ENTRY}.seq&.limit=${limit}`
+
+/** How many entries are asked for at a time. */
+export let PAGE = 200
+
+/** How many entries to ask for to draw `take` lines, in whole pages: a call
+ * and its result are one line, and some entries draw none.
+ *
+ * ```ts
+ * import { pageFor } from './talk.ts'
+ * import { equal } from '@yaks/testing'
+ * equal([40, 80, 120].map(pageFor), [200, 200, 400])
+ * ```
+ */
+export let pageFor = (take: number): number =>
+  Math.ceil(take * 2.5 / PAGE) * PAGE
+
+/** `now` with what `was` held before it, where the two meet: a reader up in
+ * the transcript keeps the lines they read as newer entries push them out of
+ * the page asked for. */
+export let extended = (was: Bundle[], now: Bundle[]): Bundle[] =>
+  !now.length || !was.length || seqOf(was.at(-1)!) < seqOf(now[0])
+    ? now
+    : [...was.filter((b) => seqOf(b) < seqOf(now[0])), ...now]
+
+/** A session's entries as its conversation holds them, oldest first. */
+export type Entries = {
+  rows: Bundle[]
+  ready: boolean
+  /** there may be earlier ones */
+  more: boolean
+  /** why they could not be read, and how to ask again */
+  error?: string
+  retry?: () => void
+}
+
+/** Where the page graph holds `session`'s reader: one place for its own frame
+ * and one for where it stands in a page's `flow`, which start differently. */
+export let readerAt = (session: string, flow?: boolean): string =>
+  conversationAt(flow ? 'session flow' : 'session', session)
+
+/** The entries `session`'s conversation is drawn from: a hook. A page's parts
+ * around a conversation read them here too, and share its one query. */
+export let useEntries = (
+  io: Io,
+  session: string,
+  { flow }: Pick<TalkCtx, 'flow'> = {},
+): Entries => {
+  let { take = TAKE, away } = conversingOf(
+    io.state(readerAt(session, flow)),
+  )
+  let limit = pageFor(take)
+  let got = io.ask({ entries: asked(session, limit) }).entries
+  let kept = useRef({ session, rows: [] as Bundle[] })
+  let was = kept.current.session == session ? kept.current.rows : []
+  let now = (got?.rows ?? []).toSorted((a, b) => seqOf(a) - seqOf(b))
+  // A larger page is a new question: what is shown stays until it answers.
+  let rows = !got?.ready
+    ? now.length > was.length ? now : was
+    : away
+    ? extended(was, now)
+    : now
+  kept.current = { session, rows }
+  return {
+    rows,
+    ready: !!got?.ready,
+    more: !!rows.length &&
+      (!got?.ready || now.length >= limit),
+    error: got?.error,
+    retry: got?.retry,
+  }
+}
+
+/** The bundle a person's words become when said to `session`. A model runs a
+ * turn on them with `using`. */
+export let saying = (
+  eid: string,
+  session: string,
+  text: string,
+  using?: Comp,
+): Bundle => ({
+  entity: { eid },
+  [ENTRY]: { session },
+  content: { body: text },
+  ...(using ? { using } : {}),
+})
+
+// Words the host put before the model, which no person said: a step that opens
+// on them. An entry that is also something else is drawn as that.
+let OTHER = ['output', 'result', 'refusal', 'exception', 'failed', 'stop']
+let gist = (text: string) => {
+  let line = text.trim().split('\n')[0]
+  return line.length > 90 ? line.slice(0, 90) + '…' : line
+}
+let told = (match: string, name: string, says = false): Kind =>
+  kind(
+    match,
+    (b): Said | undefined =>
+      !body(b).trim() || OTHER.some((c) => b[c]) ? undefined : {
+        node: lazyStep(
+          'read',
+          says ? `${name}: ${gist(body(b))}` : name,
+          '',
+          markdown(body(b)),
+        ),
+        text: body(b),
+        is: 'step',
+      },
+  )
+
+/** The kinds of line an agent's session has: every transcript's, and what the
+ * host told the model. */
+export let sessionKinds: Registry<Kind> = define<Kind>([
+  told(`.${ENTRY}&.checkpoint`, 'Summarized the conversation so far'),
+  told('.prompt', 'Read its instructions'),
+  told('.system', 'System', true),
+  told('.notice', 'Context', true),
+  ...kinds.renderers,
+])
+
+/** What a page stands among the lines, by the moment it was said. */
+export type Note = { id: string; at?: string; node: ReactNode }
+
+/** `notes` among `lines`, each ahead of the first line said after it.
+ *
+ * ```ts
+ * import { woven } from './talk.ts'
+ * import { equal } from '@yaks/testing'
+ * let at = (id: string, at?: string) => ({ id, at, node: id })
+ * equal(
+ *   woven([at('a', '1'), at('b'), at('c', '3')], [at('n', '2'), at('z', '9')])
+ *     .map((l) => l.id),
+ *   ['a', 'b', 'n', 'c', 'z'],
+ * )
+ * ```
+ */
+export let woven = (lines: Line[], notes: Note[]): Line[] => {
+  let left = notes.toSorted((a, b) => (a.at ?? '') < (b.at ?? '') ? -1 : 1)
+  let out = lines.flatMap((line) => {
+    let n = line.at ? left.findIndex((note) => (note.at ?? '') > line.at!) : 0
+    return [...left.splice(0, n < 0 ? left.length : n), line]
+  })
+  return [...out, ...left]
+}
+
+/** What a page draws a session's conversation with. */
+export type TalkCtx = {
+  notes?: Note[]
+  /** among a page's other parts (@yaks/ux `Conversation`) */
+  flow?: boolean
+}
+
+// A line, with the way to its entry's page beside it.
+let framed = (io: Io, b: Bundle, said: Said): ReactNode =>
+  h(
+    ui.Transcript.Entry,
+    { as: ui.Reveal, mod: [said.is, 'actions'] },
+    h(ui.Transcript.Subject, { tabIndex: -1 }, said.node),
+    h(
+      ui.Transcript.Actions,
+      {},
+      h(
+        ui.Menu.More,
+        {
+          as: 'a',
+          href: io.link(b.entity.eid),
+          'aria-label': `Open entry ${seqOf(b)}`,
+          'data-tip': `Entry ${seqOf(b)}`,
+        },
+        h(ui.Icon, { of: ScanSearch }),
+      ),
+    ),
+  )
+
+// What a working session waits on, in words.
+let waiting = (rows: Bundle[], names: Names): string => {
+  let call = comp(openCalls(rows).at(-1), CALL)
+  return call
+    ? names(String(call.to), call.args as Comp).doing
+    : statusOf(rows) == 'pending'
+    ? 'Waiting to start…'
+    : 'Thinking…'
+}
 
 // The session's entries, each line drawn as every transcript draws it.
-let Talk = ({ e, io }: Props): JSX.Element => {
+let Talk = ({ e, io, ctx }: Props): JSX.Element => {
+  let { notes = [], flow } = ctx as TalkCtx
   let session = e.entity.eid
-  let got = io.ask({ entries: asked(session) })
-  let names = namer({})
-  let lines = joined(got.entries?.rows ?? []).flatMap(({ entry, result }) => {
-    let said = draw(kinds, entry, { result, names })
-    return said
-      ? [{
-        id: entry.entity.eid,
-        node: said.node,
-        transient: said.tone == 'on',
-      }]
-      : []
+  let { rows, ready, more, error, retry } = useEntries(io, session, { flow })
+  let persona = comp(e, SESSION)?.persona as string | undefined
+  // Each tool is said by its title, and the agent by the persona it wears.
+  let tools = [
+    ...new Set(rows.flatMap((b) => b[CALL] ? [String(comp(b, CALL)!.to)] : [])),
+  ].slice(-60)
+  let ids = persona ? [persona, ...tools] : tools
+  let { named } = io.ask(
+    ids.length ? { named: `.entity.eid=${ids.join(',')}&*` } : {},
+  )
+  let byId = new Map((named?.rows ?? []).map((b) => [b.entity.eid, b]))
+  let names = namer({
+    tools: Object.fromEntries(
+      tools.flatMap((t) => {
+        let tool = comp(byId.get(t), 'tool')
+        return tool ? [[t, tool as Named]] : []
+      }),
+    ),
   })
-  let at = conversationAt('session', session)
+  let who = comp(byId.get(persona ?? ''), 'doc')?.title as string | undefined
+  let live = ['running', 'pending'].includes(
+    String(comp(e, SESSION)?.status ?? ''),
+  )
+  let replies = new Set<string>()
+  let lines = joined(rows).flatMap(({ entry, result, working }): Line[] => {
+    let said = draw(sessionKinds, entry, { result, names, working, who })
+    if (!said) return []
+    let id = entry.entity.eid
+    if (!said.is) replies.add(id)
+    return [{
+      id,
+      at: comp(entry, 'created')?.at as string | undefined,
+      seq: seqOf(entry),
+      node: framed(io, entry, said),
+      // A call a session left unanswered as it ended is under way no more.
+      transient: live && said.tone == 'on',
+    }]
+  })
+  let at = readerAt(session, flow)
+  let state = io.state(at) ?? { entity: { eid: at } }
+  // A note from before the entries loaded so far waits for its own.
+  let from = more ? comp(rows[0], 'created')?.at as string | undefined : ''
+  let among = notes.filter((n) => !from || (n.at ?? '') >= from)
+  let above = error
+    ? h(
+      ui.ErrorNotice,
+      null,
+      `The entries could not load. ${error} `,
+      retry &&
+        h(ui.Button, { type: 'button', mod: 'quiet', onClick: retry }, 'Retry'),
+    )
+    : rows.length
+    ? undefined
+    : !ready
+    ? h(ui.Loading, {}, 'Loading entries…')
+    : h(ui.Transcript.Status, {}, live ? 'No entries yet.' : 'No entries.')
   return h(Conversation, {
-    e: io.state(at) ?? { entity: { eid: at } },
+    e: state,
     onChange: (b) => io.set([b]),
     state: io.state,
-    lines,
+    lines: woven(lines, among),
+    more,
+    flow,
+    news: (line) => replies.has(line.id),
+    beforeLines: above,
+    now: live && rows.length && !lines.some((l) => l.transient)
+      ? waiting(rows, names)
+      : undefined,
   })
 }
 

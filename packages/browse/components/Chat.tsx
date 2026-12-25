@@ -5,8 +5,8 @@
 // on the host's default model (D-130780), as `yak session new --persona`
 // does. On a topic it is with the oracle, the session opened on the topic
 // (D-131941), as `yak session new --topic` does. The box opens its document
-// chats on the native default too. The conversation alone is `Conversation`, the
-// part a topic's page asks its host for.
+// chats on the native default too. The chat alone is `BoundChat`, the
+// part a topic's page asks its host for as its `Conversation`.
 import { useRef, useState } from 'react'
 import { ORACLE } from '@yaks/topic'
 import { sessionFrames } from '../client.ts'
@@ -162,7 +162,7 @@ export let Starter = (
 // line to start one. Nothing for a reader with no actor. A page that draws it
 // among its parts lets the session scroll with it; the chat beside a page
 // that stays put gives it a box of its own to scroll in (`boxed`).
-export let Conversation = (
+export let BoundChat = (
   { e, boxed = false }: { e: Ent; boxed?: boolean },
 ) => {
   let actor = myActor()
@@ -189,7 +189,7 @@ export let Conversation = (
                 <Entity eid={selected.eid} view='Session' />
               </Box>
             )
-            : <Entity eid={selected.eid} view='Session' />)
+            : <Entity eid={selected.eid} view='Session' flow />)
           : (
             <Starter
               e={e}
@@ -205,6 +205,6 @@ export let Conversation = (
 
 export let Chat = ({ e }: { e: Ent }) => (
   <Frame>
-    <Conversation e={e} boxed />
+    <BoundChat e={e} boxed />
   </Frame>
 )

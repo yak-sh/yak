@@ -4,6 +4,7 @@ import { domainBundle } from '../domain-host.tsx'
 import '../domain-host.tsx'
 // Human-facing instruments use graph ids; browser clients keep their short
 // handles.
+import { saying } from '@yaks/session/talk'
 import { test } from '@yaks/testing'
 import { tick, until } from '../testing.ts'
 import { assertEquals } from '@std/assert'
@@ -45,28 +46,16 @@ test('viaName names a session by its chip id, never its harness uuid', () => {
   cache.value = {}
 })
 
-test('graph-native prose is one ordered input entry', () => {
-  assertEquals(composerChanges('session', 'keep going', true, 'input'), [
-    { eid: 'input', name: 'entry', comp: { session: 'session' } },
-    { eid: 'input', name: 'content', comp: { body: 'keep going' } },
-  ])
+test('words said to a session are one input entry; a command is a comment', () => {
+  assertEquals(saying('input', 'session', 'keep going'), {
+    entity: { eid: 'input' },
+    entry: { session: 'session' },
+    content: { body: 'keep going' },
+  })
+  let using = { provider: 'openai', model: 'sol' }
+  assertEquals(saying('i', 'session', 'continue', using).using, using)
   assertEquals(
-    composerChanges('session', 'continue here', true, 'switch', {
-      provider: 'openai',
-      model: 'sol',
-    }),
-    [
-      { eid: 'switch', name: 'entry', comp: { session: 'session' } },
-      { eid: 'switch', name: 'content', comp: { body: 'continue here' } },
-      {
-        eid: 'switch',
-        name: 'using',
-        comp: { provider: 'openai', model: 'sol' },
-      },
-    ],
-  )
-  assertEquals(
-    composerChanges('session', ':fix T-1', true, 'command').map((c) => c.name),
+    composerChanges('session', ':fix T-1', 'command').map((c) => c.name),
     ['doc', 'comment'],
   )
 })
@@ -76,7 +65,7 @@ test('words commented on a session also knock it', () => {
     held: { entity: { eid: 'held' }, session: { eid: 'held', id: 'held' } },
   }
   let names = (target: string, body: string) =>
-    composerChanges(target, body, false, 'said').map((c) => c.name)
+    composerChanges(target, body, 'said').map((c) => c.name)
   assertEquals(names('held', 'why that one?'), ['doc', 'comment', 'knock'])
   assertEquals(names('held', ':fix T-1'), ['doc', 'comment'])
   assertEquals(names('page', 'why?'), ['doc', 'comment'])
@@ -139,7 +128,7 @@ test('composer greets a session by the persona it wears', () => {
 
 test('a reply composer keeps its thread and its own draft place', () => {
   assertEquals(
-    composerChanges('task', 'answer', false, 'reply', undefined, 'ask'),
+    composerChanges('task', 'answer', 'reply', 'ask'),
     [
       { eid: 'reply', name: 'doc', comp: { title: '', body: 'answer' } },
       {
@@ -149,7 +138,7 @@ test('a reply composer keeps its thread and its own draft place', () => {
       },
     ],
   )
-  assertEquals(commentPlace('task', false, 'ask'), 'task.reply:ask')
+  assertEquals(commentPlace('task', 'ask'), 'task.reply:ask')
   assertEquals(commentPlace('task'), 'task.comment')
 })
 

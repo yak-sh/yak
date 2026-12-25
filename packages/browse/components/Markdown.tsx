@@ -74,9 +74,12 @@ export let markup = (
     hosted(repo),
   )
 
-/** Browse's Markdown for everything beneath `children`. */
-export let MarkdownHost = ({ children }: { children: ReactNode }) => (
-  <Host.Provider value={host}>{children}</Host.Provider>
+/** Browse's Markdown for everything beneath `children`, in `repo`'s project
+ * where it names one. */
+export let MarkdownHost = (
+  { children, repo }: { children: ReactNode; repo?: string | null },
+) => (
+  <Host.Provider value={repo ? hosted(repo) : host}>{children}</Host.Provider>
 )
 
 export let Markdown = (

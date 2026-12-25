@@ -65,14 +65,20 @@ let DisclosureSample = ({ open }: { open: boolean }): JSX.Element => {
 
 // A conversation in the specimen's own page graph.
 let ConversationSample = (
-  { count, compact }: { count: number; compact?: boolean },
+  { count, compact, flow }: {
+    count: number
+    compact?: boolean
+    flow?: boolean
+  },
 ): JSX.Element => {
   let front = useMemo(
     () => client(loadVocab([uxDoc]), [], { vault: false, wireVault: false }),
     [],
   )
   let [row, setRow] = useState<Bundle>({
-    entity: { eid: conversationAt('guide', `sample-${count}`) },
+    entity: {
+      eid: conversationAt('guide', `sample-${count}${flow ? '-flow' : ''}`),
+    },
   })
   useEffect(() => {
     front.mutate([row])
@@ -110,6 +116,7 @@ let ConversationSample = (
         lines: said.map((node, i) => ({ id: `sample-${count}-${i}`, node })),
         now: now || undefined,
         reserveActivity: !compact,
+        flow,
       }),
     ),
     h(Conversation.Box, {
@@ -334,6 +341,10 @@ export let kit: Kit = defineKit({
         [
           'Scrollable conversation',
           h('div', {}, h(ConversationSample, { count: 12 })),
+        ],
+        [
+          'Conversation among a page’s parts, earlier messages on a press',
+          h('div', {}, h(ConversationSample, { count: 44, flow: true })),
         ],
       ],
     },
