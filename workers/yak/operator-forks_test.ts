@@ -75,7 +75,10 @@ let notices = after.filter((b) => b.delivery)
 let answerCount = asked.length
 let taskAt = async (task: string) => (await store.g.get([task]))[0]
 let closedTask = await taskAt(first.task)
-let quietAfterClosing = await drain(store)
+let wakeAfterClosing = await drain(store)
+// The day's spending is tallied an hour on (@yaks/spend/effects), chat or none.
+let owedAfterClosing = (await store.g.read('.effect.state=pending&*'))
+  .map((b) => b.effect as Comp)
 let closedWork = await store.g.read('.spawned.notice=true&!completed')
 
 // A new incarnation reads the persisted child and input timestamps, rather
@@ -176,7 +179,14 @@ test('quiet closes once at the latest input deadline, without asking the main mo
   )
   assertEquals(statusOf(after), 'settled')
   assertEquals(answerCount, before + 1)
-  assertEquals(quietAfterClosing, null)
+  assertEquals(
+    owedAfterClosing.filter((run) => run.handler != 'tally_days'),
+    [],
+  )
+  assertEquals(
+    wakeAfterClosing,
+    Math.min(...owedAfterClosing.map((run) => Date.parse(String(run.next)))),
+  )
   assertEquals(closedWork.length, 0)
 })
 
