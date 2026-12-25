@@ -3,14 +3,14 @@
 // death by revocation — and the narrowing, which is a wrapper over the
 // directory every tool reads membership out of. Nothing here imports a
 // Cloudflare name, so the whole contract holds in plain Deno; the door it hangs
-// on is held in the kernel (mcp_test.ts).
-import { test } from '@yaks/testing'
-import { kv } from '../../packages/workerd/testing.ts'
-import { kernel } from './probe.ts'
+// on is checked in workers/yak/mcp_kernel_test.ts.
 import { assert, assertEquals, assertRejects } from '@std/assert'
-import { seal } from '@yaks/platform/seal'
-import type { Directory } from './directory.ts'
+import type { Bundle } from '@yaks/graph'
+import type { Directory } from '@yaks/platform/directory-client'
 import type { Space } from '@yaks/platform/directory-types'
+import { seal } from '@yaks/platform/seal'
+import { test } from '@yaks/testing'
+import { kv } from '../workerd/testing.ts'
 import {
   GRANT,
   type Grant,
@@ -22,16 +22,37 @@ import {
   narrowed,
   revoke,
   tokenOf,
-} from '@yaks/identity/grants'
+} from './grants.ts'
 
 let SECRET = 'grant-test-secret'
 
-let k = await kernel()
-// Two people the directory holds: a grant's row names its person.
+// The directory's rows a ledger reads and writes, held in memory: a write
+// merges over the row, and a person stands while their row is there.
 let [P1, P2] = [crypto.randomUUID(), crypto.randomUUID()]
-await k.dir.stamp({
-  entities: [P1, P2].map((eid) => ({ entity: { eid }, person: {} })),
-})
+let rows = new Map<string, Record<string, unknown>>(
+  [P1, P2].map((eid) => [eid, { entity: { eid }, person: {} }]),
+)
+let stamp = (...bundles: Bundle[]) => {
+  for (let b of bundles) {
+    rows.set(b.entity.eid, { ...rows.get(b.entity.eid), ...b })
+  }
+}
+let held_rows = {
+  stamp: ({ entities }: { entities: Bundle[] }) =>
+    Promise.resolve(stamp(...entities)),
+  credential: (eid: string, person: string) =>
+    Promise.resolve({
+      present: !!rows.get(person)?.person,
+      row: rows.get(eid) ?? null,
+    }),
+  read: (q: { toString(): string }) =>
+    Promise.resolve(
+      [...rows.values()].filter((r) => {
+        let g = r.cli_grant as { person: string } | undefined
+        return g && !r.cancelled && String(JSON.stringify(q)).includes(g.person)
+      }),
+    ),
+} as unknown as Directory
 
 // A view of one KV as a location that read it before keeps it: every read it
 // once answered, answered again, which is how KV serves a key for a minute
@@ -47,7 +68,7 @@ let stale = (base: ReturnType<typeof kv>) => {
   }
 }
 
-let book = () => ledger(kv(), k.dir) as Ledger
+let book = () => ledger(kv(), held_rows) as Ledger
 
 test('a grant is minted, and the token names it back', async () => {
   let b = book()
@@ -141,7 +162,7 @@ test('revoking a CLI grant prefix leaves connector grants in place', async () =>
   })
   let key = `grant:${grant.person}:abcdef-connector`
   let store = kv()
-  let b = ledger(store, k.dir)!
+  let b = ledger(store, held_rows)!
   await store.put(key, connector)
   await b.keep(grant)
   await b.wear('container', grant)
@@ -177,12 +198,12 @@ test('a forged, edited or foreign token is nobody', async () => {
 
 test('no ledger is no grants at all', () => {
   assertEquals(ledger(kv(), undefined), null)
-  assertEquals(ledger(undefined, k.dir), null)
+  assertEquals(ledger(undefined, held_rows), null)
 })
 
 test('a revoked grant is refused at once where KV still answers it', async () => {
   let store = kv()
-  let here = ledger(store, k.dir)!, there = ledger(stale(store), k.dir)!
+  let here = ledger(store, held_rows)!, there = ledger(stale(store), held_rows)!
   let { grant, token } = await mint(SECRET, here, { person: P1 })
   assert(await held(token, SECRET, there))
   await revoke(here, P1, grant.id)
@@ -192,7 +213,7 @@ test('a revoked grant is refused at once where KV still answers it', async () =>
 
 test('a grant kept only in KV keeps working, and its row then decides', async () => {
   let store = kv(), P3 = crypto.randomUUID()
-  await k.dir.stamp({ entities: [{ entity: { eid: P3 }, person: {} }] })
+  await held_rows.stamp({ entities: [{ entity: { eid: P3 }, person: {} }] })
   let old: Grant = {
     id: 'kvonly123456',
     person: P3,
@@ -201,7 +222,7 @@ test('a grant kept only in KV keeps working, and its row then decides', async ()
     exp: Math.floor(Date.now() / 1000) + 3600,
   }
   await store.put(`cli-grant:${P3}:${old.id}`, JSON.stringify(old))
-  let b = ledger(stale(store), k.dir)!
+  let b = ledger(stale(store), held_rows)!
   let token = await tokenOf(old, SECRET)
   assertEquals(await held(token, SECRET, b), old)
   assertEquals(await b.ids(P3), [old.id])
