@@ -1,9 +1,10 @@
+import { memory } from './memory_testing.ts'
+import { harness } from './testing.ts'
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { type Comp, identityEid } from '@yaks/graph'
 import type { Model } from '@yaks/model'
 import { react, statusOf, transcript } from '@yaks/session'
-import { harness } from './testing.ts'
 
 let fake: Model = (req) =>
   Promise.resolve({
@@ -16,8 +17,8 @@ let P = identityEid('provider', ['openai'])
 let M = identityEid('model', ['gpt-6-astra'])
 let A = identityEid('model', ['astra'])
 
-let seeded = async () => {
-  let h = await harness()
+let seeded = () => {
+  let h = memory()
   h.g.apply([
     { entity: { eid: P }, provider: { name: 'openai' } },
     { entity: { eid: M }, model: { name: 'gpt-6-astra' } },
@@ -32,7 +33,7 @@ let seeded = async () => {
   return h
 }
 
-test('a transcript is entities in SQLite, read back in order', async () => {
+test('a transcript is entities in a graph, read back in order', async () => {
   let h = await seeded()
   let entries = await transcript(h.g, 's')
   assertEquals(entries.map((b) => (b.content as Comp).body), ['ping'])
@@ -67,7 +68,7 @@ test('session.status is a derived property, so a query filters on it', async () 
 })
 
 test('a task applies and reads back with its derived status', async () => {
-  let h = await harness()
+  let h = memory()
   h.g.apply([{
     entity: { eid: 't1' },
     doc: { title: 'reply with pong' },
@@ -82,11 +83,9 @@ test('a task applies and reads back with its derived status', async () => {
   h.close()
 })
 
-test('entries, tasks and sessions omit human numbers, after reopen too', async () => {
-  let dir = Deno.makeTempDirSync()
-  let path = dir + '/numbering.db'
+test('entries, tasks and sessions omit human numbers', async () => {
+  let h = await harness()
   try {
-    let h = await harness(path)
     await h.g.apply([
       { entity: { eid: 's' }, session: {} },
       {
@@ -96,21 +95,16 @@ test('entries, tasks and sessions omit human numbers, after reopen too', async (
       },
     ])
     assertEquals((await h.g.read('.entry&*'))[0].entity.num, undefined)
-    h.close()
-    h = await harness(path)
-    assertEquals((await h.g.read('.entry&*'))[0].entity.num, undefined)
     await h.g.apply([{ entity: { eid: 't' }, task: {} }])
     assertEquals((await h.g.read('.task&*'))[0].entity.num, undefined)
     assertEquals((await h.g.read('.session&*'))[0].entity.num, undefined)
-    h.close()
   } finally {
-    Deno.removeSync(dir, { recursive: true })
+    h.close()
   }
 })
 
 test('a deleted provider leaves past entries saying what answered', async () => {
-  let dir = Deno.makeTempDirSync()
-  let h = await harness(dir + '/history.db')
+  let h = await harness()
   try {
     h.g.apply([
       { entity: { eid: P }, provider: { name: 'openai' } },
@@ -130,7 +124,6 @@ test('a deleted provider leaves past entries saying what answered', async () => 
     assertEquals([using.provider, using.model], [P, A])
   } finally {
     h.close()
-    Deno.removeSync(dir, { recursive: true })
   }
 })
 

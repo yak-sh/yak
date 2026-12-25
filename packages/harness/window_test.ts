@@ -1,10 +1,10 @@
+import { memory } from './memory_testing.ts'
 import { derivedEid } from '@yaks/graph/identity'
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { identityEid } from '@yaks/graph'
 
 import { transcriptUsage, transcriptWindow } from '@yaks/session'
-import { harness } from './testing.ts'
 import { createElement as element } from 'react'
 import { mount } from '@yaks/tui/testing'
 import { pressTo } from '../tui/screen.ts'
@@ -14,8 +14,8 @@ import { until } from '../process/testing.ts'
 
 let M = identityEid('model', ['test'])
 
-test('SQLite fork window reads limited bodies and projects position metadata', async () => {
-  let h = await harness()
+test('a fork window reads limited bodies and projects position metadata', async () => {
+  let h = memory()
   try {
     await h.g.apply([
       { entity: { eid: 'p' }, session: {} },
@@ -44,7 +44,7 @@ test('SQLite fork window reads limited bodies and projects position metadata', a
 })
 
 test('mounted bounded transcript navigates beyond loaded edges and restores a detached session anchor', async () => {
-  let store = await harness()
+  let store = memory()
   await store.g.apply([
     { entity: { eid: 's' }, session: {} },
     { entity: { eid: 'other' }, session: {} },
@@ -144,7 +144,7 @@ test('mounted bounded transcript navigates beyond loaded edges and restores a de
 })
 
 test('usage panel reads latest inherited ask metadata without transcript bodies', async () => {
-  let store = await harness()
+  let store = memory()
   try {
     await store.g.apply([
       { entity: { eid: 'p' }, session: {} },
@@ -181,7 +181,7 @@ test('usage panel reads latest inherited ask metadata without transcript bodies'
 // A window of eight out of a hundred: an unbounded read answers 400 KB of
 // bodies where the window answers 32 KB.
 test('a long transcript of large entries loads only a bounded body window', async () => {
-  let store = await harness()
+  let store = memory()
   try {
     const body = 'x'.repeat(4000)
     await store.g.apply([
@@ -202,7 +202,7 @@ test('a long transcript of large entries loads only a bounded body window', asyn
 })
 
 test('window counts exclude fork ancestor entries beyond its boundary', async () => {
-  const h = await harness()
+  const h = memory()
   try {
     await h.g.apply([
       { entity: { eid: 'parent' }, session: {} },
