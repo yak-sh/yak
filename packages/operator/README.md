@@ -81,10 +81,11 @@ Each name below is an export of `@yaks/operator`.
   `operator-lists-browser`, `operator-early-draft`, `operator-drafts`,
   `operator-drafts-browser`, `operator-panel`, `operator-panel-view`,
   `operator-panel-browser`, `operator-voice`, `operator-voice-view`,
-  `operator-voice-feedback`, `operator-timing`, `operator-timing-view`,
-  `operator-timing-browser`, `operator-activity`, `operator-activity-view`,
-  `operator-reply-view`, `operator-approval-card`, `operator-contact-card`,
-  `operator-copy-browser`, `entry-actions`, `entry-actions-browser`.
+  `operator-voice-feedback`, `operator-speakers`, `operator-timing`,
+  `operator-timing-view`, `operator-timing-browser`, `operator-activity`,
+  `operator-activity-view`, `operator-reply-view`, `operator-approval-card`,
+  `operator-contact-card`, `operator-copy-browser`, `entry-actions`,
+  `entry-actions-browser`.
 - Operator tools and turns: `operator-api-page`, `operator-door`,
   `operator-browser`, `operator-lend-browser`, `operator-page-image`,
   `operator-go`, `operator-go-tool`, `operator-go-step`, `operator-go-browser`,

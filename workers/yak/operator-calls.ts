@@ -36,6 +36,7 @@
 // so an object restarted under a call loses at most that much of its charge,
 // and the stream opened again charges only its own.
 import { receive } from '@yaks/operator/operator-receive'
+import { speakers, type Speaking } from '@yaks/operator/operator-speakers'
 import { type Clock, system } from '@yaks/fp'
 import { mint } from '@yaks/graph'
 import { PLATFORM, SLUG } from '@yaks/platform/names'
@@ -1383,53 +1384,6 @@ declare let WebSocketPair: { new (): { 0: unknown; 1: Upgraded } }
 
 /** Who began speaking in a voice room: the person their account is linked
  * to or the guest it speaks as (chat.ts `guestOf`), and their name. */
-type Speaking = {
-  person: string
-  linked: boolean
-  name: string
-}
-
-/**
- * Who has spoken in a voice room. What its talking model asks is its own
- * summary of what it heard, so an ask may carry anyone's words who spoke
- * since its asker's last ask, or since the call began where it has not asked
- * (`asks`); a line heard now, anyone's who spoke since the newest ask, or
- * before any, anyone's where more than one spoke (`heard`).
- *
- * ```ts
- * import { equal } from '@yaks/testing'
- * import { voices } from './operator-calls.ts'
- * let v = voices()
- * v.spoke('ann')
- * equal([v.heard(), v.asks('ann'), v.heard()], [false, false, false])
- * v.spoke('bo')
- * equal(v.heard(), true)
- * v.spoke('ann')
- * equal([v.asks('ann'), v.asks('ann'), v.heard(), v.asks('bo')], [true, false, false, true])
- * ```
- */
-export let voices = () => {
-  let all = new Set<string>()
-  // Whether another spoke since each asker's last ask.
-  let since = new Map<string, boolean>()
-  let asker: string | undefined
-  let others = (account: string) =>
-    since.get(account) ?? [...all].some((a) => a != account)
-  return {
-    spoke: (account: string) => {
-      all.add(account)
-      for (let a of since.keys()) if (a != account) since.set(a, true)
-    },
-    asks: (account: string) => {
-      let heard = others(account)
-      since.set(account, false)
-      asker = account
-      return heard
-    },
-    heard: () => asker ? others(asker) : all.size > 1,
-  }
-}
-
 let speakingIn = async (
   env: Env,
   room: NonNullable<Ticket['room']>,
@@ -1492,26 +1446,14 @@ export let calling = async (
   let call: Call | undefined
   // In a voice room, who spoke last: the words asked of the Operator are
   // theirs, as a room's are their writer's, and the call is told their name.
-  let speaker:
-    | { account: string; known: Promise<Speaking | undefined> }
-    | undefined
-  // Who has spoken: an ask, or a line kept, that may carry someone else's
-  // words is `heard` and steers its turn (operator-approvals.ts `steering`).
-  let others = ticket.room ? voices() : undefined
-  let spoke = ticket.room
-    ? (account: string) => {
-      others!.spoke(account)
-      if (speaker?.account == account) return
-      let known = speakingIn(env, ticket.room!, account).catch((error) => {
-        if (speaker?.known == known) speaker = undefined
-        defect(error, CALL)
-        return undefined
-      })
-      speaker = { account, known }
-      void known.then((s) => {
-        if (s && speaker?.known == known) call?.spoke?.(s.name)
-      }).catch((error) => defect(error, CALL))
-    }
+  // An ask, or a line kept, that may carry someone else's words is `heard`
+  // and steers its turn (operator-approvals.ts `steering`).
+  let room = ticket.room
+    ? speakers({
+      identify: (account) => speakingIn(env, ticket.room!, account),
+      named: (name) => call?.spoke?.(name),
+      report: (error) => defect(error, CALL),
+    })
     : undefined
   // The space's own names, for a proven caller: read while the rest of the
   // call is made ready, and a call goes on without names it cannot read.
@@ -1531,11 +1473,11 @@ export let calling = async (
   let asking = (model: string, call?: string) => async (said: string) => {
     let text = spelled(said)
     let id = requestId(space.eid, opens.turn(++turn))
-    let asker = speaker
+    let asked = room?.asking()
     let app = ticket.browser?.app
     let { page: beside, ...context } = ticket.browser?.page ?? {}
-    let heard = !!asker && others!.asks(asker.account)
-    let writer = await asker?.known
+    let heard = !!asked?.heard
+    let writer = await asked?.writer
     await receive(
       operator.store,
       {
@@ -1564,7 +1506,7 @@ export let calling = async (
   }
   let around = {
     call: ticket.call,
-    ...spoke ? { spoke } : {},
+    ...room ? { spoke: room.spoke } : {},
     hello: opens.hello,
     minutes: opens.minutes,
     drain: o.drain,
@@ -1681,7 +1623,7 @@ export let calling = async (
       said,
       ...caption ? { caption } : {},
       ...parts?.length ? { parts } : {},
-      ...!said && others?.heard() ? { heard: true } : {},
+      ...!said && room?.heard() ? { heard: true } : {},
     })
   }
   let localZone = ticket.room ? undefined : async () => {
