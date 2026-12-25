@@ -1,5 +1,6 @@
 // A session outside words started is answered with its own registry: its
 // sandbox's machine, submit_patch and the host tools the isolation names.
+import { memory as files } from '@yaks/file/memory'
 import { equal, ok, test } from '@yaks/testing'
 import { compose } from '@yaks/cli/host'
 import { type Comp, type Graph, graph } from '@yaks/graph'
@@ -16,11 +17,16 @@ import { type Runner, type Told, type Tool, wordsOf } from '@yaks/session'
 import { runner, toolEid } from '@yaks/tools'
 import { line } from '@yaks/query'
 import * as io from '@yaks/file/io'
-import { command } from '@yaks/process/command'
 import { identityEid } from '@yaks/graph/identity'
 import { HARNESS } from '@yaks/session/default'
 import { exposed } from './exposed.ts'
-import { isolate, layerKey, setupLayer, snapshot } from './isolated.ts'
+import {
+  type Exec,
+  isolate,
+  layerKey,
+  setupLayer,
+  snapshot,
+} from './isolated.ts'
 import { at } from './testing.ts'
 
 let BUG = '55555555-5555-4555-8555-555555555555'
@@ -1003,40 +1009,40 @@ test('a dependency layer fills a cold cache before retrying its offline install'
   equal(warmups, 2)
 })
 
+// Git as snapshot() runs it, over the disk in memory: each command is kept,
+// `rev-parse` names one commit, and `init` lays the directory git would.
+let COMMIT = 'c'.repeat(40)
+let fakeGit = () => {
+  let ran: string[] = []
+  let run: Exec = async (_program, args, { cwd }) => {
+    let said = args[0] == '-c' ? args.slice(2) : args
+    ran.push(said[0])
+    if (said[0] == 'init') {
+      await io.mkdir(`${cwd}/.git/objects/info`, { recursive: true })
+    }
+    return new TextEncoder().encode(said[0] == 'rev-parse' ? COMMIT : '')
+  }
+  return { ran, run }
+}
+
 test('a sandbox starts from one shared checkout of its commit, made once', async () => {
-  let dir = await io.makeTempDir({ prefix: 'yaks-snapshot-' })
-  let git = async (args: string[], cwd = `${dir}/source`) => {
-    let out = await command('git', {
-      args: ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args],
-      cwd,
-      stdout: 'piped',
-      stderr: 'piped',
-    }).output()
-    ok(out.success, new TextDecoder().decode(out.stderr))
-    return new TextDecoder().decode(out.stdout).trim()
-  }
-  try {
-    await io.mkdir(`${dir}/source/src`, { recursive: true })
-    await io.writeTextFile(`${dir}/source/src/a.ts`, 'a')
-    await git(['init', '-q'])
-    await git(['add', '.'])
-    await git(['commit', '-qm', 'one'])
-    let commit = await git(['rev-parse', 'HEAD'])
-    let base = async () =>
-      (await snapshot(`${dir}/source`, { dir: `${dir}/layers` })
-        .layers('HEAD')).layers.find((l) => l.target == '/workspace')!.source
-    let files = await base()
-    equal(await io.readTextFile(`${files}/src/a.ts`), 'a')
-    equal(await git(['rev-parse', 'HEAD'], files), commit)
-    equal(
-      await io.readTextFile(`${files}/.git/objects/info/alternates`),
-      '/snapshot.git/objects\n',
-    )
-    let ino = (await io.stat(`${files}/src/a.ts`)).ino
-    equal((await io.stat(`${await base()}/src/a.ts`)).ino, ino)
-  } finally {
-    await io.remove(dir, { recursive: true })
-  }
+  let dir = files()
+  let git = fakeGit()
+  let base = () =>
+    snapshot(`${dir}/source`, { dir: `${dir}/layers`, run: git.run })
+      .layers('HEAD')
+  let { layers } = await base()
+  equal(layers.map((l) => [l.source, l.target]), [
+    [`${dir}/layers/${COMMIT}.git`, '/snapshot.git'],
+    [`${dir}/layers/${COMMIT}.tree/files`, '/workspace'],
+  ])
+  equal(
+    await io.readTextFile(`${layers[1].source}/.git/objects/info/alternates`),
+    '/snapshot.git/objects\n',
+  )
+  git.ran.length = 0
+  equal((await base()).layers, layers)
+  equal(git.ran, ['rev-parse'])
 })
 
 test('a session is told once what its sandbox is missing, and its commands run', async () => {
@@ -1096,16 +1102,7 @@ test('a tool that throws in a session answers its call with the error’s words'
 })
 
 test('a commit’s layers go an hour after their last use, unless a sandbox needs them', async () => {
-  let dir = await io.makeTempDir({ prefix: 'yaks-prune-' })
-  let git = async (...args: string[]) => {
-    let out = await command('git', {
-      args: ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args],
-      cwd: `${dir}/source`,
-      stdout: 'piped',
-      stderr: 'piped',
-    }).output()
-    ok(out.success, new TextDecoder().decode(out.stderr))
-  }
+  let dir = files()
   let layers = `${dir}/layers`
   let aged = async (name: string, minutes: number) => {
     await io.mkdir(`${layers}/${name}`, { recursive: true })
@@ -1116,24 +1113,18 @@ test('a commit’s layers go an hour after their last use, unless a sandbox need
   let left = async () =>
     (await Array.fromAsync(io.readDir(layers))).map((e) => e.name)
       .filter((name) => name.length < 20).sort()
-  try {
-    await io.mkdir(`${dir}/source`)
-    await git('init', '-q')
-    await git('commit', '-q', '--allow-empty', '-m', 'one')
-    for (let name of ['spent.git', 'spent.tree', 'live.git', 'live.tree']) {
-      await aged(name, 90)
-    }
-    await aged('new.tree', 30)
-    await aged('install', 90)
-    await aged('old', 25 * 60)
-    let used = [`${layers}/live.git`, `${layers}/live.tree/files`]
-    let make = (o: { used?: () => Promise<string[]> }) =>
-      snapshot(`${dir}/source`, { dir: layers, ...o }).layers('HEAD')
-    await make({})
-    equal((await left()).includes('spent.tree'), true)
-    await make({ used: () => Promise.resolve(used) })
-    equal(await left(), ['install', 'live.git', 'live.tree', 'new.tree'])
-  } finally {
-    await io.remove(dir, { recursive: true })
+  let { run } = fakeGit()
+  for (let name of ['spent.git', 'spent.tree', 'live.git', 'live.tree']) {
+    await aged(name, 90)
   }
+  await aged('new.tree', 30)
+  await aged('install', 90)
+  await aged('old', 25 * 60)
+  let used = [`${layers}/live.git`, `${layers}/live.tree/files`]
+  let make = (o: { used?: () => Promise<string[]> }) =>
+    snapshot(`${dir}/source`, { dir: layers, run, ...o }).layers('HEAD')
+  await make({})
+  equal((await left()).includes('spent.tree'), true)
+  await make({ used: () => Promise.resolve(used) })
+  equal(await left(), ['install', 'live.git', 'live.tree', 'new.tree'])
 })

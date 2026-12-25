@@ -168,6 +168,11 @@ let calls = {
     [...entries(path)].sort(([a], [b]) => a < b ? -1 : 1).map(([name, n]) =>
       o.withFileTypes ? { name, ...kind(n) } : name
     ),
+  mkdtempSync: (prefix: string): string => {
+    let path = prefix + crypto.randomUUID().slice(0, 6)
+    calls.mkdirSync(path)
+    return path
+  },
   mkdirSync: (
     path: string,
     o: { recursive?: boolean; mode?: number } = {},
@@ -247,8 +252,8 @@ mount({
       : target == ROOT || target.startsWith(`${ROOT}/`),
   fs: { ...calls, ...each('open read write fstat fsync ftruncate', back) },
   fsp: each(
-    'readFile writeFile mkdir readdir stat lstat rename rm rmdir unlink ' +
-      'utimes chmod copyFile realpath symlink link',
+    'readFile writeFile mkdir mkdtemp readdir stat lstat rename rm rmdir ' +
+      'unlink utimes chmod copyFile realpath symlink link',
     later,
   ),
 })

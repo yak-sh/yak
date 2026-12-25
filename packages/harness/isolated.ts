@@ -272,11 +272,14 @@ export let layerKey = (setup: Setup, tree: string): string =>
     ].join('\0'),
   )
 
-let host = async (
+/** Runs a command on the host and answers what it printed; a failure throws. */
+export type Exec = (
   program: string,
   args: string[],
   o: { cwd: string; env?: Record<string, string>; input?: Uint8Array },
-) => {
+) => Promise<Uint8Array>
+
+let exec: Exec = async (program, args, o) => {
   let child = command(program, {
     args,
     cwd: o.cwd,
@@ -297,7 +300,7 @@ let host = async (
       `${program} ${args.join(' ')}: ${new TextDecoder().decode(out.stderr)}`,
     )
   }
-  return new TextDecoder().decode(out.stdout).trim()
+  return out.stdout
 }
 
 let exists = (path: string) => io.stat(path).then(() => true, () => false)
@@ -344,9 +347,14 @@ export let snapshot = (
     used?: () => Promise<string[]>
     /** hears why `setup` failed; the sandbox is made without its layer */
     report?: (error: unknown) => unknown
+    /** runs git, tar and `setup` (default: a process on this host) */
+    run?: Exec
   },
 ): { layers: (from: string) => Promise<Layers> } => {
   o = { ...o, dir: resolve(o.dir) }
+  let run = o.run ?? exec
+  let host = async (...call: Parameters<Exec>) =>
+    new TextDecoder().decode(await run(...call)).trim()
   let ask = (args: string[]) => host('git', args, { cwd: source })
   // Makes `path` once: built in a staging directory beside it and renamed
   // into place, since another host process may be making the same one.
@@ -432,14 +440,10 @@ export let snapshot = (
     let path = `${o.dir}/${key}`
     kept.push(path)
     await made(path, async (at) => {
-      let archive = await command('git', {
-        args: ['archive', '--format=tar', commit],
+      let archive = await run('git', ['archive', '--format=tar', commit], {
         cwd: source,
-        clearEnv: true,
-        env: BARE,
-      }).output()
-      if (!archive.success) throw new Error('Cannot snapshot ' + source)
-      await host('tar', ['-xf', '-'], { cwd: at, input: archive.stdout })
+      })
+      await host('tar', ['-xf', '-'], { cwd: at, input: archive })
       await setupLayer(setup, (script) =>
         host('/bin/sh', ['-c', script], {
           cwd: at,
