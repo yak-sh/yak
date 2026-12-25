@@ -41,6 +41,7 @@ import type { Space } from '@yaks/platform/directory-types'
 import type { Settings } from '@yaks/operator/operator-worn'
 import type { Env } from './env.ts'
 import { caught, refusing, stopped } from '@yaks/workerd/defects'
+import { constrained } from '@yaks/api/log'
 import { refuse } from '@yaks/api/refuse'
 import {
   elapsed,
@@ -455,8 +456,10 @@ export class Builder extends Durable {
         )
       } catch (error) {
         if (stopped(error)) throw error
+        // A constraint the admin's bundles broke is theirs to mend, as at
+        // `/apply` (@yaks/api/log `constrained`).
         return no(
-          refusing(error, { request: 'operator graph' }),
+          refusing(constrained(error), { request: 'operator graph' }),
           error instanceof Error ? error.message : String(error),
         )
       }

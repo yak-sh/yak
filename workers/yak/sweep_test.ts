@@ -272,6 +272,31 @@ test('an Operator query that reduces answers its count, tally or distinct', asyn
   })
 })
 
+test('an Operator write that breaks a unique pair is refused, naming the pair', async () => {
+  let { scenario, door } = await spaces()
+  await using _ = scenario
+  let ask = (body: unknown) =>
+    door(JEFF, '?space=ada', 'POST', sweep.OPERATOR_GRAPH_PATH, body)
+  let made = await ask({
+    bundles: [{ entity: { eid: '$t' }, task: {}, doc: { title: 'watched' } }],
+  })
+  let watch = {
+    entity: { eid: '$s' },
+    subscription: { actor: JEFF, target: made.body[0].entity.eid },
+  }
+  assertEquals((await ask({ bundles: [watch] })).status, 200)
+  for (let check of [true, false]) {
+    let again = await ask({ bundles: [watch], check })
+    assertEquals(again.status, 400)
+    assertStringIncludes(
+      again.body.message,
+      'subscription.actor, subscription.target',
+    )
+  }
+  let held = await ask({ q: `.subscription.actor=${JEFF} .count` })
+  assertEquals(held.body, { count: 1 })
+})
+
 // A query's answer has no bound of its own, so the Operator's object reads
 // it under its read allowance: one too large for a page is refused, naming a
 // narrower ask, rather than read whole until the isolate is reset.
