@@ -135,8 +135,13 @@ type Begin = (ast: And, opts: BindOpts, heard: Heard) => Prepared
 // meets hundreds, one or more a file, each kept alive by its module, and kept
 // a full shelf for every one of them, with the text of every statement's
 // nodes (./render.ts `seen`), until it exited.
-let SHELF = 128
+// A shelf holds more than one round of what its stores ask: an Operator's step
+// asks about 200 shapes, and at 128 each was dropped before it was asked again
+// and compiled anew every step. All the shelves together hold HELD, so
+// an isolate of many vocabularies keeps no more for it.
+let SHELF = 512
 let SHELVES = 16
+let HELD = 2048
 let VARIANTS = 8
 // The most rows an open write moves for its reads to be kept. Each count is a
 // shape of its own, so a large batch, whose count seldom comes again, is
@@ -162,6 +167,10 @@ let put = (s: Shelf, key: string, entry: Shape) => {
   s.delete(key)
   if (s.size >= SHELF) s.delete(s.keys().next().value!)
   s.set(key, entry)
+  let held = 0
+  for (let one of shelves.values()) held += one.size
+  // The vocabulary compiled for longest ago gives up its shelf.
+  if (held > HELD) shelves.delete(shelves.keys().next().value!)
 }
 
 // A registry by identity: one the store holds is the same object every call.

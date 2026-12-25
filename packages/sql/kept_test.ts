@@ -573,6 +573,20 @@ test('a read in an open write is lowered no more once its shape is kept', () => 
   equal(asked, [1, 1, 0, 0])
 })
 
+// An Operator's step asks about 200 shapes, in the same order each time: a
+// shelf that holds fewer drops each one before it is asked again.
+test('a round of 250 shapes is lowered no more once each is kept', () => {
+  let lowered = lowerings()
+  let round = () =>
+    Array.from(
+      { length: 250 },
+      (_, n) => lowered(and(present('one'), limit(n + 1)), {}),
+    ).reduce((a, b) => a + b)
+  round()
+  round()
+  equal(round(), 0)
+})
+
 test('a host that keeps statements by their text reads a list in one text', () => {
   let texts = new Set<string>()
   for (let n of [1, 2, 3, 4]) {
