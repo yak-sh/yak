@@ -799,7 +799,6 @@ test('large open tree reserves room for all sidebar headings and reveals selecte
 test('transcript publishes before slow sidebar reads and despite ongoing changes', async () => {
   let reply = deferred<Awaited<ReturnType<Model>>>()
   let sidebar = deferred<Bundle[]>()
-  let dir = await Deno.makeTempDir()
   let a = await local({
     h: memory(),
     model: () => reply.promise,
@@ -853,7 +852,6 @@ test('transcript publishes before slow sidebar reads and despite ongoing changes
     ui.free()
     state.close()
     a.close()
-    await Deno.remove(dir, { recursive: true })
   }
 })
 

@@ -1243,7 +1243,7 @@ A file tool reads from the session's home unless a call names another workspace.
 `attachedWorkspace` from `@yaks/harness/testing` lends one directory:
 
 ```ts
-import * as fs from '@yaks/file/io'
+import { memory as files } from '@yaks/file/memory'
 import { agent } from '@yaks/harness'
 import { harnessTools } from '@yaks/harness/local'
 import type { Model } from '@yaks/model'
@@ -1259,8 +1259,7 @@ let model: Model = (request) =>
       ? [{ kind: 'call', id: 'c1', name: 'read', args: '{"path":"notes.md"}' }]
       : [{ kind: 'assistant', text: 'read' }],
   })
-let root = await fs.makeTempDir()
-await fs.writeTextFile(`${root}/notes.md`, 'water the plants')
+let root = files({ 'notes.md': 'water the plants' })
 let h = memory()
 let { g, fx, vocab, me, close } = h
 let { workspace, workspaces } = await attachedWorkspace(h, root)
@@ -1281,7 +1280,6 @@ try {
   equal((result.content as { body: string }).body, 'water the plants')
 } finally {
   await a.close()
-  await fs.remove(root, { recursive: true })
 }
 ```
 

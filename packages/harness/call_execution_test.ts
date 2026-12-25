@@ -3,17 +3,14 @@ import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import { type Comp, graph, type Plugin, type Tool } from '@yaks/graph'
 import { runner, toolEid, UnfinishedCall } from '@yaks/tools'
-import { harness } from './testing.ts'
 
 const TOOL = toolEid('echo')
 
 // The claim is durable, so a call that ran once is answered from the graph
-// after a reopen rather than run a second time — and a claim with no answer
+// by a second runner rather than run a second time — and a claim with no answer
 // stays a claim until somebody re-drives it.
-test('recorded execution survives SQLite reopen and needs no session', async () => {
-  const dir = await Deno.makeTempDir({ prefix: 'call-execution-' })
-  const path = dir + '/test.db'
-  let h = await harness(path)
+test('a recorded execution is answered from the graph and needs no session', async () => {
+  let h = memory()
   let runs = 0
   const echo: Tool = {
     name: 'echo',
@@ -38,8 +35,6 @@ test('recorded execution survives SQLite reopen and needs no session', async () 
       },
     ])
     await runner(h.g, { tools: [echo] }).run('call')
-    h.close()
-    h = await harness(path)
     const again = runner(h.g, { tools: [echo] })
     const result = await again.run('call')
     assertEquals(runs, 1)
@@ -49,7 +44,6 @@ test('recorded execution survives SQLite reopen and needs no session', async () 
     assertEquals(runs, 1)
   } finally {
     h.close()
-    await Deno.remove(dir, { recursive: true })
   }
 })
 

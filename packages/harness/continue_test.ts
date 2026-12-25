@@ -3,6 +3,8 @@
 // Antigravity's are, and a message naming a model asks that model with the
 // whole conversation, its calls and results in order, after a note saying
 // where it ran until now.
+import * as fs from '@yaks/file/io'
+import { memory as files } from '@yaks/file/memory'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { test } from '@yaks/testing'
 import type { Item, Request } from '@yaks/model'
@@ -18,11 +20,11 @@ import { local } from './local.ts'
 import { send } from '@yaks/session/send'
 
 let mint = () => crypto.randomUUID()
-let dir = Deno.makeTempDirSync()
+let dir = files()
 let id = '0f4a52e1-6c1e-4c55-9a1b-1e7f3c0f5b10'
 let path = `${dir}/sessions/%2FUsers%2Ferik%2Fapp/${id}/chat_history.jsonl`
-Deno.mkdirSync(path.slice(0, path.lastIndexOf('/')), { recursive: true })
-Deno.writeTextFileSync(
+fs.mkdirSync(path.slice(0, path.lastIndexOf('/')), { recursive: true })
+fs.writeTextFileSync(
   path,
   [
     { type: 'system', content: 'You are Grok.' },
@@ -131,7 +133,7 @@ test("choosing a model in the TUI for another harness's session takes it over", 
 
 test('an explicit Codex send waits for the Claude process and starts a fresh thread', async () => {
   let h = memory()
-  let dir = Deno.makeTempDirSync()
+  let dir = files()
   let session = mint(), original = mint()
   let claude = identityEid('provider', ['claude'])
   let model = identityEid('model', ['claude-opus'])
@@ -205,7 +207,7 @@ test('an explicit Codex send waits for the Claude process and starts a fresh thr
     assertStringIncludes(stdin ?? '', 'Remember the release is ready.')
     assertStringIncludes(stdin ?? '', 'Report the release state.')
   } finally {
-    Deno.removeSync(dir, { recursive: true })
+    fs.removeSync(dir, { recursive: true })
     await h.close()
   }
 })

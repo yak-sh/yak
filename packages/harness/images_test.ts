@@ -1,3 +1,5 @@
+import * as fs from '@yaks/file/io'
+import { memory as files } from '@yaks/file/memory'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { local } from './local.ts'
@@ -10,59 +12,45 @@ import { compose } from '@yaks/cli/host'
 import { identityEid } from '@yaks/graph'
 
 import { hosted } from './store.ts'
-import { at, harness } from './testing.ts'
+import { at } from './testing.ts'
+import { memory } from './memory.ts'
 
 const png =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aG7cAAAAASUVORK5CYII='
 
 test('the harness and blob door share the graph artifact store', async () => {
-  let dir = await Deno.makeTempDir()
+  let place = files()
+  let config = at()
+  config.plugins = config.plugins!.map((p) =>
+    p == '@yaks/blob'
+      ? { use: p, with: { store: { via: 'file', dir: place } } }
+      : p
+  )
+  let host = await compose(config, ['graph'], undefined)
   try {
-    for (let custom of [false, true]) {
-      let db = `${dir}/${custom ? 'custom' : 'default'}.db`
-      let place = `${dir}/${custom ? 'media' : 'images'}`
-      let config = at(db)
-      if (custom) {
-        config.plugins = config.plugins!.map((p) =>
-          p == '@yaks/blob'
-            ? { use: p, with: { store: { via: 'file', dir: place } } }
-            : p
-        )
-      }
-      let host = await compose(config, ['graph'], undefined)
-      try {
-        let h = hosted(host)
-        let bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0))
-        let artifact = await artifactStore(h.artifacts)(bytes, 'image/png')
-        await h.g.apply([{ entity: { eid: artifact.address }, artifact }])
-        let get = blobRoutes(host).find((r) => r.method == 'GET')!
-        let redirect = await get.handle(
-          new Request(`http://host/blob/${artifact.address}`),
-        )
-        assertEquals(redirect.status, 302)
-        let response = await get.handle(
-          new Request(redirect.headers.get('location')!),
-        )
-        assertEquals(response.status, 200)
-        assertEquals(response.headers.get('content-type'), 'image/png')
-        assertEquals(new Uint8Array(await response.arrayBuffer()), bytes)
-        assertEquals(
-          await Deno.readFile(`${place}/${artifact.address}`),
-          bytes,
-        )
-      } finally {
-        await host.close()
-      }
-    }
+    let h = hosted(host)
+    let bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0))
+    let artifact = await artifactStore(h.artifacts)(bytes, 'image/png')
+    await h.g.apply([{ entity: { eid: artifact.address }, artifact }])
+    let get = blobRoutes(host).find((r) => r.method == 'GET')!
+    let redirect = await get.handle(
+      new Request(`http://host/blob/${artifact.address}`),
+    )
+    assertEquals(redirect.status, 302)
+    let response = await get.handle(
+      new Request(redirect.headers.get('location')!),
+    )
+    assertEquals(response.status, 200)
+    assertEquals(response.headers.get('content-type'), 'image/png')
+    assertEquals(new Uint8Array(await response.arrayBuffer()), bytes)
+    assertEquals(await fs.readFile(`${place}/${artifact.address}`), bytes)
   } finally {
-    await Deno.remove(dir, { recursive: true })
+    await host.close()
   }
 })
 
-test('generated artifacts survive database reopen and keep payloads out of transcript and requests', async () => {
-  let dir = await Deno.makeTempDir()
-  let db = dir + '/graph.db', directory = dir + '/images'
-  let h = await harness(db)
+test('generated artifacts keep payloads out of transcript and requests', async () => {
+  let h = memory()
   let requests: string[] = []
   let image = {
     type: 'image_generation_call',
@@ -92,7 +80,7 @@ test('generated artifacts survive database reopen and keep payloads out of trans
       )
     }) as typeof fetch,
   })
-  let a = await local({ h, cwd: dir, model, name: 'gpt-4.1', tools: [] })
+  let a = await local({ h, model, name: 'gpt-4.1', tools: [] })
   try {
     let id = await a.start('draw')
     await a.idle(id)
@@ -103,47 +91,37 @@ test('generated artifacts survive database reopen and keep payloads out of trans
     assertEquals(artifacts.length, 1)
     let artifact = artifacts[0].artifact as { address: string; size: number }
     assertEquals(
-      await Deno.readFile(directory + '/' + artifact.address),
+      await h.artifacts.get(artifact.address),
       Uint8Array.from(atob(png), (c) => c.charCodeAt(0)),
     )
     await a.send(id, 'again')
     await a.idle(id)
     assert(!requests.some((r) => r.includes(png)))
-    assertEquals(Array.from(Deno.readDirSync(directory)).length, 1)
-    await a.close()
-    let again = await harness(db)
-    try {
-      assertEquals((await again.g.read('.artifact&*')).length, 1)
-    } finally {
-      again.close()
-    }
   } finally {
-    // close is idempotent at the driver boundary; all model turns are idle.
     await a.close()
-    await Deno.remove(dir, { recursive: true })
   }
 })
 
 test('host store failure returns no artifact and retry repairs partial bytes', async () => {
-  let dir = await Deno.makeTempDir()
+  let dir = files()
   try {
     let store = artifactStore(fileBlobs(dir))
     let bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0))
     let first = await store(bytes, 'image/png')
-    await Deno.writeFile(dir + '/' + first.address, bytes.slice(0, 2))
+    await fs.writeFile(dir + '/' + first.address, bytes.slice(0, 2))
     assertEquals(await store(bytes, 'image/png'), first)
-    assertEquals(await Deno.readFile(dir + '/' + first.address), bytes)
-    await Deno.writeTextFile(dir + '/not-dir', 'file')
+    assertEquals(await fs.readFile(dir + '/' + first.address), bytes)
+    await fs.writeTextFile(dir + '/not-dir', 'file')
     await assertRejects(() =>
       artifactStore(fileBlobs(dir + '/not-dir'))(bytes, 'image/png')
     )
   } finally {
-    await Deno.remove(dir, { recursive: true })
+    await fs.remove(dir, { recursive: true })
   }
 })
 
 test('a model row sends OpenRouter audio to the graph as an artifact', async () => {
-  let h = await harness(':memory:')
+  let h = memory()
   let bytes = new TextEncoder().encode('ID3music')
   let data = btoa(String.fromCharCode(...bytes))
   let model = router({

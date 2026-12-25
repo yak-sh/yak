@@ -1,3 +1,5 @@
+import * as fs from '@yaks/file/io'
+import { memory as files } from '@yaks/file/memory'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
@@ -98,10 +100,10 @@ test('the harness composes as a plugin, and its words reach a command line and M
 })
 
 test('connection authorization is a CLI command without a stored call', async () => {
-  let dir = await Deno.makeTempDir()
+  let dir = files()
   let path = dir + '/yak.json'
   let out: string[] = []
-  await Deno.writeTextFile(path, JSON.stringify(at(':memory:')))
+  await fs.writeTextFile(path, JSON.stringify(at(':memory:')))
   try {
     for (let words of [['auth']]) {
       let code = await cli([], {
@@ -116,7 +118,7 @@ test('connection authorization is a CLI command without a stored call', async ()
     assertEquals(await host.graph.read('.call&*'), [])
   } finally {
     await closeCli()
-    await Deno.remove(dir, { recursive: true })
+    await fs.remove(dir, { recursive: true })
   }
 })
 

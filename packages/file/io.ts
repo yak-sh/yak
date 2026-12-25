@@ -45,14 +45,18 @@ let routed = <T extends object>(host: T, side: 'fs' | 'fsp'): T =>
     get: (_, name) => {
       let value = Reflect.get(host, name)
       if (typeof value != 'function') return value
-      return (first: unknown, ...rest: unknown[]) => {
-        let target = first instanceof URL ? fileURLToPath(first) : first
+      // A link is made where its path says, whatever its target names.
+      let at = String(name).startsWith('symlink') ? 1 : 0
+      return (...args: unknown[]) => {
+        let target = args[at] instanceof URL
+          ? fileURLToPath(args[at] as URL)
+          : args[at]
         let disk = typeof target == 'string' || typeof target == 'number'
           ? disks.find((d) => d.holds(target))
           : undefined
         return disk
-          ? (Reflect.get(disk[side], name) as Call)(target, ...rest)
-          : (value as Call)(first, ...rest)
+          ? (Reflect.get(disk[side], name) as Call)(...args.with(at, target))
+          : (value as Call)(...args)
       }
     },
   })

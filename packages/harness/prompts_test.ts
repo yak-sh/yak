@@ -1,3 +1,5 @@
+import * as fs from '@yaks/file/io'
+import { memory as files } from '@yaks/file/memory'
 import { memory } from './memory.ts'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
@@ -23,13 +25,13 @@ import { inheritedInstructions } from './legacy_instructions.ts'
 
 test('instruction admission snapshots machine files in stable ancestor order', async () => {
   let h = memory()
-  let dir = await Deno.makeTempDir()
+  let dir = files()
   try {
-    await Deno.mkdir(dir + '/home/.agents', { recursive: true })
-    await Deno.mkdir(dir + '/repo/sub', { recursive: true })
-    await Deno.writeTextFile(dir + '/home/.agents/AGENTS.md', 'global')
-    await Deno.writeTextFile(dir + '/repo/AGENTS.md', 'repo')
-    await Deno.writeTextFile(dir + '/repo/sub/AGENTS.md', 'nested')
+    await fs.mkdir(dir + '/home/.agents', { recursive: true })
+    await fs.mkdir(dir + '/repo/sub', { recursive: true })
+    await fs.writeTextFile(dir + '/home/.agents/AGENTS.md', 'global')
+    await fs.writeTextFile(dir + '/repo/AGENTS.md', 'repo')
+    await fs.writeTextFile(dir + '/repo/sub/AGENTS.md', 'nested')
     let attached = await attachedWorkspace(h, dir)
     let machine = await attached.workspaces.connect(attached.workspace)
     let files = await instructionFiles(
@@ -46,7 +48,7 @@ test('instruction admission snapshots machine files in stable ancestor order', a
       'shared',
       files[1].revision,
     )
-    await Deno.writeTextFile(dir + '/repo/AGENTS.md', 'changed')
+    await fs.writeTextFile(dir + '/repo/AGENTS.md', 'changed')
     assertEquals(snapshot.content, { body: 'repo' })
     assertEquals(files[1].revision.length, 64)
     assertEquals(
@@ -61,8 +63,8 @@ test('instruction admission snapshots machine files in stable ancestor order', a
     let project = crypto.randomUUID()
     let persona = crypto.randomUUID()
     let task = crypto.randomUUID()
-    await Deno.mkdir(dir + '/orphan')
-    await Deno.symlink('.tasks/AGENTS.md', dir + '/orphan/AGENTS.md')
+    await fs.mkdir(dir + '/orphan')
+    await fs.symlink('.tasks/AGENTS.md', dir + '/orphan/AGENTS.md')
     await h.g.apply([
       { entity: { eid: project }, project: {} },
       {
@@ -96,8 +98,8 @@ test('instruction admission snapshots machine files in stable ancestor order', a
     })
     assertEquals(opened, { files: [], persona })
     // A file that is the worn persona's projection is left out; another stays.
-    await Deno.mkdir(dir + '/kept')
-    await Deno.writeTextFile(
+    await fs.mkdir(dir + '/kept')
+    await fs.writeTextFile(
       dir + '/kept/AGENTS.md',
       projection(h.g.vocab)((await wear(h.g.storage, h.g.vocab)(persona))!),
     )
@@ -107,7 +109,7 @@ test('instruction admission snapshots machine files in stable ancestor order', a
       (await openingFor(h.g, said, kept.workspaces, { work: task })).files,
       [],
     )
-    await Deno.writeTextFile(dir + '/kept/AGENTS.md', 'Mind the gap.')
+    await fs.writeTextFile(dir + '/kept/AGENTS.md', 'Mind the gap.')
     let admittedFiles =
       (await openingFor(h.g, said, kept.workspaces, { work: task })).files
     assertEquals(admittedFiles.map((f) => f.body), ['Mind the gap.'])
@@ -123,7 +125,7 @@ test('instruction admission snapshots machine files in stable ancestor order', a
       admittedFiles[0].body,
     ])
   } finally {
-    await Deno.remove(dir, { recursive: true })
+    await fs.remove(dir, { recursive: true })
     await h.close()
   }
 })
@@ -183,9 +185,9 @@ test('instruction items map to ordered developer messages, never user text', () 
 })
 
 test('root admission is snapshotted and explicit later context is an instruction', async () => {
-  let dir = await Deno.makeTempDir()
+  let dir = files()
   let requests: import('@yaks/model').Request[] = []
-  await Deno.writeTextFile(dir + '/AGENTS.md', 'shared rule')
+  await fs.writeTextFile(dir + '/AGENTS.md', 'shared rule')
   let h = memory()
   let a = await local({
     h,
@@ -210,7 +212,7 @@ test('root admission is snapshotted and explicit later context is an instruction
       ),
       ['From the system:\nshared rule'],
     )
-    await Deno.writeTextFile(dir + '/AGENTS.md', 'changed rule')
+    await fs.writeTextFile(dir + '/AGENTS.md', 'changed rule')
     await a.instruct(id, 'additional rule', 'test')
     await a.idle(id)
     assertEquals(
@@ -221,12 +223,12 @@ test('root admission is snapshotted and explicit later context is an instruction
     )
   } finally {
     await a.close()
-    await Deno.remove(dir, { recursive: true })
+    await fs.remove(dir, { recursive: true })
   }
 })
 
 test('a native session carries its chosen graph persona into the model request', async () => {
-  let dir = await Deno.makeTempDir()
+  let dir = files()
   let h = memory()
   let requests: import('@yaks/model').Request[] = []
   let persona = crypto.randomUUID()
@@ -235,7 +237,7 @@ test('a native session carries its chosen graph persona into the model request',
     doc: { title: 'Operator', body: 'Attend to the task graph.' },
     persona: {},
   }])
-  await Deno.writeTextFile(dir + '/AGENTS.md', 'Repository guidance.')
+  await fs.writeTextFile(dir + '/AGENTS.md', 'Repository guidance.')
   let a = await local({
     h,
     ...await attached(h, dir),
@@ -272,12 +274,12 @@ test('a native session carries its chosen graph persona into the model request',
     assertEquals((session.session as Comp).persona, persona)
   } finally {
     await a.close()
-    await Deno.remove(dir, { recursive: true })
+    await fs.remove(dir, { recursive: true })
   }
 })
 
 test('retired CLI instructions are omitted on future asks without rewriting history', async () => {
-  let dir = await Deno.makeTempDir()
+  let dir = files()
   let h = memory()
   let requests: import('@yaks/model').Request[] = []
   let a = await local({
@@ -300,7 +302,7 @@ test('retired CLI instructions are omitted on future asks without rewriting hist
     'the programs you start are all entities you can read and write with the ' +
     'graph_ tools. Be terse; say what you did, not what you are about to do.'
   try {
-    await Deno.writeTextFile(dir + '/AGENTS.md', 'Keep repository guidance.')
+    await fs.writeTextFile(dir + '/AGENTS.md', 'Keep repository guidance.')
     let index = kindsIndex(h.g.vocab)
     assertEquals(index.startsWith('# Kinds'), true)
     let id = await a.start('first')
@@ -360,7 +362,7 @@ test('retired CLI instructions are omitted on future asks without rewriting hist
     assertEquals(requests.at(-1)!.instructions, 'Custom instructions stay.')
   } finally {
     await a.close()
-    await Deno.remove(dir, { recursive: true })
+    await fs.remove(dir, { recursive: true })
   }
 })
 
