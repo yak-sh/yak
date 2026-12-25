@@ -91,6 +91,10 @@ let named = async (after: string) =>
     ) => [path, names]),
   )
 
+test('a module left as it was changes nothing its importers see', async () => {
+  equal(await edited(before), { 'm.ts': { names: [], bodies: true } })
+})
+
 test('test selection names the declarations whose runtime code changed', async () => {
   equal(
     await named(

@@ -110,7 +110,7 @@ if (!agreed) {
         '--import-map',
         config,
         fileURLToPath(new URL('packages/cli/dependencies.ts', root)),
-        ...Deno.args,
+        ...Deno.args.filter((a) => a != '--installed'),
       ],
       stdin: 'inherit',
       stdout: 'inherit',
@@ -121,8 +121,20 @@ if (!agreed) {
     await Deno.remove(config)
   }
 }
-if (import.meta.main && !Deno.exitCode) {
-  let { code } = await new Deno.Command(Deno.execPath(), {
+/** The generated modules, which `generate` writes. */
+export let MODULES: string[] = [
+  'plugins/yaks-app/content.ts',
+  'plugins/yaks-app/guide-text.ts',
+  'workers/yak/content.ts',
+  'workers/yak/gateway-load.ts',
+  'workers/yak/load.ts',
+  'workers/yak/operator-load.ts',
+  'workers/yak/worker-facets.ts',
+]
+
+/** Writes them, and answers gen.ts's exit code. */
+export let generate = async (): Promise<number> =>
+  (await new Deno.Command(Deno.execPath(), {
     args: [
       'run',
       '-q',
@@ -137,6 +149,10 @@ if (import.meta.main && !Deno.exitCode) {
     stdin: 'null',
     stdout: 'inherit',
     stderr: 'inherit',
-  }).spawn().status
-  Deno.exitCode = code
-}
+  }).spawn().status).code
+
+// `--installed` stops at the install, for a caller that writes the modules
+// itself when what it does reads them (./check-types.ts).
+if (
+  import.meta.main && !Deno.exitCode && !Deno.args.includes('--installed')
+) Deno.exitCode = await generate()

@@ -118,6 +118,17 @@ export let format = (
   }): error TS${d.code}: ${message(d)}`
 }
 
+/** `check` under a native compiler of its own, started in `cwd`. */
+export let compileIn = async (
+  cwd: string,
+  config: string,
+  roots: string[],
+  late?: Promise<unknown>,
+): Promise<Checked> => {
+  let { API } = await import('typescript-native/unstable/async')
+  return await check(new API({ cwd }), config, roots, late)
+}
+
 if (import.meta.main) {
   // `--until=<epoch ms>` first bounds the check; each source it leaves is said
   // as `unchecked <path>`.
@@ -129,13 +140,7 @@ if (import.meta.main) {
       Deno.unrefTimer(setTimeout(done, Math.max(0, until - Date.now())))
     )
     : undefined
-  let { API } = await import('typescript-native/unstable/async')
-  let { found, left } = await check(
-    new API({ cwd: Deno.cwd() }),
-    config,
-    roots,
-    late,
-  )
+  let { found, left } = await compileIn(Deno.cwd(), config, roots, late)
   for (let path of left) console.log(`unchecked ${path}`)
   if (found.length) {
     console.log(found.map((d) => format(d)).join('\n'))

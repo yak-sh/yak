@@ -10,6 +10,11 @@
 // or a barrel. Main CI's `--all` checks every source through the compiler's
 // incremental command line; build info is shared across checkouts.
 //
+// Importers are checked because a module's types can change theirs. Named
+// modules whose types are as at the base (unchanged, or changed only inside
+// bodies of declared types) are checked alone, here, in each program loading
+// them.
+//
 // A change's own check, `deno task check:types` with no paths or the one inside
 // `deno task test`, has a deadline. It runs on this computer and checks the
 // changed modules first, then up to NEAR of those importing them, in Deno's
@@ -42,11 +47,15 @@ import {
 } from '@yaks/testing/deps'
 import { seed, stores } from '@yaks/testing/kept'
 import { exported, fences, typed } from '@yaks/testing/examples'
-import { changes, git, member } from './test-changes.ts'
+import { base, changes, editsApart, git, member } from './test-changes.ts'
+import { tested } from '@yaks/testing/find'
+import { doors, loads } from './check-loads.ts'
+import { generate, MODULES } from './workspace-dependencies.ts'
 import { type Info, type Project, project, relative } from './tsconfig.ts'
 import { type Boundary, platformConfig } from './check-platform.ts'
 import { incremental } from './check-incremental.ts'
 import { compiler } from './check-compiler.ts'
+import { compileIn, format } from './check-source.ts'
 import { diagnostic, unavailable } from './check-imports.ts'
 import { backgroundCheck, onRunner } from './check-work.ts'
 import { preactImports, usesPreact } from './app-renderer.ts'
@@ -83,6 +92,10 @@ let NATIVE = `npm:@typescript/typescript-${
 /** How many modules a check with a deadline takes on: past the changed ones,
  * each importer brings its own dependencies into the program to parse. */
 export let NEAR = 40
+
+// The most arguments (a tsconfig and its roots) of a check made in this
+// process.
+let FEW = 9
 
 /** What `deno task check:types` with no paths has, in milliseconds. */
 let OWN_MS = 7_000
@@ -527,6 +540,65 @@ export let hostOwn = async (
   ),
 ]
 
+/// unmoved(['a.ts', 'a_test.ts'], { 'a.ts': { bodies: true } }) -> true
+/// unmoved(['a.ts'], { 'a.ts': { bodies: false } }) -> false
+/** Whether what importers see of each of `paths` is as at the base, as `said`
+ * of the change says (./test-changes.ts `edits`). A test has no importers. */
+export let unmoved = (
+  paths: string[],
+  said: Record<string, { bodies: boolean }>,
+) => paths.every((p) => tested(p) || !!said[p]?.bodies)
+
+// Names a Preact app's import map sends elsewhere: a module reaching none of
+// them checks the same under either renderer.
+let rendered = () => {
+  let { imports } = JSON.parse(Deno.readTextFileSync(preactImports))
+  let deno: Record<string, string> = config.imports
+  return new Set(
+    Object.keys(imports).filter((name) => imports[name] != deno[name]),
+  )
+}
+
+// The Worker's generated modules, which a check reading them writes first.
+let made = async () => {
+  if (await generate()) throw new Error('workers/yak/gen.ts --modules failed')
+}
+
+/** Modules whose importers need no check: each in Deno's program, and in that
+ * of each host and renderer loading it. */
+let alone = async (changed: string[]) => {
+  let roots = changed.filter(checked)
+  let resolve = async () => {
+    let s = await survey(roots, undefined, FACTS)
+    if (!s) throw new Error('Cannot say what these modules import')
+    return s
+  }
+  let [on, s] = await Promise.all([hosts(), resolve()])
+  // What a host loads is said through the generated modules, so they are
+  // written where a checkout has none yet.
+  let missing = MODULES.some((path) => !exists(`${CHECKOUT}/${path}`))
+  if (missing || s.reaches(roots, MODULES)) {
+    await made()
+    s = await resolve()
+  }
+  let among = async (name: string, entries: string[]) => {
+    let loaded = await loads(entries, doors(CHECKOUT, name))
+    return roots.filter((r) => loaded.has(r))
+  }
+  let hosted = await Promise.all(on.map(async (h) => ({
+    ...h,
+    entries: await among(h.platform.name, h.entries),
+  })))
+  let names = rendered()
+  let renders = (await s.info(roots))?.modules.some((m) =>
+    m.dependencies?.some((d) => names.has(d.specifier ?? ''))
+  )
+  let preact = renders
+    ? await among('preact', (await every()).filter(usesPreact))
+    : []
+  return { roots, hosted, survey: s, preact }
+}
+
 /** The modules a change reaches: those changed, the rest of their package
  * that imports one, each module importing one, and each host's entries
  * reaching one, with the modules among those that the entries load. */
@@ -686,6 +758,18 @@ let compile = compiler(async (args, env) => {
     : await output(['run', '-A', TSC, ...args], env)
 }, Deno.env.toObject())
 
+// A check in this process. Its compiler keeps Go's own settings (`GO` is for
+// longer ones), which the API offers no way to change short of this process's
+// environment, and so that of everything it starts.
+let here = async ([config, ...roots]: string[]) => {
+  let { found } = await compileIn(CHECKOUT, config, roots)
+  return {
+    success: !found.length,
+    out: found.map((d) => format(d, undefined, CHECKOUT)).join('\n'),
+    err: '',
+  }
+}
+
 // The API host inherits the same Go budget as the command-line compiler.
 // It asks the native program for diagnostics only in the selected sources.
 let source = (args: string[], until?: number) => {
@@ -696,6 +780,8 @@ let source = (args: string[], until?: number) => {
     `${CHECKOUT}/bin/check-source.ts`,
     ...until == undefined ? [] : [`--until=${until}`],
   ]
+  // A few files are compiled from this process, sooner than another starts.
+  if (until == undefined && args.length <= FEW) return here(args)
   let env = Deno.env.toObject()
   return until == undefined
     ? compiler((args, env) => output([...host, ...args], env), env)(args)
@@ -781,6 +867,15 @@ let link = (path: string, target: string) => {
     Deno.symlinkSync(target, path)
   } catch (e) {
     if (Deno.readLinkSync(path) != target) throw e
+  }
+}
+
+let exists = (path: string) => {
+  try {
+    Deno.statSync(path)
+    return true
+  } catch {
+    return false
   }
 }
 
@@ -1166,15 +1261,32 @@ if (import.meta.main) {
   let began = Date.now()
   await backgroundCheck()
   let own = !Deno.args.length && !Deno.env.get('TASKS_TEST_BASE')
-  let code = own ? undefined : await onRunner('check:types', Deno.args)
-  if (code != undefined) Deno.exit(code)
   let all = Deno.args.includes('--all')
   let paths = Deno.args.filter((a) => !a.startsWith('--'))
+  // What these modules alone take is worked out while their edits are read.
+  let named = !all && !!paths.length && paths.every(checked)
+  let ready = named ? alone(paths) : undefined
+  ready?.catch(() => {})
+  // A module left as it was needs no parser to say so.
+  let still = async () => {
+    let at = await base()
+    let changed = new Set(await changes({ at }))
+    let moved = paths.filter((p) => changed.has(p))
+    return !moved.length ||
+      unmoved(moved, await editsApart()({ at, paths: moved }))
+  }
+  let settled = named && await still()
+  let code = own || settled
+    ? undefined
+    : await onRunner('check:types', Deno.args)
+  if (code != undefined) Deno.exit(code)
+  if (!settled) await made()
   let on = await hosts()
   let left = new Set<string>()
   let changed = all || paths.length
     ? paths
     : await changes({ at: Deno.env.get('TASKS_TEST_BASE') })
+  let just = settled ? await ready : undefined
   let ok = all
     ? await check(
       await every(),
@@ -1182,6 +1294,15 @@ if (import.meta.main) {
       spawn,
       undefined,
       all,
+    )
+    : just
+    ? await check(
+      just.roots,
+      just.hosted,
+      spawn,
+      just.survey,
+      false,
+      just.preact,
     )
     : await types(
       changed,

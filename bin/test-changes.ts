@@ -100,6 +100,9 @@ export let edits = async (
           }
           : before == undefined || after == undefined
           ? { names: ['*'], bodies: false }
+          // Nothing to parse: its importers see what they did.
+          : before == after
+          ? { names: [], bodies: true }
           : path.endsWith('.toml')
           ? { names: await configEdits(before, after), bodies: false }
           : compared(path, before, after),
