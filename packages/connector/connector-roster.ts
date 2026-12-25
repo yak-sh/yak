@@ -119,7 +119,10 @@ let BUILDS: Record<string, 'member' | 'transfer'> = {
 // A tool that acts on the account refuses a credential narrowed to one space:
 // a session on a custom domain, a CLI grant naming a space, or the grant a
 // build's sandbox is lent (T-787).
-let accounted = (tool: { name: string; account?: boolean }, ctx: Rostering) => {
+export let accounted = (
+  tool: { name: string; account?: boolean },
+  ctx: Rostering,
+) => {
   let narrowed = ctx.who?.space
   if (!tool.account || !narrowed) return
   throw refuse(

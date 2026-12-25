@@ -73,6 +73,7 @@ let BUNDLES = ['.yml', '.json']
 /** Whether a decoded path is the app's inside, which no address answers. */
 /// inside('/vocab.json') -> true
 /// inside('/seed.yml') -> true
+/// inside('/NOTES.md') -> true
 /// inside('/index.html') -> false
 export let inside = (path: string): boolean =>
   MANIFEST.has(path) || seedy(path.slice(1))
