@@ -175,7 +175,7 @@ those tools.
 ```sh
 yak about --as checks                  # "You are signed in as checks <checks@bot.yak.sh>"
 yak app_list --space checks --as checks # the space's apps and how full it is
-yak app_files app=roster space=checks op=list --as checks
+yak --host yaks.app app files --app roster --space checks --op list --as checks
 yak operator_chat --space checks --as checks
 ```
 
