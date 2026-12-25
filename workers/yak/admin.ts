@@ -10,6 +10,7 @@ import { operatorTimingView } from '@yaks/operator/operator-timing-view'
 import { bound as trackerAt } from '@yaks/tracker/remote'
 import { timings } from '@yaks/tracker/timings'
 import { minted } from '@yaks/graph'
+import { hexOf, SHORT } from '@yaks/id'
 import { line } from '@yaks/query'
 import { askOf } from '@yaks/connections/connections-page'
 import { platformSpace, SLUG } from '@yaks/platform/names'
@@ -444,7 +445,19 @@ let inspectConnections = async (
 ) => {
   let slug = asked.searchParams.get('space') ?? ''
   let person = asked.searchParams.get('person') ?? ''
-  if (!SLUG.test(slug) || !minted(person)) return lost(env)
+  if (!SLUG.test(slug)) return lost(env)
+  if (!minted(person) && SHORT.test(person)) {
+    let space = await dir.space(slug)
+    if (!space || space.trashed) return lost(env)
+    let hex = hexOf(person)
+    let owners = (await dir.roles(space)).filter((seat) =>
+      seat.role == 'owner' &&
+      seat.person.replaceAll('-', '').toLowerCase().startsWith(hex)
+    )
+    if (owners.length != 1) return lost(env)
+    person = owners[0].person
+  }
+  if (!minted(person)) return lost(env)
   let seats = await dir.seats(person, 'owner')
   let seat = seats.find(({ space }) => !space.trashed && space.slug == slug)
   if (!seat || !await dir.hasPerson(person)) return lost(env)

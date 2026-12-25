@@ -30,6 +30,7 @@ import type { Env } from './env.ts'
 import { HOST_COOKIE } from '@yaks/platform/cookie'
 import { COOKIE, cookieValue } from '@yaks/platform/cookie'
 import { ADMIN } from '@yaks/platform/bots'
+import { short } from '@yaks/id'
 import { adminConnectionsPath, managePath } from '@yaks/platform/routes'
 import { parseHTML } from 'linkedom'
 import { type Comp, mint } from '@yaks/graph'
@@ -538,6 +539,16 @@ test('the admin bot can inspect a space owner’s Connections page with read-onl
     k.at(k.host, to, { headers, method, redirect: 'manual' })
   let page = await open(path, visit)
   equal(page.status, 200)
+  let shortPage = await open(
+    adminConnectionsPath(space, short(stranger.person)),
+    visit,
+  )
+  equal(shortPage.status, 200)
+  equal(
+    (await open(adminConnectionsPath(space, short(owner.person)), visit))
+      .status,
+    404,
+  )
   equal(page.headers.get('cache-control'), 'private, no-store')
   equal(page.headers.get('set-cookie'), null)
   let { document: root } = parseHTML(await page.text())
