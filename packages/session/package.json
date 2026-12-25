@@ -61,7 +61,8 @@
     "./model-recovery": "./model-recovery.ts",
     "./turn-door": "./turn-door.ts",
     "./private-model-images": "./private-model-images.ts",
-    "./shown": "./shown.ts"
+    "./shown": "./shown.ts",
+    "./conversation-wait": "./conversation-wait.ts"
   },
   "runs": {
     ".": [

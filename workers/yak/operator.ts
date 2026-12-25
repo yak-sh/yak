@@ -133,7 +133,7 @@ import {
   operatorDirectory,
 } from './operator-context.ts'
 import { seenBy } from '@yaks/operator/operator-access'
-import { NAMING } from './operator-conversations.ts'
+import { NAMING } from '@yaks/operator/operator-conversations'
 import { writes } from '@yaks/member'
 import { inReach } from './declared.ts'
 import type { Reach } from './reach.ts'

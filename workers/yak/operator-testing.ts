@@ -44,7 +44,7 @@ import { HEARD } from '@yaks/store/door'
 import type { Env } from './env.ts'
 import { operatorPost } from './metered.ts'
 import { operating, type Operator, type Options } from './operator.ts'
-import { chat, ended } from './operator-conversations.ts'
+import { chat, ended } from '@yaks/operator/operator-conversations'
 import type { Space } from '@yaks/platform/directory-types'
 import {
   conversationRead,

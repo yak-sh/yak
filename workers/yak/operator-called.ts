@@ -136,7 +136,7 @@ export let calledIn = async (
   }
   if (READS.has(to)) return reading(host, held, to, args)
   if (TALKS.has(to)) {
-    let { converse } = await import('./operator-conversations.ts')
+    let { converse } = await import('@yaks/operator/operator-conversations')
     let kept = files.map((f) => keptOf(space, f))
     return converse(await host.work(), held, space, to, args, kept)
   }

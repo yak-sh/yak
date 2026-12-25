@@ -6,7 +6,6 @@
 // and its answer read.
 import { line } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
-import type { Clock } from '@yaks/fp'
 import { conversations } from '@yaks/session/conversations'
 import {
   entryStatus,
@@ -14,19 +13,19 @@ import {
   taskSession,
   transcriptBack,
 } from '@yaks/session'
-import { changes, type Heard } from '@yaks/session/wait'
+export { ended, settled } from '@yaks/session/conversation-wait'
 import type { Space } from '@yaks/platform/directory-types'
-import { attachedOf, type File } from '@yaks/operator/operator-files'
+import { attachedOf, type File } from './operator-files.ts'
 import { attachmentRows } from '@yaks/blob/attachment'
-import { type Args } from './tool.ts'
+type Args = Record<string, unknown>
 import { refuse } from '@yaks/tools/arguments'
-import type { Asker } from '@yaks/operator/operator-working'
-import type { Operator } from './operator.ts'
+import type { Asker } from './operator-working.ts'
+import type { Listens } from './operator-listening.ts'
 
 /** Who the Operator's replies name: yaks.app, where it failed, and itself. */
 export let NAMING = { host: 'yaks.app', name: 'the Operator' }
 
-type Chatting = Pick<Operator, 'store' | 'chats' | 'choose'>
+type Chatting = Pick<Listens, 'chats' | 'choose'> & { store: { g: Graph } }
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
@@ -38,7 +37,7 @@ let TALKS = new Set(['conversation_start', 'conversation_send'])
  * its value. Files the chat page `kept` for these words go with them: each
  * kept as the store's artifact and attached beside the input. */
 export let converse = async (
-  operator: Pick<Operator, 'store' | 'chats'>,
+  operator: Pick<Chatting, 'store' | 'chats'>,
   held: Asker,
   space: Space,
   tool: string,
@@ -77,29 +76,6 @@ export let converse = async (
 
 let ENDED = new Set(['settled', 'failed', 'stopped'])
 
-/** Whether the conversation `session` has ended its turn, read off the
- * entries a status looks at (@yaks/session `entryStatus`), never their
- * bodies: a wait asks after every write the store makes. */
-export let ended = async (g: Graph, session: string) =>
-  ENDED.has(await entryStatus(g, session))
-
-/** Until the conversation `session` ends, or `timeout` passes, read again
- * as the store writes while its own alarm works it: as each commit lands,
- * where the store's process tells of them (`heard`). */
-export let settled = async (
-  g: Graph,
-  session: string,
-  o: { timeout?: number; clock?: Clock; heard?: Heard } = {},
-) => {
-  for await (
-    let done of changes(g, {
-      timeout: o.timeout ?? 25_000,
-      clock: o.clock,
-      heard: o.heard,
-    })
-  ) if (done || await ended(g, session)) return
-}
-
 /** operator_chat: the person's words begin a conversation, or carry on the
  * task one began, and are waited on (`settle`), answering the reply, or
  * that the task works on for operator_read to read. */
@@ -109,7 +85,16 @@ export let chat = async (
   space: Space,
   args: Args,
   settle: (session: string) => Promise<void>,
-) => {
+): Promise<
+  {
+    task: string
+    session: string
+    text: string
+    status: Awaited<ReturnType<typeof entryStatus>>
+    cost: number
+    model: string
+  }
+> => {
   let { g } = operator.store
   let say = typeof args.say == 'string' ? args.say : ''
   if (!say.trim()) throw refuse('arguments', 'say what you want done')

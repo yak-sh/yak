@@ -200,7 +200,9 @@
     "./operator-heard": "./operator-heard.ts",
     "./operator-rerun": "./operator-rerun.ts",
     "./operator-inputs": "./operator-inputs.ts",
-    "./operator-schedules": "./operator-schedules.ts"
+    "./operator-schedules": "./operator-schedules.ts",
+    "./operator-conversations": "./operator-conversations.ts",
+    "./operator-measure": "./operator-measure.ts"
   },
   "runs": {
     "./operator-chat": [

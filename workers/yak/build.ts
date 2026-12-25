@@ -912,7 +912,7 @@ export class Builder extends Durable {
             call: async (calling: Calling) => {
               let [{ calledIn }, { chat, settled }] = await Promise.all([
                 import('./operator-called.ts'),
-                import('./operator-conversations.ts'),
+                import('@yaks/operator/operator-conversations'),
               ])
               // A chat's words are worked by the store's own alarm, and its
               // answer read once it ends or the wait does.
