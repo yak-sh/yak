@@ -45,5 +45,14 @@ export let plugins: Plug[] = Object.entries(relayed).map(([use, words]) => ({
  * before a store leaves it to this worker. */
 export let able: Config['workers'] = { steps: { plugins } }
 
-/** The worker that does it. */
-export let workers: Config['workers'] = able
+/** The worker that does it, but for `step_fire`: run there, a step whose wake
+ * fired wrote nothing, so a store runs its own until that is fixed (T-10914). */
+export let workers: Config['workers'] = {
+  steps: {
+    plugins: plugins.map((p) =>
+      typeof p != 'string' && p.use == '@yaks/workflow'
+        ? { ...p, words: p.words?.filter((word) => word != 'step_fire') }
+        : p
+    ),
+  },
+}

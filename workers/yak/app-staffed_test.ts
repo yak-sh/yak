@@ -36,6 +36,7 @@ test("an app's store with every bell bound registers no handler of its own", asy
     await handled(
       Object.fromEntries(Object.values(bells).map((name) => [name, bell])),
     ),
-    [],
+    // Its own until yak-steps runs it rightly (@yaks/platform/app-steps).
+    ['step_fire'],
   )
 })
