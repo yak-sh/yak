@@ -40,7 +40,8 @@ let takes = (name: string, args: Comp): boolean => {
  */
 export let outdated = (name: string, args: Comp, words: string): boolean => {
   if (MISSING.test(words)) {
-    return name == 'helper_spawn' || shared().some((d) => d.name == name)
+    return name == 'helper_spawn' || name == 'graph_apply' ||
+      shared().some((d) => d.name == name)
   }
   if (!ARGUMENTS.test(words)) return false
   if (name != 'helper_spawn') return takes(name, args)

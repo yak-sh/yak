@@ -5607,6 +5607,9 @@ importers:
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
+      '@yaks/reach':
+        specifier: 0.2.43
+        version: link:../reach
       '@yaks/react':
         specifier: 0.2.43
         version: link:../react

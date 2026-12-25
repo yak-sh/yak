@@ -66,7 +66,8 @@ let APP = {
   graph_apply: str(
     'the app slug, as in <space>.yaks.app/<app>/, that bundles write to, ' +
       'or <space>/<app> where two spaces have that app name. With app ' +
-      'omitted, an explicit space limits the write to that space',
+      'omitted, an explicit space limits the write to that space, and a ' +
+      'patch to tasks or goals no app holds goes to the space that keeps them',
   ),
 }
 

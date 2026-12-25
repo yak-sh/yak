@@ -57,6 +57,7 @@ import { type Directory } from '@yaks/platform/directory-client'
 import { releaseOf } from '@yaks/platform/platform-helpers'
 import { ranked } from '@yaks/platform/platform-helpers'
 import { PLATFORM_STORE as META_STORE } from '@yaks/platform/names'
+import type { Outside } from '@yaks/reach'
 import type { Who } from '@yaks/platform/caller'
 import { at, type Reach, type Reaches, writeSpace } from './store-reach.ts'
 import type { StoreWords } from './store-words.ts'
@@ -112,6 +113,9 @@ export type ComposingHost<E, C> = {
   ) => Promise<{ space: Space }>
   /** the space a call naming none implies */
   defaultSpace: (ctx: C) => Promise<Space | undefined>
+  /** the store beside the apps, in `space` or any of the caller's, that holds
+   * every row these ids name */
+  outside?: (ctx: C, ids: string[], space?: string) => ReturnType<Outside>
   /** whether a store refused a call made on a superseded directory */
   unavailable: (error: unknown) => boolean
   /** one store's own answer to a line */
@@ -838,6 +842,7 @@ export let compositionOf = <E extends ComposingEnv, C extends Composing<E>>(
       { ...await lent.titling(ctx.dir, ctx.person), ...headers },
       check,
       async () => (await lent.defaultSpace(ctx))?.slug,
+      lent.outside && ((ids) => lent.outside!(ctx, ids, space)),
     )
     if (ctx.activityApp) {
       let places = new Set(out.where.split(' and '))

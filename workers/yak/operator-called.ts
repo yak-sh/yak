@@ -109,6 +109,21 @@ export let calledIn = async (
       Date.now(),
     )
   }
+  if (to == 'graph_apply') {
+    let { patched } = await import('@yaks/operator/operator-work')
+    let rows = await patched(
+      host.store,
+      {
+        person: held.person,
+        member: writes(held.role),
+        ...held.actor ? { actor: held.actor } : {},
+      },
+      args.bundles as Bundle[],
+      args.check === true,
+      talk,
+    )
+    return host.store.readable(rows)
+  }
   if (to == 'operator_chat') return chatting(host, held, args)
   if (to == 'helper_spawn') {
     let { helperAsked } = await import('@yaks/operator/operator-helpers')

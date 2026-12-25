@@ -195,3 +195,72 @@ export let working = async (
   }
   return out
 }
+
+// What task_update and goal_update may change, and nothing beside it.
+let PATCHES = new Set([
+  'started',
+  'completed',
+  'cancelled',
+  'snoozed',
+  'accept',
+  'blocked',
+  'deadline',
+  'low_risk',
+  'filed',
+  'doc',
+  'goal',
+])
+
+/**
+ * Patches to tasks and goals already in the store, written by `reader` through
+ * the connector's graph_apply: the rows they see there and the components the
+ * task and goal tools change, stamped as those tools' writes are. Anything
+ * else refuses the whole batch. `check` rehearses it.
+ */
+export let patched = async (
+  store: Composed,
+  reader: Reader,
+  bundles: Bundle[],
+  check = false,
+  talk?: Outside,
+): Promise<Bundle[]> => {
+  if (!reader.member) {
+    throw refuse('access', 'Only a member who writes can change this work.')
+  }
+  let graph = seenBy(store, reader)
+  let ids = bundles.map((b) => b.entity.eid)
+  let at = await graph.address(ids)
+  let rows = new Map(
+    (await graph.get(ids.map((id) => at.get(id) ?? id), ['task', 'goal']))
+      .map((b) => [b.entity.eid, b]),
+  )
+  for (let id of ids) {
+    let row = rows.get(at.get(id) ?? id)
+    if (!row?.task && !row?.goal) {
+      throw refuse('missing', `${id} names no task or goal here.`)
+    }
+  }
+  let other = [
+    ...new Set(
+      bundles.flatMap((b) =>
+        Object.keys(b).filter((k) =>
+          k != 'entity' && k != '$was' && k != '$actor' && !PATCHES.has(k)
+        )
+      ),
+    ),
+  ]
+  if (other.length) {
+    throw refuse(
+      'arguments',
+      `${other.join(', ')} can't be written on a task or goal here. ` +
+        `graph_apply changes their ${[...PATCHES].join(', ')}. To drop a ` +
+        'task, write cancelled; for anything else, ask the Operator with ' +
+        'operator_chat.',
+    )
+  }
+  let by = reader.actor ?? reader.person
+  return await graph.apply(
+    bundles.map((b) => ({ ...b, ...ranBy(talk?.run), $actor: { by } })),
+    { check },
+  )
+}

@@ -653,3 +653,47 @@ test('an entity a write mints is read from the member it landed in', async () =>
   await fan.read(all, '.entity.eid=kim&.book')
   assertEquals([...new Set(asked)].sort(), ['me/books', 'me/idle', 'me/loans'])
 })
+
+test('a patch to rows no member holds goes whole to the store outside that does', async () => {
+  let { fan, both } = await setup()
+  let desk = member('me/desk', {})
+  await desk.apply(
+    [{ entity: { eid: 'chore' }, doc: { title: 'Sweep' } }],
+    false,
+  )
+  let asked: string[][] = []
+  let outside = (ids: string[]) => {
+    asked.push(ids)
+    return Promise.resolve(ids.includes('chore') ? desk : undefined)
+  }
+  let write = (b: Record<string, unknown>) =>
+    fan.written(both, undefined, [b as Bundle], { outside })
+  let out = await write({ entity: { eid: 'chore' }, doc: { title: 'Mop' } })
+  assertEquals(out.where, 'me/desk')
+  assertEquals(
+    (await desk.read('.doc') as Bundle[]).map((b) => b.doc),
+    [{ title: 'Mop' }],
+  )
+  assertEquals(eids(await fan.composed(both, ['chore'])), [])
+  // A row a member holds, a member's own word and a new row stay the members'.
+  assertEquals(
+    (await write({ entity: { eid: 'dune' }, book: { pages: 1 } })).where,
+    'me/books',
+  )
+  assertEquals(
+    (await write({ entity: { eid: 'chore' }, loan: { to: 'Bo' } })).where,
+    'me/loans',
+  )
+  await assertRejects(
+    () => write({ entity: { eid: '$new' }, doc: { title: 'New' } }),
+    Error,
+    'which app should doc go in?',
+  )
+  assertEquals(asked, [['chore']])
+  // One nobody holds is asked about as before.
+  await assertRejects(
+    () => write({ entity: { eid: 'nobody' }, doc: { title: 'Lost' } }),
+    Error,
+    'which app should doc go in?',
+  )
+})

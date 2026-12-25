@@ -192,6 +192,11 @@ held it before the core said it. A death goes to every member holding the
 entity. A write aimed at a named member stays in that member's space: no part
 goes to a member of another space, whatever it declares or holds.
 
+`written` also takes `outside`, a lookup for a store beside the members. When a
+write only patches rows named by id, in core words, and no member holds any of
+them, it is asked for the one store that holds them all, and the whole write
+goes there.
+
 `written` rehearses every part, then commits them. A refusal in the rehearsal
 leaves every member unwritten; one after it is marked `partial`, because another
 part may have committed.

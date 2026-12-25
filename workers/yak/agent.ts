@@ -73,6 +73,11 @@ import { runKey } from './outlast-home.ts'
 import { type Target } from '@yaks/feedback/session'
 import { rememberApp } from './stream.ts'
 import { attachmentCore } from './attachment-core.ts'
+import { writes } from '@yaks/member'
+import { holding } from '@yaks/operator/operator-holding'
+import { asCaller } from '@yaks/platform/caller'
+import { storeQuery } from './build-door.ts'
+import { operatorsHost } from './operator-tools.ts'
 
 /**
  * The platform's verbs, as a plugin on the caller's graph: the whole tool
@@ -150,6 +155,23 @@ export let { named, searching, connected, renewing, reachWrite, reaching } =
     inAppRows: (ctx, args, write) => inAppRows(ctx, args, write),
     inSpace: (ctx, args, write, over) => inSpace(ctx, args, write, over),
     defaultSpace: (ctx) => defaultSpace(ctx),
+    // An Operator reads and writes its own store with `self`, and a content
+    // panel reaches its app alone.
+    outside: async (ctx, ids, space) => {
+      if (ctx.operatorScope || ctx.contentApp || !ctx.person) return
+      let seats = (await ctx.dir.seats(ctx.person)).filter((s) =>
+        writes(s.role) && !s.space.trashed && (!space || s.space.eid == space)
+      )
+      let host = operatorsHost(ctx)
+      return holding(
+        {
+          call: host.call,
+          query: (space, who, q) => storeQuery(ctx.env, space, who, q),
+        },
+        seats.map((s) => ({ space: s.space, who: asCaller(ctx, s.role) })),
+        ids,
+      )
+    },
     unavailable: (error) => unavailable(error),
     queried: (...args) => queried(...args),
     narrowed: (...args) => narrowed(...args),

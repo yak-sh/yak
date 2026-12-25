@@ -5882,6 +5882,7 @@
             "npm:@yaks/push@0.2.43",
             "npm:@yaks/query@0.2.43",
             "npm:@yaks/ram@0.2.43",
+            "npm:@yaks/reach@0.2.43",
             "npm:@yaks/react@0.2.43",
             "npm:@yaks/release@0.2.43",
             "npm:@yaks/render@0.2.43",

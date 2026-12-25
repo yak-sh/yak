@@ -31,6 +31,7 @@ import {
   type Ask,
   type Frame,
   type Member,
+  type Outside,
   reach as composition,
 } from '@yaks/reach'
 import { loadVocab, type Vocab, type VocabDoc } from '@yaks/vocab'
@@ -213,6 +214,7 @@ export type Reaches<E> = {
     headers?: Record<string, string>,
     check?: boolean,
     defaultSpace?: () => Promise<string | undefined>,
+    outside?: Outside,
   ) => Promise<{
     bundles: Bundle[]
     aliases: Record<string, string>
@@ -579,6 +581,7 @@ export let reachesOf = <E extends Host>(
     headers: Record<string, string> = {},
     check = false,
     defaultSpace?: () => Promise<string | undefined>,
+    outside?: Outside,
   ): Promise<{
     bundles: Bundle[]
     aliases: Record<string, string>
@@ -613,6 +616,7 @@ export let reachesOf = <E extends Host>(
       key: durable(key) ? key! : undefined,
       check,
       defaultSpace,
+      outside,
     }).then((out) => unread ? { ...out, unread } : out)
   }
 

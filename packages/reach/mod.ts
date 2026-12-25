@@ -585,11 +585,17 @@ export type Reach = {
 }
 
 type DefaultSpace = () => Promise<string | undefined>
+
+/** The one store beside the members that holds every one of these ids, or
+ * nothing. It refuses when more than one does, naming them. */
+export type Outside = (ids: string[]) => Promise<Member | undefined>
 type WriteOpts = {
   key?: string
   check?: boolean
   /** The caller's own space, considered when a write has no home. */
   defaultSpace?: DefaultSpace
+  /** Asked when no member holds any row a write patches. */
+  outside?: Outside
 }
 
 // Keep same-component predicates together for the store, but evaluate ORs
@@ -1452,6 +1458,7 @@ export let reach = (words: Words): Reach => {
     bundles: Bundle[],
     key?: string,
     defaultSpace?: DefaultSpace,
+    outside?: Outside,
   ): Promise<Routed> => {
     // A sandboxed copy owns only writes aimed at it, and a write aimed at a
     // member stays in its space: spaces share no home, so another space's
@@ -1487,6 +1494,20 @@ export let reach = (words: Words): Reach => {
         : []
     )
     let held = await gathered(members, asking)
+    // Rows the caller named that no member holds, patched in shared words
+    // alone, may be another store's: it takes the write whole, rather than a
+    // member keeping a second row under the same id.
+    if (
+      outside && !named && !held.size && asking.length &&
+      asking.length == entities.length &&
+      entities.every((e, i) =>
+        !fresh.has(eids[i]!) && e.$alias == null &&
+        !Object.keys(e).some((k) => isComp(k) && words.has(k))
+      )
+    ) {
+      let member = await outside([...new Set(asking)])
+      if (member) return { parts: [{ member, entities }], aliases, fresh }
+    }
     let by = (label: string) => members.find((m) => m.at == label)
     // What `$app` takes for a member: its name, or its `at` where another
     // member answers to the same name, as two spaces' `recipes` do.
@@ -1553,8 +1574,9 @@ export let reach = (words: Words): Reach => {
       if (named) return named
       let where = mine[name] && by(mine[name])
       if (where) return where
-      let holders = [...new Set(Object.values(mine))].map(by).filter(Boolean)
-      if (holders.length == 1) return holders[0]!
+      let holders = [...new Set(Object.values(mine))].map(by)
+        .filter((m) => m != undefined)
+      if (holders.length == 1) return holders[0]
       // A title beside a recipe is the recipe's title: a shared word with
       // nowhere else to go rides with the member whose own words are in the
       // same bundle, which is what makes writing a new entity one call.
@@ -1565,10 +1587,11 @@ export let reach = (words: Words): Reach => {
         if (there) return there
       }
       available()
+      let could = [mates, holders, members].find((ms) => ms.length)!
       throw refuse(
-        `which app should ${name} go in? name it ${
-          onBundle(mates[0] ?? members[0])
-        } — ${slugs(mates.length ? mates : members)}`,
+        `which app should ${name} go in? name it ${onBundle(could[0])} — ${
+          slugs(could)
+        }`,
       )
     }
     let parts = new Map<Member, Bundle[]>()
@@ -1649,7 +1672,7 @@ export let reach = (words: Words): Reach => {
     aliases: Record<string, string>
     where: string
   }> => {
-    let { key, check = false, defaultSpace } = opts
+    let { key, check = false, defaultSpace, outside } = opts
     if (!bundles.length) {
       return { bundles: [], aliases: {}, where: '' }
     }
@@ -1659,6 +1682,7 @@ export let reach = (words: Words): Reach => {
       bundles,
       key,
       defaultSpace,
+      outside,
     )
     if (!parts.length) {
       throw refuse(

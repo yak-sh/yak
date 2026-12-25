@@ -61,6 +61,11 @@ to the first of these that applies:
    recipe goes with the recipe, which is what lets a new entity be written in
    one call.
 
+A space's tasks and goals are in no app: they are in the space's own store. A
+write that only patches tasks or goals by id goes there without naming an app.
+Where an id such as `T-12` could mean a task in more than one of your spaces,
+the write is refused with those spaces named; pass `space` to choose.
+
 `$app` is set on the bundle, beside the other `$` words. One write names one
 app, and naming it on any bundle aims the whole write there; two bundles naming
 two apps are refused. Where two spaces each have an app by that slug, write
