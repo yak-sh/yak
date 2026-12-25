@@ -7,7 +7,7 @@ import { runs, type Supporting } from './support-tools.ts'
 import { callNow } from './tool-by-name.ts'
 import document from './vocab/support-tools.vocab.json' with { type: 'json' }
 
-let about = async (names: string[]) => {
+let about = async (names: string[], lent: object = {}) => {
   let tools = loadTools(
     [document as VocabDoc],
     runs({}, {
@@ -19,6 +19,7 @@ let about = async (names: string[]) => {
           stranger: () => 'Sign in.',
           standing: () => Promise.resolve('## ada/runs Commands: add_jog'),
           roster: { version: 'abcd1234', names },
+          ...lent,
         } as unknown as Supporting['support'],
       },
     }),
@@ -42,4 +43,20 @@ test('about says the roster and what is here, and command where it is listed', a
   // A directory listing's address omits `command`, so nothing says to call it.
   equal(listingOf('/mcp/claude').omits?.test('command'), true)
   equal((await about(['about'])).includes(callNow(['command'])!), false)
+})
+
+test('about tells a signed-in caller who they are and how', async () => {
+  let said = await about(['about'], {
+    who: { via: 'oauth', space: 'ada' },
+    directory: {
+      known: () => Promise.resolve({ name: 'Ada', email: 'ada@example.com' }),
+    },
+  })
+  equal(
+    said.includes(
+      'You are signed in as Ada <ada@example.com>, through a connector you ' +
+        'signed in to, which reaches the space ada and no other.',
+    ),
+    true,
+  )
 })

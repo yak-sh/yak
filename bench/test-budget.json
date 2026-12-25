@@ -4112,12 +4112,6 @@
       "the platform's receipt leaves from the app's own address": 30.9,
       "the same letter written twice is sent once": 31.6
     },
-    "workers/yak/mcp_auth_test.ts": {
-      "?auth=required answers the challenge a probing host needs": 48.4,
-      "mixed auth: a stranger reads the menu, then signs in for it": 59.5,
-      "signed out: the gallery, the guide, and one public app": 411.8,
-      "the door before anyone signs in": 190.2
-    },
     "workers/yak/mcp_deploy_test.ts": {
       "a deploy is a version, and one word puts it back": 710,
       "a failed rollback leaves the served files and deploy unchanged": 215.9,
