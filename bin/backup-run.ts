@@ -18,11 +18,11 @@ let data = Deno.env.get('YAK_DATA') || `${Deno.env.get('HOME')}/.yak`
 // Keep paths, remote names and arbitrary output in the host journal.
 let stage = [
   /^(?:tools|upkeep|staging|optimize|images|write counts|list nights|trash nights)$/,
-  /^(?:measure|copy|stream|check|compress|upload|verify upload) (?:yak|tracker)\.db$/,
+  /^(?:measure|stage|stream|check|verify copy|upload|verify upload) (?:yak|tracker)\.db$/,
   /^(?:pack|upload|verify upload) files$/,
 ]
 let lap = [
-  /^(?:copy|quick_check|count|compress|prepare|stream and check) (?:yak|tracker)\.db [0-9]{1,10}s$/,
+  /^(?:stage|quick_check|count|verify copy|prepare|stream and check) (?:yak|tracker)\.db [0-9]{1,10}s$/,
   /^(?:upload|tar files|images) [0-9]{1,10}s$/,
 ]
 let recent: string[] = []

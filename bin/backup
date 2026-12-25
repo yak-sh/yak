@@ -1,6 +1,7 @@
 #!/bin/bash
 # Back up the yak data dir (~/.yak or $YAK_DATA) to R2, keeping the newest
-# seven nights active there and older nights in trash.
+# seven nights active there and older nights in trash. Set
+# YAK_BACKUP_KEEP_EXISTING=1 for a hand run that must not move any night.
 # Bucket lifecycle expiry and multipart abort rules must be disabled: an old
 # snapshot cannot be regenerated from the changing live graph. Accepted parts
 # remain available for recovery after an interrupted transfer.
@@ -37,10 +38,11 @@
 # on the 10 GB graph it had written 3 GB in 11 minutes, keeping the WAL from
 # resetting the whole time. A copy holds its read transaction for about 17
 # minutes for the 32 GB graph, paced by bin/paced.ts (below). After the read
-# transaction closes, SQLite checks and counts the copy while zstd compresses
-# it, and the compressed copy uploads while the check still runs. A night whose
-# check fails gets no `counts`, so it never completes and restore never takes
-# it. If there isn't staging room for both files, SQLite checks, counts and
+# transaction closes, SQLite checks and counts the staged copy while the
+# compressed copy is verified and uploaded. Both files are made from one
+# paced page stream, so zstd does not reread the database from staging. A night
+# whose check fails gets no `counts` and restore never takes it. If there
+# isn't staging room for both files, SQLite checks, counts and
 # streams pages straight to zstd at the same pace. That path holds the live read
 # transaction for longer but only stages the compressed copy. Neither path
 # rebuilds the database and risks hiding damage (T-34578).
@@ -107,7 +109,7 @@ files="frozen migration roles"
 tab=$(printf '\t')
 
 # Each step's seconds in the log, so a night that runs long says which step
-# grew: "copy yak.db 300s".
+# grew: "stage yak.db 300s".
 lap() {
   now=$(date +%s)
   say "$* $(( now - ${mark:-$now} ))s"
@@ -187,18 +189,16 @@ room() {
   echo $(( free - reserve ))
 }
 
-# What "$@" writes, kept at file $1 in no more than the room there is as it
-# starts: a copy that reaches that bound stops there and fails the night,
+# What the command writes, kept at file $1 below the byte limit $2. A
+# copy that reaches that limit stops there and fails the night,
 # rather than take the space the live graph grows into. False when the
 # command failed.
 kept() {
-  local file=$1 left status=0 size
-  shift
-  left=$(room) || exit 1
-  "$@" | head -c $(( left * 1024 )) > "$file" || status=$?
+  local file=$1 limit=$2 status=0 size
+  shift 2
+  "$@" | head -c "$limit" > "$file" || status=$?
   size=$(stat -c %s "$file") || return 1
-  [ "$size" -lt $(( left * 1024 )) ] ||
-    die "$file reached the $left KiB free above the reserve"
+  [ "$size" -lt "$limit" ] || die "$file reached its $limit byte staging limit"
   return "$status"
 }
 
@@ -211,7 +211,8 @@ kept() {
 check_copy() {
   local found
   begin "check $1"
-  found=$(sq -readonly "$2" 'PRAGMA quick_check' 2>&1) && [ "$found" = ok ] ||
+  found=$(cd "$work" && sq -readonly -cmd 'PRAGMA cache_size=-65536' \
+    "file:$1?immutable=1" 'PRAGMA quick_check' 2>&1) && [ "$found" = ok ] ||
     die "$1 failed quick_check: $(printf '%s\n' "$found" | head -n 20)"
   lap "quick_check $1"
   counts "$1" "$2" >> "$work/counts"
@@ -237,19 +238,10 @@ verified_copy() {
   mv "$2.partial" "$2"
 }
 
-# shellcheck disable=SC2329 # invoked by kept
-squeeze() { paced < "$1" | zstd -q -T2 --check -c | paced; }
 # The files beside the databases, as one paced archive: written to staging
 # like every other copy.
 # shellcheck disable=SC2329 # invoked by kept
 tarred() { tar -C "$data" --zstd -cf - "$@" | paced; }
-
-compress_copy() {
-  begin "compress $1"
-  kept "$3.partial" squeeze "$2" || die "$1: compressing the copy failed"
-  verified_copy "$1" "$3" "$(stat -c %s "$2")"
-  lap "compress $1"
-}
 
 # SQLite's pager reads committed WAL frames as well as the main file. Hold
 # one read transaction for the pages, expected byte count, check and counts
@@ -297,10 +289,24 @@ copy_pages() (
     COMMIT | paced
 )
 
+# The first bound limits the raw copy even if the DB grew after measure.
+# kept limits the compressed copy to the other half of the staging budget.
+# Do not reread the raw copy to compress it or compete with SQLite's check.
+# shellcheck disable=SC2329 # invoked by kept
+stage_pages() {
+  copy_pages "$1" | head -c "$2" | tee "$3" | zstd -q -T2 --check -c | paced
+}
+
+verify_snapshot() {
+  begin "verify copy $1"
+  verified_copy "$1" "$2" "$3"
+  lap "verify copy $1"
+}
+
 stream_snapshot() {
   begin "stream $1"
   say "streaming $1 with $left KiB free above the reserve"
-  kept "$z.partial" stream_pages "$1" || die "$1: streaming the page copy failed"
+  kept "$z.partial" "$(( left * 1024 ))" stream_pages "$1" || die "$1: streaming the page copy failed"
   check=$(cat "$work/check")
   [ "$check" = ok ] || die "$1 failed quick_check: $check"
   verified_copy "$1" "$z" "$(cat "$work/bytes")"
@@ -325,22 +331,23 @@ snapshot() {
     uploaded "$1"
     return
   fi
-  begin "copy $1"
-  kept "$copy" copy_pages "$1" || die "$1: copying the pages failed"
+  begin "stage $1"
+  local half=$(( left * 512 ))
+  kept "$z.partial" "$half" stage_pages "$1" "$half" "$copy" ||
+    die "$1: staging the pages failed"
   [ "$(stat -c %s "$copy")" -eq "$(cat "$work/bytes")" ] ||
     die "$1: the copy is not every page"
-  lap "copy $1"
-  # The page walk takes several times as long as compressing, so the upload runs
-  # beside it. Join both before `counts` can complete the night, or before
-  # failed work moves to trash.
+  lap "stage $1"
+  # The check is the only remaining read of the raw copy. Join it and the
+  # upload before publishing counts or moving failed work to trash.
   check_copy "$1" "$copy" &
   checking=$!
-  { compress_copy "$1" "$copy" "$z"; uploaded "$1"; } &
-  compressing=$!
+  { verify_snapshot "$1" "$z" "$(cat "$work/bytes")"; uploaded "$1"; } &
+  sending=$!
   failed=0
   wait "$checking" || failed=1
-  wait "$compressing" || failed=1
-  unset checking compressing
+  wait "$sending" || failed=1
+  unset checking sending
   [ "$failed" = 0 ] || return 1
   lap "prepare $1"
   rm -f "$copy" "$copy-wal" "$copy-shm"
@@ -403,7 +410,7 @@ cleanup() {
   # A signal can interrupt the join. Keep the work directory in place until
   # its writers have exited, or leave it for the next run after a hard kill.
   [ -z "${checking:-}" ] || wait "$checking" || :
-  [ -z "${compressing:-}" ] || wait "$compressing" || :
+  [ -z "${sending:-}" ] || wait "$sending" || :
   if [ "$1" -eq 0 ] && [ "${finished:-0}" -eq 1 ]; then
     rm -rf "$work"
   else
@@ -478,7 +485,8 @@ backup() {
   if [ $# != 0 ]; then
     begin "pack files"
     archive="$work/night/files.tar.zst"
-    kept "$archive.partial" tarred "$@" || die "files.tar.zst: tar failed"
+    left=$(room) || exit 1
+    kept "$archive.partial" "$(( left * 1024 ))" tarred "$@" || die "files.tar.zst: tar failed"
     verified_copy files.tar.zst "$archive"
     lap "tar files"
     uploaded files
@@ -500,13 +508,15 @@ backup() {
     die "$night is not listed complete; every night is kept"
   # Keep each active night's whole prefix. Moving copies successfully before
   # releasing the source, so an interrupted move leaves recoverable bytes.
-  set --
-  for n in $kept; do
-    set -- "$@" --exclude "/$n/**"
-  done
-  begin "trash nights"
-  rclone move --delete-empty-src-dirs "$remote/snapshots" \
-    "$remote/trash/snapshots" "$@"
+  if [ "${YAK_BACKUP_KEEP_EXISTING:-0}" != 1 ]; then
+    set --
+    for n in $kept; do
+      set -- "$@" --exclude "/$n/**"
+    done
+    begin "trash nights"
+    rclone move --delete-empty-src-dirs "$remote/snapshots" \
+      "$remote/trash/snapshots" "$@"
+  fi
 
   n=$(awk -F "$tab" '$1 == "yak.db" && $2 == "entity" { print $3 }' \
     "$work/counts")

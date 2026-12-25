@@ -20,7 +20,7 @@ test(
         `${root}/timeout`,
         `#!/bin/bash
 printf 'backup: begin staging\\n'
-for n in {1..12}; do printf 'backup: copy yak.db %ss\\n' "$n"; done
+for n in {1..12}; do printf 'backup: stage yak.db %ss\\n' "$n"; done
 printf 'backup: snapshots in /private/backup-staging\\n'
 printf 'backup: begin check yak.db\\n'
 exit 124
@@ -47,7 +47,7 @@ exit 124
       let [{ error: { tags } }] = JSON.parse(report)
       assertEquals(tags.exit_code, 124)
       assertEquals(tags.backup_progress.split('\n'), [
-        ...Array.from({ length: 11 }, (_, i) => `copy yak.db ${i + 2}s`),
+        ...Array.from({ length: 11 }, (_, i) => `stage yak.db ${i + 2}s`),
         'begin check yak.db',
       ])
       assert(!report.includes('/private/backup-staging'))
@@ -206,11 +206,25 @@ test(
       `)
       await Deno.mkdir(`${f.data}/roles`)
       await Deno.writeTextFile(`${f.data}/roles/serve.json`, '{"fixture":true}')
-      let backup = await f.run([], 1_000_000)
+      let prior = `${f.remote}/snapshots/2026-01-01T000000Z`
+      await Deno.mkdir(prior, { recursive: true })
+      await Deno.writeTextFile(
+        `${prior}/yak.db.zst`,
+        'unfinished earlier backup',
+      )
+      let backup = await f.run([], 1_000_000, {
+        YAK_BACKUP_SNAPSHOT_DIR: `${f.root}/stage`,
+        YAK_BACKUP_TRASH_DIR: `${f.root}/failed`,
+        YAK_BACKUP_KEEP_EXISTING: '1',
+      })
       assert(backup.success, text(backup.stderr))
+      assertEquals(
+        await Deno.readTextFile(`${prior}/yak.db.zst`),
+        'unfinished earlier backup',
+      )
       assertMatch(
         text(backup.stdout),
-        /backup: begin copy yak\.db\nbackup: copy yak\.db [0-9]+s/,
+        /backup: begin stage yak\.db\nbackup: stage yak\.db [0-9]+s/,
       )
       assertMatch(text(backup.stdout), /begin check yak\.db/)
       assertMatch(text(backup.stdout), /begin verify upload files/)
@@ -248,7 +262,7 @@ test(
       assert(!backup.success)
       assertMatch(
         text(backup.stderr),
-        /reached the 45 KiB free above the reserve/,
+        /reached its 46080 byte staging limit/,
       )
       await assertRejects(() => Deno.stat(f.remote), Deno.errors.NotFound)
     } finally {
@@ -308,7 +322,7 @@ test(
       assertEquals(await file.write(Uint8Array.of(0xff)), 1)
       let backup = await f.run([], 1_000_000)
       assert(!backup.success)
-      assertMatch(text(backup.stdout), /copy yak\.db/)
+      assertMatch(text(backup.stdout), /stage yak\.db/)
       assertMatch(text(backup.stderr), /yak\.db failed quick_check: .+/)
       // The upload runs beside the check, so its bytes may be there.
       let restored = await f.run(['restore', f.restore], 1_000_000)
