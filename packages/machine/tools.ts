@@ -23,9 +23,11 @@ export type Tool = {
   /** A call to it is the model waiting: a transcript starts no turn for it
    * while it runs (@yaks/session `PATIENCE`). */
   waits?: boolean
+  /** This call can be put down unanswered and run again by another worker. */
+  defers?: (call: Bundle) => boolean | Promise<boolean>
 }
 import { type Comp, type Graph, Refused } from '@yaks/graph'
-import { token } from '@yaks/graph/guard'
+import { derivedEid } from '@yaks/graph/identity'
 import {
   byWorkspace,
   processWorkspace,
@@ -476,8 +478,35 @@ export let shellReceipt = async (
   if (process) return shellResult(m, id, process, lines)
 }
 
-/** Bind tools to graph targets. Each call persists its concrete target before
- * touching a filesystem. Recovery refuses an invocation without that target. */
+// Where a call launched its command, read from the process that names it, so a
+// home changed since never redirects it. `call` is the id it was launched by.
+let launched = async (g: Graph, call: string) => {
+  let [row] = await g.read(
+    line`.process.request=${call}&.limit=1&.fields=process`,
+  )
+  let at = row?.process as Comp | undefined
+  if (at) {
+    return { call, workspace: String(at.workspace), cwd: String(at.cwd) }
+  }
+  // For now: a command launched before calls ran their own tools was launched
+  // by a second call, whose arguments hold its target.
+  let second = derivedEid('workspace effect|' + call)
+  let args = ((await g.get([second], ['call']))[0]?.call as Comp | undefined)
+    ?.args as Comp | undefined
+  if (args?.workspace && args.cwd) {
+    return {
+      call: second,
+      workspace: String(args.workspace),
+      cwd: String(args.cwd),
+    }
+  }
+}
+
+/** Bind tools to graph targets. The call keeps the arguments its writer gave,
+ * and the process a command becomes records where it was launched and for which
+ * call. A worker that leaves while a command or wait is unfinished puts the
+ * call down (it throws the signal's reason); run again, it reads the process
+ * it launched rather than launching another. */
 export let workspaceTools = (
   g: Graph,
   workspaces: Workspaces,
@@ -507,53 +536,45 @@ export let workspaceTools = (
             : {},
         },
       },
+      // Repeating any of them is safe but a write.
+      defers: () => declaration.name != 'write',
       run: async (args, ctx) => {
-        // A durable call may already have been targeted by an interrupted worker.
-        let recorded = ctx
-          ? (await g.get([ctx.call.entity.eid], ['call']))[0]
+        let prior = ctx && declaration.name == 'shell'
+          ? await launched(g, ctx.call.entity.eid)
           : undefined
-        let prior = (recorded?.call as Comp | undefined)?.args as
-          | Record<string, unknown>
-          | undefined
-        let input = prior?.workspace ? prior : args
         let target = process
           ? {
-            workspace: await processWorkspace(g, String(input.process)),
+            workspace: await processWorkspace(g, String(args.process)),
             cwd: undefined,
           }
-          : await targetFor(g, ctx?.session, input)
-        if (ctx && recorded) {
-          await g.apply([{
-            entity: ctx.call.entity,
-            call: { args: { ...input, ...target } },
-            $was: { call: { args: token(prior ?? null) } },
-          }])
-        }
-        let tools = machineTools(await workspaces.connect(target.workspace), {
-          ...o,
-          cwd: () => target.cwd,
-        })
-        return await tools.find((t) => t.name == declaration.name)!.run(
-          input,
-          ctx,
+          : prior ?? await targetFor(g, ctx?.session, args)
+        let answer = await machineOperations(
+          await workspaces.connect(target.workspace),
+          { ...o, cwd: () => target.cwd },
+        )[declaration.name](
+          args,
+          ctx && prior
+            ? { ...ctx, call: { ...ctx.call, entity: { eid: prior.call } } }
+            : ctx,
         )
+        let waited = ['shell', 'wait'].includes(declaration.name) &&
+          answer.value
+        if (waited && !waited.exit) ctx?.signal?.throwIfAborted()
+        return answer.body ?? ''
       },
       ...declaration.name == 'shell'
         ? {
-          recover: async (args: Record<string, unknown>, ctx: ToolContext) => {
-            if (
-              typeof args.workspace != 'string' || typeof args.cwd != 'string'
-            ) {
-              return 'Shell execution has no recorded workspace target; inspect before retrying.'
+          recover: async (_args: Record<string, unknown>, ctx: ToolContext) => {
+            let at = await launched(g, ctx.call.entity.eid)
+            if (!at) {
+              return 'Shell execution has no process receipt; inspect before retrying.'
             }
-            let tools = machineTools(await workspaces.connect(args.workspace), {
-              ...o,
-              cwd: () => String(args.cwd),
-            })
-            return await tools.find((t) => t.name == 'shell')!.recover!(
-              args,
-              ctx,
-            )
+            return await shellReceipt(
+              await workspaces.connect(at.workspace),
+              at.call,
+              o.lines,
+            ) ??
+              'Shell execution has no process receipt; inspect before retrying.'
           },
         }
         : {},

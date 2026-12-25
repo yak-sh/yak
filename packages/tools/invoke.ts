@@ -83,6 +83,92 @@ export let heard = async (
   }
 }
 
+type Invoking =
+  & Pick<Opts, 'host' | 'process' | 'report' | 'refused' | 'most'>
+  & {
+    /** the caller's withdrawal, handed to the tool, which may write */
+    signal?: AbortSignal
+  }
+
+/** Run `tool` as the body of `call`: its arguments checked, its answer signed
+ * and measured, and handed to `land`. It records nothing of the call, and what
+ * it throws is its caller's to answer. */
+export let carried = async (
+  call: Bundle,
+  tool: NamedTool,
+  g: Graph,
+  opts: Invoking,
+  land: Land,
+  cut?: AbortSignal,
+): Promise<Bundle[]> => {
+  let id = call.entity.eid
+  let host = opts.host ?? g
+  let c = call.call as Comp
+  // An unfinished call's arguments are not what its writer meant: whatever
+  // they spell, it is refused for what it is.
+  if (call.cut) throw new CallError('cut', CUT)
+  let args = await resolved(tool, validated(tool, parsed(c.args)), host)
+  let actor = who(call)
+  let called: Bundle = {
+    ...call,
+    call: { ...c, args },
+    ...!call.created && actor ? { created: { ...actor } } : {},
+    ...opts.process ? { process: opts.process } : {},
+  }
+  // What the tool starts answers it, and the session that called it.
+  let made = await asking(
+    {
+      door: tool.name,
+      ...actor?.via && { session: actor.via },
+      ...cut && { signal: cut },
+    },
+    () => tool.run(called, host, opts.signal),
+  )
+  if (!tool.applied) made = signed(made, actor)
+  measured(made, opts.most ?? MOST)
+  // Words for the caller alone are no part of the batch a branch or a
+  // rehearsal applies; `land` hands them back unwritten.
+  let told = made.filter((b) => b.entity.eid == TOLD)
+  let batch = made.filter((b) => b.entity.eid != TOLD)
+  // A rehearsal: `check: true` to a tool that writes runs the write's
+  // every phase and rolls it back, so the answer is the batch as a kept
+  // write would have returned it, or the refusal it would have met. It
+  // says so after the batch, since otherwise it reads as the write itself,
+  // eids and stamps and all: a caller that took one for the other wrote
+  // twice, or never. A tool that answers only its own words about the call
+  // has those words to say instead: it handled `check` itself (a session's
+  // tool, whose graph call ran a rehearsal of its own and said so).
+  // A write on a branch lands there, through the branch's graph, and the
+  // call's record stays on main with the rest of its caller's: the answer
+  // is the batch as the branch applied it, kept nowhere else.
+  let branch = typeof args.branch == 'number' && !tool.readOnly &&
+      !tool.applied
+    ? args.branch
+    : undefined
+  if (branch !== undefined) {
+    let check = args.check === true
+    let wrote = await host.apply(batch, { branch, ...check ? { check } : {} })
+    return await land(
+      [...told, ...wrote, ...check ? [said(call, CHECKED)] : []],
+      'done',
+      false,
+    )
+  } else if (!tool.readOnly && !tool.applied && args.check === true) {
+    let rehearsed = await g.apply(batch, { check: true })
+    let reported = batch.length > 0 &&
+      batch.every((b) =>
+        b.entity.eid[0] == '$' && (b.output as Comp | undefined)?.source == id
+      )
+    return await land(
+      [...told, ...rehearsed, ...reported ? [] : [said(call, CHECKED)]],
+      'done',
+      false,
+    )
+  } else {
+    return await land(made, 'done')
+  }
+}
+
 /** Invoke once, letting the owner retain the answer or return it in memory.
  * Once `cut` aborts, what the tool is reading is let go and the call ends
  * interrupted, so only a call to a read-only tool is given one. */
@@ -90,16 +176,12 @@ export let invoke = async (
   call: Bundle,
   tool: NamedTool,
   g: Graph,
-  opts: Pick<Opts, 'host' | 'process' | 'report' | 'refused' | 'most'> & {
-    /** the caller's withdrawal, handed to the tool, which may write */
-    signal?: AbortSignal
-  },
+  opts: Invoking,
   land: Land,
   defer = false,
   cut?: AbortSignal,
 ): Promise<Bundle[]> => {
   let id = call.entity.eid
-  let host = opts.host ?? g
   let c = call.call as Comp
   // The tool the call asked for: the name its caller wrote, where it kept
   // one, since a tool answering a name nobody serves (`otherwise`) is not it.
@@ -154,69 +236,7 @@ export let invoke = async (
   }
   let answered: Bundle[]
   try {
-    // An unfinished call's arguments are not what its writer meant: whatever
-    // they spell, it is refused for what it is.
-    if (call.cut) throw new CallError('cut', CUT)
-    let args = await resolved(tool, validated(tool, parsed(c.args)), host)
-    let actor = who(call)
-    let called: Bundle = {
-      ...call,
-      call: { ...c, args },
-      ...!call.created && actor ? { created: { ...actor } } : {},
-      ...opts.process ? { process: opts.process } : {},
-    }
-    // What the tool starts answers it, and the session that called it.
-    let made = await asking(
-      {
-        door: tool.name,
-        ...actor?.via && { session: actor.via },
-        ...cut && { signal: cut },
-      },
-      () => tool.run(called, host, opts.signal),
-    )
-    if (!tool.applied) made = signed(made, actor)
-    measured(made, opts.most ?? MOST)
-    // Words for the caller alone are no part of the batch a branch or a
-    // rehearsal applies; `land` hands them back unwritten.
-    let told = made.filter((b) => b.entity.eid == TOLD)
-    let batch = made.filter((b) => b.entity.eid != TOLD)
-    // A rehearsal: `check: true` to a tool that writes runs the write's
-    // every phase and rolls it back, so the answer is the batch as a kept
-    // write would have returned it, or the refusal it would have met. It
-    // says so after the batch, since otherwise it reads as the write itself,
-    // eids and stamps and all: a caller that took one for the other wrote
-    // twice, or never. A tool that answers only its own words about the call
-    // has those words to say instead: it handled `check` itself (a session's
-    // tool, whose graph call ran a rehearsal of its own and said so).
-    // A write on a branch lands there, through the branch's graph, and the
-    // call's record stays on main with the rest of its caller's: the answer
-    // is the batch as the branch applied it, kept nowhere else.
-    let branch = typeof args.branch == 'number' && !tool.readOnly &&
-        !tool.applied
-      ? args.branch
-      : undefined
-    if (branch !== undefined) {
-      let check = args.check === true
-      let wrote = await host.apply(batch, { branch, ...check ? { check } : {} })
-      answered = await land(
-        [...told, ...wrote, ...check ? [said(call, CHECKED)] : []],
-        'done',
-        false,
-      )
-    } else if (!tool.readOnly && !tool.applied && args.check === true) {
-      let rehearsed = await g.apply(batch, { check: true })
-      let reported = batch.length > 0 &&
-        batch.every((b) =>
-          b.entity.eid[0] == '$' && (b.output as Comp | undefined)?.source == id
-        )
-      answered = await land(
-        [...told, ...rehearsed, ...reported ? [] : [said(call, CHECKED)]],
-        'done',
-        false,
-      )
-    } else {
-      answered = await land(made, 'done')
-    }
+    answered = await carried(call, tool, g, opts, land, cut)
   } catch (error) {
     if (defer && error instanceof Busy) throw error
     let ended = cut?.aborted && error === cut.reason

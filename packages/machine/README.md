@@ -105,9 +105,10 @@ let transport = await pveConnector({
 and `receipts` are absolute target paths, and `workspace` is the graph entity
 id. No implicit placement or host-relative directory is accepted.
 
-A call-derived process entity records `process{workspace, command, cwd, pid}`;
-its eid is the handle returned by `start`, `receipt`, `look`, `tail` and `kill`.
-The launch filesystem retains a private receipt, output and exit observation.
+A call-derived process entity records
+`process{workspace, command, cwd, pid, request}`, `request` naming the call; its
+eid is the handle returned by `start`, `receipt`, `look`, `tail` and `kill`. The
+launch filesystem retains a private receipt, output and exit observation.
 Recreating the connector and workspace recovers them without relaunching the
 command. Concurrent starts of one call serialize at the target; conflicting
 command or cwd arguments are refused. A crash in the ambiguous interval between
@@ -320,10 +321,14 @@ let answer = await effects.read({ workspace, path: 'notes' }, {} as never)
 equal(answer, { body: '/repo/notes' })
 ```
 
-Each invocation records its resolved workspace and cwd in `call.args` before
-executing. Shell recovery uses that record. `wait` and `stop` follow the process
-entity's `process.workspace`, even after its session selects another home.
-Missing or unreachable targets refuse rather than execute on the graph server.
+A call keeps the arguments its writer gave. The process a `shell` call starts
+records the workspace and cwd it resolved to and names the call in
+`process.request`, so the call run again, or recovered, reads that process
+wherever the session's home points by then. A worker that leaves while a `shell`
+or `wait` is unfinished puts the call down by throwing its signal's reason, and
+the next worker runs it again. `wait` and `stop` follow the process entity's
+`process.workspace`, even after its session selects another home. Missing or
+unreachable targets refuse rather than execute on the graph server.
 
 `shell`, `wait` and `stop` wait on a process with `settle`, exported at
 `@yaks/machine`. It looks again after the machine's `poll` (100 ms unless the

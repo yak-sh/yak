@@ -1,6 +1,7 @@
 // Defaults may change without redirecting recorded calls or process handles.
 import { equal, ok, test, throws } from '@yaks/testing'
 import { graph, mint, Refused } from '@yaks/graph'
+import { derivedEid } from '@yaks/graph/identity'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { kernelDoc } from '@yaks/kernel'
@@ -50,9 +51,13 @@ let change = await fixture(),
   missing = await fixture()
 let starts: unknown[] = [], connections: string[] = []
 let m: Workspace = {
-  start: (command, cwd) => {
+  start: async (command, cwd, call) => {
     starts.push([command, cwd])
-    return Promise.resolve(replay.process)
+    await replay.g.apply([{
+      entity: { eid: replay.process },
+      process: { request: call },
+    }])
+    return replay.process
   },
   receipt: () => Promise.resolve(replay.process),
   look: () => Promise.resolve({ exit: { code: 0 } }),
@@ -122,10 +127,64 @@ test('workspace placement cannot redirect retained calls', async () => {
   )
 })
 test('shell records its target and recovery wait and stop keep the original workspace after home changes', () => {
-  equal(recorded.args, { command: 'pwd', workspace: replay.a, cwd: '/a/sub' })
+  // The arguments stay as the model wrote them: they are sent back to it.
+  equal(recorded.args, { command: 'pwd' })
   equal(starts, [['pwd', '/a/sub']])
   equal(connections, [replay.a, replay.a, replay.a, replay.a, replay.b])
   equal(relative, '/b/file')
+})
+
+// A command still running when its worker leaves, then taken up by the next.
+let moved = async (launcher?: string) => {
+  let f = await fixture()
+  let by: (string | undefined)[] = []
+  let leaving = new AbortController(), ended = false
+  let shell = workspaceTools(f.g, {
+    connect: () =>
+      Promise.resolve({
+        ...m,
+        start: async (_command, _cwd, call) => {
+          by.push(call)
+          await f.g.apply([{
+            entity: { eid: f.process },
+            process: { request: call },
+          }])
+          return f.process
+        },
+        look: () => {
+          if (!ended) leaving.abort(new Error('leaving'))
+          return Promise.resolve(ended ? { exit: { code: 0 } } : { pid: 1 })
+        },
+      }),
+  }).find((t) => t.name == 'shell')!
+  let ctx = { session: f.session, call: { entity: { eid: f.call } } }
+  if (launcher) {
+    await f.g.apply([{
+      entity: { eid: launcher == 'second' ? second(f.call) : launcher },
+      call: { args: { command: 'pwd', workspace: f.a, cwd: '/a/sub' } },
+    }])
+  }
+  let put = await throws(() =>
+    Promise.resolve(shell.run({ command: 'pwd' }, {
+      ...ctx,
+      signal: leaving.signal,
+    }))
+  ) as Error
+  ended = true
+  await sessionHome(f.g, f.session, f.b)
+  let said = await shell.run({ command: 'pwd' }, ctx)
+  return { put: put.message, by, said, call: f.call, process: f.process }
+}
+let second = (call: string) => derivedEid('workspace effect|' + call)
+let handed = await moved(), inflight = await moved('second')
+
+test('a command whose worker leaves is put down, and the next worker reads it', () => {
+  equal(handed.put, 'leaving')
+  equal(handed.by, [handed.call, handed.call])
+  equal(handed.said, `process ${handed.process} exited 0`)
+})
+test('a command launched by a second call is read by that call, not launched again', () => {
+  equal(inflight.by, [second(inflight.call), second(inflight.call)])
 })
 test('missing targets never fall back to local execution', async () => {
   await throws(() => targetFor(missing.g, undefined, {}))

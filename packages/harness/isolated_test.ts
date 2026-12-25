@@ -94,6 +94,8 @@ let office = async (diff: string | ((id: string) => string) = PATCH) => {
     { entity: { eid: 'landing' }, session: {}, lands: { from: 'helper' } },
     { entity: { eid: 'mine' }, session: {} },
     { entity: { eid: 'p' }, project: {} },
+    // The calls a transcript holds before its tools run.
+    ...['c1', 'c3', 'c4', 'edit'].map((eid) => ({ entity: { eid }, call: {} })),
   ], { trusted: true })
   let ran: string[] = []
   let requested: SandboxRequest[] = []

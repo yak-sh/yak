@@ -229,15 +229,16 @@ Throw `CallError(code, message)` for an expected refusal. Other thrown values
 produce an `exception` answer. Each is an entity of its own beside the result,
 unless the runner is built with `onResult`: then a refusal is recorded on the
 result itself, `refusal{code}` beside `result{call}`, as a transcript keeps it
-(@yaks/session), and so is whatever a lone `$said` answer carries beside its
-words and source (`ridden`). `report` receives the original thrown value once,
-with its stack, whether or not recording the answer succeeds. Reporting skips
-known provider transients through `actionable`. Invalid arguments, failed schema
-validation, and refused graph writes also produce failed calls. The runner
-resolves schema-declared [references](../vocab/README.md#routing-and-references)
-through `g.address` before invocation. A tool that writes is refused if such an
-argument names no entity of the declared component; a read-only tool can read
-whatever the id names, including deleted history.
+(@yaks/session), and a lone `$said` answer keeps no entity either: its words are
+the result's, and so is whatever it carries beside them (`ridden`). `report`
+receives the original thrown value once, with its stack, whether or not
+recording the answer succeeds. Reporting skips known provider transients through
+`actionable`. Invalid arguments, failed schema validation, and refused graph
+writes also produce failed calls. The runner resolves schema-declared
+[references](../vocab/README.md#routing-and-references) through `g.address`
+before invocation. A tool that writes is refused if such an argument names no
+entity of the declared component; a read-only tool can read whatever the id
+names, including deleted history.
 
 ```ts
 import { graph, type Tool } from '@yaks/graph'
@@ -370,10 +371,13 @@ equal(display([]), 'No rows.')
 `run(callId)` executes a stored call, awaits an invocation already running in
 this process, or recalls its recorded answer. A read-only answer is not stored
 as bundles; recalling it returns its result with the answer's text.
-`due(callId)` runs a call a rule selected if it still exists and is unclaimed.
-`drive()` runs one pass over eligible calls, and `drive({ redrive: true })` also
-runs anonymously claimed calls again. A host with a durable effect pool needs
-neither at startup: the pool recovers its recorded runs.
+`inside(call)` runs a tool as the body of a call its caller holds and records,
+as a session's runner does: what the tool writes is written, nothing is recorded
+of the call, and what the tool throws is thrown. `due(callId)` runs a call a
+rule selected if it still exists and is unclaimed. `drive()` runs one pass over
+eligible calls, and `drive({ redrive: true })` also runs anonymously claimed
+calls again. A host with a durable effect pool needs neither at startup: the
+pool recovers its recorded runs.
 
 The runner's [rules](../graph/README.md#data-model) select an unclaimed call
 without a result or wake (`call_ready`), or a call without a result when its

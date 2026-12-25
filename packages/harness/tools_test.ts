@@ -232,17 +232,29 @@ let checked = await (async () => {
   let cut = said.lastIndexOf('\n]') + 2
   let [made] = JSON.parse(said.slice(0, cut))
   let kept = (await h.g.read('.doc.title="a topic"')).length
+  let rows = {
+    calls: (await h.g.read('.call')).length,
+    results: (await h.g.read('.result')).length,
+    beside: (await h.g.read('.output&.content&*'))
+      .filter((b) => String(body(b)).includes('Checked')).length,
+  }
   await a.close()
   return {
     alias: made.$alias,
     minted: made.entity.eid[0] != '$',
     checked: said.slice(cut).match(/Checked: nothing was written/g)?.length,
     kept,
+    rows,
   }
 })()
 
+test('one tool call leaves one call and one result', () => {
+  assertEquals(checked.rows, { calls: 1, results: 1, beside: 0 })
+})
+
 test('a session’s graph check reads as a check once, its $name beside the eid it became', () => {
-  assertEquals(checked, { alias: '$t', minted: true, checked: 1, kept: 0 })
+  let { rows: _, ...said } = checked
+  assertEquals(said, { alias: '$t', minted: true, checked: 1, kept: 0 })
 })
 
 // A task whose computed status is set through graph_apply: as a check, for

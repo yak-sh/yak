@@ -160,9 +160,7 @@ export let effects = (
       },
     }
   }
-  let isolated = isolationOf.then((i) =>
-    isolate(g, i, host.fx.slots().some((s) => s.id == 'shell' && !!s.run))
-  )
+  let isolated = isolationOf.then((i) => isolate(g, i))
   let scoped = async (session: string, runner: Runner) =>
     (await isolated)(session, runner)
   let entries = (session: string, q: Built) =>

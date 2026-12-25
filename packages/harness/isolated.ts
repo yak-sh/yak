@@ -23,12 +23,11 @@ import { signed } from '@yaks/graph/provenance'
 import { sha256, token } from '@yaks/graph/sha256'
 import * as io from '@yaks/file/io'
 import type { Workspace } from '@yaks/machine'
-import { machineTools } from '@yaks/machine/tools'
-import { processWorkspace } from '@yaks/machine/targets'
+import { machineDeclared, workspaceTools } from '@yaks/machine/tools'
+import { recordedWorkspace } from '@yaks/machine/recorded'
 import { checkpointed, type Keep, patches, submitPatch } from './patch.ts'
 import { keepPatch } from './patch_doors.ts'
 import { exposed } from './exposed.ts'
-import { workspaceTool } from './tools.ts'
 import { command } from '@yaks/process/command'
 import { line } from '@yaks/query'
 import {
@@ -599,6 +598,36 @@ let NOTE =
   'With nothing found, hand up what needs the operator in one line, ' +
   'or end.'
 
+// The machine tools over the session's own sandbox, which no argument renames.
+let sandboxTools = (g: Graph, box: Sandboxed, session: Eid): Tool[] => {
+  let bound = workspaceTools(g, {
+    connect: async (id) => {
+      let { at, workspace } = await box.open(session)
+      if (at.id != id) {
+        throw new Refused('The process belongs to another workspace.')
+      }
+      return recordedWorkspace(g, id, workspace)
+    },
+  })
+  return machineDeclared().map(({ name, parameters }) => {
+    let tool = bound.find((t) => t.name == name)!
+    return {
+      ...tool,
+      parameters,
+      run: async (args, ctx) => {
+        if (name == 'wait' || name == 'stop') return await tool.run(args, ctx)
+        let { at, root = WORKSPACE } = await box.open(session)
+        await g.apply([{
+          entity: { eid: at.id },
+          workspace: { root },
+          isolated_sandbox: {},
+        }], { trusted: true })
+        return await tool.run({ ...args, workspace: at.id, cwd: root }, ctx)
+      },
+    }
+  })
+}
+
 /** The runner an exposed session is answered with: the registry above in
  * place of the host's tools, persona tool lists and remote servers, and the
  * runner's instructions with {@link NOTE} after them. A lander keeps `runner`
@@ -606,7 +635,6 @@ let NOTE =
 export let isolate = (
   g: Graph,
   isolation: Isolation = {},
-  workspaceEffects = false,
 ): (session: Eid, runner: Runner) => Promise<Runner> => {
   let box = isolation.sandbox && sandboxed(g, isolation.sandbox)
   return async (session: Eid, runner: Runner): Promise<Runner> => {
@@ -626,35 +654,8 @@ export let isolate = (
     let tools: Tool[] = [
       ...box && saved
         ? [
-          ...machineTools(
-            async (ctx) => (await box.open(ctx?.session ?? session)).workspace,
-            { cwd: () => '/workspace' },
-          ).map((tool) =>
-            checkpointed(
-              saved,
-              workspaceEffects
-                ? workspaceTool(g, tool, async (args) => {
-                  if (tool.name == 'wait' || tool.name == 'stop') {
-                    let home = await box.ref(session)
-                    if (
-                      await processWorkspace(g, String(args.process)) != home.id
-                    ) {
-                      throw new Refused(
-                        'The process belongs to another workspace.',
-                      )
-                    }
-                    return args
-                  }
-                  let { at, root } = await box.open(session)
-                  await g.apply([{
-                    entity: { eid: at.id },
-                    workspace: { root },
-                    isolated_sandbox: {},
-                  }], { trusted: true })
-                  return { ...args, workspace: at.id, cwd: root }
-                })
-                : tool,
-            )
+          ...sandboxTools(g, box, session).map((tool) =>
+            checkpointed(saved, tool)
           ),
           submitPatch(
             g,

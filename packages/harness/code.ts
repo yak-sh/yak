@@ -71,6 +71,5 @@ export let codeTool = (
   return {
     ...made(),
     run: (args, ctx) => made(ctx).run(args, ctx),
-    recover: (args, ctx) => made(ctx).recover!(args, ctx),
   }
 }

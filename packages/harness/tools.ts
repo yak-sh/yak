@@ -1,9 +1,8 @@
-import { derivedEid, mint } from '@yaks/graph/identity'
+import { mint } from '@yaks/graph/identity'
 import { toolName } from '@yaks/graph/call'
 import type { Reply } from '@yaks/tools'
 import { shown } from '@yaks/tools/readable'
-import { answerOf, faultOf, toolEid, worded } from '@yaks/tools/result'
-import { Interrupted } from '@yaks/tools/errors'
+import { toolEid, worded } from '@yaks/tools/result'
 import { runner } from '@yaks/tools'
 import { artifactTools } from './artifact_tools.ts'
 import { skillRead } from './skills.ts'
@@ -19,13 +18,12 @@ import { valueReaders } from './results.ts'
 // thing between them is a difference of format. A graph tool may declare its
 // arguments as a Zod schema, which the MCP SDK takes; a model wants JSON
 // Schema. So this file is one adapter: `graphTools` declares each
-// tool with its arguments as JSON Schema, writes a call entity for each call
-// and records what it returned.
+// tool with its arguments as JSON Schema and runs it as the body of the call
+// the transcript already holds.
 //
-// The model never calls a tool function directly here either. A call is an
-// entity attributed to the session that asked for it, so what the tool writes
-// is written in the agent's name and not the runner's, and the transcript's own
-// record of the call is the same entity @yaks/tools' runner answered.
+// One act is one call: the transcript's call and its result are the only record
+// of it, kept by the session's runner. What a tool writes is written in the
+// agent's name and not the runner's.
 //
 // The conversion is not written here. `inputSchemaOf` (@yaks/tools/schema) is
 // what an MCP `tools/list` sends, with references inlined: a provider reads a
@@ -43,8 +41,7 @@ import type {
 } from '@yaks/graph'
 import { core } from '@yaks/mcp/tools'
 import { inputSchemaOf } from '@yaks/tools/schema'
-import { effectResult, requestEffect } from '@yaks/effects/invocation'
-import { argsOf, who } from '@yaks/graph'
+import { argsOf } from '@yaks/graph'
 import { workspaceTools } from '@yaks/machine/tools'
 import { sessionHome, targetFor, type Workspaces } from '@yaks/machine/targets'
 import {
@@ -55,20 +52,6 @@ import {
   type ToolContext,
   ToolError,
 } from '@yaks/session'
-
-// A graph call that failed, thrown again as what it was, so the session's own
-// runner records it as that rather than as words it answered: a refusal keeps
-// its code, interrupted work stays interrupted, and a defect is a defect.
-let failure = (fault: Bundle): Error => {
-  let words = String((fault.content as Comp | undefined)?.body ?? '')
-  let refusal = fault.refusal as Comp | undefined
-  let exception = fault.exception as Comp | undefined
-  if (refusal) return new ToolError(String(refusal.code), words)
-  if (!exception) return new Interrupted(words)
-  return Object.assign(new Error(String(exception.value ?? words)), {
-    name: String(exception.type ?? 'Error'),
-  })
-}
 
 /** The directory a session's calls are made in: its home's, where it has one. */
 export let placeOf = async (
@@ -140,43 +123,30 @@ export let graphTools = (
     parameters: asks(t),
     ...t.readOnly ? { readOnly: true } : {},
     ...t.whole ? { whole: true } : {},
-    // A call, signed as the session that asked: `by` the actor it works for
-    // and `via` the session itself (@yaks/session `speaking`), so the runner
-    // lands what the function answered in that actor's name.
-    run: async (args: Record<string, unknown>, call) => {
-      let actor = call?.session
-        ? await speaking(g, { entity: { eid: call.session } })
+    // The transcript's own call is the record of this act, and the session's
+    // runner answers it, so nothing is recorded here. What the tool writes is
+    // signed as the session that asked: `by` the actor it works for and `via`
+    // the session itself (@yaks/session `speaking`).
+    run: async (args: Record<string, unknown>, ctx) => {
+      let actor = ctx?.session
+        ? await speaking(g, { entity: { eid: ctx.session } })
         : opts.actor
         ? { by: opts.actor.eid }
         : null
-      await r.ensure()
-      let id = call?.call
-        ? derivedEid(`harness graph tool ${call.call.entity.eid}`)
-        : mint()
-      let landed = await r.call({
-        entity: { eid: id },
-        call: {
-          to: toolEid(toolName(t)),
-          args: takesCwd(t)
-            ? placed(t, args, await placeOf(g, call?.session))
-            : args ?? {},
-        },
-        ...(actor ? { $actor: actor } : {}),
-      })
-      let fault = faultOf(landed, id)
-      if (fault) throw failure(fault)
-      return await said(answerOf(landed, id))
-    },
-    recover: async (_, ctx) => {
-      let id = derivedEid(`harness graph tool ${ctx.call.entity.eid}`)
-      let [call] = await g.get([id])
-      if (!call) return undefined
-      let answer = await r.interruptCall(
-        id,
-        'Graph tool execution was interrupted. Its write may have landed; ' +
-          'inspect the graph before repeating it.',
+      return await said(
+        await r.inside({
+          entity: { eid: ctx?.call.entity.eid ?? mint() },
+          // The directory is this run's alone. The stored call keeps the
+          // arguments its model wrote, which are sent back to it.
+          call: {
+            to: toolEid(toolName(t)),
+            args: takesCwd(t)
+              ? placed(t, args, await placeOf(g, ctx?.session))
+              : args ?? {},
+          },
+          ...(actor ? { $actor: actor } : {}),
+        }),
       )
-      return await said(answerOf(answer, id))
     },
   }))
 }
@@ -188,66 +158,6 @@ export let skillTools = (
   reply?: Reply,
   readable?: Host['readable'],
 ): Tool[] => graphTools(g, { reply, readable, tools: [skillRead] })
-
-let workspaceAnswer = (answer: Bundle): string => {
-  if (answer.refusal || answer.exception) throw failure(answer)
-  let body = (answer.content as Comp | undefined)?.body
-  // An empty file reads as ''. No words at all is an answer lost on the way.
-  if (typeof body != 'string') {
-    throw new Error(
-      'The workspace gave no answer. The operation may have run; inspect its ' +
-        'effects before repeating it.',
-    )
-  }
-  return body
-}
-
-let workspaceCall = (call: Bundle) =>
-  derivedEid('workspace effect|' + call.entity.eid)
-
-/** Keep a session tool's transcript interface over a durable operation. */
-export let workspaceTool = (
-  g: Graph,
-  tool: Tool,
-  target: (
-    args: Comp,
-    ctx: ToolContext,
-  ) => Promise<Comp>,
-): Tool => {
-  let requested = async (call: Bundle) => {
-    let [request] = await g.get([workspaceCall(call)], ['call'])
-    return !!request?.call
-  }
-  let asked = (
-    ctx: ToolContext,
-    args: Comp | (() => Promise<Comp>),
-  ) =>
-    requestEffect(g, tool.name, args, {
-      id: workspaceCall(ctx.call),
-      source: ctx.call.entity.eid,
-      actor: who(ctx.call),
-      signal: ctx.signal,
-      defer: ctx.deferred,
-    })
-  return {
-    ...tool,
-    defers: (call) => !call.execution || requested(call),
-    run: async (args, ctx) =>
-      ctx
-        ? workspaceAnswer(await asked(ctx, () => target(args, ctx)))
-        : await tool.run(args, ctx),
-    ...tool.recover
-      ? {
-        recover: async (args: Comp, ctx: ToolContext) => {
-          let [answer] = await g.get([effectResult(workspaceCall(ctx.call))])
-          if (answer?.result) return workspaceAnswer(answer)
-          if (!await requested(ctx.call)) return await tool.recover!(args, ctx)
-          return workspaceAnswer(await asked(ctx, args))
-        },
-      }
-      : {},
-  }
-}
 
 /** The machine, delegation, and the graph, with one wait for all three targets
  * and one stop for a process or a session.
@@ -263,7 +173,6 @@ export let harnessTools = (
       /** the root a task child's checkout is cut under */
       machines?: SessionMachines
       workspaces?: Workspaces
-      workspaceEffects?: boolean
       /** what a direct graph tool call is owed beside its answer (the
        * harness's `reply`) */
       reply?: Reply
@@ -285,20 +194,13 @@ export let harnessTools = (
         await binding.home(ctx.session)
       }
     }
-    return opts.workspaceEffects
-      ? workspaceTool(g, tool, async (args, ctx) => {
+    return {
+      ...tool,
+      run: async (args, ctx) => {
         await home(args, ctx)
-        return fileOrCommand
-          ? { ...args, ...await targetFor(g, ctx.session, args) }
-          : args
-      })
-      : {
-        ...tool,
-        run: async (args, ctx) => {
-          await home(args, ctx)
-          return tool.run(args, ctx)
-        },
-      }
+        return tool.run(args, ctx)
+      },
+    }
   })
   let session = sessionTools(g, { ...binding.limits, ...opts })
   let processWait = machine.find((t) => t.name == 'wait')!

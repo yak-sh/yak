@@ -49,6 +49,7 @@ export let reader = (g: Graph, opts: Opts): Runner => {
     read,
     ensure: refuse,
     call: refuse,
+    inside: refuse,
     run: refuse,
     due: refuse,
     drive: refuse,

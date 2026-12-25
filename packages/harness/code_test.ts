@@ -27,6 +27,8 @@ let h = memory()
 await h.g.apply([
   { entity: { eid: 'w' }, workspace: { root: '/tree' } },
   { entity: { eid: 'run' }, session: {}, home: { workspace: 'w' } },
+  // The script's own call, as its transcript holds it before it runs.
+  { entity: { eid: 'c' }, call: {} },
 ], { trusted: true })
 let ctx = (id: string) => ({
   session: 'run',

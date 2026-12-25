@@ -76,7 +76,7 @@ import { line } from '@yaks/query'
 import { Busy, CallError, UnfinishedCall } from './errors.ts'
 export { UnfinishedCall } from './errors.ts'
 import { persist } from './persist.ts'
-import { invoke } from './invoke.ts'
+import { carried, invoke } from './invoke.ts'
 import { TOLD } from './said.ts'
 import {
   answerOf,
@@ -289,6 +289,12 @@ export type Runner = {
   call: (asked: Bundle) => Promise<Bundle[]>
   /** Run a read-only tool without recording a call, claim, result or reply. */
   read: (asked: Bundle) => Promise<Bundle[]>
+  /** Run a tool as the body of a call its caller holds and records, as a
+   * session's own runner does: what the tool wrote is written, signed as the
+   * call's `$actor`, and nothing is recorded of the call. Answers what a
+   * direct caller reads, its {@link Reply} included; what the tool throws is
+   * thrown. */
+  inside: (asked: Bundle) => Promise<Bundle[]>
   /** run one call that is already in the graph: its answer if it has one, the
    * same promise if it is in flight here, nothing if a live process holds it,
    * and {@link UnfinishedCall} if it was claimed anonymously and never
@@ -329,9 +335,9 @@ export type Runner = {
 
 /** The result and the answer a transcript keeps (`onResult`), from what a
  * call `made` and how its result `end`s in those words: a lone refusal rides
- * on the result and keeps no entity, and a lone `$said` answer's components
- * beside its words and source move onto the result, where a reader of the
- * transcript's entries finds them. Its value as data rides as `result{value}`:
+ * on the result and keeps no entity, and so does a lone `$said` answer: its
+ * words are the result's words, and its other components move onto the result,
+ * where a reader of the transcript's entries finds them. Its value as data rides as `result{value}`:
  * `output` on an entry says the model spoke it, and a result is the tool's.
  *
  * ```ts
@@ -344,12 +350,12 @@ export type Runner = {
  * }
  * assertEquals(ridden([{ ...words, files: { n: 1 } }], 'done', end), [
  *   [{ entity: { eid: 'r' }, result: { call: 'c' }, files: { n: 1 } }],
- *   [words],
+ *   [],
  * ])
  * let valued = { ...words, output: { source: 'c', value: { n: 1 } } }
  * assertEquals(ridden([valued], 'done', end), [
  *   [{ entity: { eid: 'r' }, result: { call: 'c', value: { n: 1 } } }],
- *   [valued],
+ *   [],
  * ])
  * ```
  */
@@ -372,7 +378,15 @@ export let ridden = (
   let value = one.entity.eid == '$said'
     ? (one.output as Comp | undefined)?.value
     : undefined
-  if (!carried.length && value === undefined) return [end(made), made]
+  // Its words are the result's own, so they keep no second row. One that says
+  // more in `output` than its source and value keeps that row.
+  let alone = one.entity.eid == '$said' &&
+    Object.keys((one.output ?? {}) as Comp).every((k) =>
+      k == 'source' || k == 'value'
+    )
+  if (!carried.length && value === undefined) {
+    return [end(made), alone ? [] : made]
+  }
   let words = Object.fromEntries(
     Object.entries(one).filter(([k]) => !carried.includes(k)),
   ) as Bundle
@@ -388,9 +402,19 @@ export let ridden = (
       },
       ...rest,
     ],
-    [words],
+    alone ? [] : [words],
   ]
 }
+
+// Whether a bundle is only what a tool said about the call: words and the same
+// answer as data, with no component of its own to keep.
+let spoken = (b: Bundle, call: Eid): boolean =>
+  (b.entity.eid == '$said' ||
+    b.entity.eid[0] == '$' &&
+      (b.output as Comp | undefined)?.source == call) &&
+  Object.keys(b).every((k) =>
+    ['entity', 'content', 'output'].includes(k) || k[0] == '$'
+  )
 
 /** Whether the runner writes what `tool` answered, ending in `state`, or
  * hands the answer back as the tool built it. A read-only tool's answer is
@@ -754,6 +778,43 @@ export let runner = (g: Graph, opts: Opts): Runner => {
     }
   }
 
+  let inside: Runner['inside'] = async (asked) => {
+    let tool = toolOf(asked)
+    if (!tool) throw new CallError('tool', 'no such tool')
+    let id = asked.entity.eid
+    let report = (e: unknown) => opts.report?.(e, asked, tool.name)
+    let wrote: Bundle[] = []
+    let answer = await carried(
+      asked,
+      tool,
+      g,
+      opts,
+      async (made, state, keep = keeps(tool, state)) => {
+        // Words about the call are its caller's to record, on its result.
+        // Those for the caller alone come first, as a recorded call says them.
+        let told = made.filter((b) => b.entity.eid == TOLD)
+        let rest = made.filter((b) => b.entity.eid != TOLD)
+        let rows = rest.filter((b) => !spoken(b, id))
+        if (!keep || !rows.length) return [...told, ...rest]
+        wrote = await persist(() => g.apply(rows), report, clock)
+        let at = rest.indexOf(rows[0])
+        return [
+          ...told,
+          ...rest.slice(0, at),
+          ...wrote,
+          ...rest.slice(at).filter((b) => !rows.includes(b)),
+        ]
+      },
+    )
+    if (!opts.reply) return answer
+    try {
+      return [...answer, ...await opts.reply(asked, answer, wrote)]
+    } catch (error) {
+      await report(error)
+      return answer
+    }
+  }
+
   let run: Runner['run'] = (id, o = {}) =>
     inflight.get(id) ?? tracked(id, () => perform(id, o))
 
@@ -926,6 +987,7 @@ export let runner = (g: Graph, opts: Opts): Runner => {
       if (!asked.call) throw new CallError('call', 'a call needs a call')
       return await born(asked)
     },
+    inside,
     run,
     due,
     drive,

@@ -1,10 +1,10 @@
 // Native skills read graph instructions without asking a machine for files.
 import { memory } from './memory.ts'
 import { test } from '@yaks/testing'
-import { assert, assertEquals, assertInstanceOf } from '@std/assert'
-import { type Bundle, type Comp, derivedEid, graph } from '@yaks/graph'
+import { assert, assertEquals } from '@std/assert'
+import { type Bundle, graph, status } from '@yaks/graph'
 import { ram } from '@yaks/ram'
-import { ToolError, wordsOf } from '@yaks/session'
+import { wordsOf } from '@yaks/session'
 import { skillItems } from './skills.ts'
 import { skillTools } from './tools.ts'
 
@@ -180,10 +180,12 @@ test('native skill loading attributes graph instructions without a machine', asy
   try {
     let { call, result } = exactLoad
     assert(result.includes('Exact graph instructions\n'))
-    let [inner] = await exact.g.get([
-      derivedEid(`harness graph tool ${call.entity.eid}`),
-    ])
-    assertEquals((inner.created as Comp).via, 'session')
+    // The transcript's call is the only record of the load.
+    assertEquals(
+      (await exact.g.read('.call.to')).map((b) => b.entity.eid),
+      [],
+    )
+    assertEquals((await exact.g.get([call.entity.eid])).length, 1)
     assertEquals(
       await skillItems(exact.g, {
         session: 'session',
@@ -215,11 +217,11 @@ test('graph skill edits reach the next native instruction load', () => {
 test('graph skill removals reach the next native catalogue', async () => {
   assertEquals(await removed.catalogue(), '')
 })
-// A refused load is thrown as a refusal, keeping its code (tools.ts
-// `failure`); what it says is its message.
+// A refused load is thrown as a refusal, which the session's runner answers
+// as one; what it says is its message.
 let refusal = (load: Promise<unknown>) =>
   load.then(() => '', (e: Error) => {
-    assertInstanceOf(e, ToolError)
+    assert(status(e) < 500)
     return e.message
   })
 

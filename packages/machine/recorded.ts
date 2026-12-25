@@ -68,7 +68,12 @@ export let recordedWorkspace = (
         () =>
           g.apply([{
             entity: { eid },
-            process: { workspace, command, cwd },
+            process: {
+              workspace,
+              command,
+              cwd,
+              ...call ? { request: call } : {},
+            },
             $was: { process: { workspace: null } },
             ...session ? { $actor: { via: session } } : {},
           }], { trusted: true }),

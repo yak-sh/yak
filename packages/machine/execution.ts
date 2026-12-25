@@ -199,6 +199,7 @@ else printf 'pending'; fi`,
                   workspace: target.workspace,
                   command,
                   cwd: directory,
+                  ...call ? { request: call } : {},
                 },
                 $was: { process: { workspace: null } },
                 // Whose command it is, so it ends with its session
