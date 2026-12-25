@@ -585,9 +585,11 @@ rolling back.
 
 ## Visitor Analytics
 
-Every HTML page the platform answers for an app is counted, and nothing that
-could identify a visitor is kept. `app_stats` returns the visits per day, the
-pages opened, the sites that linked there and the countries.
+Each successful HTML page response is counted. When a page runs in a browser,
+yaks.app also records the browser ID when available. The browser ID can link
+page views to a record that identifies someone, such as an order. `app_stats`
+returns daily counts and breakdowns by page, referring site, first-arrival
+source, and country.
 
 Deeper: <https://yaks.app/docs/stats.md> — what a page view records, what it
 never does, and the three places to read it.

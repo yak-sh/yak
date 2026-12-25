@@ -650,12 +650,14 @@ days, then are erased for good.
 
 When they ask whether anyone is reading the thing, app_stats answers: visits a
 day for the last month, the pages opened, the sites that linked there, where
-browsers first came from, the countries. A browser is an anonymous number, so it
-never says who; asked how a customer found them, an order or a form's
-registration keeps arrived{}, and app_stats with visitor (its created.via)
-lists that browser's pages. Crawlers are in the number, so a handful of
-visits on a page nobody was sent is usually robots. Call guide with page stats
-for the whole thing (${url(env, '/docs/stats.md')}).
+browsers first came from, and the countries. The counts do not identify a
+person. An order or form registration keeps its first arrival (arrived{}).
+Pass the record's browser ID (created.via) as visitor to app_stats to look up
+the browser's pages in that app. If the record identifies a person, the
+browser ID can link those pages to that person. Pass bots: true to include
+crawlers in the counts. See the Visitor Analytics guide (${
+    url(env, '/docs/stats.md')
+  }).
 
 Anything either of you has to say about this platform rather than their app —
 a tool that refused for no reason you could find, a guide that taught the
