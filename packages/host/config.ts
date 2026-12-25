@@ -39,7 +39,8 @@ export type Worker = {
   /** The plugins whose `./effects` it composes, with their `./vocab`. One that
    * says no options takes the stack's own for it, `words` names the effects it
    * takes where that is not all, and `facets: ["vocab"]` lends it words
-   * alone. */
+   * alone. `facets: ["graph"]` names a provider: the worker is lent its
+   * senders, texters, chatters and embedders. */
   plugins: Plug[]
 }
 

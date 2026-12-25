@@ -1,4 +1,5 @@
 import * as disk from '@yaks/file/io'
+import * as system from '@yaks/process/system'
 // Where a box keeps its graph's secrets: one private file per secret, in a
 // `secrets` directory beside the database. @yaks/secrets says what a vault is
 // and keeps no storage of its own; this host owns `~/.yak`, so the files are
@@ -25,6 +26,7 @@ import * as disk from '@yaks/file/io'
 import type { Eid } from '@yaks/graph'
 import {
   type Local,
+  peek,
   queue,
   ramVault,
   type Sealed,
@@ -212,6 +214,13 @@ export let fileVault = (dir: string): Local => {
       }),
   }
 }
+
+/** A secret's value by name, answered at once (@yaks/host `Host.secret`). */
+export let lookup = (vault: Local) =>
+(
+  name: string,
+  sources: Parameters<typeof peek>[2] = { env: system.env.get },
+): string | undefined => peek(vault, name, sources)
 
 /** The vault for the graph in the database at `db`: files in a `secrets`
  * directory beside it, or memory for a graph in memory. Made once per graph

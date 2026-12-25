@@ -746,6 +746,9 @@ store. The config declares each by name, beside `plugins`:
   graph. An entry with no options takes the stack's own for that plugin; `words`
   names the effects it takes where that is not all of them, one the graph's own
   documents declare included.
+- An entry with `facets: ["graph"]` names a provider, such as
+  `{"use": "@yaks/resend", "facets": ["graph"]}`: the worker is lent its
+  senders, texters, chatters and embedders. No other `./graph` is loaded.
 - The plugin stays in `plugins`, whose vocabulary says what a commit owes. The
   store's process does not load that plugin's effects code.
 - A process that serves `graph` without `effects` still owes these runs and

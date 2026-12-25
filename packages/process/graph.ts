@@ -4,6 +4,7 @@
 import type { Plugin } from '@yaks/graph'
 import type { Door, Options, Parent } from './children.ts'
 import { processes } from './plugin.ts'
+import type { Parent as Owner } from './workers.ts'
 
 export type { Options } from './children.ts'
 
@@ -28,6 +29,49 @@ export let children = (
           await (await kept()).child(kind, name).fetch(request, init),
         stop: async () => await (await kept()).child(kind, name).stop(),
       }),
+    },
+  }
+}
+
+/** What lending the workers' bell needs of its host. */
+export type Hiring = Pick<Owner, 'graph'> & {
+  config: { workers?: Readonly<Record<string, unknown>> }
+  roles: readonly string[]
+  works?: Owner['works']
+  stopping: AbortSignal
+  defer: (release: () => void | Promise<void>) => void
+}
+
+/** The `process` bell (@yaks/host/workers), where the config has workers: each
+ * a process of this computer. Only a host that works the effects lends it, so
+ * a passing command that owes a run never starts the process that runs it. */
+export let workers = (
+  host: Hiring,
+  options: Options = {},
+): Record<string, { ring: (worker: string) => Promise<void> }> => {
+  let { works } = host
+  if (!host.config.workers || !works || !host.roles.includes('effects')) {
+    return {}
+  }
+  let made: Promise<import('./workers.ts').Working> | undefined
+  let kept = () =>
+    made ??= import('./workers.ts').then((m) =>
+      m.workers({ graph: host.graph, works }, options)
+    )
+  // Told to finish as soon as the host is, and waited for before it closes.
+  let closing: Promise<void> | undefined
+  let close = () => closing ??= Promise.resolve(made).then((w) => w?.close())
+  host.stopping.addEventListener(
+    'abort',
+    () => void close().catch(() => {}),
+    { once: true },
+  )
+  host.defer(close)
+  return {
+    process: {
+      ring: async (worker) => {
+        if (!host.stopping.aborted) await (await kept()).ring(worker)
+      },
     },
   }
 }

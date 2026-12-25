@@ -240,6 +240,26 @@ come that much late. The child runs its own effects and services in its one
 process. A door's `stop()` ends the child, and its next request starts it on the
 config as it is then.
 
+## Workers
+
+Where a config has `workers`, the graph facet lends the bell named `process`
+([@yaks/host](../host/README.md#workers)): each worker is a process of this
+computer that opens no graph. Only a host that serves `effects` lends it, so a
+passing command never starts one.
+
+The first ring starts a worker, and rings that arrive meanwhile wait for it. The
+worker looks for ready runs as it starts and at each ring, taking them through
+its host's door on a Unix socket. After a minute without a ring it ends, and the
+next ring starts another. A `realtime` worker looks again instead of ending.
+
+A worker belongs to the host that started it and runs that host's code. A host
+that stops starts no more, tells its workers to finish the runs they hold, and
+keeps its door open until they are gone. Each start is an entity of its own,
+`service` beside `process`.
+
+`rung(work, options)` (`@yaks/process/rung`) is the worker's own side: when it
+looks, and when it ends.
+
 ## Exports
 
 <a id="the-store"></a>

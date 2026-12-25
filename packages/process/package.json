@@ -9,6 +9,7 @@
     "./effects": "./effects.ts",
     "./self": "./self.ts",
     "./wind": "./wind.ts",
+    "./rung": "./rung.ts",
     "./isolate": "./isolate.ts",
     "./views": "./views.ts",
     "./http": "./http.ts",

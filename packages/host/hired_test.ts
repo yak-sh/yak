@@ -95,3 +95,35 @@ test("an entry that names no words takes the stack's own", async () => {
   )
   equal(Object.keys(handlers), ['mail_post'])
 })
+
+test('a provider an entry names lends the worker its sender', async () => {
+  let given: Host | undefined
+  let sender = { send: () => Promise.resolve({}) }
+  let modules: Record<string, unknown> = {
+    'mail/vocab': { docs },
+    'mail/effects': {
+      effects: (host: Host) => {
+        given = host
+        return { mail_post: run }
+      },
+    },
+    'post/graph': { senders: () => ({ post: sender }) },
+  }
+  let asked: string[] = []
+  let load = ((plugin: string, name: string) => {
+    asked.push(`${plugin}/${name}`)
+    return Promise.resolve(modules[`${plugin}/${name}`] ?? null)
+  }) as Load
+  await hired(
+    {
+      plugins: ['mail', 'post'],
+      workers: {
+        letters: { plugins: ['mail', { use: 'post', facets: ['graph'] }] },
+      },
+    },
+    'letters',
+    load,
+  )
+  equal(Object.keys(given?.senders ?? {}), ['post'])
+  equal(asked.includes('mail/graph'), false)
+})

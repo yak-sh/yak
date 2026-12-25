@@ -18,8 +18,9 @@ import {
 } from './config.ts'
 import { entered } from './documents.ts'
 import type { Load } from './facets.ts'
+import { lending } from './lending.ts'
 import type { Host } from './mod.ts'
-import { taking, wordsOf } from './words.ts'
+import { type Taken, taking, wordsOf } from './words.ts'
 
 /** What a machine lends the workers it runs. */
 export type Lent = {
@@ -95,6 +96,23 @@ export let hired = async (
       },
     },
   ) as Host
+  // A provider is lent only where the worker's own entry names its `graph`
+  // facet: the stack's others stay unread.
+  let lenders = (await taking(
+    plugins.filter(([, , , facets]) => facets?.includes('graph')),
+    'graph',
+    load,
+  )).map(([mod, options, plugin, words, facets]): Taken<'graph'>[number] => [
+    mod,
+    lent.options?.(plugin, options) ?? options,
+    plugin,
+    words,
+    facets,
+  ])
+  host.senders = lending(lenders, host, 'senders', host.senders)
+  host.texters = lending(lenders, host, 'texters', host.texters)
+  host.chatters = lending(lenders, host, 'chatters', host.chatters)
+  host.embedders = lending(lenders, host, 'embedders', host.embedders)
   let handlers: Handlers = {}
   for (let [mod, options, plugin, words] of effects) {
     let facet = vocabs.find(([, , p]) => p == plugin)?.[0]

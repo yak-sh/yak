@@ -1,0 +1,71 @@
+// The door a store opens for its workers, and the look that rings again
+// (./hires.ts).
+import { effects } from '@yaks/effects'
+import { remote, worker } from '@yaks/effects/work'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { clock, equal, test } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+import { effectDoc } from '@yaks/effects'
+import { doorOf, LOOK, ringing } from './hires.ts'
+
+let vocab = loadVocab([effectDoc, {
+  $defs: {
+    letter: { component: true, properties: { to: { type: 'string' } } },
+    posted: { component: true, properties: { to: { type: 'string' } } },
+    letter_post: { effect: true, created: ['letter'] },
+  },
+}])
+
+let fx = effects(vocab, {
+  owes: 'declared',
+  write: (b) => g.apply(b, { trusted: true }),
+})
+let g = graph({ storage: ram(vocab), vocab, plugins: [fx] })
+let door = doorOf(() => ({ graph: g, fx }))
+await g.apply([{ entity: { eid: 'l1' }, letter: { to: 'ada' } }])
+
+test('a worker takes a run through the door and its write lands', async () => {
+  let store = remote(
+    async (path, init) => await door(new Request(`http://store${path}`, init)),
+    { vocab },
+  )
+  let took = await worker(store, {
+    letter_post: async ({ entity }, tx, write) => {
+      let [row] = await tx.get([entity.eid])
+      let { to } = row.letter as { to: string }
+      await write([{ entity: { eid: entity.eid }, posted: { to } }])
+    },
+  }).work()
+  let [row] = await g.get(['l1'])
+  equal([took, row.posted, await g.read('.effect')], [1, { to: 'ada' }, []])
+})
+
+test('the store rings again when a run is due, and looks when none is', async () => {
+  let time = clock(0)
+  let stop = new AbortController()
+  let looks: number[] = []
+  let errors: unknown[] = []
+  let due = [1000, null]
+  let going = ringing(
+    {
+      ring: () => {
+        looks.push(time.now())
+        if (looks.length == 3) return Promise.reject(new Error('busy'))
+        return Promise.resolve(due.shift() ?? null)
+      },
+    },
+    stop.signal,
+    (error) => void errors.push(error),
+    time,
+  )
+  await time.advance(1000)
+  await time.advance(LOOK)
+  await time.advance(LOOK)
+  stop.abort()
+  await going
+  equal([looks, errors.length], [
+    [0, 1000, 1000 + LOOK, 1000 + 2 * LOOK],
+    1,
+  ])
+})

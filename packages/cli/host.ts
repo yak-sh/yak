@@ -97,7 +97,7 @@ import {
   worded as wordFields,
 } from '@yaks/fts'
 import { EFFECT, effects, expiration, released } from '@yaks/effects'
-import { type Local, peek } from '@yaks/secrets'
+import type { Local } from '@yaks/secrets'
 import { opKeeper } from '@yaks/secrets/op'
 import { command, reporter, revision } from './report.ts'
 import type { Overrun } from './read_thread.ts'
@@ -131,7 +131,7 @@ import { declarations } from './declarations.ts'
 import { ROLES } from './roles.ts'
 export { ROLES } from './roles.ts'
 import { drain } from './drain.ts'
-import { vaultOf } from './vault.ts'
+import { lookup, vaultOf } from './vault.ts'
 import type { Command, Ctx } from './run.ts'
 import { roles as serveRoles, type Thread } from '@yaks/threads'
 export type { Thread } from '@yaks/threads'
@@ -365,11 +365,6 @@ let moding = (): ComposeOpts['mode'] => {
 }
 
 export { dbOf } from './config.ts'
-
-// A secret's value by name, answered at once (@yaks/host `Host.secret`).
-let lookup =
-  (vault: Local): NonNullable<Host['secret']> =>
-  (name, sources = { env: process.env.get }) => peek(vault, name, sources)
 
 // `{"secret": "NAME"}` anywhere in a plugin's options reads that secret at the
 // moment the value is accessed (@yaks/secrets `peek`): the local vault value,
@@ -721,6 +716,12 @@ let composed = async (
     let said: Served['said']
 
     let host: Host
+    // The door of the workers this host starts (./hires.ts), made by the first.
+    let hired: Promise<import('./hires.ts').Hiring> | undefined
+    let hiring = () =>
+      hired ??= import('./hires.ts').then((m) =>
+        m.hires(opts.path!, () => host)
+      )
     let g: Graph | undefined
     let record = (bundles: Bundle[]) =>
       persist(
@@ -834,7 +835,13 @@ let composed = async (
       },
       host: {
         appRunner: opts.appRunner,
-        ...opts.path ? { serves: serves(opts.path) } : {},
+        ...opts.path
+          ? {
+            serves: serves(opts.path),
+            works: async (worker, socket) =>
+              (await hiring()).works(worker, socket),
+          }
+          : {},
         // Past the declared facets, which name only what a role imports.
         load: <M>(plugin: string, name: string) =>
           load(plugin, name as keyof Facets) as Promise<M | null>,
@@ -1321,6 +1328,15 @@ let composed = async (
         'interrupted: its thread ended before it closed',
       ).catch((e) => report(e, { tags: { step: 'end duty thread' } }))
     }
+    let ringer = async (signal: AbortSignal) => {
+      if (!effecting || !config.workers || signal.aborted) return
+      let { ringing } = await import('./hires.ts')
+      await ringing(
+        fx,
+        signal,
+        (error) => void report(error, { tags: { step: 'ring workers' } }),
+      )
+    }
     let dutiesHost = serveRoles(g, {
       me: selfEid(),
       roles: [...effecting ? ['effects'] : [], ...duties.map((d) => d.name)],
@@ -1339,6 +1355,7 @@ let composed = async (
       return Promise.all([
         ...(opts.thread ? [opts.thread.duties(until).catch(lose)] : []),
         dutiesHost.duties(until, only),
+        ringer(until),
       ]).then(() => {})
     }
     // A draining process is alive but no longer covers its duty roles. Publish
@@ -1422,9 +1439,13 @@ let composed = async (
           if (effecting) await wait('effects', drained)
           await wait('duties', () => dutiesHost.close())
           await wait('plugins', () => cleanup('dispose plugins', built.close))
+          // The workers are gone, so nobody is left to answer through it.
+          await wait('door', () =>
+            cleanup('close door', async () => (await hired)?.close()))
           let shut = async () => {
             await wait('capture', () =>
-              cleanup('close capture', () => captureControl?.close()))
+              cleanup('close capture', () =>
+                captureControl?.close()))
             await wait('traces', () =>
               cleanup('close traces', () =>
                 recorded?.close()))

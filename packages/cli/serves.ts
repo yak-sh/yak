@@ -17,26 +17,33 @@ let NAMES =
 export let passed = (env: Record<string, string>): Record<string, string> =>
   Object.fromEntries(Object.entries(env).filter(([name]) => NAMES.test(name)))
 
+/** The command that runs this checkout's own `yak` on the config at `path`,
+ * for a process that answers on `socket`. */
+export let yak = async (path: string, socket: string, args: string[]): Promise<{
+  command: string
+  args: string[]
+  env: Record<string, string>
+}> => ({
+  command: system.execPath(),
+  args: [
+    'run',
+    ...FLAGS,
+    '--config',
+    await launching(() => Promise.resolve(dirname(socket))),
+    new URL('./yak.ts', import.meta.url).href,
+    '--config',
+    path,
+    ...args,
+  ],
+  env: passed(system.env.toObject()),
+})
+
 /** Serve the children of the config at `path`. */
 export let serves =
   (path: string) =>
-  async (kind: string, name: string, socket: string): Promise<{
-    command: string
-    args: string[]
-    env: Record<string, string>
-  }> => ({
-    command: system.execPath(),
-    args: [
-      'run',
-      ...FLAGS,
-      '--config',
-      await launching(() => Promise.resolve(dirname(socket))),
-      new URL('./yak.ts', import.meta.url).href,
-      '--config',
-      childPath(resolve(path), kind, name),
+  (kind: string, name: string, socket: string): ReturnType<typeof yak> =>
+    yak(childPath(resolve(path), kind, name), socket, [
       'serve',
       '--socket',
       socket,
-    ],
-    env: passed(system.env.toObject()),
-  })
+    ])

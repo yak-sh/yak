@@ -1,0 +1,90 @@
+// The store's side of the workers a config declares, for the plugin that runs
+// them as processes (@yaks/host `Host.works`): the command that runs one, the
+// door it takes its runs through, and the look that rings again for a run
+// nobody came for. A worker's own side is ./worker.ts.
+import { api, denoListen, type Listener } from '@yaks/api'
+import { doors, type Effects } from '@yaks/effects'
+import * as disk from '@yaks/file/io'
+import { type Clock, sleep, system } from '@yaks/fp'
+import type { Graph } from '@yaks/graph'
+import { resolve } from 'node:path'
+import { yak } from './serves.ts'
+
+/** The store a host's workers reach. */
+export type Store = { graph: Graph; fx: Effects }
+
+/** The door over a store, for its workers alone: whoever reaches it is
+ * trusted, so what it listens on is the caller's to guard. */
+export let doorOf = (
+  store: () => Store,
+): (request: Request) => Response | Promise<Response> => {
+  let { graph } = store()
+  return api({
+    graph,
+    // A worker reads as the store does, never as a caller nobody named.
+    read: () => ({ person: undefined }),
+    trust: () => ({ graph, actor: null }),
+    trusted: doors(() => store().fx),
+  })
+}
+
+/** How one host runs its workers. */
+export type Hiring = {
+  works: (worker: string, socket: string) => ReturnType<typeof yak>
+  /** shut the door, once every worker is gone */
+  close: () => Promise<void>
+}
+
+/** How the config at `path` runs its workers. The door opens with the first
+ * of them, on a socket in a directory only this user can enter. */
+export let hires = (path: string, store: () => Store): Hiring => {
+  let open: Promise<{ dir: string; at: string; server: Listener }> | undefined
+  let opened = () =>
+    open ??= (async () => {
+      let dir = await disk.makeTempDir({ prefix: 'yak-door-' })
+      let at = `${dir}/store.sock`
+      let server = denoListen({ path: at, onListen: () => {} }, doorOf(store))
+      return { dir, at, server }
+    })()
+  return {
+    works: async (worker, socket) =>
+      yak(resolve(path), socket, [
+        'worker',
+        '--name',
+        worker,
+        '--socket',
+        socket,
+        '--door',
+        (await opened()).at,
+      ]),
+    close: async () => {
+      if (!open) return
+      let { dir, server } = await open
+      await server.shutdown()
+      await disk.remove(dir, { recursive: true })
+    },
+  }
+}
+
+/** The longest a run put off, or one whose ring was lost, waits to be looked
+ * for (ms). */
+export let LOOK = 5_000
+
+/** Ring the workers for runs nobody came for, until the signal aborts. */
+export let ringing = async (
+  fx: Pick<Effects, 'ring'>,
+  signal: AbortSignal,
+  report: (error: unknown) => void,
+  clock: Clock = system,
+): Promise<void> => {
+  while (!signal.aborted) {
+    let at: number | null = null
+    try {
+      at = await fx.ring()
+    } catch (error) {
+      report(error)
+    }
+    let wait = at == null ? LOOK : Math.min(LOOK, at - clock.now())
+    await sleep(Math.max(50, wait), signal, clock)
+  }
+}

@@ -487,6 +487,28 @@ export let own: Command[] = [
     },
   },
   {
+    name: 'worker',
+    description:
+      "Run one of the config's workers, for the process that owns it",
+    offered: () => false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Which of the config’s workers' },
+        socket: { type: 'string', description: 'Where it hears a ring' },
+        door: { type: 'string', description: 'The socket of its store' },
+      },
+      required: ['name', 'socket', 'door'],
+    },
+    run: async ({ name, socket, door }, c) => {
+      let path = c.config ?? ownConfig()
+      if (!path) throw new Usage('yak worker needs --config')
+      let { worker } = await import('./worker.ts')
+      await worker(path, String(name), String(socket), String(door))
+      return 0
+    },
+  },
+  {
     name: 'restart',
     title: "Restart the box's workers and webs, ready first",
     description:
