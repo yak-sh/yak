@@ -75,7 +75,7 @@ import {
 import { createElement as h } from 'react'
 
 import { esc, markup, raw } from './html.ts'
-import { unesc } from '@yaks/platform/escape'
+import { unesc } from '@yaks/html/escape'
 
 import type { Panes, Role } from '@yaks/platform/directory-types'
 
@@ -976,7 +976,7 @@ let TV = `(() => {
   awake()
   document.addEventListener('visibilitychange', awake)
   // Why it reloads, for the reloaded page's telemetry
-  // (@yaks/platform/interaction-browser \`reloaded\`).
+  // (@yaks/tracker/interaction-browser \`reloaded\`).
   let reload = () => {
     try { sessionStorage.setItem('yak-reload', 'tv') } catch {}
     location.reload()

@@ -9,7 +9,11 @@ import {
   where,
 } from '@yaks/tracker/app-hit'
 import { short } from '@yaks/id'
-import type { App, Shown, Space } from './directory-types.ts'
+
+type Space = { eid: string; slug: string; trashed?: unknown }
+type App = { eid: string; slug: string; trashed?: unknown }
+/** What a preview link showed: a draft, or a release by version. */
+type Shown = { draft: string } | { version: number | null }
 
 /** The tags a break records of a preview link that served it
  * (`AppInfo.shows`): `served: preview`, and the draft it showed. A break
@@ -33,9 +37,10 @@ let repairId = (scope: string, app: string, hit: Hit) =>
     JSON.stringify(['operator-fix', scope, app, same(hit), broke(hit).version]),
   )
 
-type Directory = {
-  appAt: (eid: string) => Promise<{ space: Space; app: App } | null>
-  owners: (space: Space) => Promise<string[]>
+/** What a repair reads of the host's directory. */
+export type Repairing<S extends Space = Space, A extends App = App> = {
+  appAt: (eid: string) => Promise<{ space: S; app: A } | null>
+  owners: (space: S) => Promise<string[]>
 }
 
 let request = (space: Space, app: App, hit: Hit, id: string): {
@@ -73,18 +78,18 @@ let accepted = new Set<string>()
 
 /** Send each distinct failure of a release to the space that owned it.
  * Throwing leaves delivery to the queue, including after a lost reply. */
-export let repair = async (
+export let repair = async <S extends Space, A extends App>(
   scope: string,
   reports: Bundle[],
-  directory: Directory,
-  testSpace: (space: Space) => Promise<boolean>,
+  directory: Repairing<S, A>,
+  testSpace: (space: S) => Promise<boolean>,
   receive: (
-    space: Space,
+    space: S,
     person: string,
     ask: ReturnType<typeof request>,
   ) => Promise<unknown>,
 ): Promise<void> => {
-  let targets = new Map<string, ReturnType<Directory['appAt']>>()
+  let targets = new Map<string, ReturnType<Repairing<S, A>['appAt']>>()
   let owner: string | undefined
   for (let row of reports) {
     let app = String((row.during as Comp).app)

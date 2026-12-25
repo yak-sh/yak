@@ -56,7 +56,7 @@ export let away = (win: Away, site: Site): void => {
     if (!gone || win.document.visibilityState != 'visible') return
     try {
       // Why it reloads, for the reloaded page's telemetry
-      // (@yaks/platform/interaction-browser `reloaded`).
+      // (@yaks/tracker/interaction-browser `reloaded`).
       win.sessionStorage?.setItem('yak-reload', 'away')
     } catch { /* counted without its cause */ }
     win.location.reload()

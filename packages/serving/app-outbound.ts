@@ -1,7 +1,7 @@
 import type { Dispatch } from '@yaks/workerd/app-runner'
 import { apex, type Host } from '@yaks/platform/host'
 import { bearing, queryRequest } from '@yaks/platform/routes'
-import { newer, type Version } from '@yaks/platform/worker-version'
+import { newer, type Version } from '@yaks/workerd/worker-version'
 import { type Bound, readable, TIME_LEFT, timeLeft } from '@yaks/workerd/fetch'
 import { headed } from '@yaks/workerd/upgrade'
 import { jittered, retried } from '@yaks/durable-object/resets'

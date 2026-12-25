@@ -1,6 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import { openHeadStart, openScript, settleProgram } from './open-script.ts'
-import { reportInteractions } from '@yaks/platform/interaction-report'
+import * as names from '@yaks/platform/interaction'
+import { reportInteractions } from '@yaks/tracker/interaction-report'
 import type { Batch } from '@yaks/timing/interaction'
 import type { TimingRow } from '@yaks/timing'
 import type { Bundle } from '@yaks/graph'
@@ -202,6 +203,7 @@ let reported = async (
     body: JSON.stringify(b.sent[0]),
   })
   await reportInteractions(req, {
+    names,
     sink: (got) => Promise.resolve(void rows.push(...got)),
     now: () => b.at,
     failed: (error) => {

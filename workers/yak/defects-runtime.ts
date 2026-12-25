@@ -6,12 +6,16 @@ import {
   entry as entering,
   instrument as tracking,
   observed as observing,
-} from '@yaks/platform/defects-runtime'
+} from '@yaks/workerd/defects-runtime'
+import { timedOut } from '@yaks/platform/routes'
 import { PLATFORM_OBJECT } from './machine.ts'
 
 faults((error, where, tags) => caught(error, { ...tags, request: where }))
 
-export let observed: ReturnType<typeof observing> = observing(waitUntil)
+export let observed: ReturnType<typeof observing> = observing(
+  waitUntil,
+  timedOut,
+)
 export let entry: ReturnType<typeof entering> = entering(observed)
 export let instrument: ReturnType<typeof tracking> = tracking(
   entry,

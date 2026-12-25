@@ -19,7 +19,8 @@ type Browser = Window & typeof globalThis
 type Scheduler = {
   postTask?: (run: () => void, options: { priority: string }) => unknown
 }
-type Labels = {
+/** How a document's interactions are named and where each batch goes. */
+export type Labels = {
   page: (url: URL) => string
   target: (el: Element, url: URL, event: string) => string
   form?: (pathname: string) => string | undefined

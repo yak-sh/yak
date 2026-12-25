@@ -52,7 +52,7 @@ export let WAITING = 'you have an invitation to this app waiting — accept ' +
  * code's in `SAYS` unless given), and where signing in is the way through.
  *
  * ```ts
- * import { json } from '@yaks/platform/refused'
+ * import { json } from '@yaks/tracker/refused'
  * import { equal } from '@yaks/testing'
  * let res = json(403, 'not_a_reader', undefined, '/sign-in')
  * equal([res.status, await res.json()], [403, {

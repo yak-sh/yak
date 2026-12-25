@@ -34,6 +34,36 @@ when the failure could be the platform's, submits a separate platform copy.
 stores. `@yaks/tracker/unseen` formats the resulting occurrences and interprets
 archive selections without accessing a store.
 
+A host binds the rest to its own directory, stores and sessions, since this
+package sits below the ones that know a space or an app:
+
+- `space-tracker`: `spaceTracker(lent)` reads and marks the occurrences in a
+  space's tracker under a short-lived ticket, lists what one person met lately,
+  and says what a page is told of its own reports. The host lends its request
+  tally and its failure reporter.
+- `app-breaks`: `appBreaks(host)` files an app's break, reads what is open
+  across a space, serves each occurrence once and archives it. The host lends
+  its directory, its stores, the headers a caller is vouched by and who is
+  looking.
+- `app-recovery`: sends each distinct failure of a release to the space that
+  owns it (`repair`), and says whether a person's problem is being fixed.
+- `app-errors-tool`: the `app_errors` answer over the host's way to an app.
+- `report-audience`: which page reports are automated, counted apart and never
+  filed. The host lends how it classes a sender, how it knows an app's own
+  worker, and the source its own checks tag a visit with.
+- `early-report`: `reportTag`, and `EARLY_REPORT`, the script that holds what a
+  page raises before the reporter loads.
+- `interaction-report`: `reportInteractions`, the door a page's interaction
+  timings arrive at. The host lends the names of its pages and controls, so no
+  other text is kept.
+- `interaction-browser`: `watch(names)`, the page's half: it times each
+  interaction and reload and posts it to that door, under the names the page's
+  own script lends.
+- `refused`: what an app's routes answer when they refuse: `SAYS`, the sentence
+  each code says to a stranger, `MEMBER` to someone signed in, `WAITING` to
+  someone whose invitation waits, and `json`, a refusal as a route answers it.
+- `refusals-vocab`: the hourly refusal report a directory owes.
+
 `@yaks/tracker/refusals` records tool refusals separately from bugs. It removes
 argument values from messages, groups occurrences, and atomically writes a
 host-supplied report letter with the marks that prevent double counting.
@@ -781,7 +811,7 @@ such as `not_found` is a fault) and a fetch of the page's own origin that had no
 answer. `door(filing)` is the report door both serve: it answers 429 while
 `flooding` (`flood(rate)` counts a key's passes a minute), and files each
 admitted break with the release its page named, else the one `serving` says. The
-yaks.app report doors classify the sender with `@yaks/platform/report-audience`
+yaks.app report doors classify the sender with `@yaks/tracker/report-audience`
 before intake. They count automated reports by class in Workers Logs
 (`Automated page reports`) without creating app or platform bugs. A break on a
 page one of our own checks opened (`utm_source=agent-check`) counts there as

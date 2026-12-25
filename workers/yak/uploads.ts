@@ -28,7 +28,7 @@ import type { Door } from '@yaks/durable-object/door'
 import { Denied, mode, stands } from '@yaks/member'
 import { uploadFloor } from '@yaks/platform/app-authority'
 import { sandboxed } from '@yaks/platform/installs'
-import { json } from '@yaks/platform/refused'
+import { json } from '@yaks/tracker/refused'
 import {
   finishUpload,
   portraitSlice,
@@ -245,7 +245,7 @@ export let servedTo = async (
 
 // A refusal of the door's (@yaks/api `Refusal`, with the door's `code` for
 // it), in the page's envelope as the gateway's own are:
-// `{error: {code, message}}` (@yaks/platform/refused), with its status and
+// `{error: {code, message}}` (@yaks/tracker/refused), with its status and
 // the wait it asks for.
 let enveloped = async (answer: Response) => {
   if (answer.ok || [302, 304, 416].includes(answer.status)) return answer

@@ -1,5 +1,5 @@
 // Runtime retention for tracker delivery and its bounded repeat windows.
-import { type Bindings, defect, entered, within } from '@yaks/workerd/defects'
+import { type Bindings, defect, entered, within } from './defects.ts'
 import { instrument as tracked } from '@yaks/tracker/instrument'
 import { disconnected, origin } from '@yaks/tracker/report'
 import type { Clock } from '@yaks/fp'
@@ -8,9 +8,8 @@ import { learn, restarting } from './worker-version.ts'
 import { type Own, replaced, vacating } from '@yaks/durable-object/resets'
 import { bounded, type Report } from '@yaks/durable-object/ceiling'
 import { running } from '@yaks/durable-object/object'
-import { timedOut } from './routes.ts'
-import { tagged, type Wait, watching } from '@yaks/workerd/waits'
-import { timeLeft } from '@yaks/workerd/fetch'
+import { tagged, type Wait, watching } from './waits.ts'
+import { timeLeft } from './fetch.ts'
 
 /** What a request waiting on an app's store waits as (`doorOf`), with what it
  * asked: `<store> <path>`. */
@@ -162,7 +161,11 @@ export let holding = (work: {
 
 // An object's invocation can ask whether the runtime moved it off this
 // instance (@yaks/durable-object `replaced`).
-export let observed = (retain: Retain): Observing =>
+export let observed = (
+  retain: Retain,
+  /** the host's answer to a request past its deadline */
+  timedOut: (request: Request) => Response,
+): Observing =>
 <T>(
   env: Observed,
   request: string,

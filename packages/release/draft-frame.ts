@@ -28,7 +28,7 @@
  *
  * @module
  */
-import { esc } from '@yaks/platform/escape'
+import { esc } from '@yaks/html/escape'
 
 export type Frame = {
   /** The app's title, until the draft's page says its own. */

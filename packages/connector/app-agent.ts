@@ -13,7 +13,7 @@ import type { App, Role } from '@yaks/platform/directory-types'
 import { type Assets, encoded, moduleAsset } from '@yaks/platform/fingerprint'
 import { type Host, url } from '@yaks/platform/host'
 import { bearerOf } from '@yaks/platform/installs'
-import { json } from '@yaks/platform/refused'
+import { json } from '@yaks/tracker/refused'
 
 export let agentBearer = (req: Request): string | null => {
   let token = bearerOf(req)

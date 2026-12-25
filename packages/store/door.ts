@@ -15,7 +15,7 @@ import { APP_ROLES, FRIEND_READER, PASSES } from '@yaks/platform/app-authority'
 // graph.ts replaced: living beside that class dragged src/db.ts into the
 // object's graph and failed that check. That class is gone (T-33807).
 import { ARRIVED_HEADER } from '@yaks/platform/names'
-import { STORE_TIMEOUT, STORE_WAIT } from '@yaks/platform/defects-runtime'
+import { STORE_TIMEOUT, STORE_WAIT } from '@yaks/workerd/defects-runtime'
 import type { Caller } from '@yaks/member/words'
 import { type Clock, system } from '@yaks/fp'
 import { sha256 } from '@yaks/graph/sha256'
@@ -45,7 +45,7 @@ import {
   settled,
   stamp,
   type Version,
-} from '@yaks/platform/worker-version'
+} from '@yaks/workerd/worker-version'
 import { confirmedRefusal } from './query-line.ts'
 import { borrows } from '@yaks/reach'
 import type { ChildDoor, Children } from '@yaks/host/children'

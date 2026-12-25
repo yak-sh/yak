@@ -1,9 +1,12 @@
 import { equal, test } from '@yaks/testing'
 import { door } from '@yaks/tracker/report'
-import { reportAudience } from '@yaks/platform/report-audience'
+import { reportAudience } from '@yaks/tracker/report-audience'
 import { CHECK } from '@yaks/browser/checking'
 import { GRANT } from '@yaks/platform/routes'
 import { classed } from './visitor.ts'
+import { bearing } from '@yaks/platform/routes'
+
+let senders = { classed, own: bearing, check: CHECK }
 
 let chrome = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 ' +
   '(KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36'
@@ -23,7 +26,7 @@ test('automated app reports count apart before filing and lookup', async () => {
   let reads = 0, checks = 0
   let handle = (req: Request) =>
     door({
-      ...reportAudience(req, 'app', classed, (count) =>
+      ...reportAudience(req, 'app', senders, (count) =>
         counts.push({ ...count })),
       file: (b, index) =>
         filed.push([b.message, index]),
@@ -69,7 +72,7 @@ test('what a page our own check opened says broke files nothing, but a server fa
       ...reportAudience(
         post([thrown, failed, known], agent, cf),
         'app',
-        classed,
+        senders,
         (count) => counts.push({ ...count }),
       ),
       file: (b) => filed.push(b.message),
@@ -87,7 +90,7 @@ test('the apex still accepts native shell reports without requiring a user agent
   let counts: object[] = [], filed: string[] = []
   let handle = (req: Request, at: 'platform' | 'app' = 'platform') =>
     door({
-      ...reportAudience(req, at, classed, (count) => counts.push({ ...count })),
+      ...reportAudience(req, at, senders, (count) => counts.push({ ...count })),
       file: (b) => filed.push(b.request),
     })(req)
   let page = { ...report, type: 'shell', page: 'https://example.test/app/' }
@@ -111,7 +114,7 @@ test("an app's own worker reporting through env.APP is filed, whatever its user 
     ...reportAudience(
       worker,
       'app',
-      classed,
+      senders,
       (count) => counts.push({ ...count }),
     ),
     file: (b) => filed.push(b.message),

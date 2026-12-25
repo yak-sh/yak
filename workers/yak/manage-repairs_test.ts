@@ -5,7 +5,7 @@ import { managePath } from '@yaks/platform/routes'
 import { REACH } from '@yaks/platform/page-graph'
 import { mint } from '@yaks/graph'
 import { appRepairs } from '@yaks/platform/space-apps'
-import { FIXING } from '@yaks/platform/app-recovery'
+import { FIXING } from '@yaks/tracker/app-recovery'
 import { fresh, seed, unique } from './probe.ts'
 
 test('the Apps list opens while the Builder owes a repair status', async () => {

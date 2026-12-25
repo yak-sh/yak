@@ -140,7 +140,7 @@ import {
   caller as callerVersion,
   newer,
   versionOf,
-} from '@yaks/platform/worker-version'
+} from '@yaks/workerd/worker-version'
 import { storeOf } from './speaks.ts'
 import { jittered, opaque, unserved } from '@yaks/durable-object/resets'
 import { within } from '@yaks/fp'

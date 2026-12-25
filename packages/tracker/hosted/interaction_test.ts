@@ -1,7 +1,8 @@
 import { equal, ok, test } from '@yaks/testing'
 import type { Bundle, Comp } from '@yaks/graph'
 import { ram } from '@yaks/ram'
-import { reportInteractions } from '@yaks/platform/interaction-report'
+import * as names from '@yaks/platform/interaction'
+import { reportInteractions } from '@yaks/tracker/interaction-report'
 import { interactionSummary, phases } from '@yaks/timing/interaction'
 import { options, platform, store, vocab } from './core.ts'
 import { batch, consume } from './queue.ts'
@@ -23,6 +24,7 @@ let send = async (points: unknown[]) => {
     body: JSON.stringify({ id: crypto.randomUUID(), at: now, points }),
   })
   let res = await reportInteractions(req, {
+    names,
     now: () => now,
     sink: (rows) => void kept.push(rows),
     failed: (err) => {

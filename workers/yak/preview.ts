@@ -31,7 +31,7 @@ import {
   loopHeld,
   stalledOn,
   STORE_TIMEOUT,
-} from '@yaks/platform/defects-runtime'
+} from '@yaks/workerd/defects-runtime'
 import { FORM } from '@yaks/forms/routes'
 import { declarationOf } from './declaration.ts'
 import {

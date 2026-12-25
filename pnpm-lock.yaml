@@ -6086,9 +6086,6 @@ importers:
       '@yaks/topic':
         specifier: 0.2.43
         version: link:../topic
-      '@yaks/trace':
-        specifier: 0.2.43
-        version: link:../trace
       '@yaks/tracker':
         specifier: 0.2.43
         version: link:../tracker
@@ -6637,6 +6634,9 @@ importers:
       '@yaks/host':
         specifier: 0.2.43
         version: link:../host
+      '@yaks/html':
+        specifier: 0.2.43
+        version: link:../html
       '@yaks/id':
         specifier: 0.2.43
         version: link:../id
@@ -6685,6 +6685,9 @@ importers:
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
+      '@yaks/tracker':
+        specifier: 0.2.43
+        version: link:../tracker
       '@yaks/tunnel':
         specifier: 0.2.43
         version: link:../tunnel
@@ -7137,6 +7140,9 @@ importers:
       '@yaks/host':
         specifier: 0.2.43
         version: link:../host
+      '@yaks/html':
+        specifier: 0.2.43
+        version: link:../html
       '@yaks/identity':
         specifier: 0.2.43
         version: link:../identity
@@ -8585,6 +8591,9 @@ importers:
       '@yaks/host':
         specifier: 0.2.43
         version: link:../host
+      '@yaks/html':
+        specifier: 0.2.43
+        version: link:../html
       '@yaks/id':
         specifier: 0.2.43
         version: link:../id
@@ -8627,6 +8636,9 @@ importers:
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
+      '@yaks/trace':
+        specifier: 0.2.43
+        version: link:../trace
       '@yaks/ui':
         specifier: 0.2.43
         version: link:../ui
@@ -9114,6 +9126,9 @@ importers:
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
+      '@yaks/tracker':
+        specifier: 0.2.43
+        version: link:../tracker
       '@yaks/ui':
         specifier: 0.2.43
         version: link:../ui
@@ -9136,9 +9151,6 @@ importers:
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
-      '@yaks/tracker':
-        specifier: 0.2.43
-        version: link:../tracker
       linkedom:
         specifier: ^0.18.12
         version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)

@@ -6,7 +6,7 @@ import type { AgentFormat } from '@yaks/platform/agent-page'
 import { appReads, floorsOf } from '@yaks/platform/app-authority'
 import { admits } from './app-command.ts'
 import { generated, kindsOf } from './app-commands.ts'
-import { esc } from '@yaks/platform/escape'
+import { esc } from '@yaks/html/escape'
 import type { App } from '@yaks/platform/directory-types'
 
 export type Guide = {

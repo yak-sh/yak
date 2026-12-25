@@ -17,7 +17,7 @@
  * @module
  */
 import type { Drawn } from '@yaks/platform/directory-types'
-import { esc } from '@yaks/platform/escape'
+import { esc } from '@yaks/html/escape'
 import { declarationsPrefix } from '@yaks/blob/file-root'
 import { MARK } from '@yaks/platform/opening'
 

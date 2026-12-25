@@ -20,7 +20,9 @@
     "./shared": "./shared.ts",
     "./timing": "./timing.ts",
     "./waits": "./waits.ts",
-    "./stalls": "./stalls.ts"
+    "./stalls": "./stalls.ts",
+    "./defects-runtime": "./defects-runtime.ts",
+    "./worker-version": "./worker-version.ts"
   },
   "runs": {
     ".": [

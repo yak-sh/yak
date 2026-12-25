@@ -9,7 +9,7 @@
  */
 
 import { fill, letter } from './routes.ts'
-import { esc } from './escape.ts'
+import { esc } from '@yaks/html/escape'
 
 /** The SVG standing for `name`, its colour picked by `seed`. */
 export let monogram = (name: string, seed: string): string =>

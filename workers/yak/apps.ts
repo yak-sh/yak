@@ -73,7 +73,8 @@ import {
 import { installOut, installVersion } from './installed-icons.ts'
 import { splashAsked, splashPrefix } from '@yaks/serving/splash'
 import { monogram } from '@yaks/platform/monogram'
-import { reportAudience } from '@yaks/platform/report-audience'
+import { reportAudience } from '@yaks/tracker/report-audience'
+import { CHECK } from '@yaks/browser/checking'
 import { forwarded, NOBODY, NOT_A_WRITER } from './build-door.ts'
 import { asset as siteAsset, client } from './sheets.ts'
 import { apiOut, assetUrl } from '@yaks/serving/asset-url'
@@ -263,7 +264,7 @@ import {
   paintedManifest,
   pinnedPage,
 } from '@yaks/serving/woven'
-import { json, MEMBER, SAYS, WAITING } from '@yaks/platform/refused'
+import { json, MEMBER, SAYS, WAITING } from '@yaks/tracker/refused'
 import { mint, minted as generated } from '@yaks/graph/identity'
 import { Refused } from '@yaks/graph/errors'
 import { mistaken } from '@yaks/tracker/mistake'
@@ -368,6 +369,8 @@ import {
 import { lasting, paged, paging, type Reaches } from './page-token.ts'
 import { opens, reaching } from '@yaks/store/attached'
 
+let senders = { classed, own: bearing, check: CHECK }
+
 let visitReads = { scope: invocationKey, hold: background }
 
 // The runtime's streaming HTML rewriter, the slice this file asks for, so
@@ -464,7 +467,7 @@ let formPath = (path: string, req: Request) =>
 
 // Whether the owner already let `person` in and an invitation waits for them
 // to accept (invite.ts), which is what a refusal then tells them
-// (@yaks/platform/refused `WAITING`).
+// (@yaks/tracker/refused `WAITING`).
 export let waiting = async (
   dir: Pick<ReturnType<typeof directory>, 'invite'>,
   space: Space,
@@ -2473,7 +2476,7 @@ export let storeApi = async (
         return refused('not_a_reader')
       }
       let { repairStatus } = await import('./app-errors.ts')
-      let { FIXED } = await import('@yaks/platform/app-recovery')
+      let { FIXED } = await import('@yaks/tracker/app-recovery')
       let found = await repairStatus(env, space, who, app.eid, {
         reportKey,
         index: 0,
@@ -2484,7 +2487,7 @@ export let storeApi = async (
       })
     }
     return reportDoor({
-      ...reportAudience(visitor, 'app', classed),
+      ...reportAudience(visitor, 'app', senders),
       flooding: () => flooding(space, app),
       serving: () => serving(env, space, app),
       file: (broke, index) =>

@@ -13,7 +13,7 @@ import {
   rung,
   seen,
 } from './ladder.ts'
-import { MEMBER } from '@yaks/platform/refused'
+import { MEMBER } from '@yaks/tracker/refused'
 
 let ada = { slug: 'ada', trashed: null }
 let menu = { slug: 'menu', home: false, trashed: null }

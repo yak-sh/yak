@@ -17,7 +17,7 @@ import { appFiles, type Filing } from './app-files-tool.ts'
 import { type Sandboxed, ship } from './app-ship-tool.ts'
 import { deploy, type Deploying, recovered } from './app-deploy-tool.ts'
 import { made } from './app-new-tool.ts'
-import { type Diagnostics, errors } from '@yaks/platform/app-errors-tool'
+import { type Diagnostics, errors } from '@yaks/tracker/app-errors-tool'
 import { settings } from './app-settings-tool.ts'
 import type { Payments } from '@yaks/host/payments'
 import type { joinErrors } from '@yaks/store/manifest'
@@ -34,7 +34,7 @@ import { toBase64 } from '@yaks/fp'
 import type { Who } from '@yaks/platform/caller'
 import type { Directory } from '@yaks/directory/directory'
 import type { Space } from '@yaks/platform/directory-types'
-import type { Reach } from '@yaks/platform/tool-reach'
+import type { AppAt, Reach } from '@yaks/platform/tool-reach'
 import { attachmentText } from '@yaks/connector/attachment-text'
 import { versions } from './app-versions-tool.ts'
 import { restore } from '@yaks/store/store-restore-tool'
@@ -175,7 +175,7 @@ export type AppWork = {
   deploying: Deploying
   showcase: Showcase
   trash: trash.Trash
-  diagnostics: Diagnostics
+  diagnostics: Diagnostics<AppAt>
   reported: (space?: Space) => void
 }
 

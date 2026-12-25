@@ -1,5 +1,5 @@
 export { markup, raw } from '@yaks/html'
-export { esc } from '@yaks/platform/escape'
+export { esc } from '@yaks/html/escape'
 
 // Plain dates in prose use the kit formatter, with server text in UTC.
 import { day as date, pretty } from '@yaks/ui/relative'

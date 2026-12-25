@@ -21,7 +21,7 @@ import { admitted, based, hasBase, inline, intoHead, pinned } from './woven.ts'
 import { platformPath } from './home-router.ts'
 import { appReferralLink } from '@yaks/platform/app-referral'
 import { agentLinks } from '@yaks/platform/agent-page'
-import { esc } from '@yaks/platform/escape'
+import { esc } from '@yaks/html/escape'
 
 type PageApp = Parameters<typeof pinned>[2] & {
   eid: string

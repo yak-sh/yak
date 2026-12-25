@@ -113,7 +113,7 @@ import { ADA, ADA_OWNS, as, platform, seeded } from './serving-probe.ts'
 import { manage } from './manage.ts'
 import { within } from '@yaks/workerd/defects'
 import { pageGraph, WHO } from './reach-door.ts'
-import { stamp } from '@yaks/platform/worker-version'
+import { stamp } from '@yaks/workerd/worker-version'
 import { SEAT, seated, seatOf } from './build-door.ts'
 import { blockers } from '@yaks/connections/blockers'
 import {

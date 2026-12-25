@@ -191,12 +191,6 @@ equal(url({ APEX: 'example.com' }, '/docs'), 'https://example.com/docs')
 equal(cookieValue('a=1; b=2', 'b'), '2')
 ```
 
-### Serving an app's files
-
-- `refused`: what an app's routes answer when they refuse: `SAYS`, the sentence
-  each code says to a stranger, `MEMBER` to someone signed in, `WAITING` to
-  someone whose invitation waits, and `json`, a refusal as a route answers it
-
 ### Versions, previews and installs
 
 - `versions`: an app's kept versions: `Version`, a `deploy` row, and `Switch`, a
@@ -336,7 +330,6 @@ its callers use. Three documents only point at another package's words:
   that can send for it, and what the store says of itself as it rings
   (`AppAbout`). `app-letters-handed` is the sender, texter and notice links that
   worker is lent, served by the process that holds the keys
-- `refusals-vocab`: the hourly refusal report the directory owes
 - `directory-row`, `directory-space`, `directory-decisions`: the directory's
   read model, space projection, and seat and landing decisions. `inside(tx)`
   uses the write's transaction and stays synchronous with synchronous storage.
@@ -379,8 +372,6 @@ its callers use. Three documents only point at another package's words:
 - `friends-at`: the signed-in person's yaks.app friends at an app and inviting
   one (`friendsAt`, `friendsOver`, `ranked`), which the client offers app pages
   as `friends`
-- `escape`: `esc(s)`: text escaped for HTML and quoted attributes, on server and
-  browser
 - `app-authority`: `Vouch` and `vouchOf`, who the kernel vouches a request for;
   `authenticating`; `FLOORS` and `floorsOf`, the level each write needs;
   `appGuard`; and `grantEid`, one mirrored grant for each app and person
@@ -445,9 +436,8 @@ that draws them and a `-browser` module that runs it in the browser.
   `jump-pages`, `jump-updates`, `directory-jump`.
 - Public site and page frame: `link-preview`, `site-assets`, `site-header`,
   `site-nav`, `ui`, `icons`, `monogram`, `opening`, `dates`, `dates-browser`,
-  `page-parts`, `page-graph`, `early-report`. The public pages themselves and
-  the brand they share are [@yaks/site](../site/README.md), which this package
-  does not import.
+  `page-parts`, `page-graph`. The public pages themselves and the brand they
+  share are [@yaks/site](../site/README.md), which this package does not import.
 - Releases, drafts and routing: `bucket`, `release-files`, `release-record`,
   `written`, `app-bindings`, `app-birth`, `ship`, `release-index`,
   `release-reads`, `asset-bytes`, `fingerprint`, `draft-choice`, `app-release`,
@@ -458,11 +448,12 @@ that draws them and a `-browser` module that runs it in the browser.
   [@yaks/blob's](../blob/README.md#an-apps-uploads). Document OCR is in
   `@yaks/documents/document-ocr`.
 - Apps and agents: `agent-page`, `app-patch`, `app-roles`, `app-role-tools`,
-  `app-role-vocab`, `app-proposal`, `app-recovery`, `app-referral`,
-  `app-transfer`, `app-tile`, `app-link`, `app-starter`, `passes`,
-  `provider-credits`.
-- Requests and visitors: `bots`, `local-time`, `located`, `report-audience`,
-  `interaction`, `interaction-browser`, `interaction-report`, `eid-keeper`.
+  `app-role-vocab`, `app-proposal`, `app-referral`, `app-transfer`, `app-tile`,
+  `app-link`, `app-starter`, `passes`, `provider-credits`.
+- Requests and visitors: `bots`, `local-time`, `located`, `eid-keeper`, and
+  `interaction` and `interaction-browser`, the names yaks.app gives its pages
+  and controls in the timings it takes. What broke in a space's apps is
+  [@yaks/tracker's](../tracker/README.md#hosted-app-failures-and-tool-refusals).
 - Directory reads and upkeep: `directory-index`, `directory-index-move`,
   `directory-derived`, `directory-eid-filter`, `directory-pages`, `store-wake`,
   `newcomer-builds`, `sweep-vocab`, `outreach-vocab`.

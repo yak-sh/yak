@@ -2,7 +2,7 @@
 // files, drawn pages, sign-in cards and hosted apps.
 import type { El } from '@yaks/ui/parts'
 import { createElement as h } from 'react'
-import { esc } from './escape.ts'
+import { esc } from '@yaks/html/escape'
 import { type Host, url } from '@yaks/platform/host'
 import {
   ATTACHMENT,

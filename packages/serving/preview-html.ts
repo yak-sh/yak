@@ -2,7 +2,7 @@
 // document publishes; fill gaps without opening another file or store.
 import { type Host, url } from '@yaks/platform/host'
 import { APP, fields, type Preview, tag } from '@yaks/platform/link-preview'
-import { esc } from '@yaks/platform/escape'
+import { esc } from '@yaks/html/escape'
 import { decodeHTML } from 'entities'
 import type { PageHref } from '@yaks/serving/files'
 

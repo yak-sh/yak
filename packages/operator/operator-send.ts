@@ -93,7 +93,7 @@ export let filesIn = (id: string, attached: Bundle[]): Attached[] => {
 }
 
 /** What `bundles` send, when their first row is words from a screen, or an
- * app's failure for the Operator to repair (@yaks/platform/app-recovery). A text or
+ * app's failure for the Operator to repair (@yaks/tracker/app-recovery). A text or
  * a call comes by its own door, which knows the number it came from. */
 export let sendAsked = (bundles: Bundle[]): Sending | undefined => {
   let [item, ...rest] = bundles

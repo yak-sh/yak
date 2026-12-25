@@ -1,10 +1,9 @@
 import { equal, test, throws } from '@yaks/testing'
 import { type Bundle, mint } from '@yaks/graph'
-import type { App, Space } from './directory-types.ts'
 import { FIXED, FIXING, repair, repairMessages } from './app-recovery.ts'
 
-let space = { slug: 'garden', eid: mint() } as Space
-let app = { slug: 'seeds', eid: mint() } as App
+let space = { slug: 'garden', eid: mint() }
+let app = { slug: 'seeds', eid: mint() }
 let owner = mint()
 let directory = {
   appAt: () => Promise.resolve({ space, app }),

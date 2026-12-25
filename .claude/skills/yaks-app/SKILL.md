@@ -843,7 +843,7 @@ is how T-161675 measured 80 of them.
   trash now. A sweep's trashing has no date and is kept. One somebody asked for
   is erased 30 days on, or sooner through the person's confirmation.
 - The space's Operator handles app errors. Tracker intake starts the repair
-  (`@yaks/platform/app-recovery`). Read its work with `operator_read` and
+  (`@yaks/tracker/app-recovery`). Read its work with `operator_read` and
   diagnostics with `app_errors`. Report a platform cause with `platform_bug`.
   A member who encounters a problem sees progress in the app and on its card.
   Use `repairStatus` in app-errors.ts for that person's active repair or

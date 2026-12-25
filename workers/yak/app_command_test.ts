@@ -12,7 +12,7 @@ import { foresee, noted } from './unseen.ts'
 import { tallying } from '@yaks/workerd/hops'
 import { keepDeclaration } from './declaration.ts'
 import { listCommands } from './declared.ts'
-import { errorsAt } from '@yaks/platform/app-errors'
+import { errorsAt } from './app-errors.ts'
 import type { Comp } from '@yaks/graph'
 import type { Dispatch } from '@yaks/store/door'
 import {

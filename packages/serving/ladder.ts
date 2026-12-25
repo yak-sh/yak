@@ -60,7 +60,7 @@ import { SITEMAP } from './files.ts'
 import { decoded } from '@yaks/platform/file-rules'
 import { type Host, spaceHost, url } from '@yaks/platform/host'
 import { PLATFORM_STORE, RESERVED } from '@yaks/platform/names'
-import { MEMBER } from '@yaks/platform/refused'
+import { MEMBER } from '@yaks/tracker/refused'
 import {
   MANAGE,
   movedFor,
@@ -436,7 +436,7 @@ let INSPECT = ['/_web/inspect/app.js', '/_web/inspect/styles.css']
 export type Door =
   /** refused in the JSON every refusal speaks; `signIn` where signing in
    * would open it, and `says` where it is not the code's own sentence
-   * (./refused.ts `SAYS`) */
+   * (@yaks/tracker/refused `SAYS`) */
   | {
     to: 'refused'
     status: number

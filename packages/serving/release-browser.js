@@ -58,7 +58,7 @@ export let listen = (win, updater = pageUpdates) => {
   // (`data-yak-api`): the home app's at yaks.app, whose `/api/` is the
   // platform's.
   // Why this page reloads itself, for the reloaded page's telemetry to count
-  // (@yaks/platform/interaction-browser `reloaded`).
+  // (@yaks/tracker/interaction-browser `reloaded`).
   let stamp = (cause) => {
     try {
       win.sessionStorage.setItem('yak-reload', cause)

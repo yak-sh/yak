@@ -7,7 +7,7 @@
 // browser does a script that would not load.
 import { assertEquals, assertMatch } from '@std/assert'
 import { clock, test } from '@yaks/testing'
-import { FIXED, FIXING } from '@yaks/platform/app-recovery'
+import { FIXED, FIXING } from '@yaks/tracker/app-recovery'
 import { followRepair } from '../../packages/serving/repair-browser.js'
 import { broken } from '@yaks/tracker/report'
 import { parseHTML } from 'linkedom'

@@ -22,8 +22,12 @@
  *
  * @module
  */
+import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
-import { json } from './refused.ts'
+
+// A refusal of the admin's post, as an app's door answers one.
+let json = (status: number, code: string, message: string): Response =>
+  Response.json({ error: { code, message } }, { status })
 
 /** The Operator channel a platform change arrives on. */
 export let CHANNEL = 'platform'
@@ -103,6 +107,24 @@ export let newsBlock = (
       'Read the guide on it before building on it, and use what yaks.app does in place of building the same thing in an app.' +
       (how ? ` ${how}` : '')
     : ''
+
+/** {@link newsBlock} of what waits on a space's row, taken off it through
+ * `stamp` as it is said: the read is the space row the call already holds, so
+ * only a space with news writes. */
+export let taking = <E>(
+  stamp: (env: E, body: { entities: Bundle[] }) => Promise<unknown>,
+) =>
+async (
+  env: E,
+  space: { eid: string; news?: string | null },
+  how?: string,
+): Promise<string> => {
+  if (!space.news) return ''
+  await stamp(env, {
+    entities: [{ entity: { eid: space.eid }, platform_news: null }],
+  })
+  return newsBlock(space.news, how)
+}
 
 /** What waits after `words` joins `before`: the same words twice wait once. */
 export let joined = (

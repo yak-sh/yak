@@ -1,4 +1,4 @@
-import { WORKER_VERSION } from '@yaks/platform/worker-version'
+import { WORKER_VERSION } from '@yaks/workerd/worker-version'
 import type { Bundle } from '@yaks/graph'
 import { meta, storeOf } from './speaks.ts'
 // The mover's sweep door (sweep.ts) over the platform in memory: the owner of

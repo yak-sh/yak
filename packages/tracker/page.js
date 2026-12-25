@@ -434,7 +434,7 @@
 
   // A ResizeObserver loop names neither the code that resized a box nor the
   // box. The sizes the page's observers were told of around it do (the early
-  // buffer keeps them, @yaks/platform/early-report): the callback told just
+  // buffer keeps them, @yaks/tracker/early-report): the callback told just
   // before the notice ran while sizes were delivered, and the box it left out
   // is told in a frame after. Elements are named by tag, id and class alone.
   let LOOP = /^ResizeObserver loop/
@@ -724,7 +724,7 @@
 
   let probe = Symbol.for('yaks.reachability-probe')
   // A fetch the page began before this script wrapped fetch, which rejected:
-  // the early buffer (@yaks/platform/early-report) watched it and hands it
+  // the early buffer (@yaks/tracker/early-report) watched it and hands it
   // here, to be judged as one asked through the wrapper below is. An answer
   // that never came is the connection dropping, not a break. A timeout is left
   // to whoever caught it: from here no try of it can be named.

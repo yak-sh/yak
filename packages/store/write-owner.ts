@@ -1,4 +1,4 @@
-import { json } from '@yaks/platform/refused'
+import { json } from '@yaks/tracker/refused'
 
 // A queued write is scoped to the person who started the outbox. The host
 // checks that scope against the credential on the same request as the write.

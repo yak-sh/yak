@@ -1,9 +1,15 @@
-// What a page is told of its own reports (@yaks/platform/app-errors), over
+// A space's tracker (@yaks/tracker/space-tracker) over this Worker's request
+// tally and failure reporter, and what a page is told of its own reports, over
 // the repairs this Worker's Operator stores have underway.
-import { repairStatus as statuses } from '@yaks/platform/app-errors'
+import { spaceTracker } from '@yaks/tracker/space-tracker'
 import type { Space } from '@yaks/platform/directory-types'
+import { caught } from '@yaks/workerd/defects'
+import { elapsed, recall, writing } from '@yaks/workerd/hops'
 import type { Env } from './env.ts'
 import type { Who } from './session.ts'
+
+export let tracked = spaceTracker({ caught, elapsed, recall, writing })
+export let { errorsAt, metIn } = tracked
 
 export let repairStatus = (
   env: Env,
@@ -12,7 +18,7 @@ export let repairStatus = (
   app?: string,
   report?: { reportKey: string; index: number },
 ) =>
-  statuses(
+  tracked.repairStatus(
     env,
     space,
     who,

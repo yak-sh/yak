@@ -8,7 +8,9 @@ import appFriendsJson from './vocab/app-friend-access.vocab.json' with {
 }
 export let appFriendsWords: VocabDoc = appFriendsJson as VocabDoc
 import { pendingDoc } from '@yaks/blob/upload-vocab'
-import exceptionJson from './vocab/exception.vocab.json' with { type: 'json' }
+import exceptionJson from '@yaks/tracker/exception.vocab.json' with {
+  type: 'json',
+}
 import referencedJson from './vocab/referenced.vocab.json' with { type: 'json' }
 import kernelJson from './vocab/kernel.vocab.json' with { type: 'json' }
 import appsJson from './vocab/apps.vocab.json' with { type: 'json' }

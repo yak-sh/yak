@@ -734,6 +734,15 @@ global or package import. `conform.ts` checks those interfaces against
 `@cloudflare/workers-types`. Runtime dependencies are `@yaks/api`, `@yaks/graph`
 and `@yaks/host`.
 
+## A request's deadline and an object's runtime
+
+`@yaks/workerd/defects-runtime` answers a request before its caller gives up and
+files what held it (`observed`, given the host's answer to a request past its
+deadline), keeps reports alive with the invocation, and bounds what a Durable
+Object reads and writes (`instrument`). `@yaks/workerd/worker-version` says
+which deploy a caller runs, so an object still on an older one answers a failure
+the caller sends again.
+
 ## App worker runner
 
 `@yaks/workerd/app-runner` adapts a Workers for Platforms dispatch namespace to

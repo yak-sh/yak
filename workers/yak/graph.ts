@@ -496,7 +496,7 @@ import {
   WARM,
   WHOLE,
 } from '@yaks/store/door'
-import { DIRECTORY_STALL, STORE_TIMEOUT } from '@yaks/platform/defects-runtime'
+import { DIRECTORY_STALL, STORE_TIMEOUT } from '@yaks/workerd/defects-runtime'
 import { storeOf } from './speaks.ts'
 import {
   type Door as StoreDoor,

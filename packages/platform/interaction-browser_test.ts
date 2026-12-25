@@ -1,11 +1,12 @@
 import { equal, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
-import { reloaded } from './interaction-browser.ts'
+import { reloaded } from '@yaks/tracker/interaction-browser'
 import {
   interactionPage,
   interactionTarget,
   loginForm,
   pageKind,
+  reloadTarget,
   targetKind,
 } from './interaction.ts'
 
@@ -35,6 +36,7 @@ let tab = (kept = new Map<string, string>()) => {
         },
       } as unknown as Window & typeof globalThis,
       'operator',
+      reloadTarget,
     )
       .then((p) => p && [p.target, p.ms, p.server])
   let leave = () => on.pagehide?.forEach((fn) => fn({}))

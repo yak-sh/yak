@@ -1,4 +1,4 @@
-import { esc } from './escape.ts'
+import { esc } from '@yaks/html/escape'
 
 /** Load the full reporter without holding up the document parser. */
 export let reportTag = (

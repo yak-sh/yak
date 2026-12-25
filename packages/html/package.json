@@ -6,7 +6,8 @@
     ".": "./mod.ts",
     "./dom": "./dom.ts",
     "./raw": "./raw.ts",
-    "./parse": "./parse.ts"
+    "./parse": "./parse.ts",
+    "./escape": "./escape.ts"
   },
   "license": "Apache-2.0",
   "description": "Serializes registry-selected views to server-side HTML without a DOM.",

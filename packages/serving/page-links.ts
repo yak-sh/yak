@@ -2,7 +2,7 @@ import { cleanPageHref } from '@yaks/client/router'
 import { cleanSitemap, pageAlias, sitemapPath } from './files.ts'
 import { decoded, rootOf, type Serving } from '@yaks/platform/file-rules'
 import { baseOf, hasBase } from './woven.ts'
-import { esc } from '@yaks/platform/escape'
+import { esc } from '@yaks/html/escape'
 
 type Element = {
   getAttribute(name: string): string | null

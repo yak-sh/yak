@@ -17,7 +17,7 @@ import { mode, reads } from '@yaks/member'
 import { shown } from '@yaks/phone'
 import { Button, Card, Field, Form } from '@yaks/ui/parts'
 import { createElement as h, type ReactNode } from 'react'
-import { esc } from '@yaks/platform/escape'
+import { esc } from '@yaks/html/escape'
 import { type Host, url as hostUrl } from '@yaks/platform/host'
 import { type Preview, tags } from '@yaks/platform/link-preview'
 import {

@@ -7,7 +7,7 @@ import doc from './vocab.json' with { type: 'json' }
 import { docs as hosted } from './app-vocab.ts'
 import { docs as letters } from './letters-vocab.ts'
 import { docs as outreach } from './outreach-vocab.ts'
-import { docs as refusals } from './refusals-vocab.ts'
+import { docs as refusals } from '@yaks/tracker/refusals-vocab'
 import manifest from './package.json' with { type: 'json' }
 
 /** The platform vocabulary, in the form `loadVocab` accepts. */

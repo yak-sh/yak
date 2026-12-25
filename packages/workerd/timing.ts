@@ -35,7 +35,7 @@
 // (identity.ts `grants`), `vault_wait` on the vault's database and
 // `vault_lock_wait` for a key's lease in it (vault.ts), `apply_effects_wait`
 // on a write's effects, which its answer waits on (graph.ts `effectsTimed`),
-// `tracker_wait` on a space's tracker (app-errors.ts), `machine_wait` on a
+// `tracker_wait` on a space's tracker (@yaks/tracker/space-tracker), `machine_wait` on a
 // person's machine through their space's tunnel (tunnel.ts `machine`),
 // `catalog_wait` on the integration catalog a place's cache keeps
 // (@yaks/connections/connection-catalog `keptCatalog`).

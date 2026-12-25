@@ -1,8 +1,8 @@
 // What broke that the person's agent has not heard yet (D-32318 §Errors,
 // T-32362): the open `exception` and `error` entities across a space's app
 // tracker, one line each, and the mark that they were served. Published ids
-// from before the tracker still translate through their original app stores. The comms bus
-// in this graph stamps `notified` on each line it delivers (client.ts
+// from before the tracker still translate through their original app stores. The
+// comms bus in this graph stamps `notified` on each line it delivers (client.ts
 // notices()); this does the same, so an item rides one reply and then only
 // `app_errors` shows it again. Open means not `archived`: only the agent
 // explicitly archiving it ({@link archive}) ends it.
@@ -10,38 +10,64 @@
 // never SQL; the apps of a space come from the directory part. The same
 // rows are the `app_errors` answer, one line each.
 import { previewTags, repair, shownVersion } from './app-recovery.ts'
-import { broke, type Hit, trackedHit } from '@yaks/tracker/app-hit'
+import { broke, type Hit, trackedHit } from './app-hit.ts'
 import {
   type Failure,
   mirrorFault,
   noted as capture,
   type ReportAt,
-} from '@yaks/tracker/app-report'
-import { breaks, names } from '@yaks/tracker/unseen'
+} from './app-report.ts'
+import { breaks, names, type Seen } from './unseen.ts'
 import {
   archive as archiveHits,
   offered,
   openIn as open,
-} from '@yaks/tracker/app-errors'
-import { newsBlock } from './platform-news.ts'
+} from './app-errors.ts'
 import type { Line } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
 import { addressId } from '@yaks/id'
-import type { App, Space } from './directory-types.ts'
-import type { Who } from './caller.ts'
 import type { Door } from '@yaks/durable-object/door'
-import type { Directory } from './directory-client.ts'
-import type { Host } from './host.ts'
-import { vouched } from './caller.ts'
-import type { Meta } from './directory-types.ts'
-import { KERNEL } from './names.ts'
-import { caught } from '@yaks/workerd/defects'
 import { Pending } from '@yaks/api/log'
-import { faultOf, queue } from '@yaks/tracker/report'
-import { errorsAt, errorsIn, type Send, type Tracking } from './app-errors.ts'
+import { faultOf, queue } from './report.ts'
+import type { Send, SpaceTracker, Tracking } from './space-tracker.ts'
+
+/** A space as its breaks are read: a host's own carries more. */
+export type Space = { eid: string; slug: string; trashed?: unknown }
+
+/** An app as its breaks are read and reported. */
+export type App = {
+  eid: string
+  slug: string
+  version: number | null
+  trashed?: unknown
+  /** what a preview link showed: a draft, or a release by version */
+  shows?: { draft: string } | { version: number | null }
+}
+
+/** Whom a read or a mark is made for. */
+type Who = { person: string | null }
+
+/** What is read of the host's directory. */
+export type Breaking<S extends Space, A extends App> = {
+  app: (space: S, slug: string) => Promise<A | null>
+  members: (space: S) => Promise<string[]>
+  tested: (person: string) => Promise<boolean>
+  appAt: (eid: string) => Promise<{ space: S; app: A } | null>
+  owners: (space: S) => Promise<string[]>
+  live: (space: S) => Promise<A[]>
+}
+
+/** A store as a graph, asked and written with a caller's headers. */
+export type Stored = {
+  query: (asked: Line) => Promise<Bundle[]>
+  apply: (
+    bundles: Bundle[],
+    headers?: Record<string, string>,
+  ) => Promise<Bundle[]>
+}
 
 /** The bindings an app's breaks are reported and read through. */
-export type Watched = Host & Tracking & {
+export type Watched = Tracking & {
   ERRORS?: Parameters<typeof queue>[0]
   WORKER_NAME?: string
   CF_VERSION_METADATA?: { id: string }
@@ -51,34 +77,53 @@ export type Watched = Host & Tracking & {
 
 type Letter = Parameters<Parameters<typeof repair>[4]>[2]
 
-/** What a host lends: its directory, its stores and who is looking. */
-export type UnseenHost<E extends Watched> = {
-  directory: (env: E) => Directory
-  store: (env: E, space: Space, app: App) => Door
+/** What a host lends: its directory, its stores, its caller's headers and who
+ * is looking. */
+export type BreaksHost<
+  E extends Watched,
+  S extends Space,
+  A extends App,
+  W extends Who,
+> = {
+  directory: (env: E) => Breaking<S, A>
+  store: (env: E, space: S, app: A) => Door
   /** that store as a graph, asked with these headers (@yaks/store/meta) */
-  meta: (store: Door, headers?: Record<string, string>) => Meta
+  meta: (store: Door, headers?: Record<string, string>) => Stored
+  /** the headers an app's store is handed for this caller */
+  vouched: (who: W) => Record<string, string>
+  /** the headers of the platform writing its own stamps */
+  kernel: Record<string, string>
+  /** the space's tracker (./space-tracker.ts) */
+  tracker: Pick<SpaceTracker, 'errorsIn' | 'errorsAt'>
+  /** report a failure that is answered anyway (@yaks/workerd/defects) */
+  caught: (error: unknown, tags: Record<string, string>) => void
   stamp: (env: E, body: { entities: Bundle[] }) => Promise<unknown>
   /** the person signed in to this space on a request */
   viewer: (
     env: E,
-    space: Space,
+    space: S,
     request: Request,
   ) => Promise<string | null | undefined>
   /** note that an app's code reported an error */
-  errored: (env: E, app: App) => void
+  errored: (env: E, app: A) => void
   /** hand a break to the space's Operator, as the person */
   send: (
     env: E,
-    space: Space,
+    space: S,
     person: string,
     letter: Letter,
   ) => Promise<unknown>
 }
 
 /** An app's breaks as one host reports, reads and says them. */
-export type Unseen<E extends Watched> = {
-  serving: (env: E, space: Space, app: App) => Promise<number | null>
-  platformFault: (env: E, space: Space, who: Who, word: string) => Promise<
+export type Breaks<
+  E extends Watched,
+  S extends Space,
+  A extends App,
+  W extends Who,
+> = {
+  serving: (env: E, space: S, app: A) => Promise<number | null>
+  platformFault: (env: E, space: S, who: W, word: string) => Promise<
     | {
       occurrence: string
       fault: string
@@ -89,60 +134,65 @@ export type Unseen<E extends Watched> = {
   >
   noted: (
     failure: Failure,
-    at: Omit<ReportAt, 'space' | 'app'> & { env: E; space: Space; app: App },
+    at: Omit<ReportAt, 'space' | 'app'> & { env: E; space: S; app: A },
   ) => Promise<void>
   repairs: (env: E, scope: string, rows: Bundle[]) => Promise<void>
   openIn: (
     env: E,
-    space: Space,
-    app: App,
-    who: Who,
+    space: S,
+    app: A,
+    who: W,
     all?: boolean,
     send?: Send,
     late?: () => void,
   ) => Promise<Hit[]>
   trackedIn: (
     env: E,
-    space: Space,
-    who: Who,
+    space: S,
+    who: W,
     all?: boolean,
     send?: Send,
   ) => Promise<Map<string, Hit[]>>
   countedIn: (
     env: E,
-    space: Space,
-    who: Who,
+    space: S,
+    who: W,
     send?: Send,
   ) => Promise<Map<string, number>>
-  foresee: (env: E, space: Space, who: Who, send?: Send) => void
+  foresee: (env: E, space: S, who: W, send?: Send) => void
   serve: (
     env: E,
-    space: Space,
-    who: Who,
-    app?: App,
+    space: S,
+    who: W,
+    app?: A,
     all?: boolean,
-    read?: Unseen<E>['trackedIn'],
-    apps?: (env: E, space: Space) => Promise<App[]>,
+    read?: Breaks<E, S, A, W>['trackedIn'],
+    apps?: (env: E, space: S) => Promise<A[]>,
     send?: Send,
     late?: () => void,
-  ) => ReturnType<typeof offered>
+  ) => Promise<Seen<A>[]>
   archive: (
     env: E,
-    space: Space,
-    app: App,
-    who: Who,
+    space: S,
+    app: A,
+    who: W,
     selection: { seen?: string[]; fixed?: string[] },
   ) => Promise<number>
-  news: (env: E, space: Space, how?: string) => Promise<string>
 }
 
-export let unseen = <E extends Watched>(host: UnseenHost<E>): Unseen<E> => {
-  let dirOf = host.directory
+export let appBreaks = <
+  E extends Watched,
+  S extends Space,
+  A extends App,
+  W extends Who,
+>(host: BreaksHost<E, S, A, W>): Breaks<E, S, A, W> => {
+  let { directory: dirOf, caught, vouched } = host
+  let { errorsAt, errorsIn } = host.tracker
 
   // The version the app is serving, read through the directory's fresh app
   // roster. The App the request was routed with is the fallback: a directory
   // that cannot answer must not swallow the break.
-  let serving = async (env: E, space: Space, app: App) => {
+  let serving = async (env: E, space: S, app: A) => {
     try {
       let now = await dirOf(env)
         .app(space, app.slug)
@@ -158,7 +208,7 @@ export let unseen = <E extends Watched>(host: UnseenHost<E>): Unseen<E> => {
   // newcomer, so the owner's letter says a probe broke, not a person's app. Asked once a space per ten minutes in an isolate; a lookup
   // that fails leaves the tag off rather than guessing.
   let owners = new Map<string, { until: number; account: string }>()
-  let ownedBy = async (env: E, space: Space): Promise<string | undefined> => {
+  let ownedBy = async (env: E, space: S): Promise<string | undefined> => {
     let held = owners.get(space.eid)
     if (held && held.until > Date.now()) return held.account
     try {
@@ -178,7 +228,7 @@ export let unseen = <E extends Watched>(host: UnseenHost<E>): Unseen<E> => {
   // Who was looking when an app broke: the person a signed-in session for this
   // space names, read from the cookie alone. A visitor who is not signed in, or
   // a request with no browser behind it, names nobody.
-  let viewing = async (env: E, space: Space, request?: Request) => {
+  let viewing = async (env: E, space: S, request?: Request) => {
     if (!request) return undefined
     try {
       return await host.viewer(env, space, request) ?? undefined
@@ -194,8 +244,8 @@ export let unseen = <E extends Watched>(host: UnseenHost<E>): Unseen<E> => {
    * files under to join that bug. Undefined where the word names nothing. */
   let platformFault = async (
     env: E,
-    space: Space,
-    who: Who,
+    space: S,
+    who: W,
     word: string,
   ): Promise<
     {
@@ -233,8 +283,8 @@ export let unseen = <E extends Watched>(host: UnseenHost<E>): Unseen<E> => {
     failure: Failure,
     { env, space, app, ...at }: Omit<ReportAt, 'space' | 'app'> & {
       env: E
-      space: Space
-      app: App
+      space: S
+      app: A
     },
   ): Promise<void> => {
     let account = await ownedBy(env, space)
@@ -268,11 +318,11 @@ export let unseen = <E extends Watched>(host: UnseenHost<E>): Unseen<E> => {
     )
   }
 
-  let liveOf = (env: E, space: Space) => dirOf(env).live(space)
+  let liveOf = (env: E, space: S) => dirOf(env).live(space)
 
   // One app's store in the graph's own wire, with this caller vouched: what a
   // mark is written through, and what an open item is read out of.
-  let graphAt = (env: E, space: Space, app: App, who: Who, send?: Send) => {
+  let graphAt = (env: E, space: S, app: A, who: W, send?: Send) => {
     let held: Door | undefined
     let store = () => held ??= host.store(env, space, app)
     return {
@@ -297,7 +347,7 @@ export let unseen = <E extends Watched>(host: UnseenHost<E>): Unseen<E> => {
                 entity: { eid: h.entity.eid },
                 [mark]: {},
               })),
-              { ...vouched(who), ...KERNEL },
+              { ...vouched(who), ...host.kernel },
             ).then((rows) => rows.length, (e) => {
               if (e instanceof Pending) return 0
               throw e
@@ -318,9 +368,9 @@ export let unseen = <E extends Watched>(host: UnseenHost<E>): Unseen<E> => {
 
   let openIn = (
     env: E,
-    space: Space,
-    app: App,
-    who: Who,
+    space: S,
+    app: A,
+    who: W,
     all = false,
     send?: Send,
     late?: () => void,
@@ -343,8 +393,8 @@ export let unseen = <E extends Watched>(host: UnseenHost<E>): Unseen<E> => {
    * named: `app_errors` or an archive. */
   let trackedIn = async (
     env: E,
-    space: Space,
-    who: Who,
+    space: S,
+    who: W,
     all = false,
     send?: Send,
   ) => {
@@ -359,12 +409,12 @@ export let unseen = <E extends Watched>(host: UnseenHost<E>): Unseen<E> => {
 
   /** How many breaks each app in a space has open, by app eid: what `app_list`
    * says beside each app. It asks the space's tracker once, for what a line
-   * reads of each occurrence (app-errors.ts), so a space whose apps broke a
+   * reads of each occurrence (./space-tracker.ts), so a space whose apps broke a
    * thousand times answers as fast as one whose broke once. */
   let countedIn = async (
     env: E,
-    space: Space,
-    who: Who,
+    space: S,
+    who: W,
     send?: Send,
   ) =>
     new Map(
@@ -390,16 +440,16 @@ export let unseen = <E extends Watched>(host: UnseenHost<E>): Unseen<E> => {
   // its transcripts' errors, which name no version ({@link past}).
   /** Begin reading what {@link serve} will tell about this space, while a write
    * there goes on: serve asks again and is handed this reading, unless the
-   * request wrote to the space's tracker in between (app-errors.ts, hops.ts
+   * request wrote to the space's tracker in between (./space-tracker.ts, hops.ts
    * `recall`). A failure here is serve's to meet when it asks. */
-  let foresee = (env: E, space: Space, who: Who, send?: Send) =>
+  let foresee = (env: E, space: S, who: W, send?: Send) =>
     void trackedIn(env, space, who, false, send).catch(() => {})
 
   let serve = async (
     env: E,
-    space: Space,
-    who: Who,
-    app?: App,
+    space: S,
+    who: W,
+    app?: A,
     all = false,
     read = trackedIn,
     apps = liveOf,
@@ -427,9 +477,9 @@ export let unseen = <E extends Watched>(host: UnseenHost<E>): Unseen<E> => {
 
   let archive = async (
     env: E,
-    space: Space,
-    app: App,
-    who: Who,
+    space: S,
+    app: A,
+    who: W,
     selection: { seen?: string[]; fixed?: string[] },
   ): Promise<number> =>
     archiveHits(
@@ -437,18 +487,6 @@ export let unseen = <E extends Watched>(host: UnseenHost<E>): Unseen<E> => {
       graphAt(env, space, app, who),
       selection,
     )
-
-  // What yaks.app changed that bears on the space's apps, said once
-  // (@yaks/platform/platform-news): the words wait on the space's row until a
-  // connected agent's write here carries them, which takes them off. The read is
-  // the space row the call already holds; only a space with news writes.
-  let news = async (env: E, space: Space, how?: string) => {
-    if (!space.news) return ''
-    await host.stamp(env, {
-      entities: [{ entity: { eid: space.eid }, platform_news: null }],
-    })
-    return newsBlock(space.news, how)
-  }
 
   return {
     serving,
@@ -461,6 +499,5 @@ export let unseen = <E extends Watched>(host: UnseenHost<E>): Unseen<E> => {
     foresee,
     serve,
     archive,
-    news,
   }
 }

@@ -2,7 +2,7 @@
 // or I/O.
 import { encode } from 'uqr'
 import { png } from '@yaks/blob/png'
-import { esc } from './escape.ts'
+import { esc } from '@yaks/html/escape'
 
 /**
  * `text` as an inline SVG, with `label` as its accessible name. Dark modules

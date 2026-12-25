@@ -1,4 +1,4 @@
-import { esc } from './escape.ts'
+import { esc } from '@yaks/html/escape'
 import { decoded, page } from './file-rules.ts'
 
 export type AgentFormat = 'markdown' | 'json'

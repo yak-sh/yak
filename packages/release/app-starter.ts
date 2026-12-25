@@ -1,4 +1,4 @@
-import { esc } from '@yaks/platform/escape'
+import { esc } from '@yaks/html/escape'
 
 export { appSpecimens } from '@yaks/serving/app-style-guide'
 export { APP_GUIDE_CSS, APP_SPECIMENS_JS } from '@yaks/platform/routes'

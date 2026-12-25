@@ -10,7 +10,7 @@ import type {
 import type { Door } from '@yaks/durable-object/door'
 import { rejected } from '@yaks/tools/arguments'
 import { KERNEL } from './meta.ts'
-import type { Version } from '@yaks/platform/worker-version'
+import type { Version } from '@yaks/workerd/worker-version'
 
 /** What a Store says of itself, by what it was asked. */
 export type Inspection = {

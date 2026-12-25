@@ -2,7 +2,7 @@
 // this door only mounts that page onto the app's existing API and identity.
 import type { Env } from './env.ts'
 import type { Hosting } from '../../packages/browse/hosting.ts'
-import { reportTag } from '@yaks/platform/early-report'
+import { reportTag } from '@yaks/tracker/early-report'
 import {
   asset as namedAsset,
   assetFile,

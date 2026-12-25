@@ -55,7 +55,7 @@ import type { Who } from '@yaks/platform/caller'
 import { manageAt } from '@yaks/platform/routes'
 import { apex } from '@yaks/platform/host'
 import { appRequest, callerLeft, lagging } from './app-outbound.ts'
-import { running } from '@yaks/platform/worker-version'
+import { running } from '@yaks/workerd/worker-version'
 import type { Calling } from '@yaks/store/door'
 
 // The outside service's own failure, carried past the catch below unchanged.

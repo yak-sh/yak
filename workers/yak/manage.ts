@@ -93,7 +93,7 @@ import { DAYS } from '@yaks/cloudflare/view-queries'
 import { admin } from './tool.ts'
 import { reachOf } from '@yaks/operator/operator-beyond'
 import { friendsOf as standingWith } from '@yaks/friends/friend-reads'
-import { json } from '@yaks/platform/refused'
+import { json } from '@yaks/tracker/refused'
 import { moved, redirect, shelf } from './apps.ts'
 import {
   appsFor,

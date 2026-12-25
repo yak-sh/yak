@@ -1,7 +1,7 @@
 import { fileOperation, writesFiles } from './file-operation.ts'
 import type { Comp } from '@yaks/graph'
 import type { VocabDoc } from '@yaks/vocab'
-import { errorSelection } from '@yaks/platform/app-errors-tool'
+import { errorSelection } from '@yaks/tracker/app-errors-tool'
 import { slotted } from '@yaks/vocab/tools'
 import { TOOLS_EXAMPLE } from '@yaks/tools/declared'
 import {

@@ -12,7 +12,7 @@ import {
   installTags,
   withoutInstallLinks,
 } from './install-icons.ts'
-import { esc } from '@yaks/platform/escape'
+import { esc } from '@yaks/html/escape'
 import { apex, type Host, url } from '@yaks/platform/host'
 import { free, type Metered } from '@yaks/billing/meter'
 import { foreign, MANIFEST, pageAt } from '@yaks/platform/routes'

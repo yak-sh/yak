@@ -584,7 +584,7 @@ let recoverModule = async (
 // once: the edge's own 303 for a signed-out Manage visit takes 2 ms. Its time
 // is judged here, where it is known, because the browser's open timing cannot
 // tell a hop's answer from its first connection
-// (@yaks/platform/interaction-report `requestOffset`). Past the budget it is
+// (@yaks/tracker/interaction-report `requestOffset`). Past the budget it is
 // slow, and past twice it a bug, which names the stages the answer said it
 // spent. An app's redirect is not judged: it is an answer of the app's whole
 // path (its site, route, release and worker), as long as any of its pages,

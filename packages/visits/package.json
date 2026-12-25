@@ -57,7 +57,8 @@
     "@yaks/ui": "0.2.43",
     "@yaks/vocab": "0.2.43",
     "@yaks/workerd": "0.2.43",
-    "isbot": "5.2.4"
+    "isbot": "5.2.4",
+    "@yaks/tracker": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

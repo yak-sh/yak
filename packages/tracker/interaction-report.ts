@@ -20,18 +20,26 @@ import {
   settledName,
   type Waited,
 } from '@yaks/timing/interaction'
-import { capture, type Context, type Sink } from '@yaks/tracker/report'
+import { capture, type Context, type Sink } from './report.ts'
 import { rayOf } from '@yaks/trace/browser'
-import {
-  ANSWERS,
-  budgetOf,
-  interactionPage,
-  interactionTarget,
-  loginForm,
-  pageKind,
-  reloading,
-  unexpected,
-} from './interaction.ts'
+
+/** What a host names of its pages: only these code coordinates are ever kept
+ * (@yaks/platform/interaction is yaks.app's). */
+export type Names = {
+  /** the view an address names */
+  pageKind: (path: string, app?: boolean) => string
+  interactionPage: (page: string) => boolean
+  interactionTarget: (target: string) => boolean
+  /** a form's route, where it is one that may be kept */
+  loginForm: (path: unknown) => string | undefined
+  /** how long a point may take before it is slow */
+  budgetOf: (target: string) => number
+  /** the points answered behind what the page already shows */
+  ANSWERS: Record<string, number>
+  reloading: (target: string) => boolean
+  /** the cause of a reload nobody chose */
+  unexpected: (target: string) => string | null
+}
 
 let MAX_BODY = 8192
 let OBJECT = (value: unknown): value is Record<string, unknown> =>
@@ -72,9 +80,9 @@ let stagesLine = (stages: Record<string, number>) =>
 let PATH = /^\/[^\s]{0,511}$/
 
 // The page left, as its kind: the path it came as is never kept.
-let leftFor = (path: string) => {
+let leftFor = (path: string, names: Names) => {
   let [pathname, query] = path.split('?')
-  return pageKind(pathname, query == 'app')
+  return names.pageKind(pathname, query == 'app')
 }
 let FILE = /^[\w.-]{1,64}$/
 
@@ -168,7 +176,7 @@ let busyLine = ({ frames, total, blocking, scripts }: Busy) =>
     ),
   ].join('; ')
 
-let opening = (value: unknown): Open | undefined => {
+let opening = (value: unknown, names: Names): Open | undefined => {
   if (!OBJECT(value)) return
   let {
     source,
@@ -244,7 +252,7 @@ let opening = (value: unknown): Open | undefined => {
     ...hidden ? { hidden } : {},
     ...headStart == null ? {} : { headStart },
     ...head == null ? {} : { head },
-    ...from == null ? {} : { from: leftFor(from) },
+    ...from == null ? {} : { from: leftFor(from, names) },
     ...parsed == null ? {} : { parsed },
     ...frame == null ? {} : { frame },
     ...unseen ? { unseen } : {},
@@ -255,12 +263,12 @@ let opening = (value: unknown): Open | undefined => {
   }
 }
 
-let point = (value: unknown): Point | undefined => {
+let point = (value: unknown, names: Names): Point | undefined => {
   if (!OBJECT(value)) return
   let { page, target, ms, input, server, script, render } = value
   if (
-    typeof page != 'string' || !interactionPage(page) ||
-    typeof target != 'string' || !interactionTarget(target) ||
+    typeof page != 'string' || !names.interactionPage(page) ||
+    typeof target != 'string' || !names.interactionTarget(target) ||
     !duration(ms) || !duration(input) || !duration(server) ||
     !duration(script) || !duration(render) ||
     Math.abs(ms - input - server - script - render) > 1
@@ -270,7 +278,7 @@ let point = (value: unknown): Point | undefined => {
   let { gateway, destination, settled, moved } = value
   let held = duration(settled) && settled >= ms ? settled : undefined
   let moves = held != null && count(moved) ? movesOf(value.moves) : undefined
-  let form = target == 'submit' && loginForm(value.form)
+  let form = target == 'submit' && names.loginForm(value.form)
   return {
     page,
     target,
@@ -281,7 +289,8 @@ let point = (value: unknown): Point | undefined => {
     render,
     ...ray ? { ray } : {},
     ...form ? { form } : {},
-    ...form && typeof destination == 'string' && interactionPage(destination)
+    ...form && typeof destination == 'string' &&
+        names.interactionPage(destination)
       ? { destination }
       : {},
     ...navigation ? { navigation } : {},
@@ -296,6 +305,7 @@ let batch = (
   value: unknown,
   now: number,
   opened: boolean,
+  names: Names,
 ): Batch | undefined => {
   if (!OBJECT(value)) return
   let { id, at, points } = value
@@ -307,11 +317,11 @@ let batch = (
     !Array.isArray(points) || points.length > MAX_POINTS
   ) return
   if (opened && !points.length) {
-    let open = opening(value.open)
+    let open = opening(value.open, names)
     if (open) return { id, at, points: [], open }
   }
   if (!points.length || value.open != null) return
-  let safe = points.map(point)
+  let safe = points.map((p) => point(p, names))
   if (safe.every((p) => p != null)) return { id, at, points: safe }
 }
 
@@ -326,6 +336,7 @@ let batch = (
 let SLOW_LEVEL: Context['level'] = 'warning'
 
 type Reporting = {
+  names: Names
   sink: Sink
   now?: () => number
   commit?: string
@@ -469,8 +480,8 @@ let rows = (
   ...seen.points.flatMap((p, i) => {
     let { sink, commit, environment, app } = reporting
     let name = interactionName(p)
-    let cause = unexpected(p.target)
-    let budget = budgetOf(p.target)
+    let cause = reporting.names.unexpected(p.target)
+    let budget = reporting.names.budgetOf(p.target)
     // A reload is counted, never a slow press: its time is the page
     // standing blank until the new one paints. One nobody chose is a bug.
     // A press that crossed to another page is judged as an open is: one whose
@@ -485,7 +496,7 @@ let rows = (
     let late = p.ms <= budget && took > budget
     if (
       !cause &&
-      (took <= budget || reloading(p.target) ||
+      (took <= budget || reporting.names.reloading(p.target) ||
         networkSpent(wait, p.gateway, budget))
     ) return []
     if (late) name = settledName(p)
@@ -497,7 +508,11 @@ let rows = (
         } ms`
         : `${name} took ${Math.round(took)} ms${
           late ? `, drawn at ${Math.round(p.ms)} ms and moving after` : ''
-        }${Object.hasOwn(ANSWERS, p.target) ? ` (budget ${budget} ms)` : ''}`,
+        }${
+          Object.hasOwn(reporting.names.ANSWERS, p.target)
+            ? ` (budget ${budget} ms)`
+            : ''
+        }`,
     }, {
       sink,
       commit,
@@ -550,7 +565,12 @@ export let reportInteractions = async (
   } catch {
     return empty()
   }
-  let got = batch(value, (reporting.now ?? Date.now)(), !!reporting.opened)
+  let got = batch(
+    value,
+    (reporting.now ?? Date.now)(),
+    !!reporting.opened,
+    reporting.names,
+  )
   if (got) {
     try {
       await reporting.sink(rows(got, reporting))

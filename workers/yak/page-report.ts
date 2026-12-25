@@ -19,15 +19,19 @@
 import { type Break, door, flood, pageAttempt } from '@yaks/tracker/report'
 import { caught, defect, trailed } from '@yaks/workerd/defects'
 import { fromOurs, type Host, onApex } from '@yaks/platform/host'
-import { reportInteractions } from '@yaks/platform/interaction-report'
+import { reportInteractions } from '@yaks/tracker/interaction-report'
 import { INTERACTION_PATH } from '@yaks/timing/interaction'
 import { classed, isPerson } from '@yaks/visits/visitor'
-import { reportAudience } from '@yaks/platform/report-audience'
+import { reportAudience } from '@yaks/tracker/report-audience'
+import { bearing } from '@yaks/platform/routes'
+import { CHECK } from '@yaks/browser/checking'
 import { arrival, checked } from '@yaks/visits/platform-arrival'
 import { sessionPerson } from './session.ts'
 import { bound, type Env } from './env.ts'
 import { directory, fetch as directoryFetch } from './directory.ts'
-import { pageKind } from '@yaks/platform/interaction'
+import * as names from '@yaks/platform/interaction'
+
+let senders = { classed, own: bearing, check: CHECK }
 
 export let PATH = '/api/report'
 
@@ -92,7 +96,7 @@ export let answer = (
   let page = fromOurs(req, env)
   let viewer: Promise<string | null> | undefined
   return door({
-    ...reportAudience(req, 'platform', classed),
+    ...reportAudience(req, 'platform', senders),
     file: async (broke) => {
       let said = shell(broke)
       if (!(said || page && ours(broke, env)) || over('platform')) return
@@ -147,9 +151,10 @@ export let interactions = async (
   let opened = new URL(req.url).searchParams.has('open')
   let referer = URL.parse(req.headers.get('referer') ?? '')
   let page = referer
-    ? pageKind(referer.pathname, referer.searchParams.has('app'))
+    ? names.pageKind(referer.pathname, referer.searchParams.has('app'))
     : 'other'
   return reportInteractions(req, {
+    names,
     sink: (rows) => ERRORS.send(rows),
     environment: 'production',
     commit: env.CF_VERSION_METADATA?.id,

@@ -9,7 +9,7 @@ import {
   type Packing,
 } from '@yaks/platform/fingerprint'
 import { commandRef, type RefusalText, refusalWords } from '@yaks/tools/errors'
-import { esc } from '@yaks/platform/escape'
+import { esc } from '@yaks/html/escape'
 import { installFile } from './install-icons.ts'
 import type { LinkRewriter } from './page-links.ts'
 import { heldIn, moduleHref, queried } from '@yaks/esbuild/file'

@@ -45,7 +45,7 @@ RULES = [
     ('blob', r'^(face-input|upload|_uploads|blob-|_client-blobs|file-metadata|metadata-effect|stream-posters|poster|space-logo|file-root|pdf-metadata|vocab/upload)'),
     ('git', r'^git-'),
     ('esbuild', r'^(app-compiler|compiler-|hashed|packs|package-files|shared-files|text-modules|toolkit)'),
-        ('tracker', r'^(unseen|defects|app-errors|app-recovery|refused|early-report|report-audience|interaction|_client-error|vocab/(exception|refusals)|refusals-vocab)'),
+        ('tracker', r'^(unseen|defects|app-errors|app-recovery|refused|early-report|report-audience|_client-error|vocab/(exception|refusals)|refusals-vocab)'),
     ('visits', r'^(own-network|visit|visits|visitor\.|visitor-location|arrival|platform-arrival|funnel|firsts|facebook|meta-ads|ads|conversions|view-point|admin-visits|admin-funnel|stats-tools|vocab/(visits|stats-tools))'),
     ('gallery', r'^(gallery|shelf|app-install|app-publish|app-update-tool|app-copies|copy-rules)'),
     ('admin', r'^(admin-|census|idle-spaces|mover|graves|vocab/admin)'),

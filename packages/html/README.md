@@ -108,6 +108,9 @@ equal(elements(children, (el) => el.name == 'li').length, 2)
 | `@yaks/html/raw`   | `raw`                                            |
 | `@yaks/html/parse` | `parseDocument`, `select`, `matches`, `elements` |
 
+`@yaks/html/escape` is `esc(s)`, text escaped for HTML and quoted attributes on
+server and browser, and `unesc(s)`, which reads it back.
+
 ## Limits
 
 The caller supplies the registry, vocabulary and context; this package neither
