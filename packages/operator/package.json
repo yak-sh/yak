@@ -12,6 +12,7 @@
     "./operator-request-move": "./operator-request-move.ts",
     "./updates-browser": "./updates-browser.ts",
     "./operator-door": "./operator-door.ts",
+    "./operator-ahead-door": "./operator-ahead-door.ts",
     "./operator-live-door": "./operator-live-door.ts",
     "./operator-marks-door": "./operator-marks-door.ts",
     "./operator-remote": "./operator-remote.ts",

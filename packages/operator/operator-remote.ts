@@ -4,6 +4,7 @@
 import type { Claim } from '@yaks/effects'
 import { remoteGraph } from '@yaks/effects/remote-graph'
 import type { Assembly } from '@yaks/host/assembly'
+import { type Ahead, aheadOver } from './operator-ahead-door.ts'
 import { marksOver } from './operator-marks-door.ts'
 import {
   type Bound,
@@ -18,26 +19,31 @@ import {
 export let operatorOver = async (
   plan: Assembly,
   go: (path: string, init?: RequestInit) => Promise<Response>,
-  { claim, space, person, session, keep, ...lends }:
+  { claim, space, person, session, keep, report, ...lends }:
     & {
       claim: Claim
       space: string
       person?: string
       session?: string
       keep: (work: Promise<unknown>) => void
+      /** hears a read-ahead that failed: the run goes on without it */
+      report: (error: unknown) => void
     }
     & Pick<Bound, 'senders' | 'chatters' | 'chatter'>,
-): Promise<OperatorStore> => {
+): Promise<OperatorStore & { ahead: Ahead }> => {
   let marks = await marksOver(go, { space, person, session, keep })
   if (!marks) throw new Error("the Operator's store answered no marks")
+  let ahead = aheadOver(go, { vocab: plan.words.vocab, keep, report })
   let over = (vocab: Assembly['words']['vocab']) =>
-    remoteGraph(go, { vocab, claim })
+    remoteGraph(go, { vocab, claim, over: ahead.over })
   return {
     ...operatorGraph(plan, {
-      storage: () => over(plan.words.vocab).storage,
+      storage: () =>
+        remoteGraph(go, { vocab: plan.words.vocab, claim }).storage,
       graph: ({ vocab }) => over(vocab),
       ...lends,
     }),
     marks,
+    ahead,
   }
 }

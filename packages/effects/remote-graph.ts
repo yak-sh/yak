@@ -68,7 +68,12 @@ let crossing = (opts: ReadOpts = {}) => {
  * `claim`. It hears no commits, keeps no revision, and runs no plugin here. */
 export let remoteGraph = (
   go: (path: string, init?: RequestInit) => Promise<Response>,
-  { vocab, claim }: { vocab: Vocab; claim: Claim },
+  { vocab, claim, over = (g) => g }: {
+    vocab: Vocab
+    claim: Claim
+    /** wraps the graph and every namespace of it, as `readAhead` does */
+    over?: (g: Graph) => Graph
+  },
 ): Graph => {
   let store = remote(go, { vocab })
   let ask = async <T>(asked: Asked): Promise<T> =>
@@ -158,6 +163,18 @@ export let remoteGraph = (
       ),
     book: store.book,
   } as Graph
-  let views = namespaceViews(g)
-  return g
+  let wrapped = over(g)
+  // Storage read from here is the store's `outside` too, so it is read through
+  // whatever wraps that.
+  let whole: Graph = {
+    ...wrapped,
+    storage: {
+      ...storage,
+      read: wrapped.outside.read,
+      get: wrapped.outside.get,
+      rows: wrapped.rows,
+    } as Storage,
+  }
+  let views = namespaceViews(whole)
+  return whole
 }

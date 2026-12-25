@@ -14,31 +14,45 @@ export type Ahead = [asked: string, answers: unknown[], more?: number][]
 /** What a handler asked, and how many times. */
 export type Asked = [asked: string, times: number][]
 
-type Reads = Pick<Graph, 'read' | 'rows' | 'get'>
+type Reads = Pick<Graph, 'read' | 'rows' | 'get' | 'outside'>
 type Writes = { apply: (...args: never[]) => unknown }
 let VERBS = ['read', 'rows', 'get'] as const
+let OUTSIDE = ['read', 'get'] as const
+type Verb = typeof VERBS[number] | `tx.${typeof OUTSIDE[number]}`
 
 // An abort and an activity parent are the asker's own, and change no answer.
 let plain = (opts?: ReadOpts) => {
   let { signal: _, parent: __, ...said } = opts ?? {}
   return Object.values(said).some((v) => v !== undefined) ? said : null
 }
-let keyOf = (verb: typeof VERBS[number], args: unknown[]): string =>
+let keyOf = (verb: Verb, args: unknown[]): string =>
   JSON.stringify(
-    verb == 'get'
+    verb == 'get' || verb == 'tx.get'
       ? [verb, args[0], args[1] ?? null, plain(args[2] as ReadOpts)]
+      : verb == 'tx.read'
+      ? [verb, args[0], plain(args[1] as ReadOpts), args[2] ?? null]
       : [verb, args[0], plain(args[1] as ReadOpts)],
   )
 
 type Ask = (...args: unknown[]) => unknown
 let over = <G extends Reads>(
   g: G,
-  wrap: (verb: typeof VERBS[number], ask: Ask) => Ask,
+  wrap: (verb: Verb, ask: Ask) => Ask,
 ): G => ({
   ...g,
   ...Object.fromEntries(
     VERBS.map((verb) => [verb, wrap(verb, g[verb] as unknown as Ask)]),
   ),
+  // What a handler's own `tx` reads, which answers whole rows.
+  outside: {
+    ...g.outside,
+    ...Object.fromEntries(
+      OUTSIDE.map((verb) => [
+        verb,
+        wrap(`tx.${verb}`, g.outside[verb] as unknown as Ask),
+      ]),
+    ),
+  },
 })
 
 /** `g`, recording what is read through it: `ahead` answers the record so far.
@@ -71,13 +85,18 @@ export let answering = async (
   await Promise.all(asked.map(async ([question, times]) => {
     let [, answers, more = 0] = have.get(question) ?? [question, []]
     if (!answers.length) {
-      let [verb, ...args] = JSON.parse(question) as [
-        typeof VERBS[number],
-        ...unknown[],
-      ]
+      let [verb, ...args] = JSON.parse(question) as [Verb, ...unknown[]]
       try {
-        let ask = g[verb] as unknown as Ask
-        answers = [await ask(...args.map((arg) => arg ?? undefined))]
+        let ask = (verb == 'tx.read'
+          ? g.outside.read
+          : verb == 'tx.get'
+          ? g.outside.get
+          : g[verb]) as unknown as Ask
+        answers = [
+          await ask(...args.map((arg) =>
+            arg ?? undefined
+          )),
+        ]
       } catch {
         return
       }

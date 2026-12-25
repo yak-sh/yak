@@ -77,3 +77,19 @@ test("a run's questions are answered afresh for the next, as often as it asked",
   // Asked only after the drop, so not kept.
   equal(titles(await next.read('.post')), ['Three'])
 })
+
+test("a handler's own reads are recorded apart from the graph's", async () => {
+  let g = graph({ storage: ram(pooledBlog), vocab: pooledBlog })
+  await g.apply([post('p1', 'One')])
+  let first = readAhead(g)
+  await first.graph.outside.read('.post', undefined, ['post'])
+  await first.graph.outside.get(['p1'])
+  let ahead = await answering(g, first.asked())
+  await g.apply([post('p1', 'Two')])
+  let next = readAhead(g, JSON.parse(JSON.stringify(ahead)) as Ahead).graph
+  equal(titles(await next.get(['p1'])), ['Two'])
+  equal(titles(await next.outside.get(['p1'])), ['One'])
+  equal(titles(await next.outside.read('.post')), ['Two'])
+  equal(titles(await next.outside.read('.post', undefined, ['post'])), ['One'])
+  equal(titles(await next.outside.get(['p1'])), ['Two'])
+})

@@ -168,6 +168,10 @@ export type Opts<H extends Host = Host> = ChildLimits & {
   /** each piece of a streamed reply, once it is stored (@yaks/session
    * `Deps.typed`) */
   typed?: Runner['typed']
+  /** what a host that reads ahead for a step is told (@yaks/session
+   * `Runner.leased`, `Deps.current`) */
+  leased?: Runner['leased']
+  current?: Runner['current']
   /** The system prompt every ask carries, or what reads each transcript's:
    * read again for every ask, so what it reads (a name, the apps in reach)
    * is current in a transcript that runs for weeks. */
@@ -694,6 +698,8 @@ export let lend = <H extends Host>(
     streaming: opts.streaming,
     checkpointMs: opts.checkpointMs,
     typed: opts.typed,
+    leased: opts.leased,
+    current: opts.current,
     compactAt: opts.compactAt,
     compactShare: opts.compactShare,
     compactIdle: opts.compactIdle,

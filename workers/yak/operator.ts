@@ -336,6 +336,11 @@ export type Options = {
     me: string
     gone: (holder: string) => boolean | Promise<boolean>
   }
+  // Told as a step holds its transcript's lease, and before it checks what
+  // stands now, where its host reads ahead for it
+  // (@yaks/operator/operator-ahead-door).
+  leased?: (session: string) => Promise<void>
+  current?: () => void
 }
 let alone = (): NonNullable<Options['holding']> => {
   let me = mint()
@@ -2779,6 +2784,8 @@ export let operating = (
     // under a reply takes back none of what a person saw.
     streaming: true,
     background: (entry) => UNASKED.has(cameBy(entry).name ?? ''),
+    leased: options.leased,
+    current: options.current,
     typed: options.typing &&
       ((session, text, inputs) =>
         options.typing?.(

@@ -8,6 +8,7 @@ import { saying } from '@yaks/tools/call-door'
 import { whole } from '@yaks/query'
 import { stringify } from '@yaks/vocab/wire'
 import { LIVE, type Live, liveDoor } from './operator-live-door.ts'
+import { AHEAD, aheadDoor } from './operator-ahead-door.ts'
 import { MARKS, marksDoor } from './operator-marks-door.ts'
 import type { OperatorStore } from './operator-store.ts'
 
@@ -19,7 +20,7 @@ export let CLAIM = '/effects/claim'
 /// workerPath('/query') -> true
 /// workerPath('/api/query') -> false
 export let workerPath = (path: string): boolean =>
-  path == '/query' || path == MARKS || path == LIVE ||
+  path == '/query' || path == MARKS || path == LIVE || path == AHEAD ||
   path.startsWith('/effects/')
 
 /** A worker's request, answered over `store`; none where no door is. */
@@ -37,6 +38,7 @@ export let workerDoor = async (
   }
   if (request.method != 'POST') return
   if (url.pathname == MARKS) return await marksDoor(marks, request)
+  if (url.pathname == AHEAD) return await aheadDoor(g, request)
   if (url.pathname == LIVE) return live && await liveDoor(live, request)
   let served = { ...doors(() => fx, saying), ...graphDoor }
   return await served[url.pathname]?.(request, g)
