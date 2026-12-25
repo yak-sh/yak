@@ -171,3 +171,12 @@ test('a planted shared cookie cannot change the account the connector and Profil
     shared.headers.getSetCookie().some((s) => s.startsWith(`${HOST_COOKIE}=`)),
   )
 })
+
+test('a domain with nothing ready gets the setup page, not the apex', async () => {
+  let res = await k.at('nothing-here-yet.com', '/')
+  assertEquals(res.status, 503)
+  assert(res.headers.get('retry-after'))
+  let body = await res.text()
+  assertStringIncludes(body, 'nothing-here-yet.com')
+  assertStringIncludes(body, 'Domain setup in progress')
+})
