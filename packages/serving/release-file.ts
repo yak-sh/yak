@@ -1,5 +1,5 @@
 import { type Loaded, mimeOf, type Objects, rangedOpen } from '@yaks/blob'
-import { ICON_SVG } from '@yaks/platform/app-icon'
+import { ICON_SVG } from '@yaks/model/app-icon'
 import { aliasLocation, missingOf, pageAlias, resolve } from './files.ts'
 import {
   pretty,

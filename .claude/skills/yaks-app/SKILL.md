@@ -277,7 +277,7 @@ package each area goes to; the move for your area is the one to do or to follow.
   admin's Operator to their model providers. `@yaks/model/machine` holds model
   routing for both `machine` and `machine-only`.
 - **Drawing**: yak-raster (`raster/`), the Worker behind RASTER, draws an app's
-  icon.svg as the icon.png a home screen reads (@yaks/platform/raster). It is its own
+  icon.svg as the icon.png a home screen reads (@yaks/model/raster). It is its own
   Worker because resvg is 2.4 MB of WebAssembly, which every isolate of the
   kernel, each waking Store included, would compile on start.
 - **Drafts**: a change to a live app, a makeover included, is a draft of that

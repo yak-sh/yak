@@ -24,7 +24,7 @@ import {
   prefix,
   stageOf,
 } from './outreach.ts'
-import { BASE, type Choice, listingOf, namedBy } from './app-models.ts'
+import { BASE, type Choice, listingOf, namedBy } from '@yaks/model/app-models'
 
 /** How long a trial waits before reading its batch again. */
 export let AGAIN = 5 * 60_000

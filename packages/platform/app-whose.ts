@@ -4,7 +4,7 @@ import type { Comp, Graph } from '@yaks/graph'
 import { type Level, writes } from '@yaks/member'
 import { audienceOf } from './app-session-access.ts'
 import { grantEid } from './app-writes.ts'
-import type { Whose } from './spending.ts'
+import type { Whose } from '@yaks/model/space-spending'
 import type { VocabDoc } from '@yaks/vocab'
 
 /**

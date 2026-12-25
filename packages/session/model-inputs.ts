@@ -16,13 +16,13 @@ import {
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { type Item, type Model, modelReads } from '@yaks/model'
-import type { Deps } from '@yaks/session'
+import type { Deps } from './mod.ts'
 import {
   IMAGE_INPUT_LIMIT,
   type Images,
   transformImage,
-} from './blob-images.ts'
-import { isReference, referenceBytes } from './reference-read.ts'
+} from '@yaks/blob/transform'
+import { isReference, referenceBytes } from '@yaks/blob/reference-read'
 import { requirePrivateImages } from './private-model-images.ts'
 import { SHOWN, shownCost } from './shown.ts'
 

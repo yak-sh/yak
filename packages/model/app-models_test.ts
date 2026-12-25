@@ -4,7 +4,7 @@
 import { assertRejects } from '@std/assert'
 import type { Bundle, Comp } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
-import { listPrice, ModelError } from '@yaks/model'
+import { listPrice, ModelError } from './mod.ts'
 import { equal, test } from '@yaks/testing'
 import {
   families,

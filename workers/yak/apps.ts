@@ -4,7 +4,7 @@ import { meta } from './speaks.ts'
 import { noStore } from '@yaks/workerd/cache'
 import type { Given, Handed } from '@yaks/connector/app-command'
 import { appRoleStanding } from './directory.ts'
-import { releasesPrefix } from '@yaks/platform/file-root'
+import { releasesPrefix } from '@yaks/blob/file-root'
 import { carried, fitted, unpacked } from '@yaks/visits/arrival'
 import { browsersOf } from '@yaks/identity/attribution'
 import {
@@ -64,7 +64,7 @@ import {
   releasedBytes,
   releaseIndex,
 } from '@yaks/platform/bucket'
-import { generatedIconKey } from '@yaks/platform/app-icon'
+import { generatedIconKey } from '@yaks/model/app-icon'
 import {
   iconPath,
   installFile,

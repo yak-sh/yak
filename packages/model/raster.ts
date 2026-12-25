@@ -7,12 +7,10 @@
 // there to hear why (tools.ts `wrote`).
 //
 // The drawing is yak-raster's (workers/yak/raster), the Worker behind the RASTER binding.
-import type { Fetcher } from './door.ts'
-import { caught } from '@yaks/workerd/defects'
-
 export { ICON_SVG } from './app-icon.ts'
 
-type Bound = { RASTER?: Fetcher }
+/** The RASTER service binding, the slice asked of it. */
+type Bound = { RASTER?: { fetch(request: Request): Promise<Response> } }
 
 // The one size drawn: the manifest names the icon at 512 and 192, and iOS
 // scales the smallest icon larger than it wants (apps.ts `manifesting`).
@@ -31,6 +29,7 @@ export let drawn = async (
   env: Bound,
   svg: string,
   app: string,
+  failed: (error: unknown, tags: Record<string, string>) => void,
 ): Promise<Uint8Array<ArrayBuffer> | string | null> => {
   if (!env.RASTER) return null
   try {
@@ -38,7 +37,7 @@ export let drawn = async (
     if (r.status == REFUSED) return await r.text()
     return await pngOf(r)
   } catch (e) {
-    caught(e, { request: 'raster', app })
+    failed(e, { request: 'raster', app })
     return null
   }
 }

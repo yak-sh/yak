@@ -953,3 +953,27 @@ its receipt or calls `Model.recover` without generation. A complete provider
 receipt permits delivery retries; an unrecoverable outcome records interruption.
 `inferenceReply` reads that result and refuses to regenerate it. Billing and
 transcript delivery belong to the host and each keep the original ask identity.
+
+## Models for an app
+
+What a host composes to give an app its model calls. Each takes what it reads of
+a space, an app or the directory from its host.
+
+- `./app-models`: the model an app names, resolved to the latest priced release
+  of its family (`familyChoice`, `namedBy`, `listingOf`); `./app-model-families`
+  is the data, each family's provider, version pattern and output
+- `./model-routes`: `/api/ai/run` and `/api/ai/recover`. The host says who is
+  asking and lends the app's graph and a metered provider (`Asked`)
+- `./app-inference`, `./app-inference-host`, `./app-inference-private`: an app's
+  call submitted to a hosted executor, settled and delivered
+  ([hosted inference](#hosted-inference))
+- `./model-tokens`: the output tokens a hosted turn asks for
+- `./space-spending`: the port a call holds and spends a space's budget through
+  (`Spending`), which [@yaks/billing](../billing/README.md) answers
+- `./models-vocab`: the `docs` of the `yak/models` plugin's vocab facet
+- `./app-icon`: an app's icon drawn by a model as SVG; `./raster` asks the
+  Worker bound as `RASTER` for its PNG, and `./raster-draw` is what that Worker
+  draws with
+
+The turns themselves run through [@yaks/session](../session/README.md)'s
+`./model-effects`.

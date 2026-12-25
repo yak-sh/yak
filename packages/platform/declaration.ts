@@ -1,4 +1,4 @@
-import { declarationsPrefix } from './file-root.ts'
+import { declarationsPrefix } from '@yaks/blob/file-root'
 import type { Objects } from '@yaks/blob'
 import type { Bucket } from '@yaks/blob'
 import { VOCABS } from './manifest.ts'

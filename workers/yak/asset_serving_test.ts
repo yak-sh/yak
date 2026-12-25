@@ -14,7 +14,7 @@ import {
   visit,
 } from './serving-data-probe.ts'
 import type { Serving } from '@yaks/platform/file-rules'
-import { releasesPrefix } from '@yaks/platform/file-root'
+import { releasesPrefix } from '@yaks/blob/file-root'
 import { digest } from '@yaks/graph/sha256'
 import { addressed } from '@yaks/platform/versions'
 import {

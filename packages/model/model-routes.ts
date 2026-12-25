@@ -1,55 +1,67 @@
-// The app's native model and media recovery endpoints. A host supplies its
-// verified caller, trusted app store and metered provider for this request.
+// The app's native model and media recovery endpoints. A host says who is
+// asking, and lends the app's graph and a metered provider for this request.
 import type { Route } from '@yaks/api/routed'
-import type { Door } from '@yaks/durable-object/door'
-import { edits, mode, writes } from '@yaks/member'
+import type { Bundle } from '@yaks/graph'
+import { identityEid } from '@yaks/graph/identity'
+import { type Line, line } from '@yaks/query'
 import {
   confirmed,
   type Listed,
   ModelError,
   type Native,
   type Price,
-} from '@yaks/model'
-import type { Bundle } from '@yaks/graph'
-import { identityEid } from '@yaks/graph/identity'
-import { type Line, line } from '@yaks/query'
-import type { VocabDoc } from '@yaks/vocab'
-import { caught } from '@yaks/workerd/defects'
-import { visitorKey } from '@yaks/workerd/rate'
-import type { Who } from './caller.ts'
-import type { App, Space } from './directory-types.ts'
-import { KERNEL, metaOf } from './meta.ts'
-import type { Options } from './lent.ts'
+} from './mod.ts'
 
+/** What a host knows of one caller at an app. */
 export type Access = {
-  app: App
-  who: Who
+  /** the app's access mode lets this caller use it (@yaks/member `edits`) */
+  admitted: boolean
+  /** the caller writes the app, so is no visitor */
+  writer: boolean
+  /** somebody signed in, who is told why rather than refused as a stranger */
+  signedIn: boolean
+  /** the app's deployed manifest, its `vocab.json` */
+  manifest: () => Promise<{ models?: unknown }>
   refuse: () => Promise<Response>
   json: (status: number, code: string, message?: string) => Response
-  store: () => Door
+}
+
+/** The app's graph, as a call's price and offering are read and written. */
+export type Rows = {
+  read(query: Line): Bundle[] | Promise<Bundle[]>
+  apply(bundles: Bundle[]): unknown
 }
 
 export type Asked = Access & {
   req: Request
-  space: Space
+  /** the space and app, by slug, as a failure names them */
+  at: { space: string; app: string }
+  /** whether the app has a store to recover from */
+  bound: boolean
   recovery: (body: string) => Promise<Response>
-  model: (
-    rows: ReturnType<typeof modelRows>,
-    visitor?: string,
-  ) => Promise<Native>
+  rows: () => Rows
+  model: (rows: ReturnType<typeof modelRows>) => Promise<Native>
+  /** hear a failure that is ours */
+  failed: (error: unknown, tags: Record<string, string>) => void
 }
 
-let modelRows = (graph: {
-  read(query: Line): Bundle[] | Promise<Bundle[]>
-  apply(bundles: Bundle[]): unknown
-}) => ({
-  price: async (name: string) => {
+/** The option these routes are bound with. */
+export type Options = {
+  store: { modelRequest?: (request: Request) => Promise<Asked> }
+}
+
+let modelRows = (graph: Rows) => ({
+  price: async (name: string): Promise<Price | undefined> => {
     let [row] = await graph.read(
       line`.entity.eid=${identityEid('model', [name])}&?price`,
     )
     return row?.price as Price | undefined
   },
-  answered: async (provider: string, name: string, info: Listed) => {
+  answered: async (
+    provider: string,
+    name: string,
+    info: Listed,
+  ): Promise<void> => {
     await graph.apply(
       confirmed(identityEid('provider', [provider]), name, info),
     )
@@ -93,30 +105,24 @@ export let refusal = (e: unknown): [number, string, string] | null =>
 
 /** Native model calls share the same access floor as the app's speech doors. */
 export let modelAccess = async (
-  { app, who, refuse, json, store }: Access,
+  { admitted, writer, signedIn, manifest, refuse, json }: Access,
 ): Promise<Response | null> => {
-  if (!edits(mode(app.access), who.role)) return refuse()
-  if (!writes(who.role)) {
-    let manifest = await store().consume(
-      '/vocab',
-      (r) => r.json() as Promise<VocabDoc>,
-    )
-    if (manifest.models != 'open') {
-      return who.person
-        ? json(
-          403,
-          'not_a_member',
-          "only this app's members may ask its models — its owner can make " +
-            'you an editor',
-        )
-        : refuse()
-    }
+  if (!admitted) return refuse()
+  if (!writer && (await manifest()).models != 'open') {
+    return signedIn
+      ? json(
+        403,
+        'not_a_member',
+        "only this app's members may ask its models — its owner can make " +
+          'you an editor',
+      )
+      : refuse()
   }
   return null
 }
 
 let run = async (asked: Asked): Promise<Response> => {
-  let { req, space, app, who, json } = asked
+  let { req, at, json } = asked
   if (req.method != 'POST') return json(405, 'method_not_allowed')
   let denied = await modelAccess(asked)
   if (denied) return denied
@@ -130,15 +136,8 @@ let run = async (asked: Asked): Promise<Response> => {
     )
   }
   let conversation = req.headers.get('x-session-affinity') || input.session_id
-  let graph = metaOf(asked.store(), KERNEL)
   try {
-    let model = await asked.model(
-      modelRows({
-        read: (query) => graph.query(query, { trusted: true }),
-        apply: graph.apply,
-      }),
-      writes(who.role) ? undefined : visitorKey(who, req),
-    )
+    let model = await asked.model(modelRows(asked.rows()))
     let answer = await model.run(
       input.model,
       input.input,
@@ -151,11 +150,10 @@ let run = async (asked: Asked): Promise<Response> => {
     let no = refusal(e)
     if (no) return json(...no)
     let why = e instanceof Error ? e.message : String(e)
-    caught(e, {
+    asked.failed(e, {
       request: 'POST /api/ai/run',
       model: input.model,
-      space: space.slug,
-      app: app.slug,
+      ...at,
     })
     return json(502, 'model_failed', `${input.model} did not answer: ${why}`)
   }
@@ -163,10 +161,10 @@ let run = async (asked: Asked): Promise<Response> => {
 
 // Only editors can ask; the body names one original ask, never a prompt or URL.
 let recover = async (
-  { req, who, app, json, refuse, recovery }: Asked,
+  { req, writer, bound, json, refuse, recovery }: Asked,
 ): Promise<Response> => {
-  if (!writes(who.role)) return refuse()
-  if (!app.store) return json(503, 'unbound')
+  if (!writer) return refuse()
+  if (!bound) return json(503, 'unbound')
   if (req.method != 'POST') return json(405, 'method_not_allowed')
   let body: unknown
   try {

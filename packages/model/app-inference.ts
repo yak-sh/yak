@@ -14,8 +14,8 @@ import {
   type Price,
   requestBound,
   retained,
-} from '@yaks/model'
-import { type AppAt, location } from './inference-host.ts'
+} from './mod.ts'
+import { type AppAt, type Found, location } from './app-inference-host.ts'
 import {
   bucket,
   expiring,
@@ -27,8 +27,8 @@ import {
   type Receipts,
   requestAt,
   validate,
-} from './inference-private.ts'
-import { PlanError, type Spending, type Whose } from './spending.ts'
+} from './app-inference-private.ts'
+import { PlanError, type Spending, type Whose } from './space-spending.ts'
 import { outputTokens } from './model-tokens.ts'
 
 /** The executor binding takes only identities. Request and receipt access
@@ -38,11 +38,11 @@ export type HostedExecutor = {
   version(): Promise<{ executor: string; id?: string }>
 }
 
-export type AppHost = Receipts & {
+export type AppHost<At extends Found = Found> = Receipts & {
   app: string
   graph: Pick<Graph, 'get' | 'apply'>
-  appAt: AppAt
-  spending: () => Spending
+  appAt: AppAt<At>
+  spending: () => Spending<At['space']>
   whose: (conversation?: string) => Promise<Whose>
   ownKey: () => Promise<string | undefined>
   freeze: (
@@ -56,8 +56,8 @@ export type AppHost = Receipts & {
 /** Missing or not-yet-live bindings preserve inline dispatch. Accepted asks
  * resume from their pinned receipt even while new dispatch is unavailable.
  * Confidential calls use a different provider grant and never use an app key. */
-export let lending = async (
-  host: AppHost,
+export let lending = async <At extends Found>(
+  host: AppHost<At>,
   provider: string,
   lent: Model | undefined,
   executor: string,

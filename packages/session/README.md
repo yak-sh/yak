@@ -3610,3 +3610,16 @@ execution belongs to `@yaks/process`; command-line agent execution belongs to
 - It records who wrote, and applications enforce access.
 - Claims do not expire, and nothing starts a session for a held reply.
 - The Antigravity desktop app's transcripts are not read.
+
+## An app's model turns
+
+`./model-effects` runs an app store's model turns through the session effects
+above, spent from the space that owns the app. The host lends providers, the
+ledger, the app's commands, who a call is for (`whose`) and a visitor's tools
+(`visiting`), as `AppModels`.
+
+- `./model-inputs`: reads the app's own model-facing attachments into a request,
+  and reads them again as a hosted call runs
+- `./private-model-images`: only the private provider may read original photos
+- `./model-recovery`: delivers retained media without regenerating it
+- `./shown`: the memory the requests of one object share for the files they show

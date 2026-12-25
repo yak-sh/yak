@@ -1,4 +1,4 @@
-import { generatedIconKey } from '@yaks/platform/app-icon'
+import { generatedIconKey } from '@yaks/model/app-icon'
 import { holding, sizeOf } from '@yaks/blob'
 import { spaceHost } from '@yaks/platform/host'
 import {
@@ -10,7 +10,7 @@ import {
   installManifest,
   manifestIcons,
 } from '@yaks/serving/install-icons'
-import { framedIcon, type IconArt } from '@yaks/platform/app-icon'
+import { framedIcon, type IconArt } from '@yaks/model/app-icon'
 import { MANIFEST, shownRoot } from '@yaks/platform/routes'
 import { manifesting, paintedColors } from '@yaks/serving/woven'
 import { releaseId } from '@yaks/platform/versions'
@@ -21,7 +21,7 @@ import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { fileBytes, prefixOf } from './files.ts'
 import { r2RawObjects, releaseIndex } from '@yaks/platform/bucket'
-import { pictured } from '@yaks/platform/raster'
+import { pictured } from '@yaks/model/raster'
 import { assetsIn } from '@yaks/release/release-files'
 
 import { installVersion } from '@yaks/serving/install-icons'

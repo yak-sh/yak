@@ -4,7 +4,8 @@ import { gitLoan } from '@yaks/directory/directory-git'
 import { lentStore } from './machine.ts'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import type { Drafting } from '@yaks/release/draft-files'
-import { drawn } from '@yaks/platform/raster'
+import { drawn } from '@yaks/model/raster'
+import { caught } from '@yaks/workerd/defects'
 import * as dirPart from './directory.ts'
 import { type Directory, directory } from './directory.ts'
 import { bound, type Env } from './env.ts'
@@ -20,7 +21,7 @@ export let draftHost = (
 ): Drafting => ({
   raw: r2RawObjects(env.BLOBS),
   directory: dir,
-  drawn: (svg, app) => drawn(env, svg, app),
+  drawn: (svg, app) => drawn(env, svg, app, caught),
   full: (space, sent) => fullAt(env, space, sent),
   watching: (space, app, person) => watching(env, space, app, person),
   used: (app) => scheduleUse(env, app.eid),

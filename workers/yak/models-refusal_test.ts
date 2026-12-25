@@ -1,7 +1,7 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { ModelError } from '@yaks/model'
-import { refusal } from '@yaks/platform/model-routes'
+import { refusal } from '@yaks/model/model-routes'
 
 let FLASH = '@cf/zai-org/glm-5.3-flash'
 

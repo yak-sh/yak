@@ -2,7 +2,7 @@ import {
   declarationsPrefix,
   ownedPrefix,
   releasesPrefix,
-} from '@yaks/platform/file-root'
+} from '@yaks/blob/file-root'
 // What a space holds and how it divides across its apps (T-124320): the two
 // stored ceilings a plan sets, app data and photos and files, for the space
 // whole and for each app. Every reader takes it from here: the hourly sweep

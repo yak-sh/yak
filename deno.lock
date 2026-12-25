@@ -3826,6 +3826,7 @@
       "packages/billing": {
         "packageJson": {
           "dependencies": [
+            "npm:@yaks/blob@0.2.43",
             "npm:@yaks/browser@0.2.43",
             "npm:@yaks/domains@0.2.43",
             "npm:@yaks/effects@0.2.43",
@@ -5613,6 +5614,8 @@
         "packageJson": {
           "dependencies": [
             "npm:@jsr/std__assert@1",
+            "npm:@resvg/resvg-wasm@2.6.2",
+            "npm:@yaks/api@0.2.43",
             "npm:@yaks/blob@0.2.43",
             "npm:@yaks/edge@0.2.43",
             "npm:@yaks/fp@0.2.43",
@@ -5622,7 +5625,8 @@
             "npm:@yaks/query@0.2.43",
             "npm:@yaks/ram@0.2.43",
             "npm:@yaks/testing@0.2.43",
-            "npm:@yaks/vocab@0.2.43"
+            "npm:@yaks/vocab@0.2.43",
+            "npm:fast-png@8.0.0"
           ]
         }
       },
@@ -5982,7 +5986,6 @@
         "packageJson": {
           "dependencies": [
             "npm:@jsr/std__assert@1",
-            "npm:@resvg/resvg-wasm@2.6.2",
             "npm:@types/ua-parser-js@0.7.39",
             "npm:@yaks/alias@0.2.43",
             "npm:@yaks/api@0.2.43",
@@ -6509,6 +6512,7 @@
             "npm:@yaks/host@0.2.43",
             "npm:@yaks/identity@0.2.43",
             "npm:@yaks/member@0.2.43",
+            "npm:@yaks/model@0.2.43",
             "npm:@yaks/platform@0.2.43",
             "npm:@yaks/query@0.2.43",
             "npm:@yaks/release@0.2.43",

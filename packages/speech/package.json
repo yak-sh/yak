@@ -9,7 +9,8 @@
     "./ui": "./ui.ts",
     "./voices": "./voices.ts",
     "./effects": "./effects.ts",
-    "./hearing": "./hearing.ts"
+    "./hearing": "./hearing.ts",
+    "./speech-setup": "./speech-setup.ts"
   },
   "runs": {
     ".": [

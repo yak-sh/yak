@@ -28,7 +28,7 @@ The `@yaks/operator` facets supply the store's vocabulary and graph rules;
   Operator's door kept but could not take in to the person who wrote it
   (`itemBackfill`), or to nobody where its writer is unknown
 - `operator-model`: the model an Operator answers with, as data:
-  `@yaks/platform/app-models`'s `namedBy` reads the `using{provider, model}` a
+  `@yaks/model/app-models`'s `namedBy` reads the `using{provider, model}` a
   persona names (the directory's `BASE`, or a space's own), `listingOf` what a
   model's own row says of it as a provider lists a model (its `price`, window
   and longest reply), and `operator-model`'s `choosing` the rows that make a

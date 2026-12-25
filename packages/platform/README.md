@@ -286,8 +286,6 @@ equal(hostable('All rights reserved'), false)
 - `space-row`: a space's row made into the space its plan is asked about
   (`meteredOf`)
 - `trial-state`: where a trial stands (`trialOf`, `tally`)
-- `spending`: the port a model call holds and spends a budget through
-  (`Spending`), which [@yaks/billing](../billing/README.md) answers
 
 What a space has used, and where that leaves it, is @yaks/billing's.
 
@@ -366,25 +364,21 @@ Every word is declared in JSON: each document a facet or a page loads is a
 `people`, …), and a `*-vocab.ts` or `*-rows.ts` module imports it under the name
 its callers use. Three documents only point at another package's words:
 `exception.vocab.json` makes @yaks/tools' `exception` a kind, and
-`classificationDoc` (app-vocab.ts) and the providers in models-vocab.ts are
-@yaks/archetype's and @yaks/model's words kept off the wire.
+`classificationDoc` (app-vocab.ts) is @yaks/archetype's word kept off the wire.
 
 - `app-vocab`: a hosted store's own words. `./vocab` offers them as `named`, so
   a config takes them by listing them in `words`; one that lists @yaks/platform
   whole does not get them
 - `effects`: `notice_post`, where the host lends what notices are sent with
   (`notices`, `Noticing`)
-- `models-vocab`: the `docs` of the `yak/models` plugin's vocab facet;
-  `refusals-vocab`: the hourly refusal report the directory owes
+- `refusals-vocab`: the hourly refusal report the directory owes
 - `directory-row`, `directory-space`, `directory-decisions`: the directory's
   read model, space projection, and seat and landing decisions. `inside(tx)`
   uses the write's transaction and stays synchronous with synchronous storage.
-- `model-routes`, `model-effects`: the `yak/models` facets serve `/api/ai/run`
-  and `/api/ai/recover` and run app model turns through `@yaks/session`. A host
-  supplies authenticated app requests, providers, egress and the space ledger.
-  Visitor turns retain the app's access and budget rules. `model-recovery`
-  delivers retained media without regenerating it; `model-inputs` reads only the
-  app's own model-facing attachments.
+- `app-whose`: who an app's model call is for, which the host lends the model
+  turns. The `yak/models` plugin's facets are
+  [@yaks/model's](../model/README.md) and
+  [@yaks/session's](../session/README.md).
 - `app-words`: an app store's refusal of a word its app does not declare, in the
   app's own words, and where the platform keeps a word callers guess (`.timing`,
   `._tx`)
@@ -549,25 +543,24 @@ that draws them and a `-browser` module that runs it in the browser.
 - Site search: `jump`, `jump-browser`, `jump-docs`, `jump-listings`,
   `jump-pages`, `jump-updates`, `directory-jump`.
 - Public site and page frame: `link-preview`, `site-assets`, `site-header`,
-  `site-nav`, `ui`, `icons`, `monogram`, `app-icon`, `opening`, `dates`,
-  `dates-browser`, `page-parts`, `page-graph`, `early-report`. The public pages
-  themselves and the brand they share are [@yaks/site](../site/README.md), which
-  this package does not import.
-- Releases, drafts and routing: `file-root`, `bucket`, `release-files`,
-  `release-record`, `written`, `app-bindings`, `app-birth`, `ship`, `raster`,
-  `release-index`, `release-seed`, `release-reads`, `asset-bytes`,
-  `fingerprint`, `draft-choice`, `app-release`, `draft-files`, `draft-merge`,
-  `copy-files`, `declaration`, `manifest-words`, `store-words`, `draft-frame`,
-  `directory-copy`, `route-memory`, `reseed`, `store-merge`, `parts`,
-  `object-hosts`, `directory-route`.
+  `site-nav`, `ui`, `icons`, `monogram`, `opening`, `dates`, `dates-browser`,
+  `page-parts`, `page-graph`, `early-report`. The public pages themselves and
+  the brand they share are [@yaks/site](../site/README.md), which this package
+  does not import.
+- Releases, drafts and routing: `bucket`, `release-files`, `release-record`,
+  `written`, `app-bindings`, `app-birth`, `ship`, `release-index`,
+  `release-seed`, `release-reads`, `asset-bytes`, `fingerprint`, `draft-choice`,
+  `app-release`, `draft-files`, `draft-merge`, `copy-files`, `declaration`,
+  `manifest-words`, `store-words`, `draft-frame`, `directory-copy`,
+  `route-memory`, `reseed`, `store-merge`, `parts`, `object-hosts`,
+  `directory-route`.
 - Files and media: `blob-routes`, `blob-images`, `blob-posters`,
   `poster-backfill`, `stream-posters`, `face-input`, `uploads`, `upload-erase`,
-  `connector-upload`, `reference-read`. Document OCR is in
-  `@yaks/documents/document-ocr`.
-- Apps and agents: `agent-page`, `app-patch`, `app-worker`, `app-models`,
-  `app-roles`, `app-role-tools`, `app-role-vocab`, `app-proposal`,
-  `app-recovery`, `app-referral`, `app-transfer`, `app-tile`, `app-link`,
-  `app-starter`, `passes`, `provider-credits`.
+  `connector-upload`. Document OCR is in `@yaks/documents/document-ocr`.
+- Apps and agents: `agent-page`, `app-patch`, `app-worker`, `app-roles`,
+  `app-role-tools`, `app-role-vocab`, `app-proposal`, `app-recovery`,
+  `app-referral`, `app-transfer`, `app-tile`, `app-link`, `app-starter`,
+  `passes`, `provider-credits`.
 - Requests and visitors: `bots`, `local-time`, `located`, `report-audience`,
   `interaction`, `interaction-browser`, `interaction-report`, `query-refusal`,
   `write-owner`, `eid-keeper`.
@@ -606,8 +599,8 @@ equal(countsOf(countRows('s1', null), 's1'), null)
 
 Selling, giving and the sale routes are [@yaks/selling's](../selling/README.md),
 which this package does not import. What the two share is here: `leave`, the
-button that leaves for the payment provider's page, and `reference-read`, where
-a reference photo's bytes are kept and how they are read.
+button that leaves for the payment provider's page. Where a reference photo's
+bytes are kept is [@yaks/blob's](../blob/README.md) `reference-read`.
 
 ### Site search
 

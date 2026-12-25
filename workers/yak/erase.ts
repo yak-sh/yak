@@ -28,8 +28,8 @@ export {
 } from '@yaks/directory/erase'
 import { type Row as DirRow } from '@yaks/platform/directory-row'
 import { platformSpace, protectedSpace } from '@yaks/platform/names'
-import { declarationsPrefix, releasesPrefix } from '@yaks/platform/file-root'
-import { ownedPrefix } from '@yaks/platform/file-root'
+import { declarationsPrefix, releasesPrefix } from '@yaks/blob/file-root'
+import { ownedPrefix } from '@yaks/blob/file-root'
 import { handed, rehome } from '@yaks/platform/manifest'
 import { storagePrefixes } from '@yaks/billing/space-held'
 // Deletion first keeps a recoverable trash mark. App stores, files and shared

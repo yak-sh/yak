@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { type IconPage, ICONS } from '@yaks/platform/app-icon'
+import { type IconPage, ICONS } from '@yaks/model/app-icon'
 import { encode } from 'fast-png'
 import { connector, fresh, seed } from './probe.ts'
 import { modelPage } from './testing.ts'

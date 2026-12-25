@@ -642,7 +642,8 @@ import { type Door, door } from '@yaks/api/receipts'
 import { keyed } from './writes.ts'
 import { apex, mailNaming } from '@yaks/platform/host'
 import { faceInput } from '@yaks/platform/face-input'
-import { IMAGE_INPUT_LIMIT, photoThumbnail } from '@yaks/platform/blob-images'
+import { photoThumbnail } from '@yaks/platform/blob-images'
+import { IMAGE_INPUT_LIMIT } from '@yaks/blob/transform'
 import { appWordAdvice, inAppWords } from '@yaks/platform/app-words'
 
 import { appDoc, grew, lentDocs, meant, taught } from './vocab.ts'
@@ -8628,13 +8629,13 @@ export class Store extends Durable {
     }
     if (path == '/recover' && request.method == 'POST') {
       if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
-      let models: typeof import('@yaks/platform/model-recovery') | undefined
+      let models: typeof import('@yaks/session/model-recovery') | undefined
       try {
         let { call } = JSON.parse(await readBody(request)) as {
           call?: unknown
         }
         if (typeof call != 'string') return json({ error: 'BadRequest' }, 400)
-        models = await import('@yaks/platform/model-recovery')
+        models = await import('@yaks/session/model-recovery')
         let { appModels } = await import('./models.ts')
         return Response.json(
           await models.recovering(appModels(this.#stored(this.#graph)), call),

@@ -3,8 +3,7 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
 import { billed, ModelError, type Price } from '@yaks/model'
-import { whoseOf } from './app-whose.ts'
-import type { AppModels } from './model-effects.ts'
+import type { AppModels } from '@yaks/session/model-effects'
 
 // The transcript an ask was asked in.
 let sessionOf = (ask: Bundle) => {
@@ -58,7 +57,7 @@ export let recovering = async (
       cost.reported ?? true,
       {
         ...typeof source == 'string' ? { source } : {},
-        person: (await whoseOf(at, sessionOf(ask))).person,
+        person: (await at.whose(sessionOf(ask))).person,
       },
     )
     return outputs
@@ -88,7 +87,7 @@ export let recovering = async (
     call,
     charge.dollars,
     charge.reported,
-    { source: provider, person: (await whoseOf(at, sessionOf(ask))).person },
+    { source: provider, person: (await at.whose(sessionOf(ask))).person },
   )
   let session = (ask.entry as Comp).session
   let patches: Bundle[] = [{

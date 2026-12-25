@@ -30,7 +30,10 @@
     "./upload": "./upload.ts",
     "./serve": "./serve.ts",
     "./png": "./png.ts",
-    "./browser": "./browser.ts"
+    "./browser": "./browser.ts",
+    "./file-root": "./file-root.ts",
+    "./reference-read": "./reference-read.ts",
+    "./transform": "./transform.ts"
   },
   "runs": {
     "./object": [

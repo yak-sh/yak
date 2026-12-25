@@ -1,12 +1,7 @@
 import type { Opened } from '@yaks/blob/object'
 import { sha256 } from '@yaks/graph/sha256'
-import {
-  imageReply,
-  type Images,
-  type ImageStore,
-  kept,
-  transformImage,
-} from './blob-images.ts'
+import { imageReply, type ImageStore, kept } from './blob-images.ts'
+import { type Images, transformImage } from '@yaks/blob/transform'
 import type { PosterInput } from './stream-posters.ts'
 import { json } from './refused.ts'
 

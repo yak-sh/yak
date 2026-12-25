@@ -743,6 +743,9 @@ importers:
 
   packages/billing:
     dependencies:
+      '@yaks/blob':
+        specifier: 0.2.43
+        version: link:../blob
       '@yaks/browser':
         specifier: 0.2.43
         version: link:../browser
@@ -4979,6 +4982,12 @@ importers:
 
   packages/model:
     dependencies:
+      '@resvg/resvg-wasm':
+        specifier: 2.6.2
+        version: 2.6.2
+      '@yaks/api':
+        specifier: 0.2.43
+        version: link:../api
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
@@ -5013,6 +5022,9 @@ importers:
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
+      fast-png:
+        specifier: 8.0.0
+        version: 8.0.0
 
   packages/model-cli:
     dependencies:
@@ -5804,9 +5816,6 @@ importers:
 
   packages/platform:
     dependencies:
-      '@resvg/resvg-wasm':
-        specifier: 2.6.2
-        version: 2.6.2
       '@types/ua-parser-js':
         specifier: 0.7.39
         version: 0.7.39
@@ -7101,6 +7110,9 @@ importers:
       '@yaks/member':
         specifier: 0.2.43
         version: link:../member
+      '@yaks/model':
+        specifier: 0.2.43
+        version: link:../model
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform
@@ -7186,6 +7198,9 @@ importers:
       '@yaks/context':
         specifier: 0.2.43
         version: link:../context
+      '@yaks/durable-object':
+        specifier: 0.2.43
+        version: link:../durable-object
       '@yaks/edge':
         specifier: 0.2.43
         version: link:../edge
@@ -7295,9 +7310,6 @@ importers:
       '@yaks/doc':
         specifier: 0.2.43
         version: link:../doc
-      '@yaks/durable-object':
-        specifier: 0.2.43
-        version: link:../durable-object
       '@yaks/goal':
         specifier: 0.2.43
         version: link:../goal

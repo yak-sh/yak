@@ -41,6 +41,7 @@
   "license": "Apache-2.0",
   "description": "What a space on a hosting platform pays and uses: plans, trials, comps, the month's meter, budgets and where a space stands against them.",
   "dependencies": {
+    "@yaks/blob": "0.2.43",
     "@yaks/browser": "0.2.43",
     "@yaks/domains": "0.2.43",
     "@yaks/effects": "0.2.43",

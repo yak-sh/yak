@@ -1002,3 +1002,10 @@ The host supplies the graph and the byte store. Only an explicit prefix purge
 removes owner-private bytes; it skips shared content addresses.
 `@yaks/blob/retirement-graph` removes obsolete retirement entries in the same
 transaction as a changed file reference.
+
+## An app's files and pictures
+
+- `./file-root`: the bucket prefix an app owns for its lifetime, and the ones
+  its releases and declarations sit under
+- `./reference-read`: where a reference photo's bytes are kept, and reading them
+- `./transform`: a smaller copy of a picture, made by the codec a host binds

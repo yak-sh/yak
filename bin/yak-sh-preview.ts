@@ -3,7 +3,7 @@
 // words: og.jpg, the 1200 × 630 picture a pasted yak.sh link shows in
 // iMessage, Slack or X, and icon.png, the mark on the site's paper, which is
 // also the favicon and the app icon. The icon is opaque, since iOS fills a
-// transparent one with black (packages/platform/raster-draw.ts). Both are SVG on the
+// transparent one with black (packages/model/raster-draw.ts). Both are SVG on the
 // site's own paper and washes, drawn by resvg with the site's two fonts. The
 // page's grain is left off: it cannot be seen at the size a preview is shown.
 // The preview is a JPEG because the painted mark makes a PNG of it half a

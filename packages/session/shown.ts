@@ -24,7 +24,8 @@ export let SHOWN = 24 * 1024 * 1024
  * assertEquals(shownCost(4), 28)
  * ```
  */
-export let shownCost = (size: number) => size + 3 * 4 * Math.ceil(size / 3)
+export let shownCost = (size: number): number =>
+  size + 3 * 4 * Math.ceil(size / 3)
 
 // What a request's files cost while it is out, all of them, whoever put
 // them there.

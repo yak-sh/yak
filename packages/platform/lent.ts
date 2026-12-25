@@ -14,8 +14,8 @@ import type { Hashed } from '@yaks/esbuild/hashed'
 import type { Assets, Packing } from './fingerprint.ts'
 import type { Kept } from '@yaks/esbuild/file'
 import type { LocalWorker } from './local-worker-type.ts'
-import type { AppModels } from './model-effects.ts'
-import type { Asked as ModelRequest } from './model-routes.ts'
+import type { AppModels } from '@yaks/session/model-effects'
+import type { Asked as ModelRequest } from '@yaks/model/model-routes'
 
 /** What a child stack tells the kernel that runs it, once a write has
  * committed. */

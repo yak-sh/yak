@@ -1,8 +1,8 @@
 // The platform's side of a hosted model call: authenticate callbacks against
 // the original ask, settle the budget, and deliver the saved receipt.
-import { line } from '@yaks/query'
+import { type Line, line } from '@yaks/query'
 import { type Bucket, objectBlobs, stored } from '@yaks/blob'
-import type { Comp } from '@yaks/graph'
+import type { Bundle, Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
 import {
@@ -14,11 +14,8 @@ import {
   ModelError,
   sourcedBy,
   submitCall,
-} from '@yaks/model'
-import { capture } from '@yaks/tracker/report'
-import type { App, Space } from './directory-types.ts'
-import type { Meta } from './meta.ts'
-import type { Spending } from './spending.ts'
+} from './mod.ts'
+import type { Spending } from './space-spending.ts'
 import {
   bucket,
   expiring,
@@ -28,29 +25,52 @@ import {
   type Receipts,
   requestAt,
   weighed,
-} from './inference-private.ts'
+} from './app-inference-private.ts'
 
-/** A directory result addresses an app even when the app is in trash. */
-export type Located = { app: App; space: Space }
-export type AppAt = (app: string) => Promise<Located | null>
+/** What hosting reads of the app a call was made in and its space. A directory
+ * result addresses an app even when the app is in the trash. */
+export type Found = {
+  app: { eid: string; trashed?: unknown }
+  space: { eid: string; trashed?: unknown }
+}
+export type AppAt<At extends Found = Found> = (
+  app: string,
+) => Promise<At | null>
 
-/** Authority held by the platform, not by the executor that calls it. */
-export type Host<Grant = unknown> = Receipts & {
-  blobs?: Bucket
-  appAt: AppAt
-  graph: (found: Located) => Meta
-  spending: () => Spending
-  grants: (frozen: PrivateRequest) => Promise<Grant[]>
-  prefix: (found: Located) => string
-  reread: (found: Located, source: string) => Promise<Uint8Array>
-  report: (rows: ReturnType<typeof capture>) => Promise<void>
+/** The app's graph, as hosting reads and writes it. */
+export type Rows = {
+  query: (query: Line, opts: { trusted: boolean }) => Promise<Bundle[]>
+  apply: (
+    bundles: Bundle[],
+    headers?: Record<string, string>,
+  ) => Promise<Bundle[]>
 }
 
-export let location = async (
-  appAt: AppAt,
+/** A hosted call's failure, as the host's tracker files it. */
+export type Failed = {
+  eid: string
+  at?: string
+  during: { app: string; space: string; entity: string }
+  tags: Record<string, string>
+}
+
+/** Authority held by the platform, not by the executor that calls it. */
+export type Host<Grant = unknown, At extends Found = Found> = Receipts & {
+  blobs?: Bucket
+  appAt: AppAt<At>
+  graph: (found: At) => Rows
+  spending: () => Spending<At['space']>
+  grants: (frozen: PrivateRequest) => Promise<Grant[]>
+  prefix: (found: At) => string
+  reread: (found: At, source: string) => Promise<Uint8Array>
+  report: (error: Error, detail: Failed) => Promise<void>
+}
+
+export let location = async <At extends Found>(
+  appAt: AppAt<At>,
   app: string,
   dormant = false,
-): Promise<Located> => {
+): Promise<At> => {
   let found = await appAt(app)
   if (!found || (!dormant && (found.app.trashed || found.space.trashed))) {
     throw new ModelError('inference_app')
@@ -58,11 +78,11 @@ export let location = async (
   return found
 }
 
-let askAt = async (
-  host: Host,
+let askAt = async <Grant, At extends Found>(
+  host: Host<Grant, At>,
   job: Inference,
   frozen: PrivateRequest,
-  found: Located,
+  found: At,
 ) => {
   let graph = host.graph(found)
   let [ask] = await graph.query(line`.entity.eid=${job.call}&*`, {
@@ -75,13 +95,19 @@ let askAt = async (
   ) throw new ModelError('inference_identity')
   return { frozen, found, graph, ask }
 }
-let authenticated = async (host: Host, job: Inference) => {
+let authenticated = async <Grant, At extends Found>(
+  host: Host<Grant, At>,
+  job: Inference,
+) => {
   let frozen = await requestAt(host, job)
   return askAt(host, job, frozen, await location(host.appAt, frozen.app))
 }
 // The executor writes a complete private receipt only after authenticating
 // the original ask. Its account can be settled while its Store is asleep.
-let completed = async (host: Host, job: Inference) => {
+let completed = async <Grant, At extends Found>(
+  host: Host<Grant, At>,
+  job: Inference,
+) => {
   let frozen = await requestAt(host, job)
   let found = await location(host.appAt, frozen.app, true)
   let receipt = await read<InferenceReceipt>(host, job.receipt)
@@ -100,8 +126,8 @@ let budgetRefusal = (failure?: InferenceReceipt['failure']) =>
 /** Only the private ModelHost service entrypoint calls this interface. The
  * frozen app and the ask's server-owned pin authenticate paid operations;
  * complete private receipts retain accounting authority while an app sleeps. */
-export let hosting = <Grant>(
-  host: Host<Grant>,
+export let hosting = <Grant, At extends Found = Found>(
+  host: Host<Grant, At>,
 ): InferenceKernel<Grant> => ({
   submitted: async (job) => !!(await authenticated(host, job)).ask.submitted,
   claim: async (job) => {
@@ -295,12 +321,11 @@ export let hosting = <Grant>(
     })
     // Tracker ingestion deduplicates occurrence identity; retries after a lost
     // queue acknowledgement retain one report rather than losing the failure.
-    await host.report(capture(error, {
-      sink: () => {},
+    await host.report(error, {
       eid: derivedEid('inference-report|' + job.call + '|' + failure.code),
       at: (ask?.submitted as Comp | undefined)?.at as string | undefined,
       during: { app: found.app.eid, space: found.space.eid, entity: job.call },
       tags: { request: 'hosted model ' + failure.code, executor: job.executor },
-    }))
+    })
   },
 })

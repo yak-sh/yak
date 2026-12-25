@@ -1,5 +1,5 @@
 // Stable app upload and private model receipt prefixes.
-import { ownedPrefix } from './file-root.ts'
+import { ownedPrefix } from '@yaks/blob/file-root'
 
 /** Where an app keeps its uploads: the prefix its row was born with
  * (`app.blobs`), which stays with its store, so a store adopted from a visit

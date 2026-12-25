@@ -6,7 +6,7 @@ import {
   type Preview,
   type Space,
 } from '@yaks/platform/directory-types'
-import { rootedPrefix } from '@yaks/platform/file-root'
+import { rootedPrefix } from '@yaks/blob/file-root'
 import { type Host } from '@yaks/platform/host'
 import { buildPaused } from '@yaks/billing/standing'
 import { type Visit } from '@yaks/visits/visits'

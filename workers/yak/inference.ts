@@ -10,9 +10,9 @@ import {
   type AppAt,
   type Host,
   hosting as host,
-} from '@yaks/platform/inference-host'
-import { lending as lend } from '@yaks/platform/inference'
-import { reread } from '@yaks/platform/model-inputs'
+} from '@yaks/model/app-inference-host'
+import { lending as lend } from '@yaks/model/app-inference'
+import { reread } from '@yaks/session/model-inputs'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { model as executor } from '../model/config.ts'
 import { blobPrefix } from '@yaks/platform/blob-prefix'
@@ -23,6 +23,8 @@ import { BUCKET_WAITS, QUEUE_WAITS } from '@yaks/durable-object/binding-waits'
 import { answering } from '@yaks/workerd/stalls'
 import type { Stored } from './graph.ts'
 import { whoseOf } from '@yaks/platform/app-whose'
+import type { App, Space } from '@yaks/platform/directory-types'
+import { capture } from '@yaks/tracker/report'
 import { spending } from '@yaks/billing/model-spend'
 import { ledger } from './model-spend.ts'
 import { capped, frozen as freeze, granted, ownKey } from './providers.ts'
@@ -36,16 +38,18 @@ let store = (env: Bindings): NonNullable<Env['STORE']> => {
   if (!env.STORE) throw new ModelError('unbound')
   return env.STORE
 }
-let appAt = (env: Bindings): AppAt => (app) =>
+let appAt = (env: Bindings): AppAt<At> => (app) =>
   directoryOf(store(env)).appAt(app)
-let prefix: Host['prefix'] = ({ space, app }) => blobPrefix(space, app)
+type At = { app: App; space: Space }
+let prefix: Host<Grant, At>['prefix'] = ({ space, app }) =>
+  blobPrefix(space, app)
 let paying = (env: Bindings) => () => spending(ledger({ STORE: store(env) }))
 
 export let hosting = (
   env: Bindings,
-  located: AppAt = appAt(env),
+  located: AppAt<At> = appAt(env),
 ): InferenceKernel<Grant> =>
-  host<Grant>({
+  host<Grant, At>({
     MODEL_RECEIPTS: env.MODEL_RECEIPTS,
     clock: env.CLOCK,
     blobs: env.BLOBS,
@@ -67,9 +71,9 @@ export let hosting = (
     ],
     prefix,
     reread: (found, source) => reread(env, prefix(found), source),
-    report: (rows) => {
+    report: (error, detail) => {
       if (!env.ERRORS) throw new Error('tracker intake is unavailable')
-      return env.ERRORS.send(rows)
+      return env.ERRORS.send(capture(error, { sink: () => {}, ...detail }))
     },
   })
 

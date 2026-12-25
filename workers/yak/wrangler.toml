@@ -683,7 +683,7 @@ service = "yak-build"
 binding = "UPKEEP"
 service = "yak-upkeep"
 
-# What draws an app's icon.svg as the icon.png a home screen reads (@yaks/platform/raster):
+# What draws an app's icon.svg as the icon.png a home screen reads (@yaks/model/raster):
 # yak-raster (raster/), a Worker of its own so resvg's WebAssembly is compiled
 # by the isolates that draw and never by the kernel's. This Worker's deploy
 # deploys it first. Absent under `wrangler dev` and the workerd probes, where

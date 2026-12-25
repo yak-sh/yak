@@ -1,8 +1,7 @@
-// The door an owner of the platform checks a speech session's setup by, with
-// the key yaks.app's calls use: `yak admin speech-setup` posts here. Whoever
+// The door a host's owner checks a speech session's setup by, with the key
+// its calls use (yaks.app's `yak admin speech-setup` posts here). Whoever
 // routes it lets only that owner through.
-import { checkSetup, type Open, type Provider, SpeechError } from '@yaks/speech'
-import { PLATFORM_WORDS } from './names.ts'
+import { checkSetup, type Open, type Provider, SpeechError } from './mod.ts'
 
 /** `POST` (`provider`, `model`) opens that model's stream, sends what a call
  * sends as it opens, no audio, and answers what came back (@yaks/speech
@@ -11,7 +10,7 @@ import { PLATFORM_WORDS } from './names.ts'
  * is none.
  *
  * ```ts
- * import { speechSetup } from '@yaks/platform/speech-setup'
+ * import { speechSetup } from '@yaks/speech/speech-setup'
  * import { equal } from '@yaks/testing'
  * let req = new Request('https://yaks.app/api/speech-setup', {
  *   method: 'POST',
@@ -23,9 +22,11 @@ import { PLATFORM_WORDS } from './names.ts'
  */
 export let speechSetup = async (
   req: Request,
-  { on, open }: {
+  { on, open, words }: {
     on: (name: string) => Promise<{ provider: Provider; key: string } | null>
     open?: Open
+    /** what each hearing is told to expect */
+    words?: Parameters<typeof checkSetup>[0]['words']
   },
 ): Promise<Response> => {
   let refused = (status: number, code: string, message: string) =>
@@ -37,14 +38,14 @@ export let speechSetup = async (
   let name = String(form.get('provider') ?? '')
   let at = await on(name)
   if (!at) {
-    return refused(400, 'provider', `yaks.app has no speech key for ${name}`)
+    return refused(400, 'provider', `there is no speech key for ${name}`)
   }
   try {
     return Response.json(
       await checkSetup({
         ...at,
         model: String(form.get('model') ?? ''),
-        words: PLATFORM_WORDS,
+        words,
         open,
       }),
     )

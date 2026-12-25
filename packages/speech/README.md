@@ -723,3 +723,8 @@ import { ok } from '@yaks/testing'
 
 ok(loadVocab(docs).comp('speech'))
 ```
+
+## Checking a setup
+
+`./speech-setup` opens a provider's stream as a call would, sends no audio and
+answers what came back. A host routes it to its owner alone.

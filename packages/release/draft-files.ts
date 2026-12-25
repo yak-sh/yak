@@ -10,7 +10,7 @@ import { type Copies } from './copy-files.ts'
 import { type App, type Space } from '@yaks/platform/directory-types'
 import { type Directory } from '@yaks/directory/directory'
 import { tooLong } from '@yaks/serving/files'
-import { type drawn, ICON_SVG } from '@yaks/platform/raster'
+import { type drawn, ICON_SVG } from '@yaks/model/raster'
 import { viewOf } from './release-files.ts'
 import { LANES } from './release-record.ts'
 import {
@@ -122,7 +122,7 @@ let instead = (path: string): string | RefusalText =>
     )
 
 // An icon.svg is drawn at the write too, since the app's icon is drawn from it
-// (@yaks/platform/raster), and one that cannot be is refused now rather than drawing
+// (@yaks/model/raster), and one that cannot be is refused now rather than drawing
 // nothing later. Its bytes are the write's own, or else the ones pinned at its
 // sha by a write that learned where a file lands only after the bytes had gone
 // (a drop takes a zip's shared folder off once the zip is read).

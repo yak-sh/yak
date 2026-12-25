@@ -18,7 +18,7 @@
  */
 import type { Drawn } from '@yaks/platform/directory-types'
 import { esc } from '@yaks/platform/escape'
-import { declarationsPrefix } from '@yaks/platform/file-root'
+import { declarationsPrefix } from '@yaks/blob/file-root'
 import { MARK } from '@yaks/platform/opening'
 
 /** A screen as CSS reads it: its width and height in portrait, in points,

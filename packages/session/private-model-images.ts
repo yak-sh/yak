@@ -1,7 +1,7 @@
 import { Refused } from '@yaks/graph/errors'
 import { identityEid } from '@yaks/graph/identity'
 import { type Model, ModelError } from '@yaks/model'
-import type { Served } from '@yaks/session'
+import type { Served } from './mod.ts'
 // Only the private resolver can authorize a model to read original photos.
 let approved = new WeakSet<Model>()
 
@@ -13,7 +13,7 @@ export let privateImages = (resolved: Served): Served => {
   return resolved
 }
 
-export let requirePrivateImages = (model: Model) => {
+export let requirePrivateImages = (model: Model): void => {
   if (!approved.has(model)) {
     throw new Refused('Order photos require private photo processing.')
   }

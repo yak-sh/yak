@@ -1,6 +1,6 @@
 import { retiringCommits } from '@yaks/git/app-history'
 import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
-import { releasesPrefix } from '@yaks/platform/file-root'
+import { releasesPrefix } from '@yaks/blob/file-root'
 // An app's versions as yaks.app's directory keeps them: the `deploy` row each
 // release writes and the `switched` row each move of the live pointer writes,
 // in one batch (`record`), and the fence that holds edits while a release

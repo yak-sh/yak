@@ -22,7 +22,7 @@ import {
 import { sandboxed, tokenOf } from '@yaks/platform/installs'
 import { assetPath, fingerprintPath, releaseId } from '@yaks/platform/versions'
 import { badged, paintedManifest } from './woven.ts'
-import { prefixOf } from '@yaks/platform/file-root'
+import { prefixOf } from '@yaks/blob/file-root'
 import type { Assets } from '@yaks/platform/fingerprint'
 import type { PageCopy } from './page-copy.ts'
 import type { Region } from './regional-route.ts'

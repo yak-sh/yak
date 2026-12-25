@@ -12,9 +12,9 @@ let at = (name: string): string => `@yaks/platform/${name}`
 
 export let facets: Record<string, Specifiers> = {
   'yak/models': {
-    vocab: at('models-vocab'),
-    effects: at('model-effects'),
-    routes: at('model-routes'),
+    vocab: '@yaks/model/models-vocab',
+    effects: '@yaks/session/model-effects',
+    routes: '@yaks/model/model-routes',
   },
   'yak/files': { routes: '@yaks/serving/files-routes' },
   'yak/worker': { routes: '@yaks/serving/worker-routes' },
@@ -126,7 +126,7 @@ export let facets: Record<string, Specifiers> = {
 /** `facets` with a host's own beside them, plugin by plugin. */
 /// beside({ 'yak/x': { effects: './x.ts' } })['yak/x'] -> { effects: './x.ts' }
 /// beside({ 'yak/models': { graph: './a.ts' } })['yak/models'].graph -> './a.ts'
-/// beside({ 'yak/models': { graph: './a.ts' } })['yak/models'].vocab -> '@yaks/platform/models-vocab'
+/// beside({ 'yak/models': { graph: './a.ts' } })['yak/models'].vocab -> '@yaks/model/models-vocab'
 export let beside = <O extends Record<string, Record<string, string>>>(
   own: O,
 ): Record<string, Record<string, string>> =>

@@ -2,7 +2,7 @@ import { holding, type Size, sizeOf } from '@yaks/blob'
 import { esc } from '@yaks/platform/escape'
 import { MANIFEST } from '@yaks/platform/routes'
 import { releaseId } from '@yaks/platform/versions'
-import { type IconArt } from '@yaks/platform/app-icon'
+import { type IconArt } from '@yaks/model/app-icon'
 
 const ROOT = '_web/install/'
 const marks = {

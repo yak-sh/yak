@@ -55,7 +55,7 @@ import {
   responding,
 } from '@yaks/workerd/defects'
 import type { Env, Fetcher } from './env.ts'
-import { drawn } from '@yaks/platform/raster'
+import { drawn } from '@yaks/model/raster'
 import * as shared from '@yaks/esbuild/package-files'
 import { inFlight } from '@yaks/workerd/shared'
 import { system } from '@yaks/fp'
@@ -80,7 +80,7 @@ export {
   STORE,
   VERSION,
 } from '@yaks/serving/release-file'
-export { prefixOf } from '@yaks/platform/file-root'
+export { prefixOf } from '@yaks/blob/file-root'
 export { mimeOf } from '@yaks/blob'
 
 import { releaseReads } from '@yaks/release/release-reads'
@@ -623,7 +623,7 @@ let fileFetch = (req: Request, env: Env, c: Clock): Promise<Response> => {
     blobs,
     configOf: (prefix) =>
       env.RELEASE_VIEWS?.get(prefix)?.config ?? configOf(blobs, prefix),
-    draw: (svg, eid) => drawn(env, svg, eid),
+    draw: (svg, eid) => drawn(env, svg, eid, caught),
   }, c)
 }
 

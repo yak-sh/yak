@@ -53,7 +53,12 @@
     "./operating": "./operating.ts",
     "./subscription": "./subscription.ts",
     "./conversations": "./conversations.ts",
-    "./conversation-page": "./conversation-page.ts"
+    "./conversation-page": "./conversation-page.ts",
+    "./model-effects": "./model-effects.ts",
+    "./model-inputs": "./model-inputs.ts",
+    "./model-recovery": "./model-recovery.ts",
+    "./private-model-images": "./private-model-images.ts",
+    "./shown": "./shown.ts"
   },
   "runs": {
     ".": [
@@ -73,6 +78,7 @@
     "@yaks/blob": "0.2.43",
     "@yaks/claude": "0.2.43",
     "@yaks/context": "0.2.43",
+    "@yaks/durable-object": "0.2.43",
     "@yaks/edge": "0.2.43",
     "@yaks/effects": "0.2.43",
     "@yaks/file": "0.2.43",
@@ -111,7 +117,6 @@
     "@yaks/archetype": "0.2.43",
     "@yaks/cli": "0.2.43",
     "@yaks/doc": "0.2.43",
-    "@yaks/durable-object": "0.2.43",
     "@yaks/goal": "0.2.43",
     "@yaks/kernel": "0.2.43",
     "@yaks/mail": "0.2.43",

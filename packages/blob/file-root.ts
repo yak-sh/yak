@@ -3,27 +3,29 @@
 export let ownedPrefix = (
   space: { store: string },
   app: { slug: string; files?: string | null },
-) => app.files ?? `${space.store}/${app.slug}`
+): string => app.files ?? `${space.store}/${app.slug}`
 
-export let rootedPrefix = (space: { store: string }, app: { eid: string }) =>
-  `${space.store}/.apps/${app.eid}`
+export let rootedPrefix = (
+  space: { store: string },
+  app: { eid: string },
+): string => `${space.store}/.apps/${app.eid}`
 
 let bucketRoot = (
   space: { store: string },
   app: { slug: string; files?: string | null },
-) => ownedPrefix(space, app).split('/')[0]
+): string => ownedPrefix(space, app).split('/')[0]
 
 export let releasesPrefix = (
   space: { store: string },
   app: { eid: string; slug: string; files?: string | null },
-) => `${bucketRoot(space, app)}/.releases/${app.eid}/`
+): string => `${bucketRoot(space, app)}/.releases/${app.eid}/`
 
 export let declarationsPrefix = (
   space: { store: string },
   app: { eid: string; slug: string; files?: string | null },
-) => `${bucketRoot(space, app)}/.declarations/${app.eid}/`
+): string => `${bucketRoot(space, app)}/.declarations/${app.eid}/`
 
 export let prefixOf = (
   space: { store: string },
   app: { slug: string; source?: string | null; files?: string | null },
-) => app.source ?? ownedPrefix(space, app)
+): string => app.source ?? ownedPrefix(space, app)

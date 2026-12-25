@@ -33,7 +33,7 @@ RULES = [
     ('identity', r'^(place|signin|signed-in|identity-|passkey|cookie|token|handoff|link\.|caller|admission|authorization|instrument|socket-bearer|site-data|grants|consent\.|attribution|account-|profile-|customer-view|skins|skin-assets|vocab/(account|attribution|registration))'),
     ('friends', r'^(sidecar-view|feedback-corner|friend|Friends|presence|located|app-friends|vocab/(app-friends|friend-tools|presence))'),
     ('billing', r'^(plan|meter|metered|budget|standing|billing|trial|comp\.|provider-credits|limit-notices|counted|model-spend|model-accounting|newcomer|space-held|referral-reward|domain-billing|vocab/(meter|use))'),
-    ('member', r'^(app-session-access|invite|Invite|open-invite|sharing|people-|space-people|app-roles|app-role-|app-authority|passes|shared-view|shared-browser|owner-seats|referral|app-referral|vocab/(app-permissions|app-roles|people|referral))'),
+    ('member', r'^(app-whose|app-session-access|invite|Invite|open-invite|sharing|people-|space-people|app-roles|app-role-|app-authority|passes|shared-view|shared-browser|owner-seats|referral|app-referral|vocab/(app-permissions|app-roles|people|referral))'),
     ('selling', r'^(sell|sale|payment|purchases|price|pricing|fee|giving|fundraising|donation|gift|service-|support-contract|embedded-payment|offer|reference-(files|probe)|space-selling|customers|vocab/(payment|purchase|fundraising))'),
     ('domains', r'^domain-'),
     ('connections', r'^(theirs|settings-drafts|connection|connections|connect-parts|integration-icons|credential|platform-credentials|vault|attempts|connected-mcp|recovery|blockers|gmail|vocab/(connection|credential|needs|blockers|gmail))'),
@@ -42,11 +42,10 @@ RULES = [
     ('browser', r'^(browser-|managed-browser|preview-audit|preview-fit|vocab/managed-browser)'),
     ('sandbox', r'^(workbench|launch|sandbox-tools|ship|cli-assets|shell\.)'),
     ('documents', r'^(document|library|raster-pdf|robots|vocab/library)'),
-    ('blob', r'^(upload|_uploads|blob-|_client-blobs|file-metadata|metadata-effect|stream-posters|poster|space-logo|bucket|asset-bytes|app-storage|file-root|pdf-metadata|vocab/upload)'),
+    ('blob', r'^(face-input|upload|_uploads|blob-|_client-blobs|file-metadata|metadata-effect|stream-posters|poster|space-logo|bucket|asset-bytes|app-storage|file-root|pdf-metadata|vocab/upload)'),
     ('git', r'^git-'),
     ('esbuild', r'^(app-compiler|compiler-|hashed|packs|package-files|shared-files|text-modules|toolkit)'),
-    ('model', r'^(shown|model-|models-|app-model|inference|app-whose|private-model|face-input|speech-setup|raster\.|raster-draw|app-icon|vocab/models-install)'),
-    ('tracker', r'^(unseen|defects|app-errors|app-recovery|refused|early-report|report-audience|interaction|_client-error|vocab/(exception|refusals)|refusals-vocab)'),
+        ('tracker', r'^(unseen|defects|app-errors|app-recovery|refused|early-report|report-audience|interaction|_client-error|vocab/(exception|refusals)|refusals-vocab)'),
     ('visits', r'^(own-network|visit|visits|visitor\.|visitor-location|arrival|platform-arrival|funnel|firsts|facebook|meta-ads|ads|conversions|view-point|admin-visits|admin-funnel|stats-tools|vocab/(visits|stats-tools))'),
     ('gallery', r'^(gallery|shelf|app-install|app-publish|app-update-tool|app-copies|copy-rules)'),
     ('admin', r'^(admin-|census|idle-spaces|mover|graves|vocab/admin)'),
@@ -58,7 +57,7 @@ RULES = [
 ]
 # Packages that exist and that packages/platform imports today.
 LOW = ['dashboard', 'member', 'connections', 'domains', 'mail', 'phone',
-       'browser', 'sandbox', 'blob', 'git', 'esbuild', 'model', 'tracker',
+       'browser', 'sandbox', 'blob', 'git', 'esbuild', 'tracker',
        'store']
 WHAT = {
     'site': 'yaks.app\'s public pages: the home page, its scenes and the brand they share',
@@ -87,7 +86,6 @@ WHAT = {
     'blob': 'an app\'s uploads: the upload door and tools, pictures and posters, file metadata, the bucket and erasure',
     'git': 'an app\'s source as Git objects and who held each path',
     'esbuild': 'compiling a release: the deploy\'s compile step, hashed modules, packs and the toolkit an app builds with',
-    'model': 'hosted model calls for an app: inference, model routes and effects, families, icons drawn from SVG',
     'tracker': 'what broke in a space\'s apps: unseen exceptions, refusals, browser reports and interaction timing',
 }
 NEW = [t for t, _ in RULES if t not in LOW and t not in ('platform', 'admin')]

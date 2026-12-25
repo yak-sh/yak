@@ -13,18 +13,22 @@ import {
 } from '@yaks/model'
 import { records } from '@yaks/secrets'
 import { spending } from '@yaks/billing/model-spend'
-import { background, invocationKey } from '@yaks/workerd/defects'
+import { background, caught, invocationKey } from '@yaks/workerd/defects'
+import { visitorKey } from '@yaks/workerd/rate'
+import { edits, mode, writes } from '@yaks/member'
+import { audienceOf } from '@yaks/platform/app-session-access'
+import { whoseOf } from '@yaks/platform/app-whose'
 import { blobPrefix, receiptPrefix } from '@yaks/platform/blob-prefix'
-import type { AppModels } from '@yaks/platform/model-effects'
+import type { AppModels } from '@yaks/session/model-effects'
 import { chatTools } from '@yaks/operator/visitor-chat'
 import {
   type Access,
   modelAccess as access,
   modelDoor,
-} from '@yaks/platform/model-routes'
-import { modelInputs } from '@yaks/platform/model-inputs'
+} from '@yaks/model/model-routes'
+import { modelInputs } from '@yaks/session/model-inputs'
 import { vaulted, vaultOf } from '@yaks/connections/vault'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL, metaOf } from '@yaks/platform/meta'
 import type { Asked } from './apps.ts'
 import { type Env } from './env.ts'
 import { appStore, directoryOf, url } from './directory.ts'
@@ -154,18 +158,27 @@ export let appModels = (at: Stored): AppModels | undefined => {
     graph: at.graph,
     as: at.as,
     command: at.command,
-    visitorTools: chatTools,
+    visiting: async (row) => {
+      let access = audienceOf(row)
+      if (!access) return
+      let found = await directory()?.appAt(app)
+      let served = found
+        ? { ...found, root: url(found.space, found.app, env) }
+        : null
+      return chatTools(access, served, at.manifest(), at.command)
+    },
+    whose: (transcript) => whoseOf(at, transcript),
     commands: at.commands,
-    manifest: at.manifest,
     broke: at.broke,
     place,
-    live: async () => {
-      let found = await directory()?.appAt(app)
-      return found ? { ...found, root: url(found.space, found.app, env) } : null
-    },
     spending: () =>
       env.STORE ? spending(ledger({ STORE: env.STORE })) : undefined,
-    accounted: (...args) => accounted(env, ...args),
+    accounted: (...args) =>
+      accounted(
+        env,
+        async (dir) => (await dir.appAt(app))?.space ?? null,
+        ...args,
+      ),
     receipts: { available: vaulted(env), get: () => receiptsFor(at) },
     contextItems: modelInputs({
       graph: at.graph,
@@ -225,22 +238,36 @@ export let appModels = (at: Stored): AppModels | undefined => {
 }
 
 let accessFor = ({ env, space, app, who, refuse, json }: Asked): Access => ({
-  app,
-  who,
+  admitted: edits(mode(app.access), who.role),
+  writer: writes(who.role),
+  signedIn: !!who.person,
+  manifest: () =>
+    appStore(env.STORE, space, app, env).consume(
+      '/vocab',
+      (r) => r.json() as Promise<{ models?: unknown }>,
+    ),
   refuse,
   json,
-  store: () => appStore(env.STORE, space, app, env),
 })
 
 export let modelAccess = (asked: Asked): Promise<Response | null> =>
   access(accessFor(asked))
 
 export let modelRun = (asked: Asked): Promise<Response> | null => {
-  let { env, req, path, space, app } = asked
+  let { env, req, path, space, app, who } = asked
   return modelDoor(path, {
     ...accessFor(asked),
     req,
-    space,
+    at: { space: space.slug, app: app.slug },
+    bound: !!app.store,
+    rows: () => {
+      let graph = metaOf(appStore(env.STORE, space, app, env), KERNEL)
+      return {
+        read: (query) => graph.query(query, { trusted: true }),
+        apply: graph.apply,
+      }
+    },
+    failed: caught,
     recovery: (body) =>
       storeOf(env.STORE, app.store!).consume(
         '/recover',
@@ -248,12 +275,12 @@ export let modelRun = (asked: Asked): Promise<Response> | null => {
         { method: 'POST', body },
         KERNEL,
       ),
-    model: async (rows, visitor) =>
+    model: async (rows) =>
       metered(
         await keyed(env),
         async (dir) => (await dir.appAt(app.eid))?.space ?? null,
         rows,
-        visitor,
+        writes(who.role) ? undefined : visitorKey(who, req),
       ),
   })
 }

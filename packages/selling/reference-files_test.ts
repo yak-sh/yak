@@ -5,7 +5,7 @@ import { bucketObjects } from '@yaks/blob'
 import { uploading } from '@yaks/blob/browser'
 import { png } from '@yaks/blob/png'
 import { expireReferences } from './reference-files.ts'
-import { referenceBytes } from '@yaks/platform/reference-read'
+import { referenceBytes } from '@yaks/blob/reference-read'
 import { referenceProbe } from './reference-probe.ts'
 
 let root = '/pay/references/' + sha256('draft')

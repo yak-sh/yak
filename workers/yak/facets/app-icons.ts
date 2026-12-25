@@ -5,18 +5,19 @@ import type { Env } from '../env.ts'
 import type { Stored } from '../graph.ts'
 import { hasInstallArtwork } from '../installed-icons.ts'
 import { r2RawObjects } from '@yaks/platform/bucket'
-import { drawn } from '@yaks/platform/raster'
+import { drawn } from '@yaks/model/raster'
+import { caught } from '@yaks/workerd/defects'
 import { agents, operatorProviders } from '../config.ts'
 import { keyed } from '../platform-keys.ts'
 import { platform, ready, served } from '../providers.ts'
-import { BASE, namedBy } from '@yaks/platform/app-models'
+import { BASE, namedBy } from '@yaks/model/app-models'
 import {
   drawIcon,
   ensureIcon,
   generatedIconKey,
   type IconApp,
   type IconPage,
-} from '@yaks/platform/app-icon'
+} from '@yaks/model/app-icon'
 import { audit } from '@yaks/admin/action'
 import type { Who } from '../session.ts'
 import { singleFlight } from '@yaks/fp'
@@ -43,7 +44,7 @@ let draw = async (env: Env, store: Stored, app: IconApp, eid: string) => {
     models[chosen.provider],
     chosen.model,
     app,
-    (svg) => drawn(env, svg, eid),
+    (svg) => drawn(env, svg, eid, caught),
   )
 }
 

@@ -19,7 +19,7 @@ import {
   Wrong,
 } from '@yaks/blob'
 import { minted, sha256 } from '@yaks/graph'
-import type { Images } from '@yaks/platform/blob-images'
+import type { Images } from '@yaks/blob/transform'
 import {
   DIGEST,
   isReference,
@@ -28,7 +28,7 @@ import {
   referenceId,
   REFERENCES,
   referenceWhere,
-} from '@yaks/platform/reference-read'
+} from '@yaks/blob/reference-read'
 
 type BucketParts = Bucket & Multipart
 type Ports = {

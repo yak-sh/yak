@@ -17,7 +17,7 @@ import {
   BROWSE,
 } from '@yaks/platform/routes'
 import { VIDEO_POSTERS } from '@yaks/platform/poster-backfill'
-import { ICONS } from '@yaks/platform/app-icon'
+import { ICONS } from '@yaks/model/app-icon'
 export { FORWARDED, forwarded } from '@yaks/cli/account-forward'
 
 type Credentials = { bearer: string; session?: string }

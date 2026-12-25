@@ -6,7 +6,7 @@
 // apps.ts `woven`), and the box's `yak/files` facet into the release pages it
 // serves (./files-routes.ts).
 import { holding } from '@yaks/blob'
-import { ICON_PNG } from '@yaks/platform/app-icon'
+import { ICON_PNG } from '@yaks/model/app-icon'
 import {
   installRel,
   installTags,

@@ -5,7 +5,7 @@ import {
   artifactBytes,
   type Bucket,
   objectBlobs,
-} from '@yaks/blob'
+} from './mod.ts'
 import { sha256 } from '@yaks/graph'
 
 /** The bucket prefix every order's photos are under. */

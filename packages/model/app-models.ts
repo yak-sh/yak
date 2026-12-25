@@ -9,7 +9,7 @@ import {
   ModelError,
   type Price,
   PROVIDER,
-} from '@yaks/model'
+} from './mod.ts'
 import { line } from '@yaks/query'
 import {
   families,
@@ -201,7 +201,7 @@ let comp = (b: Bundle | undefined, name: string) =>
  * rows its `using` points at, or none where it names none.
  *
  * ```ts
- * import { BASE, namedBy } from '@yaks/platform/app-models'
+ * import { BASE, namedBy } from '@yaks/model/app-models'
  * import { equal } from '@yaks/testing'
  *
  * equal(await namedBy({ get: () => [] }, BASE), undefined)

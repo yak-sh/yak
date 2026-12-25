@@ -1,7 +1,7 @@
 import { digest } from '@yaks/graph/sha256'
 import { type RefusalText, refusalWords } from '@yaks/tools/errors'
 import { type Row } from '@yaks/platform/directory-row'
-import { releasesPrefix } from '@yaks/platform/file-root'
+import { releasesPrefix } from '@yaks/blob/file-root'
 // What an app's files hold between deploys, and what each path has held
 // (T-124791, D-124238). Bytes are stored once, under their SHA-256 (`sha/`,
 // @yaks/platform/versions `addressed`), and a path names a sha: every write

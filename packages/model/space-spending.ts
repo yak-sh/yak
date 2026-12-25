@@ -1,15 +1,13 @@
 // What holding and spending a space's model budget is asked in: who a call is
 // for, what its hold records, and the port a host lends to the code that makes
 // the call. @yaks/billing answers it over its ledger.
-import {
-  type Model,
-  ModelError,
-  type ModelResults,
-  type Price,
-} from '@yaks/model'
-import type { Space } from './directory-types.ts'
+import { type Model, ModelError, type ModelResults, type Price } from './mod.ts'
 
 export let monthOf = (at: Date): string => at.toISOString().slice(0, 7)
+
+/** What a budget reads of the space it holds against; a host passes its own
+ * row of one. */
+export type Held = { eid: string }
 
 /** How long a model call can run in the isolate that asked it: a hold still
  * open past it outlived its caller, and the hourly sweep releases it
@@ -80,11 +78,9 @@ export type Keys = {
   capped?: boolean
 }
 
-/** A model whose calls are spent from a space's budget, as `spaceOf` finds it
- * in the host's directory (@yaks/billing/model-accounting `accounted`, with
- * the host's account). */
-export type Accounted<Directory = unknown> = (
-  spaceOf: (dir: Directory) => Promise<Space | null>,
+/** A model whose calls are spent from the budget of the space its host
+ * names. */
+export type Metered = (
   model: Model,
   price?: (name: string) => Promise<Price | undefined>,
   whose?: (req: Parameters<Model>[0]) => Promise<Whose>,
@@ -93,8 +89,15 @@ export type Accounted<Directory = unknown> = (
   keys?: Keys,
 ) => Model
 
+/** {@link Metered}, with the space found by `spaceOf` in the host's directory
+ * (@yaks/billing/model-accounting `accounted`, with the host's account). */
+export type Accounted<Directory = unknown, Space extends Held = Held> = (
+  spaceOf: (dir: Directory) => Promise<Space | null>,
+  ...metered: Parameters<Metered>
+) => Model
+
 /** A space's model budget, as the code making a call asks of it. */
-export type Spending = {
+export type Spending<Space extends Held = Held> = {
   /** the hold already made for `call`, if one was */
   reservation: (
     call: string,
@@ -108,7 +111,7 @@ export type Spending = {
   ) => Promise<{ value: T }>
   /** spend `dollars` on `call`, once */
   counted: (
-    space: Pick<Space, 'eid'>,
+    space: Held,
     call: string,
     dollars: number,
     reported?: boolean,

@@ -60,7 +60,7 @@ import {
 } from '@yaks/platform/routes'
 import { apex } from '@yaks/platform/host'
 import { mcpReplView } from '@yaks/connector/mcp-repl'
-import { INVITE, INVITED } from '@yaks/platform/names'
+import { INVITE, INVITED, PLATFORM_WORDS } from '@yaks/platform/names'
 import { START } from '@yaks/platform/routes'
 import * as pageReport from './page-report.ts'
 import { INTERACTION_PATH } from '@yaks/timing/interaction'
@@ -370,15 +370,19 @@ export let answer = async (req: Request, env: Env, path: string) => {
     return callsDoor(req, env)
   }
   // What a speech provider answers a session's setup, asked with yaks.app's
-  // own key (@yaks/platform/speech-setup).
+  // own key (@yaks/speech/speech-setup).
   if (path == SPEECH_SETUP) {
     let { platformOwner } = await import('./sell.ts')
     let at = await platformOwner(req, env, 'a speech setup is checked')
     if (at instanceof Response) return at
     let { speechOn, upgrading } = await import('./speech.ts')
-    let { speechSetup } = await import('@yaks/platform/speech-setup')
+    let { speechSetup } = await import('@yaks/speech/speech-setup')
     let open = upgrading({ request: 'speech setup' })
-    return speechSetup(req, { on: speechOn(env), open })
+    return speechSetup(req, {
+      on: speechOn(env),
+      open,
+      words: PLATFORM_WORDS,
+    })
   }
   // A space's model budget, set by the same owner (budget.ts, T-137556),
   // before the connector for the same reason as the fee's.

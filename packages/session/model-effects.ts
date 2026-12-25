@@ -10,7 +10,7 @@ import {
   running,
   type Tool,
   type ToolContext,
-} from '@yaks/session'
+} from './mod.ts'
 import {
   type Listed,
   type MediaReceipts,
@@ -28,24 +28,15 @@ import {
   type ToolDef,
   type Tools,
 } from '@yaks/tools/declared'
-import type { VocabDoc } from '@yaks/vocab'
-import type { Accounted, Spending } from './spending.ts'
-import type { App, Space } from './directory-types.ts'
-import { familyChoice } from './app-models.ts'
-import { type Audience, audienceOf } from './app-session-access.ts'
-import { whoseOf } from './app-whose.ts'
-import { privateImages } from './private-model-images.ts'
+import type { Metered, Spending, Whose } from '@yaks/model/space-spending'
+import { familyChoice } from '@yaks/model/app-models'
+import { privateImages } from '@yaks/session/private-model-images'
 import { sharing } from './shown.ts'
 import { maintenance } from '@yaks/effects'
-import type { Options } from './lent.ts'
-
-type Place = { app: App; space: Space }
-type Directory = { appAt(app: string): Promise<Place | null> }
 
 export type AppModels = {
   app: string
   graph: Graph
-  manifest: () => VocabDoc
   commands: () => Tools
   command: (
     name: string,
@@ -53,20 +44,18 @@ export type AppModels = {
     call: Bundle,
     input: Bundle,
   ) => Promise<Bundle[]>
-  /** the tools a visitor's chat may call, of the app serving at `root` */
-  visitorTools: (
-    access: Audience,
-    place: (Place & { root: string }) | null,
-    manifest: VocabDoc,
-    run: AppModels['command'],
-  ) => Tool[]
+  /** the tools of a visitor's chat, where the transcript is one */
+  visiting: (transcript?: Bundle) => Promise<Tool[] | undefined>
+  /** who a call on `transcript` is for */
+  whose: (transcript?: string) => Promise<Whose>
   as: (who: string | null, bundles: Bundle[], via?: string) => Promise<Bundle[]>
   broke: (what: string, error: unknown) => void
   contextItems: NonNullable<Deps['contextItems']>
-  place: () => Promise<Place | null>
-  live: () => Promise<(Place & { root: string }) | null>
-  spending: () => Spending | undefined
-  accounted: Accounted<Directory>
+  /** the space that pays for this app's calls */
+  place: () => Promise<{ space: { eid: string } } | null>
+  spending: () => Pick<Spending, 'counted'> | undefined
+  /** a model spent from that space's budget */
+  accounted: Metered
   receipts: { available: boolean; get: () => MediaReceipts | undefined }
   catalog: () => Promise<Bundle[]>
   providers: () => Record<string, Model>
@@ -146,10 +135,9 @@ let transcripts = (at: AppModels, app: string): Handlers => {
   }
   let metering = (name: string, model: Model, privatePhoto = false) =>
     at.accounted(
-      (dir) => dir.appAt(app).then((found) => found?.space ?? null),
       model,
       price,
-      (req) => whoseOf(at, req.conversation),
+      (req) => at.whose(req.conversation),
       name,
       modelResults(at.graph),
       {
@@ -232,15 +220,7 @@ let transcripts = (at: AppModels, app: string): Handlers => {
     contextItems: at.contextItems,
     toolSnapshot: async (_, session) => {
       let [row] = await at.graph.get([session], ['session_access'])
-      let access = audienceOf(row)
-      if (!access) return tooled(at)
-      let place = await at.live()
-      return at.visitorTools(
-        access,
-        place,
-        at.manifest(),
-        at.command,
-      )
+      return await at.visiting(row) ?? tooled(at)
     },
     // Calls into app code belong only to the turns that ask for them.
     named: () => tooled(at, true),
@@ -251,6 +231,13 @@ let transcripts = (at: AppModels, app: string): Handlers => {
 let install = async (at: AppModels) => {
   let bundles = await at.planting()
   if (bundles.length) await at.graph.apply(bundles, { trusted: true })
+}
+
+/** The option these effects are bound with. */
+export type Options = {
+  store: {
+    appModels?: () => AppModels | undefined | Promise<AppModels | undefined>
+  }
 }
 
 /** An app store without a provider host owes no model effects. */

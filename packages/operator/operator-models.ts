@@ -54,12 +54,7 @@ import {
   usingForDesign,
   workWords,
 } from './operator-model.ts'
-import {
-  BASE,
-  type Choice,
-  listingOf,
-  namedBy,
-} from '@yaks/platform/app-models'
+import { BASE, type Choice, listingOf, namedBy } from '@yaks/model/app-models'
 import { investigatorOf } from './operator-odd.ts'
 import { payerOf, spaceOf, type Store } from './operator-root.ts'
 import { workingFrom, WORKS } from './operator-working.ts'

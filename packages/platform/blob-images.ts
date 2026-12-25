@@ -2,6 +2,14 @@ import type { Options } from '@yaks/blob/routes'
 import type { Opened } from '@yaks/blob'
 import type { Objects } from '@yaks/blob/object'
 import { holding } from '@yaks/blob/stream'
+import {
+  FORMAT as format,
+  IMAGE_INPUT_LIMIT,
+  type Images,
+  QUALITY as quality,
+  transformImage,
+  type Trim,
+} from '@yaks/blob/transform'
 import { decode } from 'fast-png'
 import { json } from './refused.ts'
 import { matches } from '@yaks/blob/serve'
@@ -22,31 +30,6 @@ let sourceTypes = new Set([...raster, 'image/heic', 'image/heif', 'image/tiff'])
 export let isImageSource = (mime: string) => sourceTypes.has(mime)
 let label = 'blob-image-source'
 let hour = 60 * 60 * 1000
-
-/** Pixels cut from a picture before it is resized, as Cloudflare's `trim`. */
-export type Trim = { left: number; top: number; width: number; height: number }
-
-export type Images = {
-  input(stream: ReadableStream<Uint8Array>): {
-    transform(
-      options: {
-        width: number
-        height: number
-        fit: 'scale-down'
-        trim?: Trim
-      },
-    ): {
-      output(
-        options: { format: string; quality: number; anim: boolean },
-      ): Promise<{
-        response(): Response
-      }>
-    }
-  }
-  info?(stream: ReadableStream<Uint8Array>): Promise<
-    { width: number; height: number } | { format: 'image/svg+xml' }
-  >
-}
 
 type Source = { app: string; sha: string; mime: string; until: number }
 
@@ -139,10 +122,6 @@ export class Uncroppable extends Error {}
 
 export let isRaster = (mime: string) => raster.has(mime)
 
-let quality = 82
-let format = 'image/webp'
-export const IMAGE_INPUT_LIMIT: number = 20_000_000
-
 let placeholder =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
   '<title>Image unavailable</title>' +
@@ -178,20 +157,6 @@ export let busyImage: NonNullable<Options['unavailable']> = (
   reply.headers.set('vary', 'sec-fetch-dest')
   return reply
 }
-
-export let transformImage = async (
-  source: ReadableStream<Uint8Array>,
-  width: number,
-  images: Images,
-  output = format,
-  trim?: Trim,
-): Promise<Response> =>
-  (await images.input(source).transform({
-    width,
-    height: width,
-    fit: 'scale-down',
-    ...trim && { trim },
-  }).output({ format: output, quality, anim: false })).response()
 
 /** Read an oriented, bounded raster through the platform's image decoder. */
 export let photoThumbnail = async (

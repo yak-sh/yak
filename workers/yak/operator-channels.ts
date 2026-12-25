@@ -59,7 +59,7 @@ import { attachmentKey } from '@yaks/platform/space-file'
 import { type Put, smallObject, stage } from '@yaks/blob'
 import { sleep, system } from '@yaks/fp'
 import { attachmentRows } from '@yaks/blob/attachment'
-import { SHOWN, shownCost } from '@yaks/platform/shown'
+import { SHOWN, shownCost } from '@yaks/session/shown'
 import {
   attachedOf,
   type File,

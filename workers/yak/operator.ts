@@ -33,7 +33,7 @@ import {
 import { mailFrom, url as hostUrl } from '@yaks/platform/host'
 import { shareCodeOf, shareLink } from '@yaks/platform/referral'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import { familyChoice } from '@yaks/platform/app-models'
+import { familyChoice } from '@yaks/model/app-models'
 import { line as q, whole as wholeLine } from '@yaks/query'
 import { inputBody, inputSource, UNASKED } from '@yaks/operator/operator-source'
 import { makerOf } from '@yaks/operator/operator-maker'
@@ -273,7 +273,7 @@ import {
   designModelSet,
   personaFor,
 } from '@yaks/operator/operator-model'
-import { BASE } from '@yaks/platform/app-models'
+import { BASE } from '@yaks/model/app-models'
 import {
   oracleContext,
   oracleMap,

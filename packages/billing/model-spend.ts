@@ -23,7 +23,7 @@ import {
   type Paying,
   PlanError,
   type Spending,
-} from '@yaks/platform/spending'
+} from '@yaks/model/space-spending'
 import { countedMedia } from './model-accounting.ts'
 
 export { type Hold, type Kind, type Paying, PlanError }
@@ -519,8 +519,8 @@ let overBudget = (e: unknown) => {
 }
 
 /** A space's model budget over `ledger`, as a call's code asks of it
- * (@yaks/platform/spending). */
-export let spending = (ledger: Ledger): Spending => ({
+ * (@yaks/model/space-spending). */
+export let spending = (ledger: Ledger): Spending<Space> => ({
   reservation: (call) => reservation(ledger, call),
   reserved: (space, quote, call, paying) =>
     reserved(ledger, space, quote, call, paying),

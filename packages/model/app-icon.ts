@@ -1,5 +1,5 @@
-import type { Model, Reply } from '@yaks/model'
-import { declarationsPrefix } from './file-root.ts'
+import type { Model, Reply } from './mod.ts'
+import { declarationsPrefix } from '@yaks/blob/file-root'
 
 export let ICON_PNG = 'icon.png'
 export let ICON_SVG = 'icon.svg'

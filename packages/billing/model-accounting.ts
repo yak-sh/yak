@@ -19,10 +19,10 @@ import {
 } from '@yaks/model'
 import { type Ledger, receiptEid, reserved, settled } from './model-spend.ts'
 import { BudgetError } from './meter.ts'
-import { outputTokens } from '@yaks/platform/model-tokens'
+import { outputTokens } from '@yaks/model/model-tokens'
 import { mint } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
-import { CALL, type Keys, type Whose } from '@yaks/platform/spending'
+import { CALL, type Keys, type Whose } from '@yaks/model/space-spending'
 
 export { CALL, type Keys, type Whose }
 

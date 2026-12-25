@@ -9,9 +9,9 @@ import { equal, test } from '@yaks/testing'
 import { blobPrefix } from './blob-key.ts'
 import { app, space } from './directory-fixture.ts'
 import type { Images } from './env.ts'
-import { modelInputs, reread } from '@yaks/platform/model-inputs'
-import { privateImages } from '@yaks/platform/private-model-images'
-import { shownCost } from '@yaks/platform/shown'
+import { modelInputs, reread } from '@yaks/session/model-inputs'
+import { privateImages } from '@yaks/session/private-model-images'
+import { shownCost } from '@yaks/session/shown'
 
 let context = { app: app(), space: space() }
 let scope = blobPrefix(context.space, context.app)

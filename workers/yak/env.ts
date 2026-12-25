@@ -480,7 +480,7 @@ export type Env = AdSettings & AiBindings & {
   MEDIA?: Media
   POSTERS?: PosterJobs
   STREAM?: Stream
-  // yak-raster, which draws an app's icon.svg as its icon.png (@yaks/platform/raster).
+  // yak-raster, which draws an app's icon.svg as its icon.png (@yaks/model/raster).
   // Absent in a test run and the workerd probes.
   RASTER?: Fetcher
   ONNX?: Fetcher

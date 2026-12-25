@@ -16,7 +16,19 @@
     "./route": "./route.ts",
     "./providers": "./providers.ts",
     "./image": "./image.ts",
-    "./executor": "./executor.ts"
+    "./executor": "./executor.ts",
+    "./models-vocab": "./models-vocab.ts",
+    "./model-routes": "./model-routes.ts",
+    "./raster": "./raster.ts",
+    "./raster-draw": "./raster-draw.ts",
+    "./app-inference": "./app-inference.ts",
+    "./app-inference-host": "./app-inference-host.ts",
+    "./app-inference-private": "./app-inference-private.ts",
+    "./model-tokens": "./model-tokens.ts",
+    "./app-models": "./app-models.ts",
+    "./app-icon": "./app-icon.ts",
+    "./app-model-families": "./app-model-families.ts",
+    "./space-spending": "./space-spending.ts"
   },
   "runs": {
     ".": [
@@ -29,18 +41,21 @@
   "license": "Apache-2.0",
   "description": "Defines provider-neutral model request and reply types, vocabulary for providers and models, and helpers for billing and recovering generated media. Implements no provider's transport, but decodes the server-sent events providers stream and carries one model step from one host to another's providers.",
   "dependencies": {
+    "@resvg/resvg-wasm": "2.6.2",
+    "@yaks/api": "0.2.43",
     "@yaks/blob": "0.2.43",
     "@yaks/edge": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
-    "@yaks/vocab": "0.2.43",
-    "@yaks/query": "0.2.43"
+    "@yaks/query": "0.2.43",
+    "@yaks/vocab": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
     "@yaks/kernel": "0.2.43",
     "@yaks/names": "0.2.43",
     "@yaks/ram": "0.2.43",
-    "@yaks/testing": "0.2.43"
+    "@yaks/testing": "0.2.43",
+    "fast-png": "8.0.0"
   }
 }

@@ -14,7 +14,7 @@ import {
   listingOf,
   namedBy,
   type Rows,
-} from '@yaks/platform/app-models'
+} from '@yaks/model/app-models'
 
 /** What the directory says every Operator runs on: the model, its provider,
  * and what its row says of it. */

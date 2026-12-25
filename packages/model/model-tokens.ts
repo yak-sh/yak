@@ -2,7 +2,7 @@
 // its context window has room for after the input (Workers AI's GLM-5.3 lists
 // none and accepts up to its 1,048,576-token window). Catalogue limits can
 // grow without a release; one hosted turn stays bounded at `TURN`.
-import type { Listed } from '@yaks/model'
+import type { Listed } from './mod.ts'
 
 let TURN = 65_536
 

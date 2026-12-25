@@ -38,7 +38,7 @@ import {
 } from '@yaks/platform/bucket'
 import { assetsIn, servingIn } from '@yaks/release/release-files'
 import { releaseReads } from '@yaks/release/release-reads'
-import { drawn } from '@yaks/platform/raster'
+import { drawn } from '@yaks/model/raster'
 import { asset, client } from '@yaks/platform/site-assets'
 import { clock, timed } from '@yaks/workerd/timing'
 
@@ -114,7 +114,7 @@ let files = (req: Request, env: ServingEnv) => {
         blobs,
         configOf: (prefix) =>
           env.RELEASE_VIEWS?.get(prefix)?.config ?? configOf(blobs, prefix),
-        draw: (svg, eid) => drawn(env, svg, eid),
+        draw: (svg, eid) => drawn(env, svg, eid, caught),
       }, c),
       c,
       'file_',

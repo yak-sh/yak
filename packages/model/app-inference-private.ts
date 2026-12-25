@@ -7,10 +7,10 @@ import {
   ModelError,
   type Price,
   requestBound,
-} from '@yaks/model'
+} from './mod.ts'
 import { type Bucket, loadObject } from '@yaks/blob/object'
 import { type Clock, pause } from '@yaks/fp'
-import { CALL, type Hold, monthOf } from './spending.ts'
+import { CALL, type Hold, monthOf } from './space-spending.ts'
 
 export type PrivateRequest = FrozenInference & {
   app: string

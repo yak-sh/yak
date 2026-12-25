@@ -5,7 +5,7 @@
 import * as compiler from '@yaks/esbuild/app-compiler'
 import { r2Objects } from '@yaks/platform/bucket'
 import type { Space } from '@yaks/platform/directory-types'
-import { prefixOf } from '@yaks/platform/file-root'
+import { prefixOf } from '@yaks/blob/file-root'
 import { published } from '@yaks/platform/fingerprint'
 import { url } from '@yaks/platform/host'
 import { assetsIn } from '@yaks/platform/release-objects'
