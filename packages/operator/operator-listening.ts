@@ -201,7 +201,12 @@ export type Listens = {
     provider?: string,
   ) => Promise<{ provider: string; model: string }>
   /** A conversation's session begun, on the space's persona and model. */
-  started: (session: string, by: string, space: Space) => Promise<unknown>
+  started: (
+    session: string,
+    person: string,
+    space: Space,
+    by?: string,
+  ) => Promise<unknown>
   /** The model for words given now, with the persona's rows written. */
   readying: (
     held: Asker,
@@ -503,12 +508,19 @@ export let listeningOf = ({
       }]
       : []
   }
-  let started = async (session: string, by: string, space: Space) => {
+  // `by` wrote the words it begins with, where that is not its person.
+  let started: Listens['started'] = async (
+    session,
+    person,
+    space,
+    by = person,
+  ) => {
     let own = await current(space.eid)
     return begin(g, undefined, {
       eid: session,
       persona: personaFor(space.eid),
       by,
+      person,
       project: space.eid,
       using: usingOf(own.model, own.provider),
     })
@@ -771,7 +783,7 @@ export let listeningOf = ({
         let input = inputOf(id)
         if ((await g.get([input]))[0]) return { input, fresh: false }
         let selected = await using
-        if (!newest) await started(session, by, space)
+        if (!newest) await started(session, held.person, space, by)
         let carried = await carrying(session, held, space, {
           files,
           channel: channel?.name,

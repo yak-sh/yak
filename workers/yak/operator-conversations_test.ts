@@ -46,10 +46,16 @@ let { g } = service.store
 let { apply } = g
 let commits = 0
 let swept: string[] = []
+// Sessions that owe a run, by their `using`, before they name their person.
+let nobodys: string[] = []
 g.apply = (async (...a: Parameters<typeof apply>) => {
   let out = await apply(...a)
   commits++
   swept.push(...(await readyTasks(g, g)).map((b) => b.entity.eid))
+  nobodys.push(
+    ...(await g.read('.session .using !works_for .fields=entity.eid'))
+      .map((b) => b.entity.eid),
+  )
   return out
 }) as typeof apply
 let started = await talk('conversation_start', {
@@ -81,6 +87,13 @@ test('words begun once and carried on are read back as their messages and every 
 test("a conversation's task is never open work for the task review", () => {
   equal(commits > 0, true)
   equal(swept, [])
+})
+
+// A worker may claim a session's first run as soon as it is owed, and finds the
+// person's kept tool lists by the person the session names.
+test('a conversation names its person in the commit that owes its first run', () => {
+  equal(commits > 0, true)
+  equal(nobodys, [])
 })
 
 // An agent's words to the Operator are its own, said for the person

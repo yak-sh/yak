@@ -45,6 +45,9 @@ export let begin = async (
     project?: Eid
     work?: Eid
     title?: string
+    /** whose work it does (`works_for`), where its host keeps people's
+     * conversations apart: said here, since the write owes its first run */
+    person?: Eid
     lines?: Bundle[]
   },
 ): Promise<Eid> => {
@@ -88,6 +91,7 @@ export let begin = async (
       ...o.home ? { home: o.home } : {},
       ...project ? { filed: { project } } : {},
       ...o.title ? { doc: { title: o.title } } : {},
+      ...o.person ? { works_for: { person: o.person } } : {},
       ...prompt ? {} : { using: o.using },
       $actor: through(session, o.by),
     },
