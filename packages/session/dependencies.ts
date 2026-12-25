@@ -3,6 +3,7 @@
 // external waits; an agent's queue is work the transcript can take.
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
+import { human } from '@yaks/id'
 import { settled, statusOf } from '@yaks/task'
 import { awaitedBy } from './awaits.ts'
 import { currentStatus } from './react.ts'
@@ -10,12 +11,15 @@ import { currentStatus } from './react.ts'
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
 
+/** Why a dependency cannot be worked, and the task it holds up. */
+export type Problem = { task: Bundle; text: string }
+
 export type Work = {
   tasks: Bundle[]
   claims: Bundle[]
-  problems: string[]
+  problems: Problem[]
   resume: Map<Eid, Bundle[]>
-  release: Eid[]
+  release: Bundle[]
 }
 
 let external = async (g: Graph, row: Bundle) => {
@@ -40,16 +44,28 @@ export let unattended = async (
     release: [],
   }
   let seen = new Set<Eid>()
-  let visit = async (eid: Eid, path: Eid[]): Promise<void> => {
-    if (path.includes(eid)) {
-      found.problems.push(`Dependency cycle: ${[...path, eid].join(' -> ')}`)
+  let id = human(g.vocab)
+  // `path` leads from a task the transcript holds to the one waiting on `eid`.
+  let visit = async (eid: Eid, path: Bundle[]): Promise<void> => {
+    let task = path.at(-1)!
+    let again = path.find((b) => b.entity.eid == eid)
+    if (again) {
+      found.problems.push({
+        task,
+        text: `Dependency cycle: ${[...path, again].map(id).join(' -> ')}`,
+      })
       return
     }
     if (seen.has(eid)) return
     seen.add(eid)
     let [row] = await g.get([eid])
     if (!row?.task) {
-      found.problems.push(`Dependency ${eid} is missing or is not a task`)
+      found.problems.push({
+        task,
+        text: `Dependency ${
+          id(row ?? { entity: { eid } })
+        } is missing or is not a task`,
+      })
       return
     }
     if (settled(statusOf(g.vocab, row)) || await external(g, row)) return
@@ -71,7 +87,7 @@ export let unattended = async (
     if (holder && holder != session && abandoned) {
       // Claim release owns this transition. Never overwrite another holder,
       // including one whose terminal entry has not been reconciled yet.
-      found.release.push(eid)
+      found.release.push(row)
       return
     }
     if (holder && holder != session && !abandoned) {
@@ -86,7 +102,7 @@ export let unattended = async (
       if (!child || !settled(statusOf(g.vocab, child))) open.push(kid)
     }
     if (open.length) {
-      for (let kid of open) await visit(kid, [...path, eid])
+      for (let kid of open) await visit(kid, [...path, row])
       return
     }
     if (holder && holder != session && !abandoned) {
@@ -104,7 +120,7 @@ export let unattended = async (
   }
   for (let root of roots) {
     for (let dep of await awaitedBy(g, root.entity.eid)) {
-      await visit(dep, [root.entity.eid])
+      await visit(dep, [root])
     }
   }
   return found

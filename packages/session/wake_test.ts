@@ -20,6 +20,7 @@ import { effectDoc, type Event } from '@yaks/effects'
 import { loadVocab } from '@yaks/vocab'
 import { edgeDoc, edgeEid, edgeKeywords, link } from '@yaks/edge'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
+import { docDoc } from '@yaks/doc'
 import { taskDoc } from '@yaks/task'
 import { processDoc } from '@yaks/process'
 import { modelDoc } from '@yaks/model'
@@ -46,6 +47,7 @@ let vocab = loadVocab([
   effectDoc,
   processDoc,
   edgeDoc,
+  docDoc,
   taskDoc,
   notifyDoc,
   personaDoc,
@@ -307,6 +309,14 @@ let chat = (relation: string) =>
   ])
 let KEPT = await chat('contains')
 let MISLINKED = await chat('requires')
+// `x`, which `y` waits on, waits on a document, which no session can work.
+let STUCK = await image(managed('m1', 0), OUTSIDE, [
+  { entity: { eid: 'x' }, doc: { title: 'Oil the hinges' } },
+  { entity: { eid: 'spec' }, doc: { title: 'a spec' } },
+  link('x', 'requires', 'spec'),
+  { entity: { eid: 'parent' }, session: {} },
+  { entity: { eid: 'm1' }, spawned: { parent: 'parent' } },
+])
 let NATIVE_WORK = await image(native, OUTSIDE, [
   { entity: { eid: 'worker' }, session: {} },
 ])
@@ -490,6 +500,19 @@ test('a task that requires a session still has its link reported', async () => {
   assert(textOf(await newest(MISLINKED.g, 's1')).includes('is not a task'))
   await MISLINKED.g.apply(finished('kept'), { trusted: true })
   assertEquals(await readyToEnd(MISLINKED.g, 'kept'), false)
+})
+
+test('a notice of a dependency that cannot progress names the task it holds up, once', async () => {
+  await rouse(STUCK.g, 'm1')
+  await rouse(STUCK.g, 'm1')
+  let [notice, ...more] = await STUCK.g.read('.knock.target=parent&?content')
+  assertEquals(more, [])
+  assertEquals((notice.knock as Comp).about, 'x')
+  assertEquals(
+    (notice.content as Comp).body,
+    '#x (“Oil the hinges”) cannot progress.\n' +
+      'Dependency #spec is missing or is not a task',
+  )
 })
 
 test('a native transcript resumes unattended dependencies when it settles', async () => {

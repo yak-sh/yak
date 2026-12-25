@@ -1639,8 +1639,9 @@ instruction instead; a failed or missing session's claim goes through
 waiting ancestors, so losing that session after parking resumes the work too.
 Decisions, explicit outside blockers and tasks assigned to a person remain
 external waits. A cycle, missing task or missing provider is reported to the
-spawning session through a knock as soon as it is found; repairable dependency
-problems also give the waiting transcript a turn to fix them.
+spawning session as soon as it is found, through a knock `about` the task held
+up, naming it; repairable dependency problems also give the waiting transcript a
+turn to fix them.
 
 News is a dependency that finished after the claim was taken, by somebody other
 than the holder, or the link to an unfinished one going away. Each wake is named

@@ -32,7 +32,7 @@ import { CLAIM, SESSION } from './comp.ts'
 import { STOP_ENTRY } from './native.ts'
 import { currentStatus } from './react.ts'
 import { awaitedBy } from './awaits.ts'
-import { unattended } from './dependencies.ts'
+import { type Problem, unattended } from './dependencies.ts'
 import { underway } from './task-session.ts'
 import { enqueue } from '@yaks/effects'
 
@@ -465,14 +465,14 @@ let telling = (g: Graph, task: Bundle, { done, gone }: Told, left: number) => {
   ].filter(Boolean).join('; ') + '.'
 }
 
+// Whoever started a transcript is told of each task it cannot carry on, once
+// for the same problems: a knock about that task, naming it.
 let dependencyNotice = async (
   g: Graph,
   session: Eid,
-  body: string,
+  problems: Problem[],
 ): Promise<Bundle[]> => {
   if (!g.vocab.comp('knock')) return []
-  let eid = derivedEid(`session dependency notice ${session} ${body}`)
-  if ((await g.get([eid], ['knock']))[0]?.knock) return []
   let self = await one(g, session, ['session', 'spawned'])
   let source = comp(self, 'session')?.source
   let call = source
@@ -480,11 +480,26 @@ let dependencyNotice = async (
     : undefined
   let parent = comp(self, 'spawned')?.parent ??
     comp(call, 'entry')?.session ?? comp(call, 'created')?.via
-  return [{
-    entity: { eid },
-    content: { body: `A dependency cannot progress.\n${body}` },
-    knock: { target: String(parent ?? session) },
-  }]
+  let stuck = new Map(problems.map(({ task }) => [task.entity.eid, task]))
+  let notices = [...stuck].map(([about, task]): Bundle => {
+    let title = String(comp(task, 'doc')?.title ?? '').trim()
+    let name = human(g.vocab)(task) + (title && ` (“${title}”)`)
+    let why = problems.filter((p) => p.task.entity.eid == about)
+      .map((p) => p.text).toSorted().join('\n')
+    return {
+      entity: {
+        eid: derivedEid(`session dependency notice ${session} ${about} ${why}`),
+      },
+      content: { body: `${name} cannot progress.\n${why}` },
+      knock: { target: String(parent ?? session), about },
+    }
+  })
+  if (!notices.length) return []
+  let sent = new Set(
+    (await g.get(notices.map((b) => b.entity.eid), ['knock']))
+      .filter((b) => b?.knock).map((b) => b.entity.eid),
+  )
+  return notices.filter((b) => !sent.has(b.entity.eid))
 }
 
 let lastStop = (tx: Pick<ReadTx, 'read'>, session: Eid) =>
@@ -521,19 +536,26 @@ export let rouse = async (
   let open = held.filter((task) => !settled(taskStatus(g.vocab, task)))
   let work = await unattended(g, session, open)
   for (let task of work.release) {
-    if (g.vocab.comp('effect')) await enqueue(g, 'session_release', task)
-    else {work.problems.push(
-        `Dependency ${task} needs its terminal holder's claim released`,
-      )}
+    if (g.vocab.comp('effect')) {
+      await enqueue(g, 'session_release', task.entity.eid)
+    } else {
+      work.problems.push({
+        task,
+        text: `Dependency ${
+          human(g.vocab)(task)
+        } needs its terminal holder's claim released`,
+      })
+    }
   }
   let using = await inForce(g, session)
   if (!using) {
     if (work.tasks.length || work.problems.length || work.resume.size) {
       let message =
         `Session ${session} cannot resume unattended dependencies: no provider`
-      await g.apply(await dependencyNotice(g, session, message), {
-        trusted: true,
-      })
+      await g.apply(
+        await dependencyNotice(g, session, [{ task: open[0], text: message }]),
+        { trusted: true },
+      )
       throw new Error(message)
     }
     return
@@ -542,7 +564,10 @@ export let rouse = async (
   for (let [holder, tasks] of work.resume) {
     if (await requested(g, holder)) continue
     if (!await inForce(g, holder)) {
-      work.problems.push(`Dependency worker ${holder} has no provider`)
+      work.problems.push({
+        task: tasks[0],
+        text: `Dependency worker ${holder} has no provider`,
+      })
       continue
     }
     wakes.push(
@@ -563,15 +588,15 @@ export let rouse = async (
       `Work these unattended dependencies now: ${
         work.tasks.map(id).join(', ')
       }. Their claims are yours. Finish them or give them a worker before waiting on them.`,
-      ...work.problems.map((problem) =>
-        `${problem}. Repair this dependency so the run can progress.`
+      ...work.problems.map(({ text }) =>
+        `${text}. Repair this dependency so the run can progress.`
       ),
     ].filter(Boolean).join('\n')
     // A problem is told once for this topology, rather than asking a model
     // forever about a dependency it cannot run. Runnable work is owed each run.
     let eid = work.tasks.length ? crypto.randomUUID() : derivedEid(
       `session dependency problem ${session} ${
-        work.problems.toSorted().join('\n')
+        work.problems.map((p) => p.text).toSorted().join('\n')
       }`,
     )
     if (!(await g.get([eid], ['entry']))[0]?.entry) {
@@ -585,11 +610,7 @@ export let rouse = async (
       })
       if (work.problems.length) {
         wakes.push(
-          ...await dependencyNotice(
-            g,
-            session,
-            work.problems.toSorted().join('\n'),
-          ),
+          ...await dependencyNotice(g, session, work.problems),
         )
       }
     }
