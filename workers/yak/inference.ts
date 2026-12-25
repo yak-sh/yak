@@ -1,6 +1,11 @@
 // Lend the platform's inference host the Worker's stores and provider ports.
-import { grants as authorized } from '@yaks/egress'
-import { type Executor, type Model, ModelError } from '@yaks/model'
+import { type Grant, grants as authorized } from '@yaks/egress'
+import {
+  type Executor,
+  type InferenceKernel,
+  type Model,
+  ModelError,
+} from '@yaks/model'
 import {
   type AppAt,
   type Host,
@@ -39,8 +44,8 @@ let paying = (env: Bindings) => () => spending(ledger({ STORE: store(env) }))
 export let hosting = (
   env: Bindings,
   located: AppAt = appAt(env),
-): ReturnType<typeof host> =>
-  host({
+): InferenceKernel<Grant> =>
+  host<Grant>({
     MODEL_RECEIPTS: env.MODEL_RECEIPTS,
     clock: env.CLOCK,
     blobs: env.BLOBS,
