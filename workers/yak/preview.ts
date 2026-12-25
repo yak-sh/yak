@@ -53,6 +53,7 @@ import {
 } from './directory.ts'
 import type { App, Shown, Space } from '@yaks/platform/directory-types'
 import * as directoryPart from './directory.ts'
+import { connectedEnv } from './connections.ts'
 import { copyOf } from '@yaks/directory/directory-copy'
 import { background, caught, defect } from '@yaks/workerd/defects'
 import { carried } from '@yaks/release/app-worker-modules'
@@ -358,9 +359,16 @@ let recorded = async (env: Env, source: string) => {
   return bytes ? JSON.parse(decode(bytes)!) as Built : null
 }
 
-let fingerprint = async (modules: Module[], config: unknown) =>
+// The names of the connections' bindings are part of it, never their values:
+// a link whose worker was uploaded without one uploads again.
+let fingerprint = async (
+  modules: Module[],
+  config: unknown,
+  names: string[],
+) =>
   await digest(JSON.stringify([
     config,
+    ...names.length ? [names.toSorted()] : [],
     ...await Promise.all(
       modules.map(async (m) => [m.name, await digest(m.bytes)]),
     ),
@@ -489,7 +497,11 @@ let built = async (
   let modules = made.worker?.modules ??
     (keys.includes(main) ? await carried(read, main) : null)
   let config = { ...parsed.config, main: made.worker?.main ?? main }
-  let worker = modules && await fingerprint(modules, config)
+  // Bound as a release's worker is. The egress holds each call to the level
+  // of the link it was made through.
+  let secrets = modules ? await connectedEnv(ctx.env, app) : {}
+  let worker = modules &&
+    await fingerprint(modules, config, Object.keys(secrets))
   carrying?.('preview_carry')
   if (modules && worker != was?.worker) {
     if (!hasAppAccount(ctx.env)) {
@@ -499,7 +511,16 @@ let built = async (
       )
     }
     ctx.doing?.('the draft worker is being uploaded')
-    let send = () => upload(ctx.env, scriptOf(app.eid, link), modules, config)
+    let send = () =>
+      upload(
+        ctx.env,
+        scriptOf(app.eid, link),
+        modules,
+        config,
+        [],
+        undefined,
+        secrets,
+      )
     await previewStage(ctx, 'worker_upload', send)
   }
   ctx.doing?.('the draft preview files are being published')

@@ -1062,6 +1062,9 @@ through yaks.app, which replaces the sentinel the same way:
       headers: { authorization: 'Token ' + env.ESV },
     })
 
+A draft preview's worker has the same connection bindings as the released app's.
+Its calls reach the real service, with the preview link's permissions.
+
 Use a worker for what a page cannot do (When an app needs a worker, above), not
 to hold the key: the call is the same either way. A sentinel inside Basic auth
 (`Authorization: Basic` of `user:sentinel`, as `curl -u` sends it) is replaced

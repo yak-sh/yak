@@ -66,8 +66,9 @@ export let connectionApps = <E extends ConnectionEnv & AppAccount>(
    * (dispatch.ts): each `uses` link's binding set to the connection's sentinel,
    * or to its key for a direct link, and a binding whose connection holds no
    * credential any more taken off. The worker is the live release's script
-   * (directory.ts `scriptOf`), so a connection made or attached after a deploy
-   * reaches the app at once. A name no link gives is not this function's to
+   * (directory.ts `scriptOf`), or the one `app.script` names, as a draft
+   * preview's, so a connection made or attached after a deploy reaches the app
+   * at once. A name no link gives is not this function's to
    * touch, except one in `gone`: a name its link was just taken from. An app
    * whose release built no worker has nothing to bind — a release's script is
    * uploaded bound already (deploy_worker.ts) — and neither has a deploy with no

@@ -12,6 +12,9 @@ import {
 import { vaultOf } from '@yaks/connections/vault'
 import { KERNEL } from '@yaks/store/meta'
 import { line } from '@yaks/query'
+import { withLegacy } from '@yaks/platform/draft-row'
+import { linkFor, scriptOf } from '@yaks/release/preview'
+import type { App } from '@yaks/platform/directory-types'
 import { ended } from '@yaks/workerd/ended'
 import { ctxOf, rebind } from './connections.ts'
 import { directory, fetch } from './directory.ts'
@@ -70,6 +73,23 @@ let handlers = (env: Env): Handlers => {
   }
 }
 
+// The scripts an app's preview links run: one for each open draft, and one for
+// each earlier version a link shows.
+let previewScripts = async (dir: ReturnType<typeof directory>, app: App) => {
+  let [drafts, links] = await Promise.all([
+    dir.drafts(app),
+    dir.previewLinks({ app: app.eid }),
+  ])
+  let versions = new Set(links.flatMap((l) => l.version ?? []))
+  let releases = await Promise.all(
+    [...versions].map((version) => dir.deployAt(app, version)),
+  )
+  return [
+    ...withLegacy(app, drafts).map((d) => linkFor(app, d)),
+    ...releases.flatMap((r) => r?.eid ?? []),
+  ].map((link) => scriptOf(app.eid, link))
+}
+
 // No handler here reads through its transaction: each has the graph.
 let tx = new Proxy({}, {
   get: () => {
@@ -100,15 +120,16 @@ export let connectionWork = (env: Env): Connections => ({
     }, waits),
   bind: (app, gone) =>
     ended(async () => {
-      let target = await directory({ fetch: (req) => fetch(req, env) })
-        .appAt(app)
+      let dir = directory({ fetch: (req) => fetch(req, env) })
+      let target = await dir.appAt(app)
       if (!target || target.app.trashed) return
-      await rebind(
-        env,
-        target.space,
-        target.app,
-        gone,
-        ctxOf(env, undefined, graphOf(env)),
-      )
+      let { space, app: live } = target
+      let connections = ctxOf(env, undefined, graphOf(env))
+      await rebind(env, space, live, gone, connections)
+      // A preview with no worker has no script, which `rebind` passes over.
+      for (let script of await previewScripts(dir, live)) {
+        let shown = { ...live, script, worker: '' }
+        await rebind(env, space, shown, gone, connections)
+      }
     }, waits),
 })
