@@ -812,7 +812,11 @@ the files it changed, and the task that session is on. `yak edit list <paths>`
 answers the same before an edit. Both ask Git, in the checkout of each session
 on this machine that holds an open task, when they are called, so no other tool
 call records anything. Neither refuses anything. A new file not yet added to Git
-is not seen.
+is not seen. A checkout whose `.git`, or the Git directory it names, is gone is
+skipped rather than reported: a claim can outlive its checkout, and a removal or
+a restore can leave one without a repository for a while. Git reads no
+repository there, so it names no edits in it. Git's refusal in a checkout it
+still reads is reported.
 
 `@yaks/git/land` is a plain Git operation with no graph in it, and
 `@yaks/git/tools` exposes that operation as a tool, so `yak land` works in a Git
@@ -1093,12 +1097,14 @@ a fresh branch, a branch only fast-forwarded from main, or missing evidence
 keeps the checkout. Pass the commit it was cut from as the third argument and no
 such proof is needed: a clean checkout whose HEAD is on that branch holds
 nothing. A worktree whose gitdir Git has lost (`lost(path)`) is always kept,
-because neither its cleanliness nor its landing can be proved. `restore(g, row)`
-creates a worktree again at the path, branch and commit its row recorded, so run
-`discover` on it before taking it back. `linked(common)` names a repository's
-linked worktrees, and `idleFor(path)` says how long since Git last moved one's
-HEAD, read from its reflog's last entry rather than the file's mtime, which
-`git gc` rewrites in every worktree whenever it expires reflogs.
+because neither its cleanliness nor its landing can be proved. `readable(path)`
+says whether Git reads the checkout at all: its `.git` is there, and so is the
+Git directory it names. `restore(g, row)` creates a worktree again at the path,
+branch and commit its row recorded, so run `discover` on it before taking it
+back. `linked(common)` names a repository's linked worktrees, and
+`idleFor(path)` says how long since Git last moved one's HEAD, read from its
+reflog's last entry rather than the file's mtime, which `git gc` rewrites in
+every worktree whenever it expires reflogs.
 
 `holds` also returns `busy` for a worktree with a Git lock or an unfinished Git
 operation. The collector checks it again on a later pass, even when it is old

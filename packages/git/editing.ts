@@ -5,8 +5,8 @@
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { human } from '@yaks/id'
 import { line } from '@yaks/query'
-import * as io from '@yaks/file/io'
 import type { LandOps, Run } from './land.ts'
+import { readable } from './host.ts'
 
 /** A session holding an open task, with unlanded edits to some of the files
  * asked about. */
@@ -81,8 +81,9 @@ export let editing = async (
       ...paths,
     ], root)
     if (diff.ok) edits.set(root, diff.out.split('\0').filter(Boolean))
-    // A claim can outlive its checkout; one still there should have answered.
-    else if (await io.stat(root).then(() => true, () => false)) {
+    // A claim can outlive its checkout, and a removal takes a checkout apart
+    // while it is asked: one that Git still reads should have answered.
+    else if (await readable(root)) {
       await report?.(new Error(`git diff in ${root}: ${diff.err.trim()}`), {
         tags: { step: 'editing' },
       })

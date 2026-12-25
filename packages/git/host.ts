@@ -759,6 +759,14 @@ export let lost = async (path: string): Promise<boolean> => {
   return !!named && !await io.stat(named).then(() => true, () => false)
 }
 
+/** Whether Git reads the checkout at `path`: its `.git` is there, and so is
+ * the Git directory it names. A removal takes a checkout apart and a restore
+ * puts one back, so for a while there can be no repository there. */
+export let readable = async (path: string): Promise<boolean> => {
+  let there = await io.stat(path + '/.git').then(() => true, () => false)
+  return there && !await lost(path)
+}
+
 /// moved('a b J <j@x> 1700000000 -0400\tcommit: x\n') -> 1700000000000
 /// moved('') -> 0
 /** When a reflog's last entry moved HEAD, in milliseconds: the time written
