@@ -4,7 +4,7 @@ import { and, eq } from '@yaks/query'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import { equal, test } from '@yaks/testing'
 import { appStore } from './directory.ts'
-import { graphOver } from './relay-graph.ts'
+import { graphOver } from '@yaks/store/store-graph'
 import { platform, seeded } from './serving-probe.ts'
 import { meta } from './speaks.ts'
 

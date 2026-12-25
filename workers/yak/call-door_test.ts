@@ -6,7 +6,7 @@ import { runner, toolEid } from '@yaks/tools'
 import { callsOver } from '@yaks/tools/call-door'
 import { parseTools } from '@yaks/tools/declared'
 import { appStore } from './directory.ts'
-import { graphOver } from './relay-graph.ts'
+import { graphOver } from '@yaks/store/store-graph'
 import { ADA_OWNS, platform, seeded } from './serving-probe.ts'
 import { appVocab } from './vocab.ts'
 

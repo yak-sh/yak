@@ -253,10 +253,12 @@ let working = (env: Env): Work => {
         space: string,
         note: { subject: string; body: string },
       ) => {
-        for (let person of await dir.owners({ eid: space })) {
+        let at = await dir.at(space)
+        if (!at) return
+        for (let person of await dir.owners(at)) {
           let to = await dir.emailAt(person)
           if (!to || isFleetAddress(to) || isTestAddress(to)) continue
-          await owe(env, { eid: space }, { to, person, ...note })
+          await owe(env, at, { to, person, ...note })
         }
       }
       let now = env.CLOCK?.now() ?? Date.now()

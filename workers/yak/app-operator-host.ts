@@ -121,14 +121,11 @@ export let updating = (at: Stored) => async (): Promise<Updates | null> => {
   let found = await dir.appAt(at.app)
   return found && {
     app: at.app,
-    tell: postDecision(
-      async (make) =>
-        (await import('./build-door.ts')).builderOf(
-          at.env as Env,
-          found.space.eid,
-        )(make),
-      found.space.eid,
-    ),
+    tell: async (message) => {
+      let { spaceGraph } = await import('./build-door.ts')
+      let g = spaceGraph(at.env as Env, found.space.eid)
+      await postDecision(g)(message)
+    },
     owner: () => dir.asked(found.space),
   }
 }

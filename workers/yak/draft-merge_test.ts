@@ -16,13 +16,13 @@ import { operatorMemory } from './operator-testing.ts'
 import { handler } from './kernel.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 import { KERNEL } from '@yaks/store/meta'
-import { asked, type Asking, DRAFT, settled } from '@yaks/release/draft-merge'
+import { DRAFT, settled } from '@yaks/release/draft-merge'
 
 let tools = connectorTools.filter(({ name }) => name == 'app_preview')
 
-// What the space's Operator was asked (build.ts `/operator/ask`); the rest
+// What the space's Operator was asked in its store; the rest
 // of the builder is the platform's own.
-let asks: Asking[] = []
+let asks: Bundle[][] = []
 let p = platform('draft merge')
 let builder = p.env.BUILDER
 p.env.BUILDER = {
@@ -30,11 +30,12 @@ p.env.BUILDER = {
   idFromName: (name: string) => builder.idFromName(name),
   get: (id: never) => ({
     fetch: async (req: Request) => {
-      if (new URL(req.url).pathname != '/operator/ask') {
+      if (new URL(req.url).pathname != '/apply') {
         return builder.get(id).fetch(req)
       }
-      asks.push(await req.json())
-      return Response.json({ ok: true })
+      let rows = await req.json() as Bundle[]
+      asks.push(rows)
+      return Response.json(rows)
     },
   }),
 } as Env['BUILDER']
@@ -131,16 +132,18 @@ test('a property both changed waits for the person, and their pick merges the re
   equal(await texts(), { [a]: 'theirs', [b]: 'drafted', [c]: 'new' })
   ok((await branches()).includes(branch))
   equal(asks.length, 1)
-  equal(asks[0].to, ADA)
-  equal(
-    asks[0].conflicts.map((x) => [x.eid, x.fork, x.branch, x.main]),
-    [[a, 'the person’s', 'mine', 'theirs']],
-  )
+  equal(asks[0].length, 1)
+  let [ask] = asks[0] as Record<string, Record<string, unknown>>[]
+  equal([ask.filed.assignee, ask.draft_conflict.eid], [ADA, a])
+  let said = JSON.stringify(ask)
+  for (let was of ['the person’s', 'mine', 'theirs']) {
+    ok(said.includes(was), said)
+  }
   let store = operatorMemory()
   store.fx.handle({
     draft_merge: (event) => settled(merges(env), store.g, event.entity.eid),
   })
-  let [question] = await store.g.apply(asked(asks[0]), { trusted: true })
+  let [question] = await store.g.apply(asks[0], { trusted: true })
   let answer = async (q: Bundle) => {
     await store.g.apply([{
       entity: q.entity,

@@ -8353,6 +8353,9 @@ importers:
       '@yaks/edge':
         specifier: 0.2.43
         version: link:../edge
+      '@yaks/effects':
+        specifier: 0.2.43
+        version: link:../effects
       '@yaks/esbuild':
         specifier: 0.2.43
         version: link:../esbuild

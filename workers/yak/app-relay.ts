@@ -33,7 +33,7 @@ import type { Expiry } from '@yaks/store/store-expiry'
 import { lexiconOf } from './lexicon.ts'
 import { lexiconOver, telling } from '@yaks/directory/lexicon'
 import type { Stored } from './graph.ts'
-import { declares, graphOver, reaching } from './relay-graph.ts'
+import { declares, graphOver, reaching } from '@yaks/store/store-graph'
 import { appVocab } from './vocab.ts'
 import { waits } from '@yaks/directory/maintenance'
 

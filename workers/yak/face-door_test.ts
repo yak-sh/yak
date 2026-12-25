@@ -9,7 +9,7 @@ import { KERNEL, metaOf } from '@yaks/store/meta'
 import { equal, test } from '@yaks/testing'
 import { appStore } from './directory.ts'
 import { consenting } from '@yaks/face/app-store'
-import { graphOver } from './relay-graph.ts'
+import { graphOver } from '@yaks/store/store-graph'
 import { ADA, ADA_OWNS, platform, seeded } from './serving-probe.ts'
 import { spaceApply } from './space-pages.ts'
 

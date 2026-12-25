@@ -403,7 +403,7 @@ export type RegisteredMachine = {
 
 /** The machines registered in one space's Operator store. */
 export let registeredMachines = async (
-  graph: Graph,
+  graph: Pick<Graph, 'read'>,
 ): Promise<RegisteredMachine[]> =>
   (await graph.read(line`.machine&?doc&?machine_browser&.order=doc.title`))
     .map((row) => ({

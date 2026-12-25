@@ -6983,6 +6983,7 @@
             "npm:@yaks/draft@0.2.43",
             "npm:@yaks/durable-object@0.2.43",
             "npm:@yaks/edge@0.2.43",
+            "npm:@yaks/effects@0.2.43",
             "npm:@yaks/esbuild@0.2.43",
             "npm:@yaks/forms@0.2.33",
             "npm:@yaks/fp@0.2.43",

@@ -5,7 +5,7 @@ import { identityEid } from '@yaks/graph/identity'
 import { sha256 } from '@yaks/graph/sha256'
 import type { BrowserMachine } from '@yaks/browser/managed-wire'
 import type { RegisteredMachine } from '@yaks/spawn/machines'
-import { builderOf, SPACE } from './build-door.ts'
+import { spaceGraph } from './build-door.ts'
 import type { Directory } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
@@ -29,14 +29,12 @@ export let browserRelayed = (env: Env, machine: BrowserMachine): Relay => ({
   },
 })
 
-export let spaceMachines = async (env: Env, space: string) => {
-  let response = await builderOf(env, space)(() =>
-    new Request('https://builder/operator/machines', {
-      headers: { 'x-yak-kernel': '1', [SPACE]: space },
-    })
-  )
-  if (!response.ok) throw new Error('Could not read registered machines')
-  return await response.json() as RegisteredMachine[]
+export let spaceMachines = async (
+  env: Env,
+  space: string,
+): Promise<RegisteredMachine[]> => {
+  let { registeredMachines } = await import('@yaks/spawn/machines')
+  return await registeredMachines(spaceGraph(env, space))
 }
 
 let backend = (space: string, machine: RegisteredMachine): BrowserMachine => ({

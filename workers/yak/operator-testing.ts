@@ -32,6 +32,7 @@ import {
   seatOf,
 } from './build-door.ts'
 import type { Sending } from '@yaks/operator/operator-send'
+import { workerAsked, workerDoor } from '@yaks/operator/operator-worker-door'
 import type { Inspecting } from '@yaks/operator/operator-inspect'
 import { activeRepairs } from '@yaks/operator/operator-wait'
 import type { Acting } from '@yaks/dashboard/updates-act'
@@ -245,6 +246,10 @@ export let operatorService = (
   let door = storeApi(store)
   let fetch = async (req: Request) => {
     let path = new URL(req.url).pathname
+    if (workerAsked(req)) {
+      assertEquals(req.headers.get('x-space-eid'), held.space)
+      return await workerDoor(store, req) ?? new Response(null, { status: 404 })
+    }
     if (!path.startsWith('/api/')) assertEquals(req.method, 'POST')
     // What a commit the space's subscriptions read stirs them with, as the
     // Builder answers it (build.ts `HEARD`), and a seat moving in the space
@@ -260,10 +265,6 @@ export let operatorService = (
       return new Response(null, { status: gone ? 410 : 204 })
     }
     assertEquals(req.headers.get('x-space-eid'), held.space)
-    if (path == '/operator/whole') {
-      let { wholeAsked } = await import('./text-whole.ts')
-      return wholeAsked(store.g, req)
-    }
     // A reply to the Operator's letter, which the kernel brings for its
     // writer.
     if (req.headers.get('x-yak-kernel') == '1') {

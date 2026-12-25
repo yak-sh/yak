@@ -11,7 +11,7 @@ import { markdown } from '@yaks/ui/prose'
 import { apex } from '@yaks/platform/host'
 import { WHOLE_DAYS, wholeExpired } from '@yaks/operator/operator-sent'
 import { wholePath } from '@yaks/platform/routes'
-import { builderOf, SPACE } from './build-door.ts'
+import { spaceGraph } from './build-door.ts'
 import { directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
 import { home, nothingHere, page } from './pages.ts'
@@ -31,7 +31,10 @@ export type Whole = { words: string; sent: string }
 /** The whole of a text that left an Operator's store: the row's, once it has a
  * time it was sent or handed to a sender. Null for any other row, a text that
  * arrived among them, or one not sent yet. */
-export let wholeOf = async (g: Graph, eid: string): Promise<Whole | null> => {
+export let wholeOf = async (
+  g: Pick<Graph, 'get'>,
+  eid: string,
+): Promise<Whole | null> => {
   let [row] = await g.get([eid])
   let sent = (row?.delivered as Comp | undefined)?.at ??
     (row?.deliver as Comp | undefined)?.tried
@@ -68,35 +71,11 @@ export let wholeDoor = async (
   if (req.method != 'GET' && req.method != 'HEAD') return nothingHere(env)
   let space = await directoryOf(env.STORE).answering(at.space)
   if (!space || space.trashed) return nothingHere(env)
-  let answer = await builderOf(env, space.eid)(() =>
-    new Request('https://builder/operator/whole', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-yak-kernel': '1',
-        [SPACE]: space.eid,
-      },
-      body: JSON.stringify({ eid: at.eid }),
-    })
-  )
-  if (!answer.ok) throw new Error(`whole text: ${await answer.text()}`)
-  // An answer names `whole`, null for no text. A Builder on the code from
-  // before `whole`, still running until it updates (README, Store and Builder
-  // releases), answers `words` alone, with no time the text was sent, so its
-  // link does not expire. An answer naming neither is a fault to report, not a
-  // text that is not there.
-  let got = await answer.json() as {
-    whole?: Whole | null
-    words?: string | null
-  }
-  if (!('whole' in got) && !('words' in got)) {
-    throw new Error('whole text: the Builder answered neither whole nor words')
-  }
-  let words = 'whole' in got ? got.whole?.words : got.words
-  if (words == null) return nothingHere(env)
-  let sent = got.whole?.sent
+  let whole = await wholeOf(spaceGraph(env, space.eid), at.eid)
+  if (!whole) return nothingHere(env)
+  let { words, sent } = whole
   let from = space.title || space.slug
-  if (sent && wholeExpired(sent, clock.now())) {
+  if (wholeExpired(sent, clock.now())) {
     return page(
       env,
       {

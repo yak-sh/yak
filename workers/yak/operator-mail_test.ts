@@ -437,7 +437,7 @@ test('a reply for someone who has never talked with the Operator begins their co
 // question is answered knowing what accepting gives them, and that Jeff
 // already has their words, which their own permissions could never read.
 await store.g.apply(
-  await owedRows(env, space, {
+  owedRows(env, space, {
     to: 'bea@example.com',
     person,
     subject: 'Jeff invited you',

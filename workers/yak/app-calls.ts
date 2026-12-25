@@ -15,7 +15,7 @@ import { caught } from '@yaks/workerd/defects'
 import { commanding } from './app-commanding.ts'
 import type { appStore } from './directory.ts'
 import type { Env } from './env.ts'
-import { reaching } from './relay-graph.ts'
+import { reaching } from '@yaks/store/store-graph'
 import { storeWorkspace } from './sandbox.ts'
 
 type Run = NamedTool['run']

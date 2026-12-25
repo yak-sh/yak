@@ -15,7 +15,7 @@ import {
   signIn,
 } from '../probe.ts'
 import { relayDoor } from '../relay-door.ts'
-import { graphOver } from '../relay-graph.ts'
+import { graphOver } from '@yaks/store/store-graph'
 import { meta } from '../speaks.ts'
 import { appUpkeep, kills, pages, seats, trash, upkeep } from '../upkeep.ts'
 import worker, { Room } from './index.ts'

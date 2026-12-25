@@ -15,7 +15,7 @@ import { effects as attribution } from './facets/attribution-effects.ts'
 import { effects as directory } from './facets/directory-effects.ts'
 import type { Stored } from './graph.ts'
 import { embedding } from './embedding-work.ts'
-import { graphOver, reaching } from './relay-graph.ts'
+import { graphOver, reaching } from '@yaks/store/store-graph'
 import { directoryStore, meta } from './speaks.ts'
 import { waits } from '@yaks/directory/maintenance'
 

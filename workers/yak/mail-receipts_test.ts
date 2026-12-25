@@ -5,6 +5,7 @@ import { platform } from './directory-rows-probe.ts'
 import { receipts } from './mail-receipts.ts'
 import { operatorReceipt } from './operator-host.ts'
 import { operatorMemory } from './operator-testing.ts'
+import { workerDoor } from '@yaks/operator/operator-worker-door'
 import { letterFor } from './operator-channels.ts'
 import { notification } from '@yaks/operator/operator-updates'
 import { updating } from './operator-updates.ts'
@@ -44,10 +45,9 @@ let operatorEnv = {
     },
     get: () => ({
       fetch: async (request: Request) => {
-        equal(new URL(request.url).pathname, '/operator/receipt')
         equal(request.headers.get('x-yak-kernel'), '1')
         equal(request.headers.get('x-space-eid'), space)
-        return await operatorReceipt(operator, await request.json())
+        return (await workerDoor(operator.store, request))!
       },
     }),
   },

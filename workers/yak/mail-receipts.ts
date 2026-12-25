@@ -13,7 +13,7 @@ import type { Env } from './env.ts'
 import { lent } from './lent.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import { storeOf } from './speaks.ts'
-import { builderOf, SPACE } from './build-door.ts'
+import { spaceGraph } from './build-door.ts'
 import { caught } from '@yaks/workerd/defects'
 
 export let receipts = async (
@@ -59,18 +59,7 @@ export let receipts = async (
   let found = arrived.receipt, tags = arrived.tags
   if (!found) return Response.json({ ok: true })
   if (tags?.yak_operator) {
-    let response = await builderOf(env, tags.yak_operator)(() =>
-      new Request('https://builder/operator/receipt', {
-        method: 'POST',
-        headers: {
-          ...KERNEL,
-          [SPACE]: tags.yak_operator,
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify(found),
-      })
-    )
-    if (!response.ok) throw new Error('Operator receipt was not recorded')
+    await receipted(spaceGraph(env, tags.yak_operator), found)
   } else if (tags?.yak_store) {
     let name = new TextDecoder().decode(fromBase64url(tags.yak_store))
     let graph = metaOf(storeOf(env.STORE, name), KERNEL)

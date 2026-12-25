@@ -1094,11 +1094,36 @@ export let letterRows = async (
     target?: string
   },
 ): Promise<Bundle[]> => {
-  let { eid, to, title, body, from: chosen, replyFrom, platform, ...given } =
-    letter
-  let sender = platform
-    ? { from: envelope(space, env).from }
-    : await operatorSender(env, space, chosen, replyFrom)
+  let { from: chosen, replyFrom, platform, ...said } = letter
+  return lettered(
+    env,
+    space,
+    said,
+    platform ? {} : await operatorSender(env, space, chosen, replyFrom),
+  )
+}
+
+/** The space a letter is written for: whose it is, and the name and address
+ * it is signed with. */
+export type Signing = Pick<Space, 'eid' | 'slug' | 'operator'>
+
+// A letter's address and its row, from the space's own address unless
+// `sender` says another.
+let lettered = (
+  env: Env,
+  space: Signing,
+  { eid, to, title, body, ...given }: {
+    eid: string
+    to: string
+    title: string
+    body: string
+    name?: string
+    cc?: string
+    reply_to?: string
+    target?: string
+  },
+  sender: Partial<Awaited<ReturnType<typeof operatorSender>>> = {},
+): Bundle[] => {
   let address = to.trim().toLowerCase()
   let recipient = derivedEid('operator-address|' + address)
   return [
@@ -1158,17 +1183,16 @@ export type Invited = { invite: string; place: string; role: string }
  * emails never count or refuse it (metered.ts `operatorPost`), and naming
  * the person it is for, so a reply to it from anyone comes back to the
  * Operator (inbox.ts `replied`). */
-export let owedRows = async (
+export let owedRows = (
   env: Env,
-  space: Space,
+  space: Signing,
   owed: Owed,
-): Promise<Bundle[]> => {
-  let [recipient, letter] = await letterRows(env, space, {
+): Bundle[] => {
+  let [recipient, letter] = lettered(env, space, {
     eid: crypto.randomUUID(),
     to: owed.to,
     title: owed.subject,
     body: owed.body,
-    platform: true,
   })
   return [recipient, {
     ...letter,

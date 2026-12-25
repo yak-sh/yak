@@ -16,8 +16,7 @@ import { mint } from '@yaks/graph'
 import { type Clock, system } from '@yaks/fp'
 import { replyTo } from '@yaks/platform/host'
 import type { Env } from './env.ts'
-import type { Space } from '@yaks/platform/directory-types'
-import type { Owed } from './operator-channels.ts'
+import type { Owed, Signing } from './operator-channels.ts'
 import { FROM, toPlatform } from './mail-config.ts'
 import { KERNEL, type Meta } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
@@ -98,23 +97,14 @@ export let bounce = async (
  */
 export let owe = async (
   env: Env,
-  space: Pick<Space, 'eid'>,
+  space: Signing,
   owed: Owed,
 ): Promise<string> => {
-  let { builderOf, SPACE } = await import('./build-door.ts')
-  let r = await builderOf(env, space.eid)(() =>
-    new Request('https://builder/operator/write', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-yak-kernel': '1',
-        [SPACE]: space.eid,
-      },
-      body: JSON.stringify(owed),
-    })
-  )
-  if (!r.ok) {
-    throw new Error(`the Operator did not write the letter: ${await r.text()}`)
-  }
-  return (await r.json() as { letter: string }).letter
+  let [{ spaceGraph }, { owedRows }] = await Promise.all([
+    import('./build-door.ts'),
+    import('./operator-channels.ts'),
+  ])
+  let rows = owedRows(env, space, owed)
+  await spaceGraph(env, space.eid, space.eid).apply(rows)
+  return rows[1].entity.eid
 }

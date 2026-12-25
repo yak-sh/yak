@@ -4,9 +4,8 @@
 // row as `decided{choice}`, which the next step's query matches.
 //
 // Updates are read in the space's Operator store, so the question is asked
-// there: the app store's `decision_ask` effect posts it to the Operator
-// (build.ts `/operator/app-decision`), which keeps it as a decision of its
-// own, assigned to the person and carrying `app_decision{app, row}`. Their
+// there: the app store's `decision_ask` effect keeps it in the space's store
+// (`telling`) as a decision of its own, assigned to the person and carrying `app_decision{app, row}`. Their
 // answer runs the Operator store's `app_decision_answer` effect, which
 // writes it on the app's row as theirs. An answer on the app row closes
 // that same copy. The person asked is the row's `filed.assignee`, or else
@@ -17,44 +16,20 @@
 // A changed `filed.assignee` asks the question of its new person.
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
-import {
-  type AppAnswer,
-  type AppAsking,
-  keepAppAnswer,
-} from './app-decision.ts'
+import { askAppDecision, keepAppAnswer } from './app-decision.ts'
 import type { Updates } from './app-decision-ask.ts'
 import { KERNEL, type Meta } from '@yaks/store/meta'
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
 
-/** Post an app decision or answer to the Operator store. */
-export let telling = (
-  builder: (request: () => Request) => Promise<Response>,
-  space: string,
-): Updates['tell'] =>
-async (message: AppAsking | AppAnswer) => {
-  let answer = 'decided' in message
-  let path = answer ? '/operator/app-decision/answer' : '/operator/app-decision'
-  let res = await builder(() =>
-    new Request('https://builder' + path, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        ...KERNEL,
-        'x-space-eid': space,
-      },
-      body: JSON.stringify(message),
-    })
-  )
-  await res.body?.cancel()
-  if (res.ok) return
-  let error = new Error(`the Operator could not take ${path} (${res.status})`)
-  // A Builder still on the previous deploy may have no answer route yet.
-  throw answer && res.status == 404
-    ? Object.assign(error, { retry: { after: 300_000 } })
-    : error
-}
+/** Keep an app's question, or the answer the app holds, in its space's store
+ * `g`. */
+export let telling =
+  (g: Pick<Graph, 'get' | 'apply'>): Updates['tell'] => (message) =>
+    'decided' in message
+      ? keepAppAnswer(g, message)
+      : askAppDecision(g, message)
 
 /** The Operator store's `app_decision_answer` effect: the person answered
  * question `eid`, so their answer is written on the app's row as theirs. */

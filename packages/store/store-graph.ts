@@ -4,9 +4,9 @@ import type { Claim } from '@yaks/effects'
 import { landing, remote, scope } from '@yaks/effects/work'
 import type { ApplyOpts, Bundle, ReadOpts } from '@yaks/graph'
 import { line, stringify } from '@yaks/query'
-import { KERNEL, type Meta } from '@yaks/store/meta'
+import type { Door } from '@yaks/durable-object/door'
+import { KERNEL, type Meta } from './meta.ts'
 import type { Go } from '@yaks/tools/over'
-import type { appStore } from './directory.ts'
 
 // How many eids one lookup names: a store is asked by a URL.
 let ASKED = 100
@@ -15,7 +15,7 @@ let ASKED = 100
  * declares now, `/tools`, its commands, or `/expires`, the draft a preview
  * runs. */
 export let declares = (
-  door: ReturnType<typeof appStore>,
+  door: Door,
   path: '/vocab' | '/tools' | '/expires',
 ): Promise<string> =>
   door.consume(
@@ -30,7 +30,7 @@ export let declares = (
   )
 
 /** Reaches a store's kernel-only paths (@yaks/tools/over). */
-export let reaching = (door: ReturnType<typeof appStore>): Go => (path, init) =>
+export let reaching = (door: Door): Go => (path, init) =>
   door.consume(
     path,
     async (r) => new Response(await r.text(), { status: r.status }),

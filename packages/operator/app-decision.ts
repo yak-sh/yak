@@ -54,7 +54,7 @@ export let appDecision = (asking: AppAsking): Bundle => ({
 /** Keep the question in the Operator store `g`, asked of its person: a
  * workflow the Operator set up asks the person it set it up for. */
 export let askAppDecision = async (
-  g: Graph,
+  g: Pick<Graph, 'get' | 'apply'>,
   asking: AppAsking,
 ): Promise<void> => {
   let [to] = await g.get([asking.to], ['person'])
@@ -70,7 +70,10 @@ export let askAppDecision = async (
  * app's own answer stands, so one recorded here before it, or a cancellation,
  * is taken back in the same write. One that says nothing cancels the question,
  * which no longer waits. */
-export let keepAppAnswer = async (g: Graph, answer: AppAnswer) => {
+export let keepAppAnswer = async (
+  g: Pick<Graph, 'get' | 'apply'>,
+  answer: AppAnswer,
+) => {
   let eid = eidOf(answer)
   let [row] = await g.get([eid], ['app_decision', 'decided', 'cancelled'])
   if (!row?.app_decision) return

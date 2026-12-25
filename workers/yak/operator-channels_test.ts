@@ -16,7 +16,6 @@ import { clock, test } from '@yaks/testing'
 import {
   assertAlmostEquals,
   assertEquals,
-  assertRejects,
   assertStringIncludes,
 } from '@std/assert'
 import { parseHTML } from 'linkedom'
@@ -677,8 +676,7 @@ test('a link to the whole of a cut text stays open for WHOLE_DAYS after it was s
   assertStringIncludes(gone, 'to send it again.')
 })
 
-// A Builder answering `body` as its `/operator/whole` does, read through the
-// link a cut text ends with.
+// A space's store answering `body`, read through the link a cut text ends with.
 let throughBuilder = (body: unknown) => {
   let link = longText.text.slice(longText.text.lastIndexOf('https://'))
   let path = new URL(link).pathname
@@ -693,22 +691,8 @@ let throughBuilder = (body: unknown) => {
   )
 }
 
-test('a Builder answering words alone, on older code, opens the link', async () => {
-  let res = await throughBuilder({ words: 'That is all.' })
-  assertEquals(res.status, 200)
-  assertStringIncludes(await res.text(), 'That is all.')
-})
-
-test('a Builder answering neither whole nor words is a fault', async () => {
-  await assertRejects(
-    () => throughBuilder({}),
-    Error,
-    'neither whole nor words',
-  )
-})
-
-test('a Builder that holds no such text answers its link as no text', async () => {
-  assertEquals((await throughBuilder({ whole: null })).status, 404)
+test('a store that holds no such text answers its link as no text', async () => {
+  assertEquals((await throughBuilder([])).status, 404)
 })
 
 answer = LONG

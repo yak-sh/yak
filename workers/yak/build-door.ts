@@ -86,8 +86,9 @@ import type { Env } from './env.ts'
 import { type Who } from './session.ts'
 import { acting, asCaller, type Calls, vouched } from '@yaks/platform/caller'
 import { SKILL_ROWS, skillsIn } from '@yaks/persona/skills'
-import { answered } from '@yaks/store/meta'
-import type { Door } from '@yaks/durable-object/door'
+import { answered, metaOf } from '@yaks/store/meta'
+import { graphOver } from '@yaks/store/store-graph'
+import { type Door, doorOf } from '@yaks/durable-object/door'
 import { system, within } from '@yaks/fp'
 import { refuse, rejected } from '@yaks/tools/arguments'
 import type { Happened } from '@yaks/platform/directory-types'
@@ -201,6 +202,24 @@ export let builderOf = (env: Env, space: string) => {
   ): Promise<Response> =>
     followed(await ask(make, options), () => wake(env, space))
 }
+
+/** A space's store as its kernel reads and writes it, every row whole and each
+ * write the store's own (@yaks/operator/operator-worker-door), for the code of
+ * the package that owns what is written. A write is recorded as `by`, where one
+ * is named. */
+export let spaceGraph = (
+  env: Env,
+  space: string,
+  by?: string,
+): ReturnType<typeof graphOver> =>
+  graphOver(metaOf(
+    doorOf((req) => {
+      req.headers.set('x-yak-kernel', '1')
+      req.headers.set(SPACE, space)
+      return builderOf(env, space)(() => req.clone() as Request)
+    }),
+    by ? { 'x-yak-person': by } : {},
+  ))
 
 type Wiring = Pick<Env, 'BUILDER' | 'CLOCK'>
 
@@ -898,26 +917,14 @@ export let recordEvent = async (
   }
 }
 
-/** Ask a space's people a merge's questions, through its Operator's store
- * (build.ts `/operator/ask`). */
+/** Ask a space's people a merge's questions, in its store. */
 let askMerge = async (
   env: Env,
   space: Pick<Space, 'eid'>,
   asking: Asking,
 ): Promise<void> => {
-  let res = await builderOf(env, space.eid)(() =>
-    new Request('https://builder/operator/ask', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-yak-kernel': '1',
-        [SPACE]: space.eid,
-      },
-      body: JSON.stringify(asking),
-    })
-  )
-  if (!res.ok) throw new Error(`the Operator was not asked (${res.status})`)
-  await res.body?.cancel()
+  let { asked } = await import('@yaks/release/draft-merge')
+  await spaceGraph(env, space.eid).apply(asked(asking))
 }
 
 /** What merging a released draft's preview rows is lent

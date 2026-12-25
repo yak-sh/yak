@@ -6,7 +6,6 @@ import { SUBJECT, unsealed } from '@yaks/member/invite'
 import type { Directory } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { owedRows } from './operator-channels.ts'
 
 let SECRET = 'secret'
 let JEFF = 'jeff-eid'
@@ -61,10 +60,12 @@ let resending = () => {
       idFromName: (name: string) => name,
       get: () => ({
         fetch: async (r: Request) => {
-          assertEquals(new URL(r.url).pathname, '/operator/write')
-          let rows = await owedRows(env, space, await r.json())
+          assertEquals(new URL(r.url).pathname, '/apply')
+          // Recorded as the space's own.
+          assertEquals(r.headers.get('x-yak-person'), space.eid)
+          let rows = await r.json() as Bundle[]
           wrote.push(...rows)
-          return Response.json({ letter: rows[1].entity.eid })
+          return Response.json(rows)
         },
       }),
     },
