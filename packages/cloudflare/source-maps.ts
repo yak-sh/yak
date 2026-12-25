@@ -123,45 +123,121 @@ export let keepMaps = async (
  * why there are none. */
 export type Kept = { maps: Maps; sha: string } | { missing: string }
 
+/** Where a reader keeps the maps it has read, by key: a bucket's own shape. */
+export type Shelf = Pick<Blobs, 'get' | 'put'>
+
+/** A {@link Shelf} in the directory `dir`, holding the `most` maps last
+ * written. Each is written whole through a rename, so processes can share it. */
+export let shelf = (dir: string, most = 20): Shelf => ({
+  get: async (key) => {
+    try {
+      return new Uint8Array(await io.readFile(join(dir, key)))
+    } catch (e) {
+      if (!io.isNotFound(e)) throw e
+    }
+  },
+  put: async (key, body) => {
+    io.mkdirSync(dir, { recursive: true })
+    let draft = join(dir, `${key}.${crypto.randomUUID()}`)
+    io.writeFileSync(
+      draft,
+      new Uint8Array(await new Response(body).arrayBuffer()),
+    )
+    io.renameSync(draft, join(dir, key))
+    let all = [...io.readDirSync(dir)].flatMap(({ name }) => {
+      try {
+        return [{ name, at: io.statSync(join(dir, name)).mtime.getTime() }]
+      } catch (e) {
+        // Another process dropped it first.
+        if (io.isNotFound(e)) return []
+        throw e
+      }
+    })
+    for (let { name } of all.sort((a, b) => b.at - a.at).slice(most)) {
+      await io.remove(join(dir, name)).catch((e) => {
+        if (!io.isNotFound(e)) throw e
+      })
+    }
+  },
+})
+
+// One flat name, whatever a reported script or version holds.
+let shelved = (script: string, version: string) =>
+  `${encodeURIComponent(script)}@${encodeURIComponent(version)}.json.gz`
+
+/** A caller of Cloudflare with one sign-in, asked for when first needed and
+ * again once Cloudflare refuses it (401): an OAuth token lasts about an hour,
+ * and a reader may live for weeks. Calls refused together share the new one,
+ * and a sign-in that failed is not kept. */
+let signedIn = (headers: () => Promise<HeadersInit>) => {
+  let held: Promise<HeadersInit> | undefined
+  let sign = () => {
+    let asked = held = headers()
+    asked.catch(() => held == asked && (held = undefined))
+    return asked
+  }
+  return async <T>(call: (headers: HeadersInit) => Promise<T>): Promise<T> => {
+    let used = held ?? sign()
+    try {
+      return await call(await used)
+    } catch (e) {
+      if ((e as { status?: number })?.status != 401) throw e
+      return await call(await (held && held != used ? held : sign()))
+    }
+  }
+}
+
 /** A reader of the maps deploys kept in `name`, by Worker and version id,
- * through the account's API with `headers`. The last few versions' maps
- * stay read, since one bug's occurrences mostly share a version. */
+ * through the account's API with `headers`, which is asked again when
+ * Cloudflare refuses what it gave. The last few versions' maps stay read,
+ * since one bug's occurrences mostly share a version. A version's maps never
+ * change, so with a `shelf` each is asked of Cloudflare once. */
 export let keptMaps = (
   env: Account,
   name: string,
   headers: () => Promise<HeadersInit>,
-  keep = 4,
+  { keep = 4, shelf }: { keep?: number; shelf?: Shelf } = {},
 ): (script: string, version: string) => Promise<Kept> => {
   let read = new Map<string, Promise<Kept>>()
+  let signed = signedIn(headers)
   let shaOf = async (script: string, version: string) => {
-    let r = await resent(
-      accountUrl(
-        env,
-        `/workers/scripts/${encodeURIComponent(script)}/versions/${
-          encodeURIComponent(version)
-        }`,
-      ),
-      { headers: await headers() },
+    let url = accountUrl(
+      env,
+      `/workers/scripts/${encodeURIComponent(script)}/versions/${
+        encodeURIComponent(version)
+      }`,
     )
-    return commitIn(
-      messageOf(await answered(r) as Parameters<typeof messageOf>[0]),
+    let said = await signed(async (headers) =>
+      answered(await resent(url, { headers }))
     )
+    return commitIn(messageOf(said as Parameters<typeof messageOf>[0]))
   }
-  let load = async (script: string, version: string): Promise<Kept> => {
+  let object = (key: string) =>
+    signed((headers) => bucket(env, name, headers).get(key))
+  let ask = async (script: string, version: string): Promise<Kept> => {
     let sha = await shaOf(script, version)
     if (!sha) {
       return { missing: `${script} ${version}'s message names no commit` }
     }
-    let blobs = bucket(env, name, await headers())
-    let bytes = await blobs.get(mapsKey(script, sha))
+    let bytes = await object(mapsKey(script, sha))
     if (!bytes) return { missing: `no maps kept for ${script} at ${sha}` }
     let kept: Maps | Differing = await unpacked(bytes)
     if (!differing(kept)) return { maps: kept, sha }
-    let first = await blobs.get(mapsKey(kept.like, sha))
+    let first = await object(mapsKey(kept.like, sha))
     return {
       maps: { ...first ? await unpacked(first) : {}, ...kept.own },
       sha,
     }
+  }
+  let load = async (script: string, version: string): Promise<Kept> => {
+    let key = shelved(script, version)
+    let bytes = await shelf?.get(key)
+    if (bytes) return await unpacked(bytes) as unknown as Kept
+    let kept = await ask(script, version)
+    if ('maps' in kept) {
+      await shelf?.put(key, new Blob([await packed(kept as unknown as Maps)]))
+    }
+    return kept
   }
   return (script: string, version: string): Promise<Kept> => {
     let key = `${script}@${version}`

@@ -2,7 +2,7 @@
 // portable effects and tools; neither needs to know the filesystem or Git.
 // Where it names the bucket Worker deploys keep their source maps in
 // (`maps`), bug_show reads yaks.app's frames through them, with Wrangler's
-// own sign-in.
+// own sign-in, and keeps each version's in the machine's cache.
 //
 // Every command composes a host and few read a frame, so the readers load
 // when one is first asked for.
@@ -12,21 +12,32 @@ import type { Options } from '@yaks/host/config'
 import { enrichFrames } from '@yaks/tracker/frames'
 import type { Bundles } from '@yaks/tracker/bundled'
 import { once } from '@yaks/fp'
+import * as system from '@yaks/process/system'
 
 /** Where Worker deploys keep their source maps: an R2 bucket of a
  * Cloudflare account. */
 export type MapsOptions = { account: string; bucket: string }
 
+let cache = () =>
+  `${
+    system.env.get('XDG_CACHE_HOME') || `${system.env.get('HOME')}/.cache`
+  }/yak/source-maps`
+
 /** The maps reader on Cloudflare's account API, signed in as Wrangler is. */
 export let keptBundles = (maps: MapsOptions, cwd: string): Bundles => {
   let read = once(async () => {
-    let [{ keptMaps }, { credentials }, { WRANGLER }] = await Promise.all([
-      import('@yaks/cloudflare/source-maps'),
-      import('@yaks/cloudflare/deployed'),
-      import('@yaks/cloudflare/wrangler'),
-    ])
-    let headers = once(() => credentials(WRANGLER, cwd))
-    return keptMaps({ CF_ACCOUNT: maps.account }, maps.bucket, headers)
+    let [{ keptMaps, shelf }, { credentials }, { WRANGLER }] = await Promise
+      .all([
+        import('@yaks/cloudflare/source-maps'),
+        import('@yaks/cloudflare/deployed'),
+        import('@yaks/cloudflare/wrangler'),
+      ])
+    return keptMaps(
+      { CF_ACCOUNT: maps.account },
+      maps.bucket,
+      () => credentials(WRANGLER, cwd),
+      { shelf: shelf(cache()) },
+    )
   })
   return async (script, version) => (await read())(script, version)
 }

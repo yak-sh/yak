@@ -66,16 +66,23 @@ export class Unavailable extends Error {
 
 /** What a call Cloudflare did not answer with success is thrown as:
  * {@link Unavailable} when the failure was its own, else an Error, since it
- * refused the call.
+ * refused the call. Either carries the answer's `status`.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
  * assertEquals(failure(500, 'down').name, 'Unavailable')
  * assertEquals(failure(403, 'no').name, 'Error')
+ * assertEquals(failure(403, 'no').status, 403)
  * ```
  */
-export let failure = (status: number, message: string): Error =>
-  passing(status) ? new Unavailable(message) : new Error(message)
+export let failure = (
+  status: number,
+  message: string,
+): Error & { status: number } =>
+  Object.assign(
+    passing(status) ? new Unavailable(message) : new Error(message),
+    { status },
+  )
 
 /** The wait a 429 names in Retry-After (seconds), if it is one a resend
  * rides out: none past `longest`. */
@@ -201,9 +208,9 @@ export let replied = async (
     }
   }
   let why = said?.errors?.map((e) => e.message).filter(Boolean).join('; ')
-  throw Object.assign(
-    failure(r.status, `cloudflare: ${why || body.slice(0, 400) || r.status}`),
-    { status: r.status },
+  throw failure(
+    r.status,
+    `cloudflare: ${why || body.slice(0, 400) || r.status}`,
   )
 }
 

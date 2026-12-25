@@ -659,7 +659,9 @@ Worker and commit, sources named from `root` and their text left out (Git has it
 at the commit). Where the Worker named `like` kept maps at that commit, only
 those that differ from its are kept. `keptMaps(account, bucket, headers)` reads
 a version's back by its id, through the commit its message leads with, or says
-why there are none.
+why there are none. It asks `headers` again when Cloudflare answers 401, since a
+Wrangler sign-in lasts about an hour. Given `{ shelf: shelf(dir) }`, it keeps
+the 20 versions last read in `dir` and asks Cloudflare for none of them again.
 
 ```ts
 import { keepMaps, mapsKey, unpacked } from '@yaks/cloudflare/source-maps'

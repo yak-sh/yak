@@ -6,7 +6,14 @@ import { assertEquals } from '@std/assert'
 import * as io from '@yaks/file/io'
 import { join } from 'node:path'
 import { bucket } from './r2.ts'
-import { keepMaps, keptMaps, mapsKey, unpacked } from './source-maps.ts'
+import {
+  keepMaps,
+  keptMaps,
+  mapsKey,
+  packed,
+  shelf,
+  unpacked,
+} from './source-maps.ts'
 
 let sha = 'a'.repeat(40)
 let env = { CF_ACCOUNT: 'acc', WORKERS_API: 'https://cf.test' }
@@ -89,3 +96,88 @@ test('a kept bundle reads back by its version, and an unkept one says why', asyn
     io.removeSync(root, { recursive: true })
   }
 })
+
+// Cloudflare holding one version's maps, answering only the token `good`.
+let guarded = async (
+  run: (cf: { good: string; asked: number }) => Promise<void>,
+) => {
+  let cf = { good: 'one', asked: 0 }
+  let bytes = await packed({ 'a.js': { version: 3 } as never })
+  let was = globalThis.fetch
+  globalThis.fetch = ((url: string, init?: RequestInit) => {
+    cf.asked++
+    let refused = new Headers(init?.headers).get('authorization') != cf.good
+    return Promise.resolve(
+      refused
+        ? Response.json({
+          success: false,
+          errors: [{ message: 'Authentication error' }],
+        }, { status: 401 })
+        : url.includes('/objects/')
+        ? new Response(bytes)
+        : Response.json({
+          success: true,
+          result: { annotations: { 'workers/message': sha } },
+        }),
+    )
+  }) as typeof fetch
+  try {
+    await run(cf)
+  } finally {
+    globalThis.fetch = was
+  }
+}
+
+test('a reader signs in again, once, when Cloudflare refuses its token', () =>
+  guarded(async (cf) => {
+    let signed = 0
+    let read = keptMaps(env, 'blobs', () => {
+      signed++
+      return Promise.resolve({ authorization: cf.good })
+    })
+    assertEquals('maps' in await read('yak', 'v1'), true)
+    cf.good = 'two'
+    let both = await Promise.all([read('yak', 'v2'), read('yak', 'v3')])
+    assertEquals(both.map((k) => 'maps' in k), [true, true])
+    assertEquals(signed, 2)
+  }))
+
+test('a sign-in that failed is asked for again', () =>
+  guarded(async (cf) => {
+    let signed = 0
+    let read = keptMaps(
+      env,
+      'blobs',
+      () =>
+        signed++
+          ? Promise.resolve({ authorization: cf.good })
+          : Promise.reject(Error('signed out')),
+    )
+    let first = await read('yak', 'v1').catch((e: Error) => e.message)
+    assertEquals(first, 'signed out')
+    assertEquals('maps' in await read('yak', 'v1'), true)
+  }))
+
+test('a shelf answers a version read before, and holds the last few', () =>
+  guarded(async (cf) => {
+    let root = io.makeTempDirSync()
+    try {
+      let dir = join(root, 'maps')
+      let reader = () =>
+        keptMaps(
+          env,
+          'blobs',
+          () => Promise.resolve({ authorization: cf.good }),
+          { shelf: shelf(dir, 2) },
+        )
+      let first = await reader()('../yak', 'v1')
+      let asked = cf.asked
+      assertEquals(await reader()('../yak', 'v1'), first)
+      assertEquals(cf.asked, asked)
+      for (let v of ['v2', 'v3']) await reader()('yak', v)
+      assertEquals([...io.readDirSync(dir)].length, 2)
+      assertEquals([...io.readDirSync(root)].length, 1)
+    } finally {
+      io.removeSync(root, { recursive: true })
+    }
+  }))

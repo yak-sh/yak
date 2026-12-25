@@ -1536,7 +1536,8 @@ names the bucket Worker deploys keep their source maps in
 minified frame its `source`, `path:line:column` at the commit the occurrence's
 Worker version was built from (the exception's `sources`), or says in the
 exception's `maps` why that version has none. It reads them with Wrangler's own
-sign-in (./bundled.ts maps; @yaks/cli lends the reader):
+sign-in, and keeps the versions last read in `~/.cache/yak/source-maps`
+(./bundled.ts maps; @yaks/cli lends the reader):
 
 ```json
 {
