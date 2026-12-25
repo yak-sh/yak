@@ -1001,6 +1001,71 @@ test('a catalogue asks a server again only once its kept offer is a minute old, 
   assertEquals(failures, [])
 })
 
+// Linear's server names its scopes in every challenge. Each write to the
+// directory has the step that made it read the directory again (T-11103).
+test('listing a server that waits on its sign-in writes nothing once its scopes are kept', async () => {
+  let { host, person, failures } = await setup()
+  let scope = 'read write', writes = 0
+  let fetcher: typeof fetch = async (input, init) => {
+    let req = new Request(input, init), path = new URL(req.url).pathname
+    if (path.startsWith('/.well-known/oauth-protected-resource')) {
+      return Response.json({
+        resource: 'https://books.test/mcp',
+        authorization_servers: ['https://login.test'],
+      })
+    }
+    if (path.startsWith('/.well-known/')) {
+      return Response.json({
+        issuer: 'https://login.test',
+        authorization_endpoint: 'https://login.test/authorize',
+        token_endpoint: 'https://login.test/token',
+        registration_endpoint: 'https://login.test/register',
+        response_types_supported: ['code'],
+        code_challenge_methods_supported: ['S256'],
+      })
+    }
+    if (path == '/register') {
+      return Response.json(
+        { ...await req.json(), client_id: 'public-client' },
+        { status: 201 },
+      )
+    }
+    return new Response(null, {
+      status: 401,
+      headers: {
+        'www-authenticate':
+          `Bearer resource_metadata="https://books.test/.well-known/oauth-protected-resource", scope="${scope}"`,
+      },
+    })
+  }
+  let graph = {
+    ...host.graph,
+    apply: (rows: Bundle[]) => {
+      writes++
+      return host.graph.apply(rows)
+    },
+  }
+  let remote = remoteCommands(person, { ...host, graph, fetch: fetcher }, {
+    fetch: fetcher,
+  })
+  await remote.configure({ name: 'Books', url: 'https://books.test/mcp' })
+  let listed = async () => {
+    let before = writes
+    assertEquals((await remote.list()).map((t) => t.name), ['sign_in'])
+    return writes - before
+  }
+  await listed()
+  assertEquals(await listed(), 0)
+  // A scope it did not ask for before is kept, once.
+  scope = 'read write admin'
+  assertEquals(await listed(), 1)
+  assertEquals(await listed(), 0)
+  let [row] = await host.graph.read(line`.connection.owner=${person}&*`)
+  let kept = (row.connection as { scopes: string[] }).scopes
+  assertEquals(['read', 'write', 'admin'].every((x) => kept.includes(x)), true)
+  assertEquals(failures, [])
+})
+
 // X's own MCP server, as its metadata read on 2026-12-24: it registers no
 // client.
 let xAds = () => {

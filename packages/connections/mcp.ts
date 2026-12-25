@@ -814,18 +814,16 @@ export let remoteCommands = (
     let refused = holds(held)
       ? refusedFor(held!, 'The server asked for its sign-in again.')
       : undefined
-    if (held && (refused || challenge.scope)) {
-      let scopes = comp(held, 'connection').scopes as string[] ?? []
+    // A server says its scopes in every challenge, and a step that lists it
+    // reads the directory again after any write, so only new ones are kept.
+    let scopes = held && comp(held, 'connection').scopes as string[] || []
+    let wider = [...new Set([...scopes, ...challenge.scope?.split(' ') ?? []])]
+    let widens = wider.length > new Set(scopes).size
+    if (held && (refused || widens)) {
       await writingFor(s, [{
         ...refused,
         entity: held.entity,
-        ...challenge.scope
-          ? {
-            connection: {
-              scopes: [...new Set([...scopes, ...challenge.scope.split(' ')])],
-            },
-          }
-          : {},
+        ...widens ? { connection: { scopes: wider } } : {},
       }])
     }
     let page = typeof host.signIn == 'string'
