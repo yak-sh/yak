@@ -3,6 +3,8 @@ import { compose } from '@yaks/cli/host'
 import { loadTools } from '@yaks/graph/tools'
 import { connect, result } from '../mcp/testing.ts'
 import type { Bundle } from '@yaks/graph'
+import type { Capture } from './capture.ts'
+import type { Snapshot } from './snapshot.ts'
 import { runs } from './tools.ts'
 import { docs } from './vocab.ts'
 import { anatomy } from './testing.ts'
@@ -50,9 +52,10 @@ test('MCP anatomy search and remote URL preserve JSON snapshots and activity', a
       let out = await here.callTool({ name, arguments: args })
       equal(out.isError, undefined)
       let [row] = result(out) as Bundle[]
-      let value = JSON.parse((row.content as { body: string }).body)
-      if (name.endsWith('anatomy')) equal(value.selection.matched, 1)
+      let { value } = row.output as { value: Snapshot | Capture }
+      if ('selection' in value) equal(value.selection?.matched, 1)
       else equal(value.coverage, 'process-local')
+      equal('selection' in value, name.endsWith('anatomy'))
     }
     equal(asks.length, 2)
     equal(asks.map((r) => r.method), ['GET', 'GET'])

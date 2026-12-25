@@ -7,6 +7,10 @@ import type { Anatomy, AnatomyTool } from '@yaks/code/anatomy'
 import type { Host as CliHost } from '@yaks/host'
 import type { Bundle, Graph } from '@yaks/graph'
 import { equal, ok, test } from '@yaks/testing'
+import { drawing } from '@yaks/tools/readable'
+import { valueIn } from '@yaks/tools/value'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
 import { channel, peek } from '@yaks/trace'
 import { observe } from './activity.ts'
 import { type Capture, capture } from './capture.ts'
@@ -75,12 +79,8 @@ let asked = (args: Record<string, unknown> = {}): Bundle => ({
 let other = {} as Graph
 let decoded = <T>(rows: Bundle[]): T => {
   equal(rows.length, 1)
-  let content = rows[0].content
-  if (
-    !content || typeof content != 'object' || !('body' in content) ||
-    typeof content.body != 'string'
-  ) throw new Error('expected a JSON reply')
-  return JSON.parse(content.body)
+  equal(rows[0].content, undefined)
+  return valueIn(rows) as T
 }
 
 test('anatomy tool uses shared selection, node counts and included-only edges', async () => {
@@ -98,7 +98,6 @@ test('anatomy tool uses shared selection, node counts and included-only edges', 
     ]
   ) {
     let rows = await runs(host).visualize_anatomy(asked(args), other)
-    equal(rows[0].entity.eid, '$anatomy')
     let value = decoded<Snapshot>(rows)
     let expected = select(snapshot(host), args)
     expected.takenAt = value.takenAt
@@ -126,6 +125,23 @@ test('anatomy tool uses shared selection, node counts and included-only edges', 
     truncated: true,
   })
   equal(truncated.anatomy.edges, [])
+})
+
+test('a schema id is answered whole through a door that draws prose', async () => {
+  let inputSchema = { $id: 'urn:uuid:0e513227-de00-4000-8000-000000000001' }
+  let source = parts()
+  source.tools[0].inputSchema = inputSchema
+  let host = { graph: {}, anatomy: () => source }
+  let rows = await runs(host).visualize_anatomy(
+    asked({ id: 'tool:alpha' }),
+    other,
+  )
+  let draw = drawing(
+    loadVocab(toolsDoc),
+    () => Promise.resolve(() => undefined),
+  )
+  let [tool] = decoded<Snapshot>(await draw(rows)).anatomy.tools
+  equal(tool.inputSchema, inputSchema)
 })
 
 test('anatomy tool exposes missing composition as unobserved, not absent', async () => {
@@ -157,9 +173,8 @@ test('activity tool returns the shared bounded capture of its actual host', asyn
       asked({ limit: 2, wait: 0 }),
       other,
     )
-    equal(rows[0].entity.eid, '$activity')
     let value = decoded<Capture>(rows)
-    equal(value, JSON.parse(JSON.stringify(expected)))
+    equal(value, expected)
     equal(value.epoch, observation.epoch)
     equal(value.events.map((event) => event.name), [
       'graph.get',

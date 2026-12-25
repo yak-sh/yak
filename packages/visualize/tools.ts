@@ -2,11 +2,11 @@
 // A tool observes its actual host, not another process serving the same store.
 
 import type { Anatomy } from '@yaks/code/anatomy'
-import type { Bundle } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import { who } from '@yaks/graph/call'
 import type { Host as Hosting } from '@yaks/host'
 import { CallError } from '@yaks/tools/errors'
+import { valued } from '@yaks/tools/value'
 import type { Runs } from '@yaks/graph/tools'
 import { capture } from './capture.ts'
 import { select, type SelectOptions, snapshot } from './snapshot.ts'
@@ -25,36 +25,29 @@ let selection = (args: Record<string, unknown>): SelectOptions => ({
   limit: typeof args.limit == 'number' ? args.limit : undefined,
 })
 
-let answer = (eid: string, value: unknown): Bundle[] => [{
-  entity: { eid },
-  content: { body: JSON.stringify(value) },
-}]
-
-/** The implementations declared by ./vocab.json, loaded only on a call. */
+/** Each tool answers its snapshot as data (`output{value}`), never as words: a
+ * door reads words as Markdown, shortens UUIDs in them, and spent most of a call
+ * parsing the JSON snapshots. */
 export let runs = (host: Host): Runs => ({
   visualize_anatomy: async (call) => {
     let args = argsOf(call)
     if (args.url) {
-      return answer(
-        '$anatomy',
-        await onward(host, 'anatomy', args, who(call)?.via),
-      )
+      return [valued(call, await onward(host, 'anatomy', args, who(call)?.via))]
     }
-    return answer('$anatomy', select(snapshot(host), selection(args)))
+    return [valued(call, select(snapshot(host), selection(args)))]
   },
   visualize_activity: async (call) => {
     let args = argsOf(call)
     if (args.url) {
-      return answer(
-        '$activity',
-        await onward(host, 'activity', args, who(call)?.via),
-      )
+      return [
+        valued(call, await onward(host, 'activity', args, who(call)?.via)),
+      ]
     }
     let value = await capture(host.graph, {
       limit: typeof args.limit == 'number' ? args.limit : undefined,
       wait: typeof args.wait == 'number' ? args.wait : undefined,
     })
-    return answer('$activity', value)
+    return [valued(call, value)]
   },
 })
 

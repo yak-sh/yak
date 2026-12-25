@@ -200,8 +200,9 @@ vaults disabled. Cleanup closes the stream, requests, desk, watches and client.
 
 Agent tools are `visualize_anatomy` and `visualize_activity` on their tool host.
 Both accept `url` to read another HTTP(S) serving origin through the same
-snapshot routes as the CLI. Their replies are JSON; `json: true` is accepted
-too. For example, `visualize_anatomy` with
+snapshot routes as the CLI. Each answers its snapshot as data, in
+`output{value}`, which a door that sends text says as JSON; `json: true` is
+accepted too. For example, `visualize_anatomy` with
 `{ "url": "https://tasks.yak.sh", "search": "task", "group": "tools" }` selects
 task tools on that origin. The CLI reads the selected serving process instead of
 composing one to answer:
