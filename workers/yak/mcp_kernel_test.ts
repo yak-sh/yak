@@ -1077,3 +1077,53 @@ test('a sign-up is credited by hand only by an owner of the platform', async () 
   })
   assertEquals([res.status, (await res.json()).error.code], [403, 'not_owner'])
 })
+
+test('a bearer reads what its person may, and never becomes a session', async () => {
+  let slug = unique('bearer'), elsewhere = unique('bearer-other')
+  let owner = await seed(k, [{ slug, apps: [] }, { slug: elsewhere, apps: [] }])
+  let agent = connector(k, owner.cookie)
+  for (let space of [slug, elsewhere]) {
+    await agent.tool('app_new', {
+      space,
+      slug: 'private',
+      title: 'Private',
+      access: 'private',
+    })
+  }
+  let token = await bearerFor(k, owner.cookie)
+  let stranger = await bearerFor(k, (await signIn(k)).cookie)
+  let grant = await agent.tool('grant', { space: slug, hours: 1 })
+  let narrow = /yak login (\S+)/.exec(grant)![1]
+  let status = async (space: string, headers: Record<string, string>) => {
+    let res = await k.at(`${space}.${k.host}`, '/private/api/query?.doc', {
+      headers,
+    })
+    await res.body?.cancel()
+    return res.status
+  }
+  let bearing = (t: string) => ({ authorization: `Bearer ${t}` })
+  assertEquals([
+    await status(slug, bearing(token)),
+    await status(slug, bearing(narrow)),
+    await status(slug, bearing(stranger)),
+    await status(slug, { ...bearing('invalid'), cookie: owner.cookie }),
+    await status(elsewhere, bearing(narrow)),
+  ], [200, 200, 403, 401, 401])
+  // A grant loads a dataset from outside the page, as the person it names.
+  let load = await k.at(`${slug}.${k.host}`, '/private/api/apply', {
+    method: 'POST',
+    headers: {
+      ...bearing(narrow),
+      'content-type': 'application/x-ndjson',
+    },
+    body: JSON.stringify({ entity: { eid: '$row' }, doc: { title: 'Loaded' } }),
+  })
+  assertStringIncludes(await load.text(), 'Loaded')
+  // The sign-in door answers a bearer as it would a stranger.
+  let login = await k.at(k.host, '/login', {
+    redirect: 'manual',
+    headers: bearing(narrow),
+  })
+  await login.body?.cancel()
+  assertEquals([login.status, login.headers.get('set-cookie')], [200, null])
+})
