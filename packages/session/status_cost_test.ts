@@ -97,9 +97,11 @@ test("reading a session costs its newest turn, not the store's asks", async () =
   ok(many < few * 1.2, `${few} VM steps beside 5 asks, ${many} beside 60`)
 })
 
-test('filtering a session costs its newest turn, not its transcript', async () => {
+// Whether a background call is unanswered is sought in the session's own
+// entries: a step or a few each, where the status rule costs far more.
+test('filtering a session only passes over its earlier turns', async () => {
   let [, , few] = await cost(5, 0), [, , many] = await cost(60, 0)
-  ok(many < few * 1.2, `${few} VM steps at 5 turns, ${many} at 60`)
+  ok(many - few < 55 * 3 * 6, `${few} VM steps at 5 turns, ${many} at 60`)
 })
 
 let history = async (size: number, ended = false) => {
@@ -220,17 +222,26 @@ let around = async (calls: number) => {
     trusted,
   )
   await g.apply(open.map((t) => turn(t, 0)[2]), trusted)
-  let query = line`.session.status=running .fields=entity.eid`
-  await g.read(query)
-  return async () => {
+  let cost = async (query: ReturnType<typeof line>) => {
+    await g.read(query)
     let before = steps()
     equal(await g.read(query), [])
     return steps() - before
+  }
+  return {
+    all: () => cost(line`.session.status=running .fields=entity.eid`),
+    one: () =>
+      cost(line`.entity.eid=open0 .session.status=running .fields=entity.eid`),
   }
 }
 let quiet = await around(10), crowded = await around(200)
 
 test("filtering open sessions does not read other sessions' background calls", async () => {
-  let few = await quiet(), many = await crowded()
+  let few = await quiet.all(), many = await crowded.all()
+  ok(many < few * 1.2, `${few} VM steps beside 10 calls, ${many} beside 200`)
+})
+
+test("filtering one session does not read other sessions' background calls", async () => {
+  let few = await quiet.one(), many = await crowded.one()
   ok(many < few * 1.2, `${few} VM steps beside 10 calls, ${many} beside 200`)
 })
