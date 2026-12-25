@@ -7,7 +7,7 @@ import { ram } from '@yaks/ram'
 import { clock, equal, test } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import { effectDoc } from '@yaks/effects'
-import { doorOf, LOOK, ringing } from './hires.ts'
+import { doorOf, LOOK, ringing, rouse } from './hires.ts'
 
 let vocab = loadVocab([effectDoc, {
   $defs: {
@@ -39,6 +39,30 @@ test('a worker takes a run through the door and its write lands', async () => {
   }).work()
   let [row] = await g.get(['l1'])
   equal([took, row.posted, await g.read('.effect')], [1, { to: 'ada' }, []])
+})
+
+test('realtime workers start with their owner, and one failing stops no other', async () => {
+  let rung: string[] = []
+  let errors: unknown[] = []
+  await rouse(
+    {
+      workers: {
+        broken: { realtime: true, plugins: [] },
+        letters: { realtime: true, plugins: [] },
+        git: { plugins: [] },
+      },
+    },
+    {
+      process: {
+        ring: (name) => {
+          rung.push(name)
+          if (name == 'broken') throw new Error('no such module')
+        },
+      },
+    },
+    (error) => void errors.push(error),
+  )
+  equal([rung, errors.length], [['broken', 'letters'], 1])
 })
 
 test('the store rings again when a run is due, and looks when none is', async () => {

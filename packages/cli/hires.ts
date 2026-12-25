@@ -7,6 +7,8 @@ import { doors, type Effects } from '@yaks/effects'
 import * as disk from '@yaks/file/io'
 import { type Clock, sleep, system } from '@yaks/fp'
 import type { Graph } from '@yaks/graph'
+import type { Config } from '@yaks/host'
+import { bell, type Workers } from '@yaks/host/workers'
 import { resolve } from 'node:path'
 import { yak } from './serves.ts'
 
@@ -64,6 +66,27 @@ export let hires = (path: string, store: () => Store): Hiring => {
       await disk.remove(dir, { recursive: true })
     },
   }
+}
+
+/** Start the workers a person waits on before their first run is due: each
+ * `realtime` one is rung once, and one that cannot start is reported. */
+export let rouse = async (
+  { workers = {} }: Pick<Config, 'workers'>,
+  lent: Readonly<Record<string, Workers>> | undefined,
+  report: (error: unknown) => void,
+): Promise<void> => {
+  let names = Object.keys(workers).filter((name) => workers[name].realtime)
+  if (!names.length) return
+  let { ring } = bell(lent)
+  await Promise.all(
+    names.map(async (name) => {
+      try {
+        await ring(name, '', '')
+      } catch (error) {
+        report(error)
+      }
+    }),
+  )
 }
 
 /** The longest a run put off, or one whose ring was lost, waits to be looked

@@ -1330,12 +1330,13 @@ let composed = async (
     }
     let ringer = async (signal: AbortSignal) => {
       if (!effecting || !config.workers || signal.aborted) return
-      let { ringing } = await import('./hires.ts')
-      await ringing(
-        fx,
-        signal,
-        (error) => void report(error, { tags: { step: 'ring workers' } }),
-      )
+      let { ringing, rouse } = await import('./hires.ts')
+      let failed = (error: unknown) =>
+        void report(error, { tags: { step: 'ring workers' } })
+      await Promise.all([
+        rouse(config, host.workers, failed),
+        ringing(fx, signal, failed),
+      ])
     }
     let dutiesHost = serveRoles(g, {
       me: selfEid(),
