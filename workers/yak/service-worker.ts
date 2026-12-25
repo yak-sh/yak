@@ -23,7 +23,7 @@ import { keptDraftScript } from '@yaks/operator/operator-early-draft'
 import { keptLiftScript } from '@yaks/operator/operator-box-lift'
 import { ADMIN, framed, LOGOUT } from '@yaks/platform/routes'
 
-// @yaks/platform's page report door (workers/yak/page-report.ts `PATH`).
+// @yaks/platform's page report door (@yaks/serving/page-report `PATH`).
 let BROKE = '/api/report'
 let look = opening('/apple-touch-icon.png', BROKE)
 let shell = openingShell(look)

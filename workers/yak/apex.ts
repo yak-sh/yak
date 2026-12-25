@@ -63,6 +63,7 @@ import { mcpReplView } from '@yaks/connector/mcp-repl'
 import { INVITE, INVITED, PLATFORM_WORDS } from '@yaks/platform/names'
 import { START } from '@yaks/platform/routes'
 import * as pageReport from './page-report.ts'
+import { PATH as REPORT_PATH } from '@yaks/serving/page-report'
 import { INTERACTION_PATH } from '@yaks/timing/interaction'
 import { DOOR as REPLAY } from '@yaks/replay/privacy'
 import { releaseAsset, releaseScript } from '@yaks/web/release-assets'
@@ -503,7 +504,7 @@ export let routes = (env: Env): Passing[] => {
       sweep.VIDEO_POSTERS,
     ], (req) => sweep.fetch(req, env)),
     // What breaks in the platform's own pages (page-report.ts).
-    ...on(pageReport.PATH, (req) => pageReport.answer(req, env)),
+    ...on(REPORT_PATH, (req) => pageReport.answer(req, env)),
     ...on(INTERACTION_PATH, (req) => pageReport.interactions(req, env)),
     // A click on a home-page call to action (@yaks/visits/funnel-step), and a
     // home page's visit, counted by its script.

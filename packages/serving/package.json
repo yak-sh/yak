@@ -51,6 +51,7 @@
     "./page-copy": "./page-copy.ts",
     "./page-links": "./page-links.ts",
     "./page-packs": "./page-packs.ts",
+    "./page-report": "./page-report.ts",
     "./page-script": "./page-script.ts",
     "./partials": "./partials.ts",
     "./preview-html": "./preview-html.ts",
