@@ -160,6 +160,22 @@ test('a label-based unlink removes a link stored at its UUID-derived eid', async
   assertEquals(read(g, '.cites'), [])
 })
 
+test('unlinking removes a link stored under an eid of its own, and no other', async () => {
+  let g = linking(
+    relationDoc('cites'),
+    relationDoc('shapes', '@test/b', mint()),
+  )
+  let own = mint()
+  let edge = { from: 'p1', to: 'p2' }
+  await g.apply([{ entity: { eid: own }, edge, cites: {} }])
+  await g.apply([link('p1', relationIn(g.vocab, 'shapes'), 'p2')])
+  await g.apply(
+    await linked(g, [{ ...edge, relation: 'cites', drop: true }]),
+  )
+  assertEquals(read(g, '.cites'), [])
+  assertEquals(read(g, '.shapes').length, 1)
+})
+
 test('the same link stated twice is one entity', () => {
   let g = posts(blogGraph())
   sync(g.apply([link('p1', 'cites', 'p2')]))

@@ -1296,9 +1296,10 @@ yak graph apply --id Q-42 --path content.body --text @topic.md
 ```
 
 A link's `from` and `to` accept ids, registered names, or aliases. `drop: true`
-removes the relationship; `ord` supplies its position and `props` supplies
-fields on the relation component. Repeating a link addresses the same derived
-edge. An edit with `delete: true` deletes its entity.
+removes the relationship, whatever eid its edge was written with; `ord` supplies
+its position and `props` supplies fields on the relation component. Repeating a
+link addresses the same derived edge. An edit with `delete: true` deletes its
+entity.
 
 ```sh
 yak graph apply --edits '[{"id":"M-42","text":[{"path":"doc.body","append":"\nA further detail."}]}]'
