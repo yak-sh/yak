@@ -21,7 +21,6 @@ import type { Env } from './env.ts'
 import { MORE, reporting, waits } from './wake.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
-import { idOf } from './directory.ts'
 import type { Remake } from './remake.ts'
 
 /** A platform job: the row whose rule asked for it, run with the directory's
@@ -186,24 +185,10 @@ let jobs: Record<string, Job> = {
     let { finishRelease } = await import('./number-release.ts')
     await finishRelease(env, row.entity.eid, new Date(row.Now.at))
   },
-  // Each month after the first that a space holds a number (numbers.ts
-  // `number_buy`), its monthly price spent from the space's budget under
-  // its texts. Never refused: the provider bills the platform for the month
-  // whether or not the budget has room, so the spend counts all the same.
+  // A held number's month (number-upkeep.ts `month`).
   lines: async (env, row) => {
-    let { space, number, monthly, ordering, returned } = props(row.phone_line)
-    if (!monthly || ordering || returned) return
-    let { spendLine } = await import('./number-upkeep.ts')
-    await spendLine(
-      env,
-      {
-        eid: row.entity.eid,
-        space: idOf(space as string),
-        number: String(number),
-      },
-      new Date(row.Now.at),
-      Number(monthly),
-    )
+    let { month } = await import('./number-upkeep.ts')
+    await month(env, row.entity.eid, new Date(row.Now.at))
   },
   // The trial sweep (trial.ts): trials begun and kept, and their notes sent.
   plan_trial: (env, row) =>

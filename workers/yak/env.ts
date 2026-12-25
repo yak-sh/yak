@@ -494,9 +494,9 @@ export type Env = AdSettings & AiBindings & {
   // yak-letters (letters/), rung for the directory's letters. Absent, the
   // directory sends them itself (graph.ts `configOf`).
   LETTERS?: Fetcher
-  // The Queue that rings yak-git (git/) for the directory's Git work. Absent,
+  // yak-git (git/), or the Queue that rings it, for the directory's Git work. Absent,
   // the directory does it itself.
-  GIT_RINGS?: import('@yaks/durable-object/rings').Queue
+  GIT_RINGS?: Fetcher | import('@yaks/durable-object/rings').Queue
   // Voice (rtc.ts): the platform's one Cloudflare Realtime SFU app, its id and
   // its secret, and one TURN key and its token. All four are secrets, kept in
   // 1Password beside each other. REALTIME_API is a probe's door to somewhere

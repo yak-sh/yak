@@ -49,6 +49,9 @@ type Line = {
   space: string
   at?: string | null
   called?: string | null
+  charged?: string | null
+  monthly?: number | null
+  returned?: string | null
   ordering?: string | null
   order_reported?: string | null
 }
@@ -66,13 +69,20 @@ let releasing = async (env: Env) =>
     ),
   )
 
-/** The platform covers a carrier charge once the paying space is erased. */
+/** Spend `dollars` on the space holding a line, and in the same write move
+ * the line's `mark` from `before` to `through`, so a charge asked for twice is
+ * made once; whether it was made now. The platform covers a carrier charge once
+ * the paying space is erased. */
 export let spendLine = async (
   env: Env,
   line: Pick<PhoneLine, 'eid' | 'space' | 'number'>,
   now: Date,
   dollars: number,
-  calls?: { before?: string | null; through: string },
+  { mark, before, through }: {
+    mark: 'called' | 'charged'
+    before?: string | null
+    through: string
+  },
 ) => {
   let stillHeld: Bundle = {
     entity: { eid: line.eid },
@@ -81,10 +91,10 @@ export let spendLine = async (
       phone_line: {
         number: token(line.number),
         returned: null,
-        ...calls ? { called: token(calls.before ?? null) } : {},
+        [mark]: token(before ?? null),
       },
     },
-    ...calls ? { phone_line: { called: calls.through } } : {},
+    phone_line: { [mark]: through },
   }
   while (true) {
     let [payer] = await meta(env).query(q`.entity.eid=${line.space}&.space`, {
@@ -111,6 +121,28 @@ export let spendLine = async (
       if (error.eid == line.eid) return false
     }
   }
+}
+
+/** Each month after the first that a space holds a number, its monthly price
+ * spent from the space's budget under its texts, once for the firing at `now`.
+ * Never refused: the provider bills the platform for the month whether or not
+ * the budget has room. Whether it was charged now. */
+export let month = async (env: Env, eid: string, now: Date) => {
+  let [row] = await meta(env).query(q`.entity.eid=${eid}&.phone_line`, {
+    live: true,
+  })
+  if (!row) return false
+  let line = row.phone_line as Line
+  let { monthly, ordering, returned, charged } = line
+  if (!monthly || ordering || returned) return false
+  if (charged && Date.parse(charged) >= now.getTime()) return false
+  return await spendLine(
+    env,
+    { eid, space: idOf(line.space), number: line.number },
+    now,
+    Number(monthly),
+    { mark: 'charged', before: charged, through: now.toISOString() },
+  )
 }
 
 /** Confirm the carrier's result for a submitted order. The existing budget
@@ -209,7 +241,7 @@ export let minutes = async (
       { eid: row.entity.eid, space: idOf(line.space), number: line.number },
       now,
       took.reduce((sum, c) => sum + usage(c.cost), 0),
-      { before: line.called, through: took.at(-1)!.at },
+      { mark: 'called', before: line.called, through: took.at(-1)!.at },
     )
     if (paid) charged += took.length
   }

@@ -44,7 +44,7 @@ import { rang } from './operator-calls.ts'
 import { monthly } from '@yaks/platform/number-tools'
 import { returnNumber } from './number-release.ts'
 import { released } from './numbers.ts'
-import { allowed, minutes, orders, pointed } from './number-upkeep.ts'
+import { allowed, minutes, month, orders, pointed } from './number-upkeep.ts'
 import { restoredNumber } from './number-trash.ts'
 import { stamp } from './directory.ts'
 import { GRACE } from '@yaks/platform/trash-expiry'
@@ -390,7 +390,11 @@ test('a space finds, buys, verifies, assigns and releases a toll-free number of 
     await until(async () => (await k.dir.at(eids[slug]))?.meter?.texts == 8, {
       label: 'the next month spent',
     })
-    let [after] = await k.dir.read(q`.phone_line.number=${FREE} ?wake`)
+    let [after] = await k.dir.read(q`.phone_line.number=${FREE} ?wake ?fired`)
+    // The same firing run again charges nothing more.
+    let fired = new Date((after.fired as { at: string }).at)
+    assertEquals(await month(env, line.entity.eid, fired), false)
+    assertEquals((await k.dir.at(eids[slug]))?.meter?.texts, 8)
     assertEquals(
       (after.wake as { at: string }).at,
       next(wake.every, Date.now()),

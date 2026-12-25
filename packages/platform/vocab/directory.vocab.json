@@ -1789,6 +1789,13 @@
           "type": "string",
           "stamped": true
         },
+        "charged": {
+          "$id": "urn:uuid:d54b9ca1-90af-4249-bab4-f9b020fe4265",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "the firing its monthly price was last spent for, written with that spend; null before its second month"
+        },
         "called": {
           "$id": "urn:uuid:06f20173-68ae-445c-873a-1fe256ee272c",
           "type": "string",
