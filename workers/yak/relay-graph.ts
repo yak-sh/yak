@@ -57,14 +57,16 @@ export let graphOver = (store: Meta) => {
   return {
     read,
     // A deleted entity comes back with its `tombstone`, as a graph's own `get`
-    // answers it.
+    // answers it. An empty eid, such as the source of a call that has none,
+    // names nothing there, and a query line refuses it.
     get: async (eids: string[], comps?: string[]): Promise<Bundle[]> => {
       let wanted = comps
         ? [...comps, 'tombstone'].map((c) => `?${c}`).join('&')
         : '*'
+      let named = eids.filter((eid) => eid.trim())
       let out: Bundle[] = []
-      for (let at = 0; at < eids.length; at += ASKED) {
-        let ids = eids.slice(at, at + ASKED)
+      for (let at = 0; at < named.length; at += ASKED) {
+        let ids = named.slice(at, at + ASKED)
         out.push(
           ...await store.query(
             `${line`.entity.eid=${ids}`}&${wanted}&.limit=${ids.length}` as never,

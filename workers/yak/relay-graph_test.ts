@@ -24,6 +24,9 @@ test('a lookup over the door takes many eids and answers the deleted', async () 
     equal(rows.filter((r) => (r.doc as Comp)?.title).length, 249)
   }
   equal(await g.get([]), [])
+  // An empty eid names nothing, alone or among others.
+  equal(await g.get(['']), [])
+  equal((await g.get(['', eids[1]])).map((r) => r.entity.eid), [eids[1]])
   // A query built as a tree reads as its line does.
   let [row] = await g.read(and(eq('doc.title', eids[1])))
   equal(row.entity.eid, eids[1])
