@@ -530,6 +530,7 @@ export class Durable {
   /** The runtime's clock going off: one slice of every work. */
   alarm(): Promise<void> {
     for (let go of this.#turns) go()
+    this.#ringing++
     return this.#around('alarm', async () => {
       let wait = this.ceiling.stopped(true)
       if (wait) return await this.#later(wait)
@@ -541,7 +542,14 @@ export class Durable {
         return await this.#later(this.spec.alarm?.retry ?? 60_000)
       }
       await this.clock.ring()
-    })
+    }).finally(() => this.#ringing--)
+  }
+
+  #ringing = 0
+  /** Whether the runtime's alarm is being handled now: until it sets the
+   * next, `getAlarm()` answers null though none was lost. */
+  get ringing(): boolean {
+    return this.#ringing > 0
   }
 
   // The alarm `ms` from now, or sooner where it stands so.

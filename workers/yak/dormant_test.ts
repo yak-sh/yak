@@ -8,7 +8,7 @@ import { Store } from './graph.ts'
 import { storeOf } from './speaks.ts'
 import { KERNEL } from '@yaks/store/meta'
 import { openIn } from './unseen.ts'
-import { db, declared, platform, slot, state } from './testing.ts'
+import { db, declared, platform, state } from './testing.ts'
 import { mainTables } from '@yaks/sqlite/physical'
 import { population } from '../../packages/sqlite/population.ts'
 import { KV } from './store-schema.ts'
@@ -45,11 +45,10 @@ test('trash makes a store dormant across every wake and restore keeps its data',
   }, KERNEL)
   equal(written.status, 200, await written.text())
   let ctx = p.states.get(name)!
-  // The initial write's size receipt is unrelated to trash delivery. Let its
-  // asynchronous acknowledgement finish before measuring trash's SQL.
-  await until(() => slot(ctx, 'weighed') != null, {
-    label: 'initial size receipt',
-  })
+  // The first write leaves receipts to acknowledge and the store's start-up
+  // recovery running behind its answer. Neither is trash's, so both finish
+  // before trash's SQL is measured.
+  await p.settled()
   population(db(ctx))
   let closed = 0
   let ws = {

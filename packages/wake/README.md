@@ -472,6 +472,8 @@ loop as a host service and logs refused wakes.
 - `due(storage, now)` returns overdue wake bundles, oldest first.
 - `ring(bundle, now)` creates the firing bundles without applying them.
 - `soonest(storage, now)` returns the earliest future instant.
+- `late(storage, now)` says whether a wake or a snooze is already past its
+  instant, which a host that may have lost its timer asks as it starts.
 - `when(at, now)` reads an instant or a delay as epoch milliseconds.
 - `cadence(graph, wake, now)` returns the cadence of the first `while` condition
   that holds, or `null`.

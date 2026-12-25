@@ -189,7 +189,7 @@ test('a new incarnation re-arms the alarm its pending effects owe', async () => 
   )
   assertEquals((await read.json()).length, 1)
   // Re-armed behind the answer, which waits for none of it.
-  await new Promise((r) => setTimeout(r, 0))
+  await ctx.settled()
   assertEquals(await ctx.storage.getAlarm(), next)
 })
 

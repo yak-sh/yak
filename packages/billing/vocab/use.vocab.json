@@ -77,6 +77,25 @@
         }
       }
     },
+    "store_alarm": {
+      "$id": "urn:uuid:1b91d800-955e-4298-9034-dccf6c6165de",
+      "description": "When this app's store next wakes by its alarm, as the store last said. One in the past is asked by the hourly check whether it still holds an alarm.",
+      "component": true,
+      "fence": "none",
+      "type": "object",
+      "wire": false,
+      "journal": false,
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:b34d9d6f-4d7b-4033-8e06-df66ab8b8118",
+          "description": "when it wakes; absent when it owes nothing",
+          "type": "string",
+          "format": "date-time",
+          "index": true,
+          "stamped": true
+        }
+      }
+    },
     "translated": {
       "$id": "urn:uuid:cf459142-811b-41e1-8195-e4692872efe5",
       "description": "A retired query spelling an app still sends, which the grammar translates, and the hour it last did.",

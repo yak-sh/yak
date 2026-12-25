@@ -98,10 +98,11 @@ the kernel does what needs one.
   release's wrapper on app workers and remakes releases (@yaks/release/effects),
   through the kernel's `AppDispatch`, `ObjectAssets` and `Remakes`.
 - `yak-upkeep` (`upkeep/`, bound as `UPKEEP`) does what the schedules owe: the
-  meter, trials and numbers (@yaks/billing/effects), the trash and the kill
-  sweep, and what a directory write owes the edge and its seats
-  (@yaks/directory/effects), through the kernel's `Upkeep`. It also relays
-  (@yaks/directory/relay) trash notices, samples, icons, splashes, member
+  meter, trials and numbers (@yaks/billing/effects), the trash, the kill sweep
+  and the hourly check for stores that lost their alarm
+  (@yaks/directory/store-alarm), and what a directory write owes the edge and
+  its seats (@yaks/directory/effects), through the kernel's `Upkeep`. It also
+  relays (@yaks/directory/relay) trash notices, samples, icons, splashes, member
   letters, outreach trials and the refusal report. For each app's Store it does
   what that owes outside itself (@yaks/platform/app-upkeep): a form, a guest's
   writes or a withdrawn upload told to the directory, a death told to the

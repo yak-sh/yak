@@ -1,7 +1,7 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
-import { due, next, ring, soonest, wakeOf } from './due.ts'
+import { due, late, next, ring, soonest, wakeOf } from './due.ts'
 import { HOUR, store, T0, woken } from './testing.ts'
 
 let iso = (t: number) => new Date(t).toISOString()
@@ -166,6 +166,7 @@ test('soonest is the next instant a host should come back for', () => {
   let { s } = seeded()
   assertEquals(soonest(s, T0), T0 + HOUR)
   assertEquals(soonest(s, T0 + 2 * HOUR), null)
+  assertEquals([late(s, T0 - 2 * HOUR), late(s, T0)], [false, true])
 })
 
 test('a wake dies with the thing it is about', () => {

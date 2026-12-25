@@ -56,6 +56,13 @@ import { type Kernel, type Lend, lends, type Lent } from '@yaks/store/lent'
 import { shellLend } from '@yaks/sandbox/shell'
 import { eraseStore } from '@yaks/store/app-storage'
 import { weighing } from '@yaks/directory/weigh'
+import {
+  ALARM_AT,
+  alarmTelling,
+  CHECK_ALARM,
+  takeAlarm,
+  tellAlarm,
+} from '@yaks/directory/store-alarm'
 import { reviveStore, suspendStore } from '@yaks/store/app-dormancy'
 import {
   candidate,
@@ -415,7 +422,7 @@ import type { Lent as Embeds } from '@yaks/embedding/effects'
 import { lexiconDoor } from '@yaks/directory/lexicon'
 import { commands, type ToolDef, type Tools } from '@yaks/tools/declared'
 import { readTools } from '@yaks/connector/app-commands'
-import { rousing, soonest, tick, type Ticked } from '@yaks/wake'
+import { late, rousing, soonest, tick, type Ticked } from '@yaks/wake'
 import { armed } from '@yaks/wake/cloudflare'
 import {
   asking,
@@ -1008,6 +1015,8 @@ type Word =
   | typeof CREDENTIAL_DRAFT_MOVE
   // The bytes it last told the directory it holds (`#weigh`).
   | 'weighed'
+  // When it last told the directory its alarm is due (`#rings`).
+  | 'alarm-told'
   // The embedding outage its runs are riding out (`#embeds`).
   | 'embedding-outage'
   // The searchable fields its whole lexicon was last read under (`#lexicon`).
@@ -1085,6 +1094,7 @@ let routes = new Set([
   '/effects',
   MOURN,
   '/alarm',
+  CHECK_ALARM,
   '/expires',
   '/move',
   '/call',
@@ -1753,7 +1763,7 @@ export class Store extends Durable {
           this.#maintenance(async () =>
             this.#arm(
               earliest(
-                await this.#owed(this.#now()),
+                await this.#recover(),
                 this.#analyze(0) ? this.#soon() : null,
               ),
             )
@@ -3446,6 +3456,7 @@ export class Store extends Durable {
   // effect run came across with the rows, and each is the source's to do or
   // to have done, so a mail it sent is not sent again from every copy.
   async #forgiven() {
+    this.#unrung = true
     let runs = this.#vocab.comp('effect')
       ? await this.#graph.read('.effect')
       : []
@@ -4553,6 +4564,7 @@ export class Store extends Durable {
       at == null || !Number.isFinite(at)
     ) return
     await this.clock.arm(at)
+    this.#tellAlarm(at)
     if (this.#profile) {
       let held = await this.#ctx.storage.getAlarm()
       console.log(
@@ -4592,12 +4604,90 @@ export class Store extends Durable {
   // re-derived on an incarnation.
   #owed = async (now: number): Promise<number | null> =>
     earliest(
-      await soonest(this.#graph, now),
-      await this.#ring(),
+      await this.#work(now),
       this.kind == 'directory' ? await nextDirect(this.#graph) : null,
       this.#credentialDraftsOwed() ? now : null,
       this.#eidsOwed(),
     )
+
+  #work = async (now: number): Promise<number | null> =>
+    earliest(await soonest(this.#graph, now), await this.#ring())
+
+  // What a starting store owes, overdue wakes included, and whether the alarm
+  // for it was lost: work is owed, none is set and none is being handled. A
+  // write sets its alarm in the turn that commits it, so a turn is let pass
+  // before the alarm is read, and it is read before the workers are rung: one
+  // that takes a run writes here, which sets the alarm again. One at a time,
+  // or a loss is reported twice.
+  #recovering: Promise<number | null> | null = null
+  // It holds no alarm on purpose: back from the trash, or a fresh copy.
+  #unrung = false
+  // A listing found work owed and no alarm (`#recoverListingAlarm`).
+  #unarmed = false
+  #recover = (): Promise<number | null> =>
+    this.#recovering ??= (async () => {
+      await yielded()
+      let now = this.#now()
+      let lost = !this.#unrung && (this.#unarmed ||
+        !this.ringing && await armed(this.#ctx.storage, now) == null)
+      this.#unarmed = this.#unrung = false
+      let work = await late(this.#graph, now) ? now : null
+      work = earliest(work, await this.#work(now))
+      let owed = earliest(work, await this.#owed(now))
+      await this.#arm(owed, 'recovery')
+      if (work != null && lost && !this.#dormant) {
+        defect(new Error('a store owed work and had lost its alarm'), {
+          request: 'lost alarm',
+          store: this.#name(),
+        })
+      }
+      return owed
+    })().finally(() => this.#recovering = null)
+
+  // When its alarm is due, told to the directory (@yaks/directory/store-alarm),
+  // whose hourly check finds a store that lost it.
+  #rings = alarmTelling({
+    mark: {
+      get: () => this.#get('alarm-told'),
+      put: (at) => this.#put('alarm-told', at),
+    },
+    tell: (at) =>
+      tellAlarm(
+        childrenOf(this.#bind.STORE!),
+        this.#get('app')!,
+        this.#get('name')!,
+        at,
+      ),
+    now: () => this.#now(),
+  })
+
+  #tellAlarm(at: number): void {
+    if (this.kind != 'app' || !this.#sql || !this.#kernel.known()) return
+    this.#ctx.waitUntil?.(
+      apart(() => this.#rings.arms(at)).catch((e) =>
+        defect(e, { request: 'tell alarm', store: this.#name() })
+      ),
+    )
+  }
+
+  // The hourly check's question. A store that holds an alarm answers without
+  // starting; one that holds none starts, which recovers a lost one.
+  async #checkAlarm(request: Request): Promise<Response> {
+    let held = async () =>
+      this.ringing ? this.#now() : await armed(this.#ctx.storage, this.#now())
+    if (await held() == null || !this.#slotted()) {
+      await this.#ensureStarted(request)
+      if (this.#refused) return this.#stalled()
+      let leave = await this.#enter(false)
+      try {
+        await this.#recover()
+      } finally {
+        leave()
+      }
+    }
+    if (this.#kernel.known()) await this.#rings.says(held)
+    return new Response(null, { status: 204 })
+  }
 
   // When a filter whose making was cut off is to be made again
   // (eid-keeper.ts): its plan outlives the instance, and its alarm may not.
@@ -6707,13 +6797,15 @@ export class Store extends Durable {
           let next = await soonest(g, now)
           // Listing opens only the storage graph. If its alarm was lost,
           // let a full boot ring the workers for these runs.
-          let effect = g.vocab.comp('effect') &&
-              await armed(this.#ctx.storage, now) == null &&
-              (await g.read('.effect.state=pending&.limit=1', {
-                unordered: true,
-              })).length
+          let unset = await armed(this.#ctx.storage, now) == null
+          let effect = unset && (await late(g, now) ||
+              g.vocab.comp('effect') &&
+                (await g.read('.effect.state=pending&.limit=1', {
+                  unordered: true,
+                })).length)
             ? now
             : null
+          this.#unarmed = unset && (next ?? effect) != null
           let unread = this.#bind.LEXICON &&
             this.#get('lexicon') != fieldsSaid(worded(shape.searchable))
           if (!this.#started.ran && !this.#dormant) {
@@ -6779,6 +6871,7 @@ export class Store extends Durable {
     if (kernel && path == '/revive' && request.method == 'POST') {
       return await reviveStore(this.#ctx.storage, {
         activate: () => {
+          this.#unrung = true
           this.#dormant = false
           this.#moveOnly = false
         },
@@ -6790,7 +6883,10 @@ export class Store extends Durable {
           await this.#ensureStarted()
           return this.#refused ? this.#stalled() : undefined
         },
-        arm: () => this.#arm(this.#now()),
+        arm: async () => {
+          await this.#arm(this.#now())
+          this.#unrung = false
+        },
       })
     }
 
@@ -6913,6 +7009,9 @@ export class Store extends Durable {
     ) {
       this.#warmStart(request, name)
       return new Response(null, { status: 204 })
+    }
+    if (kernel && path == CHECK_ALARM && request.method == 'POST') {
+      return stop ? refuse(stop) : await this.#checkAlarm(request)
     }
     if (!stop) await waitingOn('start', () => this.#ensureStarted(request))
     let across = stop ? null : await this.#across(request)
@@ -7699,6 +7798,16 @@ export class Store extends Durable {
         read: (q) => this.#graph.read(q),
         write: (rows) => this.#asIs(rows, { stamp: false }),
         steps: this.#bind,
+      })
+    }
+    // When an app's store next wakes, as the store says it.
+    if (path == ALARM_AT && request.method == 'POST') {
+      if (!kernel || this.kind != 'directory') {
+        return json({ error: 'NotFound', message: 'no route' }, 404)
+      }
+      return await takeAlarm(request, {
+        read: (q) => this.#graph.read(q),
+        write: (rows) => this.#asIs(rows, { stamp: false }),
       })
     }
     // Which eids an app's store may hold, as the store says it (eid-filter.ts):

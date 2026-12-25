@@ -58,6 +58,11 @@ equal(await directory.count(line`.space`), 0)
   key an hour from each colo, through the children and cache the host lends.
   `taking` answers them in the directory's store, and `using` stamps a use on
   what a person writes there.
+- `store-alarm` finds a store that lost its alarm. Each app's store tells the
+  directory when its alarm is next due (`alarmTelling`, `tellAlarm`), kept as
+  `store_alarm{at}` on its app. The hourly `check_alarms` effect asks each store
+  whose time has passed (`checkStores`). One that holds no alarm starts, sets it
+  again for the work it owes and reports the loss.
 - `directory-door` serves requests and seeds the directory before its first
   write. `tools` implements space settings, selling and trash, `named` in
   `vocab`. The host lends each tool the actions the caller can perform.

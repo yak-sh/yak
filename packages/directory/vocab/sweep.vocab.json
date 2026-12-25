@@ -123,6 +123,17 @@
       "target": ".wake&.sweep.kind=kills",
       "description": "Report what the runtime killed for its limits since the last run finished, and keep how far it read in sweep.through."
     },
+    "check_alarms": {
+      "effect": true,
+      "created": [
+        "fired"
+      ],
+      "changed": [
+        "fired.at"
+      ],
+      "target": ".wake&.sweep.kind=alarms",
+      "description": "Ask each app's store whose alarm is past its time (store_alarm.at) whether it still holds one, so a store that lost its alarm does the work it owes."
+    },
     "release_remake": {
       "$id": "urn:uuid:3a91e9ab-9bb1-4be0-9aa1-964577388450",
       "component": true,
@@ -157,6 +168,7 @@
           "$id": "urn:uuid:1e4167a0-b0ae-4681-b593-8cb8c0073c97",
           "type": "string",
           "enum": [
+            "alarms",
             "domains",
             "domain_zones",
             "git_collect",

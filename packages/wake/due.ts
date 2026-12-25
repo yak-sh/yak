@@ -191,6 +191,24 @@ export let soonest = (
       ),
   )
 
+/**
+ * Whether a wake or a snooze is past its instant at `now`. A host that slept
+ * by a clock it may have lost asks it as it starts, since {@link soonest} says
+ * only what is still ahead.
+ */
+export let late = (
+  storage: Reads,
+  now: number = Date.now(),
+): boolean | Promise<boolean> =>
+  after(
+    storage.read(line`.${WAKE}.at<=now&.limit=1`, { now }),
+    (wakes) =>
+      wakes.length > 0 || after(
+        storage.read(line`.${SNOOZED}.until<=now&.limit=1`, { now }),
+        (snoozes) => snoozes.length > 0,
+      ),
+  )
+
 /** The snoozes whose time has passed, each as the patch that brings it back,
  * guarded by the time it was read with so a later snooze stands. */
 export let lapsed = (

@@ -64,6 +64,13 @@ export let schedules: Wake[] = [{
   wake: { every: KILLS, note: 'Report what the runtime killed for its limits' },
   sweep: { kind: 'kills' },
 }, {
+  entity: { eid: derivedEid('store alarm check') },
+  wake: {
+    every: '@hourly',
+    note: 'Wake stores that lost the alarm their work waits on',
+  },
+  sweep: { kind: 'alarms' },
+}, {
   entity: { eid: 'yak-meter' },
   wake: { every: '@hourly', note: 'Read yaks.app usage for this month' },
   sweep: { kind: 'meter' },

@@ -15,9 +15,11 @@ import {
 import { asked, type Ended } from '@yaks/workerd/ended'
 import { unheard } from '@yaks/graph/errors'
 import { Unavailable } from '@yaks/cloudflare/api'
+import type { Children } from '@yaks/host/children'
 import type { Options } from '@yaks/store/lent'
 import { type Lexicons, telling } from './lexicon.ts'
 import { delivered } from './trash.ts'
+import { checkStores } from './store-alarm.ts'
 import { type Pages, purging } from './pages-effects.ts'
 import { seating, type Seats } from './seats-effects.ts'
 
@@ -29,6 +31,8 @@ export type Lent = {
   withdraw?: () => Promise<unknown>
   /** the directory's kill sweep */
   kills?: Kills
+  /** the hourly check of the stores whose alarm is past its time */
+  alarms?: Alarms
   /** the directory's daily trash pass */
   trash?: Trash
   /** the edge purge a write owes */
@@ -54,6 +58,13 @@ export type Trash = {
   collect(piece: TrashPiece, at: string): Promise<Ended>
 }
 
+/** What the alarm check asks the stores through. */
+export type Alarms = {
+  children: Children
+  report: (error: unknown, store: string) => void
+  now?: () => number
+}
+
 /** The kill sweep as its host does it, where Cloudflare's tokens are. */
 export type Kills = {
   /** report the kills since `through`: how far it read, null for nothing */
@@ -77,7 +88,7 @@ let told = (run: (eid: Eid) => Promise<unknown>, after: number) =>
 /** Each effect whose loan the host gives. */
 export let effects = (
   _host: unknown,
-  { store, mourn, withdraw, kills, trash, pages, seats, lexicon }:
+  { store, mourn, withdraw, kills, alarms, trash, pages, seats, lexicon }:
     & Partial<Options>
     & Lent = {},
 ): Handlers => ({
@@ -85,6 +96,7 @@ export let effects = (
   ...pages ? purging(pages) : {},
   ...seats ? seating(seats, silent) : {},
   ...kills ? { report_kills: killing(kills) } : {},
+  ...alarms ? { check_alarms: checking(alarms) } : {},
   ...trash ? { collect_trash: collecting(trash) } : {},
   ...lexicon ? telling(lexicon) : {},
   // A death is the whole space's. Retried until every sibling takes it: a
@@ -130,6 +142,16 @@ let killing = (kills: Kills) =>
     if (!sweep) return
     let through = await asked(() => kills.swept(sweep.through ?? null))
     if (through) await write([{ entity, sweep: { through } }])
+  }, silent))
+
+let checking = ({ children, report, now = Date.now }: Alarms) =>
+  maintenance(patient(async (_event, tx) => {
+    await checkStores({
+      children,
+      report,
+      now: now(),
+      read: async (q) => await tx.read(q) as Bundle[],
+    })
   }, silent))
 
 // `notify_trash`, where the host lends the directory its children.

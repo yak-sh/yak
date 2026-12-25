@@ -18,6 +18,7 @@ let billing: Plug = { use: '@yaks/billing', facets: ['vocab', 'effects'] }
 let OWN = [
   'collect_trash',
   'report_kills',
+  'check_alarms',
   'purge_pages',
   'tell_seats',
   'revoke_softphones',
@@ -162,7 +163,14 @@ export let upkeepWorker = <Env extends object>(
       let { billing, directory, relay, ...rest } = given(env)
       let lent: Record<string, object> = {
         '@yaks/billing': billing,
-        '@yaks/directory': directory,
+        '@yaks/directory': {
+          ...directory,
+          alarms: {
+            children: rest.children,
+            report: (error: unknown, store: string) =>
+              (rest.report ?? console.error)(error, `alarm check ${store}`),
+          },
+        },
       }
       return {
         ...rest,
