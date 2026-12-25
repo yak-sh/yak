@@ -52,12 +52,15 @@ let stored = async (plugins: string[], load: Load = facet) => {
   await writer.graph.apply([{ entity: { eid }, doc: { title: 'kept' } }])
   let kept = await writer.graph.get([eid], ['doc'])
   await writer.close()
+  // An index gone missing stays gone: a reader installs nothing.
+  db.query({ t: 'drop', kind: 'index', name: 'doc_title', ifExists: true })
+  let schema = db.query(schemaRows)
   let reader = await compose(config, ['graph', 'effects'], load, {
     db,
     process: false,
     readOnly: true,
   })
-  return { db, reader, kept }
+  return { db, reader, kept, schema }
 }
 
 let plain = await stored([
@@ -69,8 +72,7 @@ let plain = await stored([
 ], loading)
 
 test('a read-only host reads, refuses every write and runs no write hook', async () => {
-  let { db, reader, kept } = plain
-  let schema = db.query(schemaRows)
+  let { db, reader, kept, schema } = plain
   try {
     await throws(() => reader.graph.apply(patch))
     await throws(() => reader.graph.apply(patch, { check: true }))
