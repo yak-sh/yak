@@ -25,7 +25,7 @@ export let embedFace = async (
   let [row] = await graph.get([eid], ['face'], at.read)
   let face = row?.face as Face | undefined
   if (!face) throw new CallError('face', 'No detected face at that address')
-  if (!index.get(eid)) {
+  if (!(await index.has([eid])).has(eid)) {
     let vector = await at.photos.embed(
       await source(graph, at, face.photo),
       face.box,

@@ -31,6 +31,9 @@ export type FaceStore = {
   recognition?: () => Promise<
     {
       get: (eid: string) => Float32Array | null
+      /** which of these faces have a vector, for work done away from the
+       * index */
+      has: (eids: string[]) => Promise<Set<string>>
       search: <T>(run: () => T) => T
       keep: (vectors: Map<string, Float32Array>) => Promise<Set<string>>
       drop: (eid: string) => void

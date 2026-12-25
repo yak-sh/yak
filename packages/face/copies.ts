@@ -228,7 +228,7 @@ export let linkCopies = async (
   graph: Graph,
   at: FaceStore,
   photo: string,
-  vectorOf: (face: string) => Float32Array | null,
+  has: (faces: string[]) => Promise<Set<string>>,
 ): Promise<Bundle[]> => {
   let [held] = await graph.get([photo], ['photo_signature'], at.read)
   if (!at.thumbnail || held?.photo_signature) return []
@@ -247,9 +247,10 @@ export let linkCopies = async (
     line`.face.photo=${photo} ?identified ?face_note ?face_embedded`,
     at.read,
   )
+  let known = await has(faces.map((row) => row.entity.eid))
   let seeds = new Map<string, { from: Rect; to: Rect }[]>()
   for (
-    let source of faces.filter((row) => vectorOf(row.entity.eid)).slice(0, 6)
+    let source of faces.filter((row) => known.has(row.entity.eid)).slice(0, 6)
   ) {
     let rows = await graph.read(
       line`.near=${source.entity.eid} .order=similar .face.photo!=${photo} .face.photo.photo_signature.aspect .fields=face .limit=12`,

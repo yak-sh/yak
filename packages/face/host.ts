@@ -20,6 +20,20 @@ import {
  * withdrawn or given again; undefined while it is off. */
 export type Consent = () => Promise<string | undefined>
 
+/** Keeps vectors made under the consent `accepted`, refused once it changed:
+ * which faces were kept. */
+export let keeping =
+  (consent: Consent, accepted: string, index: ImageIndex) =>
+  async (vectors: Map<string, Float32Array>): Promise<Set<string>> => {
+    if (await consent() != accepted) {
+      throw new CallError(
+        'disabled',
+        'Face recognition was turned off or changed',
+      )
+    }
+    return vectors.size ? await index.putAll(vectors) : new Set()
+  }
+
 /** Recognition over `index` while consent holds: a vector kept after the
  * consent it began under changed is refused. `search` runs a read with the
  * index the graph's image search ranks by. */
@@ -34,17 +48,10 @@ async () => {
   let at = index()
   return {
     get: at.get,
+    has: (eids) => Promise.resolve(new Set(eids.filter((eid) => at.get(eid)))),
     search: (run) => search(at, run),
     drop: at.drop,
-    keep: async (vectors) => {
-      if (await consent() != accepted) {
-        throw new CallError(
-          'disabled',
-          'Face recognition was turned off or changed',
-        )
-      }
-      return vectors.size ? await at.putAll(vectors) : new Set()
-    },
+    keep: keeping(consent, accepted, at),
   }
 }
 

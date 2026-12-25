@@ -171,12 +171,11 @@ export let indexPhoto = async (
     line`.face.photo=${photo} .portrait !face_embedded`,
     at.read,
   )
-  let found = new Set<string>()
+  let found = new Set(await index.has(faces.map((row) => row.entity.eid)))
   let pending: { eid: string; box: Rect }[] = []
   for (let row of faces) {
     let eid = row.entity.eid
-    if (index.get(eid)) found.add(eid)
-    else pending.push({ eid, box: (row.face as Face).box })
+    if (!found.has(eid)) pending.push({ eid, box: (row.face as Face).box })
   }
   let vectors = new Map<string, Float32Array>()
   // Bound each inference request, including for photos with a hundred faces.

@@ -9,6 +9,7 @@
     "./vocab": "./vocab.ts",
     "./graph": "./graph.ts",
     "./effects": "./effects.ts",
+    "./door": "./door.ts",
     "./tools": "./tools.ts",
     "./service": "./service.ts",
     "./admit": "./admit.ts",
