@@ -8,30 +8,50 @@ import {
   migrationSchema,
   objects,
 } from '@yaks/sqlite'
-import { tally } from '@yaks/sql'
-import { identity } from '@yaks/vocab'
-import { sessionDoc } from '@yaks/session'
+import { line } from '@yaks/query'
+import type { Comp } from '@yaks/graph'
 import { compose } from '@yaks/cli/host'
-import type { Facets, Load } from '@yaks/host'
+import type { Facets, Load, MigrationMonitor } from '@yaks/host'
 import { local } from './local.ts'
 import { harness } from './testing.ts'
+import { memory } from './memory.ts'
+
+// A monitor in memory: what @yaks/sqlite's migration control answers, set by the
+// case.
+let monitor = () => {
+  let at: ReturnType<MigrationMonitor['read']>
+  let m = {
+    reads: 0,
+    ready: () => 0,
+    read: () => {
+      m.reads++
+      return at
+    },
+    announce: () => {
+      at = {
+        generation: 1,
+        migration: 'next-schema',
+        state: 'pending',
+        announced: 0,
+        notBefore: 0,
+        finished: null,
+        error: null,
+      }
+    },
+  }
+  return m
+}
 
 test('closing the agent stops its migration monitor', async () => {
   const time = clock()
-  const h = await harness()
-  const read = h.migrations!.read
-  let reads = 0
-  h.migrations!.read = () => {
-    reads++
-    return read()
-  }
-  const a = await local({ h, clock: time })
+  const migrations = monitor()
+  const a = await local({ h: { ...memory(), migrations }, clock: time })
   try {
     await time.advance(1000)
-    assertEquals(reads, 1)
+    assertEquals(migrations.reads, 1)
     await a.close()
     await time.advance(10_000)
-    assertEquals(reads, 1)
+    assertEquals(migrations.reads, 1)
   } finally {
     await a.close()
   }
@@ -91,21 +111,15 @@ test('pending migration refuses harness startup before installing domain tables'
 })
 
 test('migration observation stops admission but drains current model before database close', async () => {
-  const dir = Deno.makeTempDirSync()
-  const path = dir + '/test.db'
-  const h = await harness(path)
-  const peer = opened(path)
+  const time = clock()
+  const migrations = monitor()
   const started = Promise.withResolvers<void>()
   const release = Promise.withResolvers<void>()
   let closed = false
-  const close = h.close
-  h.close = () => {
-    closed = true
-    close()
-  }
+  const h = { ...memory(), migrations, close: () => void (closed = true) }
   const a = await local({
     h,
-    migrationPollMs: 1,
+    clock: time,
     model: async () => {
       started.resolve()
       await release.promise
@@ -119,31 +133,18 @@ test('migration observation stops admission but drains current model before data
   try {
     const id = await a.start('work')
     await started.promise
-    const control = migrations(peer)
-    control.announce('encoding-change', 0)
-    // Wait on the observable admission condition, not on an assumed sleep.
-    let observed = false
-    for (let i = 0; i < 100; i++) {
-      try {
-        await a.sessions()
-      } catch (error) {
-        if (!(error instanceof MigrationPending)) throw error
-        observed = true
-        break
-      }
-      await new Promise((resolve) => setTimeout(resolve, 1))
-    }
-    assertEquals(observed, true)
+    migrations.announce()
+    await time.advance(1000)
+    await assertRejects(() => a.sessions(), MigrationPending)
     assertEquals(closed, false)
     await assertRejects(() => a.send(id, 'must not admit'), MigrationPending)
     release.resolve()
     await a.close()
     assertEquals(closed, true)
-    assertEquals(tally(peer, identity(sessionDoc, 'entry')) > 0, true)
+    const replies = await h.g.read(line`.entry.session=${id}&.output&?content`)
+    assertEquals(replies.map((b) => (b.content as Comp).body), ['finished'])
   } finally {
     release.resolve()
     await a.close()
-    peer.close()
-    Deno.removeSync(dir, { recursive: true })
   }
 })
