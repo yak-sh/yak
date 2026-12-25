@@ -8,10 +8,9 @@ import { ModelError } from '@yaks/model'
 import { cliModel } from '@yaks/model-cli'
 import { line } from '@yaks/query'
 import { textOf } from '@yaks/session'
-import { seed } from './agent.ts'
+import { agent, seed } from './agent.ts'
 import { HARNESS } from '@yaks/session/default'
-import { harness } from './testing.ts'
-import { local } from './local.ts'
+import { memory } from './memory_testing.ts'
 import { runs as sessionRuns } from '@yaks/session/tools'
 
 let mint = () => crypto.randomUUID()
@@ -19,7 +18,7 @@ let asked: string[] = []
 let env = () => undefined
 
 let { reply, lines, using } = await (async () => {
-  let h = await harness()
+  let h = memory()
   let routes = [
     ['openai', 'gpt-6-astra'],
     ['grok', 'grok-4.6'],
@@ -40,7 +39,7 @@ let { reply, lines, using } = await (async () => {
     }),
     { trusted: true },
   )
-  let a = await local({
+  let a = agent({
     h,
     providers: {
       openai: () => {

@@ -4,13 +4,13 @@ import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { type Comp, identityEid } from '@yaks/graph'
 import { taskEntry, transcript } from '@yaks/session'
-import { local } from './local.ts'
-import { harness } from './testing.ts'
+import { agent } from './agent.ts'
+import { memory } from './memory_testing.ts'
 
 let M = identityEid('model', ['fake'])
 
 test('taskEntry atomically mints bare work, contains it, and spawns with inherited settings', async () => {
-  let h = await harness()
+  let h = memory()
   try {
     await h.g.apply([
       { entity: { eid: 'p' }, session: { id: 'parent' } },
@@ -62,7 +62,7 @@ test('taskEntry atomically mints bare work, contains it, and spawns with inherit
 })
 
 test('taskEntry rejects invalid inputs and durably accepts concurrent queued tasks', async () => {
-  let h = await harness()
+  let h = memory()
   try {
     await h.g.apply([{ entity: { eid: 'p' }, session: { id: 'parent' } }])
     await assertRejects(() => taskEntry(h.g, 'p', ' \n '), Error, 'nonempty')
@@ -86,8 +86,8 @@ test('taskEntry rejects invalid inputs and durably accepts concurrent queued tas
 })
 
 test('Agent.taskEntry honors agent limits', async () => {
-  let a = await local({
-    h: await harness(),
+  let a = agent({
+    h: memory(),
 
     tools: [],
     maxChildren: 0,
@@ -118,8 +118,8 @@ test('auto-task notice is lazy, reaches next ask, and contextual completion is i
   let requests: string[] = []
   let release!: () => void
   let waiting = new Promise<void>((resolve) => release = resolve)
-  let h = await harness()
-  let a = await local({
+  let h = memory()
+  let a = agent({
     h,
 
     tools: [],
@@ -207,7 +207,7 @@ test('auto-task notice is lazy, reaches next ask, and contextual completion is i
 })
 
 test('taskEntry references the stable prefix without copying later inputs', async () => {
-  let h = await harness()
+  let h = memory()
   try {
     await h.g.apply([
       { entity: { eid: 'p' }, session: { id: 'parent' } },
@@ -266,7 +266,7 @@ test('taskEntry references the stable prefix without copying later inputs', asyn
 })
 
 test('taskEntry inherits completed output and tool results with recent inputs', async () => {
-  let h = await harness()
+  let h = memory()
   try {
     await h.g.apply([
       { entity: { eid: 'p' }, session: {} },
@@ -317,7 +317,7 @@ test('taskEntry inherits completed output and tool results with recent inputs', 
 
 test('terminal attempts do not pin task forks to an old prefix', async () => {
   for (let state of ['interrupted', 'completed']) {
-    let h = await harness()
+    let h = memory()
     try {
       await h.g.apply([
         { entity: { eid: 'p' }, session: {} },

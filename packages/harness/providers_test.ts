@@ -4,14 +4,16 @@ import type { Mark, Model, Request } from '@yaks/model'
 import { type Comp, identityEid } from '@yaks/graph'
 import { link } from '@yaks/edge'
 import { toolEid } from '@yaks/tools'
-import { seed } from './agent.ts'
+import { sessionTools } from '@yaks/session'
+import { agent, seed } from './agent.ts'
 import { local } from './local.ts'
+import { memory } from './memory_testing.ts'
 import { harness } from './testing.ts'
 
 const P = (name: string) => identityEid('provider', [name])
 const M = (name: string) => identityEid('model', [name])
 test('OpenRouter provider uses UUIDs and is selected per session/ask, including switched context', async () => {
-  const h = await harness()
+  const h = memory()
   const seen: [string, Request][] = []
   const fake = (provider: string): Model =>
     Object.assign((req: Request) => {
@@ -29,7 +31,7 @@ test('OpenRouter provider uses UUIDs and is selected per session/ask, including 
       anchor: (b: Record<string, unknown>) =>
         provider === 'openai' && b.openai ? 'oa' : undefined,
     })
-  const a = await local({
+  const a = agent({
     h,
     name: 'gpt-6-astra',
     provider: 'openai',
@@ -69,8 +71,8 @@ test('OpenRouter provider uses UUIDs and is selected per session/ask, including 
   }
 })
 test('explicit default provider seeds correctly and custom model override remains usable', async () => {
-  const a = await local({
-    h: await harness(),
+  const a = agent({
+    h: memory(),
     provider: 'openrouter',
     name: 'vendor/model',
     model: (req) => Promise.resolve({ id: 'r', model: req.model, items: [] }),
@@ -149,9 +151,10 @@ test('fork and spawn selecting an existing model are served by a provider that s
 })
 
 test('helpers asking for a model nobody has answered yet each ask the provider in force', async () => {
-  const h = await harness()
-  const a = await local({
+  const h = memory()
+  const a = agent({
     h,
+    tools: sessionTools(h.g),
     name: 'gpt-6-astra',
     provider: 'openai',
     model: (req) => Promise.resolve({ id: 'r', model: req.model, items: [] }),
@@ -197,13 +200,13 @@ test('provider sign-ins are not MCP authorization targets', async () => {
 })
 
 test('a model two providers serve is asked by the named one, by its name for it', async () => {
-  const h = await harness()
+  const h = memory()
   const seen: [string, string][] = []
   const fake = (provider: string): Model => (req) => {
     seen.push([provider, req.model])
     return Promise.resolve({ id: 'r', model: req.model, items: [] })
   }
-  const a = await local({
+  const a = agent({
     h,
     name: 'gpt-6-astra',
     provider: 'openai',
@@ -224,7 +227,7 @@ test('a model two providers serve is asked by the named one, by its name for it'
     await h.g.apply([{
       ...link(P('openrouter'), 'serves', M('gpt-6-astra')),
       serves: { name: 'openai/gpt-6-astra' },
-    }, { entity: { eid: '$p' }, provider: { name: 'openrouter' } }])
+    }, { entity: { eid: P('openrouter') }, provider: { name: 'openrouter' } }])
     await ask({ provider: P('openrouter'), model: M('gpt-6-astra') })
     // two reachable providers serve it and none is named: refused, not asked
     await ask({ model: M('gpt-6-astra') })

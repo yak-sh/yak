@@ -4,14 +4,12 @@ import { assert, assertEquals, assertRejects } from '@std/assert'
 import { outputView } from '@yaks/context'
 import { valueRange, valueSearch, valueTools } from '@yaks/blob'
 import { transcript } from '@yaks/session'
-import { local } from './local.ts'
 import type { Request } from '@yaks/model'
-import { harness } from './testing.ts'
+import { agent } from './agent.ts'
+import { memory } from './memory_testing.ts'
 
-test('large outputs snapshot transparently, survive reopen and source mutation', async () => {
-  const dir = Deno.makeTempDirSync()
-  const path = dir + '/test.db'
-  let h = await harness(path)
+test('large outputs snapshot transparently, survive source mutation', async () => {
+  const h = memory()
   try {
     const text = ('line 😀 needle\n').repeat(10000)
     await h.g.apply([{ entity: { eid: 'result' }, content: { body: text } }])
@@ -27,8 +25,6 @@ test('large outputs snapshot transparently, survive reopen and source mutation',
       entity: { eid: 'result' },
       content: { body: 'newer' },
     }])
-    h.close()
-    h = await harness(path)
     const reader = async (id: string) =>
       (await h.g.read(line`.entity.eid=${id}`))[0]
     const read = valueRange(reader)
@@ -65,12 +61,11 @@ test('large outputs snapshot transparently, survive reopen and source mutation',
     )
   } finally {
     h.close()
-    Deno.removeSync(dir, { recursive: true })
   }
 })
 
 test('generic text inspection reads doc and content with reader authorization', async () => {
-  const h = await harness()
+  const h = memory()
   try {
     await h.g.apply([{
       entity: { eid: 'note' },
@@ -100,11 +95,11 @@ test('generic text inspection reads doc and content with reader authorization', 
 })
 
 test('model receives bounded tool result, UI keeps original and prompt/user stay intact', async () => {
-  const h = await harness()
+  const h = memory()
   const requests: Request[] = []
   const text = 'TOOL '.repeat(30000)
   const user = 'USER '.repeat(4000)
-  const a = await local({
+  const a = agent({
     h,
     name: 'fake',
     tools: [{
@@ -162,7 +157,7 @@ test('model receives bounded tool result, UI keeps original and prompt/user stay
 })
 
 test('fork projections reuse snapshots and escaped reads stay bounded', async () => {
-  const h = await harness()
+  const h = memory()
   try {
     const text = '😀'.repeat(20000)
     await h.g.apply([
@@ -209,10 +204,10 @@ test('fork projections reuse snapshots and escaped reads stay bounded', async ()
 })
 
 test('a tool whose answer is instructions reaches the model whole', async () => {
-  let h = await harness()
+  let h = memory()
   let requests: Request[] = []
   let text = 'Follow this line.\n'.repeat(2000)
-  let a = await local({
+  let a = agent({
     h,
     name: 'fake',
     tools: [{

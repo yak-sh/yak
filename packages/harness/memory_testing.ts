@@ -10,6 +10,7 @@ import { kernelDoc, kernelKeywords } from '@yaks/kernel/vocab'
 import { machineDoc } from '@yaks/machine/vocab'
 import { modelDoc } from '@yaks/model/vocab'
 import { openaiDoc } from '@yaks/openai/vocab'
+import { openrouterDoc } from '@yaks/openrouter/vocab'
 import { personaDoc } from '@yaks/persona/vocab'
 import { processDoc } from '@yaks/process/vocab'
 import { projectDoc } from '@yaks/project/vocab'
@@ -32,6 +33,7 @@ export let vocab = loadVocab([
   docDoc,
   modelDoc,
   openaiDoc,
+  openrouterDoc,
   sessionDoc,
   toolsDoc,
   contextDoc,

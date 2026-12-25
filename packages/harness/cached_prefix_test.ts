@@ -5,7 +5,7 @@ import { equal, test } from '@yaks/testing'
 import { prefixCacheMark, type Reply, type Request } from '@yaks/model'
 import { agent } from './agent.ts'
 import { begin } from '@yaks/session/begin'
-import { harness } from './testing.ts'
+import { memory } from './memory_testing.ts'
 
 // Two turns, the context changing between them, on a provider whose cache
 // lasts `retention` seconds from each request, or that says when it expires.
@@ -14,7 +14,7 @@ let turns = async (
   expires?: string,
   scoped = false,
 ) => {
-  let h = await harness()
+  let h = memory()
   let asked: Request[] = []
   let said = 'Two apps.'
   let model = Object.assign(
@@ -83,7 +83,7 @@ test('a changed host scope refreshes instructions while the provider prefix rema
 // Two turns, a tool reworded and the skills listed changed between them: what
 // each request led with.
 let led = async (expires?: string) => {
-  let h = await harness()
+  let h = memory()
   let asked: Request[] = []
   let listed = 'Skills: one'
   let look = {
