@@ -137,15 +137,15 @@ filtered and ordered before its 1–100 limit. Without `query` it includes all b
 statuses. `GET /bugs?bug=<global-bug-eid>` returns that bug followed by its
 retained occurrences, or 404 when absent. Both forms are read-only, and both
 carry the store's **tag** as their `ETag`: it moves in the transaction of every
-commit beyond the effect pool's and the scheduler's bookkeeping and the traces,
-and is kept in the object's `server_meta`, since the object hibernates ten
-seconds after its last request and wakes as a new instance. A reader that sends
-the tag it holds as `If-None-Match` (compared weakly, since Cloudflare marks it
-`W/` when it compresses the answer) is answered 304 while it stands, reading
-only the tag's row; the box's poll and its reconciliation of standing both do,
-so a platform standing read whose bugs have not moved reads only that row. The
-heal follower first consults `/changes`, so an idle space is never woken by its
-standing poll.
+commit beyond the effect pool's and the scheduler's bookkeeping, the traces and
+the times outside services last answered, and is kept in the object's
+`server_meta`, since the object hibernates ten seconds after its last request
+and wakes as a new instance. A reader that sends the tag it holds as
+`If-None-Match` (compared weakly, since Cloudflare marks it `W/` when it
+compresses the answer) is answered 304 while it stands, reading only the tag's
+row; the box's poll and its reconciliation of standing both do, so a platform
+standing read whose bugs have not moved reads only that row. The heal follower
+first consults `/changes`, so an idle space is never woken by its standing poll.
 
 Beside the tag the store keeps the **moves**: each entity those commits wrote,
 under the count it moved the tag to, the latest thousand of them, with an
