@@ -1,17 +1,16 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import type { Model, Request } from '@yaks/model'
-import { seed } from './agent.ts'
-import { local } from './local.ts'
+import { agent, seed } from './agent.ts'
 import { identityEid } from '@yaks/graph'
 import { edgeEid } from '@yaks/edge'
 import { sessionTools, usingBefore } from '@yaks/session'
-import { harness } from './testing.ts'
+import { memory } from './memory_testing.ts'
 
 const M = (name: string) => identityEid('model', [name])
 
 test('model selection derives provider, does not ask, and applies only to selected session', async () => {
-  const h = await harness()
+  const h = memory()
   const seen: [string, Request][] = []
   const fake = (provider: string): Model => (request) => {
     seen.push([provider, request])
@@ -21,8 +20,10 @@ test('model selection derives provider, does not ask, and applies only to select
       items: [{ kind: 'assistant', text: 'ok' }],
     })
   }
-  const a = await local({
+  const a = agent({
     h,
+    name: 'first/model',
+    provider: 'openai',
     providers: { openai: fake('openai'), openrouter: fake('openrouter') },
   })
   try {
@@ -65,13 +66,15 @@ test('model selection derives provider, does not ask, and applies only to select
 })
 
 test('inflight model is unchanged; a passive selection survives its completion and later ask', async () => {
-  const h = await harness()
+  const h = memory()
   let release!: () => void, started!: () => void
   const begun = new Promise<void>((resolve) => started = resolve)
   const held = new Promise<void>((resolve) => release = resolve)
   const seen: string[] = []
-  const a = await local({
+  const a = agent({
     h,
+    name: 'first/model',
+    provider: 'openai',
     providers: {
       openai: async (req) => {
         seen.push(req.model)
@@ -115,17 +118,21 @@ test('inflight model is unchanged; a passive selection survives its completion a
 
 test('passive model controls do not add invented user text to the next request', async () => {
   const seen: Request[] = []
-  const h = await harness()
-  const a = await local({
+  const h = memory()
+  const model: Model = (req) => {
+    seen.push(req)
+    return Promise.resolve({
+      id: 'r',
+      model: req.model,
+      items: [{ kind: 'assistant', text: 'ok' }],
+    })
+  }
+  const a = agent({
     h,
-    model: (req) => {
-      seen.push(req)
-      return Promise.resolve({
-        id: 'r',
-        model: req.model,
-        items: [{ kind: 'assistant', text: 'ok' }],
-      })
-    },
+    name: 'first/model',
+    provider: 'openai',
+    model,
+    providers: { openai: model, openrouter: model },
   })
   try {
     const s = await a.start('first')
@@ -146,22 +153,26 @@ test('passive model controls do not add invented user text to the next request',
 })
 
 test('late nonstream ask does not override an explicitly selected model', async () => {
-  const h = await harness()
+  const h = memory()
   let release!: () => void, started!: () => void
   const begun = new Promise<void>((r) => started = r)
   const held = new Promise<void>((r) => release = r)
-  const a = await local({
+  const model: Model = async (req) => {
+    started()
+    await held
+    return {
+      id: 'old',
+      model: req.model,
+      items: [{ kind: 'assistant', text: 'ok' }],
+    }
+  }
+  const a = agent({
     h,
+    name: 'first/model',
+    provider: 'openai',
     streaming: false,
-    model: async (req) => {
-      started()
-      await held
-      return {
-        id: 'old',
-        model: req.model,
-        items: [{ kind: 'assistant', text: 'ok' }],
-      }
-    },
+    model,
+    providers: { openai: model, openrouter: model },
   })
   try {
     await h.g.apply(seed({ provider: 'openrouter', model: 'next/model' }))
