@@ -24,6 +24,28 @@
       "fifo": true,
       "description": "Go on releasing a phone number each minute until the phone company has let it go."
     },
+    "read_meter": {
+      "effect": true,
+      "created": [
+        "fired"
+      ],
+      "changed": [
+        "fired.at"
+      ],
+      "target": ".wake&.sweep.kind=meter",
+      "description": "Each hour, read what every app used and owe a run for each space, which names it in its arguments: that run writes the space's meter and its apps', charges its files past the allowance, and tells its owners what they are owed."
+    },
+    "tend_numbers": {
+      "effect": true,
+      "created": [
+        "fired"
+      ],
+      "changed": [
+        "fired.at"
+      ],
+      "target": ".wake&.sweep.kind=meter",
+      "description": "Each hour, charge each bought number's calls, let its calls go only the ways its space allows and point its texts here, and let go of expired model holds, abandoned order files and old visitors' user agents."
+    },
     "keep_trials": {
       "effect": true,
       "created": [

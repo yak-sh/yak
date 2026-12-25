@@ -224,13 +224,6 @@ export let plugins = (_host: unknown, { store }: Options): Plugin[] => [{
     ),
   },
   rules: [{
-    // The hourly meter, fired by its wake row: the platform's job `meter`
-    // (@yaks/platform/lent `job`).
-    name: 'meter',
-    phase: 'effect',
-    match: '.wake, *fired, .sweep, sweep.kind=meter, #Now',
-    run: (row) => store.job?.('meter', row),
-  }, {
     // A spend, added to the month's meter inside the write's own transaction
     // and taken off again (./directory-vocab.ts `spend`): the sum is the
     // directory's, never a caller's, so two spends at once both count. A held

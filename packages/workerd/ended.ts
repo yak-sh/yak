@@ -4,31 +4,33 @@
 import { evicted } from '@yaks/durable-object/resets'
 import { Unsent } from '@yaks/host/senders'
 
-/** How the work ended: with nothing, or with the failure that ended it. */
-export type Ended = {
+/** How the work ended: with what it came to, or with the failure that ended
+ * it. */
+export type Ended<T = unknown> = {
+  value?: T
   error?: { name: string; message: string; stack?: string }
 }
 
 /** Do the work for a caller in another Worker, its failure answered. One that
  * `waits` says is a service not answering for now is `Unsent`. */
-export let ended = async (
-  work: () => Promise<unknown>,
+export let ended = async <T>(
+  work: () => Promise<T>,
   waits: (error: unknown) => boolean = () => false,
-): Promise<Ended> => {
+): Promise<Ended<T>> => {
   try {
-    await work()
-    return {}
+    return { value: await work() }
   } catch (e) {
     let { name, message, stack } = e instanceof Error ? e : Error(String(e))
     return { error: { name: waits(e) ? 'Unsent' : name, message, stack } }
   }
 }
 
-/** Ask for work {@link ended} answers, and throw the failure it ended with. A
+/** Ask for work {@link ended} answers: what it came to, or the failure it
+ * ended with, thrown. A
  * deploy that replaces the Worker doing it cuts the call off: `Unsent`, so it
  * is asked for again and not reported. */
-export let asked = async (call: () => Promise<Ended>): Promise<void> => {
-  let answer: Ended
+export let asked = async <T>(call: () => Promise<Ended<T>>): Promise<T> => {
+  let answer: Ended<T>
   try {
     answer = await call()
   } catch (e) {
@@ -37,4 +39,5 @@ export let asked = async (call: () => Promise<Ended>): Promise<void> => {
   }
   let { error } = answer
   if (error) throw Object.assign(new Error(error.message), error)
+  return answer.value as T
 }

@@ -987,8 +987,8 @@ The complete list of reserved names:
     pro_grant process product project proposed provider provisional
     public_file published purge_pages push_device push_loss push_receipts
     push_subscription push_ticket quarantined question questions rating read
-    reads recalled recipient reconnecting recovery recovery_next ref
-    referenced refund_failed refund_request refund_retry refund_sale
+    read_meter reads recalled recipient reconnecting recovery recovery_next
+    ref referenced refund_failed refund_request refund_retry refund_sale
     refund_sent refusal refusal_report refused register_domain
     register_writes registration relationship release_remake release_view
     remake_release renew_domain_order renew_domains renew_transferred_domain
@@ -1005,13 +1005,14 @@ The complete list of reserved names:
     stream_item submitted subscribed subscription supersedes supervises
     support support_contract support_contract_billing
     support_contract_pending support_contract_time sweep sweep_live_domains
-    sweep_waiting_domains switched task test text text_post theme told tool
-    tool_refusal topic trashed tree_entry trend tunnel tunnel_trashed typed
-    unchecked unreached unsubscribed untrashed updated upstream usage uses
-    using verified visit visitor_build visitor_calls visitor_share volume
-    wait waitlisted wake wake_brief wake_run wants watch web whereabouts why
-    withdrawn withholds work_review_send work_spend worked workflow
-    workflow_case workspace worktree wrap_scripts write written yaks_account
+    sweep_waiting_domains switched task tend_numbers test text text_post
+    theme told tool tool_refusal topic trashed tree_entry trend tunnel
+    tunnel_trashed typed unchecked unreached unsubscribed untrashed updated
+    upstream usage uses using verified visit visitor_build visitor_calls
+    visitor_share volume wait waitlisted wake wake_brief wake_run wants
+    watch web whereabouts why withdrawn withholds work_review_send
+    work_spend worked workflow workflow_case workspace worktree wrap_scripts
+    write written yaks_account
 
 A reserved name listed under Platform components above is in your store already,
 and the refusal names its properties: when it means what you meant, such as

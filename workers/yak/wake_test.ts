@@ -424,7 +424,7 @@ test('a job its instance died in runs again at the next alarm, reported once stu
   assert((once.writes[0].wake as { at: string }).at)
 })
 
-test('the meter wake runs its job at the supplied hour', async () => {
+test('the meter wake owes one reading, up to the hour it fired', async () => {
   let asked: Record<string, unknown>[] = []
   let fetch = globalThis.fetch
   globalThis.fetch = (url, init) => {
@@ -435,9 +435,10 @@ test('the meter wake runs its job at the supplied hour', async () => {
     )
   }
   try {
+    let now = at('04:55')
     let p = platform('meter wake', {
       CF_ANALYTICS_TOKEN: 'test',
-      CLOCK: { ...system, now: () => at('04:55') },
+      CLOCK: { ...system, now: () => now },
     })
     let store = await directory(p)
     // The hour this test means, said outright: the seed plants the next real
@@ -446,15 +447,19 @@ test('the meter wake runs its job at the supplied hour', async () => {
       entity: { eid: 'yak-meter' },
       wake: { at: iso('05:00'), every: '@hourly' },
     }])
-    await store.tick(at('04:55'))
+    await store.tick(now)
+    await p.settled()
     assertEquals(asked.length, 0)
-    await store.tick(at('05:00'))
+    now = at('05:00')
+    await store.tick(now)
+    await p.settled()
     assertEquals(asked.length, 1)
     assertEquals(asked[0].until, iso('05:00'))
     let row = await wake(p.env, 'yak-meter')
     assertEquals(row.fired, { at: iso('05:00') })
     assertEquals(row.wake?.at, iso('06:00'))
-    await store.tick(at('05:00'))
+    await store.tick(now)
+    await p.settled()
     assertEquals(asked.length, 1)
   } finally {
     globalThis.fetch = fetch
@@ -506,9 +511,10 @@ test('a directory job reads and writes the directory in-process, never through i
   globalThis.fetch = () =>
     Promise.resolve(Response.json({ data: { viewer: { accounts: [] } } }))
   try {
+    let now = at('04:55')
     let p = platform('tick depth', {
       CF_ANALYTICS_TOKEN: 'test',
-      CLOCK: { ...system, now: () => at('04:55') },
+      CLOCK: { ...system, now: () => now },
     })
     let store = await directory(p)
     await meta(p.env).apply([
@@ -538,7 +544,9 @@ test('a directory job reads and writes the directory in-process, never through i
         }
       },
     }
-    await store.tick(at('05:00'))
+    now = at('05:00')
+    await store.tick(now)
+    await p.settled()
     assertEquals(knocks.filter((k) => k.startsWith(PLATFORM_STORE)), [])
     let [space] = await meta(p.env).query('.space.slug=ada&?meter')
     assertEquals((space.meter as { month: string }).month, '2026-09')

@@ -3609,6 +3609,12 @@ export let directoryRows = (rows: {
       (await inPages(line`.space&${sub(SPACE_ABOUT)}`)).map(spaceOf),
     meteredSpaces: async (): Promise<MeteredSpace[]> =>
       (await inPages(line`.space&${sub(SPACE_METER)}`)).map(meteredSpaceOf),
+    meteredSpace: async (eid: string): Promise<MeteredSpace | null> => {
+      let [row] = await query(
+        line`.entity.eid=${eid}&.space&${sub(SPACE_METER)}`,
+      )
+      return row ? meteredSpaceOf(row) : null
+    },
     // Every app of these spaces, a few spaces at a time, each read sought
     // by the apps' space. Paged in the number's order instead, a page of the
     // apps' hundreds of shapes read and sorted all 2,680 of them, every page

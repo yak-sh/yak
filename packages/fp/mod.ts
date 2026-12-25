@@ -1165,3 +1165,4 @@ export let refreshing = <K, T>(
   options.hold?.(refresh)
   return Promise.resolve(last.get(key) as T)
 }
+export { bites } from './bites.ts'

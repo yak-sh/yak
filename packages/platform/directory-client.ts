@@ -775,6 +775,7 @@ export type Directory = {
   }[]>
   all: () => Promise<Space[]>
   meteredSpaces: () => Promise<MeteredSpace[]>
+  meteredSpace: (eid: string) => Promise<MeteredSpace | null>
   allApps: (spaces: Pick<Space, 'eid'>[]) => Promise<App[]>
   meteredApps: (spaces: Pick<Space, 'eid'>[]) => Promise<MeteredApp[]>
   census: (fields: CensusFields) => Promise<Record<CensusKind, Row[]>>

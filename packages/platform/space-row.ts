@@ -65,6 +65,7 @@ export let meterOf = (r: MeteredRow): Meter | null =>
       realtime: r.meter.realtime ?? 0,
       texts: r.meter.texts ?? 0,
       stored: r.meter.stored ?? 0,
+      ...r.meter.stored_at ? { stored_at: r.meter.stored_at } : {},
       seconds: r.meter.seconds ?? 0,
       drawn: r.meter.drawn ?? 0,
       visitors: r.meter.visitors ?? 0,

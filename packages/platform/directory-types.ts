@@ -453,6 +453,8 @@ export type Meter = {
   // Dollars this month's photos and files past the plan's allowance cost,
   // charged by the hour (`storedDollars`), the same budget.
   stored?: number
+  // The hour `stored` was last charged for, written with the charge.
+  stored_at?: string | null
   // The seconds the workbench spent awake (sandbox.ts, T-34264).
   // Its own property beside `models` because a model call and a
   // container-second are billed separately, and one number made of both is a

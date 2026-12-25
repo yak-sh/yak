@@ -1,4 +1,3 @@
-import { ledgerOf } from './visit.ts'
 // The platform's own jobs, which only the directory runs: each sweep its wake
 // row's kind names, and a held number's month. A platform facet's rule asks
 // for one by name (@yaks/platform/lent `job`), and the directory's Store lends
@@ -19,34 +18,6 @@ let jobs: Record<string, Job> = {
     reporting(env, row, async (spent) => {
       let { collected } = await import('./erase.ts')
       return await collected(env, new Date(row.Now.at), spent)
-    }),
-  // The hourly meter: each store's counts, read into the directory, every
-  // model call's hold its caller died holding released (model-spend.ts
-  // `expired`), and each bought number's calls charged, let go only the ways
-  // its space allows, and its texts pointed here (number-upkeep.ts). The user
-  // agents an ad's click left with no sign-up are dropped (arrivals.ts
-  // `forgotten`).
-  meter: (env, row) =>
-    reporting(env, row, async () => {
-      let now = new Date(row.Now.at)
-      let { expired } = await import('./model-spend.ts')
-      let n = await expired(env, now)
-      if (n) console.log(`yak-meter: ${n} expired model holds released`)
-      let { metered } = await import('./usage.ts')
-      await metered(env, now)
-      let { allowed, minutes, orders, pointed } = await import(
-        './number-upkeep.ts'
-      )
-      let met = (await import('./phone-slow.ts')).tally()
-      await orders(env, now, met)
-      await minutes(env, now, met)
-      await allowed(env, now, met)
-      await pointed(env, met)
-      await met.settle(env, now.getTime())
-      let { expireReferences } = await import('@yaks/selling/reference-files')
-      await expireReferences(env.BLOBS, now.getTime())
-      let { forgotten } = await import('@yaks/visits/arrivals')
-      await forgotten(ledgerOf(env), now)
     }),
 }
 

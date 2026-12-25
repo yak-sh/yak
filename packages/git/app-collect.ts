@@ -3,6 +3,7 @@
 // `git_retirement` owned by its app or space, in the same write. The commits
 // fall due once that owner is erased: until then a discarded draft can still
 // be restored, and needs its commit.
+import { bites } from '@yaks/fp'
 import type { Bundle, Eid } from '@yaks/graph/bundle'
 import { type Built, line } from '@yaks/query'
 import { byId, directoryPages } from '@yaks/query/paged'
@@ -22,12 +23,6 @@ import { objects as objectReader } from './objects.ts'
 export let WAIT = 86_400_000
 
 let SOME = 100
-
-let bites = <T>(items: T[], size: number): T[][] =>
-  Array.from(
-    { length: Math.ceil(items.length / size) },
-    (_, i) => items.slice(i * size, (i + 1) * size),
-  )
 
 let idOf = (value: unknown): string =>
   typeof value == 'string'

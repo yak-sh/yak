@@ -41,7 +41,8 @@ import {
   type Tier,
   WARN,
 } from '@yaks/platform/plans'
-import { fileSizes, full, fullFiles, hourOf, measured, sweep } from './usage.ts'
+import { fileSizes, full, fullFiles, hourOf, measured } from './usage.ts'
+import { sweep } from './usage-testing.ts'
 import { holding } from '@yaks/billing/space-held'
 import { directory } from './directory.ts'
 import * as dirPart from './directory.ts'
@@ -734,6 +735,36 @@ test('an upload under the files warning line never waits on a busy bucket', asyn
   }
 })
 
+test("a space's hour run twice charges its files once, and the next hour again", async () => {
+  let { env, dir } = platform('hour-twice')
+  let GB = 1024 ** 3
+  env.BLOBS.list = (({ prefix }: { prefix: string }) =>
+    Promise.resolve({
+      objects: prefix == 'jeff/'
+        ? [{ key: 'jeff/a/photos', size: 150 * GB }]
+        : [],
+      truncated: false,
+    })) as unknown as typeof env.BLOBS.list
+  let eid = crypto.randomUUID()
+  await dir.stamp({
+    entities: [{
+      entity: { eid },
+      space: { slug: 'jeff', store: 'jeff' },
+      plan: { tier: 'plus', status: 'active' },
+      files_extra: { gb: 500 },
+      meter: { month: monthOf(NOW) },
+    }],
+  })
+  let stored = async () => (await dir.space('jeff'))!.meter?.stored ?? 0
+  await sweep(env, NOW)
+  let hour = await stored()
+  assert(hour > 0)
+  await sweep(env, NOW)
+  assertEquals(await stored(), hour)
+  await sweep(env, new Date(NOW.getTime() + 3_600_000))
+  assertEquals(await stored(), 2 * hour)
+})
+
 test('an owner hears a reached limit once, from the reading or a refused write', async () => {
   let { env, dir } = platform('limit-told')
   let heard: string[] = []
@@ -1000,7 +1031,7 @@ test('an idle hour writes no app or space', async () => {
     ))
   try {
     await sweep(env, NOW)
-    assertEquals(await sweep(env, new Date(NOW.getTime() + 3_600_000)), 1)
+    assertEquals(await sweep(env, new Date(NOW.getTime() + 3_600_000)), 0)
   } finally {
     globalThis.fetch = was
   }

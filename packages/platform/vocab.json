@@ -698,6 +698,12 @@
           "type": "number",
           "description": "dollars this month's photos and files past the plan's allowance cost, charged by the hour"
         },
+        "stored_at": {
+          "$id": "urn:uuid:27eea529-08dd-4528-9222-d1b1d0085c3c",
+          "type": "string",
+          "format": "date-time",
+          "description": "the hour its photos and files past the plan's allowance were last charged for, written with that charge"
+        },
         "visitors": {
           "$id": "urn:uuid:614b066f-3b65-4b12-adb5-47e6d23a1590",
           "type": "number",

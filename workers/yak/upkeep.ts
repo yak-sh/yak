@@ -4,6 +4,7 @@
 import type { Upkeep } from '@yaks/billing/effects'
 import { ended } from '@yaks/workerd/ended'
 import type { Env } from './env.ts'
+import { ledgerOf } from './visit.ts'
 import { waits } from './wake.ts'
 
 export let upkeep = (env: Env): Upkeep => ({
@@ -22,5 +23,37 @@ export let upkeep = (env: Env): Upkeep => ({
       let { trials } = await import('./trial.ts')
       let n = await trials(env, new Date(at))
       if (n) console.log(`yak-trial: ${n} spaces`)
+    }, waits),
+  reading: (at) =>
+    ended(async () => {
+      let { reading } = await import('./usage.ts')
+      let found = await reading(env, new Date(at))
+      console.log(`yak-meter: ${found.length} spaces to measure at ${at}`)
+      return found
+    }, waits),
+  space: (reading, at) =>
+    ended(async () => {
+      let { metered } = await import('./usage.ts')
+      await metered(env, reading, new Date(at))
+    }, waits),
+  numbers: (at) =>
+    ended(async () => {
+      let now = new Date(at)
+      let { expired } = await import('./model-spend.ts')
+      let n = await expired(env, now)
+      if (n) console.log(`yak-meter: ${n} expired model holds released`)
+      let { allowed, minutes, orders, pointed } = await import(
+        './number-upkeep.ts'
+      )
+      let met = (await import('./phone-slow.ts')).tally()
+      await orders(env, now, met)
+      await minutes(env, now, met)
+      await allowed(env, now, met)
+      await pointed(env, met)
+      await met.settle(env, now.getTime())
+      let { expireReferences } = await import('@yaks/selling/reference-files')
+      await expireReferences(env.BLOBS, now.getTime())
+      let { forgotten } = await import('@yaks/visits/arrivals')
+      await forgotten(ledgerOf(env), now)
     }, waits),
 })

@@ -5,15 +5,15 @@
 // name into an object id. Analytics groups by that id, so two deployments
 // may hold the same app handle without mixing their bills.
 //
-// The sweep is the meter plugin's effect rule (@yaks/billing/meter-graph),
-// matching `fired` on its hourly directory wake: one GraphQL call for the month
-// so far and one write into the meta store — `meter` on each app and each
-// space whose reading moved (a space's is its apps summed, what it spent left
-// where meter.ts `spend` adds it up), and `plan{free}` on a space that has
-// none yet — after a spend of
-// nothing on each space whose meter is on another month. The write carries the
-// kernel flag, because a person never states their own bill. It asks no store
-// anything: a request to one would be a request the next reading counts.
+// Each hour the directory's meter wake owes a run (@yaks/billing/effects
+// `read_meter`): one GraphQL call for the month so far (`reading`), then a run
+// for each space (`metered`), which writes `meter` on it and each of its apps
+// whose reading moved (a space's is its apps summed, what it spent left where
+// meter.ts `spend` adds it up), and `plan{free}` on a space that has none yet,
+// after a spend of nothing where its meter is on another month. The write
+// carries the kernel flag, because a person never states their own bill. It
+// asks no store anything: a request to one would be a request the next reading
+// counts.
 //
 // Two datasets, because one does not carry both numbers:
 // `durableObjectsInvocationsAdaptiveGroups` has `sum.requests` by invocation
@@ -39,12 +39,15 @@ import { addressed } from '@yaks/platform/versions'
 import type { Change } from '@yaks/release/written'
 import { patient } from '@yaks/blob'
 import { type ByDay, series, summed } from '@yaks/ui/chart'
-import type { Bundle } from '@yaks/graph'
+import { type Bundle, token } from '@yaks/graph'
+import { Stale } from '@yaks/graph/errors'
+import type { Reading } from '@yaks/billing/effects'
 import * as dirPart from './directory.ts'
 import {
   directory,
   type MeteredApp,
   type MeteredSpace,
+  stamp,
   stampInPages,
   storeName,
 } from './directory.ts'
@@ -360,12 +363,13 @@ let refusedAt = (
     caught(e, { request: 'tell limits', space: space.slug })
   )
 
-// The hourly reading. Returns how many rows it wrote, so a caller (and the
-// log) can say whether it found anything at all. A space whose files cannot be
-// listed keeps its last figure, every other space is still read, and the first
-// refusal is thrown once the rest has landed, so it is reported.
-export let sweep = async (env: Env, now = new Date()) => {
-  let month = monthOf(now)
+/** The hour's one reading of the account up to `now`: what each space's apps
+ * used, for a run of its own to write ({@link metered}), and the account's own
+ * alert. */
+export let reading = async (
+  env: Env,
+  now = new Date(),
+): Promise<Reading[]> => {
   let at = now.toISOString()
   // App budgets use calendar months. The account warning uses the same
   // billing start in the analytics query and the sent-level key, so old
@@ -375,7 +379,7 @@ export let sweep = async (env: Env, now = new Date()) => {
   let answer = env.CF_ANALYTICS_TOKEN
     ? await usage(env, {
       account: env.CF_ACCOUNT ?? '',
-      since: `${month}-01T00:00:00Z`,
+      since: `${monthOf(now)}-01T00:00:00Z`,
       accountSince,
       recent: new Date(Date.parse(series(null, 30, now.getTime()).from))
         .toISOString(),
@@ -384,84 +388,119 @@ export let sweep = async (env: Env, now = new Date()) => {
       hourUntil: hour.until,
     })
     : null
-  let counts = answer ? read(answer) : null
-  let days = answer ? daysOfAnswer(answer) : null
+  let counts = answer && read(answer)
+  let days = answer && daysOfAnswer(answer)
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
-  // Every space a page at a time, and what the meter needs of their apps
-  // (`meteredSpaces` and `meteredApps`): the sweep runs inside the
-  // directory's own object, which answers others between its reads. An app
-  // whose space is gone is nobody's to measure, and not read.
-  let all = await dir.meteredSpaces()
-  let every = await dir.meteredApps(all)
+  // An app whose space is gone is nobody's to measure, and not read.
+  let spaces = await dir.meteredSpaces()
+  let every = await dir.meteredApps(spaces)
   let apps = Map.groupBy(every, (a) => a.space)
   let elsewhere = Map.groupBy(
     every.filter((app) => app.files),
     (app) => app.files!.split('/')[0],
   )
-  let spaces = all.map((space) => ({ space, apps: apps.get(space.eid) ?? [] }))
   // Visits are read beside the bill and never hold it up: a reading that
   // fails leaves each app's last figure where it is.
-  let views = counts
-    ? await visited(env, spaces.flatMap((s) => s.apps.map((a) => a.eid)))
-      .catch((e) => {
-        caught(e, { request: 'meter visits' })
-        return null
-      })
-    : null
+  let views = counts && await visited(env, every.map((a) => a.eid))
+    .catch((e) => {
+      caught(e, { request: 'meter visits' })
+      return null
+    })
+  let account = answer && accountOf(answer, at, accountSince)
+  if (answer && account) await accountAlert(env, account, hourOf(answer, now))
+  return spaces.map((space) => {
+    let departed = elsewhere.get(space.store)
+      ?.filter((app) => app.space != space.eid)
+      .map(({ eid, slug, files, blobs }) => ({ eid, slug, files, blobs }))
+    return {
+      space: space.eid,
+      ...counts && days
+        ? {
+          apps: Object.fromEntries((apps.get(space.eid) ?? []).map((app) => {
+            let id = String(env.STORE.idFromName(storeName(space, app)))
+            return [app.eid, {
+              counts: {
+                ...counts.get(id) ?? none(),
+                ...views ? { visits: views.get(app.eid) ?? 0 } : {},
+              },
+              days: days.get(id) ?? {},
+            }]
+          })),
+        }
+        : {},
+      ...departed?.length ? { departed } : {},
+    }
+  })
+}
+
+/** Write one space's meter and its apps' from the reading made at `now`; how
+ * many rows. Run twice it writes the same figures and charges the hour once. A
+ * space whose files cannot be listed keeps its last figure, and the refusal is
+ * thrown once the rest has landed. */
+export let metered = async (
+  env: Env,
+  { space: eid, apps: figures, departed }: Reading,
+  now = new Date(),
+): Promise<number> => {
+  let at = now.toISOString()
+  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
+  let space = await dir.meteredSpace(eid)
+  // Erased since, or a later hour's reading has landed.
+  if (!space || figures && String(space.meter?.at ?? '') > at) return 0
+  // An app made since the reading has no figures in it.
+  let apps = (await dir.meteredApps([space]))
+    .filter((app) => !figures || figures[app.eid])
   let { entities, turned, charged, refused, read: found } = await measured(
-    spaces,
+    [{ space, apps }],
     {
       sizesOf: (space, apps) =>
-        fileSizes(
-          env,
-          space,
-          apps,
-          SWEEP.tries,
-          SWEEP.wait,
-          elsewhere.get(space.store)?.filter((app) => app.space != space.eid),
-        ),
-      counts: counts &&
-        ((space, app) => ({
-          ...counts.get(String(env.STORE.idFromName(storeName(space, app)))) ??
-            none(),
-          ...views ? { visits: views.get(app.eid) ?? 0 } : {},
-        })),
-      daysOf: days
-        ? (space, app) =>
-          days.get(String(env.STORE.idFromName(storeName(space, app)))) ?? {}
-        : undefined,
-      month,
+        fileSizes(env, space, apps, SWEEP.tries, SWEEP.wait, departed),
+      counts: figures ? (_space, app) => figures[app.eid].counts : null,
+      daysOf: figures ? (_space, app) => figures[app.eid].days : undefined,
+      month: monthOf(now),
       now,
     },
   )
   // A reading is maintenance, not use. Keep the existing last-write stamps;
-  // spends and app byte reports still refresh them at their own doors. Each
-  // reading stands alone, so they are written a page at a time, and the
-  // directory answers others between pages; a month's turn goes first.
+  // spends and app byte reports still refresh them at their own doors. A
+  // month's turn goes first.
   await stampInPages(env, turned, { stamp: false })
   await stampInPages(env, entities, { stamp: false })
-  // Each hour of photos and files past an allowance is a spend, added to
-  // the month in the directory's own transaction like every other (meter.ts
-  // `spend`), after the month has turned.
-  await stampInPages(env, charged)
-  await capsTold(env, dir, spaces.map((s) => s.space), now)
+  if (charged.length) await chargedFiles(env, space, charged[0], at)
+  await capsTold(env, dir, [space], now)
   await limitsTold(env, dir, found, now)
-  // What each space drew past its plan, told to the provider to bill on its
+  // What the space drew past its plan, told to the provider to bill on its
   // next invoice (billing.ts `bill`), as the month read before this hour's
-  // spends: those are told the next hour.
+  // spend: that is told the next hour.
   let { bill } = await import('./billing.ts')
-  await bill(env, spaces.map((s) => s.space), now)
-  let account = answer && accountOf(answer, at, accountSince)
-  if (answer && account) await accountAlert(env, account, hourOf(answer, now))
+  await bill(env, [space], now)
   if (refused.length) throw refused[0]
-  return entities.length + charged.length + (account ? 1 : 0)
+  return entities.length + charged.length
 }
 
-// What the sweep reports on the log: one line, whatever happened.
-export let metered = async (env: Env, now = new Date()) => {
-  let n = await sweep(env, now)
-  if (n) console.log(`yak-meter: ${n} rows at ${now.toISOString()}`)
-  return n
+// An hour of photos and files past an allowance is a spend, added to the month
+// in the directory's own transaction like every other (meter.ts `spend`). The
+// hour it was for is kept in the same write, so it is charged once.
+let chargedFiles = async (
+  env: Env,
+  space: MeteredSpace,
+  charge: Bundle,
+  at: string,
+) => {
+  let last = space.meter?.stored_at ?? null
+  if (last && Date.parse(last) >= Date.parse(at)) return
+  try {
+    await stamp(env, {
+      entities: [{
+        ...charge,
+        meter: { stored_at: at },
+        $was: { meter: { stored_at: token(last) } },
+      }],
+    })
+  } catch (error) {
+    // Another run of this hour charged it.
+    if (!(error instanceof Stale)) throw error
+  }
 }
 
 // The byte ceiling, at the door that adds data (apps.ts): the space's last
