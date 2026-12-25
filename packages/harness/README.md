@@ -220,9 +220,9 @@ tools, and `local()` adds the skill loader to them:
 ```ts
 import { harnessTools } from '@yaks/harness/local'
 import { equal } from '@yaks/testing'
-import { harness } from '@yaks/harness/testing'
+import { memory } from '@yaks/harness/testing'
 
-let h = await harness()
+let h = memory()
 let names = harnessTools(h.g).map((tool) => tool.name)
 for (let name of ['shell', 'spawn', 'artifact_import', 'graph_query']) {
   equal(names.includes(name), true)
@@ -499,7 +499,7 @@ for the user. The machine here is a stand-in that holds one file:
 import { artifactTools, local } from '@yaks/harness/local'
 import type { Model, Request } from '@yaks/model'
 import { equal } from '@yaks/testing'
-import { harness } from '@yaks/harness/testing'
+import { memory } from '@yaks/harness/testing'
 
 let png = Uint8Array.from(
   atob(
@@ -533,7 +533,7 @@ let model: Model = (request) => {
   })
 }
 model.reads = { 'image/png': 1024 }
-let h = await harness()
+let h = memory()
 let machines = {
   files: async function* (_session: string, paths: string[]) {
     yield { path: paths[0], bytes: png }
@@ -610,7 +610,7 @@ attached to the transcript:
 ```ts
 import { artifactStore } from '@yaks/blob/identify'
 import { local } from '@yaks/harness/local'
-import { harness } from '@yaks/harness/testing'
+import { memory } from '@yaks/harness/testing'
 import { responses } from '@yaks/openai'
 import { equal } from '@yaks/testing'
 
@@ -629,12 +629,13 @@ let frames = [{
   type: 'response.completed',
   response: { id: 'r1', status: 'completed', model: 'gpt-4.1' },
 }]
-let h = await harness()
+let h = memory()
 let model = responses({
   credential: () => ({ token: 'example', base: 'https://api.openai.com/v1' }),
   web: true,
   images: { store: artifactStore(h.artifacts) },
-  fetch: async (_url, init) => {
+  fetch: async (url, init) => {
+    if (String(url).endsWith('/models')) return Response.json({ data: [] })
     let sent = JSON.parse(String(init?.body))
     offered = sent.tools.map((t: { type: string }) => t.type)
       .filter((type: string) => type != 'function')
@@ -727,9 +728,9 @@ import { link } from '@yaks/edge'
 import { offeredTo } from '@yaks/harness/worn'
 import { equal } from '@yaks/testing'
 import { toolEid } from '@yaks/tools/result'
-import { harness } from '@yaks/harness/testing'
+import { memory } from '@yaks/harness/testing'
 
-let h = await harness()
+let h = memory()
 let persona = crypto.randomUUID(), session = crypto.randomUUID()
 await h.g.apply([
   { entity: { eid: persona }, persona: {}, doc: { title: 'Librarian' } },
@@ -760,9 +761,9 @@ graph runner. It does not execute scripts or start a fork from metadata.
 ```ts
 import { skillItems } from '@yaks/harness/skills'
 import { equal } from '@yaks/testing'
-import { harness } from '@yaks/harness/testing'
+import { memory } from '@yaks/harness/testing'
 
-let h = await harness()
+let h = memory()
 let session = crypto.randomUUID()
 await h.g.apply([
   { entity: { eid: session }, session: {} },
@@ -1247,7 +1248,7 @@ import { agent } from '@yaks/harness'
 import { harnessTools } from '@yaks/harness/local'
 import type { Model } from '@yaks/model'
 import { equal } from '@yaks/testing'
-import { attachedWorkspace, harness } from '@yaks/harness/testing'
+import { attachedWorkspace, memory } from '@yaks/harness/testing'
 
 let asked = 0
 let model: Model = (request) =>
@@ -1260,7 +1261,7 @@ let model: Model = (request) =>
   })
 let root = await fs.makeTempDir()
 await fs.writeTextFile(`${root}/notes.md`, 'water the plants')
-let h = await harness()
+let h = memory()
 let { g, fx, vocab, me, close } = h
 let { workspace, workspaces } = await attachedWorkspace(h, root)
 let home = { workspace, cwd: root }
@@ -1352,9 +1353,9 @@ import { identityEid } from '@yaks/graph'
 import { seed } from '@yaks/harness'
 import { defaultUsing, HARNESS, pin } from '@yaks/session/default'
 import { equal } from '@yaks/testing'
-import { harness } from '@yaks/harness/testing'
+import { memory } from '@yaks/harness/testing'
 
-let h = await harness()
+let h = memory()
 let provider = identityEid('provider', ['claude'])
 let model = identityEid('model', ['opus'])
 let offering = link(provider, 'serves', model).entity.eid
@@ -1691,9 +1692,9 @@ import type { SandboxProvider } from '@yaks/sandbox'
 import type { Runner } from '@yaks/session'
 import { equal } from '@yaks/testing'
 import { exposed, isolate } from '@yaks/harness/isolated'
-import { harness } from '@yaks/harness/testing'
+import { memory } from '@yaks/harness/testing'
 
-let h = await harness()
+let h = memory()
 let project = crypto.randomUUID()
 let helper = crypto.randomUUID(), mine = crypto.randomUUID()
 await h.g.apply([
@@ -1779,7 +1780,7 @@ import type { Model } from '@yaks/model'
 import { until } from '@yaks/testing'
 import { createElement } from 'react'
 import { App, changes } from '@yaks/harness/tui'
-import { harness, mount } from '@yaks/harness/testing'
+import { memory, mount } from '@yaks/harness/testing'
 
 let model: Model = (request) =>
   Promise.resolve({
@@ -1787,7 +1788,7 @@ let model: Model = (request) =>
     model: request.model,
     items: [{ kind: 'assistant', text: 'pong' }],
   })
-let a = await local({ h: await harness(), model, tools: [] })
+let a = await local({ h: memory(), model, tools: [] })
 let subscribe = changes(a)
 let ui = await mount(
   () => createElement(App, { agent: a, subscribe }),
@@ -2163,9 +2164,9 @@ server with `graph_apply` (or ask an agent to add it):
 ```ts
 import { local } from '@yaks/harness/local'
 import { equal } from '@yaks/testing'
-import { harness } from '@yaks/harness/testing'
+import { memory } from '@yaks/harness/testing'
 
-let a = await local({ h: await harness(), tools: [] })
+let a = await local({ h: memory(), tools: [] })
 try {
   let server = crypto.randomUUID()
   await a.h.g.apply([{
