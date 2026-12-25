@@ -1414,6 +1414,48 @@ export let strangers = (
     return left.length ? left.some((w) => !w.by || !ours(w.by)) : copied
   })
 
+/** What says whose words an app's files are: who reads, and what the
+ * directory holds about the app. */
+export type Provenance = {
+  person: string
+  /** the reader is the platform's admin */
+  administrative?: boolean
+  /** the space's members */
+  members: string[]
+  /** the kept writes of the app's files */
+  rows: Pick<Written, 'path' | 'sha' | 'by'>[]
+  /** when the app was given here from another space, if it was */
+  given?: string | null
+  /** the space the app is in */
+  space: string
+  /** the app this one is an installed copy of: its space, and its releases */
+  source?: { space: string; releases: { files: Files; at: string }[] } | null
+}
+
+/** Whether a read of `files`, with the release words `said`, answers words
+ * from outside the space: bytes another space's publisher released, a file no
+ * member wrote (`strangers`), a copy's release words or a given app's from
+ * before it came, and anything the admin reads where they hold no seat. */
+export let fromOutside = (
+  of: Provenance,
+  files: Files,
+  said: { at: string }[] = [],
+): boolean => {
+  let ours = new Set([...of.members, of.person])
+  let { given, source } = of
+  // A copy of the space's own app is its own.
+  let theirs = source && source.space != of.space ? source.releases : []
+  return (!!of.administrative && !of.members.includes(of.person)) ||
+    strangers(
+      files,
+      of.rows,
+      (by) => ours.has(by),
+      theirs.length > 0 || !!given,
+      theirs.map((v) => v.files),
+    ) ||
+    said.some((v) => theirs.length > 0 || !!given && v.at <= given)
+}
+
 /** What each write to a path took away, newest first, from its history
  * newest first: the bytes it replaced, until when and by whom. A write that
  * put a file where there was none took nothing. */

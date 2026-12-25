@@ -68,6 +68,7 @@ import {
   drafting,
   draftsOf,
   type DraftTarget,
+  fromOutside,
   goingBack,
   history,
   keptFile,
@@ -77,7 +78,6 @@ import {
   replaced,
   restoring,
   selecting,
-  strangers,
   when,
   whichDraft,
   type Written,
@@ -683,7 +683,7 @@ let operated = async (
   // Whether a read answers words from outside the space, so the turn
   // hears them (operator.ts `OWN_WORDS`, T-3462): bytes an installed
   // copy's publisher in another space released, or a file no member
-  // wrote (`strangers`); a copy's release words, or a given app's from
+  // wrote (`fromOutside`); a copy's release words, or a given app's from
   // before it came; any file the admin reads in a space they hold no
   // seat in. Its members' files are its own. What it reads of the
   // directory waits on no file, so a read starts it (`around`) beside its
@@ -702,18 +702,19 @@ let operated = async (
   let around = () => facing ??= facts()
   let outside = async (files: Files, said: Version[] = []) => {
     let [members, rows, given, source, theirs] = await around()
-    let ours = new Set([...members, person])
-    let from = source?.space.eid != space.eid ? theirs : []
-    let copied = from.length > 0 || !!given
-    return (!!who.administrative && !members.includes(person)) ||
-      strangers(
-        files,
+    return fromOutside(
+      {
+        person,
+        administrative: who.administrative,
+        members,
         rows,
-        (by) => ours.has(by),
-        copied,
-        from.map((v) => v.files),
-      ) ||
-      said.some((v) => from.length > 0 || !!given && v.at <= given)
+        given,
+        space: space.eid,
+        source: source && { space: source.space.eid, releases: theirs },
+      },
+      files,
+      said,
+    )
   }
   // The draft names every file it holds by sha (written.ts), so listing,
   // comparing and finding a file read no bytes; only a file asked for
