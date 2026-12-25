@@ -209,56 +209,60 @@ let given = (
 /** A name whose DNS is ours attached to its place, and every record that
  * takes: a `hostname` row and its custom hostname, marked verified since we
  * hold its DNS, and its mail. A `www` name takes no mail. */
-export let attachOwned =
-  (env: Env, graph: Graph) =>
-  async (name: string, serves: string | undefined, space: string) => {
-    let at = new Date().toISOString()
-    let [held] = await graph.read(line`.hostname.name=${name}`)
-    let row = held?.hostname as
-      | { serves?: unknown; space?: unknown }
-      | undefined
-    if (
-      row &&
-      (row.space ? idOf(row.space) != space : idOf(row.serves) != serves)
-    ) {
-      throw new Error(`${name} is already held by another space`)
-    }
-    let eid = held?.entity.eid ?? crypto.randomUUID()
-    let had = held?.mail_domain as MailDomain | undefined
-    let mail = had ??
-      (name.startsWith('www.') ? undefined : await domainMail(env).place(name))
-    if (!held) {
-      await graph.apply([{
-        entity: { eid },
-        hostname: {
-          name,
-          space,
-          ...serves ? { serves } : {},
-          stage: 'pending',
-          verification: {},
-          at,
-        },
-        ...mail ? { mail_domain: mail } : {},
-      }])
-    }
-    let custom = await customOf(env, name) ?? await provision(env, name)
-    let verification = custom.ownership_verification ?? {}
-    // Holding its DNS shows the domain is theirs, as a record does, so a
-    // preview rebuilt from its site lifts in the same write.
-    let lifted = await unveiled(
-      env,
-      { name, serves: serves ?? null },
-      graph.read,
-    )
-    await graph.apply([...lifted, {
-      entity: { eid },
-      hostname: { verification, at },
-      verified: { at },
-      ...held && mail && !had ? { mail_domain: mail } : {},
-    }])
-    let m = mail ? await domainMail(env).setUp(mail) : { records: [] }
-    return given(env, name, verification, m)
+export let attachOwned = (env: Env, graph: Graph) =>
+async (
+  name: string,
+  serves: string | undefined,
+  space: string,
+  method: 'http' | 'txt' = 'http',
+) => {
+  let at = new Date().toISOString()
+  let [held] = await graph.read(line`.hostname.name=${name}`)
+  let row = held?.hostname as
+    | { serves?: unknown; space?: unknown }
+    | undefined
+  if (
+    row &&
+    (row.space ? idOf(row.space) != space : idOf(row.serves) != serves)
+  ) {
+    throw new Error(`${name} is already held by another space`)
   }
+  let eid = held?.entity.eid ?? crypto.randomUUID()
+  let had = held?.mail_domain as MailDomain | undefined
+  let mail = had ??
+    (name.startsWith('www.') ? undefined : await domainMail(env).place(name))
+  if (!held) {
+    await graph.apply([{
+      entity: { eid },
+      hostname: {
+        name,
+        space,
+        ...serves ? { serves } : {},
+        stage: 'pending',
+        verification: {},
+        at,
+      },
+      ...mail ? { mail_domain: mail } : {},
+    }])
+  }
+  let custom = await customOf(env, name) ?? await provision(env, name, method)
+  let verification = custom.ownership_verification ?? {}
+  // Holding its DNS shows the domain is theirs, as a record does, so a
+  // preview rebuilt from its site lifts in the same write.
+  let lifted = await unveiled(
+    env,
+    { name, serves: serves ?? null },
+    graph.read,
+  )
+  await graph.apply([...lifted, {
+    entity: { eid },
+    hostname: { verification, at },
+    verified: { at },
+    ...held && mail && !had ? { mail_domain: mail } : {},
+  }])
+  let m = mail ? await domainMail(env).setUp(mail) : { records: [] }
+  return given(env, name, verification, m)
+}
 
 // While a name of a connected domain still shows its old site, it is pointed
 // here only once its certificate is issued (@yaks/domains/zone `settled`), so
@@ -271,7 +275,12 @@ async (
   space: string,
   showing: boolean,
 ) => {
-  let needed = await attachOwned(env, graph)(name, serves, space)
+  let needed = await attachOwned(env, graph)(
+    name,
+    serves,
+    space,
+    showing ? 'txt' : 'http',
+  )
   if (!showing) return needed
   let custom = await byTxt(env, name)
   return [

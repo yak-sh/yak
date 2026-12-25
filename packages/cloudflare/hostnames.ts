@@ -18,8 +18,14 @@
 import { answered, resent, Unavailable } from './api.ts'
 
 /** The zone custom hostnames are attached to, and a token allowed Zone → SSL
- * and Certificates → Edit on it. `api` stands in for Cloudflare's in tests. */
-export type Zone = { zone: string; token: string; api?: string }
+ * and Certificates → Edit on it. `api` stands in for Cloudflare's in tests,
+ * and `wait` for the pause before a call is sent again. */
+export type Zone = {
+  zone: string
+  token: string
+  api?: string
+  wait?: (ms: number) => Promise<void>
+}
 
 /** The custom hostname as Cloudflare answers it: the fields read here, and no
  * more. `verification_errors` is what it says about the hostname pointing at
@@ -38,6 +44,12 @@ export type Custom = {
   }
 }
 
+// A PATCH here only names the certificate wanted, so it is sent again when
+// Cloudflare fails it. On 2026-12-25 one sent right after its hostname was made
+// got a 500 that changed nothing, the next was accepted, and repeats of an
+// accepted one kept the certificate and its TXT records (T-9964). A visitor may
+// be waiting and each failure took five seconds, so it is sent three times at
+// most: the next look asks again.
 let sent = (z: Zone, path: string, init: RequestInit = {}) =>
   resent(
     `${z.api ?? 'https://api.cloudflare.com/client/v4'}` +
@@ -49,6 +61,8 @@ let sent = (z: Zone, path: string, init: RequestInit = {}) =>
         ...(init.headers as Record<string, string> ?? {}),
       },
     },
+    init.method == 'PATCH' ? { idempotent: true, resends: 2 } : {},
+    z.wait,
   )
 
 // One call to the custom hostnames API, answered. Cloudflare refusing one is
@@ -99,12 +113,17 @@ let ssl = (method: Method) => ({
   settings: { min_tls_version: '1.2' },
 })
 
-/** Ask for `host`, its certificate validated over HTTP. Certificate
- * validation is separate from ownership: Cloudflare can activate a hostname
- * from a leftover CNAME, so only its ownership TXT challenge proves who
- * controls the DNS. */
-export let provision = (z: Zone, host: string): Promise<Custom> =>
-  written(z, 'POST', '', { hostname: host, ssl: ssl('http') })
+/** Ask for `host`, its certificate validated by `method`. Asking by the right
+ * one spares a PATCH, which Cloudflare can fail on a hostname just made.
+ * Certificate validation is separate from ownership: Cloudflare can activate a
+ * hostname from a leftover CNAME, so only its ownership TXT challenge proves
+ * who controls the DNS. */
+export let provision = (
+  z: Zone,
+  host: string,
+  method: Method = 'http',
+): Promise<Custom> =>
+  written(z, 'POST', '', { hostname: host, ssl: ssl(method) })
 
 /** Give `host` back, answering whether there was one: a hostname Cloudflare
  * already dropped is a release with nothing left to do. */
@@ -120,10 +139,10 @@ export let release = async (z: Zone, host: string): Promise<boolean> => {
 let dropped = (c: Custom) => c.status == 'moved' || c.status == 'deleted'
 
 /** `host` as Cloudflare has it (`found`), set up again when it was dropped.
- * One it no longer lists is asked for anew and given a new ownership
- * challenge. One it lists as moved or deleted has its validation started
- * over, which puts it back to pending, so nothing is released first. Any
- * other is answered untouched: one that serves is never asked for again, and
+ * One it no longer lists is asked for anew, by `method`, and given a new
+ * ownership challenge. One it lists as moved or deleted has its validation
+ * started over, which puts it back to pending, so nothing is released first.
+ * Any other is answered untouched: one that serves is never asked for again, and
  * one set up again waits until Cloudflare drops it again. Validation starts
  * over by the method it had, as Cloudflare asks; `validatedBy` changes it.
  * developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/domain-support/hostname-validation/validation-status/#refresh-validation */
@@ -131,6 +150,7 @@ export let revive = async (
   z: Zone,
   host: string,
   found: Custom | null,
+  method?: Method,
 ): Promise<Custom> => {
   if (found) {
     return dropped(found)
@@ -140,7 +160,7 @@ export let revive = async (
       : found
   }
   try {
-    return await provision(z, host)
+    return await provision(z, host, method)
   } catch (why) {
     // Two people looking at once both ask, and the later one can be refused
     // the hostname the other was just given.
@@ -317,7 +337,7 @@ export let stuck = (c: Custom): string | undefined =>
 export type Hostnames<E> = {
   customOf: (env: E, host: string) => Promise<Custom | null>
   byTxt: (env: E, host: string) => Promise<Custom | null>
-  provision: (env: E, host: string) => Promise<Custom>
+  provision: (env: E, host: string, method?: Method) => Promise<Custom>
   release: (env: E, host: string) => Promise<boolean>
   refreshed: (
     env: E,
@@ -334,10 +354,10 @@ export let hostnames = <E>(zone: (env: E) => Zone): Hostnames<E> => ({
     let found = await custom(zone(env), host)
     return found && await validatedBy(zone(env), found, 'txt')
   },
-  provision: (env, host) => provision(zone(env), host),
+  provision: (env, host, method) => provision(zone(env), host, method),
   release: (env, host) => release(zone(env), host),
   refreshed: async (env, host, found, method) => {
-    let current = await revive(zone(env), host, found)
+    let current = await revive(zone(env), host, found, method)
     return method ? validatedBy(zone(env), current, method) : current
   },
 })

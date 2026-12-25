@@ -75,7 +75,7 @@ import {
 import { background, caught } from '@yaks/workerd/defects'
 import { platformSpace } from '@yaks/platform/names'
 import { running } from '@yaks/directory/running'
-import { within } from '@yaks/fp'
+import { pause, within } from '@yaks/fp'
 import { afresh, type Recall } from '@yaks/api/recall'
 import { creditingAt, plans } from './payments.ts'
 import { choiceOf } from '@yaks/domains/renewing'
@@ -144,6 +144,7 @@ let zone = (env: Env): Zone => {
     zone: env.CF_ZONE!,
     token: env.CF_HOSTNAMES_TOKEN!,
     api: env.HOSTNAMES_API,
+    wait: (ms) => pause(ms, env.CLOCK),
   }
 }
 
@@ -215,6 +216,15 @@ let awayAt = async (env: Env, host: string) => {
   return elsewhere(host, origin, answers) &&
     elsewhere(host, origin, answers, await ours())
 }
+
+/** How `host`'s certificate is validated when it is first asked for: by TXT
+ * while the name shows a site elsewhere, else over HTTP, as `refresh` would
+ * have it. */
+export let methodFor = async (env: Env, host: string) =>
+  await awayAt(env, host)
+      .catch((e) => report(e, 'look up where a domain points', host))
+    ? 'txt' as const
+    : 'http' as const
 
 /** The type of record the DNS provider of the bare name `name` takes at it
  * (@yaks/domains/dns-hosts `bare`), or undefined where it takes none, is not

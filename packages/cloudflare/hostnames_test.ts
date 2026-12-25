@@ -383,6 +383,73 @@ test('a certificate changes how it is validated only while it is not issued', as
   )
 })
 
+test('a hostname is asked for by the method its certificate needs', async () => {
+  for (let method of ['http', 'txt'] as const) {
+    for (
+      let ask of [
+        () => provision(zone, MADE.hostname, method),
+        () => revive(zone, MADE.hostname, null, method),
+      ]
+    ) {
+      let { calls } = await recorded(() => ok(MADE), ask)
+      assertEquals(
+        calls.map((c) => [c.method, JSON.parse(c.body).ssl.method]),
+        [['POST', method]],
+      )
+    }
+  }
+})
+
+test('a validation change Cloudflare fails is sent again, and a hostname asked for is not', async () => {
+  // What it answered on 2026-12-25 for a hostname just made.
+  let down = () =>
+    Response.json({
+      success: false,
+      errors: [{ code: 1500, message: 'Internal Server Error' }],
+      result: null,
+    }, { status: 500 })
+  let pauses: number[] = []
+  let patient = {
+    ...zone,
+    wait: (ms: number) => {
+      pauses.push(ms)
+      return Promise.resolve()
+    },
+  }
+  let waiting = {
+    ...MADE,
+    ssl: { status: 'pending_validation', method: 'http' },
+  }
+  let n = 0
+  let { out, calls } = await recorded(
+    () => n++ ? ok(MADE) : down(),
+    () => validatedBy(patient, waiting, 'txt'),
+  )
+  assertEquals(out, MADE)
+  assertEquals(calls.map((c) => c.method), ['PATCH', 'PATCH'])
+  assertEquals(calls[0].body, calls[1].body)
+  assertEquals(pauses.length, 1)
+  let tries = 0
+  await assertRejects(
+    () =>
+      recorded(() => {
+        tries++
+        return down()
+      }, () => validatedBy(patient, waiting, 'txt')),
+    Error,
+    'cloudflare: Internal Server Error',
+  )
+  assertEquals(tries, 3)
+  let posts = 0
+  await assertRejects(() =>
+    recorded(() => {
+      posts++
+      return down()
+    }, () => provision(patient, MADE.hostname))
+  )
+  assertEquals(posts, 1)
+})
+
 test('a hostname accepted while its name points elsewhere is not live', () => {
   let c = { ...LIVE, ssl: { status: 'active', method: 'txt' } }
   assertEquals(prepared(c), true)

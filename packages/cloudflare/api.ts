@@ -99,7 +99,8 @@ let paced = (r: Response, longest: number) => {
  * Cloudflare's time fails the same way when sent again unchanged. With a
  * `timeout`, each send has that long to be answered, and one that is not
  * counts as a dropped connection; the caller's own `signal` still stops every
- * send. A 429 asks for a slower pace: it is sent again only after the
+ * send. `resends` caps how often it is sent again, for a caller somebody is
+ * waiting on. A 429 asks for a slower pace: it is sent again only after the
  * Retry-After it names, and only when that is no longer than the longest
  * pause; Cloudflare's API blocks a token that went over its limit for five
  * minutes and names no wait on GraphQL, and a resend inside the block only
@@ -117,12 +118,14 @@ export let resent = async (
     timeout,
     answers = [],
     patient = false,
+    resends = Infinity,
     fetch: go = fetch,
   }: {
     idempotent?: boolean
     timeout?: number
     answers?: number[]
     patient?: boolean
+    resends?: number
     fetch?: typeof fetch
   } = {},
   wait: (ms: number) => Promise<void> = sleep,
@@ -135,7 +138,7 @@ export let resent = async (
   }
   let waited = 0
   for (let sent = 0;; sent++) {
-    let pause = again ? PAUSES[sent] : undefined
+    let pause = again && sent < resends ? PAUSES[sent] : undefined
     try {
       let r = await go(url, { ...init, signal: signal(init.signal) })
       if (r.status == 429 && pause != null) {

@@ -1561,7 +1561,10 @@ export let cloudflare = (
     }
     if (req.method == 'POST') {
       let made = async () => {
-        let { hostname } = await req.json() as { hostname: string }
+        let { hostname, ssl } = await req.json() as {
+          hostname: string
+          ssl?: { method?: string }
+        }
         let message = refusals.get(hostname)
         if (message) {
           return Response.json(
@@ -1573,7 +1576,7 @@ export let cloudflare = (
           id: crypto.randomUUID(),
           hostname,
           status: 'active',
-          ssl: { status: 'active' },
+          ssl: { status: 'active', method: ssl?.method },
           ownership_verification: {
             type: 'txt',
             name: `_cf-custom-hostname.${hostname}`,

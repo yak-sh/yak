@@ -1101,6 +1101,19 @@ let undomained = await (async () => {
   return { k, slug, space: eids[slug], agent: connector(k, cookie) }
 })()
 
+test('a name showing a site elsewhere is asked for by TXT from the start', async () => {
+  let { k, slug, agent } = undomained
+  let old = `${unique('ourchurch')}.org`
+  let host = `www.${old}`
+  await dnsCname(k, host, `${old}.`)
+  await agent.tool('domain_attach', { space: slug, hostname: host })
+  // The stand-in starts a changed hostname over, so an active one was not.
+  assertObjectMatch(await domainState(k, host), {
+    status: 'active',
+    ssl: { status: 'active', method: 'txt' },
+  })
+})
+
 test('a domain its provider refuses is not attached, and only the tracker hears its words', async () => {
   let { k, slug, agent } = undomained
   let host = `www.${unique('ourchurch')}.org`

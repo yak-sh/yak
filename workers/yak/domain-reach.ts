@@ -22,6 +22,7 @@ import {
   bareType,
   customOf,
   lookup as lookupDns,
+  methodFor,
   provision,
   reachable,
   refresh,
@@ -69,7 +70,8 @@ export let domainReach = (ctx: Ctx): Reach<Space, App, Custom, Hostname> => ({
       platform: platformHost(env),
       bareType: (name) => bareType(env, name),
       custom: (host) => customOf(env, host),
-      provision: (host) => provision(env, host),
+      provision: async (host) =>
+        provision(env, host, await methodFor(env, host)),
       challenge: (custom) => custom.ownership_verification ?? {},
       refresh: async (row, custom) => {
         let { stage, records, held, gone } = await refresh(env, row, custom)
