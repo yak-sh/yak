@@ -1412,7 +1412,6 @@ let installable = (space: Space) =>
       href: manifestPath(space.slug),
       crossorigin: 'use-credentials',
     }),
-    space.logo ? h('link', { rel: 'icon', href: logoPath(space) }) : null,
     h('link', {
       rel: 'apple-touch-icon',
       href: logoPath(space, 'icon') ?? OPERATOR_ICON,
