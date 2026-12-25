@@ -1,4 +1,4 @@
-import { equal, ok, test } from '@yaks/testing'
+import { equal, test } from '@yaks/testing'
 import { type Attached, type Hostnames, hostnames } from './hostnames.ts'
 
 let lent = (
@@ -25,12 +25,20 @@ let ask = (l: Hostnames, path = '/') =>
 
 let said = async (l: Hostnames, path?: string) => {
   let answer = await ask(l, path)
-  ok(answer instanceof Response)
+  if (!(answer instanceof Response)) throw new Error('routed on')
   return [answer.status, await answer.text()]
 }
 
 let attached = (host: object): Attached => ({
-  host: { name: 'shop.example.com', ...host },
+  host: {
+    eid: 'host',
+    name: 'shop.example.com',
+    stage: null,
+    verified: null,
+    verification: null,
+    to: null,
+    ...host,
+  },
   target: { space: 'kay', app: 'shop' } as never,
 })
 
