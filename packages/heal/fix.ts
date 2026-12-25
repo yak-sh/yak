@@ -140,8 +140,10 @@ export type Work = {
   met?: boolean
   /** A fast-growing bug may use the incident slot above the ordinary cap. */
   urgent?: boolean
-  /** A store failure cannot use a low-risk trial or its old account. */
+  /** A store failure cannot use its old account. */
   storeFailure?: boolean
+  /** Its fixer is never a low-risk trial, even on a marked task. */
+  broad?: boolean
   /** The operator notice to write if this pass cannot put anyone on it. */
   alert?: () => Promise<Bundle[]>
   writes?: Bundle[]
@@ -550,7 +552,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
     let prior = comp(woke, 'using')
     let own = prior && !work.storeFailure ? backgroundUsing(prior) : undefined
     // A bug never waits for a trial model's plan while another has room.
-    let arm = continuing || work.storeFailure
+    let arm = continuing || work.broad
       ? undefined
       : await cheaply(g, task.entity.eid, now)
     let trial = arm && !await accountFull(g, arm.using, now) ? arm : undefined

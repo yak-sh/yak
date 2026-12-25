@@ -249,7 +249,12 @@ export let follow = (
         : '',
       'If you end a turn without fixing the bug, leave a short comment on its task with ' +
       'what you verified, what remains uncertain, the next useful check, and any commits. ' +
-      'If you already left that comment, update it only when the findings change.',
+      'If you already left that comment, update it only when the findings change.' +
+      (g.vocab.comp('low_risk')
+        ? ' If what remains is a fix in one package whose cause you confirmed and ' +
+          'a focused test can check, also set `low_risk: {}` on the task, so a ' +
+          'small model can finish it.'
+        : ''),
       'Start with a representative occurrence and the failing code. Follow ' +
       'leads that can distinguish a cause; do not read more occurrences or ' +
       'history just because they are available. If the evidence runs out, stop. ' +
@@ -521,10 +526,14 @@ export let follow = (
       let pace = group(bug.entity.eid).pace ??
         rate(bug, (options.now ?? Date.now)())
       let store = storeFailure(bug)
+      // Work a small model never gets, whoever marked its task `low_risk`.
+      let broad = store || (group(bug.entity.eid).waiting ?? waited(bug)) ||
+        !!bug.regressed || comp(bug, 'during')?.kind == 'ci'
       let rank = priority(pace)
       let pressure = (task: Bundle) => ({
         urgent: urgent(pace),
         storeFailure: store,
+        broad,
         ...(urgent(pace)
           ? {
             alert: async () =>
@@ -568,7 +577,7 @@ export let follow = (
                   : {},
               },
               ...(close == 'cancelled' ? { completed: null } : {}),
-              ...(store && task.low_risk ? { low_risk: null } : {}),
+              ...(broad && task.low_risk ? { low_risk: null } : {}),
               $was: {
                 started: { at: token(comp(task, 'started')?.at) },
                 completed: { at: token(comp(task, 'completed')?.at) },
@@ -611,7 +620,7 @@ export let follow = (
           let writes = await links(task.entity.eid, evidence)
           let filed = comp(task, 'filed')?.priority
           let raise = rank < 1 && (filed == null || rank < Number(filed))
-          let unmark = store && !!task.low_risk
+          let unmark = broad && !!task.low_risk
           if (reopen || repair || raise || unmark || session) {
             writes.push({
               entity: task.entity,
@@ -675,17 +684,14 @@ export let follow = (
         // its work was on is not the bug's: a regression is work of its own.
         let held = session ? { claim: { session } } : {}
         let during = comp(bug, 'during')
-        // A CI failure's spot is the watcher that reported it, not the fault.
-        let clear = !!g.vocab.comp('low_risk') && !waited(bug) &&
-          !store && !bug.regressed && during?.kind != 'ci' &&
-          !!(comp(bug, 'bug')?.culprit || comp(bug, 'bug')?.spot)
         let cause = during?.kind == 'ci' && g.vocab.comp('blamed')
           ? str(during.session)
           : ''
+        // Never marked `low_risk` here: a culprit or a spot says where to
+        // look, not what is wrong. Whoever finds the cause marks it.
         task = {
           entity: { eid },
           task: {},
-          ...clear ? { low_risk: {} } : {},
           ...cause ? { blamed: { session: cause } } : {},
           doc: {
             title: workTitle(evidence),

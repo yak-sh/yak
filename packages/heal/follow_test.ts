@@ -335,9 +335,16 @@ test('a fixer waits while its local provider is full and starts after the first 
   }
 })
 
-// A low-risk bug whose trial model runs on a plan this much used, while the
-// default model has room: what its fixer asks.
-let trialled = async (used: number) => {
+// A bug whose trial model runs on a plan this much used, while the default
+// model has room: what its fixer asks. `marked` is someone having confirmed a
+// localized cause on its task; `row` is what else the tracker says of the bug,
+// and `reports` its occurrences.
+let trialled = async (
+  used: number,
+  marked = true,
+  row: Comp = {},
+  reports: Bundle[] = [],
+) => {
   let now = Date.parse('2026-10-17T14:00:00.000Z')
   let f = await off({ now: () => now })
   let small = identityEid('model', ['small'])
@@ -368,10 +375,14 @@ let trialled = async (used: number) => {
   ])
   await put(f.tracker, [{
     entity: { eid: bug },
-    bug: { spot: 'packages/a/mod.ts:3' },
-  }])
+    ...row,
+    bug: { spot: 'packages/a/mod.ts:3', ...row.bug as Comp },
+  }, ...reports])
   await f.replay()
-  await put(f.g, [{ entity: { eid: project }, nofix: null }])
+  await put(f.g, [
+    { entity: { eid: project }, nofix: null },
+    ...marked ? [{ entity: { eid: taskEid(bug) }, low_risk: {} }] : [],
+  ])
   await f.replay()
   let [entry] = await rows(f.g, 'entry')
   let [task] = await f.g.get([taskEid(bug)])
@@ -386,6 +397,34 @@ let spent = await trialled(100)
 test('a low-risk bug goes to the default model while its trial model’s plan is full', () => {
   equal(roomy, { asks: 'trial', kept: true })
   equal(spent, { asks: 'default', kept: false })
+})
+let misled = await trialled(10, false, {
+  bug: { spot: 'bench/monitor.ts:189 watch' },
+})
+test('a bug whose spot only says where it was seen goes to the default model', () => {
+  equal(misled, { asks: 'default', kept: false })
+})
+let excluded = {
+  ci: await trialled(10, true, { during: { kind: 'ci' } }),
+  regression: await trialled(10, true, {
+    regressed: { at: '2026-10-17T13:00:00.000Z' },
+  }),
+  waited: await trialled(10, true, {}, [{
+    entity: { eid: crypto.randomUUID() },
+    error: {
+      bug,
+      at: '2026-10-02T00:00:01.000Z',
+      message: 'app_transfer refused',
+      tags: { waiting: 'operator' },
+    },
+  }]),
+  store: await trialled(10, true, {
+    bug: { spot: 'packages/sqlite/mod.ts:3' },
+  }),
+}
+test('a marked CI failure, regression, waited or store bug goes to the default model', () => {
+  let usual = { asks: 'default', kept: false }
+  equal(excluded, { ci: usual, regression: usual, waited: usual, store: usual })
 })
 
 let fresh = await fixture({}, true)
@@ -3352,15 +3391,11 @@ test('a bug a person waits on starts its fixer past the cap', async () => {
   }
 })
 
-// A tracker names a bug's culprit or its spot, never both (@yaks/tracker
-// `placed`), and either one says where the fix goes.
-let marks = async (place: Comp, during?: Comp) => {
+// A tracker names a bug's culprit or its spot (@yaks/tracker `placed`); either
+// says where to look, and neither that the cause is known.
+let marks = async (place: Comp) => {
   let at = await fixture()
-  await at.tracker.apply([
-    { entity: { eid: bug }, bug: place, ...during ? { during } : {} },
-  ], {
-    trusted: true,
-  })
+  await put(at.tracker, [{ entity: { eid: bug }, bug: place }])
   await at.replay()
   let [task] = await at.g.get([taskEid(bug)])
   at.close()
@@ -3368,10 +3403,8 @@ let marks = async (place: Comp, during?: Comp) => {
 }
 let spotted = await marks({ spot: 'packages/a/mod.ts:3' })
 let named = await marks({ culprit: identityEid('symbol', ['a']) })
-let nowhere = await marks({})
-let gate = await marks({ spot: 'bench/ci.ts:587' }, { kind: 'ci' })
-test('a new bug that names its culprit or its spot is marked low_risk', () => {
-  equal([spotted, named, nowhere, gate], [true, true, false, false])
+test('a new bug is not marked low_risk for naming its culprit or its spot', () => {
+  equal([spotted, named], [false, false])
 })
 
 let handoff = await settledCase()
@@ -3492,7 +3525,8 @@ test('an escalating store bug gets the incident slot while the ordinary cap is f
     await f.run()
     let initial = await f.task()
     equal(comp(initial, 'filed').priority, 1)
-    ok(initial.low_risk && !initial.claim)
+    ok(!initial.claim)
+    await put(f.g, [{ entity: { eid: taskEid(bug) }, low_risk: {} }])
     await f.record(13)
     await f.run()
     let raised = await f.task()

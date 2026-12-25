@@ -192,11 +192,13 @@ configured `cli` and config; an explicit `--config` already selects its graph.
 Only the platform tracker uses `--source yaks.app`; resolving the same bug in
 another tracker does not complete the authoritative tracker's work.
 
-A new bug with a culprit or a source spot, that nobody waits on and that is not
-a regression, a CI failure or a store failure, has its task marked `low_risk`.
-An existing store-failure task loses that mark when Heal reconciles it. Its
-fixer uses the default route rather than a trial. A low-risk task’s first fixer
-is then a small model on trial (@yaks/session `cheaply`): one of the models the
+Heal files a bug's task without `low_risk`: a culprit or a source spot says
+where to look, not what is wrong, so a new bug's first fixer takes the default
+route. Whoever confirms the cause, and sees that a fix in one package with a
+focused test is what remains, marks the task `low_risk`; a fixer that ends
+without finishing is told to. Heal takes the mark off a bug a person waits on, a
+regression, a CI failure and a store failure. A marked task's next new fixer is
+then a small model on trial (@yaks/session `cheaply`): one of the models the
 low-risk routing row routes, at max effort, asked alone. While that model's plan
 is full, the bug takes the default route instead of waiting for it. Its lander
 asks for the small tier. `model_bakeoff` compares the runs.
