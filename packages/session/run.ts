@@ -67,7 +67,7 @@ import { type Naming, replies, said } from './answer.ts'
 import { cleanEnd, requested, rouse, unlinked, waits, wake } from './wake.ts'
 import { type Telling, watch } from './watch.ts'
 import { text } from './texted.ts'
-import { knock } from './woken.ts'
+import { failedBrief, knock } from './woken.ts'
 import { checkSpend } from './spend-check.ts'
 import { help } from './help.ts'
 import { HELPING } from './routine.ts'
@@ -1146,6 +1146,9 @@ export let running = (
       : {},
     ...declared(g, 'session_woken')
       ? { session_woken: (e: Event) => knock(g, e.entity.eid) }
+      : {},
+    ...declared(g, 'session_brief_failed')
+      ? { session_brief_failed: (e: Event) => failedBrief(g, e.entity.eid) }
       : {},
     ...declared(g, 'session_help')
       ? {

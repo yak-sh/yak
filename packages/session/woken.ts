@@ -33,6 +33,12 @@
 // of those it is left on what the wake is aimed at, saying nobody heard it; on
 // the wake itself where that is a session, which a knock would reopen. A wake
 // set for a person (`wake.for`) is the platform's scheduler's to deliver.
+//
+// A wake with a `brief` has a fresh session doing it (@yaks/harness), so its
+// note reaches only a session that attends the target and is never passed on.
+// When that session could not start or ended badly, its `occurrence` is marked
+// failed, and `session_brief_failed` knocks whoever the wake would have
+// reached, or been passed on to, with why ({@link unbriefed}).
 
 import { line } from '@yaks/query'
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
@@ -41,7 +47,7 @@ import { PLAN_WAIT } from './plan-wait.ts'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
 import { human } from '@yaks/id'
-import { calendarDate } from '@yaks/wake'
+import { calendarDate, OCCURRENCE } from '@yaks/wake'
 import { CLAIM, SESSION } from './comp.ts'
 import { ends } from './listen.ts'
 import { targets } from './watch.ts'
@@ -118,6 +124,26 @@ let instead = async (g: G, wake: Eid, target: Eid, made: Comp) => {
   }
 }
 
+// Whom a wake aimed at `target` reaches: the session it is, its persona's
+// operator, or the session opened on its topic. A session that is over and a
+// persona with no operator are answered for by their project; with `present`,
+// only a session that attends the target itself counts.
+let reached = async (
+  g: G,
+  target: Eid,
+  present = false,
+): Promise<Eid | undefined> => {
+  let [aim] = await g.get(
+    [target],
+    [SESSION, 'persona'].filter((c) => g.vocab.comp(c)),
+  )
+  if (!aim?.persona && !aim?.[SESSION]) return await attending(g, target)
+  let [to] = await targets(g, [target], new Set())
+  if (!present || !to || to == target) return to
+  if (aim[SESSION]) return
+  return (await g.get([to], [SESSION]))[0]?.[SESSION] ? to : undefined
+}
+
 /** The knock a wake owes for its latest firing: to the session it is aimed
  * at, to its persona's operator, or to the session opened on its topic, and
  * where that finds nobody, to whoever answers for what it is aimed at. None
@@ -137,17 +163,11 @@ export let woken = async (g: G, eid: Eid): Promise<Bundle[]> => {
   if (!target || !at || wake.for) return []
   let knock = derivedEid(`session woken ${eid} ${at}`)
   if ((await g.get([knock], ['knock']))[0]?.knock) return []
-  let [aim] = await g.get(
-    [target],
-    [SESSION, 'persona'].filter((c) => g.vocab.comp(c)),
-  )
   let resume = comp(row, PLAN_WAIT).resume == true
   if (resume && wake.at) return []
   let to = resume
     ? (await targets(g, [target], new Set(), false))[0]
-    : aim?.persona || aim?.[SESSION]
-    ? (await targets(g, [target], new Set()))[0]
-    : await attending(g, target)
+    : await reached(g, target, !!wake.brief)
   // Release the wait in the same commit as the reset knock, so the bus
   // cannot deliver the backlog ahead of the resume note.
   let resumed: Bundle[] = resume
@@ -171,8 +191,8 @@ export let woken = async (g: G, eid: Eid): Promise<Bundle[]> => {
     (row.call || wake.brief || comp(row, 'watch').record_only)
   ) return []
   // A timer with no words, or one an entity keeps on itself to be run again,
-  // owes nobody who is not there.
-  let owes = !resume && target != eid &&
+  // owes nobody who is not there; nor does one whose brief has a session on it.
+  let owes = !resume && !wake.brief && target != eid &&
     (str(wake.note) || changes)
   let lost = !to && owes
     ? await instead(g, eid, target, comp(row, 'created'))
@@ -188,6 +208,51 @@ export let woken = async (g: G, eid: Eid): Promise<Bundle[]> => {
         .join('\n\n'),
     },
   }]
+}
+
+/** The knock owed when the session a wake's brief started could not start or
+ * ended badly (`occurrence` marked failed): to whoever the wake reaches, else
+ * whoever answers for what it is aimed at, saying why. None where the session
+ * finished and only the call it was given to check had failed, nor for a wake
+ * set for a person, which its host runs as them. */
+export let unbriefed = async (g: G, eid: Eid): Promise<Bundle[]> => {
+  if (!g.vocab.comp('knock') || !g.vocab.comp(OCCURRENCE)) return []
+  let [run] = await g.get([eid])
+  let ran = comp(run, OCCURRENCE)
+  let reason = str(comp(run, 'failed').reason)
+  if (!run?.failed || !ran.wake || reason && reason == ran.error) return []
+  let [row] = await g.get([str(ran.wake)])
+  let wake = comp(row, 'wake')
+  if (!wake.brief || wake.for) return []
+  // A wake aimed at nothing is about the entity carrying it.
+  let target = str(wake.target) || row.entity.eid
+  let knock = derivedEid(`session brief failed ${eid}`)
+  if ((await g.get([knock], ['knock']))[0]?.knock) return []
+  let to = await reached(g, target)
+  let lost = to
+    ? undefined
+    : await instead(g, row.entity.eid, target, comp(row, 'created'))
+  let name = human(g.vocab)
+  return [{
+    entity: { eid: knock },
+    knock: { target: to ?? lost?.to },
+    doc: {
+      body: [
+        lost?.lost,
+        `The session ${name(row)} started on its brief (${
+          name(run)
+        }) failed, ` +
+        `so what the brief asks is not done: ${reason || 'no reason given'}`,
+        str(wake.note),
+      ].filter(Boolean).join('\n\n'),
+    },
+  }]
+}
+
+/** The code behind `session_brief_failed`. */
+export let failedBrief = async (g: G, eid: Eid): Promise<void> => {
+  let owed = await unbriefed(g, eid)
+  if (owed.length) await g.apply(owed, { trusted: true })
 }
 
 /** The code behind `session_woken`. */

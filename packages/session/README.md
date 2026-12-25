@@ -2613,6 +2613,11 @@ on the target (on the wake, where the target is a session, so it stays over),
 saying nobody heard it. A timer with no note knocks nobody, and a wake set for a
 person (`wake.for`) is delivered by the scheduler that runs as them.
 
+A wake with a `brief` has a fresh session doing it, so its note reaches only a
+session that attends the target. When the brief's session could not start or
+ended badly, `session_brief_failed` knocks whoever the wake would have reached,
+or been passed on to as above, with the reason.
+
 A wake still to fire keeps the session it reaches from being marked over
 (`awaited`, below), so a session that stays on a topic rests between daily turns
 and is still the one its wake finds, while a run that once answered a question

@@ -1,5 +1,5 @@
 // A brief's session run to its end on a composed box graph, with a scripted
-// provider: `wake_list` says how each run ended.
+// provider: `wake_list` says how each run ended, and a knock says one failed.
 import { compose } from '@yaks/cli/host'
 import { type Comp, identityEid } from '@yaks/graph'
 import { HARNESS } from '@yaks/session/default'
@@ -39,7 +39,7 @@ let provider: typeof fetch = async (url, init) => {
     : answered('Checked.')
 }
 
-let runs = await (async () => {
+let { runs, knocks } = await (async () => {
   let config = at()
   config.plugins = config.plugins!.map((plugin) =>
     plugin == '@yaks/harness'
@@ -92,12 +92,14 @@ let runs = await (async () => {
       call: { to: toolEid('wake_list'), args: {} },
       $actor: { via: 'me' },
     })
-    return new Map(
+    let knocks = await g.read('.knock ?doc')
+    let runs = new Map(
       listed.filter((b) => b.occurrence).map((b) => [
         String((b.occurrence as Comp).wake),
         b,
       ]),
     )
+    return { runs, knocks }
   } finally {
     await host.close()
   }
@@ -111,6 +113,11 @@ test('wake_list says a brief its session finished completed', () => {
 test('wake_list says a brief its session could not finish failed, and why', () => {
   let failed = runs.get('refused')?.failed as Comp | undefined
   ok(String(failed?.reason).includes('no such brief'))
+})
+
+test('only the brief its session could not finish knocks whom its wake reaches', () => {
+  equal(knocks.map((b) => (b.knock as Comp).target), ['me'])
+  ok(String((knocks[0].doc as Comp).body).includes('no such brief'))
 })
 
 test('a run whose call failed is failed, though its session finished', () => {

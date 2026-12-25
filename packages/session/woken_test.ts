@@ -74,12 +74,12 @@ let box = async (...sessions: [string, object][]) => {
     vocab,
     plugins: [fx],
   })
-  let { session_woken } = running(g, {
+  let { session_woken, session_brief_failed } = running(g, {
     holder: 'w',
     model: () => Promise.reject(new Error('no turn is taken here')),
     tools: [],
   })
-  fx.handle({ session_woken })
+  fx.handle({ session_woken, session_brief_failed })
   await g.apply([
     { entity: { eid: 'p' }, project: {} },
     { entity: { eid: 'taskmaster' }, persona: { home: 'p' } },
@@ -270,6 +270,83 @@ for (let [whose, row, sessions, target] of nobody) {
     )
   })
 }
+
+// A wake whose brief has a fresh session doing it, aimed at `target`.
+let briefed = async (target: string, ...sessions: [string, object][]) => {
+  let b = await box(['operator', { operator: true }], ...sessions)
+  await b.g.apply([
+    { entity: { eid: 'it' }, task: {}, filed: { project: 'p' } },
+    {
+      entity: { eid: 'back' },
+      wake: {
+        at: new Date(SAT).toISOString(),
+        target,
+        note: BACK,
+        brief: 'Check it.',
+      },
+    },
+  ], { trusted: true })
+  let heard = (await fire(b, SAT)).filter((k) => k.body.endsWith(BACK))
+  return { ...b, heard: heard.map((k) => k.target) }
+}
+
+let present: [string, string, [string, object][], string[]][] = [
+  ['nobody for a task none attends', 'it', [], []],
+  ['the session it is aimed at', 'me', [['me', {}]], ['me']],
+  ['nobody for a session that is over', 'me', [['me', { ended: true }]], []],
+  ["its persona's operator", 'taskmaster', [], ['operator']],
+]
+for (let [who, target, sessions, heard] of present) {
+  let b = await briefed(target, ...sessions)
+  test(`a briefed wake's note reaches ${who}`, () => equal(b.heard, heard))
+}
+
+// How a brief's run ended, and who is knocked about it.
+let endings: [string, object, object, string[]][] = [
+  ['failed knocks the operator', {}, { failed: { reason: 'refused' } }, [
+    'operator',
+  ]],
+  ['completed knocks nobody', {}, { completed: {} }, []],
+  [
+    'finished after its call failed knocks nobody',
+    { error: 'no such tool' },
+    { failed: { reason: 'no such tool' } },
+    [],
+  ],
+]
+for (let [how, ran, mark, heard] of endings) {
+  let b = await briefed('it')
+  await b.g.apply([{
+    entity: { eid: 'run' },
+    session: { id: 'run', operator: false },
+    occurrence: { wake: 'back', at: new Date(SAT).toISOString(), ...ran },
+  }], { trusted: true })
+  test(`a brief whose session ${how}`, async () => {
+    await b.g.apply([{ entity: { eid: 'run' }, ...mark }], { trusted: true })
+    let told = (await fire(b, SAT)).filter((k) => k.body.endsWith(BACK))
+    equal(told.map((k) => k.target), heard)
+    equal(told.every((k) => k.body.includes('refused')), true)
+  })
+}
+
+let untargeted = await box(['me', {}])
+await untargeted.g.apply([{
+  entity: { eid: 'back' },
+  wake: { at: new Date(SAT).toISOString(), brief: 'Check it.' },
+  $actor: { via: 'me' },
+}], { trusted: true })
+
+test('a failed brief of a wake aimed at nothing knocks whoever set it', async () => {
+  await untargeted.g.apply([{
+    entity: { eid: 'run' },
+    session: { id: 'run', operator: false },
+    occurrence: { wake: 'back', at: new Date(SAT).toISOString() },
+    failed: { reason: 'refused' },
+  }], { trusted: true })
+  await untargeted.fx.idle()
+  let told = await untargeted.g.read('.knock')
+  equal(told.map((b) => (b.knock as { target: string }).target), ['me'])
+})
 
 test('a timer with nothing to say owes nobody a knock', async () => {
   let b = await box(['operator', { operator: true }])

@@ -2508,7 +2508,15 @@
         "fired.at"
       ],
       "target": ".wake.target",
-      "description": "Knock whoever attends what a wake is aimed at, once each time it fires, with the wake's note (woken.ts reads what the target is, since @yaks/persona and @yaks/topic may not be in the vocabulary). Aimed at a session: that session, which hears it in its session listen, else once it is over its project's operator, else the project. Aimed at a persona: its operator, the session a person opened wearing it, else its project, where the knock waits for the next session at work. Aimed at a topic, such as a goal that is its own topic: the session opened on it (session.topic) that has not ended. A standing duty, such as a morning standup, is such a wake. Where none of those finds anyone and the wake has a note, the session holding the target, else its project's operator, else its project, else whoever set the wake, and with none of those the knock is left on the target (on the wake where the target is a session), saying nobody heard it. A wake set for a person (wake.for) is delivered by the scheduler that runs as them, never by this fallback"
+      "description": "Knock whoever attends what a wake is aimed at, once each time it fires, with the wake's note (woken.ts reads what the target is, since @yaks/persona and @yaks/topic may not be in the vocabulary). Aimed at a session: that session, which hears it in its session listen, else once it is over its project's operator, else the project. Aimed at a persona: its operator, the session a person opened wearing it, else its project, where the knock waits for the next session at work. Aimed at a topic, such as a goal that is its own topic: the session opened on it (session.topic) that has not ended. A standing duty, such as a morning standup, is such a wake. Where none of those finds anyone and the wake has a note, the session holding the target, else its project's operator, else its project, else whoever set the wake, and with none of those the knock is left on the target (on the wake where the target is a session), saying nobody heard it. A wake set for a person (wake.for) is delivered by the scheduler that runs as them, never by this fallback. One with a brief has a fresh session doing it, so its note reaches only a session that attends the target; session_brief_failed says when that session failed"
+    },
+    "session_brief_failed": {
+      "effect": true,
+      "created": [
+        "failed"
+      ],
+      "target": ".occurrence",
+      "description": "When the session started on a wake's brief could not start or ended badly, knock whoever the wake reaches, else whoever answers for what it is aimed at, as session_woken finds them, with the reason. A session that finished checking a failed call knocks nobody, and a wake set for a person (wake.for) is its host's"
     },
     "session_help": {
       "effect": true,
