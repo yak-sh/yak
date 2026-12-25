@@ -9,7 +9,8 @@ import type { OperatorStore } from './operator-store.ts'
 
 type Receiving = Parameters<typeof receive>[3]
 
-type ReplyChannels = {
+/** What the host lends a reply: its number, and its channels. */
+export type ReplyChannels = {
   inbound: (line: Bundle, number: unknown) => Promise<boolean>
   control: (arrival: Arrival) => Promise<boolean>
   replies: () => Promise<{

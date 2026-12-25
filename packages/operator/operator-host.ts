@@ -2787,7 +2787,7 @@ export let conversationRead = async (
  * asks the Operator itself, which its object makes for what it runs
  * (build.ts `#work`). */
 export let operatorRequest = async (
-  operator: Reader,
+  operator: Pick<Reader, 'store'>,
   held: Held,
   path: string,
   args: Record<string, unknown>,
@@ -2798,8 +2798,8 @@ export let operatorRequest = async (
 ): Promise<Response | null> => {
   let { store } = operator
   await caughtUp(store)
-  // Words a channel's door takes in itself go to the Operator (build.ts
-  // `#operate`, operator-channels.ts `heardAt`).
+  // Words a channel's door takes in itself go to the Operator (./routes.ts
+  // `Lent.heard`).
   if (
     path == '/operator/receive' &&
     (held.contentApp || !await channelTakes(

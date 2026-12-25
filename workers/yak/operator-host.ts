@@ -8,9 +8,13 @@ import {
   conversationRead as reading,
   frameOf as frame,
   operatorFrames as frames,
-  operatorRequest as accepting,
 } from '@yaks/operator/operator-host'
+import { threadChat } from '@yaks/operator/operator-replies'
+import type { OperatorStore } from '@yaks/operator/operator-store'
+import type { Lent } from '@yaks/operator/routes'
+import { directory, directoryOf, fetch as dirFetch } from './directory.ts'
 import type { Env } from './env.ts'
+import type { Ticket } from './operator-calls.ts'
 import type { Operator } from './operator-lent.ts'
 
 export * from '@yaks/operator/operator-host'
@@ -64,89 +68,96 @@ export let conversationRead: typeof reading = (
   paint,
 ) => reading(operator, held, args, threaded, paint, channels)
 
-export let operatorRequest: typeof accepting = (
-  operator,
-  held,
-  path,
-  args,
-  armed,
-  threaded,
-) =>
-  accepting(
-    operator,
-    held,
-    path,
-    args,
-    armed,
-    threaded,
-    async (channel) =>
-      (await import('./operator-channels.ts')).TAKING.has(channel),
-  )
-
-export let operatorReply = async (
-  operator: Pick<Operator, 'store'>,
+/** What a space's object lends its store's `/operator/*` routes
+ * (@yaks/operator/routes): the Operator `work` makes, the alarm its writes arm,
+ * and this Worker's directory, channels and calls. */
+export let operatorDoors = (
   env: Env,
-  space: string,
-  path: string,
-  args: Record<string, unknown>,
-  armed: () => Promise<void> | undefined,
-  sender: string | null,
-  work: () => Promise<Pick<Operator, 'store' | 'listening' | 'conversing'>>,
-): Promise<Response> => {
-  let { proposalIntake } = await import(
-    '@yaks/operator/operator-proposal'
-  )
-  let proposal = await proposalIntake(operator, space, path, args, armed)
-  if (proposal) return proposal
-  let { operatorReply } = await import('@yaks/operator/operator-reply-door')
-  let { store } = operator
-  return operatorReply(
-    store,
-    {
-      inbound: async (line: Bundle, number) => {
-        let { chosen } = await import('./operator-line.ts')
-        return (await chosen(store.g, line)).some((l) =>
-          l.number == number && l.inbound
-        )
-      },
-      control: async (arrival) => {
-        let { kept } = await import('@yaks/phone')
-        let { textControl, textStopped } = await import('./operator-signup.ts')
-        await store.g.apply([...kept(arrival, []), ...textControl(arrival)], {
-          trusted: true,
-        })
-        return textStopped(store.g, arrival)
-      },
-      replies: async () => {
-        let { beginning, hear, itemOf, letterOf, textOf } = await import(
-          './operator-channels.ts'
-        )
-        return {
-          begin: beginning(env, space, work),
-          hear: async (request, say, id, options) => {
-            let { directoryOf } = await import('./directory.ts')
-            let at = await directoryOf(env.STORE).at(space)
-            if (!at || at.trashed) {
-              throw refuse('missing', 'That space is gone.')
-            }
-            return hear(
-              await work(),
-              env,
-              at,
-              request,
-              say,
-              itemOf(id, say, options),
-            )
-          },
-          letterOf: (thread) => letterOf(store, thread),
-          textOf: (address) => textOf(store, address),
-        }
-      },
+  store: OperatorStore,
+  work: () => Promise<Operator>,
+  armed: Lent['armed'] = () => undefined,
+  own: Partial<Lent> = {},
+): Lent => ({
+  store,
+  work,
+  armed,
+  at: async (space) => await directoryOf(env.STORE).at(space) ?? null,
+  seat: (space, person, administrative) =>
+    directoryOf(env.STORE).seat(space, person, administrative),
+  across: async () => (await import('./operator-handoff.ts')).acrossSpaces(env),
+  bases: async () => (await import('./operator-persona.ts')).bases(env),
+  copy: (entities) =>
+    directory({ fetch: (req: Request) => dirFetch(req, env) }).apply({
+      entities,
+    }),
+  takes: async (channel) =>
+    (await import('./operator-channels.ts')).TAKING.has(channel),
+  threaded: (space) => threadChat(env.OPERATOR_THREAD_SPACES, space),
+  heard: async (held, space, args) => {
+    let { heardAt } = await import('./operator-channels.ts')
+    return heardAt(await work(), env, held, space, args)
+  },
+  tell: async (space, event) => {
+    let { told } = await import('./operator-channels.ts')
+    await told(store, env, space, event, work)
+  },
+  support: async (space, answer) => {
+    let { heard } = await import('./support-reply.ts')
+    return heard(env, store, answer, space, work)
+  },
+  chat: async (space, person, args) => {
+    let { chatHeard } = await import('./operator-channels.ts')
+    return chatHeard(
+      await work(),
+      env,
+      space,
+      person,
+      args as Parameters<typeof chatHeard>[4],
+    )
+  },
+  call: async (space, ticket) => {
+    let { answering } = await import('./operator-calls.ts')
+    return answering(env, await work(), space, ticket as Ticket, armed)
+  },
+  carried: async (space, ticket) => {
+    let { carrying } = await import('./operator-carried.ts')
+    return carrying(env, await work(), space, ticket as Ticket, armed)
+  },
+  voice: async (space, person, request) => {
+    let { browserCall } = await import('./operator-calls.ts')
+    return browserCall(env, await work(), space, person, request, armed)
+  },
+  channels: (space) => ({
+    inbound: async (line: Bundle, number) => {
+      let { chosen } = await import('./operator-line.ts')
+      return (await chosen(store.g, line)).some((l) =>
+        l.number == number && l.inbound
+      )
     },
-    space,
-    path,
-    args,
-    armed,
-    sender,
-  )
-}
+    control: async (arrival) => {
+      let { kept } = await import('@yaks/phone')
+      let { textControl, textStopped } = await import('./operator-signup.ts')
+      await store.g.apply([...kept(arrival, []), ...textControl(arrival)], {
+        trusted: true,
+      })
+      return textStopped(store.g, arrival)
+    },
+    replies: async () => {
+      let { beginning, hear, itemOf, letterOf, textOf } = await import(
+        './operator-channels.ts'
+      )
+      return {
+        begin: beginning(env, space, work),
+        hear: async (request, say, id, options) => {
+          let at = await directoryOf(env.STORE).at(space)
+          if (!at || at.trashed) throw refuse('missing', 'That space is gone.')
+          let item = itemOf(id, say, options)
+          return hear(await work(), env, at, request, say, item)
+        },
+        letterOf: (thread) => letterOf(store, thread),
+        textOf: (address) => textOf(store, address),
+      }
+    },
+  }),
+  ...own,
+})

@@ -17,7 +17,7 @@ import { endpoints } from './endpoints.ts'
 import { operating } from './operator-lent.ts'
 import { handleChannels } from './operator-channels.ts'
 import { callable, operatorMemory, operatorModel } from './operator-testing.ts'
-import { operatorReply, operatorRequest } from './operator-host.ts'
+import { operatorDoors } from './operator-host.ts'
 import { spaceArrived, textControl } from './operator-signup.ts'
 import { drain } from './operator-store.ts'
 import { texts } from './operator-texts.ts'
@@ -105,30 +105,14 @@ let operator = operating(store, env, {
   }),
 })
 handleChannels(operator, env)
+store.lend(
+  operatorDoors(env, store, () => Promise.resolve(operator)),
+)
 env.BUILDER = {
   idFromName: (name) => name,
   get: () => ({
     fetch: async (req: globalThis.Request) => {
-      let path = new URL(req.url).pathname
-      let person = req.headers.get('x-yak-person')!
-      return path != '/operator/receive'
-        ? await operatorReply(
-          operator,
-          env,
-          spaceId,
-          path,
-          await req.json(),
-          () => {},
-          person,
-          () => Promise.resolve(operator),
-        )
-        : (await operatorRequest(
-          operator,
-          { person, space: spaceId, role: null },
-          path,
-          await req.json(),
-          () => {},
-        ))!
+      return await store.handler!(req)
     },
   }),
 }

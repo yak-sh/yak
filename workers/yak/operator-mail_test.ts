@@ -20,7 +20,8 @@ import { mailSend, owedRows } from './operator-channels.ts'
 import { markOf } from '@yaks/mail/sent'
 import { signedFor } from '@yaks/mail/letters'
 import { rootOf } from '@yaks/operator/operator-root'
-import { conversationOf, operatorReply } from './operator-host.ts'
+import { conversationOf, operatorDoors } from './operator-host.ts'
+import { operatorReply } from '@yaks/operator/operator-reply-door'
 import { mailFrom } from '@yaks/platform/host'
 import { arrived, reading, Refused } from './inbox.ts'
 import type { Inbound } from './env.ts'
@@ -360,8 +361,12 @@ test('the Operator intake refuses a reply from another letter recipient before r
   let before = await store.g.read('*')
   let armed = 0
   let response = await operatorReply(
-    { store },
-    env,
+    store,
+    operatorDoors(
+      env,
+      store,
+      () => Promise.reject(new Error('A refused reply begins nothing.')),
+    ).channels(eid),
     eid,
     '/operator/replied',
     {
@@ -374,7 +379,6 @@ test('the Operator intake refuses a reply from another letter recipient before r
       return undefined
     },
     writer,
-    () => Promise.reject(new Error('A refused reply begins nothing.')),
   )
   assertEquals(response.status, 403)
   assertEquals(await store.g.read('*'), before)

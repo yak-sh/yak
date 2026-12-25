@@ -534,7 +534,11 @@ test('a conversation begun in the object goes on in yak-model once its space is 
     let r = await object.fetch(
       new Request('https://builder/operator/receive', {
         method: 'POST',
-        headers: { 'x-space-eid': eid, 'x-yak-person': them.person },
+        headers: {
+          'x-space-eid': eid,
+          'x-yak-kernel': '1',
+          'x-yak-person': them.person,
+        },
         body: JSON.stringify({ say: words, request: { channel: 'web' } }),
       }),
     )

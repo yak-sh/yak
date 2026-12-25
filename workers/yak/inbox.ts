@@ -449,7 +449,7 @@ let signupReply = async (mail: Incoming, env: Env, from: string) => {
 // `mailSend`), authenticated as the address it went to: the kernel brings it
 // to the writer's own conversation, as the platform's person at their
 // address, with only their permissions, and the person it was written for is told
-// (operator-host.ts `operatorReply`). A machine's reply (an auto-responder, a
+// (@yaks/operator/operator-reply-door). A machine's reply (an auto-responder, a
 // bounce) is only told: answering it could answer forever.
 //
 // One that nothing authenticated (`unproven`: a Gmail mailbox's arrival,

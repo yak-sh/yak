@@ -2,6 +2,7 @@
 // and the admission of a request by the person's seat in the space.
 import { QueryPage } from '@yaks/durable-object'
 import { type Level, level, writes } from '@yaks/member'
+import type { Withholds } from '@yaks/model'
 import { vouched, type Who } from '@yaks/platform/caller'
 import type { Space } from '@yaks/platform/directory-types'
 import { HEARD, WAKE, WARM } from '@yaks/store/door'
@@ -73,6 +74,21 @@ export let seatOf = (
     space: JSON.parse(decodeURIComponent(space)) as Space,
     role: role ? level(role) : null,
     administrative: headers.get('x-yak-administrative') == '1',
+  }
+}
+
+/** The agent the kernel says asks for `person`: none where the person asks with their own hand. */
+export let askedBy = (
+  headers: Headers,
+  person: string,
+): { actor?: string; withholds?: Withholds } => {
+  let actor = headers.get('x-yak-actor')
+  let withholds = headers.get(WITHHOLDS)
+  return {
+    ...actor && actor != person ? { actor } : {},
+    ...withholds
+      ? { withholds: JSON.parse(decodeURIComponent(withholds)) }
+      : {},
   }
 }
 

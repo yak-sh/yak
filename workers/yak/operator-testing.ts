@@ -42,6 +42,7 @@ import { type Asker, operatorApi } from '@yaks/operator/operator-api'
 import { managePath } from '@yaks/platform/routes'
 import { state } from './testing.ts'
 import { HEARD } from '@yaks/store/door'
+import { directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
 import { operatorPost } from './metered.ts'
 import { operating, type Operator, type Options } from './operator-lent.ts'
@@ -51,20 +52,15 @@ import {
   conversationRead,
   historyIn,
   inspectIn,
+  operatorDoors,
   operatorFrames,
-  operatorReply,
-  operatorRequest,
   sentIn,
 } from './operator-host.ts'
 import type { Frame } from '@yaks/api'
 import { SYSTEM_CHANNELS } from '@yaks/operator/operator-source'
 import { attachedOf, type File } from '@yaks/operator/operator-files'
 import { operatorTalk, type Told } from '@yaks/operator/operator-talk'
-import {
-  attachmentTools,
-  handleChannels,
-  heardAt,
-} from './operator-channels.ts'
+import { attachmentTools, handleChannels } from './operator-channels.ts'
 import { drain } from './operator-store.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 import { createElement as h } from 'react'
@@ -243,6 +239,19 @@ export let operatorService = (
     typing: (session, text) => void pending.push(frames.typing(session, text)),
   })
   handleChannels(operator, env)
+  store.lend(operatorDoors(
+    env,
+    store,
+    () => Promise.resolve(operator),
+    () => undefined,
+    {
+      seat: async (space, _person, administrative) => ({
+        space: await directoryOf(env.STORE).at(space),
+        role: held.role,
+        administrative,
+      }),
+    },
+  ))
   let door = storeApi(store)
   let fetch = async (req: Request) => {
     let path = new URL(req.url).pathname
@@ -265,38 +274,7 @@ export let operatorService = (
       return new Response(null, { status: gone ? 410 : 204 })
     }
     assertEquals(req.headers.get('x-space-eid'), held.space)
-    // A reply to the Operator's letter, which the kernel brings for its
-    // writer.
-    if (
-      req.headers.get('x-yak-kernel') == '1' &&
-      path != '/operator/receive' && path != '/operator/settings'
-    ) {
-      if (path.startsWith('/result/')) {
-        return await store.handler!(req)
-      }
-      if (path == '/operator/support') {
-        let { heard } = await import('./support-reply.ts')
-        return Response.json(
-          await heard(
-            env,
-            store,
-            await req.json(),
-            held.space,
-            () => Promise.resolve(operator),
-          ),
-        )
-      }
-      return operatorReply(
-        operator,
-        env,
-        held.space,
-        path,
-        await req.json(),
-        () => undefined,
-        req.headers.get('x-yak-person'),
-        () => Promise.resolve(operator),
-      )
-    }
+    if (/^\/(result|operator)\//.test(path)) return await store.handler!(req)
     assertEquals(req.headers.get('x-yak-person'), held.person)
     if (path.startsWith('/api/')) {
       let asked = async () =>
@@ -376,47 +354,7 @@ export let operatorService = (
         })
       )
     }
-    try {
-      let args = await req.json()
-      let asker = { ...held, ...askedBy(req.headers, held.person) }
-      let response = await operatorRequest(
-        operator,
-        asker,
-        path,
-        args,
-        () => undefined,
-      )
-      if (response) return response
-      if (
-        path == '/operator/settings' || path == '/operator/receive'
-      ) {
-        let { directoryOf } = await import('./directory.ts')
-        let space = await directoryOf(env.STORE).at(held.space)
-        if (!space) throw new Error('Operator space is missing')
-        if (path == '/operator/settings') {
-          let { bases } = await import('./operator-persona.ts')
-          let { setting } = await import(
-            '@yaks/operator/operator-persona'
-          )
-          return Response.json(
-            await setting(
-              store.g,
-              bases(env),
-              space,
-              held.person,
-              args.set,
-              (entities) => directoryOf(env.STORE).apply({ entities }),
-            ),
-          )
-        }
-        return await heardAt(operator, env, asker, space, args)
-      }
-      throw new Error(`Unhandled Operator route: ${req.url}`)
-    } catch (e) {
-      return Response.json({ message: (e as Error).message }, {
-        status: refusing(e, { request: 'operator' }),
-      })
-    }
+    throw new Error(`Unhandled Operator route: ${req.url}`)
   }
   // Another space's Builder holds no Operator here: it answers the kernel's
   // signals, and anything else asked of it is a test asking the wrong space.

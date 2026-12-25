@@ -25,6 +25,7 @@ import { caught } from '@yaks/workerd/defects'
 import { apart } from '@yaks/workerd/hops'
 import type { ChatApps } from './operator-replies.ts'
 import type { Reader } from './operator-access.ts'
+import type { Lent } from './routes.ts'
 
 export {
   appLabels,
@@ -49,6 +50,9 @@ export type Graphed = {
   over: Host['over']
   /** its plugins' routes, for its kernel (./routes.ts) */
   handler?: Host['handler']
+  /** Lend those routes what they reach beyond the rows, once the Operator
+   * can be made from this store. */
+  lend: (doors: Lent) => void
 }
 
 /** The Operator's work graph, and where its file keeps what was done to it
@@ -116,6 +120,7 @@ export type Bound = {
 /** The Operator's work graph, independent of its durable storage boundary:
  * `plan` bound to the storage `bound` lends. */
 export let operatorGraph = (plan: Assembly, bound: Bound): Graphed => {
+  let doors: Lent | undefined
   // The store is no process host: nothing it composes runs a duty, holds a
   // secret or ends a process.
   let { host } = plan.bind({
@@ -133,6 +138,8 @@ export let operatorGraph = (plan: Assembly, bound: Bound): Graphed => {
         ? { ...options, ...bound.embedding }
         : plugin == '@yaks/wake'
         ? { ...options, run: true, singleOwner: true }
+        : plugin == '@yaks/operator'
+        ? { ...options, lent: () => doors }
         : plugin == '@yaks/durable-object' && bound.bells
         ? { ...options, workers: bound.bells }
         : options,
@@ -181,6 +188,7 @@ export let operatorGraph = (plan: Assembly, bound: Bound): Graphed => {
     readable: drawing(host.vocab, known),
     over: host.over,
     handler: host.handler,
+    lend: (lent) => void (doors = lent),
   }
 }
 

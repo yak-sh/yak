@@ -14,7 +14,7 @@
 // can claim any sender, so callbacks use an unverified identity scoped to
 // that line, with no seat or personal servers. A text back is answered in
 // that identity's conversation and told to the person it was sent for (`lineDoor`,
-// operator-host.ts `operatorReply`). The Operator's texts to the person
+// @yaks/operator/operator-reply-door). The Operator's texts to the person
 // themselves stay operator-texts.ts's, from the platform's number.
 //
 // A connection saved before numbers were listed names the one it took as its

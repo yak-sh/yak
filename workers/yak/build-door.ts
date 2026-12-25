@@ -96,6 +96,7 @@ import { refuse, rejected } from '@yaks/tools/arguments'
 import type { Happened } from '@yaks/platform/directory-types'
 
 import {
+  askedBy,
   CONTENT_APP,
   NOBODY,
   NOT_A_WRITER,
@@ -111,6 +112,7 @@ import { followed, OWED } from '@yaks/operator/operator-incarnation'
 import { recovery } from '@yaks/operator/operator-reset'
 
 export {
+  askedBy,
   CONTENT_APP,
   NOBODY,
   NOT_A_WRITER,
@@ -145,22 +147,6 @@ export type Held = {
   // its id, for a page watching it.
   called?: string
   opens?: string
-}
-
-/** The agent the kernel says asks for `person` (`storeDoor`), as a
- * {@link Held} carries it: none where the person asks with their own hand. */
-export let askedBy = (
-  headers: Headers,
-  person: string,
-): Pick<Held, 'actor' | 'withholds'> => {
-  let actor = headers.get('x-yak-actor')
-  let withholds = headers.get(WITHHOLDS)
-  return {
-    ...actor && actor != person ? { actor } : {},
-    ...withholds
-      ? { withholds: JSON.parse(decodeURIComponent(withholds)) }
-      : {},
-  }
 }
 
 export let operatorReady = async (

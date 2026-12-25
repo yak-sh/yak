@@ -306,7 +306,7 @@ async (person: string) => {
   return (await work()).conversing({ person }, at)
 }
 
-/** What happened in `space`, told to its Operator (build.ts `/operator/tell`,
+/** What happened in `space`, told to its Operator (`/operator/tell`,
  * @yaks/operator/operator-event): a line that waits in the conversation of
  * whoever it concerns, or, where it may need them, an event whose turn
  * decides whether they hear of it. `work` is the Operator, asked for only to
@@ -865,7 +865,7 @@ let chatFraming = async (
 
 /**
  * A message heard on a chat platform, brought by the kernel (chat.ts
- * `arrived`, build.ts `/operator/chat`) into the conversation of `person`: a
+ * `arrived`, `/operator/chat`) into the conversation of `person`: a
  * person here whose account there is linked, or a guest; or, in a room the
  * space hears in full, the guest who stands for the room, the words kept as
  * their `writer`'s. Its room, named the first time (operator-rooms.ts
@@ -993,8 +993,8 @@ export let itemOf = (
   ...o.withholds ? { withholds: o.withholds } : {},
 })
 
-/** A channel's door as the Operator's object serves it (build.ts
- * `#operate`): the words it brings and how they came, as `/operator/receive`
+/** A channel's door as the Operator's store serves it
+ * (@yaks/operator/routes): the words it brings and how they came, as `/operator/receive`
  * names them, taken in ({@link hear}), answering 202 when they are new. A
  * letter is kept as it arrived (@yaks/mail `inbound`), titled by its
  * subject. A machine's word says it is there for work that waits for it, and
@@ -1512,8 +1512,7 @@ let FIXED =
 
 // Someone answering what the Operator sent them for a person is talked with
 // in their own conversation, with only their permissions (D-151808); the
-// person it was sent for is told what they said (operator-host.ts
-// `operatorReply`).
+// person it was sent for is told what they said (@yaks/operator/operator-reply-door).
 let ONCE =
   'Each answer you give goes to them as a letter or text of its own: answer once, with all you can say, and never only to say you are still looking. Your answer goes back to them '
 let STRANGER =

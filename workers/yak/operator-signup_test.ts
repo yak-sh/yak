@@ -11,7 +11,7 @@ import {
   operatorModel,
   unwatched,
 } from './operator-testing.ts'
-import { operatorReply, operatorRequest } from './operator-host.ts'
+import { operatorDoors } from './operator-host.ts'
 import {
   signupArrived,
   signupTools,
@@ -102,6 +102,9 @@ handleChannels(operator, env, {
     return Promise.resolve({})
   },
 })
+store.lend(
+  operatorDoors(env, store, () => Promise.resolve(operator)),
+)
 env.BUILDER = {
   idFromName: (name) => name,
   get: () => ({
@@ -109,30 +112,7 @@ env.BUILDER = {
       let signalled = unwatched(req)
       if (signalled) return signalled
       equal(req.headers.get('x-space-eid'), spaceId)
-      let path = new URL(req.url).pathname
-      let person = req.headers.get('x-yak-person')!
-      return path != '/operator/receive'
-        ? await operatorReply(
-          operator,
-          env,
-          spaceId,
-          path,
-          await req.json(),
-          () => {},
-          person,
-          () => Promise.resolve(operator),
-        )
-        : (await operatorRequest(
-          operator,
-          {
-            person,
-            space: spaceId,
-            role: person == member ? 'owner' : 'viewer',
-          },
-          path,
-          await req.json(),
-          () => {},
-        ))!
+      return await store.handler!(req)
     },
   }),
 }
@@ -217,15 +197,18 @@ test("a member's text to the space's number is theirs to their own Operator, wit
 })
 
 let control = async (text: string) => {
-  let response = await operatorReply(
-    operator,
-    env,
-    spaceId,
-    '/operator/control',
-    { arrival: { ...first, id: crypto.randomUUID(), text } },
-    () => {},
-    stranger,
-    () => Promise.resolve(operator),
+  let response = await store.handler!(
+    new Request('https://builder/operator/control', {
+      method: 'POST',
+      headers: {
+        'x-yak-kernel': '1',
+        'x-yak-person': stranger,
+        'x-space-eid': spaceId,
+      },
+      body: JSON.stringify({
+        arrival: { ...first, id: crypto.randomUUID(), text },
+      }),
+    }),
   )
   return await response.json()
 }

@@ -15,11 +15,9 @@ export let REVIEW_PATH: string = '/operator/' + PROPOSAL_REVIEW
 export let proposalIntake = async (
   { store }: { store: OperatorStore },
   space: string,
-  path: string,
   args: Record<string, unknown>,
   armed: () => Promise<void> | undefined,
-): Promise<Response | null> => {
-  if (path != REVIEW_PATH) return null
+): Promise<Response> => {
   let { person, app, proposal } = args
   if (
     typeof person != 'string' || typeof app != 'string' ||
