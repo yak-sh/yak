@@ -17,6 +17,7 @@
     "#platform": {
       "workerd": "@yaks/node/workerd-file",
       "bun": "@yaks/bun/file",
+      "deno": "@yaks/node/deno-file",
       "node": "@yaks/node/file"
     }
   },

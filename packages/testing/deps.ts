@@ -94,8 +94,10 @@ export let graph = (roots: string[]): Promise<Info | undefined> => {
 export type Bytes = (path: string) => Promise<string>
 
 // The tokens that can bring a module a dependency: a static, dynamic or
-// CommonJS import, a re-export, and the compiler's pragmas.
-let IMPORTING = /\b(?:import|from|require)\b|<reference|@ts-|@jsx/g
+// CommonJS import, a re-export, and the compiler's pragmas. A `from` brings one
+// only before its specifier: a property or a comment says the word often.
+let IMPORTING =
+  /\b(?:import|require)\b|\bfrom(?=\s*['"`])|<reference|@ts-|@jsx/g
 let SPECIFIER = /\b(?:import|from|require)\s*\(?\s*(['"`])[^'"`]*\1/g
 
 // Each line holding one of those, found from the word: a pattern anchored at
@@ -116,6 +118,7 @@ let importLines = (source: string): string[] => {
 
 /// importing("import a from './a.ts'\nlet x = 1") == importing("import a from './a.ts'\nlet x = 2") -> true
 /// importing("import a from './a.ts'") == importing("import a from './b.ts'") -> false
+/// importing("// read from disk\nq({ from: 1 })") == importing("// read from RAM\nq({ from: 2 })") -> true
 /// importing("await import(\n  './a.ts',\n)") == importing("await import(\n  './b.ts',\n)") -> false
 /// importing("import {\n  a,\n} from './a.ts'") == importing("import {\n  a,\n  b,\n} from './a.ts'") -> true
 /** What in a module's source decides what deno says it imports: each line
@@ -145,7 +148,7 @@ export let said: Bytes = (path) =>
   })
 
 /** Where what deno said each module imports is kept, by what decides it. */
-export let GRAPH: string = `${stores()}/graph-v4.json`
+export let GRAPH: string = `${stores()}/graph-v5.json`
 
 // The configuration a whole graph is resolved under: a change to what it
 // decides (./resolves.ts) has every module asked of deno again
@@ -178,11 +181,11 @@ export let graphSeed = (cwd: string = system.cwd()): string =>
 
 /** Where what each file of the checkout held, as last read, is kept by the
  * file's status (`survey`). */
-export let FACTS: string = `${stores()}/facts-v5.json`
+export let FACTS: string = `${stores()}/facts-v6.json`
 
 // What the store keeps of a module: what `Info` reads, without the source
 // spans and sizes deno says beside it, by what decides its imports (`said`).
-let VERSION = 4
+let VERSION = 5
 type Module = Info['modules'][number]
 type Kept = {
   version: number

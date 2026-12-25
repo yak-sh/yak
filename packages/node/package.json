@@ -5,6 +5,7 @@
   "exports": {
     "./sqlite": "./sqlite.ts",
     "./file": "./file.ts",
+    "./deno-file": "./deno-file.ts",
     "./workerd-file": "./workerd-file.ts",
     "./env": "./env.ts",
     "./process": "./process.ts",
@@ -18,6 +19,9 @@
       "node"
     ],
     "./file": [
+      "node"
+    ],
+    "./deno-file": [
       "node"
     ],
     "./env": [

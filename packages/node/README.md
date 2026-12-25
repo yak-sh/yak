@@ -8,17 +8,18 @@ modules.
 
 ## Exports
 
-| export              | what it is                                                                                        |
-| ------------------- | ------------------------------------------------------------------------------------------------- |
-| `./sqlite`          | `engine`: `node:sqlite` as @yaks/sqlite's engine (@yaks/sql/engine)                               |
-| `./file`            | the disk, paths, URLs and process @yaks/file's `./io` is written on                               |
-| `./workerd-file`    | the same for workerd, which has no disk: each use of a file is refused with `Absent`              |
-| `./process`         | child processes, sockets, streams, threads and the machine's facts, for @yaks/process             |
-| `./workerd-process` | the same for workerd, which starts no process or thread: each use of one is refused with `Absent` |
-| `./http`            | undici's connection pools, for @yaks/process's `./http`                                           |
-| `./workerd-http`    | the same for workerd, whose requests go through its own `fetch`: each use of a pool is refused    |
-| `./env`             | the process object alone, light enough for a Worker to load for one variable                      |
-| `./timers`          | timers whose handles can be unref'd                                                               |
+| export              | what it is                                                                                                |
+| ------------------- | --------------------------------------------------------------------------------------------------------- |
+| `./sqlite`          | `engine`: `node:sqlite` as @yaks/sqlite's engine (@yaks/sql/engine)                                       |
+| `./file`            | the disk, paths, URLs and process @yaks/file's `./io` is written on                                       |
+| `./deno-file`       | the same on Deno: a file's status is asked of Deno, which answers several times faster than its `node:fs` |
+| `./workerd-file`    | the same for workerd, which has no disk: each use of a file is refused with `Absent`                      |
+| `./process`         | child processes, sockets, streams, threads and the machine's facts, for @yaks/process                     |
+| `./workerd-process` | the same for workerd, which starts no process or thread: each use of one is refused with `Absent`         |
+| `./http`            | undici's connection pools, for @yaks/process's `./http`                                                   |
+| `./workerd-http`    | the same for workerd, whose requests go through its own `fetch`: each use of a pool is refused            |
+| `./env`             | the process object alone, light enough for a Worker to load for one variable                              |
+| `./timers`          | timers whose handles can be unref'd                                                                       |
 
 ```ts
 import { engine } from '@yaks/node/sqlite'
