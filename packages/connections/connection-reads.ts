@@ -23,7 +23,7 @@ import type { Bundle, Comp, Taken } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { SECRET } from '@yaks/secrets'
 import { EID, refuse } from '@yaks/tools/arguments'
-import { background, caught } from '@yaks/workerd/defects'
+import { background, caught, observer } from '@yaks/workerd/defects'
 import { vouched, type Who } from '@yaks/platform/caller'
 import type { Directory as Whole } from '@yaks/platform/directory-client'
 import type { App, Space } from '@yaks/platform/directory-types'
@@ -193,6 +193,7 @@ export let connectionReads = <E extends ConnectionEnv>(
       vault: vaultOf(env),
       fetch: env.CONNECTION_FETCH,
       now: env.CLOCK?.now,
+      observed: observer(),
       redirect: url(env, CALLBACK),
       document: url(env, CLIENT),
       report: (e) => caught(e, { request: 'connections' }),

@@ -1,4 +1,5 @@
 import { command as processCommand } from '@yaks/process/command'
+import { call, original } from '@yaks/outside'
 // The configuration this plugin reads, turned into the objects it uses.
 //
 // Two things about archiving a page belong to the server and not to the graph:
@@ -62,12 +63,18 @@ export let archiver = ({ run, timeout = 60_000 }: Run): Archive => {
   return async (url) => {
     let said = rest.map((a) => a.replaceAll('{url}', url))
     let args = said.some((a, i) => a != rest[i]) ? said : [...said, url]
-    let out = await processCommand(cmd, {
-      args,
-      stdout: 'piped',
-      stderr: 'piped',
-      signal: AbortSignal.timeout(timeout),
-    }).output()
+    let out = await call(
+      { service: 'page', name: 'archive', attemptTimeout: timeout },
+      (signal) =>
+        processCommand(cmd, {
+          args,
+          stdout: 'piped',
+          stderr: 'piped',
+          signal,
+        }).output(),
+    ).catch((e) => {
+      throw original(e)
+    })
     if (!out.success) {
       throw new Error(
         `${cmd}: ${decoder.decode(out.stderr).trim() || `exit ${out.code}`}`,

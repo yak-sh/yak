@@ -9,6 +9,8 @@ import type {
   Tool as RemoteTool,
 } from '@modelcontextprotocol/sdk/types'
 import type { Tool, ToolId } from '@yaks/graph'
+import type { Observe } from '@yaks/outside'
+import { sentOnce } from '@yaks/outside/http'
 import { argsOf } from '@yaks/graph/call'
 import { errorsText, toolCheck } from '@yaks/vocab/tools'
 import type { jsonSchemaValidator } from '@modelcontextprotocol/sdk/validation'
@@ -130,10 +132,20 @@ export type Options = {
   token?: (server: Server) => string | null | Promise<string | null>
   fetch?: typeof fetch
   timeout?: number
+  /** Hears how the server answers (@yaks/outside). */
+  observe?: Observe
 }
 export class MCPError extends Error {
-  constructor(message: string, public readonly server: string) {
+  /** An observer was told the server failed (@yaks/outside), so a reporter
+   * that meets this error has nothing to add. */
+  counted?: true
+  constructor(
+    message: string,
+    public readonly server: string,
+    counted = false,
+  ) {
     super(message)
+    if (counted) this.counted = true
   }
 }
 export class MCPAuthorizationRequired extends MCPError {
@@ -241,6 +253,9 @@ export const connect = (server: Server, options: Options = {}): Connection => {
   let closePromise: Promise<void> | undefined
   let listing: Promise<RemoteTool[]> | undefined
   let unauthorized = false
+  // Whether the last request's failure was told to the observer.
+  let counted = false
+  const ask = sentOnce('MCP', options.fetch, options.observe)
   let challenge: { resourceMetadataUrl?: string; scope?: string } = {}
   const fetcher: typeof fetch = async (input, init) => {
     const headers = new Headers(init?.headers)
@@ -262,7 +277,8 @@ export const connect = (server: Server, options: Options = {}): Connection => {
       if (server.header) headers.set(server.header, token)
       else headers.set('authorization', `Bearer ${token}`)
     }
-    const response = await (options.fetch ?? fetch)(input, {
+    counted = false
+    const response = await ask(input, {
       ...init,
       headers,
       redirect: 'manual',
@@ -272,7 +288,11 @@ export const connect = (server: Server, options: Options = {}): Connection => {
           AbortSignal.timeout(options.timeout ?? 60000),
         ])
         : AbortSignal.timeout(options.timeout ?? 60000),
+    }).catch((e) => {
+      counted = e?.counted === true
+      throw e
     })
+    if (options.observe && response.status >= 500) counted = true
     // A machine's tunnel is its host's already: a 401 there asks for no sign-in.
     if (response.status === 401 && !server.machine) {
       unauthorized = true
@@ -311,6 +331,7 @@ export const connect = (server: Server, options: Options = {}): Connection => {
           ? 'MCP connection failed; the machine may be off, or not open this path to its tunnel'
           : 'MCP connection failed; check server URL and sign-in',
         server.name,
+        counted,
       )
     }))
     return sdk
@@ -387,6 +408,7 @@ export const connect = (server: Server, options: Options = {}): Connection => {
       throw new MCPError(
         'MCP call failed; remote outcome may be unknown. No retry was performed.',
         server.name,
+        counted,
       )
     }
   }

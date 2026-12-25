@@ -79,6 +79,10 @@ let answer = await http(
 equal([answer.status, sent], [200, 2])
 ```
 
+`sentOnce(name, send, observe)` is a `fetch` for a caller that passes answers on
+or reads them itself, such as a proxy or an SDK: each request goes once, and a
+5xx is counted and then answered as it came.
+
 Also in `@yaks/outside/http`, `unconnected(error)` says whether a failed fetch
 never reached the service, the proof a write needs before it goes again, and
 `retryAfter(headers)` reads the wait a service names, in milliseconds.

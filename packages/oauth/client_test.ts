@@ -409,3 +409,41 @@ test('a client keeping a key signs its own secret for the audience, verifiable b
     ),
   )
 })
+
+test('a provider that is down is asked once, is no refusal of the grant, and is counted without its values', async () => {
+  for (let status of [429, 503]) {
+    let asked = 0
+    let heard: { service: string; kind: string }[] = []
+    let held: Tokens = { access_token: 'A1', refresh_token: 'R1' }
+    let c = client({
+      authorize: 'https://id.test/authorize',
+      token: 'https://id.test/token?tenant=private',
+      client: { id: 'us', secret: 'shh' },
+    }, {
+      store: {
+        read: () => Promise.resolve(held),
+        update: (_, fn) => fn(held),
+      },
+      key: 'k',
+      redirect: 'https://app.test/back',
+      observe: (e) => void heard.push(e),
+      fetch: () => {
+        asked++
+        return Promise.resolve(
+          Response.json({ error: 'temporarily_unavailable' }, { status }),
+        )
+      },
+    })
+    let e = await assertRejects(() => c.refresh('A1'), OAuthError)
+    assertEquals([e.code, asked, held.refresh_token], [
+      `http_${status}`,
+      1,
+      'R1',
+    ])
+    assertEquals(e.counted, status == 503 ? true : undefined)
+    assertEquals(heard.map((h) => [h.service, h.kind]), [
+      ['id.test', status == 503 ? 'attempt-failed' : 'answered'],
+    ])
+    assertEquals(/R1|A1|shh|private/.test(JSON.stringify(heard)), false)
+  }
+})

@@ -7,6 +7,7 @@
 // `Keep`), so its `blob` floor and limits hold and extraction runs as it does
 // for a page's.
 import { line, sub } from '@yaks/query'
+import { sentOnce } from '@yaks/outside/http'
 import { bodyOf, mimeOf, type Put, type Seen } from '@yaks/blob'
 import type { Bundle, Comp } from '@yaks/graph'
 import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
@@ -146,7 +147,9 @@ let robotsOf = (send: typeof fetch) => {
   let held = new Map<string, Promise<string | null>>()
   return (at: URL) => {
     let got = held.get(at.origin) ??
-      send(new URL('/robots.txt', at), { headers: { 'user-agent': AGENT } })
+      sentOnce('robots.txt', send)(new URL('/robots.txt', at), {
+        headers: { 'user-agent': AGENT },
+      })
         .then(async (r) =>
           r.ok
             ? await r.text()
@@ -182,7 +185,7 @@ export let fromWeb = async (
   }
   let r: Response
   try {
-    r = await send(at, {
+    r = await sentOnce('document', send)(at, {
       headers: {
         'user-agent': AGENT,
         accept:

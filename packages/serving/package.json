@@ -108,6 +108,7 @@
     "@yaks/identity": "0.2.43",
     "@yaks/member": "0.2.43",
     "@yaks/model": "0.2.43",
+    "@yaks/outside": "0.2.43",
     "@yaks/platform": "0.2.43",
     "@yaks/query": "0.2.43",
     "@yaks/sandbox": "0.2.43",

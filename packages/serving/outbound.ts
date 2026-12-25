@@ -43,7 +43,7 @@ import { REFUSED } from '@yaks/api/headers'
 import { bodyOf, holding } from '@yaks/blob'
 import type { Comp } from '@yaks/graph'
 import { storesOf } from '@yaks/store/attached'
-import { background, caught, defect } from '@yaks/workerd/defects'
+import { background, caught, defect, reported } from '@yaks/workerd/defects'
 import type {
   ConnectionEnv,
   ConnectionReads,
@@ -173,7 +173,7 @@ export let outbounds = <E extends ConnectionEnv>(
     env: E,
     caller: Caller | Machine | undefined,
     req: Request,
-    wire: typeof fetch = (r, init) => fetch(r, init),
+    wire: typeof fetch = host.ctxOf(env).fetch ?? ((r, init) => fetch(r, init)),
   ) => {
     let from = caller && ('machine' in caller ? caller.machine : caller.app)
     let send: typeof fetch = (r, init) =>
@@ -200,7 +200,13 @@ export let outbounds = <E extends ConnectionEnv>(
           status: 403,
         })
       }
-      if (e instanceof Wire) throw e.was
+      if (e instanceof Wire) {
+        // The app's fetch fails as it would have without us. The egress counted
+        // it where the service is one we ship; any other host is the app's to
+        // hear about, so no door it leaves by files it as our bug.
+        reported(e.was)
+        throw e.was
+      }
       caught(e, {
         request: `outbound ${new URL(req.url).host}`,
         app: from,

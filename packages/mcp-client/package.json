@@ -30,6 +30,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
     "@yaks/graph": "0.2.43",
+    "@yaks/outside": "0.2.43",
     "@yaks/vocab": "0.2.43",
     "@yaks/ui": "0.2.43",
     "@yaks/ux": "0.2.43",

@@ -1,5 +1,6 @@
 /** Terminal authorization over integration data. Discovery and unattended
  * callbacks can be supplied by a CLI host without depending on the harness. */
+import type { Observe } from '@yaks/outside'
 import { callable, limitCalls } from './limits.ts'
 import { allowMinting, bounded } from './minting.ts'
 import type { Bundle, Eid, Graph } from '@yaks/graph'
@@ -37,6 +38,8 @@ export type AuthTarget = { integration: string; redirect?: string }
 export type AuthOptions = {
   /** Transport for discovery, token exchange and account reads. */
   fetch?: typeof fetch
+  /** hears how the services answer (@yaks/outside) */
+  observed?: Observe
   /** what the connection signed in to may mint (./minting.ts) */
   mints?: Record<string, unknown>
   /** the only calls it may be sent on (./limits.ts) */
@@ -71,7 +74,12 @@ export let authorize = (
   h: { graph: Graph; vault: Vault; owner?: Eid },
   options: AuthOptions = {},
 ): Authorization & Required<Pick<Authorization, 'arrived' | 'returned'>> => {
-  let signin = signins({ g: h.graph, vault: h.vault, fetch: options.fetch })
+  let signin = signins({
+    g: h.graph,
+    vault: h.vault,
+    fetch: options.fetch,
+    observed: options.observed,
+  })
   let targets = new Map<string, AuthTarget>()
   let replies = new Map<string, Callback>()
   // The sign-ins returning to the host's own door, by their attempt's `state`.

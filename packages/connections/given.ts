@@ -31,6 +31,7 @@ export type Host = {
   vault: Vault
   keepers?: Readonly<Record<string, Keeper>>
   fetch?: typeof fetch
+  observed?: Ctx['observed']
 }
 
 let comp = (b: Bundle | undefined, name: string): Comp =>
@@ -49,7 +50,12 @@ let keeperOf = (host: Host, place: Place): Keeper => {
  * check; one with no check is taken as given. */
 let works = async (host: Host, eid: Eid): Promise<boolean> => {
   let res = await probe(
-    { graph: host.graph, vault: host.vault, fetch: host.fetch },
+    {
+      graph: host.graph,
+      vault: host.vault,
+      fetch: host.fetch,
+      observed: host.observed,
+    },
     eid,
     true,
   )

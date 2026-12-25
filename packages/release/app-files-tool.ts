@@ -11,6 +11,7 @@ import {
   wroteAt,
   wrotePinned,
 } from './draft-files.ts'
+import { sentOnce } from '@yaks/outside/http'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { releaseFiles, type Releasing, rowCount, them } from './app-release.ts'
 import { fileInputs } from './app-tools-vocab.ts'
@@ -413,7 +414,7 @@ export let fetched = async (
       `url: https only, not ${at.protocol.replace(':', '')}`,
     )
   }
-  let r = await send(at)
+  let r = await sentOnce('file', send)(at)
   if (!r.ok) throw refuse('arguments', `${at} answered ${r.status}`)
   return {
     // As it arrives: a file larger than a write holds streams to its address.

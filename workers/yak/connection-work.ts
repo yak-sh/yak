@@ -15,6 +15,7 @@ import { line } from '@yaks/query'
 import { withLegacy } from '@yaks/platform/draft-row'
 import { linkFor, scriptOf } from '@yaks/release/preview'
 import type { App } from '@yaks/platform/directory-types'
+import { observer } from '@yaks/workerd/defects'
 import { ended } from '@yaks/workerd/ended'
 import { ctxOf, rebind } from './connections.ts'
 import { directory, fetch } from './directory.ts'
@@ -42,7 +43,13 @@ let handlers = (env: Env): Handlers => {
     (await graph.read(q))[0]
   return {
     ...keeping(
-      { graph, vault, fetch: env.CONNECTION_FETCH, now: env.CLOCK?.now },
+      {
+        graph,
+        vault,
+        fetch: env.CONNECTION_FETCH,
+        now: env.CLOCK?.now,
+        observed: observer(),
+      },
       { trash, purge },
     ),
     // It writes for itself: a checkpoint another poll has passed is let go.

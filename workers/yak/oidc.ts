@@ -41,7 +41,7 @@ import { url } from '@yaks/platform/host'
 import { cookieValue } from '@yaks/platform/cookie'
 import { opened, seal } from '@yaks/platform/seal'
 import { vaulted, vaultOf } from '@yaks/connections/vault'
-import { caught } from '@yaks/workerd/defects'
+import { caught, observer } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 
 /** A provider a person signs in with, as data. */
@@ -194,6 +194,7 @@ let flow = (
     key: name,
     redirect: url(env, callbackPath(name)),
     fetch: env.SIGNIN_FETCH,
+    observe: observer(),
   })
 
 /** The answer that sends a browser to `name` to sign in, holding the attempt;

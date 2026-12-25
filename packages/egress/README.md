@@ -177,6 +177,15 @@ holds. Three things differ from an app's call:
   sentinel. It is found as it was sent: one the service re-encodes, in base64
   for instance, is not.
 
+## When a service fails
+
+A request goes out once, since the egress cannot know whether it is a write; a
+service that fails (a 5xx) is answered as it came, and the app decides whether
+to ask again. The one repeat is after a refused access token is renewed. The
+host's `observed` ([@yaks/outside](../outside/README.md)) hears how the services
+@yaks/connections ships an integration for answer, by host alone. An address an
+app chose is never observed.
+
 ## Counting calls
 
 Every call that goes out with a credential is counted on the `uses` link it went
@@ -186,7 +195,9 @@ each link it used, through the host's `defer`, and the `./graph` facet folds the
 event into the link's `calls` inside that write's own transaction, so two calls
 at once both count and nobody sends a sum back. A new month starts the count
 over, and a count for a month already over arrives too late to count. A call
-refused is not counted, and one asked again after a refresh is counted once.
+refused is not counted, and one asked again after a refresh is counted once. An
+app that retries a call sends another call, so each of its tries counts, while
+`observed` hears of every request sent, the one after a refresh too.
 `spent(link, month)` reads a month's count, `capOf(link)` the link's cap, and
 `monthOf(time)` the month a time falls in.
 

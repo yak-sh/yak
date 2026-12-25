@@ -7,6 +7,7 @@ import {
 } from '@yaks/blob'
 import { initialLogo, isSvg } from './mod.ts'
 import { CallError } from '@yaks/tools/errors'
+import { sentOnce } from '@yaks/outside/http'
 import { ICON_LIMIT, STORED_LOGOS } from '@yaks/platform/routes'
 
 export { ICON_LIMIT }
@@ -45,7 +46,10 @@ let responseAt = async (
   signal: AbortSignal,
 ) => {
   for (let hop = 0; hop <= 3; hop++) {
-    let response = await fetcher(at, { redirect: 'manual', signal }).catch(
+    let response = await sentOnce('site icon', fetcher)(at, {
+      redirect: 'manual',
+      signal,
+    }).catch(
       (error) => {
         if (error instanceof TypeError || error instanceof DOMException) return
         throw error

@@ -804,3 +804,52 @@ for (let [why, url] of barredBox) {
     assertEquals([seen, await rows()], [[], []])
   })
 }
+
+test('an app call to a shipped service that fails goes once, answers as it came, counts one call and is observed without its credential', async () => {
+  let made = await need(c.graph.read, { integration: 'resend', owner: 'space' })
+  await g.apply(made, { trusted: true })
+  let eid = made.find((b) => b.connection)!.entity.eid
+  await connect(c, eid, { key: 'resend-test-key' })
+  await g.apply([
+    { ...link('app', USES, eid), [USES]: { binding: 'RESEND' } },
+  ], { trusted: true })
+  let env = await envOf(c, 'app')
+  let heard: unknown[] = []
+  let watching: Host = { ...c, observed: (e) => void heard.push(e) }
+  let ask = () =>
+    new Request('https://api.resend.com/emails?private=1', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${env.RESEND}` },
+      body: 'a letter',
+    })
+  let caller: Caller = { app: 'app', level: 'editor', person: 'ann' }
+  answering([503, { said: 'down' }])
+  let res = await forward(watching, caller, ask())
+  assertEquals([res.status, await res.json()], [503, { said: 'down' }])
+  assertEquals(seen.length, 1)
+  assertEquals(
+    (heard as { service: string; kind: string }[]).map((e) => [
+      e.service,
+      e.kind,
+    ]),
+    [['api.resend.com', 'attempt-failed']],
+  )
+  let said = JSON.stringify(heard)
+  for (let kept of ['resend-test-key', env.RESEND, 'private', 'a letter']) {
+    assertEquals(said.includes(kept), false)
+  }
+  for (let work of deferred.splice(0)) await work()
+  let [used] = await g.read(line`.uses.binding=RESEND&*`)
+  assertEquals(spent(used, monthOf(clock)), 1)
+})
+
+test('an address an app chose is called once and never observed', async () => {
+  let heard: unknown[] = []
+  answering([500, { said: 'theirs' }])
+  let res = await forward(
+    { ...c, observed: (e) => void heard.push(e) },
+    { app: 'app', level: 'editor', person: 'ann' },
+    new Request('https://api.ada.example/orders', { method: 'POST' }),
+  )
+  assertEquals([res.status, seen.length, heard], [500, 1, []])
+})

@@ -22,6 +22,7 @@ import type { Bundle, Eid, Reads } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import type { Scheme } from '@yaks/hook'
 import type { ApiToken } from '@yaks/oauth'
+import type { Observe } from '@yaks/outside'
 import { CallError } from '@yaks/tools/errors'
 import { INTEGRATION, integrationEid } from './identity.ts'
 import { type Field, fieldsOf, KEY, loginFields } from './field.ts'
@@ -240,6 +241,34 @@ let SEEDS: Integration[] = [
 /** The integrations this package builds, as shipped: what `install` writes,
  * read here with no graph, for a host that only needs to know them. */
 export let seeds = (): Integration[] => SEEDS
+
+// Where the integrations this package ships are reached and signed in to.
+let SHIPPED = new Set(
+  SEEDS.flatMap((i) => [
+    ...i.hosts.map((host) => `https://${host}`),
+    i.authorize,
+    i.token,
+    i.api?.token?.url,
+    i.userinfo,
+    i.mcp,
+  ]).flatMap((at) => at && URL.canParse(at) ? [new URL(at).host] : []),
+)
+
+/** `observe` for a request to a service this package ships an integration
+ * for, and nothing for any other address: whoever runs a server a person or an
+ * app named answers for its outages, so none is counted as the platform's.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { watched } from './integrations.ts'
+ * let observe = () => {}
+ * equal(watched(observe, 'https://api.lulu.com/print-jobs/'), observe)
+ * equal(watched(observe, 'https://api.ada.example/'), undefined)
+ * ``` */
+export let watched = (
+  observe: Observe | undefined,
+  url: string | URL,
+): Observe | undefined => SHIPPED.has(new URL(url).host) ? observe : undefined
 
 /** The calls to an integration's hosts that answer with a credential: its own,
  * and those of every built one on the same hosts, so a custom integration

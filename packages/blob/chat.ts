@@ -1,4 +1,5 @@
 import { bodyOf, type Streamed } from './stream.ts'
+import { sentOnce } from '@yaks/outside/http'
 import { mimeOf } from './mime.ts'
 import { CallError } from '@yaks/tools/errors'
 
@@ -70,7 +71,10 @@ let download = async (
   signal: AbortSignal,
 ): Promise<Response> => {
   try {
-    return await send(at, { redirect: 'manual', signal })
+    return await sentOnce('attachment', send)(at, {
+      redirect: 'manual',
+      signal,
+    })
   } catch {
     // Fetch errors can include the credential in the temporary URL.
     throw new Error('ChatGPT attachment download failed.')

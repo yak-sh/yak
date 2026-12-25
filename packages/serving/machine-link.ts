@@ -32,6 +32,7 @@
 // it is ended, its token is replaced, its tunnel is disconnected or replaced,
 // or its space goes to the trash.
 import { CONNECTION, type Ctx, namesOf, USES } from '@yaks/connections'
+import { sentOnce } from '@yaks/outside/http'
 import {
   giving,
   linkedOf,
@@ -50,7 +51,7 @@ import { POOL_BUSY, STATUS_SILENT } from '@yaks/sandbox/cloudflare'
 import { asks, DOOR, LINK } from '@yaks/sandbox/space'
 import { EID } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
-import { caught } from '@yaks/workerd/defects'
+import { caught, reported } from '@yaks/workerd/defects'
 import type { Who } from '@yaks/platform/caller'
 import { comp, type ConnectionEnv } from '@yaks/connections/connection-reads'
 import type { Directory } from '@yaks/platform/directory-client'
@@ -127,7 +128,13 @@ export let boxCalls =
   async (env: E, container: string, req: Request): Promise<Response> => {
     let auth = req.headers.get('authorization') ?? ''
     if (!sentinelsIn('', [['authorization', auth]]).length) {
-      return await fetch(new Request(req, { redirect: 'manual' }))
+      return await sentOnce('sandbox call')(
+        new Request(req, { redirect: 'manual' }),
+      ).catch((e) => {
+        // The sandbox chose the address, so its silence is no bug of ours.
+        reported(e)
+        throw e
+      })
     }
     let at = await host.linked(env, container)
     let space = at && await host.directory(env).at(at.space)

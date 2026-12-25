@@ -9,6 +9,8 @@
 
 // The SDK's discovery and registration, imported when a sign-in is looked for
 // rather than when this module is (./mod.ts says why).
+import { sentOnce } from '@yaks/outside/http'
+
 let auth = () =>
   import('@modelcontextprotocol/sdk/client/auth.js') as Promise<
     typeof import('@modelcontextprotocol/sdk/client/auth')
@@ -95,8 +97,10 @@ export const discover = async (
   fetch: typeof globalThis.fetch = globalThis.fetch,
   document?: string,
 ): Promise<Found> => {
+  // Registering makes a client, so nothing here is sent twice.
+  const ask = sentOnce('MCP sign-in', fetch)
   const fetchFn: typeof globalThis.fetch = (input, init) =>
-    fetch(safe(input instanceof Request ? input.url : String(input)), {
+    ask(safe(input instanceof Request ? input.url : String(input)), {
       ...init,
       redirect: 'manual',
       signal: AbortSignal.timeout(30000),

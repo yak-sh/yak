@@ -1,5 +1,6 @@
 // The machine runs only this connector and its isolated Chrome processes.
 import { type ChildProcess, spawn } from 'node:child_process'
+import { sentOnce } from '@yaks/outside/http'
 import process from 'node:process'
 import type { Duplex } from 'node:stream'
 import { StringDecoder } from 'node:string_decoder'
@@ -38,7 +39,7 @@ let unpacked = async (
   profile: string,
   signal: AbortSignal,
 ) => {
-  let response = await fetch(address, {
+  let response = await sentOnce('extension')(address, {
     signal: AbortSignal.any([signal, AbortSignal.timeout(EXTENSION_DOWNLOAD)]),
   })
   if (!response.ok || !response.body) {

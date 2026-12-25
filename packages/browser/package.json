@@ -41,6 +41,7 @@
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/html": "0.2.43",
+    "@yaks/outside": "0.2.43",
     "@yaks/tools": "0.2.43",
     "@yaks/trace": "0.2.43",
     "@yaks/ui": "0.2.43",

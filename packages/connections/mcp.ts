@@ -53,6 +53,7 @@ import {
   type Spend,
   spending,
   spendsAt,
+  watched,
 } from './integrations.ts'
 import { mcpIntegration as integration } from './mcp-retirement.ts'
 import type { Shown } from './mcp-shown.ts'
@@ -601,6 +602,12 @@ export let remoteCommands = (
   host: Host,
   options: Options = {},
 ): Remote => {
+  // Only a server of a service this package ships is watched: any other is
+  // whoever runs it's to answer for.
+  let heardAt = (url: string): Options => ({
+    ...options,
+    observe: watched(host.observed, url),
+  })
   // Every server the person keeps in every space, those in the trash
   // (`trashed{}`) too; what is asked of one by its id is theirs wherever it is.
   let mine = async () =>
@@ -880,7 +887,7 @@ export let remoteCommands = (
       return await host.clients(
         JSON.stringify([person, owner, s.id, server, token(key)]),
         server,
-        options,
+        heardAt(server.url),
         { fetch: s.fetch ?? options.fetch, token: () => key },
         run,
         host.report,
@@ -889,7 +896,7 @@ export let remoteCommands = (
     let c = client(
       server,
       s.fetch ? { ...options, fetch: s.fetch } : {
-        ...options,
+        ...heardAt(server.url),
         token: async () => {
           let current = await owned(s.id)
           if (

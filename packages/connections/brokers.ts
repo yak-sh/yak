@@ -12,6 +12,8 @@
 // is implemented once, here, and each integration it serves is a row. Its key
 // is the secret `broker <name>`, kept the way an OAuth client is.
 
+import { call, type Observe, original } from '@yaks/outside'
+import { http, passing } from '@yaks/outside/http'
 import { reveal, sealed, type Vault } from '@yaks/secrets'
 import type { Bundle } from '@yaks/graph'
 import type { Field } from './integrations.ts'
@@ -252,9 +254,18 @@ export let listedIn = (guide: string): string | undefined =>
 // Nango's managed providers, from its guide, and from the snippet it imports
 // its list from where it does; a guide that can't be read fails the catalog,
 // so the list kept before stands.
-let guide = async (fetcher: Fetch) => {
+let guide = async (fetcher: Fetch, observe?: Observe) => {
   let read = async (at: string) => {
-    let res = await fetcher(at, { signal: AbortSignal.timeout(30_000) })
+    let res = await http(
+      {
+        service: 'nango docs',
+        name: 'guide',
+        replay: { kind: 'read' },
+        attempts: 2,
+      },
+      (signal) => fetcher(at, { signal }),
+      { observe, timeout: 30_000 },
+    )
     if (!res.ok) throw new Error(`Nango's guide answered ${res.status}`)
     return res.text()
   }
@@ -273,13 +284,40 @@ let guide = async (fetcher: Fetch) => {
 
 let timedOut = (e: unknown) => e instanceof Error && e.name == 'TimeoutError'
 
-/** Nango (nango.dev), reached with an environment's secret key. */
-export let nango = (key: string, fetcher: Fetch = fetch): Broker => {
-  let ask = async (
+/** Nango (nango.dev), reached with an environment's secret key. `observe`
+ * hears how it answers (@yaks/outside). */
+export let nango = (
+  key: string,
+  fetcher: Fetch = fetch,
+  observe?: Observe,
+): Broker => {
+  // A request goes once. `read` marks one that changes nothing, asked a second
+  // time where Nango failed or kept it waiting, within the same 30 seconds.
+  // Asking for a grant is not one: Nango may spend a refresh token on it.
+  let ask = (
+    name: string,
     path: string,
     init: RequestInit = {},
-    signal = AbortSignal.timeout(30_000),
-  ) => {
+    read = false,
+  ): Promise<Record<string, unknown>> =>
+    call(
+      {
+        service: 'nango',
+        name,
+        ...read ? { replay: { kind: 'read' }, attempts: 2 } : {},
+        attemptTimeout: read ? 15_000 : 30_000,
+        totalTimeout: 30_000,
+        transient: ({ error }) =>
+          !(error instanceof BrokerError) || passing(error.answered),
+        retryDelay: ({ error }) =>
+          error instanceof BrokerError && error.answered == 429 ? undefined : 0,
+      },
+      (signal) => sent(path, init, signal),
+      { observe },
+    ).catch((e) => {
+      throw original(e)
+    })
+  let sent = async (path: string, init: RequestInit, signal: AbortSignal) => {
     let res = await fetcher(`${NANGO}${path}`, {
       ...init,
       headers: {
@@ -336,22 +374,24 @@ export let nango = (key: string, fetcher: Fetch = fetch): Broker => {
   let broker: Broker = {
     catalog: async () => {
       let [{ data }, managed] = await Promise.all([
-        ask('/providers') as Promise<{ data?: Provider[] }>,
-        guide(fetcher),
+        ask('providers', '/providers', {}, true) as Promise<
+          { data?: Provider[] }
+        >,
+        guide(fetcher, observe),
       ])
       return (data ?? []).flatMap((p) => listingOf(p, managed) ?? [])
     },
     enable: async (integration, connects) => {
       let at = `/integrations/${encodeURIComponent(integration)}`
       try {
-        await ask(at)
+        await ask('integration', at, {}, true)
         return
       } catch (e) {
         if (!(e instanceof BrokerError && e.answered == 404)) throw e
       }
       // A sign-in goes through Nango's own app with the service; a client
       // of the person's own, or a key, is given when they connect.
-      await ask('/integrations', {
+      await ask('add integration', '/integrations', {
         method: 'POST',
         body: JSON.stringify({
           unique_key: integration,
@@ -367,7 +407,7 @@ export let nango = (key: string, fetcher: Fetch = fetch): Broker => {
     // beginner's address (Nango's `end_user_email`), and each connection made
     // through it carries them back.
     begin: async (integration, eid, began, scopes) => {
-      let made = await ask('/connect/sessions', {
+      let made = await ask('start sign-in', '/connect/sessions', {
         method: 'POST',
         body: JSON.stringify({
           tags: { end_user_id: eid, ...began ? { end_user_email: began } : {} },
@@ -396,15 +436,7 @@ export let nango = (key: string, fetcher: Fetch = fetch): Broker => {
         'tags[end_user_id]': eid,
         integrationId: integration,
       })
-      // A pending sign-in is checked while the caller waits. Give this
-      // read one fresh attempt after a timeout, within the old 30s budget.
-      let path = `/connections?${q}`
-      let deadline = AbortSignal.timeout(30_000)
-      let first = AbortSignal.any([deadline, AbortSignal.timeout(10_000)])
-      let answer = await ask(path, {}, first).catch((e) => {
-        if (deadline.aborted || !timedOut(e)) throw e
-        return ask(path, {}, deadline)
-      })
+      let answer = await ask('sign-ins', `/connections?${q}`, {}, true)
       let { connections } = answer as {
         connections?: Record<string, unknown>[]
       }
@@ -427,6 +459,7 @@ export let nango = (key: string, fetcher: Fetch = fetch): Broker => {
       (await broker.grants(integration, eid))[0],
     grant: async (integration, id, fresh) => {
       let c = await ask(
+        'grant',
         `/connections/${encodeURIComponent(id)}?${of(integration)}${
           fresh ? '&force_refresh=true' : ''
         }`,
@@ -455,9 +488,11 @@ export let nango = (key: string, fetcher: Fetch = fetch): Broker => {
     },
     forget: async (integration, id) => {
       try {
-        await ask(`/connections/${encodeURIComponent(id)}?${of(integration)}`, {
-          method: 'DELETE',
-        })
+        await ask(
+          'forget',
+          `/connections/${encodeURIComponent(id)}?${of(integration)}`,
+          { method: 'DELETE' },
+        )
       } catch (e) {
         if (!(e instanceof BrokerError && e.answered == 404)) throw e
       }
@@ -467,7 +502,10 @@ export let nango = (key: string, fetcher: Fetch = fetch): Broker => {
 }
 
 /** The brokers this package implements, by the name an integration gives. */
-export let BROKERS: Record<string, (key: string, f?: Fetch) => Broker> = {
+export let BROKERS: Record<
+  string,
+  (key: string, f?: Fetch, observe?: Observe) => Broker
+> = {
   nango,
 }
 
@@ -485,9 +523,10 @@ export let brokerOf = async (
   vault: Vault,
   name: string,
   fetcher?: Fetch,
+  observe?: Observe,
 ): Promise<Broker | undefined> => {
   let make = BROKERS[name]
   if (!make) return undefined
   let key = await reveal(vault, brokerSecret(name), { env: () => undefined })
-  return key ? make(key, fetcher) : undefined
+  return key ? make(key, fetcher, observe) : undefined
 }

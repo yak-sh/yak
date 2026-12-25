@@ -66,7 +66,9 @@ token callback runs for every HTTP request. Credentials require HTTPS except on
 loopback hosts and are never forwarded across origins. Redirects are refused.
 
 A failed call is never replayed, because a lost response does not prove that a
-remote mutation failed. Recreate the connection after a connection failure.
+remote mutation failed. Recreate the connection after a connection failure. An
+`observe` option ([@yaks/outside](../outside/README.md)) hears how the server
+answers.
 
 ## Calling a server by hand
 

@@ -1,7 +1,12 @@
 import { equal, test, throws } from '@yaks/testing'
 import { system } from '@yaks/fp'
-import { CallFailed, type Observation, type Operation } from './mod.ts'
-import { backoff, http } from './http.ts'
+import {
+  CallFailed,
+  NotAccepted,
+  type Observation,
+  type Operation,
+} from './mod.ts'
+import { backoff, http, sentOnce } from './http.ts'
 
 let asking = (answers: (Response | Error)[], replay: Operation['replay']) => {
   let sent = 0, pauses: number[] = [], seen: Observation[] = []
@@ -74,4 +79,37 @@ test('a 429 is asked again only after a short wait it names', async () => {
     await throws(() => r.done, 'HTTP 429')
     equal(r.sent(), 1)
   }
+})
+
+test('sentOnce tells a caller hanging up from a service that fell silent', async () => {
+  for (
+    let [reason, transient] of [
+      [new DOMException('gone', 'AbortError'), false],
+      [new DOMException('late', 'TimeoutError'), true],
+    ] as const
+  ) {
+    let heard: Observation[] = []
+    let ask = sentOnce(
+      'read',
+      (_, init) => Promise.reject(init?.signal?.reason),
+      (event) => void heard.push(event),
+    )
+    let failed = await ask('https://catalog.test/', {
+      signal: AbortSignal.abort(reason),
+    }).catch((e) => e)
+    equal(failed === reason, true)
+    equal(heard.map((e) => 'transient' in e && e.transient), [transient])
+    equal(failed.counted === true, transient)
+  }
+})
+
+test('sentOnce throws on a refusal made before sending, unobserved', async () => {
+  let heard: Observation[] = []
+  let no = new Error('not allowed there')
+  let failed = await sentOnce(
+    'read',
+    () => Promise.reject(new NotAccepted(no)),
+    (event) => void heard.push(event),
+  )('https://catalog.test/').catch((e) => e)
+  equal([failed === no, heard.length], [true, 0])
 })

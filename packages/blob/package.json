@@ -70,6 +70,7 @@
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/match": "0.2.43",
+    "@yaks/outside": "0.2.43",
     "@yaks/query": "0.2.43",
     "@yaks/ram": "0.2.43",
     "@yaks/sql": "0.2.43",

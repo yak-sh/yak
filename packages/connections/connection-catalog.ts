@@ -45,7 +45,13 @@ import {
 } from './mod.ts'
 import { type Bucket, patient } from '@yaks/blob'
 import { LOGOS } from '@yaks/platform/routes'
-import { background, caught, invocationKey } from '@yaks/workerd/defects'
+import {
+  background,
+  caught,
+  invocationKey,
+  observer,
+} from '@yaks/workerd/defects'
+import { sentOnce } from '@yaks/outside/http'
 import { apart, elapsed } from '@yaks/workerd/hops'
 import { running } from '@yaks/workerd/worker-version'
 import { singleFlight, within } from '@yaks/fp'
@@ -114,7 +120,7 @@ let asked = async (
   previous?: Kept,
 ): Promise<Kept | undefined> => {
   if (!vaulted(env)) return undefined
-  let broker = await brokerOf(vaultOf(env), BROKER)
+  let broker = await brokerOf(vaultOf(env), BROKER, undefined, observer())
   if (!broker) return undefined
   let listings = await broker.catalog()
   let latest = await stored(env)
@@ -286,7 +292,9 @@ let fetched = async (sources: string[], fetcher: Fetch) => {
     at: string,
     hops: number,
   ): Promise<string | undefined> => {
-    let res = await fetcher(at, { signal: AbortSignal.timeout(5_000) })
+    let res = await sentOnce('logo', fetcher)(at, {
+      signal: AbortSignal.timeout(5_000),
+    })
     let text = res.ok ? (await res.text()).trim() : ''
     if (text.length <= LOGO_ROOM && isSvg(text)) return text
     if (hops && LINK.test(text)) return ask(new URL(text, at).href, hops - 1)
@@ -352,7 +360,12 @@ export let adopting = async (
   let o = offers.find((o) => o.name == name && !o.built)
   if (!o) return undefined
   if (o.broker) {
-    let broker = await brokerOf(vaultOf(env), o.broker.name)
+    let broker = await brokerOf(
+      vaultOf(env),
+      o.broker.name,
+      undefined,
+      observer(),
+    )
     if (!broker) {
       throw new Error(`no key is kept for the ${o.broker.name} broker`)
     }

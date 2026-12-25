@@ -35,6 +35,7 @@
     "@yaks/host": "0.2.43",
     "@yaks/html": "0.2.43",
     "@yaks/member": "0.2.43",
+    "@yaks/outside": "0.2.43",
     "@yaks/platform": "0.2.43",
     "@yaks/query": "0.2.43",
     "@yaks/tools": "0.2.43",

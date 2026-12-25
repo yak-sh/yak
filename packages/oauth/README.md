@@ -109,6 +109,12 @@ holds its name and a handle and the vault holds its contents.
 
 ## The client
 
+Each request to the provider goes once, since it may spend a code or a refresh
+token. An answer of 5xx or 429 throws `OAuthError` with the code
+`http_<status>`, whatever its body says, so it never reads as a refused grant.
+An `observe` option ([@yaks/outside](../outside/README.md)) hears how the
+provider answers.
+
 `client(provider, {store, key, redirect})` answers the calls below. `key` is
 where this grant is kept in the store; `redirect` is the address registered with
 the provider. A provider with more to say is more data:

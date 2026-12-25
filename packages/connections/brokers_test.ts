@@ -148,3 +148,30 @@ test("Nango's catalog reads its managed apps from the snippet its guide imports 
     '/providers',
   ])
 })
+
+test('Nango failing a read is asked once more, and renewing a grant is asked once', async () => {
+  let asked: string[] = [], heard: string[] = []
+  let n = nango(
+    'private-broker-key',
+    (url) => {
+      asked.push(new URL(String(url)).pathname)
+      return Promise.resolve(Response.json({}, { status: 503 }))
+    },
+    (e) => void heard.push(`${e.operation} ${e.kind}`),
+  )
+  let looked = await assertRejects(() => n.found('gmail', 'c1'), BrokerError)
+  let renewed = await assertRejects(
+    () => n.grant('gmail', 'g1', true),
+    BrokerError,
+  )
+  assertEquals(asked, ['/connections', '/connections', '/connections/g1'])
+  assertEquals(heard, [
+    'sign-ins attempt-failed',
+    'sign-ins attempt-failed',
+    'grant attempt-failed',
+  ])
+  assertEquals(
+    [looked, renewed].map((e) => 'counted' in e && e.counted),
+    [true, true],
+  )
+})

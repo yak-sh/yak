@@ -1,5 +1,6 @@
 // A space keeps the original and its display sizes under the same digest.
 import { parts } from './form.ts'
+import { sentOnce } from '@yaks/outside/http'
 import {
   bodyOf,
   broken,
@@ -152,7 +153,9 @@ export let logoAt = async (
     return `${url} is not an address`
   }
   if (at.protocol != 'https:') return 'a logo is read from an https address'
-  let res = await fetcher(at, { headers: { accept: LOGO_TYPES } }).catch(
+  let res = await sentOnce('logo', fetcher)(at, {
+    headers: { accept: LOGO_TYPES },
+  }).catch(
     (e) => e instanceof Error ? e : new Error(String(e)),
   )
   if (res instanceof Error) {

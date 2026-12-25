@@ -5,8 +5,11 @@ import {
   call,
   CallFailed,
   type Failure,
+  NotAccepted,
+  type Observe,
   type Operation,
   type Options,
+  original,
 } from './mod.ts'
 
 /// [500, 503, 429, 403, 404].map(passing) -> [true, true, true, false, false]
@@ -99,3 +102,60 @@ export let http = async (
     })
   }
 }
+
+/** `send` as a fetch whose every request goes once and is answered as the
+ * service answered it, a 5xx included, for a caller that passes answers on or
+ * reads them itself. `observe` hears how the request's host fares: a 5xx or no
+ * answer is a failure, and a 429 is an answer, since it is that caller's own
+ * pace. A caller that hung up is no failure, but its timeout is. An error
+ * throws as `send` threw it, marked `counted` where it was observed. A `send`
+ * that refuses a request before it leaves throws {@link NotAccepted}, whose
+ * `raw` is thrown on and counts for nothing. The timeout and the signal are
+ * the request's own, so they cover its body.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { sentOnce } from '@yaks/outside/http'
+ *
+ * let heard: string[] = []
+ * let ask = sentOnce(
+ *   'lookup',
+ *   () => Promise.resolve(new Response('later', { status: 503 })),
+ *   (event) => void heard.push(event.service + ' ' + event.kind),
+ * )
+ * let answer = await ask('https://catalog.test/item?key=k')
+ * equal([answer.status, await answer.text()], [503, 'later'])
+ * equal(heard, ['catalog.test attempt-failed'])
+ * ```
+ */
+export let sentOnce = (
+  name: string,
+  send: typeof fetch = fetch,
+  observe?: Observe,
+): typeof fetch =>
+  (async (input: RequestInfo | URL, init?: RequestInit) => {
+    let request = input instanceof Request ? input : undefined
+    let signal = init?.signal ?? request?.signal
+    let failed: Response | undefined
+    try {
+      return await call(
+        {
+          service: new URL(request?.url ?? String(input)).host,
+          name,
+          transient: () =>
+            !!failed || !signal?.aborted ||
+            signal.reason?.name == 'TimeoutError',
+        },
+        async () => {
+          let response = await send(input, init)
+          if (response.status < 500) return response
+          failed = response
+          throw new AttemptFailure({ response })
+        },
+        { observe },
+      )
+    } catch (e) {
+      if (failed) return failed
+      throw e instanceof NotAccepted ? e.raw : original(e)
+    }
+  }) as typeof fetch

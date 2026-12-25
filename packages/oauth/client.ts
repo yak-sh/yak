@@ -13,6 +13,8 @@
 
 import { type Attempt, attempt, type AuthorizationStore, pkce } from './mod.ts'
 import { type Key, signedSecret } from './signed.ts'
+import type { Observe } from '@yaks/outside'
+import { sentOnce } from '@yaks/outside/http'
 
 /** An OAuth provider as data: where a person authorizes, where codes and
  * refresh tokens are exchanged, and the client registered with it. */
@@ -87,10 +89,14 @@ export type Tokens = {
  * revoked or a refresh token already spent, and means connect again. */
 export class OAuthError extends Error {
   code: string
-  constructor(code: string, message: string) {
+  /** an observer was told the provider failed (@yaks/outside), so a reporter
+   * that meets this error has nothing to add */
+  counted?: true
+  constructor(code: string, message: string, counted = false) {
     super(message)
     this.name = 'OAuthError'
     this.code = code
+    if (counted) this.counted = true
   }
 }
 
@@ -102,6 +108,8 @@ export type Options = {
   redirect: string
   fetch?: typeof fetch
   now?: () => number
+  /** Hears how the provider answers (@yaks/outside). */
+  observe?: Observe
 }
 
 export type Client = {
@@ -171,6 +179,10 @@ let named = (body: Record<string, unknown>, path?: string) => {
 
 export let client = (provider: Provider, o: Options): Client => {
   let now = o.now ?? Date.now
+  // A code or a refresh token is spent by the request that carries it, so
+  // every request to the provider goes once.
+  let once = (name: string) => sentOnce(name, o.fetch, o.observe)
+  let counted = (res: Response) => !!o.observe && res.status >= 500
   let key = provider.answers == 'key'
   let fresh = (t: Tokens) =>
     !!t.access_token && (t.expires_at == null || t.expires_at - SKEW > now())
@@ -193,7 +205,7 @@ export let client = (provider: Provider, o: Options): Client => {
     // A redirect is answered, never followed, so the code and the secret
     // reach the token endpoint alone: `manual` hands back the 3xx, which is
     // not ok and so refused below. (Workers has no `error` mode.)
-    let res = await (o.fetch ?? fetch)(provider.token, {
+    let res = await once('token exchange')(provider.token, {
       method: 'POST',
       redirect: 'manual',
       signal: AbortSignal.timeout(30_000),
@@ -226,8 +238,15 @@ export let client = (provider: Provider, o: Options): Client => {
     let access = str(key ? body.key : body.access_token)
     // Some providers answer a refusal with 200 and an `error` field.
     if (!res.ok || !access) {
-      let code = str(body?.error) ?? `http_${res.status}`
-      throw new OAuthError(code, `the token endpoint refused: ${code}`)
+      // A provider that is down or asks for a slower pace refused no grant,
+      // whatever its body calls the error.
+      let passing = res.status >= 500 || res.status == 429
+      let code = !passing && str(body?.error) || `http_${res.status}`
+      throw new OAuthError(
+        code,
+        `the token endpoint refused: ${code}`,
+        counted(res),
+      )
     }
     let life = Number(body.expires_in)
     return {
@@ -276,7 +295,7 @@ export let client = (provider: Provider, o: Options): Client => {
       let bearer = await grant(record)
       if (!bearer) return undefined
       let mint = (bearer: string) =>
-        (o.fetch ?? fetch)(api.url, {
+        once('API token')(api.url, {
           headers: {
             authorization: `Bearer ${bearer}`,
             accept: 'application/json',
@@ -298,6 +317,7 @@ export let client = (provider: Provider, o: Options): Client => {
         throw new OAuthError(
           code,
           `the API token endpoint refused: ${res.status}`,
+          counted(res),
         )
       }
       let body = await res.json() as Record<string, unknown> | null

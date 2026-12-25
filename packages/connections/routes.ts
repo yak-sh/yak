@@ -78,7 +78,10 @@ export let routes = (host: Hosting): Route[] => {
       graph,
       config: host.config ?? { db: ':memory:', plugins: [] },
     }).then((owner) =>
-      authorize({ graph, vault, owner }, { fetch: host.fetch })
+      authorize({ graph, vault, owner }, {
+        fetch: host.fetch,
+        observed: host.observed,
+      })
     ).catch((error) => {
       auth = undefined
       throw error

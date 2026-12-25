@@ -90,6 +90,7 @@ export {
   type VisitorPolicy,
   visitorPolicy,
   visitorsAllowed,
+  watched,
   withheldFor,
 } from './integrations.ts'
 export { namesOf } from './field.ts'

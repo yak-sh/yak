@@ -63,9 +63,12 @@ import {
   visitorPolicy,
   visitorsAllowed,
   waits,
+  watched,
   WITHHELD,
   withheldFor,
 } from '@yaks/connections'
+import type { Observe } from '@yaks/outside'
+import { sentOnce } from '@yaks/outside/http'
 import { calling, capOf, monthOf, spent } from './calls.ts'
 import { scrubbed } from './scrub.ts'
 
@@ -369,8 +372,12 @@ export let grants = async (
 let prepare = async (
   req: Request,
   send: typeof fetch,
+  observe?: Observe,
 ) => {
   let url = new URL(req.url)
+  // The request is the app's, and may be a write: it goes once, and the app
+  // decides whether to ask again. Each time it does is a call of its own.
+  let ask = sentOnce('app call', send, watched(observe, url))
   let tail = url.pathname + url.search
   let headers = [...req.headers].filter(([k]) => !SIZED.includes(k))
   // A body is searched and swapped as bytes, where they lie: an image upload
@@ -396,7 +403,7 @@ let prepare = async (
     // Checked as it leaves: a value swapped into the path or a header can make
     // it another call than the one its caller wrote.
     for (let grant of by) bounded(grant, out)
-    return send(out)
+    return ask(out)
   }
   return { url, found, sent }
 }
@@ -469,7 +476,7 @@ let carried = async (
   needed = false,
   heldTo: (hits: readonly Hit[]) => void = () => {},
 ): Promise<{ res: Response; hits: Hit[] }> => {
-  let { found, sent } = await prepare(req, send)
+  let { found, sent } = await prepare(req, send, c.observed)
   if (needed && !found.length) {
     throw new Refused("a machine's call carries a connection's sentinel")
   }

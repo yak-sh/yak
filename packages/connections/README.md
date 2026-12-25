@@ -574,6 +574,10 @@ equal((await pick(read, 'ann', 'calendar'))?.entity.eid, 'first')
 equal((await pick(read, 'ann', 'calendar', 'work'))?.entity.eid, 'second')
 ```
 
+A `Ctx`'s `observed` ([@yaks/outside](../outside/README.md)) hears how the
+services this package ships integrations for answer, and nothing of any other
+host.
+
 The rest are for trusted code, and act on the `Ctx` they are given (the graph,
 its vault, and the redirect):
 

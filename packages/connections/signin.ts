@@ -42,11 +42,13 @@ export const signins = (h: {
   g: Graph
   vault: Vault
   fetch?: typeof fetch
+  observed?: Ctx['observed']
 }): SignIns => {
   const ctx = (redirect: string): Ctx => ({
     graph: h.g,
     vault: h.vault,
     fetch: h.fetch,
+    observed: h.observed,
     redirect,
   })
   const pending = new Map<

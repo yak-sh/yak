@@ -13,7 +13,7 @@ import type { Vault } from '@yaks/secrets'
 import { said } from '@yaks/tools/result'
 import { CallError } from '@yaks/tools/errors'
 import { loadTools, type Runs } from '@yaks/graph/tools'
-import { list, need } from './connections.ts'
+import { type Ctx, list, need } from './connections.ts'
 import { ABOUT, type About } from './integrations.ts'
 import { whyFrom } from './why.ts'
 import { mintToken } from './minting.ts'
@@ -51,6 +51,7 @@ let across = (lent: Lent): Runs =>
 export type Host = {
   vault?: Vault
   fetch?: typeof fetch
+  observed?: Ctx['observed']
   report?: (e: unknown) => void
 }
 
@@ -97,6 +98,7 @@ export let runs = (host: Host = {}, options: Partial<Lent> = {}): Runs => ({
       },
       vault: host.vault,
       fetch: host.fetch,
+      observed: host.observed,
       report: host.report,
     }, {
       from: str(args.from),

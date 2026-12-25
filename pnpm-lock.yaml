@@ -853,6 +853,9 @@ importers:
       '@yaks/match':
         specifier: 0.2.43
         version: link:../match
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
@@ -1155,6 +1158,9 @@ importers:
       '@yaks/html':
         specifier: 0.2.43
         version: link:../html
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
@@ -2631,6 +2637,9 @@ importers:
       '@yaks/member':
         specifier: 0.2.43
         version: link:../member
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform
@@ -3012,6 +3021,9 @@ importers:
       '@yaks/member':
         specifier: 0.2.43
         version: link:../member
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/secrets':
         specifier: 0.2.43
         version: link:../secrets
@@ -5132,6 +5144,9 @@ importers:
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
@@ -5600,6 +5615,9 @@ importers:
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
     devDependencies:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0
@@ -5991,6 +6009,9 @@ importers:
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/process':
         specifier: 0.2.43
         version: link:../process
@@ -7014,6 +7035,9 @@ importers:
       '@yaks/openai':
         specifier: 0.2.43
         version: link:../openai
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform
@@ -7520,6 +7544,9 @@ importers:
       '@yaks/model':
         specifier: 0.2.43
         version: link:../model
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform

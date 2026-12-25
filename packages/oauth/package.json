@@ -8,7 +8,8 @@
   "license": "Apache-2.0",
   "description": "The OAuth authorization-code client for a provider described as data, and its building blocks: a serialized store of private authorization records, PKCE verifiers and challenges, and correlated attempts with deadlines.",
   "dependencies": {
-    "@yaks/fp": "0.2.43"
+    "@yaks/fp": "0.2.43",
+    "@yaks/outside": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

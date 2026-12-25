@@ -4,6 +4,7 @@
 import type { Bundle } from '@yaks/graph'
 import { refuse } from '@yaks/tools/arguments'
 import { call, type Ctx } from './connections.ts'
+import { watched } from './integrations.ts'
 
 /** The API Google says the host's project has not enabled, from its
  * error's `ErrorInfo` (`SERVICE_DISABLED`): its service, its title, and where
@@ -61,7 +62,12 @@ export let askGoogle = async (
   }
   // Google failing is the host's to see; Google refusing what was asked is the
   // caller's to hear.
-  if (res.status >= 500) throw new Error(said)
+  if (res.status >= 500) {
+    throw Object.assign(
+      new Error(said),
+      watched(c.observed, url) ? { counted: true } : {},
+    )
+  }
   throw refuse(
     res.status == 401 || res.status == 403 ? 'connection' : 'rejected',
     said,

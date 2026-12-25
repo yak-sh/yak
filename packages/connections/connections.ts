@@ -97,6 +97,7 @@ import {
   type Read,
   set,
   told,
+  watched,
   withheldFor,
 } from './integrations.ts'
 import type { Place } from '@yaks/host/keepers'
@@ -122,6 +123,8 @@ import { type Why, whyOf } from './why.ts'
 import { loginFields, namesOf } from './field.ts'
 import { clientOf } from './clients.ts'
 import { type Broker, BrokerError, brokerOf, type Grant } from './brokers.ts'
+import { NotAccepted, type Observe } from '@yaks/outside'
+import { sentOnce } from '@yaks/outside/http'
 import { mcpAlternative, useIntegration } from './mcp-signin.ts'
 
 let SECRET = 'secret'
@@ -184,6 +187,9 @@ export type Ctx = {
   document?: string
   fetch?: typeof fetch
   now?: () => number
+  /** hears how the services this package ships integrations for answer
+   * (./integrations.ts `watched`) */
+  observed?: Observe
   /** where a failure is reported that the verb answering is not stopped by:
    * a broker's connection left behind by a disconnect */
   report?: (e: unknown) => void
@@ -1450,8 +1456,9 @@ export let accountOf = async (
   integration: Integration,
   tokens: Tokens,
   fetcher: typeof fetch = fetch,
+  observe?: Observe,
 ): Promise<string | undefined> =>
-  (await signedIn(integration, tokens, fetcher)).account
+  (await signedIn(integration, tokens, fetcher, observe)).account
 
 // The account the provider returned, and what people call it where the
 // account is an id (`account_title`).
@@ -1459,6 +1466,7 @@ let signedIn = async (
   integration: Integration,
   tokens: Tokens,
   fetcher: typeof fetch,
+  observe?: Observe,
 ): Promise<{ account?: string; title?: string }> => {
   if (integration.account && tokens.account) {
     return { account: tokens.account, title: tokens.account_title }
@@ -1471,7 +1479,8 @@ let signedIn = async (
       ? integration.userinfo
       : undefined
   if (userinfo) {
-    let res = await fetcher(userinfo, {
+    let hears = watched(observe, userinfo)
+    let res = await sentOnce('userinfo', fetcher, hears)(userinfo, {
       headers: {
         authorization: `Bearer ${tokens.access_token}`,
         accept: 'application/json',
@@ -1480,7 +1489,10 @@ let signedIn = async (
       signal: AbortSignal.timeout(30_000),
     })
     if (!res.ok) {
-      throw new Error(`the userinfo endpoint refused: ${res.status}`)
+      throw Object.assign(
+        new Error(`the userinfo endpoint refused: ${res.status}`),
+        hears && res.status >= 500 ? { counted: true } : {},
+      )
     }
     body = await res.json()
   } else if (tokens.id_token) {
@@ -1544,7 +1556,9 @@ let oauth = async (
   let renewing = async (input: RequestInfo | URL, init?: RequestInit) => {
     let { host } = new URL(input instanceof Request ? input.url : input)
     if (!await renewsAt(c.vault, i, b!, host)) {
-      throw new CallError('access', `${name} renews its sign-in at no ${host}`)
+      throw new NotAccepted(
+        new CallError('access', `${name} renews its sign-in at no ${host}`),
+      )
     }
     return (c.fetch ?? fetch)(input, init)
   }
@@ -1582,6 +1596,7 @@ let oauth = async (
     redirect: c.redirect ?? '',
     fetch: b && !staged ? renewing as typeof fetch : c.fetch,
     now: c.now,
+    observe: watched(c.observed, i.token),
   })
 }
 
@@ -1673,7 +1688,7 @@ export let opens = async (c: Ctx, connection: Eid | NewSignIn, url: string) => {
   let b = await signing(c.graph.read, connection)
   let i = await known(c.graph.read, integrated(b))
   if (!i?.resource) return
-  let res = await (c.fetch ?? fetch)(url, {
+  let res = await sentOnce('sign-in page', c.fetch)(url, {
     redirect: 'manual',
     signal: AbortSignal.timeout(10_000),
   }).catch(() => undefined)
@@ -1706,7 +1721,7 @@ export let signsInWith = (
 
 // The broker named `name`, or a failure saying its key is not kept.
 let brokering = async (c: Ctx, name: string): Promise<Broker> => {
-  let broker = await brokerOf(c.vault, name, c.fetch)
+  let broker = await brokerOf(c.vault, name, c.fetch, c.observed)
   if (!broker) throw new Error(`no key is kept for the ${name} broker`)
   return broker
 }
@@ -1737,7 +1752,7 @@ export let settle = async (
   if (connected && !waiting) return []
   let i = await known(c.graph.read, String(comp(b, CONNECTION).integration))
   if (!i?.broker) return []
-  let broker = await brokerOf(c.vault, i.broker.name, c.fetch)
+  let broker = await brokerOf(c.vault, i.broker.name, c.fetch, c.observed)
   if (!broker) return []
   let { integration } = i.broker
   let now = (c.now ?? Date.now)()
@@ -1849,7 +1864,7 @@ export let ended = async (
   let owned = (await read(line`.entity.eid=${String(was.owner)}`)).length > 0
   // Without the broker's key, nothing can be asked of it: a grant the vault
   // kept says one is there, and asks with the key it lacks, which is reported.
-  let broker = at && await brokerOf(c.vault, at.name, c.fetch)
+  let broker = at && await brokerOf(c.vault, at.name, c.fetch, c.observed)
   let found = at && broker
     ? (await broker.grants(at.integration, connection))
       .map(({ id }) => ({ broker: at.name, integration: at.integration, id }))
@@ -1973,7 +1988,7 @@ let adopt = async (
 // The account a broker's grant names, lower-cased: the broker's word, else
 // what the service says of the token. A service that refuses to say fails.
 let grantAccount = async (c: Ctx, i: Integration, g: Grant) =>
-  (g.account ?? await accountOf(i, g, c.fetch ?? fetch))?.toLowerCase()
+  (g.account ?? await accountOf(i, g, c.fetch, c.observed))?.toLowerCase()
 
 let HOUR = 3_600_000
 
@@ -2084,7 +2099,7 @@ export let connect = async (
     if (given.session) {
       Object.assign(tokens, { website_session: given.session })
     }
-    let who = i ? await signedIn(i, tokens, c.fetch ?? fetch) : {}
+    let who = i ? await signedIn(i, tokens, c.fetch ?? fetch, c.observed) : {}
     if (i?.chat_grant && !who.account) {
       throw new CallError('connection', 'Install the app in a workspace.')
     }
@@ -2237,7 +2252,7 @@ let linking = async (
   let i = await known(c.graph.read, name)
   if (!i) throw new Error(`no integration ${name} to link`)
   let { refresh_token: _, account: _a, account_title: _t, ...own } = tokens
-  let who = await signedIn(i, own, c.fetch ?? fetch)
+  let who = await signedIn(i, own, c.fetch ?? fetch, c.observed)
   if (!who.account) throw new Error(`${name} named no account`)
   let existing = await forAccount(c.graph.read, {
     owner: person,
@@ -2621,11 +2636,14 @@ let sent = async (
     throw new CallError('missing', `${i.name} holds no credential yet`)
   }
   let body = req.body ? await req.arrayBuffer() : undefined
+  // What the caller asks for may be a write, so a service that fails is not
+  // asked again.
+  let ask = sentOnce('connection call', c.fetch, watched(c.observed, req.url))
   let send = async (token: string) => {
     if (beforeSend) beforeSend(await held(c.graph.read, connection))
     let headers = new Headers(req.headers)
     headers.set('authorization', `Bearer ${token}`)
-    return (c.fetch ?? fetch)(req.url, {
+    return ask(req.url, {
       method: req.method,
       headers,
       body,
