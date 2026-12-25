@@ -8,6 +8,7 @@ import {
   homed,
   lending,
   livesIn,
+  regrown,
   undescribed,
   unwritten,
 } from './manifest-words.ts'
@@ -195,4 +196,12 @@ test('a reference or a flag with no description is warned of, a plain value not'
       'points at and what each flag means',
     ],
   )
+})
+
+test("a borrower's release grows its home and keeps what the home said", () => {
+  let title = { type: 'string', search: true } as const
+  let was = says({ book: { title, old: txt } })
+  let { doc, added } = regrown(was, { book: { isbn: txt } }, { book: ['old'] })
+  equal(doc.$defs!.book.properties, { title, isbn: txt })
+  equal(added, ['book.isbn'])
 })

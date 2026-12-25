@@ -61,6 +61,7 @@ import type { Outside } from '@yaks/reach'
 import type { Who } from '@yaks/platform/caller'
 import { at, type Reach, type Reaches, writeSpace } from './store-reach.ts'
 import type { StoreWords } from './store-words.ts'
+import { inWriteSpace } from './write-space.ts'
 
 /** The bindings a composed read takes of a host's environment. */
 export type ComposingEnv = Host & {
@@ -707,19 +708,6 @@ export let compositionOf = <E extends ComposingEnv, C extends Composing<E>>(
     if (!some.length) return []
     let hits = await stores().read(ctx.env, some, whole(lined(q)))
     return Array.isArray(hits) ? hits as Bundle[] : []
-  }
-
-  // An explicitly aimed write can use declarations and rows from its own
-  // space, including another app there that owns a borrowed component. No
-  // component from a different space can supply the text this write guards.
-  let inWriteSpace = (reach: Reach[], target: Reach): {
-    scope: Reach[]
-    one: Reach
-  } => {
-    let scope = reach.filter((r) => r.space.eid == target.space.eid)
-    let one = scope.find((r) => r.app.eid == target.app.eid) ?? target
-    if (!scope.includes(one)) scope.push(one)
-    return { scope, one }
   }
 
   /**

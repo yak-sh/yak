@@ -30,7 +30,7 @@ import { type Row as DirRow } from '@yaks/platform/directory-row'
 import { platformSpace, protectedSpace } from '@yaks/platform/names'
 import { declarationsPrefix, releasesPrefix } from '@yaks/blob/file-root'
 import { ownedPrefix } from '@yaks/blob/file-root'
-import { handed, rehome } from '@yaks/store/manifest'
+import { rehomed } from '@yaks/store/rehomed'
 import { storagePrefixes } from '@yaks/billing/space-held'
 // Deletion first keeps a recoverable trash mark. App stores, files and shared
 // names go when the mark's date comes (@yaks/store/trash-expiry), on the
@@ -45,7 +45,6 @@ import { erasure } from '@yaks/store/erasure'
 import { due, goes, goesOn } from '@yaks/store/trash-expiry'
 import { declarationOf, keepDeclaration, releasedDoc } from './declaration.ts'
 import { sandboxed } from '@yaks/platform/installs'
-import { componentsOf } from '@yaks/store/manifest-words'
 import { isTestAddress, isTestNumber } from '@yaks/platform/bots'
 import {
   CENSUS,
@@ -511,111 +510,47 @@ export let trashNumber = (
 export let untrashNumber = (dir: Directory, line: PhoneLine, who: Who) =>
   mark(dir, line.eid, who, null)
 
-// A use must outlive its home. Prepare replacement declarations before the
-// home leaves reach, then select them beside the delete in one directory
-// write. Only declarations move: the deleted app's rows stay in its store for
-// restoration, and its kept files and published versions stay untouched.
-let rehomed = async (
+// An app's borrowed words move to their borrowers as it goes (@yaks/store
+// rehomed.ts).
+let rehoming = (
   env: Env,
   dir: Directory,
   space: Space,
   app: App,
   who: Who,
-): Promise<Bundle[]> => {
-  if (sandboxed(app) || !app.version && !app.declaration) return []
-  let home = await declarationOf(env, space, app).catch((error) => {
-    caught(error, {
-      request: 'read retiring declaration',
-      space: space.slug,
-      app: app.slug,
-    })
-    return null
-  })
-  // A readable, empty declaration has nothing to move. A missing declaration
-  // can still have borrowers whose releases tell us what they used.
-  if (home?.vocab && !componentsOf([home.vocab]).length) return []
-  let peers = ranked(await dir.apps(space)).filter((one) =>
-    one.eid != app.eid && !one.trashed && !sandboxed(one) && one.version
-  )
-  let users = await Promise.all(peers.map(async (one) => {
-    let uses = await appStore(env.STORE, space, one).consume(
-      '/uses',
-      async (r) => {
+): Promise<Bundle[]> =>
+  rehomed(space, app, {
+    apps: () => dir.apps(space),
+    declared: (one) => declarationOf(env, space, one),
+    uses: (one) =>
+      appStore(env.STORE, space, one).consume('/uses', async (r) => {
         if (!r.ok) throw await answered(r)
         return await r.json() as Record<string, string>
-      },
-    )
-    return { app: one, uses }
-  }))
-  users = users.filter(({ uses }) => Object.values(uses).includes(app.slug))
-  if (!users.length) return []
-  let words = await handed(
-    app.slug,
-    { ...home?.vocab?.$defs },
-    users,
-    ({ app: one }) =>
-      releasedDoc(dir, r2RawObjects(env.BLOBS), one).catch((error) => {
-        caught(error, {
-          request: 'recover borrowed declaration',
-          space: space.slug,
-          app: one.slug,
-        })
-        return null
       }),
-  )
-  let borrowers = await Promise.all(users.map(async ({ app, uses }) => ({
-    app,
-    slug: app.slug,
-    uses,
-    ...await declarationOf(env, space, app),
-  })))
-  let patches: Bundle[] = [{
-    entity: { eid: app.eid },
-    $was: {
-      app: {
-        declaration: token(app.declaration),
-        source: token(app.source),
-      },
-    },
-  }]
-  for (
-    let { app: one, uses, vocab, tools } of rehome(app.slug, words, borrowers)
-  ) {
-    let release = crypto.randomUUID()
-    let draft = draftStore(env.STORE, space, one, release)
-    let slot = (path: string, value: unknown) =>
-      draft.consume(
-        path,
-        async (r) => {
+    released: (one) => releasedDoc(dir, r2RawObjects(env.BLOBS), one),
+    redeclare: async (one, release, { vocab, tools }, uses) => {
+      let draft = draftStore(env.STORE, space, one, release)
+      let slot = (path: string, value: unknown) =>
+        draft.consume(
+          path,
+          async (r) => {
+            if (!r.ok) throw await answered(r)
+            return await r.json()
+          },
+          { method: 'POST', body: JSON.stringify(value) },
+          vouched(who),
+        )
+      await slot('/vocab', vocab)
+      await slot('/uses', uses)
+      await keepDeclaration(env, space, one, release, {
+        tools,
+        vocab: await draft.consume('/vocab', async (r) => {
           if (!r.ok) throw await answered(r)
           return await r.json()
-        },
-        { method: 'POST', body: JSON.stringify(value) },
-        vouched(who),
-      )
-    await slot('/vocab', vocab)
-    await slot('/uses', uses)
-    await keepDeclaration(env, space, one, release, {
-      tools,
-      vocab: await draft.consume('/vocab', async (r) => {
-        if (!r.ok) throw await answered(r)
-        return await r.json()
-      }),
-    })
-    patches.push({
-      entity: { eid: one.eid },
-      app: { declaration: release },
-      $was: {
-        app: {
-          declaration: token(one.declaration),
-          source: token(one.source),
-        },
-        trashed: { at: null },
-      },
-    })
-  }
-  return patches
-}
+        }),
+      })
+    },
+  })
 
 // The bytes keep their identity; the address returns to the space immediately.
 export let trash = async (
@@ -625,7 +560,7 @@ export let trash = async (
   app: App,
   who: Who,
 ) => {
-  let declarations = await rehomed(env, dir, space, app, who)
+  let declarations = await rehoming(env, dir, space, app, who)
   // One already in the trash keeps the date it has, or its having none.
   let until = app.trashed ? {} : { until: goes(nowOf(env)) }
   await mark(dir, app.eid, who, until, [{
@@ -794,7 +729,7 @@ export let erased = async (
   who: Who,
 ) => {
   if (app.trashed) await claimed(env, dir, app.eid, app.trashed, who)
-  let declarations = await rehomed(env, dir, space, app, who)
+  let declarations = await rehoming(env, dir, space, app, who)
   if (declarations.length) {
     await dir.stamp({ entities: declarations }, vouched(who))
   }

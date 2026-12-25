@@ -467,6 +467,31 @@ export let unwritten = (doc: VocabDoc, file = 'vocab.json'): string[] => {
   ]
 }
 
+/** A home's manifest as a borrower's release leaves it: each property no app
+ * names of its words any more gone, each new one `added`, the rest as the
+ * home declared it. */
+export let regrown = (
+  was: VocabDoc,
+  grows: Record<string, Record<string, PropSchema>> = {},
+  retired: Record<string, string[]> = {},
+): { doc: VocabDoc; added: string[] } => {
+  let defs: Record<string, PropSchema> = { ...was.$defs }
+  for (let [name, props] of Object.entries(retired)) {
+    let remaining = { ...defs[name]?.properties }
+    for (let prop of props) delete remaining[prop]
+    defs[name] = { ...defs[name], properties: remaining }
+  }
+  let added: string[] = []
+  for (let [name, props] of Object.entries(grows)) {
+    defs[name] = {
+      ...defs[name],
+      properties: { ...defs[name]?.properties, ...props },
+    }
+    for (let prop of Object.keys(props)) added.push(`${name}.${prop}`)
+  }
+  return { doc: { ...was, $defs: defs }, added }
+}
+
 /**
  * The words an app holds already, for {@link unsaid}: those its serving
  * declaration says, and those its store declares. They differ where a store

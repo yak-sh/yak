@@ -26,6 +26,7 @@
     "./store-merge-tool": "./store-merge-tool.ts",
     "./manifest": "./manifest.ts",
     "./manifest-words": "./manifest-words.ts",
+    "./rehomed": "./rehomed.ts",
     "./store-reach": "./store-reach.ts",
     "./store-sockets": "./store-sockets.ts",
     "./store-composition": "./store-composition.ts",

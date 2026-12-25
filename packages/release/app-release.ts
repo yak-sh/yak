@@ -4,7 +4,6 @@ import type { PendingRetirement } from '@yaks/store/app-migrations'
 import type { Deployment } from './app-worker-deploy.ts'
 import type { Clock } from '@yaks/workerd/timing'
 import { keepable } from '@yaks/serving/kept'
-import { componentsOf } from '@yaks/store/manifest-words'
 import { VOCABS } from '@yaks/store/manifest'
 import { prefixOf } from '@yaks/blob/file-root'
 import { bindings } from '@yaks/directory/app-bindings'
@@ -50,6 +49,7 @@ import {
   type Homes,
   lending,
   livesIn,
+  regrown,
   unwritten,
 } from '@yaks/store/manifest-words'
 import { type Join } from '@yaks/store/manifest'
@@ -63,6 +63,7 @@ import {
   fromPreview,
   staged,
 } from './release-files.ts'
+import { nameable, strayTools, told } from './release-words.ts'
 import { checkedIndex, releaseView } from '@yaks/platform/release-index'
 import {
   committed,
@@ -116,15 +117,14 @@ import { retried } from '@yaks/durable-object/resets'
 import { progress } from '@yaks/effects/progress'
 import { type Bundle } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
-import { digest } from '@yaks/graph/sha256'
 import { mode, reads } from '@yaks/member'
 import { unlike } from '@yaks/people'
 import { type Reload } from '@yaks/platform/versions'
 import { CallError } from '@yaks/tools'
 import { refuse, rejected } from '@yaks/tools/arguments'
 import { commandRef, type RefusalText, refusalWords } from '@yaks/tools/errors'
-import { TOOLS_EXAMPLE, viewsOf } from '@yaks/tools/declared'
-import { type PropSchema, type VocabDoc } from '@yaks/vocab'
+import { viewsOf } from '@yaks/tools/declared'
+import { type VocabDoc } from '@yaks/vocab'
 import { background, caught } from '@yaks/workerd/defects'
 import { promptly } from '@yaks/workerd/purge'
 import { clock } from '@yaks/workerd/timing'
@@ -857,22 +857,11 @@ let published = async (
   let declaration = app.installed ? wordsDeclared : statedDoc
   if (target) accepted = Object.keys(declaration.$defs ?? {})
   // A command was once declared in a file of its own; it is an entry in the
-  // manifest now (T-38021), and a file still saying one that way is refused in
-  // the sentence that says where it goes, rather than left unread.
-  let stray = (await Promise.all(
-    ['tools.yml', 'tools.json'].map(async (file) =>
-      await blobs.has(fileKey(space, app, file)) ? file : ''
-    ),
-  )).find(Boolean)
-  if (stray) {
-    throw refuse(
-      'arguments',
-      `${stray} is not read: a command is a $defs entry in ${vocabFile} ` +
-        'marked "tool": true — move each one there, with each argument a ' +
-        'JSON Schema and the ones a caller must send listed under required, ' +
-        `and delete ${stray}: ${TOOLS_EXAMPLE}`,
-    )
-  }
+  // manifest now (T-38021).
+  await strayTools(
+    (file) => blobs.has(fileKey(space, app, file)),
+    vocabFile,
+  )
   let planted: string[] = []
   let dropped: string[] = []
   // What this manifest moved, which naming the components does not say: a
@@ -965,11 +954,7 @@ let published = async (
       sent,
       manifest,
       `${space.slug}/${app.slug}`,
-      [
-        ...componentsOf(coreDocs()),
-        ...componentsOf([accepting, ...lentDocs(accepting)]),
-        ...Object.keys(uses),
-      ],
+      nameable([...coreDocs(), accepting, ...lentDocs(accepting)], uses),
       vocabFile,
     )
   }
@@ -979,18 +964,14 @@ let published = async (
   // own name as a save copies it (page-save.ts). Each declaration keeps the digest
   // of what its release told the store, so the same is what was sent, not
   // what came back; a declaration without one is planted again, as is one
-  // whose store kept words the manifest no longer names. What its packages
-  // lend is part of what it tells, so a package's new property reaches the
-  // store on the app's next release though its own files are unchanged.
-  let told = await digest(
-    JSON.stringify([split.mine, accepted, uses, lentDocs(manifest)]),
-  )
+  // whose store kept words the manifest no longer names.
+  let telling = await told(split.mine, accepted, uses, lentDocs(manifest))
   let standingWords = !target && !repair && !willSeed &&
       standing.declaration && !Object.keys(split.grows).length &&
       !Object.keys(retired).length
     ? await host.declarations.of(space, standing).catch(() => null)
     : null
-  let carried = standingWords?.told == told &&
+  let carried = standingWords?.told == telling &&
       JSON.stringify(commands(standingWords.vocab)) ==
         JSON.stringify(standingWords.tools)
     ? standingWords
@@ -1011,22 +992,12 @@ let published = async (
   ) {
     let home = await host.directory.app(space, slug)
     if (!home) continue
-    let was = said.get(slug) ?? {}
-    let defs: Record<string, PropSchema> = { ...was.$defs }
-    for (let [name, props] of Object.entries(retired[slug] ?? {})) {
-      let remaining = { ...defs[name]?.properties }
-      for (let prop of props) delete remaining[prop]
-      defs[name] = { ...defs[name], properties: remaining }
-    }
-    let grown = split.grows[slug] ?? {}
-    for (let [name, props] of Object.entries(grown)) {
-      defs[name] = {
-        ...defs[name],
-        properties: { ...defs[name]?.properties, ...props },
-      }
-      for (let prop of Object.keys(props)) added.push(`${name}.${prop}`)
-    }
-    let whole: VocabDoc = { ...was, $defs: defs }
+    let grown = regrown(
+      said.get(slug) ?? {},
+      split.grows[slug],
+      retired[slug],
+    )
+    added.push(...grown.added)
     let release = crypto.randomUUID()
     await answer(host.store(space, home), '/vocab')
     let candidate = host.draftStore(space, home, release)
@@ -1036,7 +1007,7 @@ let published = async (
         '/vocab',
         {
           method: 'POST',
-          body: JSON.stringify(whole),
+          body: JSON.stringify(grown.doc),
         },
         vouched(who),
       ),
@@ -1121,7 +1092,7 @@ let published = async (
         tools: checked,
         // Words the store kept that the manifest stopped naming are dropped
         // once their rows go, which only a release that plants again finds.
-        ...retained.length ? {} : { told },
+        ...retained.length ? {} : { told: telling },
       }),
   )
   declare.catch(() => {})
