@@ -49,6 +49,8 @@ export let graphOver = (store: Meta) => {
     apply: (rows: Bundle[]) => store.apply(rows, KERNEL),
     ...doors && {
       bindings: doors.tx.bindings,
+      rows: doors.rows,
+      book: doors.book,
       land: ({ run, token }: Claim, rows: Bundle[]) =>
         doors.land(run, token, rows),
     },

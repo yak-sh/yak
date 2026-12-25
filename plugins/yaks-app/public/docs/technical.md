@@ -5,8 +5,8 @@ access, and applies limits. For setup and everyday use, see [Help](/help).
 
 ## Where it runs
 
-yaks.app runs on Cloudflare. The platform uses one Cloudflare Worker, and app
-code runs in a Cloudflare data centre near the visitor.
+yaks.app runs on Cloudflare. The platform is a set of Cloudflare Workers, and
+app code runs in a Cloudflare data centre near the visitor.
 
 Cloudflare supplies capacity as traffic changes, without a dedicated server for
 each app. An app with no traffic uses no compute.

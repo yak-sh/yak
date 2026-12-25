@@ -4,7 +4,7 @@
 // the run's answer, in one apply, so a run answered late writes nothing at
 // all. What must be on record before the handler reaches outside, or is read
 // back by it, is landed first (`Attempt.land`).
-import type { Bundle, Eid, ReadTx } from '@yaks/graph'
+import type { Access, Bundle, Eid, ReadTx } from '@yaks/graph'
 import { backoff, type Clock, system } from '@yaks/fp'
 import { Stale } from '@yaks/graph/errors'
 import {
@@ -25,8 +25,9 @@ import type { Handlers, Report } from './registry.ts'
 import { eventOf, said } from './run.ts'
 import type { Write } from './write.ts'
 
-/** A store as a worker reaches it: its door, and its committed rows. */
-export type Remote = Door & { tx: ReadTx }
+/** A store as a worker reaches it: its door, its committed rows, and what a
+ * lease is read and written through. */
+export type Remote = Door & { tx: ReadTx } & Pick<Access, 'rows' | 'book'>
 
 // What a door refused, thrown as the error it was there.
 let answered = async (response: Response): Promise<unknown> => {
@@ -85,6 +86,11 @@ export let remote = (
     land: async (run, token, bundles) =>
       rows(await post<Bundle[]>(PATHS.land, { run, token, bundles })),
     answer: (run, token, answer) => post(PATHS.answer, { run, token, answer }),
+    rows: ((q) =>
+      post(PATHS.rows, {
+        q: typeof q == 'string' ? q : text(q),
+      })) as Access['rows'],
+    book: (bundles) => post(PATHS.book, { bundles }),
     tx: {
       read: (async (q, o, comps) => {
         if (o?.eids && !o.eids.length) return []

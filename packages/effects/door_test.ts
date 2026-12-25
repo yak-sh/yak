@@ -2,6 +2,7 @@
 // writes, and what a lost claim may no longer do.
 import { type Bundle, type Comp, graph, match, type Storage } from '@yaks/graph'
 import { Refused, Stale } from '@yaks/graph/errors'
+import { token } from '@yaks/graph/sha256'
 import { ram } from '@yaks/ram'
 import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
@@ -124,6 +125,23 @@ for (let [kind, kept] of Object.entries(stores)) {
       await store.tx.bindings!(plans, batch, covers),
       await g.outside.bindings!(plans, batch, covers),
     )
+  })
+
+  test(`a worker reads raw rows and books what it guards (${kind})`, async () => {
+    let { g, store, get } = made()
+    await g.apply([post])
+    let q = '.post&.fields=entity.eid,post.title' as '.post'
+    equal(await store.rows(q), await g.rows(q))
+    let booked = (was: unknown, paid: boolean) =>
+      Promise.resolve(store.book([{
+        entity: { eid: 'o9' },
+        order: { paid },
+        $was: was as Comp,
+      } as Bundle]))
+    equal(await booked({ entity: { eid: token(null) } }, false), ['o9'])
+    equal((await get('o9'))?.order, { paid: false })
+    await stale(booked({ order: { paid: token(true) } }, true))
+    equal((await get('o9'))?.order, { paid: false })
   })
 
   test(`two workers claim one run and one gets it (${kind})`, async () => {

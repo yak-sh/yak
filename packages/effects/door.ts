@@ -430,6 +430,8 @@ export let PATHS = {
   land: '/effects/land',
   answer: '/effects/answer',
   bindings: '/effects/bindings',
+  rows: '/effects/rows',
+  book: '/effects/book',
 }
 
 type Said = {
@@ -440,6 +442,11 @@ type Said = {
   answer: Answer
 }
 
+let told = (value: unknown) =>
+  new Response(stringify(value), {
+    headers: { 'content-type': 'application/json' },
+  })
+
 // What `tx.bindings` is asked, as a worker sends it.
 type Matching = Parameters<NonNullable<ReadTx['bindings']>>
 
@@ -447,10 +454,17 @@ let matched = async (request: Request, graph: Access) => {
   let [matches, bundles, covers] = await request.json() as Matching
   let { bindings } = graph.outside
   if (!bindings) throw new Error('this store evaluates no bindings')
-  return new Response(
-    stringify(await bindings(matches, decode(graph.vocab, bundles), covers)),
-    { headers: { 'content-type': 'application/json' } },
-  )
+  return told(await bindings(matches, decode(graph.vocab, bundles), covers))
+}
+
+// A query's raw rows, and a writer's own bookkeeping such as a lease.
+let rowed = async (request: Request, graph: Access) => {
+  let { q } = await request.json() as { q: string }
+  return told(await graph.rows(q as never))
+}
+let booked = async (request: Request, graph: Access) => {
+  let { bundles } = await request.json() as { bundles: Bundle[] }
+  return told(await graph.book(decode(graph.vocab, bundles)))
 }
 
 /** The door's paths, for a host to serve to requests it trusts and to nobody
@@ -467,10 +481,7 @@ export let doors = (
       if (said.answer?.bundles) {
         said.answer.bundles = decode(graph.vocab, said.answer.bundles)
       }
-      return new Response(
-        stringify(await run(fx().door(graph), said) ?? null),
-        { headers: { 'content-type': 'application/json' } },
-      )
+      return told(await run(fx().door(graph), said) ?? null)
     }
   return {
     [PATHS.claim]: serve((d, ask) => d.claim(ask)),
@@ -478,5 +489,7 @@ export let doors = (
     [PATHS.land]: serve((d, s) => d.land(s.run, s.token, s.bundles)),
     [PATHS.answer]: serve((d, s) => d.answer(s.run, s.token, s.answer)),
     [PATHS.bindings]: matched,
+    [PATHS.rows]: rowed,
+    [PATHS.book]: booked,
   }
 }
