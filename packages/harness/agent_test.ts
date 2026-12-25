@@ -8,7 +8,7 @@ import { type Model, ModelError } from '@yaks/model'
 import { listing, OPENAI } from '@yaks/openai'
 import { statusOf } from '@yaks/session'
 import { agent, lend } from './agent.ts'
-import { harness } from './testing.ts'
+import { memory } from './memory_testing.ts'
 
 let echo: Model = (req) =>
   Promise.resolve({
@@ -17,13 +17,13 @@ let echo: Model = (req) =>
     items: [{ kind: 'assistant', text: 'heard' }],
   })
 
-let host = async () => {
-  let { g, fx, vocab, me, close } = await harness()
+let host = () => {
+  let { g, fx, vocab, me, close } = memory()
   return { h: { g, fx, vocab, me }, release: close }
 }
 
 test('a request reuses context during refresh and calls only its current binding', async () => {
-  let { h, release } = await host()
+  let { h, release } = host()
   let persona = identityEid('persona', ['test context'])
   let session = identityEid('session', ['test context'])
   let first = Promise.withResolvers<void>()
@@ -103,7 +103,7 @@ test('a request reuses context during refresh and calls only its current binding
 })
 
 test('a cold runner offers the tools and instructions its host kept, and calls only the current binding', async () => {
-  let { h, release } = await host()
+  let { h, release } = host()
   let persona = identityEid('persona', ['kept context'])
   let session = identityEid('session', ['kept context'])
   let kept = new Map<string, string>(), writes = 0
@@ -204,7 +204,7 @@ let serving = (
   })
 
 test('sessions offered the same tool hold one declaration of it', async () => {
-  let { h, release } = await host()
+  let { h, release } = host()
   let sessions = ['one', 'two'].map((n) => identityEid('session', [n]))
   let runner = serving(h, { value: 'first' }, true)
   try {
@@ -220,7 +220,7 @@ test('sessions offered the same tool hold one declaration of it', async () => {
 })
 
 test('a session keeps what it was offered until a model step settles it', async () => {
-  let { h, release } = await host()
+  let { h, release } = host()
   let session = identityEid('session', ['settling'])
   let at = { value: 'first' }
   let runner = serving(h, at)
@@ -239,7 +239,7 @@ test('a session keeps what it was offered until a model step settles it', async 
 })
 
 test('sessions on different providers are each summarized by their own', async () => {
-  let { h, release } = await host()
+  let { h, release } = host()
   let names = ['one', 'two']
   let answers = (name: string): Model => (req) =>
     Promise.resolve({
@@ -303,7 +303,7 @@ test('sessions on different providers are each summarized by their own', async (
 })
 
 test('the runner needs a graph and a model, nothing of a machine', async () => {
-  let { h, release } = await host()
+  let { h, release } = host()
   let released = false
   let a = agent({
     h,
@@ -324,7 +324,7 @@ test('the runner needs a graph and a model, nothing of a machine', async () => {
 })
 
 test('what a caller says is signed with them, through the transcript', async () => {
-  let { h, release } = await host()
+  let { h, release } = host()
   let a = agent({ h, model: echo, release })
   try {
     let [caller] = await h.g.apply([
@@ -347,7 +347,7 @@ test('what a caller says is signed with them, through the transcript', async () 
 
 test('a new session opens with what its host found for it', async () => {
   let a = agent({
-    ...await host(),
+    ...host(),
     model: echo,
     opening: () =>
       Promise.resolve({
@@ -374,7 +374,7 @@ test('a new session opens with what its host found for it', async () => {
 let nativeDiscovery = await (async () => {
   let outcomes = []
   for (let outage of [1, Infinity]) {
-    let { h, release } = await host()
+    let { h, release } = host()
     let calls = 0
     let pauses: number[] = []
     let reports: { error: unknown; phase: string }[] = []

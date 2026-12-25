@@ -10,10 +10,13 @@ import { kernelDoc, kernelKeywords } from '@yaks/kernel/vocab'
 import { machineDoc } from '@yaks/machine/vocab'
 import { modelDoc } from '@yaks/model/vocab'
 import { openaiDoc } from '@yaks/openai/vocab'
+import { personaDoc } from '@yaks/persona/vocab'
 import { processDoc } from '@yaks/process/vocab'
+import { projectDoc } from '@yaks/project/vocab'
 import { provenanceDoc } from '@yaks/provenance'
 import { ram } from '@yaks/ram'
 import { sessions } from '@yaks/session'
+import { HARNESS } from '@yaks/session/default'
 import { statusComputed } from '@yaks/session/state'
 import { attemptComputed } from '../session/attempt.ts'
 import { sessionDoc } from '@yaks/session/vocab'
@@ -21,6 +24,7 @@ import { taskDoc } from '@yaks/task/vocab'
 import { executionComputed } from '@yaks/tools'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { loadVocab } from '@yaks/vocab'
+import { docs as harnessDocs } from './vocab.ts'
 
 export let vocab = loadVocab([
   kernelDoc,
@@ -37,6 +41,9 @@ export let vocab = loadVocab([
   fileDoc,
   machineDoc,
   processDoc,
+  personaDoc,
+  projectDoc,
+  ...harnessDocs,
 ], [kernelKeywords, edgeKeywords])
 
 /** A new host, as `agent()` takes one. */
@@ -55,5 +62,18 @@ export let memory = () => {
     write: (b) => g.apply(b, { trusted: true }),
   })
   let g: Graph = graph({ storage, vocab, plugins: [sessions(), fx] })
+  // What an agent lent no model asks, as a box's graph names its default.
+  let provider = identityEid('provider', ['openai'])
+  let model = identityEid('model', ['fake'])
+  g.apply([
+    { entity: { eid: provider }, provider: { name: 'openai' } },
+    { entity: { eid: model }, model: { name: 'fake' } },
+    {
+      entity: { eid: identityEid('edge', [provider, 'serves', model]) },
+      edge: { from: provider, to: model },
+      serves: { name: 'fake' },
+    },
+    { entity: { eid: HARNESS }, using: { provider, model } },
+  ], { trusted: true })
   return { g, fx, vocab, me, close: () => {} }
 }
