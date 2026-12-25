@@ -284,6 +284,38 @@ test('a stuck kit page reports reads and the client error through the platform d
   equal(sent.length, 2)
 })
 
+test('an opening timeout records whether the page or its stylesheets are still arriving', async () => {
+  let html = await shell(
+    {},
+    'Operator',
+    null,
+    200,
+    '<div data-yak-loading="page opening"></div>',
+  ).text()
+  for (let pending of [true, false]) {
+    let { document, sent, time } = loaded(html, at)
+    let sheet = document.createElement('link')
+    sheet.rel = 'stylesheet'
+    sheet.href = 'https://elsewhere.example/extra.css'
+    document.head.append(sheet)
+    for (let link of document.querySelectorAll('link[rel=stylesheet]')) {
+      Object.defineProperty(link, 'sheet', {
+        value: pending && link == sheet ? null : {},
+      })
+    }
+    let count = document.querySelectorAll('link[rel=stylesheet]').length
+    Object.defineProperty(document, 'readyState', { value: 'interactive' })
+    await time.advance(15_000)
+    let body = await sent[0].body.text()
+    ok(body.includes(
+      `Page opening: document interactive, ${
+        pending ? 1 : 0
+      } of ${count} stylesheets pending`,
+    ))
+    ok(!body.includes('elsewhere.example'))
+  }
+})
+
 test('a closed fold has no deadline until it opens, and an answered fold stays quiet', async () => {
   let html = await shell(
     {},

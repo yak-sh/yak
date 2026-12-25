@@ -991,10 +991,18 @@
     }
     if (document.readyState == 'loading') open.push('Document (receiving HTML)')
     if (wait.state == 'page opening') {
-      let sheets = [...document.querySelectorAll('link[rel=stylesheet][href]')]
-        .filter((link) => !link.sheet).map((link) => at(link.href))
+      // Use the same stylesheet test as the opening screen. Pending fetches
+      // may be unrelated, and the screen can remain even with no sheet pending.
+      let sheets = [...document.querySelectorAll('link[rel=stylesheet]')]
+      let pending = sheets.filter((link) => !link.sheet)
+      crumb(
+        'loading',
+        `Page opening: document ${document.readyState}, ${pending.length} of ${sheets.length} stylesheets pending`,
+      )
+      let local = pending.filter((link) => link.hasAttribute('href'))
+        .map((link) => at(link.href))
         .filter((url) => url && mine(url))
-      for (let url of sheets.slice(0, 5)) {
+      for (let url of local.slice(0, 5)) {
         open.push(`Stylesheet ${url.pathname.slice(0, 115)}`)
       }
     }
