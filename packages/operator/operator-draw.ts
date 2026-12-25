@@ -1026,7 +1026,7 @@ let drawing = (
     ),
   )
   let echoes = new Map<string, Set<string>>()
-  for (let { entry: b, result, working } of joined(talked)) {
+  for (let { entry: b, result } of joined(talked)) {
     let id = b.entity.eid
     let body = String(comp(b, 'content')?.body ?? '')
     let helping = b.call && helpers.some((one) => one.call == id)
@@ -1038,7 +1038,6 @@ let drawing = (
       result,
       came: b.call ? came(id) : undefined,
       told,
-      working,
     })
     let unwrapped: Line[] = thread
       ? [{ id, uses: [id], ...threaded(thread, whole) }]

@@ -9,14 +9,12 @@ let comp = (b: Bundle, name: string) =>
   b[name] as Record<string, unknown> | undefined
 
 /** A line of a conversation: the entry it is drawn at, the result that
- * answered it when that entry is a call, how many entries in a row it
- * stands for (`n`), where it stands for more than its own, and whether it is
- * prose its model wrote beside a call (`working`). */
+ * answered it when that entry is a call, and how many entries in a row it
+ * stands for (`n`), where it stands for more than its own. */
 export type Joined = {
   entry: Bundle
   result?: Bundle
   n?: number
-  working?: true
 }
 
 /**
@@ -87,7 +85,6 @@ export let joined = (
       return call ? [[call, b] as const] : []
     }),
   )
-  let working = besideCall(entries)
   let out: Joined[] = []
   for (let b of entries) {
     if (answer(b)) continue
@@ -97,13 +94,7 @@ export let joined = (
       continue
     }
     let result = results.get(b.entity.eid)
-    out.push(
-      result
-        ? { entry: b, result }
-        : working(b)
-        ? { entry: b, working: true }
-        : { entry: b },
-    )
+    out.push(result ? { entry: b, result } : { entry: b })
   }
   return out
 }

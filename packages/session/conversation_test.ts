@@ -266,3 +266,34 @@ test('a bare URL in prose reads as its host; a link with words keeps them', () =
     ['yaks.app', 'x.com', 'the guide'],
   )
 })
+
+test('every message in a turn is a reply where it was said, and only its calls are steps', () => {
+  let says = (eid: string, source: string, body: string) =>
+    e(eid, { output: { source }, content: { body } })
+  let call = (eid: string, source: string) =>
+    e(eid, { call: { to: 't', source } })
+  let turn = [
+    e('in', { content: { body: 'Use the new logo' } }),
+    says('quick', 'k1', 'I’ll find the **logo**.'),
+    call('c1', 'k1'),
+    e('r1', { result: { call: 'c1' } }),
+    says('mid', 'k2', 'Found it. Setting the icons.'),
+    call('c2', 'k2'),
+    e('r2', { result: { call: 'c2' } }),
+    says('final', 'k3', 'Both icons use it.'),
+  ]
+  equal(
+    joined(turn).map(({ entry, result }) => [
+      entry.entity.eid,
+      draw(kinds, entry, { names, result })?.is,
+    ]),
+    [
+      ['in', 'theirs'],
+      ['quick', undefined],
+      ['c1', 'step'],
+      ['mid', undefined],
+      ['c2', 'step'],
+      ['final', undefined],
+    ],
+  )
+})

@@ -354,8 +354,8 @@ let Talk = ({ e, io, ctx }: Props): JSX.Element => {
     String(comp(e, SESSION)?.status ?? ''),
   )
   let replies = new Set<string>()
-  let lines = joined(rows).flatMap(({ entry, result, working }): Line[] => {
-    let said = draw(sessionKinds, entry, { result, names, working, who })
+  let lines = joined(rows).flatMap(({ entry, result }): Line[] => {
+    let said = draw(sessionKinds, entry, { result, names, who })
     if (!said) return []
     let id = entry.entity.eid
     if (!said.is) replies.add(id)
