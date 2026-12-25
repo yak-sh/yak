@@ -3,7 +3,7 @@ import {
   type NameSource,
   suppliedName,
 } from '@yaks/directory/named'
-import { KERNEL, type Meta } from '@yaks/platform/meta'
+import { KERNEL, type Meta } from '@yaks/store/meta'
 
 export { suppliedName as chose }
 

@@ -8,7 +8,7 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import { client as keeper } from '@yaks/client'
-import * as mod from '@yaks/platform/client'
+import * as mod from '@yaks/store/client'
 import { loadVocab } from '@yaks/vocab'
 import { test } from '@yaks/testing'
 import { browser, client, connector, kernel, seed, unique } from './probe.ts'

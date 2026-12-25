@@ -18,7 +18,7 @@ import { syncVoice, voiceOf } from './number-voice.ts'
 import { perUnit } from '@yaks/text/money'
 import { dollars } from '@yaks/text/money'
 import type { Who } from './session.ts'
-import { goes, goesOn } from '@yaks/platform/trash-expiry'
+import { goes, goesOn } from '@yaks/store/trash-expiry'
 
 /** Keep its assignment for an exact restore; phone boundaries read the mark,
  * and its calls stop both ways at its provider. */

@@ -1,7 +1,7 @@
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
-import { comp } from '@yaks/platform/attached'
+import { comp } from '@yaks/store/attached'
 import { connector, kernel, signIn, txt, unique, vocabFile } from './probe.ts'
 
 let k = await kernel()

@@ -23,15 +23,15 @@ import { previewStage, shownDraft } from '@yaks/release/app-preview-tool'
 // what building it sets up again. This file does the reading and building
 // they name: the directory, the draft's rows, R2 and the dispatch namespace.
 import { stated } from './vocab.ts'
+import { ACCEPTED } from '@yaks/store/door'
 import {
-  ACCEPTED,
   DIRECTORY_STALL,
   directoryStalled,
   LOOP_HELD,
   loopHeld,
   stalledOn,
   STORE_TIMEOUT,
-} from '@yaks/platform/door'
+} from '@yaks/platform/defects-runtime'
 import { FORM } from '@yaks/forms/routes'
 import { declarationOf } from './declaration.ts'
 import {
@@ -71,7 +71,7 @@ import {
 } from '@yaks/platform/routes'
 import { granted } from '@yaks/release/app-worker-grant'
 import { bound, type Env } from './env.ts'
-import { answered } from '@yaks/platform/meta'
+import { answered } from '@yaks/store/meta'
 import { newest } from '@yaks/release/draft-choice'
 import { writes } from '@yaks/member'
 import { ours } from '@yaks/identity/authorization'
@@ -80,7 +80,7 @@ import { compiled } from './esbuild.ts'
 import { type Compiled, hashing, pageInputs } from '@yaks/esbuild/app-compiler'
 import { hashedRelease, packedPages } from '@yaks/release/compiler'
 import { pagesPacked } from '@yaks/serving/page-packs'
-import { configured, sourceOf } from '@yaks/platform/app-worker-config'
+import { configured, sourceOf } from '@yaks/store/app-worker-config'
 import { baseOf } from '@yaks/serving/woven'
 import { pageMove, sitemapPath, sitemapResponse } from '@yaks/serving/files'
 import { page as pagePath } from '@yaks/platform/file-rules'
@@ -102,7 +102,7 @@ import {
   filesOf,
   staged,
 } from '@yaks/release/release-files'
-import { loaded, pinned } from '@yaks/platform/seed'
+import { loaded, pinned } from '@yaks/store/seed'
 import {
   admits,
   aimed,

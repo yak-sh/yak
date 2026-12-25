@@ -2,6 +2,7 @@ import { createElement as h, Fragment, type ReactNode } from 'react'
 import {
   Button,
   Card,
+  type El,
   Field,
   Form,
   More,
@@ -13,7 +14,7 @@ import {
 } from '@yaks/ui/parts'
 import { Answer } from '@yaks/ux'
 import { foundWords, MAIL_TOO } from '@yaks/domains/setup'
-import { copyable, section } from './page-parts.ts'
+import { copyable, type PageSection, section } from './page-parts.ts'
 import { DOMAIN_RENEWAL } from './plans.ts'
 import { amount } from '@yaks/text/money'
 import { chatPath, managePath } from './routes.ts'
@@ -22,7 +23,11 @@ import { type SpaceChoice, spacePick } from './space-pick.ts'
 /** The field of the Operator's door that holds a domain to connect. */
 export let CONNECT = 'connect_domain'
 
-export let domainSections = {
+export let domainSections: {
+  owned: PageSection
+  attach: PageSection
+  find: PageSection
+} = {
   owned: section('owned-domains', 'Your domains', 'renew transfer'),
   attach: section(
     'domain-attach',
@@ -109,7 +114,7 @@ export let offers = (
   found: DomainOffer[],
   checkout: boolean,
   error?: string,
-) =>
+): ReactNode | (ReactNode | null)[] =>
   error ? h(Notice, { mod: 'negative' }, error) : [
     found.some((o) => o.first) ? null : h(
       Rows.Note,
@@ -316,7 +321,7 @@ export let ownedDomain = (
   checkout = false,
   notes: Notes = {},
   spaces: SpaceChoice[] = [],
-) => {
+): El => {
   let path = managePath('domains', space)
   let app = apps.find((a) => a.eid == domain.destination)
   let destination = domain.destination == 'space'
@@ -502,7 +507,7 @@ export let domainsPage = (
   space: string,
   apps: DomainApp[],
   page: DomainPage,
-) => {
+): El[] => {
   let path = managePath('domains', space)
   return [
     h(
@@ -597,7 +602,7 @@ export let domainsPage = (
   ]
 }
 
-export let domainRenewals = (space: string, domains: Domain[]) =>
+export let domainRenewals = (space: string, domains: Domain[]): El =>
   h(
     Card,
     { title: 'Domain renewals' },

@@ -19,7 +19,7 @@ import {
   WorkerEntrypoint,
 } from 'cloudflare:workers'
 import { type Deferred, type WorkerFacet, workerUpgrade } from '@yaks/workerd'
-import type { Calling } from '@yaks/platform/door'
+import type { Calling } from '@yaks/store/door'
 import { modelHost } from '@yaks/workers-ai/worker'
 import { type Env, type Inbound } from '../env.ts'
 import type { Lent } from '../kernel.ts'

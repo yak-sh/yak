@@ -45,7 +45,7 @@ export let attachmentPrefix = (space: Pick<Space, 'store'>) =>
  * assertEquals(attachmentKey({ store: 'ada' }, 'c0ffee'), 'ada/.operator/c0ffee')
  * ```
  */
-export let attachmentKey = (space: Pick<Space, 'store'>, sha: string) =>
+export let attachmentKey = (space: Pick<Space, 'store'>, sha: string): string =>
   attachmentPrefix(space) + sha
 
 // A release source never changes. A new release gets a new key, so old
@@ -72,4 +72,5 @@ export type KeptFile = {
 
 /** The id a file attached to the Operator goes by: the digest its key ends
  * in (yaks.app's attachments.ts). */
-export let attachmentId = (file: KeptFile) => file.key.split('/').at(-1)!
+export let attachmentId = (file: KeptFile): string =>
+  file.key.split('/').at(-1)!

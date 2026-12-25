@@ -33,7 +33,8 @@ import type { Door } from '@yaks/durable-object/door'
 import type { Directory } from './directory-client.ts'
 import type { Host } from './host.ts'
 import { vouched } from './caller.ts'
-import { KERNEL, metaOf } from './meta.ts'
+import type { Meta } from './directory-types.ts'
+import { KERNEL } from './names.ts'
 import { caught } from '@yaks/workerd/defects'
 import { Pending } from '@yaks/api/log'
 import { faultOf, queue } from '@yaks/tracker/report'
@@ -54,6 +55,8 @@ type Letter = Parameters<Parameters<typeof repair>[4]>[2]
 export type UnseenHost<E extends Watched> = {
   directory: (env: E) => Directory
   store: (env: E, space: Space, app: App) => Door
+  /** that store as a graph, asked with these headers (@yaks/store/meta) */
+  meta: (store: Door, headers?: Record<string, string>) => Meta
   stamp: (env: E, body: { entities: Bundle[] }) => Promise<unknown>
   /** the person signed in to this space on a request */
   viewer: (
@@ -274,7 +277,9 @@ export let unseen = <E extends Watched>(host: UnseenHost<E>): Unseen<E> => {
     let store = () => held ??= host.store(env, space, app)
     return {
       query: (asked: Line) =>
-        metaOf(store(), { ...vouched(who), 'x-yak-observe': '1' }).query(asked),
+        host.meta(store(), { ...vouched(who), 'x-yak-observe': '1' }).query(
+          asked,
+        ),
       // How many the stores say they marked. A store past the rows it may
       // write keeps the stamp to apply when it recovers (@yaks/api/log
       // `Pending`): nothing is marked yet, and what was asked still answers.
@@ -287,7 +292,7 @@ export let unseen = <E extends Watched>(host: UnseenHost<E>): Unseen<E> => {
         let tracked = hits.filter((h) => h.tracked)
         let counts = await Promise.all([
           legacy.length
-            ? metaOf(store()).apply(
+            ? host.meta(store()).apply(
               legacy.map((h) => ({
                 entity: { eid: h.entity.eid },
                 [mark]: {},

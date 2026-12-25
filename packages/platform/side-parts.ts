@@ -41,6 +41,8 @@ import {
   type Counts,
   type Section,
 } from '@yaks/dashboard/places'
+import type { Actions } from '@yaks/ux/context-menu'
+import type { El } from '@yaks/ui/parts'
 
 export { aboutPath }
 
@@ -65,7 +67,7 @@ export let choice = (
   ask = 'Which space do you want to work in?',
   counted = false,
   counts?: Counts,
-) => {
+): El => {
   let box = (s: Picked, line = '', tile?: string) => {
     let said = [about(s), line].filter(Boolean).join(' · ')
     return [
@@ -174,7 +176,16 @@ let SHOWN_FIRST = 12
  * when its right-click or long press first wants it (./side-browser.ts
  * `bindSide`), not with the side, which would carry one for every app.
  * None where the side has no apps. */
-export let sideMenu = (view: SideView, a: MarkedApp) =>
+export let sideMenu = (view: SideView, a: MarkedApp): {
+  id: string
+  entity: {
+    eid: string
+    title: string
+    space: string
+  }
+  label: string
+  actions: Actions
+} | undefined =>
   view.talk?.at
     ? {
       id: `side-${appMenuId(a.eid)}`,

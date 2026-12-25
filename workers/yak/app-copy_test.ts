@@ -1,6 +1,6 @@
 import { clock, equal, test, tick } from '@yaks/testing'
-import { KERNEL } from '@yaks/platform/meta'
-import { ACROSS } from '@yaks/platform/door'
+import { KERNEL } from '@yaks/store/meta'
+import { ACROSS } from '@yaks/store/door'
 import {
   ServingCopy,
   ServingCopyUnavailable,

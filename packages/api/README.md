@@ -872,7 +872,7 @@ store change. The checks and commit feed stop with `host.stopping`.
 `handler(host, { under: '/api' })` answers the endpoints under that path as well
 as at the root: `/api/query` is `/query`, and `/api/ws` upgrades as `/ws` does,
 since the request is read, never rewritten. That is where a page's
-`./api/client.js` finds its store's doors (@yaks/platform's `yak/client`).
+`./api/client.js` finds its store's doors (@yaks/store's `routes` facet).
 `pathOf(request, under)` (`@yaks/api/routed`) is the path the endpoints read.
 
 ```ts

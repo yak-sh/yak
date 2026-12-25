@@ -6,7 +6,7 @@ import { whole } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes, assertThrows } from '@std/assert'
 import { generated, index, readTools, withKinds } from './app-commands.ts'
-import { manifest as appDoc } from '@yaks/platform/manifest'
+import { manifest as appDoc } from '@yaks/store/manifest'
 import { filled, parseTools, schemaOf } from '@yaks/tools/declared'
 
 let box = {

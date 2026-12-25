@@ -3,7 +3,7 @@
 // (@yaks/task), and goals and the work that serves them (@yaks/goal). The
 // Operator holds these tools as its store composes them
 // (./operator-own.ts) and the connector lists the same
-// declarations (@yaks/platform/store-roster), so a task or a goal made through either is
+// declarations (@yaks/store/store-roster), so a task or a goal made through either is
 // kept in one place, the space's Operator store.
 //
 // The connector also lists the sessions that work the space's tasks and the

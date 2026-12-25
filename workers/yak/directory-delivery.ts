@@ -1,7 +1,7 @@
 // Host capabilities used after a directory commit and when admitting chat.
 import { admitDirect } from '@yaks/chat'
-import type { Lent } from '@yaks/platform/lent'
-import { KERNEL } from '@yaks/platform/meta'
+import type { Lent } from '@yaks/store/lent'
+import { KERNEL } from '@yaks/store/meta'
 import type { Env } from './env.ts'
 import { PLATFORMS } from './chat.ts'
 import { letterRows } from './mail.ts'

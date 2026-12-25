@@ -21,7 +21,7 @@ import {
 } from './probe.ts'
 import type { Env } from './env.ts'
 import { arrivals, forgotten } from '@yaks/visits/arrivals'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { line } from '@yaks/query'
 import { COOKIE as CAME } from '@yaks/visits/platform-arrival'
 import { REFERRAL } from '@yaks/platform/referral-link'

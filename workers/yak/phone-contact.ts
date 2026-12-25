@@ -11,7 +11,7 @@ import { charged } from './text-spend.ts'
 import { refuse, rejected } from '@yaks/tools/arguments'
 import { status } from '@yaks/graph/errors'
 import type { Arrival } from '@yaks/identity/signin'
-import type { Meta } from '@yaks/platform/meta'
+import type { Meta } from '@yaks/store/meta'
 
 let claim = async (
   store: Meta,

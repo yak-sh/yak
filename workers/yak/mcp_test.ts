@@ -1,5 +1,5 @@
 // The connector through the whole kernel (probe.ts `kernel`), by subject.
-import { goes, goesOn } from '@yaks/platform/trash-expiry'
+import { goes, goesOn } from '@yaks/store/trash-expiry'
 import { BROWSER_UA } from './report-testing.ts'
 import { test } from '@yaks/testing'
 import {

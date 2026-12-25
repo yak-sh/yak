@@ -38,7 +38,7 @@ import {
   REACH,
   SLUG,
 } from '@yaks/platform/names'
-import { GIT_STORE } from '@yaks/platform/door'
+import { GIT_STORE } from '@yaks/store/door'
 import type { Swept } from '@yaks/admin/mover'
 import type { Asked } from './move.ts'
 import { COOKIE } from '@yaks/platform/cookie'

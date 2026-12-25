@@ -125,7 +125,7 @@ and the email as plain text. With nothing worth sending, answer
  * how these emails are written and what changed. Nothing in it names a space,
  * so the cache written by the first request serves every other.
  */
-export let prefix = (persona: string, changelog: string) =>
+export let prefix = (persona: string, changelog: string): string =>
   [persona.trim(), HOW, `# What yaks.app can do now\n\n${changelog.trim()}`]
     .filter(Boolean)
     .join('\n\n---\n\n')
@@ -197,7 +197,7 @@ export let read = (text: string): { title: string; body: string } => {
 
 /** A letter's eid: one per trial and space, so reading a batch twice writes
  * the same rows. */
-export let letterOf = (trial: string, space: string) =>
+export let letterOf = (trial: string, space: string): string =>
   derivedEid(`outreach_letter ${trial} ${space}`)
 
 /** The letters a trial asks for as it is sent, before any is written: each
@@ -206,7 +206,7 @@ export let asking = (
   trial: string,
   sent: Asked[],
   stages: Map<string, Stage>,
-) =>
+): Bundle[] =>
   sent.map((a): Bundle => ({
     entity: { eid: letterOf(trial, a.id) },
     outreach_letter: {

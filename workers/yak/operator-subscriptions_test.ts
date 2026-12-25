@@ -1,5 +1,5 @@
 import { receive } from '@yaks/operator/operator-receive'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { appStore } from './directory.ts'
 import { line } from '@yaks/query'
 import { short } from '@yaks/id'

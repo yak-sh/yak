@@ -35,7 +35,7 @@ import type { Handlers } from '@yaks/effects'
 import type { Bundle, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { escape, html as markup } from '@yaks/mail'
-import { line } from '@yaks/query'
+import { type Built, line } from '@yaks/query'
 import { Button } from '@yaks/ui/Button'
 import { isFleetAddress, testIs } from './bots.ts'
 import { type Host, replyTo, url } from './host.ts'
@@ -77,7 +77,7 @@ export type Reader = {
 /** The rows a letter reads its members from: everyone with an address and
  * no test mark, who has not unsubscribed. {@link reading} sets the fleet's
  * own accounts aside. */
-export let AUDIENCE = line`.person .email !test !unsubscribed`
+export let AUDIENCE: Built = line`.person .email !test !unsubscribed`
 
 type Person = Bundle & {
   email?: { address?: string }

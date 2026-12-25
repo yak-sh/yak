@@ -32,8 +32,11 @@ type Held = { a: string; p: string[] }
 
 /** A token holding `passes` on `app`: a pass's link holds one, and a
  * browser's cookie the ones it has opened. */
-export let passToken = (secret: string, app: string, passes: string[]) =>
-  seal('pass', { a: app, p: passes } satisfies Held, secret)
+export let passToken = (
+  secret: string,
+  app: string,
+  passes: string[],
+): Promise<string> => seal('pass', { a: app, p: passes } satisfies Held, secret)
 
 /** The passes a token holds on `app`, or none: a token sealed for another
  * app, or by nobody, holds nothing here. */
@@ -49,7 +52,11 @@ export let passesIn = async (
 }
 
 /** The passes a request's cookie holds on `app`. */
-export let passesHeld = (req: Request, secret: string, app: string) => {
+export let passesHeld = (
+  req: Request,
+  secret: string,
+  app: string,
+): Promise<string[]> => {
   let token = cookieValue(req.headers.get('cookie'), PASS_COOKIE)
   return token ? passesIn(secret, app, token) : Promise.resolve([])
 }
@@ -64,7 +71,7 @@ export let passesHeld = (req: Request, secret: string, app: string) => {
  * assertEquals(passesAfter('abcdefgh'.split(''), 'z').join(''), 'zabcdefg')
  * ```
  */
-export let passesAfter = (held: string[], pass: string) =>
+export let passesAfter = (held: string[], pass: string): string[] =>
   [pass, ...held.filter((p) => p != pass)].slice(0, MOST)
 
 /** The Set-Cookie value that keeps a browser's passes under the app's path. */
@@ -84,7 +91,10 @@ export let passCookie = (token: string, path: string) =>
  * assertEquals(passOpening('/camera'), null)
  * ```
  */
-export let passOpening = (path: string) => {
+export let passOpening = (path: string): {
+  token: string
+  page: string
+} | null => {
   let m = /^\/_pass\/([\w-]+\.[\w-]+)(?:\/(.*))?$/.exec(path)
   return m ? { token: m[1], page: m[2] ?? '' } : null
 }
@@ -108,11 +118,15 @@ export let passLink = async (
 export type Rows = (line: Built) => Promise<Bundle[]>
 
 /** The pass rows among `passes`, read in the app's store. */
-export let passRows = (read: Rows, passes: string[]) =>
+export let passRows = (read: Rows, passes: string[]): Promise<Bundle[]> =>
   passes.length ? read(line`.entity.eid=${passes}&?pass`) : Promise.resolve([])
 
 /** Which of `passes` work at `now`, in the order held. */
-export let working = (rows: Bundle[], passes: string[], now: number) => {
+export let working = (
+  rows: Bundle[],
+  passes: string[],
+  now: number,
+): string[] => {
   let open = new Set(
     rows.filter((r) => passOpen(r[PASS] as Comp | undefined, now)).map((r) =>
       r.entity.eid
@@ -153,5 +167,5 @@ export let standings = (
 
 /** The files one browser uploaded with a pass, as many as `limit`: what its
  * count is kept by (`attachment{pass}`, the browser's `created.via`). */
-export let uploadedWith = (pass: string, via: string, limit: number) =>
+export let uploadedWith = (pass: string, via: string, limit: number): Built =>
   line`.attachment.pass=${pass}&.created.via=${via}&.limit=${limit}`

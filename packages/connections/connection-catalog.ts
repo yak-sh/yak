@@ -53,7 +53,7 @@ import { listingIn, type ListingQuery } from './integrations.ts'
 import type { Directory } from './connection-reads.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { vaulted, type Vaulting, vaultOf } from './vault.ts'
-import { KERNEL, type Meta } from '@yaks/platform/meta'
+import { KERNEL, type Meta } from '@yaks/store/meta'
 
 /** What the catalog takes from a host: the bucket its list and logos are kept
  * in, its vault, and the directory binding its rows are held by. */

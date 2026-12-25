@@ -6,12 +6,12 @@
 import type { Accepts } from '@yaks/blob'
 import type { Route } from '@yaks/api/routed'
 import { routes as door } from '@yaks/blob/routes'
-import type { Options } from './lent.ts'
+import type { VocabDoc } from '@yaks/vocab'
 import { finishUpload, UPLOADS, uploads } from './uploads.ts'
 
 export let routes = (
   host: Parameters<typeof door>[0],
-  { store }: Options,
+  { store }: { store: { manifest: () => VocabDoc } },
 ): Route[] =>
   door(host, {
     at: UPLOADS,

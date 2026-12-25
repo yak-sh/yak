@@ -1,8 +1,9 @@
 import { createElement as h } from 'react'
 import { Select } from '@yaks/ui/Select'
-import { labeled, option, section } from './page-parts.ts'
+import { labeled, option, type PageSection, section } from './page-parts.ts'
+import type { El } from '@yaks/ui/parts'
 
-export let presenceSection = section(
+export let presenceSection: PageSection = section(
   'presence-friends',
   'Show when I’m online',
   'status presence privacy',
@@ -10,7 +11,10 @@ export let presenceSection = section(
 
 // "Show when I'm online": the person's `presence{hidden}`, the same one
 // choice Profile has, saved as it changes.
-export let showing = (hidden: boolean, page: 'friends' | 'profile') => {
+export let showing = (
+  hidden: boolean,
+  page: 'friends' | 'profile',
+): El => {
   let id = page == 'friends' ? presenceSection.id : 'presence-profile'
   return labeled(
     id,

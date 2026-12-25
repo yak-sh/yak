@@ -18,12 +18,12 @@ import {
   stalledBy,
   workerLimits,
   workerWaits,
-} from '@yaks/platform/app-worker'
+} from '@yaks/store/app-worker'
 import { ARRIVED_HEADER } from '@yaks/platform/names'
 import { heard, packed } from '@yaks/visits/arrival'
 import type { Who } from '@yaks/platform/caller'
 import type { App, Space } from '@yaks/platform/directory-types'
-import type { Calling } from '@yaks/platform/door'
+import type { Calling } from '@yaks/store/door'
 import { appUrl, type Host, spaceHost } from '@yaks/platform/host'
 import { storeName } from '@yaks/platform/names'
 import { ADDRESS, aim, GRANT, MOUNT } from '@yaks/platform/routes'

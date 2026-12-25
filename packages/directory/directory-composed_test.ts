@@ -5,7 +5,7 @@ import { equal, test, throws } from '@yaks/testing'
 import { resolved } from '@yaks/platform/facets'
 import { directoryConfig } from './directory-config.ts'
 import { localDirectory, openDirectory } from './directory-local.ts'
-import { bare, lends } from '@yaks/platform/lent'
+import { bare, lends } from '@yaks/store/lent'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 
 let person = mint(), other = mint(), app = mint(), unrelated = mint()

@@ -25,7 +25,7 @@ import { Store } from './graph.ts'
 import { fetch as mcpFetch } from './mcp.ts'
 import * as site from './site.ts'
 import type { Env } from './env.ts'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import {
   PAUSED,
   ServingCopy,

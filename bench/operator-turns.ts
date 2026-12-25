@@ -69,7 +69,7 @@ let { ai, modelPage, preparedPlatform, state } = await import(
 let { directory, fetch: dirFetch } = await import(
   '../workers/yak/directory.ts'
 )
-let { WAKE } = await import('@yaks/platform/door')
+let { WAKE } = await import('@yaks/store/door')
 
 let spaces = Number(Deno.args[0] ?? 6), turns = Number(Deno.args[1] ?? 4)
 let ADA = 'a0000000-0000-4000-8000-0000000000ad'

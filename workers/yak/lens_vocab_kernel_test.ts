@@ -1,6 +1,6 @@
 import { equal, ok, test } from '@yaks/testing'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
-import { appKeywords } from '@yaks/platform/manifest-words'
+import { appKeywords } from '@yaks/store/manifest-words'
 import { client, connector, kernel, seed } from './probe.ts'
 
 test('kept pages load their vocabulary and compose old reads and writes through a borrowed home', async () => {

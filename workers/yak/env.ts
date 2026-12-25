@@ -19,10 +19,10 @@ import type { ServingCopies } from '@yaks/directory/directory-copy'
 import type { AppAccountRelay } from '@yaks/cloudflare/app-account'
 import type { Bucket, Multipart } from '@yaks/blob'
 import type { D1Like } from '@yaks/d1'
-import type { Calling, Dispatch, Fetcher } from '@yaks/platform/door'
+import type { Calling, Dispatch, Fetcher } from '@yaks/store/door'
 import type { Namespace } from '@yaks/durable-object/door'
 import type { AdSettings } from '@yaks/visits/ads'
-import type { Meta } from '@yaks/platform/meta'
+import type { Meta } from '@yaks/store/meta'
 import type { Purgers, Purges } from '@yaks/workerd/purge'
 import type { Outlasts } from './outlast.ts'
 import type { Lexicons } from './lexicon.ts'
@@ -423,7 +423,7 @@ export type Env = AdSettings & AiBindings & {
   // shared by every isolate of a Worker there. An object has none.
   USE_CACHE?: () => Promise<Stored>
   // The colo's last answers to app reads anybody may make, standing in for a
-  // store the runtime stopped running (@yaks/platform/door `keptKey`). An
+  // store the runtime stopped running (@yaks/store/door `keptKey`). An
   // object has none.
   KEPT_ANSWERS?: () => Promise<Stored>
   // The colo's notes of which space's Operator a person's Dashboard reaches

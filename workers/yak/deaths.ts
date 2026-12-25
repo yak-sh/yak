@@ -16,7 +16,7 @@ import { directoryOf, storeName } from './directory.ts'
 import { storeOf } from './speaks.ts'
 import { type Namespace } from '@yaks/durable-object/door'
 import type { Env } from './env.ts'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 
 /** The store door a death is told at: `{died: [eid, …]}`, kernel only. */
 export let MOURN = '/mourn'

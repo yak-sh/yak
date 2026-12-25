@@ -36,7 +36,7 @@ import {
 } from '@yaks/sqlite'
 import { keyed } from '@yaks/sqlite/beside'
 import type { Vocab } from '@yaks/vocab'
-import type { StoreKind } from '@yaks/platform/store-words'
+import type { StoreKind } from '@yaks/store/store-words'
 import {
   documented,
   lifecycleColumns,
@@ -45,7 +45,7 @@ import {
   unworded,
 } from './migrate.ts'
 import { appWords, storeWords } from './vocab.ts'
-import { appDerived, numbered } from '@yaks/platform/manifest-words'
+import { appDerived, numbered } from '@yaks/store/manifest-words'
 import { texts } from './embedding-read.ts'
 import { versions } from '@yaks/platform/config'
 import { directoryDerived } from '@yaks/directory/directory-derived'

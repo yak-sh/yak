@@ -6,7 +6,7 @@ import { mint } from '@yaks/graph'
 import { FILED } from '@yaks/api/refuse'
 import { REFUSED } from '@yaks/api/headers'
 import { shownVersion } from '@yaks/platform/app-recovery'
-import { AppWorkerTimeout, PlatformCallStall } from '@yaks/platform/app-worker'
+import { AppWorkerTimeout, PlatformCallStall } from '@yaks/store/app-worker'
 import {
   answering as waitForWorker,
   type AppWorkers,

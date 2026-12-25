@@ -11,7 +11,7 @@ import { aliasEid, namedEid } from '@yaks/alias'
 import { storedBytes } from '@yaks/workerd/cache'
 import type { Namespace } from '@yaks/durable-object/door'
 import { storeOf } from './speaks.ts'
-import { answered, KERNEL } from '@yaks/platform/meta'
+import { answered, KERNEL } from '@yaks/store/meta'
 import { background, failing } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 import { elapsed, hop } from '@yaks/workerd/hops'
@@ -155,7 +155,7 @@ let probesOf = (id: string): Probe[] | null => {
 /** Whether a store whose filter is `filter` may answer a read of an id;
  * undefined where it names none, or its bytes cannot be read, and the reach
  * must ask it. A store reads an id as its own addressing does
- * (@yaks/platform/store-listing): a name, a handle or a number by what it
+ * (@yaks/store/store-listing): a name, a handle or a number by what it
  * holds, which no filter says, so those are always asked; and a minted id as
  * itself, or by the key or the name a migration or a writer left at the eids
  * it derives (@yaks/alias `aliasEid`, `namedEid`), each an eid the filter

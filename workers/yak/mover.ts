@@ -52,7 +52,7 @@ import {
 } from '@yaks/query'
 import type { Settled } from '@yaks/sql'
 import { Unknown, type VocabDoc } from '@yaks/vocab'
-import type { StoreKind } from '@yaks/platform/store-words'
+import type { StoreKind } from '@yaks/store/store-words'
 import type { Mark, Rehearsal, Stamp } from '@yaks/admin/mover'
 import { deadMailInboxRule } from './migrate.ts'
 import { doneRun } from '../../packages/effects/cleanup.ts'

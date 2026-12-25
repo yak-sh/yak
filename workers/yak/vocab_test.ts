@@ -15,7 +15,7 @@ import { schema } from '@yaks/sqlite'
 import type { Stmt } from '@yaks/sql'
 import { fields } from '@yaks/fts'
 import { PAGES } from '../../plugins/yaks-app/guide.ts'
-import { EXAMPLE } from '@yaks/platform/manifest'
+import { EXAMPLE } from '@yaks/store/manifest'
 import {
   appDoc,
   appVocab,
@@ -39,7 +39,7 @@ import {
   numbered,
   undescribed,
   unwritten,
-} from '@yaks/platform/manifest-words'
+} from '@yaks/store/manifest-words'
 import { effectsIn, type PropSchema, type VocabDoc } from '@yaks/vocab'
 import { parseTools } from '@yaks/tools/declared'
 

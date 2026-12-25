@@ -44,7 +44,7 @@ import { platform as runtime, vaulted } from './testing.ts'
 import { d1 } from '../../packages/d1/testing.ts'
 import type { D1Like } from '@yaks/d1'
 import { vaultOf } from '@yaks/connections/vault'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { spansOf, type Tally, tallying, traced } from '@yaks/workerd/hops'
 

@@ -10,7 +10,7 @@ import { connectionReads } from './connection-reads.ts'
 import type { Directory } from '../directory/directory.ts'
 import type { App, Role, Space } from '@yaks/platform/directory-types'
 import { localDirectory } from '../directory/directory-local.ts'
-import type { Meta } from '@yaks/platform/meta'
+import type { Meta } from '@yaks/store/meta'
 import { platformDoc } from '@yaks/platform/vocab'
 
 let people: VocabDoc = {

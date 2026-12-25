@@ -16,7 +16,7 @@ import { platformBug } from './operator.ts'
 import { letterEid } from './support.ts'
 import { subjects } from '@yaks/mail'
 import { line } from '@yaks/query'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 
 let tags = (row: Bundle) =>

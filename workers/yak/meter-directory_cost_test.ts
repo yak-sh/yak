@@ -8,7 +8,7 @@ import { storage } from '@yaks/sqlite'
 import { stepping } from '../../packages/sqlite/testing.ts'
 import { directoryRows } from './directory.ts'
 import { platformVocab } from './vocab.ts'
-import { numbered } from '@yaks/platform/manifest-words'
+import { numbered } from '@yaks/store/manifest-words'
 
 let vocab = platformVocab()
 

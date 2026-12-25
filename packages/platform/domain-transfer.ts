@@ -26,13 +26,22 @@ export type Request =
     | { transfer: string; space: string; answer: Answer }
   )
 
+type Read<T> = T | Promise<T>
+type Place = {
+  name: string
+  destination: string
+  space: string
+  order: Bundle
+}
+
 let part = (row: Bundle | undefined, name: string) =>
   row?.[name] as Comp | undefined
 
 let id = (value: unknown) => value == null ? '' : idOf(value as Id)
-let one = (tx: Tx, eid: string) => after(tx.get([eid]), (rows) => rows[0])
+let one = (tx: Tx, eid: string): Read<Bundle> =>
+  after(tx.get([eid]), (rows) => rows[0])
 
-let owns = (tx: Tx, person: string, space: string) =>
+let owns = (tx: Tx, person: string, space: string): Read<boolean> =>
   after(
     tx.read(
       line`.member.person=${person}&.member.space=${space}&.member.role=owner`,
@@ -43,7 +52,7 @@ let owns = (tx: Tx, person: string, space: string) =>
 let live = (row: Bundle | undefined, name: string) =>
   !!row?.[name] && !row.trashed
 
-let places = (tx: Tx, host: string) =>
+let places = (tx: Tx, host: string): Read<Place | undefined> =>
   after(one(tx, host), (row) => {
     let hostname = part(row, 'hostname')
     if (!live(row, 'hostname') || !hostname) return undefined
@@ -65,13 +74,13 @@ let places = (tx: Tx, host: string) =>
     )
   })
 
-let pending = (tx: Tx, host: string) =>
+let pending = (tx: Tx, host: string): Read<Bundle[]> =>
   tx.read(line`.domain_transfer.host=${host}&!domain_transfer_answer`)
 
 let offered = (
   tx: Tx,
   { person, eid, offer }: Extract<Request, { offer: unknown }>,
-) =>
+): Read<Bundle[]> =>
   after(
     together([
       places(tx, offer.host),
@@ -177,7 +186,7 @@ let answered = (
     Request,
     { transfer: string }
   >,
-) =>
+): Read<Bundle[]> =>
   after(
     together([one(tx, transfer), owns(tx, person, space)]),
     ([row, owner]): Bundle[] | Promise<Bundle[]> => {
@@ -196,5 +205,5 @@ let answered = (
     },
   )
 
-export let decide = (tx: Tx, asked: Request) =>
+export let decide = (tx: Tx, asked: Request): Bundle[] | Promise<Bundle[]> =>
   'offer' in asked ? offered(tx, asked) : answered(tx, asked)

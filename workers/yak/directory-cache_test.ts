@@ -1,8 +1,8 @@
 import { DIRECTORY } from '@yaks/platform/names'
 import { equal, ok, test } from '@yaks/testing'
-import { STATIC_QUERY } from '@yaks/platform/door'
+import { STATIC_QUERY } from '@yaks/store/door'
 import { storeOf } from './speaks.ts'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { platform, seeded } from './serving-probe.ts'
 
 let p = platform()

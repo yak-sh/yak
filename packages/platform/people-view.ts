@@ -31,7 +31,7 @@ import {
   menuOf,
   MoreMenu,
 } from '@yaks/ux/context-menu'
-import { Chip, More, Pills, Select, Stack } from '@yaks/ui/parts'
+import { Chip, type El, More, Pills, Select, Stack } from '@yaks/ui/parts'
 import { possessive } from '@yaks/text/possessive'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
@@ -71,13 +71,14 @@ import {
   keepCard,
   labeled,
   option,
+  type PageSection,
   said,
   section,
   send,
 } from './page-parts.ts'
 import { managePath } from './routes.ts'
 
-export let inviteSection = section(
+export let inviteSection: PageSection = section(
   'invite-someone',
   'Invite someone',
   'member share access',
@@ -940,7 +941,7 @@ export let peopleView = (
   ]
 }
 
-export let peopleSearch = () =>
+export let peopleSearch = (): El =>
   h(Search, {
     label: 'Search people',
     items: '[data-search-text]',

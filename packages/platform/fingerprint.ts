@@ -21,11 +21,11 @@ import {
 } from './file-rules.ts'
 import { BUILT, type Files } from './versions.ts'
 
-export let encoded = (path: string) =>
+export let encoded = (path: string): string =>
   path.split('/').map(encodeURIComponent).join('/')
 
 let scripts = /^(?:text|application)\/javascript\b/
-export let moduleAsset = (asset: Asset) => scripts.test(asset.type)
+export let moduleAsset = (asset: Asset): boolean => scripts.test(asset.type)
 
 /// publicPath({ assets: { public: ['room.ts', 'theme/'] } }, 'room.ts') -> true
 /// publicPath({ assets: { public: ['room.ts', 'theme/'] } }, 'theme/kit.css') -> true
@@ -47,7 +47,7 @@ export let browserFiles = (
   files: Files,
   config: Serving,
   modules: Record<string, string> = {},
-) => {
+): Map<string, Asset> => {
   let root = rootOf('', config).slice(1)
   let folder = root ? root + '/' : ''
   let keys = new Map<string, Asset>()

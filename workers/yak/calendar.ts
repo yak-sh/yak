@@ -8,7 +8,7 @@ import { mode, reads } from '@yaks/member'
 import { appStore } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { KERNEL, metaOf } from '@yaks/store/meta'
 import type { Stored } from './graph.ts'
 import { recognized } from './recognized.ts'
 

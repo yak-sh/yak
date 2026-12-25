@@ -72,7 +72,7 @@ import { ceilings, FILES, filesCeiling, WARN } from '@yaks/platform/plans'
 import { INTERNAL, letterRows } from './mail.ts'
 import { NOREPLY } from './mail-config.ts'
 import type { Host } from '@yaks/platform/host'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import {
   type Alerts,

@@ -2,7 +2,7 @@
 import { type Line } from '@yaks/query'
 import type { Ledger } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 
 /** The directory as @yaks/visits/visits reads and writes it: every write

@@ -14,7 +14,7 @@ import { keepDeclaration } from './declaration.ts'
 import { listCommands } from './declared.ts'
 import { errorsAt } from '@yaks/platform/app-errors'
 import type { Comp } from '@yaks/graph'
-import type { Dispatch } from '@yaks/platform/door'
+import type { Dispatch } from '@yaks/store/door'
 import {
   ADA,
   ADA_OWNS,

@@ -1,5 +1,6 @@
 // A route describes its preview as data. The same tags serve the site's
 // files, drawn pages, sign-in cards and hosted apps.
+import type { El } from '@yaks/ui/parts'
 import { createElement as h } from 'react'
 import { esc } from './escape.ts'
 import { type Host, url } from '@yaks/platform/host'
@@ -25,7 +26,22 @@ export let DEFAULT: Preview = {
   description: PITCH,
 }
 
-export let fields = (env: Host, of: Preview) => {
+export let fields = (
+  env: Host,
+  of: Preview,
+): {
+  'og:title': string
+  'og:description': string
+  'og:image': string
+  'twitter:card': string
+  'twitter:title': string
+  'twitter:description': string
+  'twitter:image': string
+  'og:url'?: string | undefined
+  description: string
+  'og:type': string
+  'og:site_name': string
+} => {
   let title = of.title
   let description = of.description || DEFAULT.description!
   let image = of.image || url(env, '/og.png')
@@ -44,7 +60,7 @@ export let fields = (env: Host, of: Preview) => {
   }
 }
 
-export let meta = (name: string, content: string) =>
+export let meta = (name: string, content: string): El =>
   h('meta', { [name.startsWith('og:') ? 'property' : 'name']: name, content })
 
 export let tag = (name: string, content: string) =>
@@ -52,7 +68,7 @@ export let tag = (name: string, content: string) =>
     esc(name)
   }" content="${esc(content)}">`
 
-export let tags = (env: Host, of: Preview) =>
+export let tags = (env: Host, of: Preview): string =>
   Object.entries(fields(env, of)).map(([k, v]) => tag(k, v))
     .join('\n')
 

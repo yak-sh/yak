@@ -30,10 +30,10 @@ import { type Row as DirRow } from '@yaks/platform/directory-row'
 import { platformSpace, protectedSpace } from '@yaks/platform/names'
 import { declarationsPrefix, releasesPrefix } from '@yaks/blob/file-root'
 import { ownedPrefix } from '@yaks/blob/file-root'
-import { handed, rehome } from '@yaks/platform/manifest'
+import { handed, rehome } from '@yaks/store/manifest'
 import { storagePrefixes } from '@yaks/billing/space-held'
 // Deletion first keeps a recoverable trash mark. App stores, files and shared
-// names go when the mark's date comes (@yaks/platform/trash-expiry), on the
+// names go when the mark's date comes (@yaks/store/trash-expiry), on the
 // daily sweep, or sooner by an owner's confirmed purge.
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { purgeParts } from '@yaks/blob'
@@ -42,10 +42,10 @@ import { type Bundle, dead, minted } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { erasure } from '@yaks/platform/erasure'
-import { due, goes, goesOn } from '@yaks/platform/trash-expiry'
+import { due, goes, goesOn } from '@yaks/store/trash-expiry'
 import { declarationOf, keepDeclaration, releasedDoc } from './declaration.ts'
 import { sandboxed } from '@yaks/platform/installs'
-import { componentsOf } from '@yaks/platform/manifest-words'
+import { componentsOf } from '@yaks/store/manifest-words'
 import { isTestAddress, isTestNumber } from '@yaks/platform/bots'
 import {
   CENSUS,
@@ -55,7 +55,7 @@ import {
   inactive,
   type Row,
 } from '@yaks/admin/idle-spaces'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import type { TrashPiece } from '@yaks/directory/effects'
 import { type Given, VISITS, visits } from '@yaks/visits/visits'
@@ -92,7 +92,7 @@ import { type Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
 import { storeOf } from './speaks.ts'
 import { cleared } from './sample.ts'
-import { answered } from '@yaks/platform/meta'
+import { answered } from '@yaks/store/meta'
 import { plans } from './payments.ts'
 import { type Pinner, versions } from '@yaks/release/release-record'
 import { own } from '@yaks/platform/versions'
@@ -404,7 +404,7 @@ export let erase = async (
 // Jeff, 2026-09-05: "can deleted apps be brought back if done by mistake?" —
 // "there should be a grace period. like a 30 day trash". What a person deletes
 // is erased 30 days later (M-679). What a sweep put here has no date and is
-// kept (@yaks/platform/trash-expiry). `app_delete`
+// kept (@yaks/store/trash-expiry). `app_delete`
 // keeps everything and writes one word on the app row (vocab.ts `trashed`),
 // and every reader of an app asks it: the web serves nothing, the roster
 // drops its tools and views, the front page is not it, its mail bounces, and

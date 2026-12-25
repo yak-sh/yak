@@ -167,7 +167,7 @@ export type Audience = {
   share: string
 }
 
-export let audienceOf = (row?: Bundle) => {
+export let audienceOf = (row?: Bundle): Audience | undefined => {
   let access = row?.session_access as Audience | undefined
   return access?.visitor ? access : undefined
 }

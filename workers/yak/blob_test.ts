@@ -17,7 +17,7 @@ import {
   unique,
 } from './probe.ts'
 import { START } from '@yaks/blob'
-import * as mod from '@yaks/platform/client'
+import * as mod from '@yaks/store/client'
 import { unsent, uploads } from '@yaks/client/uploads'
 import { IDBFactory } from 'fake-indexeddb'
 
@@ -167,7 +167,7 @@ type Row = {
 }
 
 // A page's fetch to `host`, through the kernel as `cookie`. A store handed it
-// opens no socket of the platform's (@yaks/platform/client `store`).
+// opens no socket of the platform's (@yaks/store/client `store`).
 let through = (k: Kernel, host: string, cookie: string) =>
 (
   url: URL,

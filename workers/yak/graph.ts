@@ -52,9 +52,9 @@ import {
   sharedReads,
   storedWindow,
   subscriptionPages,
-} from '@yaks/platform/app-read'
-import { plainRead, storeListing } from '@yaks/platform/store-listing'
-import { type Kernel, type Lend, lends, type Lent } from '@yaks/platform/lent'
+} from '@yaks/store/app-read'
+import { plainRead, storeListing } from '@yaks/store/store-listing'
+import { type Kernel, type Lend, lends, type Lent } from '@yaks/store/lent'
 import { shellLend } from '@yaks/sandbox/shell'
 import { eraseStore } from '@yaks/platform/app-storage'
 import { weighing } from '@yaks/directory/weigh'
@@ -70,7 +70,7 @@ import {
   selectingDeclaration,
   stageDeclaration,
 } from './app-declarations.ts'
-import { sowing } from '@yaks/platform/reseed'
+import { sowing } from '@yaks/store/reseed'
 import { storageDoor } from './page-storage.ts'
 import {
   APP_ROLES,
@@ -96,15 +96,15 @@ export {
   type Vouch,
   vouchOf,
 } from '@yaks/platform/app-authority'
-import { staleGrant, vouching } from '@yaks/platform/app-writes'
-export { grantEid } from '@yaks/platform/app-writes'
+import { staleGrant, vouching } from '@yaks/store/app-writes'
+export { grantEid } from '@yaks/platform/app-authority'
 import {
   type Context as AppContext,
   expired,
   expiring,
   type Expiry,
 } from './expires.ts'
-import { spoken } from '@yaks/platform/lenses'
+import { spoken } from '@yaks/store/lenses'
 import {
   sessionLens,
   sessionPackage,
@@ -351,7 +351,7 @@ import {
   drafted,
   releaseVersion,
 } from './page-notice.ts'
-import { kinded, naming } from '@yaks/platform/app-subs'
+import { kinded, naming } from '@yaks/store/app-subs'
 import type {
   Actor,
   AdmitOpts,
@@ -475,7 +475,6 @@ import {
   ACROSS,
   BRANCH,
   branchRun,
-  DIRECTORY_STALL,
   doorOf,
   GIT_STORE,
   HEARD,
@@ -486,12 +485,12 @@ import {
   signedQuery,
   STATIC_QUERY,
   STORE_STALL,
-  STORE_TIMEOUT,
   STORE_WAKE_TIMEOUT,
   WAKE,
   WARM,
   WHOLE,
-} from '@yaks/platform/door'
+} from '@yaks/store/door'
+import { DIRECTORY_STALL, STORE_TIMEOUT } from '@yaks/platform/defects-runtime'
 import { storeOf } from './speaks.ts'
 import {
   type Door as StoreDoor,
@@ -522,16 +521,16 @@ import { beside, computed, type Reached, reached } from '@yaks/api/reached'
 import { recallFrom, type Shelf } from '@yaks/api/recall'
 import { FILED } from '@yaks/api/refuse'
 import { DIRECTORY, PLATFORM_SPACE, PLATFORM_STORE } from '@yaks/platform/names'
-import type { StoreKind } from '@yaks/platform/store-words'
+import type { StoreKind } from '@yaks/store/store-words'
 import { childrenOf, lentStore } from './machine.ts'
 import { KIND, settled } from '@yaks/durable-object/kind'
 import { type Mark, type Stamp, type Standing } from '@yaks/admin/mover'
 import { borrows, withBorrowedDocs } from '@yaks/reach'
 import { BEAT, onceRead, skewed, versionOf } from '@yaks/directory/running'
 import { type Relocating, relocation } from '@yaks/durable-object/relocate'
-import { answered, KERNEL, type Meta, metaOf } from '@yaks/platform/meta'
+import { answered, KERNEL, type Meta, metaOf } from '@yaks/store/meta'
 import { BINARY } from '@yaks/vocab/wire'
-import { minted } from '@yaks/platform/page-wire'
+import { minted } from '@yaks/store/page-wire'
 import {
   bound,
   caught,
@@ -644,7 +643,7 @@ import { apex, mailNaming } from '@yaks/platform/host'
 import { faceInput } from '@yaks/platform/face-input'
 import { photoThumbnail } from '@yaks/platform/blob-images'
 import { IMAGE_INPUT_LIMIT } from '@yaks/blob/transform'
-import { appWordAdvice, inAppWords } from '@yaks/platform/app-words'
+import { appWordAdvice, inAppWords } from '@yaks/store/app-words'
 
 import { appDoc, grew, lentDocs, meant, taught } from './vocab.ts'
 import {
@@ -654,7 +653,7 @@ import {
   numbered,
   teach,
   widened,
-} from '@yaks/platform/manifest-words'
+} from '@yaks/store/manifest-words'
 
 // The doors a store answers across the homes of the words its app borrows
 // (`#across`), and what each is answered with.
@@ -886,7 +885,7 @@ let branchOfSocket = (ctx: State, ws: Wire): number | null => {
 }
 
 /** The Worker's store capabilities lent to its own facets: what any host
- * lends an app store's (@yaks/platform/lent), and the Worker's own. The
+ * lends an app store's (@yaks/store/lent), and the Worker's own. The
  * address and commands arrive on later requests, so a facet reads them when
  * it runs. */
 export type Stored = Lent & {
@@ -6191,7 +6190,7 @@ export class Store extends Durable {
     soon: () => this.#soon(),
   })
 
-  // ---- what it tells its kernel (@yaks/platform/lent `Kernel`) -------------
+  // ---- what it tells its kernel (@yaks/store/lent `Kernel`) -------------
   //
   // The bytes it holds and that its data changed go to the directory, for the
   // meter and the admin's list (@yaks/directory/graph), and the words it holds
@@ -8994,7 +8993,7 @@ export class Store extends Durable {
   // beside them, since a page's @yaks/client lands a row only in the words the
   // store speaks, where `created.by` is an eid; the served client paints them,
   // so a page that swaps `query()` for `subscribe()` gets the same rows
-  // (@yaks/platform/client.js). Its question is asked the way the app's door asks a
+  // (@yaks/store/client.js). Its question is asked the way the app's door asks a
   // page's query (listing.ts `asking`): the platform's own rows `words` names
   // are left out unless the line names one. The sink a socket hands in is
   // wrapped once per sink, since `close` and `drop` find a subscription by the

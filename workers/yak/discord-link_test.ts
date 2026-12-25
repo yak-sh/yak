@@ -16,7 +16,7 @@ import { directoryOf } from './directory.ts'
 import { callback, connecting, ctxOf } from './connections.ts'
 import { CALLBACK } from '@yaks/connections/connection-reads'
 import { manage } from './manage.ts'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 
 let { env } = platform('discord-link', {

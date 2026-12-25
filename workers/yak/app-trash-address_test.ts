@@ -14,7 +14,7 @@ import { blobPrefix } from './blob-key.ts'
 import { publicPrefix } from './public-files.ts'
 import { holding } from '@yaks/billing/space-held'
 import { effects } from '@yaks/directory/effects'
-import { bare } from '@yaks/platform/lent'
+import { bare } from '@yaks/store/lent'
 import { directoryDelivery } from './directory-delivery.ts'
 
 let backed = platform('trash-address-backed', { BUILDER: operators }, {

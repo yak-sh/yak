@@ -33,7 +33,7 @@ import {
   HEARD,
   WAKE,
   WARM,
-} from '@yaks/platform/door'
+} from '@yaks/store/door'
 import { apart } from '@yaks/workerd/hops'
 import { background, caught } from '@yaks/workerd/defects'
 import { operatorSend, type Sending } from '@yaks/operator/operator-send'
@@ -81,7 +81,7 @@ import { acting, asCaller, type Calls, vouched } from '@yaks/platform/caller'
 import { SKILL_ROWS, skillsIn } from '@yaks/persona/skills'
 import { url } from '@yaks/platform/host'
 import { chatPath, managePath } from '@yaks/platform/routes'
-import { answered } from '@yaks/platform/meta'
+import { answered } from '@yaks/store/meta'
 import { type Door, finite } from '@yaks/durable-object/door'
 import { system, within } from '@yaks/fp'
 import { refuse, rejected } from '@yaks/tools/arguments'

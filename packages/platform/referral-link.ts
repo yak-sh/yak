@@ -105,7 +105,7 @@ let refHeld = (req: Request) => {
 /// remembered({ code: 'k7q2m' }, 5) -> 'yak_ref=code=k7q2m&at=5; Max-Age=34560000; Path=/; Secure; HttpOnly; SameSite=Lax'
 /** The `set-cookie` that keeps `ref` on the browser as the referral link it
  * followed last. */
-export let remembered = (ref: Referred, now = Date.now()): string =>
+export let remembered = (ref: Referred, now: number = Date.now()): string =>
   `${REFERRAL}=${new URLSearchParams({ ...ref, at: String(now) })}; ` +
   `Max-Age=${KEPT_DAYS * 86400}; Path=/; Secure; HttpOnly; SameSite=Lax`
 
@@ -118,7 +118,7 @@ export let referred = (req: Request): Referred | null =>
 export let refKept = (
   req: Request,
   res: Response,
-  now = Date.now(),
+  now: number = Date.now(),
 ): string | null => {
   if (res.headers.getSetCookie().some((c) => c.startsWith(`${REFERRAL}=`))) {
     return null

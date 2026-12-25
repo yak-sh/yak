@@ -16,7 +16,7 @@ import { Button } from '@yaks/ui/Button'
 import { Composer } from '@yaks/ui/Composer'
 import { Card } from '@yaks/ui/Card'
 import { Form } from '@yaks/ui/Form'
-import { Chip, Chips, Dot, Pills, Rows } from '@yaks/ui/parts'
+import { Chip, Chips, Dot, type El, Pills, Rows } from '@yaks/ui/parts'
 import { Time } from '@yaks/ui/Time'
 import { MarkdownInline } from '@yaks/markdown'
 import type { Bundle } from '@yaks/graph'
@@ -119,7 +119,11 @@ export let INSTALLED = 'data-installed-href'
 // name, and how often it was opened; a press opens it to use. A home-screen
 // yaks.app opens it alone in its own window (`INSTALLED`), as its own
 // address would open in a sheet over that window.
-let tile = (view: DashboardView, a: ListedApp, first: boolean) => {
+let tile = (
+  view: DashboardView,
+  a: ListedApp,
+  first: boolean,
+): El => {
   let path = a.home ? '' : `${a.slug}/`
   let mark = appMarkImage(`${view.at}/${a.slug}`, a, first)
   return h(
@@ -147,10 +151,13 @@ let tile = (view: DashboardView, a: ListedApp, first: boolean) => {
 }
 
 /** Search the apps in this Dashboard, including those drawn after opening. */
-export let dashboardSearch = () =>
+export let dashboardSearch = (): El =>
   h(Search, { label: 'Search apps', controls: 'dashboard', items: '.Dash_App' })
 
-let appsPart = (view: DashboardView, { apps, pending }: Opening) =>
+let appsPart = (
+  view: DashboardView,
+  { apps, pending }: Opening,
+): El =>
   h(
     'section',
     { className: 'Dash_Apps', 'aria-labelledby': 'dash-apps' },
@@ -198,7 +205,7 @@ let suggestion = (view: DashboardView, s: Suggestion) =>
 
 // The box to ask the Operator for something new, and what to try: sending
 // starts a conversation and opens it.
-let askPart = (view: DashboardView, offered: Kids) => {
+let askPart = (view: DashboardView, offered: Kids): El => {
   let { slug, operator } = view.space
   return h(
     Card,
@@ -237,7 +244,7 @@ let askPart = (view: DashboardView, offered: Kids) => {
 // The person's invite, where they look every day: their QR code itself, which
 // a friend scans, and the way to their link. Each friend who builds their
 // first app gives them a free month of the Plus plan.
-let invitePart = () => {
+let invitePart = (): El => {
   let invite = { href: managePath('invite'), 'aria-controls': INVITE_PANE }
   return h(
     Card,
@@ -312,7 +319,7 @@ let didLine = (d: Did, href?: string) => {
   )
 }
 
-let workPart = (view: DashboardView, read: Dashboard) => {
+let workPart = (view: DashboardView, read: Dashboard): El => {
   let slugs = new Map(read.apps.map((a) => [a.eid, a.slug]))
   return h(
     Card,
@@ -433,7 +440,7 @@ let updateLine = (
   )
 }
 
-let updatesPart = (view: DashboardView, read: Dashboard) => {
+let updatesPart = (view: DashboardView, read: Dashboard): El => {
   let needs = read.updates.filter((u) => u.needs).length
   let titles = new Map(read.apps.map((a) => [a.eid, a.title || a.slug]))
   return h(
@@ -465,9 +472,9 @@ let updatesPart = (view: DashboardView, read: Dashboard) => {
 export let dashboardActivity = (
   view: DashboardView,
   read: Dashboard,
-  workPending = read.pending,
-  updatesPending = read.pending,
-) => [
+  workPending: boolean | undefined = read.pending,
+  updatesPending: boolean | undefined = read.pending,
+): El[] => [
   workPart(view, { ...read, pending: workPending }),
   updatesPart(view, { ...read, pending: updatesPending }),
 ]
@@ -490,8 +497,8 @@ export let dashboardSuggestions = (
 export let dashboardPanels = (
   view: DashboardView,
   read: Opening,
-  offered = dashboardSuggestions(view, read.suggestions),
-) => [
+  offered: Kids = dashboardSuggestions(view, read.suggestions),
+): El[] => [
   appsPart(view, read),
   askPart(view, offered),
   invitePart(),
@@ -502,4 +509,4 @@ export let dashboardView = (
   view: DashboardView,
   read: Dashboard,
   activity: Kids = dashboardActivity(view, read),
-) => [...dashboardPanels(view, read), activity]
+): Kids[] => [...dashboardPanels(view, read), activity]

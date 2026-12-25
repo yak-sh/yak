@@ -8,7 +8,7 @@
 // ./files-routes.ts).
 import type { Loaded } from '@yaks/blob'
 import { cleanPageHref, cleanPagePath } from '@yaks/client/router'
-import type { Config } from '@yaks/platform/app-worker-config'
+import type { Config } from '@yaks/store/app-worker-config'
 import { esc } from '@yaks/platform/escape'
 import {
   type Assets,

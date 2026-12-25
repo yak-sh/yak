@@ -3,7 +3,7 @@
 // converter its host lends (./document-index.ts), and none where it lends none.
 import { type Handlers, maintenance } from '@yaks/effects'
 import type { Host } from '@yaks/host'
-import { type Lent, uploadsOf } from '@yaks/platform/lent'
+import { type Lent, uploadsOf } from '@yaks/store/lent'
 import { kernelDoc } from '@yaks/platform/app-vocab'
 import { extractMetadata, type PdfReader } from './metadata-effect.ts'
 import { type Converter, extraction, uploaded } from './document-index.ts'

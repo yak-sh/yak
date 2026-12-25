@@ -14,7 +14,7 @@ import {
 import { trash } from './erase.ts'
 import { Store } from './graph.ts'
 import { storeOf } from './speaks.ts'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { platform, slot } from './testing.ts'
 import { sign } from '@yaks/identity/token'
 import * as sweep from './sweep.ts'

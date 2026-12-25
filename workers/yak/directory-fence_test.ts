@@ -22,7 +22,7 @@ import {
   until,
 } from '@yaks/testing'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
-import { doorOf } from '@yaks/platform/door'
+import { doorOf } from '@yaks/store/door'
 import { within } from '@yaks/workerd/defects'
 import { IDEMPOTENCY } from '@yaks/durable-object/door'
 import type { Checkpoint } from '../../packages/durable-object/testing.ts'
@@ -43,7 +43,7 @@ import {
 import { fetch as directoryFetch, over, seeding } from './directory.ts'
 import type { Env } from './env.ts'
 import { shapeOf, Store } from './graph.ts'
-import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { KERNEL, metaOf } from '@yaks/store/meta'
 import type { Rule } from './mover.ts'
 import {
   PAUSED,
@@ -53,7 +53,7 @@ import {
 } from '@yaks/durable-object/serving-copy'
 import { db, keep, slot, state } from './testing.ts'
 import { mint, spend } from '@yaks/identity/signin'
-import { metaKeywords } from '@yaks/platform/manifest-words'
+import { metaKeywords } from '@yaks/store/manifest-words'
 import { vaultOf } from '@yaks/connections/vault'
 
 let baseline: {

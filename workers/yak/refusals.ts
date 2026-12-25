@@ -10,7 +10,7 @@ import {
 } from '@yaks/tracker/refusals'
 import type { Env } from './env.ts'
 import { INTERNAL, NOREPLY, toPlatform } from './mail-config.ts'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { running, VERSION } from '@yaks/directory/running'
 import type { Ctx } from './tool.ts'

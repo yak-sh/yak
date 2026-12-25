@@ -7,7 +7,7 @@
 import { line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
-import { goes } from '@yaks/platform/trash-expiry'
+import { goes } from '@yaks/store/trash-expiry'
 import type { Rule } from './mover.ts'
 
 // The hour the daily sweep trashed in (./trash.ts `DAILY`). A mark from it is

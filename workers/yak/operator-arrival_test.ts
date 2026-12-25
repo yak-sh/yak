@@ -17,7 +17,7 @@ import { handleChannels } from './operator-channels.ts'
 import { answering, fixesIn } from './operator-host.ts'
 import type { Ctx } from './tools.ts'
 import { meta } from './speaks.ts'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 
 let store = operatorMemory()
 let { env } = platform('operator-arrival')

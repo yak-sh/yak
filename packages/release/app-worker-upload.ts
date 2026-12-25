@@ -6,18 +6,18 @@ import {
   namespace,
   uploadScript,
 } from '@yaks/cloudflare/app-scripts'
-import { WRAPPER } from '@yaks/platform/app-worker-config'
+import { WRAPPER } from '@yaks/store/app-worker-config'
 import {
   type Bound,
   type Config,
   metadata,
-} from '@yaks/platform/app-worker-config'
+} from '@yaks/store/app-worker-config'
 import {
   archived,
   type Retirement,
   retirementExports,
   retirements,
-} from '@yaks/platform/app-migrations'
+} from '@yaks/store/app-migrations'
 import { shim, WRAP } from './app-worker-shim.ts'
 
 export type Uploaded = {

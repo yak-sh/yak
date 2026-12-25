@@ -25,7 +25,7 @@ import {
 } from './testing.ts'
 import { appStore, directory, over } from './directory.ts'
 import type { App } from '@yaks/platform/directory-types'
-import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { KERNEL, metaOf } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import {
   apiRead,

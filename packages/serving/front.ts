@@ -15,7 +15,7 @@ import { preferSite } from './public-site-choice.ts'
 // custom domain is asked of Site by its own hostname, and Site reads the
 // directory for it on a miss.
 import { caught, origin, queue, type Sink } from '@yaks/tracker/report'
-import type { Fetcher } from '@yaks/platform/door'
+import type { Fetcher } from '@yaks/store/door'
 import { apex, type Host } from '@yaks/platform/host'
 import {
   asked,
@@ -98,11 +98,11 @@ import {
   readWithFallback,
   resending,
 } from '@yaks/workerd/fetch'
-import { dispatchRetryWindow, workerWaits } from '@yaks/platform/app-worker'
+import { dispatchRetryWindow, workerWaits } from '@yaks/store/app-worker'
 import { gzipped } from '@yaks/workerd/gzip'
 import { ANSWERS, pageKind } from '@yaks/platform/interaction'
 import { releaseFile, releaseScript } from '@yaks/web/release-assets'
-import { wakeStore } from '@yaks/platform/store-waking'
+import { wakeStore } from '@yaks/store/store-waking'
 import { visitorLocation } from '@yaks/visits/visitor-location'
 import type { Children } from '@yaks/host/children'
 import {

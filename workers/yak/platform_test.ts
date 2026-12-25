@@ -23,10 +23,10 @@ import { durable } from './testing.ts'
 import { ADMIN } from '@yaks/platform/bots'
 import { directory, META, over, storeName } from './directory.ts'
 import { Store } from './graph.ts'
-import { KERNEL, metaOf } from '@yaks/platform/meta'
-import { minted } from '@yaks/platform/page-wire'
+import { KERNEL, metaOf } from '@yaks/store/meta'
+import { minted } from '@yaks/store/page-wire'
 import { mint, personOf, spend } from '@yaks/identity/signin'
-import { doorOf } from '@yaks/platform/door'
+import { doorOf } from '@yaks/store/door'
 import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 
 let state = (name = PLATFORM_STORE) => {

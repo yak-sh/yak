@@ -22,7 +22,9 @@ export type PosterJobs = {
   }>
 }
 
-export let queuePoster = (jobs: PosterJobs | undefined) =>
+export let queuePoster = (jobs: PosterJobs | undefined):
+  | ((params: PosterInput) => Promise<void>)
+  | undefined =>
   jobs && (async (params: PosterInput) => {
     let { errors } = await jobs.createBatch({
       instances: [{ id: sha256(params.key), params }],
@@ -49,7 +51,7 @@ export let posterSource = async (
   request: Request,
   store: PosterStore,
   secret: string | undefined,
-) => {
+): Promise<Response> => {
   let ticket = new URL(request.url).searchParams.get('ticket')
   let claim = ticket && secret &&
     await opened<PosterInput & { until: number }>(label, ticket, secret)
@@ -278,7 +280,7 @@ export let workPoster = async (
   secret: string,
   apex: string = PLATFORM,
   failed?: (error: Error, id: string) => Promise<void>,
-) => {
+): Promise<void> => {
   let framed = await step.do('Frame with Media', retry(2, 5_000), async () => {
     try {
       await posterFrame(store, input, media)

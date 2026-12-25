@@ -36,7 +36,7 @@ import type { Route } from '@yaks/api/routed'
 import type { Context } from '@yaks/tracker/report'
 import { door, flood, thrown } from '@yaks/tracker/report'
 import { script } from '@yaks/tracker/script'
-import type { Lent, Options } from '@yaks/platform/lent'
+import type { Lent, Options } from '@yaks/store/lent'
 import { loadsAsset } from './kept.ts'
 import {
   aliasLocation,

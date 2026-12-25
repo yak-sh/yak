@@ -4,7 +4,7 @@ import { type Kept, useOf } from '@yaks/blob/upload'
 import type { Bundle, Comp } from '@yaks/graph'
 import { type Line, line, sub } from '@yaks/query'
 import type { App, Space } from '@yaks/platform/directory-types'
-import type { Meta } from '@yaks/platform/meta'
+import type { Meta } from '@yaks/store/meta'
 import type { imageVariant } from '@yaks/platform/blob-images'
 import { referenceFiles } from './reference-files.ts'
 import {

@@ -7,7 +7,7 @@
 // under the first sentence.
 import { listPrice } from '@yaks/model'
 import { summarizeAsk } from '@yaks/operator/operator-update-title'
-import { KERNEL, type Meta } from '@yaks/platform/meta'
+import { KERNEL, type Meta } from '@yaks/store/meta'
 import { line } from '@yaks/query'
 import { caught } from '@yaks/workerd/defects'
 import { agents, operatorProviders } from './config.ts'

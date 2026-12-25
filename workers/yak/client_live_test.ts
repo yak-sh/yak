@@ -1,7 +1,7 @@
 // Two independently mounted views read the same test app through its app
 // client. Only the browser's WebSocket upgrade is supplied by the fixture.
 import type { Comp } from '@yaks/graph'
-import { store } from '@yaks/platform/client'
+import { store } from '@yaks/store/client'
 import { render } from '@yaks/react/draw'
 import { act } from '@yaks/react/testing'
 import { equal, lend, test, until } from '@yaks/testing'

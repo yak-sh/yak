@@ -6,7 +6,7 @@ import { appStore, directory, fetch as directoryFetch } from './directory.ts'
 import { storeOf } from './speaks.ts'
 import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 import type { Env } from './env.ts'
-import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { KERNEL, metaOf } from '@yaks/store/meta'
 import {
   COPY,
   LEAVE,

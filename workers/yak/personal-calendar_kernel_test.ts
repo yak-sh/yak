@@ -3,7 +3,7 @@ import { cleanup, equal, ok, test } from '@yaks/testing'
 import { connector, fresh, signIn } from './probe.ts'
 import { signupTools } from './operator-signup.ts'
 import type { Env } from './env.ts'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 
 let env!: Env

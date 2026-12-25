@@ -13,7 +13,7 @@ import {
 } from '@yaks/model/app-inference-host'
 import { lending as lend } from '@yaks/model/app-inference'
 import { reread } from '@yaks/session/model-inputs'
-import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { KERNEL, metaOf } from '@yaks/store/meta'
 import { model as executor } from '../model/config.ts'
 import { blobPrefix } from '@yaks/platform/blob-prefix'
 import { egressOf } from './outbound.ts'

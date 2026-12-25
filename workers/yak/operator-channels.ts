@@ -85,7 +85,7 @@ import {
 import type { Source } from '@yaks/mail/sent'
 import { Blocked, Denied } from '@yaks/phone'
 import { appStore } from './directory.ts'
-import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { KERNEL, metaOf } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { BOOK_BUILD, type BuildSlot } from '@yaks/directory/build-queue'
 import { vouched } from '@yaks/platform/caller'

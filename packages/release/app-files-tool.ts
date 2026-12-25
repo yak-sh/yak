@@ -17,7 +17,7 @@ import { fileInputs } from '@yaks/connector/app-tools-vocab'
 import { digest, token } from '@yaks/graph/sha256'
 import { size, toBase64 } from '@yaks/fp'
 import { FILE_BYTES } from '@yaks/code-mode'
-import { type Config, configured } from '@yaks/platform/app-worker-config'
+import { type Config, configured } from '@yaks/store/app-worker-config'
 import {
   bodyOf,
   holding as heldUpTo,

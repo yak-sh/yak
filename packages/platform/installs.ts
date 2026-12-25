@@ -70,13 +70,16 @@ export let offered = (app: { published?: unknown }): boolean => !!app.published
  * sandboxed. */
 export let sandboxed = (
   app: { installed?: { sandboxed?: string | null } | null },
-) => !!app.installed?.sandboxed
+): boolean => !!app.installed?.sandboxed
 
 /** What a copy's pin is written with to put it in the sandbox or let it
  * out. `trusted` is the build before this one's name for the reverse,
  * kept in step so that build serves every copy as this one does, until a
  * later release drops it (D-37972, expand then contract). */
-export let sandboxing = (on: boolean, at = new Date().toISOString()) => ({
+export let sandboxing = (
+  on: boolean,
+  at: string = new Date().toISOString(),
+) => ({
   sandboxed: on ? at : null,
   trusted: on ? null : at,
 })
@@ -89,7 +92,7 @@ export let SANDBOX = 'sandbox allow-scripts allow-forms allow-popups'
  * the token in the page's own addresses is never sent anywhere else.
  * Appended, so an app worker's own policy stacks with it rather than
  * replacing it. A socket has no headers to add. */
-export let walled = (res: Response) => {
+export let walled = (res: Response): Response => {
   if (res.status == 101) return res
   let headers = new Headers(res.headers)
   headers.append('content-security-policy', SANDBOX)
@@ -103,13 +106,16 @@ export let walled = (res: Response) => {
 
 /** The token segment leading an app-relative path, and the path after it.
  * `/~abc/api/query` is `{token: 'abc', rest: '/api/query'}`. */
-export let tokenOf = (path: string) => {
+export let tokenOf = (path: string): {
+  token: string
+  rest: string
+} | null => {
   let hit = /^\/~([^/]+)(\/.*)?$/.exec(path)
   return hit ? { token: hit[1], rest: hit[2] ?? '/' } : null
 }
 
 /** The other way to hand one over: `Authorization: Bearer <token>`. */
-export let bearerOf = (req: Request) =>
+export let bearerOf = (req: Request): string | null =>
   /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') ?? '')?.[1] ??
     null
 
@@ -153,7 +159,7 @@ export let stored = (
   at: string,
   keys: Record<string, string>,
   saves: boolean,
-) =>
+): string =>
   '<script type="application/json" id="yak-storage">' +
   JSON.stringify({ saves, keys }).replaceAll('<', '\\u003c') +
   `</script><script src="${at}api/storage.js"></script>`

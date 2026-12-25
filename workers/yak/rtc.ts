@@ -6,7 +6,7 @@
 //
 // Who may: whoever may write the app's rows (@yaks/member `edits`) and is one
 // of its members, or anyone who may write it where its manifest says
-// `"rtc": "open"` (@yaks/platform/manifest `OPENS`), the way `"models": "open"` opens its
+// `"rtc": "open"` (@yaks/store/manifest `OPENS`), the way `"models": "open"` opens its
 // models. A visitor is held per app to RTC_RATE (@yaks/workerd/rate).
 //
 // What it costs: Realtime charges $0.05 a GB leaving Cloudflare, after the
@@ -23,7 +23,7 @@ import { answer, type Rates, type Realtime, type Store } from '@yaks/rtc/door'
 import { appStore, directoryOf } from './directory.ts'
 import type { Door } from '@yaks/durable-object/door'
 import type { Env } from './env.ts'
-import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { KERNEL, metaOf } from '@yaks/store/meta'
 import { refusedSpend } from '@yaks/billing/standing'
 import { reserved } from './model-spend.ts'
 import type { Answer } from './apps.ts'

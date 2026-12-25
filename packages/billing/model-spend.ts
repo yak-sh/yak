@@ -14,7 +14,7 @@ import { left, monthOf } from './meter.ts'
 import { BudgetError } from './meter.ts'
 import { beyondPlan, planName, tooManyCalls, unaffordable } from './standing.ts'
 import type { Space } from '@yaks/platform/directory-types'
-import type { Meta } from '@yaks/platform/meta'
+import type { Meta } from '@yaks/store/meta'
 import { reached, valuesOnly } from '@yaks/workerd/hops'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import {

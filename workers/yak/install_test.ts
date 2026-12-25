@@ -7,7 +7,7 @@ import { sign } from '@yaks/identity/token'
 import { dataset } from '../../packages/cloudflare/testing.ts'
 import { connector, kernel, signIn, unique } from './probe.ts'
 import { mint } from '@yaks/graph'
-import { GIT_STORE, WAKE } from '@yaks/platform/door'
+import { GIT_STORE, WAKE } from '@yaks/store/door'
 
 let auth = platform('install-test')
 await auth.dir.stamp({ entities: [{ entity: { eid: 'person' }, person: {} }] })

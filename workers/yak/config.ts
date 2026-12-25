@@ -561,7 +561,7 @@ export let connector: Config = {
     'yak/screens',
     'yak/friends',
     'yak/guide',
-    'yak/stores',
+    { use: '@yaks/store', facets: ['vocab', 'tools'] },
     'yak/spaces',
     '@yaks/visits',
     'yak/commands',

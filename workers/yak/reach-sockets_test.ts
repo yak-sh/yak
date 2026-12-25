@@ -4,7 +4,7 @@
 import { clock, equal, test } from '@yaks/testing'
 import type { Frame } from '@yaks/reach'
 import type { Door } from '@yaks/durable-object/door'
-import { socketsOf } from '@yaks/platform/store-sockets'
+import { socketsOf } from '@yaks/store/store-sockets'
 
 type Socket = {
   said: unknown[]

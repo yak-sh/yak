@@ -10,7 +10,7 @@ import type {
 } from '@yaks/host/payments'
 import { Stale } from '@yaks/graph/errors'
 import { sha256 } from '@yaks/graph/sha256'
-import type { Meta } from '@yaks/platform/meta'
+import type { Meta } from '@yaks/store/meta'
 import { refuse as refusal } from '@yaks/tools/arguments'
 
 let refuse = (message: string): never => {

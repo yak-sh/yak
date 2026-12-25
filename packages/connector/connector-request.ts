@@ -5,7 +5,7 @@ import { identityEid, minted as isEid } from '@yaks/graph/identity'
 import type { Rpc } from '@yaks/mcp'
 import { agentCalled } from '@yaks/platform/agents'
 import { instrumentEid, UNNAMED } from '@yaks/platform/instrument'
-import { scope as queryScope } from '@yaks/platform/query-line'
+import { scope as queryScope } from '@yaks/store/query-line'
 import { opened as unseal, seal } from '@yaks/platform/seal'
 
 /** How a signed-in caller got in, as its door verified it. */

@@ -21,7 +21,7 @@ import type {
   Offer as DomainTransferOffer,
 } from './domain-transfer.ts'
 import type { Id } from './listing.ts'
-import type { Join } from './manifest.ts'
+import type { Join } from './directory-types.ts'
 import type { MeteredRow } from './space-row.ts'
 import type { Allowance } from './plans.ts'
 import type { Reload } from './versions.ts'

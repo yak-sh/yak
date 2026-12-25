@@ -11,7 +11,7 @@ import { fetch as appFetch } from './apps.ts'
 import { serviceConsent } from './service-consent.ts'
 import { appStore, directoryOf, releaseOf } from './directory.ts'
 import { keepDeclaration } from './declaration.ts'
-import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { KERNEL, metaOf } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { serviceFrom, verifyService } from './service-call.ts'
 

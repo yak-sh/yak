@@ -15,7 +15,7 @@ import { managePath } from './routes.ts'
 import { day } from '@yaks/ui/relative'
 import type { Bundle } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
-import { line } from '@yaks/query'
+import { type Built, line } from '@yaks/query'
 import { token } from '@yaks/graph/sha256'
 import { derivedEid } from '@yaks/graph/identity'
 import type {
@@ -26,7 +26,10 @@ import type {
 } from './billing-host.ts'
 import type { Role, Space } from './directory-types.ts'
 
-export let creditOf = async (host: Crediting, { plan }: Space) => {
+export let creditOf = async (
+  host: Crediting,
+  { plan }: Space,
+): Promise<number> => {
   let tier = planTier(plan, host.CLOCK?.now() ?? Date.now())
   let monthly = domainCredit(tier, 'month')
   let yearly = domainCredit(tier, 'year')
@@ -46,7 +49,11 @@ export let choiceOf = async (
   host: Crediting,
   space: Space,
   orders: Purchase[],
-) => {
+): Promise<{
+  choice: Purchase | undefined
+  credit: number
+  for: (purchase: Purchase, expires: string | null | undefined) => number
+}> => {
   let choice = chosen(orders, space.domainChoice)
   let credit = choice ? await creditOf(host, space) : 0
   return {
@@ -63,7 +70,7 @@ export let chooseDomain = async (
   role: Role | null,
   name: string,
   headers: Record<string, string>,
-) => {
+): Promise<void> => {
   if (role != 'owner') {
     throw new CallError(
       'access',
@@ -136,7 +143,7 @@ export let renewalFailed = async (
   space: Space,
   purchase: Purchase,
   now: number,
-) => {
+): Promise<void> => {
   let expires = [purchase.renewal?.expires, purchase.registered?.expires]
     .filter((at): at is string => !!at).sort().at(-1)
   let next = stuck(purchase.failing, expires, now)
@@ -159,7 +166,10 @@ export let renewalFailed = async (
   }
 }
 
-export let renewalRecovered = async (dir: Directory, purchase: Purchase) => {
+export let renewalRecovered = async (
+  dir: Directory,
+  purchase: Purchase,
+): Promise<void> => {
   if (purchase.failing) {
     await mark(dir, purchase, 'domain_renewal_failing', null)
   }
@@ -187,7 +197,10 @@ export let renewalRefunded = async (
 }
 
 /** A checkout's payment marked as going back, unless it already paid. */
-export let refuseRenewal = (dir: Directory, checkout: string) =>
+export let refuseRenewal = (
+  dir: Directory,
+  checkout: string,
+): Promise<unknown> =>
   dir.stamp({
     entities: [{
       entity: { eid: paidReceipt(checkout) },
@@ -316,7 +329,7 @@ export let optedIn = (
   credit: number,
   expires: string | null | undefined,
   now: number,
-) => {
+): boolean => {
   let price = purchase.renewal?.expires == expires
     ? purchase.renewal?.cents
     : purchase.order.renews
@@ -353,7 +366,7 @@ let funded = (
   expires: string,
   credit: number,
   checkout?: string,
-) =>
+): Promise<unknown> =>
   dir.stamp({
     entities: [
       ...credit > 0 ? [allocation(space, purchase, expires)] : [],
@@ -385,9 +398,9 @@ let funded = (
     ],
   })
 
-export let paidReceipt = (checkout: string) =>
+export let paidReceipt = (checkout: string): string =>
   derivedEid(`domain-renewal-paid|${checkout}`)
 
 export let boughtRenewal = funded
 
-export let nextRenewal = line`.domain_registered&.domain_order`
+export let nextRenewal: Built = line`.domain_registered&.domain_order`

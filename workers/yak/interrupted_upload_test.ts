@@ -5,8 +5,8 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { within } from '@yaks/workerd/defects'
 import { Store } from './graph.ts'
 import { state } from './testing.ts'
-import { doorOf } from '@yaks/platform/door'
-import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { doorOf } from '@yaks/store/door'
+import { KERNEL, metaOf } from '@yaks/store/meta'
 import { fresh, seed } from './probe.ts'
 
 let store = new Store(state('ada/notes'))

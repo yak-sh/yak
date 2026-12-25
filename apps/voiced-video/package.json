@@ -1,5 +1,8 @@
 {
   "dependencies": {
     "@yaks/ui": "platform"
+  },
+  "devDependencies": {
+    "@yaks/store": "0.2.43"
   }
 }

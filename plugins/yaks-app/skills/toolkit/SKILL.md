@@ -284,9 +284,9 @@ To inspect an app's store, a space owner calls `store_inspect`.
   picking and positional sound over caller-supplied values.
 - **@yaks/steward**: Requests for administrative acts, each a configured act and
   arguments checked against its JSON Schema, and the steward's answer.
-- **@yaks/store**: What a yaks app's Worker uses to reach yaks.app: its Store's
-  reads, writes and guarded writes through its binding, the caller the platform
-  vouched for, and its path below the mount.
+- **@yaks/store**: An app's Store on yaks.app: the client its Worker reaches it
+  with, and what a host composes to serve it: its plugins, door, query and wire,
+  seeds, trash and page client.
 - **@yaks/sync**: Synchronizes a client graph with a server, applies live query
   updates, and reconciles optimistic writes or reverts them when refused.
 - **@yaks/task**: Task components for a graph: a status computed from marks

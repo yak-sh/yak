@@ -4,7 +4,12 @@
  *
  * @module
  */
-import { createElement as h, Fragment, type ReactNode } from 'react'
+import {
+  createElement as h,
+  Fragment,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
 import { Button } from '@yaks/ui/Button'
 import { Composer } from '@yaks/ui/Composer'
 import { Copy } from '@yaks/ui/Copy'
@@ -18,12 +23,15 @@ import { item, pane, Sidecar } from '@yaks/ui/Sidecar'
 import gift from 'lucide/dist/esm/icons/gift.mjs'
 import { STARTER } from './plans.ts'
 import { qr } from './qr.ts'
+import type { El } from '@yaks/ui/parts'
 
 type Link = { link: string; share?: boolean }
 
 /** An invite's link with Copy, and Share where the browser can; `text` is
  * said with it. */
-export let inviteLink = ({ link, share, text }: Link & { text?: string }) =>
+export let inviteLink = (
+  { link, share, text }: Link & { text?: string },
+): El =>
   h(
     Fragment,
     null,
@@ -44,7 +52,7 @@ export let inviteLink = ({ link, share, text }: Link & { text?: string }) =>
   )
 
 /** An invite's link as a QR code to scan. */
-export let inviteScan = (link: string, says: string) =>
+export let inviteScan = (link: string, says: string): El =>
   h(
     'figure',
     { className: 'Invite_Scan' },
@@ -76,14 +84,14 @@ export let inviteView = ({ link, share }: Link): ReactNode =>
 export let INVITE_TAB = 'invite'
 
 /** The invite pane's element. */
-export let INVITE_PANE = pane(INVITE_TAB)
+export let INVITE_PANE: string = pane(INVITE_TAB)
 
 /** Where the invite is drawn. */
 export let INVITE_BODY = 'data-invite-view'
 
 /** The gift tab opens the invite. An app supplies the pane it shares with
  * Friends because one frame holds both. */
-export let inviteTab = (pane?: string) =>
+export let inviteTab = (pane?: string): El =>
   item({
     name: INVITE_TAB,
     label: 'Invite a friend',
@@ -92,7 +100,9 @@ export let inviteTab = (pane?: string) =>
   })
 
 /** The invite pane, with its link when known. */
-export let invitePane = (invite?: Link) =>
+export let invitePane = (
+  invite?: Link,
+): ReactElement<Record<string, unknown>> =>
   h(
     Sidecar.Pane,
     {

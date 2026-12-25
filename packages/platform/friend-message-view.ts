@@ -2,6 +2,7 @@ import { createElement as h, type ReactNode } from 'react'
 import { Transcript } from '@yaks/ui/Transcript'
 import { possessive } from '@yaks/text'
 import type { FriendMessage } from './account-rows.ts'
+import type { El } from '@yaks/ui/parts'
 
 type Held = FriendMessage & { eid: string }
 
@@ -13,7 +14,7 @@ export let messageLine = (
   me: string,
   name: string,
   divider?: ReactNode,
-) => {
+): El => {
   let mine = m.from == me
   return h(
     Transcript.Row,

@@ -295,7 +295,7 @@ let facebook = async (): Promise<Built> => {
   let [{ syncPosts }, { filed }, { KERNEL, metaOf }] = await Promise.all([
     import('@yaks/visits/facebook'),
     import('./uploads.ts'),
-    import('@yaks/platform/meta'),
+    import('@yaks/store/meta'),
   ])
   return (env, ctx, space, held) => {
     let app = ctx.app?.app

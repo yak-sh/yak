@@ -20,6 +20,7 @@ import { Modal } from '@yaks/ui/Modal'
 import { Notice } from '@yaks/ui/Notice'
 import { Rows } from '@yaks/ui/Rows'
 import { State } from '@yaks/ui/State'
+import type { El } from '@yaks/ui/parts'
 
 /** One addressable part of a page, for its markup and site search. */
 export type PageSection = {
@@ -36,7 +37,7 @@ export let section = (
 ): PageSection => ({ id, title, keywords, query })
 
 /** The Connections page's section of services to add. */
-export let availableSection = section(
+export let availableSection: PageSection = section(
   'find',
   'Available connections',
   'integrations API keys MCP servers',
@@ -63,7 +64,10 @@ export let openFirst: PageSection = section(
 )
 
 /** The Billing and Selling pages' sections, which site search lists. */
-export let billingSections = {
+export let billingSections: {
+  plan: PageSection
+  month: PageSection
+} = {
   plan: section(
     'plan',
     'Plan',
@@ -75,7 +79,10 @@ export let billingSections = {
     'usage budget limits models voice',
   ),
 }
-export let sellingSections = {
+export let sellingSections: {
+  donations: PageSection
+  products: PageSection
+} = {
   donations: section('donation-funds', 'Donation funds', 'giving'),
   products: section(
     'what-you-can-sell',
@@ -97,19 +104,25 @@ export let heading = ({ id, title }: PageSection) => ({ titleId: id, title })
  * equal(sentence('ana@x.test is you'), 'ana@x.test is you.')
  * ```
  */
-export let sentence = (text: string) =>
+export let sentence = (text: string): string =>
   (/^\S+@/.test(text) ? text : text.charAt(0).toUpperCase() + text.slice(1)) +
   (/[.!?]$/.test(text) ? '' : '.')
 
 /** A form's hidden field, only when there is something to carry. */
-export let held = (name: string, value?: string | null) =>
+export let held = (name: string, value?: string | null): El | null =>
   value ? h(Form.Hidden, { name, value }) : null
 
 /** A card holding one list. */
-export let listCard = (rows: Kids) => h(Card, null, h(Rows, { as: 'ul' }, rows))
+export let listCard = (rows: Kids): El =>
+  h(Card, null, h(Rows, { as: 'ul' }, rows))
 
 /** A row whose whole surface opens its link. */
-export let linkedRow = (href: string, name: Kids, meta: Kids, status?: Kids) =>
+export let linkedRow = (
+  href: string,
+  name: Kids,
+  meta: Kids,
+  status?: Kids,
+): El =>
   h(
     Rows.Item,
     { as: 'li', key: href },
@@ -128,7 +141,7 @@ export let detailRow = (
   detail: Kids,
   status?: Kids,
   key = name,
-) =>
+): El =>
   h(
     Rows.Item,
     { as: 'li', key },
@@ -143,7 +156,7 @@ export let labeled = (
   label: Kids,
   control: Kids,
   hint: Kids = '',
-) =>
+): El =>
   h(
     Form.Field,
     null,
@@ -153,8 +166,10 @@ export let labeled = (
   )
 
 /** How something stands, as a word in a pill: good, bad, or neither. */
-export let status = (word: Kids, tone?: 'positive' | 'negative') =>
-  h(State, { mod: tone }, word)
+export let status = (
+  word: Kids,
+  tone?: 'positive' | 'negative',
+): El => h(State, { mod: tone }, word)
 
 /** One thing to say, and a button that puts it on the clipboard. The words
  * are selectable on their own (`.Copy_Text` is `user-select: all`), so a
@@ -163,13 +178,13 @@ export let status = (word: Kids, tone?: 'positive' | 'negative') =>
  * ./space-apps-browser.ts), and it stays hidden until that script shows it,
  * because a button that does nothing is worse than no button. `what` names
  * the words to a screen reader. */
-export let copyable = (said: Kids, what = '') =>
+export let copyable = (said: Kids, what = ''): El =>
   h(Copy, { what: what || undefined, go: { hidden: true } }, said)
 
 /** What a person asks for their first app. The assistant already knows them,
  * so the ask hands it their own situation rather than a scenario we made up
  * for them (yaks.app's prompts/app-ideas.md). */
-export let firstAsk = () =>
+export let firstAsk = (): El =>
   copyable(
     "Any yaks.app ideas you think I'd like, based on our chat history?",
     'the first app request',
@@ -177,7 +192,7 @@ export let firstAsk = () =>
 
 /** The link a person pastes into their AI agent, `link`, which tells it how
  * to connect to yaks.app (yaks.app's docs.ts `AGENT`, public/agent.md). */
-export let pasteLink = (link: string) =>
+export let pasteLink = (link: string): El =>
   h(
     Form.Field,
     null,
@@ -208,7 +223,7 @@ export let keepCard = ({ title, says, back, className }: {
   says: string
   back: string
   className?: string
-}) =>
+}): El =>
   h(
     Form,
     { className, method: 'post', action: '/login' },
@@ -234,15 +249,15 @@ export let keepCard = ({ title, says, back, className }: {
   )
 
 /** One button that sends the form it is in. */
-export let send = (label: Kids) =>
+export let send = (label: Kids): El =>
   h(Button, { mod: 'go', type: 'submit' }, label)
 
 /** Nothing in a list yet: what will be there, and how it gets there. */
-export let empty = (title: string, ...says: Kids[]) =>
+export let empty = (title: string, ...says: Kids[]): El =>
   h(Empty, null, h(Empty.Title, null, title), says)
 
 /** What was counted, a fact a line, on a card. */
-export let facts = (all: [string, string][]) =>
+export let facts = (all: [string, string][]): El =>
   h(
     Card,
     { as: 'div' },
@@ -265,7 +280,7 @@ export let said = (
   words = '',
   refused = false,
   placement?: 'end' | 'reserved' | 'side',
-) => [
+): El[] => [
   h(Notice, { role: 'status', 'data-said': '' }, refused ? '' : words),
   h(
     ErrorNotice.Slot,
@@ -276,7 +291,7 @@ export let said = (
 
 /** Wrap a standalone control with its feedback. Forms can use `said()`
  * directly beside their submit button. */
-export let withFeedback = (control: Kids, end = false) =>
+export let withFeedback = (control: Kids, end = false): El =>
   h(
     'div',
     { 'data-action-feedback': '' },
@@ -285,14 +300,21 @@ export let withFeedback = (control: Kids, end = false) =>
   )
 
 /** One choice of a select. */
-export let option = (value: string, label: string, chosen: boolean) =>
-  h('option', { value, selected: chosen }, label)
+export let option = (
+  value: string,
+  label: string,
+  chosen: boolean,
+): El => h('option', { value, selected: chosen }, label)
 
 /** The fields a card holds, one under the other. */
-export let fieldsOf = (...kids: Kids[]) => h(Form, { as: 'div' }, kids)
+export let fieldsOf = (...kids: Kids[]): El => h(Form, { as: 'div' }, kids)
 
 /** Settings that join the page's Save bar; creation keeps its own action. */
-export let saving = (action: string, card: Kids, label = 'Save') =>
+export let saving = (
+  action: string,
+  card: Kids,
+  label = 'Save',
+): El =>
   h(
     Form,
     {
@@ -326,7 +348,7 @@ export let addressBox = (
   value: string,
   apex: string,
   more = {},
-) =>
+): El =>
   h(
     At,
     null,
@@ -360,7 +382,7 @@ export let MOVES = 'You can change it at any time. Every app moves with it, ' +
  * `slug` given is an app's own page, where the name is not a question: the
  * drop goes to that app and nowhere else. `to` is the space's door, whole,
  * on a page that is not at the space's own address (the dashboard's). */
-export let dropZone = (slug?: string, to = '/deploy') =>
+export let dropZone = (slug?: string, to = '/deploy'): El =>
   h(
     Form,
     {
@@ -425,7 +447,7 @@ export let dialog = (
   title: string,
   said: Kids,
   body: (cancel: Record<string, string>) => Kids,
-) => {
+): El => {
   let cancel = {
     type: 'button',
     popovertarget: id,
@@ -463,7 +485,12 @@ export let dialog = (
 
 // Name and voice usually arrive after paint. Load them with the page
 // when linked directly, before the browser follows the fragment.
-export let operatorSections = {
+export let operatorSections: {
+  name: PageSection
+  voice: PageSection
+  alerts: PageSection
+  texts: PageSection
+} = {
   name: section('name', 'Operator name', 'rename', '?settings=full'),
   voice: section('voice', 'Voice', 'speed pace', '?settings=full'),
   alerts: section('alerts', 'Alerts', 'notifications push email'),

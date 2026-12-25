@@ -4,7 +4,7 @@ import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import type { App } from '@yaks/platform/directory-types'
 import type { Directory } from '@yaks/directory/directory'
 import type { Who } from '@yaks/platform/caller'
-import { manifest, VOCABS } from '@yaks/platform/manifest'
+import { manifest, VOCABS } from '@yaks/store/manifest'
 import { drafting, draftsOf, guessed } from './written.ts'
 
 export let draftWord = async (

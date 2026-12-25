@@ -18,7 +18,7 @@ import { EID, refuse, text } from '@yaks/tools/arguments'
 import { Refused } from '@yaks/graph/errors'
 import { nearest } from '@yaks/vocab'
 import { restoreDrafts } from '@yaks/platform/draft-row'
-import { addressOf } from '@yaks/platform/query-line'
+import { addressOf } from '@yaks/store/query-line'
 import {
   closestApps,
   fileAppMatches,

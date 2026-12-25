@@ -15,7 +15,7 @@ import {
   STEP,
 } from '@yaks/browser/visit'
 import { NOTES_LIMIT } from '@yaks/serving/files'
-import { EXAMPLE } from '@yaks/platform/manifest'
+import { EXAMPLE } from '@yaks/store/manifest'
 import { BUILD_SECONDS } from '@yaks/platform/plans'
 import raw from './vocab/app-tools.vocab.json' with { type: 'json' }
 

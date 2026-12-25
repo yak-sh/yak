@@ -28,7 +28,7 @@ import {
 } from '@yaks/model/model-routes'
 import { modelInputs } from '@yaks/session/model-inputs'
 import { vaulted, vaultOf } from '@yaks/connections/vault'
-import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { KERNEL, metaOf } from '@yaks/store/meta'
 import type { Asked } from './apps.ts'
 import { type Env } from './env.ts'
 import { appStore, directoryOf, url } from './directory.ts'

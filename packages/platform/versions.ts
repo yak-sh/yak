@@ -176,7 +176,10 @@ export let assetPath = (
 }
 
 /** An app API path naming a file by the bytes the browser receives. */
-export let fingerprintPath = (path: string) => {
+export let fingerprintPath = (path: string): {
+  sha: string
+  path: string
+} | null => {
   let found = FINGERPRINT.exec(path)
   return found ? { sha: found[1], path: `/${found[2]}` } : null
 }
@@ -188,7 +191,11 @@ export type Changes = ReturnType<typeof changed>
  * use: nothing is added or removed where there is no version before. */
 /// changed({ a: '1', b: '2' }, { a: '3', c: '4' }) -> { added: ['c'], changed: ['a'], removed: ['b'] }
 /// changed(null, { a: '1' }) -> { added: [], changed: [], removed: [] }
-export let changed = (before: Files | null, after: Files) => {
+export let changed = (before: Files | null, after: Files): {
+  added: string[]
+  changed: string[]
+  removed: string[]
+} => {
   let was = before ?? {}
   let paths = (pick: (path: string) => boolean) =>
     Object.keys(after).filter(pick).sort()
@@ -205,7 +212,7 @@ export let changed = (before: Files | null, after: Files) => {
 /// whatChanged({ a: '1' }, { a: '1' }) -> 'no files changed'
 /// whatChanged(null, { a: '1' }) -> '1 file'
 /// whatChanged(null, { a: '1', b: '2' }) -> '2 files'
-export let whatChanged = (before: Files | null, after: Files) =>
+export let whatChanged = (before: Files | null, after: Files): string =>
   before
     ? saidChanged(changed(before, after))
     : saidChanged({ added: Object.keys(after), changed: [], removed: [] }, true)
@@ -213,7 +220,7 @@ export let whatChanged = (before: Files | null, after: Files) =>
 /** Changes as that clause; a `first` deploy's are all added, and counted. */
 /// saidChanged({ added: ['a'], changed: [], removed: ['b'] }) -> 'added a, removed b'
 /// saidChanged({ added: ['a', 'b'], changed: [], removed: [] }, true) -> '2 files'
-export let saidChanged = (d: Changes, first = false) => {
+export let saidChanged = (d: Changes, first = false): string => {
   let n = d.added.length
   if (first) return `${n} ${n == 1 ? 'file' : 'files'}`
   return [
@@ -234,7 +241,7 @@ export let RELEASE_MESSAGE =
   'Write what changed and why in the person’s terms for the next agent.'
 
 /** A summary for an existing release whose deployer supplied no message. */
-export let changeNote = (before: Files | null, after: Files) => {
+export let changeNote = (before: Files | null, after: Files): string => {
   if (!before) {
     return fileSummary('First release with', Object.keys(after).sort()) ||
       'First release with no files.'
@@ -251,7 +258,7 @@ export let changeNote = (before: Files | null, after: Files) => {
  * the whole of what a version is. */
 /// same({ a: '1', b: '2' }, { b: '2', a: '1' }) -> true
 /// same({ a: '1' }, { a: '1', b: '2' }) -> false
-export let same = (a: Files, b: Files) => {
+export let same = (a: Files, b: Files): boolean => {
   let paths = Object.keys(a)
   return paths.length == Object.keys(b).length &&
     paths.every((p) => a[p] == b[p])
@@ -262,24 +269,24 @@ export let same = (a: Files, b: Files) => {
  * never reuses a number. */
 /// nextVersion([]) -> 1
 /// nextVersion([{ version: 4 }, { version: 2 }]) -> 5
-export let nextVersion = (all: Pick<Version, 'version'>[]) =>
+export let nextVersion = (all: Pick<Version, 'version'>[]): number =>
   (all[0]?.version ?? 0) + 1
 
 /** A message set under the line that names its version, each line indented
  * so a list keeps its shape. */
 /// indented('one\n\ntwo') -> '  one\n\n  two'
-export let indented = (message: string) =>
+export let indented = (message: string): string =>
   message.split('\n').map((line) => line ? `  ${line}` : line).join('\n')
 
 /** The newest releases that say what they changed, newest first: the
  * changes an agent about to change the app most likely builds on. */
-export let noted = (all: Version[], n = RECENT) =>
+export let noted = (all: Version[], n: number = RECENT): Version[] =>
   all.slice(0, n).filter((v) => v.message)
 
 /** Those releases' messages, whole, in the words an agent reads: what each
  * changed and why, so agents working one app stay in step. Empty where none
  * says anything. */
-export let recent = (said: Version[]) =>
+export let recent = (said: Version[]): string =>
   said.length
     ? [
       'Recent release notes:',
@@ -290,14 +297,17 @@ export let recent = (said: Version[]) =>
     : ''
 
 /** The same releases as a tool's value carries them. */
-export let releases = (said: Version[]) =>
-  said.map(({ version, at, message }) => ({ version, at, message }))
+export let releases = (said: Version[]): {
+  version: number
+  at: string
+  message: string | null | undefined
+}[] => said.map(({ version, at, message }) => ({ version, at, message }))
 
 /** What a copy's release says when it goes out from its publisher's: the
  * messages of the publisher's versions it crossed, after `was` up to `to`,
  * oldest first, each under its version where there are several (app_install,
  * app_update). */
-export let crossed = (theirs: Version[], was: number, to: number) => {
+export let crossed = (theirs: Version[], was: number, to: number): string => {
   let said = theirs
     .filter((v) => v.message && v.version > was && v.version <= to)
     .sort((a, b) => a.version - b.version)

@@ -175,7 +175,7 @@ import {
 import { grantNames, reachLine } from '@yaks/member/reach'
 import { Refused } from '@yaks/graph/errors'
 import type { Trash, TrashPage } from '@yaks/graph/trash'
-import { type Restored, trashSearch } from '@yaks/platform/trash-wire'
+import { type Restored, trashSearch } from '@yaks/store/trash-wire'
 import {
   FREE_BUDGET_QUERY,
   freeBudgetOf,
@@ -205,7 +205,7 @@ import type { Bundle } from '@yaks/graph'
 import { integrationEid } from '@yaks/connections/identity'
 import { identityEid, minted } from '@yaks/graph/identity'
 import { BARE, SHORT } from '@yaks/id'
-import { type Fetcher, STATIC_QUERY } from '@yaks/platform/door'
+import { type Fetcher, STATIC_QUERY } from '@yaks/store/door'
 import { PLATFORM_SPACE, platformSpace, storeName } from '@yaks/platform/names'
 import { ADMIN, isFleetAddress, seenBy, testIs } from '@yaks/platform/bots'
 import {
@@ -220,7 +220,7 @@ import {
   wrote,
 } from '@yaks/workerd/hops'
 import { CallError } from '@yaks/tools/errors'
-import { answered, KERNEL, restored, written } from '@yaks/platform/meta'
+import { answered, KERNEL, restored, written } from '@yaks/store/meta'
 import { background, caught } from '@yaks/workerd/defects'
 
 import { firstOf } from '@yaks/platform/routes'

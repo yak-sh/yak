@@ -29,13 +29,13 @@ import {
   sent,
 } from '@yaks/cloudflare/app-scripts'
 import { shim, WRAP, wrapping } from './app-worker-shim.ts'
-import { observability, WRAPPER } from '@yaks/platform/app-worker-config'
-import { uploadLimits } from '@yaks/platform/app-worker'
+import { observability, WRAPPER } from '@yaks/store/app-worker-config'
+import { uploadLimits } from '@yaks/store/app-worker'
 import type { AppAccount } from '@yaks/cloudflare/app-scripts'
 import { hasAppAccount } from '@yaks/cloudflare/app-scripts'
 import type { Bundle } from '@yaks/graph'
 import { sleep } from '@yaks/fp'
-import { retirementExports } from '@yaks/platform/app-migrations'
+import { retirementExports } from '@yaks/store/app-migrations'
 
 /** The directory's wrap row, and the daily pass it is seeded with. */
 export let ROW: string = 'yak-wrap'

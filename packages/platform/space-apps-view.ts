@@ -31,6 +31,7 @@ import { managePath } from './routes.ts'
 import { aboutPath } from './space-switch.ts'
 import { PLATFORM_STORE } from './names.ts'
 import { CHAT, type Listed, type ListedApp, writersOf } from './space-apps.ts'
+import type { El } from '@yaks/ui/parts'
 
 /** What the Apps page says beside the rows: whose and which space's it is,
  * the space's host, the link an agent connects from, and what the list was
@@ -88,7 +89,7 @@ export let sifted = <T extends Listed>(
 let SEARCH = 'search-apps'
 
 /** The title bar's search and the list's order submit together. */
-export let appsSearch = (sift: AppsView['sift']) =>
+export let appsSearch = (sift: AppsView['sift']): El =>
   h(Search, { id: SEARCH, label: 'Search apps', defaultValue: sift.q })
 
 let orderBy = (sort: string) =>
@@ -102,7 +103,10 @@ let orderBy = (sort: string) =>
 
 /** Where a person who has not connected an agent is asked to, hidden once
  * one is (`agents`, their count, undefined until known). */
-export let connectCard = (agents: number | undefined, link: string) =>
+export let connectCard = (
+  agents: number | undefined,
+  link: string,
+): El =>
   h(
     Card,
     {

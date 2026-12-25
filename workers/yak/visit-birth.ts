@@ -1,6 +1,6 @@
 // The store doors the host lends to visitor copy and editor grants.
 import type { App, Space } from '@yaks/platform/directory-types'
-import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { KERNEL, metaOf } from '@yaks/store/meta'
 import { born as birth } from '@yaks/visits/visit-birth'
 import type { Visit } from '@yaks/visits/visits'
 import { storeOf } from './speaks.ts'

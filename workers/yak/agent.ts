@@ -37,7 +37,7 @@ import { type Plugin, type Tool } from '@yaks/graph'
 // actually write.
 import { draftWord } from '@yaks/release/draft-word'
 import { r2RawObjects } from '@yaks/platform/bucket'
-import { at } from '@yaks/platform/store-reach'
+import { at } from '@yaks/store/store-reach'
 import { barred, openly } from './anon.ts'
 import { confined } from './newcomer.ts'
 import { letters } from './letters.ts'
@@ -54,8 +54,8 @@ import {
   watch,
   written,
 } from './reach.ts'
-import { compositionOf } from '@yaks/platform/store-composition'
-export { ROWS } from '@yaks/platform/store-composition'
+import { compositionOf } from '@yaks/store/store-composition'
+export { ROWS } from '@yaks/store/store-composition'
 import { narrowed } from './lexicon.ts'
 import { queried } from './page-graph.ts'
 import { declarationsFor } from './declaration.ts'
@@ -116,7 +116,7 @@ export let post = (ctx: Ctx): Plugin => ({
   tools: letters(ctx),
 })
 
-// The caller's reach as one graph (@yaks/platform/store-composition). Each
+// The caller's reach as one graph (@yaks/store/store-composition). Each
 // part is asked for when used: these modules load one another.
 export let { named, searching, connected, renewing, reachWrite, reaching } =
   compositionOf<Ctx['env'], Ctx>({

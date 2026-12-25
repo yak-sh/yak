@@ -5,13 +5,13 @@ import { line } from '@yaks/query'
 import { token } from '@yaks/graph/sha256'
 import type { App } from '@yaks/platform/directory-types'
 import type { AppAccount } from '@yaks/cloudflare/app-scripts'
-import type { Meta } from '@yaks/platform/meta'
-import { KERNEL } from '@yaks/platform/meta'
+import type { Meta } from '@yaks/store/meta'
+import { KERNEL } from '@yaks/store/meta'
 import {
   type Bound,
   type Config,
   requests,
-} from '@yaks/platform/app-worker-config'
+} from '@yaks/store/app-worker-config'
 import {
   discard,
   found,

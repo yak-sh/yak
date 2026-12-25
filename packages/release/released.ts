@@ -11,7 +11,7 @@
 // forms its pages link at `./api/form/<name>` through @yaks/forms/routes; the
 // files its pages upload at `./api/blob` through `yak/blob`
 // (./blob-routes.ts); and
-// the client its pages import at `./api/client.js` through `yak/client`
+// the client its pages import at `./api/client.js` through @yaks/store
 // (./client-routes.ts), which answers its doors in the page's wire, with the
 // store's own beside them under `/api`, and
 // its commands (./app-commands.ts `commandsOf`) are the store's own tools,
@@ -39,9 +39,9 @@ import { read } from '@yaks/yaml'
 import { commandsOf } from '@yaks/connector/app-commands'
 import { appConfig } from '@yaks/platform/config'
 import { resolved } from '@yaks/platform/facets'
-import { bare, lends } from '@yaks/platform/lent'
+import { bare, lends } from '@yaks/store/lent'
 import { published } from '@yaks/platform/fingerprint'
-import { appDocs, manifest, owned, owns, VOCABS } from '@yaks/platform/manifest'
+import { appDocs, manifest, owned, owns, VOCABS } from '@yaks/store/manifest'
 import {
   type Hashed,
   hashedModules,
@@ -54,10 +54,10 @@ import { LOCK } from '@yaks/platform/versions'
 import { addressOf } from '@yaks/esbuild/file'
 import type { Catalog } from '@yaks/esbuild'
 import { dependencies } from '@yaks/esbuild/dependencies'
-import type { Lent } from '@yaks/platform/lent'
+import type { Lent } from '@yaks/store/lent'
 import type { AppRunner } from '@yaks/host/app-runner'
 import type { LocalApps } from '@yaks/native/app-runner'
-import type { Calling } from '@yaks/platform/door'
+import type { Calling } from '@yaks/store/door'
 import { localWorker, outbound } from './local-worker.ts'
 import { workerIn } from './released-worker.ts'
 
@@ -135,7 +135,7 @@ export let releaseConfig = (
     ...appConfig.plugins!.map(doors),
     worker ? 'yak/worker' : 'yak/files',
     'yak/blob',
-    'yak/client',
+    { use: '@yaks/store', facets: ['routes'] },
     // A page's client finds its store's doors beside itself, at `./api/`.
     // The store's own plugins already bring its graph facet.
     {

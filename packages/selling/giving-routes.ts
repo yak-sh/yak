@@ -7,7 +7,7 @@ import type { App, Space } from '@yaks/platform/directory-types'
 import { donationSettings, givingPage } from './giving-pages.ts'
 import type { Fund } from './giving.ts'
 import { url as hostUrl } from '@yaks/platform/host'
-import type { metaOf } from '@yaks/platform/meta'
+import type { metaOf } from '@yaks/store/meta'
 import { donationPath } from '@yaks/platform/routes'
 import type { SaleAsked } from './sale-request.ts'
 import {

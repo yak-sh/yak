@@ -26,7 +26,7 @@ let textOf = (bytes: Uint8Array) => {
 
 type Named = Pick<File, 'key'> & Partial<File>
 
-export let release = (key: string) =>
+export let release = (key: string): string | undefined =>
   /^([^/]+)\/\.releases\/[^/]+\/[^/]+\//.exec(key)?.[0]
 
 // A release's bytes never change, so neither does its index: an isolate keeps
@@ -57,7 +57,11 @@ let trim = (all: Held) => {
   }
 }
 // An index this isolate has just written is the one a read would find.
-export let written = async (raw: Objects, source: string, index: Index) => {
+export let written = async (
+  raw: Objects,
+  source: string,
+  index: Index,
+): Promise<void> => {
   let bytes = encode(index)
   await raw.put(source + META, bytes)
   let all = cache(raw)

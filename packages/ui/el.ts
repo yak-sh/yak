@@ -36,6 +36,7 @@ import {
   createContext,
   createElement as h,
   type FunctionComponent,
+  type ReactElement,
   type ReactNode,
   useContext,
   useLayoutEffect,
@@ -187,6 +188,11 @@ let drawn = (tag: string | Part, as?: string | Part) =>
     : typeof tag == 'function'
     ? { look: tag, tag: as }
     : { tag: as ?? tag }
+
+/** An element of any props: what a drawing returns to a caller that takes one
+ * element, under React's types and Preact's alike. */
+// deno-lint-ignore no-explicit-any
+export type El = ReactElement<any>
 
 /** A part: `tag` (an element, or a part it is drawn as), wearing the class
  * `base`. */

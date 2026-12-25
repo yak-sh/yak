@@ -1,7 +1,7 @@
 // Bind the Worker directory, payment provider, and app store to platform selling.
 import * as sell from '@yaks/selling/sell'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { KERNEL, metaOf } from '@yaks/store/meta'
 import { adminWho } from './asking.ts'
 import { hold, take } from './attempts.ts'
 import { moved } from '@yaks/billing/billing'

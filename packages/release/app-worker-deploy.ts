@@ -11,7 +11,7 @@ import {
   type Parsed,
   type Read,
   requests,
-} from '@yaks/platform/app-worker-config'
+} from '@yaks/store/app-worker-config'
 import { carried } from './app-worker-modules.ts'
 import type { Uploaded } from './app-worker-upload.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
@@ -51,8 +51,8 @@ export type WorkerDeploy<Retirement, Binding extends Bound> = {
   discard(binding: Bound): Promise<void>
 }
 
-export { bindingLines } from '@yaks/platform/app-worker-config'
-import { bindingLines } from '@yaks/platform/app-worker-config'
+export { bindingLines } from '@yaks/store/app-worker-config'
+import { bindingLines } from '@yaks/store/app-worker-config'
 
 export let retained = (held: Bound[], config: Config): string[] =>
   held.filter((b) =>

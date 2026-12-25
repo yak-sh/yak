@@ -31,13 +31,13 @@ import { installWarning } from './installed-icons.ts'
 import { vocabAt } from './reach.ts'
 import { platformFee } from './sell.ts'
 import { archive, countedIn, serve } from './unseen.ts'
-import { unwritten } from '@yaks/platform/manifest-words'
+import { unwritten } from '@yaks/store/manifest-words'
 import { slots as guideSlots } from '../../plugins/yaks-app/vocab.ts'
 // The connector's declared tools (config.ts `connector`), each bound to the
 // person calling: its words and schema are its package's declaration, its code
 // is that package's `./tools`, and what it reaches is lent here as the caller.
 import type { Screening } from '@yaks/operator/screen-tools'
-import type { Loading } from '@yaks/platform/store-load-tool'
+import type { Loading } from '@yaks/store/store-load-tool'
 import { storeLoadReach } from './store-load-reach.ts'
 import { type Comp } from '@yaks/graph'
 import { line } from '@yaks/query'
@@ -54,7 +54,7 @@ import {
   UPLOAD_PATH,
 } from '@yaks/platform/connector-upload'
 import { apex, url as hostUrl } from '@yaks/platform/host'
-import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { KERNEL, metaOf } from '@yaks/store/meta'
 import { vaulted } from '@yaks/connections/vault'
 import { refuse, text } from '@yaks/tools/arguments'
 import { attachmentBytes, attachmentStream } from './attachments.ts'

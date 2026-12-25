@@ -77,6 +77,7 @@
     "@yaks/platform": "0.2.43",
     "@yaks/query": "0.2.43",
     "@yaks/sandbox": "0.2.43",
+    "@yaks/store": "0.2.43",
     "@yaks/timing": "0.2.43",
     "@yaks/tools": "0.2.43",
     "@yaks/trace": "0.2.43",

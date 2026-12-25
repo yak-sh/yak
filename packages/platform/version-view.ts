@@ -7,6 +7,7 @@
  *
  * @module
  */
+import type { El } from '@yaks/ui/parts'
 import { createElement as h } from 'react'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
@@ -50,7 +51,7 @@ let nav = (v: VersionView) =>
     : null
 
 /** A version's page, as `v` says it. */
-export let versionView = (v: VersionView) => {
+export let versionView = (v: VersionView): El => {
   let live = v.live == v.version
   return h(
     'div',

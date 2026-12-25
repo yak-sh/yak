@@ -4,14 +4,6 @@ import { instrument as tracked } from '@yaks/tracker/instrument'
 import { disconnected, origin } from '@yaks/tracker/report'
 import type { Clock } from '@yaks/fp'
 import type { WindowClock } from '@yaks/tracker/report'
-import {
-  DIRECTORY_STALL,
-  directoryStalled,
-  LOOP_HELD,
-  loopHeld,
-  stalledOn,
-  STORE_TIMEOUT,
-} from './door.ts'
 import { learn, restarting } from './worker-version.ts'
 import { type Own, replaced, vacating } from '@yaks/durable-object/resets'
 import { bounded, type Report } from '@yaks/durable-object/ceiling'
@@ -19,6 +11,95 @@ import { running } from '@yaks/durable-object/object'
 import { timedOut } from './routes.ts'
 import { tagged, type Wait, watching } from '@yaks/workerd/waits'
 import { timeLeft } from '@yaks/workerd/fetch'
+
+/** What a request waiting on an app's store waits as (`doorOf`), with what it
+ * asked: `<store> <path>`. */
+export let STORE_WAIT = 'store_wait'
+
+/** The fault a store that did not answer in time is filed under, whichever
+ * caller waited on it: a stalled store is one bug, not one for each door
+ * that met it. */
+export let STORE_TIMEOUT = 'store graph timeout'
+
+/** The fault a directory request held a second or more is filed under: the
+ * directory is one object every request of the platform waits on, so a
+ * second there is a second for whoever asked (graph.ts `#slow`). */
+export let DIRECTORY_STALL = 'directory stall'
+
+/// stalledOn([{ name: 'store_wait', ms: 9787, what: 'peterson/ancestry /storage' }], 10000) -> 'peterson/ancestry'
+/// stalledOn([{ name: 'preview_target', ms: 9944 }, { name: 'store_wait', ms: 580 }], 10000) -> undefined
+/// stalledOn([{ name: 'store_wait', ms: 584, what: 'yourname/recipes /query' }], 20000) -> undefined
+/// stalledOn([], 10000) -> undefined
+/// stalledOn([{ name: 'store_wait', ms: 0, what: 'checks/printbound /apply' }], 0) -> undefined
+/** The store a request that ran out of time stalled on: every wait it has
+ * pending is an app store's, and that store has held most of the request's
+ * `elapsed` ms, and at least {@link HELD}. A store asked late, after the
+ * request spent its time elsewhere (a directory moving with a deploy, or a
+ * caller that sent it with no time left), is not what held it. */
+export let stalledOn = (waits: Wait[], elapsed: number): string | undefined =>
+  waits.length &&
+    waits.every(({ name, ms }) =>
+      name == STORE_WAIT && ms >= HELD && ms * 2 >= elapsed
+    )
+    ? waits[0].what?.split(' ')[0] ?? 'unknown'
+    : undefined
+
+/** The least a wait holds a request before the request's timeout is that
+ * wait's stall. A request whose caller sent it with under its margin left
+ * times out at once, standing on whatever it had just begun (bug 73244693,
+ * 2026-12-17 15:28 UTC: an app's write arrived after a 17 s read had spent
+ * its time, and its 0 ms directory turn was filed as the directory's stall). */
+export const HELD = 1000
+
+/** The fault a request is filed under when its event loop was held: a wait
+ * for the next turn (`*_turn_wait`, a setImmediate) that took a second or
+ * more and most of the request's time. A turn waits on nothing but the loop,
+ * so what held it was synchronous work in the isolate, never the directory or
+ * a store it went on to ask (bug a3aabb6b, 2026-12-20 04:30 UTC: a 16 s
+ * `directory_batch_turn_wait` filed as a plain request timeout). */
+export let LOOP_HELD = 'loop held'
+
+/// loopHeld([], [{ name: 'directory_batch_turn_wait', ms: 16183 }, { name: 'copy_wait', ms: 2265 }], 20000) -> { name: 'directory_batch_turn_wait', ms: 16183 }
+/// loopHeld([{ name: 'fence_turn_wait', ms: 12000 }], [], 20000) -> { name: 'fence_turn_wait', ms: 12000 }
+/// loopHeld([], [{ name: 'directory_batch_turn_wait', ms: 0 }], 20000) -> undefined
+/// loopHeld([], [{ name: 'directory_batch_turn_wait', ms: 4000 }], 20000) -> undefined
+/// loopHeld([{ name: 'directory_wait', ms: 19000 }], [], 20000) -> undefined
+/// loopHeld([], [], 0) -> undefined
+/** The turn wait, pending or finished, that held a request which ran out of
+ * time: at least {@link HELD} and most of its `elapsed` ms. */
+export let loopHeld = (
+  waits: Wait[],
+  waited: Wait[],
+  elapsed: number,
+): Wait | undefined =>
+  [...waits, ...waited]
+    .filter(({ name, ms }) =>
+      name.endsWith(TURN_WAIT) && ms >= HELD && ms * 2 >= elapsed
+    )
+    .map(({ name, ms }) => ({ name, ms }))
+    .sort((a, b) => b.ms - a.ms)[0]
+
+let TURN_WAIT = '_turn_wait'
+
+/// directoryStalled([{ name: 'directory_batch_send_wait', ms: 19991 }, { name: 'directory_wait', ms: 19741, what: 'yak/platform /query' }], 20000) -> true
+/// directoryStalled([{ name: 'directory_wait', ms: 900 }], 20000) -> false
+/// directoryStalled([{ name: 'directory_wait', ms: 19000 }, { name: 'vault_wait', ms: 19000 }], 20000) -> false
+/// directoryStalled([], 20000) -> false
+/// directoryStalled([{ name: 'directory_batch_turn_wait', ms: 19000 }], 20000) -> false
+/// directoryStalled([{ name: 'directory_batch_turn_wait', ms: 0 }, { name: 'directory_wait', ms: 19000 }], 20000) -> true
+/// directoryStalled([{ name: 'directory_batch_turn_wait', ms: 0 }], 0) -> false
+/** Whether a request that ran out of time stood only on the directory, which
+ * held it most of its `elapsed` ms and at least {@link HELD}: the directory's
+ * stall, filed under {@link DIRECTORY_STALL} with the directory's own reports
+ * of it, never as the request's own timeout. */
+export let directoryStalled = (waits: Wait[], elapsed: number): boolean => {
+  // A turn wait waits on the loop, not the directory (`loopHeld`).
+  let asked = waits.filter(({ name }) => !name.endsWith(TURN_WAIT))
+  let most = Math.max(0, ...asked.map(({ ms }) => ms))
+  return asked.length > 0 &&
+    asked.every(({ name }) => name.startsWith('directory_')) &&
+    most >= HELD && most * 2 >= elapsed
+}
 
 /** How long before its caller gives up a request answers that it timed out:
  * a second, or a quarter of what the caller still waits when that is less.
@@ -61,7 +142,12 @@ let own = (state: unknown): state is { storage: Own } =>
  * how long it has run and what its statements loaded, the heaviest first. An
  * object is named once: the tracker keeps 500 characters of a tag, and a
  * space's id on each work left room for six. */
-export let holding = (work = running()): string | undefined => {
+export let holding = (work: {
+  object?: string
+  name: string
+  ms: number
+  bytes: number
+}[] = running()): string | undefined => {
   let objects = new Map<string, string[]>()
   for (
     let { object = '?', name, ms, bytes } of work

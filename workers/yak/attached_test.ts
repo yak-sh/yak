@@ -1,10 +1,10 @@
-// An app attached to another app's store (store_attach, @yaks/platform/attached): a
+// An app attached to another app's store (store_attach, @yaks/store/attached): a
 // sandboxed copy's page token opens that store's data doors as the person who
 // loaded the page, and nothing else of its space, until it is detached.
 import { meta } from './speaks.ts'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
-import { reaching } from '@yaks/platform/attached'
+import { reaching } from '@yaks/store/attached'
 import { stamp } from './directory.ts'
 import type { Env } from './env.ts'
 import { connector, fresh, kernel, owned, seed, signIn } from './probe.ts'

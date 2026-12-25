@@ -1,6 +1,6 @@
-// The words this Worker's stores speak (@yaks/platform/store-words), over its
+// The words this Worker's stores speak (@yaks/store/store-words), over its
 // configured plugins and the vocabularies its generated loader holds.
-import { storesOf, type StoreWords } from '@yaks/platform/store-words'
+import { storesOf, type StoreWords } from '@yaks/store/store-words'
 import { worker } from './config.ts'
 import { vocabFacets } from './load.ts'
 export {
@@ -10,7 +10,7 @@ export {
   kernelDoc,
 } from '@yaks/platform/app-vocab'
 export { directoryDoc } from '@yaks/directory/directory-vocab'
-export type { StoreKind } from '@yaks/platform/store-words'
+export type { StoreKind } from '@yaks/store/store-words'
 
 export let {
   storeWords,

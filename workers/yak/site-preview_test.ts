@@ -9,7 +9,7 @@ import type { Env } from './env.ts'
 import { HELD } from '@yaks/release/site-preview'
 import { previewed } from './newcomer.ts'
 import { refresh } from './domains.ts'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 
 let env!: Env

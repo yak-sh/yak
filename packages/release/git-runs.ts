@@ -6,7 +6,7 @@ import { gitLoan, type GitStorage, held } from '@yaks/directory/directory-git'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import type { Row } from '@yaks/platform/directory-row'
 import { spaceOf } from '@yaks/platform/directory-space'
-import type { Meta } from '@yaks/platform/meta'
+import type { Meta } from '@yaks/store/meta'
 
 /** The loan, none where the host keeps no Git objects. `meta` is its
  * directory. */

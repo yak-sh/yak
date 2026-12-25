@@ -1,7 +1,7 @@
 // Whose a model call on an app's transcript is, read from the transcript's
 // creator: what the space's budget and a visitor's share are charged.
 import type { Bundle } from '@yaks/graph'
-import { grantEid } from '@yaks/platform/app-writes'
+import { grantEid } from '@yaks/platform/app-authority'
 import { equal, test } from '@yaks/testing'
 import { whoseOf } from '@yaks/platform/app-whose'
 

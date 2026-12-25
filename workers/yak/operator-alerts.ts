@@ -73,7 +73,7 @@ import { refuse } from '@yaks/tools/arguments'
 import type { Direct } from './chat.ts'
 import type { OperatorStore } from '@yaks/operator/operator-store'
 import { rootAt, spaceOf } from '@yaks/operator/operator-root'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { letterRows as platformLetter } from './mail.ts'
 
 type Store = OperatorStore

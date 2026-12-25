@@ -6,7 +6,7 @@ import { stub } from '@std/testing/mock'
 import { parseHTML } from 'linkedom'
 import { type Clock, clock, test, until } from '@yaks/testing'
 import { type Bundle, mint } from '@yaks/graph'
-import * as publicClient from '@yaks/platform/client'
+import * as publicClient from '@yaks/store/client'
 import { kernel, seed, unique } from './probe.ts'
 
 let k = await kernel()

@@ -187,7 +187,7 @@ let holds = (c: Clause, ignore: string[] = []): boolean =>
 // lost each one a line did not name (T-153319). A projection's row is
 // narrowed on purpose, so one carrying nothing but its name is still an
 // answer: an entity whose named properties it lacks.
-export let listRow = (asked: string) => {
+export let listRow = (asked: string): (row: Row) => Row | undefined => {
   let fields = projects(asked)
   let hidden = STAMPS.filter((s) =>
     !['.', '!', '?'].some((mark) => asked.includes(mark + s)) &&

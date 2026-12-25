@@ -9,7 +9,7 @@ import type { Who } from '@yaks/platform/caller'
 import { META_STORE } from '@yaks/platform/directory-names'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { restoredAddress, restoredWords } from './erase.ts'
-import { goes, goesOn } from '@yaks/platform/trash-expiry'
+import { goes, goesOn } from '@yaks/store/trash-expiry'
 import { appUrl, type Host } from '@yaks/platform/host'
 import { owner } from '@yaks/platform/tool-reach'
 

@@ -10,7 +10,7 @@ import {
   siteIcon,
 } from './integration-icons.ts'
 import type { Bucket } from '@yaks/blob'
-import { KERNEL, type Meta } from '@yaks/platform/meta'
+import { KERNEL, type Meta } from '@yaks/store/meta'
 import { caught } from '@yaks/workerd/defects'
 import { refuse } from '@yaks/tools/arguments'
 

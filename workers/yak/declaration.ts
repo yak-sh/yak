@@ -1,8 +1,8 @@
-// Each release's declaration (@yaks/platform/declaration), lent this Worker's
+// Each release's declaration (@yaks/store/declaration), lent this Worker's
 // Files door and manifest reader. Each loads when first asked: a store that
 // needs neither compiles neither.
-import { type Declarations, declarations } from '@yaks/platform/declaration'
-export type { Declaration } from '@yaks/platform/declaration'
+import { type Declarations, declarations } from '@yaks/store/declaration'
+export type { Declaration } from '@yaks/store/declaration'
 
 export type DeclarationStorage = Parameters<
   typeof import('./files.ts').keptBytes

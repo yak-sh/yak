@@ -9,7 +9,7 @@ export { Combobox, comboboxAttrs, type Suggestion } from './Combobox.ts'
  * @module
  */
 
-export { block, el, type Part, type Props, Surround } from './el.ts'
+export { block, type El, el, type Part, type Props, Surround } from './el.ts'
 export { beside, type Stylesheet } from './theme.ts'
 export { Surface, tagged } from './Surface.ts'
 export { Dot, shapes, tones } from './Dot.ts'

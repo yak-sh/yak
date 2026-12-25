@@ -2,8 +2,8 @@
 // and that someone's data changed.
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
-import type { Kernel } from '@yaks/platform/lent'
-import { bare } from '@yaks/platform/lent'
+import type { Kernel } from '@yaks/store/lent'
+import { bare } from '@yaks/store/lent'
 import { plugins } from './graph.ts'
 import { STEP } from './weigh.ts'
 

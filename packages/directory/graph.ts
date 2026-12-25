@@ -5,7 +5,7 @@
 // committed: the bytes it holds and that someone's data changed.
 import type { Plugin } from '@yaks/graph'
 import type { Host } from '@yaks/host'
-import type { Options } from '@yaks/platform/lent'
+import type { Options } from '@yaks/store/lent'
 import { plugins as deciding } from './directory-graph.ts'
 import { plugins as trash } from './trash-graph.ts'
 import { plugins as publishing } from './publishing-graph.ts'

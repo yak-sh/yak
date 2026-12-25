@@ -7,7 +7,7 @@ import { line } from '@yaks/query'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { arrived, PLATFORMS } from './chat.ts'
 import { platform as rows } from './directory-rows-probe.ts'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { heldConnection, platform, vaulted } from './testing.ts'
 

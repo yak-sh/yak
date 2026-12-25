@@ -9,7 +9,7 @@ export let aboutPath = (
   app: string,
   open = 'new',
   tab?: string | null,
-) =>
+): string =>
   `${chatPath(space, open)}?app=${encodeURIComponent(app)}` +
   (tab ? `&tab=${encodeURIComponent(tab)}` : '')
 

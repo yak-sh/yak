@@ -9,12 +9,12 @@
  * @module
  */
 import { createElement as h } from 'react'
-import { Button, Icon, Toolbar } from '@yaks/ui/parts'
+import { Button, type El, Icon, Toolbar } from '@yaks/ui/parts'
 // @ts-types="@yaks/ui/lucide"
 import ArrowLeft from 'lucide/dist/esm/icons/arrow-left.mjs'
 
 /** What the framed app may ask its window for, as it could standing alone. */
-export let ALLOWED = [
+export let ALLOWED: string = [
   'autoplay',
   'camera',
   'clipboard-read',
@@ -29,7 +29,9 @@ export let ALLOWED = [
 
 /** The app at `src` alone in the window, with a way `back` to the space's
  * Dashboard. */
-export let appWindow = (at: { src: string; back: string; title: string }) => [
+export let appWindow = (
+  at: { src: string; back: string; title: string },
+): El[] => [
   h(
     Toolbar,
     { key: 'bar', mod: 'compact', className: 'AppWindow_Bar' },

@@ -26,7 +26,11 @@ import { refuse } from '@yaks/tools/arguments'
 import type { MarkedApp } from './routes.ts'
 import spaceAppsJson from './vocab/space-apps.vocab.json' with { type: 'json' }
 
-export let chatArgument = {
+export let chatArgument: {
+  type: string
+  enum: string[]
+  description: string
+} = {
   type: 'string',
   enum: Object.keys(CHAT),
   description:

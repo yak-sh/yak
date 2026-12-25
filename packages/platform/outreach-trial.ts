@@ -64,7 +64,7 @@ let batchesFor = (t: Trials, provider: string) => {
 export let write = async (
   t: Trials,
   trial: string,
-  now = Date.now(),
+  now: number = Date.now(),
 ): Promise<void> => {
   let [row] = await t.graph.get([trial])
   let asks = comp(row, 'outreach_trial')
@@ -98,7 +98,7 @@ export let write = async (
 export let collect = async (
   t: Trials,
   trial: string,
-  now = Date.now(),
+  now: number = Date.now(),
 ): Promise<void> => {
   let [row] = await t.graph.get([trial])
   let id = str(comp(row, 'outreach_batch')?.id)

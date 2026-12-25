@@ -15,7 +15,7 @@ import type { WorkSpend } from '@yaks/billing/meter'
 import { workRow } from '@yaks/billing/meter-graph'
 import { investigatorOf } from '@yaks/operator/operator-odd'
 import { spaceOf } from '@yaks/operator/operator-root'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import type { Env } from './env.ts'
 

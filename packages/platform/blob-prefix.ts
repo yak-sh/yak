@@ -21,7 +21,7 @@ import { ownedPrefix } from '@yaks/blob/file-root'
 export let blobPrefix = (
   space: { store: string },
   app: { slug: string; files?: string | null; blobs?: string | null },
-) => app.blobs ?? `${ownedPrefix(space, app)}/blobs/`
+): string => app.blobs ?? `${ownedPrefix(space, app)}/blobs/`
 
 /** Internal root namespaces cannot be space names or mirrored app files.
  * An app eid keeps the private receipt prefix stable across space renames. */

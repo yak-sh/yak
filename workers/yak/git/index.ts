@@ -4,7 +4,7 @@
 import { gitWorker } from '@yaks/directory/git-worker'
 import type { Namespace } from '@yaks/durable-object/door'
 import type { Bucket } from '@yaks/blob'
-import { meta } from '@yaks/platform/meta'
+import { meta } from '@yaks/store/meta'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { gitRuns } from '@yaks/release/git-runs'
 import { type Bindings, caught } from '@yaks/workerd/defects'

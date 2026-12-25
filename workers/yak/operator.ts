@@ -152,7 +152,7 @@ import type { Env } from './env.ts'
 import { meta } from './speaks.ts'
 import { needed } from './tools.ts'
 import type { Held } from './build-door.ts'
-import { HEED_OPERATOR } from '@yaks/platform/door'
+import { HEED_OPERATOR } from '@yaks/store/door'
 import { accountOf } from './meter.ts'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import {

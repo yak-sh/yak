@@ -11,7 +11,7 @@ import type { CallError } from '@yaks/tools/errors'
 import type { Who } from './caller.ts'
 import type { UploadTicket } from './connector-upload.ts'
 import type { App, Space } from './directory-types.ts'
-import type { Meta } from './meta.ts'
+import type { Meta } from './directory-types.ts'
 import type { Stars } from './uptake-words.ts'
 import type { Stats, Step } from './visit-counts.ts'
 

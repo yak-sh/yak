@@ -1,7 +1,7 @@
 import { receive } from '@yaks/operator/operator-receive'
 import { spacedAt } from '@yaks/operator/operator-root'
 import { askOperator } from './operator-testing.ts'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { retried } from '@yaks/operator/operator-retried'
 import { retryOf } from '@yaks/operator/operator-retry'
 import { line as ql } from '@yaks/query'

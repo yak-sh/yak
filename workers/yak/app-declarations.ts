@@ -3,7 +3,7 @@
 // independent of a Durable Object and its installation duties.
 import type { Actor, Bundle } from '@yaks/graph'
 import { json, readBody } from '@yaks/api'
-import { ACCEPTED, branchCall } from '@yaks/platform/door'
+import { ACCEPTED, branchCall } from '@yaks/store/door'
 import { appDoc, grew, unlent, unmixed, unsaid } from './vocab.ts'
 
 type Word = 'vocab' | 'uses' | 'tools'

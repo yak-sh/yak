@@ -1,7 +1,7 @@
 // What broke in a space's apps (@yaks/platform/unseen), over this Worker's
 // directory, stores and sessions.
 import type { Bundle } from '@yaks/graph'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL, metaOf } from '@yaks/store/meta'
 import { unseen } from '@yaks/platform/unseen'
 import { ceilingLine } from '@yaks/billing/ceiling-line'
 import { appStore, directory, directoryOf, fetch, stamp } from './directory.ts'
@@ -23,6 +23,7 @@ export let {
   archive,
   news,
 } = unseen<Env>({
+  meta: metaOf,
   directory: (env) => directory(bound(env.DIRECTORY, fetch, env)),
   store: (env, space, app) => appStore(env.STORE, space, app, env),
   stamp: (env, body) => stamp(env, body),

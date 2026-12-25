@@ -3,7 +3,7 @@
 import type { Ran, Source } from '@yaks/release/app-tests'
 import { type Evaluate, HOSTED_LIMITS } from '@yaks/code-mode'
 import { mint } from '@yaks/graph'
-import { branchCosts } from '@yaks/platform/door'
+import { branchCosts } from '@yaks/store/door'
 import {
   type Answered,
   ENTRY,

@@ -180,7 +180,7 @@ let drawn = (nodes: IconNode) =>
 
 // Lucide's nodes are static; the sprite reuses their markup.
 let bodies = new WeakMap<IconNode, string>()
-let body = (nodes: IconNode) => {
+let body = (nodes: IconNode): string => {
   let html = bodies.get(nodes)
   if (html == undefined) bodies.set(nodes, html = drawn(nodes))
   return html

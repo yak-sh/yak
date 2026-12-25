@@ -31,7 +31,7 @@ import {
 } from '@yaks/model'
 import { records } from '@yaks/secrets'
 import { vaultOf } from '@yaks/connections/vault'
-import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { KERNEL, metaOf } from '@yaks/store/meta'
 import { meta as appMeta } from './speaks.ts'
 import { receiptPrefix } from './blob-key.ts'
 import { workersAi } from '@yaks/workers-ai'

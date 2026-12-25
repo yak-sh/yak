@@ -9,7 +9,7 @@
 import { answer, type Keeping, type Rows } from '@yaks/replay'
 import { isPerson } from '@yaks/visits/visitor'
 import type { Env } from './env.ts'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { fromOurs } from '@yaks/platform/host'
 import { r2RawObjects } from '@yaks/platform/bucket'

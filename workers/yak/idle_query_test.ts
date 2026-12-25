@@ -8,7 +8,7 @@ import { parse } from '@yaks/query'
 import { mem } from '../../packages/sqlite/testing.ts'
 import { compSql, storage } from '@yaks/sqlite'
 import { appVocab } from './vocab.ts'
-import { appDerived } from '@yaks/platform/manifest-words'
+import { appDerived } from '@yaks/store/manifest-words'
 import { catalog } from '../../packages/sqlite/catalog.ts'
 
 let browser = '00000000-0000-4000-8000-000000000001'

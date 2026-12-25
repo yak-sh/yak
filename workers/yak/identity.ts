@@ -202,7 +202,7 @@ let unfinished = (e: unknown) =>
   }`
 export let NOT_ADDRESS = 'Enter a valid email address or US mobile ' +
   'number. Check it and try again.'
-import { KERNEL, type Meta } from '@yaks/platform/meta'
+import { KERNEL, type Meta } from '@yaks/store/meta'
 import { CallError } from '@yaks/tools/errors'
 import { meta } from './speaks.ts'
 import { lost } from './pages.ts'

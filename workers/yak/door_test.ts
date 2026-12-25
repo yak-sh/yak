@@ -6,21 +6,21 @@ import { clock, test } from '@yaks/testing'
 import { IDEMPOTENCY } from '@yaks/durable-object/door'
 import { assertEquals, assertRejects } from '@std/assert'
 import { stub } from '@std/testing/mock'
-import { ACCEPTED, doorOf } from '@yaks/platform/door'
+import { ACCEPTED, doorOf } from '@yaks/store/door'
 import { storeOf as door } from './speaks.ts'
 import {
   type Answer,
   namespace,
 } from '../../packages/durable-object/testing.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import { retry as retryWrite } from '@yaks/platform/write-log'
+import { retry as retryWrite } from '@yaks/store/write-log'
 import { counts, tallying } from '@yaks/workerd/hops'
 import { directory } from './directory.ts'
 import { EPOCH } from '@yaks/directory/directory-copy'
 import { caught, within } from '@yaks/workerd/defects'
 import { FILED } from '@yaks/api/refuse'
 import { STALLED } from '@yaks/durable-object/resets'
-import { STORE_STALL } from '@yaks/platform/door'
+import { STORE_STALL } from '@yaks/store/door'
 import type { Bundle, Comp } from '@yaks/graph'
 
 // Every store door here sends again without pausing.

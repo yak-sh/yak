@@ -15,7 +15,7 @@ import {
   unmeasuredOf,
   unmeasuredRows,
 } from './budget.ts'
-import type { Options } from '@yaks/platform/lent'
+import type { Options } from '@yaks/store/lent'
 import {
   added,
   meteredOf,

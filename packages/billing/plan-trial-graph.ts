@@ -3,7 +3,7 @@
 import type { Bundle, Plugin } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import { type Line, line } from '@yaks/query'
-import type { Options } from '@yaks/platform/lent'
+import type { Options } from '@yaks/store/lent'
 import type { Comp } from '@yaks/platform/comp'
 import { type Tier, TIERS } from '@yaks/platform/plans'
 

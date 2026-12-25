@@ -33,16 +33,16 @@
  *
  * @module
  */
-import { CLIENT_MODULES } from '@yaks/platform/client-modules'
+import { CLIENT_MODULES } from '@yaks/store/client-modules'
 import { FEEDBACK_MODULES, NAMED_CLIENT } from '@yaks/serving/kept'
-import { EDIT_CLIENT } from '@yaks/platform/edit-client-path'
+import { EDIT_CLIENT } from '@yaks/store/edit-client-path'
 import { UPLOAD_CLIENT } from '@yaks/platform/upload-client-path'
 import { DOORS as STORE } from '@yaks/api'
 import { type Level, writes } from '@yaks/member'
 import { derivedEid } from '@yaks/graph/identity'
 import { decoded, inside, seedy } from '@yaks/platform/file-rules'
 import { type Host, spaceHost } from '@yaks/platform/host'
-import { VOCABS } from '@yaks/platform/manifest'
+import { VOCABS } from '@yaks/store/manifest'
 import { PREVIEW } from '@yaks/platform/routes'
 import { BUILT, type Files, LOCK, owned } from '@yaks/platform/versions'
 

@@ -19,7 +19,7 @@ import {
 } from './builds.ts'
 import { deployed, failure } from '@yaks/cloudflare/builds'
 import type { Env } from './env.ts'
-import type { Meta } from '@yaks/platform/meta'
+import type { Meta } from '@yaks/store/meta'
 import { mint } from '@yaks/graph'
 
 let event = (type: string): Built => ({

@@ -28,14 +28,14 @@ import { pageWhereabouts } from '@yaks/notify/whereabouts'
 import { plugins as signin } from '@yaks/identity/graph'
 import { plugins as owning } from '@yaks/directory/directory-graph'
 import { vaultOf } from '@yaks/connections/vault'
-import { bare } from '@yaks/platform/lent'
+import { bare } from '@yaks/store/lent'
 import { ram } from '@yaks/ram'
 import { directoryComputed } from '@yaks/directory/directory-derived'
 import { refusal } from '@yaks/api'
 import { status } from '@yaks/graph/errors'
 import { assertEquals } from '@std/assert'
 import { stale, useUntil } from './used.ts'
-import { doorOf, GIT_STORE, WAKE } from '@yaks/platform/door'
+import { doorOf, GIT_STORE, WAKE } from '@yaks/store/door'
 import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 import {
   EPOCH,
@@ -51,7 +51,7 @@ import {
   part,
   whereaboutsAsked,
 } from './directory.ts'
-import { type Meta, metaOf } from '@yaks/platform/meta'
+import { type Meta, metaOf } from '@yaks/store/meta'
 import { gitVocab, platformVocab } from './vocab.ts'
 import { bindings } from './binding-probe.ts'
 import {

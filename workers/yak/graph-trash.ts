@@ -1,1 +1,1 @@
-export * from '@yaks/platform/graph-trash'
+export * from '@yaks/store/graph-trash'

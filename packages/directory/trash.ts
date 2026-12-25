@@ -1,10 +1,10 @@
 // Current trash state and its acknowledged dormancy delivery.
 import type { ReadTx } from '@yaks/graph'
 import type { Children } from '@yaks/host/children'
-import { storeOf } from '@yaks/platform/door'
+import { storeOf } from '@yaks/store/door'
 import { spaceOf } from '@yaks/platform/directory-space'
 import { storeName } from '@yaks/platform/names'
-import { KERNEL } from '@yaks/platform/store-waking'
+import { KERNEL } from '@yaks/store/store-waking'
 import { appAbout } from './directory.ts'
 
 /** The trash's calendar cadence; Cron Triggers only supply its heartbeat. */

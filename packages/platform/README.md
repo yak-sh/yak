@@ -120,35 +120,8 @@ The app role tools (plugin `yak/app-roles`: `app_roles`, `role_set`,
 `role_remove` and `member_roles`) take `reach.roles` (`RoleReach`), one app's
 roles as its owner reads and changes them.
 
-An app also answers its `store`, `vocab()`, `kept()` (where its uploads' bytes
-are) and `outside()` (its mail address and connections), for a tool that works
-on a whole store. The `yak/stores` plugin's `store_attach` and `store_merge` do.
-
-That plugin's `store_inspect`, `store_writes`, `store_retry` and
-`store_effect_retry` let a space's owner see a store's size and the writes it
-kept, and retry a write or a failed effect. `store_trace` and
-`admin_store_inspect` are the platform admin's. They ask the store through
-`@yaks/platform/store-inspect` and `@yaks/platform/write-log`.
-
 `@yaks/platform/aim` describes the `space` and `app` arguments once, for every
 declaration that names them.
-
-## Rows from a CSV
-
-`sheet(file, text, {as, props, map})` (`@yaks/platform/csv`) reads a CSV as one
-bundle per row. A header names a property of `as`, `title` and `body` land in
-`doc`, and an `id` column names the row, so loading the file again patches it.
-
-```ts
-import { sheet } from '@yaks/platform/csv'
-import { equal } from '@yaks/testing'
-
-let rows = sheet('cities.csv', 'name,pop\nOslo,709037\n', {
-  as: 'city',
-  props: { name: 'text', pop: 'number' },
-})
-equal(rows[0].bundle.city, { name: 'Oslo', pop: 709037 })
-```
 
 ## Live versions
 
@@ -220,22 +193,9 @@ equal(cookieValue('a=1; b=2', 'b'), '2')
 
 ### Serving an app's files
 
-- `page-wire`: the `/api/*` wire an app's pages speak and its translation to the
-  store's: `lineOf`, the line a page's `query` route was asked; `lined`, a
-  page's filter line in the store's grammar; `batched`, a page's batch either
-  way it was sent; `receipt`, the batch as applied in the wire it was sent in;
-  `minted`, a batch's aliases; `resend`, a write's resend identity
 - `refused`: what an app's routes answer when they refuse: `SAYS`, the sentence
   each code says to a stranger, `MEMBER` to someone signed in, `WAITING` to
   someone whose invitation waits, and `json`, a refusal as a route answers it
-
-```ts
-import { lined } from '@yaks/platform/page-wire'
-import { equal } from '@yaks/testing'
-
-// a page's query string as the store's query line
-equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
-```
 
 ### Versions, previews and installs
 
@@ -379,9 +339,6 @@ its callers use. Three documents only point at another package's words:
   turns. The `yak/models` plugin's facets are
   [@yaks/model's](../model/README.md) and
   [@yaks/session's](../session/README.md).
-- `app-words`: an app store's refusal of a word its app does not declare, in the
-  app's own words, and where the platform keeps a word callers guess (`.timing`,
-  `._tx`)
 - `config`: `appConfig`, what an app's store composes, and `appVersionsConfig`
   with `versions`, the journal a store that keeps versions adds; `THROUGH` and
   the parts every platform store's config shares (`spine`, `provenance`,
@@ -392,30 +349,10 @@ its callers use. Three documents only point at another package's words:
   facets in this package, the one table every host resolves those names through;
   `beside(own)`, that table with a host's own facets added; and
   `resolved(load)`, a host's loader resolving them through it
-- `manifest`: `manifest(source, file)`, an app's `vocab.json` (or `vocab.yml`,
-  `VOCABS`) read as one document by the rules every host loads it by, refused in
-  a sentence where it is wrong (`EXAMPLE`, `KINDS`, `joinErrors`, `kindErrors`);
-  `OPENS`, the words that open a spend to an app's visitors; `owns(doc)` and
-  `owned(vocab, file)`, its permission and owner names refused where they do not
-  resolve in the words its store composes, which a deploy and
-  `yak release serve` both ask before a store opens; and `appDocs(doc)`, what an
-  app's store speaks beside its plugins' words
 - `notices-vocab`: `noticesDoc`, an app's notice subscriptions and letters, and
   `noticeEffects`, the effects an app that keeps them runs
 - `schema`: the scalar and ownership property shapes a retired declaration is
   written with (workers/yak seller-move.ts)
-- `lent`: `Lent`, what a host lends an app store's own graph facets (its name,
-  the `kernel` a child stack reports to, the app's `manifest`, the `graph` its
-  own effects write through, and in the store that keeps the platform's
-  schedules the `job` a rule's row asks for); `maintenance(run)`, which marks a
-  handler as the store's upkeep and not anyone's use; `bare(name, manifest)`,
-  what a host that keeps no ledger beside the store lends; `lends(store)`, the
-  options that give each of a store's plugins the store. `Kernel` is what a
-  child tells it: the bytes it holds and that its data changed
-  (@yaks/directory/graph), and the words it holds (@yaks/fts/graph)
-- `lenses`: the lens versions a hosted page speaks, its app's own and the
-  session's (`ownSpeaks`, `latestSpeaks`), and the header a store is told them
-  in (`spoken`); the lenses themselves are @yaks/lens's and @yaks/session/lens's
 - `outreach`, `outreach-trial`: what every space's Operator would email its
   people between visits, tried with sending off: `stageOf`, `prefix`, `brief`,
   `asked`, `letters` (pure), and `write` and `collect`, which send a trial's
@@ -432,13 +369,6 @@ its callers use. Three documents only point at another package's words:
   reader's own (`{name}`, their invite card at `{invite}`), drawn in yaks.app's
   look (`drawn`) with a one-click unsubscribe (`unsubscribeDoor` at
   `/unsubscribe`, marking `unsubscribed{at}`)
-- `client-routes`: the `yak/client` routes facet: the store client at
-  `./api/client.js`, bundled where it is served, and its `query`, `apply` and
-  `vocab.json` routes in the page's wire (`page-wire`), each asked again of the
-  store's own; yaks.app serves the client from its built assets and answers
-  those routes itself
-- `client`: the app binding of `@yaks/client` (`watch`, `readOnce`, `apply`),
-  with app services and compatibility exports
 - `qr`: `qr(text, label)`: a QR code as inline SVG, which the client re-exports
   for app pages
 - `friends-at`: the signed-in person's yaks.app friends at an app and inviting
@@ -448,13 +378,7 @@ its callers use. Three documents only point at another package's words:
   browser
 - `app-authority`: `Vouch` and `vouchOf`, who the kernel vouches a request for;
   `authenticating`; `FLOORS` and `floorsOf`, the level each write needs;
-  `appGuard`
-- `app-writes`: `vouching`, the graph plugin that mirrors a vouched person;
-  `grantEid` and `staleGrant`
-- `app-read`: `appRead`, an app's query route: listings, aggregates and ranked
-  answers
-- `app-subs`: `kinded` and `naming`, a page's subscriptions in the same rows as
-  its query route
+  `appGuard`; and `grantEid`, one mirrored grant for each app and person
 - `app-storage`: `eraseStore`, an app's storage cleared and planted again
 - `listing`: what a listing carries: `STAMPS`, `KERNEL`, `PLATFORM`, `asking`,
   `listed`, `named`, `listing`; `Id` and `idOf`, a reference as a read hands it
@@ -463,40 +387,12 @@ its callers use. Three documents only point at another package's words:
   identity; `agentEid` and `agentRow`, an agent writing for a person
 - `running`: which deploy an isolate runs and whether a caller's is newer:
   `stamp`, `learn`, `behind`, `skewed`, `settled`, `refuses`, `WORKER_VERSION`
-- `query-line`: `confirmedRefusal`, a store's refusal of a query line checked
-  against the caller's own vocabulary while a deploy is half out
-- `trash-wire`: the retained-trash request and answer a Store's clients share:
-  `trashSearch`, `Restored`
 - `seal`: `seal(use, value, secret)` and `opened`, a signed value for one named
   use
-- `door`: the kernel's requests to one store:
-  `storeOf(ns, name, app?, wait?, vocab?, clock?)` builds every request to an
-  object, resent across a reset; `vocab` is what the store speaks, handed by its
-  host (the directory's is composed from the Worker's config), which a refusal
-  an older store gave mid-deploy is checked against
-- `meta`: `metaOf(door)` adapts one store's HTTP endpoints to `query`, `apply`
-  and trash operations. `meta(env, vocab?)` adapts the directory store and
-  coalesces reads. This is the transport for one store;
-  [`@yaks/reach`](../reach/README.md) composes reads and writes across stores
-  and takes each member's transport as input.
 - `directory-types`: a space and an app as the directory reads them: `Space`,
   `App`, `AppInfo`, `Role`, `Reach`, `Plan`, `Seller`, `Offer`, `Pin`,
   `Gallery`, `Preview`, `Trashed`, `Sowed`, `MailDomain`, `Panes`, `Access`; a
   package that takes a space or an app from its host names it in these
-
-An app's manifest is checked before a store opens on it:
-
-```ts
-import { manifest } from '@yaks/platform/manifest'
-import { equal, throws } from '@yaks/testing'
-
-let source = {
-  $defs: { recipe: { properties: { serves: { type: 'number' } } } },
-}
-let doc = manifest(source)
-equal(Object.keys(doc.$defs ?? {}), ['recipe'])
-throws(() => manifest('[]'), 'vocab.json is an object')
-```
 
 ## Edge gateway and drawing
 
@@ -549,24 +445,21 @@ that draws them and a `-browser` module that runs it in the browser.
   does not import.
 - Releases, drafts and routing: `bucket`, `release-files`, `release-record`,
   `written`, `app-bindings`, `app-birth`, `ship`, `release-index`,
-  `release-seed`, `release-reads`, `asset-bytes`, `fingerprint`, `draft-choice`,
-  `app-release`, `draft-files`, `draft-merge`, `copy-files`, `declaration`,
-  `manifest-words`, `store-words`, `draft-frame`, `directory-copy`,
-  `route-memory`, `reseed`, `store-merge`, `parts`, `object-hosts`,
-  `directory-route`.
+  `release-reads`, `asset-bytes`, `fingerprint`, `draft-choice`, `app-release`,
+  `draft-files`, `draft-merge`, `copy-files`, `draft-frame`, `directory-copy`,
+  `route-memory`, `object-hosts`, `directory-route`.
 - Files and media: `blob-routes`, `blob-images`, `blob-posters`,
   `poster-backfill`, `stream-posters`, `face-input`, `uploads`, `upload-erase`,
   `connector-upload`. Document OCR is in `@yaks/documents/document-ocr`.
-- Apps and agents: `agent-page`, `app-patch`, `app-worker`, `app-roles`,
-  `app-role-tools`, `app-role-vocab`, `app-proposal`, `app-recovery`,
-  `app-referral`, `app-transfer`, `app-tile`, `app-link`, `app-starter`,
-  `passes`, `provider-credits`.
+- Apps and agents: `agent-page`, `app-patch`, `app-roles`, `app-role-tools`,
+  `app-role-vocab`, `app-proposal`, `app-recovery`, `app-referral`,
+  `app-transfer`, `app-tile`, `app-link`, `app-starter`, `passes`,
+  `provider-credits`.
 - Requests and visitors: `bots`, `local-time`, `located`, `report-audience`,
-  `interaction`, `interaction-browser`, `interaction-report`, `query-refusal`,
-  `write-owner`, `eid-keeper`.
+  `interaction`, `interaction-browser`, `interaction-report`, `eid-keeper`.
 - Directory reads and upkeep: `directory-index`, `directory-index-move`,
   `directory-derived`, `directory-eid-filter`, `directory-pages`, `store-wake`,
-  `store-listing`, `newcomer-builds`, `sweep-vocab`, `outreach-vocab`.
+  `newcomer-builds`, `sweep-vocab`, `outreach-vocab`.
 - Email, feeds and support: `mail-request`, `mail-senders`, `owner-news`.
 
 ### Space pages
@@ -645,5 +538,5 @@ equal((await answer.json())[0].href, '/docs')
 This package is yaks.app's platform code, not a deployment server or a billing
 system for another host. `@yaks/platform/vocab` is a JSON document with no
 runtime calls. The routes and graph facets act through what a host lends them,
-and the kernel's own exports (`door`, `meta`) need Cloudflare's bindings.
-`released` and `cli` read a directory on this machine.
+and the Store's kernel side is [@yaks/store](../store/README.md)'s. `released`
+and `cli` read a directory on this machine.

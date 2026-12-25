@@ -1237,7 +1237,7 @@ The cuts made here take 274 KB of code out of graph.ts's static closure, 3.06 â†
 
 Importing the graph.ts chunk in a fresh Node process, 12 alternating rounds: 466
 â†’ 405 ms of CPU (median), faster in 10 of 12, median paired difference 45 ms.
-Left in the closure: yaml through @yaks/platform/manifest (103 KB; a manifest is
+Left in the closure: yaml through @yaks/store/manifest (103 KB; a manifest is
 read synchronously), the provider facets that `planting` asks for their names
 (104 KB), chat.ts (43 KB, lent synchronously at bind) and croner (28 KB).
 

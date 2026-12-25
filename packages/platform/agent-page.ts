@@ -54,7 +54,10 @@ export let agentPage = (req: Request, path: string): AgentFormat | null => {
 }
 
 /** The public mount, even when the base carries a sandboxed page's token. */
-export let agentLinks = (at: string) => {
+export let agentLinks = (at: string): {
+  head: string
+  body: string
+} => {
   let root = esc(at.replace(/\/~[^/]+\/$/, '/'))
   let markdown = root + MARKDOWN_GUIDE + '?guide=1'
   let json = root + 'llms.json?guide=1'

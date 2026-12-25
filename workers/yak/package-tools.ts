@@ -1,8 +1,8 @@
-// The stores' own tools (@yaks/platform/store-roster), over this Worker's
+// The stores' own tools (@yaks/store/store-roster), over this Worker's
 // configured plugins and one caller's way into its stores.
 import { DIRECTORY } from '@yaks/platform/names'
 import type { Bundle, NamedTool } from '@yaks/graph'
-import { type Invoking, rosterOf } from '@yaks/platform/store-roster'
+import { type Invoking, rosterOf } from '@yaks/store/store-roster'
 import { needIcon } from '@yaks/connections/connection-icons'
 import { worker } from './config.ts'
 import { ctxOf } from './connections.ts'

@@ -1,8 +1,9 @@
 # @yaks/store
 
-What a yaks app's Worker uses to reach yaks.app: reads, writes and guarded
-writes on the app's Store through its binding, the caller yaks.app vouched for,
-and the app's path below its mount.
+An app's Store on yaks.app, from both sides: what the app's Worker uses to reach
+it (reads, writes and guarded writes through its binding, the caller yaks.app
+vouched for, and the app's path below its mount), and what a host composes to
+serve one ([A Store on a host](#a-store-on-a-host)).
 
 A **Store** is an app's graph on yaks.app. yaks.app gives the app's Worker a
 **binding** to it (`env.APP`) and calls the Worker with the caller it vouched
@@ -147,4 +148,141 @@ equal(
   signIn(request),
   'https://ada.yaks.app/recipes/_yaks/signin?return=https%3A%2F%2Fada.yaks.app%2Frecipes%2Flist',
 )
+```
+
+## A Store on a host
+
+A host composes these, beside other packages' words, into the stores it keeps,
+so any host can serve an app's graph the same way. What one of them reads of a
+space, an app or the directory, its host lends it. The words a hosted store
+keeps are [@yaks/platform](../platform/README.md)'s (`app-vocab`).
+
+As a plugin, `@yaks/store` has the facets `vocab` and `tools`, the tools that
+work on whole stores, and `routes`, the client an app's pages import.
+
+- `app-words`: an app store's refusal of a word its app does not declare, in the
+  app's own words, and where the platform keeps a word callers guess (`.timing`,
+  `._tx`)
+- `manifest`: `manifest(source, file)`, an app's `vocab.json` (or `vocab.yml`,
+  `VOCABS`) read as one document by the rules every host loads it by, refused in
+  a sentence where it is wrong (`EXAMPLE`, `KINDS`, `joinErrors`, `kindErrors`);
+  `OPENS`, the words that open a spend to an app's visitors; `owns(doc)` and
+  `owned(vocab, file)`, its permission and owner names refused where they do not
+  resolve in the words its store composes, which a deploy and
+  `yak release serve` both ask before a store opens; and `appDocs(doc)`, what an
+  app's store speaks beside its plugins' words
+- `lent`: `Lent`, what a host lends an app store's own graph facets (its name,
+  the `kernel` a child stack reports to, the app's `manifest`, the `graph` its
+  own effects write through, and in the store that keeps the platform's
+  schedules the `job` a rule's row asks for); `maintenance(run)`, which marks a
+  handler as the store's upkeep and not anyone's use; `bare(name, manifest)`,
+  what a host that keeps no ledger beside the store lends; `lends(store)`, the
+  options that give each of a store's plugins the store. `Kernel` is what a
+  child tells it: the bytes it holds and that its data changed
+  (@yaks/directory/graph), and the words it holds (@yaks/fts/graph)
+- `lenses`: the lens versions a hosted page speaks, its app's own and the
+  session's (`ownSpeaks`, `latestSpeaks`), and the header a store is told them
+  in (`spoken`); the lenses themselves are @yaks/lens's and @yaks/session/lens's
+- `routes`: the plugin's routes facet: the store client at `./api/client.js`,
+  bundled where it is served, and its `query`, `apply` and `vocab.json` routes
+  in the page's wire (`page-wire`), each asked again of the store's own;
+  yaks.app serves the client from its built assets and answers those routes
+  itself
+- `client`: the app binding of `@yaks/client` (`watch`, `readOnce`, `apply`),
+  with app services and compatibility exports
+- `app-writes`: `vouching`, the graph plugin that mirrors a vouched person;
+  `grantEid` and `staleGrant`
+- `app-read`: `appRead`, an app's query route: listings, aggregates and ranked
+  answers
+- `app-subs`: `kinded` and `naming`, a page's subscriptions in the same rows as
+  its query route
+- `query-line`: `confirmedRefusal`, a store's refusal of a query line checked
+  against the caller's own vocabulary while a deploy is half out
+- `trash-wire`: the retained-trash request and answer a Store's clients share:
+  `trashSearch`, `Restored`
+- `door`: the kernel's requests to one store:
+  `storeOf(ns, name, app?, wait?, vocab?, clock?)` builds every request to an
+  object, resent across a reset; `vocab` is what the store speaks, handed by its
+  host (the directory's is composed from the Worker's config), which a refusal
+  an older store gave mid-deploy is checked against
+- `meta`: `metaOf(door)` adapts one store's HTTP endpoints to `query`, `apply`
+  and trash operations. `meta(env, vocab?)` adapts the directory store and
+  coalesces reads. This is the transport for one store;
+  [`@yaks/reach`](../reach/README.md) composes reads and writes across stores
+  and takes each member's transport as input.
+
+An app's manifest is checked before a store opens on it:
+
+```ts
+import { manifest } from '@yaks/store/manifest'
+import { equal, throws } from '@yaks/testing'
+
+let source = {
+  $defs: { recipe: { properties: { serves: { type: 'number' } } } },
+}
+let doc = manifest(source)
+equal(Object.keys(doc.$defs ?? {}), ['recipe'])
+throws(() => manifest('[]'), 'vocab.json is an object')
+```
+
+### The page's wire
+
+- `page-wire`: the `/api/*` wire an app's pages speak and its translation to the
+  store's: `lineOf`, the line a page's `query` route was asked; `lined`, a
+  page's filter line in the store's grammar; `batched`, a page's batch either
+  way it was sent; `receipt`, the batch as applied in the wire it was sent in;
+  `minted`, a batch's aliases; `resend`, a write's resend identity
+
+```ts
+import { lined } from '@yaks/store/page-wire'
+import { equal } from '@yaks/testing'
+
+// a page's query string as the store's query line
+equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
+```
+
+### Releases and seeds
+
+- `release-seed`, `reseed`, `seed`: the rows a release plants, and how a changed
+  seed brings them up to date
+- `parts`: the batches a store takes a large write in
+- `declaration`: a release's declared tools and words, read without its Store
+- `manifest-words`, `store-words`: what an app's `vocab.json` says, and the
+  words each kind of store speaks
+- `app-worker`, `app-worker-config`, `app-migrations`: an app's own Worker, what
+  of its Wrangler configuration the platform carries, and its pending Durable
+  Object migrations
+- `store-merge`, `store-listing`, `query-refusal`, `write-owner`: the plan of
+  one store folded into another, what a listing answers, the advice a refused
+  query carries, and the person a queued write is kept for
+
+## Tools that work on whole stores
+
+A tool that works on a whole store takes a `Reach`
+([@yaks/platform](../platform/README.md)'s `tool-reach`), whose `app` also
+answers the app's `store`, `vocab()`, `kept()` (where its uploads' bytes are)
+and `outside()` (its mail address and connections). This plugin's `store_attach`
+and `store_merge` do.
+
+`store_inspect`, `store_writes`, `store_retry` and `store_effect_retry` let a
+space's owner see a store's size and the writes it kept, and retry a write or a
+failed effect. `store_trace` and `admin_store_inspect` are the platform admin's.
+They ask the store through `@yaks/store/store-inspect` and
+`@yaks/store/write-log`.
+
+## Rows from a CSV
+
+`sheet(file, text, {as, props, map})` (`@yaks/store/csv`) reads a CSV as one
+bundle per row. A header names a property of `as`, `title` and `body` land in
+`doc`, and an `id` column names the row, so loading the file again patches it.
+
+```ts
+import { sheet } from '@yaks/store/csv'
+import { equal } from '@yaks/testing'
+
+let rows = sheet('cities.csv', 'name,pop\nOslo,709037\n', {
+  as: 'city',
+  props: { name: 'text', pop: 'number' },
+})
+equal(rows[0].bundle.city, { name: 'Oslo', pop: 709037 })
 ```

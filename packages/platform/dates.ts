@@ -14,7 +14,7 @@ let zoned = new WeakMap<Element, string>()
  * (`data-drawn-at`, @yaks/ux Conversation) are its own: the page hydrates
  * over it reading that moment, and words said here first would differ from
  * what it draws. */
-export let dates = (doc: Document, now = Date.now()): void => {
+export let dates = (doc: Document, now: number = Date.now()): void => {
   for (let time of doc.querySelectorAll<HTMLElement>('time.Time')) {
     let at = time.getAttribute('datetime') ?? ''
     let face = {

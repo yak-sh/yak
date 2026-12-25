@@ -8,7 +8,7 @@
 import type { Handlers } from '@yaks/effects'
 import { purge, Unpurged } from '@yaks/workerd/purge'
 import { caught } from '@yaks/workerd/defects'
-import type { Lent } from '@yaks/platform/lent'
+import type { Lent } from '@yaks/store/lent'
 
 /** How long after the first refusal a stored purge is tried again (ms). */
 export let AGAIN = 60_000

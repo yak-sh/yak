@@ -90,21 +90,26 @@ export type Binned = {
   goes?: string
 }
 
-let line = (word: string) => {
+/** A page's query line for one space, and the space a line asks about. */
+type Line = {
+  of: (eid: string) => string
+  space: (asked: string) => string | undefined
+}
+
+let line = (word: string): Line => {
   let at = `.${word}.space=`
   return {
-    of: (eid: string) => at + eid,
-    space: (asked: string) =>
-      asked.startsWith(at) ? asked.slice(at.length) : undefined,
+    of: (eid) => at + eid,
+    space: (asked) => asked.startsWith(at) ? asked.slice(at.length) : undefined,
   }
 }
 
-let settings = line('spaceSettings')
-let trash = line('binned')
-let domains = line('ownedDomain')
+let settings: Line = line('spaceSettings')
+let trash: Line = line('binned')
+let domains: Line = line('ownedDomain')
 
 /** The settings of the space `eid`. */
-export let spaceSettings = settings.of
+export let spaceSettings: (eid: string) => string = settings.of
 
 /** The trash of the space `eid`. */
 export let spaceTrash = trash.of

@@ -14,7 +14,7 @@ import { unsealed } from './invite.ts'
 import type { Custom } from '@yaks/cloudflare/hostnames'
 import type { Command } from './declared.ts'
 import type { Bundle } from '@yaks/graph'
-import { DIRECTORY_STALL } from '@yaks/platform/door'
+import { DIRECTORY_STALL } from '@yaks/platform/defects-runtime'
 import {
   ACCOUNT,
   accountEid,

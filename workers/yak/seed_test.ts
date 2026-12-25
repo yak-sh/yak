@@ -10,7 +10,7 @@ import {
   refusalWords,
   renderCommands,
 } from '@yaks/tools/errors'
-import { applying } from '@yaks/platform/release-seed'
+import { applying } from '@yaks/store/release-seed'
 import {
   assert,
   assertEquals,
@@ -31,7 +31,7 @@ import {
   type Sown,
   sown,
   STINT,
-} from '@yaks/platform/seed'
+} from '@yaks/store/seed'
 import { seedy } from '@yaks/platform/file-rules'
 import { fits, ROOM } from '@yaks/api/log'
 
@@ -181,7 +181,7 @@ test('a load is one batch too, whatever chose the files', async () => {
 })
 
 // A spreadsheet is read the same way and takes its place in the same order —
-// what one row becomes is @yaks/platform/csv's, and its test holds that.
+// what one row becomes is @yaks/store/csv's, and its test holds that.
 test('a CSV among the files is rows of the component `as` names', () => {
   let all = loaded([
     { path: 'data/02-menu.csv', text: 'id,serves\nsoup,4\n' },

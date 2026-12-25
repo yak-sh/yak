@@ -28,7 +28,19 @@ export let previewRows = (
   draft: Pick<AppDraft, 'eid' | 'by' | 'branch'>,
   version: number,
   at: string,
-) => ({
+): {
+  entity: {
+    eid: string
+  }
+  draft_rows: {
+    app: string
+    draft: string
+    branch: number | null
+    version: number
+    by: string | null
+    at: string
+  }
+} => ({
   entity: { eid: previewRowsId(app, draft.eid) },
   draft_rows: {
     app,
@@ -40,7 +52,7 @@ export let previewRows = (
   },
 })
 
-export let previewRowsId = (app: string, draft: string) =>
+export let previewRowsId = (app: string, draft: string): string =>
   derivedEid(`draft_rows|${app}|${draft}`)
 
 /** Keep a draft named by older app rows until it has a row of its own. */

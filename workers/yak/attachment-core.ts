@@ -17,7 +17,7 @@ import type { Vocab } from '@yaks/vocab'
 import { attachmentsOf } from '@yaks/operator/operator-attachments'
 import { NOT_A_WRITER, storeApply, storeQuery } from './build-door.ts'
 import { writeSpace } from './reach.ts'
-import { addressOf, firstQueryPage, scope } from '@yaks/platform/query-line'
+import { addressOf, firstQueryPage, scope } from '@yaks/store/query-line'
 import { apart, type Ctx, inSpace, SPACE } from './tool.ts'
 import { refuse, str } from '@yaks/tools/arguments'
 

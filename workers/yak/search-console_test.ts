@@ -7,7 +7,7 @@ import { platform, signedInAs } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { callback, connecting } from './connections.ts'
 import { CALLBACK } from '@yaks/connections/connection-reads'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { call, type Ctx } from './tools.ts'
 

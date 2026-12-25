@@ -1,11 +1,11 @@
 // A release, whichever door asked for it: its files staged and compiled, its
 // words planted, its worker uploaded, and the version recorded live.
-import type { PendingRetirement } from '@yaks/platform/app-migrations'
+import type { PendingRetirement } from '@yaks/store/app-migrations'
 import type { Deployment } from './app-worker-deploy.ts'
 import type { Clock } from '@yaks/workerd/timing'
 import { keepable } from '@yaks/serving/kept'
-import { componentsOf } from '@yaks/platform/manifest-words'
-import { VOCABS } from '@yaks/platform/manifest'
+import { componentsOf } from '@yaks/store/manifest-words'
+import { VOCABS } from '@yaks/store/manifest'
 import { prefixOf } from '@yaks/blob/file-root'
 import { bindings } from '@yaks/directory/app-bindings'
 import { commandsOf } from '@yaks/connector/app-commands'
@@ -24,15 +24,15 @@ import {
   type Parsed,
   type Read,
   sourceOf,
-} from '@yaks/platform/app-worker-config'
+} from '@yaks/store/app-worker-config'
 import { type Unfound, unfound, unfoundSaid } from '@yaks/serving/asset-url'
 import { isFleetAddress } from '@yaks/platform/bots'
 import { vouched, type Who } from '@yaks/platform/caller'
 import { type Copies } from './copy-files.ts'
-import { type Declaration } from '@yaks/platform/declaration'
+import { type Declaration } from '@yaks/store/declaration'
 import { type App, type Space } from '@yaks/platform/directory-types'
 import { type Directory, ranked, storeName } from '@yaks/directory/directory'
-import { ACCEPTED } from '@yaks/platform/door'
+import { ACCEPTED } from '@yaks/store/door'
 import { deployDraftRefusal, previewRowsId } from './draft-choice.ts'
 import { type Merges, type Rows } from './draft-merge.ts'
 import { releasesPrefix } from '@yaks/blob/file-root'
@@ -43,7 +43,7 @@ import { platformPath } from '@yaks/serving/home-router'
 import { sandboxed } from '@yaks/platform/installs'
 import { appTag, SHORT, spaceTag } from '@yaks/serving/kept'
 import { kitSaid } from '@yaks/connector/kit-advice'
-import { latestSpeaks, ownSpeaks } from '@yaks/platform/lenses'
+import { latestSpeaks, ownSpeaks } from '@yaks/store/lenses'
 import {
   heldWords,
   homed,
@@ -51,8 +51,8 @@ import {
   lending,
   livesIn,
   unwritten,
-} from '@yaks/platform/manifest-words'
-import { type Join } from '@yaks/platform/manifest'
+} from '@yaks/store/manifest-words'
+import { type Join } from '@yaks/store/manifest'
 import { type Happened } from '@yaks/platform/directory-types'
 import { linkFor, seeding as seedsMoved } from './preview.ts'
 import {
@@ -89,9 +89,9 @@ import {
   seeding,
   seedPath,
   sownSaid,
-} from '@yaks/platform/release-seed'
-import { sow, type Sown, type Text } from '@yaks/platform/seed'
-import { type StoreWords } from '@yaks/platform/store-words'
+} from '@yaks/store/release-seed'
+import { sow, type Sown, type Text } from '@yaks/store/seed'
+import { type StoreWords } from '@yaks/store/store-words'
 import {
   changeNote,
   type Files,

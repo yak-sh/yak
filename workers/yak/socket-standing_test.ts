@@ -15,7 +15,7 @@ import {
   visit,
 } from './serving-data-probe.ts'
 import { servingCopy } from './serving-probe.ts'
-import { grantEid } from '@yaks/platform/app-writes'
+import { grantEid } from '@yaks/platform/app-authority'
 import { friendSide } from '@yaks/friends/friends'
 import { storeName } from './directory.ts'
 

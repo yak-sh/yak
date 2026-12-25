@@ -27,7 +27,7 @@
  * @module
  */
 import { createElement as h, type ReactNode } from 'react'
-import { Form, Identity, Select } from '@yaks/ui/parts'
+import { type El, Form, Identity, Select } from '@yaks/ui/parts'
 
 /** A space a person can pick: its address, its name, a word on whose it
  * is, and where its logo is drawn from (./routes.ts `logoPath`), where the
@@ -58,7 +58,7 @@ export let spacePick = ({
   by?: 'eid' | 'slug'
   hint?: ReactNode
   empty?: ReactNode
-}) =>
+}): El =>
   h(
     Form.Field,
     { 'data-space-pick': '' },
@@ -86,7 +86,7 @@ export let spacePick = ({
 export let spaceTile = (
   s: { slug: string; title: string; logo?: string },
   mod?: string,
-) =>
+): El =>
   s.logo
     ? h(Identity.Avatar, {
       as: 'img',

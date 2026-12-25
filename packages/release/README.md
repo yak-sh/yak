@@ -57,17 +57,17 @@ stands, by the rules yaks.app serves them by (`@yaks/serving/files`): its inside
 its base and the tracker's page reporter (`@yaks/serving/woven`), told it is
 release 0, as yaks.app gives an app's pages theirs, and what the reporter posts
 to `./api/report` reaches the host's telemetry. Its pages import `@yaks/client`
-from `./api/client.js`, which the `yak/client` routes facet bundles as the host
+from `./api/client.js`, which the `@yaks/store/routes` facet bundles as the host
 warms. The same facet answers the client's `query`, `apply` and `vocab.json` in
-the page's wire (`@yaks/platform/page-wire`), asking each of the store's own
-route, and the store's own routes answer beside it under `/api` as well as at
-the root (@yaks/api `under`), so `ws` and `who` are the store's own and a page's
-`query`, `apply` and `subscribe` reach this store. The forms its pages link
-answer at `./api/form/<name>` through @yaks/forms/routes, as on yaks.app, though
-nobody here is known as one of the app's own people and a form's file question
-takes no upload (no `./api/blob`). The store is kept in `.yak/store.db` in the
-directory unless `--db` names another file or `:memory:`; `--port` and
-`--hostname` say where it listens.
+the page's wire (`@yaks/store/page-wire`), asking each of the store's own route,
+and the store's own routes answer beside it under `/api` as well as at the root
+(@yaks/api `under`), so `ws` and `who` are the store's own and a page's `query`,
+`apply` and `subscribe` reach this store. The forms its pages link answer at
+`./api/form/<name>` through @yaks/forms/routes, as on yaks.app, though nobody
+here is known as one of the app's own people and a form's file question takes no
+upload (no `./api/blob`). The store is kept in `.yak/store.db` in the directory
+unless `--db` names another file or `:memory:`; `--port` and `--hostname` say
+where it listens.
 
 `@yaks/release/released` is the same in code: `release(dir)`, the directory's
 app name and manifest; `releaseConfig`, what its store composes; `reader(dir)`,
@@ -128,10 +128,10 @@ equal('recipe' in (vocab.$defs ?? {}), true)
 
 ## App Worker configuration
 
-`@yaks/platform/app-worker-config` reads an app's Wrangler configuration,
-reports unsupported options, and prepares upload metadata.
-`@yaks/platform/app-migrations` computes pending Durable Object migrations and
-retains retired classes until their owner confirms deletion.
+`@yaks/store/app-worker-config` reads an app's Wrangler configuration, reports
+unsupported options, and prepares upload metadata. `@yaks/store/app-migrations`
+computes pending Durable Object migrations and retains retired classes until
+their owner confirms deletion.
 
 `@yaks/release/app-worker-shim` generates and versions the entry module that
 provides the scoped `STORE`, `FILES`, and `APP` bindings.

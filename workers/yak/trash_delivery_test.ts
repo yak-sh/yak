@@ -5,7 +5,7 @@ import { effects } from '@yaks/effects'
 import { ram } from '@yaks/ram'
 import { platformVocab } from './vocab.ts'
 import { effects as trashEffects } from '@yaks/directory/effects'
-import { bare } from '@yaks/platform/lent'
+import { bare } from '@yaks/store/lent'
 import { childrenOf } from './machine.ts'
 import type { Namespace } from '@yaks/durable-object/door'
 

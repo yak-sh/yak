@@ -173,7 +173,7 @@ export let hourOf = (at: Date): string => at.toISOString().slice(0, 13)
  */
 export let paced = (
   held: { hour?: string | null; sent?: number | null } | null,
-  now = new Date(),
+  now: Date = new Date(),
 ): { hour: string; sent: number } => {
   let hour = hourOf(now)
   let sent = held?.hour == hour ? held.sent ?? 0 : 0

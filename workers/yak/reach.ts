@@ -1,6 +1,6 @@
-// The caller's stores as one reach (@yaks/platform/store-reach), over this
+// The caller's stores as one reach (@yaks/store/store-reach), over this
 // Worker's Store objects, their declarations and their eid filters.
-import { reachesOf } from '@yaks/platform/store-reach'
+import { reachesOf } from '@yaks/store/store-reach'
 import { declarationOf } from './declaration.ts'
 import { appStore } from './directory.ts'
 import { filterBytes, holding, namedFilters } from './eid-filter.ts'
@@ -8,7 +8,7 @@ import type { Env } from './env.ts'
 import { appVocab, lentDocs, platformVocab, taught } from './vocab.ts'
 
 export type { Ask } from '@yaks/reach'
-export { at, type Reach, writeSpace } from '@yaks/platform/store-reach'
+export { at, type Reach, writeSpace } from '@yaks/store/store-reach'
 
 export let {
   trashed,

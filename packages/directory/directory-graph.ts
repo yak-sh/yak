@@ -60,7 +60,7 @@ import { caught } from '@yaks/workerd/defects'
 import type { Letter } from '@yaks/platform/directory-letter'
 import { legacySeat, ownerSeats } from '@yaks/platform/owner-seats'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import type { Options } from '@yaks/platform/lent'
+import type { Options } from '@yaks/store/lent'
 import { BOOK_BUILD, bookBuild } from './build-queue.ts'
 
 type Own = { person: string; want?: string }

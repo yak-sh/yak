@@ -170,7 +170,7 @@ export let rooted = (slug: string): boolean =>
   SLUG.test(slug) && !RESERVED.has(slug) && !ROOT.has(slug)
 // Where a space's pages stand: its own address, else its old one under
 // Manage.
-let home = (space: string) =>
+let home = (space: string): string =>
   rooted(space) ? `/${space}` : `${MANAGE}/${encodeURIComponent(space)}`
 /** A space's Dashboard: its own address, else under Manage, where the
  * space's bare address is still its Operator.
@@ -396,7 +396,7 @@ export let iconVersion = (
 export let APP_WARM = '/_web/warm'
 
 /** The warm door under the app mount `at`. */
-export let appWarmAt = (at: string) => at.replace(/\/$/, '') + APP_WARM
+export let appWarmAt = (at: string): string => at.replace(/\/$/, '') + APP_WARM
 
 /** An app's icon below its address `at` (ending in a slash), named by what
  * draws it (`iconVersion`), so a browser keeps it until a release or the
@@ -442,7 +442,7 @@ export type MarkedApp = {
  */
 export let markVersion = (
   { eid, slug, title, source, generatedIcon }: MarkedApp,
-) => {
+): string | null => {
   let release = releaseId(source)
   return release || source == null
     ? `3.${release ?? ''}.${eid}.${generatedIcon ?? letter(title || slug)}`
@@ -825,7 +825,7 @@ export let appGuideRead = (method: string, path: string): boolean =>
   (method == 'GET' || method == 'HEAD') && APP_GUIDE_ASSETS.includes(path)
 
 /** A read of an app's style guide. */
-export let styleGuideRead = (method: string, path: string) =>
+export let styleGuideRead = (method: string, path: string): boolean =>
   (method == 'GET' || method == 'HEAD') &&
   ['/style-guide', '/style-guide/', '/style-guide.html'].includes(path)
 
@@ -1595,7 +1595,7 @@ export let previewWaiting = (req: Request, preparing = false): Response => {
 }
 
 /** The connector and app or platform API doors answer failures as JSON. */
-export let jsonDoor = (path: string) =>
+export let jsonDoor = (path: string): boolean =>
   connectorPath(path) || /^(?:\/[^/]+)?\/api\//.test(path)
 
 /** A request waiting for a response reached its deadline. */
@@ -1895,7 +1895,7 @@ let EXECUTORS = 'commands?|code_mode|sandbox_(shell|exec)'
 // What Claude's directory offers. Its form has us confirm that every tool was
 // tested, so a tool is named here once it has been seen to do its job through
 // this address (T-10443). The rest stay at `/mcp`.
-let CLAUDE = `
+let CLAUDE: string[] = `
   about guide feedback
   graph_apply graph_query graph_show graph_schema graph_trash graph_restore search
   app_list app_new app_files app_upload_link app_test app_preview app_deploy app_versions app_rollback app_errors app_set app_stats app_delete app_restore
@@ -1912,7 +1912,7 @@ let CLAUDE = `
   result_wait
 `.trim().split(/\s+/)
 
-export let LISTINGS = new Map<string, Listing>([
+export let LISTINGS: Map<string, Listing> = new Map<string, Listing>([
   ['/mcp/claude', {
     omits: new RegExp(`^(?!(?:${CLAUDE.join('|')})$).+`),
     note: 'This directory connector offers the tools for making, sharing and ' +
@@ -1982,13 +1982,13 @@ export let FILLS = [
 /// letter('book club') -> 'B'
 /// letter('  2048') -> '2'
 /// letter('—') -> ''
-export let letter = (name: string) =>
+export let letter = (name: string): string =>
   (/[\p{L}\p{N}]/u.exec(name)?.[0] ?? '').toLocaleUpperCase()
 
 /** The square's colour for `seed`: a small, steady hash, so the same seed
  * always lands on the same colour. */
 /// fill('ad11278e') == fill('ad11278e') -> true
-export let fill = (seed: string) => {
+export let fill = (seed: string): string => {
   let n = 0
   for (let c of seed) n = (n * 31 + c.codePointAt(0)!) >>> 0
   return FILLS[n % FILLS.length]
@@ -2013,7 +2013,7 @@ export let upgrading = (req: Request): boolean =>
 // `/api/`, an address no later release answers differently.
 export let UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 
-export let RELEASE = new RegExp(`(?:^|/)\\.releases/[^/]+/(${UUID})$`)
+export let RELEASE: RegExp = new RegExp(`(?:^|/)\\.releases/[^/]+/(${UUID})$`)
 
 /** The immutable release id, only where the app serves a release. */
 /// releaseId('apps/ada/.releases/7/0b6b4f8c-fdcc-4a38-bcbd-15bad97cee69') -> '0b6b4f8c-fdcc-4a38-bcbd-15bad97cee69'

@@ -54,7 +54,7 @@ import { SHARED } from './page-imports.ts'
 import {
   CLIENT_IMPORTS,
   CLIENT_MODULES,
-} from '../../packages/platform/client-modules.ts'
+} from '../../packages/store/client-modules.ts'
 import { cornerTools, pinned } from '../../packages/serving/corner.js'
 
 let here = (path: string) => new URL(path, import.meta.url)
@@ -99,15 +99,15 @@ export let ASSETS: Asset[] = [
     name: path.slice(1),
     file: docFile(path),
   })),
-  { name: '_client.js', bundle: of('@yaks/platform/client'), named: true },
+  { name: '_client.js', bundle: of('@yaks/store/client'), named: true },
   { name: '_operator-chat.js', body: operatorChatScript },
   ...Object.values(CLIENT_MODULES).map((name) => ({
     name,
-    bundle: here('../../packages/platform/' + name),
+    bundle: here('../../packages/store/' + name),
   })),
   ...Object.entries(CLIENT_IMPORTS).map(([name, external]) => ({
     name,
-    bundle: here('../../packages/platform/' + name),
+    bundle: here('../../packages/store/' + name),
     external,
   })),
   { name: '_draft.js', bundle: of('@yaks/draft/browser') },

@@ -19,7 +19,7 @@ import type { Asked } from './apps.ts'
 import { blobPrefix, shaOf } from './blob-key.ts'
 import { appStore, directoryOf } from './directory.ts'
 import type { Stored } from './graph.ts'
-import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { KERNEL, metaOf } from '@yaks/store/meta'
 import { size } from '@yaks/fp'
 import { unaffordable } from '@yaks/billing/standing'
 import {

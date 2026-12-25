@@ -29,7 +29,7 @@ import { Unfenced } from '@yaks/directory/directory-copy'
 import { Pending } from '@yaks/api/log'
 import type { Ctx } from './tools.ts'
 import { Undeliverable, Unsent } from '@yaks/host/senders'
-import { answered, written } from '@yaks/platform/meta'
+import { answered, written } from '@yaks/store/meta'
 import { faults, refuse as answer } from '@yaks/api/refuse'
 import { type Own, replaced, Stopped } from '@yaks/durable-object'
 

@@ -15,12 +15,13 @@ import { Rows } from '@yaks/ui/Rows'
 import type { Shared } from './account-rows.ts'
 import { appTile } from './app-tile.ts'
 import { empty } from './page-parts.ts'
+import type { El } from '@yaks/ui/parts'
 
 /** What the Shared with you page says about itself beside the rows: whose
  * it is and the zone its spaces answer under. */
 export type SharedView = { person: string; apex: string }
 
-export let sharedSearch = () =>
+export let sharedSearch = (): El =>
   h(Search, { label: 'Search shared apps', items: '[data-words]' })
 
 /** The Shared with you page: the `apps` others let the person into. */

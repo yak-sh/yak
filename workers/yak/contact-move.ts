@@ -7,7 +7,7 @@ import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import type { Env } from './env.ts'
 import type { OperatorStore } from '@yaks/operator/operator-store'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 
 let moved = async (

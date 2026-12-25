@@ -29,7 +29,7 @@
 // web serves them from.
 import { APP_CULTURE, PAGES as CONTENT_PAGES, TOOLKIT } from './content.ts'
 import { apex, type Host, hosted, mailFrom, url } from '@yaks/platform/host'
-import { DIRECTORY_QUERY, TRASH_QUERY } from '@yaks/platform/query-refusal'
+import { DIRECTORY_QUERY, TRASH_QUERY } from '@yaks/store/query-refusal'
 import { brief } from '@yaks/esbuild/toolkit'
 
 export type Page = {

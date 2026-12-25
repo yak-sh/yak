@@ -22,10 +22,11 @@
 // person looking; and `gallery`, how it stands with the gallery, said only to
 // its owner.
 
+import type { El } from '@yaks/ui/parts'
 import { parse } from '@yaks/query'
 import { type ComponentRenderer, render } from '@yaks/react'
-import { define } from '@yaks/render'
-import { loadVocab } from '@yaks/vocab'
+import { define, type Registry } from '@yaks/render'
+import { loadVocab, type Vocab } from '@yaks/vocab'
 import { once } from '@yaks/fp'
 import { Icon } from '@yaks/ui/Icon'
 import { Rows } from '@yaks/ui/Rows'
@@ -169,8 +170,8 @@ export let app: ComponentRenderer = {
 }
 
 // The tile, matched against the words it draws alone.
-let tiles = define([app])
-let words = once(() =>
+let tiles: Registry<typeof app> = define([app])
+let words: () => Vocab = once(() =>
   loadVocab([{
     $defs: {
       app: {
@@ -198,7 +199,7 @@ let words = once(() =>
 export let appTile = (
   a: MarkedApp & { home?: boolean; access?: string | null },
   around: Record<string, unknown> = {},
-) =>
+): El | null =>
   render(
     tiles,
     {

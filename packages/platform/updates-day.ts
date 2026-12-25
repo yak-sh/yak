@@ -19,6 +19,7 @@ import { once } from '@yaks/fp'
 import { createElement as h } from 'react'
 import { Card } from '@yaks/ui/Card'
 import type { Befriended, Seen } from './account-rows.ts'
+import type { El } from '@yaks/ui/parts'
 
 /** What the browser needs to say the day's lines of a space's Updates: the
  * person, the space, and whether its friends line is said there (in their
@@ -39,7 +40,7 @@ export type Said = { visits?: string; friends?: string }
  * are a curiosity, never worth a slow page. */
 export let DAY_WAIT: number = 500
 
-export let daySlot = (day: Day, said: Said = {}) =>
+export let daySlot = (day: Day, said: Said = {}): El =>
   h(
     'div',
     { className: 'Update_Day', [DAY]: JSON.stringify(day) },
@@ -103,7 +104,7 @@ export let LINE = 'data-day-line'
 
 /** The day's lines as cards: the visits, then the friends on yaks.app now,
  * each only where it says something, and saying which line it is. */
-export let dayCards = (said: Said) =>
+export let dayCards = (said: Said): El[] =>
   (['visits', 'friends'] as const).flatMap((line) =>
     said[line]
       ? [h(

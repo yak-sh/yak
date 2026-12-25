@@ -3,7 +3,7 @@ import { type Line } from '@yaks/query'
 import { draftGateway, DraftRefused } from '@yaks/draft'
 import type { Answer } from './apps.ts'
 import { appStore } from './directory.ts'
-import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { KERNEL, metaOf } from '@yaks/store/meta'
 import { vouched } from '@yaks/platform/caller'
 
 export let draftDoor: Answer = async (at) => {

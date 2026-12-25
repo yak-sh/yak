@@ -10,7 +10,7 @@ import {
   requests,
   sourceOf,
   WRAPPER,
-} from '@yaks/platform/app-worker-config'
+} from '@yaks/store/app-worker-config'
 import { shim } from './app-worker-shim.ts'
 
 type Read = (path: string) => Promise<Loaded | null>

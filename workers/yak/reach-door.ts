@@ -135,7 +135,7 @@ import {
   url as appUrl,
 } from './directory.ts'
 import type { Role } from '@yaks/platform/directory-types'
-import { fetchOf } from '@yaks/platform/door'
+import { fetchOf } from '@yaks/store/door'
 import {
   caller as callerVersion,
   newer,
@@ -146,9 +146,9 @@ import { jittered, opaque, unserved } from '@yaks/durable-object/resets'
 import { within } from '@yaks/fp'
 import type { Env } from './env.ts'
 import { upgrading } from './protocol.ts'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
-import { rereading, socketsOf } from '@yaks/platform/store-sockets'
+import { rereading, socketsOf } from '@yaks/store/store-sockets'
 import { type Reach, read, watch } from './reach.ts'
 import { reachWrite } from './agent.ts'
 import { admin, inAppRows } from './tool.ts'

@@ -1,6 +1,6 @@
 // Which standing trash marks are given a date, and when that date is.
 import { equal, test } from '@yaks/testing'
-import { due, GRACE } from '@yaks/platform/trash-expiry'
+import { due, GRACE } from '@yaks/store/trash-expiry'
 import { trashDateMove } from './trash-date-move.ts'
 
 let now = Date.parse('2026-12-25T00:00:00Z')

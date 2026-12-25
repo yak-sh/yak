@@ -132,7 +132,7 @@ import {
   url as urlOf,
 } from './directory.ts'
 import type { App, Role, Space } from '@yaks/platform/directory-types'
-import { goesOn } from '@yaks/platform/trash-expiry'
+import { goesOn } from '@yaks/store/trash-expiry'
 import * as dirPart from './directory.ts'
 import { ahead, ran } from './dispatch.ts'
 import { bearing } from '@yaks/platform/routes'
@@ -154,12 +154,12 @@ import {
   stage,
 } from '@yaks/blob'
 import { declarationOf } from './declaration.ts'
-import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { KERNEL, metaOf } from '@yaks/store/meta'
 import { Pending } from '@yaks/api/log'
 import { FILED, IDEMPOTENCY, REFUSED } from '@yaks/api/headers'
 import { belowFloor, blobDoor, blobImageSource } from './uploads.ts'
 import { sourceParam } from '@yaks/platform/blob-images'
-import { OWNED, writeOwnerRefusal } from '@yaks/platform/write-owner'
+import { OWNED, writeOwnerRefusal } from '@yaks/store/write-owner'
 import { uploadRefusal } from '@yaks/platform/uploads'
 import {
   passCookie,
@@ -184,7 +184,7 @@ import {
   minted,
   receipt,
   resend,
-} from '@yaks/platform/page-wire'
+} from '@yaks/store/page-wire'
 import {
   binned,
   editor,
@@ -268,7 +268,7 @@ import { mint, minted as generated } from '@yaks/graph/identity'
 import { Refused } from '@yaks/graph/errors'
 import { mistaken } from '@yaks/tracker/mistake'
 import { edits, mode, reads, writes } from '@yaks/member'
-import { ACROSS } from '@yaks/platform/door'
+import { ACROSS } from '@yaks/store/door'
 import { type Clock, clock, timed } from '@yaks/workerd/timing'
 import {
   asked,
@@ -366,7 +366,7 @@ import {
   walled,
 } from '@yaks/platform/installs'
 import { lasting, paged, paging, type Reaches } from './page-token.ts'
-import { opens, reaching } from '@yaks/platform/attached'
+import { opens, reaching } from '@yaks/store/attached'
 
 let visitReads = { scope: invocationKey, hold: background }
 
@@ -2385,7 +2385,7 @@ let queryStore = async (
   if (!appReads(app.access, who)) return ask.refuse('not_a_reader')
   // The page writes its filter as the query string itself, or escaped once
   // as `?q=`, and either way in the page's grammar (`id=`, `limit=`), which
-  // @yaks/platform/page-wire `lineOf` turns into the Store's line. The ask
+  // @yaks/store/page-wire `lineOf` turns into the Store's line. The ask
   // then carries the listing's own screen (listing.ts `asking`), so what a
   // count counts is what a list lists.
   let line: string | null = null
@@ -2410,7 +2410,7 @@ let queryStore = async (
     // A missing query is a request error at this door. Once a line is
     // present, the Store can identify a query that fails against the app.
     let key = line != null && await mistake(req, env, space, app, e, 'query')
-    let { queryRefusal } = await import('@yaks/platform/query-refusal')
+    let { queryRefusal } = await import('@yaks/store/query-refusal')
     let answer = rejection(
       e,
       { request: 'GET /api/query', space: space.slug, app: app.slug },
@@ -2526,7 +2526,7 @@ export let storeApi = async (
   // an app can word its own prompt to keep what they made, beside the
   // platform's bar. Answered to anyone: a stranger learning they must sign in
   // is the point. `/me` is the same door by the name shipped pages ask it by
-  // (@yaks/platform/client.js `me()` before it asked `who`, and store.md's).
+  // (@yaks/store/client.js `me()` before it asked `who`, and store.md's).
   if (path == '/who' || path == '/me') {
     return await whoDoor({
       authenticate: () => writer(new Request(req.url, { headers })),
@@ -2681,7 +2681,7 @@ export let storeApi = async (
     let body = await req.json() as { output?: unknown }
     if (typeof body.output != 'string') return json(400, 'output_required')
     try {
-      let { callStored } = await import('@yaks/platform/store-roster')
+      let { callStored } = await import('@yaks/store/store-roster')
       let [answer] = await callStored(
         store,
         'builder_choose',
@@ -2794,7 +2794,7 @@ export let storeApi = async (
     // A page that sends the write again after a 202 names it, and the store
     // answers the resend as it answered the first (@yaks/api/log `first`) rather
     // than keeping a second copy that its guards refuse once the first lands.
-    // Each wire in, the same wire out (@yaks/platform/page-wire): the page's
+    // Each wire in, the same wire out (@yaks/store/page-wire): the page's
     // envelope is answered `{ok, aliases, bundles}`, and the Store's bare
     // array, which a page keeping its own copy sends, is answered with the
     // batch as applied.
@@ -3543,7 +3543,7 @@ let appAccess = async (
   let appHandle = storeName(space, app)
   let store = appHandle
   // A page token opens its own sandboxed app, and the API of any app its app
-  // is attached to (@yaks/platform/attached), sandboxed or not. On an app out of the
+  // is attached to (@yaks/store/attached), sandboxed or not. On an app out of the
   // sandbox, any other token names nothing.
   let reaches = paper || walls ? reaching(meta(env), app) : undefined
   let opened = paper && env.SESSION_SECRET

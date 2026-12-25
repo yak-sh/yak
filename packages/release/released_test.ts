@@ -11,7 +11,7 @@ import { mint } from '@yaks/graph/identity'
 import { faulted, toolEid } from '@yaks/tools/result'
 import { type Fake, pair } from '../sync/testing.ts'
 import { opened } from './released.ts'
-import { digest, store } from '@yaks/platform/client'
+import { digest, store } from '@yaks/store/client'
 
 let sockets = new WeakMap<Request, Fake>()
 let load: Load = async (plugin, name) => {

@@ -6,7 +6,7 @@
 // writes arriving meanwhile are folded into the next. A failed report likewise
 // waits for a write, never retries on its own.
 import { type Bundle, comps, dead } from '@yaks/graph/bundle'
-import type { Kernel } from '@yaks/platform/lent'
+import type { Kernel } from '@yaks/store/lent'
 
 /** The movement a kernel is told of. */
 export let STEP: number = 1024 ** 2

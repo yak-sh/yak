@@ -2,7 +2,7 @@
 // them from yaks.app's connector as themselves, and nothing else of the app.
 import { equal, ok, test } from '@yaks/testing'
 import { parseTools } from '@yaks/tools/declared'
-import type { Dispatch } from '@yaks/platform/door'
+import type { Dispatch } from '@yaks/store/door'
 import * as apps from './apps.ts'
 import { releaseOf } from './directory.ts'
 import { keepDeclaration } from './declaration.ts'

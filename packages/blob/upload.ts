@@ -47,7 +47,7 @@ import {
 let UNKNOWN = 'application/octet-stream'
 
 /** What an upload calls its bytes, percent-encoded since a header is ASCII
- * and a file's name is not (@yaks/platform/client.js encodes it).
+ * and a file's name is not (@yaks/store/client.js encodes it).
  *
  * ```ts
  * import { sentName } from '@yaks/blob/upload'

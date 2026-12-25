@@ -57,7 +57,7 @@ import {
 } from './service-call.ts'
 import { meta } from './speaks.ts'
 import { ADA, ADA_OWNS } from './serving-data-probe.ts'
-import type { Dispatch } from '@yaks/platform/door'
+import type { Dispatch } from '@yaks/store/door'
 import { assertRejects } from '@std/assert'
 
 // A private source app `cookbook` in Ada's space and a merchant's private

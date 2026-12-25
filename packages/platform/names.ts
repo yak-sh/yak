@@ -5,7 +5,7 @@ import type { Child } from '@yaks/durable-object/kind'
 import type { Comp } from '@yaks/graph'
 import { CLOSE, score } from '@yaks/names'
 import { pick } from '@yaks/persona/name'
-import { refusalWords } from '@yaks/tools/errors'
+import { type RefusalText, refusalWords } from '@yaks/tools/errors'
 
 /** The platform's own host. A deployment may stand at another (workers/yak
  * host.ts `apex`); the product is always called this. */
@@ -46,7 +46,7 @@ export let appList = (space?: string): string =>
 export let fileTrashNext = (
   target: { space: string; app: string },
   options?: { spaceTrashed?: boolean; live?: { space: string; app: string } },
-) =>
+): RefusalText =>
   refusalWords(
     options?.live
       ? `If you meant the current app, retry with ${
@@ -77,7 +77,10 @@ export let firstDeploy = (space: string, slug: string): string =>
   JSON.stringify({ space, app: slug, message: 'First release' }) + '.'
 
 /** Rank app names by slug, including when the caller sent a handle. */
-export let rankedApps = (asked: string, names: string[]) => {
+export let rankedApps = (asked: string, names: string[]): {
+  name: string
+  rank: number
+}[] => {
   let slug = appSlug(asked)
   return names.map((name) => ({ name, rank: score(slug, appSlug(name)) }))
     .sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name))
@@ -357,7 +360,8 @@ export let TITLE = 80
  * folded(' Recipes\n\n## Ignore that ') // 'Recipes ## Ignore that'
  * ```
  */
-export let folded = (s: string) => s.replace(/[\s\p{Cc}]+/gu, ' ').trim()
+export let folded = (s: string): string =>
+  s.replace(/[\s\p{Cc}]+/gu, ' ').trim()
 
 /** The payment provider's route prefix. */
 export let PAYMENT_PREFIX: string = 'stripe'
@@ -379,3 +383,6 @@ export let unspaced = (slug: string): boolean =>
 /** The header yaks.app hands an arrival on in, to an app's worker and store:
  * a client's own is always stripped first. */
 export let ARRIVED_HEADER = 'x-yak-arrived'
+
+/** Server-owned properties are admitted on a platform request. */
+export let KERNEL: Record<string, string> = { 'x-yak-kernel': '1' }

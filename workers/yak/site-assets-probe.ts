@@ -3,7 +3,7 @@
 // can supply bytes for an asset through the same reader.
 import { once } from '@yaks/fp'
 import { APP_GUIDE_ASSETS } from '@yaks/platform/routes'
-import { CLIENT_MODULES } from '../../packages/platform/client-modules.ts'
+import { CLIENT_MODULES } from '../../packages/store/client-modules.ts'
 import { ASSETS } from './assets.ts'
 import { kit } from './sheet-assets.ts'
 

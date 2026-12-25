@@ -36,11 +36,16 @@ export let posterKey = (prefix: string, sha: string) =>
 let frameKey = (key: string) =>
   posterKey(key.slice(0, -64), key.slice(-64)) + '/frame.jpg'
 
-export let keepPosterFrame = (store: PosterStore, key: string, make: Frame) =>
-  kept(store, frameKey(key), 'image/jpeg', make)
+export let keepPosterFrame = (
+  store: PosterStore,
+  key: string,
+  make: Frame,
+): Promise<Opened> => kept(store, frameKey(key), 'image/jpeg', make)
 
-export let hasPosterFrame = async (store: PosterStore, key: string) =>
-  !!await store.open(frameKey(key))
+export let hasPosterFrame = async (
+  store: PosterStore,
+  key: string,
+): Promise<boolean> => !!await store.open(frameKey(key))
 
 export class PosterPending extends Error {}
 
@@ -50,7 +55,7 @@ let mediaCode = (error: unknown) =>
   Number(Object(error).code) ||
   Number(/MEDIA_TRANSFORMATION_ERROR (\d{4})\b/.exec(String(error))?.[1])
 
-export let mediaTimedOut = (error: unknown) => mediaCode(error) == 9504
+export let mediaTimedOut = (error: unknown): boolean => mediaCode(error) == 9504
 
 let frameAt = async (
   video: NonNullable<Awaited<ReturnType<Source>>>,
@@ -90,7 +95,7 @@ let extract = async (
 }
 
 /** Whether Media refused the video and Stream can try it instead. */
-export let beyondMedia = (error: unknown) =>
+export let beyondMedia = (error: unknown): boolean =>
   error instanceof PosterTooLarge ||
   [9401, 9402, 9412].includes(mediaCode(error))
 
@@ -99,7 +104,7 @@ export let posterFrame = (
   input: PosterInput,
   media: Media,
   queue?: QueuePoster,
-) =>
+): Promise<Opened> =>
   keepPosterFrame(store, input.key, async () => {
     let video = await store.open(input.key)
     if (!video) throw new Error(`Missing source for ${input.key}`)

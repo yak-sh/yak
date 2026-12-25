@@ -3,10 +3,10 @@
 // signin.ts asks of the store.
 import { type Bundle, graph, type Taken } from '@yaks/graph'
 import { ram } from '@yaks/ram'
-import type { Meta } from '@yaks/platform/meta'
+import type { Meta } from '@yaks/store/meta'
 import { platformVocab } from './vocab.ts'
 import { plugins } from '@yaks/identity/graph'
-import { bare } from '@yaks/platform/lent'
+import { bare } from '@yaks/store/lent'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { type Signin, signinLine } from '@yaks/identity/signin'
 

@@ -1,5 +1,5 @@
 // The connector through the whole kernel (probe.ts `kernel`), by subject.
-import { goes, goesOn } from '@yaks/platform/trash-expiry'
+import { goes, goesOn } from '@yaks/store/trash-expiry'
 import {
   assert,
   assertEquals,

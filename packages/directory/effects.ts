@@ -14,7 +14,7 @@ import {
 import { asked, type Ended } from '@yaks/workerd/ended'
 import { unheard } from '@yaks/graph/errors'
 import { Unavailable } from '@yaks/cloudflare/api'
-import type { Options } from '@yaks/platform/lent'
+import type { Options } from '@yaks/store/lent'
 import { delivered } from './trash.ts'
 import { purging } from './pages-effects.ts'
 

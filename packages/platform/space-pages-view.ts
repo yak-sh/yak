@@ -1,5 +1,5 @@
 import { Search as PageSearch } from '@yaks/ui/Search'
-import { Select } from '@yaks/ui/parts'
+import { type El, Select } from '@yaks/ui/parts'
 /**
  * A space's Settings, Domains and Trash pages (`/manage/<space>/settings`,
  * `…/domains`, `…/trash`), drawn from rows (./space-pages.ts): the space's
@@ -12,7 +12,7 @@ import { Select } from '@yaks/ui/parts'
  * @module
  */
 import { perUnit } from '@yaks/text/money'
-import { createElement as h } from 'react'
+import { createElement as h, type ReactNode } from 'react'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
 import { Check } from '@yaks/ui/Check'
@@ -33,6 +33,7 @@ import {
   labeled,
   MOVES,
   option,
+  type PageSection,
   said,
   saving,
   section,
@@ -54,7 +55,15 @@ import type { Domain } from './domain-pages.ts'
 import { appsOf } from './side-rows.ts'
 import type { Bundle } from '@yaks/graph'
 
-export let settingsSections = {
+export let settingsSections: {
+  logo: PageSection
+  general: PageSection
+  home: PageSection
+  name: PageSection
+  address: PageSection
+  faces: PageSection
+  remove: PageSection
+} = {
   logo: section('logo', 'Logo', 'icon image'),
   general: section('general', 'General', 'branding badge byline'),
   home: section('your-home', 'Front page', 'home app'),
@@ -300,7 +309,7 @@ let machineCard = (machines: NonNullable<SpaceView['machines']>) =>
 
 // A space's Settings: its name, address, home app and branding
 // join the page's Save bar. Deleting asks again on its own page.
-let settingsPage = (view: SpaceView, rows: SpaceRows) => {
+let settingsPage = (view: SpaceView, rows: SpaceRows): ReactNode => {
   let s = rows.settings
   let host = `${s.slug}.${view.apex}`
   return [
@@ -425,7 +434,7 @@ let binnedRow = (view: SpaceView, s: SpaceSettings, b: Binned) =>
     ),
   )
 
-let trashPage = (view: SpaceView, rows: SpaceRows) => {
+let trashPage = (view: SpaceView, rows: SpaceRows): ReactNode => {
   let binned = rows.binned ?? []
   let note = noteOf(rows.notes?.trash)
   if (!binned.length) {
@@ -457,7 +466,7 @@ let trashPage = (view: SpaceView, rows: SpaceRows) => {
   )
 }
 
-export let spaceSearch = (page: SpacePage) =>
+export let spaceSearch = (page: SpacePage): El | null =>
   page == 'trash'
     ? h(PageSearch, { label: 'Search trash', items: '.Rows > li' })
     : page == 'domains'
@@ -468,7 +477,10 @@ export let spaceSearch = (page: SpacePage) =>
     : null
 
 /** The page `view` names, drawn from `rows`. */
-export let spacePageView = (view: SpaceView, rows: SpaceRows) =>
+export let spacePageView = (
+  view: SpaceView,
+  rows: SpaceRows,
+): ReactNode | (ReactNode | ReactNode[])[] =>
   view.page == 'settings'
     ? settingsPage(view, rows)
     : view.page == 'trash'

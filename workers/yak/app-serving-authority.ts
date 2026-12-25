@@ -18,7 +18,7 @@ import {
   vouchOf,
 } from '@yaks/platform/app-authority'
 import { appAbout, directory } from './directory.ts'
-import { STATIC_QUERY } from '@yaks/platform/door'
+import { STATIC_QUERY } from '@yaks/store/door'
 import { visitEdge, visitOfRow, visitorRole } from '@yaks/visits/visits'
 import { inFlight } from '@yaks/workerd/shared'
 

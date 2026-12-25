@@ -22,6 +22,7 @@ import type {
   Panes,
   Payment,
   Reach,
+  Restored,
   Role,
   Space,
   Texting,
@@ -30,7 +31,6 @@ import type {
   Written,
 } from './directory-types.ts'
 import type { RecordedReferral as Referral } from './referral.ts'
-import type { Restored } from './trash-wire.ts'
 import type { Allowance } from './plans.ts'
 import type { Release, Uses } from './dashboard.ts'
 import type { Upstream } from './upstream.ts'

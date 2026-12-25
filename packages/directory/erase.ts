@@ -19,7 +19,7 @@ import { platformSpace, protectedSpace } from '@yaks/platform/names'
 import { dollars, perUnit } from '@yaks/text/money'
 import { planSettings } from '@yaks/platform/routes'
 import { opened, seal } from '@yaks/platform/seal'
-import { goes, goesOn } from '@yaks/platform/trash-expiry'
+import { goes, goesOn } from '@yaks/store/trash-expiry'
 
 /** The inventory reads used by a space's confirmation. */
 export type Directory = Parameters<typeof home>[0] & {

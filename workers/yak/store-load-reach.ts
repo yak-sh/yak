@@ -1,11 +1,11 @@
 import { said } from '@yaks/api/log'
-import type { Loading } from '@yaks/platform/store-load-tool'
+import type { Loading } from '@yaks/store/store-load-tool'
 import { rejected } from '@yaks/tools/arguments'
 import { r2RawObjects } from '@yaks/platform/bucket'
-import { applying } from '@yaks/platform/release-seed'
+import { applying } from '@yaks/store/release-seed'
 import { byCaller, type Ctx, inApp } from './tool.ts'
 import { appDoc, coreDocs } from './vocab.ts'
-import { teach, wordsOf } from '@yaks/platform/manifest-words'
+import { teach, wordsOf } from '@yaks/store/manifest-words'
 import { drafting, draftsOf, guessed } from '@yaks/release/written'
 
 export let storeLoadReach = (ctx: Ctx): Loading => ({

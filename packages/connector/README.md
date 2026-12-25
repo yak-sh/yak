@@ -63,7 +63,7 @@ approved calls. `app-guide` builds that guide from one release and caller, and
 
 ```ts
 import { commandsOf } from '@yaks/connector/app-commands'
-import { manifest } from '@yaks/platform/manifest'
+import { manifest } from '@yaks/store/manifest'
 import { equal } from '@yaks/testing'
 
 let source = {

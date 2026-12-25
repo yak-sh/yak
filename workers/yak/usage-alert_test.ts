@@ -5,7 +5,7 @@ import { type Hour, type Usage, warning } from './usage-alert.ts'
 import { API } from '@yaks/cloudflare/analytics'
 import { sweep } from './usage-testing.ts'
 import { platform } from './testing.ts'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 
 let at = (hour: number) =>

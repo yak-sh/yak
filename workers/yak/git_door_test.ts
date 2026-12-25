@@ -63,12 +63,12 @@ import {
   refAt,
   refreshSpacePack,
 } from '@yaks/git/app-source'
-import { KERNEL, metaOf } from '@yaks/platform/meta'
-import { GIT } from '@yaks/platform/door'
+import { KERNEL, metaOf } from '@yaks/store/meta'
+import { GIT } from '@yaks/store/door'
 import { meta } from './speaks.ts'
 import gitWorker from './git/index.ts'
 import { storeOf } from './speaks.ts'
-import { retryEffects } from '@yaks/platform/write-log'
+import { retryEffects } from '@yaks/store/write-log'
 import { unpack } from '../../packages/git/unpack.ts'
 
 let ADA = 'a0000000-0000-4000-8000-0000000000ad'

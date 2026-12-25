@@ -1,4 +1,4 @@
-import { metaOf } from '@yaks/platform/meta'
+import { metaOf } from '@yaks/store/meta'
 import { equal, ok, test } from '@yaks/testing'
 import type { Item, Request as ModelRequest } from '@yaks/model'
 import type { Arrival } from '@yaks/phone'

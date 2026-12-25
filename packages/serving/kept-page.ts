@@ -26,7 +26,7 @@ import {
   UNKEPT,
   uploaded,
 } from './kept.ts'
-import type { Fetcher } from '@yaks/platform/door'
+import type { Fetcher } from '@yaks/store/door'
 import { PATHS } from '@yaks/platform/variant'
 import { COOKIE, HOST_COOKIE } from '@yaks/platform/cookie'
 import { ADDRESS, PICTURES, signInAppAt, signInAt } from '@yaks/platform/routes'

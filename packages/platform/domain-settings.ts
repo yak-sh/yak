@@ -40,7 +40,7 @@ export let renewal = (
   due: number | undefined,
   credit: number,
   paid: boolean,
-  now = Date.now(),
+  now: number = Date.now(),
 ): string => {
   if (expires && Date.parse(expires) <= now) return 'Registration expired.'
   let date = expires ? day(expires, 'UTC') : ''
@@ -63,7 +63,11 @@ export let renewal = (
 export let listings = <H extends Hostname, O extends Order>(
   hosts: H[],
   orders: O[],
-) => {
+): {
+  name: string
+  hostname: H | undefined
+  purchase: O | undefined
+}[] => {
   let held = new Map(
     orders.filter((r) => r.registered).map((r) => [r.order.name, r]),
   )

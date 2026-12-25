@@ -30,10 +30,16 @@ export type UploadTicket = {
 
 let key = (secret: string) => labelKey(secret, 'yaks.app/connector-upload')
 
-export let signUpload = async (secret: string, ticket: UploadTicket) =>
-  signedWith(await key(secret), ticket)
+export let signUpload = async (
+  secret: string,
+  ticket: UploadTicket,
+): Promise<string> => signedWith(await key(secret), ticket)
 
-export let openUpload = async (secret: string, token: string, now: number) => {
+export let openUpload = async (
+  secret: string,
+  token: string,
+  now: number,
+): Promise<UploadTicket | null> => {
   if (token.length > 4096) return null
   let ticket = await openedWith<UploadTicket>(await key(secret), token)
   return ticket && ticket.until > now ? ticket : null

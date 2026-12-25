@@ -229,7 +229,7 @@ export let queue = async (
 // How long a quote waits for the app to price its request before answering
 // it pending, to be read again once it is priced: by the clock, and inside
 // the shortest time the platform gives an app's worker to answer a caller
-// (@yaks/platform/app-worker `workerWaits.service`), past which the caller is
+// (@yaks/store/app-worker `workerWaits.service`), past which the caller is
 // told the worker did not answer at all.
 let QUOTE_WAIT = 4_000, QUOTE_POLL = 500
 

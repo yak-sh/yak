@@ -4,6 +4,7 @@ import { type Authenticate, Unauthorized } from '@yaks/api'
 import { eidOf, namingOf } from '@yaks/archetype'
 import { personalRows as drafts } from '@yaks/draft/vocab'
 import type { Actor, Bundle, Plugin, ReadOpts } from '@yaks/graph'
+import { sha256 } from '@yaks/graph/sha256'
 import { actorOf as writerOf } from '@yaks/graph/provenance'
 import { DELIVER } from '@yaks/mail'
 import { and, eq, list } from '@yaks/query'
@@ -50,7 +51,7 @@ export let APP_ROLES = 'x-yak-roles'
 export let appReads = (
   access: unknown,
   who: { role: Level | null; friend?: boolean },
-) => reads(mode(access), who.role, who.friend)
+): boolean => reads(mode(access), who.role, who.friend)
 
 /** What the kernel vouched for one request: who is asking, the level the
  * platform says they hold on this app, what to call them, and whether they
@@ -410,3 +411,7 @@ export let appGuard = (
     },
   }
 }
+
+/** One mirrored grant for each app and person, however often vouched. */
+export let grantEid = (app: string, person: string): string =>
+  sha256(`grant\x00${app}\x00${person}`)

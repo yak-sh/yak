@@ -344,5 +344,5 @@ export let appRoleRow = (role: AppRole): Bundle => ({
   appRole: role,
 })
 
-export let appRolesOf = (rows: Bundle[]) =>
+export let appRolesOf = (rows: Bundle[]): AppRole[] =>
   rows.flatMap((row) => row.appRole ? [row.appRole as AppRole] : [])

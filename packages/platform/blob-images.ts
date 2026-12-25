@@ -27,7 +27,7 @@ let raster = new Set([
   'image/avif',
 ])
 let sourceTypes = new Set([...raster, 'image/heic', 'image/heif', 'image/tiff'])
-export let isImageSource = (mime: string) => sourceTypes.has(mime)
+export let isImageSource = (mime: string): boolean => sourceTypes.has(mime)
 let label = 'blob-image-source'
 let hour = 60 * 60 * 1000
 
@@ -40,7 +40,7 @@ export let sourceToken = (
   sha: string,
   mime: string,
   secret: string,
-  now = Date.now(),
+  now: number = Date.now(),
 ): Promise<string> =>
   signed(
     label,
@@ -53,7 +53,7 @@ export let sourceMime = async (
   app: string,
   sha: string,
   secret: string,
-  now = Date.now(),
+  now: number = Date.now(),
 ): Promise<string | null> => {
   let data = await opened<Source>(label, token, secret)
   return data?.app == app && data.sha == sha && data.until > now &&
@@ -113,14 +113,14 @@ export let trim = (
 }
 
 // How a crop is named in a size's key and tag.
-let cropped = (crop?: Crop | null) =>
+let cropped = (crop?: Crop | null): string =>
   crop ? `-c${[crop.left, crop.top, crop.width, crop.height].join(',')}` : ''
 
 /** A crop asked of a picture the image binding cannot measure: none is
  * bound, or the picture is past its input limit. */
 export class Uncroppable extends Error {}
 
-export let isRaster = (mime: string) => raster.has(mime)
+export let isRaster = (mime: string): boolean => raster.has(mime)
 
 let placeholder =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
@@ -130,7 +130,10 @@ let placeholder =
   '<circle cx="23" cy="23" r="4" fill="#9c9c9c"/></svg>'
 
 /** A missing image can recover at its original address on the next load. */
-export let imagePlaceholder = (request: Request, mime?: string | null) =>
+export let imagePlaceholder = (
+  request: Request,
+  mime?: string | null,
+): Response | null =>
   mime?.startsWith('image/') &&
     request.headers.get('sec-fetch-dest') == 'image' &&
     !new URL(request.url).searchParams.has('download')
@@ -224,7 +227,7 @@ export let kept = async (
   key: string,
   mime: string,
   make: () => Promise<Response>,
-) => {
+): Promise<Opened> => {
   let old = await store.open(key)
   if (old) return old
   let stream = await image(await make(), mime)
@@ -290,7 +293,11 @@ type ImageFetch = (
   init: { redirect: 'manual'; cf: { image: Record<string, unknown> } },
 ) => Promise<Response>
 
-export let remoteImage = (url: URL, width: number, send: ImageFetch = fetch) =>
+export let remoteImage = (
+  url: URL,
+  width: number,
+  send: ImageFetch = fetch,
+): Promise<Response> =>
   send(url, {
     redirect: 'manual',
     cf: {
@@ -312,7 +319,7 @@ export let signedBlobImage = async (
   sha: string,
   mime: string,
   secret: string,
-) => {
+): Promise<URL> => {
   url.searchParams.set(sourceParam, await sourceToken(app, sha, mime, secret))
   return url
 }
@@ -325,7 +332,7 @@ export let remoteBlobImage = async (
   secret: string,
   width: number,
   send?: ImageFetch,
-) => {
+): Promise<Response> => {
   return await remoteImage(
     await signedBlobImage(url, app, sha, mime, secret),
     width,
@@ -373,7 +380,7 @@ export let imageSource = async (
   app: string,
   secret: string | undefined,
   read: (sha: string) => Promise<Response>,
-) => {
+): Promise<Response> => {
   let sha = /^\/blob\/([0-9a-f]{64})$/.exec(path)?.[1]
   let mime = request.method == 'GET' && sha && secret &&
     await sourceMime(token, app, sha, secret)

@@ -2,7 +2,7 @@
 // (@yaks/documents/document-door) its authorized store, models and rasterizer.
 import * as door from '@yaks/documents/document-door'
 import type { Hit } from '@yaks/documents/document-search'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { caught } from '@yaks/workerd/defects'
 import type { Answer } from './apps.ts'
 import { appStore } from './directory.ts'

@@ -4,7 +4,7 @@ import { text } from '@yaks/tools/arguments'
 // Writing an app's files into a draft: what may land, the pictures and icon
 // checked first, the bytes kept, and the draft that names them.
 import type { AppDraft } from './written.ts'
-import { type Config, configured } from '@yaks/platform/app-worker-config'
+import { type Config, configured } from '@yaks/store/app-worker-config'
 import { type Who } from '@yaks/platform/caller'
 import { type Copies } from './copy-files.ts'
 import { type App, type Space } from '@yaks/platform/directory-types'

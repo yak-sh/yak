@@ -4,7 +4,7 @@
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import { heard, reseated, SEATED, woken } from './build-door.ts'
-import { WAKE } from '@yaks/platform/door'
+import { WAKE } from '@yaks/store/door'
 import { KIND } from '@yaks/durable-object/kind'
 import type { Env } from './env.ts'
 

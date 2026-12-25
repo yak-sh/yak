@@ -90,10 +90,6 @@ export let facets: Record<string, Specifiers> = {
     vocab: '@yaks/directory/space-mutations-vocab',
     tools: '@yaks/directory/space-mutations-tools',
   },
-  'yak/stores': {
-    vocab: at('store-tools-vocab'),
-    tools: at('store-tools'),
-  },
   'yak/screens': {
     vocab: '@yaks/operator/screen-tools-vocab',
     tools: '@yaks/operator/screen-tools',
@@ -120,7 +116,6 @@ export let facets: Record<string, Specifiers> = {
     vocab: '@yaks/connector/support-tools-vocab',
     tools: '@yaks/connector/support-tools',
   },
-  'yak/client': { routes: at('client-routes') },
 }
 
 /** `facets` with a host's own beside them, plugin by plugin. */

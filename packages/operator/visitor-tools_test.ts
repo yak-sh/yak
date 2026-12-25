@@ -2,7 +2,7 @@ import { type Bundle, mint, minted } from '@yaks/graph'
 import { equal, match, ok, test, throws } from '@yaks/testing'
 import type { VocabDoc } from '@yaks/vocab'
 import { commandReply } from '@yaks/connector/app-command'
-import { manifest } from '@yaks/platform/manifest'
+import { manifest } from '@yaks/store/manifest'
 import { visitorTools } from './visitor-tools.ts'
 
 let words = manifest({

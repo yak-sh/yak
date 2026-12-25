@@ -44,7 +44,7 @@ let lapsed = ({ registered, renewal }: Order, now: number) =>
  * equal(held, [{ eid: 'a', name: 'a.com', expires: '2027-01-01' }])
  * ```
  */
-export let boughtOf = (orders: Order[], now = Date.now()): Bought[] =>
+export let boughtOf = (orders: Order[], now: number = Date.now()): Bought[] =>
   orders.filter((o) => o.order.live && !o.refused && !lapsed(o, now))
     .map((o) => ({
       eid: o.eid,

@@ -11,8 +11,23 @@ type Entry<T> = {
   refreshing?: true
 }
 
+/** Answers to route reads, forgotten by the writes that could change them. */
+export type RouteMemory<T> = {
+  read: (
+    key: string,
+    now: () => number,
+    fresh: (refreshing?: true) => Promise<T>,
+    admits: (value: T) => string | null,
+    refresh: (work: () => Promise<void>) => void,
+  ) => Promise<{ value: T; remembered?: number }>
+  change: <R>(
+    spaces: Set<string> | null,
+    write: () => Promise<R>,
+  ) => Promise<R>
+}
+
 /** Each answer ages from the start of its read, including time in flight. */
-export let routeMemory = <T>() => {
+export let routeMemory = <T>(): RouteMemory<T> => {
   let entries = new Map<string, Entry<T>>()
   let generation = 0
   let writing = 0
@@ -80,13 +95,13 @@ export let routeMemory = <T>() => {
   }
 }
 
-let memories = new WeakMap<object, ReturnType<typeof routeMemory<unknown>>>()
+let memories = new WeakMap<object, RouteMemory<unknown>>()
 
 /** One memory per directory binding in this isolate. */
-export let routesOf = <T>(binding: object) => {
+export let routesOf = <T>(binding: object): RouteMemory<T> => {
   let memory = memories.get(binding)
   if (!memory) memories.set(binding, memory = routeMemory())
-  return memory as ReturnType<typeof routeMemory<T>>
+  return memory as RouteMemory<T>
 }
 
 let spaceOf = (bundle: Bundle) => {

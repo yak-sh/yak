@@ -42,7 +42,7 @@ import {
 import { REFUSED } from '@yaks/api/headers'
 import { bodyOf, holding } from '@yaks/blob'
 import type { Comp } from '@yaks/graph'
-import { storesOf } from '@yaks/platform/attached'
+import { storesOf } from '@yaks/store/attached'
 import { background, caught, defect } from '@yaks/workerd/defects'
 import type {
   ConnectionEnv,
@@ -50,13 +50,13 @@ import type {
 } from '@yaks/connections/connection-reads'
 import type { Directory } from '@yaks/platform/directory-client'
 import type { App, Space } from '@yaks/platform/directory-types'
-import type { Meta } from '@yaks/platform/meta'
+import type { Meta } from '@yaks/store/meta'
 import type { Who } from '@yaks/platform/caller'
 import { manageAt } from '@yaks/platform/routes'
 import { apex } from '@yaks/platform/host'
 import { appRequest, callerLeft, lagging } from './app-outbound.ts'
 import { running } from '@yaks/platform/worker-version'
-import type { Calling } from '@yaks/platform/door'
+import type { Calling } from '@yaks/store/door'
 
 // The outside service's own failure, carried past the catch below unchanged.
 class Wire extends Error {
@@ -303,7 +303,7 @@ export let outbounds = <E extends ConnectionEnv>(
   // name its code reads it by (one for each field of several, `S3_REGION`),
   // where this visitor may call out through it: a shared one as its link
   // allows, and their own where the app asks each person. Beside them, the
-  // address of each store the app is attached to (@yaks/platform/attached).
+  // address of each store the app is attached to (@yaks/store/attached).
   // A direct link's key is for a worker's code and never a page's. Both doors
   // are the app's to those who may read it, as its store doors are: a private
   // app's link opened to anyone is open to anyone it lets in.

@@ -15,7 +15,7 @@ import { Store } from './graph.ts'
 import { parseTools } from '@yaks/tools/declared'
 import { ADA, ADA_OWNS, platform, seeded } from './serving-probe.ts'
 import { hosting } from './directory-rows-probe.ts'
-import type { Dispatch } from '@yaks/platform/door'
+import type { Dispatch } from '@yaks/store/door'
 import { vouched } from '@yaks/platform/caller'
 import { BEAT } from '@yaks/directory/running'
 

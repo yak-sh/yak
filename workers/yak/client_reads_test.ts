@@ -3,7 +3,7 @@
 // first rows are a promise a page can wait on.
 import { assertEquals, assertNotStrictEquals, assertRejects } from '@std/assert'
 import { type Clock, clock, test } from '@yaks/testing'
-import { store } from '@yaks/platform/client'
+import { store } from '@yaks/store/client'
 
 let base = 'https://reads-client.test/house/api/'
 let houseWords = [{

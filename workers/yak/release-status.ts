@@ -4,7 +4,7 @@
 // isolate's requests; the app row in the gateway stays fresh.
 import { type Status, status } from '@yaks/serving/release'
 import { pins, type Version } from '@yaks/platform/versions'
-import { VOCABS } from '@yaks/platform/manifest'
+import { VOCABS } from '@yaks/store/manifest'
 import { type Directory } from './directory.ts'
 import type { App } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'

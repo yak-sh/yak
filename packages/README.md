@@ -95,11 +95,12 @@ grouped approximately by function, **not** by dependency order.
   specs, cover wrap and spine, quotes with Lulu's delivery estimate, checkout as
   the app and the steps that carry a paid order to the printer. CrayonBloom and
   PrintBound each sell through it with their own settings and Lulu connection.
-- **[@yaks/store](./store)** — What a yaks app's Worker uses to reach yaks.app:
-  `store(env.APP)` reads, writes and guarded writes (false when another write
-  moved a `$was` property first), `Refusal` for the caller's no, the caller the
-  platform vouched for (`./caller`) and the path below the app's mount
-  (`./request`).
+- **[@yaks/store](./store)** — an app's Store on yaks.app. Its Worker uses
+  `store(env.APP)` to read, write and guard writes (false when another write
+  moved a `$was` property first), with `Refusal` for the caller's no, the caller
+  the platform vouched for (`./caller`) and the path below the app's mount
+  (`./request`). A host composes its plugins, door, query and wire, seeds, trash
+  and the client the app's pages import, and reads a CSV into rows (`./csv`).
 - **[@yaks/people](./people)** — An app's own people as
   `individual{first, last, born, email, phone, household, status, deceased, …}`,
   `household{street, street2, city, region, postal, …}` and
@@ -752,8 +753,7 @@ grouped approximately by function, **not** by dependency order.
   and `./mover`. It owns shared row types and the sign-in graph facet.
   Membership of a space is [@yaks/member](./member)'s `member`, and the access
   level on top of it is its `grant` — two separate facts, not one enum. It reads
-  uploaded documents into cited pages (`./document-*`) and a CSV into rows
-  (`./csv`).
+  uploaded documents into cited pages (`./document-*`).
 - **[@yaks/visits](./visits)** — who came: visitors and bots, where a visit came
   from, the funnel, visit counts and telling ad networks of conversions.
   `./visits` gives a stranger a store of their own at a private app, and

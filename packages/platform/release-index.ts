@@ -19,7 +19,7 @@ export type File = {
 }
 export type Index = Record<string, File>
 
-export let encode = (index: Index) =>
+export let encode = (index: Index): Uint8Array<ArrayBuffer> =>
   new TextEncoder().encode(JSON.stringify(index))
 
 export let decode = (bytes: Uint8Array): Index =>
@@ -82,7 +82,10 @@ export let checkedIndex = async (
   raw: Objects,
   index: Index,
   previous: Index | null = null,
-  scans = new Map<string, Promise<number | null>>(),
+  scans: Map<string, Promise<number | null>> = new Map<
+    string,
+    Promise<number | null>
+  >(),
 ): Promise<Index> => {
   let known = new Set(
     Object.values(previous ?? {}).filter((file) => file.conflictFree)

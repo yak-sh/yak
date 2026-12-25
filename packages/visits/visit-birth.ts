@@ -3,7 +3,7 @@ import { claim, settled, type Visit, visitAt } from './visits.ts'
 import type { Ledger } from '@yaks/platform/directory-types'
 import { storeName } from '@yaks/platform/names'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { grantEid } from '@yaks/platform/app-writes'
+import { grantEid } from '@yaks/platform/app-authority'
 import type { Bundle } from '@yaks/graph'
 import type { singleFlight } from '@yaks/fp'
 

@@ -6,7 +6,7 @@ import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { clock } from '@yaks/workerd/timing'
 import { ranSaid, testPaths } from './app-tests.ts'
 import type { Answer, AppWork } from './app-tools.ts'
-import { configured } from '@yaks/platform/app-worker-config'
+import { configured } from '@yaks/store/app-worker-config'
 import type { Reach } from '@yaks/platform/tool-reach'
 import { anew, drafting, draftsOf, NEW, selecting } from './written.ts'
 

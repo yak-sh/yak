@@ -31,7 +31,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { type Comp, token } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import type { Env } from './env.ts'
-import { KERNEL, type Meta } from '@yaks/platform/meta'
+import { KERNEL, type Meta } from '@yaks/store/meta'
 import { directoryOf, ownOf, seatsLine } from './directory.ts'
 import {
   answering,

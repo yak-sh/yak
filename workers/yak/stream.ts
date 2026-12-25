@@ -13,7 +13,7 @@ import type { Delivery } from '@yaks/connector/connected-work'
 import type { State } from '@yaks/durable-object/object'
 import { pause } from '@yaks/fp'
 import type { Env } from './env.ts'
-import { fetchOf } from '@yaks/platform/door'
+import { fetchOf } from '@yaks/store/door'
 import { caught, defect } from '@yaks/workerd/defects'
 import { evicted, jittered } from '@yaks/durable-object/resets'
 

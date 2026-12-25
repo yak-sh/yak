@@ -7,8 +7,8 @@ import { clock, test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { connector, fresh, recording } from './probe.ts'
 import { Store } from './graph.ts'
-import { WAKE, WARM } from '@yaks/platform/door'
-import { KERNEL } from '@yaks/platform/meta'
+import { WAKE, WARM } from '@yaks/store/door'
+import { KERNEL } from '@yaks/store/meta'
 import { state } from './testing.ts'
 
 test('a new app purges nothing, stands its store up, and its first release purges its space', async () => {

@@ -68,7 +68,7 @@ export type Teller = {
  */
 export let newsBrief = (
   { space, apps, words }: { space: string; apps: string[]; words: string },
-) =>
+): string =>
   [
     `yaks.app changed in a way that bears on ${
       apps.length
@@ -105,7 +105,10 @@ export let newsBlock = (
     : ''
 
 /** What waits after `words` joins `before`: the same words twice wait once. */
-export let joined = (before: string | null | undefined, words: string) => {
+export let joined = (
+  before: string | null | undefined,
+  words: string,
+): string => {
   let said = words.trim()
   let was = before?.trim() ?? ''
   return !was
@@ -117,7 +120,7 @@ export let joined = (before: string | null | undefined, words: string) => {
 
 /** The Operator request a change makes: the same words to the same space
  * ask once. */
-export let newsOf = (space: string, words: string) =>
+export let newsOf = (space: string, words: string): string =>
   derivedEid(`platform-news|${space}|${words.trim()}`)
 
 /**

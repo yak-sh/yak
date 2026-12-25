@@ -9,7 +9,7 @@
 // connections.ts holds a connection's sign-in this way, and sell.ts a seller
 // connecting the payment account they already have.
 import { reveal, sealed, secretEid, unsealed } from '@yaks/secrets'
-import { KERNEL, type Meta } from '@yaks/platform/meta'
+import { KERNEL, type Meta } from '@yaks/store/meta'
 import { type Vaulting, vaultOf } from './vault.ts'
 
 // The vault's name for an attempt of one kind waiting on its return.

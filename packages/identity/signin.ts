@@ -41,8 +41,8 @@ import { type Line } from '@yaks/query'
 import { type Bundle } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 
-import { KERNEL, type Meta } from '@yaks/platform/meta'
-import { minted } from '@yaks/platform/page-wire'
+import { KERNEL, type Meta } from '@yaks/store/meta'
+import { minted } from '@yaks/store/page-wire'
 import { secretKey } from '@yaks/secrets/signed'
 
 import { network } from '@yaks/workerd/rate'

@@ -31,10 +31,10 @@ import { appStore } from './directory.ts'
 import type { App } from '@yaks/platform/directory-types'
 import { declarationOf } from './declaration.ts'
 import type { Env } from './env.ts'
-import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { KERNEL, metaOf } from '@yaks/store/meta'
 import { e164 } from '@yaks/phone/mobile'
 import { addresses } from '@yaks/people'
-import type { Join } from '@yaks/platform/manifest'
+import type { Join } from '@yaks/store/manifest'
 
 // Older original apps keep their existing policy until their next deploy.
 // For older installed copies, the install pin already identifies which

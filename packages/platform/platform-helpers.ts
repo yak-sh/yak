@@ -8,7 +8,7 @@ import type { App, AppInfo, Space } from './directory-types.ts'
 export let ranked = <T>(
   items: T[],
   app = (t: T) => t as Pick<AppInfo, 'untrashed' | 'born'>,
-) => {
+): T[] => {
   let since = (t: T) => {
     let a = app(t)
     return a.untrashed?.at || a.born || ''
@@ -22,7 +22,7 @@ export let walkTo = (slug: string, eid: string | Promise<string>): Walk => ({
   eid: Promise.resolve(eid),
 })
 
-export let scriptOf = (space: Space, app: App) =>
+export let scriptOf = (space: Space, app: App): string =>
   app.script ?? storeName(space, app)
 
 export let trashAdvice = (
@@ -48,5 +48,5 @@ export let trashAdvice = (
 export let releaseOf = (app: App): string =>
   app.declaration ?? String(app.version ?? 0)
 
-export let mailbox = (space: Space, app: App, env: HostEnv = {}) =>
+export let mailbox = (space: Space, app: App, env: HostEnv = {}): string =>
   mailFrom(space.slug, app.home ? null : app.slug, env)

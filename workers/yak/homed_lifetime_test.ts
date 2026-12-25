@@ -1,7 +1,7 @@
 // A borrowed word keeps the lifetime of its home before any schema growth.
 import { equal, test } from '@yaks/testing'
 import { assertThrows } from '@std/assert'
-import { homed, type Homes } from '@yaks/platform/manifest-words'
+import { homed, type Homes } from '@yaks/store/manifest-words'
 import type { VocabDoc } from '@yaks/vocab'
 
 let borrowed = (extra: object = {}): VocabDoc => ({

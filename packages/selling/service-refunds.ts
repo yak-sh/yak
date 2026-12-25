@@ -3,7 +3,7 @@
 import { line } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
 import type { Refunded, Shops } from '@yaks/host/payments'
-import type { Meta } from '@yaks/platform/meta'
+import type { Meta } from '@yaks/store/meta'
 import { refuse } from '@yaks/tools/arguments'
 
 export type RefundRow = Bundle & {

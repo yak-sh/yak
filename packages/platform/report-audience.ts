@@ -22,7 +22,7 @@ export let reportAudience = (
   req: Request,
   door: 'app' | 'platform',
   classed: (req: Request) => string,
-  count = (counts: Record<string, number>) =>
+  count = (counts: Record<string, number>): void =>
     console.info({ message: 'Automated page reports', door, ...counts }),
 ): Pick<Filing, 'automated' | 'countAutomated'> => {
   let kind = classed(req), own = bearing(req)

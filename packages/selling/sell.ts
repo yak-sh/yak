@@ -39,7 +39,7 @@
 // reads.
 import type { Actor, Bundle } from '@yaks/graph'
 import type { Clock } from '@yaks/fp'
-import type { Meta } from '@yaks/platform/meta'
+import type { Meta } from '@yaks/store/meta'
 import type { Happened } from '@yaks/platform/directory-types'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { line } from '@yaks/query'
@@ -695,7 +695,7 @@ export let buying = async (
       items = cart(body)
       // One read, whatever the cart's length: the products it names, whole.
       // `.entity.eid=` and not `id=` — the bare form is the page's grammar and this
-      // is a line built for the store (@yaks/platform/page-wire `RIDERS` is the translation, and
+      // is a line built for the store (@yaks/store/page-wire `RIDERS` is the translation, and
       // this side of it never sees one).
       priceless = priced(
         await store.query(

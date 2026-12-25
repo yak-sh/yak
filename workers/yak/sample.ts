@@ -17,14 +17,14 @@ import {
 } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { type Declaration, declarationOf } from './declaration.ts'
-import { ACCEPTED } from '@yaks/platform/door'
+import { ACCEPTED } from '@yaks/store/door'
 import { storeOf } from './speaks.ts'
 import { type Door } from '@yaks/durable-object/door'
 import type { Env } from './env.ts'
 import { r2RawObjects } from '@yaks/platform/bucket'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { filesAt } from '@yaks/release/release-files'
-import { applying, seedFiles } from '@yaks/platform/release-seed'
+import { applying, seedFiles } from '@yaks/store/release-seed'
 import { resampled, type Sample, sampleAt, seedOf } from '@yaks/visits/visits'
 
 // A store's answer, or the store's own sentence thrown: every refusal here is
@@ -119,7 +119,7 @@ export let sampled = async (
     method: 'POST',
     body: JSON.stringify(declared.tools),
   }, head)
-  await (await import('@yaks/platform/seed')).sow(
+  await (await import('@yaks/store/seed')).sow(
     await seedFiles(raw, files),
     applying(draft, head, '/seed'),
   )

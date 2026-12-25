@@ -7,7 +7,7 @@
 import { assert, assertEquals } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { cleanup, test, until } from '@yaks/testing'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { fresh, unique } from './probe.ts'
 import { meta } from './speaks.ts'
 import { endpoints } from './endpoints.ts'

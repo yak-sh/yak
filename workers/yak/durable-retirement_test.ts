@@ -3,11 +3,11 @@ import { cleanup, test } from '@yaks/testing'
 import { fresh, letters, seed } from './probe.ts'
 import type { Env } from './env.ts'
 import { deployWorker } from './deploy_worker.ts'
-import { configured } from '@yaks/platform/app-worker-config'
+import { configured } from '@yaks/store/app-worker-config'
 import { retirementLetter, retirementRequested } from './durable-retirement.ts'
 import { scriptName } from '@yaks/cloudflare/app-scripts'
 import { storeName } from './directory.ts'
-import { retiredName } from '@yaks/platform/app-migrations'
+import { retiredName } from '@yaks/store/app-migrations'
 
 let env!: Env
 let k = await fresh({ CF_WORKERS_TOKEN: 'fixture-token' }, (e) => env = e)

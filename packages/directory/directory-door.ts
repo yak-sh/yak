@@ -13,9 +13,9 @@ import { background, invocationKey, refusing } from '@yaks/workerd/defects'
 import { EPOCH, MEND, MEND_PATH, READS } from './directory-copy.ts'
 import { PAGE_ROUTE } from '@yaks/serving/regional-route'
 import { SEED_DIRECTORY } from './directory-seed.ts'
-import { KERNEL, type Meta } from '@yaks/platform/meta'
-import { STATIC_QUERY } from '@yaks/platform/door'
-import { trashPage } from '@yaks/platform/trash-wire'
+import { KERNEL, type Meta } from '@yaks/store/meta'
+import { STATIC_QUERY } from '@yaks/store/door'
+import { trashPage } from '@yaks/store/trash-wire'
 
 let PAGED = 250
 // One seed per isolate, awaited by the write door and by nothing else

@@ -74,7 +74,7 @@ that opens a door, a poll that wakes every store on the platform.
 
 Nothing an agent does erases a person's app or space, the demo space and test
 accounts included. A delete goes to the trash, dated 30 days on
-(`trashed{until}`, @yaks/platform/trash-expiry), and the daily sweep erases it
+(`trashed{until}`, @yaks/store/trash-expiry), and the daily sweep erases it
 once that date has passed, or the person sooner through the shared confirmation
 page. What a sweep trashed has no date and is kept. An app already in the trash
 releases its slug; a restore whose old slug was taken gets a free numbered slug

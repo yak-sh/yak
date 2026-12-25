@@ -5,7 +5,7 @@ import { type Noticing, reply } from '@yaks/platform/notices'
 import type { Answer } from './apps.ts'
 import type { Stored } from './graph.ts'
 import { appStore, url } from './directory.ts'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { place, tooMany, within } from '@yaks/workerd/rate'
 import { failing } from '@yaks/workerd/defects'
 

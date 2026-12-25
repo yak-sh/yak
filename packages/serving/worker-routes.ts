@@ -7,7 +7,7 @@ import type { Arrived, Filter } from '@yaks/api'
 import type { Handler, Route } from '@yaks/api/routed'
 import { configOf, routes as files } from './files-routes.ts'
 import { workerFirst } from './files.ts'
-import type { Options } from '@yaks/platform/lent'
+import type { Options } from '@yaks/store/lent'
 import type { LocalWorker } from '@yaks/platform/local-worker-type'
 
 let reads = (req: Request) => req.method == 'GET' || req.method == 'HEAD'

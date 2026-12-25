@@ -46,7 +46,7 @@ import { call, type Ctx } from './tools.ts'
 import type { Listed } from '@yaks/directory/app-list-tool'
 import { wrote } from '@yaks/release/draft-files'
 import { archive, openIn, serve } from './unseen.ts'
-import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { KERNEL, metaOf } from '@yaks/store/meta'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { sweep } from './usage-testing.ts'
 import { FREE, PLUS } from '@yaks/platform/plans'
@@ -72,7 +72,7 @@ import { splashPrefix, startup } from '@yaks/serving/splash'
 import { digest } from '@yaks/graph/sha256'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { handler as gateway } from './kernel.ts'
-import { WAKE } from '@yaks/platform/door'
+import { WAKE } from '@yaks/store/door'
 import { SITE_CHECKED } from '@yaks/serving/kept-page'
 import { pageAt, SEEN } from '@yaks/serving/kept'
 import { fetch as siteFetch } from './site.ts'
@@ -83,7 +83,7 @@ import { within } from '@yaks/workerd/defects'
 let platform = (vars: Partial<Env> = {}) =>
   bindings(SECRET, { BUILDER: operators, ...vars })
 
-// The app's own graph, driven the way `@yaks/platform/client.js` drives it.
+// The app's own graph, driven the way `@yaks/store/client.js` drives it.
 let client = (env: Env, cookie?: string) => {
   let door = async (path: string, init: RequestInit = {}) => {
     let res = await apps.fetch(
@@ -320,7 +320,7 @@ test('a paid space can show its optional byline alongside the badge', async () =
 // module imports the client the way the guide writes it. The browser resolves
 // that import against the module's own address, so it has to arrive at the
 // client, and at the client's own address, which is where the client reads its
-// door from (@yaks/platform/client.js `import.meta.url`).
+// door from (@yaks/store/client.js `import.meta.url`).
 test("a release's module imports the client by the page's own path", async () => {
   await using scenario = platform()
   let { env } = scenario

@@ -42,7 +42,7 @@ import {
 import { appStore, directoryOf } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { KERNEL, type Meta, metaOf } from '@yaks/platform/meta'
+import { KERNEL, type Meta, metaOf } from '@yaks/store/meta'
 import { countedTexts } from './meter.ts'
 import { charged, costOf, unpaid } from './text-spend.ts'
 import { Undeliverable, Unsent } from '@yaks/host/senders'

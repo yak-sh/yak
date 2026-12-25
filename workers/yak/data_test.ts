@@ -18,7 +18,7 @@ import {
 import type { PropSchema } from '@yaks/vocab'
 import { fields, kinds } from '@yaks/data-editor'
 import { open, patch, title } from '@yaks/data-editor/editor'
-import { draftEid, store as appStore } from '@yaks/platform/client'
+import { draftEid, store as appStore } from '@yaks/store/client'
 import { appDoc } from './vocab.ts'
 
 let k = await kernel()

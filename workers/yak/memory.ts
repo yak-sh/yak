@@ -22,7 +22,7 @@ import type { Bundle } from '@yaks/graph'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { meta } from './speaks.ts'
-import { listedIn } from '@yaks/platform/store-roster'
+import { listedIn } from '@yaks/store/store-roster'
 
 /**
  * A space's memories as the passage every agent reads at connect (T-34474):

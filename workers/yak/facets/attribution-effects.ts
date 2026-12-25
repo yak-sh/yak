@@ -1,7 +1,7 @@
 // Lend the directory and app store doors to the guest attribution effects.
 import type { Handlers } from '@yaks/effects'
 import { attributionEffects } from '@yaks/identity/attribution-effects'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import type { Options } from './store.ts'
 import { ledgerOf } from '../visit.ts'
 

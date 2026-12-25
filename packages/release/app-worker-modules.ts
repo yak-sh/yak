@@ -1,7 +1,7 @@
 // Reads the app source and its imports from the release's files.
 import { modules } from '@yaks/esbuild'
 import { refuse } from '@yaks/tools/arguments'
-import { WRAPPER } from '@yaks/platform/app-worker-config'
+import { WRAPPER } from '@yaks/store/app-worker-config'
 import { WORKER } from '@yaks/platform/file-rules'
 
 /**

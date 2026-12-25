@@ -16,7 +16,7 @@ export let asset = (
   env: Host,
   name: string,
   names = NAMES,
-  base = url(env, '/'),
+  base: string = url(env, '/'),
 ): string => base + (names[name] ?? name)
 
 /** The store client's content-made name below an app's `api/` (apps.ts

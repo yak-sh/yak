@@ -3,7 +3,7 @@
 import { test, throws } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { type Bundle, mint } from '@yaks/graph'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { MACHINES_AWAKE } from '@yaks/platform/plans'
 import { sign } from '@yaks/identity/token'
 import { type Box, hold } from '@yaks/sandbox/cloudflare'

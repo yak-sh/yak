@@ -38,7 +38,17 @@ type Directory = {
   owners: (space: Space) => Promise<string[]>
 }
 
-let request = (space: Space, app: App, hit: Hit, id: string) => {
+let request = (space: Space, app: App, hit: Hit, id: string): {
+  say: string
+  request: {
+    channel: string
+    app: string
+    about: string
+  }
+  options: {
+    id: string
+  }
+} => {
   let { version, file, preview, draft } = broke(hit)
   return {
     say: recoveryBrief({

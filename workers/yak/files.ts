@@ -42,11 +42,11 @@ import {
 import { immutable } from '@yaks/platform/answers'
 import { stored, through } from '@yaks/workerd/cache'
 import { elapsed, hop } from '@yaks/workerd/hops'
-import type { Served } from '@yaks/platform/door'
+import type { Served } from '@yaks/store/door'
 import { stubOf } from '@yaks/durable-object/door'
 import { STORES_AT } from './machine.ts'
 import { storeOf } from './speaks.ts'
-import { answered, KERNEL, metaOf } from '@yaks/platform/meta'
+import { answered, KERNEL, metaOf } from '@yaks/store/meta'
 import {
   background,
   caught,

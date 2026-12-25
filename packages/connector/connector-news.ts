@@ -7,7 +7,7 @@ import type { Kept } from '@yaks/api/reached'
 import { type Heard, holder, type Log } from '@yaks/mcp/stream'
 import { caught } from '@yaks/workerd/defects'
 import { ACTIVITY_WS } from './connected-activity.ts'
-import { type Watch, watching } from '@yaks/platform/store-sockets'
+import { type Watch, watching } from '@yaks/store/store-sockets'
 import type { Asked } from './wire.ts'
 
 let LINE = '.mcpNews.holder='

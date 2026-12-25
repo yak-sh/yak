@@ -31,7 +31,10 @@ export type Writer = { slug: string; title?: string; operator: string }
 
 /** Who a letter is from: the space's own address, under its Operator's
  * name, which the reader's mail shows. */
-export let envelope = (space: Writer, env: Host = {}) => ({
+export let envelope = (space: Writer, env: Host = {}): {
+  from: string
+  name: string
+} => ({
   from: mailFrom(space.slug, null, env),
   name: space.operator,
 })
@@ -52,7 +55,7 @@ export let ASK = "Reply to this email with any question, and I'll answer."
 
 /// bullets(['a', 'b']) -> '  - a\n  - b'
 /** Lines as a letter lists them. */
-export let bullets = (lines: string[]) =>
+export let bullets = (lines: string[]): string =>
   lines.map((l) => `  - ${l}`).join('\n')
 
 // Someone's own words, marked as theirs the way a letter quotes, so a reader
@@ -147,7 +150,10 @@ export type Confirming = {
  * assertStringIncludes(l.body, '  - Cookbook')
  * ```
  */
-export let confirmation = (o: Confirming) => ({
+export let confirmation = (o: Confirming): {
+  subject: string
+  body: string
+} => ({
   subject: o.subject,
   body: `${o.asked}\n\n` +
     `I haven't done anything yet.${o.until ? ` ${o.until}` : ''} Nothing ` +
@@ -171,7 +177,10 @@ export let confirmation = (o: Confirming) => ({
  * equal(l.subject, '123456 is your yaks.app contact code')
  * ```
  */
-export let contactCode = (space: Writer, code: string) => ({
+export let contactCode = (space: Writer, code: string): {
+  subject: string
+  body: string
+} => ({
   subject: `${code} is your yaks.app contact code`,
   body: `Your contact code is ${code}.\n\n` +
     'Type it in our conversation to confirm this email address. It expires ' +
@@ -186,7 +195,10 @@ export let mcpUnshared = (
   names: string[],
   seat: 'editor' | 'viewer' | null,
   deleted: false | { removed: string[]; retained: string[] },
-) => ({
+): {
+  subject: string
+  body: string
+} => ({
   subject: `Your MCP servers are no longer shared in ${space.title}`,
   body: [
     deleted
@@ -249,7 +261,7 @@ export let alerted = (
   updates: string,
   asks = false,
   place = 'your Updates',
-) =>
+): string =>
   `${words}\n\n` +
   (asks
     ? `Answer it in your Updates: ${updates}\n\n`

@@ -25,7 +25,7 @@ export let VARIANTS: Variant[] = [
 ]
 
 /** The pages Site keeps for the home page (kept-page.ts `LISTINGS`). */
-export let PATHS = VARIANTS.map((v) => v.path)
+export let PATHS: string[] = VARIANTS.map((v) => v.path)
 
 /** The home page this request is shown: the one at its path, or none. */
 export let shown = (req: Request, all = VARIANTS): Variant | undefined => {

@@ -20,7 +20,7 @@
 // no number is both.
 import type { Use } from './seal.ts'
 
-export let CUT = Date.parse('2026-09-22T20:00:00Z') / 1000
+export let CUT: number = Date.parse('2026-09-22T20:00:00Z') / 1000
 let DAY = 86_400
 
 type Obj = Record<string, unknown>
