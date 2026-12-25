@@ -203,7 +203,9 @@ export let trailOf = (
       counting(false),
       eq(col(VISITOR), lit(visitor)),
     ),
-    order: [TIMESTAMP],
+    // Analytics Engine sorts the projected columns: timestamp is named at
+    // in the result, but the time filter still reads the dataset column.
+    order: [col('at')],
     limit: lit(TRAIL),
   })
 
