@@ -101,7 +101,7 @@ import { heldBy } from './archetype.ts'
 import { classed, spined, spineOf } from './memo.ts'
 import { isJsonb, jsonb, jsonIn } from './jsonb.ts'
 import { described, get, grave, type Unsettled } from './read.ts'
-import { kept } from './history.ts'
+import { kept, unkept } from './history.ts'
 
 // The owner's integer id, as a subquery. Every write keys to it, so an entity
 // minted earlier in the same unit of work resolves without a second question.
@@ -849,6 +849,7 @@ let wholes = (
     cols: string[]
     rows: Param[][]
     done: (() => void)[]
+    skip: boolean
     at: number
   }
   type Layer = { groups: Map<string, Group>; after: (() => void)[] }
@@ -859,9 +860,9 @@ let wholes = (
   let layer = (i: number) => layers[i] ??= { groups: new Map(), after: [] }
   let flush = () => {
     for (let { groups, after } of layers) {
-      for (let { name, cols, rows, done } of groups.values()) {
+      for (let { name, cols, rows, done, skip } of groups.values()) {
         for (let part of sources(rows)) {
-          write(driver, rowsSql(vocab, name, cols, part))
+          write(driver, rowsSql(vocab, name, cols, part), skip)
         }
         for (let then of done) then()
       }
@@ -881,6 +882,7 @@ let wholes = (
     name: string,
     comp: Comp,
     done: () => void,
+    skip: boolean,
   ): boolean => {
     let id = ids.get(eid)
     if (id == null) return false
@@ -898,7 +900,7 @@ let wholes = (
       if (value === undefined && raw != null || !jsonable(value)) return false
       row.push(value ?? null)
     }
-    let shape = `${name}\0${cols.join('\0')}`
+    let shape = `${skip}\0${name}\0${cols.join('\0')}`
     let was = last.get(eid)
     let i = was?.layer ?? 0
     let { groups } = layer(i)
@@ -909,7 +911,7 @@ let wholes = (
     }
     let group = groups.get(shape)
     if (!group) {
-      groups.set(shape, group = { name, cols, rows: [], done: [], at })
+      groups.set(shape, group = { name, cols, rows: [], done: [], skip, at })
     }
     group.rows.push(row)
     group.done.push(done)
@@ -1186,16 +1188,22 @@ export let patch = (
     )
   }
   let whole = wholes(driver, vocab, ids)
+  let skipHistory = unkept(driver, alive, ids)
   for (let b of alive) {
     let eid = b.entity.eid
     for (let [name, given] of comps(b)) {
       let comp = given && news(eid, name, given)
+      let skip = skipHistory(eid, name)
       wrote.add(`${eid}\0${name}`)
       if (given != null && lacks(eid, name) && full(name, given)) {
         let came = () => moved?.(eid, name, true)
-        if (!whole.add(eid, name, given, came)) {
+        if (!whole.add(eid, name, given, came, skip)) {
           whole.later(eid, () => {
-            write(driver, upsertSql(vocab, eid, name, given, false, resolve))
+            write(
+              driver,
+              upsertSql(vocab, eid, name, given, false, resolve),
+              skip,
+            )
             came()
           })
         }
@@ -1206,10 +1214,10 @@ export let patch = (
       }
       whole.later(eid, () => {
         let { first, fallback } = patchOne(vocab, eid, name, comp, resolve)
-        let changes = ran(driver, first, true)
+        let changes = ran(driver, first, true, skip)
         // A write's own result avoids the absent INSERT when UPDATE hit. D1
         // still sends the complete plan atomically via patchSql; no read/merge.
-        if (fallback && !changes) changes = ran(driver, fallback(), true)
+        if (fallback && !changes) changes = ran(driver, fallback(), true, skip)
         else if (fallback) return
         if (changes) moved?.(eid, name, comp != null)
       })
@@ -1281,8 +1289,9 @@ let ran = (
   driver: Driver,
   w: Insert | Update | Delete,
   single = false,
+  skip = false,
 ): number => {
-  let { before, write: one, after } = kept(driver, w)
+  let { before, write: one, after } = kept(driver, w, skip)
   for (let s of before) effect(driver, s)
   if (after) return owned(driver, one, after)
   return driver.run && !single
@@ -1291,9 +1300,9 @@ let ran = (
 }
 
 // A write whose count nobody reads, kept the same way.
-let write = (driver: Driver, w: Write): void => {
+let write = (driver: Driver, w: Write, skip = false): void => {
   if (w.t == 'select') return void effect(driver, w)
-  let { before, write: one, after } = kept(driver, w)
+  let { before, write: one, after } = kept(driver, w, skip)
   for (let s of before) effect(driver, s)
   if (after) owned(driver, one, after)
   else effect(driver, one)

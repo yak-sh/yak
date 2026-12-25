@@ -157,12 +157,26 @@ export let aspects = (options: Record<string, unknown> = {}): Aspects =>
     }
     : { attribution: true, versions: false, values: true }
 
+let withoutOn = (options?: Record<string, unknown>) => {
+  let rules = options?.withoutOn
+  return rules && typeof rules == 'object' && !Array.isArray(rules)
+    ? Object.fromEntries(
+      Object.entries(rules).flatMap(([comp, markers]) =>
+        Array.isArray(markers) && markers.length
+          ? [[comp, markers.map(String)] as const]
+          : []
+      ),
+    )
+    : undefined
+}
+
 /** What a store keeps versions with, where `versions` is on: the statement
  * that takes a transaction's id, as a `journal_tx` row whose writer the
  * journal fills in as it records the transaction, and the newest one's. */
 export let history = (options?: Record<string, unknown>): History | undefined =>
   aspects(options).versions
     ? {
+      withoutOn: withoutOn(options),
       clock: {
         t: 'insert',
         into: 'journal_tx',
@@ -202,7 +216,11 @@ export let plugins = (
     ? options.components.map(String)
     : undefined
   return [
-    journal(logFor(host), host.vocab, { record, components }),
+    journal(logFor(host), host.vocab, {
+      record,
+      components,
+      withoutOn: mode ? undefined : withoutOn(options),
+    }),
     ...mode || options?.feed === false ? [] : [feeder(feedFor(host))],
   ]
 }

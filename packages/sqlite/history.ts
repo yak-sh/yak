@@ -52,6 +52,7 @@ import {
   type Mode,
   ne,
   not,
+  oneOf,
   op,
   or,
   type Query,
@@ -64,7 +65,8 @@ import {
   val,
 } from '@yaks/sql'
 import type { Vocab } from '@yaks/vocab'
-import { TOMBSTONE } from '@yaks/graph/bundle'
+import { type Bundle, comps, TOMBSTONE } from '@yaks/graph/bundle'
+import { stood } from './raise.ts'
 import { tables } from './layout.ts'
 import { indexed } from './ddl.ts'
 import { branched } from './history-branch.ts'
@@ -464,6 +466,56 @@ let taken = (driver: Driver, k: Keeping): number => {
 export let ticked = (driver: Driver): number | undefined =>
   keeping.get(driver)?.units.at(-1)?.id
 
+/** Which component writes in a main patch bypass versions. Read marker
+ * presence once per marker, then overlay the patch's final membership so the
+ * order of the marker and content in a new bundle makes no difference. */
+export let unkept = (
+  driver: Driver,
+  bundles: Bundle[],
+  ids: ReadonlyMap<string, number>,
+): (eid: string, comp: string) => boolean => {
+  let k = keeping.get(driver)
+  let rules = k?.history.withoutOn
+  if (!k || k.mode || !rules || !Object.keys(rules).length) return () => false
+  let targets = new Set(
+    bundles.filter((b) => comps(b).some(([c]) => rules[c]?.length)).map((b) =>
+      b.entity.eid
+    ),
+  )
+  if (!targets.size) return () => false
+  let owners = [...targets].flatMap((eid) => {
+    let id = ids.get(eid)
+    return id == null ? [] : [id]
+  })
+  let present = new Map<string, Set<number>>()
+  let tables = new Set(stood(driver, k.vocab))
+  for (let marker of new Set(Object.values(rules).flat())) {
+    present.set(
+      marker,
+      new Set(
+        tables.has(marker) && owners.length
+          ? driver.query(select({
+            cols: [col('entity')],
+            from: table(marker),
+            where: oneOf(col('entity'), owners),
+          })).map((r) => Number(r.entity))
+          : [],
+      ),
+    )
+  }
+  for (let b of bundles) {
+    let id = ids.get(b.entity.eid)
+    if (id == null || !targets.has(b.entity.eid)) continue
+    for (let [comp, value] of comps(b)) {
+      if (value == null) present.get(comp)?.delete(id)
+      else present.get(comp)?.add(id)
+    }
+  }
+  return (eid, comp) =>
+    rules[comp]?.some((marker) => present.get(marker)?.has(ids.get(eid)!)) ??
+      false
+}
+
 // ---- versioned writes ----
 
 type W = Extract<Stmt, { t: 'insert' | 'update' | 'delete' }>
@@ -528,7 +580,8 @@ let keep1 = (driver: Driver, w: W): Kept => {
   }
 }
 
-export let kept = (driver: Driver, w: W): Kept => {
+export let kept = (driver: Driver, w: W, unrecorded = false): Kept => {
+  if (unrecorded && !keeping.get(driver)?.mode) return { before: [], write: w }
   let result = keep1(driver, w)
   let k = keeping.get(driver)
   let comp = target(w)

@@ -1218,11 +1218,14 @@ export let journal = (
     name?: string
     record?: Recording
     components?: string[]
+    withoutOn?: Readonly<Record<string, readonly string[]>>
   } = {},
 ): Plugin => {
   let named = opts.components && new Set(opts.components)
   let kept = (comp: string) =>
     (!named || named.has(comp)) && vocab.comp(comp)?.journal !== false
+  let marked = (comp: string, row?: Bundle) =>
+    opts.withoutOn?.[comp]?.some((marker) => row?.[marker] != null) ?? false
   let deleting = (bundles: Bundle[]): Eid[] => [
     ...new Set(
       bundles.filter((b) => b.$delete === true).map((b) => b.entity.eid),
@@ -1231,7 +1234,8 @@ export let journal = (
   // An entity as the batch found it, holding something and nothing recorded.
   let unrecorded = (b: Bundle) => {
     let held = comps(b)
-    return !dead(b) && held.length > 0 && held.every(([c]) => !kept(c))
+    return !dead(b) && held.length > 0 &&
+      held.every(([c]) => !kept(c) || marked(c, b))
   }
   return {
     name: opts.name ?? '@yaks/journal',
@@ -1306,57 +1310,83 @@ export let journal = (
         _err: unknown,
         context?: HookContext,
       ) => {
-        let writer = writers(bundles)
-        let by = new Map<string, { actor: Actor; applied: Patch[] }>()
-        // The last patch to each component of each entity. A batch that says
-        // one again, with nothing to that component between, moved nothing.
-        let last = new Map<string, Patch>()
-        let put = (actor: Actor, patch: Patch) => {
-          let at = `${patch.target} ${patch.comp}`
-          let was = last.get(at)
-          if (was && same(was.value, patch.value)) return
-          if (patch.comp == 'entity') last.clear()
-          last.set(at, patch)
-          let key = `${actor.by ?? ''} ${actor.via ?? ''}`
-          if (!by.has(key)) by.set(key, { actor, applied: [] })
-          by.get(key)!.applied.push(patch)
-        }
-        for (let b of bundles) {
-          if (b[UNRECORDED]) continue
-          let target = b.entity.eid
-          let actor = writer(target)
-          if (dead(b)) {
-            put(actor, { target, comp: 'entity', value: null })
-            continue
-          }
-          for (let [comp, value] of comps(b)) {
-            if (kept(comp)) put(actor, { target, comp, value: value ?? null })
-          }
-        }
-        // The write's own moment, the one its stamps carry. A clock read here
-        // would date it later, by however long it waited to be written.
-        let at = context?.now?.() ?? new Date().toISOString()
-        // Where the store keeps versions, the transaction its versions name
-        // is the first writer's: the batch's own (@yaks/graph `writers`).
-        // Another writer's names it as its `clock`.
-        let first = true
-        for (let { actor, applied } of by.values()) {
-          let taken = tx.clock?.()
-          let seq = first ? taken : undefined
-          let clock = first ? undefined : taken
-          first = false
-          n.write(
-            { at, by: actor.by ?? null, via: actor.via ?? null },
-            applied,
-            { ...opts.record, seq, clock },
-          )
-        }
-        return bundles.map((b) => {
-          if (!(UNRECORDED in b)) return b
-          let { [UNRECORDED]: _, ...rest } = b
-          return rest as Bundle
-        })
+        let selective = bundles.filter((b) =>
+          !dead(b) && comps(b).some(([c]) => opts.withoutOn?.[c]?.length)
+        )
+        if (!selective.length) return record(bundles, tx, context)
+        let eids = [...new Set(selective.map((b) => b.entity.eid))]
+        let markers = [...new Set(Object.values(opts.withoutOn!).flat())]
+        return after(
+          tx.get(eids, markers),
+          (rows) =>
+            record(
+              bundles,
+              tx,
+              context,
+              new Map(rows.map((b) => [b.entity.eid, b])),
+            ),
+        )
       },
     },
+  }
+
+  function record(
+    bundles: Bundle[],
+    tx: Tx,
+    context?: HookContext,
+    rows?: Map<Eid, Bundle>,
+  ): Bundle[] {
+    let writer = writers(bundles)
+    let by = new Map<string, { actor: Actor; applied: Patch[] }>()
+    // The last patch to each component of each entity. A batch that says
+    // one again, with nothing to that component between, moved nothing.
+    let last = new Map<string, Patch>()
+    let put = (actor: Actor, patch: Patch) => {
+      let at = `${patch.target} ${patch.comp}`
+      let was = last.get(at)
+      if (was && same(was.value, patch.value)) return
+      if (patch.comp == 'entity') last.clear()
+      last.set(at, patch)
+      let key = `${actor.by ?? ''} ${actor.via ?? ''}`
+      if (!by.has(key)) by.set(key, { actor, applied: [] })
+      by.get(key)!.applied.push(patch)
+    }
+    for (let b of bundles) {
+      if (b[UNRECORDED]) continue
+      let target = b.entity.eid
+      let actor = writer(target)
+      if (dead(b)) {
+        put(actor, { target, comp: 'entity', value: null })
+        continue
+      }
+      for (let [comp, value] of comps(b)) {
+        if (kept(comp) && !marked(comp, rows?.get(target))) {
+          put(actor, { target, comp, value: value ?? null })
+        }
+      }
+    }
+    // The write's own moment, the one its stamps carry. A clock read here
+    // would date it later, by however long it waited to be written.
+    let at = context?.now?.() ?? new Date().toISOString()
+    // Where the store keeps versions, the transaction its versions name
+    // is the first writer's: the batch's own (@yaks/graph `writers`).
+    // Another writer's names it as its `clock`.
+    let first = true
+    for (let { actor, applied } of by.values()) {
+      let taken = tx.clock?.()
+      let seq = first ? taken : undefined
+      let clock = first ? undefined : taken
+      first = false
+      n.write(
+        { at, by: actor.by ?? null, via: actor.via ?? null },
+        applied,
+        { ...opts.record, seq, clock },
+      )
+    }
+    return bundles.map((b) => {
+      if (!(UNRECORDED in b)) return b
+      let { [UNRECORDED]: _, ...rest } = b
+      return rest as Bundle
+    })
   }
 }

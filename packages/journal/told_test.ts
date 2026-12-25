@@ -13,11 +13,12 @@ import {
 import { edgeKeywords } from '@yaks/edge'
 import { type Bundle, type Comp, graph, Stale } from '@yaks/graph'
 import type { Visibility } from '@yaks/graph/storage'
-import { tally } from '@yaks/sql'
+import { col, select, table, tally } from '@yaks/sql'
 import { whole } from '@yaks/query'
 import { loadVocab } from '@yaks/vocab'
 import { mem } from '../sqlite/testing.ts'
 import { storage } from '../sqlite/mod.ts'
+import { moded } from '../sqlite/mode.ts'
 import { backed } from './backed.ts'
 import { history, logFor, plugins, schema } from './graph.ts'
 import { actors, stopped, sync, wiki } from './testing.ts'
@@ -32,12 +33,16 @@ let options = { versions: true, feed: false }
 let ada = { by: 'ada' }
 let bob = { by: 'bob', via: 'cli' }
 
-let build = (db = mem(), vocab = journaled) => {
+let build = (
+  db = mem(),
+  vocab = journaled,
+  config: Record<string, unknown> = options,
+) => {
   let derived = blobRead(vocab)
   let store = storage(db, vocab, {
     derived,
     backed: backed(vocab, derived),
-    history: history(options),
+    history: history(config),
   })
   for (let s of [...blobSchema(), ...schema({ vocab })]) db.query(s)
   store.install()
@@ -48,7 +53,7 @@ let build = (db = mem(), vocab = journaled) => {
     vocab,
     clock: stopped,
     plugins: [
-      ...plugins(host, options),
+      ...plugins(host, config),
       blobs(vocab, sqliteBlobs(store.statements)),
     ],
   })
@@ -81,7 +86,7 @@ let build = (db = mem(), vocab = journaled) => {
         })
         : g).read(whole(q)),
     ).map((b) => (b._change as Comp).value ?? null)
-  return { db, g, j, apply, page, lines, held, values, back: undo(g, j) }
+  return { db, store, g, j, apply, page, lines, held, values, back: undo(g, j) }
 }
 
 test('history over versions lists a create, patches and a death, in order', () => {
@@ -208,4 +213,56 @@ test('a component a host stops keeping history of keeps what was recorded', () =
   later.apply({ entity: { eid: 'p1' }, $delete: true })
   let back = later.apply({ entity: { eid: 'p1' }, note: { text: 'again' } })
   equal(later.j.before('p1', back), {})
+})
+
+let selective = { ...options, withoutOn: { page: ['pin'] } }
+let f = build(mem(), words(['pin']), selective)
+let marker = (eid: string): Bundle => ({ entity: { eid }, pin: {} })
+f.apply(
+  f.page('transcript', { title: 'first' }),
+  marker('transcript'),
+  f.page('topic', { title: 'first' }),
+)
+f.apply(
+  f.page('transcript', { title: 'second' }),
+  f.page('topic', { title: 'second' }),
+)
+
+test('a marker exempts only its own row, including later partial writes', () => {
+  equal((f.held('transcript').page as Comp).title, 'second')
+  equal(f.lines('transcript'), [])
+  equal(f.lines('topic'), [
+    'ada page null→{}',
+    'ada page.title null→"first"',
+    'ada page.title "first"→"second"',
+  ])
+  let versions = f.db.query(select({
+    cols: [col('title')],
+    from: table('page$versions'),
+  }))
+  equal(versions.map((row) => row.title).sort(), ['first', 'second'])
+})
+
+test('an exempt patch on a branch is still written to the branch alone', async () => {
+  let db = mem()
+  let vocab = words(['pin'])
+  let f = build(db, vocab, selective)
+  f.apply(f.page('topic', { title: 'main' }))
+  let { id, fork } = await f.store.branches!.make()
+  let store = moded(db, vocab, { history: history(selective)! }, {
+    branch: id,
+    fork,
+  })
+  let branch = graph({ storage: store, vocab })
+  await branch.apply([marker('topic'), f.page('topic', { title: 'draft' })])
+  equal((await branch.get(['topic']))[0].page, { title: 'draft' })
+  equal(f.held('topic').page, { title: 'main' })
+  let changes = await f.store.branches!.changes(id)
+  equal(changes.filter((c) => c.comp == 'page'), [{
+    eid: 'topic',
+    comp: 'page',
+    fork: { title: 'main' },
+    branch: { title: 'draft' },
+    main: { title: 'main' },
+  }])
 })
