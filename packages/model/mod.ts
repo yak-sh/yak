@@ -147,6 +147,7 @@ export {
   measured,
   promptBound,
   requestBound,
+  requestBytes,
   retained,
 } from './afford.ts'
 export { cachedPrefixExpires, cacheExpiry, prefixCacheMark } from './cache.ts'

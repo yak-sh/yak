@@ -15,6 +15,7 @@ import {
   type Price,
   refused,
   requestBound,
+  requestBytes,
   retained,
 } from '@yaks/model'
 import { type Ledger, receiptEid, reserved, settled } from './model-spend.ts'
@@ -188,6 +189,7 @@ let inputOf = async (
   model: Model,
   req: Parameters<Model>[0],
   window: number,
+  bytes: number,
 ) => {
   if (model.count && window > 0) {
     try {
@@ -197,7 +199,7 @@ let inputOf = async (
       caught(error, { request: 'model input count', model: req.model })
     }
   }
-  return requestBound(req, window)
+  return requestBound(req, window, bytes)
 }
 
 /** A hosted provider spends from the same space budget as every other door.
@@ -314,6 +316,9 @@ export let accounted = <Directory>(
       let unbounded = !priced && !theirs && unboundable(req, tariff, window)
       if (unbounded) throw new ModelError('limit', unbounded)
       let call = req.call ?? mint()
+      // Measured once: it reads the whole request, and the hold waits for it.
+      let measuredBytes: number | undefined
+      let bytes = () => measuredBytes ??= requestBytes(req)
       // What may be held at `input` tokens. A quote on the request's bound
       // that would cut the output asked, or take more than half of what is
       // left (so a call beside it still fits), is none, and the provider
@@ -327,7 +332,7 @@ export let accounted = <Directory>(
               : outputTokens(
                 info,
                 req.tokens,
-                window ? requestBound(req, window) : 0,
+                window ? requestBound(req, window, bytes()) : 0,
               ),
             dollars: 0,
           }
@@ -367,7 +372,7 @@ export let accounted = <Directory>(
               : undefined,
             likely: priced || theirs
               ? undefined
-              : likely(req, tariff!, Infinity),
+              : likely(req, tariff!, Infinity, 0, bytes()),
             until: new Date(Date.now() + CALL),
           },
         )
@@ -378,13 +383,16 @@ export let accounted = <Directory>(
       let hold: Awaited<ReturnType<typeof holding>>
       try {
         hold = await holding(
-          priced || theirs ? 0 : requestBound(req, window!),
+          priced || theirs ? 0 : requestBound(req, window!, bytes()),
           countable,
         )
       } catch (error) {
         if (!countable || !(error instanceof BudgetError)) throw error
         reached('counting', null)
-        let counted = reached('counted', await inputOf(model, req, window!))
+        let counted = reached(
+          'counted',
+          await inputOf(model, req, window!, bytes()),
+        )
         hold = await holding(counted, false)
       }
       reached('reserved', hold)
@@ -464,6 +472,7 @@ export let accounted = <Directory>(
                 tariff!,
                 hold.value.dollars,
                 Math.ceil(written / BYTES),
+                bytes(),
               ),
             )
           }
@@ -486,6 +495,7 @@ export let accounted = <Directory>(
               tariff!,
               hold.value.dollars,
               Math.ceil(written / BYTES),
+              bytes(),
             ),
           )
         }

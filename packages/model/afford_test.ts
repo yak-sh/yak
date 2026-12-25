@@ -7,6 +7,7 @@ import {
   likely,
   promptBound,
   requestBound,
+  requestBytes,
   retained,
 } from './afford.ts'
 import { weigh } from './vocab.ts'
@@ -261,4 +262,28 @@ test("a request's likely cost counts its text, never its media's bytes", () => {
   let text = likely({ items, tools: [] }, price, 5)
   let shown = likely({ items: [...items, image], tools: [] }, price, 5)
   assert(shown - text < 0.00002, `${shown} against ${text}`)
+})
+
+test('a request is measured in the UTF-8 bytes of its JSON, its media left out', () => {
+  let bytes = (value: unknown) =>
+    new TextEncoder().encode(JSON.stringify(value)).length
+  for (
+    let text of ['plain', 'é ñ', '日本語', '🐃 yak', '\ud800 alone', '"\n\\']
+  ) {
+    let req = { instructions: text, items: [{ text }], tools: [] }
+    assertEquals(requestBytes(req), bytes([text, [{ text }], null, null]) + 2)
+  }
+  let image = { kind: 'image', bytes: new Uint8Array(5000) }
+  assertEquals(
+    requestBytes({ instructions: '', items: [image], tools: [] }),
+    bytes(['', [{ kind: 'image' }], null, null]) + 2,
+  )
+})
+
+test('a measurement handed in gives the same bound and estimate', () => {
+  let req = { instructions: 'x'.repeat(4000), items: [], tools: [] }
+  let price = { input: 1, output: 10 }
+  let bytes = requestBytes(req)
+  assertEquals(requestBound(req, 1e6, bytes), requestBound(req, 1e6))
+  assertEquals(likely(req, price, 5, 7, bytes), likely(req, price, 5, 7))
 })

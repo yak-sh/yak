@@ -33,10 +33,30 @@ let textual = (value: unknown): boolean =>
  * Uint8Array is written out key by key, about eleven characters a byte, so
  * a file of a few dozen megabytes would pass the longest string an engine
  * holds. */
-let size = (value: unknown) =>
-  new TextEncoder().encode(
-    JSON.stringify(value, (_, v) => binary(v) ? undefined : v) ?? '',
-  ).length
+let size = (value: unknown): number =>
+  utf8(
+    // A replacer is called for every value, so only a prompt with media pays
+    // for one.
+    (holdsBinary(value)
+      ? JSON.stringify(value, (_, v) => binary(v) ? undefined : v)
+      : JSON.stringify(value)) ?? '',
+  )
+
+let holdsBinary = (value: unknown): boolean =>
+  value != null && typeof value == 'object' &&
+  (binary(value) || Object.values(value).some(holdsBinary))
+
+// The UTF-8 bytes of JSON text, counted without encoding a copy of it. JSON
+// escapes a lone surrogate, so every surrogate here is half of a pair, whose
+// four bytes are two a half.
+let utf8 = (text: string): number => {
+  let bytes = text.length
+  for (let i = 0; i < text.length; i++) {
+    let c = text.charCodeAt(i)
+    if (c > 0x7f) bytes += c > 0x7ff && (c < 0xd800 || c > 0xdfff) ? 2 : 1
+  }
+  return bytes
+}
 
 /** An upper bound on the input tokens a text prompt and the tools it declares
  * can bill, never above the model's context window. A text token covers at
@@ -50,9 +70,13 @@ export let promptBound = (
   prompt: unknown,
   context: number,
   tools?: unknown,
+  bytes?: number,
 ): number =>
   textual(prompt)
-    ? Math.min(context, 2 * (size(prompt) + size(tools)) + FRAMING)
+    ? Math.min(
+      context,
+      2 * (bytes ?? size(prompt) + size(tools)) + FRAMING,
+    )
     : context
 
 /** Bytes of compact JSON a text token covers on average, where
@@ -71,6 +95,13 @@ let promptOf = (req: Prompt): unknown[] => [
   req.questions,
   req.input,
 ]
+
+/** The bytes of text a request sends, its tools included and its media left
+ * out: what {@link requestBound} and {@link likely} weigh it by. Measuring
+ * serializes the whole request, so a caller asking both measures it once and
+ * hands each the answer. */
+export let requestBytes = (req: Prompt & Pick<Request, 'tools'>): number =>
+  size(promptOf(req)) + size(req.tools)
 
 /**
  * What a request that failed with nothing measured most likely cost, never
@@ -97,10 +128,9 @@ export let likely = (
   price: Price,
   most: number,
   output = 0,
+  bytes: number = requestBytes(req),
 ): number => {
-  let input = Math.ceil(
-    (size(promptOf(req)) + size(req.tools)) / BYTES,
-  )
+  let input = Math.ceil(bytes / BYTES)
   let at = tier(price, input)
   let dollars = upward((input * at.input + output * at.output) / 1e6)
   return Math.min(most, dollars)
@@ -124,8 +154,9 @@ export let likely = (
 export let requestBound = (
   req: Prompt & Pick<Request, 'anchor' | 'history' | 'tools'>,
   context: number,
+  bytes?: number,
 ): number => {
-  let added = promptBound(promptOf(req), context, req.tools)
+  let added = promptBound(promptOf(req), context, req.tools, bytes)
   if (!req.anchor) return added
   return req.history == null || !(req.history >= 0)
     ? context
