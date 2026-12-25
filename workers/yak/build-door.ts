@@ -854,6 +854,7 @@ export let resultDoor = async (
       headers: {
         'content-type': 'application/json',
         'x-yak-kernel': '1',
+        'x-yak-person': reader,
         [SPACE]: space.eid,
       },
       body: JSON.stringify({ ...args, reader }),
