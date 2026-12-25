@@ -35,6 +35,7 @@ import type { TextTail } from '@yaks/file'
 import type { Effects } from '@yaks/effects'
 import type { Sources, Vault } from '@yaks/secrets'
 import type { Finding, Registry, Reply, Runner } from '@yaks/tools'
+import type { Stand } from '@yaks/tools/stand'
 import type { Context } from './report.ts'
 import type { Observe } from '@yaks/outside'
 import type { Config, Options, Plug } from './config.ts'
@@ -353,6 +354,9 @@ export interface Host {
    * requests validate and answer without recording bookkeeping. Built on first
    * access, or during assembly when the effects role needs its handlers. */
   runner: Runner
+  /** Writes the row of a tool its store registers, lent to a worker, which
+   * runs no tools (@yaks/tools/stand). A host with a {@link runner} asks that. */
+  stand?: Stand
   /** Render a tool answer as plain text with this host's configured views.
    * The answering tool's declaration decides how: a writing one (not
    * `readOnly`) reads its answer back as it now stands, and a `page` one has

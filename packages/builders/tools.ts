@@ -25,7 +25,8 @@ import { type Lend, shellTool } from './shell.ts'
 import { type Supply, supply } from './supply.ts'
 import { choose } from './choice.ts'
 import { preserve } from './preserve.ts'
-import { standing, standUp } from './stand.ts'
+import { standing } from '@yaks/tools/stand'
+import { standUp } from './stand.ts'
 
 let str = (v: unknown): string => v == null ? '' : String(v)
 

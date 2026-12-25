@@ -747,7 +747,8 @@ store. The config declares each by name, beside `plugins`:
   that serves `graphDoor` (`@yaks/effects/remote-graph`). Each write lands under
   the claim of the run it is made in, and is refused once that claim is gone, so
   work a run leaves going can read but not write. Outside a run the graph is
-  refused.
+  refused. `host.stand(tool)` has the store write the row of a tool it registers
+  (`standDoor`, `@yaks/tools/stand`), since a worker runs none.
 - An entry with no options takes the stack's own for that plugin; `words` names
   the effects it takes where that is not all of them, one the graph's own
   documents declare included.

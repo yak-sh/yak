@@ -4,9 +4,11 @@ import { api } from '@yaks/api'
 import { doors, effectDoc, effects } from '@yaks/effects'
 import { graphDoor, Lapsed } from '@yaks/effects/remote-graph'
 import { resolvers } from '@yaks/fp'
-import { type Comp, type Graph, graph } from '@yaks/graph'
+import { type Comp, type Graph, graph, type NamedTool } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { equal, ok, test, throws } from '@yaks/testing'
+import { standDoor } from '@yaks/tools/stand'
+import { toolEid } from '@yaks/tools/result'
 import { loadVocab } from '@yaks/vocab'
 import type { Load } from './facets.ts'
 import type { Host } from './mod.ts'
@@ -21,7 +23,7 @@ let doc = {
 }
 let vocab = loadVocab([effectDoc, doc])
 
-type Post = (g: Graph, eid: string) => Promise<unknown>
+type Post = (g: Graph, eid: string, host: Host) => Promise<unknown>
 
 // A stack holding these letters, and a worker whose plugin takes `host.graph`
 // once, as it is composed. `wrote` is each write's run, by the letter written.
@@ -29,11 +31,21 @@ let rig = async (letters: string[], post: Post) => {
   let fx = effects(vocab, { owes: 'declared' })
   let own = graph({ storage: ram(vocab), vocab, plugins: [fx] })
   let wrote: Record<string, string> = {}
+  let stood: string[] = []
   let door = api({
     graph: own,
     read: () => ({ person: undefined }),
     trust: () => ({ graph: own, actor: null }),
-    trusted: { ...doors(() => fx), ...graphDoor },
+    trusted: {
+      ...doors(() => fx),
+      ...graphDoor,
+      ...standDoor(() => ({
+        tools: [{ name: 'press' }, { name: 'fold' }] as NamedTool[],
+        runner: {
+          ensure: (names = []) => (stood.push(...names), Promise.resolve([])),
+        },
+      })),
+    },
   })
   let fetch = async (request: Request) => {
     if (new URL(request.url).pathname == '/effects/write') {
@@ -61,7 +73,7 @@ let rig = async (letters: string[], post: Post) => {
         host.defer(() => void released.push('last'))
         return {
           letter_post: ({ entity }: { entity: { eid: string } }) =>
-            post(g, entity.eid),
+            post(g, entity.eid, host),
         }
       },
     },
@@ -72,7 +84,16 @@ let rig = async (letters: string[], post: Post) => {
     ((_: string, name: string) =>
       Promise.resolve(facets[name] ?? null)) as Load,
   )
-  return { ...made, own, runs, wrote, released, lent: lent!, door: { fetch } }
+  return {
+    ...made,
+    own,
+    runs,
+    wrote,
+    stood,
+    released,
+    lent: lent!,
+    door: { fetch },
+  }
 }
 let copy = async (g: Graph, eid: string) => {
   let [row] = await g.get([eid])
@@ -132,4 +153,11 @@ test('outside a run the graph is refused, and what was deferred runs at close', 
   await throws(async () => await copy(r.lent, 'ada'), 'only within a run')
   await r.close()
   equal(r.released, ['last', 'first'])
+})
+
+test('a run has its store write the row of a tool only the store holds', async () => {
+  let r = await rig(['ada'], (_g, _eid, host) => host.stand!(toolEid('fold')))
+  equal(await r.work(r.door), 1)
+  equal(r.stood, ['fold'])
+  equal(await r.own.read('.effect'), [])
 })

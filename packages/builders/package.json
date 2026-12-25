@@ -6,7 +6,6 @@
     ".": "./mod.ts",
     "./vocab": "./vocab.ts",
     "./effects": "./effects.ts",
-    "./stand": "./stand.ts",
     "./model": "./model.ts",
     "./agent": "./agent.ts",
     "./shell": "./shell.ts",

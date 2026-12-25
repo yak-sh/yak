@@ -8,7 +8,7 @@
 // answers that removal.
 
 import { line } from '@yaks/query'
-import type { Bundle, Comp, NamedTool, ReadTx } from '@yaks/graph'
+import type { Bundle, Comp, ReadTx } from '@yaks/graph'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { derivedEid, mint } from '@yaks/graph/identity'
@@ -21,9 +21,10 @@ import { textOf } from '@yaks/session'
 import { adapted, modelToolEid } from './model.ts'
 import { STEP, stepOf } from './agent.ts'
 import { SHELL, UNSTARTED } from './shell.ts'
-import { standing, standUp } from './stand.ts'
+import { type Standing, standing } from '@yaks/tools/stand'
+import { standUp } from './stand.ts'
 import { preserve } from './preserve.ts'
-import { type Runner, toolEid } from '@yaks/tools'
+import { toolEid } from '@yaks/tools'
 import { refusalText } from '@yaks/tools/errors'
 
 let str = (c: Comp | undefined, prop: string): string =>
@@ -389,7 +390,7 @@ export let watches = (o: Options): Handlers => ({
 })
 
 export let effects = (
-  host: { vocab: Vocab; tools?: NamedTool[]; runner?: Runner },
+  host: { vocab: Vocab } & Standing,
   options: Omit<Options, 'vocab'> = {},
 ): Handlers => {
   if (options.rest && next(options.rest, Date.now()) == null) {

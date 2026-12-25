@@ -21,6 +21,7 @@
     "./persist": "./persist.ts",
     "./fault": "./fault.ts",
     "./check": "./check.ts",
+    "./stand": "./stand.ts",
     "./state": "./state.ts",
     "./display": "./display.ts",
     "./schema": "./schema.ts",

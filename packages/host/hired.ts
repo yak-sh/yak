@@ -14,6 +14,7 @@ import type { Claim, Handler, Handlers, Report } from '@yaks/effects'
 import { remoteGraph } from '@yaks/effects/remote-graph'
 import { remote, worker, type WorkerOpts } from '@yaks/effects/work'
 import { CallError } from '@yaks/tools/errors'
+import { standOver } from '@yaks/tools/stand'
 import { effectsIn } from '@yaks/vocab'
 import type { ChildDoor } from './children.ts'
 import {
@@ -121,6 +122,7 @@ export let hired = async (
       claim: () => running().claim,
       query: lent.query,
     }),
+    stand: standOver(async (path, init) => await running().go(path, init)),
     defer: (release: () => void | Promise<void>) => void releases.push(release),
   } as unknown as Host
   // A provider is lent only where the worker's own entry names its `graph`

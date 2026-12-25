@@ -308,7 +308,7 @@ import {
 } from '@yaks/durable-object/object'
 import { claimed, doors, type Effects, effects } from '@yaks/effects'
 import { settling } from '@yaks/effects/tools'
-import { standDoor } from '@yaks/builders/stand'
+import { standDoor } from '@yaks/tools/stand'
 import { enqueue, onceOwed } from '@yaks/effects'
 import { turnDoor, type Turns } from '@yaks/session/turn-door'
 import {
