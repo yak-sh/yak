@@ -171,13 +171,15 @@ test('an unused invite link is withdrawn by its id', async () => {
 })
 
 test('a guest of one app is told apart from a member of the space', () => {
-  let of = (app: { slug: string } | null) =>
+  let of = (app: Named | null) =>
     invitedWords({
       email: 'cy@x.com',
       role: 'editor',
-      place: { space: { slug: 'ada' }, app },
+      place: { space: { eid: 's', slug: 'ada' }, app },
       standing: false,
     })
-  assert(of({ slug: 'menu' }).includes('ada/menu and nothing else in ada'))
+  assert(
+    of({ eid: 'a', slug: 'menu' }).includes('ada/menu and nothing else in ada'),
+  )
   assert(!of(null).includes('nothing else'))
 })
