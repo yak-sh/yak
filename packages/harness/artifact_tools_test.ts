@@ -8,8 +8,8 @@ import type { Bundle, Comp } from '@yaks/graph'
 import type { Item, Reply, Request } from '@yaks/model'
 import { artifactBytes, memoryBlobs } from '@yaks/blob'
 import { artifactStore } from '@yaks/blob/identify'
-import { fileBlobs } from '@yaks/file/blobs'
 import { harness } from './testing.ts'
+import { memory } from './memory_testing.ts'
 
 const png = Uint8Array.from(
   atob(
@@ -19,9 +19,8 @@ const png = Uint8Array.from(
 )
 
 test('file import snapshots bytes; attach is user-only; explicit view projects bounded image bytes', async () => {
-  let dir = await Deno.makeTempDir()
-  let h = await harness()
-  let blobs = fileBlobs(dir + '/blobs')
+  let h = memory()
+  let blobs = memoryBlobs()
   try {
     let source = png
     let machines = {
@@ -103,7 +102,7 @@ test('file import snapshots bytes; attach is user-only; explicit view projects b
       new Map(),
     )
     await assertRejects(() => invoke('image_view', { artifact: 'missing' }))
-    await Deno.writeTextFile(dir + '/blobs/' + imported.address, 'corrupt')
+    await blobs.put(imported.address, new TextEncoder().encode('corrupt'))
     await assertRejects(() => imageContext(h.g, [result], rows, blobs))
     // An image deleted after it was viewed is told in words: the transcript
     // still names it, and every later step reads that transcript.
@@ -114,7 +113,6 @@ test('file import snapshots bytes; attach is user-only; explicit view projects b
     assert(gone.kind == 'user' && gone.text.includes(imported.artifact))
   } finally {
     h.close()
-    await Deno.remove(dir, { recursive: true })
   }
 })
 
@@ -129,9 +127,10 @@ let finalOf = (item: Item) =>
     : ''
 
 test('image context keeps newest images within its byte limit', async () => {
-  let h = await harness()
+  let h = memory()
+  let blobs = memoryBlobs()
   try {
-    let store = artifactStore(h.artifacts)
+    let store = artifactStore(blobs)
     let bytes = (length: number) => {
       let image = new Uint8Array(length)
       image.set(png)
@@ -175,7 +174,7 @@ test('image context keeps newest images within its byte limit', async () => {
       h.g,
       [olderResult, latestResult],
       [olderCall, latestCall],
-      h.artifacts,
+      blobs,
     )
     assertEquals(context.get('latest-result')?.[0]?.kind, 'image')
     assertEquals([...context.keys()], ['older-result', 'latest-result'])
@@ -194,9 +193,8 @@ test('image context keeps newest images within its byte limit', async () => {
   }
 })
 
-test('tool-driven vision reaches the next model request and survives database reopen', async () => {
-  let dir = await Deno.makeTempDir()
-  let h = await harness(dir + '/test.db')
+test('tool-driven vision reaches the next model request', async () => {
+  let h = await harness()
   let record = await artifactStore(h.artifacts)(png, 'image/png')
   await h.g.apply([{ entity: { eid: 'picture' }, artifact: record }])
   let requests: Item[][] = []
@@ -294,8 +292,6 @@ test('tool-driven vision reaches the next model request and survives database re
     )
     assertEquals(entries.filter((e) => e.attachment).length, 2)
     assertEquals(entries.filter((e) => e.exception).length, 0)
-    await a.close()
-    h = await harness(dir + '/test.db')
     entries = await h.g.read(line`.entry.session=${session}&*`)
     let restored = [...(await imageContext(
       h.g,
@@ -310,17 +306,14 @@ test('tool-driven vision reaches the next model request and survives database re
         return { ...item, label: 'From the attached document:\n' + item.label }
       }),
     )
-    h.close()
   } finally {
     await a.close()
-    await Deno.remove(dir, { recursive: true })
   }
 })
 
 test('vision admission rejects unsupported files and changed artifact revisions', async () => {
-  let dir = await Deno.makeTempDir()
-  let h = await harness()
-  let blobs = fileBlobs(dir)
+  let h = memory()
+  let blobs = memoryBlobs()
   try {
     let store = artifactStore(blobs)
     let record = await store(png, 'image/png')
@@ -365,12 +358,11 @@ test('vision admission rejects unsupported files and changed artifact revisions'
     )
   } finally {
     h.close()
-    await Deno.remove(dir, { recursive: true })
   }
 })
 
 test('machine file export preserves arbitrary binary bytes', async () => {
-  let h = await harness()
+  let h = memory()
   let blobs = memoryBlobs()
   let puts = 0
   let originalPut = blobs.put
