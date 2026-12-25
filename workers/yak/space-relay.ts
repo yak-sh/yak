@@ -1,6 +1,7 @@
 // What a space's Operator owes, run by this Worker for yak-model
 // (@yaks/directory/relay `Relays`): each run is given the Operator's store over
 // its object's door, and an Operator of its own.
+import { waits } from '@yaks/directory/maintenance'
 import { relaying, type Relays } from '@yaks/directory/relay'
 import { claimed } from '@yaks/effects'
 import { remote } from '@yaks/effects/work'
@@ -13,7 +14,6 @@ import { attachmentTools, handleChannels } from './operator-channels.ts'
 import { memoryPlan } from './operator-store.ts'
 import { operating } from './operator.ts'
 import { keyed, keysOn } from './platform-keys.ts'
-import { waits } from '@yaks/directory/maintenance'
 
 /** The space whose Operator rang. */
 export type SpaceAbout = { space: string }
