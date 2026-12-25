@@ -1,7 +1,7 @@
 // File edits on their storage seams, not a platform boot. The directory below
 // commits the same bundles through the real RAM transaction and $was guard;
 // the bucket holds actual bytes. Connector wording and access live with the
-// app_files tests in mcp_deploy_test.ts and files_read_test.ts.
+// app_files tests in files_read_test.ts.
 import { clock, test, until } from '@yaks/testing'
 import { commandRef } from '@yaks/tools/errors'
 import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'

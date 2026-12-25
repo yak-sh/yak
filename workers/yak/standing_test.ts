@@ -1,7 +1,7 @@
 // The notes beside an app (standing.ts, T-34425), at their pure seams: the
 // ceiling a write is refused against, the roster every agent is handed, the
 // notes `about` hands over on top of it, the prompt names a person picks
-// from. The doors themselves are mcp_test.ts's, through the whole kernel.
+// from.
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import type { App, Space } from '@yaks/platform/directory-types'

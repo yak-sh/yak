@@ -77,7 +77,7 @@ test('the kernel routes, vouches, serves, and surfaces', async () => {
       ),
     )
     // The connector answers POST (the calls) and get (the session's stream,
-    // T-32686), both to someone it knows; mcp_test.ts drives them.
+    // T-32686), both to someone it knows; mcp_kernel_test.ts drives them.
     let mcp = await k.at('yaks.app', '/mcp')
     assertEquals(mcp.status, 401)
     assertEquals((await mcp.json()).error.code, 'unauthorized')

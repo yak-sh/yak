@@ -583,7 +583,7 @@ test(
 
       // At the allowance. The seeding goes in through the graph tier, which is
       // not the directory's own write door, so the kernel's 30-second read cache
-      // is emptied by a write that is (mcp_test.ts says the same).
+      // is emptied by a write that is.
       await dir.apply([{
         entity: { eid: them.eids[jeff28] },
         meter: { month: monthOf(new Date()), emails: 100 },

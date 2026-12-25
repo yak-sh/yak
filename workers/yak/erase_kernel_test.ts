@@ -49,7 +49,7 @@ let space = (over: Partial<Space> = {}): Space => ({
 
 // `forever` end to end (T-34431): the one path that still erases a space on
 // the spot, and therefore the one that still gives the name back. The default
-// path — the trash — is mcp_test.ts's, through the same letter.
+// path, the trash, is tested at its tools (@yaks/directory).
 test('a space erased: the letter, the act, and the name back', async () => {
   let k = await kernel()
   try {

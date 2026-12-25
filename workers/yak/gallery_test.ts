@@ -3,10 +3,6 @@
 // find, and the two places a listing is drawn — the page itself and the home
 // page's showcase, which is a splice into a file that ships with its own
 // examples in it.
-//
-// The whole act — publish, letter, approve, page, search, unpublish — is held
-// through the kernel in mcp_test.ts, where there is a directory to write and a letter
-// to read off the log.
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import type { Directory } from './directory.ts'
