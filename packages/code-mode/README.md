@@ -194,8 +194,9 @@ closed when the run ends. A script that does not name it loads no puppeteer.
 
 A host that passes `files` gives the script `fs`, and each `/apps/<app>`
 operation becomes an `app_files` call in the `yaks` tool set, with the draft the
-host named. Here a stand-in `app_files` answers, and the evaluator calls the
-bridge as `fs.readdir('/apps/recipes')` does:
+host named. A host that also passes `mount` says where a longer path leads, so
+yaks.app takes `/apps/<space>/<app>` too. Here a stand-in `app_files` answers,
+and the evaluator calls the bridge as `fs.readdir('/apps/recipes')` does:
 
 ```ts
 import { type Evaluate, execute } from '@yaks/code-mode'

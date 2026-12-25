@@ -27,6 +27,7 @@ import {
   FILE_BYTES,
   fileDeclarations,
   type FileScope,
+  type Mounted,
 } from './files.ts'
 export { catalog, declarations, type Entry } from './types.ts'
 export { ENDED, TOO } from './source.ts'
@@ -104,6 +105,8 @@ export type Evaluate = (
     call(set: string, name: string, args: string): Promise<Result>
     read(id: string): Promise<unknown>
     file?(app: string, args: string): Promise<Result>
+    /** where a path under /apps leads, for a script given `fs` */
+    mount?(app: string, path: string): Promise<Mounted>
     /** The host's own work before the script runs (its space for a bill, a
      * retry's reservation). It is timed as `script_prepare`, not as the script's
      * `command`. */
@@ -143,6 +146,11 @@ let finished = (
 export type Options = Pick<Opts, 'clock' | 'report' | 'refused'> & {
   /** The app mount's tool arguments, scoped by the host. */
   files?: FileScope
+  /** where `/apps/<app>/<path>` leads, for a host that also takes
+   * `/apps/<space>/<app>`: the app as `app_files` takes it, `<space>/<app>`
+   * where the path named its space, and the rest of the path (default: the
+   * first segment is the app) */
+  mount?: (app: string, path: string) => Promise<Mounted>
   /** puppeteer's module, read only for a script that names `browser`, which
    * launches a browser on the evaluator's `env.BROWSER` */
   browser?: () => Promise<string>
@@ -367,7 +375,8 @@ export let execute = async (
           ...base64 === undefined ? {} : { base64 },
           ...encoding === undefined ? {} : { encoding },
           app,
-          ...files?.space ? { space: files.space } : {},
+          // An app named with its space says its own.
+          ...files?.space && !app.includes('/') ? { space: files.space } : {},
           ...files?.app == app && files?.draft ? { draft: files.draft } : {},
         }
       }
@@ -432,6 +441,18 @@ export let execute = async (
       if (work) pending.delete(work), bridged.leave()
     }
   }
+  let mount = async (app: string, path: string): Promise<Mounted> => {
+    if (!active) throw new CallError('expired', ENDED)
+    if (!opts.mount) return { app, path }
+    bridged.enter()
+    reaching.enter()
+    try {
+      return await opts.mount(app, path)
+    } finally {
+      reaching.leave()
+      bridged.leave()
+    }
+  }
   let cancel = () => {}
   let cutOff = new Promise<never>((_, reject) => {
     let end = (error: CallError) => {
@@ -483,7 +504,10 @@ export let execute = async (
               }
             },
             ...files
-              ? { file: (app, args) => call('yaks', 'app_files', args, app) }
+              ? {
+                file: (app, args) => call('yaks', 'app_files', args, app),
+                mount,
+              }
               : {},
           }, controller.signal).finally(() => {
             evaluated = now()
@@ -624,7 +648,7 @@ export let definition = (
   ...fields,
   description:
     (opts.files
-      ? 'Run JavaScript or TypeScript here. Use fs for temporary files under /tmp and app draft files under /apps/<app>. Use fetch for HTTP requests. ' +
+      ? 'Run JavaScript or TypeScript here. Use fs for temporary files under /tmp and app draft files under /apps/<app> or /apps/<space>/<app>. Use fetch for HTTP requests. ' +
         (opts.browser
           ? "Use await browser.launch() for a puppeteer Browser on Cloudflare's headless Chrome; it closes when the run ends, and a DevTools command it leaves unanswered for " +
             `${

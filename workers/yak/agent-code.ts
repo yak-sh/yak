@@ -213,6 +213,50 @@ export let coded = <T extends Options>(
     now.activityApp?.(found[0].app)
     return found[0]
   }
+  // Where a script's `/apps/<app>/<path>` leads. An app of that slug keeps the
+  // path as it stands, so a folder of it is never taken for an app; else a
+  // space of that slug makes the next segment its app, as `<space>/<app>` does
+  // in a tool's arguments. The app the script selected goes by the name it was
+  // selected by, so its draft follows it. `app_files` admits the caller.
+  let mounting = (
+    files: { space?: string; app?: string },
+    selected?: { app: { eid: string } } | null,
+  ) => {
+    let seen = opts.reach && Promise.resolve(opts.reach)
+    let find = (reach: Reach[], app: string, path: string) => {
+      if (
+        reach.some((r) =>
+          r.app.slug == app && (!files.space || r.space.slug == files.space)
+        )
+      ) return { app, path }
+      let [next, ...rest] = path.split('/')
+      if (
+        !/^[a-z0-9][a-z0-9-]*$/.test(next) ||
+        !reach.some((r) => r.space.slug == app)
+      ) return
+      let [row] = picked(reach, `${app}/${next}`)
+      return {
+        app: files.app && row && row.app.eid == selected?.app.eid
+          ? files.app
+          : `${app}/${next}`,
+        path: rest.join('/'),
+      }
+    }
+    return async (app: string, path: string) => {
+      if (app == files.app) return { app, path }
+      let known = seen
+      let found = known && find(await known, app, path)
+      if (found) return found
+      // A miss may be an app or a space made since the reach was read. Reads
+      // that miss together share one.
+      if (seen == known) {
+        let read = inReach({ ...ctx, dir: ctx.reopen?.(true) ?? ctx.dir })
+        seen = read
+        read.catch(() => seen == read && (seen = undefined))
+      }
+      return find(await seen!, app, path) ?? { app, path }
+    }
+  }
   let offered = async (args: Args, call: string, timed?: Timed) => {
     apart(args)
     let { app, space, draft } = args
@@ -262,6 +306,7 @@ export let coded = <T extends Options>(
       ctx.env.ESBUILD ? stripping(ctx.env) : unavailable,
       {
         files,
+        mount: mounting(files, at),
         limits: HOSTED_LIMITS,
         ...browsing(ctx.env) ? { browser: () => puppeteer(ctx.env) } : {},
         clock: ctx.env.CLOCK,

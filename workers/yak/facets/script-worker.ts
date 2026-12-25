@@ -70,6 +70,9 @@ export let bridging = (bridge: Bridge) => {
     file(app: string, args: string) {
       return within(() => bridge.file!(app, args))
     }
+    mount(app: string, path: string) {
+      return within(() => bridge.mount!(app, path))
+    }
   }()
 }
 

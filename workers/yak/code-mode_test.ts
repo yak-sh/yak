@@ -752,6 +752,58 @@ test('script files are temporary or belong to the selected app draft', async () 
   equal(freshDraft.value, { before: [], after: ['a.txt', 'b.txt'] })
 })
 
+test('a script path names an app with its space, and a folder of an app stays a folder', async () => {
+  let space = sourceSpace.slug, app = 'script-paths'
+  let make = (slug: string) =>
+    agent.tool('app_new', { space, slug, title: slug, blank: true })
+  await make(app)
+  let file = (args: Record<string, unknown>) =>
+    agent.answer('app_files', { space, app, ...args })
+  let first = (await file({ path: 'a.txt', content: 'first' })).value!.draft
+  await file({ draft: 'new', path: 'a.txt', content: 'second' })
+  let run = async (script: string, args: Record<string, unknown> = {}) =>
+    (await agent.call('tools/call', {
+      name: 'code_mode',
+      arguments: { ...args, script },
+    })).structuredContent
+  let script = `
+    let root = '/apps/${space}/${app}';
+    await fs.writeFile(root + '/data/b.txt', 'b');
+    let read = [await fs.readFile(root + '/a.txt', 'utf8'),
+      await fs.readFile(root + '/data/b.txt', 'utf8')];
+    let paths = [await fs.readdir(root), await fs.readdir(root + '/data')];
+    await fs.unlink(root + '/data/b.txt');
+    return {read, paths};
+  `
+  // The path reaches the draft the script selected, however it was named.
+  for (
+    let named of [{ space, app }, { app: `${space}/${app}` }]
+  ) {
+    let out = await run(script, { ...named, draft: first })
+    equal(out.error, undefined)
+    equal(out.value, {
+      read: ['first', 'b'],
+      paths: [['a.txt', 'data'], ['b.txt']],
+    })
+  }
+  // With nothing selected, an app the same script made is found too.
+  let made = await run(`
+    await tools.yaks.app_new({space: '${space}', slug: 'script-made', title: 'Made', blank: true});
+    await fs.writeFile('/apps/${space}/script-made/c.txt', 'c');
+    return fs.readFile('/apps/script-made/c.txt', 'utf8');
+  `)
+  equal(made.error, undefined)
+  equal(made.value, 'c')
+  // An app of the first name keeps its folders.
+  await make(space)
+  let folder = await run(`
+    await fs.writeFile('/apps/${space}/${app}/d.txt', 'd');
+    return fs.readdir('/apps/${space}');
+  `)
+  equal(folder.error, undefined)
+  equal(folder.value, [app])
+})
+
 test('script file writes stay within the caller’s app permissions', async () => {
   let denied = (await graphAgent.call('tools/call', {
     name: 'code_mode',
@@ -762,6 +814,14 @@ test('script file writes stay within the caller’s app permissions', async () =
   })).structuredContent
   ok(denied.error)
   equal(denied.calls[0]?.isError, true)
+  let qualified = (await graphAgent.call('tools/call', {
+    name: 'code_mode',
+    arguments: {
+      script:
+        `await fs.writeFile('/apps/${sourceSpace.slug}/script-files/denied.txt', 'denied')`,
+    },
+  })).structuredContent
+  ok(qualified.error)
 })
 
 test('script egress sends public requests and refuses unscoped connection sentinels', async () => {

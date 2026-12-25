@@ -23,6 +23,8 @@ test('a nested call counts on the tally of the request that made the bridge', as
         call: seen,
         read: seen,
         file: seen,
+        mount: (app) =>
+          Promise.resolve({ app, path: String(ambient() == tally) }),
         prepare: (work) => work(),
       }),
   )
@@ -34,4 +36,8 @@ test('a nested call counts on the tally of the request that made the bridge', as
     ]).then((all) => all.map((r) => (r as Result).content[0].text)),
     ['true', 'true', 'true'],
   )
+  assertEquals(await rpc(() => target.mount('app', 'a')), {
+    app: 'app',
+    path: 'true',
+  })
 })

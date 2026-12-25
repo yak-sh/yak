@@ -139,7 +139,9 @@ ${
       let work = async () => {
         let {default: execute} = await import('./user.js');
         let value = await execute(tools, {read: (id) => bridge.read(id)}, ${
-    files ? 'filesystem((app, args) => bridge.file(app, args))' : 'undefined'
+    files
+      ? 'filesystem((app, args) => bridge.file(app, args), (app, path) => bridge.mount(app, path))'
+      : 'undefined'
   }, ${
     browser
       ? `{launch: async (options) => {

@@ -45,8 +45,10 @@ return { checked }
   encoding to read bytes.
 - `/tmp` lives in memory for one run. `/apps/<app>` reads and writes the same
   draft as `app_files`, with a 1 MiB limit per file read or write. Set `space`
-  for the app mount. Use `app` and `draft` to select a particular open draft for
-  that app. Release edits with `app_deploy`.
+  for the app mount, or name it in the path as `/apps/<space>/<app>`. Where an
+  app has the first name, what follows it is a path in that app. Use `app` and
+  `draft` to select a particular open draft for that app. Release edits with
+  `app_deploy`.
 - Use `fetch(url, options)` for HTTP requests, with up to 4 MiB per request
   body. To call through a connection, pass the app as `app` and use its
   connection sentinel where the service expects its credential. Egress resolves

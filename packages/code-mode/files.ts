@@ -5,6 +5,10 @@ export const FILE_BYTES = 1024 * 1024
 
 export type FileScope = { space?: string; app?: string; draft?: string }
 
+/** Where an app path leads: the app as `app_files` takes it, and the file's
+ * path in it. */
+export type Mounted = { app: string; path: string }
+
 export let fileDeclarations = `
 declare const fs: {
   readFile(path: string): Promise<Uint8Array>
@@ -37,7 +41,13 @@ function locate(path) {
   return mount === 'tmp' ? null : {app, path: file.filter(p => p && p !== '.').join('/')};
 }
 
-export function filesystem(call) {
+export function filesystem(call, mount) {
+  // Only the host knows which apps there are, so it says whether the segment
+  // after the first is the app of a space or a folder in an app.
+  async function resolve(path) {
+    let at = locate(path);
+    return at?.path ? await mount(at.app, at.path) : at;
+  }
   async function appFile(at, op, args) {
     let result = await call(at.app, JSON.stringify({op, path: at.path || undefined, ...args}));
     if (result.isError) throw new Error(result.content.map(c => c.text).join('\\n'));
@@ -49,7 +59,7 @@ export function filesystem(call) {
   }
   return {
     async readFile(path, options) {
-      let at = locate(path);
+      let at = await resolve(path);
       if (!at) return tmp.readFile(path, options);
       let encoding = typeof options === 'string' ? options : options?.encoding;
       let result = await appFile(file(at, path), 'read', {encoding: 'base64'});
@@ -57,7 +67,7 @@ export function filesystem(call) {
       return encoding == null ? data : data.toString(encoding);
     },
     async writeFile(path, data) {
-      let at = locate(path);
+      let at = await resolve(path);
       if (!at) return tmp.writeFile(path, data);
       if (typeof data !== 'string' && !ArrayBuffer.isView(data)) {
         throw new TypeError('fs.writeFile takes a string or bytes');
@@ -67,7 +77,7 @@ export function filesystem(call) {
       await appFile(file(at, path), 'write', {base64: bytes.toString('base64')});
     },
     async readdir(path) {
-      let at = locate(path);
+      let at = await resolve(path);
       if (!at) return tmp.readdir(path);
       let {files} = await appFile(at, 'list', {path: undefined});
       let prefix = at.path ? at.path + '/' : '';
@@ -80,7 +90,7 @@ export function filesystem(call) {
       return [...new Set(entries)].sort();
     },
     async unlink(path) {
-      let at = locate(path);
+      let at = await resolve(path);
       if (!at) return tmp.unlink(path);
       await appFile(file(at, path), 'delete');
     },
