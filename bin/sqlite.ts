@@ -71,7 +71,14 @@ export let OPTIONS = [
   ...Deno.build.os == 'linux' ? ['-DHAVE_FDATASYNC=1'] : [],
 )
 
-export let SHELL = ['-DSQLITE_ENABLE_DBPAGE_VTAB']
+// The backup's read-only staging check can map the whole database on 64-bit
+// Linux. The library and live connections retain SQLite's normal defaults.
+export let SHELL = [
+  '-DSQLITE_ENABLE_DBPAGE_VTAB',
+  ...Deno.build.os === 'linux'
+    ? ['-DSQLITE_MAX_MMAP_SIZE=0x10000000000LL']
+    : [],
+]
 
 let mac = Deno.build.os == 'darwin'
 let LINK = mac ? ['-dynamiclib'] : ['-shared', '-Wl,-Bsymbolic']

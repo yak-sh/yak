@@ -211,8 +211,15 @@ kept() {
 check_copy() {
   local found
   begin "check $1"
-  found=$(cd "$work" && sq -readonly -cmd 'PRAGMA cache_size=-65536' \
-    "file:$1?immutable=1" 'PRAGMA quick_check' 2>&1) && [ "$found" = ok ] ||
+  # Check only the immutable staging file. Mapping avoids SQLite's duplicate
+  # page copies; give the kernel room to keep hot pages without putting the
+  # entire database in memory or lifting the cap on the live page stream.
+  found=$(cd "$work" && {
+    printf '.output /dev/null\nPRAGMA mmap_size=%s;\n' "$(stat -c %s "$1")"
+    printf 'PRAGMA cache_size=-65536;\n.output stdout\nPRAGMA quick_check;\n'
+  } | "$here/capped" -p MemoryHigh=3G \
+    sqlite3 -batch -bail -init /dev/null -list -noheader -readonly \
+    "file:$1?immutable=1" 2>&1) && [ "$found" = ok ] ||
     die "$1 failed quick_check: $(printf '%s\n' "$found" | head -n 20)"
   lap "quick_check $1"
   counts "$1" "$2" > "$work/$1.counts"
