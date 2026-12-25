@@ -38,8 +38,9 @@
 // bare setTimeout(0) takes about 2 ms under Deno 2.9, and every search's one
 // embedding waited on it.
 
-import { type Clock, pause, system } from '@yaks/fp'
+import { type Clock, system } from '@yaks/fp'
 import { ModelError } from '@yaks/model'
+import { call, type Observe, original } from '@yaks/outside'
 import { type Embedder, Refused, Unanswered, Withheld } from './embedder.ts'
 import { unit } from './vector.ts'
 
@@ -309,7 +310,7 @@ export type Ask = (input: string[]) => Promise<Float32Array[]>
  * `clock` while it fails in a way that may pass: not {@link Refused}, since a
  * refused input is refused every time, nor `Withheld`, nor a `ModelError`
  * that is `permanent`, each thrown at once as itself. A failure that outlasts
- * them throws once, as {@link Unanswered}.
+ * them throws once, as {@link Unanswered}. `observe` hears of each failure.
  *
  * ```ts
  * import { assertEquals, assertRejects } from '@std/assert'
@@ -333,25 +334,40 @@ export let retrying = (
   ask: Ask,
   waits: readonly number[] = retries.waits,
   clock: Clock = system,
+  observe?: Observe,
 ): Ask =>
 async (input) => {
-  for (let sent = 1;; sent++) {
-    try {
-      return await ask(input)
-    } catch (error) {
-      if (
-        error instanceof Refused || error instanceof Withheld ||
-        error instanceof ModelError && error.permanent
-      ) throw error
-      if (sent > waits.length) {
-        let texts = String(input.length), tries = String(sent)
-        throw new Unanswered(provider, { model, texts, tries }, error)
-      }
-      let wait = waits[sent - 1]
-      if (wait > 0) await pause(wait, clock)
-    }
+  let tries = 0
+  try {
+    return await call(
+      {
+        service: provider,
+        name: 'embed',
+        scope: model,
+        replay: { kind: 'read' },
+        attempts: waits.length + 1,
+        transient: ({ error }) => passes(error),
+        retryDelay: (_, sent) => waits[sent - 1],
+      },
+      () => (tries++, ask(input)),
+      { clock, observe },
+    )
+  } catch (failed) {
+    let error = original(failed)
+    if (!passes(error)) throw error
+    let texts = String(input.length)
+    throw new Unanswered(
+      provider,
+      { model, texts, tries: String(tries) },
+      error,
+    )
   }
 }
+
+// Whether asking again may be answered.
+let passes = (error: unknown) =>
+  !(error instanceof Refused || error instanceof Withheld ||
+    error instanceof ModelError && error.permanent)
 
 /** `ask`, where one text asked alone and {@link Refused} is asked again as
  * its opening half, up to `retries` times and down to `shortest`: a

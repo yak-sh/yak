@@ -6,6 +6,7 @@
 
 import type { ArtifactStore } from '@yaks/blob'
 import type { Hold, Scope } from '@yaks/fp'
+import type { Observe } from '@yaks/outside'
 import type { Affordable } from './afford.ts'
 import type { Listed, MediaReceipts, Model } from './mod.ts'
 
@@ -36,6 +37,9 @@ export type Lent = {
   /** keeps work a call leaves behind (a cancel sent once its reply is
    * dropped) alive past its request, as a Worker's `waitUntil` does */
   hold?: Hold
+  /** hears how the services a provider calls fare: what it passes
+   * @yaks/outside's `call` as its `observe` */
+  observe?: Observe
   /** the directory of the account a local CLI (`runner`, a key of
    * `ACCOUNTS`) signs a request that names none in with, as the host's
    * account picker chooses it; nothing for the CLI's own login. Refused (a

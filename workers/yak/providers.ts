@@ -32,7 +32,7 @@ import { configured, plugged, setting } from './provider-names.ts'
 import { ctxOf } from './connections.ts'
 import { vaultOf } from '@yaks/connections/vault'
 import { type Env, hasStore } from './env.ts'
-import { background, invocationKey } from '@yaks/workerd/defects'
+import { background, invocationKey, observer } from '@yaks/workerd/defects'
 import { keyed } from './platform-keys.ts'
 
 // Published catalogues are shared within an isolate by transport. The
@@ -68,6 +68,10 @@ let lending = (env: Env, send: typeof fetch): Lent => {
     env: (name) => setting(env, name),
     hold: background,
     scope: invocationKey,
+    // The lending outlives the invocation it was made in.
+    get observe() {
+      return observer()
+    },
   }
 }
 

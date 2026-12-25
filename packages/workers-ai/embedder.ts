@@ -17,7 +17,8 @@
 // dropped while the sweep carries on. A refusal that says it never passes
 // (@yaks/model `ModelError.permanent`, such as the meter's for a model with
 // no published price) is thrown at once. Anything else the binding throws
-// (Workers AI failing on its side, a rate limit, an outage) is asked again
+// (Workers AI failing on its side, a rate limit, an outage) is told to
+// `observe` and asked again
 // after each pause of @yaks/embedding `retries`; one that outlasts them is
 // thrown once as `Unanswered`, and the work stays owed.
 
@@ -33,6 +34,7 @@ import {
   Withheld,
 } from '@yaks/embedding'
 import type { Clock } from '@yaks/fp'
+import type { Observe } from '@yaks/outside'
 
 /** The slice of a Worker's `AI` binding the embedder calls. */
 export type Ai = {
@@ -53,6 +55,8 @@ export type Embeds = {
   waits?: readonly number[]
   /** the clock used for retry pauses */
   clock?: Clock
+  /** hears how each call fares */
+  observe?: Observe
 } & Load
 
 // How the binding says the input itself was the problem, in its own words.
@@ -104,6 +108,7 @@ export let embedder = (said: Embeds): Batched => {
         },
         said.waits,
         said.clock,
+        said.observe,
       ),
       context ? { retries: 1, shortest: 1 } : undefined,
     ),

@@ -102,6 +102,31 @@ export class AttemptFailure extends Error {
     this.failure = failure
   }
 }
+// Whether an observer has heard of `error` already, from a call beneath.
+let heard = (error: unknown): boolean =>
+  error instanceof Error && 'counted' in error && error.counted === true
+
+/** The provider's own error or response out of a {@link CallFailed}, for a
+ * client that throws it on unchanged; any other error as it is. An error whose
+ * attempts were counted is marked `counted`, so neither a reporter nor a call
+ * around this one counts it again.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * let down = new Error('503')
+ * let failed = await call(
+ *   { service: 'catalog', name: 'lookup', transient: () => true },
+ *   () => Promise.reject(down),
+ *   { observe: () => {} },
+ * ).catch(original)
+ * equal([failed === down, 'counted' in down], [true, true])
+ * ```
+ */
+export let original = (error: unknown): unknown => {
+  if (!(error instanceof CallFailed)) return error
+  let { raw, counted } = error
+  return counted && raw instanceof Error ? Object.assign(raw, { counted }) : raw
+}
 let waited = (clock: Clock, ms: number, signal: AbortSignal): Promise<void> =>
   new Promise((resolve, reject) => {
     if (signal.aborted) return reject(signal.reason)
@@ -157,7 +182,7 @@ export let call = async <T>(
   let ended = () =>
     new CallFailed(last.error ?? last.response, {
       cancel: last.cancel,
-      counted: transient && !!options.observe,
+      counted: transient && (!!options.observe || heard(last.error)),
       message: `${operation.service} failed ${operation.name}`,
     })
   let named = {
@@ -209,13 +234,15 @@ export let call = async <T>(
           : { error: error instanceof CallFailed ? error.raw : error }
         last = failure
         transient = operation.transient?.(failure) ?? false
-        tell({
-          kind: 'attempt-failed',
-          ...named,
-          at: clock.now(),
-          attempt: number,
-          transient,
-        })
+        if (!heard(failure.error)) {
+          tell({
+            kind: 'attempt-failed',
+            ...named,
+            at: clock.now(),
+            attempt: number,
+            transient,
+          })
+        }
         let replayable = replay.kind == 'read' || replay.kind == 'idempotent' ||
           (replay.kind == 'idempotency' && replay.supported && !!replay.key)
         if (!transient || !replayable || number >= max) {

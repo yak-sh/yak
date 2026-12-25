@@ -1,4 +1,6 @@
 import { mediaTypeOf } from '@yaks/blob'
+import { call, type Observe, original } from '@yaks/outside'
+import { converting } from './outside.ts'
 
 export type Conversion = { format: string; data?: string; error?: string }
 export type Markdown = (
@@ -41,16 +43,22 @@ export let legible = async (
 /**
  * Format the binding's conversion answer. A transport failure still throws;
  * an unreadable format returns the reason its host records on the upload.
+ * `observe` hears how the call fares.
  */
 export let markdown = async (
   binding: { toMarkdown?: Markdown } | undefined,
   name: string,
   file: Response,
+  observe?: Observe,
 ): Promise<{ text: string } | { reason: string }> => {
   if (!binding?.toMarkdown) throw new Error('No document converter bound')
-  let converted = await binding.toMarkdown({
-    name: name || 'document',
-    blob: await file.blob(),
+  let sent = { name: name || 'document', blob: await file.blob() }
+  let converted = await call(
+    converting,
+    () => binding.toMarkdown!(sent),
+    { observe },
+  ).catch((e) => {
+    throw original(e)
   })
   return converted.format == 'error' || converted.data == null
     ? { reason: 'Document conversion failed: ' + converted.error }

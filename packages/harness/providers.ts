@@ -64,7 +64,10 @@ export let accounts = (
  * redacted from what diagnostics report. Every lender lends the same: a step
  * another host forwards here signs in as one this host runs itself does. */
 export let lending = (
-  h: Pick<Harness, 'person' | 'artifacts' | 'g' | 'vault' | 'secret'>,
+  h: Pick<
+    Harness,
+    'person' | 'artifacts' | 'g' | 'vault' | 'secret' | 'observed'
+  >,
   signin: Pick<SignIns, 'key' | 'refresh'>,
   fetch: typeof globalThis.fetch,
   env: (name: string) => string | undefined,
@@ -77,6 +80,7 @@ export let lending = (
     refresh: async (integration, stale) =>
       h.person ? await signin.refresh(h.person, integration, stale) : undefined,
     store: artifactStore(h.artifacts),
+    observe: h.observed,
     env,
     secret: (name) => {
       let value = h.secret ? h.secret(name, { env }) : env(name)

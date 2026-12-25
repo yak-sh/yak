@@ -52,11 +52,16 @@ export type Ride = (outage: Outage | null, now: number) => Rode
 export class Overdue extends Error {
   override name = 'Overdue'
   context: Unanswered['context'] & { waited: string }
+  /** whether an observer counted the outage's failures (@yaks/outside), and so
+   * opens its bug: a reporter then has nothing to add */
+  counted: boolean
   constructor(waited: number, cause: Unanswered) {
     super('@yaks/embedding: owed texts waited too long for their vectors', {
       cause,
     })
     this.context = { ...cause.context, waited: `${waited} ms` }
+    this.counted =
+      (cause.cause as { counted?: boolean } | undefined)?.counted === true
   }
 }
 

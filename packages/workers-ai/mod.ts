@@ -7,6 +7,9 @@ import {
   type Published,
 } from './list.ts'
 import { type Scope, toBase64 } from '@yaks/fp'
+import { call, type Observe, original } from '@yaks/outside'
+import { busy, message, running, transient } from './outside.ts'
+export { requestTimedOut } from './outside.ts'
 export {
   listed,
   listing,
@@ -321,19 +324,6 @@ let answers = (out: unknown, model: string): Record<string, Answer> => {
   )
 }
 
-let message = (e: unknown): string => e instanceof Error ? e.message : String(e)
-
-/** Whether Workers AI ran out of time for this inference request. */
-export let requestTimedOut = (e: unknown): boolean =>
-  /^(?:3007|3046):|request timeout/i.test(message(e))
-
-// How the binding says every model of this kind is busy: in its own words,
-// as the 429 it was answered, or as the model timing out on the request
-// (3046), which a later ask may not.
-let busy = (e: unknown) =>
-  requestTimedOut(e) ||
-  /\b429\b|too many requests|rate.?limit|capacity/i.test(message(e))
-
 // How the binding says the account's prepaid credits, which a partner model
 // is paid from, are spent: a ceiling, which asking again meets too.
 let spent = (e: unknown) => /insufficient .*credits/i.test(message(e))
@@ -424,7 +414,14 @@ let detailed = (e: unknown): unknown => {
  * meters it, say) or anything else is passed on as it was thrown. For a host
  * that calls the binding without {@link workersAi}.
  */
-export let failure = (e: unknown): unknown =>
+export let failure = (e: unknown): unknown => {
+  let why = meant(e)
+  // A failure its call counted stays counted in the words it is said here.
+  return why !== e && at(e, 'counted') === true
+    ? Object.assign(why as Error, { counted: true })
+    : why
+}
+let meant = (e: unknown): unknown =>
   e instanceof ModelError
     ? e
     : overflow(e)
@@ -638,6 +635,8 @@ export let workersAi = (
     receipts?: MediaReceipts
     /** who may share a read under way (@yaks/model `Lent.scope`) */
     scope?: Scope
+    /** hears how each call fares (@yaks/model `Lent.observe`) */
+    observe?: Observe
     /** each retired model's name, and the model that answers for it */
     successors?: Record<string, string>
   } = {},
@@ -646,7 +645,8 @@ export let workersAi = (
   info: (name: string) => Promise<Published>
 } & Model => {
   let current = successor(options.successors)
-  let reading = { scope: options.scope }
+  let { observe } = options
+  let reading = { scope: options.scope, observe }
   let deliver = async (receipt: MediaReceipt): Promise<Reply> => {
     let audio = await pricedAudio(
       receipt.model,
@@ -655,6 +655,7 @@ export let workersAi = (
       {
         fetch: options.fetch,
         maxBytes: options.media?.maxBytes,
+        observe,
       },
     )
     let artifact
@@ -709,30 +710,47 @@ export let workersAi = (
       : { ...input(req), ...streams ? { stream: true } : {} }
     if (music(req.model)) await mediaRoom(options.media)
     await submitted(req)
-    let response = await decoded(
-      await (music(req.model) ? raw.bind(null, ai) : ai.run.bind(ai))(
-        req.model,
-        sent,
-        routing(
-          req.model,
-          music(req.model) || req.conversation
-            ? {
-              ...music(req.model) ? { returnRawResponse: true } : {},
-              ...req.conversation
-                ? { extraHeaders: { 'x-session-affinity': req.conversation } }
-                : {},
-            }
-            : undefined,
-          options.gateway,
-        ),
-      ).catch((e) => {
-        throw failure(e)
-      }),
-    )
-    if (!(response instanceof ReadableStream)) began(req)
-    let out = response instanceof ReadableStream
-      ? await streamed(response, req)
-      : said(response)
+    let run = music(req.model) ? raw.bind(null, ai) : ai.run.bind(ai)
+    let { response, out } = await call(
+      {
+        ...running(req.model),
+        stream: streams,
+        // A caller who withdrew is no failure of the service.
+        transient: (failed) => !req.signal?.aborted && transient(failed),
+      },
+      async () => {
+        let response = await decoded(
+          await run(
+            req.model,
+            sent,
+            routing(
+              req.model,
+              music(req.model) || req.conversation
+                ? {
+                  ...music(req.model) ? { returnRawResponse: true } : {},
+                  ...req.conversation
+                    ? {
+                      extraHeaders: { 'x-session-affinity': req.conversation },
+                    }
+                    : {},
+                }
+                : undefined,
+              options.gateway,
+            ),
+          ).catch((e) => {
+            throw failure(e)
+          }),
+        )
+        if (response instanceof ReadableStream) {
+          return { response, out: await streamed(response, req) as unknown }
+        }
+        began(req)
+        return { response, out: said(response) }
+      },
+      { observe },
+    ).catch((e) => {
+      throw original(e)
+    })
     let id = str(at(out, 'id')) || crypto.randomUUID()
     if (music(req.model)) {
       let reported = count(at(response, 'gatewayMetadata', 'cost')) ??
@@ -790,18 +808,20 @@ export let workersAi = (
     }
   }, {
     recover: (call: string) => recoveredMedia(call, options.receipts, deliver),
-    list: () => listing(ai, options.fetch, { scope: options.scope }),
+    list: () => listing(ai, options.fetch, reading),
     info: (name: string) =>
       offered(
         current(name),
         ai,
         (model) => modelInfo(model, options.fetch, reading),
+        reading,
       ),
     reads: (name: string) =>
       offered(
         current(name),
         ai,
         (model) => nativeReads(model, options.fetch, reading),
+        reading,
       ),
     quote: (req: Request, remaining: number) =>
       music(current(req.model))

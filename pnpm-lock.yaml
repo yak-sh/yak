@@ -3049,6 +3049,9 @@ importers:
       '@yaks/model':
         specifier: 0.2.43
         version: link:../model
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
@@ -5377,6 +5380,9 @@ importers:
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
@@ -9895,6 +9901,9 @@ importers:
       '@yaks/model':
         specifier: 0.2.43
         version: link:../model
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/workerd':
         specifier: 0.2.43
         version: link:../workerd

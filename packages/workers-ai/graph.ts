@@ -7,6 +7,7 @@
 import { type Ai, embedder, type Embeds } from './embedder.ts'
 import type { Batched } from '@yaks/embedding'
 import type { Clock } from '@yaks/fp'
+import type { Observe } from '@yaks/outside'
 
 /** The plugin's options in a config. */
 export type Options = {
@@ -17,15 +18,16 @@ export type Options = {
 }
 
 /** The `workers-ai` embedder, made from the model and width a config names,
- * over the binding lent. */
+ * over the binding lent, its failures told to the host's `observed`. */
 export let embedders = (
-  _host: unknown,
+  { observed: observe }: { observed?: Observe },
   options: Options = {},
 ): Record<string, (said: Omit<Embeds, 'ai'>) => Batched> => {
   let ai = options.ai
   return ai
     ? {
-      'workers-ai': (said) => embedder({ clock: options.clock, ...said, ai }),
+      'workers-ai': (said) =>
+        embedder({ clock: options.clock, observe, ...said, ai }),
     }
     : {}
 }

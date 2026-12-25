@@ -28,6 +28,7 @@ import { type Embedder, Withheld } from '@yaks/embedding'
 import { nextMonth } from '@yaks/billing/meter'
 import { BudgetError } from '@yaks/billing/meter'
 import type { Taken } from '@yaks/host/words'
+import { observer } from '@yaks/workerd/defects'
 import { embedding } from './config.ts'
 import { lenderFacets } from './load.ts'
 
@@ -40,7 +41,8 @@ export let embedder = (bind: object): Embedder | null => {
   let taken: Taken<'graph'> = plugged(embedding, holding(bind)).map((
     [plugin, options],
   ) => [lenderFacets[plugin], options, plugin])
-  let made = lending(taken, {}, 'embedders')?.[configured.provider]
+  let made = lending(taken, { observed: observer() }, 'embedders')
+    ?.[configured.provider]
   return made?.(configured) ?? null
 }
 

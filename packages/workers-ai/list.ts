@@ -1,7 +1,9 @@
 // Workers AI's binding listing and published model page, never a code catalogue.
 import { type Listed, ModelError, type Price } from '@yaks/model'
-import { type Clock, type Scope, sharing, system } from '@yaks/fp'
+import { type Scope, sharing, system } from '@yaks/fp'
+import { call, original } from '@yaks/outside'
 import { music } from './audio.ts'
+import { docs, type Heard, looking } from './outside.ts'
 import { pageReads } from './reads.ts'
 
 export type Listing = {
@@ -104,7 +106,7 @@ export class ModelPageMissing extends Error {
   }
 }
 
-let modelPage = async (name: string, fetcher: typeof fetch) => {
+let modelPage = async (name: string, fetcher: typeof fetch, heard: Heard) => {
   let parts = name.split('/')
   if (parts.some((part) => !part || part == '.' || part == '..')) {
     throw new ModelError('model', `Invalid Workers AI model name: ${name}`)
@@ -114,14 +116,9 @@ let modelPage = async (name: string, fetcher: typeof fetch) => {
   // The unified catalogue keeps the full ID, including @cf. Dropping it
   // can send the pricing lookup to the third-party model of the same name.
   for (let page of [legacy, `ai/models/${path}`]) {
-    let res = await fetcher(
-      `https://developers.cloudflare.com/${page}/index.md`,
-    )
-    if (res.status == 404) continue
-    if (!res.ok) {
-      throw new Error(`Workers AI model page for ${name} says ${res.status}`)
-    }
-    let body = await res.text()
+    let what = `Workers AI model page for ${name}`
+    let body = await docs(page, what, fetcher, heard)
+    if (body == null) continue
     // A short legacy URL can be shared by models from different vendors.
     let id = body.match(/^Model ID[ \t]*\r?\n\s*`([^`\r\n]+)`/m)?.[1]
     if (id == name || !id && (page == legacy || !name.startsWith('@cf/'))) {
@@ -133,9 +130,10 @@ let modelPage = async (name: string, fetcher: typeof fetch) => {
 
 let readInfo = async (
   name: string,
-  fetcher: typeof fetch = fetch,
+  fetcher: typeof fetch,
+  heard: Heard,
 ): Promise<Info> => {
-  let body = await modelPage(name, fetcher)
+  let body = await modelPage(name, fetcher, heard)
   let context = body.match(/Context Window[^\n]*?([\d,]+) tokens/i)
   let price = pagePrice(body, name)
   let speechPerThousand = speechPrice(body)
@@ -167,22 +165,24 @@ let readInfo = async (
 // old price. A failed read is read again on the next ask.
 let pages = new WeakMap<typeof fetch, Map<string, Info>>()
 
-/** How a page read is shared: the clock its hour is read from, and who may
- * share one under way (@yaks/model `Lent.scope`). */
-export type Reading = { clock?: Clock; scope?: Scope }
+/** How a page read is shared: the clock its hour is read from, who hears how
+ * it fares, and who may share one under way (@yaks/model `Lent.scope`). */
+export type Reading = Heard & { scope?: Scope }
 
 let described = (
   name: string,
   fetcher: typeof fetch,
-  { clock = system, scope }: Reading,
+  { clock = system, scope, observe }: Reading,
 ): Promise<Info> => {
   let held = pages.get(fetcher) ?? new Map()
   pages.set(fetcher, held)
   let hour = Math.floor(clock.now() / 3_600_000)
-  return sharing(held, `${hour} ${name}`, () => readInfo(name, fetcher), {
-    limit: 512,
-    scope,
-  })
+  return sharing(
+    held,
+    `${hour} ${name}`,
+    () => readInfo(name, fetcher, { clock, observe }),
+    { limit: 512, scope },
+  )
 }
 
 /** Published model metadata, including unit rates for the native door. */
@@ -206,6 +206,19 @@ export type Catalogue = {
   ) => Promise<Listing[]>
 }
 
+let look = (
+  catalogue: Catalogue,
+  params: { per_page: number; search?: string },
+  { clock, observe }: Heard,
+): Promise<Listing[]> =>
+  call(
+    looking,
+    async () => await catalogue.models?.(params) ?? [],
+    { clock, observe },
+  ).catch((e) => {
+    throw original(e)
+  })
+
 /** The refusal for a model whose price is not published: the caller's to
  * correct by asking another, and the same however often it is asked. */
 export let noPublishedPrice = (model: string) =>
@@ -226,6 +239,7 @@ export let offered = async <T>(
   model: string,
   catalogue: Catalogue,
   read: (model: string) => Promise<T>,
+  heard: Heard = {},
 ): Promise<T> => {
   try {
     return await read(model)
@@ -235,7 +249,11 @@ export let offered = async <T>(
     if (!model.startsWith('@cf/') || !catalogue.models) throw error
     let matches
     try {
-      matches = await catalogue.models({ search: model, per_page: 1000 })
+      matches = await look(
+        catalogue,
+        { search: model, per_page: 1000 },
+        heard,
+      )
     } catch (cause) {
       throw new ModelPageMissing(model, { cause })
     }
@@ -254,7 +272,7 @@ export let listing = async (
   fetcher: typeof fetch = fetch,
   reading: Reading = {},
 ): Promise<Published[]> => {
-  let rows = await ai.models?.({ per_page: 1000 }) ?? []
+  let rows = await look(ai, { per_page: 1000 }, reading)
   let entries = await Promise.all(rows.map(async (row) => {
     let entry = listed(row)
     if (!speaks(row.task?.name ?? '')) return entry

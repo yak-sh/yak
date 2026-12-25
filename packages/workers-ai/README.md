@@ -157,6 +157,13 @@ thrown. That includes an input the model refuses (5006 and its kin), since an
 input this package builds is a defect; `unfit(e)` tells one apart, for a door
 that passes its caller's input through whole.
 
+Every call goes through [@yaks/outside](../outside/README.md). A model run, a
+file conversion and a generated file's download are each sent once. A read of
+the catalogue, a model's page or the pricing page is sent up to three times
+while Cloudflare fails to answer it. `observe` (from a provider's host,
+@yaks/model `Lent.observe`) hears how each call fares, and an error whose
+failures it heard is marked `counted`.
+
 ```ts
 import { unfit, workersAi } from '@yaks/workers-ai'
 import { ModelError } from '@yaks/model'

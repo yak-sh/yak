@@ -4,6 +4,7 @@
 // https://developers.cloudflare.com/ai/models/minimax/music-2.6/
 import { ModelError, type Request } from '@yaks/model'
 import { matchesMediaType } from '@yaks/blob'
+import { call, type Observe, original } from '@yaks/outside'
 
 export let music = (model: string) =>
   model == 'elevenlabs/music-v2' || model == 'minimax/music-2.6'
@@ -144,13 +145,18 @@ export let musicQuote = (
   return dollars <= remaining ? { dollars, tokens: 0 } : null
 }
 
-/** Fetch the provider URL once, with no credential and a bounded body. */
+/** Fetch the provider URL once, with no credential and a bounded body: a
+ * failed download is recovered from the call's receipt. */
 export let pricedAudio = async (
   model: string,
   input: unknown,
   answer: unknown,
-  options: { fetch?: typeof fetch; signal?: AbortSignal; maxBytes?: number } =
-    {},
+  options: {
+    fetch?: typeof fetch
+    signal?: AbortSignal
+    maxBytes?: number
+    observe?: Observe
+  } = {},
 ): Promise<{ bytes: Uint8Array; mediaType: string; cost: number }> => {
   let url: URL
   try {
@@ -165,49 +171,64 @@ export let pricedAudio = async (
   if (!Number.isSafeInteger(max) || max < 1) {
     throw new ModelError('media_limit', 'Invalid music size limit')
   }
-  let res: Response
-  try {
-    res = await (options.fetch ?? fetch)(url, {
-      signal: options.signal,
-      redirect: 'manual',
-    })
-  } catch {
-    throw new ModelError(
+  // Set where the file's host fails in a way that may pass. A caller who
+  // withdrew is no failure of it.
+  let passes = false
+  let dropped = () => {
+    passes = !options.signal?.aborted
+    return new ModelError(
       'media_download',
       'Music download failed; recover the original call',
-    )
-  }
-  if (res.status >= 300 && res.status < 400) {
-    throw new ModelError(
-      'media_response',
-      `Music download refused redirect (${res.status})`,
-    )
-  }
-  if (!res.ok || !res.body) {
-    throw new ModelError(
-      'media_response',
-      `Music download failed (${res.status})`,
     )
   }
   let chunks: Uint8Array[] = [], size = 0
-  try {
-    for await (let chunk of res.body) {
-      size += chunk.length
-      if (size > max) {
+  await call(
+    {
+      service: 'workers-ai media',
+      name: 'download',
+      scope: model,
+      replay: { kind: 'never' },
+      transient: () => passes,
+    },
+    async () => {
+      let res = await (options.fetch ?? fetch)(url, {
+        signal: options.signal,
+        redirect: 'manual',
+      }).catch(() => {
+        throw dropped()
+      })
+      if (res.status >= 300 && res.status < 400) {
         throw new ModelError(
-          'media_payload',
-          'Music exceeds configured size limit',
+          'media_response',
+          `Music download refused redirect (${res.status})`,
         )
       }
-      chunks.push(chunk)
-    }
-  } catch (error) {
-    if (error instanceof ModelError) throw error
-    throw new ModelError(
-      'media_download',
-      'Music download failed; recover the original call',
-    )
-  }
+      if (!res.ok || !res.body) {
+        passes = res.status >= 500 || res.status == 429
+        throw new ModelError(
+          'media_response',
+          `Music download failed (${res.status})`,
+        )
+      }
+      try {
+        for await (let chunk of res.body) {
+          size += chunk.length
+          if (size > max) {
+            throw new ModelError(
+              'media_payload',
+              'Music exceeds configured size limit',
+            )
+          }
+          chunks.push(chunk)
+        }
+      } catch (error) {
+        throw error instanceof ModelError ? error : dropped()
+      }
+    },
+    { observe: options.observe },
+  ).catch((e) => {
+    throw original(e)
+  })
   let bytes = new Uint8Array(size), offset = 0
   for (let chunk of chunks) {
     bytes.set(chunk, offset)

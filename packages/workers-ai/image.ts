@@ -5,16 +5,19 @@ import { sizeOf } from '@yaks/blob'
 import { fromBase64, sharing, system } from '@yaks/fp'
 import { ModelError } from '@yaks/model'
 import type { Reading } from './list.ts'
+import { docs, type Heard } from './outside.ts'
 
 export let schnell = '@cf/black-forest-labs/flux-1-schnell'
-let pricing =
-  'https://developers.cloudflare.com/workers-ai/platform/pricing/index.md'
 type Rate = { tile: number; step: number }
 
-let rates = async (fetcher: typeof fetch): Promise<Rate | null> => {
-  let res = await fetcher(pricing)
-  if (!res.ok) throw new Error(`Workers AI pricing page says ${res.status}`)
-  let units = (await res.text()).split('\n').map((row) => row.split('|')).find(
+let rates = async (
+  fetcher: typeof fetch,
+  heard: Heard,
+): Promise<Rate | null> => {
+  let what = 'Workers AI pricing page'
+  let page = await docs('workers-ai/platform/pricing', what, fetcher, heard)
+  if (page == null) throw new Error(`${what} says 404`)
+  let units = page.split('\n').map((row) => row.split('|')).find(
     ([, name]) => name?.trim().replaceAll('`', '') == schnell,
   )?.[2]?.trim()
   let match = units?.match(
@@ -28,14 +31,14 @@ let rates = async (fetcher: typeof fetch): Promise<Rate | null> => {
 let pages = new WeakMap<typeof fetch, Map<number, Rate | null>>()
 export let schnellRate = (
   fetcher: typeof fetch,
-  { clock = system, scope }: Reading,
+  { clock = system, scope, observe }: Reading,
 ): Promise<Rate | null> => {
   let page = pages.get(fetcher) ?? new Map()
   pages.set(fetcher, page)
   return sharing(
     page,
     Math.floor(clock.now() / 3_600_000),
-    () => rates(fetcher),
+    () => rates(fetcher, { clock, observe }),
     {
       limit: 2,
       scope,

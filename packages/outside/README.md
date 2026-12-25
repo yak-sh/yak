@@ -31,6 +31,9 @@ observer nor fails by it, and this package stores no outage state and creates no
 probes: [@yaks/tracker](../tracker/README.md#outside-services) counts the
 failures and opens the bug. A `CallFailed` whose attempts were transient and
 observed is `counted`, so a reporter that catches it does not count it again.
+`original(error)` answers the provider's own error out of a `CallFailed`, marked
+`counted` where it was, for a client that throws it on unchanged. A call around
+another tells its observer of no failure the inner call has counted.
 
 ```ts ignore
 import { call, type Operation } from '@yaks/outside'

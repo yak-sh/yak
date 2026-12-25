@@ -9,6 +9,7 @@ import type { Stored } from './graph.ts'
 import { directoryOf } from './directory.ts'
 import { metered } from './metered.ts'
 import { keyed } from './platform-keys.ts'
+import { observer } from '@yaks/workerd/defects'
 
 export let extractor = (
   env: Stored['env'],
@@ -23,7 +24,7 @@ export let extractor = (
     ask: async (input) =>
       await metered(await keyed(env), () => Promise.resolve(space))
         .run(VISION, input),
-    markdown: (name, file) => markdown(env.AI, name, file),
+    markdown: (name, file) => markdown(env.AI, name, file, observer()),
     timedOut: requestTimedOut,
   }, { name, mime, body })
 

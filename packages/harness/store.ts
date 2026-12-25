@@ -52,6 +52,9 @@ export type Harness = {
   readable?: Host['readable']
   /** The host's catch boundary, delivering original failures to its tracker. */
   report?: Host['report']
+  /** hears how the outside services it calls fare (@yaks/host
+   * `Host.observed`) */
+  observed?: Host['observed']
   /** every tool the host runs, its plugins' own among them (`memory_around`),
    * read when a transcript names one the harness does not carry for all */
   hostTools?: () => NamedTool[]
@@ -86,6 +89,7 @@ export let hosted = (
     // its effects have opened the harness.
     readable: (answer) => (host.readable ?? shown(host.graph))(answer),
     report: host.report,
+    observed: host.observed,
     hostTools: () => host.tools,
     migrations: host.storage.migrations,
     close,

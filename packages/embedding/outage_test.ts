@@ -49,6 +49,16 @@ test('owed texts waiting past OVERDUE report once, the outage their cause', () =
   equal(overdue.cause instanceof Unanswered, true)
 })
 
+test('an outage an observer counted is its bug to open, not a second report', () => {
+  let of = (cause: unknown) =>
+    new Overdue(
+      OVERDUE,
+      new Unanswered('ai', { model: 'm', texts: '1', tries: '4' }, cause),
+    ).counted
+  equal(of(Object.assign(Error('3040'), { counted: true })), true)
+  equal(of(Error('3040')), false)
+})
+
 test('an unexpected failure reports at once, in an outage or not, once per cause', () => {
   let broken = failed(Error('no such table: embedding_owed'))
   let other = failed(Error('disk I/O error'))

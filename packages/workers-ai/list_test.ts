@@ -302,17 +302,18 @@ test('a read under way is shared within one scope, and its answer with every cal
 
 test('a failed metadata fetch is retried and an unpriced page can acquire a price', async () => {
   let time = clock(), reads = 0
+  let quick = { ...time, pause: () => Promise.resolve() }
   let fetcher: typeof fetch = () => {
     reads++
-    return reads == 1
+    return reads <= 3
       ? Promise.reject(new Error('offline'))
-      : Promise.resolve(new Response(reads == 2 ? 'No price' : pricedPage(3)))
+      : Promise.resolve(new Response(reads == 4 ? 'No price' : pricedPage(3)))
   }
-  let read = () => modelInfo('vendor/model', fetcher, { clock: time })
+  let read = () => modelInfo('vendor/model', fetcher, { clock: quick })
   await assertRejects(read, Error, 'offline')
   assertEquals((await read()).price, undefined)
   assertEquals((await read()).price, undefined)
-  assertEquals(reads, 2)
+  assertEquals(reads, 4)
   await time.advance(3_600_000)
   assertEquals((await read()).price?.input, 3)
 })

@@ -13,7 +13,12 @@ import {
 } from '@yaks/model'
 import { records } from '@yaks/secrets'
 import { spending } from '@yaks/billing/model-spend'
-import { background, caught, invocationKey } from '@yaks/workerd/defects'
+import {
+  background,
+  caught,
+  invocationKey,
+  observer,
+} from '@yaks/workerd/defects'
 import { visitorKey } from '@yaks/workerd/rate'
 import { edits, mode, writes } from '@yaks/member'
 import { audienceOf } from '@yaks/member/app-session-access'
@@ -146,6 +151,7 @@ let lent = (at: Stored) => (plug: Plug): Lent => {
     receipts: receiptsFor(at),
     hold: background,
     scope: invocationKey,
+    observe: observer(),
   }
 }
 

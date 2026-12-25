@@ -22,6 +22,7 @@
     "@yaks/embedding": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/model": "0.2.43",
+    "@yaks/outside": "0.2.43",
     "@yaks/workerd": "0.2.43"
   },
   "devDependencies": {

@@ -9,6 +9,7 @@
 // to what the host's spending affords, then settled at what it cost.
 
 import { toBase64 } from '@yaks/fp'
+import { call, original } from '@yaks/outside'
 import {
   affordable,
   charged,
@@ -45,6 +46,7 @@ import {
   usageOf,
   workersAi,
 } from './mod.ts'
+import { running } from './outside.ts'
 
 /** The plugin's options in a config. */
 export type Options = {
@@ -77,6 +79,7 @@ export let providers = (
       gateway: options.gateway,
       receipts: lent.receipts,
       scope: lent.scope,
+      observe: lent.observe,
       successors: options.successors,
     })
     : refusing,
@@ -98,11 +101,7 @@ let priceless = (
 }
 
 let nativeInfo = (model: string, ai: Binding, lent: Lent) =>
-  offered(
-    model,
-    ai,
-    (name) => modelInfo(name, lent.fetch, { scope: lent.scope }),
-  )
+  offered(model, ai, (name) => modelInfo(name, lent.fetch, lent), lent)
 
 // Cloudflare retired MeloTTS. Its replacement takes `text` and returns an
 // MP3 stream, but deployed apps still send `prompt` and read `{ audio }`.
@@ -177,8 +176,7 @@ export let native = (
     }
     let track = music(model)
     let imageInput = model == schnell ? schnellInput(sent) : undefined
-    let reading = { scope: lent.scope }
-    let imageRate = imageInput ? await schnellRate(lent.fetch, reading) : null
+    let imageRate = imageInput ? await schnellRate(lent.fetch, lent) : null
     let info: Published = imageInput
       ? { name: model, modalities: ['image'] }
       : track
@@ -295,16 +293,24 @@ export let native = (
           : {},
       }
     }
-    let answer = await ai.run(
-      model,
-      input,
-      routing(
-        model,
-        speechCost == null ? opts : { ...opts, returnRawResponse: true },
-        options.gateway,
-      ),
-    ).then((answer) => speechCost == null ? answer : speechResponse(answer))
-      .catch(async (e) => {
+    let answer = await call(
+      running(model),
+      async () => {
+        let answer = await ai.run(
+          model,
+          input,
+          routing(
+            model,
+            speechCost == null ? opts : { ...opts, returnRawResponse: true },
+            options.gateway,
+          ),
+        )
+        return speechCost == null ? answer : await speechResponse(answer)
+      },
+      { observe: lent.observe },
+    )
+      .catch(async (failed) => {
+        let e = original(failed)
         let why = failure(e)
         if (
           unfit(e) ||
@@ -356,7 +362,7 @@ export let native = (
     }
     await spending.answered?.(model, info)
     let cost = track
-      ? (await pricedAudio(model, input, out)).cost
+      ? (await pricedAudio(model, input, out, { observe: lent.observe })).cost
       : charged({ usage: usageOf(answer) }, price, hold.value.dollars).dollars
     await hold.settle(cost, false)
     return out
