@@ -79,3 +79,21 @@ test('a forgotten address stops redirecting', async () => {
   match(await set({ forget: 'old' }), /ada\..*\/old\/ stops redirecting/)
   equal(wrote.length, 1)
 })
+
+test('only an owner decides who gets in, who spends and what is shown', async () => {
+  for (
+    let [app, args] of [
+      [{}, { access: 'friends' }],
+      [{ access: 'friends' }, { access: 'public' }],
+      [{}, { join: 'viewer' }],
+      [{}, { chat: 'anyone' }],
+      [{ installed: {} }, { sandboxed: false }],
+      [{}, { gallery: true }],
+      [{}, { screenshot: 'a'.repeat(64) }],
+    ]
+  ) {
+    let { set, wrote } = reaching(app, 'editor')
+    await throws(() => set(args), 'not an owner of ada')
+    equal(wrote, [])
+  }
+})
