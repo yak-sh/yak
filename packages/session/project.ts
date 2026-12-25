@@ -19,7 +19,9 @@ let comp = (b: Bundle | undefined, name: string) =>
  * the model reads it. A request derives it from the call; a call that outlasts
  * its patience is also given it as an entry (`tool_progress`, ./react.ts), the
  * new line that lets the model take a turn while it runs. The final arrives
- * later, naming its call ({@link project}). */
+ * later, naming its call ({@link project}). A request derives these words again
+ * each time, so rewording them changes what running sessions already sent, and
+ * each such session's next request writes its transcript to the cache again. */
 export let PENDING =
   'Pending; its result will follow. Files it writes may be missing or ' +
   'half-written until then, so leave work that needs them until its result ' +

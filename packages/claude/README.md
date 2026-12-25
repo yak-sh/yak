@@ -208,9 +208,11 @@ own limit in seconds.
 A step's message begins with the last step's blocks, so the cache finds them
 from the mark that step left. It looks back 20 blocks from a mark, and the CLI
 sends all four marks a request may hold. A reply's calls therefore share one
-block, a JSON line each, and so do their results: a step of many parallel calls
-stays within reach. A change to an earlier block, or 20 or more new ones, sends
-the whole transcript again at the write price.
+block, a JSON line each, and so do their results, followed by the pictures among
+them: a step of many parallel calls stays within reach. The transcript's mark is
+on its last text block, since the CLI removes a mark set on a picture. A change
+to an earlier block, or 20 or more new ones, sends the whole transcript again at
+the write price.
 
 ## When the cache goes cold
 

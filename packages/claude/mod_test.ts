@@ -114,6 +114,30 @@ test('a step of many parallel calls adds few enough blocks for the cache to look
   )
 })
 
+test("a step's pictures follow its results' one block, which carries the mark the CLI keeps", () => {
+  let ids = Array.from({ length: 8 }, (_, i) => `c${i}`)
+  let answers = ids.flatMap((id) => [
+    { kind: 'result' as const, id, output: id },
+    {
+      kind: 'image' as const,
+      bytes: new Uint8Array([1]),
+      mediaType: 'image/png',
+      label: id,
+    },
+  ])
+  let blocks = JSON.parse(input({
+    ...req,
+    items: [...req.items, ...answers],
+    turnContext: [{ kind: 'instruction', text: 'Meter: 1%.' }],
+  })).message.content.slice(req.items.length)
+  assertEquals(
+    blocks.map((b: { type: string; cache_control?: unknown }) =>
+      b.cache_control ? `${b.type}, marked` : b.type
+    ),
+    ['text, marked', ...ids.map(() => 'image'), 'text'],
+  )
+})
+
 test('a call names its tool bare or as the CLI lists it, and an unoffered one goes to the harness as asked', () => {
   let called = (name: string) =>
     items({ content: [{ type: 'tool_use', name, id: 'x', input: {} }] })
@@ -813,24 +837,19 @@ test('an image or document is shown as itself after the text naming it', async (
   assertEquals(content.slice(1), [
     {
       type: 'text',
-      text: JSON.stringify({
-        kind: 'image',
-        mediaType: 'image/png',
-        label: 'Shot',
-      }),
+      text: [
+        { kind: 'image', mediaType: 'image/png', label: 'Shot' },
+        {
+          kind: 'document',
+          mediaType: 'text/plain',
+          label: 'Notes',
+          filename: 'notes.txt',
+        },
+      ].map((item) => JSON.stringify(item)).join('\n'),
     },
     {
       type: 'image',
       source: { type: 'base64', media_type: 'image/png', data: 'iVBORw==' },
-    },
-    {
-      type: 'text',
-      text: JSON.stringify({
-        kind: 'document',
-        mediaType: 'text/plain',
-        label: 'Notes',
-        filename: 'notes.txt',
-      }),
     },
     {
       type: 'document',

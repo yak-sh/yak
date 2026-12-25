@@ -79,27 +79,27 @@ export let listing = (): Listed[] =>
  *
  * The cache looks back 20 blocks from a mark for what an earlier step wrote,
  * and the CLI already sends the four marks a request may hold. So a reply's
- * calls share one block, a line each, and so do their answers: a step of many
- * parallel calls stays within reach. Both runs are whole in the first request
+ * calls share one block, a line each, and so do their answers, with the
+ * pictures among them after it: a step of many parallel calls stays within
+ * reach. Both runs are whole in the first request
  * that sends them, so a block never changes once sent.
  *
  * The turn's context (its meter line, what it may load) follows the
  * transcript and changes every step, so the CLI's mark on the message's last
  * block would write a prefix no later step begins with: each step would write
  * the whole transcript to the cache again and read none of it. The
- * transcript's own last block carries a mark of its own, at the hour the CLI
+ * transcript's own last text block carries a mark of its own (the CLI takes a
+ * mark off a picture, and the next step then found nothing of this one), at the hour the CLI
  * is started with ({@link CACHE_ENV}): a block kept an hour may not follow
  * one kept five minutes. */
 export let input = (req: Request): string => {
-  let items = runs(req.items).map((run) =>
-    run.length > 1 ? [together(run)] : blocks(run[0])
-  )
-  let after = (req.turnContext ?? []).flatMap(blocks)
-  let last = items.at(-1)?.at(-1)
+  let items = runs(req.items).flatMap(blocks)
+  let after = (req.turnContext ?? []).flatMap((item) => blocks([item]))
+  let last = items.findLast((b) => b.type == 'text')
   if (last && after.length) last.cache_control = HOUR
   return JSON.stringify({
     type: 'user',
-    message: { role: 'user', content: [...items.flat(), ...after] },
+    message: { role: 'user', content: [...items, ...after] },
   }) + '\n'
 }
 
@@ -116,51 +116,59 @@ type Block =
   )
   & { cache_control?: typeof HOUR }
 
-// Items in order, each run of calls or of results as one.
+type Media = Extract<Item, { bytes: Uint8Array }>
+let isMedia = (item: Item): item is Media =>
+  item.kind == 'image' || item.kind == 'document'
+
+// Items in order, each run of calls as one, and each run of results with the
+// pictures and documents shown beside them.
 let runs = (items: Item[]): Item[][] => {
+  let of = (item: Item) =>
+    item.kind == 'call'
+      ? 'calls'
+      : item.kind == 'result' || isMedia(item)
+      ? 'answers'
+      : undefined
   let out: Item[][] = []
   for (let item of items) {
     let run = out.at(-1)
-    if (
-      run?.[0].kind == item.kind &&
-      (item.kind == 'call' || item.kind == 'result')
-    ) run.push(item)
+    if (run && of(item) && of(run[0]) == of(item)) run.push(item)
     else out.push([item])
   }
   return out
 }
-let together = (run: Item[]): Block => ({
-  type: 'text',
-  text: run.map((item) => JSON.stringify(item)).join('\n'),
-})
 
-/** An item's blocks: its JSON as text, or an image or document as itself
- * after the text naming it, as the Messages API takes them (@yaks/anthropic),
- * which the CLI passes on. */
-let blocks = (item: Item): Block[] => {
-  if (item.kind != 'image' && item.kind != 'document') {
-    return [{ type: 'text', text: JSON.stringify(item) }]
-  }
-  let { bytes, ...named } = item
+/** A run's blocks: its items' JSON as one text, a line each, then each image
+ * or document among them as itself, in the order the text names them, as the
+ * Messages API takes them (@yaks/anthropic), which the CLI passes on. */
+let blocks = (run: Item[]): Block[] => [
+  {
+    type: 'text',
+    text: run.map((item) => {
+      if (!isMedia(item)) return JSON.stringify(item)
+      let { bytes: _, ...named } = item
+      return JSON.stringify(named)
+    }).join('\n'),
+  },
+  ...run.filter(isMedia).map(shown),
+]
+let shown = (item: Media): Block => {
   let source = {
     type: 'base64' as const,
     media_type: item.mediaType,
-    data: toBase64(bytes),
+    data: toBase64(item.bytes),
   }
-  return [
-    { type: 'text', text: JSON.stringify(named) },
-    item.kind == 'image' ? { type: 'image', source } : {
-      type: 'document',
-      ...item.filename ? { title: item.filename } : {},
-      source: item.mediaType == 'text/plain'
-        ? {
-          type: 'text',
-          media_type: 'text/plain',
-          data: new TextDecoder().decode(bytes),
-        }
-        : source,
-    },
-  ]
+  return item.kind == 'image' ? { type: 'image', source } : {
+    type: 'document',
+    ...item.filename ? { title: item.filename } : {},
+    source: item.mediaType == 'text/plain'
+      ? {
+        type: 'text',
+        media_type: 'text/plain',
+        data: new TextDecoder().decode(item.bytes),
+      }
+      : source,
+  }
 }
 let HOUR = { type: 'ephemeral', ttl: '1h' } as const
 

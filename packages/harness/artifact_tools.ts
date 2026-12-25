@@ -172,10 +172,38 @@ export let artifactTools = (
   })),
 ]
 
+/** Which of a conversation's files, by their sizes oldest first, a request
+ * still shows within `max` bytes. One that would pass it sends the oldest away
+ * until half is free, so the many after it move nothing: a file leaving changes
+ * what earlier requests sent, and the provider's cache is written again from
+ * there. The answer for a longer list differs only where a newer file passed
+ * the limit.
+ *
+ * ```ts
+ * import { showing } from './artifact_tools.ts'
+ * showing([4, 4, 2], 10) // -> [true, true, true]
+ * showing([4, 4, 2, 1], 10) // -> [false, false, true, true]
+ * showing([4, 4, 2, 1, 6], 10) // -> [false, false, true, true, true]
+ * showing([4, 11, 9], 10) // -> [false, false, true]
+ * ```
+ */
+export let showing = (sizes: number[], max = MAX): boolean[] => {
+  let from = 0, held = 0
+  sizes.forEach((size, i) => {
+    if (size > max) return
+    held += size
+    if (held <= max) return
+    for (; from < i && held > max / 2; from++) {
+      if (sizes[from] <= max) held -= sizes[from]
+    }
+  })
+  return sizes.map((size, i) => i >= from && size <= max)
+}
+
 /** Add pixels only for successful inspection results in the request window.
- * Images are considered newest first and kept within 20 MiB; an older image
- * that does not fit is named without being loaded, so image history cannot stop
- * a session. A model that reads no image of its type (`current`, @yaks/model
+ * Images are kept within 20 MiB, the oldest leaving first ({@link showing});
+ * one that left is named without being loaded, so image history cannot stop a
+ * session. A model that reads no image of its type (`current`, @yaks/model
  * `reads`) is also told the image is not shown, as is one whose image was
  * deleted after it was viewed. The transcript still names each image, and the
  * session goes on. */
@@ -187,14 +215,17 @@ export let imageContext = async (
   current?: { model: Model; name: string },
 ): Promise<Map<string, Item[]>> => {
   let items = new Map<string, Item[]>()
-  let room = MAX
   let byId = new Map(entries.map((b) => [b.entity.eid, b]))
   // Asked of the model's provider once, and only when an image is here.
   let reading: Promise<Record<string, number>> | undefined
   let reads = () =>
     current && (reading ??= modelReads(current.model, current.name))
-  for (let entry of window.toReversed()) {
-    let result = entry.result as Comp | undefined
+  let fits: { entry: string; artifact: Comp; size: number; label: string }[] =
+    []
+  let tell = (entry: string, text: string) =>
+    items.set(entry, [{ kind: 'user', from: 'the system', text }])
+  for (let { entity: { eid: entry }, ...row } of window) {
+    let result = row.result as Comp | undefined
     if (!result) continue
     let call = byId.get(String(result.call))
     let attachment = call?.attachment as Comp | undefined
@@ -202,15 +233,10 @@ export let imageContext = async (
     let eid = String(attachment.artifact)
     let label = 'Image requested by tool call ' +
       String((call?.call as Comp)?.id) + ': ' + eid
-    let tell = (text: string) =>
-      items.set(entry.entity.eid, [{
-        kind: 'user',
-        from: 'the system',
-        text,
-      }])
     let artifact = await artifactOf(g, eid)
     if (!artifact) {
       tell(
+        entry,
         `${label}. It was there when you viewed it and has been ` +
           `deleted since, so it is not shown again here.`,
       )
@@ -224,13 +250,20 @@ export let imageContext = async (
     let read = await reads()
     if (read && size > (read[type] ?? -1)) {
       tell(
+        entry,
         `${label}, which is not shown here: this model reads no ` +
           `${type} of ${size} bytes.`,
       )
       continue
     }
-    if (size > room) {
+    items.set(entry, [])
+    fits.push({ entry, artifact, size, label })
+  }
+  let shown = showing(fits.map((f) => f.size))
+  for (let [i, { entry, artifact, label }] of fits.entries()) {
+    if (!shown[i]) {
       tell(
+        entry,
         `${label}, which is not shown again here: newer images fill the ` +
           '20 MiB a request carries. View it again to see it.',
       )
@@ -240,22 +273,16 @@ export let imageContext = async (
     if (imageType(bytes) != mediaType) {
       throw new ToolError('image', 'Unsupported or invalid image type')
     }
-    room -= bytes.length
-    items.set(entry.entity.eid, [{ kind: 'image', bytes, mediaType, label }])
+    items.set(entry, [{ kind: 'image', bytes, mediaType, label }])
   }
-  // Allocation walks newest first, but expose the chosen items in transcript
-  // order, as callers historically received them.
-  return new Map(window.flatMap((entry) => {
-    let id = entry.entity.eid
-    let selected = items.get(id)
-    return selected ? [[id, selected] as const] : []
-  }))
+  return items
 }
 
 /** The files a person sent with their words (@yaks/blob/attachment), shown
  * beside the input they came with: each as it is where the model reads its
- * type at its size (@yaks/model `reads`), newest first while they fit in 20
- * MiB, and otherwise named by its artifact, so the agent knows it was sent. */
+ * type at its size (@yaks/model `reads`) and it is among those a request still
+ * shows ({@link showing}), and otherwise named by its artifact, so the agent
+ * knows it was sent. */
 export let sentContext = async (
   g: Graph,
   window: Bundle[],
@@ -267,8 +294,12 @@ export let sentContext = async (
   let sent = await attachedTo(g, inputs)
   if (!sent.size) return items
   let reads = await modelReads(current.model, current.name)
-  let room = MAX
-  for (let input of inputs.toReversed()) {
+  let readable = inputs.flatMap((input) => sent.get(input) ?? []).filter((f) =>
+    (f.size ?? Infinity) <= (reads[f.media_type] ?? -1)
+  )
+  let shown = showing(readable.map((f) => f.size!))
+  let shows = new Set(readable.filter((_, i) => shown[i]))
+  for (let input of inputs) {
     let files = sent.get(input)
     if (!files) continue
     items.set(
@@ -276,9 +307,7 @@ export let sentContext = async (
       await Promise.all(files.map(async (file): Promise<Item> => {
         let named =
           `${file.name} (${file.media_type}, artifact ${file.address})`
-        let size = file.size ?? Infinity
-        let bytes = blobs && size <= (reads[file.media_type] ?? -1) &&
-            size <= room
+        let bytes = blobs && shows.has(file)
           ? await artifactBytes(blobs, file).catch(() => undefined)
           : undefined
         if (!bytes) {
@@ -288,7 +317,6 @@ export let sentContext = async (
             text: `Attached: ${named}, which is not shown here.`,
           }
         }
-        room -= bytes.length
         let label = 'Attached: ' + named
         return file.media_type.startsWith('image/')
           ? { kind: 'image', bytes, mediaType: file.media_type, label }
