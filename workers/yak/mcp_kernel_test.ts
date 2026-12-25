@@ -11,9 +11,10 @@ import {
 import { COOKIE, cookieValue, HOST_COOKIE } from '@yaks/platform/cookie'
 import { draftEid } from '@yaks/draft'
 import { sign } from '@yaks/identity/token'
-import { chatPath, dashboardPath } from '@yaks/platform/routes'
+import { chatPath, dashboardPath, managePath } from '@yaks/platform/routes'
 import { placeOf } from '@yaks/serving/edit-mode'
 import {
+  bearerFor,
   connector,
   kernel,
   letters,
@@ -532,4 +533,92 @@ test('a stranger is refused a space, its store tools and the platform directory'
       `not a member of ${said}`,
     )
   }
+})
+
+test('manage pages and forms take a browser session, never a bearer token', async () => {
+  let said = await agent.tool('grant', { space })
+  let tokens = [
+    /^yak login (\S+)$/m.exec(said)![1],
+    await bearerFor(k, them.cookie),
+  ]
+  let visitor = await signIn(k)
+  let ask = (token: string, path: string, method = 'GET', cookie = '') =>
+    k.at('yaks.app', path, {
+      method,
+      redirect: 'manual',
+      headers: {
+        authorization: `Bearer ${token}`,
+        upgrade: 'websocket',
+        cookie,
+        origin: 'https://yaks.app',
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      ...(method == 'POST'
+        ? { body: new URLSearchParams({ name: 'Changed through a bearer' }) }
+        : {}),
+    })
+  let named = () => meta(k).query(`.entity.eid=${them.person}&?doc`)
+  let before = await named()
+  let profile = managePath('profile')
+  let operator = managePath('operator', space)
+  for (let token of tokens) {
+    for (
+      let [path, method] of [
+        [profile, 'GET'],
+        [managePath('agents'), 'GET'],
+        [profile, 'POST'],
+        [managePath('space'), 'POST'],
+        [`${profile}?browser=1`, 'GET'],
+        [`${operator}?browser=1`, 'POST'],
+        [`${operator}/query?browser=1`, 'GET'],
+        [`${chatPath(space)}?browser=1`, 'GET'],
+        [`${operator}?browser=1&settings-draft=1`, 'GET'],
+      ]
+    ) {
+      let res = await ask(token, path, method)
+      await res.body?.cancel()
+      assertEquals(res.status, 303, `${method} ${path}`)
+      assertStringIncludes(res.headers.get('location')!, '/login')
+    }
+    // Beside a cookie, the page is the browser's person's.
+    let res = await ask(token, profile, 'GET', visitor.cookie)
+    assertEquals(res.status, 200)
+    let html = await res.text()
+    assertStringIncludes(html, visitor.email)
+    assertEquals(html.includes(them.email), false)
+  }
+  assertEquals(await named(), before)
+})
+
+test('an injected space admits no stranger to an app', async () => {
+  let stranger = await signIn(k)
+  let injected = `${space})|(.member.person=${stranger.person}`
+  for (
+    let [name, args] of [
+      ['graph_apply', {
+        entities: [{
+          entity: { eid: '$intrusion' },
+          doc: { title: 'intrusion' },
+        }],
+      }],
+      ['app_files', { op: 'list' }],
+      ['app_delete', {}],
+      ['app_restore', {}],
+      ['app_rollback', { version: 1 }],
+    ] as const
+  ) {
+    let out = await connector(k, stranger.cookie).call('tools/call', {
+      name,
+      arguments: { ...args, space: injected, app: 'notes' },
+    })
+    assertEquals(out.isError, true, name)
+    await k.settled()
+    let rows = await meta(k).query(`.tool_refusal.tool=${name} .refusal`)
+    assertEquals(
+      rows.map((r) => (r.refusal as { code: string }).code),
+      ['arguments'],
+      name,
+    )
+  }
+  assertStringIncludes(await agent.tool('app_list'), 'notes')
 })

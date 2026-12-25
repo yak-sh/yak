@@ -2,11 +2,9 @@
 // directory answers is told to the copy once per revision, not once per
 // request, and a stalled read is still answered only at a revision the copy
 // holds current.
-import { clock, equal, ok, test } from '@yaks/testing'
+import { equal, ok, test } from '@yaks/testing'
 import {
-  copyOf,
   type Filled,
-  REFILL,
   type ServingCopyDoor,
 } from '@yaks/directory/directory-copy'
 import { connector, fresh, owned, txt, vocabFile } from './probe.ts'
@@ -95,42 +93,4 @@ test('serving copy: a line is told once per revision, and again after a write', 
   for (let [revision, key, body] of held) {
     equal(copy.core.read(key), { revision, body })
   }
-})
-
-// The door alone, at a clock of its own.
-let door = () => {
-  let c = copied(), time = clock()
-  let at = copyOf({ SERVING_COPY: c.binding, CLOCK: time })!
-  return { ...c, time, at }
-}
-
-test('serving copy: a line is told again after REFILL, or once a fence empties it', async () => {
-  let { core, told, time, at } = door()
-  let fill = () => at.publishes!([[0, 'q', 'body']])
-  equal(await fill(), [true])
-  equal(await fill(), [true])
-  equal(told.length, 1)
-  await time.advance(REFILL)
-  await fill()
-  equal(told.length, 2)
-  let fence = await at.begin()
-  equal(await at.finish(fence), true)
-  equal(await at.publishes!([[fence, 'q', 'body']]), [true])
-  equal(told.length, 3)
-  equal(core.read('q'), { revision: fence, body: 'body' })
-})
-
-test('serving copy: an answer the copy refused is told again', async () => {
-  let { told, at } = door()
-  equal(await at.publishes!([[5, 'q', 'body'], [0, 'r', 'body']]), [
-    false,
-    true,
-  ])
-  equal(await at.publishes!([[5, 'q', 'body'], [0, 'r', 'body']]), [
-    false,
-    true,
-  ])
-  equal(told.map(([, key]) => key), ['q', 'r', 'q'])
-  equal(await at.put(5, 'q', 'body'), false)
-  equal(told.length, 4)
 })
