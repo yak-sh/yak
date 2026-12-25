@@ -105,7 +105,7 @@ let reran = async (
   let approval = (await store.g.read('.operator_approval&*')).find((b) =>
     JSON.stringify(b.operator_approval).includes(`${who}@x.example`)
   )?.operator_approval as Comp | undefined
-  let ran = (await store.g.read('.output&*')).some((b: Bundle) =>
+  let ran = (await store.g.read('.result&*')).some((b: Bundle) =>
     JSON.stringify(b.content).includes(`${who}@x.example is invited`)
   )
   return ran

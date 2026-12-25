@@ -83,7 +83,7 @@ let fired = async (channel: string, say: string) => {
   return set
 }
 let ran = async (who: string) =>
-  (await store.g.read('.output&*')).some((b: Bundle) =>
+  (await store.g.read('.result&*')).some((b: Bundle) =>
     JSON.stringify(b.content).includes(`${who}@x.example is invited`)
   )
 let asked = async (who: string) =>
