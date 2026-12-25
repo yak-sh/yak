@@ -5,10 +5,14 @@
 
 import type { VocabDoc } from '@yaks/vocab'
 import doc from './vocab.json' with { type: 'json' }
+import { hostedDoc } from './hosted-vocab.ts'
 import manifest from './package.json' with { type: 'json' }
 
 /** The admin tools and their records. */
-export let adminDoc: VocabDoc = doc
+export let adminDoc: VocabDoc = {
+  ...doc as VocabDoc,
+  $defs: { ...(doc as VocabDoc).$defs, ...hostedDoc.$defs },
+}
 
 /** What this package is: its manifest's description, the one place it is
  * written, which a host stamps on each document here. */

@@ -41,7 +41,14 @@ export const GENERIC = '@yaks/graph'
 let CONNECTOR = ['@yaks/spawn']
 
 // Composed for the platform's admin alone (`administering`).
-let ADMIN = ['@yaks/tracker', 'yak/admin']
+let ADMIN = ['@yaks/tracker', '@yaks/admin']
+
+// What each of @yaks/admin's tools takes to read. Its other arguments set the
+// value or pick a saved account, which a turn is not offered.
+let READS: Record<string, string[]> = {
+  admin_budget: ['space', 'tier'],
+  admin_fee: ['space'],
+}
 
 // Composed for the store itself. The effect tools settle any run of the
 // store's as the system, whoever it was for; the vector check reads the
@@ -140,7 +147,7 @@ export let administering = (
     graph,
     with: {
       '@yaks/tracker': { tracker: lent.tracker },
-      'yak/admin': { directory: lent.directory },
+      '@yaks/admin': { directory: lent.directory },
     },
   })
   return made.list()
@@ -150,12 +157,21 @@ export let administering = (
       let { additionalProperties: _, ...parameters } = unreferenced(
         inputSchemaOf(t),
       )
+      let reads = READS[t.name]
       return {
         name: t.name,
         title: t.title,
         step: t.step,
         description: t.description,
-        parameters,
+        parameters: reads
+          ? {
+            ...parameters,
+            properties: Object.fromEntries(
+              Object.entries(parameters.properties as Comp)
+                .filter(([name]) => reads.includes(name)),
+            ),
+          }
+          : parameters,
         readOnly: true,
         run: async (args, context) => {
           let call = context?.call

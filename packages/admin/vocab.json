@@ -12,7 +12,9 @@
   "$defs": {
     "support_notice": {
       "effect": true,
-      "created": ["mail"],
+      "created": [
+        "mail"
+      ],
       "target": ".mail !deliver",
       "option": "copy",
       "description": "Send the first copy address a person's words as their feedback letter arrives, so the owner holds each support conversation from its first message."
@@ -171,7 +173,10 @@
         },
         "network": {
           "type": "string",
-          "enum": ["slow-4g", "fast-4g"],
+          "enum": [
+            "slow-4g",
+            "fast-4g"
+          ],
           "description": "hold the connection to Chrome DevTools' mobile preset of this name"
         },
         "cold": {
@@ -268,56 +273,6 @@
       },
       "openWorld": true
     },
-    "admin_budget": {
-      "tool": true,
-      "destructive": false,
-      "idempotent": true,
-      "noun": "admin",
-      "verb": "budget",
-      "title": "Read or set an AI budget",
-      "description": "Read or set the monthly AI budget for one space or for the Free plan. A space's reading says what it spent this month as measured, and apart from that what calls still running hold, which also counts against the budget, and what was estimated for calls nothing measured, which does not. For a space, `plan` restores its plan's allowance. To set the Free plan's allowance, use `tier: free` and give `dollars` without a space. The selected account must own the platform space.\n\n  yak admin budget ada --as admin@bot.yak.sh\n  yak admin budget ada 300 --as admin@bot.yak.sh\n  yak admin budget ada plan --as admin@bot.yak.sh\n  yak admin budget --tier free --dollars 10 --as admin@bot.yak.sh",
-      "input": {
-        "space": {
-          "type": "string",
-          "description": "the space, by its subdomain"
-        },
-        "tier": {
-          "type": "string",
-          "enum": ["free"],
-          "description": "the plan to read or set, instead of a space"
-        },
-        "dollars": {
-          "type": "string",
-          "description": "the new budget in dollars per month, or plan for the plan's"
-        },
-        "compute": {
-          "type": "string",
-          "description": "monthly compute seconds for the space, or plan to clear the override"
-        },
-        "awake": {
-          "type": "string",
-          "description": "linked sandboxes awake at once, with --compute"
-        },
-        "command": {
-          "type": "string",
-          "description": "maximum linked command seconds, with --compute"
-        },
-        "image": {
-          "type": "string",
-          "enum": ["standard-2", "standard-4"],
-          "description": "size of new linked sandboxes, with --compute"
-        },
-        "as": {
-          "type": "string",
-          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
-        }
-      },
-      "openWorld": true,
-      "positional": [
-        "space",
-        "dollars"
-      ]
-    },
     "admin_refund": {
       "tool": true,
       "destructive": false,
@@ -354,33 +309,6 @@
         "space",
         "dollars",
         "why"
-      ]
-    },
-    "admin_fee": {
-      "tool": true,
-      "destructive": false,
-      "idempotent": true,
-      "noun": "admin",
-      "verb": "fee",
-      "title": "Read or set a platform fee",
-      "description": "Read or set the platform fee in basis points. With a space, read its effective fee or set an override. Without a space, read or set the platform default. The selected account must own the platform. Exercise fee changes in an in-memory kernel with a fixture admin. These commands read production settings.\n\n  yak admin fee --as admin\n  yak admin fee --space <space> --as admin",
-      "input": {
-        "space": {
-          "type": "string",
-          "description": "the space, by its slug"
-        },
-        "bps": {
-          "type": "string",
-          "description": "the new rate, in whole basis points"
-        },
-        "as": {
-          "type": "string",
-          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
-        }
-      },
-      "openWorld": true,
-      "positional": [
-        "bps"
       ]
     },
     "admin_calls": {
@@ -457,7 +385,10 @@
         },
         "house": {
           "type": "string",
-          "enum": ["on", "off"],
+          "enum": [
+            "on",
+            "off"
+          ],
           "description": "on to sell on the platform’s own account, off to stop"
         },
         "as": {
@@ -976,7 +907,9 @@
     },
     "admin_faces": {
       "tool": true,
-      "surfaces": ["cli"],
+      "surfaces": [
+        "cli"
+      ],
       "noun": "admin",
       "verb": "faces",
       "title": "Read an app’s face matches",
@@ -1018,10 +951,14 @@
           "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to checks@bot.yak.sh in the checks space. Elsewhere it selects your own email, then the oldest saved account"
         }
       },
-      "required": ["where"],
+      "required": [
+        "where"
+      ],
       "readOnly": true,
       "openWorld": true,
-      "positional": ["where"]
+      "positional": [
+        "where"
+      ]
     },
     "admin_uses": {
       "tool": true,
@@ -1268,7 +1205,11 @@
         },
         "access": {
           "type": "string",
-          "enum": ["public", "open", "private"],
+          "enum": [
+            "public",
+            "open",
+            "private"
+          ],
           "description": "who may use a new app: public, open or private (the default). An existing app keeps its current access."
         },
         "as": {
@@ -1489,14 +1430,25 @@
           "type": "string",
           "description": "the assigned gallery letter’s E-id or eid"
         },
-        "op": { "type": "string", "enum": ["list", "read"] },
+        "op": {
+          "type": "string",
+          "enum": [
+            "list",
+            "read"
+          ]
+        },
         "paths": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "description": "optional file paths for read"
         }
       },
-      "required": ["letter", "op"],
+      "required": [
+        "letter",
+        "op"
+      ],
       "idempotent": true,
       "openWorld": true,
       "destructive": false
@@ -1510,13 +1462,23 @@
           "type": "string",
           "description": "the assigned gallery letter’s E-id or eid"
         },
-        "verdict": { "type": "string", "enum": ["approve", "reject"] },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "approve",
+            "reject"
+          ]
+        },
         "findings": {
           "type": "string",
           "description": "a few lines on what the release does and why you recommend listing or not listing it"
         }
       },
-      "required": ["letter", "verdict", "findings"],
+      "required": [
+        "letter",
+        "verdict",
+        "findings"
+      ],
       "idempotent": true,
       "destructive": false
     },
@@ -1647,7 +1609,10 @@
         },
         "billing": {
           "type": "string",
-          "enum": ["platform", "terms"],
+          "enum": [
+            "platform",
+            "terms"
+          ],
           "description": "platform adds the support charge to the yearly plan; terms saves terms without new billing"
         },
         "billing_email": {
@@ -1812,7 +1777,10 @@
         }
       },
       "openWorld": true,
-      "positional": ["invitee", "inviter"]
+      "positional": [
+        "invitee",
+        "inviter"
+      ]
     },
     "admin_spaces": {
       "tool": true,
@@ -1829,7 +1797,11 @@
         },
         "role": {
           "type": "string",
-          "enum": ["owner", "editor", "viewer"],
+          "enum": [
+            "owner",
+            "editor",
+            "viewer"
+          ],
           "description": "a role in the yak space, for the allowance of every seat of it"
         },
         "spaces": {
@@ -1906,52 +1878,6 @@
         "thread",
         "text"
       ]
-    },
-    "admin_action": {
-      "$id": "urn:uuid:29201d50-7063-4f2d-8305-29df9eeee0a2",
-      "component": true,
-      "journal": false,
-      "wire": false,
-      "type": "object",
-      "description": "An authorized request to inspect Operator conversations or a person's Connections page, run a store move or read the directory's graves. Kept in the platform directory; created records the actor, instrument and time, while person identifies the administrator whose authority was used. The record names the requested operation and targets, never conversation content.",
-      "properties": {
-        "person": {
-          "$id": "urn:uuid:cd22972c-8e9d-4d9f-8fcc-971dad4dcbe1",
-          "type": "string",
-          "ref": "person",
-          "death": "keep",
-          "stamped": true
-        },
-        "operation": {
-          "$id": "urn:uuid:e4a09eee-0623-4ee2-be9a-b7a65282959a",
-          "type": "string",
-          "stamped": true,
-          "index": true
-        },
-        "space": {
-          "$id": "urn:uuid:7bd219d6-5d48-4484-b1d7-58dfebffa202",
-          "type": "string",
-          "ref": "space",
-          "death": "keep",
-          "stamped": true
-        },
-        "target": {
-          "$id": "urn:uuid:66dec9ac-cbde-41ac-a158-1446e41e1fb4",
-          "type": "string",
-          "stamped": true,
-          "description": "the task or conversation id requested, including a short handle, or the person whose Connections page was inspected"
-        },
-        "store": {
-          "$id": "urn:uuid:3a9ad0ac-cc4c-4059-b96c-9cf51a95548b",
-          "type": "string",
-          "stamped": true
-        },
-        "rehearse": {
-          "$id": "urn:uuid:747eba95-7ff8-4f52-9703-46a0c4cf5e62",
-          "type": "boolean",
-          "stamped": true
-        }
-      }
     }
   }
 }

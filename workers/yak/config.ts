@@ -185,7 +185,11 @@ export let operatorConfig: Config = {
       facets: ['vocab', 'tools'],
       words: ['admin_errors', 'bug_list', 'bug_show'],
     },
-    'yak/admin',
+    {
+      use: '@yaks/admin',
+      facets: ['vocab', 'tools'],
+      words: ['admin_budget', 'admin_fee'],
+    },
     // Bodies kept once by their address, in the store's own file.
     '@yaks/blob',
     // What was said, embedded and ranked by meaning. Its readers see different
@@ -676,6 +680,12 @@ export let domains = beside({
   'yak/guide': {
     vocab: '../../plugins/yaks-app/vocab.ts',
     tools: '../../plugins/yaks-app/tools.ts',
+  },
+  // What a Worker runs of @yaks/admin: the package's own `./vocab` and
+  // `./tools` add the box's commands, over its saved accounts and checkout.
+  '@yaks/admin': {
+    vocab: '@yaks/admin/hosted-vocab',
+    tools: '@yaks/admin/rates',
   },
   'yak/kernel': { worker: './facets/kernel-worker.ts' },
   'yak/documents': { effects: './facets/documents-effects.ts' },

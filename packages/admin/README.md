@@ -170,8 +170,6 @@ imports each as `@yaks/admin/<name>`, and @yaks/platform imports none of them.
 - `admin-directory-view`, `admin-spending`, `admin-letters-view`,
   `admin-replays-view`: the People, Spaces and Apps lists, Spending, Letters and
   Replays pages
-- `admin-vocab`, `admin-tools`: the `yak/admin` vocab and tools facets, reads of
-  a space's budget and fee over the `directory` the host lends
 - `idle-spaces`: which test spaces and accounts have gone unused long enough to
   erase
 - `graves`: a page of the directory's tombstones laid in a window, each with
@@ -179,6 +177,13 @@ imports each as `@yaks/admin/<name>`, and @yaks/platform imports none of them.
   retained trash copy
 - `mover`: what the store mover answers: a store a sweep asks, a rule's name,
   and where a rule stands in a store
+- `hosted-vocab`: the words a yaks.app store keeps, `admin_budget`, `admin_fee`
+  and `admin_action`, which `vocab` declares with the rest
+- `rates`: `admin_budget` and `admin_fee`, over the `directory` a host lends,
+  which only reads, or the `rates` it lends, which can also set. `./tools` lends
+  them as a saved account (account-rates.ts). yaks.app's Worker takes this
+  module as this package's tools, and its Operator offers the reads to the
+  platform's admin alone
 
 ## Records of privileged requests
 

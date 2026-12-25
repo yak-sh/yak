@@ -17,12 +17,12 @@
     "./admin-letters-view": "./admin-letters-view.ts",
     "./admin-replays-view": "./admin-replays-view.ts",
     "./admin-spending": "./admin-spending.ts",
-    "./admin-tools": "./admin-tools.ts",
-    "./admin-vocab": "./admin-vocab.ts",
     "./census": "./census.ts",
     "./graves": "./graves.ts",
+    "./hosted-vocab": "./hosted-vocab.ts",
     "./idle-spaces": "./idle-spaces.ts",
-    "./mover": "./mover.ts"
+    "./mover": "./mover.ts",
+    "./rates": "./rates.ts"
   },
   "description": "Platform operations on yaks.app as a selected connection: sign-in links, fee, stores, deploys, logs, rollback and revert, and the platform admin's reads of every space. Unpublished: installed into the box's own yak.",
   "dependencies": {

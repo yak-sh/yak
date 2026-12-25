@@ -24,8 +24,8 @@ import { given, read as configAt, used } from '@yaks/cli/config'
 import type { Options as TrackerOptions } from '@yaks/tracker/routes'
 import { type Account, account } from './account.ts'
 import { ADMIN, isFleetAddress } from '@yaks/platform/bots'
-import { amount, perUnit } from '@yaks/text/money'
-import { budgetLines, freeBudgetLine } from '@yaks/billing/budget'
+import { amount } from '@yaks/text/money'
+import { budgetLines } from '@yaks/billing/budget'
 import { funnelLines } from '@yaks/visits/funnel'
 import { cameFrom, firstApps, firstsLines, weekly } from '@yaks/visits/firsts'
 import { windowStart } from '@yaks/tracker/errors'
@@ -40,15 +40,12 @@ import {
   backfillPosters,
   type Browse,
   type BrowseFile,
-  budgetNow,
   callsNow,
   close,
   compNow,
   creditInvite,
   doomedIn,
-  feeNow,
   firstsNow,
-  freeBudgetNow,
   freeSpacesNow,
   funnelNow,
   givePlan,
@@ -67,12 +64,8 @@ import {
   renewing,
   rpc,
   saidBy,
-  setBudget,
   setCalls,
   setComp,
-  setCompute,
-  setFee,
-  setFreeBudget,
   setFreeSpaces,
   setHouse,
   setTunnel,
@@ -98,6 +91,8 @@ import {
   usesIn,
   zone,
 } from './api.ts'
+import { accountRates } from './account-rates.ts'
+import { runs as rateRuns } from './rates.ts'
 import { documentAt, mockupAt } from './browse-files.ts'
 import { visit } from './browse.ts'
 import { receiveScreenshot } from './screenshot.ts'
@@ -509,7 +504,19 @@ export let runs = (
     }
   }
 
+  // Over yaks.app's doors, as the account a call names.
+  let rates = rateRuns(host, {
+    rates: async (as) => accountRates((await acting({ as })).bearer),
+  })
+
   return {
+    admin_budget: verb((call, _vault, _keep, graph) =>
+      rates.admin_budget(call, graph)
+    ),
+    admin_fee: verb((call, _vault, _keep, graph) =>
+      rates.admin_fee(call, graph)
+    ),
+
     app_files: verb(async (call, _vault, _keep, graph) => {
       let { letter, op, paths } = argsOf(call)
       if (op !== 'list' && op !== 'read') {
@@ -715,30 +722,6 @@ export let runs = (
       ]
     }),
 
-    // The server answers fee operations only to the selected account's seat in yak.
-    admin_fee: verb(async (call) => {
-      let a = argsOf(call)
-      // Read before the account is: a typo is a typo whoever is signed in.
-      let bps = word(a, 'bps')
-      if (bps != null && !/^\d+$/.test(bps)) {
-        throw new CallError(
-          'bps',
-          `not a whole number of basis points: ${bps}`,
-        )
-      }
-      let at = await acting(a)
-      let space = word(a, 'space')
-      let now = bps == null
-        ? await feeNow(at.bearer, space)
-        : await setFee(at.bearer, Number(bps), space)
-      return [said(
-        call,
-        `${now.space ? now.space + ' · ' : ''}${now.bps} bps — ${
-          perUnit(now.rate, 'sale')
-        }`,
-      )]
-    }),
-
     // Whether a space sells on the platform's own account, the house: read
     // it, or mark it `on` or `off`. Answered only to an owner of `yak`.
     admin_house: verb(async (call) => {
@@ -892,62 +875,6 @@ export let runs = (
         until,
       )
       return [said(call, spendLines(s))]
-    }),
-
-    admin_budget: verb(async (call) => {
-      let a = argsOf(call)
-      let space = word(a, 'space')
-      let tier = word(a, 'tier')
-      let dollars = word(a, 'dollars')
-      if (tier ? tier != 'free' || space : !space) {
-        throw new CallError('budget', 'choose a space or the Free plan')
-      }
-      if (dollars != null && !/^(\d+(\.\d+)?|plan)$/.test(dollars)) {
-        throw new CallError('dollars', `not a number of dollars: ${dollars}`)
-      }
-      if (tier && dollars == 'plan') {
-        throw new CallError(
-          'dollars',
-          'give the monthly Free plan budget in dollars',
-        )
-      }
-      let at = await acting(a)
-      if (tier) {
-        if (a.compute != null) {
-          throw new CallError('budget', 'choose a space for compute')
-        }
-        let now = dollars == null
-          ? await freeBudgetNow(at.bearer)
-          : await setFreeBudget(at.bearer, dollars)
-        return [said(call, freeBudgetLine(now))]
-      }
-      let compute = word(a, 'compute')
-      if (compute != null) {
-        if (tier || dollars != null) {
-          throw new CallError(
-            'budget',
-            'set compute for a space, separately from dollars',
-          )
-        }
-        let fields = Object.fromEntries(
-          ['awake', 'command', 'image'].flatMap((key) => {
-            let value = word(a, key)
-            return value == null ? [] : [[key, value]]
-          }),
-        )
-        return [
-          said(
-            call,
-            budgetLines(
-              await setCompute(at.bearer, space!, { ...fields, compute }),
-            ),
-          ),
-        ]
-      }
-      let now = dollars == null
-        ? await budgetNow(at.bearer, space!)
-        : await setBudget(at.bearer, space!, dollars == 'plan' ? '' : dollars)
-      return [said(call, budgetLines(now))]
     }),
 
     admin_support_contract: verb(async (call) => {

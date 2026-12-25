@@ -30,6 +30,7 @@ import { brokerKey, type Registered, registration } from '@yaks/connections'
 
 import { CallError, REFUSAL_CODE } from '@yaks/tools/errors'
 import { valueIn } from '@yaks/tools/value'
+import type { Fee } from './rates.ts'
 import { claimed } from '@yaks/secrets/signed'
 import {
   INVITE,
@@ -461,10 +462,6 @@ export let unlink = async (session: string, id: string): Promise<string[]> =>
   (await said<{ revoked: string[] }>(
     posted(apex(LINK), { revoke: id }, session, true),
   )).revoked
-
-/** What the platform takes from a sale, in basis points, and the rate as a
- * person reads it (workers/yak/sell.ts `fees`). */
-export type Fee = { bps: number; rate: string; space?: string }
 
 export let FEE = '/api/fee'
 

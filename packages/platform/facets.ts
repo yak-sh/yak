@@ -15,11 +15,6 @@ export let facets: Record<string, Specifiers> = {
   },
   'yak/files': { routes: '@yaks/serving/files-routes' },
   'yak/worker': { routes: '@yaks/serving/worker-routes' },
-  // The platform admin's tools are @yaks/admin's.
-  'yak/admin': {
-    vocab: '@yaks/admin/admin-vocab',
-    tools: '@yaks/admin/admin-tools',
-  },
   // An upload read as cited pages is @yaks/documents's.
   'yak/documents': {
     graph: '@yaks/documents/graph',
