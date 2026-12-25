@@ -1,4 +1,4 @@
-import { fromBase64, fromBase64url, toBase64 } from '@yaks/fp'
+import { fromBase64, fromBase64url, system, toBase64 } from '@yaks/fp'
 import type { Lent, MediaReceipt, Request as Asked } from '@yaks/model'
 import { equal, ok, test, throws } from '@yaks/testing'
 import { NANO_BANANA, vertex } from './mod.ts'
@@ -388,4 +388,29 @@ test('Vertex sends no model request when the service account is unconfigured', a
     'Vertex AI needs a scoped service account key',
   )
   equal(f.counts(), [0, 0])
+})
+
+test('a generation is sent once and a token exchange once more, each failure heard', async () => {
+  let down = () => new Response('', { status: 503 })
+  for (let signedIn of [true, false]) {
+    let f = fixture(down)
+    let tokens = 0, failed = 0
+    let model = vertex({
+      ...f.lent,
+      key: () => f.keyed.key,
+      clock: { ...system, pause: () => Promise.resolve() },
+      observe: ({ kind }) => void (kind == 'attempt-failed' && failed++),
+      fetch: (input, init) => {
+        if (signedIn || String(input) != TOKEN) return f.lent.fetch(input, init)
+        tokens++
+        return Promise.resolve(down())
+      },
+    })
+    let error = await model(ask(FLASH)).catch((e) => e)
+    equal([error.code, error.counted], ['http_503', true])
+    equal(
+      [f.counts()[1], tokens, failed],
+      signedIn ? [1, 0, 1] : [0, 2, 2],
+    )
+  }
 })

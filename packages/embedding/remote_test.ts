@@ -218,3 +218,17 @@ test('a withheld batch does not submit the remaining batches', async () => {
   )
   equal([sent, errors.every((e) => e === spent)], [[['first']], true])
 })
+
+test('a server that is down is asked once and again after each wait, each failure heard', async () => {
+  let sent = 0, heard = 0
+  let e = remote({
+    api: 'ollama',
+    model: 'm',
+    base: 'b',
+    waits: [0, 0],
+    observe: () => void heard++,
+    fetch: () => (sent++, Promise.reject(new TypeError('reset'))),
+  })
+  await assertRejects(() => e.embed('x'), Unanswered)
+  equal([sent, heard], [3, 3])
+})

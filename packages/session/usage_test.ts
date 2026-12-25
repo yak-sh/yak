@@ -1,6 +1,7 @@
 // Each account's status-line reading is kept as its own plan's.
 import * as io from '@yaks/file/io'
 import { memory } from '@yaks/file/memory'
+import { system } from '@yaks/fp'
 import { equal, test } from '@yaks/testing'
 import { link } from '@yaks/edge'
 import { type Bundle, type Comp, graph as open } from '@yaks/graph'
@@ -201,6 +202,23 @@ test("each account's provider is asked for its meters without a session", async 
     let both = [homes.claude, homes.codex].sort()
     equal(await why(failing), both)
     equal(await why(empty, token), both)
+    // A read of the meters is sent once more; a probe, which may be paid
+    // for, is sent once.
+    let sent: string[] = [], failures = 0
+    let down = ((url: string) => {
+      sent.push(new URL(url).pathname)
+      return Promise.resolve(new Response('', { status: 503 }))
+    }) as typeof fetch
+    await meter(graph, down, now, undefined, token, {
+      clock: { ...system, pause: () => Promise.resolve() },
+      observe: () => void failures++,
+    })
+    equal(sent.sort(), [
+      '/backend-api/wham/usage',
+      '/backend-api/wham/usage',
+      '/v1/messages',
+    ])
+    equal(failures, 3)
   } finally {
     io.removeSync(dir, { recursive: true })
   }
