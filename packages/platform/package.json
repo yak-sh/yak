@@ -163,6 +163,7 @@
     "./notices": "./notices.ts",
     "./notice-post": "./notice-post.ts",
     "./app-letters": "./app-letters.ts",
+    "./app-steps": "./app-steps.ts",
     "./app-upkeep": "./app-upkeep.ts",
     "./app-letters-handed": "./app-letters-handed.ts",
     "./vocab/directory.vocab.json": "./vocab/directory.vocab.json",

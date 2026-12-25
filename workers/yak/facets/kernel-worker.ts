@@ -293,6 +293,13 @@ export let classes: Record<string, Deferred> = {
       }
     },
   ),
+  // What yak-steps (steps/) asks for: an app's words, its Operator and its
+  // store's door are here.
+  Steps: entered(
+    WorkerEntrypoint,
+    ['effectFor'],
+    async (_ctx, env) => (await import('../relay-door.ts')).relayDoor(env),
+  ),
   GitPacks: entered(WorkerEntrypoint, ['refresh'], async (_ctx, env) => {
     let { refreshSpacePack } = await import('@yaks/git/app-source')
     let { held, gitLoan } = await import('@yaks/directory/directory-git')

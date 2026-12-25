@@ -1,7 +1,9 @@
-// The effects of an app's store this Worker runs for yak-upkeep
-// (@yaks/directory/relay `Relays`): the handlers that store's own pool has, over
-// the door of the store that rang instead of inside it. The keys, the uploads
-// and the Operators they need are here.
+// The effects of an app's store this Worker runs for yak-upkeep and
+// yak-steps (@yaks/directory/relay `Relays`): the handlers that store's own pool
+// has, over the door of the store that rang instead of inside it. The keys, the
+// uploads and the Operators they need are here.
+import { effects as builders } from '@yaks/builders/effects'
+import { STAND } from '@yaks/builders/stand'
 import type { Relays } from '@yaks/directory/relay'
 import { relaying } from '@yaks/directory/relay'
 import type { Handlers } from '@yaks/effects'
@@ -9,10 +11,12 @@ import type { Graph, ReadTx } from '@yaks/graph'
 import type { Host } from '@yaks/host'
 import { effects as operator } from '@yaks/operator/effects'
 import type { AppAbout } from '@yaks/platform/app-letters'
+import { SANDBOX_IMAGE } from '@yaks/platform/config'
 import { effects as selling } from '@yaks/selling/effects'
 import { effects as speech } from '@yaks/speech/effects'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import { caught } from '@yaks/workerd/defects'
+import { effects as workflow } from '@yaks/workflow/effects'
 import { loansOf } from './app-loans.ts'
 import { declarationOf } from './declaration.ts'
 import { appStore, directoryOf } from './directory.ts'
@@ -23,13 +27,18 @@ import { graphOver } from './relay-graph.ts'
 import { appVocab } from './vocab.ts'
 import { waits } from './wake.ts'
 
-let handlersOf = (at: Stored): Handlers => {
+let handlersOf = (
+  at: Stored,
+  stand: (tool: string) => Promise<unknown>,
+): Handlers => {
   let lent = (plugin: string) => ({ store: at, ...loansOf(plugin, at) })
   return {
     ...operator(at, lent('@yaks/operator')),
     ...speech(at, lent('@yaks/speech')),
     ...selling(at, lent('@yaks/selling')),
     ...documents({ graph: at.graph } as Host, { store: at }),
+    ...builders({ vocab: at.graph.vocab }, { image: SANDBOX_IMAGE, stand }),
+    ...workflow({ vocab: at.graph.vocab }, loansOf('@yaks/workflow', at)),
   }
 }
 
@@ -42,8 +51,9 @@ export let appRelay = (env: Env): Relays<AppAbout> => ({
     let { space } = found
     // The store that rang, which a preview's is not its app's.
     let app = { ...found.app, store: of.store }
+    let door = appStore(env.STORE, space, app, env)
     let graph = {
-      ...graphOver(metaOf(appStore(env.STORE, space, app, env), KERNEL)),
+      ...graphOver(metaOf(door, KERNEL)),
       vocab: appVocab((await declarationOf(env, space, found.app)).vocab),
     }
     let at = {
@@ -55,7 +65,18 @@ export let appRelay = (env: Env): Relays<AppAbout> => ({
       graph: graph as unknown as Graph,
       now: () => env.CLOCK?.now() ?? Date.now(),
     } as unknown as Stored
-    let handlers = handlersOf(at)
+    // The tools a store registers are its own to know.
+    let stand = (tool: string) =>
+      door.consume(
+        STAND,
+        async (r) => {
+          if (!r.ok) throw new Error(`no row for tool ${tool} (${r.status})`)
+          await r.body?.cancel()
+        },
+        { method: 'POST', body: JSON.stringify({ tool }) },
+        KERNEL,
+      )
+    let handlers = handlersOf(at, stand)
     // An app that declares a `metadata` of its own has none read for it.
     if (effect == 'metadata_extract' && !handlers[effect]) return {}
     return await relaying({

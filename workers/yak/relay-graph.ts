@@ -3,12 +3,18 @@
 import type { Claim } from '@yaks/effects'
 import { remote } from '@yaks/effects/work'
 import type { Bundle } from '@yaks/graph'
-import { line } from '@yaks/query'
+import { line, stringify } from '@yaks/query'
 import { KERNEL, type Meta } from '@yaks/store/meta'
+
+// How many eids one lookup names: a store is asked by a URL.
+let ASKED = 100
 
 export let graphOver = (store: Meta) => {
   let read = (q: unknown): Promise<Bundle[]> =>
-    store.query(String(q) as never, { trusted: true, live: true })
+    store.query((typeof q == 'string' ? q : stringify(q as never)) as never, {
+      trusted: true,
+      live: true,
+    })
   // The doors a store serves its own workers. A directory asked in its own
   // process has none.
   let { door } = store
@@ -22,14 +28,24 @@ export let graphOver = (store: Meta) => {
   )
   return {
     read,
-    get: async (eids: string[], comps?: string[]): Promise<Bundle[]> =>
-      eids.length
-        ? await read(
-          `${line`.entity.eid=${eids}`}&${
-            comps ? comps.map((c) => `?${c}`).join('&') : '*'
-          }`,
+    // A deleted entity comes back with its `tombstone`, as a graph's own `get`
+    // answers it.
+    get: async (eids: string[], comps?: string[]): Promise<Bundle[]> => {
+      let wanted = comps
+        ? [...comps, 'tombstone'].map((c) => `?${c}`).join('&')
+        : '*'
+      let out: Bundle[] = []
+      for (let at = 0; at < eids.length; at += ASKED) {
+        let ids = eids.slice(at, at + ASKED)
+        out.push(
+          ...await store.query(
+            `${line`.entity.eid=${ids}`}&${wanted}&.limit=${ids.length}` as never,
+            { trusted: true, live: true, graves: true },
+          ),
         )
-        : [],
+      }
+      return out
+    },
     apply: (rows: Bundle[]) => store.apply(rows, KERNEL),
     ...doors && {
       bindings: doors.tx.bindings,

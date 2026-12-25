@@ -30,3 +30,19 @@ export let standUp = async (
 ): Promise<void> => {
   if (to && stand && !(await tx.get([to]))[0]?.tool) await stand(to)
 }
+
+/** Where a store stands a tool's row up for a host that runs its builders over
+ * its door. */
+export let STAND = '/builders/stand'
+
+/** That path, for a host to serve to requests it trusts (@yaks/api
+ * `Options.trusted`). */
+export let standDoor = (
+  host: () => { tools?: NamedTool[]; runner?: Runner },
+): Record<string, (request: Request) => Promise<Response>> => ({
+  [STAND]: async (request) => {
+    let { tool } = await request.json() as { tool: Eid }
+    await standing(host())?.(tool)
+    return new Response(null, { status: 204 })
+  },
+})

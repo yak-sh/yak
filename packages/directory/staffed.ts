@@ -15,15 +15,18 @@ let all: NonNullable<Config['workers']> = {
   ...account,
 }
 
-/** A directory's config with the work of the workers `names` left to them. */
-export let staffed = (config: Config, names: string[]): Config =>
-  names.length
+/** A directory's config with the work of those of its workers its host binds
+ * (`names`) left to them: it does the work of any other itself. */
+export let staffed = (config: Config, names: string[]): Config => {
+  let bound = names.filter((name) => Object.hasOwn(all, name))
+  return bound.length
     ? {
       ...config,
       plugins: [
         ...config.plugins ?? [],
         { use: '@yaks/durable-object', facets: ['graph'] },
       ],
-      workers: Object.fromEntries(names.map((name) => [name, all[name]])),
+      workers: Object.fromEntries(bound.map((name) => [name, all[name]])),
     }
     : config
+}

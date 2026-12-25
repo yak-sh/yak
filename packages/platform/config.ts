@@ -7,6 +7,7 @@ import type { FacetName } from '@yaks/host'
 import { sessionLens } from '@yaks/session/lens'
 import { hosted } from './app-vocab.ts'
 import { mail, phone, workers as letters } from './app-letters.ts'
+import { workers as steps } from './app-steps.ts'
 import { workers as upkeep } from './app-upkeep.ts'
 import { modelFamilies, modelOutputs } from '@yaks/model/app-model-families'
 
@@ -305,7 +306,7 @@ export let appVersionsConfig: Config = {
 }
 
 // The workers an app's store may leave its effects to.
-let staff: NonNullable<Config['workers']> = { ...letters, ...upkeep }
+let staff: NonNullable<Config['workers']> = { ...letters, ...upkeep, ...steps }
 
 let staffs = new Map<string, Config>()
 /** {@link appConfig}, or {@link appVersionsConfig} for a store that keeps

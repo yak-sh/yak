@@ -31,6 +31,7 @@ export let bells = {
   build: 'BUILD',
   upkeep: 'UPKEEP',
   account: 'ACCOUNT',
+  steps: 'STEPS',
 } as const
 
 /** The directory with every worker it may have. */

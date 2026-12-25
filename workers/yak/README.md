@@ -106,15 +106,20 @@ the kernel does what needs one.
   (@yaks/directory/connections-effects), through the kernel's `Account`. It also
   relays what signing up, paying by invoice, referrals, support and chat owe.
 
+`yak-steps` (`steps/`, rung through `STEPS`) runs the builders and stored steps
+of each app's Store (@yaks/platform/app-steps), all of them relayed. Without the
+binding each Store runs its own.
+
 A relayed effect is claimed by its Worker and run by the kernel
-(`directory-relay.ts`), whose writes land as they are made.
+(`directory-relay.ts`, and `app-relay.ts` for an app's Store), whose writes land
+as they are made, under the run's claim.
 
 A schedule is a `wake` row, and firing it is a write that owes its runs. A
 Worker must be live before a binding names it, since the Store deploys first. An
 effect new to a Worker waits, owed, until that Worker's own deploy.
 
-`yak-query`, `yak-letters`, `yak-git`, `yak-build`, `yak-upkeep` and
-`yak-account` deploy after the kernel and `yak-front` deploys last. The pinned
+`yak-query`, `yak-letters`, `yak-git`, `yak-build`, `yak-upkeep`, `yak-account`
+and `yak-steps` deploy after the kernel and `yak-front` deploys last. The pinned
 Wrangler bundles once, including node compatibility code and source maps; the
 upload reads those generated modules without bundling again.
 

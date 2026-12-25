@@ -43,6 +43,7 @@ let GIT = 'git/wrangler.toml'
 let BUILD = 'build/wrangler.toml'
 let UPKEEP = 'upkeep/wrangler.toml'
 let ACCOUNT = 'account/wrangler.toml'
+let STEPS = 'steps/wrangler.toml'
 
 // The kernel's modules read tracked source and the client, whose byte name
 // they carry (assets.ts `planned`); the catalog and the other generated assets
@@ -174,9 +175,10 @@ export let door: Door = {
     BUILD,
     UPKEEP,
     ACCOUNT,
+    STEPS,
     FRONT,
   ],
-  after: [QUERY, LETTERS, GIT, BUILD, UPKEEP, ACCOUNT, FRONT],
+  after: [QUERY, LETTERS, GIT, BUILD, UPKEEP, ACCOUNT, STEPS, FRONT],
   refreshed: [FRONT],
   bundled: [QUERY, SITE],
   dev: [FRONT, 'wrangler.toml', QUERY, SITE],
