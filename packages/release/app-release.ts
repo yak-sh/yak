@@ -713,7 +713,7 @@ let published = async (
   // somebody's live release.
   let paths = own(keys)
   // The app's tests, compiled and run beside the release's own compile, on
-  // a branch of its store given the release's words (app-test.ts
+  // a branch of its store given the release's words (app-test-run.ts
   // `suiteRan`): a gate waits on them before the rows that select the
   // release, and everything else once it is live.
   let suite = tests && host.tests ? testPaths(paths) : []

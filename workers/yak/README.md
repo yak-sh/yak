@@ -391,11 +391,11 @@ Wrangler deploy whose Cloudflare call fails for a moment (a 5xx, the containers
 API's internal error, a version not yet readable after its upload, a spent or
 refused asset upload session) runs again, three attempts in all
 (@yaks/cloudflare steps.ts `runStep`). A push's build that fails is started once
-more through the `BUILD_HOOK` deploy hook (builds.ts), since most failures are
-the network's. The queue reports each failed production build to the tracker
-before acknowledging it, including failures of deploy-hook builds. Each
-occurrence carries its build link and, when the logs API answers, a redacted
-diagnostic. The build UUID identifies a redelivery. The box's
+more through the `BUILD_HOOK` deploy hook (@yaks/cloudflare/build-events), since
+most failures are the network's. The queue reports each failed production build
+to the tracker before acknowledging it, including failures of deploy-hook
+builds. Each occurrence carries its build link and, when the logs API answers, a
+redacted diagnostic. The build UUID identifies a redelivery. The box's
 [deploy catch-up](../../packages/admin/README.md#the-deploy-catch-up) starts
 main's build through a deploy hook of its own when main's head is still not live
 3 minutes after it landed with no build under way. It retries refused hook
@@ -506,11 +506,11 @@ without waiting for the queue to acknowledge it before returning the response.
 Defects go to the platform graph of
 [the independent tracker](../tracker/README.md). This includes an exception
 nothing caught, a break the router or a job catches, a Store's own, a connector
-tool's, and a Workers Build that failed (builds.ts, fed by the `yak-builds`
-queue's event subscription). Every catch reports where it happened through
-`defects.ts`. The runtime wraps the gateway, service entrypoints and Durable
-Object lifecycle methods to report escaping failures. The
-[`@yaks/tracker` reporter](../../packages/tracker/README.md) sends the first
+tool's, and a Workers Build that failed (@yaks/cloudflare/build-events, fed by
+the `yak-builds` queue's event subscription). Every catch reports where it
+happened through `defects.ts`. The runtime wraps the gateway, service
+entrypoints and Durable Object lifecycle methods to report escaping failures.
+The [`@yaks/tracker` reporter](../../packages/tracker/README.md) sends the first
 sample immediately, then one repeat sample with its hit count per ten-second
 window. `waitUntil` retains the window after the response. A new bug sends mail
 through the tracker independently of the kernel.

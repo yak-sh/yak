@@ -1721,7 +1721,7 @@ export let admitted = (
     // A draft's link opened in a tab keeps the person's sign-in as far as
     // the link's door, which answers a member of the app with the frame page
     // around the walled draft and strips the cookie before the draft or its
-    // app's code sees the request (workers/yak preview.ts).
+    // app's code sees the request (@yaks/release/app-preview).
     if (previews(asked) && navigating(req)) return { req, anyone: false }
     return { req: without(req, ['cookie']), anyone: true }
   }
@@ -1852,7 +1852,7 @@ export let firstOf = (home?: { first?: string | null } | null): string[] => {
 }
 
 /** The platform's door that opens a draft's preview link for the person
- * asking (workers/yak app-draft-door.ts): `app` by its id, or by its slug in
+ * asking (@yaks/release/draft-actions): `app` by its id, or by its slug in
  * `space`, and the page at `path` within it. */
 export let DRAFT_PREVIEW = '/draft-preview'
 

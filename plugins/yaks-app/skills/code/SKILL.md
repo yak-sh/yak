@@ -151,8 +151,8 @@ suite adds little to the deploy. The answer gives the passes, the failures, the
 run's time and the SQL statements the tests had the store do. The release's
 deploy row keeps the same figures as
 `tested{passed, failed, ms,
-statements, rows, skipped}` (workers/yak/app-test.ts
-`testsLanded`).
+statements, rows, skipped}`
+(@yaks/release/app-test-run `testsLanded`).
 
 What a failure does is the app's `tests` setting, set with `app_set`:
 

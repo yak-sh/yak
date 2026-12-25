@@ -382,7 +382,7 @@ grants one the space already has. What app builders read is the guide's
   `rebind`, directory.ts `scriptOf`: each release uploads a script of its own)
   the moment a connection is made, attached, replaced or ended, and on a
   release put back; a draft preview's worker is bound the same way
-  (workers/yak/preview.ts `built`, connection-work.ts `bind`); or from
+  (@yaks/release/app-preview `built`, connection-work.ts `bind`); or from
   `./api/env` in a page. A connection never waits for a redeploy.
 - A key needs no worker. The owner, verbatim: "That should be able to work
   from the front-end. The token is filled in by the egress anyway, so nothing

@@ -1232,7 +1232,7 @@ export let runs = (
       ]
     }),
 
-    // The tunnel a space has to a machine (workers/yak/tunnel.ts). A token the
+    // The tunnel a space has to a machine (@yaks/tunnel/space-tunnel). A token the
     // platform answers goes straight into this graph's vault, where
     // @yaks/tunnel's service reads it, and is never printed: whoever holds it
     // can run the tunnel. A name already holding another tunnel's token is

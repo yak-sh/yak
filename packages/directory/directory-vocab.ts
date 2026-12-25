@@ -50,7 +50,7 @@ export let referralDoc: VocabDoc = referralJson as VocabDoc
 // A space's purchase of a priced app (./purchases.ts, D-464). An app may name
 // a command `purchase` of its own, so the word is not kept from manifests.
 export let purchaseDoc: VocabDoc = purchaseJson as VocabDoc
-// A draft's preview link (@yaks/platform/preview, workers/yak preview.ts):
+// A draft's preview link (@yaks/platform/preview, @yaks/release/app-preview):
 // the short random code its address carries, `/<app>/~<code>/`, and what the
 // link opens, as whom and until when. The code is the credential; deleting
 // the row revokes the link.

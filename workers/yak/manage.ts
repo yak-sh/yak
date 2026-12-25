@@ -410,7 +410,7 @@ export let manage = async (
         }
         // Workers Builds says this version is up minutes after it serves, and
         // a release made before then compiles and keeps each toolkit package
-        // that changed, so they are compiled from here (builds.ts `started`
+        // that changed, so they are compiled from here (@yaks/release/kernel-started
         // does what this leaves).
         background(
           import('@yaks/release/compiler')

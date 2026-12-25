@@ -1077,7 +1077,7 @@ export let closeAccount = (
     { method: check ? 'GET' : restore ? 'POST' : 'DELETE' },
   ))
 
-/** The tunnel a space has to a machine (workers/yak/tunnel.ts), and, answered
+/** The tunnel a space has to a machine (@yaks/tunnel/space-tunnel), and, answered
  * once by the change that made it, the token its `cloudflared` runs with. */
 export type SpaceTunnel = {
   space: string

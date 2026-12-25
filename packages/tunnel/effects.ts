@@ -7,7 +7,7 @@
 // tunnel but is somebody else's has no such conversation there): `tunnel_tell` gives its words to the platform, as the
 // machine's person through their own connection to it, naming the
 // conversation and the knock, and marks the knock said. yaks.app takes it in
-// as a request on the Operator's `machine` channel (workers/yak/tunnel.ts),
+// as a request on the Operator's `machine` channel (./space-tunnel.ts),
 // and its Operator decides whether its person hears of it. The knock names
 // the request, so a run tried again tells it once.
 

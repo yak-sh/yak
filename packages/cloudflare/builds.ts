@@ -1,7 +1,7 @@
 // What a Workers Build printed, read from the Builds API by its UUID, and
 // what its log says failed: the step, the error that names it with every
 // credential-shaped part replaced, and the commit it checked out. yaks.app's
-// failed-build consumer (workers/yak/builds.ts) and the box's `yak admin
+// failed-build consumer (./build-events.ts) and the box's `yak admin
 // builds` (@yaks/admin) read it the same way, each with its own token. The
 // Builds API takes a user-owned token (Workers CI read) and refuses every
 // account-owned one.

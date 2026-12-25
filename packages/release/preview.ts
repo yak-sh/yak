@@ -10,7 +10,7 @@
  *
  * Its host does the reading and the building: yaks.app reads the link,
  * reads the directory and the draft's rows, keeps each state in R2 and runs a
- * state's worker in its dispatch namespace (workers/yak preview.ts). This
+ * state's worker in its dispatch namespace (app-preview.ts). This
  * module says what those readings make: a link's code and address (`codeOf`,
  * `linkMount`, `aimed`), whom
  * a ticket still admits and as whom (`admits`, `reading`, `viewer`), which
@@ -302,7 +302,7 @@ export let door = (
     // The app's uploads read as on the released app: a photo, a crop.
     let file = at.startsWith('/blob/') && (method == 'GET' || method == 'HEAD')
     // And are written as there, by its pages or its worker, whole or in
-    // parts: their rows go to the draft's branch (workers/yak preview.ts).
+    // parts: their rows go to the draft's branch (app-preview.ts).
     let upload = (method == 'POST' || method == 'PUT') && UPLOAD.test(at)
     let known = DOORS.includes(at) || NAMED_CLIENT.test(at)
     if (!file && !upload && !known) return { to: 'nothing', status: 404 }
@@ -332,7 +332,7 @@ export let PRIVATE = {
  * under: a release of `app` named for the link and the source it holds
  * (`owned`). What a compile made of that source (`BUILT`), the serving
  * release's included, names nothing: a release compiled again as itself
- * (workers/yak remake.ts) leaves every state of its drafts standing. */
+ * (remake.ts) leaves every state of its drafts standing. */
 /// stateOf('s', 'a', 'l', { 'a.ts': '1', 'esbuild/a.ts': '2' }) == stateOf('s', 'a', 'l', { 'a.ts': '1', 'esbuild/a.ts': '3' }) -> true
 /// stateOf('s', 'a', 'l', { 'a.ts': '1' }) == stateOf('s', 'a', 'l', { 'a.ts': '2' }) -> false
 export let stateOf = (
