@@ -3,7 +3,7 @@
 // in it is expanded by @yaks/lens's graph facet, where a stack names
 // `sessionLens` pending, until a mover rewrites it.
 import type { Bundle } from '@yaks/graph'
-import { compile, type Lens, lensesIn, packageEid } from '@yaks/lens'
+import { lensesIn, packageEid } from '@yaks/lens'
 import type { VocabDoc } from '@yaks/vocab'
 import { sessionDoc } from './comp.ts'
 
@@ -43,6 +43,3 @@ export let sessionSource: VocabDoc = {
 }
 /** The step as its `_lens` row. */
 export let sessionRows = (): Bundle[] => lensesIn([sessionLens])
-/** The translation of rows written before the step. */
-export let sessionBridge = (): Lens =>
-  compile(sessionRows(), { [sessionPackage]: 0 })

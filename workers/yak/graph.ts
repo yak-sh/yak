@@ -13,7 +13,6 @@ import {
   fitSchema,
   install,
   KV,
-  reshapeSlots,
   type Shape,
   shapeOf,
   slotsOf,
@@ -1846,7 +1845,8 @@ export class Store extends Durable {
       // by its writer (T-166122), is named so before anything reads it.
       rekey(this.#writes, writer)
     }
-    this.#reshaping()
+    // Each declaration its branches say is kept once (store-schema.ts `gather`).
+    this.#tx(() => this.#slots.gather())
     this.#versioned = requirements(this.#sql).includes(versions.use)
     // Before the name is learned: only an object that kept a name already is
     // of the kind its name gave it.
@@ -1874,23 +1874,6 @@ export class Store extends Durable {
         told(heard, { read: (k) => this.#get(k), mode: (m) => this.#mode(m) })
       }))
     if (!this.#refused && this.#get('copied') != null) await this.#forgiven()
-  }
-
-  // What an object keeps is in the one shape a deploy takes now. A store that
-  // last accepted an older one remembers it that way, and nothing converts one
-  // at the door any more — so it is rewritten here, before anything above the
-  // storage reads it: the vocabulary as the document (T-37546, migrate.ts
-  // `documented`), and the tools with `$arg` for `{{arg}}` (migrate.ts
-  // `unholed`), a JSON Schema for each argument (T-38021, migrate.ts
-  // `unworded`) and each query clause in its one spelling (T-39341, migrate.ts
-  // `respelled`), and each declaration its branches say once (store-schema.ts
-  // `gather`). After one wake no old shape is left in the object.
-  #reshaping() {
-    reshapeSlots(
-      (key) => this.#get(key as Word),
-      (key, value) => this.#put(key as Word, value),
-    )
-    this.#tx(() => this.#slots.gather())
   }
 
   // Waking on whatever this object holds. Everything above the storage is

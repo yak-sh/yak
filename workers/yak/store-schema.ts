@@ -38,13 +38,6 @@ import {
 import { keyed } from '@yaks/sqlite/beside'
 import type { Vocab } from '@yaks/vocab'
 import type { StoreKind } from '@yaks/store/store-words'
-import {
-  documented,
-  lifecycleColumns,
-  respelled,
-  unholed,
-  unworded,
-} from './migrate.ts'
 import { appWords, storeWords } from './vocab.ts'
 import { appDerived, numbered } from '@yaks/store/manifest-words'
 import { versions } from '@yaks/platform/config'
@@ -325,21 +318,6 @@ export let slotsOf = <K extends string = string>(
   }
 }
 
-/** Rewrite held declarations before any graph or schema reads them. */
-export let reshapeSlots = (read: Read, write: Write) => {
-  let shapes = [
-    ['vocab', documented],
-    ['tools', unholed],
-    ['tools', unworded],
-    ['tools', respelled],
-  ] as const
-  for (let [key, to] of shapes) {
-    let held = read(key)
-    let next = held && to(held)
-    if (next) write(key, next)
-  }
-}
-
 // Installation semantics participate in the Store print even when its words
 // did not change (for example, a component removed by an earlier release, the
 // journal an app store no longer keeps, or a component's table made by its
@@ -361,9 +339,7 @@ export type Pass =
 
 /** The schema a store's words compose, brought over whatever the object
  * holds: its storage's own install (@yaks/sqlite), with what stands beside
- * it, the search indexes adopted and the vectors' watch kept. Before it, what
- * an older release left that these words no longer read is moved out of the
- * way (migrate.ts). What it had to leave undone comes back for the caller to
+ * it, the search indexes adopted and the vectors' watch kept. What it had to leave undone comes back for the caller to
  * report, and the store serves the shape it holds: a table that could not be
  * fitted, and a new unique index the rows already there break. */
 export let install = (
@@ -375,7 +351,6 @@ export let install = (
 ): Error[] => {
   vocab = bindStorage(d, vocab)
   let read = blobRead(vocab)
-  lifecycleColumns(d, vocab)
   // The vectors' tables were once keyed by `entity`, which `add` would see as
   // a column `owner` to add beside it.
   rekey(statements(d))

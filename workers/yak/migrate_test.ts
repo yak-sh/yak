@@ -1,7 +1,6 @@
 /// <reference lib="deno.ns" />
-// A Store's storage at each wake (migrate.ts), driven through the Store's own
-// doors: what the object remembers rewritten into the one shape a deploy takes
-// now, a schema that moves re-cut and refilled, and a schema that will not
+// A Store's storage at each wake (store-schema.ts), driven through the Store's
+// own doors: a schema that moves re-cut and refilled, and a schema that will not
 // stand refused at every door and heard by the tracker.
 import { clock, equal, test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
@@ -33,11 +32,10 @@ import type { ServingCopyDoor } from '@yaks/directory/directory-copy'
 import type { Env } from './env.ts'
 import { Store } from './graph.ts'
 import { loadVocab } from '@yaks/vocab'
-import { documented, respelled, unholed, unworded } from './migrate.ts'
 import { passed } from './store-schema.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { ServingCopy } from '@yaks/durable-object/serving-copy'
-import { db, keep, slot } from './testing.ts'
+import { db, keep } from './testing.ts'
 import { appWords, storeWords } from './vocab.ts'
 
 // One object's whole state, kept across incarnations: its storage and the
@@ -238,55 +236,6 @@ test('a Store heals vector tables made while their key was named entity', async 
   assertEquals(scan(d, TABLE, undefined, ['owner']), [{ owner: id }])
 })
 
-// ---- what the object remembers ---------------------------------------------
-
-// A store that last accepted the short type map remembers it that way. The
-// short form is gone from every door, so the slot itself is rewritten as the
-// document at the object's next open. The tools slot the same way: a manifest
-// accepted while `{{arg}}` was the hole is rewritten with `$arg`.
-test(
-  'a store holding an old shape is rewritten at its next open',
-  async () => {
-    let ctx = state()
-    await newer(ctx, 'ada/cookbook').query('.doc', APP)
-    keep(ctx, 'vocab', '{"recipe":{"title":"text","serves":"number"}}')
-    let now = newer(ctx, 'ada/cookbook')
-    // The door answers the document, and the app's word reads and writes.
-    let said = await (await now.door('/vocab')).json()
-    assertEquals(said.$defs.recipe.properties, {
-      title: { type: 'string' },
-      serves: { type: 'number' },
-    })
-    let cake = { entity: { eid: ONE }, recipe: { title: 'Cake', serves: 8 } }
-    assertEquals((await now.apply([cake], APP)).status, 200)
-    assertEquals((await now.query('.recipe.serves=8', APP)).length, 1)
-    // And what the object keeps is the document, so nothing reads a short map
-    // again — including a later deploy, which would refuse one.
-    let held = JSON.parse(slot(ctx, 'vocab') ?? '')
-    assertEquals(Object.keys(held), ['$defs'])
-    assertEquals(held.$defs.recipe.kind, true)
-
-    keep(
-      ctx,
-      'tools',
-      JSON.stringify({
-        serving: {
-          description: 'Recipes that serve so many',
-          input: { n: 'number' },
-          query: '.recipe!&.recipe.serves={{n}}&.doc?',
-        },
-      }),
-    )
-    let woke = newer(ctx, 'ada/cookbook')
-    let tools = await (await woke.door('/tools')).json()
-    // With its clauses in their one spelling (T-39341).
-    assertEquals(tools.serving.query, '.recipe&.recipe.serves=$n&?doc')
-    // And each argument as the JSON Schema it is now (T-38021).
-    assertEquals(tools.serving.input, { n: { type: 'number' } })
-    assertEquals(tools.serving.required, ['n'])
-  },
-)
-
 // The platform keeps learning words, and an app may have declared one first:
 // its store wakes with the app's word, its rows read and write, the platform's
 // transcript and build words read beside it, and the same manifest redeploys.
@@ -320,149 +269,6 @@ test('a word the platform said after the app did stays the app’s', async () =>
   assertEquals((await now.query('.build&*', APP)).length, 1)
   let deploy = await now.door('/vocab', { method: 'POST', body: words }, APP)
   assertEquals(deploy.status, 200)
-})
-
-test('the {{arg}} hole, as the variable it became', () => {
-  assertEquals(
-    unholed('{"a":{"query":".r.t={{t}}&.r.n={{n_2}}","apply":"{{x}}!"}}'),
-    '{"a":{"query":".r.t=$t&.r.n=$n_2","apply":"$x!"}}',
-  )
-  // Nothing to do: the variable already, `$$`, or braces that hold no name.
-  assertEquals(unholed('{"a":{"query":".r.t=$t"}}'), null)
-  assertEquals(unholed('{"a":{"query":".r.t=$$5 {{ }} {{T}}"}}'), null)
-})
-
-test('each query clause in its one spelling', () => {
-  let cases: [string, string | null][] = [
-    [`query('.recipe!&.doc?')`, `query('.recipe&?doc')`],
-    [`'/query?.art_asset!&.doc?'`, `'/query?.art_asset&?doc'`],
-    [`\`.comment.target=\${eid}&.did?\``, `\`.comment.target=\${eid}&?did\``],
-    [
-      '{"query":".created.by!","q":".guest&.rsvp?"}',
-      '{"query":".created.by","q":".guest&?rsvp"}',
-    ],
-    [`'.edges[requires]!'`, `'.edges[requires]'`],
-    // Nothing a query line holds: code, prose, a value, a concatenation.
-    [`if (a.done?.x) b.c!`, null],
-    [`values.any? &.present?`, null],
-    [`'.fobtable.code=' + code + '&.doc'`, null],
-    [`'.recipe&?doc'`, null],
-  ]
-  for (let [text, now] of cases) assertEquals(respelled(text), now, text)
-})
-
-test('a tools slot, each argument the JSON Schema it meant', () => {
-  assertEquals(
-    JSON.parse(
-      unworded(JSON.stringify({
-        mine: {
-          description: 'm',
-          input: { n: 'number', at: 'time' },
-          query: 'x',
-        },
-        kind: {
-          description: 'k',
-          input: { title: 'text', ok: 'bool' },
-          optional: ['ok'],
-          drop: ['alias'],
-          apply: {},
-        },
-        none: { description: 'n', input: {}, query: 'y' },
-      }))!,
-    ),
-    {
-      mine: {
-        description: 'm',
-        query: 'x',
-        input: {
-          n: { type: 'number' },
-          at: {
-            type: 'string',
-            description: 'a time, like 2026-09-01 or 2026-09-01T10:00:00Z',
-          },
-        },
-        required: ['n', 'at'],
-      },
-      kind: {
-        description: 'k',
-        drop: ['alias'],
-        apply: {},
-        input: { title: { type: 'string' }, ok: { type: 'boolean' } },
-        required: ['title'],
-      },
-      none: { description: 'n', input: {}, query: 'y' },
-    },
-  )
-  // Nothing to do: schemas already, or nothing a store could parse.
-  assertEquals(unworded('{"a":{"input":{"n":{"type":"number"}}}}'), null)
-  assertEquals(unworded('{}'), null)
-  assertEquals(unworded('not json'), null)
-})
-
-test('the short type map, as the document it means', () => {
-  assertEquals(
-    JSON.parse(documented('{"recipe": {"serves": "number"}}')!),
-    {
-      $defs: {
-        recipe: {
-          component: true,
-          type: 'object',
-          kind: true,
-          before: ['doc'],
-          properties: { serves: { type: 'number' } },
-        },
-      },
-    },
-  )
-  // Every word it could spell, and the manifest's one word about itself.
-  assertEquals(
-    JSON.parse(
-      documented(
-        '{"t": {"a": "text", "b": "number", "c": "bool", "d": "time", ' +
-          '"e": "url"}, "tools": false}',
-      )!,
-    ).$defs.t.properties,
-    {
-      a: { type: 'string' },
-      b: { type: 'number' },
-      c: { type: 'boolean' },
-      d: { type: 'string', format: 'date-time' },
-      e: { type: 'string', format: 'uri' },
-    },
-  )
-  assertEquals(
-    JSON.parse(documented('{"t": {}, "tools": false}')!).tools,
-    false,
-  )
-  // A document whose property says no type says the text it was stored as.
-  assertEquals(
-    JSON.parse(
-      documented(
-        '{"$defs": {"r": {"properties": {"a": {"enum": ["x"]}, ' +
-          '"b": {"type": "number"}}}, "t": {"tool": true}}, "tools": false}',
-      )!,
-    ),
-    {
-      $defs: {
-        r: {
-          properties: {
-            a: { type: 'string', enum: ['x'] },
-            b: { type: 'number' },
-          },
-        },
-        t: { tool: true },
-      },
-      tools: false,
-    },
-  )
-  // Nothing to do: a typed document, an empty slot, or bytes nothing can read.
-  assertEquals(documented('{"$defs": {"recipe": {}}}'), null)
-  assertEquals(
-    documented('{"$defs": {"r": {"properties": {"a": {"type": "string"}}}}}'),
-    null,
-  )
-  assertEquals(documented('{}'), null)
-  assertEquals(documented('not json'), null)
 })
 
 // ---- the definitions, when the schema moves under them ---------------------

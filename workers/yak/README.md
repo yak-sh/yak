@@ -1780,9 +1780,8 @@ Planner statistics a pass owes, in any store, are analyzed a table at a time
 from the alarm (@yaks/sqlite `analyze`). Schema changes retain unchanged FTS
 indexes and writers. Classification audits are explicit repairs, not release
 installation work. The inspector omits history when its vocabulary has no
-`_change`. A store whose words keep no journal drops the journal's tables, with
-their rows, in its next schema pass (migrate.ts `unjournaled`); a table its
-words declare stays. Schema rows are excluded from ordinary page listings unless
+`_change`. An app store whose words no longer keep a journal keeps the history
+it already holds. Schema rows are excluded from ordinary page listings unless
 named explicitly, like other platform-owned rows.
 
 ## Space operator
