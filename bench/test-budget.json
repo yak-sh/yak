@@ -4562,7 +4562,6 @@
       "a visitor to an open app adds, and changes only what they wrote": 183.6
     },
     "workers/yak/vocab_test.ts": {
-      "a request permits only declared marks through stored references": 9.2,
       "every example vocab.json in the repo loads": 10.8
     },
     "workers/yak/wake_test.ts": {

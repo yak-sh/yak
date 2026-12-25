@@ -8306,9 +8306,15 @@ importers:
       '@yaks/archetype':
         specifier: 0.2.43
         version: link:../archetype
+      '@yaks/kernel':
+        specifier: 0.2.43
+        version: link:../kernel
       '@yaks/ram':
         specifier: 0.2.43
         version: link:../ram
+      '@yaks/task':
+        specifier: 0.2.43
+        version: link:../task
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
