@@ -57,6 +57,8 @@ export type Graphed = {
 export type OperatorStore = Graphed & {
   marks?: Meta & { under?: (prefix: string) => [string, string][] }
   upkeep?: () => number | null
+  /** settles once every write made so far is durable */
+  durable?: () => Promise<void>
   /** Whether its spine holds a number in each series, not one across them
    * all (@yaks/sqlite `sole`), which a stated pair needs. */
   lettered?: () => boolean
