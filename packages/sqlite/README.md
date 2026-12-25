@@ -1641,6 +1641,13 @@ holders (`store.retained(values)` finds them) or first puts those texts in an
 archive the store reads (its `kept` option, @yaks/blob `packedText`). A whole
 snapshot can go there too, leaving `{"$kept": "<sha>"}` in its row.
 
+In a store with [history](#history), clearing or deleting also closes a version
+holding the same value. The snapshot then leaves the value out and names the
+transaction that closed the version: `{"$versions": {"doc": 412}}`. Reading
+trash takes it from there. References stay in the snapshot, by eid. Purging
+trash leaves the version; purging history first puts the values back in the
+snapshots that name it.
+
 #### Archive
 
 A component declaring `archive: true` (@yaks/blob's keyword) sends its deleted

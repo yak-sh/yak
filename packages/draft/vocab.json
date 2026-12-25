@@ -78,6 +78,7 @@
     "draft_writer": {
       "$id": "urn:uuid:44ca0877-e9ee-425f-9e01-7a6274dd4681",
       "component": true,
+      "trash": true,
       "type": "object",
       "journal": false,
       "wire": false,

@@ -1,5 +1,5 @@
 import { retained } from './purge.ts'
-import { trashed } from './trash.ts'
+import { trashed } from './trash-versions.ts'
 // The capabilities an installed store lends a read-only host.
 import { type BindOpts, type Driver, revision, worn } from '@yaks/sql'
 import type { Vocab } from '@yaks/vocab'
@@ -52,7 +52,7 @@ export let storage = (
     trash: (eids, page) =>
       unit(
         driver,
-        () => trashed(driver, vocab, base.derived, eids, page, base.kept),
+        () => trashed(driver, vocab, opts(), eids, page),
         'read',
       ),
     // Listed here; made and dropped by a writer.

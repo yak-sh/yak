@@ -1,6 +1,7 @@
 import { purgeHistory, retained } from './purge.ts'
 import { preserving, type Trash, type TrashPage } from '@yaks/graph/trash'
-import { pooled, purgeSaved, retainSql, trashed } from './trash.ts'
+import { pooled, purgeSaved, retainSql } from './trash.ts'
+import { linked, trashed } from './trash-versions.ts'
 import { cardinality, population, torn } from './population.ts'
 // @yaks/sqlite — a storage adapter that turns the yaks query/vocabulary/SQL
 // stack into a working SQLite-backed store. It composes three sibling packages:
@@ -175,6 +176,7 @@ import {
   SEEDING,
   type Seeding,
   seeds,
+  ticked,
   type Typed,
   unseeded,
   within,
@@ -1820,7 +1822,7 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
     trash: (eids, page) =>
       unit(
         driver,
-        () => trashed(driver, vocab, base.derived, eids, page, base.kept),
+        () => trashed(driver, vocab, opts(), eids, page),
         'read',
       ),
     tx: <R>(
@@ -1845,8 +1847,10 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
                   get: (eids, comps) => kept(t.get, eids, comps),
                   ...base.history ? { clock } : {},
                 })
+                let batch: string | undefined
                 let retaining = (t: Tx): Tx =>
                   preserving(t, vocab, (id, at, rows) => {
+                    batch = id
                     for (let stmt of retainSql(id, at, rows, pool)) {
                       driver.query(stmt)
                     }
@@ -1859,6 +1863,8 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
                 return after(
                   body(retaining(base.history ? { ...t, clock } : t)),
                   (out) => {
+                    let closing = base.history && batch && ticked(driver)
+                    if (closing) linked(driver, vocab, opts(), batch!, closing)
                     if (tracing) scope(tracing, settle)
                     else settle()
                     return out

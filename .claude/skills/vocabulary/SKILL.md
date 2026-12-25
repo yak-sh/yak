@@ -325,6 +325,8 @@ Each component answers these on purpose, through its keywords:
   run, a lease or the `created`/`updated` stamps: no history and no undo. Other
   processes still hear it, since @yaks/journal's feed carries every commit,
   journaled or not. The owner: "we journal user data, not internal plumbing".
+  A value cleared from such a component keeps no trash copy either; add
+  `trash: true` when a person or a caller chose what it holds.
 
 ## Reading it back
 

@@ -9,6 +9,7 @@
     "pending_upload": {
       "$id": "urn:uuid:9afaf4d3-0520-404b-b2b8-4cf2bdf5d947",
       "component": true,
+      "trash": true,
       "type": "object",
       "description": "A file awaiting upload, private to the person who queued it. The same entity carries its attachment once the bytes arrive.",
       "journal": false,

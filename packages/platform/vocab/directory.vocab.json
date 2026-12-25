@@ -97,6 +97,7 @@
     "plan_invoice": {
       "$id": "urn:uuid:db7142b7-4f34-414b-91b7-cc4289984fab",
       "component": true,
+      "trash": true,
       "type": "object",
       "wire": false,
       "journal": false,

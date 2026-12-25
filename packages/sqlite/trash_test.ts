@@ -13,6 +13,7 @@ let vocab = loadVocab({
     note: {
       component: true,
       journal: false,
+      trash: true,
       properties: {
         title: { type: 'string' },
         bytes: { type: 'string', contentEncoding: 'base64' },

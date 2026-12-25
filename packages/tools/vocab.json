@@ -198,6 +198,7 @@
     "execution": {
       "$id": "urn:uuid:ac8d8de3-6126-440e-a1b9-109506ef6579",
       "component": true,
+      "journal": false,
       "fence": "own",
       "type": "object",
       "description": "Who holds a recorded tool invocation; its state is computed from the interruption mark and explicitly named answers.",

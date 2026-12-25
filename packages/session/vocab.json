@@ -244,6 +244,7 @@
     "attempt": {
       "$id": "urn:uuid:4852a227-7f6e-40a1-84ec-85866f124798",
       "component": true,
+      "journal": false,
       "description": "A provider request held while in flight; its state is computed from the holder and interruption mark. An unfinished dispatched request is ambiguous on restart.",
       "properties": {
         "state": {
@@ -1434,6 +1435,7 @@
     "using": {
       "$id": "urn:uuid:23e58889-6a4e-4959-9f5a-9324175eedaf",
       "component": true,
+      "trash": true,
       "journal": false,
       "type": "object",
       "description": "provider, model, effort and account: on an input it sets or switches them, on an ask it records what was served, and on a provider's row its model is what a request naming that provider alone runs",
@@ -2663,6 +2665,7 @@
     "sending": {
       "$id": "urn:uuid:46d730e4-6c88-4295-8042-5f66f8d18ba8",
       "component": true,
+      "trash": true,
       "journal": false,
       "type": "object",
       "description": "what is sent to a model: selected on an input, recorded on an ask",

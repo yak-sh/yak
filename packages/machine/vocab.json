@@ -4,6 +4,7 @@
     "machine": {
       "$id": "urn:uuid:ba9cbcbd-d254-404e-be03-c92ba3bb7353",
       "component": true,
+      "trash": true,
       "journal": false,
       "type": "object",
       "embed": false,
@@ -39,6 +40,7 @@
     "workspace": {
       "$id": "urn:uuid:26fd7959-8b68-4ea1-b4fa-de087c037440",
       "component": true,
+      "trash": true,
       "journal": false,
       "type": "object",
       "embed": false,

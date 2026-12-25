@@ -257,6 +257,10 @@
       ],
       "default": true
     },
+    "trash": {
+      "description": "Whether clearing a value of this component, or removing the component, keeps a recoverable copy in the store's trash (@yaks/graph trash). Default true, but false for a component declared `journal: false`, whose values are a process's own bookkeeping. Set true on one of those that holds what somebody chose or wrote. Deleting the whole entity keeps all of it either way.",
+      "type": "boolean"
+    },
     "aliases": {
       "description": "Input forms that resolve to an enum member; output always uses the canonical member.",
       "type": "object",

@@ -805,6 +805,7 @@
     "overage": {
       "$id": "urn:uuid:0a05235e-47cc-4f42-acb5-6118b087e978",
       "component": true,
+      "trash": true,
       "journal": false,
       "type": "object",
       "properties": {
@@ -1153,6 +1154,7 @@
     "feedback_page": {
       "$id": "urn:uuid:c1e89188-6a9a-4002-bb21-ae5870e45f41",
       "component": true,
+      "trash": true,
       "journal": false,
       "type": "object",
       "properties": {

@@ -82,7 +82,9 @@ export let restoreFields = async (
  * but a `book` or `discard`: a writer's own bookkeeping changes and leaves
  * with no copy kept. Removing an entity keeps all of it. Clearing a property
  * or removing a component keeps the components it took from, marked
- * `$partial`: the rest of the row still stands. Each is kept as it stood when
+ * `$partial`: the rest of the row still stands. A component that is a
+ * process's own bookkeeping (`trash` in its vocabulary) keeps no copy of what
+ * a write clears from it. Each is kept as it stood when
  * the transaction first took from it, so `keep` may be handed an entity
  * again, and its later copy replaces the earlier one of the same `id`.
  * Generated or computed properties are never manufactured into saved rows. */
@@ -153,7 +155,7 @@ export let preserving = <T extends Tx>(
       let had = held.get(b.entity.eid)
       if (had && !had.$partial) continue
       let some = comps(b).filter(([c, value]) =>
-        clears(value) && vocab.comp(c) && !had?.[c]
+        clears(value) && vocab.comp(c)?.trash && !had?.[c]
       )
       if (!some.length) continue
       asked.set(b.entity.eid, [...asked.get(b.entity.eid) ?? [], ...some])

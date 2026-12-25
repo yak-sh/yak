@@ -28,7 +28,9 @@ export let docs: VocabDoc[] = [journalDoc]
  * each `options.withoutOn` names declared to keep none on an entity carrying
  * one of the components it lists. The choice is made in the vocabulary so the
  * journal, the store's versions and every page read the one answer. A name no
- * document declares changes nothing.
+ * document declares changes nothing. A component a host keeps no history of is
+ * still not bookkeeping, so its cleared values keep their recoverable copy
+ * (`trash: true`).
  *
  * ```ts
  * import { equal } from '@yaks/testing'
@@ -41,6 +43,7 @@ export let docs: VocabDoc[] = [journalDoc]
  * }
  * equal(kept({ without: ['note'] }), [false, undefined])
  * equal(kept({ components: ['note'] }), [undefined, false])
+ * equal(revise(docs, { components: ['note'] })[0].$defs!.page.trash, true)
  * equal(kept({ withoutOn: { page: ['note'] } }), [
  *   undefined,
  *   { except: ['note'] },
@@ -58,7 +61,7 @@ export let revise = (
   if (!without?.size && !only && !Object.keys(on).length) return docs
   let choice = (name: string) =>
     without?.has(name) || only && !only.has(name)
-      ? { journal: false }
+      ? { journal: false, trash: true }
       : Object.hasOwn(on, name)
       ? { journal: { except: on[name] } }
       : undefined

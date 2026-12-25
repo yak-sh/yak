@@ -132,6 +132,7 @@
     "ref": {
       "$id": "urn:uuid:44eb2972-6127-4937-981b-2518d5847a8d",
       "component": true,
+      "trash": true,
       "fence": "keep",
       "journal": false,
       "type": "object",

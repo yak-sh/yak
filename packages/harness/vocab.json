@@ -12,6 +12,7 @@
     "home": {
       "$id": "urn:uuid:09ec100f-bd68-4f8b-9aeb-f5937cb0273d",
       "component": true,
+      "trash": true,
       "journal": false,
       "type": "object",
       "description": "a session's default file-and-command target, not its permissions or the location of the agent; no home means no implicit local filesystem",
@@ -46,6 +47,7 @@
     "sandbox_patch": {
       "$id": "urn:uuid:afc7cb9d-6b00-4608-969a-092c6ba43425",
       "component": true,
+      "trash": true,
       "journal": false,
       "type": "object",
       "description": "the latest unsubmitted changes saved outside an isolated session's sandbox",

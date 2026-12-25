@@ -5,6 +5,7 @@
     "service": {
       "$id": "urn:uuid:15d7eef3-71dd-411a-ab51-52c2a0f83692",
       "component": true,
+      "trash": true,
       "journal": false,
       "type": "object",
       "description": "a program that should be running. It is stored on the same entity its `process` component lands on: the service records what is wanted, the process records what is actually running, and a `stop` component beside it means the program is no longer wanted",

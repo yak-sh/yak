@@ -37,6 +37,7 @@ import {
   retainedBodies,
   rewriteRetained,
 } from './trash.ts'
+import { filled } from './trash-versions.ts'
 import { meta } from './meta.ts'
 import { unit } from './unit.ts'
 import { sleep } from '@yaks/fp'
@@ -174,8 +175,10 @@ export let archive = async (
   if (cut >= 0) page = page.slice(0, Math.max(1, cut))
   let last = page.at(-1)!.id
   let pool = pooled(o.vocab, o.derived)
-  let going = page.flatMap((was) => {
-    let row = JSON.parse(was.body) as Bundle
+  // A pack holds whole values, never the name of a version kept here.
+  let full = filled(driver, o.vocab, { derived: o.derived }, page)
+  let going = page.flatMap((was, i) => {
+    let row = JSON.parse(full[i].body) as Bundle
     return row[KEPT] || !o.goes(row) ? [] : [{ was, ...slim(row, pool) }]
   })
   let step = () => meta(driver).set(CURSOR, String(last))

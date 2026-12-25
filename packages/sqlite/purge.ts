@@ -14,6 +14,7 @@ import {
 import { foreign, stood } from './physical.ts'
 import { valuesOf } from './read.ts'
 import { TRASH } from './trash.ts'
+import { unlinked } from './trash-versions.ts'
 import { erased } from './mode.ts'
 import { tables } from './physical.ts'
 import { WRITTEN } from './written.ts'
@@ -34,6 +35,8 @@ export let purgeHistory = (
       where: among(col('eid'), array(eids)),
     })).map((r) => [Number(r.id), String(r.eid)]),
   )
+  // A saved row may name one of these versions in place of a value.
+  unlinked(driver, vocab, opts, [...names.keys()])
   let out: Bundle[] = []
   for (
     let [name, shape] of Object.entries(stood(

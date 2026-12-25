@@ -246,25 +246,29 @@ transaction:
   from, on a copy marked `$partial`. A partial copy fills values back into an
   entity that still stands, never recreates one deleted since, and a scoped read
   judges it by the row as it stands now. This also covers rows detached or
-  released by a delete cascade, and components excluded from optional edit
-  history. `storage.trash(eids)` (`undefined` lists the newest 20 transactions)
-  reads the retained transactions touching those eids, newest first, as
-  `{id, at, bundles}`. `restoreTrash(graph, entry, options)` from
-  `@yaks/graph/trash` restores deleted rows and fills removed values on
-  surviving rows while preserving their later values under the caller's ordinary
-  write authority. Matching server-owned values are verified against the
-  archive; original creation metadata returns while `updated` records the
-  restore. Plugins prepare snapshots through `restore` before the helper fills
-  missing values; aliases whose names were reused receive free numbered names.
-  `options.notice` reports such changes to the caller. The archive remains until
-  a person explicitly purges it with `storage.purgeTrash(id)` through the host's
-  confirmation page. A component that is page-only and not durable forever
-  (`sync: none` with another `durable`) is not saved: it is held by one process
-  and goes with it, so there is nothing to recover it into. A confirmed
-  permanent entity purge uses `purgeEntities(graph, eids)` after removing its
-  live data. This removes its saved snapshots, versions and journal values, then
-  asks resource plugins to release unreferenced pooled content. Ordinary writes
-  and background cleanup never call this operation.
+  released by a delete cascade. A component whose vocabulary says `trash: false`
+  keeps no copy of what a write clears from it; `journal: false` implies that,
+  since it marks a process's own bookkeeping (a lease, a mark removed when work
+  ends), and `trash: true` beside it keeps the copy for one a person fills in.
+  Deleting the entity still saves all of it. `storage.trash(eids)` (`undefined`
+  lists the newest 20 transactions) reads the retained transactions touching
+  those eids, newest first, as `{id, at, bundles}`.
+  `restoreTrash(graph, entry, options)` from `@yaks/graph/trash` restores
+  deleted rows and fills removed values on surviving rows while preserving their
+  later values under the caller's ordinary write authority. Matching
+  server-owned values are verified against the archive; original creation
+  metadata returns while `updated` records the restore. Plugins prepare
+  snapshots through `restore` before the helper fills missing values; aliases
+  whose names were reused receive free numbered names. `options.notice` reports
+  such changes to the caller. The archive remains until a person explicitly
+  purges it with `storage.purgeTrash(id)` through the host's confirmation page.
+  A component that is page-only and not durable forever (`sync: none` with
+  another `durable`) is not saved: it is held by one process and goes with it,
+  so there is nothing to recover it into. A confirmed permanent entity purge
+  uses `purgeEntities(graph, eids)` after removing its live data. This removes
+  its saved snapshots, versions and journal values, then asks resource plugins
+  to release unreferenced pooled content. Ordinary writes and background cleanup
+  never call this operation.
 - `$delete: true` deletes the entity, subject to the vocabulary's
   [death keyword](../vocab/README.md#routing-and-references). A **tombstone** is
   the `tombstone: {}` component that records a deleted entity, keeping its eid

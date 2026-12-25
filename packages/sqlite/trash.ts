@@ -46,7 +46,7 @@ import { decode, stringify } from '@yaks/vocab/wire'
 
 export let TRASH = '_yaks_trash'
 
-type RetainedBody = { id: number; body: string }
+type RetainedBody = { id: number; entity: number; body: string }
 
 /** Walk before-images in bounded pages for an in-place security rewrite. */
 export let retainedBodies = (
@@ -55,17 +55,21 @@ export let retainedBodies = (
   limit: number,
 ): RetainedBody[] =>
   driver.query(select({
-    cols: [as(col('rowid'), 'id'), col('body')],
+    cols: [as(col('rowid'), 'id'), col('entity'), col('body')],
     from: table(TRASH),
     where: gt(col('rowid'), val(after)),
     order: [col('rowid')],
     limit: val(limit),
-  })).map((r) => ({ id: Number(r.id), body: String(r.body) }))
+  })).map((r) => ({
+    id: Number(r.id),
+    entity: Number(r.entity),
+    body: String(r.body),
+  }))
 
 /** A replacement keeps the identity, batch and date of the before-image. */
 export let rewriteRetained = (
   driver: Driver,
-  was: RetainedBody,
+  was: Pick<RetainedBody, 'id' | 'body'>,
   body: string,
 ): void =>
   void driver.query({
@@ -232,7 +236,7 @@ export let trashSql = (eids?: string[], page: TrashPage = {}): Select => {
     ),
   })
   return select({
-    cols: [col('batch'), col('at'), col('body')],
+    cols: [col('batch'), col('entity'), col('at'), col('body')],
     from: table(TRASH),
     where: among(col('batch'), batches),
     order: [desc(col('at')), desc(col('batch'))],
@@ -354,26 +358,6 @@ export let trashRows = (
     return [...found.values()]
   })
 }
-
-/** Retained transactions touching an identity, newest first. */
-export let trashed = (
-  driver: Driver,
-  vocab: Vocab,
-  derived: Derived | undefined,
-  eids?: string[],
-  page?: TrashPage,
-  kept?: ArchivedText,
-): Trash[] =>
-  eids?.length === 0
-    ? []
-    // A driver answers at once, so its rows do too.
-    : trashRows(
-      vocab,
-      derived,
-      driver.query(trashSql(eids, page)),
-      (s) => driver.query(s),
-      kept,
-    ) as Trash[]
 
 /** Erase one retained transaction, called only for a deliberate trash purge. */
 export let purgeTrashSql = (id: string | string[]): Delete => ({
