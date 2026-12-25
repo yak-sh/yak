@@ -19,19 +19,19 @@ import {
 export let operatorOver = async (
   plan: Assembly,
   go: (path: string, init?: RequestInit) => Promise<Response>,
-  { claim, space, person, session, keep, report, ...lends }:
+  { claim, space, about, keep, report, ...lends }:
     & {
       claim: Claim
       space: string
-      person?: string
-      session?: string
+      /** the run's entity, whose person's kept lists it may use */
+      about?: string
       keep: (work: Promise<unknown>) => void
       /** hears a read-ahead that failed: the run goes on without it */
       report: (error: unknown) => void
     }
     & Pick<Bound, 'senders' | 'chatters' | 'chatter'>,
 ): Promise<OperatorStore & { ahead: Ahead }> => {
-  let marks = await marksOver(go, { space, person, session, keep })
+  let marks = await marksOver(go, { space, about, keep })
   if (!marks) throw new Error("the Operator's store answered no marks")
   let ahead = aheadOver(go, { vocab: plan.words.vocab, keep, report })
   let over = (vocab: Assembly['words']['vocab']) =>

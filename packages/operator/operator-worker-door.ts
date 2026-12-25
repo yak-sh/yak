@@ -37,7 +37,7 @@ export let workerDoor = async (
     })
   }
   if (request.method != 'POST') return
-  if (url.pathname == MARKS) return await marksDoor(marks, request)
+  if (url.pathname == MARKS) return await marksDoor({ g, marks }, request)
   if (url.pathname == AHEAD) return await aheadDoor(g, request)
   if (url.pathname == LIVE) return live && await liveDoor(live, request)
   let served = { ...doors(() => fx, saying), ...graphDoor }
