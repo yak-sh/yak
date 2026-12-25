@@ -14,6 +14,7 @@ import { recordTurn } from './operator-timing.ts'
 // its first name, Builder, which the Worker's binding and every object
 // already made are known by.
 import { chatApp, threadChat } from '@yaks/operator/operator-replies'
+import type { Live } from '@yaks/operator/operator-live-door'
 import type { OperatorStore } from '@yaks/operator/operator-store'
 import {
   CLAIM,
@@ -337,7 +338,8 @@ export class Builder extends Durable {
           return Response.json([])
         }
         let { store } = await this.#stored()
-        return await workerDoor(store, request) ?? no(404, 'no route')
+        return await workerDoor(store, request, this.#live(store)) ??
+          no(404, 'no route')
       } catch (error) {
         if (stopped(error)) throw error
         return refuse(error, request)
@@ -1350,13 +1352,61 @@ export class Builder extends Durable {
     )
   }
 
+  // What a step tells this object, and the browsers it asks: the Operator's
+  // here, and a worker's over the door.
+  #live(store: OperatorStore): Live {
+    let frames = this.#frames!
+    return {
+      browsers: this.#lent,
+      tell: (session, caption) => {
+        // A step's frame is drawn behind the step, outside the drain's own
+        // meter: 3.2M rows were read beside a `steps` phase that read 4,
+        // and no line named their reader or session (bug 39d70e26).
+        void this.#measured(
+          'yak operator socket work',
+          `frame ${session}`,
+          () =>
+            this.timed('frame', async () => {
+              await frames.tell(session, caption)
+            }),
+        ).catch((e) => caught(e, { request: 'operator socket' }))
+      },
+      hearing: (session, line, text) => {
+        void frames.hearing(session, line, text).catch((e) =>
+          caught(e, { request: 'operator socket' })
+        )
+      },
+      typing: (session, text, turns) => {
+        void frames.typing(session, text, turns, (frame) => {
+          for (let turn of turns ?? []) {
+            recordTurn(this.#env, {
+              turn,
+              session,
+              space: this.ctx.id?.name,
+            }, {
+              phase: 'first reply frame',
+              key: `reply frame|${session}|${frame.at}`,
+              ...frame,
+            })
+          }
+        }).catch((e) => caught(e, { request: 'operator socket' }))
+        void import('./operator-calls.ts').then(({ typed }) =>
+          typed(store, session, text)
+        ).catch((e) => caught(e, { request: 'operator call' }))
+      },
+      stepped: (session, willCall) =>
+        import('./operator-calls.ts').then(({ stepped }) =>
+          stepped(store, session, willCall)
+        ).catch((e) => caught(e, { request: 'operator call' })),
+    }
+  }
+
   async #work() {
     await keyed(this.#env)
     return this.#operator ??= unstopped(
       () => this.#operator = undefined,
       async () => {
         let { store } = await this.#stored()
-        let frames = this.#frames!
         let { attachmentTools, handleChannels } = await import(
           './operator-channels.ts'
         )
@@ -1365,48 +1415,8 @@ export class Builder extends Durable {
           latencyTrial: this.#env.OPERATOR_LATENCY_TRIAL_SPACES?.split(',')
             .some((space) => space.trim() == this.ctx.id?.name),
           tools: attachmentTools(this.#env),
-          browsers: this.#lent,
           timed: (name, work) => this.timed(name, work),
-          tell: (session, caption) => {
-            // A step's frame is drawn behind the step, outside the drain's own
-            // meter: 3.2M rows were read beside a `steps` phase that read 4,
-            // and no line named their reader or session (bug 39d70e26).
-            void this.#measured(
-              'yak operator socket work',
-              `frame ${session}`,
-              () =>
-                this.timed('frame', async () => {
-                  await frames.tell(session, caption)
-                }),
-            ).catch((e) => caught(e, { request: 'operator socket' }))
-          },
-          hearing: (session, line, text) => {
-            void frames.hearing(session, line, text).catch((e) =>
-              caught(e, { request: 'operator socket' })
-            )
-          },
-          typing: (session, text, turns) => {
-            void frames.typing(session, text, turns, (frame) => {
-              for (let turn of turns ?? []) {
-                recordTurn(this.#env, {
-                  turn,
-                  session,
-                  space: this.ctx.id?.name,
-                }, {
-                  phase: 'first reply frame',
-                  key: `reply frame|${session}|${frame.at}`,
-                  ...frame,
-                })
-              }
-            }).catch((e) => caught(e, { request: 'operator socket' }))
-            void import('./operator-calls.ts').then(({ typed }) =>
-              typed(store, session, text)
-            ).catch((e) => caught(e, { request: 'operator call' }))
-          },
-          stepped: (session, willCall) =>
-            import('./operator-calls.ts').then(({ stepped }) =>
-              stepped(store, session, willCall)
-            ).catch((e) => caught(e, { request: 'operator call' })),
+          ...this.#live(store),
         })
         handleChannels(operator, this.#env)
         return operator

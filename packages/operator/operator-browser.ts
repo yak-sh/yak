@@ -75,6 +75,7 @@ export let browsers = <S extends Socket>(
   arrive = ARRIVE,
 ): {
   lends: (person: string) => boolean
+  lenders: () => string[]
   ask: (
     person: string,
     tool: string,
@@ -113,6 +114,15 @@ export let browsers = <S extends Socket>(
       let cancel = clock.after(arrive, () => waiter.found())
       arriving.add(waiter)
     })
+  // Who lends through the extension: a page lends its own screen alone.
+  let lenders = () => [
+    ...new Set(
+      sockets().flatMap((ws) => {
+        let held = lentOf(ws)
+        return held && held.screen == null ? [held.person] : []
+      }),
+    ),
+  ]
   let lentBy = (person: string, screen?: string) =>
     sockets().findLast((ws) => {
       let held = lentOf(ws)
@@ -199,6 +209,7 @@ export let browsers = <S extends Socket>(
     }
   }
   return {
+    lenders,
     lends: (person: string) => !!lentBy(person),
     ask,
     heard,
