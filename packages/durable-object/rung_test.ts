@@ -27,7 +27,11 @@ let vocab = {
 }
 let TRUST = { 'x-trusted': '1' }
 
-let made = (mail_post: Handlers[string], queued = false) => {
+let made = (
+  mail_post: Handlers[string],
+  queued = false,
+  roomed = false,
+) => {
   let pending = new Set<Promise<unknown>>()
   let waitUntil = (work: Promise<unknown>) => {
     pending.add(work)
@@ -101,7 +105,32 @@ let made = (mail_post: Handlers[string], queued = false) => {
       get: () => ({ fetch: (request: Request) => at.object.fetch(request) }),
     },
   }
+  // The Worker's own objects. The runtime runs one alarm of an object at a
+  // time, after the call that set it.
+  let rooms = new Map<string, { fetch(r: Request): Promise<Response> }>()
+  let ROOMS = {
+    idFromName: (name: string): unknown => name,
+    get: (id: unknown) => {
+      let name = String(id), held = rooms.get(name)
+      if (held) return held
+      let kept = new Map<string, unknown>(), last = Promise.resolve()
+      let room = new letters.Room({
+        storage: {
+          get: <T>(key: string) => Promise.resolve(kept.get(key) as T),
+          put: (key, value) => Promise.resolve(void kept.set(key, value)),
+          setAlarm: () => {
+            last = last.then(() => room.alarm())
+            waitUntil(last)
+            return Promise.resolve()
+          },
+        },
+      }, env)
+      rooms.set(name, room)
+      return room
+    },
+  }
   let letters = rung('letters', config, inWorker, (e: typeof env) => ({
+    ...roomed ? { rooms: ROOMS, max: 1 } : {},
     children: children({ binding: e.STORE }),
     headers: TRUST,
     report: (e) => void errors.push((e as Error).message),
@@ -129,6 +158,7 @@ let made = (mail_post: Handlers[string], queued = false) => {
     storage,
     service,
     consume,
+    rooms,
   }
 }
 let letter = [{ entity: { eid: 'l1' }, letter: { to: 'ada@example.com' } }]
@@ -224,3 +254,35 @@ test('a store its Queue-rung worker cannot reach costs a report, not the message
   await s.consume({ kind: '', name: 'shop' })
   equal(s.errors, ['gone'])
 })
+
+for (let queued of [false, true]) {
+  test(`as many rooms work as there are runs, rung ${queued ? 'through a Queue' : 'as a service'}`, async () => {
+    let gate = Promise.withResolvers<void>(),
+      five = Promise.withResolvers<void>()
+    let going = 0
+    // None may finish until all five are under way, so a sixth waiting its
+    // turn, or one at a time, would never end.
+    let s = made(
+      async ({ entity }, _tx, write) => {
+        if (++going == 5) five.resolve()
+        await gate.promise
+        write([{ entity, letter: { sent: true } }])
+      },
+      queued,
+      true,
+    )
+    await s.send(
+      '/apply',
+      [1, 2, 3, 4, 5].map((n) => ({
+        entity: { eid: `l${n}` },
+        letter: { to: 'ada@example.com' },
+      })),
+    )
+    await five.promise
+    gate.resolve()
+    await s.settled()
+    equal(await sent(s.read), [true, true, true, true, true])
+    equal(await s.read('.effect'), [])
+    equal(s.errors, [])
+  })
+}

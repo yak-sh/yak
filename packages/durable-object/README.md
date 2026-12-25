@@ -1127,15 +1127,20 @@ default export. It answers a ring at once, then takes the ringing object's runs
 in `waitUntil`, through the children loan. Cloudflare cuts such work after 30
 seconds, so it stops taking runs after 15.
 
-A worker that is not `realtime` is bound as a Queue's producer instead, and its
-Worker is that Queue's consumer (`max_batch_size = 1`, `max_batch_timeout = 0`).
-The message says whose work is ready and names no run. The same `rung` export
-answers it, works while it holds the message, and takes runs for the first 5 of
-the 15 minutes Cloudflare gives a consumer. It acknowledges every message: a run
-left undone is still a row, and its store rings again. Cloudflare adds a
-consumer only as a batch finishes, so a ring sent during a long run can wait for
-that run to end. A busy consumer with room (`max`) therefore looks for more runs
-each second.
+A worker whose runs take minutes works in **rooms**: Durable Objects of its own,
+of the class `rung(...).Room`, which the Worker exports and `given` hands back
+as `rooms`, their namespace. The ring starts a room's alarm, which the runtime
+gives 15 minutes; it takes runs for the first 5. A room takes `max` runs at
+once, what one isolate should hold, and when full rings the next room. So as
+many rooms work as there is work for, each in an isolate of its own, and no
+total is configured. Give the Worker a deferred `code_update_strategy`, so a
+deploy waits for the runs a room holds.
+
+The bell can also be a Queue's producer, its consumer the same export's `queue`.
+It acknowledges every message: a run left undone is still a row, and its store
+rings again. A Queue delivers a ring sent during a long run only as a batch
+finishes, however early the message is acknowledged, so a long run belongs in a
+room.
 
 ```ts ignore
 export default rung('letters', config, load, (env) => ({

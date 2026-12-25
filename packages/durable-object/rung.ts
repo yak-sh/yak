@@ -1,12 +1,16 @@
 // The Worker that is one of a stack's workers (@yaks/host `workers`): rung
 // for a child stack (./rings.ts), it takes that stack's ready runs through the
-// children loan until none is left. Called as a service it answers at once and
-// works after; as a Queue's consumer it works while it holds the message.
+// children loan until none is left. It answers a ring at once and works after:
+// in the same invocation, or, for runs that take minutes, in objects of its own
+// (`Rung.rooms`), each in an isolate of its own as far as the runtime allows.
+// An object that holds all it can rings the next, so as many work as there is
+// work for, and no count is configured.
 import { type Clock, system } from '@yaks/fp'
 import type { Load } from '@yaks/host'
 import type { Children } from '@yaks/host/children'
 import { type Config, holding, type Options, revealed } from '@yaks/host/config'
 import { type Hired, hired, type Lent } from '@yaks/host/hired'
+import { type Namespace, stubOf } from './door.ts'
 import type { Ring } from './rings.ts'
 
 /** The runtime lets work after an answer run 30 seconds, then cuts it without
@@ -14,22 +18,32 @@ import type { Ring } from './rings.ts'
  * has the other half; what is left is rung for again. */
 export let TAKING = 15_000
 
-/** A Queue's consumer runs 15 minutes. It takes runs for the first five, so
- * each has at least ten. */
-export let CONSUMING = 5 * 60_000
-
-/** How often a busy consumer looks for more runs. A Queue starts another
- * consumer only once a batch has finished, so a ring sent during a long run is
- * not heard until that run ends. */
-export let AGAIN = 1_000
+/** An object's alarm runs 15 minutes. It takes runs for the first five, so each
+ * has at least ten. */
+export let STAYING = 5 * 60_000
 
 /** What a rung Worker is given of its environment. */
 export type Rung = Omit<Lent, 'report'> & {
   /** the stacks that ring it (`./children.ts`) */
   children: Children
+  /** The namespace of its own `Room` objects, for runs longer than the 30
+   * seconds an answered request may work. Each takes `max` runs at once. */
+  rooms?: Namespace
   /** A failure nobody else hears, by what it was in (default: the console). */
   report?: (error: unknown, entry: string) => unknown
 }
+
+// The slice of `DurableObjectState` a room uses.
+type State = {
+  storage: {
+    get<T>(key: string): Promise<T | undefined>
+    put(key: string, value: unknown): Promise<void>
+    setAlarm(at: number): Promise<void>
+  }
+}
+
+// A ring as a room hears it: which of the stack's rooms it is.
+type Placed = Ring & { n: number }
 
 /** A Worker's default export, given its environment and context. */
 export type Working<Env> = {
@@ -42,6 +56,12 @@ export type Working<Env> = {
     batch: { messages: readonly { body: unknown }[] },
     env: Env,
   ): Promise<void>
+  /** The class of its rooms, exported from the Worker by the name its
+   * namespace binds. */
+  Room: new (ctx: State, env: Env) => {
+    fetch(request: Request): Promise<Response>
+    alarm(): Promise<void>
+  }
 }
 
 /**
@@ -73,7 +93,7 @@ export let rung = <Env extends object>(
   // Kept once composed, never as its promise, which belongs to the request
   // that made it.
   let composed = async (env: Env, kind: string): Promise<Hired> => {
-    let { kinds, options, report, ...lent } = holds(env)
+    let { kinds, options, report, rooms: _, ...lent } = holds(env)
     let made = kinds.get(kind)
     if (made) return made
     let stack = kind && config.stacks ? config.stacks[kind] : config
@@ -92,7 +112,12 @@ export let rung = <Env extends object>(
   let told = (report: Rung['report']) =>
     report ?? ((error: unknown, entry: string) => console.error(entry, error))
 
-  let work = async (env: Env, ring: Ring, taking: number, again?: number) => {
+  let work = async (
+    env: Env,
+    ring: Ring,
+    taking: number,
+    more?: Parameters<Hired['work']>[2],
+  ) => {
     let { children, report, clock = system } = holds(env)
     try {
       let door = children.child(ring.kind, ring.name)
@@ -100,23 +125,79 @@ export let rung = <Env extends object>(
         clock,
         taking,
         async (signal) =>
-          await (await composed(env, ring.kind)).work(door, signal, again),
+          await (await composed(env, ring.kind)).work(door, signal, more),
       )
     } catch (error) {
       await told(report)(error, `work ${name}`)
     }
   }
+  // Settled once the room heard, never once it has worked.
+  let enter = async (rooms: Namespace, { kind, name, n }: Placed) => {
+    let answer = await stubOf(rooms, `${n} ${kind} ${name}`).fetch(
+      new Request('https://room/ring', {
+        method: 'POST',
+        body: JSON.stringify({ kind, name, n }),
+      }),
+    )
+    await answer.body?.cancel()
+    if (!answer.ok) throw new Error(`a room answered a ring ${answer.status}`)
+  }
+  let Room = class {
+    #ctx: State
+    #env: Env
+    // Set while it works: what a ring calls.
+    #heard?: () => void
+    constructor(ctx: State, env: Env) {
+      this.#ctx = ctx
+      this.#env = env
+    }
+    async fetch(request: Request) {
+      let ring = await request.json() as Placed
+      if (this.#heard) this.#heard()
+      else {
+        // An alarm, so the work outlives this call and a cut one is redelivered.
+        await this.#ctx.storage.put('ring', ring)
+        await this.#ctx.storage.setAlarm(
+          (holds(this.#env).clock ?? system).now(),
+        )
+      }
+      return new Response(null, { status: 202 })
+    }
+    async alarm() {
+      let ring = await this.#ctx.storage.get<Placed>('ring')
+      let env = this.#env, { rooms, report } = holds(env)
+      if (!ring || !rooms) return
+      try {
+        await work(env, ring, STAYING, {
+          hear: (heard) => this.#heard = heard,
+          full: () =>
+            void enter(rooms, { ...ring, n: ring.n + 1 })
+              .catch((error) => told(report)(error, `ring ${name}`)),
+        })
+      } finally {
+        this.#heard = undefined
+      }
+    }
+  }
   return {
+    Room,
     fetch: async (request, env, ctx) => {
       if (request.method != 'POST') return new Response(null, { status: 404 })
       let ring = await request.json() as Ring
-      ctx.waitUntil(work(env, ring, TAKING))
+      let { rooms } = holds(env)
+      if (rooms) await enter(rooms, { ...ring, n: 0 })
+      else ctx.waitUntil(work(env, ring, TAKING))
       return new Response(null, { status: 202 })
     },
     // Always acknowledged: the run is a row, and its store rings again.
     queue: async ({ messages }, env) => {
       await Promise.all(
-        messages.map(({ body }) => work(env, body as Ring, CONSUMING, AGAIN)),
+        messages.map(async ({ body }) => {
+          let ring = body as Ring, { rooms, report } = holds(env)
+          if (!rooms) return await work(env, ring, STAYING)
+          await enter(rooms, { ...ring, n: 0 })
+            .catch((error) => told(report)(error, `ring ${name}`))
+        }),
       )
     },
   }

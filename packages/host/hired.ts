@@ -3,7 +3,7 @@
 // machine's plugin starts it and hands it a stack's door as it is rung.
 import type { Clock } from '@yaks/fp'
 import type { Handlers, Report } from '@yaks/effects'
-import { remote, worker } from '@yaks/effects/work'
+import { remote, worker, type WorkerOpts } from '@yaks/effects/work'
 import { CallError } from '@yaks/tools/errors'
 import { effectsIn } from '@yaks/vocab'
 import type { ChildDoor } from './children.ts'
@@ -46,12 +46,12 @@ export type Hired = {
   /** the effects it has the code of */
   handlers: Handlers
   /** Take a stack's ready runs through its door until there are none, or the
-   * signal aborts, and settle once each taken is answered: how many. `again`
-   * is how often it looks for more meanwhile (@yaks/effects `work`). */
+   * signal aborts, and settle once each taken is answered: how many. `more`
+   * hears rings meanwhile and says when it is full (@yaks/effects `work`). */
   work: (
     door: ChildDoor,
     signal?: AbortSignal,
-    again?: number,
+    more?: Pick<WorkerOpts, 'hear' | 'full'>,
   ) => Promise<number>
 }
 
@@ -116,7 +116,7 @@ export let hired = async (
   }
   return {
     handlers,
-    work: (door, signal, again) => {
+    work: (door, signal, more) => {
       let go = (path: string, init: RequestInit = {}) =>
         door.fetch(
           new Request(new URL(path, 'http://store'), {
@@ -131,7 +131,7 @@ export let hired = async (
       return worker(remote(go, { query, vocab }), handlers, {
         version,
         max,
-        again,
+        ...more,
         clock,
         report,
       }).work(signal)

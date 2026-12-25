@@ -112,9 +112,10 @@ for (let [kind, kept] of Object.entries(stores)) {
     ok(held.token)
   })
 
-  test(`a busy worker with room takes a run owed since (${kind})`, async () => {
-    let { g, time, hire } = made()
+  test(`a ring reaches a busy worker with room, and one that is full says so (${kind})`, async () => {
+    let { g, hire } = made()
     let gate = Promise.withResolvers<void>()
+    let ring = () => {}, full = 0
     let began = {
       p1: Promise.withResolvers<void>(),
       p2: Promise.withResolvers<void>(),
@@ -123,13 +124,17 @@ for (let [kind, kept] of Object.entries(stores)) {
     let done = hire({
       post_note: async ({ entity }) => {
         began[entity.eid as 'p1'].resolve()
-        if (entity.eid == 'p1') await gate.promise
+        await gate.promise
       },
-    }, { max: 2, again: 1000 }).work()
+    }, { max: 2, hear: (go) => ring = go, full: () => full++ }).work()
     await began.p1.promise
     await g.apply([{ entity: { eid: 'p2' }, post: { title: 'Second' } }])
-    await time.advance(1000)
+    equal(full, 0)
+    ring()
     await began.p2.promise
+    equal(full, 1)
+    ring()
+    equal(full, 2)
     gate.resolve()
     equal(await done, 2)
   })

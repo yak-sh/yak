@@ -112,10 +112,12 @@ export type WorkerOpts = {
   version?: string
   /** how many runs it takes at once (default 8) */
   max?: number
-  /** While it works and has room for more, how often it looks for runs owed
-   * since (ms): for a worker that may hear no ring until it is done. Unset, it
-   * looks as each run ends. */
-  again?: number
+  /** Handed, as it starts to work, what a ring heard meanwhile calls: it takes
+   * more at once where it has room. Unset, it looks as each run ends. */
+  hear?: (ring: () => void) => void
+  /** It holds all it can, or takes no more, and more may be ready: for a
+   * machine that can start another worker. */
+  full?: () => void
   clock?: Clock
   /** What this worker could not say through the store: an answer that never
    * reached it, a renewal that failed. A run's own failure is the store's to
@@ -257,8 +259,16 @@ export let worker = (
     work: async (signal) => {
       let going = new Set<Promise<void>>()
       let took = 0
+      // A ring heard while it claims is kept until it would wait.
+      let rung = false, stir = () => {}
+      opts.hear?.(() => {
+        if (signal?.aborted || going.size >= max) return opts.full?.()
+        rung = true
+        stir()
+      })
       try {
         while (!signal?.aborted) {
+          rung = false
           let n = max - going.size
           let waiting: Record<string, string> = {}
           for (let [name, handler] of Object.entries(handlers)) {
@@ -280,13 +290,14 @@ export let worker = (
               .finally(() => going.delete(one))
             going.add(one)
           }
-          if (!going.size) break
-          let cancel = () => {}
-          let look = opts.again && going.size < max
-            ? [new Promise<void>((go) => cancel = time.after(opts.again!, go))]
-            : []
-          await Promise.race([...going, ...look])
-          cancel()
+          if (!going.size) {
+            if (rung) continue
+            break
+          }
+          if (runs.length && going.size >= max) opts.full?.()
+          if (rung) continue
+          let heard = new Promise<void>((go) => stir = go)
+          await Promise.race([...going, heard])
         }
       } finally {
         await Promise.all(going)
