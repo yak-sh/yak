@@ -600,20 +600,22 @@ thread also makes the commit that starts it over, a rewrite of `user_version`
 with its own value: that commit syncs the new header and cuts the log back, a
 wait that otherwise falls to whichever server commits next. The thread holds no
 process open; one that exits mid-checkpoint leaves the WAL for the next commit
-past the mark to ask again. The busy timeout sleeps the thread that asked, so a
-graph's write asks the store's `tx` with `wait: false`: a lock another
-connection holds refuses at once, `retryable: true`, and @yaks/graph waits for
-that writer between tries, the same minute, with the thread free. Closing a
-connection cancels its queued checkpoints immediately and waits only for a
-checkpoint already running to close its own handle. Close starts no checkpoint,
-so the next command appends to the log it left. A copy of the file takes its
-`-wal` beside it, or reads its pages inside one read transaction
-(`bin/copy-db`): a bare `.backup` starts over whenever another connection
-commits, and on a busy file never ends. A new file starts in incremental
-auto-vacuum mode, so the pages a delete frees can be given back (`reclaim`,
-under Owed work). A file made before keeps its mode until a `VACUUM`. `./db`
-takes its SQLite from the platform, through `#platform`: `bun:sqlite` in
-[@yaks/bun](../bun/README.md) and `node:sqlite` in
+past the mark to ask again. A checkpoint that fails (a full disk, a lost thread)
+goes to `open`'s `report`, the console by default, and never to the commit that
+asked: that commit has landed, and the next one past the mark asks again. The
+busy timeout sleeps the thread that asked, so a graph's write asks the store's
+`tx` with `wait: false`: a lock another connection holds refuses at once,
+`retryable: true`, and @yaks/graph waits for that writer between tries, the same
+minute, with the thread free. Closing a connection cancels its queued
+checkpoints immediately and waits only for a checkpoint already running to close
+its own handle. Close starts no checkpoint, so the next command appends to the
+log it left. A copy of the file takes its `-wal` beside it, or reads its pages
+inside one read transaction (`bin/copy-db`): a bare `.backup` starts over
+whenever another connection commits, and on a busy file never ends. A new file
+starts in incremental auto-vacuum mode, so the pages a delete frees can be given
+back (`reclaim`, under Owed work). A file made before keeps its mode until a
+`VACUUM`. `./db` takes its SQLite from the platform, through `#platform`:
+`bun:sqlite` in [@yaks/bun](../bun/README.md) and `node:sqlite` in
 [@yaks/node](../node/README.md), each an `Engine` (@yaks/sql/engine). Deno's own
 `node:sqlite` cuts text at a NUL, so under Deno the engine is the FFI driver in
 `./ffi`, which opens `DENO_SQLITE_PATH` when set, then the checkout pin in

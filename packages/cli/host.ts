@@ -522,7 +522,13 @@ let composed = async (
       ? opts.db
       : opts.readOnly && !mode
       ? (await import('@yaks/sqlite/read-db')).open(path)
-      : (await import('@yaks/sqlite/db')).open(path)
+      : (await import('@yaks/sqlite/db')).open(path, {
+        report: (error) =>
+          void report(error, {
+            during: { process: selfEid() },
+            tags: { step: 'sqlite checkpoint' },
+          }),
+      })
   let recorded: Traces | undefined
   let captureControl: ReturnType<typeof traceControl> | undefined
   // What @yaks/api catches in this process and answers, or meets with nobody

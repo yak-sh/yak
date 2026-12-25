@@ -15,7 +15,7 @@ import { engine } from '#platform'
 import { type Driver, render, type Stmt } from '@yaks/sql'
 import { writing } from '@yaks/sql/core'
 import { chunked, driver } from './native.ts'
-import { checkpoint } from './checkpoint.ts'
+import { checkpoint, type Report } from './checkpoint.ts'
 
 import { open as reader } from './read-db.ts'
 
@@ -49,6 +49,9 @@ let CACHE = 64 * 1024 * 1024
  * the one writer that bounded minute to finish. A writer held longer is a
  * performance failure, not a reason for every other process to wait forever.
  *
+ * `report` hears a checkpoint that failed (the console by default). The commit
+ * it follows has landed, and a later one asks for the checkpoint again.
+ *
  * `scratch` is for a private file that is published only once whole, such as
  * a copy being made: no commit waits for the disk, so a crash loses the file.
  *
@@ -62,7 +65,12 @@ let CACHE = 64 * 1024 * 1024
  */
 export let open = (
   path: string,
-  opts: { readOnly?: boolean; wal?: number | false; scratch?: boolean } = {},
+  opts: {
+    readOnly?: boolean
+    wal?: number | false
+    scratch?: boolean
+    report?: Report
+  } = {},
 ): Opened => {
   if (opts.readOnly) return reader(path)
   // A file's directory, made when absent. A name with none (`graph.db`, a
@@ -105,7 +113,7 @@ export let open = (
       set('synchronous', 'off')
       set('journal_mode', 'memory')
     } else if (opts.wal === false) set('journal_mode', 'delete')
-    else logged(d, path, opts.wal ?? WAL)
+    else logged(d, path, opts.wal ?? WAL, opts.report)
   }
   return d
 }
@@ -165,7 +173,7 @@ export let due = (
 
 // WAL mode with WAL's crash-safe pairing `synchronous = normal`, a WAL of `wal`
 // bytes, and its checkpoints on ./checkpoint.ts's thread.
-let logged = (d: Opened, path: string, wal: number) => {
+let logged = (d: Opened, path: string, wal: number, report?: Report) => {
   let set = (name: string, value: string | number) =>
     d.query({ t: 'pragma', name, value })
   set('journal_mode', 'wal')
@@ -190,7 +198,7 @@ let logged = (d: Opened, path: string, wal: number) => {
   // No platform's SQLite offers `sqlite3_wal_hook`, so the mark is the file's
   // size, read after a statement that committed.
   set('wal_autocheckpoint', 0)
-  let checkpoints = checkpoint(path)
+  let checkpoints = checkpoint(path, report)
   let asks = due(filled(d, wal))
   let query = d.query
   d.query = (s) => {

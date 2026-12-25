@@ -4,7 +4,11 @@ import { checkpoint, pending, perform, type Request } from './checkpoint.ts'
 
 let fixture = () => {
   let queued: Request[] = [], events: string[] = []
-  let owner = checkpoint('graph.db', (request) => queued.push(request))
+  let owner = checkpoint(
+    'graph.db',
+    undefined,
+    (request) => queued.push(request),
+  )
   let open = (path: string) => {
     events.push(`open ${path}`)
     return {
@@ -64,7 +68,8 @@ test('a checkpoint releases its file before accepting another request', () => {
 
 test('close releases the main handle before waiting for a running checkpoint', () => {
   let queued: Request[] = [], events: string[] = []
-  let owner = checkpoint('graph.db', (request) => queued.push(request), () => {
+  let send = (request: Request) => queued.push(request)
+  let owner = checkpoint('graph.db', undefined, send, () => {
     events.push('wait for checkpoint')
     throw new Error('parked')
   })
@@ -116,13 +121,15 @@ for (let failure of ['open', 'checkpoint', 'close']) {
   })
 }
 
-test('a failed enqueue can be retried', () => {
-  let attempts = 0
-  let owner = checkpoint('graph.db', () => {
-    if (!attempts++) throw new Error('unavailable')
+test('a failed enqueue is reported, not thrown at the commit, and can be retried', () => {
+  let attempts = 0, heard: unknown[] = [], lost = new Error('unavailable')
+  let owner = checkpoint('graph.db', (error) => heard.push(error), () => {
+    if (!attempts++) throw lost
   })
-  assertThrows(owner.run, Error, 'unavailable')
   owner.run()
+  equal(heard, [lost])
+  owner.run()
+  equal(heard.length, 1)
   equal(attempts, 2)
   owner.close(() => {})
 })
@@ -130,13 +137,16 @@ test('a failed enqueue can be retried', () => {
 test('a failed thread lets live owners retry without reviving closed owners', () => {
   let queued: Request[] = [], events: string[] = []
   let thread = pending((request) => queued.push(request))
-  let old = checkpoint('graph.db', thread.send)
-  let next = checkpoint('graph.db', thread.send)
+  let heard: unknown[] = [], lost = new Error('thread lost')
+  let report = (error: unknown) => heard.push(error)
+  let old = checkpoint('graph.db', report, thread.send)
+  let next = checkpoint('graph.db', report, thread.send)
   old.run()
   old.close(() => {})
   next.run()
   thread.done(queued[0].id)
-  thread.failed()
+  thread.failed(lost)
+  equal(heard, [lost])
   old.run()
   next.run()
   equal(queued.length, 3)
@@ -154,13 +164,36 @@ test('a failed thread lets live owners retry without reviving closed owners', ()
 test('a delayed reply does not forget a newer request from the same owner', () => {
   let queued: Request[] = []
   let thread = pending((request) => queued.push(request))
-  let owner = checkpoint('graph.db', thread.send)
+  let owner = checkpoint('graph.db', () => {}, thread.send)
   owner.run()
   perform(queued[0], () => ({ checkpoint: () => {}, close: () => {} }))
   owner.run()
   thread.done(queued[0].id)
-  thread.failed()
+  thread.failed(new Error('thread lost'))
   owner.run()
   equal(queued.length, 3)
   owner.close(() => {})
+})
+
+test('a failed checkpoint is told to its own database, which asks again', () => {
+  let queued: Request[] = [], heard: string[] = []
+  let thread = pending((request) => queued.push(request))
+  let owned = (name: string) =>
+    checkpoint(name, (error) => heard.push(`${name}: ${error}`), thread.send)
+  let one = owned('one.db'), two = owned('two.db')
+  one.run()
+  two.run()
+  assertThrows(() =>
+    perform(queued[0], () => {
+      throw new Error('disk full')
+    })
+  )
+  thread.done(queued[0].id, 'disk full')
+  perform(queued[1], () => ({ checkpoint: () => {}, close: () => {} }))
+  thread.done(queued[1].id)
+  equal(heard, ['one.db: disk full'])
+  one.run()
+  equal(queued.length, 3)
+  one.close(() => {})
+  two.close(() => {})
 })
