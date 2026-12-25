@@ -9,7 +9,7 @@ import { apart, type Ctx, noApp, ownSpace, seatIn } from './tool.ts'
 import { rejected } from '@yaks/tools/arguments'
 import type { Directory } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { narrowed } from './grants.ts'
+import { narrowed } from '@yaks/identity/grants'
 
 test("a door's 4xx is a refusal with its code, and a 5xx a defect", () => {
   let code = (status: number) => {

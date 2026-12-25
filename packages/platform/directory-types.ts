@@ -191,7 +191,7 @@ export type AppInfo = {
   declaration?: string | null
   source?: string | null
   files?: string | null
-  // Where its uploads are kept (blob-key.ts `blobPrefix`): written once at
+  // Where its uploads are kept (@yaks/blob/blob-prefix): written once at
   // birth with its store, so an app given a store it did not make keeps the
   // bytes that store names. Null where the mover has not reached the row.
   blobs?: string | null

@@ -56,7 +56,7 @@
 // one is back where it was without asking anybody twice.
 import { r2Objects } from '@yaks/platform/bucket'
 import { mediaTypeOf, type Objects } from '@yaks/blob'
-import { blobPrefix } from './blob-key.ts'
+import { blobPrefix } from '@yaks/blob/blob-prefix'
 import { opened, seal } from '@yaks/platform/seal'
 import { type Directory, type Shared, url } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
@@ -85,7 +85,7 @@ import {
 } from '@yaks/ui/parts'
 import { buyWords, offerLd } from '@yaks/selling/price'
 import { priceTag } from '@yaks/text/money'
-import { markup } from './html.ts'
+import { markup } from '@yaks/html'
 import { GALLERY } from './seo.ts'
 import { type Shown, shownOf } from '@yaks/gallery/gallery-listings'
 export {

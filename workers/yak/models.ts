@@ -39,9 +39,16 @@ import { accounted } from './meter.ts'
 import { ledger } from './model-spend.ts'
 import { lending } from './inference.ts'
 import { outbound } from './outbound.ts'
-import { privateImagesReady } from './private-images.ts'
 import { names, planting, plugged } from './provider-names.ts'
-import { bare, capped, connection, owned, ownKey, served } from './providers.ts'
+import {
+  bare,
+  capped,
+  connection,
+  owned,
+  ownKey,
+  ready,
+  served,
+} from './providers.ts'
 import { meta, storeOf } from './speaks.ts'
 import { mediaRoom } from './usage.ts'
 import { keyed, keysOn } from './platform-keys.ts'
@@ -217,7 +224,7 @@ export let appModels = (at: Stored): AppModels | undefined => {
       return model
     },
     privatePhoto: () => {
-      if (!privateImagesReady(keys)) {
+      if (!ready(keys, 'openai', privateModels)) {
         return Promise.reject(
           new ModelError(
             'provider',

@@ -22,7 +22,7 @@ import { docFile } from '../../plugins/yaks-app/files.ts'
 import { claudeAdd } from '@yaks/connector/agent-guide'
 import type { Env } from './env.ts'
 import { PAGES } from '../../plugins/yaks-app/guide.ts'
-import { esc } from './html.ts'
+import { esc } from '@yaks/html/escape'
 import { KEEP } from '@yaks/platform/versions'
 
 // The assets binding, answering out of public/ the way it does in the Worker.

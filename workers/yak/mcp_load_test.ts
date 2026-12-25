@@ -187,11 +187,11 @@ test('store_load writes a file already in the app into its store', async () => {
   }
 })
 
-// The token that signs a terminal in (grants.ts, T-34385): the connector mints
-// it, the same door takes it as the same person, `about` says who is holding
-// it and until when, a grant cannot mint another, and revoking it shuts the
-// door that bearer was walking through — the 401 every credential that did not
-// verify gets (T-34344), rather than the surface a stranger sees.
+// The token that signs a terminal in (@yaks/identity/grants, T-34385): the
+// connector mints it, the same door takes it as the same person, `about` says
+// who is holding it and until when, a grant cannot mint another, and revoking
+// it shuts the door that bearer was walking through — the 401 every credential
+// that did not verify gets (T-34344), rather than the surface a stranger sees.
 test(
   'a grant signs a terminal in, and revoking it shuts the door',
   async () => {

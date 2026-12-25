@@ -6,7 +6,7 @@ import { platformVocab } from './vocab.ts'
 import { directory, over } from './directory.ts'
 import { EPOCH } from '@yaks/directory/directory-copy'
 import type { Meta } from '@yaks/store/meta'
-import { narrowed } from './grants.ts'
+import { narrowed } from '@yaks/identity/grants'
 import { and, eq, ge } from '@yaks/query'
 import { preparedStore } from '../../packages/sqlite/testing.ts'
 

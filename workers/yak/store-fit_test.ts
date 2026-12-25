@@ -5,7 +5,7 @@ import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { reported, type Tally, waited } from '@yaks/workerd/hops'
 import { fitOf, shapeOf, stands } from './store-schema.ts'
-import { formatted } from './query-text.ts'
+import { formatted } from '@yaks/query/corrections'
 
 let CAKE = 'c0000000-0000-4000-8000-000000000003'
 let SCHEMA = JSON.stringify({

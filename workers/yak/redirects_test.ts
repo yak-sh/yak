@@ -1,7 +1,8 @@
-// An app's `_redirects` (redirects.ts): how a rule reads, and which one answers.
+// An app's `_redirects` (@yaks/serving/file-redirects): how a rule reads, and
+// which one answers.
 import { assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
-import { parse, sentOn } from './redirects.ts'
+import { parse, sentOn } from '@yaks/serving/file-redirects'
 
 let go = (rules: string, path: string, search = '') =>
   sentOn(parse(rules), path, search)

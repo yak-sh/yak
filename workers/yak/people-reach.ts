@@ -36,8 +36,9 @@ import {
   ledger,
   mint,
   revoke,
-} from './grants.ts'
-import { inviteLinkFor, linkMade, placeOf, room, send } from './invite.ts'
+} from '@yaks/identity/grants'
+import { inviteLinkFor, placeOf, room } from '@yaks/member/invite'
+import { linkMade, send } from './invite.ts'
 import { nameOf } from './names.ts'
 import { leftWith } from '@yaks/operator/operator-beyond'
 import { type Who } from './session.ts'

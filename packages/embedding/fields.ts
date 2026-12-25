@@ -110,6 +110,11 @@ export let fields = (vocab: Vocab, pick: Pick = textual): Field[] => {
   ]
 }
 
+/** The text a store embeds: every property its vocabulary marks searched,
+ * read through its derived columns, so a body kept by address is its prose. */
+export let texts = (vocab: Vocab, derived: Derived): Field[] =>
+  resolved(fields(vocab, searched), derived)
+
 /** What keeps an entity from being embedded: the components the vocabulary
  * marks `embed: false`, or `found: false` (found by no search, so no vector
  * is made of it either), as the `not` of a field (none, no key). */

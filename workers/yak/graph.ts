@@ -3,10 +3,9 @@ import { gitLoan } from '@yaks/directory/directory-git'
 import { reset } from '@yaks/durable-object/door'
 import { type Row as DirectoryRow } from '@yaks/platform/directory-row'
 import { builtIn, PASS, passOpen, roleLevel, roleRows } from '@yaks/member'
-import { TRASH_DOORS, trashDoor } from './graph-trash.ts'
+import { TRASH_DOORS, trashDoor } from '@yaks/store/graph-trash'
 import { marked } from '@yaks/cloudflare/alarm-logs'
-import { formatted } from './query-text.ts'
-export { formatted } from './query-text.ts'
+import { formatted } from '@yaks/query/corrections'
 import { servingAuthority, told } from './app-serving-authority.ts'
 import {
   contract,
@@ -320,6 +319,7 @@ import {
   remodel,
   type Sleeper,
   sleeper,
+  texts,
 } from '@yaks/embedding'
 import {
   after,
@@ -575,7 +575,7 @@ import {
   step,
 } from './mover.ts'
 import { weighed } from './meter.ts'
-import { EMBEDDER, embedder, texts, withheld } from './embedding.ts'
+import { EMBEDDER, embedder, withheld } from './embedding.ts'
 import { meaning, type Options as Embedding } from '@yaks/embedding/graph'
 import {
   directory,
@@ -3778,7 +3778,7 @@ export class Store extends Durable {
     let [{ dropUploads }, { r2Objects }, { blobPrefix }] = await Promise.all([
       import('@yaks/blob/upload-erase'),
       import('@yaks/platform/bucket'),
-      import('./blob-key.ts'),
+      import('@yaks/blob/blob-prefix'),
     ])
     return await dropUploads(
       r2Objects(bucket),

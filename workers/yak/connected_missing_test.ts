@@ -7,7 +7,7 @@ import {
   fresh,
   signIn,
 } from './probe.ts'
-import type { Kv } from './grants.ts'
+import type { Kv } from '@yaks/identity/grants'
 
 let kv: Kv
 let k = await fresh({}, (env) => {

@@ -349,7 +349,7 @@ export type Link = {
   links: string[]
 }
 
-// A STANDING sign-in link for this account (workers/yak/link.ts): one URL that
+// A STANDING sign-in link for this account (@yaks/identity/link): one URL that
 // signs its holder in until it expires, which is what an app directory's
 // reviewer is given instead of a mailbox. Still no operator authority — a link
 // is worth a session and nothing more, and the cookie this call is made with is

@@ -16,7 +16,7 @@ import {
 import { parseHTML } from 'linkedom'
 import { loadVocab } from '@yaks/vocab'
 import { page } from './site/mod.ts'
-import { SUBJECT } from './invite.ts'
+import { SUBJECT } from '@yaks/member/invite'
 import {
   accepted,
   CHALLENGE,

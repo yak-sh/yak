@@ -2,7 +2,7 @@ import { equal, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { createElement as h } from 'react'
 import { Time } from '@yaks/ui/parts'
-import { markup } from './html.ts'
+import { markup } from '@yaks/html'
 import { dates } from '@yaks/dashboard/dates'
 
 let at = '2026-11-06T15:42:00Z'

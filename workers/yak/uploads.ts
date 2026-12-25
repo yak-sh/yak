@@ -43,7 +43,7 @@ import {
 } from '@yaks/blob/blob-images'
 import { queuePoster } from '@yaks/blob/stream-posters'
 import { videoPoster } from '@yaks/blob/blob-posters'
-import { blobPrefix, uploadPrefix } from './blob-key.ts'
+import { blobPrefix, uploadPrefix } from '@yaks/blob/blob-prefix'
 import { declarationOf } from './declaration.ts'
 import { storeAt } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
@@ -57,9 +57,10 @@ import { Pending } from '@yaks/api/log'
 import { background, filed as reportFault } from '@yaks/workerd/defects'
 
 // Where an app's uploaded bytes live: the prefix its row was born with
-// (blob-key.ts `blobPrefix`), which no rename moves and erasing the app
-// empties only after a person confirms permanent erasure (erase.ts `emptied`).
-// Deleting an upload's content row keeps its bytes available for restoration.
+// (@yaks/blob/blob-prefix `blobPrefix`), which no rename moves and erasing the
+// app empties only after a person confirms permanent erasure (erase.ts
+// `emptied`). Deleting an upload's content row keeps its bytes available for
+// restoration.
 export let blobKey = (space: Space, app: App, sha: string) =>
   blobPrefix(space, app) + sha
 

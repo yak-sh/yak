@@ -2,7 +2,6 @@
 // Files door and manifest reader. Each loads when first asked: a store that
 // needs neither compiles neither.
 import { type Declarations, declarations } from '@yaks/store/declaration'
-export type { Declaration } from '@yaks/store/declaration'
 
 export type DeclarationStorage = Parameters<
   typeof import('./files.ts').keptBytes

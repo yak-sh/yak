@@ -5,7 +5,7 @@ import { directory } from './directory.ts'
 import * as dirPart from './directory.ts'
 import { picked, reachable } from './declared.ts'
 import { bound, type Env } from './env.ts'
-import { narrowed } from './grants.ts'
+import { narrowed } from '@yaks/identity/grants'
 import { spaceHost } from '@yaks/platform/host'
 import { asking, challenge } from './asking.ts'
 

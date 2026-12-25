@@ -15,7 +15,7 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import { fetch as fileFetch } from './files.ts'
-import { COPY } from './page-copy.ts'
+import { COPY } from '@yaks/serving/page-copy'
 import { test, until } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import type { Bundle, Comp } from '@yaks/graph'

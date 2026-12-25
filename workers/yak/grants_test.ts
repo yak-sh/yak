@@ -1,9 +1,9 @@
-// The CLI grant (grants.ts): what a token is worth and how it ends. Minting,
-// verifying, the ceiling on how long one may live, death by expiry and death
-// by revocation — and the narrowing, which is a wrapper over the directory
-// every tool reads membership out of. Nothing here imports a Cloudflare name,
-// so the whole contract holds in plain Deno; the door it hangs on is held in
-// the kernel (mcp_test.ts).
+// The CLI grant (@yaks/identity/grants): what a token is worth and how it ends.
+// Minting, verifying, the ceiling on how long one may live, death by expiry and
+// death by revocation — and the narrowing, which is a wrapper over the
+// directory every tool reads membership out of. Nothing here imports a
+// Cloudflare name, so the whole contract holds in plain Deno; the door it hangs
+// on is held in the kernel (mcp_test.ts).
 import { test } from '@yaks/testing'
 import { kv } from '../../packages/workerd/testing.ts'
 import { kernel } from './probe.ts'
@@ -22,7 +22,7 @@ import {
   narrowed,
   revoke,
   tokenOf,
-} from './grants.ts'
+} from '@yaks/identity/grants'
 
 let SECRET = 'grant-test-secret'
 

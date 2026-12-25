@@ -1,8 +1,9 @@
-// The sign-in link (link.ts): what a pass is worth and how it ends. A letter's
-// one click dies with the code it carries, a standing link lives to its expiry
-// unless somebody takes it back, and neither survives a foreign secret. Nothing
-// here imports a Cloudflare name, so the whole contract holds in plain Deno;
-// the door it hangs on is held through the kernel (identity_test.ts).
+// The sign-in link (@yaks/identity/link): what a pass is worth and how it ends.
+// A letter's one click dies with the code it carries, a standing link lives to
+// its expiry unless somebody takes it back, and neither survives a foreign
+// secret. Nothing here imports a Cloudflare name, so the whole contract holds
+// in plain Deno; the door it hangs on is held through the kernel
+// (identity_test.ts).
 import { test } from '@yaks/testing'
 import { kv } from '../../packages/workerd/testing.ts'
 import { kernel } from './probe.ts'
@@ -17,7 +18,7 @@ import {
   revoke,
   stand,
   whose,
-} from './link.ts'
+} from '@yaks/identity/link'
 import { held } from './signin-fixture.ts'
 import { mac, mint, spend } from '@yaks/identity/signin'
 

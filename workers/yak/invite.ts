@@ -11,8 +11,6 @@ import { hear } from './owner-news.ts'
 import { keepName } from './names.ts'
 import { meta } from './speaks.ts'
 
-export * from '@yaks/member/invite'
-
 export let { allowed, send, again, door, taken, linkMade, joining } =
   invitations<Env>({
     secret: (env) => env.SESSION_SECRET,

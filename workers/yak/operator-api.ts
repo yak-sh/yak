@@ -129,7 +129,8 @@ import { addressed, Stale } from '@yaks/graph'
 import { spaceOf } from '@yaks/operator/operator-root'
 import type { OperatorStore } from '@yaks/operator/operator-store'
 import { paged } from './build-door.ts'
-import { PROTOCOL, protocolled } from './protocol.ts'
+import { PROTOCOL } from '@yaks/identity/socket-bearer'
+import { protocolled } from '@yaks/identity/socket-door'
 import {
   movesUpdates,
   updatesOf,

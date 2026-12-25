@@ -116,18 +116,20 @@ import {
 import { coded } from './agent-code.ts'
 import { connectedTools } from './connected-mcp.ts'
 import { connected, named, reaching, ROWS, searching } from './agent.ts'
-import { asked, opened, READS, scope } from './anon.ts'
+import { asked, opened } from './anon.ts'
+import { READS, scope } from '@yaks/connector/anon'
 import * as dirPart from './directory.ts'
 import { directory } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { ledger } from './ledger.ts'
 import { instructions, pageFor } from '../../plugins/yaks-app/guide.ts'
 import { asking, type Caller, unauthorized } from './asking.ts'
-import { narrowed } from './grants.ts'
+import { narrowed } from '@yaks/identity/grants'
 import { callNow, carried, CARRIER } from '@yaks/connector/tool-by-name'
 import { connectorPath, listingOf, withholdsOf } from '@yaks/connector/listings'
 import { inReach, listViews, readView } from './declared.ts'
-import { answer, docs, guideText, SIGNIN } from './preauth.ts'
+import { answer, docs, guideText } from './preauth.ts'
+import { SIGNIN } from '@yaks/connector/preauth'
 import type { Reach } from './reach.ts'
 import { PROMPTS, WORK } from '../../plugins/yaks-app/prompts.ts'
 import { says } from '@yaks/platform/routes'
@@ -766,9 +768,9 @@ let served = async (
   let ctx: Ctx = {
     env,
     // A grant narrowed to one space is narrowed here, over the directory every
-    // tool reads membership out of (grants.ts `narrowed`), so the narrowing
-    // holds for the generic tier, the platform tier and an app's own tools at
-    // once rather than tool by tool.
+    // tool reads membership out of (@yaks/identity/grants `narrowed`), so the
+    // narrowing holds for the generic tier, the platform tier and an app's own
+    // tools at once rather than tool by tool.
     dir,
     reopen,
     person: auth.person,

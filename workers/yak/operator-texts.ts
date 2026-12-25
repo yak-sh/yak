@@ -46,7 +46,7 @@ import { drawn, mint } from '@yaks/identity/signin'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { derivedEid } from '@yaks/graph/identity'
-import { onceLink, relink } from './link.ts'
+import { onceLink, relink } from '@yaks/identity/link'
 import { apex } from '@yaks/platform/host'
 import { APPROVE } from '@yaks/platform/routes'
 import { referredBy } from '@yaks/member/referral-link'
@@ -110,13 +110,13 @@ let signed = (
 
 /**
  * The Operator's words to the person wearing `number`, each link to our zone
- * in them said as a one-click sign-in landing where it pointed (link.ts
- * `Once`), so someone who has only ever texted opens their Operator page, or
- * an app it built, already signed in. The links share one code, minted for
- * the number as a code the sign-in card texts would be (signin.ts `mint`):
- * single use, ten minutes long, and signing in no one but whoever wears the
- * number. Past the number's codes for the hour the words go as written, and
- * the page asks for a code as it would anyway.
+ * in them said as a one-click sign-in landing where it pointed
+ * (@yaks/identity/link `Once`), so someone who has only ever texted opens their
+ * Operator page, or an app it built, already signed in. The links share one
+ * code, minted for the number as a code the sign-in card texts would be
+ * (signin.ts `mint`): single use, ten minutes long, and signing in no one but
+ * whoever wears the number. Past the number's codes for the hour the words go
+ * as written, and the page asks for a code as it would anyway.
  */
 export let signingIn = (env: Env, number: string, text: string) =>
   signed(env, number, text, (secret, at) => mint(meta(env), secret, at))

@@ -8,7 +8,7 @@ import { type Row } from '@yaks/platform/directory-row'
 import { BROWSER_UA } from './report-testing.ts'
 import { sizeOf } from '@yaks/blob'
 import { encode } from 'fast-png'
-import { blobPrefix } from './blob-key.ts'
+import { blobPrefix } from '@yaks/blob/blob-prefix'
 import {
   assert,
   assertEquals,

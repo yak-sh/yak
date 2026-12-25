@@ -8,7 +8,7 @@
 import { line } from '@yaks/query'
 import { clockItem } from '@yaks/dashboard/local-time'
 import type { Directory } from './directory.ts'
-import { moment } from './html.ts'
+import { pretty } from '@yaks/ui/relative'
 import { rootAt } from '@yaks/operator/operator-root'
 import { type Helping, helpingOf } from './operator-host.ts'
 import { word } from '@yaks/operator/work-standing'
@@ -39,6 +39,10 @@ export type Glance = {
 let RECENT = 20, EARLIER = 60
 // The longest one line it is told runs, in characters.
 let LONGEST = 400
+
+// Server text says a moment in UTC.
+let moment = (iso: string): string =>
+  pretty(iso, 'UTC') ? `${pretty(iso, 'UTC')} UTC` : ''
 
 let cut = (text: string, most = LONGEST) => {
   let flat = text.replace(/\s+/g, ' ').trim()

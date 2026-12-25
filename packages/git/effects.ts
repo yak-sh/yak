@@ -33,6 +33,10 @@ export type AppGit = {
 /** What a host lends @yaks/git's effects. */
 export type Lent = { app?: AppGit }
 
+/** When the repair pass runs. Its own hour: it reads every deploy there is,
+ * and a directory's trash sweep already walks every app at 4:20. */
+export let DAILY: string = '50 4 * * *'
+
 /** How long one run imports or walks history before it gives way to the next (ms). */
 export let STEP = 5 * 60_000
 

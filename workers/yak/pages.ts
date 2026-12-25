@@ -74,14 +74,12 @@ import {
 
 import { createElement as h } from 'react'
 
-import { esc, markup, raw } from './html.ts'
-import { unesc } from '@yaks/html/escape'
+import { esc, unesc } from '@yaks/html/escape'
+import { markup, raw } from '@yaks/html'
 
 import type { Panes, Role } from '@yaks/platform/directory-types'
 
 import { qr } from '@yaks/dashboard/qr'
-
-export { esc } from './html.ts'
 
 import { managePath, type MarkedApp, type Setting } from '@yaks/platform/routes'
 
@@ -99,7 +97,7 @@ import { asset, links, preloads, styleHint } from './sheets.ts'
 import { FRAMED } from './frame.ts'
 import { EntityPopup } from '@yaks/ux/entity-popup'
 import { LightboxShell } from '@yaks/ux/lightbox'
-import { tags as previewTags } from './link-preview.ts'
+import { tags as previewTags } from '@yaks/platform/link-preview'
 
 import { REFUSED } from '@yaks/api/headers'
 import { FILED } from '@yaks/api/refuse'
@@ -779,8 +777,6 @@ export type DeskPage = {
   /** how the person keeps the panes (directory.ts `Panes`) */
   panes?: Panes
 }
-
-export { sentence } from './html.ts'
 
 /** The data editor's page (@yaks/data-editor/editor, served as data.js,
  * draws what is in it): what an app's words keep (@yaks/data-editor `kinds`)

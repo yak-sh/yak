@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { decodedPath } from './request-path.ts'
+import { decodedPath } from '@yaks/platform/routes'
 import { fetch, PREFIX } from './files.ts'
 import { platform } from './serving-probe.ts'
 import { visitor } from '@yaks/serving/kept'

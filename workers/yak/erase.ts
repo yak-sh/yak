@@ -37,7 +37,7 @@ import { storagePrefixes } from '@yaks/billing/space-held'
 // daily sweep, or sooner by an owner's confirmed purge.
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { purgeParts } from '@yaks/blob'
-import { blobPrefix, receiptPrefix, uploadPrefix } from './blob-key.ts'
+import { blobPrefix, receiptPrefix, uploadPrefix } from '@yaks/blob/blob-prefix'
 import { type Bundle, dead, minted } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'

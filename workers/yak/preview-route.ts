@@ -12,7 +12,7 @@ import {
   destination,
   naming,
   type Preview,
-} from './link-preview.ts'
+} from '@yaks/platform/link-preview'
 import { isBack } from '@yaks/platform/routes'
 
 /** The app a stranger is signing in to get a copy of: its title, its card's

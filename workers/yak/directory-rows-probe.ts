@@ -2,7 +2,7 @@ import { lentStore, PLATFORM_OBJECT } from './machine.ts'
 import { gitLoan } from '@yaks/directory/directory-git'
 import { type Row } from '@yaks/platform/directory-row'
 import { directoryDelivery } from './directory-delivery.ts'
-import { trashDoor } from './graph-trash.ts'
+import { trashDoor } from '@yaks/store/graph-trash'
 // Directory decisions over rows in memory. App Stores stay behind their own
 // namespace, so a test of a route need not install the platform's Store.
 import {

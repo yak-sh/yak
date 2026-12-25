@@ -6,7 +6,7 @@ import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parse, read, set, slots } from '@yaks/copy'
 import { parseHTML } from 'linkedom'
 import '../binding-probe.ts'
-import { type Copy, filled } from '../page-copy.ts'
+import { type Copy, filled } from '@yaks/serving/page-copy'
 import { COPY } from './copy.ts'
 import { page, PAGES } from './mod.ts'
 

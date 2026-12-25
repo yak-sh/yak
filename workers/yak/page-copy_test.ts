@@ -1,7 +1,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import './html-rewriter.ts'
-import { type Copy, copyPage, filled } from './page-copy.ts'
+import { type Copy, copyPage, filled } from '@yaks/serving/page-copy'
 
 let copy: Copy = {
   hero: { title: 'Build, host & share <web> apps', kicker: '100% %%{yours}' },

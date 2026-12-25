@@ -1,16 +1,11 @@
-// A browser's WebSocket to yaks.app: it can set no header, so it speaks a
-// subprotocol of the platform's and carries its bearer token in another
-// beside it (identity.ts `asking` reads it). Said apart from the identity
-// door so an object accepting a socket answers the subprotocol without
-// loading the door.
+/** What a WebSocket's door reads of its request. A browser's socket can set no
+ * header, so it speaks a subprotocol and carries its bearer token in another
+ * beside it (./socket-bearer.ts). Said apart from the identity door so an
+ * object accepting a socket answers the subprotocol without loading the door.
+ * @module */
 
-import { bearerOf, PROTOCOL } from '@yaks/identity/socket-bearer'
-
-export { PROTOCOL }
-
-/** Whether a request asks to become a WebSocket. */
-export let upgrading = (req: Request): boolean =>
-  (req.headers.get('upgrade') ?? '').toLowerCase() == 'websocket'
+import { upgrading } from '@yaks/platform/routes'
+import { bearerOf, PROTOCOL } from './socket-bearer.ts'
 
 // The subprotocols an upgrade offers, as `Sec-WebSocket-Protocol` lists them.
 let offered = (req: Request): string =>
@@ -22,7 +17,7 @@ export let protocolled = (req: Request): boolean =>
 
 /// carried(new Request('https://yaks.app/', { headers: { upgrade: 'websocket', 'sec-websocket-protocol': 'yaks, bearer.YTpiOmM' } })) -> 'a:b:c'
 /** The token an upgrade carries in its subprotocol beside {@link PROTOCOL}
- * (@yaks/identity/socket-bearer `bearerOf`): '' for one that does not decode, nothing
+ * ({@link bearerOf}): '' for one that does not decode, nothing
  * where none is offered. */
 export let carried = (req: Request): string | undefined => {
   let said = offered(req)

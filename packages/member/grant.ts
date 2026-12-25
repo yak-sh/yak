@@ -2,7 +2,7 @@
 // a few hours, perhaps narrowed to one space, and its revoke. A grant is a
 // principal (this package's README, Terms) that is never more than the person
 // it stands for. Where grants are kept and how one is minted are the host's
-// (`Ledger`; yaks.app's is workers/yak grants.ts); what is here is who may
+// (`Ledger`; yaks.app's is @yaks/identity/grants); what is here is who may
 // mint or end one, and what the answer says.
 //
 // It is the one tool whose answer is a secret, so the words around it say

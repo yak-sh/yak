@@ -8,8 +8,6 @@
 import type { Driver } from '@yaks/sql'
 import { type CopyAsk, readCopy } from '@yaks/durable-object'
 
-export type { CopyAsk as Asked } from '@yaks/durable-object'
-
 /** The path an object answers a copy on, for the kernel alone. */
 export let COPY = '/copy'
 

@@ -1182,7 +1182,7 @@ same credential typed: on the sign-in page the reviewer enters the account's
 address, presses Continue, and types the twenty digits into the code box in
 place of a code (the letter the address is sent can be ignored). Revoking the
 link ends its password. Both are minted by the account they sign in, with
-`yak admin` (link.ts, identity.ts `/login/link`):
+`yak admin` (@yaks/identity/link, identity.ts `/login/link`):
 
 | act    | command                                                                                                |
 | ------ | ------------------------------------------------------------------------------------------------------ |
@@ -2016,11 +2016,11 @@ for the step's context.
 
 Those now go in the first batch too (operator.ts `working`). The step's early
 context needs only the person and the space's eid, its narrowed directory waits
-for the reach only to look past the space (grants.ts `narrowed`), and an
-administrative step reads its own space's role and apps from the person's seats
-and reach instead of the space's page. Measured on six warm turns in the same
-conversation, `at_submit` came 145 ms after the first batch's last answer, and
-now comes 40–65 ms after it, once the vault has answered the Google sign-in
+for the reach only to look past the space (@yaks/identity/grants `narrowed`),
+and an administrative step reads its own space's role and apps from the person's
+seats and reach instead of the space's page. Measured on six warm turns in the
+same conversation, `at_submit` came 145 ms after the first batch's last answer,
+and now comes 40–65 ms after it, once the vault has answered the Google sign-in
 client. The batch's own last answer came later, though: 0.35–0.72 s for its 14
 directory requests, where the first 6 had taken 0.27–0.58 s. Its first answer
 still comes at 0.11–0.39 s, which suggests the directory answers the batch's

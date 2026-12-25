@@ -38,7 +38,7 @@ import {
   connectionsView,
 } from '@yaks/connections/connections-view'
 import { pageOf } from '@yaks/connections/connections-page'
-import { markup, raw } from './html.ts'
+import { markup, raw } from '@yaks/html'
 import { drawnRows } from '@yaks/dashboard/page-graph'
 import { listedOf } from '@yaks/dashboard/space-apps'
 import { agentsOf } from '@yaks/dashboard/agents'

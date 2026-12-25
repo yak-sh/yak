@@ -60,5 +60,3 @@ export let withheld = <A extends Runs>(door: A, now = Date.now): A => ({
 type Runs = {
   run(model: string, input: unknown, options?: unknown): Promise<unknown>
 }
-
-export { texts } from './embedding-read.ts'

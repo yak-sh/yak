@@ -193,3 +193,14 @@ export let corrections = (
     return changed ? [stringify(next)] : []
   })
 }
+
+// A query tree sent where text goes arrives as `[object Object]`, which reads
+// as two words that match nothing. The sender's bug, never a question.
+let FORMATTED = /\[object [A-Z]\w*\]/
+
+/// formatted('.recipe & [object Object]') -> '[object Object]'
+/// formatted('.recipe & .doc') -> null
+/** The object a line was sent in place of its text, as JavaScript printed it,
+ * or null when it holds none. */
+export let formatted = (line: string): string | null =>
+  line.match(FORMATTED)?.[0] ?? null

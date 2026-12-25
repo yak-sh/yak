@@ -1,6 +1,6 @@
 import { test } from '@yaks/testing'
 import { assert, assertStringIncludes } from '@std/assert'
-import { markup } from './html.ts'
+import { markup } from '@yaks/html'
 import { appsView } from '@yaks/dashboard/space-apps-view'
 
 test('Apps renders no badge, action or dialog when an old row carries diagnostics', () => {

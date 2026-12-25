@@ -28,7 +28,7 @@ import type { Directory } from './directory.ts'
 import { reachableSpaces } from '@yaks/friends/friend-reads'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { sentence } from './html.ts'
+import { sentence } from '@yaks/dashboard/page-parts'
 import { payments, shareDonationAccount, via } from './payments.ts'
 import {
   connect,

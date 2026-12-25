@@ -5,7 +5,7 @@
 import { type Line, line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
-import { blobPrefix } from './blob-key.ts'
+import { blobPrefix } from '@yaks/blob/blob-prefix'
 import type { Rule } from './mover.ts'
 
 /**

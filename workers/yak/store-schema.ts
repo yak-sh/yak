@@ -3,6 +3,7 @@ import { blobRead, blobSchema } from '@yaks/blob'
 import {
   rekey,
   schema as vectorSchema,
+  texts,
   triggers as queueTriggers,
   watch as watchEmbedding,
 } from '@yaks/embedding'
@@ -46,7 +47,6 @@ import {
 } from './migrate.ts'
 import { appWords, storeWords } from './vocab.ts'
 import { appDerived, numbered } from '@yaks/store/manifest-words'
-import { texts } from './embedding-read.ts'
 import { versions } from '@yaks/platform/config'
 import { directoryDerived } from '@yaks/directory/directory-derived'
 

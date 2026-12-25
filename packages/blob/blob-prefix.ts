@@ -1,4 +1,5 @@
 // Stable app upload and private model receipt prefixes.
+import { sha256 } from '@yaks/graph/sha256'
 import { ownedPrefix } from './file-root.ts'
 
 /** Where an app keeps its uploads: the prefix its row was born with
@@ -27,3 +28,11 @@ export let blobPrefix = (
  * An app eid keeps the private receipt prefix stable across space renames. */
 export let receiptPrefix = (app: { eid: string }) =>
   `.model-receipts/${app.eid}/`
+
+/** Each immutable blob prefix owns its multipart ledger. A visitor's store
+ * has a prefix of its own even while it is served under the source app's eid;
+ * adopting that store keeps the prefix and resumes the same uploads. Legacy
+ * `.uploads/<app eid>/` ledgers are retained because their owners were
+ * mixed. */
+export let uploadPrefix = (prefix: string): string =>
+  `.uploads/by-prefix/${sha256(prefix)}/`

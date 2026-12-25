@@ -2,7 +2,7 @@ import { spaceMachines } from './browser-machines.ts'
 import { mint } from '@yaks/graph'
 import { contactCard } from '@yaks/selling/support-contract-view'
 import { fundsLater } from '@yaks/selling/payment-view'
-import { markup } from './html.ts'
+import { markup } from '@yaks/html'
 import { supportFor } from './support-contracts.ts'
 // The dashboard, at the apex: the person's own pages and each space's, drawn
 // and their forms saved. apps.ts serves a space's pages and loads this on the
@@ -39,7 +39,8 @@ import { reachableSpaces } from '@yaks/friends/friend-reads'
 import { invoiceProgress, paymentRead } from './payment-reads.ts'
 import { allowancesLine, type Part } from '@yaks/selling/payment-rows'
 import { monthOf } from '@yaks/billing/meter'
-import { type DeskPage, nothingHere, page, sentence } from './pages.ts'
+import { type DeskPage, nothingHere, page } from './pages.ts'
+import { sentence } from '@yaks/dashboard/page-parts'
 import { appWindow } from '@yaks/dashboard/app-window-view'
 import { askOf } from '@yaks/connections/connections-page'
 import { logoed, logoImage, logoPosted } from './logo.ts'
@@ -71,6 +72,7 @@ import {
   type SpaceView,
   type Talk,
   talkPath,
+  upgrading,
 } from '@yaks/platform/routes'
 import { type UpdateFilter, updateFilter } from '@yaks/dashboard/update-rows'
 import type { Roster } from '@yaks/directory/directory-route'
@@ -79,7 +81,6 @@ import { ACCOUNT_SIDECAR_FOLD, SLUG } from '@yaks/platform/names'
 import { type Who, whoIs } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
 import { asking, bearerIn } from './asking.ts'
-import { upgrading } from './protocol.ts'
 import { writes } from '@yaks/member'
 import { rayOf } from '@yaks/trace/browser'
 import { type Clock, clock } from '@yaks/workerd/timing'

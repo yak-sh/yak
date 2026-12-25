@@ -17,7 +17,31 @@ import {
   writeBytes,
   writeOptions,
 } from '@yaks/api'
-import { decodedPath } from './request-path.ts'
+import {
+  ADDRESS,
+  API_AT,
+  APP_WARM,
+  appWarmAt,
+  bearing,
+  chatPath,
+  dashboardPath,
+  decodedPath,
+  domainOf,
+  hostOf,
+  iconAt,
+  iconVersion,
+  MANIFEST,
+  markVersion,
+  MOUNT,
+  paged as pagePath,
+  QUERY_PASS,
+  queryPath,
+  shownRoot,
+  SIGNIN_PAGE,
+  signInAppAt,
+  signInAt,
+  styleGuideRead,
+} from '@yaks/platform/routes'
 import { serves, stamped } from '@yaks/identity/site-data'
 import { BINARY } from '@yaks/vocab/wire'
 import {
@@ -28,7 +52,7 @@ import {
   regionalOf,
 } from '@yaks/directory/directory-copy'
 import type { Region } from '@yaks/serving/regional-route'
-import { APP } from './link-preview.ts'
+import { APP } from '@yaks/platform/link-preview'
 // The app-serving part: `<space>.yaks.app/<app>/…` — the deploy seam's first
 // hosted implementation (D-32318 §v1 sequencing). One fetch handler: it
 // reads the hostname and path (@yaks/platform/routes), resolves the space and app through
@@ -121,7 +145,8 @@ import * as fileRules from '@yaks/platform/file-rules'
 import * as fence from '@yaks/serving/files'
 import { readView, type ServingIndex } from '@yaks/platform/release-index'
 import { prefixOf } from './files.ts'
-import { appCopy, copyHeaders, copyPage, type PageCopy } from './page-copy.ts'
+import { appCopy } from './page-copy.ts'
+import { copyHeaders, copyPage, type PageCopy } from '@yaks/serving/page-copy'
 import { included, type ReadPartial } from '@yaks/serving/partials'
 import { languageAt, LANGUAGES } from '@yaks/copy'
 import { door as publicDoor, served as publicFile } from './public-files.ts'
@@ -136,7 +161,6 @@ import type { App, Role, Space } from '@yaks/platform/directory-types'
 import { goesOn } from '@yaks/store/trash-expiry'
 import * as dirPart from './directory.ts'
 import { ahead, ran } from './dispatch.ts'
-import { bearing } from '@yaks/platform/routes'
 import {
   granted,
   grantedStore,
@@ -196,26 +220,6 @@ import {
   spaceBinned,
   spaceIndex,
 } from './pages.ts'
-import {
-  API_AT,
-  APP_WARM,
-  appWarmAt,
-  chatPath,
-  dashboardPath,
-  hostOf,
-  iconAt,
-  iconVersion,
-  MANIFEST,
-  markVersion,
-  MOUNT,
-  paged as pagePath,
-  QUERY_PASS,
-  queryPath,
-  SIGNIN_PAGE,
-  signInAppAt,
-  signInAt,
-  styleGuideRead,
-} from '@yaks/platform/routes'
 import { platformPath } from '@yaks/serving/home-router'
 import { APP_SIDECAR_FOLD, HOME_APP, platformSpace } from '@yaks/platform/names'
 import { covered } from '@yaks/serving/home-router'
@@ -229,7 +233,6 @@ import {
   type Who,
   whoIs,
 } from './session.ts'
-import { domainOf } from '@yaks/platform/routes'
 import { nobody, vouched } from '@yaks/platform/caller'
 import { asking } from './asking.ts'
 import { held as sessionHeld } from './browser-sessions.ts'
@@ -254,7 +257,7 @@ import {
   rung,
   webPath,
 } from '@yaks/serving/ladder'
-import type { Scripts } from './page-script.ts'
+import type { Scripts } from '@yaks/serving/page-script'
 import {
   badged,
   hasBase,
@@ -308,7 +311,6 @@ import {
   appStanding,
   writer,
 } from '@yaks/member/app-authority'
-import { ADDRESS, shownRoot } from '@yaks/platform/routes'
 import { FORM } from '@yaks/forms/routes'
 import {
   background,
@@ -2603,7 +2605,7 @@ export let storeApi = async (
     return Response.json({ ...r.read, person: who.person, role: who.role })
   }
   // The app's trash, its editors' to read, restore from, and erase from for
-  // good (graph-trash.ts).
+  // good (@yaks/store/graph-trash).
   if (path == '/trash' || path == '/trash/restore' || path == '/trash/erase') {
     if (!who.person || !['owner', 'editor'].includes(who.role ?? '')) {
       return refused('not_a_writer')

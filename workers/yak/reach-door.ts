@@ -66,7 +66,7 @@ import {
   ACTIVITY_LINK,
   ACTIVITY_WS,
 } from '@yaks/connector/connected-activity'
-import { chatPath, DRAFT_PREVIEW } from '@yaks/platform/routes'
+import { chatPath, DRAFT_PREVIEW, upgrading } from '@yaks/platform/routes'
 import { activityCall, wireOf } from './stream.ts'
 import { type Tab, tabSaid } from '@yaks/notify/whereabouts'
 import {
@@ -145,7 +145,6 @@ import { storeOf } from './speaks.ts'
 import { jittered, opaque, unserved } from '@yaks/durable-object/resets'
 import { within } from '@yaks/fp'
 import type { Env } from './env.ts'
-import { upgrading } from './protocol.ts'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { rereading, socketsOf } from '@yaks/store/store-sockets'

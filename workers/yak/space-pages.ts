@@ -47,7 +47,7 @@ import {
 import type { Env } from './env.ts'
 import { restoredAddress, untrash } from './erase.ts'
 import { goesOn } from '@yaks/store/trash-expiry'
-import { sentence } from './html.ts'
+import { sentence } from '@yaks/dashboard/page-parts'
 import { logoed } from './logo.ts'
 import { restoredNumber } from './number-trash.ts'
 import { dollars } from '@yaks/text/money'

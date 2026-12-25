@@ -104,8 +104,8 @@ export let bindings = (secret: string, vars: Vars = {}) => {
       },
     },
     BLOBS: files.bucket,
-    // The grants ledger (grants.ts): what a CLI token and the build sandbox's
-    // own sign-in are written down in.
+    // The grants ledger (@yaks/identity/grants): what a CLI token and the build
+    // sandbox's own sign-in are written down in.
     OAUTH_KV: oauth,
     ASSETS: {
       fetch: async (req: Request) => {

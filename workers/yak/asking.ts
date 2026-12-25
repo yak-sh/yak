@@ -1,9 +1,9 @@
 // Who is asking (D-32318 §Auth): the contract every part reads — a session
-// cookie, an agent's OAuth token, or a GRANT (grants.ts), each to the same
-// person's eid — and the refusal a door answers nobody with. The doors that
-// mint them are identity.ts's; this is what reads them, and it loads the OAuth
-// provider only for an agent's token, so a page served to a signed-in browser
-// does not compile the sign-in door (T-148770).
+// cookie, an agent's OAuth token, or a GRANT (@yaks/identity/grants), each to
+// the same person's eid — and the refusal a door answers nobody with. The doors
+// that mint them are identity.ts's; this is what reads them, and it loads the
+// OAuth provider only for an agent's token, so a page served to a signed-in
+// browser does not compile the sign-in door (T-148770).
 import { type Host, url as hostUrl } from '@yaks/platform/host'
 import { verify } from '@yaks/identity/token'
 import { sessionCookie } from './browser-cookie.ts'
@@ -11,7 +11,7 @@ import { type Directory, directory } from './directory.ts'
 import type { Role } from '@yaks/platform/directory-types'
 import { copyOf } from '@yaks/directory/directory-copy'
 import * as dirPart from './directory.ts'
-import { CLI_GRANT, GRANT, ledger, sealed } from './grants.ts'
+import { CLI_GRANT, GRANT, ledger, sealed } from '@yaks/identity/grants'
 import { held } from './oauth.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { bound, type Env } from './env.ts'
@@ -19,7 +19,7 @@ import { says } from '@yaks/platform/routes'
 import type { Caller, Who } from './session.ts'
 import { sessionAt } from './session.ts'
 import { sha256 } from '@yaks/graph/sha256'
-import { carried } from './protocol.ts'
+import { carried } from '@yaks/identity/socket-door'
 
 export type { Caller }
 
@@ -76,9 +76,9 @@ export let asking = async (
   let tried = !!said || !!cookied || carried(req) != null
   let token = bearerIn(req)
   if (token) {
-    // A grant says so in its first characters (grants.ts): the provider has
-    // never heard of it, so it is opened here, under the session secret and
-    // against the ledger row that is what makes it revocable.
+    // A grant says so in its first characters (@yaks/identity/grants): the
+    // provider has never heard of it, so it is opened here, under the session
+    // secret and against the ledger row that is what makes it revocable.
     if (token.startsWith(GRANT)) {
       let book = ledger(env.OAUTH_KV, dir)
       let g = env.SESSION_SECRET && book

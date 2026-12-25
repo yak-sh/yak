@@ -739,7 +739,7 @@
           "stamped": true
         }
       },
-      "$comment": "workers/yak/grants.ts"
+      "$comment": "@yaks/identity/grants"
     },
     "standing_link": {
       "$id": "urn:uuid:0618302b-368d-44a2-841e-b22ebd30ef15",
@@ -768,7 +768,7 @@
           "stamped": true
         }
       },
-      "$comment": "workers/yak/link.ts"
+      "$comment": "@yaks/identity/link"
     },
     "binding": {
       "$id": "urn:uuid:01820d24-c59b-40b2-9d63-729eed582c1e",

@@ -52,7 +52,8 @@ Each name is `@yaks/identity/<name>`.
   `identity-consent`, `link`, `handoff`, `passkeys` and `passkey-browser`.
 - Callers and credentials: `token`, `grants` (`keyring` is what a sandbox host
   lends @yaks/platform's workbench), `admission`, `authorization` (which
-  `Authorization` values must not reach app code) and `socket-bearer`.
+  `Authorization` values must not reach app code), `socket-bearer` and
+  `socket-door`.
 - A browser: `attribution`, `attribution-effects`, `signed-in` and `place` (a
   signed-in browser in a person's words), and `site-data` (whose storage a
   hostname holds).

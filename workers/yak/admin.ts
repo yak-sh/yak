@@ -120,7 +120,8 @@ import {
   type ReactNode,
 } from 'react'
 import { Card, Form, Group, Head, Search } from '@yaks/ui/parts'
-import { esc, markup, raw } from './html.ts'
+import { esc } from '@yaks/html/escape'
+import { markup, raw } from '@yaks/html'
 import { lost, oops, shell } from './pages.ts'
 import { deskFrame } from './desk-pages.ts'
 import { adminFrame, FRAMED } from './frame.ts'

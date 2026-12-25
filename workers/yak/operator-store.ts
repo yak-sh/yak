@@ -46,12 +46,12 @@ import {
   rekey,
   schema as vectorSchema,
   sleeper,
+  texts,
   triggers as queueTriggers,
   watch as watchEmbedding,
 } from '@yaks/embedding'
 import type { Meaning } from '@yaks/host'
 import { meaning } from '@yaks/embedding/graph'
-import { texts } from './embedding-read.ts'
 import { EMBEDDER } from './embedding-model.ts'
 import { type Reader, sight } from '@yaks/operator/operator-access'
 import { operatorConfig } from './config.ts'

@@ -1,7 +1,7 @@
 // store_merge (@yaks/store/store-merge-tool, D-515): an owner folds a trashed app's rows and
 // uploads into another app of the space, first as a plan and then for real.
 import { cleanup, equal, ok, test, throws, until } from '@yaks/testing'
-import { shaOf } from './blob-key.ts'
+import { shaOf } from '@yaks/blob/upload-address'
 import {
   accepted,
   connector,

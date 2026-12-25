@@ -20,7 +20,7 @@ import { copyOf } from '@yaks/directory/directory-copy'
 import * as dirPart from './directory.ts'
 import { directory } from './directory.ts'
 import { bound, type Env } from './env.ts'
-import { narrowed } from './grants.ts'
+import { narrowed } from '@yaks/identity/grants'
 import {
   type Attempt,
   type Calls,

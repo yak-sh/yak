@@ -12,7 +12,7 @@ export let join = async (
   person: string,
   role: Role,
 ) => {
-  let grant = await (await import('./invite.ts')).holding(
+  let grant = await (await import('@yaks/member/invite')).holding(
     dir,
     { space, app },
     person,

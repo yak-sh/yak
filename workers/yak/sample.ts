@@ -16,7 +16,8 @@ import {
   storeName,
 } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { type Declaration, declarationOf } from './declaration.ts'
+import { type Declaration } from '@yaks/store/declaration'
+import { declarationOf } from './declaration.ts'
 import { ACCEPTED } from '@yaks/store/door'
 import { storeOf } from './speaks.ts'
 import { type Door } from '@yaks/durable-object/door'

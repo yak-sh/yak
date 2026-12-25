@@ -1,5 +1,6 @@
 import type { Env } from './env.ts'
-import { type Declaration, keepDeclaration } from './declaration.ts'
+import { type Declaration } from '@yaks/store/declaration'
+import { keepDeclaration } from './declaration.ts'
 import { type Directory, releaseOf } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 

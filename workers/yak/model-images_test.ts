@@ -10,7 +10,7 @@ import { artifactStore } from '@yaks/blob/identify'
 import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
 import { executing, vale } from './models-probe.ts'
-import { blobPrefix } from './blob-key.ts'
+import { blobPrefix } from '@yaks/blob/blob-prefix'
 import { meta } from './speaks.ts'
 
 let imagePosts: { url: string; body: Record<string, unknown> }[] = []

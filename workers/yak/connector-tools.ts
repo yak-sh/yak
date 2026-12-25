@@ -67,7 +67,7 @@ import { sharedWords, trash, trashedApp, untrash } from './erase.ts'
 import type { AppWork } from '@yaks/release/app-tools'
 import { showcase } from '@yaks/gallery/showcase'
 import type { Publishing } from '@yaks/gallery/tools'
-import { blobPrefix } from './blob-key.ts'
+import { blobPrefix } from '@yaks/blob/blob-prefix'
 import { connector } from './config.ts'
 import { serversReach } from './connected-mcp.ts'
 import {

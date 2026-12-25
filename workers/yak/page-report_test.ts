@@ -17,7 +17,7 @@ import { BROWSER_UA } from './report-testing.ts'
 import { shell } from './pages.ts'
 import { sheeted } from './sheets.ts'
 import { page } from './site/mod.ts'
-import { markup } from './html.ts'
+import { markup } from '@yaks/html'
 
 let reporter = await Deno.readTextFile(
   new URL('./public/report.js', import.meta.url),

@@ -23,7 +23,7 @@ import { openingHead } from '@yaks/web/opening'
 import { releaseRecovery } from '@yaks/web/release-recovery'
 import { importMap } from './page-imports.ts'
 import { DOOR } from '@yaks/replay/privacy'
-import { esc } from './html.ts'
+import { esc } from '@yaks/html/escape'
 
 declare const YAK_HEAD_SCRIPTS: {
   open?: string

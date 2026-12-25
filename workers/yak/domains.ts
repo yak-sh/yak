@@ -62,7 +62,7 @@ import {
 import type { Domain, DomainApp, DomainOffer } from '@yaks/domains/pages'
 import { CURRENCY } from '@yaks/platform/plans'
 import { domainsFull, domainsIncluded } from '@yaks/billing/standing'
-import { sentence } from './html.ts'
+import { sentence } from '@yaks/dashboard/page-parts'
 import {
   domainDetails,
   listings,

@@ -3,7 +3,7 @@
 // (invite_kernel_test.ts).
 import { test } from '@yaks/testing'
 import { assertEquals, assertThrows } from '@std/assert'
-import { CAP, paced } from './invite.ts'
+import { CAP, paced } from '@yaks/member/invite'
 
 let at = new Date('2026-09-22T15:30:00Z')
 

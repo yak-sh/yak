@@ -10,7 +10,7 @@ import { challenge } from '@yaks/oauth'
 import { afterAll, cleanup, clock } from '@yaks/testing'
 import { COOKIE } from '@yaks/platform/cookie'
 import { sign, verify } from '@yaks/identity/token'
-import { unsealed } from './invite.ts'
+import { unsealed } from '@yaks/member/invite'
 import type { Custom } from '@yaks/cloudflare/hostnames'
 import type { Command } from './declared.ts'
 import type { Bundle } from '@yaks/graph'
@@ -707,9 +707,9 @@ let listedFor = (k: Pick<Kernel, 'at'>, caller: string): Schemas => {
 // signed-in person. `tool` answers the reply's text, throwing when the tool
 // says it erred, so a test reads the words and not the envelope.
 //
-// `bearer` is the other credential the door takes — a CLI grant (grants.ts),
-// which is how the terminal talks to this same door and carries no cookie at
-// all.
+// `bearer` is the other credential the door takes — a CLI grant
+// (@yaks/identity/grants), which is how the terminal talks to this same door
+// and carries no cookie at all.
 export let connector = (
   k: Pick<Kernel, 'at' | 'host'>,
   cookie?: string,

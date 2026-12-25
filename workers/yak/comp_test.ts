@@ -5,7 +5,7 @@ import type { Env } from './env.ts'
 import { PRO_GRANT, STARTER } from '@yaks/platform/plans'
 import { trialCompMove } from '@yaks/billing/plan-trial-graph'
 import { mint } from '@yaks/graph'
-import { rows } from './directory-probe.ts'
+import { rows } from './directory-rows-probe.ts'
 
 let env!: Env
 let k = await fresh({}, (e) => env = e)

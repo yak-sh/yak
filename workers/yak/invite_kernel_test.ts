@@ -4,7 +4,7 @@
 // instructions, and behind a bare app name their agent would say.
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
-import { SUBJECT } from './invite.ts'
+import { SUBJECT } from '@yaks/member/invite'
 import {
   accepted,
   clickInvite,

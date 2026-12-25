@@ -54,7 +54,8 @@ import {
 import { voiceFeedback } from '@yaks/operator/operator-voice-feedback'
 import type { PageContext } from '@yaks/operator/operator-panel'
 import { headed } from '@yaks/workerd/upgrade'
-import { PROTOCOL, protocolled } from './protocol.ts'
+import { PROTOCOL } from '@yaks/identity/socket-bearer'
+import { protocolled } from '@yaks/identity/socket-door'
 import type { Bundle, Comp } from '@yaks/graph'
 import { line as q } from '@yaks/query'
 import { CallError } from '@yaks/tools'
@@ -2225,7 +2226,7 @@ export let browserCall = async (
     languages: browserLanguages(request.headers.get('accept-language') ?? ''),
   }, armed)
   // A frame's socket bears its ticket beside the platform's subprotocol,
-  // which the 101 names, as a browser requires (protocol.ts).
+  // which the 101 names, as a browser requires (@yaks/identity/socket-door).
   if (answer.status != 101 || !protocolled(request)) return answer
   let headers = new Headers(answer.headers)
   headers.set('sec-websocket-protocol', PROTOCOL)

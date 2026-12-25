@@ -1641,10 +1641,11 @@ test('a code lands somebody on their own space in one trip', async () => {
   equal(await code(), [`https://yaks.app${chatPath(renamed)}`, '1'])
 })
 
-// One click instead of six digits (link.ts, T-34351), and the standing link an
-// app directory's reviewer is given instead of a mailbox — OpenAI's review
-// refuses any credential that needs one. Both are the same door and the same
-// landing a typed code reaches; what tells them apart is how they die.
+// One click instead of six digits (@yaks/identity/link, T-34351), and the
+// standing link an app directory's reviewer is given instead of a mailbox —
+// OpenAI's review refuses any credential that needs one. Both are the same door
+// and the same landing a typed code reaches; what tells them apart is how they
+// die.
 test('a link signs a person in, once or until it is revoked', async () => {
   let k = await kernel()
   try {

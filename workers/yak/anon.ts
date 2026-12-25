@@ -8,8 +8,6 @@ import type { Reach } from './reach.ts'
 import { nobody } from '@yaks/platform/caller'
 import { apart } from './tool.ts'
 
-export { barred, openly, READS, SCOPE, scope } from '@yaks/connector/anon'
-
 export let anonymous = (name: string) => callable(TOOLS, name)
 export let asked = (t: { name: string }) => security(TOOLS, t)
 export let opened = async (

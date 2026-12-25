@@ -6,10 +6,12 @@ import { platform } from './deploy-probe.ts'
 import { BRANCH } from '@yaks/store/door'
 import { broadcast, drafted } from './page-notice.ts'
 import { handler } from './kernel.ts'
-import { tools as previews } from './preview-tools.ts'
+import { connectorTools } from './connector-tools.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 import type { Drafted } from '@yaks/release/written'
 import type { Env } from './env.ts'
+
+let previews = connectorTools.filter(({ name }) => name == 'app_preview')
 
 let fixture = async () => {
   let asks: Ask[] = []

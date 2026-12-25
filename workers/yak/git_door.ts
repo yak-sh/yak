@@ -38,7 +38,7 @@ import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { gitLoan, held } from '@yaks/directory/directory-git'
 import { objectsOf, refAt, spacePacks } from '@yaks/git/app-source'
-import { held as heldGrant, ledger, narrowed } from './grants.ts'
+import { held as heldGrant, ledger, narrowed } from '@yaks/identity/grants'
 import { meta } from './speaks.ts'
 import type { Arrived } from '@yaks/platform/routes'
 import { type Who, whoIs } from './session.ts'
@@ -49,12 +49,12 @@ import { left, timeouts, waiting } from '@yaks/workerd/waits'
 // Who is cloning, and what they hold in this space. The password is a `yaks_`
 // grant: the one credential the platform puts in a person's own hands, minted
 // by the `grant` tool, sealed under the session secret and revocable by its ledger
-// row (grants.ts). It is read here at its source rather than through
-// identity.ts, which resolves the same token but carries the OAuth provider —
-// `cloudflare:` modules only workerd can load — in with it (apps.ts
-// `identity`). No new kind of token: a connector's OAuth bearer is simply not
-// a clone credential, since nothing ever shows it to the person who would type
-// it into a URL.
+// row (@yaks/identity/grants). It is read here at its source rather than
+// through identity.ts, which resolves the same token but carries the OAuth
+// provider — `cloudflare:` modules only workerd can load — in with it (apps.ts
+// `identity`). No new kind of token: a connector's OAuth bearer is simply not a
+// clone credential, since nothing ever shows it to the person who would type it
+// into a URL.
 //
 // With no Basic at all the request is asked as it arrived, which is how a
 // browser's cookie still counts. A grant narrowed to one space reaches no

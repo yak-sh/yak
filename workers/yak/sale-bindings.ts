@@ -1,14 +1,15 @@
 // The app host lends its stores, blob bindings, and page renderer to selling.
+import { privateModels } from './config.ts'
+import { ready } from './providers.ts'
 import * as sale from '@yaks/selling/sale-routes'
 import { imageVariant } from '@yaks/blob/blob-images'
 import type { Answer, Asked } from './apps.ts'
-import { blobPrefix } from './blob-key.ts'
+import { blobPrefix } from '@yaks/blob/blob-prefix'
 import type { Env } from './env.ts'
 import { blobBytes } from './files.ts'
 import { r2Objects } from '@yaks/platform/bucket'
 import { page } from './pages.ts'
 import { keyed } from './platform-keys.ts'
-import { privateImagesReady } from './private-images.ts'
 import { sellingAt, storeOfSale } from './sell.ts'
 import { asset } from './sheets.ts'
 import { signing, uploaded } from './uploads.ts'
@@ -36,7 +37,7 @@ let bound = (env: Env): sale.SaleHost => ({
     bucket: env.BLOBS,
     scope: blobPrefix(space, app),
     images: env.IMAGES,
-    ready: async () => privateImagesReady(await keyed(env)),
+    ready: async () => ready(await keyed(env), 'openai', privateModels),
   }),
   page: (params, ...parts) => page(env, params, ...parts),
   givingScript: () => asset(env, '_giving.js'),

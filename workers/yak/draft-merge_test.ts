@@ -8,7 +8,7 @@ import type { Bundle } from '@yaks/graph'
 import { appStore } from './directory.ts'
 import { merges } from './build-door.ts'
 import type { Env } from './env.ts'
-import { tools } from './preview-tools.ts'
+import { connectorTools } from './connector-tools.ts'
 import { ownedBy } from './directory-fixture.ts'
 import { directory, fetch as directoryFetch } from './directory.ts'
 import { platform } from './testing.ts'
@@ -17,6 +17,8 @@ import { handler } from './kernel.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 import { KERNEL } from '@yaks/store/meta'
 import { asked, type Asking, DRAFT, settled } from '@yaks/release/draft-merge'
+
+let tools = connectorTools.filter(({ name }) => name == 'app_preview')
 
 // What the space's Operator was asked (build.ts `/operator/ask`); the rest
 // of the builder is the platform's own.

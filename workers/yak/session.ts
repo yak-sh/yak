@@ -63,8 +63,9 @@ export type Caller = {
   commerceRestricted?: true
   /** Stable identity of the OAuth connection, independent of token rotation. */
   connection?: string
-  // How they got in. `grant` is the CLI's short-lived bearer (grants.ts),
-  // which the identity door mints for a caller and verifies itself.
+  // How they got in. `grant` is the CLI's short-lived bearer
+  // (@yaks/identity/grants), which the identity door mints for a caller and
+  // verifies itself.
   via: 'session' | 'oauth' | 'grant'
   // The unix second this credential dies at — a bearer's own expiry, a
   // cookie's `exp`. `about` says it out loud (tools.ts), which is how a CLI

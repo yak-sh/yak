@@ -139,7 +139,7 @@ import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { misfit, unheard } from '@yaks/graph/errors'
 import { addressed, LOCK, type Version } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
-import { blobPrefix } from './blob-key.ts'
+import { blobPrefix } from '@yaks/blob/blob-prefix'
 import {
   type AppDraft,
   type Branches,

@@ -14,7 +14,7 @@ import { KERNEL, metaOf } from '@yaks/store/meta'
 import { budget } from '@yaks/billing/meter'
 import { ADA, as, platform, seeded, visit } from './serving-probe.ts'
 import { unread } from './speech.ts'
-import { shaOf } from './blob-key.ts'
+import { shaOf } from '@yaks/blob/upload-address'
 import { useOf } from '@yaks/blob/upload'
 
 // Deepgram's answer to the bytes it is sent: two speakers' turns, or a 400

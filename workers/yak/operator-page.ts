@@ -73,8 +73,26 @@ import {
 } from './build-door.ts'
 import { type Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
-import { PROTOCOL, protocolled, upgrading } from './protocol.ts'
-import { esc, type Picked, run, script, shell } from './pages.ts'
+import { PROTOCOL } from '@yaks/identity/socket-bearer'
+import { protocolled } from '@yaks/identity/socket-door'
+import {
+  backTo,
+  chatPath,
+  dashboardPath,
+  logoPath,
+  MANAGE,
+  managePath,
+  manifestPath,
+  type MarkedApp,
+  OPERATOR_ICON,
+  rooted,
+  type StoreDoor,
+  talkPath,
+  upgrading,
+  versionPath,
+} from '@yaks/platform/routes'
+import { type Picked, run, script, shell } from './pages.ts'
+import { esc } from '@yaks/html/escape'
 import { asset, chatPreloads, preloads } from './sheets.ts'
 import { aboutPath, talkSide } from './talk-sidebar.ts'
 import { countOf, type Counts } from '@yaks/dashboard/places'
@@ -93,21 +111,6 @@ import { apex, spaceHost, url } from '@yaks/platform/host'
 import { earlyDraftScript } from '@yaks/operator/operator-early-draft'
 import { liftScript } from '@yaks/operator/operator-box-lift'
 import { BROWSER_ZONE, timeZone } from '@yaks/dashboard/local-time'
-import {
-  backTo,
-  chatPath,
-  dashboardPath,
-  logoPath,
-  MANAGE,
-  managePath,
-  manifestPath,
-  type MarkedApp,
-  OPERATOR_ICON,
-  rooted,
-  type StoreDoor,
-  talkPath,
-  versionPath,
-} from '@yaks/platform/routes'
 import { platformSpace, SLUG } from '@yaks/platform/names'
 import { connectAsk } from '@yaks/domains/settings'
 import { OPERATOR_CONTEXT_LIMIT } from '@yaks/operator/operator-door'

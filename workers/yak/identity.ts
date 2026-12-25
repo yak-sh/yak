@@ -30,14 +30,14 @@ import { mode, reads } from '@yaks/member'
 // own domain asks for a click before receiving a session for its space;
 // other returns land on our zone or the dashboard (T-34209).
 //
-// Or they follow a LINK (link.ts, T-34351). Every code letter carries one that
-// spends that same code, so a person reading it on a phone types nothing; and
-// `POST /login/link` mints a standing one, which signs its holder in until the
-// expiry its minter set. That is the credential an app directory's reviewer is
-// given — OpenAI rejects anything behind a mailbox — and it is worth a session
-// and no more: it is minted by the account it signs in, from a browser cookie
-// that is the longer-lived of the two, and `GET /login/link` lands whoever
-// follows it exactly where a spent code lands them.
+// Or they follow a LINK (@yaks/identity/link, T-34351). Every code letter
+// carries one that spends that same code, so a person reading it on a phone
+// types nothing; and `POST /login/link` mints a standing one, which signs its
+// holder in until the expiry its minter set. That is the credential an app
+// directory's reviewer is given — OpenAI rejects anything behind a mailbox —
+// and it is worth a session and no more: it is minted by the account it signs
+// in, from a browser cookie that is the longer-lived of the two, and `GET
+// /login/link` lands whoever follows it exactly where a spent code lands them.
 //
 // An agent proves who it is with a bearer token from
 // `@cloudflare/workers-oauth-provider`, which owns `/oauth/token`,
@@ -54,11 +54,12 @@ import { mode, reads } from '@yaks/member'
 // The grant carries `{person}` as its props,
 // so a token resolves to the same eid a cookie does.
 //
-// A third way in is minted from the second: a GRANT (grants.ts, T-34385), the
-// short-lived bearer the connector hands a person for their own terminal.
-// This door verifies it — it is a sealed value of ours, not the provider's, so
-// `asking` opens it (asking.ts) — and it resolves to the same eid the other two do,
-// with a life of hours and a row that can be deleted to end it.
+// A third way in is minted from the second: a GRANT (@yaks/identity/grants,
+// T-34385), the short-lived bearer the connector hands a person for their own
+// terminal. This door verifies it — it is a sealed value of ours, not the
+// provider's, so `asking` opens it (asking.ts) — and it resolves to the same
+// eid the other two do, with a life of hours and a row that can be deleted to
+// end it.
 //
 // Whether we claim CIMD at all is the `CIMD` env var (oauth-provider.ts), on
 // unless it says `off`. It works for both: Claude's hosted document signs a
@@ -155,7 +156,7 @@ import { type Kind, ticketed as confirmed } from './confirm.ts'
 import { heldNumber, trashedNumber } from './number-trash.ts'
 import { trashedTunnel } from './tunnel-trash.ts'
 import { retiredStorage } from './durable-retirement.ts'
-import { ledger, revoke as revokeGrants } from './grants.ts'
+import { ledger, revoke as revokeGrants } from '@yaks/identity/grants'
 import {
   links,
   type Once,
@@ -169,7 +170,7 @@ import {
   type Standing,
   typedPassword,
   whose,
-} from './link.ts'
+} from '@yaks/identity/link'
 import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { door, joining, taken } from './invite.ts'
@@ -994,12 +995,13 @@ export let met = async (env: Env, email: string) => {
 // answered (T-149702): the card says the same whether or not the address had
 // had its letters (signin.ts `asked`), so nothing in it waits on the
 // directory's write, and the letter waits on nothing but that write. The
-// letter carries the code and the one click that spends it (link.ts): the
-// same code said as a link, so it lasts the same ten minutes and dies the
-// moment either one is used, and somebody reading it on a phone retypes
-// nothing. It is the Operator's, wherever it was asked for, greeting someone
-// who has a space as met, and a reply to it signs them up as following the
-// link does (signin.ts `codeLetter`). A text goes from the platform's number.
+// letter carries the code and the one click that spends it
+// (@yaks/identity/link): the same code said as a link, so it lasts the same ten
+// minutes and dies the moment either one is used, and somebody reading it on a
+// phone retypes nothing. It is the Operator's, wherever it was asked for,
+// greeting someone who has a space as met, and a reply to it signs them up as
+// following the link does (signin.ts `codeLetter`). A text goes from the
+// platform's number.
 //
 // One that never leaves is a break for us to read, and the person's to know
 // (M-16612): it is reported, unless a carrier's block (expected until the
@@ -1253,10 +1255,10 @@ export let textedIn = async (
 
 // Who is landing: the person, their own space when the write that signed
 // them in found it (signin.ts `Arrived`), and what this visit
-// proved, when it proved anything: a code typed or a link followed (link.ts),
-// already stamped on the person as their last way in (signin.ts `stamped`),
-// and whether it was their first. An already-signed-in browser lands here too
-// and names none, because nothing was proved.
+// proved, when it proved anything: a code typed or a link followed
+// (@yaks/identity/link), already stamped on the person as their last way in
+// (signin.ts `stamped`), and whether it was their first. An already-signed-in
+// browser lands here too and names none, because nothing was proved.
 type Landing = {
   claim?: boolean
   /** The browser already holds this person's session (`GET /login` signed
@@ -1616,10 +1618,10 @@ let stood = async (env: Env, standing: Standing) => {
   return person ? await vouched(env, person) : null
 }
 
-// A standing link's password typed after its account's address (link.ts
-// `password`): it lands as the link would, and anything else is the card's
-// mistyped code again, saying nothing about whether the address has an
-// account.
+// A standing link's password typed after its account's address
+// (@yaks/identity/link `password`): it lands as the link would, and anything
+// else is the card's mistyped code again, saying nothing about whether the
+// address has an account.
 let typedIn = async (env: Env, address: string, typed: string) => {
   let [row] = await meta(env).query(personLine(address)) as {
     entity: { eid: string }
@@ -2369,7 +2371,8 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
       let c = clock()
       let typed = typedPassword(field('code'))
       return c.counting(async () => {
-        // A standing link's password, in the box a code goes in (link.ts).
+        // A standing link's password, in the box a code goes in
+        // (@yaks/identity/link).
         if (typed) {
           let arrived = await c.time(
             'check',
@@ -2472,13 +2475,13 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
       out.headers.append('set-cookie', oidc.spent(name))
       return out
     },
-    // One click instead of six digits (link.ts): the letter's own link, or a
-    // standing one somebody was handed. Opening a letter's link spends nothing —
-    // a preview fetch would spend it for nobody — so it answers one button that
-    // posts the pass back here. The card names the account the press signs in
-    // to: a letter's, the address its sealed pass was mailed to, and says when
-    // the press also keeps this browser's build there; a standing link's, whose
-    // it is.
+    // One click instead of six digits (@yaks/identity/link): the letter's own
+    // link, or a standing one somebody was handed. Opening a letter's link
+    // spends nothing — a preview fetch would spend it for nobody — so it
+    // answers one button that posts the pass back here. The card names the
+    // account the press signs in to: a letter's, the address its sealed pass
+    // was mailed to, and says when the press also keeps this browser's build
+    // there; a standing link's, whose it is.
     viewLink: async () => {
       let t = url.searchParams.get('t') ?? ''
       let pass = await passOf(t, secret(env))

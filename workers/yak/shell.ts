@@ -8,7 +8,8 @@
 // nav (site_test.ts), and the footer the same seven. A drawn page says them
 // exactly as the files say them.
 import { createElement as h, type ReactElement } from 'react'
-import { esc, markup } from './html.ts'
+import { esc } from '@yaks/html/escape'
+import { markup } from '@yaks/html'
 import { apex, type Host } from '@yaks/platform/host'
 import { asset, links, styleHint } from './sheets.ts'
 import { importMap } from './page-imports.ts'
@@ -16,7 +17,7 @@ import { island } from '@yaks/dashboard/site-nav'
 import { SiteHeader } from '@yaks/dashboard/site-header'
 import { COPY, said, worded } from './site/copy.ts'
 import { Idle } from '@yaks/site/mascot'
-import { tags as previewTags } from './link-preview.ts'
+import { tags as previewTags } from '@yaks/platform/link-preview'
 
 let SHEET = 'style.css'
 

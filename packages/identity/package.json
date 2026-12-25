@@ -33,6 +33,7 @@
     "./skin-assets": "./skin-assets.ts",
     "./skins": "./skins.ts",
     "./socket-bearer": "./socket-bearer.ts",
+    "./socket-door": "./socket-door.ts",
     "./token": "./token.ts",
     "./consent": "./consent.ts",
     "./browser-session-rows": "./browser-session-rows.ts"

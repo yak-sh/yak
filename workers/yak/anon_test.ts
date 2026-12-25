@@ -10,7 +10,8 @@ import {
   assertRejects,
   assertStringIncludes,
 } from '@std/assert'
-import { anonymous, opened, openly, READS, SCOPE } from './anon.ts'
+import { anonymous, opened } from './anon.ts'
+import { openly, READS, SCOPE } from '@yaks/connector/anon'
 import { CallError } from '@yaks/tools'
 import { about } from './preauth.ts'
 import type { Ctx } from './tools.ts'

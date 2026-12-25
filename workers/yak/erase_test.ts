@@ -21,7 +21,7 @@ import { staged } from '@yaks/release/release-files'
 import { addressed } from '@yaks/platform/versions'
 import { mint } from '@yaks/graph'
 import { digest } from '@yaks/graph/sha256'
-import { blobPrefix, receiptPrefix, uploadPrefix } from './blob-key.ts'
+import { blobPrefix, receiptPrefix, uploadPrefix } from '@yaks/blob/blob-prefix'
 import type { Wire } from '@yaks/durable-object'
 import {
   abandoned,

@@ -1,7 +1,7 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertFalse } from '@std/assert'
 import { parseHTML } from 'linkedom'
-import { destination, tags } from './link-preview.ts'
+import { destination, tags } from '@yaks/platform/link-preview'
 import { askEmail } from './signin-pages.ts'
 import { shell, spaceIndex } from './pages.ts'
 

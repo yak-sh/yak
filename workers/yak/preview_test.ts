@@ -5,7 +5,7 @@ import { handler } from './kernel.ts'
 import { viewport } from '@yaks/release/app-preview-tool'
 import { fetch as preview } from './preview.ts'
 import { system } from '@yaks/fp'
-import { tools } from './preview-tools.ts'
+import { connectorTools } from './connector-tools.ts'
 import { ADA, ADA_OWNS, as, SECRET, seeded } from './serving-data-probe.ts'
 import { manage } from './manage.ts'
 import { parseHTML } from 'linkedom'
@@ -21,6 +21,8 @@ import { stub } from '@std/testing/mock'
 import { host } from '@yaks/react/host'
 import { loadVocab } from '@yaks/vocab'
 import { CustomEvent, stage } from '../../packages/react/test-dom.ts'
+
+let tools = connectorTools.filter(({ name }) => name == 'app_preview')
 
 let kernel = (req: Request, env: Parameters<typeof handler.fetch>[1]) =>
   handler.fetch(req, env)
