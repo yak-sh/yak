@@ -2,42 +2,40 @@ import { test, until } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { graphTools, harnessTools } from './tools.ts'
 import { core, inputSchemaOf } from '@yaks/mcp/tools'
-import { type Bundle, type Comp, identityEid, mint } from '@yaks/graph'
-import { toolEid } from '@yaks/tools'
+import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { wordsOf } from '@yaks/session'
 import { short, unnamed } from '@yaks/id'
-import { harness } from './testing.ts'
-import { local } from './local.ts'
+import { memory } from './memory_testing.ts'
 import { agent } from './agent.ts'
 
 let body = (b: Bundle | undefined) => (b?.content as Comp | undefined)?.body
 
-let schemas = async () => {
-  let h = await harness()
+let schemas = () => {
+  let h = memory()
   let table = core({ vocab: h.vocab })
     .map((t) => [t.name, inputSchemaOf(t)] as const)
   h.close()
   return new Map(table)
 }
 
-test('every graph tool says its arguments as JSON Schema', async () => {
-  for (let [name, schema] of await schemas()) {
+test('every graph tool says its arguments as JSON Schema', () => {
+  for (let [name, schema] of schemas()) {
     assertEquals(schema.type, 'object', name)
     assert(!('$schema' in schema), `${name} carries a $schema`)
     assert(!JSON.stringify(schema).includes('"$ref"'), `${name} carries a $ref`)
   }
 })
 
-test('a required argument is required and an optional one is not', async () => {
-  let query = (await schemas()).get('graph_query')!
+test('a required argument is required and an optional one is not', () => {
+  let query = (schemas()).get('graph_query')!
   assertEquals(query.required, ['q'])
   let props = query.properties as Record<string, Record<string, unknown>>
   assertEquals(props.q.type, 'string')
   assertEquals(props.limit.type, 'number')
 })
 
-test('the harness gives an agent the shell and the graph', async () => {
-  let h = await harness()
+test('the harness gives an agent the shell and the graph', () => {
+  let h = memory()
   let names = harnessTools(h.g).map((t) => t.name)
   assertEquals(names.slice(0, 3), ['shell', 'wait', 'stop'])
   assertEquals(new Set(names).size, names.length)
@@ -55,7 +53,7 @@ test('the harness gives an agent the shell and the graph', async () => {
 })
 
 test('a graph tool writes and reads the harness graph', async () => {
-  let h = await harness()
+  let h = memory()
   let tools = graphTools(h.g)
   let by = (name: string) => tools.find((t) => t.name == name)!
   await by('graph_apply').run({
@@ -68,7 +66,7 @@ test('a graph tool writes and reads the harness graph', async () => {
 
 // A stored body naming an entity by eid, as a graph tool answers it.
 let [named, read] = await (async () => {
-  let h = await harness()
+  let h = memory()
   let named = mint()
   await h.g.apply([
     { entity: { eid: named }, task: {} },
@@ -86,7 +84,7 @@ test('a graph tool reads stored prose without whole eids', () => {
 
 // The same read through a host that draws answers itself.
 let lentRead = await (async () => {
-  let h = await harness()
+  let h = memory()
   await h.g.apply([{ entity: { eid: 't1' }, doc: { body: 'as stored' } }])
   let show = graphTools(h.g, {
     readable: (answer) =>
@@ -105,7 +103,7 @@ test("a graph tool's answer is drawn by the host that lends a way to", () => {
 
 // A session's call through a graph tool, and the stamp it left.
 let signedBy = await (async () => {
-  let h = await harness()
+  let h = memory()
   await h.g.apply([
     { entity: { eid: 'works' }, doc: { title: 'the project' } },
     { entity: { eid: 'run' }, session: { actor: 'works' } },
@@ -126,7 +124,7 @@ test('a graph tool writes by the actor its session works for, via the session', 
 })
 
 test('a graph tool’s answer carries what a direct call is owed beside it', async () => {
-  let h = await harness()
+  let h = memory()
   let told: string[][] = []
   let [apply] = graphTools(h.g, {
     reply: (_call, _answer, wrote) => {
@@ -148,12 +146,7 @@ test('a graph tool’s answer carries what a direct call is owed beside it', asy
 })
 
 test('the merged wait preserves process output and child status alongside task waiting', async () => {
-  let h = await harness()
-  // A process's output is its run's files (@yaks/process `tail`).
-  let was = Deno.env.get('PROCESS_DIR')
-  let dir = Deno.makeTempDirSync({ prefix: 'yaks-process-' })
-  Deno.env.set('PROCESS_DIR', dir)
-  Deno.writeTextFileSync(`${dir}/command.out`, 'process output\n')
+  let h = memory()
   try {
     await h.g.apply([
       { entity: { eid: 'p' }, session: {} },
@@ -200,69 +193,14 @@ test('the merged wait preserves process output and child status alongside task w
       timedOut: true,
     }])
   } finally {
-    if (was == null) Deno.env.delete('PROCESS_DIR')
-    else Deno.env.set('PROCESS_DIR', was)
-    Deno.removeSync(dir, { recursive: true })
     h.close()
-  }
-})
-
-test('a transcript naming a plugin’s tool is offered it alone, and it runs', async () => {
-  let offered: string[][] = []
-  let worktrees = Deno.makeTempDirSync({ prefix: 'yaks-named-' })
-  let a = await local({
-    name: 'gpt-6-astra',
-    h: await harness(),
-    tools: [],
-
-    model: (req) => {
-      offered.push(req.tools?.map((t) => t.name) ?? [])
-      return Promise.resolve({
-        id: `r${offered.length}`,
-        model: 'fake',
-        items: offered.length == 1
-          ? [{
-            kind: 'call',
-            id: 'c1',
-            name: 'task_new',
-            args: '{"title":"x"}',
-          }]
-          : [{ kind: 'assistant', text: 'filed' }],
-      })
-    },
-  })
-  try {
-    let [s] = await a.h.g.apply([
-      { entity: { eid: '$s' }, session: {} },
-      {
-        entity: { eid: '$e' },
-        entry: { session: '$s' },
-        content: { body: 'file x' },
-        using: {
-          provider: identityEid('provider', ['openai']),
-          model: a.model,
-        },
-        sending: {
-          tools: ['task_new'],
-        },
-      },
-      // What a serving host writes for each of its tools at start-up.
-      { entity: { eid: toolEid('task_new') }, tool: { name: 'task_new' } },
-    ])
-    await a.idle(s.entity.eid)
-    assert(offered.length == 2 || offered.length == 3)
-    for (let tools of offered) assertEquals(tools, ['task_new'])
-    assertEquals((await a.h.g.read('.task&.doc.title=x')).length, 1)
-  } finally {
-    await a.close()
-    Deno.removeSync(worktrees, { recursive: true })
   }
 })
 
 // A session checking a write through graph_apply, run before the cases are
 // timed: the result its transcript records, read as the model reads it.
 let checked = await (async () => {
-  let h = await harness()
+  let h = memory()
   let asked = 0
   let a = agent({
     h,
@@ -310,7 +248,7 @@ test('a session’s graph check reads as a check once, its $name beside the eid 
 // A task whose computed status is set through graph_apply: as a check, for
 // real, and then with the patch the answer names.
 let closed = await (async () => {
-  let h = await harness()
+  let h = memory()
   let apply = graphTools(h.g).find((t) => t.name == 'graph_apply')!
   await h.g.apply([{ entity: { eid: 't1' }, task: {}, doc: { title: 'old' } }])
   let set = async (set: Record<string, unknown>, check = false) =>
@@ -359,7 +297,7 @@ test('a check says it too, and a write of the marks says nothing', () => {
 // its transcript records for the call.
 let gone = mint()
 let shown = await (async () => {
-  let h = await harness()
+  let h = memory()
   let [held] = await h.g.apply([{
     entity: { eid: '$t' },
     doc: { title: 'a topic' },
@@ -412,7 +350,7 @@ test('a session’s graph_show of an id that names nothing answers the rest', ()
 // A session's graph_show naming no id, which the tool refuses: what its
 // transcript records for the call and its result.
 let refused = await (async () => {
-  let h = await harness()
+  let h = memory()
   let asked = 0
   let a = agent({
     h,

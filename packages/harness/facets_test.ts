@@ -571,3 +571,54 @@ test('words sent to a failed transcript tell the sender it failed, and why', asy
     await h.close()
   }
 })
+
+// On the box’s own composition: `local()` offers a host’s plugin tools by name.
+test('a transcript naming a plugin’s tool is offered it alone, and it runs', async () => {
+  let offered: string[][] = []
+  let a = await local({
+    name: 'gpt-6-astra',
+    h: await harness(),
+    tools: [],
+
+    model: (req) => {
+      offered.push(req.tools?.map((t) => t.name) ?? [])
+      return Promise.resolve({
+        id: `r${offered.length}`,
+        model: 'fake',
+        items: offered.length == 1
+          ? [{
+            kind: 'call',
+            id: 'c1',
+            name: 'task_new',
+            args: '{"title":"x"}',
+          }]
+          : [{ kind: 'assistant', text: 'filed' }],
+      })
+    },
+  })
+  try {
+    let [s] = await a.h.g.apply([
+      { entity: { eid: '$s' }, session: {} },
+      {
+        entity: { eid: '$e' },
+        entry: { session: '$s' },
+        content: { body: 'file x' },
+        using: {
+          provider: identityEid('provider', ['openai']),
+          model: a.model,
+        },
+        sending: {
+          tools: ['task_new'],
+        },
+      },
+      // What a serving host writes for each of its tools at start-up.
+      { entity: { eid: toolEid('task_new') }, tool: { name: 'task_new' } },
+    ])
+    await a.idle(s.entity.eid)
+    assert(offered.length == 2 || offered.length == 3)
+    for (let tools of offered) assertEquals(tools, ['task_new'])
+    assertEquals((await a.h.g.read('.task&.doc.title=x')).length, 1)
+  } finally {
+    await a.close()
+  }
+})
