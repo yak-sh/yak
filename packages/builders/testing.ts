@@ -1,11 +1,18 @@
-// A small SQLite graph exercises the binding tree and the same tool runner
+// A small graph in memory exercises the binding tree and the same tool runner
 // that handles a builder's call in a host.
 
 import { loadVocab, pick, type Vocab, type VocabDoc } from '@yaks/vocab'
-import { type Graph, graph, identityEid, type Tool } from '@yaks/graph'
+import {
+  type Graph,
+  graph,
+  identityEid,
+  type Storage,
+  type Tool,
+} from '@yaks/graph'
 import { isPromise } from '@yaks/fp'
 import { type Effects, effects } from '@yaks/effects'
 import { docDoc, docs } from '@yaks/doc'
+import { ram } from '@yaks/ram'
 import { edgeDoc, edgeKeywords, edges } from '@yaks/edge'
 import { keyDoc, keyKeywords, keys } from '@yaks/key'
 import { artifactDoc } from '@yaks/blob/vocab'
@@ -14,7 +21,9 @@ import { modelDoc } from '@yaks/model'
 import { wakeDoc } from '@yaks/wake'
 import { sessionDerived, sessionDoc, sessions } from '@yaks/session'
 import { toolsDoc } from '@yaks/tools/vocab'
-import { type Runner, runner } from '@yaks/tools'
+import { executionComputed, type Runner, runner } from '@yaks/tools'
+import { attemptComputed } from '../session/attempt.ts'
+import { statusComputed } from '../session/state.ts'
 import type { Opts } from '@yaks/sqlite'
 import { preparedStore, type Snapshot, snapshot } from '../sqlite/testing.ts'
 import { builderDoc, derived } from './vocab.ts'
@@ -100,8 +109,20 @@ export type Workshop = {
   failed: unknown[]
 }
 
+type Kept = (vocab: Vocab) => Storage
+
+/** A graph's rows in a Map, for a case that reads no property builders
+ * computes in SQL. */
+let memory: Kept = (vocab) =>
+  ram(vocab, {
+    number: true,
+    computed: { ...executionComputed, ...attemptComputed, ...statusComputed },
+  })
+
 let schemas = new WeakMap<Vocab, { base: Opts; from: Snapshot }>()
-let store = (vocab: Vocab) => {
+/** An in-memory SQLite database, which also answers `built.current`,
+ * `build.outdated` and `build.cost`. */
+let sqlite: Kept = (vocab) => {
   let held = schemas.get(vocab)
   if (!held) {
     let base = { derived: { ...sessionDerived(vocab), ...derived(vocab) } }
@@ -115,6 +136,7 @@ export let shop = async (
   o: Omit<Options, 'vocab'> = {},
   more: VocabDoc[] = [],
   tools: Tool[] = [],
+  kept: Kept = sqlite,
 ): Promise<Workshop> => {
   let vocab = workshop(more)
   let failed: unknown[] = []
@@ -122,7 +144,7 @@ export let shop = async (
     write: (b) => g.apply(b, { trusted: true }),
     report: (err) => void failed.push(err),
   })
-  let db = store(vocab)
+  let db = kept(vocab)
   // A Durable Object's transaction commits when its body returns, so a body
   // that went async there commits half way (@yaks/sqlite `unit`). This store
   // waits for one, so it is told here among `failed`.
@@ -154,3 +176,11 @@ export let shop = async (
   ])
   return { g, vocab, fx, runner: run, failed }
 }
+
+/** {@link shop} over {@link memory}: a few milliseconds a case, a fifth of
+ * what SQLite takes. */
+export let ramShop = (
+  o: Omit<Options, 'vocab'> = {},
+  more: VocabDoc[] = [],
+  tools: Tool[] = [],
+): Promise<Workshop> => shop(o, more, tools, memory)
