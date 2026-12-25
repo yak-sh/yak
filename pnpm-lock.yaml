@@ -3874,6 +3874,9 @@ importers:
       '@yaks/context':
         specifier: 0.2.43
         version: link:../context
+      '@yaks/doc':
+        specifier: 0.2.43
+        version: link:../doc
       '@yaks/edge':
         specifier: 0.2.43
         version: link:../edge
@@ -3922,6 +3925,12 @@ importers:
       '@yaks/model':
         specifier: 0.2.43
         version: link:../model
+      '@yaks/openai':
+        specifier: 0.2.43
+        version: link:../openai
+      '@yaks/openrouter':
+        specifier: 0.2.43
+        version: link:../openrouter
       '@yaks/persona':
         specifier: 0.2.43
         version: link:../persona
@@ -3934,9 +3943,15 @@ importers:
       '@yaks/project':
         specifier: 0.2.43
         version: link:../project
+      '@yaks/provenance':
+        specifier: 0.2.43
+        version: link:../provenance
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
+      '@yaks/ram':
+        specifier: 0.2.43
+        version: link:../ram
       '@yaks/react':
         specifier: 0.2.43
         version: link:../react
@@ -3958,6 +3973,9 @@ importers:
       '@yaks/sync':
         specifier: 0.2.43
         version: link:../sync
+      '@yaks/task':
+        specifier: 0.2.43
+        version: link:../task
       '@yaks/text':
         specifier: 0.2.43
         version: link:../text
@@ -4004,15 +4022,6 @@ importers:
       '@yaks/notify':
         specifier: 0.2.43
         version: link:../notify
-      '@yaks/openai':
-        specifier: 0.2.43
-        version: link:../openai
-      '@yaks/openrouter':
-        specifier: 0.2.43
-        version: link:../openrouter
-      '@yaks/ram':
-        specifier: 0.2.43
-        version: link:../ram
       '@yaks/sql':
         specifier: 0.2.43
         version: link:../sql
