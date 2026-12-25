@@ -28,6 +28,7 @@ let parent = async () => {
       entity: { eid: 'input' },
       entry: { session: 'p', seq: 2 },
       content: { body: 'parent context' },
+      using: { effort: 'low' },
     },
     {
       entity: { eid: 'ask' },
@@ -55,6 +56,14 @@ let parent = async () => {
 }
 let entriesOf = (g: Graph, session: string) =>
   g.read(line`.entry.session=${session}&.order=entry.seq&*`)
+
+let unset = await parent()
+test('a child given no settings asks with its parent’s', async () => {
+  let { g, ctx, tool } = unset
+  let child = String(await tool('spawn').run({ prompt: 'child work' }, ctx))
+  let using = (await entriesOf(g, child)).find((b) => b.using)!.using as Comp
+  assertEquals(using.effort, 'low')
+})
 
 for (let kind of ['fork', 'spawn']) {
   let { g, ctx, tool } = await parent()
