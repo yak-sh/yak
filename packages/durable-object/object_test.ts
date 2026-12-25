@@ -223,6 +223,26 @@ test('a frame no sockets serve hangs its socket up, and the object reads around 
   assertEquals(asked, ['1 taken false', 'frame 2', '2 taken true'])
 })
 
+test('a socket gone is told to the object even where its sockets fail to close it', async () => {
+  let gone: unknown[] = []
+  let { made, reported } = object({
+    open: () =>
+      Promise.resolve({
+        ...ok,
+        live: () => ({
+          ...heard([]),
+          close: () => Promise.reject(Error('no')),
+        }),
+        closed: (ws) => void gone.push(ws),
+      }),
+  })
+  let { ws } = socket()
+  await made.webSocketClose(ws)
+  assertEquals([gone.length, gone[0] == ws, reported], [1, true, [
+    'webSocketClose',
+  ]])
+})
+
 test('a hold the timer never saw is heard as the next entry starts, with what ended meanwhile', async () => {
   // Deployed, the clock moves only on I/O: the alarm's work computes and
   // reads 1000 throughout, and the next request arrives at 3000.

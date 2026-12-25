@@ -82,6 +82,9 @@ export type State = Hibernation & {
   storage: DurableStorage & Alarms & { kv?: Kv }
 }
 
+/** What a frame or a close asks of an object's sockets. */
+export type Heard = Pick<Sockets, 'message' | 'close' | 'drained'>
+
 /** What an object opened: its door, its subscriptions and its works. */
 export type Opened = {
   /** Every request the object is sent. A socket is accepted here, through
@@ -101,7 +104,7 @@ export type Opened = {
    * subscriptions it remakes (`subs` makes them once), or keeps several sets
    * of them, asked once a frame or close is admitted and a clock probe
    * answered. None hangs a frame's socket up: the page must open another. */
-  live?(ws: Wire): Sockets | undefined | Promise<Sockets | undefined>
+  live?(ws: Wire): Heard | undefined | Promise<Heard | undefined>
   /** A frame from one of its sockets, given `take`, the sockets' own reading
    * of it, which answers whether they took it: the object reads frames
    * itself, or around them. */
@@ -110,7 +113,8 @@ export type Opened = {
     data: string | ArrayBuffer,
     take: () => Promise<boolean>,
   ): unknown
-  /** One of its sockets went away, once its sockets let it go. */
+  /** One of its sockets went away, once its sockets let it go or failed
+   * to. */
   closed?(ws: Wire): unknown
 }
 
@@ -617,8 +621,11 @@ export class Durable {
       try {
         let opened = await this.#admitted(ws)
         if (!opened) return
-        await (await this.#sockets(opened, ws))?.close(ws)
-        await opened.closed?.(ws)
+        try {
+          await (await this.#sockets(opened, ws))?.close(ws)
+        } finally {
+          await opened.closed?.(ws)
+        }
       } catch (error) {
         await this.spec.report(error, 'webSocketClose')
       }
