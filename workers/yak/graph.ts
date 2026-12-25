@@ -4710,6 +4710,7 @@ export class Store extends Durable {
     earliest(
       await soonest(this.#graph, now),
       await this.#nextEffect(now),
+      await this.#ring(),
       this.kind == 'directory' ? await nextDirect(this.#graph) : null,
       this.#credentialDraftsOwed() ? now : null,
       this.#eidsOwed(),
@@ -4752,6 +4753,11 @@ export class Store extends Durable {
     this.#effectsReady
       ? this.#effects.next(this.#stored(this.#graph).graph, now)
       : Promise.resolve(null)
+
+  // Rings for the runs left to workers that are ready, and answers when the
+  // next is: one a worker died holding comes free when its claim lapses.
+  #ring = (): Promise<number | null> =>
+    this.#effectsReady ? this.#effects.ring() : Promise.resolve(null)
 
   // A run outlives the alarm or request that began it, and the runtime spends
   // an alarm once it is answered. So while a run is in flight the object holds
@@ -5131,7 +5137,7 @@ export class Store extends Durable {
       return null
     }),
     // The runs a stack's workers have not come for, rung for again.
-    workers: this.#own(() => this.#effectsReady ? this.#effects.ring() : null),
+    workers: this.#own(() => this.#ring()),
     // Firing is a write; what a wake asks for is a run its commit owes.
     wakes: this.#own(async () => {
       let now = this.#now()
