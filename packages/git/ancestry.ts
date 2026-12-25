@@ -21,7 +21,8 @@ let post = async (
 ) => {
   let r = await go(`${repo}.git/git-upload-pack`, {
     method: 'POST',
-    redirect: 'error',
+    // A redirect is refused below by its status. workerd throws on `error`.
+    redirect: 'manual',
     headers: {
       'content-type': 'application/x-git-upload-pack-request',
       'git-protocol': 'version=2',

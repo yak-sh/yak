@@ -50,3 +50,23 @@ test("a branch's head is read by its whole name", async () => {
   equal(await headOf('https://git.test/r', 'main', { fetch }), main)
   equal(await headOf('https://git.test/r', 'next', { fetch }), undefined)
 })
+
+test('a redirect is refused by its status, never followed', async () => {
+  // workerd throws on any `redirect` but these two as it builds the request.
+  let fetch: typeof globalThis.fetch = (_, init) =>
+    ['follow', 'manual'].includes(init?.redirect ?? 'follow')
+      ? Promise.resolve(
+        init?.redirect == 'manual'
+          ? new Response(null, {
+            status: 301,
+            headers: { location: 'https://elsewhere.test/' },
+          })
+          : new Response('followed'),
+      )
+      : Promise.reject(new TypeError('Invalid redirect value'))
+  await assertRejects(
+    () => headOf('https://git.test/r', 'main', { fetch }),
+    Error,
+    'HTTP 301',
+  )
+})

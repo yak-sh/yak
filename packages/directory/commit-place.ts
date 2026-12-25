@@ -39,7 +39,8 @@ export let liveCommits = async (env: Env): Promise<string[]> => {
         accountUrl(env, `/workers/scripts/${env.WORKER_NAME ?? 'yak'}${path}`),
         {
           headers: { authorization: `Bearer ${env.CF_WORKERS_TOKEN}` },
-          redirect: 'error',
+          // `answered` refuses a redirect. workerd throws on `error`.
+          redirect: 'manual',
           signal: AbortSignal.timeout(WAIT),
         },
         { resends: 0 },
