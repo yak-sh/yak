@@ -975,7 +975,9 @@ export let assemble = (
           host.runner.due(e.entity.eid, { defer: attempt?.defer })
         fx.handle(
           Object.fromEntries(
-            run.rules.filter((r) => declared.has(r.rule.name)).map((
+            run.rules.filter((r) =>
+              declared.has(r.rule.name) && !elsewhere.has(r.rule.name)
+            ).map((
               r,
             ) => [r.rule.name, due]),
           ),

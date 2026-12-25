@@ -3,7 +3,7 @@
 // caller, and keeps the vectors, which never leave it.
 import type { Bundle, Graph, ReadOpts } from '@yaks/graph'
 import { stringify as lined } from '@yaks/query'
-import { CallError } from '@yaks/tools/errors'
+import { type Go, posting } from '@yaks/tools/over'
 import { decode, stringify } from '@yaks/vocab/wire'
 
 /** Who a face call runs as, and the level they hold on the app. */
@@ -85,42 +85,13 @@ export let faceDoor = (
   },
 })
 
-// A refusal keeps its class over the door, so a job records its words.
-let answered = async (response: Response) => {
-  let body = await response.text()
-  if (response.ok) return JSON.parse(body)
-  let said: Record<string, unknown> = {}
-  try {
-    said = JSON.parse(body) ?? {}
-  } catch { /* not a refusal's JSON: said as it came */ }
-  let { error, message, ...rest } = said
-  if (error == 'CallError' && typeof rest.code == 'string') {
-    throw new CallError(
-      rest.code,
-      String(rest.summary ?? message),
-      rest.detail == null ? undefined : String(rest.detail),
-    )
-  }
-  throw Object.assign(new Error(String(message ?? body)), rest, {
-    name: String(error ?? 'Error'),
-    status: response.status,
-  })
-}
-
 /** The host's half: a store's faces over its door, which `go` reaches with
  * whatever makes the store trust this host. Its reads take a {@link Standing}
  * as their options, and each has the index lent. */
 export let facesOver = (
-  go: (path: string, init: RequestInit) => Promise<Response>,
+  go: Go,
 ): Omit<Faces, 'search'> & Pick<Graph, 'get' | 'read' | 'rows'> => {
-  let post = async (path: string, body: unknown) =>
-    await answered(
-      await go(path, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: stringify(body),
-      }),
-    )
+  let post = posting(go)
   let as = (read?: ReadOpts): Standing => {
     if (!read?.level) throw new Error('a face read names its caller')
     return { person: read.person ?? null, level: read.level }

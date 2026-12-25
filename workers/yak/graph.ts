@@ -431,6 +431,7 @@ import { type Anatomy, anatomy } from '@yaks/code/anatomy'
 import { workerAnatomy } from './anatomy.ts'
 import { answerOf, toolEid } from '@yaks/tools/result'
 import { OPEN, runner } from '@yaks/tools'
+import { callDoor, type Calls } from '@yaks/tools/call-door'
 import { commands, type ToolDef, type Tools } from '@yaks/tools/declared'
 import { readTools } from '@yaks/connector/app-commands'
 import { rousing, soonest, tick, type Ticked } from '@yaks/wake'
@@ -2996,7 +2997,8 @@ export class Store extends Durable {
       // A call is recorded as the store's own bookkeeping (`#asIs`); one in
       // a transcript is the transcript runner's, run in the order its model
       // asked (@yaks/session, models.ts).
-      // Its claims name this incarnation, and any other holder is over: one
+      // Its claims name this incarnation. Any other holder is over but a run
+      // a worker has under a lease that stands (`#callWork`): one
       // object runs at a time, so a claim an earlier incarnation left
       // `running` (evicted, reset, cut off by a deploy) has nobody coming
       // back to finish it, and is taken again (`#calls`).
@@ -3005,7 +3007,7 @@ export class Store extends Durable {
         takes: (call) => !call.entry,
         report: (error) => void this.#broke('tool', error),
         owner: this.#incarnation,
-        gone: (holder) => holder != this.#incarnation,
+        gone: async (holder) => !await this.#callWork.live(holder),
       }),
     })
     host = this.#host = composed.host
@@ -3349,6 +3351,7 @@ export class Store extends Durable {
             ...standDoor(() => this.#host),
             ...turnDoor(() => this.#modelTurns),
             ...faceDoor(() => this.#faceWork),
+            ...callDoor(() => this.#callWork),
           },
         }
         : {},
@@ -4672,6 +4675,29 @@ export class Store extends Durable {
       return {
         answer: await this.#command(this.#graph, name, def, call, input),
       }
+    },
+  }
+
+  // What this store answers a kernel that runs its recorded calls. That runner
+  // claims a call as its run's lease token, fresh each time the run is taken, so
+  // a claim outlives neither its lease nor its run.
+  #callWork: Calls = {
+    tool: (to) => this.#host.registry.get(to),
+    command: (name) => {
+      let declared = readTools(this.#get('tools') || '{}')
+      return Object.hasOwn(declared, name) ? declared[name] : undefined
+    },
+    graph: () => this.#host.graph,
+    records: () => this.#records(this.#host.graph, this.#get('app')),
+    live: async (holder) => {
+      if (holder == this.#incarnation) return true
+      let now = this.#now()
+      let runs = await this.#kernelGraph(this.#graph).read(
+        line`.effect.lease_token=${holder}&?effect`,
+      )
+      return runs.some((b) =>
+        Date.parse(String((b.effect as Comp).lease_expiry)) > now
+      )
     },
   }
 

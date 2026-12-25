@@ -3,9 +3,8 @@
 // caller. The store does a command that only reads or writes its own graph; one
 // that calls the app's worker goes back with its caller, for the host to run.
 import type { Bundle, Eid, Graph } from '@yaks/graph'
-import { Stale } from '@yaks/graph/errors'
 import type { ToolDef } from '@yaks/tools/declared'
-import { CallError } from '@yaks/tools/errors'
+import { type Go, posting } from '@yaks/tools/over'
 import { decode, stringify } from '@yaks/vocab/wire'
 import type { AppModels } from './model-effects.ts'
 
@@ -72,49 +71,12 @@ export let turnDoor = <Caller>(
   },
 })
 
-// A refusal keeps its class over the door, so its code reaches the model.
-let answered = async (response: Response) => {
-  let body = await response.text()
-  if (response.ok) return JSON.parse(body)
-  let said: Record<string, unknown> = {}
-  try {
-    said = JSON.parse(body) ?? {}
-  } catch { /* not a refusal's JSON: said as it came */ }
-  let { error, message, ...rest } = said
-  if (error == 'Stale') {
-    throw new Stale(
-      String(rest.eid),
-      String(rest.comp),
-      String(rest.prop),
-      rest.current,
-    )
-  }
-  if (error == 'CallError' && typeof rest.code == 'string') {
-    throw new CallError(
-      rest.code,
-      String(rest.summary ?? message),
-      rest.detail == null ? undefined : String(rest.detail),
-    )
-  }
-  throw Object.assign(new Error(String(message ?? body)), rest, {
-    name: String(error ?? 'Error'),
-    status: response.status,
-  })
-}
-
 /** The host's half: a store's turns over its door, which `go` reaches with
  * whatever makes the store trust this host. */
 export let turnsOver = <Caller>(
-  go: (path: string, init: RequestInit) => Promise<Response>,
+  go: Go,
 ): Turns<Caller> => {
-  let post = async (path: string, body: unknown) =>
-    await answered(
-      await go(path, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: stringify(body),
-      }),
-    )
+  let post = posting(go)
   return {
     address: async (ids, kind) => new Map(await post(ADDRESS, { ids, kind })),
     apply: (bundles) => post(APPLY, { bundles }),
