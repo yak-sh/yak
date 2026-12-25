@@ -32,7 +32,8 @@ import { sessionDoc } from './comp.ts'
 import { sessionDerived, statusComputed, textOf } from './status.ts'
 import { running, settle } from './run.ts'
 import { runs } from './tools.ts'
-import { rouse, wake } from './wake.ts'
+import { rouse, waits, wake } from './wake.ts'
+import { readyToEnd } from './task-session.ts'
 import { transcript } from './react.ts'
 import { test } from '@yaks/testing'
 import { durable } from '../durable-object/testing.ts'
@@ -293,6 +294,19 @@ let CYCLE = await image(managed('m1', 0), OUTSIDE, [
   { entity: { eid: 'parent' }, session: {} },
   { entity: { eid: 'm1' }, spawned: { parent: 'parent' } },
 ])
+// A conversation holding the task that keeps it, as an Operator's chat does,
+// the task's one child finished; and one whose task requires a session, which
+// no run can finish.
+let chat = (relation: string) =>
+  image(native, [
+    { entity: { eid: 'kept' }, task: {}, claim: { session: 's1' } },
+    { entity: { eid: 'part' }, task: {}, completed: { by: 's1' } },
+    link('kept', 'contains', 'part'),
+    link('kept', relation, 's1'),
+    { entity: { eid: 'y' }, claim: null },
+  ])
+let KEPT = await chat('contains')
+let MISLINKED = await chat('requires')
 let NATIVE_WORK = await image(native, OUTSIDE, [
   { entity: { eid: 'worker' }, session: {} },
 ])
@@ -458,6 +472,24 @@ test('an impossible dependency wakes its run and immediately notifies the spawni
   assert((await last(CYCLE)).includes('Dependency cycle'))
   let [notice] = await CYCLE.g.read('.knock.target=parent&?content')
   assert(String((notice.content as Comp).body).includes('Dependency cycle'))
+})
+
+test('a conversation does not wait on itself through the task that keeps it', async () => {
+  let before = await count(KEPT.g, 's1')
+  await rouse(KEPT.g, 's1')
+  assertEquals(await count(KEPT.g, 's1'), before)
+  assertEquals(await KEPT.g.read('.knock'), [])
+  assertEquals(await waits(KEPT.g, 's1', 'kept'), false)
+  assertEquals(await readyToEnd(KEPT.g, 'kept'), false)
+  await KEPT.g.apply(finished('kept'), { trusted: true })
+  assertEquals(await readyToEnd(KEPT.g, 'kept'), true)
+})
+
+test('a task that requires a session still has its link reported', async () => {
+  await rouse(MISLINKED.g, 's1')
+  assert(textOf(await newest(MISLINKED.g, 's1')).includes('is not a task'))
+  await MISLINKED.g.apply(finished('kept'), { trusted: true })
+  assertEquals(await readyToEnd(MISLINKED.g, 'kept'), false)
 })
 
 test('a native transcript resumes unattended dependencies when it settles', async () => {

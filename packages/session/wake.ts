@@ -27,15 +27,11 @@ import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { human } from '@yaks/id'
 import { type Built, line, sub } from '@yaks/query'
-import {
-  dependencies,
-  dependents,
-  settled,
-  statusOf as taskStatus,
-} from '@yaks/task'
+import { dependents, settled, statusOf as taskStatus } from '@yaks/task'
 import { CLAIM, SESSION } from './comp.ts'
 import { STOP_ENTRY } from './native.ts'
 import { currentStatus } from './react.ts'
+import { awaitedBy } from './awaits.ts'
 import { unattended } from './dependencies.ts'
 import { underway } from './task-session.ts'
 import { enqueue } from '@yaks/effects'
@@ -170,7 +166,7 @@ let finished = (b: Bundle): Comp | undefined =>
 // Where an instant is not known, a finished dependency counts.
 type Deps = { left: number; news: Bundle[] }
 let looked = async (g: Graph, task: Bundle): Promise<Deps> => {
-  let ids = await dependencies(g, task.entity.eid)
+  let ids = await awaitedBy(g, task.entity.eid)
   let over = (ids.length ? await g.get(ids) : [])
     .filter((b) => settled(taskStatus(g.vocab, b)))
   let claim = comp(task, CLAIM)
@@ -284,7 +280,7 @@ export let parkedLine = async (
   let id = human(g.vocab)
   let lines = await Promise.all(
     (await parkedOn(g, session)).map(async (task) => {
-      let ids = await dependencies(g, task.entity.eid)
+      let ids = await awaitedBy(g, task.entity.eid)
       let open = (ids.length ? await g.get(ids) : [])
         .filter((b) => !settled(taskStatus(g.vocab, b)))
       return `parked on ${id(task)}` +
@@ -317,7 +313,7 @@ export let parkedAsks = async (g: Graph, session: Eid): Promise<Asked[]> => {
   if (!g.vocab.prop('filed', 'assignee') || !g.vocab.comp('person')) return []
   let asked: Asked[] = []
   for (let task of await parkedOn(g, session)) {
-    let ids = await dependencies(g, task.entity.eid)
+    let ids = await awaitedBy(g, task.entity.eid)
     let open = (ids.length ? await g.get(ids) : [])
       .filter((b) => !settled(taskStatus(g.vocab, b)))
     let to = [...new Set(open.map((b) => comp(b, 'filed')?.assignee))]

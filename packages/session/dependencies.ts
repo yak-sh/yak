@@ -3,7 +3,8 @@
 // external waits; an agent's queue is work the transcript can take.
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
-import { dependencies, settled, statusOf } from '@yaks/task'
+import { settled, statusOf } from '@yaks/task'
+import { awaitedBy } from './awaits.ts'
 import { currentStatus } from './react.ts'
 
 let comp = (b: Bundle | undefined, name: string) =>
@@ -78,7 +79,7 @@ export let unattended = async (
       // worker's leaves are inspected too, so nested parking cannot hide work.
       if (owner?.process ? !owner.exit : status != 'settled') return
     }
-    let kids = await dependencies(g, eid)
+    let kids = await awaitedBy(g, eid)
     let open = []
     for (let kid of kids) {
       let [child] = await g.get([kid])
@@ -102,7 +103,7 @@ export let unattended = async (
     })
   }
   for (let root of roots) {
-    for (let dep of await dependencies(g, root.entity.eid)) {
+    for (let dep of await awaitedBy(g, root.entity.eid)) {
       await visit(dep, [root.entity.eid])
     }
   }

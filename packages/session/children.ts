@@ -17,7 +17,8 @@ import { token } from '@yaks/graph/sha256'
 import { link } from '@yaks/edge'
 import { parse } from '@yaks/id'
 import { shown } from '@yaks/tools/readable'
-import { done, statusComps, statusOf as taskStatus } from '@yaks/task'
+import { statusComps, statusOf as taskStatus } from '@yaks/task'
+import { done } from './awaits.ts'
 import {
   type Tool,
   type ToolContext,

@@ -1620,7 +1620,8 @@ left running. The harness stops its commands there (@yaks/machine
 A transcript is **parked** on a task when its run is over (a native transcript
 has settled; a managed run's process exited 0 and nobody stopped it) while the
 task it holds still waits on a dependency: a `requires` or `contains` edge to a
-task that has not finished (`@yaks/task` `dependencies`). When a dependency
+task that has not finished (`@yaks/task` `dependencies`). A session the task
+`contains` is a conversation kept on it, not work to wait for. When a dependency
 finishes, `session_wake` wakes every transcript parked on a task that waits on
 it, the same way for both kinds: it appends an input carrying the `using` in
 force, naming what finished. `session_run` answers that input for a provider a
