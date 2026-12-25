@@ -775,3 +775,28 @@ test('a patch to rows no member holds goes whole to the store outside that does'
     'which app should doc go in?',
   )
 })
+
+test('a word two spaces spell differently stays two words, each naming its space', async () => {
+  let kept = async (
+    space: string,
+    type: 'string' | 'number',
+    body: unknown,
+  ) => {
+    let m = {
+      ...member(`${space}/notes`, {
+        $defs: { note: { component: true, properties: { body: { type } } } },
+      }),
+      name: 'notes',
+      space,
+    }
+    await m.apply([{ entity: { eid: 'n' }, note: { body } } as Bundle], false)
+    return m
+  }
+  let both = [
+    await kept('jeff', 'string', 'lovely'),
+    await kept('mom', 'number', 3),
+  ]
+  let fan = reach({ core: loadVocab([core]) })
+  let rows = await fan.read(both, '.note') as (Bundle & { space?: string })[]
+  assertEquals(rows.map((r) => r.space).sort(), ['jeff', 'mom'])
+})
