@@ -31,12 +31,14 @@ let ran = (out = '', ok = true): Ran => ({
   err: ok ? '' : out,
 })
 
+type Check = { ok: boolean; said: string }
+
 type World = {
   fix?: Comp
   landed?: boolean
   source?: string
   apply?: Ran
-  check?: { ok: boolean; said: string }
+  check?: Check | (() => Check)
   answers?: Record<string, Answer>
   waiting?: boolean
 }
@@ -132,8 +134,17 @@ let office = async (world: World = {}) => {
           ran(cwd == '/tree' && message != 'main' ? SHA : MAIN),
         )
       }
-      if (args[0] == 'diff') return Promise.resolve(ran('x.ts\0'))
-      if (args[0] == 'merge-base') return Promise.resolve(ran('', landed))
+      if (args[0] == 'diff') {
+        return Promise.resolve(
+          ran(args.includes('--name-only') ? 'x.ts\0' : DIFF),
+        )
+      }
+      // Where the branch forked from main, and whether main holds its commit.
+      if (args[0] == 'merge-base') {
+        return Promise.resolve(
+          args[1] == '--is-ancestor' ? ran('', landed) : ran(MAIN),
+        )
+      }
       if (args.includes('commit')) {
         did.push('commit')
         message = args.filter((_, i) => args[i - 1] == '-m').join('\n\n')
@@ -152,7 +163,8 @@ let office = async (world: World = {}) => {
     check: (from, diff, paths) => {
       did.push('check')
       equal([from, diff, paths], [MAIN, DIFF, ['x.ts']])
-      return Promise.resolve(world.check ?? { ok: true, said: '' })
+      let { check = { ok: true, said: '' } } = world
+      return Promise.resolve(typeof check == 'function' ? check() : check)
     },
     call: (lander, tool, args) => {
       equal(lander, 'lander')
@@ -353,6 +365,50 @@ test('a landed fix never seen live goes to a model, its bug still open', async (
     let [turn] = await o.turns()
     ok(String((turn.content as Comp).body).includes(`on main as ${SHA}`))
     ok(!o.did.includes('bug_resolve'))
+  } finally {
+    await o.h.close()
+  }
+})
+
+test('a landing that only asks for its tests again runs them and lands', async () => {
+  let asked = 'land: rebased cleanly, not merged: main also changed x.ts.'
+  let o = await office({
+    answers: { land: { said: asked, failed: true } },
+    check: () => {
+      if (o.did.includes('land')) o.answers.land = { said: 'landed' }
+      return { ok: true, said: '' }
+    },
+  })
+  try {
+    await o.step()
+    equal(o.did, [
+      'apply',
+      'check',
+      'commit',
+      'land',
+      'check',
+      'land',
+      'restart',
+    ])
+    equal(await o.stopped(), undefined)
+  } finally {
+    await o.h.close()
+  }
+})
+
+test('work left for an agent starts it once the fix is live, its bug still open', async () => {
+  let o = await office({
+    fix: { cause: 'No guard', recur: 'No', left: 'Repair the stored rows' },
+  })
+  try {
+    await o.step()
+    equal((await o.turns()).length, 0)
+    await o.step()
+    equal((await o.stopped())?.step, 'left')
+    let [turn] = await o.turns()
+    let body = String((turn.content as Comp).body)
+    ok(body.includes('Repair the stored rows') && body.includes(SHA))
+    ok(!body.includes('```diff') && !o.did.includes('bug_resolve'))
   } finally {
     await o.h.close()
   }

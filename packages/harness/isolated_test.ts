@@ -660,7 +660,7 @@ test('a fixer names the commit that already fixed its bug, by sha', async () => 
   }
 })
 
-test('a fixer’s patch with work left beyond landing goes to a lander’s model', async () => {
+test('a fixer’s patch with work left beyond landing lands first, the work kept with it', async () => {
   let o = await office()
   try {
     await o.g.apply([
@@ -681,12 +681,10 @@ test('a fixer’s patch with work left beyond landing goes to a lander’s model
         entries: () => Promise.resolve([]),
       },
     )
-    equal(await o.g.read('.patch'), [])
+    let [row] = await o.g.read('.patch ?patch_fix')
+    equal((row.patch_fix as Comp).left, 'Repair the stored rows')
     let [lander] = await o.g.read('.lands.from=fixer')
-    let [first] = await o.g.read(
-      line`.entry.session=${lander.entity.eid} ?content`,
-    )
-    ok(String((first.content as Comp).body).includes('Repair the stored rows'))
+    equal(await o.g.read(line`.entry.session=${lander.entity.eid}`), [])
   } finally {
     await o.host.close()
   }

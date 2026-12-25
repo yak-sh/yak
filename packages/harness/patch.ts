@@ -394,23 +394,24 @@ export let submitPatch = (
       if (missing && !word('summary')) {
         return 'Nothing handed over: summary is the findings kept on the task.'
       }
-      let whole = !word('left') && !(missing && fixed)
-      let recorded = !!missing && !text && whole
-      // Landed step by step without a model, unless work beyond it is left.
+      let left = word('left')
+      let recorded = !!missing && !text && !left && !fixed
+      // Landed step by step without a model; one starts after it only for
+      // what is left.
       let alone = lands && !queued && !!(text || fixed) && !!task && !!bug &&
-        !!fixer?.source && whole
+        !!fixer?.source && !(missing && fixed)
       let threads = task
         ? await waitingThreads(g, g.vocab, task.entity.eid)
         : []
       if (
-        alone && !missing &&
+        alone && !missing && !left &&
         !(word('cause') && word('recur') && word('summary'))
       ) {
         return 'Nothing handed over: this patch lands without an agent, and ' +
           'its bug is resolved in your words. Call submit_patch again with ' +
           'summary, cause and recur, or say in left what an agent must do.'
       }
-      if (alone && !missing && threads.length && !word('reply')) {
+      if (alone && !missing && !left && threads.length && !word('reply')) {
         return 'Nothing handed over: a person is waiting on this in support ' +
           `thread ${threads.join(' and ')}. Call submit_patch again with ` +
           'reply, the answer sent there once the fix is live.'
@@ -449,6 +450,7 @@ export let submitPatch = (
             ...missing
               ? { missing }
               : { cause: word('cause'), recur: word('recur') },
+            ...left ? { left } : {},
             ...fixed ? { fixed } : {},
             ...word('reply') ? { reply: word('reply') } : {},
           },
@@ -532,7 +534,7 @@ export let submitPatch = (
         ? 'A patch for a tracker bug is applied to main exactly as it is, tested, landed and ' +
           'its bug resolved without anyone reading it first, so finish and test it here. ' +
           'Give cause and recur, which explain the resolution, and name in left anything ' +
-          'beyond landing that still needs an agent. '
+          'beyond landing that still needs an agent once it is live. '
         : '') +
       'Otherwise the recipient reads, checks and lands the patch and finishes any work that needs the box. ' +
       'In summary, whose first line says what the change does, hand over everything you learned so the recipient never redoes it: the cause, ' +
@@ -568,13 +570,15 @@ export let submitPatch = (
         left: {
           type: 'string',
           description:
-            'work beyond landing the patch that needs an agent on the box; an agent then takes it all' +
+            'work beyond landing the patch that needs an agent on the box' +
             (lands
               ? '. For a tracker bug, testing, landing, restarting or ' +
                 'deploying, seeing the commit live and resolving happen ' +
                 'without one: leave left out unless the fix needs another ' +
                 'step to work, or the bug must not be resolved without ' +
-                'another check. A search for related bugs is neither'
+                'another check. A search for related bugs is neither. The ' +
+                'patch still lands first, so it must be safe on main alone; ' +
+                'an agent starts once it is live, with only this to do'
               : ''),
         },
         missing: {

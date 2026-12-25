@@ -135,6 +135,12 @@ let execute = async (
 /** Run git without a terminal prompt. */
 export let run: Run = (args, cwd) => execute('git', args, cwd)
 
+let UNTESTED = 'rebased cleanly, not merged'
+
+/** Whether a landing that answered `said` only asks for its tests again: it
+ * rebased onto a base that had changed a file the branch changes too. */
+export let retest = (said: string): boolean => said.includes(UNTESTED)
+
 /** Format the given checkout-relative paths (`./a.ts`) in `cwd` as a landing
  * does: Deno, with the checkout's own config; a checkout without one is left
  * as it is. */
@@ -803,7 +809,7 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
     }
     if (shared.length) {
       write(
-        `land: rebased cleanly, not merged: ${base} also changed ${
+        `land: ${UNTESTED}: ${base} also changed ${
           shared.join(', ')
         }. Run the tests they affect, then land again.`,
       )

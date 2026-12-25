@@ -1590,12 +1590,15 @@ bug's resolution needs (`patch_fix`), and the `patch_land` effect
 ([`patch_land.ts`](./patch_land.ts)) does the rest through the lander session,
 which holds the task's claim:
 
-1. Apply the diff to the lander's checkout of main. One that does not apply
-   exactly stops here.
+1. Apply the diff to the lander's checkout of main, merging it three ways where
+   main has moved. One that conflicts stops here.
 2. Run `check`, given the changed paths, in a fresh sandbox holding that commit
-   and the diff. The diff's code never runs on the host before it lands.
+   and what applying left staged. The diff's code never runs on the host before
+   it lands.
 3. Commit, `land` with a required push, and queue a `restart`, which replaces
-   only the units whose code changed.
+   only the units whose code changed. Where main changed the same files
+   meanwhile, `land` rebases and asks for the tests again: they run in a sandbox
+   and it lands, up to three times.
 4. Wait until the fix is live: for a yaks.app bug, `admin_deploys` says the
    served version carries the commit; for a yak.sh bug, `restarted` says a whole
    restart begun after the landing has finished.
@@ -1619,8 +1622,10 @@ Two endings without a fix start no model either:
   `patch` with no diff (`patch_fix{fixed}`), and once that commit is checked to
   be on main, steps 4 to 6 follow a restart.
 
-A fixer whose work needs more than landing says so in `left`, and the lander's
-model takes it all.
+A fixer whose work needs more than landing says so in `left`. The patch is still
+landed and seen live without a model, and then the lander's model starts, told
+only what is left and the commit (`patch_stopped{step: left}`). It resolves the
+bug.
 
 A model handed a patch gets the diff in its message to read, and the path of a
 temporary file on the host holding exactly that diff to `git apply`, so it never

@@ -165,6 +165,12 @@
           "type": "string",
           "stamped": true,
           "description": "the answer sent to each support thread waiting on the bug once the fix is live"
+        },
+        "left": {
+          "$id": "urn:uuid:b6f85485-dc7f-426c-ab1a-e96ce3ed47f5",
+          "type": "string",
+          "stamped": true,
+          "description": "what only an agent can still do: one starts on it once the fix is live, and resolves the bug"
         }
       }
     },
@@ -201,7 +207,7 @@
           "$id": "urn:uuid:0fa0591d-bd7c-4fdf-9684-700528e7343e",
           "type": "string",
           "stamped": true,
-          "description": "`apply`, `test`, `commit`, `land`, `restart`, `live`, `answer`, `resolve` or `unexpected`"
+          "description": "`apply`, `test`, `commit`, `land`, `restart`, `live`, `left`, `answer`, `resolve` or `unexpected`"
         },
         "said": {
           "$id": "urn:uuid:1eca7455-859b-4268-aff9-0ad570671f05",

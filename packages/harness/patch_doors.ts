@@ -37,7 +37,7 @@ export let outsideDoors = (
   apply: async (cwd, diff) => {
     let file = await keepPatch(diff)
     try {
-      return await run(['apply', '--index', '--binary', file], cwd)
+      return await run(['apply', '--3way', '--index', '--binary', file], cwd)
     } finally {
       await io.remove(dirname(file), { recursive: true })
     }
