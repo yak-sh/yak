@@ -13,6 +13,8 @@ import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 import { type Rehearsal, rehearsal, type Standing } from '@yaks/admin/mover'
 import { lit, revision } from '@yaks/sql'
 import { shapeOf, Store } from './graph.ts'
+import { KV, SHARING, slotsOf } from './store-schema.ts'
+import { keyed } from '@yaks/sqlite/beside'
 import { storage as sqliteStorage } from '@yaks/sqlite'
 import { blobRead, blobs, sqliteBlobs } from '@yaks/blob'
 import { metaKeywords } from '@yaks/store/manifest-words'
@@ -186,6 +188,30 @@ test('a live rule moves every row from the alarm, and says it is done', async ()
   assertEquals(await count(s, '.now'), rows)
   let [moved] = await s.query(`.entity.eid=${first.entity.eid}&.now`)
   assertEquals(moved.now, first.was)
+})
+
+test('the alarm keeps each release text once, and says how many it moved', async () => {
+  let ctx = await deployed()
+  let kv = keyed(driver(ctx.storage), KV)
+  let whole = Array.from(
+    { length: 60 },
+    (_, i): [string, string] => [`tools:r${i}`, `{"n":${i % 2}}`],
+  )
+  kv.setAll(whole)
+  let o = new Store(ctx, {}, [])
+  let door = doorOf((r) => o.fetch(r), NAME)
+  let said = async () => {
+    let r = await door('/move', { method: 'POST' }, KERNEL)
+    return ((await r.json()).rules as Standing[]).find((r) =>
+      r.mark == SHARING
+    )!
+  }
+  assertEquals((await said()).done, undefined)
+  for (let i = 0; i < 5 && !(await said()).done; i++) await o.alarm()
+  assertEquals((await said()).moved, 60)
+  assertEquals(kv.under('tools:'), [])
+  let slots = slotsOf(() => driver(ctx.storage))
+  assertEquals(whole.map(([k]) => slots.read(k)), whole.map(([, v]) => v))
 })
 
 // A file raised by this code holds no row an older release wrote: the rule

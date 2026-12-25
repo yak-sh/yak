@@ -60,13 +60,13 @@ export type Keyed = {
   through: (key: string) => string | null
   /** The keys of `keys` that are held, with their values. */
   many: (keys: readonly string[]) => [string, string][]
-  /** Each key and value under `prefix`, in key order. */
-  under: (prefix: string) => [string, string][]
+  /** Each key and value under `prefix`, in key order, or the first `limit`. */
+  under: (prefix: string, limit?: number) => [string, string][]
   /** The values alone, under `prefix`, in the order each key was first set. */
   values: (prefix: string) => string[]
   set: (key: string, value: string) => void
   setAll: (entries: readonly (readonly [string, string])[]) => void
-  del: (key: string) => void
+  del: (...keys: string[]) => void
   delUnder: (prefix: string) => void
   /** Delete each key under `prefix` that no value under `naming` names. */
   prune: (prefix: string, naming: string) => void
@@ -82,6 +82,9 @@ export type Keyed = {
  * kv.raise()
  * kv.setAll([['a:1', 'one'], ['a:2', 'two'], ['b', 'other']])
  * equal([kv.get('b'), kv.get('c'), kv.values('a:')], ['other', null, ['one', 'two']])
+ * equal(kv.under('a:', 1), [['a:1', 'one']])
+ * kv.del('a:1', 'b')
+ * equal(kv.many(['a:1', 'a:2', 'b']), [['a:2', 'two']])
  * ```
  */
 export let keyed = (driver: Run, name: string): Keyed => {
@@ -136,12 +139,13 @@ export let keyed = (driver: Run, name: string): Keyed => {
         from: table(name),
         where: among(col('k'), array([...keys])),
       }))),
-    under: (prefix) =>
+    under: (prefix, limit) =>
       pairs(driver.query(select({
         cols: kv,
         from: table(name),
         where: held(prefix),
         order: [col('k')],
+        limit: limit == null ? undefined : lit(limit),
       }))),
     values: (prefix) =>
       driver.query(select({
@@ -164,11 +168,11 @@ export let keyed = (driver: Run, name: string): Keyed => {
         })
       }
     },
-    del: (key) =>
+    del: (...keys) =>
       void driver.query({
         t: 'delete',
         from: name,
-        where: eq(col('k'), val(key)),
+        where: among(col('k'), array(keys)),
       }),
     delUnder: (prefix) =>
       void driver.query({ t: 'delete', from: name, where: held(prefix) }),

@@ -15,6 +15,7 @@ import {
   KV,
   type Shape,
   shapeOf,
+  SHARING,
   slotsOf,
   stands,
   unmoved,
@@ -5166,7 +5167,7 @@ export class Store extends Durable {
   // that runs the pass goes on to both itself.
   #deployed = async (): Promise<void> => {
     await this.#maintenance(() => this.#installDeployment())
-    if (this.#owing().length) await this.#arm(this.#soon(), 'mover')
+    if (this.#moveOwed()) await this.#arm(this.#soon(), 'mover')
     if (this.#credentialDraftsOwed()) await this.#arm(this.#soon())
     if (this.#analyze(0)) await this.#arm(this.#soon(), 'statistics')
   }
@@ -5710,6 +5711,27 @@ export class Store extends Durable {
     return active.filter((r) => !this.#stamp(r)?.done)
   }
 
+  // The vocabularies and tool lists an earlier release kept whole under each
+  // release, kept once instead (store-schema.ts `share`), a page a
+  // transaction. What is owed is read from the slots, so what a rolled-back
+  // release writes whole is moved too. Every slot reads as it did, so the
+  // serving copy is told nothing.
+  #unshared = () =>
+    this.kind == 'app' && !this.#halted.has(SHARING) && this.#slots.unshared()
+
+  #shared = (): Stamp | null => JSON.parse(this.#get(SHARING) ?? 'null')
+
+  #shareTexts() {
+    this.#tx(() => {
+      let moved = (this.#shared()?.moved ?? 0) + this.#slots.share(SIZE)
+      let at = new Date(this.#now()).toISOString()
+      this.#put(SHARING, JSON.stringify({ moved, at }))
+    })
+    if (!this.#unshared()) this.#weigh()
+  }
+
+  #moveOwed = () => this.#owing().length > 0 || this.#unshared()
+
   #moves = (): Rule[] => {
     let declared = this.#declares
     return [
@@ -5984,7 +6006,21 @@ export class Store extends Durable {
         await yielded()
       }
     }
-    if (this.#owing().length) return wait ? this.#now() + wait : this.#soon()
+    while (
+      left > 0 && this.#unshared() && !(wait = this.ceiling.under(SHARE))
+    ) {
+      left--
+      try {
+        this.#shareTexts()
+      } catch (e) {
+        this.#kv.clear()
+        if (stopped(e)) throw e
+        this.#halted.add(SHARING)
+        defect(e, { request: `move ${SHARING}`, store: name })
+      }
+      await yielded()
+    }
+    if (this.#moveOwed()) return wait ? this.#now() + wait : this.#soon()
     // A dormant store let in to move is let out once it has, and the alarm
     // it rang on goes with nothing owed.
     if (this.#dormant && this.#moveOnly) {
@@ -8206,7 +8242,7 @@ export class Store extends Durable {
         return Response.json({ store, rules, next: moves[at + 1]?.mark })
       }
       this.#mourned()
-      if (this.#owing().length || this.#credentialDraftsOwed()) {
+      if (this.#moveOwed() || this.#credentialDraftsOwed()) {
         if (this.#dormant) {
           this.#moveOnly = true
           await this.#ctx.storage.put?.('moving', true)
@@ -8218,6 +8254,18 @@ export class Store extends Durable {
         live: runs(r, this.kind),
         ...this.#stamp(r),
       }))
+      if (this.kind == 'app') {
+        let { moved = 0, at } = this.#shared() ?? {}
+        rules.push({
+          mark: SHARING,
+          live: true,
+          moved,
+          at,
+          done: this.#slots.unshared()
+            ? undefined
+            : at ?? new Date(this.#now()).toISOString(),
+        })
+      }
       if (this.kind == 'directory') {
         let { moved, at, done } = this.#draftMove()
         rules.push({

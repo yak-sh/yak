@@ -10,6 +10,7 @@ import {
 import { adopt, type Field, indexed, schema as ftsSchema } from '@yaks/fts'
 import { once } from '@yaks/fp'
 import { sha256 } from '@yaks/graph/sha256'
+import type { Mark } from '@yaks/admin/mover'
 import { ddl as journalDdl } from '@yaks/journal'
 import { history as historyOf } from '@yaks/journal/graph'
 import {
@@ -254,9 +255,14 @@ let WHOLE = 'branch:'
 // texts, 118 MB (T-11316). Apart from `words:`, whose every text widens the
 // schema. A release's seed names who shipped it, so no two are the same text
 // and each stays whole.
+let TEXT = 'text:'
 let NAMED = 'text-of:'
 let SHARED = ['vocab:', 'tools:']
 let shared = (key: string) => SHARED.some((prefix) => key.startsWith(prefix))
+
+/** The mark how far a store's standing texts got is kept under (graph.ts
+ * `#shareTexts`). */
+export let SHARING: Mark = 'yak/store/release-texts/1'
 
 /** The Store's raw key/value slots, with a cache its transaction holder clears. */
 export let slotsOf = <K extends string = string>(
@@ -265,6 +271,27 @@ export let slotsOf = <K extends string = string>(
 ) => {
   let kv = () => keyed(driver(), KV)
   let slot = (words: string) => WORDS + sha256(words)
+  // Each text kept once and named by its keys, which hold it whole no more.
+  let share = (entries: readonly (readonly [string, string])[]) => {
+    let slots = new Map<string, string>()
+    for (let [, text] of entries) {
+      if (!slots.has(text)) slots.set(text, TEXT + sha256(text))
+    }
+    kv().setAll([
+      ...[...slots].map(([text, slot]) => [slot, text] as const),
+      ...entries.map(([key, text]) => [NAMED + key, slots.get(text)!] as const),
+    ])
+    kv().del(...entries.map(([key]) => key))
+  }
+  let write = (key: K, value: string) => {
+    if (shared(key)) {
+      let was = kv().get(NAMED + key)
+      share([[key, value]])
+      // A draft said again may have been the last to name its text.
+      if (was && was != TEXT + sha256(value)) kv().prune(TEXT, NAMED)
+    } else kv().set(key, value)
+    cache.set(key, value)
+  }
   return {
     /** The slots' table, made where the object lacks it. */
     raise: (): void => kv().raise(),
@@ -295,6 +322,21 @@ export let slotsOf = <K extends string = string>(
       ])
       kv().delUnder(WHOLE)
     },
+    /** Whether a release's text stands whole under its own key, as code from
+     * before the names wrote it. */
+    unshared: (): boolean =>
+      SHARED.some((prefix) => kv().under(prefix, 1).length > 0),
+    /** Up to `n` of those texts kept once instead, and how many were. Each key
+     * reads as it did. Run it in a transaction. */
+    share: (n: number): number => {
+      let held: [string, string][] = []
+      for (let prefix of SHARED) {
+        held.push(...kv().under(prefix, n - held.length))
+      }
+      if (held.length) share(held)
+      if (held.length < n) kv().prune(TEXT, NAMED)
+      return held.length
+    },
     read: (key: K): string | null => {
       if (cache.has(key)) return cache.get(key)!
       // A whole value is newer than a text its key names: only code from
@@ -305,22 +347,21 @@ export let slotsOf = <K extends string = string>(
       return value
     },
     prefetch: (keys: readonly K[]): void => {
-      let missing = keys.filter((key) => !cache.has(key))
+      let missing = keys.filter((key) => !cache.has(key) && !shared(key))
       if (!missing.length) return
       let rows = kv().many(missing)
       for (let key of missing) cache.set(key, null)
       for (let [k, v] of rows) cache.set(k as K, v)
     },
-    write: (key: K, value: string) => {
-      kv().set(key, value)
-      cache.set(key, value)
-    },
+    write,
     writeAll: (entries: readonly (readonly [K, string])[]): void => {
-      kv().setAll(entries)
-      for (let [key, value] of entries) cache.set(key, value)
+      let plain = entries.filter(([key]) => !shared(key))
+      kv().setAll(plain)
+      for (let [key, value] of plain) cache.set(key, value)
+      for (let [key, value] of entries) if (shared(key)) write(key, value)
     },
     del: (key: K) => {
-      kv().del(key)
+      kv().del(key, NAMED + key)
       cache.set(key, null)
     },
     /** `key` read as `value` from now on, before it is written: a reader that

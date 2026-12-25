@@ -545,6 +545,43 @@ test('words an earlier release kept under each branch are kept once, in its orde
   equal([slots.said(2), slots.said(11)], ['d', 'a'])
 })
 
+test('releases saying the same text keep it once, until none says it', () => {
+  using kept = state(name).storage
+  let kv = keyed(driver(kept), KV)
+  kv.raise()
+  let slots = () => slotsOf(() => driver(kept))
+  let reads = () => ['vocab:1', 'vocab:2', 'tools:1'].map(slots().read)
+  slots().writeAll([['vocab:1', 'a'], ['vocab:2', 'a'], ['tools:1', 'b']])
+  equal(reads(), ['a', 'a', 'b'])
+  equal(kv.values('text:'), ['a', 'b'])
+  slots().write('vocab:1', 'c')
+  equal(kv.values('text:'), ['a', 'b', 'c'])
+  slots().write('vocab:2', 'c')
+  equal([reads(), kv.values('text:')], [['c', 'c', 'b'], ['b', 'c']])
+  slots().del('tools:1')
+  equal(reads(), ['c', 'c', null])
+})
+
+test('texts kept whole are shared a page at a time, and read as they did', () => {
+  using kept = state(name).storage
+  let kv = keyed(driver(kept), KV)
+  kv.raise()
+  let whole: [string, string][] = [
+    ['tools:1', 'x'],
+    ['tools:2', 'x'],
+    ['vocab:1', 'a'],
+    ['vocab:2', 'newer'],
+  ]
+  // `vocab:2` was named, then written whole by a release rolled back to.
+  kv.setAll([...whole, ['text:o', 'old'], ['text-of:vocab:2', 'text:o']])
+  let reads = () => whole.map(([k]) => slotsOf(() => driver(kept)).read(k))
+  let slots = slotsOf(() => driver(kept))
+  let said = whole.map(([, text]) => text)
+  equal([slots.share(3), slots.unshared(), reads()], [3, true, said])
+  equal([slots.share(3), slots.unshared(), reads()], [1, false, said])
+  equal(kv.values('text:').sort(), ['a', 'newer', 'x'])
+})
+
 test('a release reads the text its name points at, and a whole value over it', () => {
   using kept = state(name).storage
   let kv = keyed(driver(kept), KV)

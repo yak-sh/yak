@@ -914,6 +914,11 @@ then `'all'`, the directory last, and its mark joins `BOUNDARIES` in that
 release. `yak admin move` wakes the dormant stores a few a minute and says where
 each rule stands in each.
 
+One pass moves slots rather than rows, so it is no rule and has no rehearsal:
+each release's vocabulary and tool list, kept once by its hash (store-schema.ts
+`share`), fifty a transaction from the same alarm. `yak admin move` lists it as
+`release-texts/1`.
+
 A rule can declare retired source properties for its migration reads. Those
 properties remain private to the mover and contract after the final batch; the
 serving vocabulary keeps one shape. A retired component a store holds no table
