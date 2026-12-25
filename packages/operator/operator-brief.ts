@@ -1,4 +1,5 @@
 import type { Bundle, Comp, Graph } from '@yaks/graph'
+import { short } from '@yaks/id'
 import { line } from '@yaks/query'
 import { helping } from '@yaks/session'
 import { passes, worded } from '@yaks/session/turn'
@@ -7,7 +8,8 @@ import { readyTasks } from './operator-tasks.ts'
 let words = (value: unknown) => String(value ?? '').replace(/\s+/g, ' ').trim()
 
 // A row whose words are all here (`whole`) carries no link: a turn opens what
-// it is given a link to, and would only read the same words again.
+// it is given a link to, and would only read the same words again. A link is
+// the short handle: a model copying whole eids can join two into one.
 let section = (
   title: string,
   rows: Bundle[],
@@ -22,7 +24,7 @@ let section = (
     let text = cut ? summary.slice(0, 159) + '…' : summary
     return whole && !cut
       ? `- ${text}`
-      : `- ${text} [Source](#${row.entity.eid})`
+      : `- ${text} [Source](${short(row.entity.eid)})`
   })
   return items.length ? [title, ...items].join('\n') : ''
 }

@@ -3,6 +3,7 @@
 // owner is named on, the kept owner admits for each person what the paths
 // themselves admit, and a person's whole `.session` read answers under
 // workerd's SQLite.
+import { short } from '@yaks/id'
 import { SUMMARIES } from '@yaks/operator/operator-summary-move'
 import { line, sub } from '@yaks/query'
 import { equal, test } from '@yaks/testing'
@@ -441,7 +442,7 @@ test('the standing brief says replies that said something, linking only one it c
   let g = seenBy(at, { person: ada, member: true })
   let text = await standingBrief(g, { person: ada, session: s }, at.g)
   equal(
-    [said, blank, quiet, long].map((eid) => text.includes(eid)),
+    [said, blank, quiet, long].map((eid) => text.includes(short(eid))),
     [false, false, false, true],
   )
   equal(text.includes('- Booked the hall'), true)
@@ -451,7 +452,12 @@ test('the standing brief says replies that said something, linking only one it c
   })
   let opens = async (id: string) =>
     String(await tool.run({ id }, {} as never)).includes('Booked the hall')
-  let handle = '#' + said.replaceAll('-', '').slice(0, 10)
+  let link = text.match(/\[Source\]\((#[^)]+)\)/)![1]
+  equal(
+    String(await tool.run({ id: link }, {} as never)).includes('the chairs'),
+    true,
+  )
+  let handle = short(said)
   for (let name of [said, '#' + said, handle, handle.slice(1)]) {
     equal(await opens(name), true, name)
   }

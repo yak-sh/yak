@@ -2,6 +2,7 @@
 // (@yaks/session `session_watch`): the conversation that filed it, whichever of
 // its forks did the filing, and the person it is assigned to, each once and
 // never of their own act.
+import { short } from '@yaks/id'
 import type { Actor, Bundle, Comp } from '@yaks/graph'
 import { workingRow } from '@yaks/operator/operator-working'
 import { rootAt, spacedAt } from '@yaks/operator/operator-root'
@@ -224,7 +225,7 @@ test('a turn on news of a task is given no link to that task, only to others', a
   equal(!!turn, true)
   // The model reads the framing, not the news line alone.
   equal(turn.includes('a task this conversation filed. It is now open'), true)
-  equal([other, task].map((eid) => turn.includes(`[Source](#${eid})`)), [
+  equal([other, task].map((eid) => turn.includes(`[Source](${short(eid)})`)), [
     true,
     false,
   ])
