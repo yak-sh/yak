@@ -40,7 +40,7 @@ export let drain = async (
   // An alarm is one invocation, whose CPU the runtime caps (wrangler.toml
   // `[limits]`, five minutes): a store whose sessions keep owing steps
   // (forks forking) is worked a slice an alarm.
-  until = Date.now() + SLICE,
+  until: number = Date.now() + SLICE,
   // How a subscription's query is read as its person (@yaks/operator/operator-runtime
   // `watching`); over this store where none is given.
   watching?: Watching,
