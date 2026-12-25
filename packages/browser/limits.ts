@@ -1,0 +1,39 @@
+// The bounds of a browser visit: how large its window, how long it waits and
+// how many steps it takes. They stand apart from the visit (./visit.ts) so a
+// tool's words can say them without loading the browser driver, which only a
+// Worker runs.
+
+let size = { minimum: 240, maximum: 2560 }
+export let PREVIEW_WAIT = { minimum: 0, maximum: 3000 }
+export let PREVIEW_VIEW = {
+  width: { ...size, default: 1280 },
+  height: { ...size, default: 900 },
+  wait: { ...PREVIEW_WAIT, default: 1000 },
+}
+
+export let PREVIEW_STEPS = 6
+export let PREVIEW_WAIT_EXAMPLE = 500
+let waitRange = `${PREVIEW_WAIT.minimum}–${PREVIEW_WAIT.maximum} ms`
+export let PREVIEW_WAIT_RANGE =
+  `A wait step takes ${waitRange} in whole numbers.`
+let capped = `Longer waits are capped at ${PREVIEW_WAIT.maximum} ms.`
+export let PREVIEW_WAIT_HELP = PREVIEW_WAIT_RANGE +
+  ` ${capped} For example, {"wait": ${PREVIEW_WAIT_EXAMPLE}} pauses for half a second.`
+export let PREVIEW_STEPS_HELP = `steps takes 0–${PREVIEW_STEPS} actions.`
+
+export let RENDER = 15_000
+// A step's time. Cloudflare's browser has no GPU, so a WebGL page draws each
+// frame in software, and every DevTools command a tap sends waits for one:
+// a tap on a 3D game took 2.6 to 4.4 s there.
+export let STEP = 4_000
+
+// The most an app_preview's work may take: the load and capture, and six
+// steps (its most). The most a visit's planned waits get, too.
+export let MOST = RENDER + PREVIEW_STEPS * STEP
+
+// How long a step waits for the element it names to appear.
+export let FIND = 5_000
+
+/** How long a settling wait goes with nothing the page draws loading before
+ * it ends: room for the script a response ran to ask for what comes next. */
+export let QUIET = 200

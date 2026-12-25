@@ -10,7 +10,7 @@ import {
   QUIET,
   RENDER,
   STEP,
-} from '@yaks/browser/visit'
+} from '@yaks/browser/limits'
 import { NOTES_LIMIT } from '@yaks/serving/files'
 import { EXAMPLE } from '@yaks/store/manifest'
 import { BUILD_SECONDS } from '@yaks/platform/plans'

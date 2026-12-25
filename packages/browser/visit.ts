@@ -13,6 +13,17 @@ import { checking } from './checking.ts'
 import { audit, type Axe, type Checked, interruption } from './preview-audit.ts'
 import { FIT, type Fit } from './preview-fit.ts'
 import { bounded, BrowserTimeout } from '@yaks/browser/time'
+import {
+  FIND,
+  MOST,
+  PREVIEW_STEPS,
+  PREVIEW_STEPS_HELP,
+  PREVIEW_WAIT,
+  PREVIEW_WAIT_HELP,
+  QUIET,
+  RENDER,
+  STEP,
+} from '@yaks/browser/limits'
 import { tracing } from './trace.ts'
 import { type Scroll, SCROLL_READ, SCROLL_SCRIPT, steady } from './scroll.ts'
 import { recording } from './record.ts'
@@ -45,6 +56,20 @@ import {
 } from '@yaks/browser/session'
 
 export { CONNECT, OPEN, RELEASE } from '@yaks/browser/session'
+export {
+  FIND,
+  MOST,
+  PREVIEW_STEPS,
+  PREVIEW_STEPS_HELP,
+  PREVIEW_VIEW,
+  PREVIEW_WAIT,
+  PREVIEW_WAIT_EXAMPLE,
+  PREVIEW_WAIT_HELP,
+  PREVIEW_WAIT_RANGE,
+  QUIET,
+  RENDER,
+  STEP,
+} from '@yaks/browser/limits'
 export { bounded, BrowserTimeout } from '@yaks/browser/time'
 export { frameAt, frameName, type Recorded } from './record.ts'
 export { SCROLL_BUDGET, slowScroll } from './scroll.ts'
@@ -72,14 +97,6 @@ export type View = {
   cold?: boolean
   trace?: boolean
   record?: boolean
-}
-
-let size = { minimum: 240, maximum: 2560 }
-export let PREVIEW_WAIT = { minimum: 0, maximum: 3000 }
-export let PREVIEW_VIEW = {
-  width: { ...size, default: 1280 },
-  height: { ...size, default: 900 },
-  wait: { ...PREVIEW_WAIT, default: 1000 },
 }
 
 /** Chrome DevTools' own mobile presets: round trip in ms, and bytes a
@@ -169,16 +186,6 @@ export let asCheck = <V extends { url: string; steps?: Step[] }>(
       : step
   ),
 })
-
-export let PREVIEW_STEPS = 6
-export let PREVIEW_WAIT_EXAMPLE = 500
-let waitRange = `${PREVIEW_WAIT.minimum}–${PREVIEW_WAIT.maximum} ms`
-export let PREVIEW_WAIT_RANGE =
-  `A wait step takes ${waitRange} in whole numbers.`
-let capped = `Longer waits are capped at ${PREVIEW_WAIT.maximum} ms.`
-export let PREVIEW_WAIT_HELP = PREVIEW_WAIT_RANGE +
-  ` ${capped} For example, {"wait": ${PREVIEW_WAIT_EXAMPLE}} pauses for half a second.`
-export let PREVIEW_STEPS_HELP = `steps takes 0–${PREVIEW_STEPS} actions.`
 
 /** A preview's capture delay and wait steps use the same bounds. */
 export let previewDelay = (value: unknown, at = 'wait'): number => {
@@ -811,18 +818,10 @@ let isolated = async (page: Page, signal?: AbortSignal) => {
   }
 }
 
-export let RENDER = 15_000
 export let CHECK = 10_000
 export let READ = 2_500
 // CPU-drawn WebGL can delay each DevTools read by a frame.
 export let DRAWN_READ = 10_000
-// A step's time. Cloudflare's browser has no GPU, so a WebGL page draws each
-// frame in software, and every DevTools command a tap sends waits for one:
-// a tap on a 3D game took 2.6 to 4.4 s there.
-export let STEP = 4_000
-// The most an app_preview's work may take: the load and capture, and six
-// steps (its most). The most a visit's planned waits get, too.
-export let MOST = RENDER + PREVIEW_STEPS * STEP
 // The most a browse visit's work may take, its steps and the pages they open.
 // It stays within the browser session's ten-minute keep-alive.
 export let BROWSE_MOST = 5 * 60_000
@@ -963,8 +962,6 @@ export let previewReply = (visit: Visit): number =>
 // How long a push waits for DevTools to name the site's service workers.
 let REGISTERED = 2_000
 
-// How long a step waits for the element it names to appear.
-export let FIND = 5_000
 let LOAD = 10_000
 // A lab session waits longer: a 3D game that draws while it starts draws on
 // the CPU there, and Mossvale's startup took 18 s.
@@ -1007,10 +1004,6 @@ let DRAWN = new Set([
   'fetch',
   'xhr',
 ])
-
-/** How long a settling wait goes with nothing the page draws loading before
- * it ends: room for the script a response ran to ask for what comes next. */
-export let QUIET = 200
 
 /** A settling wait of at most `most` ms, answering how long it took. */
 type Settle = (most: number, signal: AbortSignal) => Promise<number>

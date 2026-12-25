@@ -9,6 +9,7 @@
     "./checking": "./checking.ts",
     "./cloudflare": "./cloudflare.ts",
     "./driver": "./driver.ts",
+    "./limits": "./limits.ts",
     "./machine": "./machine.ts",
     "./machine-relay": "./machine-relay.ts",
     "./machine-wire": "./machine-wire.ts",
