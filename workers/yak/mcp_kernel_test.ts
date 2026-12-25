@@ -2,6 +2,7 @@
 // those functions decide is tested in their packages. One kernel serves them
 // all.
 import { cleanup, test, until } from '@yaks/testing'
+import { rpcClient } from '@yaks/mcp-client/rpc'
 import {
   assert,
   assertEquals,
@@ -21,8 +22,12 @@ import {
   meta,
   seed,
   signIn,
+  txt,
   unique,
+  vocabFile,
 } from './probe.ts'
+import { hearing, HELLO, minted } from './mcp-probe.ts'
+import { PLATFORM_OBJECT } from './machine.ts'
 import { exports as loopback } from 'cloudflare:workers'
 import type { Bundle } from '@yaks/graph'
 import { parseHTML } from 'linkedom'
@@ -47,7 +52,7 @@ import { ai, state } from './testing.ts'
 let k = await kernel()
 let space = unique('door'), other = unique('other')
 let them = await seed(k, [
-  { slug: space, apps: ['notes'] },
+  { slug: space, apps: ['notes', 'garden'] },
   { slug: other, apps: [] },
 ])
 let agent = connector(k, them.cookie)
@@ -125,6 +130,12 @@ test('a directory address neither lists nor runs what it omits', async () => {
   assert(
     !listed.tools.some((t: { name: string }) => t.name == 'space_sell'),
   )
+  let named = (name: string) =>
+    listed.tools.find((t: { name: string }) => t.name == name)
+  assertEquals(named('app_publish').inputSchema.properties.price, undefined)
+  assertEquals(named('app_upload')._meta['openai/fileParams'], ['file'])
+  let { instructions } = await restricted.call('initialize', HELLO)
+  assert(!/space_sell|docs\/selling|sell\s+a monthly plan/.test(instructions))
   await assertRejects(
     () => restricted.tool('space_sell', {}),
     Error,
@@ -160,7 +171,7 @@ test('a granted token works until revoked, and one space opens no stream', async
   await assertRejects(() => cli.call('tools/list'), Error, 'mcp 401')
 })
 
-test("a signed-in client's session opens its event stream", async () => {
+test("a signed-in client's event stream hears a release move views", async () => {
   let init = await k.at(
     k.host,
     '/mcp',
@@ -174,8 +185,31 @@ test("a signed-in client's session opens its event stream", async () => {
       'mcp-session-id': init.headers.get('mcp-session-id')!,
     },
   })
-  await stream.body?.cancel()
   assertEquals(stream.status, 200)
+  let ear = hearing(stream)
+  let at = { space, app: 'notes' }
+  await agent.tool('app_files', {
+    ...at,
+    files: [
+      { path: 'walk.html', content: '<!doctype html><h1>walks</h1>' },
+      {
+        path: 'vocab.json',
+        content: vocabFile({ note: { text: txt } }, {
+          log_walk: {
+            description: 'Write a walk',
+            input: { text: txt },
+            apply: { note: { text: '$text' } },
+            view: 'walk.html',
+          },
+        }),
+      },
+    ],
+  })
+  await agent.tool('app_deploy', at)
+  await k.settled()
+  await until(() => ear.said().includes('notifications/resources/list_changed'))
+  await ear.stop()
+  assertStringIncludes(await agent.tool('commands', at), 'log_walk')
 })
 
 test('/repl is for the signed in, and no page may frame it', async () => {
@@ -761,4 +795,139 @@ test('a page at another address writes nothing and reads as nobody', async () =>
   let away = await from('https://elsewhere.example', '/diary/api/query?.doc')
   assertEquals(away.status, 401)
   assertEquals((await away.json()).error.code, 'not_a_reader')
+})
+
+test("/repl's client calls /mcp with the browser's cookie", async () => {
+  let client = rpcClient({
+    url: '/mcp',
+    name: 'yaks.app/repl',
+    fetch: ((path: string, init: RequestInit) =>
+      k.at(k.host, path, {
+        ...init,
+        headers: {
+          ...init.headers as Record<string, string>,
+          cookie: them.cookie,
+          origin: `https://${k.host}`,
+        },
+      })) as typeof fetch,
+  })
+  let { items } = await client.list<{ name: string }>('tools/list', 'tools')
+  assert(items.some((t) => t.name == 'about'))
+})
+
+test('an app-only editor writes and restores the same rows from MCP and the app page', async () => {
+  let at = { space, app: 'notes' }
+  let guest = await k.account()
+  await meta(k).apply([{
+    entity: { eid: crypto.randomUUID() },
+    grant: {
+      app: them.eids[`${space}/notes`],
+      person: guest.person,
+      access: 'editor',
+    },
+  }])
+  let theirs = connector(k, guest.cookie)
+  let eid = minted(
+    await theirs.tool('graph_apply', {
+      ...at,
+      bundles: [{ entity: { eid: '$note' }, doc: { title: 'MCP' } }],
+    }),
+    '$note',
+  )
+  let page = await k.at(`${space}.yaks.app`, '/notes/api/apply', {
+    method: 'POST',
+    headers: { cookie: guest.cookie, 'content-type': 'application/json' },
+    body: JSON.stringify([{ entity: { eid }, doc: { title: 'page' } }]),
+  })
+  await page.body?.cancel()
+  assertEquals(page.status, 200)
+  let titles = async () =>
+    (await theirs.answer('graph_query', { ...at, q: `.eid=${eid} .doc` })).rows
+      .map((row) => (row.doc as { title: string }).title)
+  assertEquals(await titles(), ['page'])
+  await theirs.tool('graph_apply', {
+    ...at,
+    bundles: [{ entity: { eid }, $delete: true }],
+  })
+  assertEquals(await titles(), [])
+  let [trashed] = (await theirs.answer('graph_trash', { ids: [eid] }))
+    .value as unknown as { id: string }[]
+  await theirs.tool('graph_restore', { id: trashed.id })
+  assertEquals(await titles(), ['page'])
+  // The grant is the app's rows, never its releases.
+  await assertRejects(() => theirs.tool('app_deploy', at), Error, space)
+})
+
+test('store_load writes a file of the app into its store', async () => {
+  let at = { space, app: 'notes' }
+  await agent.tool('app_files', {
+    ...at,
+    files: [{
+      path: 'data/places.json',
+      content: JSON.stringify([
+        { entity: { eid: '$city' }, doc: { title: 'Reykjavik' } },
+      ]),
+    }],
+  })
+  assertStringIncludes(
+    await agent.tool('store_load', { ...at, path: 'data' }),
+    'loaded 1 entit',
+  )
+  assertStringIncludes(
+    await agent.tool('graph_query', { ...at, q: '.doc.title=Reykjavik' }),
+    'Reykjavik',
+  )
+})
+
+test('a memory saved at the connector is recalled, under who saved it', async () => {
+  let words = 'use grams, never cups'
+  await agent.tool('memory_save', { said: words, space, about: 'notes' })
+  assertStringIncludes(
+    await agent.tool('memory_recall', { said: 'grams', space }),
+    words,
+  )
+  let rows = await meta(k).query(
+    `.memory.space=${them.eids[space]}&?doc&?created`,
+  )
+  let [row] = rows as unknown as {
+    doc: { body: string }
+    created: { by: { eid?: string } | string }
+  }[]
+  let { by } = row.created
+  assertEquals(
+    [row.doc.body, typeof by == 'string' ? by : by.eid],
+    [words, them.person],
+  )
+})
+
+test('discovery asks no app store, and a named write asks only its own', async () => {
+  let real = k.env.STORE, asked: string[] = []
+  k.env.STORE = {
+    idFromName: (name) => name,
+    get: (name) => ({
+      fetch: (req) => {
+        if (String(name) != PLATFORM_OBJECT) asked.push(String(name))
+        return real.get(real.idFromName(String(name))).fetch(req)
+      },
+    }),
+  } as typeof real
+  try {
+    await agent.call('initialize', HELLO)
+    await agent.call('tools/list')
+    await agent.tool('commands')
+    assertEquals(asked, [])
+    await agent.tool('graph_apply', {
+      space,
+      app: 'notes',
+      bundles: [{ entity: { eid: '$own' }, doc: { title: 'Own' } }],
+    })
+    await k.settled()
+    assert(asked.length > 0)
+    assertEquals(
+      asked.filter((name) => !name.startsWith(`${space}/notes.`)),
+      [],
+    )
+  } finally {
+    k.env.STORE = real
+  }
 })

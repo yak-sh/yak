@@ -745,6 +745,22 @@ test('a read by eid asks only the members whose filter may hold it', async () =>
   assertEquals(asked, ['me/idle'])
 })
 
+test('a read or a write of one member asks no other', async () => {
+  let { fan, books, loans } = await setup()
+  let asked: string[] = []
+  let counted = (m: Member): Member => ({
+    ...m,
+    read: (line, opts) => (asked.push(m.at), m.read(line, opts)),
+    apply: (bundles, check) => (asked.push(m.at), m.apply(bundles, check)),
+  })
+  let [mine, other] = [counted(books), counted(loans)]
+  await fan.written([mine, other], mine, [
+    { entity: { eid: 'ivanhoe' }, book: { pages: 500 } },
+  ])
+  await fan.read([mine, other], '.book')
+  assertEquals([...new Set(asked)], ['me/books'])
+})
+
 test('a query naming eids is read from the members that hold them', async () => {
   let { fan, books, loans } = await setup()
   let asked: string[] = []

@@ -116,3 +116,24 @@ test('the work prompt offers the apps in reach and reads back the one picked', a
 test('the logging door a connector declares is answered', async () => {
   equal((await ask('logging/setLevel', { level: 'error' })).result, {})
 })
+
+test('a server built for a tool call reads none of the apps', async () => {
+  let read: string[] = []
+  let { extend } = servingOf<Served, E>({
+    docs: () => [],
+    listViews: () => (read.push('views'), Promise.resolve([])),
+    PROMPTS: [],
+    WORK: { ...prompt, say: () => '' },
+  } as Partial<ServingHost<Served, E>> as ServingHost<Served, E>)
+  let built = async (method: string) => {
+    read.length = 0
+    await extend({ env: {} } as Served, {
+      apps: () => (read.push('apps'), Promise.resolve([])),
+      listed: () => (read.push('listed'), Promise.resolve([])),
+    })(protocol({ info: { name: 'test', version: '1' } }), { method })
+    return [...read]
+  }
+  equal(await built('tools/call'), [])
+  equal(await built('tools/list'), [])
+  equal(await built('resources/list'), ['views'])
+})

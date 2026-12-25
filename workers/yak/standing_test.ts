@@ -103,6 +103,21 @@ test('an app never deployed is listed with nothing read', async () => {
   assertEquals(blobs.gets, [])
 })
 
+test("a guest's listing neither reads nor mentions an app's notes", async () => {
+  let blobs = memoryBucket()
+  let ctx = { env: { BLOBS: blobs.bucket }, person: 'bo' } as unknown as Ctx
+  let source = 'releases/guest-notes'
+  await blobs.bucket.put(`${source}/NOTES.md`, 'Grams, never cups.')
+  let reach = [{
+    space: home(),
+    app: fixture({ version: null, source }),
+    who: { person: 'bo', guest: true, role: 'editor' as const },
+  }]
+  let [line] = await listed(ctx, reach)
+  assertEquals(line.noted, false)
+  assertEquals(blobs.gets.filter(({ key }) => key.endsWith('NOTES.md')), [])
+})
+
 test('a plural is close enough to read as a sentence', () => {
   let holds = (kind: string) =>
     passage([entry('x', { kinds: [kind] })]).match(/holds ([a-z]+)/)![1]

@@ -1,4 +1,4 @@
-import { equal, test } from '@yaks/testing'
+import { equal, match, test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
 import { publish } from './app-publish-tool.ts'
 
@@ -39,7 +39,7 @@ let offer = async (
     { demo: false, ...args },
   )
   let { name } = stamped[0].published as { name: string }
-  return { name, text: said.text ?? '' }
+  return { name, text: said.text ?? '', stamped }
 }
 await offer({})
 
@@ -63,4 +63,12 @@ test('a name another app holds, and an app never deployed, are refused', async (
     Error,
     'has never been deployed',
   )
+})
+
+test('gallery: false takes an offer out of review or out of the listing', async () => {
+  for (let gallery of [{ askedAt: '2026-01-01' }, { listedAt: '2026-01-01' }]) {
+    let published = { name: 'recipes', version: 1 }
+    let { stamped } = await offer({ published, gallery }, { gallery: false })
+    match(stamped[0], { gallery: null, code_review: null })
+  }
 })

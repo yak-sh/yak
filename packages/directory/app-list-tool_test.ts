@@ -55,6 +55,8 @@ let listing = {
   unsure: new Map(),
 } as unknown as Listing
 
+// Every read of the directory a listing makes.
+let reads: string[] = []
 let ask = (
   args: Record<string, unknown>,
   site: Partial<Host> = {},
@@ -66,8 +68,11 @@ let ask = (
       person: 'ada',
       site: site as Host,
       directory: {
-        listing: () => Promise.resolve(held as Listing),
-        listingIn: () => Promise.resolve(held as Listing),
+        listing:
+          () => (reads.push('listing'), Promise.resolve(held as Listing)),
+        listingIn: () => (
+          reads.push('listingIn'), Promise.resolve(held as Listing)
+        ),
         own: () => Promise.reject(new Error('has a space')),
         sampleRuns: () => Promise.resolve(new Map()),
       },
@@ -148,4 +153,12 @@ test('a listing names the machine only to the admin, in a space they sit in', ()
     ],
     [true, false, false, false],
   )
+})
+
+test('app_list reads the directory once, whatever it is asked about', async () => {
+  for (let args of [{}, { space: 'ada' }, { app: 'recipes' }]) {
+    reads.length = 0
+    await ask(args)
+    equal(reads, ['listing'], JSON.stringify(args))
+  }
 })

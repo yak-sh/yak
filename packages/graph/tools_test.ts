@@ -354,6 +354,17 @@ await graphTests(async ({ test, store }) => {
   let searched = async (args: Record<string, unknown>) =>
     (await found(args)).length
 
+  test('graph_query answers a count and a tally as their value', async () => {
+    let value = async (q: string) => {
+      let [said] = await found({ q })
+      return (said.output as { value: unknown }).value
+    }
+    assertEquals(await value('$b .book.title="Dragon 1" .count'), { count: 1 })
+    assertEquals(await value('.book.title="Dragon 1" .tally=book.title'), {
+      tally: { 'Dragon 1': 1 },
+    })
+  })
+
   test('graph_query sorts and windows rows with directive aliases', async () => {
     let rows = await found({ q: '.book .sort=-book.title .take=2' })
     assertEquals(rows.map((row) => row.book), [
