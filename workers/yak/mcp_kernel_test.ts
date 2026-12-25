@@ -904,9 +904,10 @@ test('a memory saved at the connector is recalled, under who saved it', async ()
   )
   let [row] = rows as unknown as {
     doc: { body: string }
-    created: { by: { eid?: string } | string }
+    created: { by: { eid?: string } | string; via?: unknown }
   }[]
   let { by } = row.created
+  assert(row.created.via, 'the session that saved it')
   assertEquals(
     [row.doc.body, typeof by == 'string' ? by : by.eid],
     [words, them.person],
