@@ -4659,9 +4659,13 @@ export class Store extends Durable {
   })
 
   #tellAlarm(at: number): void {
-    if (this.kind != 'app' || !this.#sql || !this.#kernel.known()) return
+    if (this.kind != 'app' || !this.#sql) return
+    // The alarm is set by now: storage failing here is this work's to report,
+    // never the arming's.
     this.#ctx.waitUntil?.(
-      apart(() => this.#rings.arms(at)).catch((e) =>
+      apart(async () => {
+        if (this.#kernel.known()) await this.#rings.arms(at)
+      }).catch((e) =>
         defect(e, { request: 'tell alarm', store: this.#name() })
       ),
     )

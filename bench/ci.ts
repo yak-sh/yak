@@ -274,6 +274,13 @@ export type Job = {
 
 // A line of a job's log: a timestamp, then what a step printed.
 let LINE = /^\uFEFF?\d{4}-\S+Z ?(.*?)\r?$/
+// deno-lint-ignore no-control-regex -- ESC starts the reporter's color codes
+let ANSI = /\x1b\[[0-9;]*m/g
+// What ends the last error of the runner's list: its next heading, or its
+// closing line.
+let END = /^(?:ERRORS|FAILURES|(?:ok|FAILED) \|.*)$/
+// The most of one error a report carries.
+let ERROR = 4_000
 
 /// failing('2026-11-06T10:58:20Z a test => ./w/a_test.ts:4:1\n2026-11-06T10:58:21Z a test => ./w/a_test.ts:4:1', ['tests'])
 ///   -> [{ name: 'a test', file: 'w/a_test.ts' }]
@@ -281,20 +288,31 @@ let LINE = /^\uFEFF?\d{4}-\S+Z ?(.*?)\r?$/
 ///   -> [{ name: 'check:fmt' }, { name: 'check:lint' }]
 /// failing('2026-11-06T10:58:20Z FAILED | 0 passed | 1 failed: a (w/a_test.ts) | 0 over budget (2.0s)', ['tests'])
 ///   -> [{ name: 'tests' }]
+/// failing('2026-11-06T10:58:20Z a => ./w/a_test.ts\n2026-11-06T10:58:20Z Error: no\n2026-11-06T10:58:20Z FAILURES\n2026-11-06T10:58:20Z a => ./w/a_test.ts', ['tests'])
+///   -> [{ name: 'a', file: 'w/a_test.ts', error: 'Error: no' }]
 /// failing('', ['build']) -> [{ name: 'build' }]
 /// failing('', []) -> []
 /// failing('2026-11-06T10:58:20Z test deno: timed out after 31s on loading w/a_test.ts\n2026-11-06T10:58:20Z ERRORS\n2026-11-06T10:58:20Z loading w/a_test.ts => ./w/a_test.ts', ['tests'])
 ///   -> [{ name: 'loading w/a_test.ts', file: 'w/a_test.ts' }]
 /** What failed in a job, from its log and the names of its failed steps: each
  * test the runner's errors name (a runtime ended for hanging names the test it
- * hung on, and each that failed before it: bin/test.ts `named`), each check
- * the checks' closing line names, else each step that failed. */
+ * hung on, and each that failed before it: bin/test.ts `named`) with the
+ * error printed under it, each check the checks' closing line names, else each
+ * step that failed. */
 export let failing = (log: string, steps: string[]): Failed[] => {
   let tests = new Map<string, Failed>()
+  let errors = new Map<string, string[]>()
+  let under: string[] | undefined
   for (let line of log.split('\n')) {
-    let said = line.match(LINE)?.[1]
+    let said = line.match(LINE)?.[1].replace(ANSI, '')
     if (said == undefined) continue
     let named = test(said)
+    // The runner names a failure again after its error; the first is kept.
+    if (named) {
+      under = errors.has(said) ? undefined : []
+      if (under) errors.set(said, under)
+    } else if (END.test(said)) under = undefined
+    else under?.push(said)
     // The checks' closing line ends at the names; the tests' goes on.
     let checks = said.match(
       /^FAILED \| \d+ passed \| \d+ failed: ([^|]+) \(\S+\)$/,
@@ -304,7 +322,11 @@ export let failing = (log: string, steps: string[]): Failed[] => {
       for (let name of checks[1].split(', ')) tests.set(name, { name })
     }
   }
-  return tests.size ? [...tests.values()] : steps.map((name) => ({ name }))
+  if (!tests.size) return steps.map((name) => ({ name }))
+  return [...tests].map(([said, f]) => {
+    let error = errors.get(said)?.join('\n').trim().slice(0, ERROR)
+    return error ? { ...f, error } : f
+  })
 }
 
 /** A commit on main and the paths it changed. */
@@ -399,6 +421,13 @@ export let said = (
     broke.sha.slice(0, 9)
   } (${broke.subject}) ${run.url}${first}${ran}`
 }
+
+/// why([{ name: 't', error: 'Error: no' }, { name: 'u' }]) -> 't\nError: no'
+/// why([{ name: 'u' }]) -> undefined
+/** The errors of the failures a report names, each under its test. */
+export let why = (failed: Failed[]): string | undefined =>
+  failed.slice(0, MOST).flatMap((f) => f.error ? [`${f.name}\n${f.error}`] : [])
+    .join('\n\n') || undefined
 
 /// stopped(['success', 'cancelled', 'skipped']) -> true
 /// stopped(['success', 'failure', 'cancelled']) -> false
@@ -582,9 +611,9 @@ export let reporting = (doors: Doors) => {
     let groups = Map.groupBy(all, (f) => next[f.name].sha)
     for (let [sha, them] of groups) {
       if (await fixed(fault(workflow, sha), run)) continue
-      let by = next[them[0].name]
+      let by = next[them[0].name], cause = why(them)
       await doors.send(
-        new Error(said(workflow, run, by, them)),
+        new Error(said(workflow, run, by, them), cause ? { cause } : undefined),
         {
           fault: fault(workflow, sha),
           // The code that failed is the run's, not this checkout's.

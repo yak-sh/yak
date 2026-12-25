@@ -152,9 +152,11 @@ test('a failure on a commit before its resolution’s fix is explained by it', a
 // paths) and `fix` (a fault's resolution); b was landed by session s for task
 // t. The log of each run in `unread` fails its first read, and each run in
 // `stopped` was cancelled rather than failed. Given `red`, a test can be run at
-// a commit, and fails at those `red` names. Says each report's message, and the
-// last one's context in `context`.
+// a commit, and fails at those `red` names. `errors` is what the runner
+// printed under a test. Says each report's message, and the last one's context
+// in `context` and its cause in `cause`.
 let context: Record<string, unknown> = {}
+let cause: unknown
 let told = async (
   ticks: string[][],
   logs: Record<number, string[]>,
@@ -166,6 +168,7 @@ let told = async (
     unread = [] as number[],
     stopped = [] as number[],
     red = undefined as Record<string, string[]> | undefined,
+    errors = {} as Record<string, string[]>,
   } = {},
 ) => {
   let sent: string[] = [], order = Object.keys(commits), tried = new Set()
@@ -195,7 +198,8 @@ let told = async (
         : Promise.resolve(
           (logs[id] ?? []).map((t) => {
             let [name, file] = t.split(' ')
-            return `2026-11-06T10:58:20.1234567Z ${name} => ./${file}:3:1\n`
+            return [`${name} => ./${file}:3:1`, ...errors[name] ?? []]
+              .map((l) => `2026-11-06T10:58:20.1234567Z ${l}\n`).join('')
           }).join(''),
         ),
     imports: (file) =>
@@ -220,6 +224,7 @@ let told = async (
     send: (error, said) => {
       sent.push(error.message)
       context = said
+      cause = error.cause
       return Promise.resolve()
     },
   }
@@ -243,6 +248,23 @@ test('a red run names what failed and the commit that broke it, of those since t
     during: { kind: 'ci', session: 's', entity: 't' },
     tags: { job: 'ci', workflow: 'gate', since: 'b' },
   })
+})
+
+test('a red run’s report carries each failure’s error as its cause', async () => {
+  let commits = { a: [], b: ['w/x.ts'] }
+  let logs = { 2: ['lens w/lens_test.ts', 'cog w/cog_test.ts'] }
+  await told([['ok', 'red']], logs, commits, {
+    errors: {
+      lens: ['\x1b[31mAssertionError\x1b[0m: not equal', '', '-   1', '+   2'],
+      cog: ['Error: no', '', 'FAILED | 3 passed | 2 failed (1s)', 'later'],
+    },
+  })
+  equal(
+    cause,
+    'lens\nAssertionError: not equal\n\n-   1\n+   2\n\ncog\nError: no',
+  )
+  await told([['ok', 'red']], logs, commits)
+  equal(cause, undefined)
 })
 
 test('a breakage is blamed once, however long main stays red, and a new one is a bug of its own', async () => {

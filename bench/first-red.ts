@@ -7,9 +7,14 @@ import { elsewhere } from '../bin/elsewhere.ts'
 import { CHECKED } from '../bin/check-work.ts'
 import { sleep } from '@yaks/fp'
 
-/** A test or check that failed, the file it lives in, when known, and the
- * files that file imports, when read. */
-export type Failed = { name: string; file?: string; imports?: string[] }
+/** A test or check that failed, the file it lives in, when known, the files
+ * that file imports, when read, and the error the runner printed for it. */
+export type Failed = {
+  name: string
+  file?: string
+  imports?: string[]
+  error?: string
+}
 
 /// red('a test => ./w/a_test.ts:4:1') -> { name: 'a test', file: 'w/a_test.ts' }
 /// red('ok | 3 passed') -> undefined

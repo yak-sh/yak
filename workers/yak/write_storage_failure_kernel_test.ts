@@ -1,7 +1,7 @@
 // The runtime's SQL throws persistently without resetting this incarnation.
 // Its writer is answered, and its input stays available for explicit retry.
 import { assertEquals } from '@std/assert'
-import { test } from '@yaks/testing'
+import { test, tick } from '@yaks/testing'
 import { state } from './testing.ts'
 import { writeStorageFailure } from './write_storage_failure_fixture.ts'
 
@@ -9,6 +9,8 @@ test('a storage failure answers its writer and retains input for reviewed recove
   let facts = await writeStorageFailure(
     state('probe/write-storage-failure').storage,
   )
+  // What the store left unwaited rejects by now, and fails this test.
+  await tick()
   assertEquals(facts.settled, true)
   assertEquals(facts.response.status, 202)
   assertEquals((facts.response.body as { error: string }).error, 'Pending')

@@ -8,6 +8,8 @@ export let writeStorageFailure = async (db: State['storage']) => {
     storage: db,
     getWebSockets: () => [],
     acceptWebSocket: () => {},
+    // Work behind an answer handles its own failure: nobody else does.
+    waitUntil: () => {},
   }
   let store = new Store(context)
   let headers = {
