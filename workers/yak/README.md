@@ -1778,10 +1778,24 @@ Every start of the directory asks the bucket whether a restore is owed this. If
 the bucket fails or takes over 1.5 seconds, the directory takes a new fence
 instead, which is above every revision given out too, and reports it.
 
-This path was checked in memory (directory-rewind_test.ts,
-directory-fence_test.ts), never on the live directory. A restore to an exact
-bookmark was checked on Cloudflare on 2026-12-25 with a throwaway app store: the
-rows from before the bookmark stood and the one written after it was gone.
+The path is tested in memory (directory-rewind_test.ts, directory-fence_test.ts)
+and was run on Cloudflare on 2026-12-25, on staging's directory (about 2,000
+entities) with made-up rows, never on the live one (T-11407):
+
+- **Restore:** the row from before the bookmark stood and the one written after
+  it was gone.
+- **Way back:** restoring the answer's `from` brought the lost row back and
+  dropped the two written in between.
+- **Revision:** the first restore answered at 18781404. The way back started
+  from a file older than that and answered at 18781407, above the two writes
+  between.
+- **Apps:** an existing app's store answered reads and took a write after each.
+- **Unavailable:** the directory gave no answer for 8.0 s, then 8.4 s, and reads
+  of the app waited as long. One directory read, in flight at the first restart,
+  failed; the others waited and were answered. The restore calls took 9.5 s and
+  10.1 s.
+
+The live directory is larger, and its time has not been measured.
 
 ## Store archetypes
 
