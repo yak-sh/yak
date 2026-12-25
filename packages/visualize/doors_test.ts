@@ -392,7 +392,7 @@ test('CLI refuses unsafe destinations and incompatible modes before fetching', a
   }
 })
 
-test('CLI overview distinguishes keys, unobserved categories and zero duration', async () => {
+test('CLI overview distinguishes state, unobserved categories and zero duration', async () => {
   let overview = await terminal({}, select(snapshot({ anatomy: parts })))
   equal(overview.code, 0)
   ok(overview.out[0].includes('tools: 2; declared 2, loaded 2, bound 0'))
