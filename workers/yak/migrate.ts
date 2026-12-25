@@ -374,7 +374,7 @@ export let BOUNDARIES = [
   // (@yaks/operator/operator-request-move, T-9996).
   'yak/store/operator-request/1',
   // Every space born before the starter became $20 keeps the $100 it held
-  // (starter-move.ts, T-1313).
+  // (T-1313).
   'yak/store/starter-kept/1',
   // Every model call's hold made before holds expired expires an hour after
   // it was made, at nothing (hold-expiry-move.ts, T-2199).

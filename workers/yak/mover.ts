@@ -71,7 +71,6 @@ import { operatorNameRule } from './operator-name.ts'
 import { sellerRule } from './seller-move.ts'
 import { describedRule } from './described-move.ts'
 import { proRule } from './pro-move.ts'
-import { starterRule } from './starter-move.ts'
 import { proGrantRule } from './pro-grant-move.ts'
 import { trialCompMove } from '@yaks/billing/plan-trial-graph'
 import { holdExpiryRule } from './hold-expiry-move.ts'
@@ -249,7 +248,6 @@ export let RULES: Rule[] = [
     core: ['holds'],
     live: 'all',
   },
-  starterRule,
   holdExpiryRule,
   trashDateRule,
   {
