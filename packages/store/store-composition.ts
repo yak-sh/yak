@@ -61,6 +61,7 @@ import type { Outside } from '@yaks/reach'
 import type { Who } from '@yaks/platform/caller'
 import { at, type Reach, type Reaches, writeSpace } from './store-reach.ts'
 import type { StoreWords } from './store-words.ts'
+import { minted } from '@yaks/graph/identity'
 import { aimedAt, exactIds, inWriteSpace } from './write-space.ts'
 
 /** The bindings a composed read takes of a host's environment. */
