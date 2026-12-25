@@ -155,9 +155,12 @@ export let { named, searching, connected, renewing, reachWrite, reaching } =
     inAppRows: (ctx, args, write) => inAppRows(ctx, args, write),
     inSpace: (ctx, args, write, over) => inSpace(ctx, args, write, over),
     defaultSpace: (ctx) => defaultSpace(ctx),
-    // An Operator reads and writes its own store with `self`, and a content
-    // panel reaches its app alone.
+    // An Operator's turn writes the tasks its own store holds there, whether or
+    // not it says `self`, and a content panel reaches its app alone.
     outside: async (ctx, ids, space) => {
+      if (ctx.own && (!space || space == ctx.operatorScope?.space)) {
+        return await ctx.own(ids)
+      }
       if (ctx.operatorScope || ctx.contentApp || !ctx.person) return
       let seats = (await ctx.dir.seats(ctx.person)).filter((s) =>
         writes(s.role) && !s.space.trashed && (!space || s.space.eid == space)

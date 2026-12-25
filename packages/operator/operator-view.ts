@@ -474,7 +474,7 @@ export let helping = (
     : place == 'waiting'
     ? ['waiting', 'Waiting on its helpers']
     : ['running', now(entries, names)]
-  let report = standing == 'done' ? reportOf(entries) : ''
+  let report = standing == 'done' ? reportOf(entries, !!fork) : ''
   let recap = recapOf(report)
   return {
     ...of,
@@ -486,10 +486,12 @@ export let helping = (
   }
 }
 
-// The final reply alone, not a checkpoint or the signal to say nothing.
-let reportOf = (entries: Bundle[]) => {
+// The final reply alone, not a checkpoint or the signal to say nothing, which
+// leaves a helper's reply before it as its report.
+let reportOf = (entries: Bundle[], fork: boolean) => {
   let last = entries.findLast((b) =>
-    b.output && b.content && !b.notice && !b.reasoning
+    b.output && b.content && !b.notice && !b.reasoning &&
+    (fork || !passes(String(comp(b, 'content')?.body ?? '')))
   )
   let report = worded(String(comp(last, 'content')?.body ?? '')).trim()
   return passes(report) ? '' : report

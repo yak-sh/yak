@@ -297,3 +297,45 @@ test("a persona is read with none of another person's documents", async () => {
   ok(a.includes('Rehearsal is on Thursday') && a.includes(secret), a)
   ok(b.includes('Rehearsal is on Thursday') && !b.includes(secret), b)
 })
+
+test("a turn's write naming its own task lands in its own store without self", async () => {
+  let [named, numbered, theirs] = [mint(), mint(), mint()]
+  await store.g.apply([
+    { entity: { eid: named }, task: {}, doc: { title: 'By id' } },
+    { entity: { eid: numbered }, task: {}, doc: { title: 'By number' } },
+    {
+      entity: { eid: theirs },
+      task: {},
+      operator_request: { person: bea, space: eid, channel: 'chat' },
+    },
+  ], { trusted: true })
+  let ctx = await operatorContext(env, { person: ada }, space, () => dir)
+  let tools = await operatorRoster(ctx, store, {
+    space: eid,
+    session: conversation,
+  })
+  let close = async (id: string) => {
+    let args = { bundles: [{ entity: { eid: id }, completed: {} }] }
+    let call = {
+      entity: { eid: mint() },
+      call: { to: toolEid('graph_apply'), args },
+    }
+    return await Promise.resolve().then(() =>
+      tools.find((t) => t.name == 'graph_apply')!.run(args, {
+        session: conversation,
+        call,
+        entries: () => Promise.resolve([]),
+      })
+    ).then((out) => JSON.stringify(out), String)
+  }
+  let done = async (id: string) => (await store.g.get([id]))[0].completed
+  let [row] = await store.g.get([numbered], [])
+  let said = await close(named)
+  ok(await done(named), said)
+  // Its own row is no stranger's words.
+  ok(!said.includes('"heard"'), said)
+  let counted = await close(`T-${row.entity.num}`)
+  ok(await done(numbered), counted)
+  await close(theirs)
+  equal(await done(theirs), undefined)
+})

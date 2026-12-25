@@ -13,7 +13,7 @@ import { linking } from '@yaks/edge'
 import { human } from '@yaks/id'
 import { quoted } from '@yaks/memory'
 import { ask } from './asks.ts'
-import { adding, briefing, holding, others } from './opening.ts'
+import { adding, briefing, briefTask, holding, others } from './opening.ts'
 import { type Settings, spendAlerts } from './spend-alert.ts'
 import { taking } from './takeover.ts'
 import { carrying, handing } from './wake.ts'
@@ -161,7 +161,7 @@ export let assign = async (
   let held = '', opens = run.opens
   if (on && opens == null) {
     held = lines(
-      await holding(seen, on),
+      await holding(seen, on, on.entity.eid == briefTask(session)),
       await others(g, on.entity.eid, run.parent),
     )
     opens = (await briefing(seen, [on]))[0]

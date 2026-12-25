@@ -5,7 +5,7 @@
  *
  * @module
  */
-import type { Bundle } from '@yaks/graph'
+import type { Bundle, Graph } from '@yaks/graph'
 import { answers } from '@yaks/graph/tools'
 import type { Who } from '@yaks/platform/caller'
 import type { Space } from '@yaks/platform/directory-types'
@@ -65,6 +65,38 @@ export let holding = async (
         let { status = 500, message } = error as Error & { status?: number }
         throw status < 500 ? rejected(status, message) : error
       }
+    },
+  }
+}
+
+/** The Operator's own store as the holder of the tasks and goals a turn's
+ * write names, for a write that did not say `self`: `graph` is the store as
+ * the turn's person reads it, and `wrote` is told each row kept there. Nothing
+ * where the store does not hold every id. */
+export let holdingOwn = (
+  graph: Pick<Graph, 'address' | 'get' | 'apply'>,
+  space: string,
+  actor: { by: string; via?: string },
+  wrote: (eid: string) => void,
+) =>
+async (ids: string[]): Promise<Member | undefined> => {
+  let at = await graph.address(ids)
+  let eids = [...new Set(ids.map((id) => at.get(id) ?? id))]
+  let held = (await graph.get(eids, ['task', 'goal']))
+    .filter((b) => b.task || b.goal)
+  if (!eids.length || held.length != eids.length) return
+  return {
+    at: `${space}/operator`,
+    space,
+    vocab: () => Promise.resolve({}),
+    read: () => Promise.resolve(held),
+    apply: async (bundles, check) => {
+      let rows = await graph.apply(
+        bundles.map((b) => ({ ...b, $actor: actor })),
+        { check },
+      )
+      for (let b of rows) wrote(b.entity.eid)
+      return rows
     },
   }
 }

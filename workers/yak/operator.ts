@@ -39,6 +39,7 @@ import { line as q, whole as wholeLine } from '@yaks/query'
 import { inputBody, inputSource, UNASKED } from '@yaks/operator/operator-source'
 import { makerOf } from '@yaks/operator/operator-maker'
 import { questionNotice } from '@yaks/operator/operator-helpers'
+import { holdingOwn } from '@yaks/operator/operator-holding'
 import {
   type Bundle,
   type Comp,
@@ -994,6 +995,17 @@ export let operatorRoster = async (
     },
   })
   let self = kept.graph
+  // A write naming its own tasks without `self` lands in its own store. Those
+  // rows are its own, whichever way they were reached.
+  let landed = new Set<string>()
+  ctx.own = member && !ctx.contentApp && !record
+    ? holdingOwn(
+      self,
+      space,
+      { by: ctx.who!.actor!, ...session ? { via: session } : {} },
+      (eid) => landed.add(eid),
+    )
+    : undefined
   let packaged = kept.tools.filter((t) => kept.from(t.name) != GENERIC)
   let ownNamed = new Set([...elsewhere, ...packaged.map((t) => t.name)])
   let memories = member
@@ -1042,15 +1054,18 @@ export let operatorRoster = async (
     args: Record<string, unknown>,
   ) =>
     !OWN_WORDS.has(t.name ?? '') &&
-    (from == 'own' ? await heardIn(self, out) : await unvouched(
-      g,
-      ctx.dir,
-      reach,
-      ctx.person,
-      space,
-      out,
-      readIn(t.name ?? '', args),
-    ))
+    (from == 'own' || t.name == 'graph_apply' && out.length &&
+        out.every((b) => landed.has(b.entity.eid))
+      ? await heardIn(self, out)
+      : await unvouched(
+        g,
+        ctx.dir,
+        reach,
+        ctx.person,
+        space,
+        out,
+        readIn(t.name ?? '', args),
+      ))
   let run = (
     t: NamedTool,
     host: Graph,

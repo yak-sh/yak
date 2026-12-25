@@ -26,7 +26,7 @@ import { statusComputed } from './state.ts'
 import { sessions } from './plugin.ts'
 import { finished } from './finished.ts'
 import { closings } from './closings.ts'
-import { deliverChild } from './children.ts'
+import { deliverChild, sessionTools } from './children.ts'
 import { briefTask } from './opening.ts'
 
 let vocab = loadVocab([
@@ -225,4 +225,60 @@ test("a helper's report to its parent carries the count", async () => {
     ),
     [true],
   )
+})
+
+// A helper that answered, was reminded it still holds its task, and closed it.
+let reminded = async (last: string) => {
+  let g = graph({
+    storage: ram(vocab, { computed: statusComputed, number: true }),
+    vocab,
+    plugins: [ids(vocab), sessions()],
+  })
+  let entry = (eid: string, rest: Record<string, unknown>) => ({
+    entity: { eid },
+    entry: { session: 'run' },
+    ...rest,
+  })
+  await g.apply([
+    { entity: { eid: 'locus' }, session: { id: 'locus' }, native: {} },
+    { entity: { eid: 'gate' }, task: {}, doc: { title: 'Say pong' } },
+    {
+      entity: { eid: 'run' },
+      session: { task: 'gate' },
+      native: {},
+      spawned: { parent: 'locus' },
+    },
+    entry('in', { content: { body: 'Reply pong' } }),
+    entry('ask', { ask: { through: 'in' } }),
+    entry('out', { content: { body: 'pong' }, output: { source: 'ask' } }),
+    entry('nag', { system: {}, content: { body: 'You still hold it.' } }),
+    entry('again', { ask: { through: 'nag' } }),
+    entry('end', { content: { body: last }, output: { source: 'again' } }),
+  ], { trusted: true })
+  await finished(g, 'run')
+  await deliverChild(g, 'run')
+  let [kept] = await g.read(line`.comment.target=gate&*`)
+  let [told] = await g.read(line`.delivery&.entry.session=locus&*`)
+  let waited = await sessionTools(g).find((t) => t.name == 'wait')!.run(
+    { children: ['run'], timeout: 0 },
+    {
+      session: 'locus',
+      call: { entity: { eid: 'wait' } },
+      entries: () => Promise.resolve([]),
+    },
+  )
+  return [
+    JSON.parse(String(waited))[0].output,
+    String((kept.doc as { body?: string }).body),
+    String((told.content as { body?: string }).body).split('\n').at(-1),
+  ]
+}
+
+test("a helper's report stands when its turn after it only passes", async () => {
+  equal(await reminded('(listening)'), ['pong', 'pong', 'pong'])
+  equal(await reminded('pong, and closed'), [
+    'pong, and closed',
+    'pong, and closed',
+    'pong, and closed',
+  ])
 })

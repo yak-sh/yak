@@ -17,10 +17,12 @@ import {
   currentStatus,
   openOf,
   reach,
+  saidOf,
   steered,
   tailOf,
   workingChildren,
 } from '@yaks/session'
+import { PASS, passes } from '@yaks/session/turn'
 
 let comp = (b: Bundle | undefined, name: string): Comp | undefined =>
   b?.[name] as Comp | undefined
@@ -164,7 +166,9 @@ let reminder = (
       }. If its requested work is complete, mark it done by setting its completed component to {}; task.status is computed and can't be set. ` +
       'Otherwise take the next concrete step toward finishing it. If progress depends on ' +
       'something you cannot obtain or decide, record the specific blocker on the task ' +
-      'or link the task it is waiting on. The harness handles claim release.',
+      'or link the task it is waiting on. The harness handles claim release. ' +
+      'Your last reply stands as your report: once the task is closed, answer ' +
+      `${PASS} alone to leave it so. Any other reply replaces it.`,
   },
 })
 
@@ -186,7 +190,10 @@ let handBack = async (
     comp(owner, 'session')?.task == id
   let by = comp(owner, 'filed')?.project ?? comp(owner, 'session')?.persona ??
     comp(reply, 'created')?.by
-  let body = String(comp(reply, 'content')?.body ?? '')
+  let said = String(comp(reply, 'content')?.body ?? '')
+  let body = passes(said)
+    ? String(comp(await saidOf(g, session), 'content')?.body ?? '')
+    : said
   let applied = await g.apply([
     { ...guard(g, session, task), claim: null },
     ...reports ? [] : [{

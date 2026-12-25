@@ -1159,6 +1159,10 @@ the claim and does no more work after a reminder, the harness keeps the latest
 reply on the task, releases the claim, and reports the fallback to the tracker.
 It caps reminders for each claim.
 
+The reply given before a reminder stays the session's report: once the task is
+closed, a reply of `(listening)` alone leaves it so, and any other reply
+replaces it.
+
 Blocked or snoozed work needs no reminder or tracker report. The harness
 releases that claim unless the session is still due to resume, for example when
 a wake is aimed at it. Dependencies, pending child or tool results, answered

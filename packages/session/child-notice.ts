@@ -9,6 +9,7 @@ import { costLine } from './cost-line.ts'
 import { keptBy, settledAs } from './conversation-task.ts'
 import { kindOf, statusOf, textOf } from './state.ts'
 import { entryStatus, marksRead } from './reach.ts'
+import { passes } from './turn.ts'
 
 /** What a report calls a row: its short id (`S-12`) where its store numbers
  * it, else its whole eid, which every tool takes. */
@@ -111,7 +112,11 @@ export let childNotice = async (
   let inputs = entries.filter((b) =>
     kindOf(b) == 'input' && !b.prompt && !b.notice
   )
-  let answer = entries.findLast((b) => kindOf(b) == 'output' && !b.notice)
+  // A helper that ends by passing leaves its reply before that as its report.
+  let answer = entries.findLast((b) =>
+    kindOf(b) == 'output' && !b.notice &&
+    (link.quiet != null || !passes(textOf(b)))
+  )
   let reports = entries.filter((b) => b.notice && b.delivery)
   let [named] = await g.get([child], ['session'])
   let body = [

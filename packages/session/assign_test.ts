@@ -16,6 +16,7 @@ import { toolsDoc } from '@yaks/tools/vocab'
 import { loadVocab } from '@yaks/vocab'
 import { assign, type Start } from './assign.ts'
 import { Bounced } from './bounce.ts'
+import { briefTask } from './opening.ts'
 import { sessionDoc } from './comp.ts'
 import { sessions } from './plugin.ts'
 import { statusComputed } from './state.ts'
@@ -179,4 +180,16 @@ test('a session started for a task keeps it from a run it starts', async () => {
     Bounced,
     'work is already claimed by waiter',
   )
+})
+
+test('only a run on a task somebody named is told to close it', async () => {
+  let told = async (task: Bundle) => {
+    let { g, start } = await setup()
+    await start({ task, files: true, apart: true })
+    let [held] = await g.read('.prompt.source="harness:task" *')
+    return String(part(held, 'content').body).includes('graph_apply')
+  }
+  assertEquals(await told(work), true)
+  let brief = { ...work, entity: { eid: briefTask('next') } }
+  assertEquals(await told(brief), false)
 })

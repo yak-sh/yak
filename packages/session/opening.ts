@@ -152,12 +152,21 @@ export let briefing = async (g: Graph, tasks: Bundle[]): Promise<string[]> => {
 }
 
 /** What a run is told of the task it holds, beside the task's own words
- * ({@link briefing}): that it is its own, and where its work goes. */
-export let holding = (g: Graph, task: Bundle): Promise<string> => {
+ * ({@link briefing}): that it is its own, and where its work goes. A `brief`
+ * task was made from the words the run was started with ({@link briefTask}):
+ * its report completes it (./finished.ts `kept`), so it is not told to. */
+export let holding = (
+  g: Graph,
+  task: Bundle,
+  brief = false,
+): Promise<string> => {
   let name = human(g.vocab)(task)
+  let closing = brief
+    ? 'Your final reply is kept as its report and marks it done, so there is nothing to close.'
+    : `When its work is complete, mark it done with graph_apply \`{"bundles":[{"entity":{"eid":"${name}"},"completed":{}}]}\` (its status is computed from that); otherwise leave it open and say what is left. Your final reply is kept as its report.`
   return spelled(
     g,
-    `Your task is ${name}, and it is yours: you hold its claim. Keep what you find or decide on it, as a comment or in its body. If it is already done or no longer wanted, close it and say why; if only a person can decide something it needs, ask with a decision and stop. Comments others write on it reach you as they come. Before you finish, check each outcome asked for against the result. When its work is complete, mark it done with graph_apply \`{"bundles":[{"entity":{"eid":"${name}"},"completed":{}}]}\` (its status is computed from that); otherwise leave it open and say what is left. Your final reply is kept as its report.`,
+    `Your task is ${name}, and it is yours: you hold its claim. Keep what you find or decide on it, as a comment or in its body. If it is already done or no longer wanted, close it and say why; if only a person can decide something it needs, ask with a decision and stop. Comments others write on it reach you as they come. Before you finish, check each outcome asked for against the result. ${closing}`,
   )
 }
 
@@ -173,8 +182,11 @@ export let holding = (g: Graph, task: Bundle): Promise<string> => {
 export let opening = async (g: Graph, tasks: Bundle[]): Promise<string[]> => {
   let said = await briefing(g, tasks)
   return await Promise.all(
-    tasks.map(async (task, i) =>
-      [await holding(g, task), said[i]].filter(Boolean).join('\n\n')
-    ),
+    tasks.map(async (task, i) => {
+      let holder = str(comp(task, 'claim').session)
+      let brief = !!holder && task.entity.eid == briefTask(holder)
+      return [await holding(g, task, brief), said[i]].filter(Boolean)
+        .join('\n\n')
+    }),
   )
 }

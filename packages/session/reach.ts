@@ -89,10 +89,12 @@ import {
   sendingBefore,
   seqOf,
   statusOf,
+  textOf,
   type TranscriptStatus,
   UNFINISHED,
   usingBefore,
 } from './state.ts'
+import { passes } from './turn.ts'
 import { past, type Segment, transcriptSegments, within } from './window.ts'
 
 const SENDING = 'sending'
@@ -775,18 +777,24 @@ export let receiptOf = async (
 
 /** What a transcript said last, prose and all: its newest spoken output (not a
  * call, a result, reasoning or an ending) or the result that ended a turn
- * (`ends_turn`), whichever is later, else the newest ending that says why. */
+ * (`ends_turn`), whichever is later, else the newest ending that says why. A
+ * reply that only passes (./turn.ts) says nothing, so its own reply before that
+ * one stands. */
 export let saidOf = async (
   g: Graph,
   session: Eid,
 ): Promise<Bundle | undefined> => {
   let r = await chain(g, session, { bodies: true })
-  let spoken = await newest(
-    r,
-    line`&.${OUTPUT}&.${CONTENT}${
-      sub(without(g, 'reasoning', CALL, RESULT, 'stop'))
-    }`,
-  )
+  let replies = line`&.${OUTPUT}&.${CONTENT}${
+    sub(without(g, 'reasoning', CALL, RESULT, 'stop'))
+  }`
+  let spoken = await newest(r, replies)
+  for (let b = spoken; b && passes(textOf(b));) {
+    b = await newest(r, line`${sub(replies)}&.entry.seq<${seqOf(b)}`)
+    // A fork's transcript goes on into its parent's, whose words are not its.
+    if (!b || comp(b, ENTRY)?.session != session) break
+    spoken = b
+  }
   return later(spoken, await ending(r)) ??
     await newest(r, line`&.stop&.${CONTENT}`)
 }

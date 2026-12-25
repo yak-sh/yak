@@ -47,6 +47,7 @@ import type { Offered } from '@yaks/selling/purchases'
 import { bound, type Env } from './env.ts'
 import * as directoryPart from './directory.ts'
 import type { Spend } from '@yaks/sandbox/workbench'
+import type { Outside as Holder } from '@yaks/reach'
 import type { OperatorScope } from './outlast.ts'
 import { type Caller, titling, type Who } from './session.ts'
 import type { Clock } from '@yaks/workerd/timing'
@@ -169,6 +170,9 @@ export type Ctx = {
   receipt?: string
   /** The verified Operator scope an outlasting call must reopen. */
   operatorScope?: OperatorScope
+  /** An Operator turn's own store, where it holds every row these ids name
+   * (@yaks/operator/operator-holding `holdingOwn`). */
+  own?: Holder
   /** The only app an error-triggered Operator turn may roll back. */
   rollbackApp?: string
   /** The Operator uses a separate roster for privileged platform reads. */

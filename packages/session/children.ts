@@ -26,7 +26,15 @@ import {
   transcript,
   wordsOf,
 } from './react.ts'
-import { endOf, entryStatus, newestOf, openOf, usingOf } from './reach.ts'
+import {
+  endOf,
+  entryStatus,
+  newestOf,
+  openOf,
+  saidOf,
+  usingOf,
+} from './reach.ts'
+import { passes } from './turn.ts'
 import { live, newestAsk, seqOf, textOf, usingBefore } from './state.ts'
 import { type Clock, system } from '@yaks/fp'
 import { changes } from './wait.ts'
@@ -856,7 +864,11 @@ export let sessionTools = (g: Graph, limits: ChildLimits = {}): Tool[] => {
             if (states.every(ended) || over) {
               let text = JSON.stringify(
                 await Promise.all(ids.map(async (session, n) => {
-                  let last = await newestOf(g, session)
+                  let last = await reportedBy(
+                    g,
+                    session,
+                    await newestOf(g, session),
+                  )
                   return {
                     session,
                     status: states[n],
@@ -879,6 +891,18 @@ export let sessionTools = (g: Graph, limits: ChildLimits = {}): Tool[] => {
     },
   }, stopTool(g)]
 }
+
+// What a child reports where its transcript ends at `last`: a helper that ends
+// by passing (./turn.ts) leaves its reply before that as its report. A fork
+// that passes has nothing to tell.
+let reportedBy = async (
+  g: Graph,
+  child: Eid,
+  last: Bundle | undefined,
+): Promise<Bundle | undefined> =>
+  last?.output && passes(textOf(last)) && !(await row(g, child))?.fork
+    ? await saidOf(g, child)
+    : last
 
 /** Build one idempotent completion receipt, while holding the parent's queue.
  * The final-entry-derived id also allows a child to be sent another turn.
@@ -947,6 +971,7 @@ export let deliverChild = async (
   // Use the same terminal snapshot for the receipt identity and its text:
   // what ended the turn, not a result that landed since.
   last = await reported(await endOf(g, child, status))
+  last = await reportedBy(g, child, last)
   if (!last) return
   eid = receipt(last)
   if (await row(g, eid)) return
