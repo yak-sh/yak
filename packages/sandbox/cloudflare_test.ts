@@ -18,8 +18,9 @@ import {
   holds,
   lending,
   POOL_BUSY,
-  processStatus,
   slept,
+  STATUS_SILENT,
+  statusRead,
 } from './cloudflare.ts'
 
 let full = () =>
@@ -27,38 +28,33 @@ let full = () =>
     'Maximum number of running container instances exceeded. Try again later, or try configuring a higher value for max_instances',
   )
 
-test('a stalled process status read is cancelled before a fresh read', async () => {
+test('a silent status read is asked again, then given up on', async () => {
   let time = clock()
-  let requests: Request[] = []
-  let said = processStatus(new Request('http://box/api/process/a'), (req) => {
-    requests.push(req)
-    if (requests.length == 2) {
-      return Promise.resolve(Response.json({ status: 'running' }))
-    }
-    return new Promise((_, fail) => {
-      req.signal.addEventListener('abort', () => fail(req.signal.reason), {
-        once: true,
-      })
-    })
-  }, time)
+  let asked = 0
+  let silent = () => new Promise<null>(() => {})
+  let said = statusRead(
+    () => ++asked == 2 ? Promise.resolve(null) : silent(),
+    time,
+  )
   await time.advance(5_000)
-  equal(await (await said).json(), { status: 'running' })
-  equal(requests.map((req) => req.signal.aborted), [true, false])
+  // A process the container does not know is an answer, not a silence.
+  equal(await said, null)
+  equal(asked, 2)
+  let lost = throws(() => statusRead(silent, time), STATUS_SILENT)
+  await time.advance(5_000)
+  await time.advance(5_000)
+  await lost
+  equal(time.pending(), 0)
 })
 
-test('a proxy 500 is retried while a sandbox API error is returned', async () => {
-  let req = new Request('http://box/api/process/a')
-  let responses = [
-    new Response('Container suddenly disconnected, try again', { status: 500 }),
-    Response.json({ code: 'PROCESS_NOT_FOUND' }, { status: 404 }),
-  ]
-  let answer = await processStatus(
-    req,
-    () => Promise.resolve(responses.shift()!),
+test("a status read's own error is thrown at once", async () => {
+  let time = clock()
+  let asked = 0
+  await throws(
+    () => statusRead(() => (asked++, Promise.reject(new Error('gone'))), time),
+    'gone',
   )
-  equal(responses.length, 0)
-  equal(answer.status, 404)
-  equal(await answer.json(), { code: 'PROCESS_NOT_FOUND' })
+  equal([asked, time.pending()], [1, 0])
 })
 
 test('a full pool waits for a slot before the workspace operation runs', async () => {

@@ -1,7 +1,7 @@
 // Cloudflare containers as sandbox providers. The namespace supplies the
 // deployed image; the host supplies invocation environment and RPC retry policy.
 // Grants, accounts and billing are not container concerns.
-import { type Clock, sleep, system } from '@yaks/fp'
+import { type Clock, sleep, system, within } from '@yaks/fp'
 import { type Bundle, type Comp, identityEid } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
@@ -133,48 +133,28 @@ let afterUpdate = async <T>(read: () => Promise<T>, clock = system) => {
   }
 }
 
-/** Process status is a short, read-only control request. The HTTP SDK bounds
- * startup retries, but one unresponsive container read can consume minutes.
- * Cancel that read at the transport and try again. The container proxy's
- * plain 500 also means it could not reach the container. Sandbox API errors
- * carry JSON, including a missing process. */
-export let processStatus = async (
-  req: Request,
-  send: (req: Request) => Promise<Response>,
+/** What a container that answers no status read is said to have done. Only an
+ * error's message crosses from the object to its caller, so it is known by it. */
+export let STATUS_SILENT =
+  'The sandbox did not answer a process status read in time.'
+
+/** A status read, answered or given up on. It is short and changes nothing,
+ * but the SDK's RPC connection sets no deadline on a call, so one the container
+ * never answers would wait as long as its caller does. A silent read is asked
+ * once more, then thrown as {@link STATUS_SILENT}. */
+export let statusRead = async <T>(
+  read: () => Promise<T>,
   clock: Clock = system,
-): Promise<Response> => {
-  let timeout = new DOMException(
-    'Sandbox process status timed out',
-    'TimeoutError',
-  )
-  let read = async () => {
-    let stop = new AbortController()
-    let cancel = clock.after(STATUS_WAIT, () => stop.abort(timeout))
-    try {
-      return await send(
-        new Request(req, {
-          signal: AbortSignal.any([req.signal, stop.signal]),
-        }),
-      )
-    } catch (error) {
-      throw stop.signal.aborted && !req.signal.aborted ? timeout : error
-    } finally {
-      cancel()
-    }
+): Promise<T> => {
+  for (let tries = 0; tries < 2; tries++) {
+    let said = await within(
+      read().then((value) => ({ value })),
+      STATUS_WAIT,
+      clock,
+    )
+    if (said) return said.value
   }
-  try {
-    let response = await read()
-    if (
-      response.status != 500 || req.signal.aborted ||
-      response.headers.get('content-type')?.includes('application/json')
-    ) {
-      return response
-    }
-    await response.body?.cancel()
-  } catch (error) {
-    if (error !== timeout || req.signal.aborted) throw error
-  }
-  return read()
+  throw new Error(STATUS_SILENT)
 }
 
 /** The container a group lends one person, by name: one each, so the

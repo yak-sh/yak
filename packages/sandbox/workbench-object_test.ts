@@ -1,7 +1,7 @@
 // The container's class over a stand-in for the SDK's.
-import { equal, test } from '@yaks/testing'
+import { clock, equal, test, throws } from '@yaks/testing'
 import { answered } from './space.ts'
-import type { Box } from './cloudflare.ts'
+import { type Box, STATUS_SILENT } from './cloudflare.ts'
 import { type Env, type Sdk, workbenchObject } from './workbench-object.ts'
 
 let env = {
@@ -16,14 +16,9 @@ let platform = {
   carry: (req: Request, _container: string, kernel: Env['KERNEL']) =>
     kernel.fetch(req),
 }
-let fetched: unknown[] = []
 class Base {
   constructor(public ctx: unknown, public env: Env) {}
   exec() {}
-  containerFetch(...args: unknown[]) {
-    fetched.push(args)
-    return Promise.resolve(new Response('container'))
-  }
 }
 let Workbench = workbenchObject(Base as unknown as Sdk, platform)
 
@@ -40,13 +35,6 @@ test("a container's calls to the platform and its spaces go to the kernel", asyn
     { containerId: 'one' },
   )
   equal(await res.text(), 'kernel https://shop.yaks.test/x')
-})
-
-test("a request that asks no process's status reaches the container as sent", async () => {
-  let box = new Workbench({ id: 'one', storage: {} }, env)
-  let args = ['http://localhost/api/ping', { method: 'GET' }, 3000] as const
-  equal(await (await box.containerFetch(...args)).text(), 'container')
-  equal(fetched, [[...args]])
 })
 
 test("a class over another image runs that image's own start command", async () => {
@@ -184,4 +172,46 @@ test('a signed call to a host the class signs goes to the kernel', async () => {
   )
   equal(await res.text(), 'kernel https://git.test/r')
   equal(Workbench.outboundByHost!['git.test'], undefined)
+})
+
+test('a container that answers no status read holds neither its caller nor later calls', async () => {
+  let time = clock()
+  let reads: string[] = []
+  let silent = (name: string) => {
+    reads.push(name)
+    return new Promise<never>(() => {})
+  }
+  class Silent extends Base {
+    execWithSessionToken() {
+      return Promise.resolve({ exitCode: 0, stdout: 'existing', stderr: '' })
+    }
+    getProcess() {
+      return silent('getProcess')
+    }
+    listProcesses() {
+      return silent('listProcesses')
+    }
+    killProcess() {
+      return Promise.resolve('killed')
+    }
+    renewActivityTimeout() {}
+  }
+  let Coder = workbenchObject(Silent as unknown as Sdk, platform, {
+    start: 'ready',
+    clock: time,
+  })
+  let storage = { get: () => Promise.resolve(undefined) }
+  let box = new Coder(
+    { id: 'one', storage, container: { running: true } },
+    env,
+  ) as unknown as Box & { onActivityExpired(): Promise<void> }
+  let given = async (ask: () => Promise<unknown>) => {
+    let lost = throws(ask, STATUS_SILENT)
+    for (let i = 0; i < 10; i++) await time.advance(1_000)
+    await lost
+  }
+  await given(() => box.getProcess('run'))
+  await given(() => box.onActivityExpired())
+  equal(reads, ['getProcess', 'getProcess', 'listProcesses', 'listProcesses'])
+  equal(await box.killProcess('run'), 'killed')
 })

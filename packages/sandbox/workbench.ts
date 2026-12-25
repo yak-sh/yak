@@ -875,7 +875,7 @@ export let workbenches = <S extends Tenant>(
     // Letting go is never refused for want of a plan or of seconds.
     if (ask == 'destroy') {
       if (!mine || mine.disposed) return null
-      await box.destroy()
+      await elapsed('sandbox_wait', () => box.destroy(), 'destroy')
       await disposeLinked(store, at, Date.now())
       return null
     }
@@ -919,9 +919,13 @@ export let workbenches = <S extends Tenant>(
         )
       }
       if (full) throw refuse('unavailable', POOL_BUSY)
-      await box.bill(space.eid)
+      await elapsed('sandbox_wait', () => box.bill(space.eid), 'bill')
     }
-    return await answered(box, ask, timed(ask, args, own?.command))
+    return await elapsed(
+      'sandbox_wait',
+      () => answered(box, ask, timed(ask, args, own?.command)),
+      ask,
+    )
   }
 
   let linkedBox = async (env: Bound, container: string) => {

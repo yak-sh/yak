@@ -12,13 +12,7 @@
  * @module
  */
 import { INSTALL, WARM } from './launcher.ts'
-import {
-  admitted,
-  type Box,
-  processStatus,
-  SLEEP,
-  TIMEOUT,
-} from './cloudflare.ts'
+import { admitted, type Box, SLEEP, statusRead, TIMEOUT } from './cloudflare.ts'
 import {
   ARCHIVE_PATH,
   filesystem,
@@ -29,6 +23,7 @@ import {
 import { awakeMeter } from './awake.ts'
 import { moved } from '@yaks/durable-object/resets'
 import { rehandshake } from '@yaks/workerd/upgrade'
+import type { Clock } from '@yaks/fp'
 
 /** What the object's host lends it: where the platform is served, and the way
  * a container's call reaches its kernel. */
@@ -94,11 +89,6 @@ export type SdkSandbox = {
   }>
   listProcesses(): Promise<{ status: string }[]>
   renewActivityTimeout(): void
-  containerFetch(
-    to: Request | string | URL,
-    init?: number | RequestInit,
-    port?: number,
-  ): Promise<Response>
   destroy(): Promise<void>
   onStop(...args: unknown[]): unknown
   onActivityExpired(): Promise<void>
@@ -127,6 +117,8 @@ export type Kind = {
   /** outside hosts whose signed calls go through the kernel, which swaps a
    * linked machine's sentinel for its credential */
   signs?: string[]
+  /** what a status read's deadline runs on */
+  clock?: Clock
 }
 
 /** The container's class, whose hosts are the deployment's
@@ -134,7 +126,7 @@ export type Kind = {
 export let workbenchObject = (
   Base: Sdk,
   { apex, carry }: Platform,
-  { name = 'Workbench', start, signs = [] }: Kind = {},
+  { name = 'Workbench', start, signs = [], clock }: Kind = {},
 ): Sdk => {
   class Workbench extends Base {
     override interceptHttps = true
@@ -217,7 +209,10 @@ export let workbenchObject = (
         ) => Promise<unknown>
         Object.defineProperty(this.prototype, method, {
           value: function (this: Workbench, ...args: unknown[]) {
-            return this.use(() => invoke.apply(this, args))
+            let send = () => invoke.apply(this, args)
+            return this.use(
+              method == 'getProcess' ? () => statusRead(send, clock) : send,
+            )
           },
         })
       }
@@ -274,23 +269,6 @@ export let workbenchObject = (
       }).catch(opened.reject)
       return opened.promise
     }
-    override containerFetch(
-      ...args: Parameters<SdkSandbox['containerFetch']>
-    ): Promise<Response> {
-      // The SDK's HTTP control client uses the (URL, init, port) signature.
-      let [url, init, port] = args
-      if (
-        typeof url == 'string' && port == 3000 && typeof init == 'object' &&
-        init.method == 'GET' &&
-        /^\/api\/process\/[^/]+$/.test(new URL(url).pathname)
-      ) {
-        return processStatus(
-          new Request(url, init),
-          (req) => super.containerFetch(req, port),
-        )
-      }
-      return super.containerFetch(...args)
-    }
     override async destroy() {
       await this.files.stop(() => super.destroy())
       await this.meter.stopped()
@@ -313,9 +291,10 @@ export let workbenchObject = (
       try {
         await this.files.idle(
           async () =>
-            (await super.listProcesses()).some(({ status }) =>
-              status == 'starting' || status == 'running'
-            ),
+            // Every later call waits for this check, so it can't wait forever.
+            (await statusRead(() => super.listProcesses(), clock)).some((
+              { status },
+            ) => status == 'starting' || status == 'running'),
           () => super.destroy(),
         )
         if (this.ctx.container?.running) await this.meter.tick()

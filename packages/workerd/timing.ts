@@ -37,6 +37,8 @@
 // on a write's effects, which its answer waits on (graph.ts `effectsTimed`),
 // `tracker_wait` on a space's tracker (@yaks/tracker/space-tracker), `machine_wait` on a
 // person's machine through their space's tunnel (tunnel.ts `machine`),
+// `sandbox_wait` on a linked machine's container (@yaks/sandbox/workbench
+// `machineSandbox`),
 // `catalog_wait` on the integration catalog a place's cache keeps
 // (@yaks/connections/connection-catalog `keptCatalog`).
 //

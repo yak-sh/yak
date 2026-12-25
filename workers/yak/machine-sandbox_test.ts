@@ -6,7 +6,7 @@ import { type Bundle, mint } from '@yaks/graph'
 import { KERNEL } from '@yaks/store/meta'
 import { MACHINES_AWAKE } from '@yaks/platform/plans'
 import { sign } from '@yaks/identity/token'
-import { type Box, hold } from '@yaks/sandbox/cloudflare'
+import { type Box, hold, STATUS_SILENT } from '@yaks/sandbox/cloudflare'
 import { spaceSandboxes } from '@yaks/sandbox/space'
 import { sandboxes } from '../../packages/sandbox/testing.ts'
 import { directory, over, stamp } from './directory.ts'
@@ -91,6 +91,25 @@ test('a linked machine works in a sandbox billed to its space, and disposing kee
   await throws(() => workspace.read('a.txt'), 'disposed')
   await provider.restore!({ id })
   assertEquals(await workspace.read('a.txt'), 'hello')
+})
+
+test('a silent status read is asked again by the machine', async () => {
+  let { box, provider } = await setup()
+  let { workspace } = await provider.request!({ id: mint() })
+  let run = await workspace.start('ls')
+  let get = box.WORKBENCH.get, reads = 0
+  box.WORKBENCH.get = (id) => {
+    let one = get(id)
+    return {
+      ...one,
+      getProcess: (process: string) =>
+        reads++
+          ? one.getProcess(process)
+          : Promise.reject(new Error(STATUS_SILENT)),
+    }
+  }
+  assertEquals((await workspace.look(run))?.exit, { code: 0 })
+  assertEquals(reads, 2)
 })
 
 test('the free plan offers a linked machine no sandbox', async () => {
