@@ -175,6 +175,9 @@ test('relisting updates the demo copy and keeps its records', async () => {
   })
   await agent.tool('app_deploy', { space: 'home', app: 'skip' })
   await agent.tool('app_publish', { space: 'home', app: 'skip', gallery: true })
+  // Strangers are served the sample's version, and the new sample is staged
+  // after app_publish answers.
+  await k.settled()
   let demo = await k.at('yourname.yaks.app', '/skip/')
   assertStringIncludes(await demo.text(), 'Updated manual')
   let copied = await agent.tool('app_files', {
