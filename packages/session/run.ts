@@ -47,6 +47,8 @@ import { STOP_ENTRY } from './native.ts'
 import {
   currentStatus,
   type Deps,
+  moved,
+  ownNewest,
   react,
   type Reading,
   reading,
@@ -54,7 +56,7 @@ import {
   type Step,
 } from './react.ts'
 import { hasAsk, openOf, receiptOf, usingOf } from './reach.ts'
-import { outside } from './providers.ts'
+import { answers, outside } from './providers.ts'
 import {
   kindOf,
   openCalls,
@@ -119,6 +121,10 @@ export type Runner = Deps & ChildLimits & {
   over?: (session: Eid) => Promise<void>
   /** reconcile borrowed resources after this pass releases its lease */
   idle?: (session: Eid) => Promise<void>
+  /** told once a step holds its transcript's lease and before it reads any of
+   * it: where each read is a round trip, a host fetches here what the step will
+   * read ({@link stepReads}) in one */
+  leased?: (session: Eid) => Promise<void>
   /** how long a transcript's lease stands between renewals (ms) */
   hold?: number
   /** whether a holder of a transcript's lease is known to have ended without
@@ -770,6 +776,7 @@ let advance = (
       report: (error) => r.report?.(error, session, 'lease'),
     }, async (stopping) => {
       if (stopping.aborted) return
+      await r.leased?.(session)
       // The transcript's own status, never its turn reading's: a reading can
       // hold a call without its answer, and an ended transcript read as
       // running would be admitted again and never settle its place.
@@ -856,6 +863,34 @@ let about = async (g: Graph, e: Event): Promise<Eid[]> => {
       )).filter((s): s is Eid => !!s),
     ]),
   ]
+}
+
+/** The reads a step's run makes before it takes its transcript's lease, made
+ * and thrown away: a store records them for a host that runs the step over its
+ * door (@yaks/effects/ahead). Writes nothing. Answers the transcripts. */
+export let runReads = async (g: Graph, e: Event): Promise<Eid[]> => {
+  let sessions = await about(g, e)
+  for (let session of sessions) {
+    let turn = await selectedTurn(g, session)
+    if (turn) await answers(g, {})(turn.using, session)
+  }
+  return sessions
+}
+
+/** The same for what it reads once it holds the lease ({@link Runner.leased}),
+ * up to where it asks its host for the request's context. */
+export let stepReads = async (
+  g: Graph,
+  session: Eid,
+  deps: Deps,
+): Promise<void> => {
+  let status = await currentStatus(g, session)
+  if (status != 'stopped') await dropped(g, session)
+  if (ENDED.includes(status)) return
+  let read = await reading(g, session, deps)
+  await one(g, session, admission)
+  await newest(g, session)
+  await moved(g, session, ownNewest(read.entries, session))
 }
 
 /** Whether this runner answers a transcript: it asked for turns (a `using` or

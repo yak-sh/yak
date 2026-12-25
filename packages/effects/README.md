@@ -607,6 +607,15 @@ pool is `singleOwner`. That pool ignores leases, so give it and the workers no
 handler in common, and no shared `resource`: it skips the runs it has no code
 for.
 
+Each of a handler's reads is a round trip. Where the store can foresee them, it
+makes them through `recording(graph)` (`@yaks/effects/ahead`) and sends the
+record; the handler's host reads through `readAhead(graph, ahead).graph`, which
+answers each recorded read as often as it was recorded and asks the store for
+every other. The first `apply` drops what is left, `drop()` does so before a
+read that must see what stands now, and `take(ahead)` hands it a later record.
+`asked()` is what the handler asked: a host keeps those questions, never their
+answers, and `answering(graph, asked)` answers them afresh for its next run.
+
 ### Ringing a worker
 
 `fx.hire({workers, realtime, ring, graph})` leaves the named effects to workers:

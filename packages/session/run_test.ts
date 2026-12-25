@@ -21,6 +21,7 @@ import {
 import { storage } from '@yaks/sqlite'
 import { mem } from '../sqlite/testing.ts'
 import { effectDoc, effects, enqueue, LEASE, leaseEid } from '@yaks/effects'
+import { readAhead, recording } from '@yaks/effects/ahead'
 import { answering, requestEffect } from '@yaks/effects/invocation'
 import { loadVocab, pick, type VocabDoc } from '@yaks/vocab'
 import { taskDoc } from '@yaks/task/vocab'
@@ -42,7 +43,7 @@ import { kindOf, sessionDerived, statusOf, textOf } from './status.ts'
 import { answers } from './providers.ts'
 import { replyOf } from './answer.ts'
 import { sessionTools } from './children.ts'
-import { RUN, type Runner, running, settle } from './run.ts'
+import { RUN, type Runner, running, settle, stepReads } from './run.ts'
 import { clock, match, test, until } from '@yaks/testing'
 
 // What the workers' entities carry, standing in for their process rows.
@@ -833,6 +834,75 @@ test('a worker coming up runs what a restart left owed', async () => {
   await p.fx.idle()
   assertEquals(asked.length, 1)
   assertEquals(statusOf(await transcript(p.g, 's1')), 'settled')
+})
+
+// A step whose transcript its host read ahead, and words that land while it
+// prepares its request: how many reads reached the store, and what it asked.
+let steppedAhead = async (ahead: boolean, late: boolean) => {
+  let g = graph({ storage: store(), vocab, plugins: [sessions()] })
+  await g.apply(ask('s1'), { trusted: true })
+  let reads = 0
+  let counted: Graph = {
+    ...g,
+    read: ((q, o) => (reads++, g.read(q, o))) as Graph['read'],
+    rows: ((q, o) => (reads++, g.rows(q, o))) as Graph['rows'],
+    get: ((e, c, o) => (reads++, g.get(e, c, o))) as Graph['get'],
+  }
+  let own = readAhead(counted)
+  let { model, asked } = fake()
+  let landed = !late
+  let runner: Runner = {
+    holder: 'w1',
+    model,
+    tools: [],
+    requestItems: async () => {
+      if (!landed) {
+        landed = true
+        await g.apply([{
+          entity: { eid: 's1:late' },
+          entry: { session: 's1' },
+          content: { body: 'and one more thing' },
+        }], { trusted: true })
+      }
+      return []
+    },
+    current: own.drop,
+    ...ahead
+      ? {
+        leased: async (session: string) => {
+          let made = recording(g)
+          await stepReads(made.graph, session, {
+            model,
+            tools: [],
+            requestItems: () => Promise.resolve([]),
+          })
+          // Each answer stands for as many asks as the step makes, as one
+          // kept from the questions of the run before does.
+          own.take(made.ahead().map(([asked, answers]) => [asked, answers, 9]))
+        },
+      }
+      : {},
+  }
+  await running(own.graph, runner).session_run(
+    { kind: 'matched', name: 'using', entity: { eid: 's1:in' } },
+    g.outside,
+    (b) => g.apply(b, { trusted: true }),
+  )
+  return { reads, asked: asked.map((r) => JSON.stringify(r.items)) }
+}
+let alone = await steppedAhead(false, false)
+let ahead = await steppedAhead(true, false)
+let interrupted = await steppedAhead(true, true)
+
+test('a step whose transcript was read ahead asks the same and reads the store less', () => {
+  assertEquals(ahead.asked.length, 1)
+  assertEquals(alone.asked.length, 1)
+  assert(ahead.reads < alone.reads, `${ahead.reads} of ${alone.reads}`)
+})
+
+test('words that land after a transcript was read ahead are in the request', () => {
+  assertEquals(interrupted.asked.length, 1)
+  assert(interrupted.asked[0].includes('and one more thing'))
 })
 
 // A worker stopping as a child's stop lands takes the run the stop owed and

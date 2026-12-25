@@ -368,6 +368,10 @@ export type Deps = {
   /** Whether a holder of a call's claim ended without writing its `exit`, so
    * the call it held is recovered now (@yaks/tools `RunnerOpts.gone`). */
   gone?: (holder: Eid) => boolean | Promise<boolean>
+  /** Told before a step reads whether its transcript moved: a host that read
+   * ahead for it (@yaks/effects/ahead) drops what is left there, so the step
+   * sees what stands now. */
+  current?: () => void
   /** Dispatch native calls through independent durable effects. */
   asyncTools?: boolean
   /** Internal effect execution of one recorded call (never a model request). */
@@ -875,20 +879,31 @@ let continuing = (g: Graph, deps: Deps) => {
 }
 
 // The newest of a transcript's own lines among the entries a step read.
-let ownNewest = (entries: Bundle[], session: Eid) =>
+export let ownNewest = (entries: Bundle[], session: Eid) =>
   entries.findLast((b) => comp(b, ENTRY)?.session == session)
 
 // Whether a transcript may have stopped since a step read it, `seen` being
 // the newest of its own lines read. A stop lands as a newer line or as
 // `session.ended`, so with neither, the status the step read stands, and it
 // need not read every open call again to find out.
-let moved = async (g: Graph, session: Eid, seen: Bundle | undefined) => {
+export let moved = async (g: Graph, session: Eid, seen: Bundle | undefined) => {
   let [row] = await g.rows(query`.entity.eid=${session}&.fields=session.ended`)
   if (row?.['session.ended'] === true) return true
   let [last] = await g.rows(
     query`.entry.session=${session}&.order=-entry.seq&.limit=1&.fields=entity.eid`,
   )
   return last?.['entity.eid'] != seen?.entity.eid
+}
+
+// The same, never answered from what a host read ahead.
+let movedNow = (
+  g: Graph,
+  session: Eid,
+  seen: Bundle | undefined,
+  deps: Deps,
+) => {
+  deps.current?.()
+  return moved(g, session, seen)
 }
 
 // A model failure may pass: the provider marked it `retry` (overloaded, rate
@@ -1400,7 +1415,7 @@ let prepareCheckpoint = async (
     let through = plan?.chunk.at(-1)
     if (
       !plan || !through || halting(deps)?.aborted ||
-      await moved(g, session, seen)
+      await movedNow(g, session, seen, deps)
     ) {
       return
     }
@@ -1416,7 +1431,7 @@ let prepareCheckpoint = async (
       tasks,
       summarizer,
     )
-    if (!halting(deps)?.aborted && !await moved(g, session, seen)) {
+    if (!halting(deps)?.aborted && !await movedNow(g, session, seen, deps)) {
       await save(checkpointAt(through, entries, state), summary)
     }
   } finally {
@@ -2421,7 +2436,7 @@ export let react = async (
     let stopped = async () =>
       through
         ? await halted(g, session, seqOf(through))
-        : (await moved(g, session, seen)
+        : (await movedNow(g, session, seen, deps)
           ? await currentStatus(g, session)
           : status) == 'stopped'
     for (const pending of open) {
@@ -3227,7 +3242,7 @@ export let react = async (
   // asked from the older read, the Operator told Jeff it had started three
   // helpers whose refusals were already in (T-137585). An ask resumed from its
   // own boundary keeps it, and only a stop ends it.
-  if (await moved(g, session, seen)) {
+  if (await movedNow(g, session, seen, deps)) {
     if (!unfinished || ask.entity.eid != unfinished.entity.eid) {
       return react(g, session, deps)
     }
