@@ -7,7 +7,6 @@
 // A run that changed nothing leaves a clean checkout, so closing a task with
 // no change is never questioned, and nothing here stands before a landing.
 
-import { after } from '@yaks/fp'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
@@ -19,6 +18,7 @@ import {
   actorOf,
   briefTask,
   openOf,
+  quietSince,
   reach,
   steered,
   tailOf,
@@ -140,7 +140,7 @@ export let recoverUnlanded =
     try {
       let applied = await g.apply([open, next], {
         trusted: true,
-        when: (tx) => after(tailOf(tx, session), (last) => last == tail),
+        below: quietSince(session, tail),
       })
       if (again && applied.length) {
         await report?.(
