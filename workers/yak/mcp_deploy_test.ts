@@ -685,7 +685,7 @@ test('a rolled back app keeps serving through app and space renames', async () =
 })
 
 // What the vocabulary leaves unsaid is vocab.ts `unwritten`'s (vocab_test.ts),
-// and the missing icon installed-icons.ts `installWarning`'s
+// and the missing icon @yaks/serving/installed-icons `installWarning`'s
 // (app-icons_test.ts): each warning goes once it is said there.
 test('deploy keeps every break open until explicitly fixed', async () => {
   let space = unique('mend34')

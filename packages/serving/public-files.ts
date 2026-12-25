@@ -30,12 +30,10 @@ import { ownedPrefix } from '@yaks/blob/file-root'
 import { bodyOf, carried, mimeOf, prefixed, stage } from '@yaks/blob'
 import { identityEid } from '@yaks/graph/identity'
 import { caught } from '@yaks/workerd/defects'
-import type { Directory, PublicFile } from './directory.ts'
+import type { Directory, PublicFile } from '@yaks/platform/directory-client'
 import type { App, Space } from '@yaks/platform/directory-types'
-import type { Env } from './env.ts'
-import { blobBytes } from '@yaks/serving/file-reads'
+import { blobBytes, type FileEnv } from './file-reads.ts'
 import { r2Objects } from '@yaks/platform/bucket'
-import { fullFiles } from './usage.ts'
 
 let SEGMENT = /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/
 
@@ -89,7 +87,7 @@ let decoded = (path: string) => {
 export let publicPrefix = (
   space: Pick<Space, 'store'>,
   app: Pick<App, 'slug' | 'files'>,
-) => `${ownedPrefix(space, app)}/public/`
+): string => `${ownedPrefix(space, app)}/public/`
 
 /// typeOf('text/html; charset=utf-8', 'x') -> 'text/html; charset=utf-8'
 /// typeOf('', 'notes/week-1.html') -> 'text/html; charset=utf-8'
@@ -97,7 +95,7 @@ export let publicPrefix = (
 /// typeOf('not a type', 'x') -> 'application/octet-stream'
 /** The type a published file is served as: the one its page sent, or the one
  * its path says. */
-export let typeOf = (sent: string, path: string) => {
+export let typeOf = (sent: string, path: string): string => {
   let said = sent.trim().slice(0, 120)
   let bare = said.split(';')[0].trim().toLowerCase()
   return /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(bare) &&
@@ -107,12 +105,13 @@ export let typeOf = (sent: string, path: string) => {
 }
 
 /** The eid of the file an app published at a path: one row per address. */
-export let publicEid = (app: Pick<App, 'eid'>, path: string) =>
+export let publicEid = (app: Pick<App, 'eid'>, path: string): string =>
   identityEid('public_file', [app.eid, path])
 
-type Ask = {
+/** One request for an app's published files. */
+export type Ask = {
   req: Request
-  env: Env
+  env: FileEnv
   dir: Directory
   space: Space
   app: App
@@ -120,6 +119,13 @@ type Ask = {
   // page or a custom domain), which a file's `url` is under.
   at: string
 }
+
+/** Why the space has no room for these bytes, or '' when it has: the host's
+ * to say. */
+export type Room = (
+  space: Space,
+  writes: { key: string; bytes: number }[],
+) => Promise<string>
 
 let said = (file: PublicFile, ask: Ask) => ({
   path: file.path,
@@ -134,7 +140,10 @@ let no = (status: number, code: string, message: string) =>
 
 /** The `/api/public` door, for someone apps.ts has let publish. `rest` is the
  * request path after `/api/public`. */
-export let door = async (ask: Ask, rest: string): Promise<Response> => {
+export let door = async (
+  ask: Ask & { room: Room },
+  rest: string,
+): Promise<Response> => {
   let { req } = ask
   if (!rest || rest == '/') {
     if (req.method == 'GET') {
@@ -159,8 +168,8 @@ export let door = async (ask: Ask, rest: string): Promise<Response> => {
   return no(405, 'method_not_allowed', 'PUT or DELETE a published path')
 }
 
-let published = async (ask: Ask, path: string) => {
-  let { req, env, dir, space, app } = ask
+let published = async (ask: Ask & { room: Room }, path: string) => {
+  let { req, env, dir, space, app, room } = ask
   let staged = await stage(
     prefixed(r2Objects(env.BLOBS), publicPrefix(space, app)),
     bodyOf(req),
@@ -169,7 +178,7 @@ let published = async (ask: Ask, path: string) => {
   try {
     if (!size) return no(400, 'no_bytes', 'nothing was sent')
     let key = publicPrefix(space, app) + sha
-    let stopped = await fullFiles(env, space, [{ key, bytes: size }])
+    let stopped = await room(space, [{ key, bytes: size }])
     if (stopped) return no(413, 'space_full', stopped)
     await staged.keep()
   } finally {
@@ -212,8 +221,11 @@ let unpublished = async (ask: Ask, path: string) => {
  * lists it, or the row is a copy a moment old (`stale`, directory-copy.ts),
  * whose list may not hold a file published since. An app that has published
  * nothing never asks. */
-export let listed = (paths: string[], at: string, stale: boolean) =>
-  paths.length > 0 && (stale || paths.includes(at))
+export let listed = (
+  paths: string[],
+  at: string,
+  stale: boolean,
+): boolean => paths.length > 0 && (stale || paths.includes(at))
 
 /** The file an app published at the path a request asks for, as served to
  * anyone, or null where none is: the app's own turn. `path` is the request's
@@ -221,7 +233,11 @@ export let listed = (paths: string[], at: string, stale: boolean) =>
  * directory's copy. Only a listed path reads its row, fresh from the
  * directory, so a file is gone the moment it is unpublished. HTML comes back
  * unwoven; apps.ts weaves it as it does a worker's page. */
-export let served = async (ask: Ask, path: string, stale = false) => {
+export let served = async (
+  ask: Ask,
+  path: string,
+  stale: boolean = false,
+): Promise<Response | null> => {
   let { req, env, dir, space, app } = ask
   if (req.method != 'GET' && req.method != 'HEAD') return null
   let at = askedFor(path)

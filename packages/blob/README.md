@@ -373,7 +373,7 @@ what is past it, rather than loading it:
 | A browser visit's mockup files (@yaks/browser/mockup)                 | the browser requests each asset after the upload   | 32 MiB, refused past it                               |
 | A letter's files (@yaks/mail files.ts)                                | sent as base64 in one request                      | 18 MiB together, refused past it                      |
 | A logo (workers/yak logo.ts)                                          | drawn into an SVG                                  | 1 MB, refused past it                                 |
-| A published file's request (workers/yak public-files.ts)              | none: it streams                                   | the space’s available storage                         |
+| A published file's request (@yaks/serving/public-files)               | none: it streams                                   | the space’s available storage                         |
 | Words framed in place (workers/yak operator-page.ts)                  | drawn as a page                                    | 1 MiB; longer ones stream as text                     |
 | A Durable Object's answer (@yaks/durable-object `received`)           | sent again if a restart cuts it off                | `WHOLE`, 1 MiB; a larger one streams                  |
 | An outbound call's body (@yaks/egress, @yaks/connections)             | secrets substituted, sent again on an OAuth retry  | none yet                                              |

@@ -53,6 +53,8 @@ in the timings it takes (`interaction`, `interaction-browser`).
 - `upload-permission`: whether an app's rows still name an upload's bytes, asked
   of its store through the children loan, and `fetch`, the files door whole
 - `release-reads`: what an isolate keeps of the releases it served
+- `public-files`: the files an app publishes to anyone at its own address, and
+  the `/api/public` door that publishes them; its host says what room is left
 - `public-site`, `public-site-choice`: a signed-out visitor's page, answered
   without the kernel
 - `files-routes`: the `yak/files` routes facet: the release's files at its own
@@ -94,6 +96,8 @@ equal(await resolve('/docs', load), { to: 'docs/' })
   HTML, links and link preview filled into its pages
 - `install-icons`, `install-browser`, `splash`, `hold`: the home-screen icons
   and splash of an installed app, and what holds a page's first paint
+- `installed-icons`: an installed app's manifest and icons answered, drawn from
+  its release's artwork by the host's picture codec
 - `page-packs`: the packs of a built state's pages, made beside its files
 - `edit-mode`, `edit-note`, `screen-answer`, `framed-draft`: what a page runs
   for a member editing it, and for the Operator's screen calls

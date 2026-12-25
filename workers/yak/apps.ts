@@ -93,7 +93,8 @@ import {
   installFile,
   isInstallPath,
 } from '@yaks/serving/install-icons'
-import { installOut, installVersion } from './installed-icons.ts'
+import { installOut } from '@yaks/serving/installed-icons'
+import { installVersion } from '@yaks/serving/install-icons'
 import { splashAsked, splashPrefix } from '@yaks/serving/splash'
 import { monogram } from '@yaks/dashboard/monogram'
 import { reportAudience } from '@yaks/tracker/report-audience'
@@ -148,7 +149,10 @@ import { appCopy } from './page-copy.ts'
 import { copyHeaders, copyPage, type PageCopy } from '@yaks/serving/page-copy'
 import { included, type ReadPartial } from '@yaks/serving/partials'
 import { languageAt, LANGUAGES } from '@yaks/copy'
-import { door as publicDoor, served as publicFile } from './public-files.ts'
+import {
+  door as publicDoor,
+  served as publicFile,
+} from '@yaks/serving/public-files'
 import {
   appStore,
   type Directory,
@@ -350,7 +354,7 @@ import { ledgerOf } from './visit.ts'
 import { born } from './visit-birth.ts'
 import { MOVED } from '@yaks/sync'
 import { SOCKET_ATTEMPT, socketAttempt } from '@yaks/trace/browser'
-import { full } from './usage.ts'
+import { full, fullFiles } from './usage.ts'
 import { scheduleBy } from '@yaks/directory/used'
 import { wake } from '@yaks/store/starting'
 import { seen } from './views.ts'
@@ -2225,13 +2229,21 @@ let appDoor = async (
       return answer
     }
   }
-  // Publishing a file to anyone (public-files.ts) is the same member's act as
+  // Publishing a file to anyone (@yaks/serving/public-files) is the same member's act as
   // writing the app's files, and listing them is too: what this app put on
   // the public web is its members' business.
   if (path == '/public' || path.startsWith('/public/')) {
     if (!appCodes(who) || sandboxed(app)) return refuse()
     return await publicDoor(
-      { req, env, dir, space, app, at: mount },
+      {
+        req,
+        env,
+        dir,
+        space,
+        app,
+        at: mount,
+        room: (space, writes) => fullFiles(env, space, writes),
+      },
       path.slice('/public'.length),
     )
   }
@@ -4210,7 +4222,7 @@ let served = async (
   // the page afresh and never shows a token in the address bar. On an app
   // that is not sandboxed the segment names nothing.
   let walls = sandboxed(app)
-  // A file the app published (public-files.ts) answers its address before
+  // A file the app published (@yaks/serving/public-files) answers its address before
   // anything of the app's own runs: the home router, the worker, the private
   // gate. The app's row, read above, lists the paths it published at, so a
   // request anywhere else asks nothing more. One at a listed path asks for

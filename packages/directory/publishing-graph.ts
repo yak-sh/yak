@@ -1,5 +1,5 @@
 // The paths an app has published files at
-// (yaks.app's public-files.ts writes them as `public_file` rows), kept on its own
+// (@yaks/serving/public-files writes them as `public_file` rows), kept on its own
 // row as `publishing{paths}` by the transaction that writes the files. Every
 // request to an app reads that row anyway, so the row is what says nothing is
 // published at a path, and a page view of a publishing app asks the directory

@@ -1,4 +1,4 @@
-// Public files (public-files.ts, D-132641): a private app's member publishes
+// Public files (@yaks/serving/public-files, D-132641): a private app's member publishes
 // a file at a path of its address, and a stranger is served it there before
 // the app's private gate; unpublished, the address is the app's again.
 import { assert, assertEquals, assertMatch } from '@std/assert'

@@ -302,7 +302,7 @@ export type AppInfo = {
   // Whether its pages in folders resolve relative URLs from the app's root
   // rather than their own folder (`rooted`, apps.ts `asset`).
   rooted?: boolean
-  // The paths it has published files at (`publishing`, public-files.ts): a
+  // The paths it has published files at (`publishing`, @yaks/serving/public-files): a
   // request at one of them is answered its file before the app runs, and one
   // anywhere else goes on to the app without asking the directory again.
   publishing?: string[]

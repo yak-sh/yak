@@ -1,6 +1,6 @@
 import { generatedIconKey } from '@yaks/model/app-icon'
 import { holding, sizeOf } from '@yaks/blob'
-import { spaceHost } from '@yaks/platform/host'
+import { type Host, spaceHost } from '@yaks/platform/host'
 import {
   hasArtwork,
   ICON_NAMES,
@@ -8,27 +8,46 @@ import {
   installFile,
   installIcon,
   installManifest,
+  installVersion,
   manifestIcons,
-} from '@yaks/serving/install-icons'
+} from './install-icons.ts'
 import { framedIcon, type IconArt } from '@yaks/model/app-icon'
 import { MANIFEST, shownRoot } from '@yaks/platform/routes'
-import { manifesting, paintedColors } from '@yaks/serving/woven'
+import { manifesting, paintedColors } from './woven.ts'
 import { releaseId } from '@yaks/platform/versions'
 import { mode, reads } from '@yaks/member'
 import { immutable } from '@yaks/platform/answers'
 import { caught } from '@yaks/workerd/defects'
+import type { Bound } from '@yaks/workerd/fetch'
 import type { App, Space } from '@yaks/platform/directory-types'
-import type { Env } from './env.ts'
 import { prefixOf } from '@yaks/blob/file-root'
-import { fileBytes } from '@yaks/serving/file-reads'
+import { fileBytes, type FileEnv } from './file-reads.ts'
 import { r2RawObjects, releaseIndex } from '@yaks/platform/bucket'
 import { pictured } from '@yaks/model/raster'
-import { assetsIn } from '@yaks/release/release-files'
+import { assetsIn } from '@yaks/platform/release-objects'
 
-import { installVersion } from '@yaks/serving/install-icons'
-export { installVersion }
+/** The host's picture codec, as far as an icon needs it: a picture's size, and
+ * a smaller copy of it. */
+export type IconImages = {
+  input(stream: ReadableStream<Uint8Array>): {
+    transform(
+      o: { width: number; height: number; fit: 'contain'; background: string },
+    ): {
+      output(
+        o: { format: string; anim: boolean },
+      ): Promise<{ response(): Response }>
+    }
+  }
+  info?(stream: ReadableStream<Uint8Array>): Promise<
+    { width: number; height: number } | { format: 'image/svg+xml' }
+  >
+}
 
-let installRead = async (env: Env, space: Space, app: App, at: URL) => {
+/** What an installed app's icons take of the host: its files, its codec and
+ * the built assets that hold the platform's own icons. */
+export type IconEnv = Host & FileEnv & { IMAGES?: IconImages; ASSETS: Bound }
+
+let installRead = async (env: IconEnv, space: Space, app: App, at: URL) => {
   let source = app.source
   let assets = source && releaseId(source)
     ? await assetsIn(
@@ -71,12 +90,22 @@ let installRead = async (env: Env, space: Space, app: App, at: URL) => {
   }
 }
 
-export let hasInstallArtwork = async (env: Env, space: Space, app: App) => {
+/** Whether an app has artwork of its own for its icons. */
+export let hasInstallArtwork = async (
+  env: IconEnv,
+  space: Space,
+  app: App,
+): Promise<boolean> => {
   let at = new URL(`https://${spaceHost(env, space.slug)}/${app.slug}/`)
   return hasArtwork(await installRead(env, space, app, at))
 }
 
-export let installWarning = async (env: Env, space: Space, app: App) => {
+/** What to tell the maker of an app with no icon, or nothing. */
+export let installWarning = async (
+  env: IconEnv,
+  space: Space,
+  app: App,
+): Promise<string | undefined> => {
   try {
     if (app.version && !await hasInstallArtwork(env, space, app)) {
       return 'Add an app icon as icon.svg, icon.png, icon.jpg or icon.webp. ' +
@@ -89,17 +118,17 @@ export let installWarning = async (env: Env, space: Space, app: App) => {
 
 let streamOf = (art: IconArt) => new Blob([art.bytes]).stream()
 
-let accepts = (env: Env, { type }: IconArt): boolean =>
+let accepts = (env: IconEnv, { type }: IconArt): boolean =>
   type == 'image/svg+xml' ? !!env.RASTER : !!env.IMAGES ||
     !!env.RASTER && !['image/webp', 'image/avif'].includes(type)
 
-let measure = async (env: Env, art: IconArt) => {
+let measure = async (env: IconEnv, art: IconArt) => {
   let info = await env.IMAGES?.info?.(streamOf(art))
   if (info && 'width' in info) return { w: info.width, h: info.height }
 }
 
 let resize = async (
-  images: NonNullable<Env['IMAGES']>,
+  images: NonNullable<IconEnv['IMAGES']>,
   art: IconArt,
   width: number,
 ) => {
@@ -118,25 +147,27 @@ let resize = async (
   throw new Error(`Resized install icon exceeds its byte limit (${width}px)`)
 }
 
-let renderInstall = (env: Env): IconRender => async (art, size, maskable) => {
-  if (art.type != 'image/svg+xml' && env.IMAGES) {
-    let width = maskable ? Math.floor(size * .56) : size
-    let png = await resize(env.IMAGES, art, width)
-    let shape = sizeOf(png)
-    // Raster pads to a square and encodes RGB channels for every PNG color type.
-    if (
-      !maskable && shape?.w == size && shape.h == size &&
-      (png[25] == 2 || png[25] == 6)
-    ) return png
-    art = { type: 'image/png', bytes: png }
+let renderInstall =
+  (env: IconEnv): IconRender => async (art, size, maskable) => {
+    if (art.type != 'image/svg+xml' && env.IMAGES) {
+      let width = maskable ? Math.floor(size * .56) : size
+      let png = await resize(env.IMAGES, art, width)
+      let shape = sizeOf(png)
+      // Raster pads to a square and encodes RGB channels for every PNG color type.
+      if (
+        !maskable && shape?.w == size && shape.h == size &&
+        (png[25] == 2 || png[25] == 6)
+      ) return png
+      art = { type: 'image/png', bytes: png }
+    }
+    if (!env.RASTER) return null
+    return pictured(env, framedIcon(art, size, maskable), size, size)
   }
-  if (!env.RASTER) return null
-  return pictured(env, framedIcon(art, size, maskable), size, size)
-}
 
+/** An installed app's manifest or one of its icons. */
 export let installOut = async (
   req: Request,
-  env: Env,
+  env: IconEnv,
   space: Space,
   app: App,
   mount: string,

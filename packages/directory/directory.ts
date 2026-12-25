@@ -893,7 +893,7 @@ export let publishingOf = (publishing?: Row['publishing']): string[] => {
   }
 }
 
-// One file an app published (public-files.ts): where it answers, and its
+// One file an app published (@yaks/serving/public-files): where it answers, and its
 // bytes' address, type and length.
 export let publicFileOf = (r: Row): PublicFile => ({
   eid: r.entity.eid,
@@ -3258,7 +3258,7 @@ export let directoryRows = (rows: {
         ? { app: idOf(row.app_draft.app), draft: appDraftOf(row) }
         : null
     },
-    // The file an app published at a path, or none (public-files.ts). Its
+    // The file an app published at a path, or none (@yaks/serving/public-files). Its
     // eid is derived from the two, so this asks for one row by its eid.
     publicFile: async (app: App, path: string) => {
       let row = await one(
