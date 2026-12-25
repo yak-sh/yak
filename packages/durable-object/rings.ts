@@ -1,8 +1,7 @@
 // The bell of a stack's workers on Cloudflare (@yaks/host/workers): each
 // worker is a Worker of its own, rung by a word that says whose work is ready.
-// One bound as a service hears it in one call and answers before it works; one
-// that no person waits on hears it through a Queue, and may work for minutes
-// (./rung.ts).
+// It hears it in one call and answers before it works, in rooms of its own where
+// its runs take minutes (./rung.ts). A Queue may carry the word instead.
 import type { Workers } from '@yaks/host/workers'
 
 /** What a ring says: the child stack that has ready runs. */

@@ -73,17 +73,31 @@ the kernel's `Mail` or `Texts` entrypoint, so it holds no key. Without the
 binding the directory sends them itself, so removing the binding is the way
 back: what is still owed is rows, and the Store's own pool takes them.
 
-`yak-git` (`git/`) does the directory's Git work (@yaks/git/effects): release
-commits, clone packs, and pruning and importing history. Where `GIT_RINGS` names
-its Queue, the directory's Store rings it there, and it claims each run through
-the Store's door. Without the binding the directory does the work itself, so
-removing the binding is the way back. The queues, `yak-git` and
-`yak-git-staging`, were made once with `wrangler queues create`.
+Three more Workers do what the directory owes and nobody waits on. Its Store
+rings each as a service, and each claims its runs through the Store's door and
+works in rooms, Durable Objects of its own
+([Workers beside an object](../../packages/durable-object/README.md#workers-beside-an-object)),
+so as many work as there are runs for. None holds a key: a private entrypoint of
+the kernel does what needs one.
 
-`yak-query`, `yak-letters` and `yak-git` deploy after the kernel and `yak-front`
-deploys last. The pinned Wrangler bundles once, including node compatibility
-code and source maps; the upload reads those generated modules without bundling
-again.
+- `yak-git` (`git/`, bound as `GIT_RINGS`) does the Git work
+  (@yaks/git/effects): release commits, clone packs, pruning and importing
+  history, and removing what erasures leave.
+- `yak-build` (`build/`, bound as `BUILD`) keeps the toolkit compiled, puts each
+  release's wrapper on app workers and remakes releases (@yaks/release/effects),
+  through the kernel's `AppDispatch`, `ObjectAssets` and `Remakes`.
+- `yak-upkeep` (`upkeep/`, bound as `UPKEEP`) does what the schedules owe: the
+  meter, trials and numbers (@yaks/billing/effects), the trash and the kill
+  sweep (@yaks/directory/effects), through the kernel's `Upkeep`.
+
+A schedule is a `wake` row, and firing it is a write that owes its runs. A
+Worker must be live before a binding names it, since the Store deploys first. An
+effect new to a Worker waits, owed, until that Worker's own deploy.
+
+`yak-query`, `yak-letters`, `yak-git`, `yak-build` and `yak-upkeep` deploy after
+the kernel and `yak-front` deploys last. The pinned Wrangler bundles once,
+including node compatibility code and source maps; the upload reads those
+generated modules without bundling again.
 
 The front can route a canary host to `yak-site` through `PUBLIC_SITE_HOST`. To
 route traffic back to the kernel, remove `PUBLIC_SITE` from the front and

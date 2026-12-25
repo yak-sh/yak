@@ -1573,7 +1573,6 @@ export class Store extends Durable {
         BLOBS: BUCKET_WAITS,
         MODEL_RECEIPTS: BUCKET_WAITS,
         ERRORS: QUEUE_WAITS,
-        GIT_RINGS: QUEUE_WAITS,
       },
       clockOf(time),
       (binding) => (call, key, error) =>

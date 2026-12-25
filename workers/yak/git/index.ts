@@ -55,8 +55,4 @@ export default {
     ctx: { waitUntil(work: Promise<unknown>): void },
   ): Promise<Response> =>
     observed(env, 'git', () => worker.fetch(request, env, ctx)),
-  queue: (
-    batch: { messages: readonly { body: unknown }[] },
-    env: Env,
-  ): Promise<void> => observed(env, 'git', () => worker.queue(batch, env)),
 }

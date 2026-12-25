@@ -487,9 +487,9 @@ export type Env = AdSettings & AiBindings & {
   // yak-letters (letters/), rung for the directory's letters. Absent, the
   // directory sends them itself (graph.ts `configOf`).
   LETTERS?: Fetcher
-  // yak-git (git/), or the Queue that rings it, for the directory's Git work. Absent,
-  // the directory does it itself.
-  GIT_RINGS?: Fetcher | import('@yaks/durable-object/rings').Queue
+  // yak-git (git/), rung for the directory's Git work. Absent, the directory
+  // does it itself.
+  GIT_RINGS?: Fetcher
   // yak-build (build/), rung for the directory's build work. Absent, the
   // directory rewraps app workers itself and keeps no toolkit compiled: the
   // compiler's catalog does not fit beside its requests.

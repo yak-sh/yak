@@ -418,16 +418,20 @@ let withGitWorker = () => {
   let bell = { cut: 0, rings: [] as unknown[], own: 0 }
   let p = platform(SECRET, {
     GIT_RINGS: {
-      send: async (body) => {
-        bell.rings.push(body)
+      fetch: async (request: Request) => {
+        bell.rings.push(await request.clone().json())
         if (bell.cut-- > 0) throw new Error('ring dropped')
         let { STORE, BLOBS, APEX, ERRORS } = p.env
-        await gitWorker.queue(
-          { messages: [{ body }] },
+        let work: Promise<unknown>[] = []
+        let answer = await gitWorker.fetch(
+          request,
           { STORE, BLOBS, APEX, ERRORS } as Parameters<
-            typeof gitWorker.queue
+            typeof gitWorker.fetch
           >[1],
+          { waitUntil: (going) => void work.push(going) },
         )
+        await Promise.all(work)
+        return answer
       },
     },
     GIT_PACKS: { refresh: () => Promise.resolve(void bell.own++) },
