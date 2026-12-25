@@ -13,6 +13,7 @@ import {
   type Request,
   submitted,
 } from '@yaks/model'
+import { asking, type Observe } from '@yaks/model/asking'
 import { deliver, type Output } from './media.ts'
 import { encoded } from './bytes.ts'
 
@@ -59,6 +60,7 @@ export let speech = async (
     signal?: AbortSignal
     media?: MediaStore
     receipts?: MediaReceipts
+    observe?: Observe
   },
 ): Promise<Reply> => {
   if (!options.media) {
@@ -92,28 +94,40 @@ export let speech = async (
       ? AbortSignal.any([req.signal, options.signal])
       : req.signal ?? options.signal,
   }
-  let res: Response
   await mediaRoom(options.media)
   await submitted(req)
-  try {
-    res = await (options.fetch ?? fetch)(
-      'https://openrouter.ai/api/v1/audio/speech',
-      init,
-    )
-  } catch (error) {
-    if (
-      req.signal?.aborted || options.signal?.aborted ||
-      (error instanceof Error && error.name == 'AbortError')
-    ) throw error
-    throw new ModelError('transport', 'OpenRouter speech connection failed')
-  }
-  if (!res.ok) {
-    throw new ModelError(
-      'http_' + res.status,
-      `OpenRouter speech request failed (${res.status})`,
-      res.status == 429 || res.status >= 500 ? { after: 0 } : undefined,
-    )
-  }
+  // Sent once: the speech is paid for. The caller's signal goes with the
+  // answer, so it still stops the bytes read after this.
+  let res = await asking(
+    { service: 'openrouter', name: 'speech', stream: true },
+    async (signal) => {
+      let res: Response
+      try {
+        res = await (options.fetch ?? fetch)(
+          'https://openrouter.ai/api/v1/audio/speech',
+          {
+            ...init,
+            signal: init.signal
+              ? AbortSignal.any([signal, init.signal])
+              : signal,
+          },
+        )
+      } catch (error) {
+        if (
+          signal.aborted || error instanceof Error && error.name == 'AbortError'
+        ) throw error
+        throw new ModelError('transport', 'OpenRouter speech connection failed')
+      }
+      if (res.ok) return res
+      await res.body?.cancel()
+      throw new ModelError(
+        'http_' + res.status,
+        `OpenRouter speech request failed (${res.status})`,
+        res.status == 429 || res.status >= 500 ? { after: 0 } : undefined,
+      )
+    },
+    { signal: init.signal ?? undefined, observe: options.observe },
+  )
   let id = res.headers.get('x-generation-id')
   if (!id) {
     throw new ModelError(

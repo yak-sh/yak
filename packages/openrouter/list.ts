@@ -1,5 +1,12 @@
 // OpenRouter's own listing, in the provider-neutral model row shape.
 import type { Listed } from '@yaks/model'
+import {
+  asking,
+  type Heard,
+  reached,
+  READ,
+  refusedBy,
+} from '@yaks/model/asking'
 import { reads } from './reads.ts'
 
 type Row = {
@@ -64,16 +71,36 @@ export type Catalogue = {
   reads: Map<string, Record<string, number>>
 }
 
+let rows = (
+  query: string,
+  fetcher: typeof fetch,
+  heard?: Heard,
+): Promise<Row[]> =>
+  asking(
+    { service: 'openrouter', name: 'models', ...READ },
+    async (signal) => {
+      let res = await reached(
+        fetcher,
+        'https://openrouter.ai/api/v1/models' + query,
+        { signal },
+        'OpenRouter models failed',
+      )
+      if (res.ok) return (await res.json() as { data: Row[] }).data
+      await res.body?.cancel()
+      throw refusedBy(res.status, `OpenRouter models says ${res.status}`)
+    },
+    heard,
+  )
+
 export let catalogue = async (
   fetcher: typeof fetch = fetch,
+  heard?: Heard,
 ): Promise<Catalogue> => {
-  let res = await fetcher('https://openrouter.ai/api/v1/models')
-  if (!res.ok) throw new Error(`OpenRouter models says ${res.status}`)
-  let body: { data: Row[] } = await res.json()
+  let data = await rows('', fetcher, heard)
   return {
-    models: body.data.map(listed),
+    models: data.map(listed),
     reads: new Map(
-      body.data.map((
+      data.map((
         r,
       ) => [r.id, reads(r.architecture?.input_modalities ?? [])]),
     ),
@@ -86,11 +113,6 @@ export let listing = async (fetcher: typeof fetch = fetch): Promise<Listed[]> =>
 /** Speech is a provider endpoint capability, not a list kept in code. */
 export let speechModels = async (
   fetcher: typeof fetch = fetch,
-): Promise<string[]> => {
-  let res = await fetcher(
-    'https://openrouter.ai/api/v1/models?output_modalities=speech',
-  )
-  if (!res.ok) throw new Error(`OpenRouter models says ${res.status}`)
-  let body: { data: Row[] } = await res.json()
-  return body.data.map((r) => r.id)
-}
+  heard?: Heard,
+): Promise<string[]> =>
+  (await rows('?output_modalities=speech', fetcher, heard)).map((r) => r.id)

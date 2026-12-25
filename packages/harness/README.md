@@ -1504,12 +1504,12 @@ provider's retry budget is not a terminal session failure.
 ### Provider HTTP connections
 
 The native host lends its HTTP providers a shared connection pool. A transport
-failure before response headers retires that pool and retries a replayable
-request once on a fresh pool. Requests already streaming from the retired pool
-can finish; the pool closes when their bodies finish or are cancelled. HTTP
-refusals, caller cancellation and streaming uploads are not replayed. A response
-body failure retires the pool for the next request without replaying output.
-This is transport resilience, not a remedy for an overloaded event loop.
+failure, before the response's headers or in its body, retires that pool, so the
+next send gets a fresh connection. Requests already streaming from the retired
+pool can finish; the pool closes when their bodies finish or are cancelled. The
+pool sends each request once: whether one is sent again is declared by the
+provider's operation ([@yaks/outside](../outside/README.md)). This is transport
+resilience, not a remedy for an overloaded event loop.
 
 <a id="sessions-outside-words-start"></a>
 

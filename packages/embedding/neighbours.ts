@@ -63,6 +63,7 @@ import {
   statements,
   table,
 } from '@yaks/sql'
+import type { Observe } from '@yaks/outside'
 import type { Vocab } from '@yaks/vocab'
 import { type Embedder, hash, Refused, Withheld } from './embedder.ts'
 import { type Field, fields, resolved, searched } from './fields.ts'
@@ -94,6 +95,8 @@ export type Host = {
   derived?: Derived
   /** the embedders lent by name (@yaks/host `embedders`) */
   embedders?: Lent
+  /** hears how an embedding server fares (@yaks/host `observed`) */
+  observed?: Observe
   clock?: Clock
   report?: ReportingHost['report']
 }
@@ -252,7 +255,13 @@ export let neighbours = (host: Host, options: Options = {}): Reply => {
     let fresh = new Set(kinds.keys())
     let born = [...kinds].filter(([, k]) => k != 'entity').map(([e]) => e)
     if (!born.length) return []
-    let now = await ready(host.vocab, options, host.graph, host.embedders)
+    let now = await ready(
+      host.vocab,
+      options,
+      host.graph,
+      host.embedders,
+      host.observed,
+    )
     let prose = resolved(now.text, host.derived)
     // The first few that have text: a plan's links come back beside its tasks.
     let made = sources(

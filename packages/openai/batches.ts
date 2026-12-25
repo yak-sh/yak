@@ -4,7 +4,9 @@
 // same `prompt_cache_key` are routed to the same cache, so a prefix every
 // request shares is read cheaply by all but the first few.
 import type { Answered, Asked, Batches } from '@yaks/model/batch'
+import type { Clock } from '@yaks/fp'
 import { ModelError } from '@yaks/model'
+import { asking, type Observe, reached, READ } from '@yaks/model/asking'
 import { OPENAI } from './credential.ts'
 
 /** Where a key's batches are sent. */
@@ -13,6 +15,9 @@ export type Options = {
   /** the API's root, OpenAI's own by default */
   base?: string
   fetch?: typeof globalThis.fetch
+  /** hears how the API fares (@yaks/model `Lent.observe`) */
+  observe?: Observe
+  clock?: Clock
 }
 
 /** A Responses request as one line of a batch's file. */
@@ -114,39 +119,60 @@ let ENDED = ['completed', 'failed', 'expired', 'cancelled']
  */
 export let batches = (options: Options): Batches => {
   let base = (options.base ?? OPENAI).replace(/\/$/, '')
-  let call = async (path: string, init: RequestInit = {}) => {
-    let response = await (options.fetch ?? fetch)(base + path, {
-      ...init,
-      headers: {
-        authorization: `Bearer ${await options.key()}`,
-        ...typeof init.body == 'string'
-          ? { 'content-type': 'application/json' }
-          : {},
+  // A read is asked for again; a file or a batch is made once.
+  let ask = async <T>(
+    path: string,
+    read: (response: Response) => Promise<T>,
+    init: RequestInit = {},
+  ): Promise<T> => {
+    let authorization = `Bearer ${await options.key()}`
+    let what = path.split('/')[1]
+    return asking(
+      {
+        service: 'openai',
+        name: `${init.method ?? 'GET'} ${what}`,
+        ...init.method ? {} : READ,
       },
-    })
-    if (response.ok) return response
-    let said = await response.json()
-      .catch(() => ({})) as { error?: { message?: string } }
-    throw new ModelError(
-      response.status == 429 ? 'rate' : `http ${response.status}`,
-      `OpenAI ${path.split('/')[1]}: ${
-        said?.error?.message ?? response.statusText
-      }`,
-      response.status == 429 || response.status >= 500 ? {} : undefined,
+      async (signal) => {
+        let response = await reached(options.fetch ?? fetch, base + path, {
+          ...init,
+          signal,
+          headers: {
+            authorization,
+            ...typeof init.body == 'string'
+              ? { 'content-type': 'application/json' }
+              : {},
+          },
+        }, `OpenAI ${what}`)
+        if (response.ok) return await read(response)
+        let said = await response.json()
+          .catch(() => ({})) as { error?: { message?: string } }
+        throw new ModelError(
+          response.status == 429 ? 'rate' : `http ${response.status}`,
+          `OpenAI ${what}: ${said?.error?.message ?? response.statusText}`,
+          response.status == 429 || response.status >= 500 ? {} : undefined,
+        )
+      },
+      options,
     )
   }
-  let read = async (id: string) =>
-    await (await call(`/batches/${encodeURIComponent(id)}`)).json() as {
-      status: string
-      output_file_id?: string | null
-      error_file_id?: string | null
-      errors?: { data?: { code?: string; message?: string }[] } | null
-    }
+  let json = <T>(r: Response) => r.json() as Promise<T>
+  let read = (id: string) =>
+    ask(
+      `/batches/${encodeURIComponent(id)}`,
+      json<{
+        status: string
+        output_file_id?: string | null
+        error_file_id?: string | null
+        errors?: { data?: { code?: string; message?: string }[] } | null
+      }>,
+    )
   let lines = async (file?: string | null): Promise<Line[]> =>
     file
-      ? (await (await call(`/files/${encodeURIComponent(file)}/content`))
-        .text())
-        .split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l))
+      ? (await ask(
+        `/files/${encodeURIComponent(file)}/content`,
+        (r) => r.text(),
+      )).split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l))
       : []
   return {
     submit: async (asked) => {
@@ -159,16 +185,18 @@ export let batches = (options: Options): Batches => {
         }),
         'batch.jsonl',
       )
-      let file: { id: string } =
-        await (await call('/files', { method: 'POST', body: form })).json()
-      let batch: { id: string } = await (await call('/batches', {
+      let file = await ask('/files', json<{ id: string }>, {
+        method: 'POST',
+        body: form,
+      })
+      let batch = await ask('/batches', json<{ id: string }>, {
         method: 'POST',
         body: JSON.stringify({
           input_file_id: file.id,
           endpoint: '/v1/responses',
           completion_window: '24h',
         }),
-      })).json()
+      })
       return batch.id
     },
     ended: async (id) => ENDED.includes((await read(id)).status),

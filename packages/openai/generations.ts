@@ -17,7 +17,8 @@ import {
   type Request,
   submitted,
 } from '@yaks/model'
-import { type Clock, sleep, system } from '@yaks/fp'
+import { type Clock, system } from '@yaks/fp'
+import { asking, type Observe } from '@yaks/model/asking'
 import { encode, fixed, mediaTypeOf, sizeOf } from '@yaks/blob'
 import { CODEX, type Credential } from './credential.ts'
 import { backoff, transient, waitOf } from './retry.ts'
@@ -264,6 +265,8 @@ export type Generations = {
   fetch?: typeof fetch
   media?: MediaStore
   receipts?: MediaReceipts
+  /** hears how OpenAI fares (@yaks/model `Lent.observe`) */
+  observe?: Observe
   /** the time a retry's wait keeps; default the runtime's */
   clock?: Clock
 }
@@ -353,37 +356,47 @@ export let generations = (options: Generations) => {
   // The answer to a request, asked again where OpenAI refused it for a reason
   // that may pass: a refusal made no image. A dropped connection may have made
   // one, so it is not repeated, nor is a submission its caller guards.
-  let answered = async (
-    ...asked: Parameters<typeof post>
-  ): Promise<Response> => {
-    let [req] = asked
+  let answered = (
+    req: Request,
+    ...asked: Parameters<typeof post> extends [Request, ...infer Rest] ? Rest
+      : never
+  ): Promise<Answer> => {
     let clock = options.clock ?? system
-    for (let failures = 0;; failures++) {
-      let res = await post(...asked)
-      if (res.ok) return res
-      let { status } = res
-      let said = await res.json().catch(() => undefined)
-      let { code, type, message } = (said as Refusal)?.error ?? {}
-      let passes = transient({
-        kind: 'http_' + status,
-        status,
-        code: code ?? type,
-      })
-      let after = waitOf(
-        res.headers.get('retry-after'),
-        message ?? '',
-        clock.now(),
-      )
-      if (!passes || req.onSubmit || failures >= RETRIES) {
+    return asking(
+      {
+        service: 'openai',
+        name: 'images',
+        replay: { kind: 'read' },
+        attempts: req.onSubmit ? 1 : RETRIES + 1,
+        retryDelay: ({ error }, sent) => {
+          let { retry } = error as ModelError
+          return retry && Math.max(backoff(sent - 1), retry.after ?? 0)
+        },
+      },
+      async (signal) => {
+        let res = await post({ ...req, signal }, ...asked)
+        if (res.ok) return await res.json() as Answer
+        let { status } = res
+        let said = await res.json().catch(() => undefined)
+        let { code, type, message } = (said as Refusal)?.error ?? {}
+        let passes = transient({
+          kind: 'http_' + status,
+          status,
+          code: code ?? type,
+        })
+        let after = waitOf(
+          res.headers.get('retry-after'),
+          message ?? '',
+          clock.now(),
+        )
         throw new ModelError(
           status == 400 ? 'bad_request' : 'http_' + status,
           refusal(status, said),
           passes ? { after } : undefined,
         )
-      }
-      await sleep(Math.max(backoff(failures), after), req.signal, clock)
-      req.signal?.throwIfAborted()
-    }
+      },
+      { signal: req.signal, clock, observe: options.observe },
+    )
   }
   let ask = async (req: Request): Promise<Reply> => {
     if (!options.media) {
@@ -411,8 +424,7 @@ export let generations = (options: Generations) => {
     }
     await mediaRoom(options.media)
     await submitted(req)
-    let res = await answered(req, body, images, credential)
-    let answer = await res.json() as Answer
+    let answer = await answered(req, body, images, credential)
     let id = req.call ?? crypto.randomUUID()
     await acknowledged(req, { openai: { response_id: id } })
     let receipt: MediaReceipt = {

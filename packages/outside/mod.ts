@@ -130,16 +130,18 @@ export let original = (error: unknown): unknown => {
 let waited = (clock: Clock, ms: number, signal: AbortSignal): Promise<void> =>
   new Promise((resolve, reject) => {
     if (signal.aborted) return reject(signal.reason)
-    let cancel = clock.after(ms, () => {
-      signal.removeEventListener('abort', abort)
-      resolve()
-    })
+    // A clock may call back before `after` returns.
+    let cancel = () => {}
     let abort = () => {
       cancel()
       signal.removeEventListener('abort', abort)
       reject(signal.reason)
     }
     signal.addEventListener('abort', abort, { once: true })
+    cancel = clock.after(ms, () => {
+      signal.removeEventListener('abort', abort)
+      resolve()
+    })
   })
 // A clock with a pause of its own passes a retry's wait its own way.
 let pause = (clock: Clock, ms: number, signal: AbortSignal): Promise<void> =>

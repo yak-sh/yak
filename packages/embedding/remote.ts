@@ -83,6 +83,8 @@ export type Remote = {
   waits?: readonly number[]
   /** the clock those pauses are kept on (default the runtime's) */
   clock?: Clock
+  /** hears how the server fares (@yaks/outside `call`) */
+  observe?: Observe
 } & Load
 
 // Where each server takes an embedding request, and where it puts the answer.
@@ -429,7 +431,9 @@ export let remote = (said: Remote): Batched => {
   }
   return batched(
     said.space ?? space(said),
-    halving(retrying(said.api, said.model, ask, said.waits, said.clock)),
+    halving(
+      retrying(said.api, said.model, ask, said.waits, said.clock, said.observe),
+    ),
     said,
   )
 }

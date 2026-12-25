@@ -7,6 +7,7 @@ import { r2RawObjects } from '@yaks/platform/bucket'
 import type { Stored } from './graph.ts'
 import { anybodys } from '@yaks/platform/bots'
 import { site } from '@yaks/platform/host'
+import { observer } from '@yaks/workerd/defects'
 
 let rows = async (at: Stored) =>
   (await import('./facets/directory-work.ts')).inStore(at)
@@ -56,8 +57,14 @@ let platform = (at: Stored): Platform => ({
       facts: async (now) =>
         factsOf(await (await rows(at)).census(OUTREACH), now),
       batches: {
-        anthropic: anthropic({ key: key('ANTHROPIC_API_KEY') }),
-        openai: openai({ key: key('OPENAI_OPERATOR_API_KEY') }),
+        anthropic: anthropic({
+          key: key('ANTHROPIC_API_KEY'),
+          observe: observer(),
+        }),
+        openai: openai({
+          key: key('OPENAI_OPERATOR_API_KEY'),
+          observe: observer(),
+        }),
       },
       fallback: { provider: first.provider, model: first.model },
     }

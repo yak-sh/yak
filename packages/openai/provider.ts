@@ -179,7 +179,7 @@ let authOf = (
 /** Sign only with the Codex account named in the request. No API key,
  * gateway or fallback account can pick up the charge. */
 export let subscription = (
-  lent: Pick<Lent, 'accountFile' | 'fetch' | 'env'>,
+  lent: Pick<Lent, 'accountFile' | 'fetch' | 'env' | 'observe' | 'clock'>,
   options: Pick<Options, 'web'>,
 ): Model =>
 async (req) => {
@@ -214,6 +214,8 @@ async (req) => {
     credential: () => credential,
     account: accountEid(req.account!),
     fetch: lent.fetch,
+    observe: lent.observe,
+    clock: lent.clock,
     redact: true,
     web: options.web ?? lent.env('HARNESS_WEB') != '0',
   })({ ...req, serviceTier: undefined })
@@ -279,6 +281,8 @@ export let providers = (
             background: options.background,
             socket: options.socket,
             receipts: lent.receipts,
+            observe: lent.observe,
+            clock: lent.clock,
             scope: lent.scope,
             hold: lent.hold,
             store,
@@ -311,6 +315,8 @@ export let providers = (
     fetch: lent.fetch,
     media: { store: lent.store, maxBytes: images?.maxBytes },
     receipts: lent.receipts,
+    observe: lent.observe,
+    clock: lent.clock,
   })
   return {
     openai: Object.assign(
@@ -340,7 +346,7 @@ export let providers = (
  * names (`using{account}`, a Codex login's directory), which a graded step
  * is given by the plan with the most room under its pace. */
 let codex = (
-  lent: Pick<Lent, 'accountFile' | 'fetch' | 'env'>,
+  lent: Pick<Lent, 'accountFile' | 'fetch' | 'env' | 'observe' | 'clock'>,
   options: Pick<Options, 'web'>,
 ): Model => {
   let model = subscription(lent, options)

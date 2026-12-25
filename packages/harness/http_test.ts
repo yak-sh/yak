@@ -29,14 +29,16 @@ let reset = fixture((id, init) => {
   return Promise.resolve(new Response(String(id)))
 })
 await (await reset.http.fetch('https://provider.test')).text()
-test('a reset pooled connection retries the same body on a fresh connection', async () => {
-  equal(
-    await (await reset.http.fetch('https://provider.test', {
+test('a reset connection is sent once, and the next send gets a fresh one', async () => {
+  let post = () =>
+    reset.http.fetch('https://provider.test', {
       method: 'POST',
       body: '{"model":"test"}',
-    })).text(),
-    '1',
-  )
+    })
+  let caught = await post().catch((error) => error)
+  equal(caught instanceof TypeError, true)
+  equal(reset.seen, [0, 0])
+  equal(await (await post()).text(), '1')
   equal(reset.seen, [0, 0, 1])
   equal(bodies, [undefined, '{"model":"test"}', '{"model":"test"}'])
   equal(reset.clients.map((c) => c.closed), [1, 0])
@@ -52,6 +54,7 @@ test('retiring a reset pool lets concurrent response streams finish', async () =
       : Promise.resolve(new Response('still streaming'))
   )
   let first = await f.http.fetch('https://provider.test')
+  await f.http.fetch('https://provider.test').catch(() => {})
   let second = await f.http.fetch('https://provider.test')
   equal(f.clients[0].closed, 0)
   equal(await first.text(), 'still streaming')
@@ -59,20 +62,6 @@ test('retiring a reset pool lets concurrent response streams finish', async () =
   await second.body!.cancel()
   f.http.close()
   equal(f.clients.map((c) => c.closed), [1, 1])
-})
-
-test('transport exhaustion is bounded and the next caller gets a clean pool', async () => {
-  let f = fixture(() => Promise.reject(new TypeError('http2 reset')))
-  let caught: unknown
-  try {
-    await f.http.fetch('https://provider.test')
-  } catch (error) {
-    caught = error
-  }
-  equal(caught instanceof TypeError, true)
-  equal(f.seen, [0, 1])
-  equal(f.clients.map((c) => c.closed), [1, 1])
-  f.http.close()
 })
 
 for (let status of [400, 429, 503]) {
@@ -120,19 +109,5 @@ test('an interrupted response retires the pool without replaying delivered outpu
   }
   equal(f.seen, [0])
   equal(f.clients[0].closed, 1)
-  f.http.close()
-})
-
-test('a stream upload is not replayed after a transport failure', async () => {
-  let f = fixture(() => Promise.reject(new TypeError('http2 reset')))
-  try {
-    await f.http.fetch('https://provider.test', {
-      method: 'POST',
-      body: new ReadableStream(),
-    })
-  } catch (error) {
-    equal(error instanceof TypeError, true)
-  }
-  equal(f.seen, [0])
   f.http.close()
 })

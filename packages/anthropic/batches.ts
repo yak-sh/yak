@@ -4,6 +4,7 @@
 // so a prefix every request shares is written once and read by the rest.
 import type { Answered, Asked, Batches } from '@yaks/model/batch'
 import type { Usage } from '@yaks/model'
+import { READ } from '@yaks/model/asking'
 import { standing } from './reads.ts'
 import { send, type Wire } from './wire.ts'
 
@@ -115,24 +116,34 @@ export let answerOf = (r: Result): Answered => {
 export let batches = (
   wire: Wire & { key: () => string | Promise<string> },
 ): Batches => {
-  let at = async (path: string, init?: RequestInit) =>
-    await send(wire, await wire.key(), `/v1/messages/batches${path}`, init)
+  let at = async <T>(
+    path: string,
+    read: (r: Response) => Promise<T>,
+    init?: RequestInit,
+  ) =>
+    await send(
+      wire,
+      await wire.key(),
+      `/v1/messages/batches${path}`,
+      init ?? {},
+      init ? { name: 'submit batch' } : { name: 'batches', ...READ },
+      read,
+    )
   let id = (s: string) => `/${encodeURIComponent(s)}`
-  let json = async <T>(r: Response) => await r.json() as T
   return {
     submit: async (asked) =>
-      (await json<{ id: string }>(
-        await at('', {
-          method: 'POST',
-          body: JSON.stringify({ requests: asked.map(entryOf) }),
-        }),
-      )).id,
+      (await at('', (r) => r.json() as Promise<{ id: string }>, {
+        method: 'POST',
+        body: JSON.stringify({ requests: asked.map(entryOf) }),
+      })).id,
     ended: async (b) =>
-      (await json<{ processing_status: string }>(await at(id(b))))
-        .processing_status == 'ended',
+      (await at(
+        id(b),
+        (r) => r.json() as Promise<{ processing_status: string }>,
+      )).processing_status == 'ended',
     // JSON lines, one result each.
     results: async (b) =>
-      (await (await at(`${id(b)}/results`)).text())
+      (await at(`${id(b)}/results`, (r) => r.text()))
         .split('\n')
         .filter((l) => l.trim())
         .map((l) => answerOf(JSON.parse(l))),

@@ -53,8 +53,8 @@ test('watchdog resets on each frame, distinguishes caller stop, and clears its t
   let stop = new AbortController()
   running = client.run({ model: 'm', input: [] }, { signal: stop.signal })
   await tick()
-  let stopped = assertRejects(() => running, DOMException, 'stopped')
+  let stopped = assertRejects(() => running, DOMException)
   stop.abort()
-  await stopped
+  assertEquals(await stopped, stop.signal.reason)
   await time.advance(1000)
 })

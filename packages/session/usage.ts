@@ -36,6 +36,13 @@ import {
 } from '@yaks/model'
 import { home } from './files.ts'
 import { accountHome } from '@yaks/model'
+import {
+  asking,
+  type Heard,
+  reached,
+  READ,
+  refusedBy,
+} from '@yaks/model/asking'
 import { line } from '@yaks/query'
 
 let iso = (s?: string) =>
@@ -481,6 +488,7 @@ export let meter = async (
   meters: Record<string, Meter> = METERS,
   token: (connection: Eid) => Promise<string | undefined> = () =>
     Promise.resolve(undefined),
+  heard?: Heard,
 ): Promise<{ account: string; error: unknown }[]> => {
   let named = new Map(
     Object.keys(meters).map((name) => [identityEid('provider', [name]), name]),
@@ -506,13 +514,29 @@ export let meter = async (
     let m = meters[named.get(provider) ?? '']
     if (!m) return []
     let account = accountEid(of)
-    let ask = async (url: string, init: RequestInit) => {
-      let res = await get(url, { ...init, signal: AbortSignal.timeout(10_000) })
-      if (!res.ok && res.status != 429) {
-        throw new Error(`${url} answered ${res.status}`)
-      }
-      return res
-    }
+    // A 429 is an answer here: it carries the meters it refuses by.
+    let ask = <T>(
+      url: string,
+      init: RequestInit,
+      read: (res: Response) => Promise<T>,
+    ) =>
+      asking(
+        {
+          service: named.get(provider)!,
+          name: init.method ? 'plan limits probe' : 'plan limits',
+          ...init.method ? {} : READ,
+          attemptTimeout: 10_000,
+        },
+        async (signal) => {
+          let res = await reached(get, url, { ...init, signal }, url)
+          if (res.ok || res.status == 429) {
+            return { status: res.status, said: await read(res) }
+          }
+          await res.body?.cancel()
+          throw refusedBy(res.status, `${url} answered ${res.status}`)
+        },
+        heard,
+      )
     let answered = (limits: Limit[], url: string, status: number) => {
       if (!limits.length) {
         throw new Error(`${url} answered ${status} with no meters`)
@@ -528,12 +552,12 @@ export let meter = async (
       }
       let headers = creds && m.headers(creds, now)
       if (headers) {
-        let res = await ask(m.url, { headers })
-        return answered(
-          m.limits(await res.json(), fable),
+        let { said, status } = await ask(
           m.url,
-          res.status,
+          { headers },
+          (r) => r.json() as Promise<Comp>,
         )
+        return answered(m.limits(said, fable), m.url, status)
       }
       let secret = m.probe && held ? await token(held) : undefined
       if (!m.probe || !secret) {
@@ -544,9 +568,11 @@ export let meter = async (
       }
       if (await full(g, provider, account, now)) return []
       let [url, init] = m.probe.request(secret)
-      let res = await ask(url, init)
-      await res.body?.cancel()
-      return answered(m.probe.limits(res.headers), url, res.status)
+      let { said, status } = await ask(url, init, async (r) => {
+        await r.body?.cancel()
+        return r.headers
+      })
+      return answered(m.probe.limits(said), url, status)
     } catch (error) {
       failed.push({ account: of, error })
       return []

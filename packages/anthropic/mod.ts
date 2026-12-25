@@ -40,7 +40,8 @@ import {
   type WebRead,
 } from '@yaks/model'
 import { stallMs, watched } from '@yaks/model/stall'
-import { type Scope, sharing } from '@yaks/fp'
+import { type Observe, READ } from '@yaks/model/asking'
+import { type Clock, type Scope, sharing } from '@yaks/fp'
 import { anthropicDoc } from './vocab.ts'
 import { mark } from './mark.ts'
 import { READS, standing } from './reads.ts'
@@ -76,6 +77,9 @@ export type Options = {
   web?: boolean
   /** who may share a read under way (@yaks/model `Lent.scope`) */
   scope?: Scope
+  /** hears how the API fares (@yaks/model `Lent.observe`) */
+  observe?: Observe
+  clock?: Clock
 }
 
 // A reply's ceiling where the request names none: streamed, so no timeout.
@@ -408,11 +412,18 @@ let read = async (req: Request, response: Response): Promise<Message> => {
 
 /** A model over the Messages API. Its `info` gives the context window the
  * API lists and the price @yaks/model's list has for the name. Nothing is
- * retried here: the caller retries, since a retry here could buy one request
- * twice. */
+ * generated twice here: the caller asks again, since a second send could buy
+ * one request twice. */
 export let messages = (options: Options): Model => {
   let get = async <T>(path: string): Promise<T> =>
-    (await send(options, await options.key(), path)).json()
+    await send(
+      options,
+      await options.key(),
+      path,
+      {},
+      { name: 'models', ...READ },
+      (r) => r.json() as Promise<T>,
+    )
   let known = new Map<string, Listed | undefined>()
   let info = (name: string) =>
     sharing(
@@ -505,18 +516,21 @@ export let messages = (options: Options): Model => {
       ...options,
       fetch: watched(options.fetch ?? fetch, stallMs(req)),
     }
-    let message = await send(watching, key, '/v1/messages', {
-      method: 'POST',
-      ...scoped.length
-        ? { headers: { 'anthropic-beta': 'inline-tools-2026-09-15' } }
-        : {},
-      body: JSON.stringify(body),
-      signal: req.signal,
-    }).then((r) => read(req, r)).catch((e) => {
-      // A stop the caller asked for is thrown on as it came.
-      req.signal?.throwIfAborted()
-      throw e
-    })
+    let message = await send(
+      watching,
+      key,
+      '/v1/messages',
+      {
+        method: 'POST',
+        ...scoped.length
+          ? { headers: { 'anthropic-beta': 'inline-tools-2026-09-15' } }
+          : {},
+        body: JSON.stringify(body),
+        signal: req.signal,
+      },
+      { name: 'messages', stream: true },
+      (r) => read(req, r),
+    )
     if (message.stop_reason == 'refusal') {
       throw new ModelError(
         'refusal',

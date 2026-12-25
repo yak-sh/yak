@@ -878,7 +878,8 @@ export let runs = (
         )
       }
       let s = await orgSpend(
-        (path, query) => orgRead(key, path, query),
+        (path, query) =>
+          orgRead(key, path, query, undefined, { observe: host.observed }),
         from,
         until,
       )

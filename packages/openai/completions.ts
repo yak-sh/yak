@@ -2,6 +2,8 @@
 // (Ollama, llama.cpp, vLLM), answered with the server's own JSON. A host that
 // has such a server and no conversation to keep asks it here.
 
+import { asking, type Observe, reached, refusedBy } from '@yaks/model/asking'
+
 /** A server by its base (`http://127.0.0.1:11434/v1`), and the model asked. */
 export type Server = { url: string; name: string }
 
@@ -27,15 +29,32 @@ let named = (input: Input): Input => {
 export let completions = (
   { url, name }: Server,
   send: typeof fetch = fetch,
+  observe?: Observe,
 ): (input: unknown) => Promise<unknown> =>
-async (input) => {
-  let res = await send(url.replace(/\/+$/, '') + '/chat/completions', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ model: name, ...named(input as Input) }),
-  })
-  if (!res.ok) {
-    throw new Error(`${name} answered ${res.status}: ${await res.text()}`)
-  }
-  return await res.json()
-}
+(input) =>
+  asking(
+    {
+      service: 'model server',
+      name: 'chat completions',
+      scope: URL.parse(url)?.host ?? 'custom',
+    },
+    async (signal) => {
+      let res = await reached(
+        send,
+        url.replace(/\/+$/, '') + '/chat/completions',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ model: name, ...named(input as Input) }),
+          signal,
+        },
+        `${name} was not reached`,
+      )
+      if (res.ok) return await res.json() as unknown
+      throw refusedBy(
+        res.status,
+        `${name} answered ${res.status}: ${await res.text()}`,
+      )
+    },
+    { observe },
+  )

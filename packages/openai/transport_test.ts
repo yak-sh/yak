@@ -603,7 +603,8 @@ test('responses aborts an active stream without retrying', async () => {
       event: (_event: ResponseEvent) => controller.abort(),
     },
   )
-  await assertRejects(() => run, DOMException, 'cancelled')
+  let error = await assertRejects(() => run, DOMException)
+  assertEquals(error, controller.signal.reason)
   assertEquals(calls, 1)
 })
 

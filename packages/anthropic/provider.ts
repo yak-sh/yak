@@ -44,6 +44,8 @@ export let providers = (
             },
             web,
             scope: lent.scope,
+            observe: lent.observe,
+            clock: lent.clock,
           })
         ),
       {

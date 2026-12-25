@@ -24,6 +24,7 @@ import { after } from '@yaks/fp'
 import { queues } from './owed.ts'
 import type { Reply } from '@yaks/tools'
 import type { Derived, Extension, Selection } from '@yaks/sql'
+import type { Observe } from '@yaks/outside'
 import type { Vocab } from '@yaks/vocab'
 import { semantic } from './compile.ts'
 import { type Statements, statements, type Stmt } from '@yaks/sql'
@@ -158,6 +159,8 @@ export let meaning = (
     graph: Pick<Graph, 'get'>
     derived?: Derived
     embedders?: Lent
+    /** hears how an embedding server fares (@yaks/host `observed`) */
+    observed?: Observe
   },
   options: Options = {},
 ): Phrase => {
@@ -167,7 +170,8 @@ export let meaning = (
     if (!screen) throw new Error('this storage cannot narrow a search')
     return () => screen(within)
   }
-  let current = () => ready(host.vocab, options, host.graph, host.embedders)
+  let current = () =>
+    ready(host.vocab, options, host.graph, host.embedders, host.observed)
   let find = async (
     words: string,
     opts: NonNullable<Parameters<Phrase>[1]>,

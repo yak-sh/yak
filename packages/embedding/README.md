@@ -316,6 +316,7 @@ them rejects once with `Unanswered`. Its message names only the provider
 failure however many texts it met or in which words; its `context` holds the
 model, how many texts and how many tries, and its `cause` is the provider's last
 failure. `retrying(provider, model, ask, waits?)` is that, for any `ask`.
+`observe` hears of each failed request ([@yaks/outside](../outside/README.md)).
 
 `{ provider: 'model2vec', model: 'minishlab/potion-retrieval-32M@6fc8051', dim: 256 }`,
 with the `@yaks/model2vec` plugin composed beside this one, runs a Model2Vec

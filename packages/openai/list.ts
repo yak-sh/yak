@@ -1,15 +1,18 @@
 // The credential's own model listing; OpenAI gives names, Codex also windows.
+import { system } from '@yaks/fp'
 import { type Listed, ModelError } from '@yaks/model'
+import { asking, type Observe, reached } from '@yaks/model/asking'
 import { CODEX, type Credential } from './credential.ts'
-import { ResponseError } from './transport.ts'
+import { backoff, transient } from './retry.ts'
 
 export type ListingOptions = {
   retries?: number
   pause?: (ms: number) => Promise<void>
+  /** hears how the endpoint fares (@yaks/model `Lent.observe`) */
+  observe?: Observe
+  /** the service the endpoint is counted as */
+  service?: string
 }
-
-let sleep = (ms: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 // Unlike the exponential delay's cap, Retry-After is a lower bound, even
 // when the provider asks for more than a minute. Both header forms are valid.
@@ -22,63 +25,55 @@ let retryAfter = (headers: Headers): number => {
   return Number.isFinite(ms) ? Math.max(0, ms) : 0
 }
 
-let request = async (
+let request = (
   url: URL,
   init: RequestInit,
   fetcher: typeof fetch,
   opts: ListingOptions,
-): Promise<Response> => {
-  let retries = opts.retries ?? 2
-  for (let failures = 0;; failures++) {
-    let response: Response
-    try {
-      response = await fetcher(url, init)
-    } catch (error) {
-      if (failures >= retries) {
-        throw new ModelError(
-          'transport',
-          `Model listing transport failed: ${
-            String((error as Error)?.message ?? error)
-          }`,
-          { after: 0 },
-        )
-      }
-      await (opts.pause ?? sleep)(Math.min(1000 * 4 ** failures, 60_000))
-      continue
-    }
-    if (response.ok || response.status == 401) return response
-
-    // Consume error responses before retrying, releasing the connection. Use
-    // the Responses transport's capacity/quota classification, but never put
-    // the provider's possibly credential-bearing error body in the exception.
-    let body = await response.text().catch(() => '')
-    let code: string | undefined
-    try {
-      let error = JSON.parse(body)?.error
-      if (typeof error?.code == 'string') code = error.code
-      else if (typeof error?.type == 'string') code = error.type
-    } catch { /* A gateway may return HTML rather than a provider error. */ }
-    let fault = new ResponseError(
-      `http_${response.status}`,
-      `Model listing says ${response.status}`,
-    )
-    fault.status = response.status
-    fault.code = code
-    let transient = !!fault.retry || response.status == 408 ||
-      response.status == 409
-    let after = retryAfter(response.headers)
-    if (!transient || failures >= retries) {
-      throw new ModelError(
-        fault.kind,
-        fault.message,
-        transient ? { after } : undefined,
+  service: string,
+): Promise<Response> =>
+  asking(
+    {
+      service,
+      name: 'models',
+      replay: { kind: 'read' },
+      attempts: (opts.retries ?? 2) + 1,
+      retryDelay: ({ error }, sent) =>
+        Math.max(backoff(sent - 1), (error as ModelError).retry?.after ?? 0),
+    },
+    async (signal) => {
+      let response = await reached(
+        fetcher,
+        url,
+        { ...init, signal },
+        'Model listing transport failed',
       )
-    }
-    await (opts.pause ?? sleep)(
-      Math.max(Math.min(1000 * 4 ** failures, 60_000), after),
-    )
-  }
-}
+      if (response.ok || response.status == 401) return response
+
+      // Consume error responses before retrying, releasing the connection. Use
+      // the Responses transport's capacity/quota classification, but never put
+      // the provider's possibly credential-bearing error body in the exception.
+      let body = await response.text().catch(() => '')
+      let code: string | undefined
+      try {
+        let error = JSON.parse(body)?.error
+        if (typeof error?.code == 'string') code = error.code
+        else if (typeof error?.type == 'string') code = error.type
+      } catch { /* A gateway may return HTML rather than a provider error. */ }
+      let { status } = response, kind = `http_${status}`
+      let passes = transient({ kind, status, code }) || status == 408 ||
+        status == 409
+      throw new ModelError(
+        kind,
+        `Model listing says ${status}`,
+        passes ? { after: retryAfter(response.headers) } : undefined,
+      )
+    },
+    {
+      observe: opts.observe,
+      clock: opts.pause && { ...system, pause: opts.pause },
+    },
+  )
 
 export let listing = async (
   cred: Credential,
@@ -100,6 +95,7 @@ export let listing = async (
     },
     fetcher,
     opts,
+    opts.service ?? (cred.base == CODEX ? 'codex' : 'openai'),
   )
   if (res.status == 401 && cred.base == CODEX && refresh) {
     await res.body?.cancel()

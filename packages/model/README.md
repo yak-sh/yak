@@ -60,22 +60,23 @@ A provider is a plugin. Its package exports a `./provider` facet
 keyed by the `provider.name` each serves under, built over what the host lends
 (`Lent`: the shared `fetch`, the person's sign-in `key` and `refresh` by
 integration, the artifact `store`, the host's `env`, a key it keeps by name
-(`secret`) and, where the host keeps them, the `receipts` an interrupted call is
-delivered from) and the plugin's options from the config. `hosts(options)`,
-where a plugin offers it, names the hosts those models call, so a host that puts
-a credential of its own in their calls sends it nowhere else.
-`native(lent, options, spending)`, where a plugin offers it, is the provider's
-own door (`Native`): one call as its API takes it, held to what the host's
-`Spending` affords and settled at what it cost, for a host that passes a
-caller's input through whole. A model priced by the call rather than by its
-tokens quotes such a request itself (`Model.quote`). A model whose provider runs
-tools of its own within a request (a web search, a page fetch) says the most
-they add to one (`Model.hosted`: `searches`, and the `input` tokens of what they
-read), which the provider enforces and a meter reserves beside the request's own
-bound. A host running conversations ([@yaks/harness](../harness/README.md), the
-hosted model executor in workers/model) asks every plugin its config names, so a
-config serves exactly the providers it lists, and the host depends on none of
-them. [@yaks/openai](../openai/README.md),
+(`secret`), the `observe` that hears how the provider fares and, where the host
+keeps them, the `receipts` an interrupted call is delivered from) and the
+plugin's options from the config. `hosts(options)`, where a plugin offers it,
+names the hosts those models call, so a host that puts a credential of its own
+in their calls sends it nowhere else. `native(lent, options, spending)`, where a
+plugin offers it, is the provider's own door (`Native`): one call as its API
+takes it, held to what the host's `Spending` affords and settled at what it
+cost, for a host that passes a caller's input through whole. A model priced by
+the call rather than by its tokens quotes such a request itself (`Model.quote`).
+A model whose provider runs tools of its own within a request (a web search, a
+page fetch) says the most they add to one (`Model.hosted`: `searches`, and the
+`input` tokens of what they read), which the provider enforces and a meter
+reserves beside the request's own bound. A host running conversations
+([@yaks/harness](../harness/README.md), the hosted model executor in
+workers/model) asks every plugin its config names, so a config serves exactly
+the providers it lists, and the host depends on none of them.
+[@yaks/openai](../openai/README.md),
 [@yaks/openrouter](../openrouter/README.md),
 [@yaks/anthropic](../anthropic/README.md) and
 [@yaks/claude](../claude/README.md) each export one.
@@ -589,6 +590,12 @@ rate limit or missing credential. `retry` marks a failure that may pass;
 `retry.after` is the provider's wait in milliseconds. `response` (`Answered`)
 retains the provider's error body and limit headers, stored in the `response`
 component. Other exceptions are unexpected failures.
+
+`@yaks/model/asking` sends a provider's request through
+[@yaks/outside](../outside/README.md): `asking(operation, attempt, options)`
+throws the `ModelError` its last attempt failed with, marked `counted` where
+`observe` heard it. An operation that declares no `replay` is sent once, as a
+generation must be; `READ` declares one that is sent once more.
 
 ```ts
 import { ModelError } from '@yaks/model'

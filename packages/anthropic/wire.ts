@@ -2,8 +2,10 @@
 // sends and reads (only the parts it uses), one request to the API, what a
 // refusal means, and the message a reply's event stream builds.
 import { ModelError } from '@yaks/model'
+import { asking, type Observe, type Operation } from '@yaks/model/asking'
 import { jsonFrames } from '@yaks/model/sse'
 import { Stalled } from '@yaks/model/stall'
+import type { Clock } from '@yaks/fp'
 
 /** The API version every request names. */
 export let VERSION = '2026-10-21'
@@ -124,6 +126,9 @@ export type Event = {
 export type Wire = {
   fetch?: typeof fetch
   base?: string
+  /** hears how the API fares (@yaks/model `Lent.observe`) */
+  observe?: Observe
+  clock?: Clock
 }
 
 // The status each error type comes with, so an error event mid-stream is read
@@ -178,16 +183,34 @@ export let failure = (
     : new ModelError('request', said, undefined, response)
 }
 
-/** A request to the API, refused as {@link failure} says. A connection that
+/** A request to the API and what `read` makes of its answer, one attempt of
+ * `operation`. A refusal is thrown as {@link failure} says. A connection that
  * fails is `busy`, one a watched fetch gave up on `stalled`
  * (@yaks/model/stall); a stop the caller asked for is thrown as its reason. */
-export let send = async (
+export let send = <T>(
   wire: Wire,
   key: string,
   path: string,
-  init: RequestInit = {},
+  init: RequestInit,
+  operation: Omit<Operation, 'service'>,
+  read: (response: Response) => Promise<T>,
+): Promise<T> =>
+  asking(
+    { service: 'anthropic', ...operation },
+    async (signal) => read(await sent(wire, key, path, { ...init, signal })),
+    {
+      signal: init.signal ?? undefined,
+      observe: wire.observe,
+      clock: wire.clock,
+    },
+  )
+
+let sent = async (
+  wire: Wire,
+  key: string,
+  path: string,
+  init: RequestInit,
 ): Promise<Response> => {
-  init.signal?.throwIfAborted()
   let headers = {
     ...Object.fromEntries(new Headers(init.headers)),
     accept: 'application/json',

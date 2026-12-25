@@ -614,6 +614,9 @@ export class ModelError extends Error {
   /** what the provider said the request used before it failed, where it
    * said: a meter settles the request's hold at it */
   usage?: Usage
+  /** the host's observer heard of each failed attempt (@yaks/outside
+   * `original`), so a reporter that meets this counts it again nowhere */
+  counted?: boolean
   constructor(
     code: string,
     message = code,

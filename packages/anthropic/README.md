@@ -144,16 +144,18 @@ reports no dollars: a caller weighs usage at the model row's price.
 
 ## Failures
 
-Nothing is retried here; the caller retries, since a retry here could buy one
-request twice. A rate limit, an overloaded or failing server, or a dropped
-connection is a `ModelError` coded `busy`, with `retry.after` from
-`Retry-After`; so is an `error` event mid-stream that names one, and a stream
-that ends before its message does. A refused key is `key`, an unknown model
-`model`, a spent credit balance `credit`, any other refused request `request`,
-and a `refusal` stop `refusal`. A spent credit balance is never `limit`, the
-code of a caller's own ceiling: the key's account running dry is a failure for
-whoever holds the key. Typed questions and image or audio output are refused
-before anything is sent.
+A message or a batch is sent once: the caller asks again, since a second send
+here could buy one request twice. A model listing or a batch's status is sent
+once more after a failure that may pass. `observe` hears of each failed attempt
+([@yaks/outside](../outside/README.md)). A rate limit, an overloaded or failing
+server, or a dropped connection is a `ModelError` coded `busy`, with
+`retry.after` from `Retry-After`; so is an `error` event mid-stream that names
+one, and a stream that ends before its message does. A refused key is `key`, an
+unknown model `model`, a spent credit balance `credit`, any other refused
+request `request`, and a `refusal` stop `refusal`. A spent credit balance is
+never `limit`, the code of a caller's own ceiling: the key's account running dry
+is a failure for whoever holds the key. Typed questions and image or audio
+output are refused before anything is sent.
 
 ## Models and prices
 

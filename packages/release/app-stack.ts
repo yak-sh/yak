@@ -172,7 +172,10 @@ export let stack = async (
     }
     return who
   }
-  let ask = placed.model && completions(placed.model)
+  let server = placed.model
+  // The host is composed after this, and hears how the server fares.
+  let ask = server &&
+    ((input: unknown) => completions(server, fetch, host?.observed)(input))
   let lend = lends({
     ...bare(name, vocab),
     file,

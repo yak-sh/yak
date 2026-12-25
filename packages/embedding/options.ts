@@ -40,6 +40,7 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { dead } from '@yaks/graph/bundle'
 import { identityEid } from '@yaks/graph/identity'
 import { MODEL, offeringIds, PROVIDER } from '@yaks/model'
+import type { Observe } from '@yaks/outside'
 import type { Vocab } from '@yaks/vocab'
 import type { Embedder } from './embedder.ts'
 import { hashEmbedder } from './embedder.ts'
@@ -175,7 +176,11 @@ let live = (b: Bundle | undefined, comp: string): Comp | undefined =>
 
 // A provider row, the model row and the edge between them, read as an
 // embedder, or what is missing.
-let served = async (said: Named, rows: Rows): Promise<Embedder | string> => {
+let served = async (
+  said: Named,
+  rows: Rows,
+  observe?: Observe,
+): Promise<Embedder | string> => {
   let p = identityEid(PROVIDER, [said.provider])
   let m = identityEid(MODEL, [said.model!])
   let [current, former] = offeringIds(p, m)
@@ -205,6 +210,7 @@ let served = async (said: Named, rows: Rows): Promise<Embedder | string> => {
     base: provider.base,
     model: typeof serves.name == 'string' ? serves.name : said.model!,
     space: spaceOf(said),
+    observe,
   })
 }
 
@@ -215,6 +221,7 @@ export let embedderOf = async (
   options: Options,
   rows: Rows,
   lent?: Lent,
+  observe?: Observe,
 ): Promise<Ready> => {
   let said = options.embedder
   let model = spaceOf(said, lent)
@@ -244,7 +251,7 @@ export let embedderOf = async (
         `waiting for a key: ${said.provider} is named with one the environment has not got`,
     }
   }
-  let made = await served(said, rows)
+  let made = await served(said, rows, observe)
   return typeof made == 'string'
     ? { model, waiting: made }
     : { model, embedder: made }
@@ -288,6 +295,7 @@ export let ready = async (
   options: Options,
   rows: Rows,
   lent?: Lent,
+  observe?: Observe,
 ): Promise<Ready & { text: Field[] }> => {
   let text: Field[]
   try {
@@ -295,5 +303,5 @@ export let ready = async (
   } catch (error) {
     return { text: [], waiting: (error as Error).message }
   }
-  return { text, ...await embedderOf(options, rows, lent) }
+  return { text, ...await embedderOf(options, rows, lent, observe) }
 }

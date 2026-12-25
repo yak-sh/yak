@@ -1,5 +1,6 @@
 import { fromBase64, toBase64url } from '@yaks/fp'
 import { ModelError } from '@yaks/model'
+import { asking, type Heard, reached, READ } from '@yaks/model/asking'
 
 export const TOKEN_HOST = 'oauth2.googleapis.com'
 const AUDIENCE = `https://${TOKEN_HOST}/token`
@@ -83,41 +84,39 @@ let exchange = async (
   fetch: typeof globalThis.fetch,
   raw: string,
   now: number,
+  heard?: Heard,
 ): Promise<Token> => {
   let account = accountOf(raw)
   let jwt = await assertion(account, now)
-  let res: Response
-  try {
-    res = await fetch(AUDIENCE, {
+  // An assertion may be exchanged again: each exchange only makes a token.
+  let answer = await asking({
+    service: 'google oauth',
+    name: 'token',
+    ...READ,
+    attemptTimeout: 30_000,
+  }, async (signal) => {
+    let res = await reached(fetch, AUDIENCE, {
       method: 'POST',
       body: new URLSearchParams({ grant_type: ASSERTION, assertion: jwt }),
       // Workers supports manual redirect responses, which are refused below.
       redirect: 'manual',
-      signal: AbortSignal.timeout(30_000),
-    })
-  } catch (e) {
-    // Say why: a fetch Workers refuses outright (a redirect mode it lacks)
-    // reads the same as a dropped connection without its own words.
-    throw new ModelError(
-      'transport',
-      `Google OAuth token exchange failed: ${(e as Error)?.message ?? e}`,
-      { after: 0 },
-    )
-  }
-  if (!res.ok) {
-    await res.body?.cancel()
-    if (res.status == 429 || res.status >= 500) {
-      throw new ModelError(
-        'http_' + res.status,
-        'Google OAuth token exchange failed',
-        { after: 0 },
-      )
+      signal,
+    }, 'Google OAuth token exchange failed')
+    if (!res.ok) {
+      await res.body?.cancel()
+      if (res.status == 429 || res.status >= 500) {
+        throw new ModelError(
+          'http_' + res.status,
+          'Google OAuth token exchange failed',
+          { after: 0 },
+        )
+      }
+      throw unavailable()
     }
-    throw unavailable()
-  }
-  let answer = await res.json().catch(() => undefined) as
-    | { access_token?: unknown; expires_in?: unknown }
-    | undefined
+    return await res.json().catch(() => undefined) as
+      | { access_token?: unknown; expires_in?: unknown }
+      | undefined
+  }, heard)
   if (
     typeof answer?.access_token != 'string' || !answer.access_token ||
     typeof answer.expires_in != 'number' ||
@@ -136,6 +135,7 @@ export let authorizing = (
   fetch: typeof globalThis.fetch,
   key: () => string | undefined,
   now: () => number,
+  heard?: Heard,
 ): () => Promise<Token> => {
   let held: { digest: string; token: Promise<Token>; until: number } | undefined
   return async () => {
@@ -151,7 +151,11 @@ export let authorizing = (
     let digest = toBase64url(new Uint8Array(hash))
     let at = now()
     if (held?.digest == digest && held.until > at) return held.token
-    let current = { digest, until: Infinity, token: exchange(fetch, raw, at) }
+    let current = {
+      digest,
+      until: Infinity,
+      token: exchange(fetch, raw, at, heard),
+    }
     held = current
     current.token.then(
       ({ expires }) => current.until = expires - 60_000,

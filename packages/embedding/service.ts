@@ -34,6 +34,7 @@
 
 import { sleep } from '@yaks/effects'
 import type { Graph } from '@yaks/graph'
+import type { Observe } from '@yaks/outside'
 import type { Vocab } from '@yaks/vocab'
 import { type Derived, type Statements, statements } from '@yaks/sql'
 import { resolved } from './fields.ts'
@@ -55,6 +56,8 @@ export type Host = {
   derived?: Derived
   /** the embedders lent by name (@yaks/host `embedders`) */
   embedders?: Lent
+  /** hears how an embedding server fares (@yaks/host `observed`) */
+  observed?: Observe
   /** where a failed pass is reported (@yaks/host `report`; default
    * `console.error`) */
   report?: (
@@ -99,7 +102,13 @@ export let service = async (
   }
   for (;;) {
     try {
-      let is = await ready(host.vocab, options, host.graph, host.embedders)
+      let is = await ready(
+        host.vocab,
+        options,
+        host.graph,
+        host.embedders,
+        host.observed,
+      )
       if (is.embedder) {
         let text = resolved(is.text, host.derived)
         let done = await drain(db, text, is.embedder, {

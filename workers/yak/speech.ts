@@ -64,7 +64,7 @@ import type { Ctx as Connecting } from '@yaks/connections'
 import type { Bundle } from '@yaks/graph'
 import type { Answer } from './apps.ts'
 import type { Observe } from '@yaks/outside'
-import { bound, caught, observer } from '@yaks/workerd/defects'
+import { bound, caught, observed, observer } from '@yaks/workerd/defects'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Ctx } from './tool.ts'
 import type { Namespace } from '@yaks/durable-object/door'
@@ -96,6 +96,7 @@ let vertex = authorizing(
   (input, init) => fetch(input, init),
   () => account,
   Date.now,
+  { observe: observed },
 )
 
 /** The providers whose secret is an account a key is made from, by name. */

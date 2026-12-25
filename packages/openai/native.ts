@@ -22,6 +22,7 @@ import {
   type Spending,
   type Usage,
 } from '@yaks/model'
+import { asking } from '@yaks/model/asking'
 import { OPENAI } from './credential.ts'
 import { described } from './info.ts'
 
@@ -166,7 +167,7 @@ export let native = (lent: Lent, door: Door, spending: Spending): Native => {
     run: async (asked, input, opts) => {
       let model = aliases[asked]
       if (!model) throw new ModelError('model', `OpenAI answers no ${asked}`)
-      let info = await described({ name: model }, lent.fetch)
+      let info = await described({ name: model }, lent.fetch, lent)
       if (!info.price || !info.context) {
         throw new ModelError('model', `No published price for ${model}`, false)
       }
@@ -181,36 +182,41 @@ export let native = (lent: Lent, door: Door, spending: Spending): Native => {
           Number(sent.max_completion_tokens ?? sent.max_tokens ?? 4096),
         )
       )
-      let res = await lent.fetch(
-        `${(door.base ?? OPENAI).replace(/\/+$/, '')}/chat/completions`,
-        {
-          method: 'POST',
-          headers: {
-            ...door.headers,
-            'content-type': 'application/json',
-            ...door.key ? { authorization: `Bearer ${door.key}` } : {},
-          },
-          body: JSON.stringify(
-            request(
-              sent,
-              model,
-              hold.value.tokens,
-              opts?.extraHeaders?.['x-session-affinity'],
+      let res = await asking({
+        service: 'openai',
+        name: 'chat completions',
+      }, async (signal) => {
+        let res = await lent.fetch(
+          `${(door.base ?? OPENAI).replace(/\/+$/, '')}/chat/completions`,
+          {
+            method: 'POST',
+            headers: {
+              ...door.headers,
+              'content-type': 'application/json',
+              ...door.key ? { authorization: `Bearer ${door.key}` } : {},
+            },
+            body: JSON.stringify(
+              request(
+                sent,
+                model,
+                hold.value.tokens,
+                opts?.extraHeaders?.['x-session-affinity'],
+              ),
             ),
-          ),
-        },
-      ).catch(async (e) => {
+            signal,
+          },
+        ).catch((e) => {
+          throw new ModelError('busy', String(e?.message ?? e), {})
+        })
+        if (!res.ok) throw await refused(res, model)
+        return res
+      }, { observe: lent.observe }).catch(async (e) => {
         await hold.settle(0, false)
-        throw new ModelError('busy', String(e?.message ?? e), {})
-      })
-      if (!res.ok) {
-        await hold.settle(0, false)
-        let e = await refused(res, model)
         if (e instanceof ModelError && e.code == 'limit') {
           spending.report?.(e, model)
         }
         throw e
-      }
+      })
       let out = await res.json() as Body
       await spending.answered?.(model, info)
       let cost = charged({ usage: usage(out) }, price, hold.value.dollars)

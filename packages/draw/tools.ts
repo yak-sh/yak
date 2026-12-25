@@ -13,7 +13,7 @@ import { Refused } from '@yaks/graph/errors'
 import type { Runs } from '@yaks/graph/tools'
 import { mock } from '@yaks/mock'
 import type { ArtifactStore } from '@yaks/blob'
-import type { Item, Model } from '@yaks/model'
+import type { Item, Lent, Model } from '@yaks/model'
 import { budget } from '@yaks/model/budget'
 import { line } from '@yaks/query'
 import { reveal, type Vault } from '@yaks/secrets'
@@ -77,6 +77,8 @@ let writing = (out: string): ArtifactStore => async (bytes, media_type) => {
   return { address: out, media_type, size: bytes.length }
 }
 
+type Drawing = { vault: Vault; observed?: Lent['observe'] }
+
 /** The models a drawing is made on, by name: OpenAI's and Google's with the
  * box's keys, and the mock. */
 export type Artists = (
@@ -85,18 +87,27 @@ export type Artists = (
   model: string,
 ) => Promise<Model>
 
-let artists = (vault: Vault): Artists => async (store, mocked, model) => {
-  if (mocked) return mock({ store })
-  let google = model == NANO_BANANA
-  let name = google ? GOOGLE_KEY : KEY
-  let key = await reveal(vault, name)
-  if (!key) throw new Refused(`the box's vault has no ${name} to draw with`)
-  let none = () => Promise.resolve(undefined)
-  let lent = { fetch, env: () => undefined, key: none, refresh: none, store }
-  return google
-    ? vertex(lent, { key })['vertex-ai']
-    : openai(lent, { key, credentialFallback: false }).openai
-}
+let artists =
+  ({ vault, observed: observe }: Drawing): Artists =>
+  async (store, mocked, model) => {
+    if (mocked) return mock({ store })
+    let google = model == NANO_BANANA
+    let name = google ? GOOGLE_KEY : KEY
+    let key = await reveal(vault, name)
+    if (!key) throw new Refused(`the box's vault has no ${name} to draw with`)
+    let none = () => Promise.resolve(undefined)
+    let lent = {
+      fetch,
+      env: () => undefined,
+      key: none,
+      refresh: none,
+      store,
+      observe,
+    }
+    return google
+      ? vertex(lent, { key })['vertex-ai']
+      : openai(lent, { key, credentialFallback: false }).openai
+  }
 
 /** Draw one picture as a call asks (`image_draw`). */
 export let draw = async (
@@ -178,6 +189,6 @@ export let draw = async (
 }
 
 /** The tools this package runs on a host with a vault. */
-export let runs = (host: { vault: Vault }): Runs => ({
-  image_draw: (call, graph) => draw(call, graph, artists(host.vault)),
+export let runs = (host: Drawing): Runs => ({
+  image_draw: (call, graph) => draw(call, graph, artists(host)),
 })

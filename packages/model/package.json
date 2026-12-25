@@ -5,6 +5,7 @@
   "exports": {
     ".": "./mod.ts",
     "./vocab": "./vocab.ts",
+    "./asking": "./asking.ts",
     "./batch": "./batch.ts",
     "./budget": "./budget.ts",
     "./cache": "./cache.ts",

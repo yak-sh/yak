@@ -112,7 +112,10 @@ type Told =
   | { text: TextDelta }
   | { reply: Reply }
   | {
-    error: Pick<ModelError, 'code' | 'message' | 'retry' | 'response'>
+    error: Pick<
+      ModelError,
+      'code' | 'message' | 'retry' | 'response' | 'counted'
+    >
   }
 
 let asked = (body: unknown): body is Asked => {
@@ -178,8 +181,8 @@ async (request) => {
         // A stopped step has nobody to tell.
         if (stop.signal.aborted) return
         if (error instanceof ModelError) {
-          let { code, message, retry, response } = error
-          return tell({ error: { code, message, retry, response } })
+          let { code, message, retry, response, counted } = error
+          return tell({ error: { code, message, retry, response, counted } })
         }
         report(error)
         tell({
@@ -279,9 +282,12 @@ async (req) => {
       // A failure is no output: a step that failed before any is one its
       // caller may still ask of another provider.
       if ('error' in event) {
-        let { code, message, retry, response } = event.error
+        let { code, message, retry, response, counted } = event.error
         open = false
-        throw new ModelError(code, message, retry, response)
+        throw Object.assign(
+          new ModelError(code, message, retry, response),
+          counted ? { counted } : {},
+        )
       }
       began(req)
       if ('text' in event) {

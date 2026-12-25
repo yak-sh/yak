@@ -5,6 +5,14 @@
 // page; `orgSpend` pages and sums through any `Read`, so the admin key and a
 // test's fixture serve it alike.
 
+import {
+  asking,
+  type Heard,
+  reached,
+  READ,
+  refusedBy,
+} from '@yaks/model/asking'
+
 /** The organization reads `orgRead` makes: costs, the usage of what we call,
  * and the projects and their keys, which name them. */
 let PATHS =
@@ -20,27 +28,36 @@ export let orgRead = async (
   path: string,
   query: [string, string][],
   send: typeof fetch = fetch,
+  heard?: Heard,
 ): Promise<unknown> => {
   if (!orgPath(path)) throw new Error(`No OpenAI organization read ${path}`)
   let url = new URL(`https://api.openai.com/v1/organization/${path}`)
   for (let [k, v] of query) url.searchParams.append(k, v)
-  let response = await send(url, {
-    headers: { authorization: `Bearer ${admin}` },
-    redirect: 'manual',
-    signal: AbortSignal.timeout(20_000),
-  })
-  let body = await response.json().catch(() => null) as
-    | { error?: { message?: unknown } }
-    | null
-  if (!response.ok) {
-    let said = body?.error?.message
-    throw new Error(
-      `OpenAI ${path} returned ${response.status}${
-        typeof said == 'string' ? `: ${said.slice(0, 300)}` : ''
-      }`,
-    )
-  }
-  return body
+  return await asking({
+    service: 'openai',
+    name: 'organization',
+    ...READ,
+    attemptTimeout: 20_000,
+  }, async (signal) => {
+    let response = await reached(send, url, {
+      headers: { authorization: `Bearer ${admin}` },
+      redirect: 'manual',
+      signal,
+    }, `OpenAI ${path}`)
+    let body = await response.json().catch(() => null) as
+      | { error?: { message?: unknown } }
+      | null
+    if (!response.ok) {
+      let said = body?.error?.message
+      throw refusedBy(
+        response.status,
+        `OpenAI ${path} returned ${response.status}${
+          typeof said == 'string' ? `: ${said.slice(0, 300)}` : ''
+        }`,
+      )
+    }
+    return body
+  }, heard)
 }
 
 /** A page reader: `orgRead` with its key, or a fixture. */

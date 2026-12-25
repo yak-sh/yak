@@ -77,6 +77,10 @@ export let createDiagnostics = (opts: {
     )
     thrown.name = error instanceof Error ? error.name : 'Error'
     thrown.stack = body
+    // Its attempts are already counted (@yaks/tracker/report `counted`).
+    if (error instanceof Error && 'counted' in error && error.counted) {
+      Object.assign(thrown, { counted: true })
+    }
     let job = Promise.resolve().then(() =>
       save(thrown, {
         eid: id,

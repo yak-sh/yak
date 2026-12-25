@@ -13,6 +13,7 @@ import {
   type Request,
   submitted,
 } from '@yaks/model'
+import { asking, type Observe } from '@yaks/model/asking'
 import { jsonFrames } from '@yaks/model/sse'
 import { Stalled, stallMs, watched } from '@yaks/model/stall'
 import { chatTools, messages } from './prompt.ts'
@@ -88,6 +89,7 @@ export let chat = async (
     signal?: AbortSignal
     media?: MediaOptions
     receipts?: MediaReceipts
+    observe?: Observe
   },
 ): Promise<Reply> => {
   if (req.questions) {
@@ -137,37 +139,40 @@ export let chat = async (
       ? AbortSignal.any([req.signal, options.signal])
       : req.signal ?? options.signal,
   }
-  let response: Response
   if (media) await mediaRoom(options.media)
   await submitted(req)
-  try {
-    // The answer streams through a fetch that fails once it goes quiet.
-    response = await watched(options.fetch ?? fetch, stallMs(req))(
-      'https://openrouter.ai/api/v1/chat/completions',
-      init,
-    )
-  } catch (error) {
-    if (
-      req.signal?.aborted || options.signal?.aborted ||
-      (error instanceof Error && error.name == 'AbortError')
-    ) throw error
-    if (error instanceof Stalled) throw stalled(error)
-    throw new ModelError(
-      'transport',
-      'OpenRouter media connection failed',
-      { after: 0 },
-    )
-  }
-  if (!response.ok) {
-    let fault = obj(await response.json().catch(() => undefined))
-    let error = obj(fault.error)
-    throw new ModelError(
-      str(error.code) || 'http_' + response.status,
-      str(error.message).slice(0, 512) || 'OpenRouter media request failed',
-      response.status == 429 || response.status >= 500
-        ? { after: retryAfter(response.headers.get('retry-after')) }
-        : undefined,
-    )
+  let open = async (signal: AbortSignal): Promise<Response> => {
+    let response: Response
+    try {
+      // The answer streams through a fetch that fails once it goes quiet.
+      response = await watched(options.fetch ?? fetch, stallMs(req))(
+        'https://openrouter.ai/api/v1/chat/completions',
+        { ...init, signal },
+      )
+    } catch (error) {
+      if (
+        req.signal?.aborted || options.signal?.aborted ||
+        (error instanceof Error && error.name == 'AbortError')
+      ) throw error
+      if (error instanceof Stalled) throw stalled(error)
+      throw new ModelError(
+        'transport',
+        'OpenRouter media connection failed',
+        { after: 0 },
+      )
+    }
+    if (!response.ok) {
+      let fault = obj(await response.json().catch(() => undefined))
+      let error = obj(fault.error)
+      throw new ModelError(
+        str(error.code) || 'http_' + response.status,
+        str(error.message).slice(0, 512) || 'OpenRouter media request failed',
+        response.status == 429 || response.status >= 500
+          ? { after: retryAfter(response.headers.get('retry-after')) }
+          : undefined,
+      )
+    }
+    return response
   }
   let id = '', model = req.model, text = '', chunks: string[] = []
   let images: unknown[] = [], reported: unknown
@@ -253,36 +258,44 @@ export let chat = async (
       ...billed.cost != null ? { cost: billed.cost, costReported: true } : {},
     }
   }
-  if (!media || audio) {
-    if (!response.body) {
-      throw new ModelError(
-        'media_stream',
-        'OpenRouter returned no media stream',
-      )
-    }
-    for await (
-      let frame of jsonFrames(
-        response.body,
-        (kind, reason) => new ModelError(kind, reason),
-        undefined,
-        () => {
-          finished = true
-        },
-      )
-    ) await receive(frame)
-    if (audio && !finished) {
-      throw new ModelError(
-        'media_incomplete',
-        'OpenRouter audio stream ended before completion',
-      )
-    }
-  } else {
-    await receive(obj(
-      await response.json().catch((error) => {
-        throw error instanceof Stalled ? stalled(error) : error
-      }),
-    ))
-  }
+  // Sent once: what it generates is paid for.
+  await asking(
+    { service: 'openrouter', name: 'chat', stream: true },
+    async (signal) => {
+      let response = await open(signal)
+      if (!media || audio) {
+        if (!response.body) {
+          throw new ModelError(
+            'media_stream',
+            'OpenRouter returned no media stream',
+          )
+        }
+        for await (
+          let frame of jsonFrames(
+            response.body,
+            (kind, reason) => new ModelError(kind, reason),
+            undefined,
+            () => {
+              finished = true
+            },
+          )
+        ) await receive(frame)
+        if (audio && !finished) {
+          throw new ModelError(
+            'media_incomplete',
+            'OpenRouter audio stream ended before completion',
+          )
+        }
+      } else {
+        await receive(obj(
+          await response.json().catch((error) => {
+            throw error instanceof Stalled ? stalled(error) : error
+          }),
+        ))
+      }
+    },
+    { signal: init.signal ?? undefined, observe: options.observe },
+  )
   if (!id) {
     throw new ModelError('media_response', 'OpenRouter returned no response ID')
   }

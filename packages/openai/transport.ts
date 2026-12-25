@@ -3,6 +3,14 @@
 // callers that need provider-native items, usage, evidence, and frame hooks.
 import { type Clock, sleep, system } from '@yaks/fp'
 import { CODEX, type Credential as ProviderCredential } from './credential.ts'
+import {
+  asking,
+  type Observe,
+  type Operation,
+  passing,
+  READ,
+  refusedBy,
+} from '@yaks/model/asking'
 import { jsonFrames } from '@yaks/model/sse'
 import { STALL_TIMEOUT, watchdog } from '@yaks/model/stall'
 import { backoff, blocked, limited, transient, waitOf } from './retry.ts'
@@ -21,6 +29,8 @@ export type CredentialSource = {
   /** A safe, caller-authored recovery instruction; never a loader exception. */
   hint?: string
 }
+
+let PUBLIC = 'https://api.openai.com/v1'
 
 /** Stable credential fault text for callers that schedule sign-in recovery. */
 export let CREDENTIAL_FAULT = 'responses: credential unavailable'
@@ -91,6 +101,10 @@ export type ResponseOptions = {
   authentication?: 'required' | 'optional'
   base?: string
   fetch?: typeof fetch
+  /** hears how the endpoint fares (@yaks/model `Lent.observe`) */
+  observe?: Observe
+  /** the service the endpoint is counted as; OpenAI or Codex by its base */
+  service?: string
   /** Reuse a Worker WebSocket for saved continuations on the public API. */
   socket?: readonly string[]
   headers?: Record<string, string>
@@ -218,35 +232,6 @@ let said = (what: string, detail: (string | undefined)[], limit?: number) => {
       limit ? `; asked to wait ${Math.round(limit / 100) / 10}s` : ''
     })`
   return `responses: ${what}${words ? ` — ${words}` : ''}${rate}`
-}
-
-// Stop is prompt even during backoff, and never starts another HTTP attempt.
-let waiting = (
-  ms: number,
-  clock: Clock,
-  signal?: AbortSignal,
-  pause?: ResponseOptions['pause'],
-) => {
-  if (!pause) {
-    return sleep(ms, signal, clock).then(() => signal?.throwIfAborted())
-  }
-  if (!signal) return pause(ms)
-  return new Promise<void>((resolve, reject) => {
-    signal.throwIfAborted()
-    let close = () => signal.removeEventListener('abort', abort)
-    let abort = () => {
-      close()
-      reject(signal.reason)
-    }
-    signal.addEventListener('abort', abort, { once: true })
-    Promise.resolve().then(() => pause(ms)).then(() => {
-      close()
-      resolve()
-    }, (error) => {
-      close()
-      reject(error)
-    })
-  })
 }
 
 let scrub = (value: unknown, secrets: string[]): unknown => {
@@ -605,7 +590,35 @@ export let transport = (options: ResponseOptions): {
   let patienceMs = Math.max(0, options.patienceMs ?? 0)
   let stallMs = Math.max(0, options.stallMs ?? STALL_TIMEOUT * 1000)
   let clock = options.clock ?? system
-  let connect = options.socket?.length && responsesSocket(fetcher, clock)
+  let time: Clock = options.pause ? { ...clock, pause: options.pause } : clock
+  let heard = { clock: time, observe: options.observe }
+  // An endpoint of the config's own is an upstream of its own, by its host.
+  let service = (endpoint: string): Pick<Operation, 'service' | 'scope'> =>
+    options.service
+      ? { service: options.service }
+      : endpoint == CODEX
+      ? { service: 'codex' }
+      : endpoint == PUBLIC
+      ? { service: 'openai' }
+      : { service: 'openai', scope: URL.parse(endpoint)?.host ?? 'custom' }
+  // An upgrade is asked for once: a request it fails goes over HTTP.
+  let upgrade: typeof fetch = (input, init) =>
+    asking(
+      {
+        service: 'openai',
+        name: 'responses socket',
+        attemptTimeout: 800,
+        transient: () => true,
+      },
+      async (signal) => {
+        let reply = await fetcher(input, { ...init, signal })
+        if (!passing(reply.status)) return reply
+        await reply.body?.cancel()
+        throw refusedBy(reply.status, 'responses: no socket')
+      },
+      { ...heard, signal: init?.signal ?? undefined },
+    )
+  let connect = options.socket?.length && responsesSocket(upgrade, clock)
   let pause = options.pause ?? ((ms: number) => sleep(ms, undefined, clock))
   let id = options.id ?? (() => crypto.randomUUID())
   // Refresh replaces the credential at the HTTP edge, but completed provider
@@ -620,7 +633,7 @@ export let transport = (options: ResponseOptions): {
     }
   }
   let endpointOf = (auth: TransportCredential) =>
-    (base ?? auth.base ?? 'https://api.openai.com/v1').replace(/\/$/, '')
+    (base ?? auth.base ?? PUBLIC).replace(/\/$/, '')
   let headersOf = (auth: TransportCredential) => {
     let headers = new Headers(options.headers)
     if (auth.token) headers.set('authorization', `Bearer ${auth.token}`)
@@ -628,21 +641,13 @@ export let transport = (options: ResponseOptions): {
     return headers
   }
   let socketFor = (name: string, endpoint: string) =>
-    connect && options.store && endpoint == 'https://api.openai.com/v1' &&
+    connect && options.store && endpoint == PUBLIC &&
     options.socket?.includes(name)
   let openingSocket = async (
     endpoint: string,
     headers: Headers,
     signal?: AbortSignal,
-  ) => {
-    if (!connect) return
-    let opening = watchdog(800, clock, signal)
-    try {
-      return await connect(endpoint, headers, opening.signal)
-    } finally {
-      opening.close()
-    }
-  }
+  ) => connect ? await connect(endpoint, headers, signal) : undefined
   let warming: Promise<boolean> | undefined
   let warm = async (name: string) => {
     if (!connect || !options.store || !options.socket?.includes(name)) return
@@ -688,7 +693,6 @@ export let transport = (options: ResponseOptions): {
     remember(auth)
     let refreshed = false
     let corrected = false
-    let failures = 0
     let waited = 0
     let requestId = id()
     let shaped = options.shape?.(value) ?? request(value, options.store)
@@ -717,199 +721,208 @@ export let transport = (options: ResponseOptions): {
     }
     let prepared = prepare()
     let hookFailed = false
-    while (true) {
-      run.signal?.throwIfAborted()
-      let { endpoint, sent, headers } = prepared
+    let overSocket = false
+    // Nothing of a failed attempt is committed, so a generation nobody was
+    // shown is asked for again whole, with the same body and correlation id.
+    // One its caller guards (`submit`), has shown or sent over a socket is not.
+    // Patience outlasts the attempt count: an outage fails every attempt the
+    // same way, and a caller that states how long it can wait rides one out.
+    let operation: Operation = {
+      ...service(prepared.endpoint),
+      name: 'responses',
+      replay: { kind: 'read' },
+      attempts: run.submit ? 1 : patienceMs ? Infinity : retries + 1,
+      transient: ({ error }) =>
+        !hookFailed && error instanceof ResponseError && transient(error),
+      retryDelay: ({ error }, sent) => {
+        if (
+          overSocket ||
+          (typeof run.noRetry == 'function' ? run.noRetry() : run.noRetry) ||
+          sent > retries && waited >= patienceMs
+        ) return
+        let wait = Math.max(backoff(sent - 1), (error as ResponseError).wait)
+        waited += wait
+        return wait
+      },
+    }
+    // One attempt. A refused credential or parameter is corrected within it:
+    // the provider said it generated nothing.
+    let attempt = async (signal: AbortSignal): Promise<ResponseResult> => {
+      while (true) {
+        signal.throwIfAborted()
+        let { endpoint, sent, headers } = prepared
 
-      let socket: Awaited<ReturnType<typeof openingSocket>>
-      if (
-        typeof shaped.model == 'string' && socketFor(shaped.model, endpoint) &&
-        !corrected && run.conversation && shaped.store !== false &&
-        shaped.previous_response_id && !shaped.background
-      ) {
-        if (!warming || await warming.catch(() => false)) {
-          socket = await openingSocket(endpoint, headers, run.signal)
+        let socket: Awaited<ReturnType<typeof openingSocket>>
+        if (
+          typeof shaped.model == 'string' &&
+          socketFor(shaped.model, endpoint) &&
+          !corrected && run.conversation && shaped.store !== false &&
+          shaped.previous_response_id && !shaped.background
+        ) {
+          if (!warming || await warming.catch(() => false)) {
+            socket = await openingSocket(endpoint, headers, signal)
+          }
         }
-      }
-      // A socket encodes its own frame. Keep a serialized body only for HTTP
-      // retries, before calling the submit hook, as on the original send.
-      let payload = socket ? undefined : prepared.body()
-      try {
-        if (!corrected) await run.submit?.(sent)
-        run.signal?.throwIfAborted()
-      } catch (error) {
-        socket?.release(true)
-        throw error
-      }
-
-      // One deadline spans this whole exchange — the connect, the wait on the
-      // first frame, and every mid-stream gap — each frame pushing it forward.
-      // A trip aborts its own signal (not run.signal), so the throw below is a
-      // named stall the caller can fail on, never a silent hang.
-      let dog = watchdog(
-        Math.max(0, run.stallMs ?? stallMs),
-        clock,
-        run.signal,
-      )
-      let notify = async (event: ResponseEvent) => {
+        overSocket = !!socket
+        // A socket encodes its own frame. Keep a serialized body only for HTTP
+        // retries, before calling the submit hook, as on the original send.
+        let payload = socket ? undefined : prepared.body()
         try {
-          await run.event?.(event)
+          if (!corrected) await run.submit?.(sent)
+          signal.throwIfAborted()
         } catch (error) {
-          hookFailed = true
+          socket?.release(true)
           throw error
         }
-      }
-      try {
-        if (socket) {
-          let complete = false
+
+        // One deadline spans this whole exchange — the connect, the wait on the
+        // first frame, and every mid-stream gap — each frame pushing it forward.
+        // A trip aborts its own signal, not the caller's, so the throw below is a
+        // named stall the caller can fail on, never a silent hang.
+        let dog = watchdog(
+          Math.max(0, run.stallMs ?? stallMs),
+          clock,
+          signal,
+        )
+        let notify = async (event: ResponseEvent) => {
           try {
-            let reply = await terminal(
-              socket.events(shaped, dog.signal),
-              socket.headers,
-              secrets,
-              clock,
-              notify,
-              dog.kick,
-            )
-            complete = true
-            return { ...reply, transport: 'websocket' }
+            await run.event?.(event)
           } catch (error) {
-            if (error instanceof ResponseError || hookFailed) throw error
-            throw fault(
-              'disconnected',
-              'responses: socket closed during generation',
-            )
-          } finally {
-            socket.release(complete)
-          }
-        }
-        let response: Response
-        try {
-          response = await fetcher(`${endpoint}/responses`, {
-            method: 'POST',
-            headers,
-            body: payload,
-            signal: dog.signal,
-          })
-        } catch (error) {
-          if (dog.stalled()) {
-            throw fault('stalled', 'responses: transport stalled')
-          }
-          if (run.signal?.aborted || (error as Error)?.name == 'AbortError') {
+            hookFailed = true
             throw error
           }
-          let reason = networkReason(error, secrets)
-          throw fault(
-            'transport',
-            `responses: transport failed${reason ? ` — ${reason}` : ''}`,
-          )
         }
-
-        if (
-          response.status == 401 &&
-          !run.submit &&
-          !refreshed &&
-          options.credentials.refresh
-        ) {
-          dog.close()
-          await response.body?.cancel()
-          auth = await credentials(
-            () => options.credentials.refresh!(auth),
-            'responses: credential refresh failed',
-            pause,
-            options.authentication == 'optional',
-            retries,
-            undefined,
-            options.redact,
-          )
-          remember(auth)
-          prepared = prepare()
-          refreshed = true
-          continue
-        }
-        dog.kick()
-        if (!response.ok) {
-          // Once HTTP has refused the request its status wins, even if its
-          // diagnostic body drops. A broken 401 body is not a retryable 200.
-          let body = await response.text().catch(() => '')
-          let status = response.status
-          let { code, reason, param } = explain(body, secrets)
-          if (
-            status == 400 && code == 'unsupported_parameter' && !corrected &&
-            run.omitRejectedReasoning && rejectedEffort(param, reason) &&
-            !dog.signal?.aborted &&
-            !(typeof run.noRetry == 'function' ? run.noRetry() : run.noRetry)
-          ) {
-            let revised = withoutEffort(shaped)
-            if (revised) {
-              // The provider rejected the request before starting generation.
-              // Correct the payload once under the same submission claim.
-              shaped = revised
-              prepared = prepare()
-              run.omitRejectedReasoning(prepared.sent)
-              corrected = true
-              continue
+        try {
+          if (socket) {
+            let complete = false
+            try {
+              let reply = await terminal(
+                socket.events(shaped, dog.signal),
+                socket.headers,
+                secrets,
+                clock,
+                notify,
+                dog.kick,
+              )
+              complete = true
+              return { ...reply, transport: 'websocket' }
+            } catch (error) {
+              if (error instanceof ResponseError || hookFailed) throw error
+              throw fault(
+                'disconnected',
+                'responses: socket closed during generation',
+              )
+            } finally {
+              socket.release(complete)
             }
           }
-          let kept = limits(response.headers)
-          let wait = waitOf(kept['retry-after'], reason ?? '', clock.now())
-          let rate = limited(status, code) ? wait : undefined
-          throw fault(
-            `http_${status}`,
-            said(`HTTP ${status}`, [reason], rate),
-            {
-              status,
-              code,
-              limits: kept,
-              wait,
-              ...body ? { body: scrub(body, secrets) as string } : {},
-            },
+          let response: Response
+          try {
+            response = await fetcher(`${endpoint}/responses`, {
+              method: 'POST',
+              headers,
+              body: payload,
+              signal: dog.signal,
+            })
+          } catch (error) {
+            if (dog.stalled()) {
+              throw fault('stalled', 'responses: transport stalled')
+            }
+            if (signal.aborted || (error as Error)?.name == 'AbortError') {
+              throw error
+            }
+            let reason = networkReason(error, secrets)
+            throw fault(
+              'transport',
+              `responses: transport failed${reason ? ` — ${reason}` : ''}`,
+            )
+          }
+
+          if (
+            response.status == 401 &&
+            !run.submit &&
+            !refreshed &&
+            options.credentials.refresh
+          ) {
+            dog.close()
+            await response.body?.cancel()
+            auth = await credentials(
+              () => options.credentials.refresh!(auth),
+              'responses: credential refresh failed',
+              pause,
+              options.authentication == 'optional',
+              retries,
+              undefined,
+              options.redact,
+            )
+            remember(auth)
+            prepared = prepare()
+            refreshed = true
+            continue
+          }
+          dog.kick()
+          if (!response.ok) {
+            // Once HTTP has refused the request its status wins, even if its
+            // diagnostic body drops. A broken 401 body is not a retryable 200.
+            let body = await response.text().catch(() => '')
+            let status = response.status
+            let { code, reason, param } = explain(body, secrets)
+            if (
+              status == 400 && code == 'unsupported_parameter' && !corrected &&
+              run.omitRejectedReasoning && rejectedEffort(param, reason) &&
+              !dog.signal?.aborted &&
+              !(typeof run.noRetry == 'function' ? run.noRetry() : run.noRetry)
+            ) {
+              let revised = withoutEffort(shaped)
+              if (revised) {
+                // The provider rejected the request before starting generation.
+                // Correct the payload once under the same submission claim.
+                shaped = revised
+                prepared = prepare()
+                run.omitRejectedReasoning(prepared.sent)
+                corrected = true
+                continue
+              }
+            }
+            let kept = limits(response.headers)
+            let wait = waitOf(kept['retry-after'], reason ?? '', clock.now())
+            let rate = limited(status, code) ? wait : undefined
+            throw fault(
+              `http_${status}`,
+              said(`HTTP ${status}`, [reason], rate),
+              {
+                status,
+                code,
+                limits: kept,
+                wait,
+                ...body ? { body: scrub(body, secrets) as string } : {},
+              },
+            )
+          }
+          if (!response.body) {
+            throw fault('no_stream', 'responses: provider returned no stream')
+          }
+          return await terminal(
+            frames(response.body),
+            response.headers,
+            secrets,
+            clock,
+            notify,
+            dog.kick,
           )
+        } catch (error) {
+          if (signal.aborted || hookFailed) throw error
+          if (
+            dog.stalled() &&
+            !(error instanceof ResponseError && error.kind == 'stalled')
+          ) throw fault('stalled', 'responses: stream stalled')
+          throw error
+        } finally {
+          dog.close()
         }
-        if (!response.body) {
-          throw fault('no_stream', 'responses: provider returned no stream')
-        }
-        return await terminal(
-          frames(response.body),
-          response.headers,
-          secrets,
-          clock,
-          notify,
-          dog.kick,
-        )
-      } catch (error) {
-        if (run.signal?.aborted || hookFailed) throw error
-        let fail = error
-        if (
-          dog.stalled() &&
-          !(error instanceof ResponseError && error.kind == 'stalled')
-        ) {
-          fail = fault('stalled', 'responses: stream stalled')
-        }
-        // Patience outlasts the attempt count: an outage fails every attempt
-        // the same way, and a caller that states how long it can wait rides one
-        // out instead of failing in five seconds.
-        if (
-          run.submit || socket ||
-          (typeof run.noRetry == 'function' ? run.noRetry() : run.noRetry) ||
-          !(fail instanceof ResponseError) || !transient(fail) ||
-          (failures >= retries && waited >= patienceMs)
-        ) {
-          throw fail
-        }
-        // Nothing from this attempt is committed. Reuse the exact body and
-        // correlation id; only a complete exchange may reach the runner.
-        dog.close()
-        let wait = Math.max(
-          backoff(failures++),
-          fail.wait,
-        )
-        waited += wait
-        await waiting(wait, clock, run.signal, options.pause)
-      } finally {
-        dog.close()
       }
     }
+    return await asking(operation, attempt, { ...heard, signal: run.signal })
   }
 
   // A connectivity probe distinct from "credentials exist": reach the serving
@@ -936,22 +949,29 @@ export let transport = (options: ResponseOptions): {
     headers.set('accept', 'application/json')
     if (auth.token) headers.set('authorization', `Bearer ${auth.token}`)
     if (auth.account) headers.set('chatgpt-account-id', auth.account)
-    let endpoint = (base ?? auth.base ?? 'https://api.openai.com/v1')
+    let endpoint = (base ?? auth.base ?? PUBLIC)
       .replace(/\/$/, '')
-    // A watchdog never kicked is a plain deadline.
-    let deadline = watchdog(5000, clock)
     try {
-      let response = await fetcher(`${endpoint}/models`, {
-        method: 'GET',
-        headers,
-        signal: deadline.signal,
-      })
-      await response.body?.cancel()
+      await asking(
+        {
+          ...service(endpoint),
+          name: 'reach',
+          attemptTimeout: 5000,
+          transient: () => true,
+        },
+        async (signal) => {
+          let response = await fetcher(`${endpoint}/models`, {
+            method: 'GET',
+            headers,
+            signal,
+          })
+          await response.body?.cancel()
+        },
+        heard,
+      )
       return true
     } catch {
       return false
-    } finally {
-      deadline.close()
     }
   }
 
@@ -979,36 +999,49 @@ export let transport = (options: ResponseOptions): {
     if (auth.token) headers.set('authorization', `Bearer ${auth.token}`)
     if (auth.account) headers.set('chatgpt-account-id', auth.account)
     if (payload) headers.set('content-type', 'application/json')
-    let endpoint = (base ?? auth.base ?? 'https://api.openai.com/v1')
+    let endpoint = (base ?? auth.base ?? PUBLIC)
       .replace(/\/$/, '')
-    let dog = watchdog(stallMs, clock, signal)
-    try {
-      let answer = await fetcher(endpoint + path, {
-        method,
-        headers,
-        ...payload ? { body: JSON.stringify(payload) } : {},
-        signal: dog.signal,
-      })
-      if (answer.status == 404) {
-        await answer.body?.cancel()
-        return
-      }
-      if (!answer.ok) {
-        await answer.body?.cancel()
-        throw fault(
-          'http_' + answer.status,
-          `responses: ${what} returned HTTP ${answer.status}`,
-          { status: answer.status },
-        )
-      }
-      return safe(await answer.json(), secrets)
-    } catch (error) {
-      signal?.throwIfAborted()
-      if (error instanceof ResponseError) throw error
-      throw fault('transport', `responses: could not read ${what}`)
-    } finally {
-      dog.close()
-    }
+    // Each reads, or cancels what a second cancel leaves cancelled.
+    return await asking(
+      {
+        ...service(endpoint),
+        name: what,
+        ...READ,
+        transient: ({ error }) =>
+          error instanceof ResponseError && transient(error),
+      },
+      async (stop) => {
+        let dog = watchdog(stallMs, clock, stop)
+        try {
+          let answer = await fetcher(endpoint + path, {
+            method,
+            headers,
+            ...payload ? { body: JSON.stringify(payload) } : {},
+            signal: dog.signal,
+          })
+          if (answer.status == 404) {
+            await answer.body?.cancel()
+            return
+          }
+          if (!answer.ok) {
+            await answer.body?.cancel()
+            throw fault(
+              'http_' + answer.status,
+              `responses: ${what} returned HTTP ${answer.status}`,
+              { status: answer.status },
+            )
+          }
+          return safe(await answer.json(), secrets)
+        } catch (error) {
+          stop.throwIfAborted()
+          if (error instanceof ResponseError) throw error
+          throw fault('transport', `responses: could not read ${what}`)
+        } finally {
+          dog.close()
+        }
+      },
+      { ...heard, signal },
+    )
   }
   let background = (
     response: string,

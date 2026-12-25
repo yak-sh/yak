@@ -388,15 +388,19 @@ export let items = (done: Frame[]): Item[] => {
  */
 export let responses = (opts: Options): Model => {
   let list = async () =>
-    listing(await opts.credential(), opts.fetch, opts.refresh, opts.headers)
+    listing(await opts.credential(), opts.fetch, opts.refresh, opts.headers, {
+      observe: opts.observe,
+      service: opts.provider,
+    })
   let known = new Map<string, Listed | undefined>()
   let info = (name: string) =>
     sharing(known, name, async () => {
       let model = (await list()).find((m) => m.name == name)
-      return model ? described(model, opts.fetch) : undefined
+      return model ? described(model, opts.fetch, opts) : undefined
     }, { scope: opts.scope })
   let client = transport({
     ...opts,
+    service: opts.provider,
     shape: (request) => request,
     credentials: { get: opts.credential, refresh: opts.refresh },
   })
@@ -637,6 +641,7 @@ let ask =
         ),
         read.length ? { limits: read } : {},
         usage ? { usage } : {},
+        'counted' in error && error.counted ? { counted: true } : {},
       )
     } finally {
       if (background && responseId && signal?.aborted) {

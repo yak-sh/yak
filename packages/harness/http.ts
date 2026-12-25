@@ -1,6 +1,7 @@
-// The native host's HTTP boundary: providers share a pool, but never retry a
-// broken connection. A failed send gets one fresh-pool attempt; an interrupted
-// answer is not replayed after its headers have reached the provider adapter.
+// The native host's HTTP boundary: providers share a pool, and a broken
+// connection retires it, so the next send gets a fresh one. Nothing is sent
+// again here: whether a request may be is its operation's to declare
+// (@yaks/outside `call`), above this.
 
 import { httpClient } from '@yaks/process/http'
 
@@ -32,68 +33,60 @@ export let pooledHttp = (options: {
   let send: typeof fetch = async (input, init) => {
     let signal = init?.signal ??
       (input instanceof Request ? input.signal : null)
-    // Stream uploads cannot be sent twice. Provider JSON bodies, buffers, and
-    // bodyless Requests are replayable; HTTP refusals are never retried here.
-    let replay = !(init?.body instanceof ReadableStream) &&
-      (!(input instanceof Request) || !input.body || init?.body != null)
-    for (let attempt = 0;; attempt++) {
-      signal?.throwIfAborted()
-      let g = pool()
-      g.active++
-      let response: Response
-      try {
-        let sent: RequestInit & { client: Client } = {
-          ...init,
-          client: g.client,
-        }
-        response = await (go ?? g.client.fetch ?? fetch)(input, sent)
-      } catch (error) {
-        let broken = !signal?.aborted && error instanceof TypeError
-        if (broken) retire(g)
-        release(g)
-        if (!broken || !replay || attempt) throw error
-        continue
+    signal?.throwIfAborted()
+    let g = pool()
+    g.active++
+    let response: Response
+    try {
+      let sent: RequestInit & { client: Client } = {
+        ...init,
+        client: g.client,
       }
-      if (!response.body) {
-        release(g)
-        return response
-      }
-      let reader = response.body.getReader()
-      let done = false
-      let finish = () => {
-        if (done) return
-        done = true
-        release(g)
-      }
-      let body = new ReadableStream<Uint8Array>({
-        async pull(controller) {
-          try {
-            let part = await reader.read()
-            if (part.done) {
-              controller.close()
-              finish()
-            } else controller.enqueue(part.value)
-          } catch (error) {
-            if (!signal?.aborted) retire(g)
-            controller.error(error)
-            finish()
-          }
-        },
-        async cancel(reason) {
-          try {
-            await reader.cancel(reason)
-          } finally {
-            finish()
-          }
-        },
-      }, { highWaterMark: 0 })
-      let answer = new Response(body, response)
-      // Preserve fetch metadata as well as status/headers when owning the body.
-      for (let key of ['url', 'redirected', 'type'] as const) {
-        Object.defineProperty(answer, key, { value: response[key] })
-      }
-      return answer
+      response = await (go ?? g.client.fetch ?? fetch)(input, sent)
+    } catch (error) {
+      if (!signal?.aborted && error instanceof TypeError) retire(g)
+      release(g)
+      throw error
     }
+    if (!response.body) {
+      release(g)
+      return response
+    }
+    let reader = response.body.getReader()
+    let done = false
+    let finish = () => {
+      if (done) return
+      done = true
+      release(g)
+    }
+    let body = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        try {
+          let part = await reader.read()
+          if (part.done) {
+            controller.close()
+            finish()
+          } else controller.enqueue(part.value)
+        } catch (error) {
+          if (!signal?.aborted) retire(g)
+          controller.error(error)
+          finish()
+        }
+      },
+      async cancel(reason) {
+        try {
+          await reader.cancel(reason)
+        } finally {
+          finish()
+        }
+      },
+    }, { highWaterMark: 0 })
+    let answer = new Response(body, response)
+    // Preserve fetch metadata as well as status/headers when owning the body.
+    for (let key of ['url', 'redirected', 'type'] as const) {
+      Object.defineProperty(answer, key, { value: response[key] })
+    }
+    return answer
   }
   return {
     fetch: send,

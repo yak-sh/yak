@@ -20,6 +20,8 @@ export let providers = (lent: Lent): Record<string, Model> => ({
           media: { store: lent.store },
           receipts: lent.receipts,
           scope: lent.scope,
+          observe: lent.observe,
+          clock: lent.clock,
           key: async () => {
             let key = await lent.key('openrouter')
             if (!key) {

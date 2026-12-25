@@ -32,7 +32,7 @@ test('an API context window is sufficient without optional output metadata', asy
 test('snapshot metadata follows its published alias without forwarding credentials', async () => {
   let paths: string[] = []
   let model = await described({ name: 'custom-2026-11-08' }, (url, init) => {
-    equal(init, undefined)
+    equal([init?.headers, init?.method], [undefined, undefined])
     paths.push(String(url))
     return Promise.resolve(
       paths.length == 1

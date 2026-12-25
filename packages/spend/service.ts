@@ -17,6 +17,7 @@
  *
  * @module
  */
+import type { Observe } from '@yaks/model/asking'
 import type { Eid, Graph } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { sleep } from '@yaks/fp'
@@ -186,6 +187,8 @@ export type Serving = {
   feed?: Feed
   /** where the accounts' long-lived sign-ins are kept (`account.token`) */
   vault?: Vault
+  /** hears how the plans' providers fare (@yaks/host `observed`) */
+  observed?: Observe
   report?: (
     error: unknown,
     context?: { tags?: Record<string, string> },
@@ -223,6 +226,7 @@ export let service = async (
           Date.now(),
           undefined,
           token,
+          { observe: host.observed },
         )
         await reconcileResets(host.graph, Date.now())
         await flagUnused(host.graph, Date.now())

@@ -359,6 +359,7 @@ export let reachOf = (
     return {
       acting: ctxOf(env, asCaller(ctx, 'owner')),
       worker: (name) => workerKey(env, name),
+      observe: observer(),
     }
   },
   directoryAs: (who) => ({

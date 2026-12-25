@@ -22,17 +22,19 @@ import { openrouterDoc } from './vocab.ts'
 import { alibabaCache, responseBody, tools } from './prompt.ts'
 
 export { openrouterDoc }
-export type Options = Pick<ResponsesOptions, 'fetch' | 'signal'> & {
-  /** Obtain an OpenRouter API key. Never supply another provider's credentials. */
-  key: () => string | Promise<string>
-  media?: MediaOptions
-  /** Private provider output used to resume delivery without purchasing again. */
-  receipts?: MediaReceipts
-  /** Models served by OpenRouter's byte-stream speech endpoint. */
-  speech?: readonly string[]
-  /** who may share a read under way (@yaks/model `Lent.scope`) */
-  scope?: Scope
-}
+export type Options =
+  & Pick<ResponsesOptions, 'fetch' | 'signal' | 'observe' | 'clock'>
+  & {
+    /** Obtain an OpenRouter API key. Never supply another provider's credentials. */
+    key: () => string | Promise<string>
+    media?: MediaOptions
+    /** Private provider output used to resume delivery without purchasing again. */
+    receipts?: MediaReceipts
+    /** Models served by OpenRouter's byte-stream speech endpoint. */
+    speech?: readonly string[]
+    /** who may share a read under way (@yaks/model `Lent.scope`) */
+    scope?: Scope
+  }
 
 /** Always sends complete context. OpenRouter rejects stored continuations. */
 export let responses = (options: Options): Model => {
@@ -51,13 +53,23 @@ export let responses = (options: Options): Model => {
   let speakers = new Map<'speech', string[]>()
   let catalogues = new Map<'models', Catalogue>()
   let speechNames = () =>
-    sharing(speakers, 'speech', () => speechModels(options.fetch), {
-      scope: options.scope,
-    })
+    sharing(
+      speakers,
+      'speech',
+      () => speechModels(options.fetch, options),
+      {
+        scope: options.scope,
+      },
+    )
   let described = () =>
-    sharing(catalogues, 'models', () => catalogue(options.fetch), {
-      scope: options.scope,
-    })
+    sharing(
+      catalogues,
+      'models',
+      () => catalogue(options.fetch, options),
+      {
+        scope: options.scope,
+      },
+    )
   let model: Model = async (request) => {
     await options.key()
     let audio = request.modalities?.includes('audio')

@@ -15,6 +15,7 @@ import {
   type Request,
   submitted,
 } from '@yaks/model'
+import { asking } from '@yaks/model/asking'
 import { jsonFrames } from '@yaks/model/sse'
 import { Stalled, stallMs, watched } from '@yaks/model/stall'
 import { authorizing } from './auth.ts'
@@ -60,11 +61,13 @@ const FILMING = 600_000
 
 /** The host's fetch, store and vault-backed key reader. `poll` is the
  * milliseconds between asks after a video, 10 seconds unless set. */
-export type Options = Pick<Lent, 'fetch' | 'store' | 'receipts'> & {
-  key: () => string | undefined
-  now?: () => number
-  poll?: number
-}
+export type Options =
+  & Pick<Lent, 'fetch' | 'store' | 'receipts' | 'observe' | 'clock'>
+  & {
+    key: () => string | undefined
+    now?: () => number
+    poll?: number
+  }
 
 let fault = (code: string, message: string, cause?: unknown) =>
   new ModelError(code, 'Vertex AI ' + message, undefined, undefined, { cause })
@@ -117,41 +120,50 @@ let reasonOf = async (res: Response, signal?: AbortSignal) => {
  * Lyria music requests on the service account's project. */
 export let vertex = (options: Options): Model => {
   let now = options.now ?? Date.now
-  let auth = authorizing(options.fetch, options.key, now)
+  let auth = authorizing(options.fetch, options.key, now, options)
   let models = () => catalogue(now())
   let store = { store: options.store, maxBytes: MAX_RESPONSE }
-  let ask = async (
+  // One request and what `read` makes of its answer. It goes once: what it
+  // generates is paid for.
+  let ask = async <T>(
     req: Request,
     url: string,
     body: unknown,
-  ) => {
+    name: string,
+    read: (res: Response, signal: AbortSignal) => Promise<T>,
+  ): Promise<T> => {
     let { bearer } = await auth()
-    req.signal?.throwIfAborted()
-    let res = await posted(watched(options.fetch, stallMs(req)), url, {
-      method: 'POST',
-      headers: {
-        authorization: 'Bearer ' + bearer,
-        'content-type': 'application/json',
-        // TODO: ask for gzip again once Deno reads it. Deno 2.9.8's fetch
-        // fails a gzip body of some megabytes over HTTP/2 ("error reading a
-        // body from connection"), the same body it reads over HTTP/1.1 and
-        // that gunzips whole. Media is billed before it is read, so each such
-        // failure is paid for. Base64 gains a quarter unzipped.
-        'accept-encoding': 'identity',
+    return await asking(
+      { service: 'vertex-ai', name, stream: true },
+      async (signal) => {
+        let res = await posted(watched(options.fetch, stallMs(req)), url, {
+          method: 'POST',
+          headers: {
+            authorization: 'Bearer ' + bearer,
+            'content-type': 'application/json',
+            // TODO: ask for gzip again once Deno reads it. Deno 2.9.8's fetch
+            // fails a gzip body of some megabytes over HTTP/2 ("error reading a
+            // body from connection"), the same body it reads over HTTP/1.1 and
+            // that gunzips whole. Media is billed before it is read, so each such
+            // failure is paid for. Base64 gains a quarter unzipped.
+            'accept-encoding': 'identity',
+          },
+          body: JSON.stringify(body),
+          signal,
+          redirect: 'manual',
+        })
+        if (!res.ok) {
+          // A 400 is about the caller's own request, so its reason is theirs to
+          // read; any other names the platform's project.
+          let said = res.status == 400
+            ? await reasonOf(res, signal)
+            : void await res.body?.cancel()
+          throw refusal(res.status, said)
+        }
+        return await read(res, signal)
       },
-      body: JSON.stringify(body),
-      signal: req.signal,
-      redirect: 'manual',
-    })
-    if (!res.ok) {
-      // A 400 is about the caller's own request, so its reason is theirs to
-      // read; any other names the platform's project.
-      let said = res.status == 400
-        ? await reasonOf(res, req.signal)
-        : void await res.body?.cancel()
-      throw refusal(res.status, said)
-    }
-    return res
+      { signal: req.signal, observe: options.observe },
+    )
   }
   let modelUrl = async (req: Request) =>
     `https://${VERTEX_HOST}/v1/projects/${
@@ -176,9 +188,12 @@ export let vertex = (options: Options): Model => {
     await mediaRoom(store)
     let url = await modelUrl(req)
     await submitted(req)
-    let started = await answerOf<Operation>(
-      await ask(req, url + ':predictLongRunning', body),
-      req.signal,
+    let started = await ask(
+      req,
+      url + ':predictLongRunning',
+      body,
+      'video',
+      answerOf<Operation>,
     )
     if (!started.name) throw fault('transport', 'named no video operation')
     await acknowledged(req, {})
@@ -190,9 +205,15 @@ export let vertex = (options: Options): Model => {
       if (now() > until) throw fault('stalled', 'made no video in 10 minutes')
       await sleep(options.poll ?? 10_000, req.signal)
       req.signal?.throwIfAborted()
-      operation = await ask(req, url + ':fetchPredictOperation', {
-        operationName: started.name,
-      }).then((res) => answerOf<Operation>(res, req.signal)).catch((error) => {
+      operation = await ask(
+        req,
+        url + ':fetchPredictOperation',
+        {
+          operationName: started.name,
+        },
+        'video operation',
+        answerOf<Operation>,
+      ).catch((error) => {
         req.signal?.throwIfAborted()
         if (
           error instanceof ModelError &&
@@ -220,9 +241,16 @@ export let vertex = (options: Options): Model => {
     await mediaRoom(store)
     let url = await modelUrl(req)
     await submitted(req)
-    let res = await ask(req, url + ':generateContent', body)
-    await acknowledged(req, {})
-    let response = await answerOf<Answer>(res, req.signal)
+    let response = await ask(
+      req,
+      url + ':generateContent',
+      body,
+      'music',
+      async (res, signal) => {
+        await acknowledged(req, {})
+        return await answerOf<Answer>(res, signal)
+      },
+    )
     began(req)
     checkedSong(response)
     let id = response.responseId ?? req.call ?? crypto.randomUUID()
@@ -253,17 +281,30 @@ export let vertex = (options: Options): Model => {
     if (image) await mediaRoom(store)
     let url = await modelUrl(req)
     await submitted(req)
-    let res = await ask(
-      req,
-      url + (image ? ':generateContent' : ':streamGenerateContent?alt=sse'),
-      body,
-    )
-    await acknowledged(req, {})
     if (!image) {
-      if (!res.body) throw fault('transport', 'returned no response stream')
-      return await textReply(req, jsonFrames(res.body, fault), info.price)
+      let { price } = info
+      return await ask(
+        req,
+        url + ':streamGenerateContent?alt=sse',
+        body,
+        'text',
+        async (res) => {
+          await acknowledged(req, {})
+          if (!res.body) throw fault('transport', 'returned no response stream')
+          return await textReply(req, jsonFrames(res.body, fault), price)
+        },
+      )
     }
-    let response = await answerOf<Answer>(res, req.signal)
+    let response = await ask(
+      req,
+      url + ':generateContent',
+      body,
+      'image',
+      async (res, signal) => {
+        await acknowledged(req, {})
+        return await answerOf<Answer>(res, signal)
+      },
+    )
     began(req)
     checked(response)
     let id = response.responseId ?? req.call ?? crypto.randomUUID()

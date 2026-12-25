@@ -292,7 +292,8 @@ equal([result.model, result.items.length], ['gpt-6-luna', 1])
   succeed, fail at once. `Retry-After` or a rate limit's "try again in" extends
   the backoff, up to 60 seconds. `patienceMs` keeps retrying past the attempt
   limit, and `pause` and `clock` (an @yaks/fp `Clock`) supply the waiting and
-  the time.
+  the time. `observe` hears of each failed attempt
+  ([@yaks/outside](../outside/README.md)).
 - **Replay.** `run(request, { noRetry: true })` prevents it, and `noRetry` as a
   function decides after a failure. `submit` is the transport's submission
   checkpoint: it receives the wire request, and its presence forbids replay. The
