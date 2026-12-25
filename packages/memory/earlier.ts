@@ -93,7 +93,7 @@ export function ownWords(b: Bundle, person: string, name: string): Earlier[] {
   if (b.entry && theirs && b.content && !UNSAID.some((c) => b[c])) {
     return [{ id, at, words: String(part(b, 'content').body ?? '') }]
   }
-  if (!b.comment) return []
+  if (!b.comment || part(b, 'knock').outcome != null) return []
   let body = String(part(b, 'doc').body ?? '')
   if (theirs) return [{ id, at, words: body }]
   if (!name) return []
@@ -225,7 +225,7 @@ let nearest = async (
   if (!ids.length) return []
   let rows = await g.get(
     ids,
-    ['entry', 'comment', 'content', 'doc', 'created', ...UNSAID]
+    ['entry', 'comment', 'knock', 'content', 'doc', 'created', ...UNSAID]
       .filter((c) => g.vocab.comp(c)),
   )
   return ids.flatMap((eid) => rows.filter((b) => b.entity.eid == eid))

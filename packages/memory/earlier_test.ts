@@ -48,6 +48,15 @@ test('earlier words keep authored text and strip only an explicit quote wrapper'
   )
   equal(ownWords(input, 'other', 'Ada'), [])
 })
+test('a run report signed as the person is not their words', () => {
+  let report = {
+    ...quote,
+    doc: { body: 'agent-written report' },
+    created: input.created,
+    knock: { target: 'starter', outcome: 'settled' },
+  }
+  equal(ownWords(report, 'person', 'Ada'), [])
+})
 let rows = [input, quote, {
   ...input,
   entity: { eid: 'later' },

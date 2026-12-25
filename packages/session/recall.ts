@@ -158,11 +158,13 @@ export let recall = (
   let said: Recall['said'] = async (words, before, o) =>
     (await detailed(words, before, o)).text
   let beside: Beside = async (owed) => {
-    let theirs = (o: { item: Bundle }) => comp(o.item, 'created').by
+    // A run's report is its agent's words, whoever the run works as.
+    let theirs = ({ item }: { item: Bundle }) =>
+      comp(item, 'knock').outcome == null ? comp(item, 'created').by : undefined
     if (!host.config?.person || !owed.some(theirs)) return owed
     let by = await person()
     return Promise.all(owed.map(async (o) => {
-      if (theirs(o) != by) return o
+      if (theirs(o) == null || theirs(o) != by) return o
       let found = await said(
         words(o.item),
         String(comp(o.item, 'created').at),

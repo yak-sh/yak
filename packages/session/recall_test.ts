@@ -123,6 +123,32 @@ test('a recall for a session leaves out what its model still has in front of it'
   equal(saw.within.includes(EARLIER), false)
 })
 
+test('a run’s report signed as the person is not recalled as their words', async () => {
+  let asked: string[] = []
+  let { beside } = recall({
+    graph: graph({ vocab, storage: ram(vocab) }),
+    config: { person: 'ada' },
+    meaning: (words: string) => {
+      asked.push(words)
+      return Promise.resolve([{ entity: 'old', similarity: 0, excerpt: '' }])
+    },
+  })
+  let report = comment(
+    'report',
+    'page',
+    'ada',
+    'attachment files are immutable',
+  )
+  let owed = [{
+    item: { ...report, knock: { target: 'outside', outcome: 'settled' } },
+    line: 'report',
+  }]
+  equal(await beside(owed), owed)
+  equal(asked, [])
+  await beside([{ item: report, line: 'comment' }])
+  equal(asked.includes('attachment files are immutable'), true)
+})
+
 let history = graph({ vocab, storage: ram(vocab) })
 let fact = 'Aster is being sunsetted after the acquisition.'
 await history.apply([
