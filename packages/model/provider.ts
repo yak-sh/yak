@@ -5,7 +5,7 @@
 // never says where it runs, and the host never names a provider.
 
 import type { ArtifactStore } from '@yaks/blob'
-import type { Hold, Scope } from '@yaks/fp'
+import type { Clock, Hold, Scope } from '@yaks/fp'
 import type { Observe } from '@yaks/outside'
 import type { Affordable } from './afford.ts'
 import type { Listed, MediaReceipts, Model } from './mod.ts'
@@ -40,6 +40,9 @@ export type Lent = {
   /** hears how the services a provider calls fare: what it passes
    * @yaks/outside's `call` as its `observe` */
   observe?: Observe
+  /** the host's clock, which a retry's pauses pass on; the runtime's where
+   * unset */
+  clock?: Clock
   /** the directory of the account a local CLI (`runner`, a key of
    * `ACCOUNTS`) signs a request that names none in with, as the host's
    * account picker chooses it; nothing for the CLI's own login. Refused (a

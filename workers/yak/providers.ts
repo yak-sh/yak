@@ -68,6 +68,7 @@ let lending = (env: Env, send: typeof fetch): Lent => {
     env: (name) => setting(env, name),
     hold: background,
     scope: invocationKey,
+    clock: env.CLOCK,
     // The lending outlives the invocation it was made in.
     get observe() {
       return observer()

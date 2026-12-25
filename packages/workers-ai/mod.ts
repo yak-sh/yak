@@ -6,7 +6,7 @@ import {
   offered,
   type Published,
 } from './list.ts'
-import { type Scope, toBase64 } from '@yaks/fp'
+import { type Clock, type Scope, toBase64 } from '@yaks/fp'
 import { call, type Observe, original } from '@yaks/outside'
 import { busy, message, running, transient } from './outside.ts'
 export { requestTimedOut } from './outside.ts'
@@ -637,6 +637,8 @@ export let workersAi = (
     scope?: Scope
     /** hears how each call fares (@yaks/model `Lent.observe`) */
     observe?: Observe
+    /** the clock a read's pauses pass on (@yaks/model `Lent.clock`) */
+    clock?: Clock
     /** each retired model's name, and the model that answers for it */
     successors?: Record<string, string>
   } = {},
@@ -646,7 +648,7 @@ export let workersAi = (
 } & Model => {
   let current = successor(options.successors)
   let { observe } = options
-  let reading = { scope: options.scope, observe }
+  let reading = { scope: options.scope, clock: options.clock, observe }
   let deliver = async (receipt: MediaReceipt): Promise<Reply> => {
     let audio = await pricedAudio(
       receipt.model,

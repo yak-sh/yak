@@ -152,6 +152,7 @@ let lent = (at: Stored) => (plug: Plug): Lent => {
     hold: background,
     scope: invocationKey,
     observe: observer(),
+    clock: at.env.CLOCK,
   }
 }
 

@@ -80,6 +80,7 @@ export let providers = (
       receipts: lent.receipts,
       scope: lent.scope,
       observe: lent.observe,
+      clock: lent.clock,
       successors: options.successors,
     })
     : refusing,

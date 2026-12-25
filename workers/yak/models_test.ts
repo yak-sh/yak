@@ -2167,10 +2167,13 @@ test('./api/ai/run waits for current pricing before reserving and purchasing inf
 })
 
 test('./api/ai/run refuses unavailable current pricing before purchasing inference', async () => {
-  let reports: Bundle[] = []
+  let reports: Bundle[] = [], reads = 0
   let v = await direct(() => ({ response: 'must not run' }), {
     env: {
-      MODEL_FETCH: () => Promise.reject(new Error('Price refresh unavailable')),
+      MODEL_FETCH: () => {
+        reads++
+        return Promise.reject(new Error('Price refresh unavailable'))
+      },
       ERRORS: { send: (rows) => (reports.push(...rows), Promise.resolve()) },
     },
   })
@@ -2192,7 +2195,12 @@ test('./api/ai/run refuses unavailable current pricing before purchasing inferen
   assertEquals(result.status, 502)
   assertEquals(v.asked, [])
   assertEquals((await v.spent()).meter?.models ?? 0, 0)
-  assertEquals(reports.filter((r) => r.exception).length, 1)
+  // The tracker counts the outage, and opens its bug only once it lasts.
+  assertEquals(reads, 3)
+  assertEquals(
+    reports.flatMap((r) => r.error ? [(r.error as Comp).level] : []),
+    ['warning'],
+  )
 })
 
 test('./api/ai/run reports an unpriced model once and never purchases inference', async () => {
