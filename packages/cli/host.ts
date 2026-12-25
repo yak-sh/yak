@@ -844,8 +844,8 @@ let composed = async (
         ...opts.path
           ? {
             serves: serves(opts.path),
-            works: async (worker, socket, beside) =>
-              (await hiring()).works(worker, socket, beside),
+            works: async (worker, start) =>
+              (await hiring()).works(worker, start),
             room: async () => await (await hiring()).room(),
           }
           : {},

@@ -495,6 +495,10 @@ export let own: Command[] = [
       type: 'object',
       properties: {
         name: { type: 'string', description: 'Which of the config’s workers' },
+        as: {
+          type: 'string',
+          description: 'The entity its process is kept on',
+        },
         socket: { type: 'string', description: 'Where it hears a ring' },
         door: { type: 'string', description: 'The socket of its store' },
         beside: {
@@ -504,9 +508,11 @@ export let own: Command[] = [
       },
       required: ['name', 'socket', 'door'],
     },
-    run: async ({ name, socket, door, beside }, c) => {
+    run: async ({ name, as, socket, door, beside }, c) => {
       let path = c.config ?? ownConfig()
       if (!path) throw new Usage('yak worker needs --config')
+      // Before anything asks who this process is.
+      if (as) (await import('@yaks/process')).become(String(as))
       let { worker } = await import('./worker.ts')
       await worker(path, String(name), String(socket), String(door), {
         beside: !!beside,

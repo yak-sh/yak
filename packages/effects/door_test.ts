@@ -14,7 +14,7 @@ import { and, eq, parse } from '@yaks/query'
 import { ram } from '@yaks/ram'
 import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
-import { clock, equal, ok, test } from '@yaks/testing'
+import { clock, equal, ok, test, tick } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import { stringify } from '@yaks/vocab/wire'
 import { type Claimed, claimed, doors } from './door.ts'
@@ -255,6 +255,66 @@ for (let [kind, kept] of Object.entries(stores)) {
     ring()
     equal(full, 2)
     gate.resolve()
+    equal(await done, 2)
+  })
+
+  test(`a worker whose thread is late takes no more until it catches up (${kind})`, async () => {
+    let { g, hire, time } = made()
+    let gate = Promise.withResolvers<void>()
+    let ring = () => {}, full = 0
+    let began: string[] = []
+    let first = Promise.withResolvers<void>()
+    let second = Promise.withResolvers<void>()
+    await g.apply([post])
+    let done = hire({
+      post_note: async ({ entity }) => {
+        began.push(entity.eid)
+        if (entity.eid == 'p1') first.resolve()
+        else second.resolve()
+        await gate.promise
+      },
+    }, {
+      max: Infinity,
+      late: 50,
+      hear: (go) => ring = go,
+      full: () => full++,
+    }).work()
+    await first.promise
+    await g.apply([{ entity: { eid: 'p2' }, post: { title: 'Second' } }])
+    ring()
+    await tick()
+    time.stall(100)
+    await tick()
+    equal([began, full], [['p1'], 1])
+    ring()
+    equal(full, 2)
+    await time.advance(250)
+    await time.advance(0)
+    await second.promise
+    gate.resolve()
+    equal(await done, 2)
+  })
+
+  test(`a late worker whose last run ends still takes what is owed (${kind})`, async () => {
+    let { g, hire, time } = made()
+    let gate = Promise.withResolvers<void>()
+    let first = Promise.withResolvers<void>()
+    let ring = () => {}
+    await g.apply([post])
+    let done = hire({
+      post_note: async ({ entity }) => {
+        if (entity.eid != 'p1') return
+        first.resolve()
+        await gate.promise
+      },
+    }, { late: 50, hear: (go) => ring = go }).work()
+    await first.promise
+    await g.apply([{ entity: { eid: 'p2' }, post: { title: 'Second' } }])
+    ring()
+    await tick()
+    gate.resolve()
+    await tick()
+    time.stall(100)
     equal(await done, 2)
   })
 

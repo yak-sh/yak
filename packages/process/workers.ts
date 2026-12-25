@@ -32,13 +32,23 @@ export type Options = {
   machine?: Machine
 }
 
+/** One process of a worker, as it is started. */
+export type Start = {
+  /** the entity its process is recorded on, which it runs as: what it holds
+   * names a row anybody can ask after */
+  eid: Eid
+  /** where it listens for rings */
+  socket: string
+  /** started because the others are full: it ends once idle, whatever its
+   * worker does */
+  beside: boolean
+}
+
 /** What this needs of the host whose workers it runs. */
 export type Parent = {
   graph: Pick<Graph, 'read' | 'apply' | 'get'>
-  /** the command that runs one worker, listening for rings on `socket`.
-   * `beside` is one started because the others are full: it ends once idle,
-   * whatever its worker does */
-  works: (worker: string, socket: string, beside: boolean) => Promise<Spec>
+  /** the command that runs one worker */
+  works: (worker: string, start: Start) => Promise<Spec>
   /** Whether the machine has room for one more process beside a worker's
    * first, which it then holds for it. The first starts on a full machine too,
    * or its runs would wait for as long as the machine is busy. Unset, each
@@ -102,7 +112,11 @@ export let workers = (parent: Parent, options: Options = {}): Working => {
     let first = !up.get(worker)?.length
     if (!first && !await fits() || closed) return
     let eid = crypto.randomUUID() as Eid
-    let spec = await parent.works(worker, await on.socket(eid), !first)
+    let spec = await parent.works(worker, {
+      eid,
+      socket: await on.socket(eid),
+      beside: !first,
+    })
     if (closed) return
     let command = [spec.command, ...spec.args ?? []].join(' ')
     await graph.apply([{ entity: { eid }, [SERVICE]: { command } }])

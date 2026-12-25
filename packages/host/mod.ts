@@ -202,11 +202,14 @@ export interface Host {
     env?: Record<string, string>
   }>
   /** The command that runs one of this config's workers, told of ready runs on
-   * a Unix socket, for the plugin that runs workers as processes. It reaches
-   * the store through this host's door. One started `beside` others that are
-   * full ends once idle, `realtime` or not. Absent where the config came from
-   * no file. */
-  works?: (worker: string, socket: string, beside?: boolean) => Promise<{
+   * a Unix socket, for the plugin that runs workers as processes. It runs as
+   * the entity `eid`, and reaches the store through this host's door. One
+   * started `beside` others that are full ends once idle, `realtime` or not.
+   * Absent where the config came from no file. */
+  works?: (
+    worker: string,
+    start: { eid: Eid; socket: string; beside?: boolean },
+  ) => Promise<{
     command: string
     args?: string[]
     env?: Record<string, string>

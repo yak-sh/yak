@@ -29,10 +29,13 @@ let owner = (
   let dying = 0
   let full = new Set<number>()
   let beside: boolean[] = []
+  let named: string[] = []
+  let ran: string[] = []
   let on: Machine = {
     socket: (eid) => Promise.resolve(`/run/${eid}.sock`),
     launch: async (store, eid, spec) => {
       launched.push(spec.args![0])
+      ran.push(eid)
       if (!stillborn) up.set(eid, launched.length)
       await store.apply([{
         entity: { eid },
@@ -67,8 +70,9 @@ let owner = (
   }
   let kept = workers({
     graph: g,
-    works: (worker, _, spare) => {
-      beside.push(spare)
+    works: (worker, start) => {
+      beside.push(start.beside)
+      named.push(start.eid)
       return Promise.resolve({ command: 'yak', args: [worker] })
     },
     ...more,
@@ -80,6 +84,8 @@ let owner = (
     rung,
     signalled,
     beside,
+    named,
+    ran,
     fill: (...pids: number[]) => pids.forEach((pid) => full.add(pid)),
     drain: () => full.clear(),
     idle: () => up.clear(),
@@ -198,4 +204,10 @@ deep.fill(1, 2)
 test('a ring that comes as a process starts, and finds it full, starts the next', async () => {
   await Promise.all([deep.ring('letters'), deep.ring('letters')])
   equal([deep.launched.length, deep.beside], [3, [false, true, true]])
+})
+
+test('a worker is told the entity its process is kept on', async () => {
+  let o = owner()
+  await o.ring('letters')
+  equal([o.ran.length, o.named], [1, o.ran])
 })

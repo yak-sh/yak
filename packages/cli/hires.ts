@@ -38,8 +38,7 @@ export let doorOf = (
 export type Hiring = {
   works: (
     worker: string,
-    socket: string,
-    beside?: boolean,
+    start: { eid: string; socket: string; beside?: boolean },
   ) => ReturnType<typeof yak>
   /** whether this computer has room for another, by the measure a spawned
    * agent starts by */
@@ -61,11 +60,13 @@ export let hires = (path: string, store: () => Store): Hiring => {
     })()
   return {
     room: admitter(managedRoom),
-    works: async (worker, socket, beside) =>
+    works: async (worker, { eid, socket, beside }) =>
       yak(resolve(path), socket, [
         'worker',
         '--name',
         worker,
+        '--as',
+        eid,
         '--socket',
         socket,
         '--door',

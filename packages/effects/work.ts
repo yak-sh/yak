@@ -209,6 +209,10 @@ export type WorkerOpts = {
   version?: string
   /** how many runs it takes at once (default 8) */
   max?: number
+  /** how late its event loop may run (ms) before it takes no more until it
+   * catches up. Runs that wait on the network or a child process cost the
+   * thread nothing, so a worker given this can go without a `max`. */
+  late?: number
   /** Handed, as it starts to work, what a ring heard meanwhile calls: it takes
    * more at once where it has room. Unset, it looks as each run ends. */
   hear?: (ring: () => void) => void
@@ -227,6 +231,12 @@ export type Worker = {
    * has been answered; how many it took. An aborted signal takes no more. */
   work: (signal?: AbortSignal) => Promise<number>
 }
+
+// The most runs one claim asks for.
+let PAGE = 8
+
+// How long a worker whose thread is behind waits before it looks again (ms).
+let BREATH = 250
 
 /** A worker over `store`, for the effects `handlers` has the code of. */
 export let worker = (
@@ -359,15 +369,26 @@ export let worker = (
       let took = 0
       // A ring heard while it claims is kept until it would wait.
       let rung = false, stir = () => {}
+      // Whether its thread is behind, as of the last look.
+      let behind = false
+      let look = async () => {
+        if (opts.late == null || !going.size) return false
+        let at = time.now()
+        await pause(0)
+        return time.now() - at > opts.late
+      }
       opts.hear?.(() => {
-        if (signal?.aborted || going.size >= max) return opts.full?.()
+        if (signal?.aborted || behind || going.size >= max) {
+          return opts.full?.()
+        }
         rung = true
         stir()
       })
       try {
         while (!signal?.aborted) {
           rung = false
-          let n = max - going.size
+          behind = await look()
+          let n = behind ? 0 : Math.min(PAGE, max - going.size)
           let waiting: Record<string, string> = {}
           for (let [name, handler] of Object.entries(handlers)) {
             let why = handler.waiting?.()
@@ -389,13 +410,17 @@ export let worker = (
             going.add(one)
           }
           if (!going.size) {
-            if (rung) continue
+            // Its last run ended as it looked at its thread: it asked for none.
+            if (rung || behind) continue
             break
           }
-          if (runs.length && going.size >= max) opts.full?.()
-          if (rung) continue
+          if (behind || runs.length && going.size >= max) opts.full?.()
+          // A whole page came, so more may be ready.
+          if (rung || runs.length == PAGE && going.size < max) continue
           let heard = new Promise<void>((go) => stir = go)
+          let cancel = behind ? time.after(BREATH, stir) : () => {}
           await Promise.race([...going, heard])
+          cancel()
         }
       } finally {
         await Promise.all(going)
