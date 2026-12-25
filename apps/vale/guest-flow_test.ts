@@ -80,15 +80,20 @@ let page = async (actor: Actor) => {
   await handler(
     new Request('http://guest.test/ws', { headers: { upgrade: 'websocket' } }),
   )
+  let skew = 0
   let opened = connect(new URL('http://guest.test/'), vocab, {
     fetch: handler,
     connect: () => socket.client,
     timer: () => {},
+    time: () => Date.now() + skew,
   })
   let net = opened.world()
   net.choose(hero)
   let talk = conversations(net), deal = deals(net, talk)
   let folk = village(net, deal, talk)
+  // A deal counts from the next whole second after the store takes it, so
+  // once the page has opened its clock runs ahead of the store's.
+  skew = 2_000
   let me: Me = {
     person: actor.by ?? null,
     via: browser,
@@ -157,8 +162,6 @@ test('a visitor talks, takes the job offered, and keeps both when they sign in',
       }], { via: session }),
       { trusted: true },
     )
-    // A deal counts from the next whole second, which can turn between a tick
-    // and a look at what stands, so the wait is for what the tick says.
     await until(
       () => (guest.tick(), guest.notes.join().includes('offers you')),
       { label: 'offered' },

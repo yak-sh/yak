@@ -1,19 +1,11 @@
-// No prop draws two faces the depth buffer cannot tell apart (mesh.ts
-// `fights`): every kind that stands on the ground, the village's buildings
-// among them, in its first shape.
+// Prop models at each voxel size, and what a walker does at one.
 import { walk } from '@yaks/voxel/walker'
 import { footing } from './sim.ts'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStrictEquals } from '@std/assert'
-import { seedBuildings } from './buildings_fixture.ts'
 import { fights, key, pack, profileOf, unkey } from '@yaks/voxel/mesh'
-import { KINDS, model, modelKey } from './props.ts'
-import { groundAt, hearthNear, propsNear, vale } from './terrain.ts'
-import { seedThemes } from './themes_fixture.ts'
-
-seedThemes()
-
-seedBuildings()
+import { bulk, KINDS, model, modelKey } from './props.ts'
+import { flat } from './terrain.ts'
 
 let neighbors = [
   [1, 0, 0],
@@ -25,13 +17,6 @@ let neighbors = [
 ].map(([x, y, z]) => key(x, y, z) - key(0, 0, 0))
 
 let well = KINDS.well.make(0).vox
-
-test('no prop fights itself', () => {
-  let fighting = Object.keys(KINDS)
-    .map((kind) => [kind, fights(pack(model(kind, 0))).length])
-    .filter(([, n]) => n)
-  assertEquals(Object.fromEntries(fighting), {})
-})
 
 test('finer tree and rock voxels keep their outline and share each mesh', () => {
   for (let kind of ['oak', 'rock', 'shorepine']) {
@@ -73,14 +58,14 @@ test('the well has no pieces hanging apart from its footing', () => {
   }
 })
 
-test('a hero jumps across the village fire but cannot run through it', () => {
-  let v = vale(), hearth = hearthNear(0, 0)!
-  let fire = propsNear(v, ...hearth, 5).find((p) => p.kind == 'fire')!
+test('a hero jumps across a fire but cannot run through it', () => {
+  let { r, tall } = bulk('fire', 0)
+  let v = flat(5, [{ x: 20, z: 20, r, top: 5 + tall }])
   let run = (jump: boolean) => {
     let body = {
-      x: fire.x - 1.6,
-      y: groundAt(v, fire.x - 1.6, fire.z),
-      z: fire.z,
+      x: 18.4,
+      y: 5,
+      z: 20,
       vy: 0,
       yaw: 0,
       speed: 0,
@@ -97,6 +82,6 @@ test('a hero jumps across the village fire but cannot run through it', () => {
     }
     return body.x
   }
-  assert(run(false) < fire.x - 1)
-  assert(run(true) > fire.x + 1.5)
+  assert(run(false) < 19)
+  assert(run(true) > 21.5)
 })

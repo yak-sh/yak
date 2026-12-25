@@ -18,6 +18,8 @@ import { game } from './play.ts'
 import { comp } from './bundle.ts'
 import { flat } from './terrain.ts'
 import { placeOf } from './area.ts'
+import { useDens } from './beasts.ts'
+import { seedBeasts } from './beasts_fixture.ts'
 import { seedDesigns } from './designs_fixture.ts'
 import { timer } from './clock_fixture.ts'
 import type { Intent } from './input.ts'
@@ -40,9 +42,14 @@ let idle: Intent = {
   zoom: 0,
 }
 
+// Seconds a frame: long ones, so a chase takes few of them.
+let DT = 0.1
+
 // The store, its sockets and every page keep the test's clock.
 let peers = (time: Clock) => {
   seedDesigns()
+  // Only the creatures spawned here: no den grows the authored land.
+  useDens([])
   let vocab = loadVocab([words, core, provenance])
   let store = graph({ storage: ram(vocab), vocab })
   let heroes: string[] = Array.from({ length: 3 }, () => crypto.randomUUID())
@@ -115,6 +122,8 @@ let peers = (time: Clock) => {
     mobs,
     [Symbol.dispose]: () => {
       for (let p of pages) p.page.close()
+      // The dens back for whatever this run tries next.
+      seedBeasts()
     },
   }
 }
@@ -143,13 +152,13 @@ test('peer relays leave my hero in place and several creatures chasing', async (
   }
   await time.advance(200)
   let v = flat(5)
-  for (let step = 0; step < 240; step++) {
+  for (let step = 0; step < 30; step++) {
     for (let p of pages) {
-      let f = p.play.frame(v, idle, 0, 0.016)!
+      let f = p.play.frame(v, idle, 0, DT)!
       equal([f.body.x, f.body.z], [64, 68])
-      if (step > 20) equal(f.others.length, 2)
+      if (step > 5) equal(f.others.length, 2)
     }
-    await time.advance(16)
+    await time.advance(DT * 1000)
   }
   for (let p of pages) {
     for (let eid of mobs) {
@@ -183,10 +192,10 @@ test('an elected peer keeps chasing a retreating hero until the home leash', asy
           move: moving && p == runner ? [0, 1] : [0, 0],
         },
         Math.PI,
-        0.016,
+        DT,
       )!
     )
-    await time.advance(16)
+    await time.advance(DT * 1000)
     return frames
   }
   let hunts = () => {
@@ -196,10 +205,10 @@ test('an elected peer keeps chasing a retreating hero until the home leash', asy
       }
     }
   }
-  for (let i = 0; i < 20; i++) await step()
+  for (let i = 0; i < 4; i++) await step()
   hunts()
   let frames = await step(true)
-  for (let i = 0; i < 180; i++) frames = await step(true)
+  for (let i = 0; i < 30; i++) frames = await step(true)
   assert(
     frames[1].body.z > 80,
     'the hero retreated well beyond the wake radius',
@@ -209,13 +218,13 @@ test('an elected peer keeps chasing a retreating hero until the home leash', asy
   // quarry. The runner stops and the creatures catch up.
   stand(witness, 64, 64)
   witness.play = game(witness.net)
-  for (let i = 0; i < 240; i++) frames = await step()
+  for (let i = 0; i < 40; i++) frames = await step()
   hunts()
   for (let eid of mobs) {
     assert(Number(comp(owner.page.client.ent(eid), 'position').z) > 76)
   }
   // Going beyond the existing home leash ends the pursuit on every page.
-  for (let i = 0; i < 200; i++) frames = await step(true)
+  for (let i = 0; i < 35; i++) frames = await step(true)
   assert(frames[1].body.z > 90)
   for (let p of pages) {
     for (let eid of mobs) {

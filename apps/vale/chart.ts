@@ -204,14 +204,13 @@ export let chartPatch = (
  * import { spotOf } from './regions.ts'
  * import { seedDesigns } from './designs_fixture.ts'
  * seedDesigns()
- * let px = chart(64, 64, 128, 2)
- * let at = ([x, z]: [number, number]) => {
- *   let i = (Math.floor((x - 64) / 2) + Math.floor((z - 64) / 2) * 64) * 4
- *   return [px[i], px[i + 1], px[i + 2]]
+ * let at = (place: string) => {
+ *   let [x, z] = spotOf('mossvale', place)!
+ *   return chart(x, z, 16, 2).slice(0, 3)
  * }
- * let [r, g, b] = at(spotOf('mossvale', 'lake')!)
+ * let [r, g, b] = at('lake')
  * assert(b > r && b > g) // the lake is water
- * ;[r, g, b] = at(spotOf('mossvale', 'fields')!)
+ * ;[r, g, b] = at('fields')
  * assert(g > b) // the fields are not
  * ```
  */
