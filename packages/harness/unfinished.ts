@@ -166,8 +166,9 @@ let reminder = (
       }. If its requested work is complete, mark it done by setting its completed component to {}; task.status is computed and can't be set. ` +
       'Otherwise take the next concrete step toward finishing it. If progress depends on ' +
       'something you cannot obtain or decide, record the specific blocker on the task ' +
-      'or link the task it is waiting on. The harness handles claim release. ' +
-      'Your last reply stands as your report: once the task is closed, answer ' +
+      'or link the task it is waiting on. If you are stopping without a blocker, say ' +
+      'what is left on the task and release its claim by setting its claim component ' +
+      'to null. Your last reply stands as your report: once the task is closed, answer ' +
       `${PASS} alone to leave it so. Any other reply replaces it.`,
   },
 })
