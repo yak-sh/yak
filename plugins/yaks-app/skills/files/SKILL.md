@@ -136,6 +136,10 @@ checkout, shell or computer is needed:
    and preview again. Each problem names its rule, element and one-line fix.
 4. Release with `app_deploy` and share the released app's URL.
 
+`app_preview` waits and retries browser allocation when the browser service is
+rate-limited. If the browser still cannot open within the preview's time limit,
+the preview returns `browser_timeout`; retry the preview.
+
 A new app is released this way as soon as its first draft works: its first
 version serves at `https://<space>.yaks.app/<app>/`, private to the space when
 `app_new` made it `access: 'private'`. A change to an app that is already live,
