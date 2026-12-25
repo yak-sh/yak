@@ -1176,6 +1176,42 @@
         }
       }
     },
+    "room_wait": {
+      "$id": "urn:uuid:508ed730-dfa8-4f61-b3d9-ecd991a544a3",
+      "component": true,
+      "journal": false,
+      "type": "object",
+      "description": "on a session whose next step or start waits for capacity: its place in the queue that decides what starts when some frees. Work goes by urgency, never by how long it waited, and only ahead of work in its own lane. The waiting run refreshes it each time it asks, and it goes once the run starts, stops, or is put back as its task after a day",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:b0491944-5a98-445d-a5e3-74f5a1a2e6a8",
+          "type": "string",
+          "format": "date-time",
+          "description": "when this wait began"
+        },
+        "seen": {
+          "$id": "urn:uuid:cdd2a560-5df3-44e6-803d-d1dbec1c61ca",
+          "type": "string",
+          "format": "date-time",
+          "description": "when it last asked for capacity. One silent for three minutes no longer counts"
+        },
+        "lane": {
+          "$id": "urn:uuid:c564d019-9f93-4779-8541-cf8811a7e394",
+          "type": "string",
+          "description": "what it waits for: a model tier and kind of work, one model by name, or machine room"
+        },
+        "urgency": {
+          "$id": "urn:uuid:21ed6f72-6ca0-4635-96d3-bf65b16c6e02",
+          "type": "number",
+          "description": "its place when it last asked, lowest first: 0 a bug a person met, 1 a person waiting on a reply, 2 plus its task's priority, 1000 for work with none"
+        },
+        "reason": {
+          "$id": "urn:uuid:72b529c0-a0ba-473c-86d6-49e3bd47fc7b",
+          "type": "string",
+          "description": "why it could not start when it last asked"
+        }
+      }
+    },
     "plan_wait": {
       "$id": "urn:uuid:7fe2b8db-47e5-4772-8ca0-2ab37ae5b4bc",
       "component": true,
@@ -2060,7 +2096,7 @@
     },
     "session_list": {
       "tool": true,
-      "description": "List agent work sessions, newest first: each row carries its session (with its status), created, spawned, doc and exit, without its command line or context sizes (graph_show a session, or put * in query, for every component). With no arguments, answers the 20 newest live sessions (no session.ended mark). A last row reports sessions waiting for machine room, runs a plan's limit cut off that wait on budget and when their operator is knocked, and how to read the next page when more match. Pass query for other sessions (.session for every status), limit for a longer page.",
+      "description": "List agent work sessions, newest first: each row carries its session (with its status), created, spawned, doc and exit, without its command line or context sizes (graph_show a session, or put * in query, for every component). With no arguments, answers the 20 newest live sessions (no session.ended mark). A last row reports the queue of work waiting for capacity, in the order it starts and why, runs a plan's limit cut off that wait on budget and when their operator is knocked, and how to read the next page when more match. Pass query for other sessions (.session for every status), limit for a longer page.",
       "noun": "session",
       "verb": "list",
       "input": {

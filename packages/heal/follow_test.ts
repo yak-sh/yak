@@ -1764,7 +1764,11 @@ test('a bug no fixer has had takes the slot before one that had its turn', async
   turns.close()
 })
 // Bugs in the order the tracker answers them, and which of them has a fixer.
-let queued = async (cap: number, bugs: Record<string, Comp>) => {
+let queued = async (
+  cap: number,
+  bugs: Record<string, Comp>,
+  look?: (fixers: Bundle[]) => void,
+) => {
   let f = await off({ cap })
   let eids = Object.fromEntries(
     Object.keys(bugs).map((name) => [name, identityEid('bug', [name])]),
@@ -1789,12 +1793,14 @@ let queued = async (cap: number, bugs: Record<string, Comp>) => {
   await f.run()
   let names = Object.keys(bugs)
   let tasks = await f.g.get(names.map((name) => taskEid(eids[name])))
+  look?.(await f.g.read('.fixer'))
   f.close()
   return names.filter((_, i) => tasks[i]?.claim)
 }
 let at = (minute: number) =>
   new Date(Date.parse('2026-10-02T00:00:00.000Z') + minute * 60_000)
     .toISOString()
+let met: unknown[] = []
 let hurt = await queued(1, {
   bench: { spot: 'file:///home/me/bench/monitor.ts:189', first: at(0) },
   worker: { spot: 'file:///bundle/entry.js:1', first: at(1) },
@@ -1803,7 +1809,7 @@ let hurt = await queued(1, {
     first: at(2),
     account: 'person',
   },
-})
+}, (fixers) => met = fixers.map((b) => comp(b, 'fixer')?.met))
 let longest = await queued(1, {
   newer: { spot: 'chunk.js:1', first: at(5) },
   older: { spot: 'chunk.js:2', first: at(1) },
@@ -1815,6 +1821,7 @@ let alike = await queued(3, {
 })
 test('a free slot goes to the bug that hurts a customer, then to the one open longest', () => {
   equal(hurt, ['customer'])
+  equal(met, [true])
   equal(longest, ['older'])
 })
 test('bugs that began together with one fault take one slot between them', () => {

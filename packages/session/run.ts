@@ -73,6 +73,8 @@ import { help } from './help.ts'
 import { HELPING } from './routine.ts'
 import { completeCompact } from './compact_ask.ts'
 import { attemptState } from './attempt.ts'
+import { leave } from './queue.ts'
+import { WAITS } from './waits.ts'
 import { draining } from './draining.ts'
 
 /** What a host lends the runner: how a step is taken (./react.ts `Deps`), the
@@ -148,7 +150,7 @@ let isSession = async (g: Graph, eid: Eid): Promise<boolean> =>
   Number((await g.rows(line`.entity.eid=${eid}&.session&.count`))[0]?.n ?? 0) >
     0
 
-let admission = ['spawned', 'dispatch', 'admitted', 'waiting']
+let admission = ['spawned', 'dispatch', 'admitted', 'waiting', WAITS]
 
 type Seen = { seq: number; waiting?: Step['waiting'] }
 
@@ -237,6 +239,7 @@ let ended = async (g: Graph, session: Eid, r: Runner) => {
   }
   let self = await one(g, session, admission)
   let d = comp(self, 'dispatch')
+  if (self?.[WAITS]) await leave(g, session)
   let parent = comp(self, 'spawned')?.parent as Eid | undefined
   if (parent) await deliverChild(g, session)
   if (!d || dispatchStatus(self) == 'settled') return

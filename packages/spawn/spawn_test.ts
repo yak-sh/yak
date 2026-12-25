@@ -626,7 +626,7 @@ test('a dependency that finishes while the run goes is told as it ends', async (
   assert(p.started[0][2].includes('has finished'), p.started[0][2])
 })
 
-test('managed starts wait for room and launch in request order', async () => {
+test('managed starts wait for room and launch one at a time, the newest of equals first', async () => {
   let where = dir()
   let vocab = loadVocab([...host.docs, effectDoc], [edgeKeywords])
   let time = clock()
@@ -651,7 +651,7 @@ test('managed starts wait for room and launch in request order', async () => {
     room: () => Promise.resolve({ available, pressure: 0.25, ioPressure }),
     launch: async (g, spec, opts) => {
       starts.push(String(opts?.eid))
-      if (opts?.eid == 'S1') {
+      if (opts?.eid == 'S3') {
         launchingFirst.resolve()
         await pidKnown.promise
       }
@@ -691,12 +691,12 @@ test('managed starts wait for room and launch in request order', async () => {
     await Promise.all(recovery)
     await pass()
     assertEquals(starts, [])
-    assertEquals(await fx.next(g), 15_000)
+    assertEquals(await fx.next(g), 15_002)
     await time.advance(15_000)
     await pass()
     assertEquals(starts, [])
     assertEquals(
-      comp((await owing())[0], 'effect')?.waiting,
+      comp((await owing()).at(-1), 'effect')?.waiting,
       'Waiting for machine room (1.9 GiB available, 0.25% memory pressure (PSI avg10), 24% I/O pressure (PSI avg60))',
     )
     ioPressure = 0
@@ -705,13 +705,13 @@ test('managed starts wait for room and launch in request order', async () => {
     try {
       await Promise.race([firstPass, launchingFirst.promise])
       await peer.work(g, undefined, 1)
-      assertEquals(starts, ['S1'])
+      assertEquals(starts, ['S3'])
     } finally {
       pidKnown.resolve()
       await firstPass
     }
     await pass()
-    assertEquals(starts, ['S1'])
+    assertEquals(starts, ['S3'])
     for (let i of [2, 3]) {
       await time.advance(15_000)
       await pass()
@@ -722,14 +722,14 @@ test('managed starts wait for room and launch in request order', async () => {
       await pass()
       assertEquals(starts.length, i)
     }
-    assertEquals(starts, ['S1', 'S2', 'S3'])
+    assertEquals(starts, ['S3', 'S2', 'S1'])
     assertEquals(await owing(), [])
   } finally {
     Deno.removeSync(where, { recursive: true })
   }
 })
 
-test('queued starts go by their task priority, then request order', async () => {
+test('queued starts go by their task priority, then newest first', async () => {
   let where = dir()
   let vocab = loadVocab([...host.docs, effectDoc], [edgeKeywords])
   let time = clock()
@@ -781,7 +781,7 @@ test('queued starts go by their task priority, then request order', async () => 
     assertEquals(starts, ['urgent'])
     await time.advance(WAIT)
     for (let i = 0; i < 3; i++) await pass()
-    assertEquals(starts, ['urgent', 'routine', 'later', 'untasked'])
+    assertEquals(starts, ['urgent', 'later', 'routine', 'untasked'])
   } finally {
     Deno.removeSync(where, { recursive: true })
   }

@@ -14,6 +14,7 @@ import { remoteBug } from '@yaks/tracker'
 import { active, backgroundUsing, fixing, live, type Options } from './fix.ts'
 import { attempts } from './outcomes.ts'
 import {
+  hurts,
   incidentKnock,
   priority,
   rate,
@@ -643,6 +644,7 @@ export let follow = (
             hits: Number(comp(bug, 'bug')?.hits ?? 0),
             reported: String(comp(bug, 'bug')?.last ?? ''),
             waiting: group(evidence).waiting ?? waited(bug),
+            met: group(evidence).waiting || hurts(bug) == 0,
             reopen,
             opening: str(comp(bug, 'regressed')?.at),
             open: true,
@@ -704,6 +706,7 @@ export let follow = (
           hits: Number(comp(bug, 'bug')?.hits ?? 0),
           reported: String(comp(bug, 'bug')?.last ?? ''),
           waiting: group(evidence).waiting ?? waited(bug),
+          met: group(evidence).waiting || hurts(bug) == 0,
           handed: !!session,
           source: url == 'yaks.app' ? 'yaks.app' : 'box',
           scope,

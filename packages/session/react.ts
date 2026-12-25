@@ -168,6 +168,11 @@ import { attemptState } from './attempt.ts'
 import { given, origins } from './answer.ts'
 import type { Attempt } from '@yaks/effects'
 import { planWaits } from './plan-wait.ts'
+import {
+  ASK_AGAIN as ROOM_WAIT,
+  asking as askQueue,
+  type Told as Queued,
+} from './queue.ts'
 import { StepHandoff } from './draining.ts'
 import {
   contextOf,
@@ -317,7 +322,7 @@ export let PATIENCE = 10_000
 
 /** How long a pooled step that found no subscription with room waits before
  * it asks again, in milliseconds. */
-export let ROOM_WAIT = 60_000
+export { ROOM_WAIT }
 
 /** A model as one provider serves it: the adapter that asks, and the name
  * that provider knows the model by (`serves.name`). */
@@ -2513,16 +2518,32 @@ export let react = async (
   let subscription = !!using?.grade
   let step = { continuing: !!prior }
   let signed = subscription ? await deps.account?.(using, step) : undefined
+  // Pool work waits for an account with room, as the same step: a session
+  // started while every plan is spent starts once one has room, never fails
+  // for it, and never spends paid credits instead. The queue says who goes
+  // when room frees (./queue.ts); a turn under way goes on.
+  let queues = async (told: Queued | undefined): Promise<Step | undefined> => {
+    if (!told) return
+    if (told.over) return { did: 'nothing', status: 'stopped', added: [] }
+    await deps.attempt!.defer!(told.wait, told.why)
+    return nothing
+  }
   if (subscription) {
+    let found = !!signed?.using?.model && !!signed?.home
+    if (deps.attempt?.defer && (signed?.spent || found)) {
+      let waits = await queues(
+        await askQueue(g, session, {
+          lane: [using!.grade, using!.work ?? 'code']
+            .concat(using!.realtime === true ? ['realtime'] : []).join(' '),
+          now: now(),
+          full: signed?.spent,
+          first: step.continuing,
+        }),
+      )
+      if (waits) return waits
+    }
     if (signed?.spent || !signed?.using?.model || !signed?.home) {
       let why = signed?.spent ?? 'No subscription transport is available.'
-      // Pool work waits for an account with room, as the same step: a
-      // session started while every plan is spent starts once one has room,
-      // never fails for it, and never spends paid credits instead.
-      if (signed?.spent && deps.attempt?.defer) {
-        await deps.attempt.defer(ROOM_WAIT, why)
-        return nothing
-      }
       return append([line(
         { [REFUSAL]: { code: 'subscription_capacity' } },
         why,
@@ -2540,9 +2561,16 @@ export let react = async (
   }
   // The account the step signs in with, kept on its ask for the steps after.
   if (!subscription) signed = await deps.account?.(using, step)
-  if (using?.only && signed?.spent && deps.attempt?.defer) {
-    await deps.attempt.defer(ROOM_WAIT, signed.spent)
-    return nothing
+  if (!subscription && using?.only && deps.attempt?.defer) {
+    let waits = await queues(
+      await askQueue(g, session, {
+        lane: String(comp(modelEntity, MODEL)?.name),
+        now: now(),
+        full: signed?.spent,
+        first: step.continuing,
+      }),
+    )
+    if (waits) return waits
   }
   if (signed) using = signed.using
   let resolved: Served

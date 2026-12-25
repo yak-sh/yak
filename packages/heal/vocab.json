@@ -38,6 +38,12 @@
           "stamped": true,
           "description": "on yaks.app, the space whose tracker holds the bug; the platform's own when absent"
         },
+        "met": {
+          "$id": "urn:uuid:ef706a5a-2f51-488b-8554-2a7ff58ea09f",
+          "type": "boolean",
+          "stamped": true,
+          "description": "a person met the bug or waited on it, as its tracker said when this fixer was last prompted: its work goes first in the queue for capacity"
+        },
         "deployed": {
           "$id": "urn:uuid:8a2c5115-9b71-4398-ba2d-76a6b5c3827d",
           "type": "string",

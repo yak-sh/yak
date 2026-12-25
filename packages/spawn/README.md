@@ -292,13 +292,14 @@ A request is one batch of bundles: a session and its first input.
 ]
 ```
 
-The effect pool starts CLI runs one at a time, by the priority of the task each
-session claims (`filed.priority`, lower first), then in request order; a start
-with no prioritized task goes after. A start holds its place while it checks
-machine room (@yaks/machine/room, `Opts.admit`) and while its process launches.
-The check includes the memory limits and pressure of the application's systemd
-slice and its parents. A start with no room waits 15 seconds (`WAIT`) before
-checking again, and a start whose task is more urgent goes before it.
+The effect pool starts CLI runs one at a time, in the order all work waiting for
+capacity goes ([@yaks/session](../session/README.md#the-queue-for-capacity)):
+bugs a person met, work a person is waiting on, then by the priority of the task
+each session is on, the newest first among equals. A start holds its place while
+it checks machine room (@yaks/machine/room, `Opts.admit`) and while its process
+launches. The check includes the memory limits and pressure of the application's
+systemd slice and its parents. A start with no room waits 15 seconds (`WAIT`)
+before checking again, and a more urgent start goes before it.
 
 ### Work started by itself
 

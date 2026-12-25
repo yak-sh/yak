@@ -24,7 +24,7 @@ let host = (...plugins: string[]) =>
     ],
   }, ['graph'])
 
-test('session_list includes the machine room seen by the queued sessions', async () => {
+test('session_list says what waits for capacity, and why', async () => {
   let h = await host('@yaks/effects')
   try {
     let sessions = [mint(), mint(), mint()]
@@ -51,15 +51,16 @@ test('session_list includes the machine room seen by the queued sessions', async
     ])
     let waiting =
       'Waiting for machine room (3.0 GiB available, 0.25% memory pressure (PSI avg10))'
+    let now = new Date().toISOString()
     await h.graph.apply(
-      requests.map((target, i) => ({
-        entity: { eid: mint() },
-        effect: {
-          target,
-          handler: 'spawn_start',
-          state: 'pending',
-          at: new Date(i).toISOString(),
-          ...i == 0 ? { waiting } : {},
+      sessions.slice(0, 2).map((eid) => ({
+        entity: { eid },
+        room_wait: {
+          at: now,
+          seen: now,
+          lane: 'machine room',
+          urgency: 3,
+          reason: waiting,
         },
       })),
       { trusted: true },

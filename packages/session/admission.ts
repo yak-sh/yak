@@ -9,6 +9,7 @@ import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { guarded, token } from '@yaks/graph/guard'
 import { absent, and, eq, list, or, present, want } from '@yaks/query'
 import type { ChildLimits } from './children.ts'
+import { urgencies } from './queue.ts'
 import { changes } from './wait.ts'
 
 let dispatch = (b: Bundle | undefined) => b?.dispatch as Comp | undefined
@@ -103,11 +104,19 @@ export let swap = async (
   }, ...together], { trusted: true })
 }
 
-/** The children waiting for a place, oldest first. */
-export let queue = async (g: Graph): Promise<Bundle[]> =>
-  (await placed(g, 'queued')).toSorted((a, b) =>
+/** The children waiting for a place, the most urgent first (./queue.ts).
+ * Equals keep their order, so a child back from a wait of its own goes on
+ * before one that has not begun. */
+export let queue = async (g: Graph): Promise<Bundle[]> => {
+  let waits = await placed(g, 'queued')
+  if (waits.length < 2) return waits
+  let ranks = await urgencies(g, g.vocab, waits.map((b) => b.entity.eid))
+  let rank = (b: Bundle) => ranks.get(b.entity.eid)!
+  return waits.toSorted((a, b) =>
+    rank(a) - rank(b) ||
     Number(dispatch(a)?.order ?? 0) - Number(dispatch(b)?.order ?? 0)
   )
+}
 
 /** The children holding a place. Their transcript may have just ended. */
 export let activeChildren = (g: Graph): Promise<Bundle[]> => placed(g, 'active')
@@ -125,7 +134,7 @@ export let tail = async (g: Graph): Promise<number> =>
   ) +
   1
 
-/** Admit the oldest queued children while fewer than the bound are active. */
+/** Admit the most urgent queued children while fewer than the bound are active. */
 export let admitNext = async (
   g: Graph,
   limits: ChildLimits = {},

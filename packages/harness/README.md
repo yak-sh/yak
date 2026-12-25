@@ -1301,9 +1301,10 @@ included allowance before drawing on credits; the router checks each active
 window reported by Codex and stops at the limit. The request records its tier
 and each ask records the selected model and account. If no subscription
 qualifies, a turn the runner takes waits, unasked, and looks again each minute
-until one does; a turn taken outside the runner reports `subscription_capacity`.
-Design uses Claude, with Opus available when the Fable allowance is spent and
-the account still qualifies.
+until one does, the most urgent first
+([the queue](../session/README.md#the-queue-for-capacity)); a turn taken outside
+the runner reports `subscription_capacity`. Design uses Claude, with Opus
+available when the Fable allowance is spent and the account still qualifies.
 
 An explicit `--model` can be paired with `--provider`. A model named alone is
 asked wherever it is served. Graph profiles that configure a named model or

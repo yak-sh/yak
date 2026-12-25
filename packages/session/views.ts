@@ -11,6 +11,8 @@ import type { Line } from '@yaks/ui/SideNav'
 import type { Bundle, Io, View } from '@yaks/inspect'
 // @ts-types="@yaks/ui/lucide"
 import MessageCircle from 'lucide/dist/esm/icons/message-circle.mjs'
+// @ts-types="@yaks/ui/lucide"
+import Hourglass from 'lucide/dist/esm/icons/hourglass.mjs'
 import type { Kind } from './conversation.ts'
 import type { Registry } from '@yaks/render'
 
@@ -21,8 +23,23 @@ export let conversationKinds = (): Promise<Registry<Kind>> =>
   import('./conversation.ts').then((m) => m.kinds)
 export let conversationViews = (): Promise<View[]> =>
   import('./talk.ts').then((m) => m.conversationViews)
-export let inspectViews = (): Promise<View[]> =>
-  import('./inspect.ts').then((m) => m.inspectViews)
+export let inspectViews = async (): Promise<View[]> => {
+  let [parts, queue] = await Promise.all([
+    import('./inspect.ts'),
+    import('./queue-page.ts'),
+  ])
+  return [...parts.inspectViews, ...queue.queueViews]
+}
+
+/** The page the sidebar offers: the work waiting for capacity. */
+export let places: Line[] = [
+  {
+    href: '/queue',
+    label: 'Queue',
+    icon: Hourglass,
+    page: { view: 'Queue.Page' },
+  },
+]
 
 let str = (b: Bundle | undefined, comp: string, prop: string): string =>
   String((b?.[comp] as Record<string, unknown> | undefined)?.[prop] ?? '')

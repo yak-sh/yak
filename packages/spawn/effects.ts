@@ -33,9 +33,10 @@
 // Providers are not in it: an adapter is a function, so a server with one of
 // its own calls {@link spawning} from a module of its own.
 
-import type { Bundle, Comp, Graph } from '@yaks/graph'
+import type { Bundle, Comp, Graph, ReadTx } from '@yaks/graph'
 import { type Handlers, type Rank, ranked } from '@yaks/effects'
-import { and, eq, fields, list } from '@yaks/query'
+import { line } from '@yaks/query'
+import { asking, sooner, urgencies } from '@yaks/session'
 import { EXIT, PROCESS } from '@yaks/process'
 import {
   detached,
@@ -127,27 +128,45 @@ let comp = (b: Bundle | undefined, name: string) =>
 let one = async (g: Graph, eid: string): Promise<Bundle | undefined> =>
   (await g.get([eid]))[0]
 
-// Queued starts go by their task's priority, lower first: the task is the one
-// whose claim the session holds. A start with no prioritized task goes after.
-let priority: Rank = async (runs, tx) => {
-  let entries = await tx.get(
-    runs.map((b) => String(comp(b, 'effect')?.target)),
-    ['entry'],
+// The sessions these runs of `spawn_start` would start, run by run.
+let starters = async (tx: Pick<ReadTx, 'get'>, runs: Bundle[]) => {
+  let targets = runs.map((b) => String(comp(b, 'effect')?.target))
+  let sessions = new Map(
+    (targets.length ? await tx.get(targets, ['entry']) : []).filter(Boolean)
+      .map((b) => [b.entity.eid, String(comp(b, 'entry')?.session)]),
   )
-  let sessionOf = new Map(
-    entries.map((b) => [b.entity.eid, String(comp(b, 'entry')?.session)]),
+  return targets.map((t) => sessions.get(t) ?? '')
+}
+
+// Queued starts go in the order all waiting work does (@yaks/session
+// `sooner`): the most urgent, and among equals the newest.
+let priority = (g: Graph): Rank => async (runs, tx) => {
+  let sessions = await starters(tx, runs)
+  let ranks = await urgencies(tx, g.vocab, [
+    ...new Set(sessions.filter(Boolean)),
+  ])
+  let waits = runs.map((b, i) => ({
+    session: b.entity.eid,
+    urgency: ranks.get(sessions[i]) ?? Infinity,
+    at: Date.parse(String(comp(b, 'effect')?.at)) || 0,
+  }))
+  let place = new Map(waits.toSorted(sooner).map((w, i) => [w.session, i]))
+  return runs.map((b) => place.get(b.entity.eid))
+}
+
+// Only the head of the queue asks for room, so it says for every start behind
+// it that it waits too, and why.
+let waitBehind = async (
+  g: Graph,
+  session: string,
+  ask: { lane: string; now: number; full: string },
+) => {
+  let runs = await g.read(
+    line`.effect.handler=spawn_start&.effect.state=pending&.fields=effect.target&.limit=50`,
   )
-  let tasks = await tx.read(and(
-    eq('claim.session', list(...new Set(sessionOf.values()))),
-    fields('claim.session', 'filed.priority'),
-  ))
-  let ranks = new Map(
-    tasks.map((b) => [comp(b, 'claim')?.session, comp(b, 'filed')?.priority]),
-  )
-  return runs.map((b) => {
-    let rank = ranks.get(sessionOf.get(String(comp(b, 'effect')?.target)))
-    return typeof rank == 'number' ? rank : undefined
-  })
+  for (let other of new Set(await starters(g, runs))) {
+    if (other && other != session) await asking(g, other, ask)
+  }
 }
 
 /**
@@ -205,17 +224,29 @@ export let spawning =
           opts,
           defer && (async () => {
             let room = await admit()
-            if (typeof room == 'boolean' ? room : fits(room)) return true
-            await defer(
-              WAIT,
-              typeof room == 'boolean'
-                ? 'Waiting for machine room'
-                : `Waiting for machine room (${describeRoom(room)})`,
-            )
+            let full = (typeof room == 'boolean' ? room : fits(room))
+              ? undefined
+              : typeof room == 'boolean'
+              ? 'Waiting for machine room'
+              : `Waiting for machine room (${describeRoom(room)})`
+            let ask = {
+              lane: 'machine room',
+              now: o.clock?.now() ?? Date.now(),
+            }
+            // The pool has already put the starts in order.
+            let told = await asking(host.graph, session, {
+              ...ask,
+              full,
+              first: true,
+            })
+            if (!told) return true
+            if (told.over) return false
+            await defer(WAIT, told.why)
+            await waitBehind(host.graph, session, { ...ask, full: told.why })
             return false
           }),
         )
-      }, priority),
+      }, priority(host.graph)),
       // Kill. A `stop` on an entry only marks the end of a transcript; only
       // a `stop` on the entity that is running a process means kill it.
       spawn_stop: async (e) => {

@@ -477,8 +477,8 @@ the graph alone, so they answer the same on every host.
 
 - `session_list` answers the 20 newest live sessions (no `session.ended` mark)
   and, when more match, a last result saying how to read on. `query` and `limit`
-  ask for others (`.session` is every status). A last result also says which
-  wait for machine room or on budget.
+  ask for others (`.session` is every status). A last result also says what
+  waits for capacity, in order and why, and which runs wait on budget.
 - `session_peek` says where a session stands, then previews its entries: `lines`
   of them, 40 where neither the call nor the host's options say.
 - `session_wait` reads the graph after each commit until the run is over
@@ -2694,6 +2694,22 @@ await fx.idle()
 let [knock] = await g.read('.knock ?doc')
 equal(knock.knock, { target: 'op' })
 ```
+
+### The queue for capacity
+
+A step that finds no subscription with room, and a start the machine has no room
+for (@yaks/spawn), wait as `room_wait{at, seen, lane, urgency, reason}` on their
+session (./queue.ts). When capacity frees, the most urgent goes: a bug a person
+met (`fixer{met}`), then work a person is waiting on, then tasks by
+`filed.priority`, then work with none. Equals go newest first, so old work never
+takes each opening. Work gives way only to work in its own `lane`, which could
+use the same room. Children waiting for a place under the concurrency bound go
+by the same urgency, and equals there in the order they queued.
+
+A run that waited does not start if its task was done, cancelled, superseded or
+taken by another session meanwhile. One that waits a day is stopped, its claim
+let go, and its project's operator knocked to decide again. A run a person is
+waiting on is kept. `session_list` and Browse's Queue page show the queue.
 
 ### Plan capacity
 

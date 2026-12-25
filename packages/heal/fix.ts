@@ -135,6 +135,9 @@ export type Work = {
   /** A person waits on it (the tracker's `bug.waited`, an Operator's
    * platform_bug report): its fixer starts past the cap too. */
   waiting?: boolean
+  /** A person met it: its fixer goes first in the queue for capacity
+   * (@yaks/session). */
+  met?: boolean
   /** A fast-growing bug may use the incident slot above the ordinary cap. */
   urgent?: boolean
   /** A store failure cannot use a low-risk trial or its old account. */
@@ -481,6 +484,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
         bug,
         ...work.source ? { source: work.source } : {},
         ...work.scope ? { scope: work.scope } : {},
+        ...work.met ? { met: true } : {},
         hits: newOpening ? hits : Math.max(hits, previousHits),
         ...(observedDeploy ? { deployed: observedDeploy } : {}),
       },
