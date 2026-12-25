@@ -10,7 +10,7 @@ import type { Bundle } from '@yaks/graph'
 import { sha256, token } from '@yaks/graph'
 import { asking, type Authenticate } from './actor.ts'
 import { api } from './route.ts'
-import { Unauthorized } from './refuse.ts'
+import { faults, Unauthorized } from './refuse.ts'
 import { type Frame, subscriptions } from './subs.ts'
 import { comp, post, req, shopGraph } from './testing.ts'
 
@@ -24,6 +24,14 @@ let shop = (authenticate: Authenticate = () => hers) => {
   let graph = shopGraph()
   graph.apply([{ entity: ada, doc: { title: 'Ada Card' } }])
   return api({ graph, authenticate })
+}
+
+// The server failures reported while it is held. The newest reporter installed
+// is the one told, whatever a file run earlier in this runtime left installed.
+let hearing = () => {
+  let told: [unknown, string][] = []
+  let off = faults((error, where) => void told.push([error, where]))
+  return { told, [Symbol.dispose]: off }
 }
 
 let body = async (r: Response) => await r.json()
@@ -118,7 +126,7 @@ for (let async of [false, true]) {
         throw error
       }
       let handler = api({ graph })
-      using logged = stub(console, 'error')
+      using logged = hearing()
       let response = await handler(
         method == 'GET'
           ? ask('.doc.title=private-query-value')
@@ -130,15 +138,15 @@ for (let async of [false, true]) {
         message: error.message,
       })
       let id = response.headers.get('x-request-id')
-      assertEquals(logged.calls.map((c) => c.args), [
-        [`${method} /query (request ${id}) failed —`, error],
+      assertEquals(logged.told, [
+        [error, `${method} /query (request ${id})`],
       ])
     })
   }
 }
 
 test('expected client refusals do not log server errors', async () => {
-  using logged = stub(console, 'error')
+  using logged = hearing()
   assertEquals(
     (await shop(() => {
       throw new Unauthorized()
@@ -149,7 +157,7 @@ test('expected client refusals do not log server errors', async () => {
     (await shop()(req('/query', { method: 'POST', body: '{' }))).status,
     400,
   )
-  assertEquals(logged.calls.length, 0)
+  assertEquals(logged.told, [])
 })
 
 test('an interrupted request body is refused before reading or applying the graph', async () => {
@@ -170,7 +178,7 @@ test('an interrupted request body is refused before reading or applying the grap
       })
       let controller = new AbortController()
       if (error.name == 'Error') controller.abort()
-      using logged = stub(console, 'error')
+      using logged = hearing()
       let response = await handler(req(path, {
         method: 'POST',
         body: stream,
@@ -179,7 +187,7 @@ test('an interrupted request body is refused before reading or applying the grap
       assertEquals(response.status, 400)
       assertEquals((await response.json()).error, 'Refused')
       assertEquals(await graph.read('.book'), [])
-      assertEquals(logged.calls, [])
+      assertEquals(logged.told, [])
     }
   }
 })
@@ -196,7 +204,7 @@ test('unrelated stream and graph TypeErrors retain their server failure reports'
     let stream = new ReadableStream<Uint8Array>({
       start: (c) => c.error(error),
     })
-    using logged = stub(console, 'error')
+    using logged = hearing()
     let response = await api({ graph })(
       source == 'body'
         ? req('/apply', { method: 'POST', body: stream })
@@ -204,8 +212,7 @@ test('unrelated stream and graph TypeErrors retain their server failure reports'
     )
     assertEquals(response.status, 500)
     assertEquals((await response.json()).error, 'TypeError')
-    assertEquals(logged.calls.length, 1)
-    assertEquals(logged.calls[0].args[1], error)
+    assertEquals(logged.told.map(([e]) => e), [error])
   }
 })
 
