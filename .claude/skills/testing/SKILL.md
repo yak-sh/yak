@@ -204,10 +204,13 @@ an explicit return type, the changed modules and host entries still get
 checked and their callers keep the same types. `deno task check:types` runs
 the source checks alone: it exits 1 for a type error, and 2 with an `INCOMPLETE`
 line naming the modules it did not reach, which is not a pass.
-`deno task check:types <files>` has no deadline and checks all those files reach;
-files whose types are as at the base (unchanged, or edited only inside bodies
-of functions with declared return types) are checked alone, here, in a second
-or two. That is the one
+`deno task check:types <files>` has no deadline. Where a change retypes
+declarations, it and a run with no paths check the modules naming them, or
+naming a declaration whose signature says them (bin/check-names.ts), rather than
+every importer; where no name says what moved (a change to `export *` or to a
+global), the importers. A few such modules, and files whose types are as at the
+base (unchanged, or edited only inside bodies of functions with declared return
+types), are checked here, in seconds. That is the one
 type check: never run `deno check`, or `deno test` and `deno bench` without
 `--no-check`. Those run Deno's own checker, which took 115 s and 2.2 GB for six
 Worker files in a fresh worktree, where `check:types` took 13 s and 0.8 GB at

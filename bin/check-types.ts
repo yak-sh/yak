@@ -10,8 +10,10 @@
 // or a barrel. Main CI's `--all` checks every source through the compiler's
 // incremental command line; build info is shared across checkouts.
 //
-// Importers are checked because a module's types can change theirs. Named
-// modules whose types are as at the base (unchanged, or changed only inside
+// Importers are checked because a module's types can change theirs: those
+// naming a declaration whose type moved, or one whose signature says it
+// (check-names.ts). Where names cannot say what moved, the importers above are.
+// Named modules whose types are as at the base (unchanged, or changed only inside
 // bodies of declared types) are checked alone, here, in each program loading
 // them.
 //
@@ -394,8 +396,9 @@ let deno = (name: 'deno' | 'preact' = 'deno'): Platform => {
 }
 
 /** A host's program and entries. Workers globals are supplied for every entry,
- * including shipped entries without a conformance file's type reference. */
-type Host = { platform: Platform; entries: string[] }
+ * including shipped entries without a conformance file's type reference.
+ * `bounds` are entries it is only asked whether it can load. */
+type Host = { platform: Platform; entries: string[]; bounds?: string[] }
 
 let host = (name: 'workers' | 'browser') =>
   once(async (): Promise<Host> => {
@@ -565,15 +568,20 @@ let made = async () => {
 }
 
 /** Modules whose importers need no check: each in Deno's program, and in that
- * of each host and renderer loading it. */
-let alone = async (changed: string[]) => {
+ * of each host and renderer loading it. A host also says whether it can load
+ * the whole of each entry reaching one of `added` (`bounds`). */
+let alone = async (
+  changed: string[],
+  snapshot?: Survey,
+  added: string[] = [],
+) => {
   let roots = changed.filter(checked)
-  let resolve = async () => {
-    let s = await survey(roots, undefined, FACTS)
+  let resolve = async (held?: Survey) => {
+    let s = held ?? await survey(roots, undefined, FACTS)
     if (!s) throw new Error('Cannot say what these modules import')
     return s
   }
-  let [on, s] = await Promise.all([hosts(), resolve()])
+  let [on, s] = await Promise.all([hosts(), resolve(snapshot)])
   // What a host loads is said through the generated modules, so they are
   // written where a checkout has none yet.
   let missing = MODULES.some((path) => !exists(`${CHECKOUT}/${path}`))
@@ -585,9 +593,19 @@ let alone = async (changed: string[]) => {
     let loaded = await loads(entries, doors(CHECKOUT, name))
     return roots.filter((r) => loaded.has(r))
   }
+  // An entry among them may be one Deno's program leaves out, as a
+  // conform.ts is.
   let hosted = await Promise.all(on.map(async (h) => ({
     ...h,
-    entries: await among(h.platform.name, h.entries),
+    bounds: added.length
+      ? hostEntries(s, h.entries, added, h.platform.name)
+      : [],
+    entries: [
+      ...new Set([
+        ...h.entries.filter((e) => changed.includes(e)),
+        ...await among(h.platform.name, h.entries),
+      ]),
+    ],
   })))
   let names = rendered()
   let renders = (await s.info(roots))?.modules.some((m) =>
@@ -599,6 +617,48 @@ let alone = async (changed: string[]) => {
   return { roots, hosted, survey: s, preact }
 }
 
+/** Of the modules a change reaches (`scope`, `hostEntries`), those naming a
+ * declaration it retypes since the base, directly or through the signatures
+ * saying it (./check-names.ts), and the changed modules that now run a module
+ * they did not (`added`). Undefined where names cannot say that: then all of
+ * them are checked. */
+export let narrowed = async (changed: string[], s: Survey, all: string[]) => {
+  if (changed.some((p) => packageConfig(p) || workerConfig(p))) return
+  let at = Deno.env.get('TASKS_TEST_BASE') ?? await base()
+  let { adds, retyped, users } = await import('./check-names.ts')
+  let text = (path: string) => Deno.readTextFileSync(`${CHECKOUT}/${path}`)
+  let moved: Record<string, string[]> = {}
+  let added: string[] = []
+  for (let path of changed.filter((p) => /\.([mc]?[jt]sx?|json)$/.test(p))) {
+    if (!exists(`${CHECKOUT}/${path}`)) return
+    // A module of data is one value, its shape the data's.
+    if (path.endsWith('.json')) {
+      moved[path] = ['default']
+      continue
+    }
+    let was = await git(['show', `${at}:${path}`]).catch(() => '')
+    let names = retyped(path, was, text(path))
+    if (!names) return
+    moved[path] = names
+    if (adds(path, was, text(path))) added.push(path)
+  }
+  let entries = (await hosts()).flatMap((h) =>
+    hostEntries(s, h.entries, changed, h.platform.name)
+  )
+  let reach = [...new Set([...scope(s, all, changed), ...entries])]
+  // A host's entry can be one Deno's program leaves out, as a conform.ts is.
+  let info = await s.info([...new Set([...all, ...entries])])
+  let found = info && users(
+    moved,
+    info,
+    text,
+    `file://${CHECKOUT}/`,
+    NEAR,
+    (f) => reach.includes(f),
+  )
+  return found && { roots: reach.filter((f) => found.has(f)), added }
+}
+
 /** The modules a change reaches: those changed, the rest of their package
  * that imports one, each module importing one, and each host's entries
  * reaching one, with the modules among those that the entries load. */
@@ -608,6 +668,7 @@ let reached = async (
   snapshot?: Promise<Survey | undefined>,
   bodiesOnly = false,
   near = false,
+  named?: string[],
 ) => {
   let all = await every()
   let s = snapshot
@@ -621,7 +682,7 @@ let reached = async (
   }
   let roots = bodiesOnly
     ? all.filter((path) => changed.includes(path))
-    : scope(s, all, changed)
+    : named?.filter((f) => all.includes(f)) ?? scope(s, all, changed)
   if (near) {
     let some = nearest(roots, changed)
     return {
@@ -936,15 +997,18 @@ let program = async (
   all = false,
   until?: number,
   left = new Set<string>(),
+  bounds: string[] = [],
 ) => {
   let docs = on.examples ? await examples(roots) : []
   let inputs = [...roots, ...docs]
+  // What the host is asked whether it can load, compiled or not.
+  let loaded = [...new Set([...inputs, ...bounds])]
   let graph = `${on.dir}/graph.${Deno.pid}.ts`
   let tsconfig = `${on.dir}/tsconfig.${Deno.pid}.json`
   try {
     put(
       graph,
-      inputs.map((r) => `import '${relative(on.dir, `${CHECKOUT}/${r}`)}'\n`)
+      loaded.map((r) => `import '${relative(on.dir, `${CHECKOUT}/${r}`)}'\n`)
         .join(''),
     )
     let resolve = async () => {
@@ -975,14 +1039,14 @@ let program = async (
     // only an example names. Otherwise tsc follows workspace symlinks for them.
     let [found, globals] = await Promise.all([
       own
-        ? remembered(resolve, ...own)(inputs, snapshot?.said)
+        ? remembered(resolve, ...own)(loaded, snapshot?.said)
         : (async () =>
           await snapshot?.info(
-            inputs,
+            loaded,
             Object.values(MADE).flat(),
           ) ??
             await remembered(resolve, GRAPH, graphSeed())(
-              inputs,
+              loaded,
               snapshot?.said,
             ))(),
       on.globals(),
@@ -991,7 +1055,9 @@ let program = async (
     let graphed = { ...found, npmPackages: found.npmPackages ?? {} } as Info
     if (on.boundaries) {
       let base = `file://${CHECKOUT}/`
-      let selected = new Set(roots.map((r) => new URL(r, base).href))
+      let selected = new Set(
+        [...roots, ...bounds].map((r) => new URL(r, base).href),
+      )
       let missing = on.boundaries.flatMap((boundary) =>
         unavailable(
           graphed,
@@ -1208,9 +1274,20 @@ let check = async (
           },
         }]
         : [],
-      ...hosted.filter((h) => h.entries.length).map((h) => ({
-        made: made(h.entries),
-        check: () => program(h.platform, h.entries, snapshot, all, until, left),
+      ...hosted.filter((h) => h.entries.length || h.bounds?.length).map((
+        h,
+      ) => ({
+        made: made([...h.entries, ...h.bounds ?? []]),
+        check: () =>
+          program(
+            h.platform,
+            h.entries,
+            snapshot,
+            all,
+            until,
+            left,
+            h.bounds,
+          ),
       })),
     ],
     run,
@@ -1218,7 +1295,8 @@ let check = async (
 }
 
 /** Check the types of the modules the `changed` paths reach: with a deadline
- * (`until`, epoch milliseconds), the nearest of them. True means no error was
+ * (`until`, epoch milliseconds), the nearest of them. `wide` says names were
+ * already found not to narrow them. True means no error was
  * found; the modules it did not reach are added to `left`, and a check that
  * leaves any is not a pass. */
 export let types = async (
@@ -1228,18 +1306,39 @@ export let types = async (
   bodiesOnly = false,
   until?: number,
   left = new Set<string>(),
+  wide = false,
 ) => {
   let on = await hosts()
   let entry = (p: string) => on.some((h) => h.entries.includes(p))
   if (
     !changed.some((p) => decides(p) || entry(p))
   ) return true
+  let named: Awaited<ReturnType<typeof narrowed>>
+  if (!bodiesOnly && !wide) {
+    let all = await every()
+    let s = await (snapshot ??= sourceSurvey(changed))
+    named = s && await narrowed(changed, s, all)
+  }
+  // What names the retyped declarations is checked as a module alone is, in
+  // the programs loading it: no host entry comes with it.
+  if (named && until == undefined) {
+    let only = await alone(named.roots, await snapshot, named.added)
+    return await check(
+      only.roots,
+      only.hosted,
+      run,
+      only.survey,
+      false,
+      only.preact,
+    )
+  }
   let { roots, hosted, survey, preact, farther } = await reached(
     changed,
     on,
     snapshot,
     bodiesOnly,
     until != undefined,
+    named?.roots,
   )
   if (until == undefined) {
     return await check(roots, hosted, run, survey, false, preact)
@@ -1263,10 +1362,6 @@ if (import.meta.main) {
   let own = !Deno.args.length && !Deno.env.get('TASKS_TEST_BASE')
   let all = Deno.args.includes('--all')
   let paths = Deno.args.filter((a) => !a.startsWith('--'))
-  // What these modules alone take is worked out while their edits are read.
-  let named = !all && !!paths.length && paths.every(checked)
-  let ready = named ? alone(paths) : undefined
-  ready?.catch(() => {})
   // A module left as it was needs no parser to say so.
   let still = async () => {
     let at = await base()
@@ -1275,18 +1370,29 @@ if (import.meta.main) {
     return !moved.length ||
       unmoved(moved, await editsApart()({ at, paths: moved }))
   }
-  let settled = named && await still()
-  let code = own || settled
-    ? undefined
-    : await onRunner('check:types', Deno.args)
+  // A few modules naming what was retyped are checked here too.
+  let surveyed: Promise<Survey | undefined> | undefined
+  let wide = false
+  let few = async () => {
+    if (MODULES.some((path) => !exists(`${CHECKOUT}/${path}`))) await made()
+    let [all, s] = await Promise.all([every(), surveyed = sourceSurvey(paths)])
+    let found = s && await narrowed(paths, s, all)
+    wide = !found
+    return found && await alone(found.roots, s, found.added)
+  }
+  // What the modules take is worked out while their edits are read.
+  let named = !all && !!paths.length && paths.every(checked)
+  let settled = named && still()
+  settled && settled.catch(() => {})
+  let just = named ? await (await settled ? alone(paths) : few()) : undefined
+  let code = own || just ? undefined : await onRunner('check:types', Deno.args)
   if (code != undefined) Deno.exit(code)
-  if (!settled) await made()
+  if (!just) await made()
   let on = await hosts()
   let left = new Set<string>()
   let changed = all || paths.length
     ? paths
     : await changes({ at: Deno.env.get('TASKS_TEST_BASE') })
-  let just = settled ? await ready : undefined
   let ok = all
     ? await check(
       await every(),
@@ -1307,10 +1413,11 @@ if (import.meta.main) {
     : await types(
       changed,
       undefined,
-      undefined,
+      surveyed,
       false,
       own ? began + OWN_MS : undefined,
       left,
+      wide,
     )
   if (left.size) {
     console.error(
