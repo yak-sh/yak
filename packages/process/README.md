@@ -250,7 +250,8 @@ passing command never starts one.
 The first ring starts a worker, and rings that arrive meanwhile wait for it. The
 worker looks for ready runs as it starts and at each ring, taking them through
 its host's door on a Unix socket. After a minute without a ring it ends, and the
-next ring starts another. A `realtime` worker looks again instead of ending.
+next ring starts another. A `realtime` worker looks again instead of ending. It
+speaks every word of its stack, whichever plugins its entry names.
 
 A worker belongs to the host that started it and runs that host's code. A host
 that stops starts no more, tells its workers to finish the runs they hold, and

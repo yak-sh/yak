@@ -5,8 +5,8 @@
 import { denoListen } from '@yaks/api'
 import * as disk from '@yaks/file/io'
 import { artifactsAt } from '@yaks/file/blobs'
-import type { Options } from '@yaks/host'
-import { revealed } from '@yaks/host/config'
+import type { Config, Options } from '@yaks/host'
+import { facetsOf, revealed, used } from '@yaks/host/config'
 import { hired } from '@yaks/host/hired'
 import { selfEid } from '@yaks/process'
 import { socketClient } from '@yaks/process/http'
@@ -17,6 +17,27 @@ import { reporter, revision } from './report.ts'
 import { stacked } from './stack.ts'
 import { lookup, vaultOf } from './vault.ts'
 import { facet } from './words.ts'
+
+/** A config whose worker `name` speaks every word of its stack, whatever its
+ * own entries bring. A handler asks the vocabulary what its graph can hold, so
+ * one missing a word does less and says nothing: a letter leaves without its
+ * files. */
+export let speaking = (config: Config, name: string): Config => {
+  let worker = config.workers?.[name]
+  if (!worker) return config
+  let words = (p: Parameters<typeof facetsOf>[0]) =>
+    facetsOf(p)?.includes('vocab') ?? true
+  let own = new Set(worker.plugins.filter(words).map(used))
+  let rest = (config.plugins ?? []).filter((p) => words(p) && !own.has(used(p)))
+    .map((p) => ({ use: used(p), facets: ['vocab' as const] }))
+  return {
+    ...config,
+    workers: {
+      ...config.workers,
+      [name]: { ...worker, plugins: [...worker.plugins, ...rest] },
+    },
+  }
+}
 
 /** Run the worker `name` of the config at `path`: rung on `socket`, taking
  * its runs through the store's `door`. */
@@ -36,7 +57,7 @@ export let worker = async (
   let failed = (error: unknown, handler?: string) =>
     void report(error, { tags: handler ? { handler } : {} })
   try {
-    let { work } = await hired(config, name, facet, {
+    let { work } = await hired(speaking(config, name), name, facet, {
       host: {
         artifacts: artifactsAt(dbOf(config)),
         observed: report.observe,
