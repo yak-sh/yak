@@ -23,14 +23,8 @@ let directory: Plug = {
   words: [...BINDING_EFFECTS, ...VAULT_EFFECTS],
 }
 
-/** What the directory leaves to it (./staffed.ts). */
+/** The worker that does it (./staffed.ts). */
 export let workers: Config['workers'] = {
-  account: { plugins: ['@yaks/domains'] },
-}
-
-// What it has the code of. The directory deploys first, so an effect is here,
-// live, before the directory leaves it to this worker.
-let able: Config['workers'] = {
   account: { plugins: ['@yaks/domains', '@yaks/connections', directory] },
 }
 
@@ -60,7 +54,7 @@ export let accountWorker = <Env extends object>(
       stacks: {
         directory: {
           plugins: [domains, connections, directory],
-          workers: able,
+          workers,
         },
       },
     },

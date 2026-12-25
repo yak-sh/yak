@@ -3,6 +3,9 @@
 import { line } from '@yaks/query'
 import { delivered } from '@yaks/stripe/testing'
 import { equal, test, until } from '@yaks/testing'
+import { mint } from '@yaks/graph'
+import { KERNEL } from '@yaks/store/meta'
+import { connectionWork } from '../connection-work.ts'
 import { domainWork } from '../domain-work.ts'
 import type { Env } from '../env.ts'
 import {
@@ -19,12 +22,16 @@ import worker, { Room } from './index.ts'
 
 type Bound = Parameters<typeof worker.fetch>[1]
 
-test('a paid domain is registered and attached by yak-account', async () => {
+test('yak-account registers and attaches a paid domain, and keeps connections', async () => {
   let env!: Env
   let asked: string[] = []
-  let k = await fresh({ CF_REGISTRAR_TOKEN: 'a-token' }, (given: Env) => {
+  // A deploy of its own, so the directory owes its start-up work here.
+  let k = await fresh({
+    CF_REGISTRAR_TOKEN: 'a-token',
+    CF_VERSION_METADATA: { id: mint() },
+  }, (given: Env) => {
     env = given
-    let work = domainWork(env)
+    let work = domainWork(env), connections = connectionWork(env)
     let rooms = new Map<string, Room>()
     let bound = {
       STORE: env.STORE,
@@ -34,6 +41,11 @@ test('a paid domain is registered and attached by yak-account', async () => {
           asked.push(args[0])
           return work.domain(...args)
         },
+        connection: (...args: Parameters<typeof connections.connection>) => {
+          asked.push(args[0])
+          return connections.connection(...args)
+        },
+        bind: connections.bind,
       },
       ROOMS: {
         idFromName: (name: string) => name,
@@ -93,4 +105,29 @@ test('a paid domain is registered and attached by yak-account', async () => {
   equal(asked.filter((effect) => effect == 'register_domain').length, 1)
   let [host] = await meta(env).query(line`.hostname.name=${name}&?verified`)
   equal(!!host?.verified, true)
+
+  // What the directory owes as it starts, then a connection's death.
+  await until(() => asked.includes('integration_install'), { timeout: 5_000 })
+  await k.settled()
+  let built = await meta(env).query(line`.integration.built=true&.limit=1`)
+  equal(built.length, 1)
+  let connection = { entity: { eid: mint() } }
+  await meta(env).apply([{
+    ...connection,
+    connection: {
+      owner: space,
+      integration: (built[0].integration as { name: string }).name,
+    },
+  }], KERNEL)
+  await meta(env).apply([{ ...connection, tombstone: {} }], KERNEL)
+  await until(() => asked.includes('connection_gone'), { timeout: 5_000 })
+  // Its run is erased once the worker's answer lands.
+  await until(
+    async () =>
+      !(await meta(env).query(line`.effect.handler=connection_gone`)).length,
+    {
+      timeout: 5_000,
+    },
+  )
+  await k.settled()
 })
