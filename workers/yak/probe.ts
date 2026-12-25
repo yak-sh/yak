@@ -241,7 +241,9 @@ export type Kernel = Door & {
   views: { points: { indexes?: string[]; blobs?: string[] }[] }
   stop: () => Promise<void>
   // In-process HTTP probes can inspect what crossed the tracker queue door,
-  // less a directory stall timed by the wall clock (`unTimed`).
+  // less a directory stall timed by the wall clock (`unTimed`) and the health
+  // of outside services (`outside`), which says one answered, not that
+  // anything failed; a failed call's own report stays.
   reported: Bundle[]
   flushReports: () => Promise<void>
   // And wait for what a request left running after it answered: the
@@ -418,7 +420,9 @@ let boot = async (
   if (send) {
     p.env.ERRORS = {
       send: (rows) => {
-        reported.push(...unTimed(rows, p.env.CLOCK != kernelTime))
+        reported.push(
+          ...unTimed(rows, p.env.CLOCK != kernelTime).filter((r) => !r.outside),
+        )
         return send(rows)
       },
     }
