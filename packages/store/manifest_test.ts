@@ -2,9 +2,9 @@
 // word to its first borrower, the next borrower using it there, and a word
 // its own declaration lost recovered from the release that borrowed it.
 import { test } from '@yaks/testing'
-import { assertEquals } from '@std/assert'
+import { assertEquals, assertThrows } from '@std/assert'
 import type { VocabDoc } from '@yaks/vocab'
-import { handed, manifest, rehome } from './manifest.ts'
+import { handed, manifest, rehome, repairManifest } from './manifest.ts'
 
 let marker = { component: true, properties: {} }
 let note = { component: true, properties: { words: { type: 'string' } } }
@@ -69,4 +69,12 @@ test('a rule is read as declared, without the markers of a component', () => {
   )
   let ordered = { ...waters, before: ['feeds'] }
   assertEquals(read(ordered).waters, ordered)
+})
+
+test('a repair takes component declarations and nothing else', () => {
+  let words = { $defs: { bread: { properties: { name: { type: 'string' } } } } }
+  assertEquals(JSON.parse(repairManifest(JSON.stringify(words))), words)
+  for (let source of ['{', '{}', JSON.stringify({ ...words, kinds: {} })]) {
+    assertThrows(() => repairManifest(source))
+  }
 })

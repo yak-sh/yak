@@ -123,3 +123,21 @@ test('a refusal in a space names the spaces the caller can use instead', async (
     ),
   )
 })
+
+test('a call that names no space is refused when two could be meant', async () => {
+  let spaces = ['jeff', 'work'].map((slug) => ({ eid: slug, slug }))
+  let two = {
+    ...dir,
+    narrowedTo: () => Promise.resolve(null),
+    seats: () => Promise.resolve(spaces.map((space) => ({ space }))),
+    holding: () => Promise.resolve({ holding: spaces }),
+  } as unknown as Admitting['dir']
+  let ctx = { person: 'ada', dir: two }
+  let { inApp } = admissionOf<Admitting>({} as never)
+  await assertRejects(() => inSpace(ctx, {}), Error, 'name one of jeff, work')
+  await assertRejects(
+    () => inApp(ctx, { app: 'garden' }),
+    Error,
+    'name one of jeff, work — each has an app garden',
+  )
+})

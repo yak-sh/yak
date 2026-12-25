@@ -1,3 +1,4 @@
+import { assert } from '@std/assert'
 // A release's decisions about its manifest (release-words.ts).
 import { equal, test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
@@ -5,6 +6,7 @@ import type { VocabDoc } from '@yaks/vocab'
 import {
   carrying,
   homing,
+  movedSaid,
   nameable,
   strayTools,
   told,
@@ -52,4 +54,21 @@ test('a release whose words did not move carries the live declaration', () => {
   equal(carrying(live, 'b', () => ['add']), null)
   equal(carrying(live, 'a', () => ['add', 'find']), null)
   equal(carrying(null, 'a', () => []), null)
+})
+
+test('a release says which properties it added, kept and dropped', () => {
+  let said = movedSaid('vocab.yml', {
+    added: ['note.body'],
+    retained: ['note.text'],
+    dropped: ['jot'],
+  })
+  for (
+    let line of [
+      'added: note.body',
+      'kept, not in vocab.yml (the rows are there): note.text',
+      'name it in vocab.yml again',
+      'dropped (nothing stored in it): jot',
+    ]
+  ) assert(said.includes(line), line)
+  assert(!movedSaid('vocab.json', { added: [], retained: [], dropped: [] }))
 })

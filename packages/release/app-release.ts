@@ -66,6 +66,7 @@ import {
 import {
   carrying,
   homing,
+  movedSaid,
   nameable,
   strayTools,
   told,
@@ -1455,23 +1456,7 @@ let published = async (
           'does, or name the package in package.json and drop it from ' +
           `${vocabFile}, or give this word another name`
         ).join('') +
-        (added.length ? `\nadded: ${added.join(', ')}` : '') +
-        // What to DO about a property the manifest stopped naming, which the bare
-        // list never said: the board that read "5.2 mi in null min" was a
-        // rename nobody was told to finish (C-32730 item 4).
-        // …named in the file the app actually wrote, since either format of
-        // it is a manifest (`spelled` above, M-34605).
-        (retained.length
-          ? `\nkept, not in ${vocabFile} (the rows are there): ${
-            retained.join(', ')
-          } — name it in ${vocabFile} again to keep writing it, or move its ` +
-            'rows to the new word yourself, a row at a time with graph_query ' +
-            'then graph_apply. Nothing is migrated behind you; once no row ' +
-            'holds a value under it, the next deploy drops it.'
-          : '') +
-        (dropped.length
-          ? `\ndropped (nothing stored in it): ${dropped.join(', ')}`
-          : ''),
+        movedSaid(vocabFile, { added, retained, dropped }),
     }
   }
   if (testing && fails == 'gate' && !tests!.skip) {

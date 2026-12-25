@@ -66,3 +66,25 @@ export let carrying = <
     JSON.stringify(commands(standing.vocab)) == JSON.stringify(standing.tools)
     ? standing
     : null
+
+/** What a release moved in an app's words, a line each: the properties added,
+ * those the manifest stopped naming that still hold rows, and those dropped. */
+export let movedSaid = (
+  vocabFile: string,
+  moved: { added: string[]; retained: string[]; dropped: string[] },
+): string =>
+  (moved.added.length ? `\nadded: ${moved.added.join(', ')}` : '') +
+  // What to do about a property the manifest stopped naming: a bare list
+  // left a half-done rename unnoticed (C-32730 item 4). The file named is the
+  // one the app wrote, since either format of it is a manifest (M-34605).
+  (moved.retained.length
+    ? `\nkept, not in ${vocabFile} (the rows are there): ${
+      moved.retained.join(', ')
+    } — name it in ${vocabFile} again to keep writing it, or move its ` +
+      'rows to the new word yourself, a row at a time with graph_query ' +
+      'then graph_apply. Nothing is migrated behind you; once no row ' +
+      'holds a value under it, the next deploy drops it.'
+    : '') +
+  (moved.dropped.length
+    ? `\ndropped (nothing stored in it): ${moved.dropped.join(', ')}`
+    : '')
