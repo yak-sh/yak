@@ -96,6 +96,7 @@ import { operatorStore } from './operator-store.ts'
 import { endpoints } from './endpoints.ts'
 import { redone, within } from '@yaks/workerd/defects'
 import { restarting } from '@yaks/directory/running'
+import { operatorRecovery } from './build-door.ts'
 import { draftEid } from '@yaks/draft'
 import { chatPath } from '@yaks/platform/routes'
 import { trashSpace } from './erase.ts'
@@ -576,6 +577,34 @@ test("a space's Operator is put back at the kernel's word alone", async () => {
   assertEquals(o.ctx.pitr.restore, to)
   await (await at('/restart', { method: 'POST' })).body?.cancel()
   assertEquals(o.ctx.pitr.aborts, 1)
+  // The alarm put back moves, since the runtime schedules only a new time.
+  let due = Date.now() - 1000
+  await o.ctx.storage.setAlarm(due)
+  await at('/revive', { method: 'POST' })
+  assertEquals(await o.ctx.storage.getAlarm(), due - 1)
+})
+
+test('a restored Operator is revived once its restart has reset it', async () => {
+  let paths: string[] = []
+  let reset = Object.assign(new Error('reset'), { durableObjectReset: true })
+  let env = {
+    BUILDER: {
+      idFromName: (name: string) => name,
+      get: () => ({
+        fetch: (request: Request) => {
+          let { pathname } = new URL(request.url)
+          paths.push(pathname)
+          return pathname == '/restart'
+            ? Promise.reject(reset)
+            : Promise.resolve(new Response(null, { status: 204 }))
+        },
+      }),
+    },
+  } as unknown as Parameters<typeof operatorRecovery>[0]
+  let failed = await operatorRecovery(env, crypto.randomUUID())
+    .consume('/restart', (r) => Promise.resolve(r.status), { method: 'POST' })
+    .catch((error) => error)
+  assertEquals([failed, paths], [reset, ['/restart', '/revive']])
 })
 
 test('a preparation leaves storage untouched and a wake takes up owed work after the read', async () => {

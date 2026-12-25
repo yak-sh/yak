@@ -358,6 +358,8 @@ export class Builder extends Durable {
     if (url.pathname == '/revive') {
       if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)
       this.#revivals++
+      // A restore puts back an alarm nothing scheduled.
+      await this.clock.renew()
       await this.clock.arm(Date.now())
       return new Response(null, { status: 204 })
     }

@@ -9219,6 +9219,8 @@ export class Store extends Durable {
     // directory names no filter since the rewind began (`#rewindApp`), and
     // the bytes of the one the rows name may be gone, so it is made afresh.
     if (this.#get('eids')) this.#put('eids', 'null')
+    // The alarm came back with the rows, and nothing scheduled it.
+    await this.clock.renew()
     await this.#ctx.storage.sync?.()
     await rewind.clear(held)
     this.#rewindRead = Promise.resolve(null)

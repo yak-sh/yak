@@ -91,6 +91,11 @@ export type Options = {
 export type Clock = {
   /** Ring at `at` (ms since the epoch), unless the alarm is set sooner. */
   arm(at: number): Promise<void>
+  /** Have the runtime schedule the alarm a restore put back. The alarm's time
+   * is kept in the object's database, and a new instance takes the one it
+   * finds as scheduled already: only a change of it is told to the scheduler
+   * (workerd actor-committer.c++ `startPrecommit`), so it moves by 1 ms. */
+  renew(): Promise<void>
   /** Delete the alarm, for an object put to sleep: a ring already under way
    * sets none when it ends. One armed after stands. */
   clear(): Promise<void>
@@ -152,6 +157,11 @@ export let clock = (
     change(async (held) => {
       if (held != null && held == standing) asked = Math.min(asked, at)
       if (held == null || at < held) await storage.setAlarm(at)
+    })
+
+  let renew = () =>
+    change(async (held) => {
+      if (held != null) await storage.setAlarm(held - 1)
     })
 
   let clear = () => {
@@ -224,5 +234,5 @@ export let clock = (
     else await run
   }
 
-  return { arm, clear, ring }
+  return { arm, renew, clear, ring }
 }

@@ -33,10 +33,18 @@ let { env, dir, files } = platform(SECRET, {
   },
 })
 let states: ReturnType<typeof state>[] = []
+let scheduled = new Map<ReturnType<typeof state>, number>()
 let open = (
   checkpoint?: ReturnType<typeof states[number]['storage']['checkpoint']>,
 ) => {
   let context = state(NAME, checkpoint)
+  // The runtime takes the alarm a new instance finds as scheduled already, and
+  // schedules only a time that differs from it.
+  let set = context.storage.setAlarm
+  context.storage.setAlarm = async (at) => {
+    if (at != await context.storage.getAlarm()) scheduled.set(context, at)
+    await set(at)
+  }
   states.push(context)
   return { context, store: new Store(context, env) }
 }
@@ -100,6 +108,9 @@ await graph.apply([{
   entity: { eid: note },
   doc: { title: 'before the rewind' },
 }])
+// An alarm already due, so nothing a starting store owes is sooner.
+let due = time.now() - 1000
+await current.context.storage.setAlarm(due)
 let checkpoint = current.context.storage.checkpoint()
 await payment('later')
 await graph.apply([
@@ -212,6 +223,8 @@ test('an app rewind keeps the paid orders, refund marks and sent receipts while 
   }
 
   assertEquals((await rewind()).orders, 3)
+  // Each restored store has the alarm that came back scheduled again.
+  assertEquals(states.slice(1).map((s) => scheduled.get(s)), [due - 1, due - 1])
   for (let session of ['first', 'later', 'during']) {
     assertEquals(await payment(session), 'unchanged')
   }

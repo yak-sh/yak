@@ -456,19 +456,30 @@ export let wiped = async (env: Env, space: string) => {
  * The space's Operator as a restore asks it (recover.ts `putBack`): its own
  * `/restore` and `/restart` (build.ts), with the kernel's word on each and
  * nothing of any client's. Never sent twice: a restart's reset is its answer.
+ * The restarted object is then told to take up what its restored rows owe,
+ * since the alarm put back with them is not scheduled.
  */
 export let operatorRecovery = (
   env: Env,
   space: string,
 ): Pick<Door, 'consume'> => ({
-  consume: async (path, read, init, headers) =>
-    read(
-      await builderOf(env, space)(() =>
-        new Request('http://builder' + path, {
-          ...init as RequestInit,
-          headers: { ...headers, 'x-yak-kernel': '1', [SPACE]: space },
-        }), { replayable: false }),
-    ),
+  consume: async (path, read, init, headers) => {
+    try {
+      return await read(
+        await builderOf(env, space)(() =>
+          new Request('http://builder' + path, {
+            ...init as RequestInit,
+            headers: { ...headers, 'x-yak-kernel': '1', [SPACE]: space },
+          }), { replayable: false }),
+      )
+    } finally {
+      if (path == '/restart') {
+        await reviveBuilder(env, space).catch((error) =>
+          caught(error, { request: 'operator revive', space })
+        )
+      }
+    }
+  },
 })
 
 /**

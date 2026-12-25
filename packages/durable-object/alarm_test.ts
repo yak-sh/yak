@@ -184,6 +184,26 @@ test('arming keeps a sooner alarm, and replaces one the runtime gave up on', asy
   assertEquals(storage.at, now + 900)
 })
 
+test('an alarm a restore put back is scheduled once renewed', async () => {
+  // A new instance tells the scheduler only of a time its database lacks.
+  let held = 5000, scheduled: number | null = null
+  let time = clock(
+    {
+      getAlarm: () => Promise.resolve(held),
+      setAlarm: (at) => {
+        if (at != held) held = scheduled = at
+        return Promise.resolve()
+      },
+    },
+    {},
+    { now: () => 1000 },
+  )
+  await time.arm(5000)
+  assertEquals(scheduled, null)
+  await time.renew()
+  assertEquals(scheduled, 4999)
+})
+
 test('between works the loop hands the object back, so a request waiting meanwhile runs', async () => {
   let seen: string[] = []
   let { time } = loop({
