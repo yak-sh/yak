@@ -1279,3 +1279,70 @@ test('OAuth names the account and opens admin doors without a website cookie', a
     await res.body?.cancel()
   }
 })
+
+test('a pass link lets a guest into one album of a private app', async () => {
+  let slug = unique('pass')
+  let owner = await seed(k, [{ slug, apps: [] }])
+  let agent = connector(k, owner.cookie)
+  let at = { space: slug, app: 'album' }
+  await agent.tool('app_new', {
+    space: slug,
+    slug: 'album',
+    title: 'Album',
+    access: 'private',
+  })
+  await agent.tool('app_files', {
+    ...at,
+    files: [
+      { path: 'index.html', content: '<h1>Album</h1>' },
+      { path: 'vocab.json', content: vocabFile({ photo: { album: txt } }) },
+    ],
+  })
+  await agent.tool('app_deploy', at)
+  let host = `${slug}.${k.host}`
+  let [ours, theirs, pass, over] = [mint(), mint(), mint(), mint()]
+  await client(k, host, 'album', owner.cookie).applied([
+    { entity: { eid: ours }, photo: { album: 'here' } },
+    { entity: { eid: theirs }, photo: { album: 'there' } },
+    {
+      entity: { eid: pass },
+      pass: { read: '.photo.album=here', uploads: 1 },
+    },
+    {
+      entity: { eid: over },
+      pass: { read: '.photo', until: '2000-01-01T00:00:00Z' },
+    },
+  ])
+  let open = async (eid: string) => {
+    let res = await k.at(host, `/album/api/pass/${eid}`, {
+      headers: { cookie: owner.cookie },
+    })
+    let { link } = await res.json() as { link: string }
+    return k.at(host, new URL(link).pathname, { redirect: 'manual' })
+  }
+  let ended = await open(over)
+  await ended.body?.cancel()
+  assertEquals(ended.status, 410)
+  let opened = await open(pass)
+  await opened.body?.cancel()
+  let cookie = opened.headers.getSetCookie()
+    .map((c) => c.split(';')[0]).join('; ')
+  let seen = await k.at(host, '/album/api/query?.photo', {
+    headers: { cookie },
+  })
+  assertEquals(
+    (await seen.json() as Bundle[]).map((b) => b.entity.eid),
+    [ours],
+  )
+  let upload = async (byte: number) => {
+    let res = await k.at(host, '/album/api/blob', {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/octet-stream' },
+      body: new Uint8Array([byte]),
+    })
+    await res.body?.cancel()
+    return res.status
+  }
+  // The count is the browser's, kept in the cookie the first upload sets.
+  assertEquals([await upload(1), await upload(2)], [200, 403])
+})
