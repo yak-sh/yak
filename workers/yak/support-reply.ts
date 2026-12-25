@@ -23,8 +23,6 @@
 //     stay with the person's Operator or connector without mailing Shep.
 //
 // A thread said signed out has nobody to carry it to.
-import { SUPPORT_CHANNEL } from '@yaks/operator/operator-trust'
-import { workingAt } from '@yaks/operator/operator-working'
 import { type Row } from '@yaks/platform/directory-row'
 import type { Space } from '@yaks/platform/directory-types'
 import { line } from '@yaks/query'
@@ -38,30 +36,9 @@ import type { Env } from './env.ts'
 import { KERNEL, type Meta } from '@yaks/store/meta'
 import { directoryOf, ownOf, seatsLine } from './directory.ts'
 import { answering, link, owns, read, relayed } from './support.ts'
+import type { Carried } from '@yaks/operator/operator-support'
 import type { OperatorStore } from '@yaks/operator/operator-store'
 import type { Operator } from './operator-lent.ts'
-import { topOf } from '@yaks/session'
-import { rootAt } from '@yaks/operator/operator-root'
-
-type Store = OperatorStore
-
-/** What a space's Builder is handed to keep for a person: an answer to
- * feedback for their Operator, and `turn` where it may need them now.
- * `session` is the one the feedback was filed in. */
-export type Carried = {
-  person: string
-  session: string | null
-  answer: {
-    eid: string
-    body: string
-    turn: boolean
-    /** whether the words are someone else's than yaks.app's: an app's
-     * owner answering a visitor */
-    hearsay: boolean
-    by: string | null
-    via: string | null
-  }
-}
 
 /**
  * What `eid` gives the thread's person to hear: a platform message (`m`), a
@@ -247,55 +224,30 @@ let deliver = async (env: Env, space: string, c: Carried) => {
   return (await r.json() as { session: string | null }).session
 }
 
-// The conversation a session of the person's works for, or null where it is
-// no Operator session here, or somebody else's.
-let conversation = async (store: Store, session: string, person: string) => {
-  if ((await workingAt(store.g, session))?.person != person) return null
-  return await topOf(store.g, session)
-}
-
-/** The Builder's half: an answer starts a turn in the person's conversation,
- * or waits there as a line that starts none. `work` is the Operator, asked for
- * only to start a turn. */
+/** The Builder's half (@yaks/operator/operator-support), lent this Worker's
+ * directory and channels. */
 export let heard = async (
   env: Env,
-  store: Store,
+  store: OperatorStore,
   c: Carried,
   space: string,
   work: () => Promise<Pick<Operator, 'store' | 'listening'>>,
 ): Promise<{ session: string | null }> => {
-  let filed = c.session ? await conversation(store, c.session, c.person) : null
-  let a = c.answer
-  let { ANSWERED, hear } = await import('./operator-channels.ts')
-  if (a.turn) {
-    let at = await directoryOf(env.STORE).at(space)
-    if (!at || at.trashed) return { session: filed }
-    await hear(
-      await work(),
-      env,
-      at,
-      { space, person: c.person, channel: SUPPORT_CHANNEL },
-      a.body,
-      {
-        entity: { eid: derivedEid(`support-answer|${a.eid}`) },
-        ...a.hearsay ? { heard: {} } : {},
-      },
-    )
-    return { session: filed }
-  }
-  let root = filed ?? await rootAt(store, space, c.person)
-  let [there] = await store.g.get([root], ['session'])
-  if (!there?.session) return { session: filed }
-  await store.g.apply([{
-    entity: { eid: derivedEid(`support-note|${a.eid}`) },
-    entry: { session: root, from: 'yaks.app' },
-    content: { body: ANSWERED + a.body },
-    notice: {},
-    system: {},
-    channel: { name: SUPPORT_CHANNEL },
-    ...a.by ? { $actor: { by: a.by, ...a.via ? { via: a.via } : {} } } : {},
-  }], { trusted: true })
-  return { session: filed }
+  let [{ heard }, { ANSWERED, hear }] = await Promise.all([
+    import('@yaks/operator/operator-support'),
+    import('./operator-channels.ts'),
+  ])
+  return heard(
+    {
+      at: (eid) => directoryOf(env.STORE).at(eid),
+      answered: ANSWERED,
+      hear: async (at, request, words, item) =>
+        await hear(await work(), env, at, request, words, item),
+    },
+    store,
+    c,
+    space,
+  )
 }
 
 export let firstAnswer = async (

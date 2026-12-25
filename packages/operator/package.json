@@ -224,6 +224,7 @@
     "./operator-measure": "./operator-measure.ts",
     "./operator-oracles": "./operator-oracles.ts",
     "./operator-proposal": "./operator-proposal.ts",
+    "./operator-support": "./operator-support.ts",
     "./operator-persona": "./operator-persona.ts",
     "./operator-worn": "./operator-worn.ts",
     "./operator-threads": "./operator-threads.ts",
