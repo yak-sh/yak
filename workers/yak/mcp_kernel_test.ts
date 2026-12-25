@@ -1065,3 +1065,15 @@ test("an app is erased by its owner's press on the letter app_erase sends", asyn
     'is erased',
   )
 })
+
+test('a sign-up is credited by hand only by an owner of the platform', async () => {
+  let res = await k.at(k.host, '/api/invite-credit', {
+    method: 'POST',
+    headers: {
+      cookie: them.cookie,
+      'content-type': 'application/x-www-form-urlencoded',
+    },
+    body: new URLSearchParams({ invitee: them.email, inviter: them.email }),
+  })
+  assertEquals([res.status, (await res.json()).error.code], [403, 'not_owner'])
+})

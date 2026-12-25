@@ -6,7 +6,7 @@
 // given at once when the newcomer has already built (identity.ts `owed`).
 import * as dirPart from './directory.ts'
 import { directory, stamp } from './directory.ts'
-import { credit } from '@yaks/member/referral'
+import { handCredit } from '@yaks/member/referral'
 import { bound, type Env } from './env.ts'
 import { adminWho } from './asking.ts'
 
@@ -23,54 +23,18 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
   let meta = await dir.platform()
   if (!meta) return json(503, 'no_platform', 'the directory has not seeded yet')
   let who = await adminWho(env, req, (person) => dir.role(meta, person))
-  if (who.role != 'owner') {
-    return json(
-      403,
-      'not_owner',
-      `a credit is given by an owner of ${meta.slug}`,
-    )
-  }
-  let [invitee, inviter] = await Promise.all([
-    dir.personAt(said('invitee')),
-    dir.personAt(said('inviter')),
-  ])
-  if (!invitee) {
-    return json(404, 'no_invitee', "nobody has the invitee's address")
-  }
-  if (!inviter) {
-    return json(404, 'no_inviter', "nobody has the inviter's address")
-  }
-  let had = await dir.referral(invitee)
-  if (had) {
-    return Response.json({
-      credited: had.inviter == inviter,
-      already: true,
-      inviter: had.inviter,
-    })
-  }
   let by = { by: who.person! }
-  let credited = await credit(
+  let { status, body } = await handCredit(
     { ...dir, stamp: (mutation) => stamp(env, mutation, { actor: by }) },
-    invitee,
-    { inviter },
+    { role: who.role, platform: meta.slug },
+    { invitee: said('invitee'), inviter: said('inviter') },
+    async (referral) => {
+      let [{ reward }, { plans }] = await Promise.all([
+        import('@yaks/billing/referral-reward'),
+        import('./payments.ts'),
+      ])
+      await reward(dir, await plans(env), referral)
+    },
   )
-  if (!credited) {
-    return json(
-      409,
-      'not_credited',
-      'the invitee had already built before signing up, so no invite brought them in',
-    )
-  }
-  let [referral, built] = await Promise.all([
-    dir.referral(invitee),
-    dir.built(invitee),
-  ])
-  if (referral && built) {
-    let [{ reward }, { plans }] = await Promise.all([
-      import('@yaks/billing/referral-reward'),
-      import('./payments.ts'),
-    ])
-    await reward(dir, await plans(env), referral)
-  }
-  return Response.json({ credited: true, inviter, rewarded: built })
+  return Response.json(body, { status })
 }

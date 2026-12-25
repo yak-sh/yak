@@ -344,3 +344,65 @@ export let credit = async (
   if (!inviter || inviter == invitee) return false
   return credited(dir, invitee, inviter, undefined, 'code' in by)
 }
+
+/** What a sign-up credited by hand reads and writes of its directory. */
+export type HandCredit = Attribution & {
+  personAt(email: string): Promise<string>
+}
+
+/** A sign-up credited by hand to the person who invited them, for an invite
+ * that went out without its link. Only an owner of the platform's space may,
+ * the credit is the one a link would have written, and the month it owes is
+ * given at once when the newcomer has already built. */
+export let handCredit = async (
+  dir: HandCredit,
+  asker: { role: string | null; platform: string },
+  said: { invitee: string; inviter: string },
+  reward: (referral: RecordedReferral) => Promise<unknown>,
+): Promise<{ status: number; body: unknown }> => {
+  let no = (status: number, code: string, message: string) => ({
+    status,
+    body: { error: { code, message } },
+  })
+  if (asker.role != 'owner') {
+    return no(
+      403,
+      'not_owner',
+      `a credit is given by an owner of ${asker.platform}`,
+    )
+  }
+  let [invitee, inviter] = await Promise.all([
+    dir.personAt(said.invitee),
+    dir.personAt(said.inviter),
+  ])
+  if (!invitee) {
+    return no(404, 'no_invitee', "nobody has the invitee's address")
+  }
+  if (!inviter) {
+    return no(404, 'no_inviter', "nobody has the inviter's address")
+  }
+  let had = await dir.referral(invitee)
+  if (had) {
+    return {
+      status: 200,
+      body: {
+        credited: had.inviter == inviter,
+        already: true,
+        inviter: had.inviter,
+      },
+    }
+  }
+  if (!await credit(dir, invitee, { inviter })) {
+    return no(
+      409,
+      'not_credited',
+      'the invitee had already built before signing up, so no invite brought them in',
+    )
+  }
+  let [referral, built] = await Promise.all([
+    dir.referral(invitee),
+    dir.built(invitee),
+  ])
+  if (referral && built) await reward(referral)
+  return { status: 200, body: { credited: true, inviter, rewarded: built } }
+}
