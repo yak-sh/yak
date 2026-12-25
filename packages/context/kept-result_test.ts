@@ -1,5 +1,6 @@
 import { equal, ok, test } from '@yaks/testing'
-import { assertRejects } from '@std/assert'
+import { assertRejects, assertThrows } from '@std/assert'
+import { run, RuntimeError } from '@gabrielbryk/jq-ts'
 import { CallError } from '@yaks/tools/errors'
 import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
@@ -87,6 +88,27 @@ test('jq accepts regex escapes alongside valid jq escapes', async () => {
     ),
     { values: [true] },
   )
+})
+
+test('jq counts regex search against its step limit', () => {
+  let search = (maxSteps: number) =>
+    run('test("[^x]{0,300}y")', 'a'.repeat(1_000), { limits: { maxSteps } })
+  assertThrows(() => search(500), RuntimeError, 'Step limit exceeded')
+})
+
+test('a jq regex too large to compile is refused with a cheaper way to search', async () => {
+  let error = await assertRejects(
+    () =>
+      queryResult(
+        g,
+        scalar.id,
+        'test("((a{0,1000}){0,1000}){0,1000}")',
+        person,
+      ),
+    CallError,
+  )
+  ok(error.message.includes('Step limit exceeded'), error.message)
+  ok(error.message.includes('indices("word")'), error.message)
 })
 
 test('a jq syntax refusal names the error past a repaired escape, and a key written as a path', async () => {

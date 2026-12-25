@@ -145,6 +145,13 @@ let sliceHint = (filter: string, value: Value, error: RuntimeError) => {
   return ' Failing slice: ' + filter.slice(start, end) + '.'
 }
 
+let stepHint = (error: RuntimeError) =>
+  error.message == 'Step limit exceeded'
+    ? ' Give the filter less to do: slice the input first, or find a word ' +
+      'with indices("word") and slice around it instead of a regex repeat ' +
+      'such as .{0,300}.'
+    : ''
+
 let caseHint = (value: Value, error: RuntimeError) => {
   if (!/^ascii_(?:down|up)case expects string$/.test(error.message)) return ''
   let [fn] = error.message.split(' ')
@@ -199,7 +206,8 @@ let jqFailure = (
         ' // 0) in the subtraction.'
       : said +
         (error instanceof RuntimeError
-          ? sliceHint(filter, value, error) + caseHint(value, error)
+          ? sliceHint(filter, value, error) + caseHint(value, error) +
+            stepHint(error)
           : ''),
   )
 }

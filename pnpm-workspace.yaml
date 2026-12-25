@@ -38,3 +38,6 @@ patchedDependencies:
   # Read a computed value of several words (`contain: layout paint`) instead
   # of throwing, which lost the whole page picture.
   html2canvas-pro@2.6.6: patches/html2canvas-pro@2.6.6.patch
+  # Count compiling and searching a regex against `maxSteps`: one regex over
+  # a long string was a single step, and held the calling thread for seconds.
+  '@gabrielbryk/jq-ts@1.7.0': patches/@gabrielbryk__jq-ts@1.7.0.patch

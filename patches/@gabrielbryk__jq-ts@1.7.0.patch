@@ -1,0 +1,422 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index 6436192a5026180921d1fae160fe8bea2514abf7..7be2466655c9c5ee66e87b4b6247c88d18e22756 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -98,6 +98,7 @@ const resolveLimits = (config = {}) => ({
+ * Tracks execution usage against defined limits.
+ * Throws {@link RuntimeError} if any limit is exceeded.
+ */
++const WORK_PER_STEP = 32;
+ var LimitTracker = class {
+ 	steps = 0;
+ 	depth = 0;
+@@ -121,6 +122,15 @@ var LimitTracker = class {
+ 		if (this.steps > this.limits.maxSteps) throw new RuntimeError("Step limit exceeded", span);
+ 	}
+ 	/**
++	* Records work done inside one step, such as regex instructions visited.
++	* @param units - Units of work; WORK_PER_STEP of them count as one step.
++	* @param span - The source span for error reporting.
++	*/
++	work(units, span) {
++		this.steps += units / WORK_PER_STEP;
++		if (this.steps > this.limits.maxSteps) throw new RuntimeError("Step limit exceeded", span);
++	}
++	/**
+ 	* Enters a new scope/stack frame, incrementing the depth counter.
+ 	* @param span - The source span for error reporting.
+ 	*/
+@@ -3741,6 +3751,9 @@ function* resolveArgs(args, input, env, tracker, evaluate, span) {
+ //#region src/regex/compile.ts
+ var Compiler = class {
+ 	insts = [];
++	constructor(spend) {
++		this.spend = spend;
++	}
+ 	build(node, groupCount, names) {
+ 		this.insts.push({
+ 			op: "save",
+@@ -3758,6 +3771,7 @@ var Compiler = class {
+ 		};
+ 	}
+ 	emit(node) {
++		this.spend(WORK_PER_STEP);
+ 		switch (node.type) {
+ 			case "Empty": return;
+ 			case "Char":
+@@ -3888,7 +3902,7 @@ var Compiler = class {
+ *
+ * @param parsed - The parser output (AST plus capture metadata).
+ */
+-const compileProgram = (parsed) => new Compiler().build(parsed.node, parsed.groupCount, parsed.names);
++const compileProgram = (parsed, spend) => new Compiler(spend).build(parsed.node, parsed.groupCount, parsed.names);
+ //#endregion
+ //#region src/regex/errors.ts
+ /**
+@@ -4670,7 +4684,9 @@ var ThreadList = class {
+ var PikeVM = class {
+ 	insts;
+ 	slotCount;
+-	constructor(program, flags, cps) {
++	work = 0;
++	constructor(program, flags, cps, spend) {
++		this.spend = spend;
+ 		this.program = program;
+ 		this.flags = flags;
+ 		this.cps = cps;
+@@ -4685,6 +4701,7 @@ var PikeVM = class {
+ 		}];
+ 		while (stack.length > 0) {
+ 			const top = stack.pop();
++			this.work++;
+ 			if (!list.mark(top.pc)) continue;
+ 			const inst = this.insts[top.pc];
+ 			if (inst.op === "jmp") stack.push({
+@@ -4723,6 +4740,7 @@ var PikeVM = class {
+ 		let clist = new ThreadList(this.insts.length);
+ 		let nlist = new ThreadList(this.insts.length);
+ 		let matched = null;
++		this.spend(this.insts.length);
+ 		for (let pos = start; pos <= n; pos++) {
+ 			if (matched === null) this.addThread(clist, 0, pos, new Array(this.slotCount).fill(-1));
+ 			const cp = this.cps[pos];
+@@ -4734,6 +4752,8 @@ var PikeVM = class {
+ 				}
+ 				if (instConsumes(inst, cp, this.flags)) this.addThread(nlist, thread.pc + 1, pos + 1, thread.saved);
+ 			}
++			this.spend(this.work + clist.threads.length);
++			this.work = 0;
+ 			const tmp = clist;
+ 			clist = nlist;
+ 			nlist = tmp;
+@@ -4764,15 +4784,15 @@ const buildMatch = (saved, program) => {
+ 		captures
+ 	};
+ };
+-const execCodepoints = (program, flags, cps, start) => {
+-	const saved = new PikeVM(program, flags, cps).search(start);
++const execCodepoints = (program, flags, cps, start, spend) => {
++	const saved = new PikeVM(program, flags, cps, spend).search(start);
+ 	return saved === null ? null : buildMatch(saved, program);
+ };
+-const collectAll = (program, flags, cps) => {
++const collectAll = (program, flags, cps, spend) => {
+ 	const matches = [];
+ 	let pos = 0;
+ 	while (pos <= cps.length) {
+-		const match = execCodepoints(program, flags, cps, pos);
++		const match = execCodepoints(program, flags, cps, pos, spend);
+ 		if (match === null) break;
+ 		matches.push(match);
+ 		pos = match.length === 0 ? match.index + 1 : match.index + match.length;
+@@ -4788,19 +4808,19 @@ const collectAll = (program, flags, cps) => {
+ * @throws {RegexError} On invalid flags, syntax errors, or unsupported features
+ *   (backreferences, lookaround, atomic groups, possessive quantifiers).
+ */
+-const compileRegex = (pattern, flags = "") => {
++const compileRegex = (pattern, flags = "", spend = () => {}) => {
+ 	const parsedFlags = parseFlags(flags);
+-	const program = compileProgram(parsePattern(pattern, parsedFlags.extended));
++	const program = compileProgram(parsePattern(pattern, parsedFlags.extended), spend);
+ 	const groupNames = [];
+ 	for (let g = 1; g <= program.groupCount; g++) groupNames.push(program.names[g] ?? null);
+ 	return {
+ 		groupNames,
+ 		exec(input, startCodepointIndex = 0) {
+ 			const cps = toCodepoints$1(input);
+-			return execCodepoints(program, parsedFlags, cps, Math.max(0, Math.min(startCodepointIndex, cps.length)));
++			return execCodepoints(program, parsedFlags, cps, Math.max(0, Math.min(startCodepointIndex, cps.length)), spend);
+ 		},
+ 		matchAll(input) {
+-			return collectAll(program, parsedFlags, toCodepoints$1(input));
++			return collectAll(program, parsedFlags, toCodepoints$1(input), spend);
+ 		}
+ 	};
+ };
+@@ -4821,10 +4841,10 @@ const flagsToString = (flags, span) => {
+ 	throw new RuntimeError(`${describeType(flags)} is not a valid set of regex flags`, span);
+ };
+ /** Compiles a regex, surfacing engine errors as runtime errors. */
+-const compile = (re, flags, span) => {
++const compile = (re, flags, span, tracker) => {
+ 	if (typeof re !== "string") throw new RuntimeError(`${describeType(re)} is not a string`, span);
+ 	try {
+-		return compileRegex(re, flagsToString(flags, span));
++		return compileRegex(re, flagsToString(flags, span), (units) => tracker.work(units, span));
+ 	} catch (err) {
+ 		throw new RuntimeError(err.message, span);
+ 	}
+@@ -4873,7 +4893,7 @@ const captureBuiltin = (arity) => ({
+ 		const str = requireStringInput(input, span);
+ 		const cps = toCodepoints(str);
+ 		for (const { re, flags } of resolveArgs(args, input, env, tracker, evaluate, span)) {
+-			const compiled = compile(re, flags, span);
++			const compiled = compile(re, flags, span, tracker);
+ 			for (const m of findMatches(compiled, str, isGlobal(flags))) yield emit(captureObject(m, cps, compiled.groupNames), span, tracker);
+ 		}
+ 	}
+@@ -4890,7 +4910,7 @@ const scanBuiltin = (arity) => ({
+ 		const str = requireStringInput(input, span);
+ 		const cps = toCodepoints(str);
+ 		for (const { re, flags } of resolveArgs(args, input, env, tracker, evaluate, span)) {
+-			const compiled = compile(re, flags, span);
++			const compiled = compile(re, flags, span, tracker);
+ 			for (const m of compiled.matchAll(str)) yield emit(m.captures.length > 0 ? m.captures.map((cap) => cap === null ? null : cps.slice(cap.index, cap.index + cap.length).join("")) : cps.slice(m.index, m.index + m.length).join(""), span, tracker);
+ 		}
+ 	}
+@@ -4909,7 +4929,7 @@ const testBuiltin = (arity) => ({
+ 	arity,
+ 	apply: function* (input, args, env, tracker, evaluate, span) {
+ 		const str = requireStringInput(input, span);
+-		for (const { re, flags } of resolveArgs(args, input, env, tracker, evaluate, span)) yield emit(compile(re, flags, span).exec(str) !== null, span, tracker);
++		for (const { re, flags } of resolveArgs(args, input, env, tracker, evaluate, span)) yield emit(compile(re, flags, span, tracker).exec(str) !== null, span, tracker);
+ 	}
+ });
+ /** `match(re)` / `match(re; flags)` -> one match object per match. */
+@@ -4920,7 +4940,7 @@ const matchBuiltin = (arity) => ({
+ 		const str = requireStringInput(input, span);
+ 		const cps = toCodepoints(str);
+ 		for (const { re, flags } of resolveArgs(args, input, env, tracker, evaluate, span)) {
+-			const compiled = compile(re, flags, span);
++			const compiled = compile(re, flags, span, tracker);
+ 			for (const m of findMatches(compiled, str, isGlobal(flags))) yield emit(toJqMatch(m, cps, compiled.groupNames), span, tracker);
+ 		}
+ 	}
+@@ -4951,7 +4971,7 @@ const splitsBuiltin = (arity) => ({
+ 	apply: function* (input, args, env, tracker, evaluate, span) {
+ 		const cps = toCodepoints(requireStringInput(input, span));
+ 		for (const { re, flags } of resolveArgs(args, input, env, tracker, evaluate, span)) {
+-			const compiled = compile(re, flags, span);
++			const compiled = compile(re, flags, span, tracker);
+ 			for (const piece of piecesBetween(cps, compiled)) yield emit(piece, span, tracker);
+ 		}
+ 	}
+@@ -4964,7 +4984,7 @@ const splitBuiltins = [
+ 		arity: 2,
+ 		apply: function* (input, args, env, tracker, evaluate, span) {
+ 			const cps = toCodepoints(requireStringInput(input, span));
+-			for (const { re, flags } of resolveArgs(args, input, env, tracker, evaluate, span)) yield emit(piecesBetween(cps, compile(re, flags, span)), span, tracker);
++			for (const { re, flags } of resolveArgs(args, input, env, tracker, evaluate, span)) yield emit(piecesBetween(cps, compile(re, flags, span, tracker)), span, tracker);
+ 		}
+ 	}
+ ];
+@@ -5010,7 +5030,7 @@ const subBuiltin = (arity, forceGlobal) => ({
+ 			const flagsValues = flagsArg ? evaluate(flagsArg, input, env, tracker) : [null];
+ 			for (const rawFlags of flagsValues) {
+ 				const flags = (typeof rawFlags === "string" ? rawFlags : "") + (forceGlobal ? "g" : "");
+-				const { result, previous } = reduceMatches(cps, compile(re, flags, span), flags.includes("g"), args[1], env, tracker, evaluate, span);
++				const { result, previous } = reduceMatches(cps, compile(re, flags, span, tracker), flags.includes("g"), args[1], env, tracker, evaluate, span);
+ 				const tail = cps.slice(previous).join("");
+ 				if (result.length === 0) yield emit(str, span, tracker);
+ 				else for (const piece of result) yield emit(piece + tail, span, tracker);
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 7630127878548218ab4475a0893ed1f3a8485764..e83207b0a840c8df3fdc4125b6e3d465c9ec3848 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -97,6 +97,7 @@ const resolveLimits = (config = {}) => ({
+ * Tracks execution usage against defined limits.
+ * Throws {@link RuntimeError} if any limit is exceeded.
+ */
++const WORK_PER_STEP = 32;
+ var LimitTracker = class {
+ 	steps = 0;
+ 	depth = 0;
+@@ -120,6 +121,15 @@ var LimitTracker = class {
+ 		if (this.steps > this.limits.maxSteps) throw new RuntimeError("Step limit exceeded", span);
+ 	}
+ 	/**
++	* Records work done inside one step, such as regex instructions visited.
++	* @param units - Units of work; WORK_PER_STEP of them count as one step.
++	* @param span - The source span for error reporting.
++	*/
++	work(units, span) {
++		this.steps += units / WORK_PER_STEP;
++		if (this.steps > this.limits.maxSteps) throw new RuntimeError("Step limit exceeded", span);
++	}
++	/**
+ 	* Enters a new scope/stack frame, incrementing the depth counter.
+ 	* @param span - The source span for error reporting.
+ 	*/
+@@ -3740,6 +3750,9 @@ function* resolveArgs(args, input, env, tracker, evaluate, span) {
+ //#region src/regex/compile.ts
+ var Compiler = class {
+ 	insts = [];
++	constructor(spend) {
++		this.spend = spend;
++	}
+ 	build(node, groupCount, names) {
+ 		this.insts.push({
+ 			op: "save",
+@@ -3757,6 +3770,7 @@ var Compiler = class {
+ 		};
+ 	}
+ 	emit(node) {
++		this.spend(WORK_PER_STEP);
+ 		switch (node.type) {
+ 			case "Empty": return;
+ 			case "Char":
+@@ -3887,7 +3901,7 @@ var Compiler = class {
+ *
+ * @param parsed - The parser output (AST plus capture metadata).
+ */
+-const compileProgram = (parsed) => new Compiler().build(parsed.node, parsed.groupCount, parsed.names);
++const compileProgram = (parsed, spend) => new Compiler(spend).build(parsed.node, parsed.groupCount, parsed.names);
+ //#endregion
+ //#region src/regex/errors.ts
+ /**
+@@ -4669,7 +4683,9 @@ var ThreadList = class {
+ var PikeVM = class {
+ 	insts;
+ 	slotCount;
+-	constructor(program, flags, cps) {
++	work = 0;
++	constructor(program, flags, cps, spend) {
++		this.spend = spend;
+ 		this.program = program;
+ 		this.flags = flags;
+ 		this.cps = cps;
+@@ -4684,6 +4700,7 @@ var PikeVM = class {
+ 		}];
+ 		while (stack.length > 0) {
+ 			const top = stack.pop();
++			this.work++;
+ 			if (!list.mark(top.pc)) continue;
+ 			const inst = this.insts[top.pc];
+ 			if (inst.op === "jmp") stack.push({
+@@ -4722,6 +4739,7 @@ var PikeVM = class {
+ 		let clist = new ThreadList(this.insts.length);
+ 		let nlist = new ThreadList(this.insts.length);
+ 		let matched = null;
++		this.spend(this.insts.length);
+ 		for (let pos = start; pos <= n; pos++) {
+ 			if (matched === null) this.addThread(clist, 0, pos, new Array(this.slotCount).fill(-1));
+ 			const cp = this.cps[pos];
+@@ -4733,6 +4751,8 @@ var PikeVM = class {
+ 				}
+ 				if (instConsumes(inst, cp, this.flags)) this.addThread(nlist, thread.pc + 1, pos + 1, thread.saved);
+ 			}
++			this.spend(this.work + clist.threads.length);
++			this.work = 0;
+ 			const tmp = clist;
+ 			clist = nlist;
+ 			nlist = tmp;
+@@ -4763,15 +4783,15 @@ const buildMatch = (saved, program) => {
+ 		captures
+ 	};
+ };
+-const execCodepoints = (program, flags, cps, start) => {
+-	const saved = new PikeVM(program, flags, cps).search(start);
++const execCodepoints = (program, flags, cps, start, spend) => {
++	const saved = new PikeVM(program, flags, cps, spend).search(start);
+ 	return saved === null ? null : buildMatch(saved, program);
+ };
+-const collectAll = (program, flags, cps) => {
++const collectAll = (program, flags, cps, spend) => {
+ 	const matches = [];
+ 	let pos = 0;
+ 	while (pos <= cps.length) {
+-		const match = execCodepoints(program, flags, cps, pos);
++		const match = execCodepoints(program, flags, cps, pos, spend);
+ 		if (match === null) break;
+ 		matches.push(match);
+ 		pos = match.length === 0 ? match.index + 1 : match.index + match.length;
+@@ -4787,19 +4807,19 @@ const collectAll = (program, flags, cps) => {
+ * @throws {RegexError} On invalid flags, syntax errors, or unsupported features
+ *   (backreferences, lookaround, atomic groups, possessive quantifiers).
+ */
+-const compileRegex = (pattern, flags = "") => {
++const compileRegex = (pattern, flags = "", spend = () => {}) => {
+ 	const parsedFlags = parseFlags(flags);
+-	const program = compileProgram(parsePattern(pattern, parsedFlags.extended));
++	const program = compileProgram(parsePattern(pattern, parsedFlags.extended), spend);
+ 	const groupNames = [];
+ 	for (let g = 1; g <= program.groupCount; g++) groupNames.push(program.names[g] ?? null);
+ 	return {
+ 		groupNames,
+ 		exec(input, startCodepointIndex = 0) {
+ 			const cps = toCodepoints$1(input);
+-			return execCodepoints(program, parsedFlags, cps, Math.max(0, Math.min(startCodepointIndex, cps.length)));
++			return execCodepoints(program, parsedFlags, cps, Math.max(0, Math.min(startCodepointIndex, cps.length)), spend);
+ 		},
+ 		matchAll(input) {
+-			return collectAll(program, parsedFlags, toCodepoints$1(input));
++			return collectAll(program, parsedFlags, toCodepoints$1(input), spend);
+ 		}
+ 	};
+ };
+@@ -4820,10 +4840,10 @@ const flagsToString = (flags, span) => {
+ 	throw new RuntimeError(`${describeType(flags)} is not a valid set of regex flags`, span);
+ };
+ /** Compiles a regex, surfacing engine errors as runtime errors. */
+-const compile = (re, flags, span) => {
++const compile = (re, flags, span, tracker) => {
+ 	if (typeof re !== "string") throw new RuntimeError(`${describeType(re)} is not a string`, span);
+ 	try {
+-		return compileRegex(re, flagsToString(flags, span));
++		return compileRegex(re, flagsToString(flags, span), (units) => tracker.work(units, span));
+ 	} catch (err) {
+ 		throw new RuntimeError(err.message, span);
+ 	}
+@@ -4872,7 +4892,7 @@ const captureBuiltin = (arity) => ({
+ 		const str = requireStringInput(input, span);
+ 		const cps = toCodepoints(str);
+ 		for (const { re, flags } of resolveArgs(args, input, env, tracker, evaluate, span)) {
+-			const compiled = compile(re, flags, span);
++			const compiled = compile(re, flags, span, tracker);
+ 			for (const m of findMatches(compiled, str, isGlobal(flags))) yield emit(captureObject(m, cps, compiled.groupNames), span, tracker);
+ 		}
+ 	}
+@@ -4889,7 +4909,7 @@ const scanBuiltin = (arity) => ({
+ 		const str = requireStringInput(input, span);
+ 		const cps = toCodepoints(str);
+ 		for (const { re, flags } of resolveArgs(args, input, env, tracker, evaluate, span)) {
+-			const compiled = compile(re, flags, span);
++			const compiled = compile(re, flags, span, tracker);
+ 			for (const m of compiled.matchAll(str)) yield emit(m.captures.length > 0 ? m.captures.map((cap) => cap === null ? null : cps.slice(cap.index, cap.index + cap.length).join("")) : cps.slice(m.index, m.index + m.length).join(""), span, tracker);
+ 		}
+ 	}
+@@ -4908,7 +4928,7 @@ const testBuiltin = (arity) => ({
+ 	arity,
+ 	apply: function* (input, args, env, tracker, evaluate, span) {
+ 		const str = requireStringInput(input, span);
+-		for (const { re, flags } of resolveArgs(args, input, env, tracker, evaluate, span)) yield emit(compile(re, flags, span).exec(str) !== null, span, tracker);
++		for (const { re, flags } of resolveArgs(args, input, env, tracker, evaluate, span)) yield emit(compile(re, flags, span, tracker).exec(str) !== null, span, tracker);
+ 	}
+ });
+ /** `match(re)` / `match(re; flags)` -> one match object per match. */
+@@ -4919,7 +4939,7 @@ const matchBuiltin = (arity) => ({
+ 		const str = requireStringInput(input, span);
+ 		const cps = toCodepoints(str);
+ 		for (const { re, flags } of resolveArgs(args, input, env, tracker, evaluate, span)) {
+-			const compiled = compile(re, flags, span);
++			const compiled = compile(re, flags, span, tracker);
+ 			for (const m of findMatches(compiled, str, isGlobal(flags))) yield emit(toJqMatch(m, cps, compiled.groupNames), span, tracker);
+ 		}
+ 	}
+@@ -4950,7 +4970,7 @@ const splitsBuiltin = (arity) => ({
+ 	apply: function* (input, args, env, tracker, evaluate, span) {
+ 		const cps = toCodepoints(requireStringInput(input, span));
+ 		for (const { re, flags } of resolveArgs(args, input, env, tracker, evaluate, span)) {
+-			const compiled = compile(re, flags, span);
++			const compiled = compile(re, flags, span, tracker);
+ 			for (const piece of piecesBetween(cps, compiled)) yield emit(piece, span, tracker);
+ 		}
+ 	}
+@@ -4963,7 +4983,7 @@ const splitBuiltins = [
+ 		arity: 2,
+ 		apply: function* (input, args, env, tracker, evaluate, span) {
+ 			const cps = toCodepoints(requireStringInput(input, span));
+-			for (const { re, flags } of resolveArgs(args, input, env, tracker, evaluate, span)) yield emit(piecesBetween(cps, compile(re, flags, span)), span, tracker);
++			for (const { re, flags } of resolveArgs(args, input, env, tracker, evaluate, span)) yield emit(piecesBetween(cps, compile(re, flags, span, tracker)), span, tracker);
+ 		}
+ 	}
+ ];
+@@ -5009,7 +5029,7 @@ const subBuiltin = (arity, forceGlobal) => ({
+ 			const flagsValues = flagsArg ? evaluate(flagsArg, input, env, tracker) : [null];
+ 			for (const rawFlags of flagsValues) {
+ 				const flags = (typeof rawFlags === "string" ? rawFlags : "") + (forceGlobal ? "g" : "");
+-				const { result, previous } = reduceMatches(cps, compile(re, flags, span), flags.includes("g"), args[1], env, tracker, evaluate, span);
++				const { result, previous } = reduceMatches(cps, compile(re, flags, span, tracker), flags.includes("g"), args[1], env, tracker, evaluate, span);
+ 				const tail = cps.slice(previous).join("");
+ 				if (result.length === 0) yield emit(str, span, tracker);
+ 				else for (const piece of result) yield emit(piece + tail, span, tracker);
