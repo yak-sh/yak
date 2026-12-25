@@ -248,28 +248,6 @@ await graphTests(async ({ test, store: storageFor, adapter }) => {
     assertEquals(queued.length, 0)
   })
 
-  test("a host runs a plugin's effect apart, after the answer, and the rest before it", async () => {
-    let queued: (() => Promise<void>)[] = []
-    let ran: string[] = []
-    let observer = (name: string) => ({
-      name,
-      hooks: { effect: (bs: Bundle[]) => (ran.push(name), bs) },
-    })
-    let g = graph({
-      storage: await storageFor(books),
-      vocab: books,
-      apart: (plugin) =>
-        plugin == 'teller' ? (run) => void queued.push(run) : undefined,
-      plugins: [observer('teller'), observer('sealer')],
-    })
-    let out = g.apply([{ entity: { eid: 'a' }, book: {} }])
-    assertEquals(out instanceof Promise, adapter == 'd1')
-    await out
-    assertEquals([ran, queued.length], [['sealer'], 1])
-    await queued.pop()!()
-    assertEquals(ran, ['sealer', 'teller'])
-  })
-
   for (let async of adapter == 'ram' ? [false, true] : [adapter == 'd1']) {
     for (let independent of [false, true]) {
       test(`beforeWrite revives old graves but retains delete races (${async}, ${independent})`, async () => {

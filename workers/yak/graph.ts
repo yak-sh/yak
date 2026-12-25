@@ -1229,24 +1229,6 @@ let effectsTimed = <T>(run: () => T): T => {
   return (isPromise(out) ? elapsed('apply_effects_wait', () => out) : out) as T
 }
 
-// A write a request waits on answers once it commits. The directory's
-// effects call other objects (Operators, stores, the mail queue), and some of
-// those read the directory back before they answer, so a write that waited on
-// them held every request behind it (bug 73244693). There, only an effect
-// that finishes the write itself runs before the answer: a key's seal, whose
-// writer is told it is saved (@yaks/secrets). The rest run after it, kept
-// alive past the answer by the object's own state, as all its work past an
-// answer is, and counted on no request's waits (lib/hops.ts `apart`). The
-// object's own work runs its effects in that
-// work as before (`answering` holds only a request's write).
-let answering = new AsyncLocalStorage<boolean>()
-let FINISHING = new Set(['@yaks/secrets'])
-let directoryApart =
-  (keep: (work: Promise<void>) => void) => (plugin: string) =>
-    answering.getStore() && !FINISHING.has(plugin)
-      ? (run: () => Promise<void>) => keep(apart(run))
-      : undefined
-
 export class Store extends Durable {
   #load: Load
   #ctx: State
@@ -2680,9 +2662,6 @@ export class Store extends Durable {
             if (revision != null) this.#turns.committed(revision)
             return effectsTimed(effects)
           },
-          ...meta
-            ? { apart: directoryApart((work) => this.#ctx.waitUntil?.(work)) }
-            : {},
           report: (error, { phase, plugin }) =>
             defect(error, { request: `${plugin} ${phase}`, store: name }),
           ...(own ? {} : {
@@ -7147,7 +7126,7 @@ export class Store extends Durable {
           if (writing) {
             answer = await elapsed(
               'apply_wait',
-              () => answering.run(true, () => this.#log.write(request)),
+              () => this.#log.write(request),
             )
             // The runtime already holds the directory's response for SQLite.
             // Measure that wait here so it shows beside the apply and vault.
