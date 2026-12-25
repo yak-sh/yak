@@ -451,7 +451,7 @@ is yaks.app's, and the parts it wears are shown by the kit's own specimens
 (@yaks/ui `Worn`), so a part's example lives with the part: a variant pencil
 draws and no specimen shows is added to the part's `specimens()`.
 
-A click between the signed-in pages (those in the frame, frame.ts) never loads a
+A click between the signed-in pages (those in the frame, @yaks/dashboard/frame) never loads a
 new document: @yaks/ui/navigate fetches the next page and lays it over the one
 shown, so the sidebar, the header and every image keep their nodes. Jeff,
 2026-11-23: "clicking things in yaks.app web ui often seems to re-render the

@@ -3,7 +3,8 @@
 // space that can sell goods (sell.ts): a paid plan and a payment account
 // ready to take money. A price is the offer's, stored on `published`
 // (@yaks/selling/price), so a new one reaches new buyers only.
-import { type Interval, INTERVALS, type Price } from './price.ts'
+import { PERIODS } from '@yaks/billing/plan-details'
+import type { Interval, Price } from './price.ts'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { type Host, url } from '@yaks/platform/host'
 import type { Space } from '@yaks/platform/directory-types'
@@ -32,8 +33,8 @@ let cents = (v: unknown) => {
 
 let every = (v: unknown): Interval | null => {
   if (v == null || v == 'once') return null
-  if ((INTERVALS as unknown[]).includes(v)) return v as Interval
-  throw refuse('arguments', `interval: once, ${INTERVALS.join(' or ')}`)
+  if ((PERIODS as unknown[]).includes(v)) return v as Interval
+  throw refuse('arguments', `interval: once, ${PERIODS.join(' or ')}`)
 }
 
 /** The price an app_publish call leaves on the offer: the one it names,

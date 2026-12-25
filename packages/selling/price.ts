@@ -5,9 +5,8 @@
 // say it through `priceTag`, so a buyer reads one price in all three; the
 // button that buys it says `buyWords`, and the gallery's JSON-LD `offerLd`.
 import type { Interval, Price } from '@yaks/platform/directory-types'
+import { PERIODS } from '@yaks/billing/plan-details'
 import { amount, priceTag } from '@yaks/text/money'
-
-export let INTERVALS: Interval[] = ['month', 'year']
 
 /** The price an offer's `published` row states, or null for a free app.
  *
@@ -26,7 +25,7 @@ export let priceOf = (
   row?.price_cents
     ? {
       cents: row.price_cents,
-      interval: (INTERVALS as string[]).includes(row.interval ?? '')
+      interval: (PERIODS as string[]).includes(row.interval ?? '')
         ? row.interval as Interval
         : null,
     }

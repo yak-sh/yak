@@ -1,9 +1,9 @@
 import { Search as PageSearch } from '@yaks/ui/Search'
 import { type El, Select } from '@yaks/ui/parts'
 /**
- * A space's Settings, Domains and Trash pages (`/manage/<space>/settings`,
- * `…/domains`, `…/trash`), drawn from rows (./space-pages.ts): the space's
- * settings, its domains and its trash, and the apps it holds, as the side
+ * A space's Settings and Domains pages (`/manage/<space>/settings`,
+ * `…/domains`), drawn from rows (./space-pages.ts): the space's
+ * settings, its domains, and the apps it holds, as the side
  * lists them (./side-rows.ts). What the page says beside the rows
  * (`SpaceView`) is what changes only by leaving it. The server draws it for
  * the first paint, and the browser draws it again as the rows move
@@ -11,7 +11,6 @@ import { type El, Select } from '@yaks/ui/parts'
  *
  * @module
  */
-import { perUnit } from '@yaks/text/money'
 import { createElement as h, type ReactNode } from 'react'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
@@ -27,7 +26,6 @@ import {
 } from '@yaks/domains/pages'
 import {
   addressBox,
-  empty,
   fieldsOf,
   heading,
   labeled,
@@ -44,8 +42,6 @@ import { domainHost } from '@yaks/platform/domain-host'
 import { type SpaceChoice, spaceTile } from '@yaks/ui/space-pick'
 import { LOGO_TYPES } from '@yaks/blob/space-logo'
 import {
-  type Binned,
-  binnedOf,
   domainsOf,
   offersOf,
   settingsOf,
@@ -75,7 +71,7 @@ export let settingsSections: {
 }
 
 /** Which of a space's pages. */
-export type SpacePage = 'settings' | 'domains' | 'trash'
+export type SpacePage = 'settings' | 'domains'
 
 /** What the page says beside the rows: whose it is, which space (by eid)
  * and page, the platform's apex, and on Domains whether checkout is on and
@@ -101,7 +97,6 @@ export type SpaceRows = {
   settings: SpaceSettings
   apps: MarkedApp[]
   domains?: Domain[]
-  binned?: Binned[]
   search?: Search
   /** The domains suggested for the space so far, and whether the fresh
    * ones are in. */
@@ -110,8 +105,7 @@ export type SpaceRows = {
 }
 
 /** The rows `root` is drawn from, once each is in, and what the page holds
- * beside them: the search typed, what came of each press, and the trash
- * being restored. */
+ * beside them: the search typed and what came of each press. */
 export type Held = {
   settings: Bundle[]
   apps: Bundle[]
@@ -123,7 +117,6 @@ export type Held = {
   suggestedFresh?: boolean
   query?: string
   notes?: Notes
-  restoring?: Set<string>
 }
 
 /** What the page `view` names is drawn from, of `held`; undefined until each
@@ -148,7 +141,6 @@ export let heldRows = (view: SpaceView, held: Held): SpaceRows | undefined => {
     settings,
     apps: appsOf(held.apps, view.space),
     domains: domainsOf(page),
-    binned: binnedOf(page).filter((b) => !held.restoring?.has(b.item)),
     search,
     suggested: {
       found: [],
@@ -402,75 +394,8 @@ let settingsPage = (view: SpaceView, rows: SpaceRows): ReactNode => {
   ]
 }
 
-// One app, domain or number in the trash: what it is, Restore, and for a
-// domain or a number the page that gives it up for good.
-let binnedRow = (view: SpaceView, s: SpaceSettings, b: Binned) =>
-  h(
-    Rows.Item,
-    { as: 'li', key: b.item },
-    h(
-      Rows.Main,
-      null,
-      h(Rows.Name, { as: 'span' }, b.name),
-      h(
-        Rows.Meta,
-        null,
-        `${
-          b.goes
-            ? `Erased for good on ${b.goes}`
-            : 'Kept until you restore or erase it'
-        }${b.monthly ? ` · ${perUnit(b.monthly, 'month')}` : ''}`,
-      ),
-    ),
-    h(
-      Rows.Actions,
-      null,
-      h(Button, { type: 'button', 'data-restore': b.item }, 'Restore'),
-      b.kind == 'app' ? null : h(Button, {
-        as: 'a',
-        href:
-          `https://${view.apex}/space/${s.slug}/confirm/${b.kind}erase/${b.item}`,
-        quiet: true,
-      }, b.kind == 'domain' ? 'Release forever…' : 'Return forever…'),
-    ),
-  )
-
-let trashPage = (view: SpaceView, rows: SpaceRows): ReactNode => {
-  let binned = rows.binned ?? []
-  let note = noteOf(rows.notes?.trash)
-  if (!binned.length) {
-    return [
-      note,
-      empty(
-        'Trash is empty',
-        h(
-          'p',
-          null,
-          'Deleted apps and released phone numbers stay in the trash for 30 days, then are erased for good. Removed domains stay until you restore or release them.',
-        ),
-      ),
-    ]
-  }
-  return h(
-    Card,
-    {
-      title: 'Trash',
-      subtitle:
-        'You can restore anything here until its date. Numbers stop taking calls and texts, and still cost their monthly price until returned to the phone company. Restoring a number brings back its assignment.',
-    },
-    note,
-    h(
-      Rows,
-      { as: 'ul' },
-      binned.map((b) => binnedRow(view, rows.settings, b)),
-    ),
-  )
-}
-
 export let spaceSearch = (page: SpacePage): El | null =>
-  page == 'trash'
-    ? h(PageSearch, { label: 'Search trash', items: '.Rows > li' })
-    : page == 'domains'
+  page == 'domains'
     ? h(PageSearch, {
       label: 'Search your domains',
       items: '[data-owned-domain]',
@@ -484,8 +409,6 @@ export let spacePageView = (
 ): ReactNode | (ReactNode | ReactNode[])[] =>
   view.page == 'settings'
     ? settingsPage(view, rows)
-    : view.page == 'trash'
-    ? trashPage(view, rows)
     : domainsPage(domainHost(rows.settings.slug), rows.apps, {
       domains: rows.domains ?? [],
       search: rows.search?.query,

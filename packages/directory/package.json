@@ -68,7 +68,9 @@
     "./friend-standing": "./friend-standing.ts",
     "./friend-recipient": "./friend-recipient.ts",
     "./app-test-setting": "./app-test-setting.ts",
-    "./letter-links": "./letter-links.ts"
+    "./letter-links": "./letter-links.ts",
+    "./trash-view": "./trash-view.ts",
+    "./trash-browser": "./trash-browser.ts"
   },
   "runs": {
     "./vocab": [
@@ -82,6 +84,7 @@
     "@yaks/builders": "0.2.43",
     "@yaks/chat": "0.2.0",
     "@yaks/cli": "0.2.43",
+    "@yaks/client": "0.2.43",
     "@yaks/cloudflare": "0.2.43",
     "@yaks/connections": "0.2.43",
     "@yaks/connector": "0.2.43",
@@ -97,6 +100,7 @@
     "@yaks/git": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/host": "0.2.43",
+    "@yaks/html": "0.2.43",
     "@yaks/id": "0.2.43",
     "@yaks/identity": "0.2.43",
     "@yaks/machine": "0.2.43",
@@ -135,6 +139,12 @@
     "@yaks/archetype": "0.2.43",
     "@yaks/ram": "0.2.43",
     "@yaks/sqlite": "0.2.43",
-    "@yaks/testing": "0.2.43"
+    "@yaks/testing": "0.2.43",
+    "linkedom": "^0.18.12",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "peerDependencies": {
+    "react": "^18.3.0 || ^19.0.0"
   }
 }

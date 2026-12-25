@@ -1,13 +1,12 @@
 /**
- * A space's Settings, Domains and Trash pages in the browser (D-475 step 5).
+ * A space's Settings and Domains pages in the browser (D-475 step 5).
  * Each is drawn from the space's rows (./space-pages-view.ts), and here it
  * is drawn again from the tab's page graph as they move: a name or a logo
- * changed in another tab, a domain attached by the Operator, an app put in
- * the trash. Its writes go through the graph (./space-pages.ts): Settings'
+ * changed in another tab, a domain attached by the Operator. Its writes go through the graph (./space-pages.ts): Settings'
  * Save bar writes `spaceSettings`, Remove logo writes it with `logo: null`
  * (a chosen logo's bytes are posted to the page in place, and arrive back
  * through the graph like any other change),
- * Restore writes `restoreBinned`, and a domain's Save, Make included domain
+ * and a domain's Save, Make included domain
  * and Offer transfer write `pointDomain`, `chooseDomain` and `offerDomain`,
  * each saying what it came to where it was pressed. A domain the person
  * already owns is typed into a form the Operator's door takes, which the
@@ -50,7 +49,6 @@ import {
   spaceDomains,
   spacePagesWords,
   spaceSettings,
-  spaceTrash,
 } from './space-pages.ts'
 import {
   type Held,
@@ -59,7 +57,7 @@ import {
   type SpaceView,
 } from './space-pages-view.ts'
 
-/** A space's Settings, Domains or Trash view. */
+/** A space's Settings or Domains view. */
 export let VIEW = '[data-view="space-page"]'
 
 // The rows the page carried for its first paint stay as they are, and a fold
@@ -168,8 +166,6 @@ export let bindSpace = (
         page: graph.watch(spaceDomains(space)),
         suggested: graph.watch(domainSuggestions(space)),
       }
-      : view.page == 'trash'
-      ? { page: graph.watch(spaceTrash(space)) }
       : {},
   }
   let offers: Watch | undefined
@@ -178,7 +174,6 @@ export let bindSpace = (
     query: root.querySelector<HTMLInputElement>('#domain-query')?.value
       .trim() ?? '',
     notes: {} as Notes,
-    restoring: new Set<string>(),
   }
   let draw = () => {
     drawSpace(root, view, {
@@ -237,35 +232,17 @@ export let bindSpace = (
     say(key, said ?? 'Saved.')
   }
   let click = async (e: Event) => {
-    let target = e.target as Element
-    let restore = target.closest<HTMLButtonElement>('[data-restore]')
-    let unlogo = target.closest<HTMLButtonElement>('[data-unlogo]')
-    let [key, item] = restore
-      ? ['trash', restore.dataset.restore!]
-      : unlogo
-      ? ['logo', '']
-      : []
-    if (!key) return
-    if (item) state.restoring.add(item)
-    unsay(key)
+    if (!(e.target as Element).closest('[data-unlogo]')) return
+    unsay('logo')
     draw()
     try {
-      if (item) {
-        await act(key, {
-          entity: { eid: mint() },
-          restoreBinned: { space, item },
-        }, 'restoreBinned')
-      } else {
-        await write([{
-          entity: { eid: settingsEid(space) },
-          spaceSettings: { space, logo: null },
-        }], lost)
-      }
+      await write([{
+        entity: { eid: settingsEid(space) },
+        spaceSettings: { space, logo: null },
+      }], lost)
     } catch (error) {
-      say(key, (error as Error).message, true)
+      say('logo', (error as Error).message, true)
     }
-    if (item) state.restoring.delete(item)
-    draw()
   }
   let submit = async (e: Event) => {
     let form = e.target as HTMLFormElement

@@ -62,8 +62,9 @@ equal(charge({ cents: 10000, cover: true }, card, 50), {
 - Selling: `sell`, `sales`, `sale-routes`, `sale-recovery`, `sale-request`,
   `sale-private`, `sale-artifacts`, `service-quotes`, `service-refunds`,
   `space-selling-tools`, `price`, `pricing`, `fee`.
-- Payment pages: `payments`, `payment-doors`, `payment-rows`, `payment-view`,
-  `payment-browser`, `embedded-payment`.
+- Payments and the Selling page: `payments`, `payment-doors`, `payment-rows`,
+  `payment-view`, `payment-browser`, `embedded-payment`. The Billing page is
+  @yaks/billing's.
 - `space-reach`: what a host lends the space tools.
 - Giving and fundraising: `donation-loans`, `fundraising`, `fundraising-orders`,
   `gift-savings`, `giving`, `giving-view`, `giving-pages`, `giving-routes`,

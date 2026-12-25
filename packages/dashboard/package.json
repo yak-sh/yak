@@ -48,7 +48,6 @@
     "./space-pages": "./space-pages.ts",
     "./space-pages-view": "./space-pages-view.ts",
     "./space-pages-browser": "./space-pages-browser.ts",
-    "./version-view": "./version-view.ts",
     "./qr": "./qr.ts",
     "./monogram": "./monogram.ts",
     "./opening": "./opening.ts",
@@ -70,7 +69,9 @@
     "./local-time": "./local-time.ts",
     "./sidecar-address": "./sidecar-address.ts",
     "./friend-message-view": "./friend-message-view.ts",
-    "./page-feedback": "./page-feedback.ts"
+    "./page-feedback": "./page-feedback.ts",
+    "./frame": "./frame.ts",
+    "./space-index": "./space-index.ts"
   },
   "runs": {
     "./places": [
@@ -135,6 +136,7 @@
     "@yaks/ux": "0.2.43",
     "@yaks/vocab": "0.2.43",
     "@yaks/wake": "0.2.43",
+    "@yaks/web": "0.2.43",
     "@yaks/workerd": "0.2.43",
     "lucide": "1.31.0",
     "uqr": "0.1.3"

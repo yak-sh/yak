@@ -6,7 +6,7 @@
  * (./update-rows.ts `updateOffers`), how they are told things away from the
  * page (@yaks/operator/operator-settings), the apps a space's Apps page lists
  * (./space-apps.ts), who is in a space they own (./people-rows.ts), a
- * space's payments (./payment-rows.ts), of a space they own, its
+ * space's payments (@yaks/selling/payment-rows), of a space they own, its
  * Settings, Domains and Trash pages' (./space-pages.ts), where an app's
  * drafts stand (@yaks/operator/app-canvas `appDrafted`), the grants they hold
  * (@yaks/dashboard/agents `GRANTS`), when a space's Connections page moved

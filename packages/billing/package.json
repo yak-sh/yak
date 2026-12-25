@@ -32,7 +32,11 @@
     "./trial": "./trial.ts",
     "./vocab": "./vocab.ts",
     "./vocab/use.vocab.json": "./vocab/use.vocab.json",
-    "./plan-news": "./plan-news.ts"
+    "./plan-news": "./plan-news.ts",
+    "./plan-rows": "./plan-rows.ts",
+    "./plan-view": "./plan-view.ts",
+    "./plan-browser": "./plan-browser.ts",
+    "./vocab/plan.vocab.json": "./vocab/plan.vocab.json"
   },
   "runs": {
     "./vocab": [
@@ -44,11 +48,15 @@
   "dependencies": {
     "@yaks/blob": "0.2.43",
     "@yaks/browser": "0.2.43",
+    "@yaks/client": "0.2.43",
+    "@yaks/connections": "0.2.43",
+    "@yaks/dashboard": "0.2.43",
     "@yaks/domains": "0.2.43",
     "@yaks/effects": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/host": "0.2.43",
+    "@yaks/html": "0.2.43",
     "@yaks/mail": "0.2.43",
     "@yaks/member": "0.2.43",
     "@yaks/model": "0.2.43",
@@ -64,6 +72,12 @@
   },
   "devDependencies": {
     "@yaks/ram": "0.2.43",
-    "@yaks/testing": "0.2.43"
+    "@yaks/testing": "0.2.43",
+    "linkedom": "^0.18.12",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "peerDependencies": {
+    "react": "^18.3.0 || ^19.0.0"
   }
 }

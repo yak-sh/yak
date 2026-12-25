@@ -91,11 +91,8 @@ import { offersIn } from '@yaks/dashboard/updates-across'
 import { shelf } from './apps.ts'
 import { kernels } from '@yaks/serving/ladder'
 import { part as readPart } from '@yaks/effects/progress'
-import {
-  allowancesRow,
-  missingRow,
-  paymentPart,
-} from '@yaks/selling/payment-rows'
+import { allowancesRow, missingRow } from '@yaks/billing/plan-rows'
+import { paymentPart } from '@yaks/selling/payment-rows'
 import { donationAccountsFor, invoiceProgress } from './payment-reads.ts'
 import { provider } from './payments.ts'
 import { draftedRow } from '@yaks/operator/app-canvas'

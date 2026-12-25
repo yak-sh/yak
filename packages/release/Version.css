@@ -1,0 +1,34 @@
+/* A version of an app (./version-view.ts): its release's notes,
+   the ways to it, and the versions beside it. */
+.Version {
+  display: grid;
+  align-content: start;
+  gap: .75rem;
+}
+.Version_None {
+  margin: 0;
+  font-size: var(--small);
+  color: var(--muted);
+}
+.Version_Notes {
+  overflow-wrap: anywhere;
+}
+.Version_Notes :is(p, li) {
+  color: var(--text);
+}
+.Version_Notes > :first-child {
+  margin-top: 0;
+}
+.Version_Notes > :last-child {
+  margin-bottom: 0;
+}
+.Version_Acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.Version_Nav {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--small);
+}

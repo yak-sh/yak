@@ -10,7 +10,7 @@ import { loadVocab } from '@yaks/vocab'
 import { docs } from '@yaks/ux/vocab'
 import { bindSidebar } from '@yaks/ux/sidebar-browser'
 import { desk } from './desk-pages.ts'
-import { frame } from './frame.ts'
+import { frame } from '@yaks/dashboard/frame'
 
 let manage = () =>
   desk({ space: 'dana', apps: [], name: 'dana', person: 'person' }, {}).text()

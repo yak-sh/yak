@@ -5,14 +5,11 @@ import { parseHTML } from 'linkedom'
 import type { Domain } from '@yaks/domains/pages'
 import { appRows, sideApps } from './side-rows.ts'
 import {
-  type Binned,
-  binnedRows,
   domainRows,
   settingsRow,
   spaceDomains,
   type SpaceSettings,
   spaceSettings,
-  spaceTrash,
 } from './space-pages.ts'
 import {
   type Held,
@@ -64,12 +61,11 @@ export let held = (
     s = settings(),
     apps = [] as { eid: string; slug: string; title: string }[],
     domains = [] as Domain[],
-    binned = [] as Binned[],
   } = {},
 ): Held => ({
   settings: [settingsRow(SPACE, s)],
   apps: appRows(ADA, SPACE, apps),
-  page: [...domainRows(SPACE, domains), ...binnedRows(SPACE, binned)],
+  page: domainRows(SPACE, domains),
 })
 
 /** Each line's rows in a page graph, from `rows`. */
@@ -77,7 +73,6 @@ export let lines = (rows: Held): [string, Bundle[]][] => [
   [spaceSettings(SPACE), rows.settings],
   [sideApps(SPACE), rows.apps],
   [spaceDomains(SPACE), (rows.page ?? []).filter((r) => r.ownedDomain)],
-  [spaceTrash(SPACE), (rows.page ?? []).filter((r) => r.binned)],
 ]
 
 /** The page `view` drawn from `rows` as a server draws it. */

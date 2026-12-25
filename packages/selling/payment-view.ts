@@ -1,16 +1,14 @@
 /**
- * A space's Selling and Billing pages (`/manage/<space>/selling`,
- * `/manage/<space>/billing`), drawn from rows (./payment-rows.ts): the
- * space's plan card, where it stands with selling, whom it is billed to, its
- * month against its allowances, and on Selling the apps that may sell
- * (./side-rows.ts). The server draws them for the first paint, and the
- * browser draws them again as the rows move (./payment-browser.ts), which is
- * also where their buttons write.
+ * A space's Selling page (`/manage/<space>/selling`), drawn from rows
+ * (./payment-rows.ts): where it stands with selling, its plan card, and what
+ * may be sold. The server draws it for the first paint, and the browser draws
+ * it again as the rows move (./payment-browser.ts), which is also where its
+ * buttons write. The plan itself is Billing's (@yaks/billing/plan-view).
  *
  * Every number is read where it is set: the platform's fee from the
- * directory, the plan's price from ./plans.ts, the provider's own fees from
- * what it publishes (@yaks/host/payments `Costs`), and the $20 sale is worked
- * from those (./fee.ts `kept`).
+ * directory, the plan's price from @yaks/platform/plans, the provider's own
+ * fees from what it publishes (@yaks/host/payments `Costs`), and the $20 sale
+ * is worked from those (./fee.ts `kept`).
  *
  * @module
  */
@@ -27,45 +25,20 @@ import {
   Form,
   Loading,
   More,
-  Plan,
-  Plans,
   Rows,
   Section,
   Stack,
   Table,
 } from '@yaks/ui/parts'
-import { day } from '@yaks/ui/relative'
-import { size } from '@yaks/fp'
 import type { Costs } from '@yaks/host/payments'
 import { possessive } from '@yaks/text'
 import type { Donations } from './donation-loans.ts'
 import { spacePick } from '@yaks/ui/space-pick'
-import { type Host, spaceHost, url } from '@yaks/platform/host'
+import { type Host, url } from '@yaks/platform/host'
 import { kept, rate } from './fee.ts'
-import { extraPrice } from '@yaks/platform/plans'
-import { buildingCredit, planFacts } from '@yaks/billing/plan-details'
-import {
-  DOMAIN_RENEWAL,
-  NAMES,
-  paid,
-  PLAN_SUPPORT,
-  planName,
-  type Tier,
-  TIERS,
-  WARN,
-} from '@yaks/platform/plans'
+import { paid, planName, planPrice } from '@yaks/platform/plans'
 import { amount, perUnit } from '@yaks/text/money'
-import { type Interval, INTERVALS } from './price.ts'
-import { planAmount, planPrice } from '@yaks/platform/plans'
-import { count, dollars } from '@yaks/text/money'
 import {
-  type Ceiling,
-  FILE_PRICE_SAID,
-  PAST_RATE_SAID,
-  share,
-} from '@yaks/billing/standing'
-import {
-  billingSections,
   heading,
   labeled,
   said,
@@ -74,51 +47,36 @@ import {
   withFeedback,
 } from '@yaks/dashboard/page-parts'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
-import type { Allowances, Selling } from './payment-rows.ts'
-import type { Door } from '@yaks/connections/leave'
-import type { Payer, PlanCard, Want } from '@yaks/billing/billing'
+import type { PlanCard, Want } from '@yaks/billing/billing'
+import { planOf } from '@yaks/billing/plan-rows'
+import { doorProps, leaving } from '@yaks/billing/plan-view'
 import { managePath } from '@yaks/platform/routes'
 import type { Bundle } from '@yaks/graph'
-import {
-  allowancesOf,
-  missingParts,
-  payerOf,
-  planOf,
-  sellingOf,
-} from './payment-rows.ts'
+import { type Selling, sellingOf } from './payment-rows.ts'
 
-/** What the page says beside the rows: whose it is, which page of which
- * space, the zone the space answers under, and what the page shows while a
- * button waits on the provider. */
+/** What the page says beside the rows: whose it is, which space, and the zone
+ * the space answers under. */
 export type PaymentView = {
   person: string
-  view: 'selling' | 'billing'
   space: { eid: string; slug: string; title: string }
   apex: string
-  loading?: string
 }
 
-/** The rows a page is drawn from. */
+/** The rows the page is drawn from. */
 export type PaymentRows = {
   plan: PlanCard
   selling?: Selling
-  payer?: Payer
-  allowances?: Allowances
   missing?: string[]
 }
 
-/** What the rows of the space `space` a page graph holds draw; nothing until
- * its plan is in. */
-export let paymentOf = (
-  rows: Bundle[],
-): PaymentRows | undefined => {
+/** What the rows a page graph holds draw; nothing until the plan is in. */
+export let paymentOf = (rows: Bundle[]): PaymentRows | undefined => {
   let plan = planOf(rows)
+  let selling = sellingOf(rows)
   return plan && {
     plan,
-    selling: sellingOf(rows),
-    payer: payerOf(rows),
-    allowances: allowancesOf(rows),
-    missing: missingParts(rows),
+    selling,
+    missing: selling?.missing ? [selling.missing] : [],
   }
 }
 
@@ -152,475 +110,15 @@ export let fundsLater = (from: string): Kids =>
 export let paymentView = (
   view: PaymentView,
   rows: PaymentRows,
-  period?: Interval,
 ): Kids => [
   h(ErrorNotice, { 'data-payment-status': '' }),
   ...rows.missing?.map((message) =>
     h('p', { role: 'status', key: message }, message)
   ) ?? [],
-  view.view == 'selling' ? sellingPage(view, rows) : [
-    planCard(view, rows.plan, rows.payer, period),
-    rows.allowances ? allowances(view, rows.allowances) : null,
-  ],
+  sellingPage(view, rows),
 ]
 
 let hostOf = (view: PaymentView): Host => ({ APEX: view.apex })
-
-// A button that leaves for the provider's page (./payment-browser.ts).
-let doorProps = (door: Door, want?: Want) => ({
-  type: 'button',
-  className: 'Bill_Go',
-  'data-door': door,
-  'data-plan': want?.tier,
-  'data-per': want?.per,
-})
-
-let leaving = (
-  door: Door,
-  label: string,
-  want?: Want & { space?: string },
-  quiet = false,
-) =>
-  h(Button, {
-    ...doorProps(door, want),
-    mod: quiet ? 'quiet' : door != 'portal' && 'go',
-    'aria-label': want?.space ? `${label} for ${want.space}` : undefined,
-  }, label)
-
-// A space waiting on its first invoice cannot start a second subscription.
-let canBuy = (plan: PlanCard) =>
-  !plan.awaiting && !plan.invoicing &&
-  (plan.trial ? !plan.subscribed : plan.tier == 'free' || !!plan.free)
-
-let portal = () => leaving('portal', 'Manage billing')
-
-let planAction = (plan: PlanCard, tier: Tier, per: Interval, space: string) => {
-  if (tier != 'free' && canBuy(plan) && plan.sold[tier].includes(per)) {
-    let verb = plan.free && tier == 'plus' ? 'Keep' : 'Get'
-    return leaving('checkout', `${verb} ${planName(tier)}`, {
-      tier,
-      per,
-      space,
-    })
-  }
-  if (plan.known && tier == plan.tier) return portal()
-  if (
-    tier == 'pro' && plan.tier == 'plus' && plan.known && !canBuy(plan) &&
-    !plan.awaiting && !plan.invoicing
-  ) {
-    return leaving('portal', `Switch to ${planName(tier)}`)
-  }
-  let label = tier == plan.tier ? 'Current plan' : 'Unavailable'
-  if (tier == 'free' && plan.known && !plan.awaiting && !plan.invoicing) {
-    label = 'Free after cancellation'
-  }
-  return h(Button, { type: 'button', disabled: true }, label)
-}
-
-// List prices are for comparing offers. An existing subscription is managed
-// in the provider's portal, where its own rate and billing period are shown.
-let offer = (plan: PlanCard, tier: Tier, per: Interval, space: string) => {
-  let current = tier == plan.tier
-  let action = planAction(plan, tier, per, space)
-  let support = PLAN_SUPPORT[tier]
-  let { ai, apps, visitors, data, files, emails } = planFacts(tier)
-  let lines = [
-    apps,
-    data,
-    files,
-    emails,
-    visitors,
-    ai,
-    support ? `Support by ${support}` : '',
-    tier == 'plus'
-      ? `${
-        buildingCredit(tier)
-      } of building credit on your first paid subscription`
-      : tier == 'pro'
-      ? `${
-        buildingCredit(tier)
-      } of building credit the first time a space takes this plan`
-      : '',
-  ].filter(Boolean)
-  return h(
-    Plan,
-    { key: tier, id: `plan-${tier}`, mod: current && 'current' },
-    h(
-      Plan.Price,
-      null,
-      h(Plan.Label, null, NAMES[tier]),
-      amount(planAmount(tier, per)),
-      tier != 'free' ? [' ', h(Plan.Per, { key: 'per' }, `per ${per}`)] : null,
-    ),
-    h(
-      Plan.Note,
-      { as: 'div' },
-      current && !action.props.disabled
-        ? status('Current plan', 'positive')
-        : null,
-    ),
-    h(Plan.List, null, lines.map((line) => h(Plan.Item, { key: line }, line))),
-    h(
-      Stack,
-      null,
-      action.props.disabled ? action : withFeedback(action),
-      tier == 'pro' && plan.invoice && canBuy(plan)
-        ? byInvoice(plan.invoice, per != 'year')
-        : null,
-    ),
-  )
-}
-
-let savings = () => {
-  let [least, most] = TIERS.filter(paid).map((tier) =>
-    12 * planAmount(tier) - planAmount(tier, 'year')
-  ).sort((a, b) => a - b)
-  return least == most ? amount(least) : `${amount(least)}–${amount(most)}`
-}
-
-let periods = (per: Interval) =>
-  h(
-    Form.Line,
-    { role: 'group', 'aria-label': 'Billing period' },
-    ...INTERVALS.map((at) =>
-      h(Button, {
-        key: at,
-        type: 'button',
-        mod: at == per && 'go',
-        'aria-pressed': at == per,
-        'data-billing-period': at,
-      }, at == 'month' ? 'Monthly' : `Yearly · save ${savings()}`)
-    ),
-  )
-
-// Someone the provider has met can still read receipts after cancelling.
-let planCard = (
-  view: PaymentView,
-  plan: PlanCard,
-  payer?: Payer,
-  period?: Interval,
-) => {
-  let env = hostOf(view)
-  let host = spaceHost(env, view.space.slug)
-  let space = view.space.title || host
-  let sold = Object.values(plan.sold).flat()
-  let per = period ??
-    (canBuy(plan) && !sold.includes('month') && sold.includes('year')
-      ? 'year'
-      : 'month')
-  return h(
-    Card,
-    {
-      className: 'Bill',
-      id: billingSections.plan.id,
-      title: billingSections.plan.title,
-    },
-    plan.trial ? h('p', null, 'Trial until you subscribe') : null,
-    plan.ends
-      ? h(
-        'p',
-        null,
-        `Your plan runs until ${
-          day(plan.ends, 'UTC')
-        } and then stops renewing.`,
-      )
-      : null,
-    plan.through
-      ? h('p', null, `Your plan runs through ${day(plan.through, 'UTC')}.`)
-      : null,
-    plan.free
-      ? h(
-        'p',
-        null,
-        `You have ${planName('plus')} free through ${
-          day(plan.free, 'UTC')
-        }. Subscribe to keep it after that. Nothing is charged before then.`,
-      )
-      : null,
-    plan.invoicing && !plan.awaiting
-      ? h(
-        'p',
-        { role: 'status' },
-        plan.invoicing.message,
-        plan.invoicing.state == 'failed'
-          ? h('a', { href: 'mailto:hello@yaks.app' }, ' Email support')
-          : null,
-      )
-      : null,
-    periods(per),
-    h(Plans, null, TIERS.map((tier) => offer(plan, tier, per, space))),
-    h(Form.Hint, null, DOMAIN_RENEWAL),
-    plan.awaiting
-      ? h(
-        Form.Hint,
-        null,
-        'The Pro plan starts when its invoice is paid. Manage billing shows the invoice.',
-      )
-      : null,
-    plan.tier == 'free' && !plan.sold.pro.length
-      ? h(
-        Form.Hint,
-        null,
-        'The Pro plan is unavailable for online purchase. Email ',
-        h('a', { href: 'mailto:hello@yaks.app' }, 'hello@yaks.app'),
-        ' to arrange a Pro subscription.',
-      )
-      : null,
-    h(Form.Hint, null, h('a', { href: url(env, '/pricing') }, 'Compare plans')),
-    billedLine(plan, payer),
-    plan.known && plan.free && canBuy(plan) && plan.sold.plus.includes(per)
-      ? withFeedback(portal())
-      : null,
-    plan.overage ? overage(plan.overage, space) : null,
-    plan.files ? files(plan.files, space) : null,
-  )
-}
-
-// The plan card's invoice (T-163754): the Pro plan for a year, invoiced to
-// the address typed here and paid by bank transfer or check. Nothing leaves
-// for the provider's page: the invoice follows by email, and the plan starts
-// when it is paid.
-let byInvoice = (due: number, hidden: boolean) =>
-  h(
-    More,
-    { mod: 'quiet', hidden },
-    h(
-      More.Summary,
-      null,
-      'Paying as an organization? Get a yearly invoice to pay by check or bank transfer.',
-    ),
-    h(
-      More.Body,
-      null,
-      h(
-        Form,
-        { 'data-invoice': '' },
-        labeled(
-          'invoice-email',
-          'Send the invoice to',
-          h(Field, {
-            id: 'invoice-email',
-            placeholder: 'billing@example.org',
-            name: 'email',
-            type: 'email',
-            autocomplete: 'email',
-            required: true,
-          }),
-          `For an organization that pays by check or bank transfer: ${
-            planName('pro')
-          } for a year, ${
-            planPrice('pro', 'year')
-          }, due ${due} days after each invoice is sent. The plan starts when the first invoice is paid, and each year's invoice comes as the year turns.`,
-        ),
-        labeled(
-          'invoice-name',
-          'Made out to',
-          h(Field, {
-            id: 'invoice-name',
-            placeholder: 'e.g. Oak Street Church',
-            name: 'name',
-            maxlength: 200,
-            autocomplete: 'organization',
-          }),
-          'Your organization’s name, as the invoice should show it.',
-        ),
-        h(Button, { type: 'submit', mod: 'go' }, 'Send the invoice'),
-        said(),
-      ),
-    ),
-  )
-
-// The plan card's use past the plan (T-7075): past its monthly budget a
-// space spends by use, AI and stored files alike, billed on its plan's next
-// invoice up to the hard cap its owner types here, which is $0 until they
-// choose one. The card says what the month has cost so far and what it will
-// likely come to. The cap joins the page's Save bar.
-let overage = (o: NonNullable<PlanCard['overage']>, space: string) =>
-  h(
-    Form,
-    { method: 'post', 'data-save': 'overage-cap' },
-    labeled(
-      'overage-cap',
-      'Monthly cap on use past the plan',
-      h(
-        Form.Line,
-        null,
-        h(Field, {
-          id: 'overage-cap',
-          placeholder: 'e.g. 25',
-          name: 'cap',
-          type: 'number',
-          min: 0,
-          step: 1,
-          inputmode: 'numeric',
-          value: o.cap,
-          required: true,
-        }),
-      ),
-      [
-        o.cap
-          ? `Past its monthly budget, ${space}'s AI use and photos and files are billed by use on the plan's next invoice, at ${PAST_RATE_SAID}, never more than ${
-            perUnit(dollars(o.cap), 'month')
-          }. At the cap they stop growing and nothing is deleted.`
-          : `With a cap, ${space}'s AI use and photos and files past its monthly budget are billed by use on the plan's next invoice, at ${PAST_RATE_SAID}, never more than the cap. It is $0 until you choose one, so nothing is billed past the plan.`,
-        o.cap && o.billable
-          ? `This month: ${dollars(o.drawn)} so far, likely ${
-            dollars(o.likely)
-          } by the end of it.`
-          : null,
-        o.cap && !o.billable
-          ? `Nothing is spent past the plan while its payment is not up to date.`
-          : null,
-      ].filter(Boolean).join(' '),
-    ),
-  )
-
-// The plan card's photos and files past the plan's allowance (T-7060): the
-// GB more its owner types here, 0 until they choose, with the price and the
-// most it costs a month said before anything is charged. It joins the page's
-// Save bar.
-let files = (f: NonNullable<PlanCard['files']>, space: string) =>
-  h(
-    Form,
-    { method: 'post', 'data-save': 'files-extra' },
-    labeled(
-      'files-extra',
-      'More photos and files, in GB',
-      h(Field, {
-        id: 'files-extra',
-        placeholder: 'e.g. 100',
-        name: 'gb',
-        type: 'number',
-        min: 0,
-        step: 1,
-        inputmode: 'numeric',
-        value: f.extra,
-        required: true,
-      }),
-      f.extra
-        ? `${space} may hold ${f.extra} GB past its plan's ${
-          size(f.allowance)
-        } of photos and files, at ${FILE_PRICE_SAID} for what it holds past it: at most ${
-          perUnit(dollars(extraPrice(f.extra)), 'month')
-        }, paid from its AI use. Nothing past that is stored.`
-        : `${space} holds up to ${
-          size(f.allowance)
-        } of photos and files. Choose how many GB more it may hold, at ${FILE_PRICE_SAID}, paid from its AI use only for what it holds past ${
-          size(f.allowance)
-        }.`,
-    ),
-  )
-
-// Whom the plan is billed to, where the payment provider has met the space:
-// the address its receipts go to, or, when the provider has no payer to say
-// or couldn't be asked just now, only that it bills the space. A space the
-// provider never met is billed to nobody.
-let billedLine = (plan: PlanCard, payer?: Payer) => {
-  if (!plan.known) {
-    return plan.tier == 'free' ? h(Form.Hint, null, 'Nothing is billed.') : null
-  }
-  let through = plan.provider ? ` through ${plan.provider}` : ''
-  return payer?.email || payer?.name
-    ? h(
-      'p',
-      null,
-      'Billed to ',
-      h('b', null, payer.email || payer.name),
-      payer.email && payer.name ? ` (${payer.name})` : '',
-      `${through}. Manage billing changes the card, the address and who receives the receipts.`,
-    )
-    : h(
-      'p',
-      null,
-      `Billed${through}. Manage billing shows the card and the receipts.`,
-    )
-}
-
-// Each allowance as the Billing page names it, how its figures read, and what
-// a person needs to know about counting it.
-let ALLOWANCES: [Ceiling, string, (n: number) => string, string][] = [
-  ['apps', 'Apps', count, ''],
-  [
-    'requests',
-    'Request units',
-    count,
-    'Visitors are always served, past it too.',
-  ],
-  ['bytes', 'App data', size, ''],
-  ['files', 'Photos and files', size, ''],
-  ['emails', 'Emails', count, 'Sent and received.'],
-  [
-    'seconds',
-    'Compute seconds',
-    count,
-    'The sandbox, and compiling at deploy.',
-  ],
-]
-
-// One allowance as a row: its name, how much of it is used, and, from four
-// fifths of it, how it stands.
-let gaugeRow = (name: string, figure: string, hint: string, part: number) =>
-  h(
-    Rows.Item,
-    { as: 'li' },
-    h(
-      Rows.Main,
-      null,
-      h(Rows.Name, { as: 'span' }, name),
-      h(Rows.Meta, { mod: 'wrap' }, figure, hint ? ` · ${hint}` : ''),
-    ),
-    part >= WARN
-      ? h(
-        Rows.Status,
-        null,
-        status(part >= 1 ? 'At the limit' : 'Near the limit', 'negative'),
-      )
-      : null,
-  )
-
-// The Billing page's month (T-131895): every allowance the space answers to
-// and how much of it is used, with its budget for models and voice.
-let allowances = (view: PaymentView, month: Allowances) => {
-  let rows = ALLOWANCES.filter(([what]) => month.limits[what])
-    .map(([what, name, read, hint]) => {
-      let g = month.limits[what]!
-      // Request units are read by the hourly sweep, so before its first
-      // reading of the month there is no figure, and zero would be a claim.
-      let figure = what == 'requests' && !month.read
-        ? `None counted yet this month, of ${read(g.limit)}`
-        : `${read(g.used)} of ${read(g.limit)}`
-      return gaugeRow(name, figure, hint, g.used / g.limit)
-    })
-  let { spent, held, estimated, limit } = month.budget
-  let drawn = [
-    `${share(spent, limit)} used`,
-    held ? `${share(held, limit)} held by calls still running` : '',
-    estimated
-      ? `${share(estimated, limit)} estimated, which doesn’t count`
-      : '',
-  ].filter(Boolean).join(', ')
-  let read = month.read ? `, last read at ${month.read.slice(11, 16)} UTC` : ''
-  return h(
-    Card,
-    {
-      ...heading(billingSections.month),
-      subtitle: `What ${
-        spaceHost(hostOf(view), view.space.slug)
-      } has used since the 1st, counted hourly${read}. Each starts again on the 1st, except what the space holds.`,
-    },
-    h(
-      Rows,
-      { as: 'ul' },
-      rows,
-      gaugeRow(
-        'Models and voice',
-        drawn,
-        'Your Operator’s and your apps’ models and voices, from this space’s budget.',
-        limit ? (spent + held) / limit : 0,
-      ),
-    ),
-  )
-}
 
 // Selling reads from the same rows on first paint and after a change to
 // the space's plan or connected account.

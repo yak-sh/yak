@@ -344,7 +344,21 @@ export let ASSETS: Asset[] = [
     ...paged,
     named: true,
   },
-  // A space's Selling and Billing kept current
+  // A space's Billing kept current (@yaks/billing/plan-browser).
+  {
+    name: '_billing.js',
+    bundle: of('@yaks/billing/plan-browser'),
+    ...paged,
+    named: true,
+  },
+  // A space's Trash kept current (@yaks/directory/trash-browser).
+  {
+    name: '_trash.js',
+    bundle: of('@yaks/directory/trash-browser'),
+    ...paged,
+    named: true,
+  },
+  // A space's Selling kept current
   // (@yaks/selling/payment-browser).
   {
     name: '_payment.js',
@@ -352,7 +366,7 @@ export let ASSETS: Asset[] = [
     ...paged,
     named: true,
   },
-  // A space's Settings, Domains and Trash kept current
+  // A space's Settings and Domains kept current
   // (@yaks/dashboard/space-pages-browser).
   {
     name: '_space-pages.js',

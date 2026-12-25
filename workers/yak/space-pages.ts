@@ -96,12 +96,14 @@ export let spaceRows = async (
   return mine ? pageRows(env, dir, mine, asked.page, recall) : []
 }
 
+type Page = SpacePage | 'trash'
+
 // The rows of the space's `page`, for its owner.
 let pageRows = async (
   env: Env,
   dir: Directory,
   { space, who }: { space: Space; who: Who },
-  page: SpacePage,
+  page: Page,
   recall: Recall = afresh,
 ): Promise<Bundle[]> => {
   // As the page's own reads ask them (manage.ts `desk`), so a page drawn
@@ -170,7 +172,7 @@ export let spaceHeld = async (
   dir: Directory,
   person: string,
   eid: string,
-  page: SpacePage,
+  page: Page,
   query: string,
 ): Promise<Held> => {
   let searching = page == 'domains' && query ? query : undefined
@@ -401,7 +403,7 @@ export let spaceApply = async (
   }
   let as = { ...who, ...mine.who, via: who.via } as Who
   let space = mine.space
-  let moved = new Set<SpacePage>()
+  let moved = new Set<Page>()
   let answered: Bundle[] = []
   let done = (b: Bundle, word: string, said: string) =>
     answered.push({

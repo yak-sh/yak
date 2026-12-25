@@ -9,7 +9,7 @@
  *
  * @module
  */
-import { createElement as h, type ReactElement } from 'react'
+import { createElement as h, type ReactElement, type ReactNode } from 'react'
 import { feedbackPane, feedbackTab } from '@yaks/feedback/sidecar-view'
 import { Sidecar, yak } from '@yaks/ui/Sidecar'
 import { FIRST_PAINT } from '@yaks/ui/navigate'
@@ -18,7 +18,11 @@ import {
   sidecarFoldAttrs,
   sidecarFoldScript,
 } from '@yaks/ux/sidecar-fold'
-import { setupPane, setupTab } from '@yaks/connections/blockers-view'
+import {
+  blockersSlot,
+  setupPane,
+  setupTab,
+} from '@yaks/connections/blockers-view'
 import {
   dock,
   dockToasts,
@@ -73,3 +77,24 @@ export let sidecarView = (
       dangerouslySetInnerHTML: { __html: sidecarFoldScript() },
     }),
   )
+
+/** What stands over a signed-in person's page at the window's corner: their
+ * side-car, and on a page of a space the slot naming whose setup steps it
+ * shows (@yaks/dashboard/frame `corner`). */
+export let corner = (at: {
+  person: string
+  apex: string
+  fold?: SidecarFold
+  /** the space the page is of, by its eid and its address */
+  space?: { eid: string; slug: string; title?: string }
+}): ReactNode[] => [
+  at.space
+    ? blockersSlot({
+      space: at.space.eid,
+      slug: at.space.slug,
+      ...at.space.title ? { title: at.space.title } : {},
+      person: at.person,
+    })
+    : null,
+  sidecarView({ person: at.person, apex: at.apex }, at.fold),
+]

@@ -52,13 +52,18 @@
     "./written": "./written.ts",
     "./compiler": "./compiler.ts",
     "./stale": "./stale.ts",
-    "./stages": "./stages.ts"
+    "./stages": "./stages.ts",
+    "./ui": "./ui.ts",
+    "./version-view": "./version-view.ts"
   },
   "runs": {
     "./vocab": [
       "browser"
     ],
     "./draft-frame-browser": [
+      "browser"
+    ],
+    "./ui": [
       "browser"
     ]
   },
@@ -96,6 +101,7 @@
     "@yaks/inbox": "0.2.43",
     "@yaks/journal": "0.2.43",
     "@yaks/lens": "0.2.43",
+    "@yaks/markdown": "0.2.43",
     "@yaks/member": "0.2.43",
     "@yaks/model": "0.2.43",
     "@yaks/native": "0.2.43",

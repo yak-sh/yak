@@ -7,7 +7,7 @@ import type { AppAround } from '@yaks/dashboard/app-tile'
 import type { Stamp, Writers } from '@yaks/dashboard/stamps'
 import { render as markup } from '@yaks/html'
 import { type Bundle, type Context, define } from '@yaks/render'
-import type { SpacePage } from '../pages.ts'
+import type { Listed } from '@yaks/dashboard/space-index'
 import { platformVocab } from '../vocab.ts'
 import { once } from '@yaks/fp'
 import { app, appTile } from '@yaks/dashboard/app-tile'
@@ -32,5 +32,5 @@ export type Around = AppAround & {
   me?: string
 }
 
-export let tile = (a: SpacePage['apps'][number], around: Around = {}) =>
+export let tile = (a: Listed, around: Around = {}) =>
   appTile(a, { gallery: a.gallery, ...around })

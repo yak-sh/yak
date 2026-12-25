@@ -4,7 +4,7 @@
 import { clock, test } from '@yaks/testing'
 import { tips } from '@yaks/ui/parts'
 import { bindPalette } from '@yaks/ux/palette-keys'
-import { planRow } from '@yaks/selling/payment-rows'
+import { planRow } from '@yaks/billing/plan-rows'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { spaceIndex } from './pages.ts'
@@ -536,16 +536,10 @@ test('the trash is drawn from its rows, with Restore, on its own page alone', as
       name: 'Notes',
     }]),
   }
-  let spaceView = {
-    person: 'ada',
-    space,
-    page: 'trash' as const,
-    apex: 'yaks.app',
-  }
   let page = await block({
     view: 'trash',
     person: 'ada',
-    spaceView,
+    spaceEid: space,
     held,
     drawn: [...held.settings, ...held.page],
   })

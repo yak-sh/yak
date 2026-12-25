@@ -64,6 +64,9 @@ equal(await directory.count(line`.space`), 0)
 - `vocab` declares only `notify_trash` to a config that lists the package whole.
   The directory's own words are `named`, taken by name (`words` lists them),
   since `member`, `email` and others are other packages' words elsewhere.
+- `trash-view` draws a space's Trash page from its `binned` rows
+  (@yaks/dashboard/space-pages), and `trash-browser` keeps it current and
+  restores from it.
 - `pages-graph`, `pages-effects` and `pages-vocab` are the edge purge a
   directory write owes (`purge_pages`), through the purge the host lends its
   effects (`pages`).

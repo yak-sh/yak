@@ -5,7 +5,6 @@ import { WriteRefused } from '@yaks/client'
 import { bindSpace, RESTS } from './space-pages-browser.ts'
 import { SAVE_THROUGH, type SavingForm } from './page-parts.ts'
 import {
-  binnedRows,
   domainOffers,
   domainRows,
   domainSuggestions,
@@ -14,7 +13,6 @@ import {
   settingsRow,
   spaceDomains,
   spaceSettings,
-  spaceTrash,
   suggestionRows,
 } from './space-pages.ts'
 import { graph } from './page-graph_fixture_test.ts'
@@ -178,36 +176,6 @@ test('a chosen logo is sent in place and said under it, and a refusal says why',
   equal(sent, ['/manage/ada/settings?logo', '/manage/ada/settings?logo'])
   equal(cleared, 2)
   equal(went, [])
-})
-
-let trashed = held({ binned: [{ item: 'a1', kind: 'app', name: 'Notes' }] })
-
-test('Restore takes the row off at once, and says where the app is back', async () => {
-  let { root, g } = bound({
-    on: 'trash',
-    rows: trashed,
-    answer: said('Restored at /notes/.'),
-  })
-  root.querySelector<HTMLElement>('[data-restore]')!.click()
-  equal(root.querySelector('[data-restore]'), null)
-  await tick()
-  equal(acts(g), [[{ restoreBinned: { space: SPACE, item: 'a1' } }]])
-  g.set(spaceTrash(SPACE), binnedRows(SPACE, []))
-  equal(shown(root, '[data-said]'), ['Restored at /notes/.'])
-})
-
-test('a refused restore puts the row back and says why', async () => {
-  let { root } = bound({
-    on: 'trash',
-    rows: trashed,
-    answer: refused('The requested item is no longer in the trash.'),
-  })
-  root.querySelector<HTMLElement>('[data-restore]')!.click()
-  await tick()
-  equal(root.querySelectorAll('[data-restore]').length, 1)
-  equal(shown(root, '[data-error-text]'), [
-    'The requested item is no longer in the trash.',
-  ])
 })
 
 test('a domain pointed or offered to a space picked is written as its act, and what it came to said beside it', async () => {
@@ -540,7 +508,7 @@ test('suggestions that could not be read say so in their place', () => {
 })
 
 test('until each row is in, the page stays as the server drew it', () => {
-  let root = page(spaceView('trash'), trashed)
+  let root = page(spaceView('domains'))
   let before = root.innerHTML
   bindSpace(root, graph(ok))
   equal(root.innerHTML, before)

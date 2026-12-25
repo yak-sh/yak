@@ -16,9 +16,13 @@ import {
   type Tier,
 } from '@yaks/platform/plans'
 import { amount, perUnit } from '@yaks/text/money'
+import type { Per } from '@yaks/host/payments'
 import { OVERAGE } from './meter.ts'
 import { count } from '@yaks/text/money'
 import { FILE_PRICE_SAID } from './standing.ts'
+
+/** How often a plan or a price is paid for. */
+export let PERIODS: Per[] = ['month', 'year']
 
 /** A plan's limits, each as the comparison says it. */
 export type PlanLimits = Record<

@@ -1,6 +1,6 @@
 /**
- * What a space's Settings, Domains and Trash pages (./space-pages-view.ts)
- * are drawn from, as the tab's page graph holds it (D-475 step 5), and what
+ * What a space's Settings and Domains pages (./space-pages-view.ts) and its
+ * Trash (@yaks/directory/trash-view) are drawn from, as the tab's page graph holds it (D-475 step 5), and what
  * they write there:
  *
  * - `spaceSettings{space, slug, title, home, byline, badge, paying, included,

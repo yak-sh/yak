@@ -7,16 +7,8 @@ import {
   type PaymentView,
   paymentView,
 } from './payment-view.ts'
-import {
-  allowancesLine,
-  allowancesRow,
-  billedLine,
-  billedRows,
-  planLine,
-  planRow,
-  sellingLine,
-  sellingRow,
-} from './payment-rows.ts'
+import { planLine, planRow } from '@yaks/billing/plan-rows'
+import { sellingLine, sellingRow } from './payment-rows.ts'
 import type { PlanCard } from '@yaks/billing/billing'
 
 export let SPACE = 'space-ada'
@@ -28,12 +20,11 @@ export let SOLD: PlanCard['sold'] = {
   pro: ['month', 'year'],
 }
 
-/** Ada's space's Billing page, as the server says it beside the rows. */
+/** Ada's space's Selling page, as the server says it beside the rows. */
 export let paymentShown = (
   over: Partial<PaymentView> = {},
 ): PaymentView => ({
   person: ADA,
-  view: 'billing',
   space: { eid: SPACE, slug: 'ada', title: 'ada' },
   apex: 'yaks.app',
   ...over,
@@ -61,19 +52,8 @@ export let page = (
   return document.querySelector<HTMLElement>('[data-view]')!
 }
 
-/** The text a page drawn as `view` says of `rows`. */
-export let said = (
-  view: Partial<PaymentView> = {},
-  rows: Partial<PaymentRows> = {},
-): string => page(paymentShown(view), paymentRows(rows)).textContent!
-
 /** Each line's rows in a page graph, from `rows`. */
 export let lines = (rows = paymentRows()): [string, Bundle[]][] => [
   [planLine(SPACE), [planRow(SPACE, rows.plan)]],
   [sellingLine(SPACE), rows.selling ? [sellingRow(SPACE, rows.selling)] : []],
-  [billedLine(SPACE), billedRows(SPACE, rows.payer ?? null)],
-  [
-    allowancesLine(SPACE),
-    rows.allowances ? [allowancesRow(SPACE, rows.allowances)] : [],
-  ],
 ]

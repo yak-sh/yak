@@ -105,7 +105,8 @@ import {
   frame,
   FRAMED,
   pageParts,
-} from './frame.ts'
+} from '@yaks/dashboard/frame'
+import { corner } from '@yaks/friends/sidecar-view'
 import { FRAME } from '@yaks/ui/navigate'
 import { apex, spaceHost, url } from '@yaks/platform/host'
 import { earlyDraftScript } from '@yaks/operator/operator-early-draft'
@@ -170,7 +171,7 @@ import {
   versionTitle,
   type VersionView,
   versionView,
-} from '@yaks/dashboard/version-view'
+} from '@yaks/release/version-view'
 import { personRows } from './side.ts'
 import { choicesFor } from './operator-settings.ts'
 import { vapidOf } from './operator-alerts.ts'
@@ -1582,17 +1583,13 @@ let talkPage = (
     null,
     page.status,
     html(frame({
-      friends: who.person && !who.visit
-        ? { person: who.person, apex: apex(env) }
-        : undefined,
-      sidecar: beside.panes?.sidecar,
-      blockers: who.person && !who.visit
-        ? {
-          space: space.eid,
-          slug: space.slug,
-          title: space.title,
+      corner: who.person && !who.visit
+        ? corner({
           person: who.person,
-        }
+          apex: apex(env),
+          fold: beside.panes?.sidecar,
+          space,
+        })
         : undefined,
       side: talkSide(env, space, who, beside, {
         plus,
@@ -3042,7 +3039,7 @@ export let matchesPage = async (
   })
 }
 
-/** A version of one of the space's apps (@yaks/dashboard/version-view),
+/** A version of one of the space's apps (@yaks/release/version-view),
  * beside the chat app's side: who put it out and when, what its release says
  * it changed, the live app, and a link of the person's own to the version as
  * it shipped (preview.ts `issued`) where it is no longer live. Null where the

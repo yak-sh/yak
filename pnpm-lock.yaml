@@ -756,6 +756,15 @@ importers:
       '@yaks/browser':
         specifier: 0.2.43
         version: link:../browser
+      '@yaks/client':
+        specifier: 0.2.43
+        version: link:../client
+      '@yaks/connections':
+        specifier: 0.2.43
+        version: link:../connections
+      '@yaks/dashboard':
+        specifier: 0.2.43
+        version: link:../dashboard
       '@yaks/domains':
         specifier: 0.2.43
         version: link:../domains
@@ -771,6 +780,9 @@ importers:
       '@yaks/host':
         specifier: 0.2.43
         version: link:../host
+      '@yaks/html':
+        specifier: 0.2.43
+        version: link:../html
       '@yaks/mail':
         specifier: 0.2.43
         version: link:../mail
@@ -814,6 +826,15 @@ importers:
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
+      linkedom:
+        specifier: ^0.18.12
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+      react-dom:
+        specifier: 19.3.0
+        version: 19.3.0(react@19.3.0)
 
   packages/blob:
     dependencies:
@@ -2182,6 +2203,9 @@ importers:
       '@yaks/wake':
         specifier: 0.2.43
         version: link:../wake
+      '@yaks/web':
+        specifier: 0.2.43
+        version: link:../web
       '@yaks/workerd':
         specifier: 0.2.43
         version: link:../workerd
@@ -2294,6 +2318,9 @@ importers:
       '@yaks/cli':
         specifier: 0.2.43
         version: link:../cli
+      '@yaks/client':
+        specifier: 0.2.43
+        version: link:../client
       '@yaks/cloudflare':
         specifier: 0.2.43
         version: link:../cloudflare
@@ -2339,6 +2366,9 @@ importers:
       '@yaks/host':
         specifier: 0.2.43
         version: link:../host
+      '@yaks/html':
+        specifier: 0.2.43
+        version: link:../html
       '@yaks/id':
         specifier: 0.2.43
         version: link:../id
@@ -2451,6 +2481,15 @@ importers:
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
+      linkedom:
+        specifier: ^0.18.12
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+      react-dom:
+        specifier: 19.3.0
+        version: 19.3.0(react@19.3.0)
 
   packages/discord:
     dependencies:
@@ -6789,6 +6828,9 @@ importers:
       '@yaks/lens':
         specifier: 0.2.43
         version: link:../lens
+      '@yaks/markdown':
+        specifier: 0.2.43
+        version: link:../markdown
       '@yaks/member':
         specifier: 0.2.43
         version: link:../member

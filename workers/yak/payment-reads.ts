@@ -1,5 +1,6 @@
 // A space's payments as its Selling and Billing pages draw them
-// (@yaks/selling/payment-rows): its plan card, where it stands with selling
+// (@yaks/billing/plan-rows, @yaks/selling/payment-rows): its plan card,
+// where it stands with selling
 // and whom it is billed to, which no store holds, read of the space's row
 // and its payment provider for the page graph's door (reach-door.ts) and the
 // page's first paint (manage.ts). The door reads them again each time the
@@ -11,12 +12,10 @@
 import { part as readPart, type Progress } from '@yaks/effects/progress'
 import { invoicing } from '@yaks/billing/plan-invoice'
 import type { Bundle } from '@yaks/graph'
+import { billedRows, missingRow, planRow } from '@yaks/billing/plan-rows'
 import {
-  billedRows,
-  missingRow,
   type Part,
   type PaymentAct,
-  planRow,
   sellingRow,
 } from '@yaks/selling/payment-rows'
 import { CallError } from '@yaks/tools/errors'

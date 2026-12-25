@@ -24,6 +24,12 @@ equal(slower.map((s) => s.test), ['adds'])
 equal(best.reads, 2)
 ```
 
+## A version's page
+
+`./version-view` draws one version of an app: who put it out and when, its
+release notes, and links to it and the versions beside it. `./ui` is its card in
+the kit and style guide.
+
 ## Compiling a release
 
 `./compiler` is what yaks.app lends @yaks/esbuild's compile: a release's

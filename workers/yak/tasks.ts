@@ -18,11 +18,11 @@ import {
   tasksOf,
 } from '@yaks/operator/operator-tasks-page'
 import { storeApply, storeQuery } from './build-door.ts'
-import { deskFrame } from './desk-pages.ts'
+import { deskFrame, FRAMED } from '@yaks/dashboard/frame'
+import { corner } from '@yaks/friends/sidecar-view'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { nothingHere, page } from './pages.ts'
-import { FRAMED } from './frame.ts'
 import type { Beside } from './operator-page.ts'
 import { talkSide } from './talk-sidebar.ts'
 import type { Who } from './session.ts'
@@ -108,8 +108,11 @@ export let tasksPage = (
           sub: space.title,
           search: item ? null : tasksSearch(),
           person: who.person,
-          apex: apex(env),
-          sidecar: at.panes?.sidecar,
+          corner: who.person && corner({
+            person: who.person,
+            apex: apex(env),
+            fold: at.panes?.sidecar,
+          }),
           head: h(Head.Page, {
             className: 'Desk_Head',
             eyebrow: space.title,

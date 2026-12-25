@@ -15,6 +15,11 @@ export {
 } from '@yaks/dashboard/page-presentation'
 import { openHeadStart } from '@yaks/serving/open-script'
 import type { Picked } from '@yaks/dashboard/side-rows'
+import {
+  type Listed,
+  type SpaceIndex,
+  spaceIndexView,
+} from '@yaks/dashboard/space-index'
 import type { Bundle } from '@yaks/graph'
 import {
   copyable,
@@ -60,17 +65,7 @@ import { Time } from '@yaks/ui/parts'
 // icon, the yak, a QR code, markdown @yaks/connections/theirs drew) goes in whole (`raw`),
 // and so does a page's own script.
 
-import {
-  Button,
-  Card,
-  Chip,
-  Chips,
-  Empty,
-  Field,
-  Notice,
-  Rows,
-  Stack,
-} from '@yaks/ui/parts'
+import { Button, Card, Empty, Field, Notice, Rows, Stack } from '@yaks/ui/parts'
 
 import { createElement as h } from 'react'
 
@@ -81,7 +76,7 @@ import type { Panes, Role } from '@yaks/platform/directory-types'
 
 import { qr } from '@yaks/dashboard/qr'
 
-import { managePath, type MarkedApp, type Setting } from '@yaks/platform/routes'
+import { managePath, type Setting } from '@yaks/platform/routes'
 
 import { apex, type Host, spaceHost, url } from '@yaks/platform/host'
 import { Site } from '@yaks/markdown/site'
@@ -94,7 +89,7 @@ import { versionOf } from '@yaks/directory/running'
 
 import { pageSheet, SKINS } from '@yaks/identity/skins'
 import { asset, links, preloads, styleHint } from './sheets.ts'
-import { FRAMED } from './frame.ts'
+import { FRAMED } from '@yaks/dashboard/frame'
 import { EntityPopup } from '@yaks/ux/entity-popup'
 import { LightboxShell } from '@yaks/ux/lightbox'
 import { tags as previewTags } from '@yaks/platform/link-preview'
@@ -305,6 +300,14 @@ ${
   }${
     main.includes('data-visits-view=')
       ? `<script type="module" src="${module('_visits.js')}"></script>`
+      : ''
+  }${
+    main.includes('data-billing-view=')
+      ? `<script type="module" src="${module('_billing.js')}"></script>`
+      : ''
+  }${
+    main.includes('data-trash-view=')
+      ? `<script type="module" src="${module('_trash.js')}"></script>`
       : ''
   }${
     main.includes('data-payment-view=')
@@ -682,27 +685,6 @@ for (let go of document.querySelectorAll('.Copy_Go')) {
 }
 `)
 
-// A space's front door shows the apps whoever is asking may open; account
-// controls never enter it. A member who may change the space is sent to its
-// Dashboard at the apex instead (apps.ts `index`).
-export type SpacePage = {
-  space: string
-  title: string
-  apps: Listed[]
-  warm?: string[]
-  unlisted?: boolean
-  role: string | null
-  person: boolean
-  build?: string
-  signIn: string
-}
-
-type Listed = MarkedApp & {
-  gallery?: string
-  home?: boolean
-  access?: string | null
-}
-
 export type { Picked }
 
 import type { SideFacts } from '@yaks/dashboard/side-tree'
@@ -756,9 +738,9 @@ export type DeskPage = {
   /** the rows a page drawn from the page graph's reads was drawn from, which
    * it carries for its first paint (@yaks/dashboard/page-graph `drawnRows`) */
   drawn?: Bundle[]
-  /** a space's Settings, Domains or Trash page: what it says beside its
-   * rows, and the rows each of its lines held
-   * (@yaks/dashboard/space-pages-view) */
+  /** what a space's Settings or Domains page says beside its rows
+   * (@yaks/dashboard/space-pages-view), and the rows each line of those
+   * or of its Trash held */
   spaceView?: SpaceView
   held?: Held
   /** how many apps and phone numbers the space's trash holds, which the
@@ -846,34 +828,8 @@ await open({
     }),
   )
 
-export let spaceIndex = (at: SpacePage, env: Host = {}) => {
-  let mine = at.apps.length
-    ? h(
-      Chips,
-      { as: 'nav', 'aria-label': `Apps in ${at.title || at.space}` },
-      at.apps.map((a) =>
-        h(
-          Chip,
-          { href: `/${a.slug}/` },
-          a.title || a.slug,
-          a.gallery ? h(Chip.Tag, null, a.gallery) : null,
-        )
-      ),
-    )
-    : null
-  let pitch = at.person ? home(env) : [
-    h('p', null, h(Button, { mod: 'go', href: at.signIn }, 'Sign in')),
-    h(
-      Card,
-      {
-        title: 'What is yaks.app?',
-        subtitle:
-          'Ask an assistant like Claude or ChatGPT to build a yaks app you can share with anyone.',
-      },
-      h('p', null, h('a', { href: at.build ?? url(env, '/') }, 'Build an app')),
-    ),
-  ]
-  return page(
+export let spaceIndex = (at: SpaceIndex, env: Host = {}) =>
+  page(
     env,
     {
       title: at.title || at.space,
@@ -883,10 +839,8 @@ export let spaceIndex = (at: SpacePage, env: Host = {}) => {
         .join(''),
       lead: at.apps.length ? 'Apps you can open' : undefined,
     },
-    mine,
-    pitch,
+    spaceIndexView(at, env),
   )
-}
 
 export let oops = (env: Host = {}, requestId?: string, filed = false) =>
   page(

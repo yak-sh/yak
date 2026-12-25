@@ -3,13 +3,18 @@ import { pageDestinations } from '@yaks/dashboard/jump-pages'
 import { parseHTML } from 'linkedom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { donationFunds } from './payment-view.ts'
+import {
+  billingRows,
+  billingShown,
+  page as billing,
+} from '../billing/plan_fixture_test.ts'
 import { page, paymentRows, paymentShown } from './payment_fixture_test.ts'
 
 let spaces = [{ slug: 'ada', title: 'Garden', owner: true, own: true }]
 let pages = {
-  '/manage/ada/billing': page(
-    paymentShown(),
-    paymentRows({
+  '/manage/ada/billing': billing(
+    billingShown(),
+    billingRows({
       allowances: {
         limits: {},
         budget: { spent: 0, held: 0, estimated: 0, limit: 1 },
@@ -18,7 +23,7 @@ let pages = {
     }),
   ).outerHTML,
   '/manage/ada/selling': page(
-    paymentShown({ view: 'selling' }),
+    paymentShown(),
     paymentRows({
       selling: {
         state: 'none',

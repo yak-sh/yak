@@ -1,6 +1,6 @@
 /**
  * A version of an app's own page (`/<space>/versions/<app>/<version>`), where
- * a line of the Dashboard's Recent work leads (./dashboard-view.ts): who put
+ * a line of the Dashboard's Recent work leads (@yaks/dashboard/dashboard-view): who put
  * it out and when, everything it changed as its release says it (the
  * `deploy{message}` app_deploy wrote, never a copy), and the ways to it: the
  * live app, and this version as it shipped where it is no longer live.
@@ -33,7 +33,7 @@ export type VersionView = {
 
 /** The page's title. */
 /// versionTitle({ app: 'Roster', version: 4 }) -> 'Roster, version 4'
-export let versionTitle = (v: Pick<VersionView, 'app' | 'version'>) =>
+export let versionTitle = (v: Pick<VersionView, 'app' | 'version'>): string =>
   `${v.app}, version ${v.version}`
 
 let nav = (v: VersionView) =>
@@ -50,8 +50,12 @@ let nav = (v: VersionView) =>
     )
     : null
 
-/** A version's page, as `v` says it. */
-export let versionView = (v: VersionView): El => {
+/** A version's page, as `v` says it. Its title is the page's heading, unless
+ * it is drawn within another page, under a heading and an id of its own. */
+export let versionView = (
+  v: VersionView,
+  { id = 'version', as = 'h1' }: { id?: string; as?: 'h1' | 'h3' } = {},
+): El => {
   let live = v.live == v.version
   return h(
     'div',
@@ -60,9 +64,9 @@ export let versionView = (v: VersionView): El => {
       Card,
       {
         as: 'article',
-        'aria-labelledby': 'version',
-        titleId: 'version',
-        titleAs: 'h1',
+        'aria-labelledby': id,
+        titleId: id,
+        titleAs: as,
         title: versionTitle(v),
         subtitle: [
           `${v.by} · `,

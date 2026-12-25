@@ -1,16 +1,13 @@
 import {
   Button,
   Card,
-  contents,
   Field,
   Head,
   Icon,
   Loading,
-  Shell,
   Stack,
   Toolbar,
 } from '@yaks/ui/parts'
-import type { SidecarFold } from '@yaks/ux/sidecar-fold'
 // The dashboard's pages, apart from pages.ts so a page that only serves a
 // space never compiles them. Its sidebar is the one every
 // signed-in page has (@yaks/dashboard/side-tree).
@@ -22,11 +19,10 @@ import { startBuilding, usedApps } from '@yaks/identity/customer-view'
 import {
   accountFrame,
   type DeskFrame,
-  deskTemplate,
-  frame,
+  deskFrame,
   FRAMED,
-  pageParts,
-} from './frame.ts'
+} from '@yaks/dashboard/frame'
+import { corner } from '@yaks/friends/sidecar-view'
 import { AGENT } from '../../plugins/yaks-app/docs.ts'
 import { icons } from '@yaks/dashboard/icons'
 import { createElement as h } from 'react'
@@ -38,7 +34,7 @@ import {
   connectionsView,
 } from '@yaks/connections/connections-view'
 import { pageOf } from '@yaks/connections/connections-page'
-import { markup, raw } from '@yaks/html'
+import { raw } from '@yaks/html'
 import { drawnRows } from '@yaks/dashboard/page-graph'
 import { listedOf } from '@yaks/dashboard/space-apps'
 import { agentsOf } from '@yaks/dashboard/agents'
@@ -104,7 +100,18 @@ import {
   type PaymentView,
   paymentView,
 } from '@yaks/selling/payment-view'
-import { brand, Yak } from '@yaks/site/mascot'
+import {
+  billingOf,
+  type BillingView,
+  billingView,
+} from '@yaks/billing/plan-view'
+import {
+  trashRows,
+  trashSearch,
+  type TrashView,
+  trashView,
+} from '@yaks/directory/trash-view'
+import { brand } from '@yaks/site/mascot'
 
 import {
   type DeskPage,
@@ -155,74 +162,6 @@ let deskView = (name: string, view: object, at: DeskPage, content: Kids) =>
     content,
     drawing(at),
   )
-
-// A dashboard page in the frame (frame.ts), as every one is drawn (`desk`,
-// and the platform's admin directory, admin.ts `desk`): a sheet under the
-// head that names it, the side beside it, and on a phone the frame's bar
-// naming it too, whose Menu opens the side over the whole screen. A page of
-// more than a few sections wears what is on it beside it, or at its top on a
-// phone (@yaks/ui `Contents`): made from the page's own section headings, a
-// card's title or a group's, but not those of the cards in a grid, which are
-// the things a section lists. They are found in the page's markup as it is
-// sent (pages.ts `documented`), so it arrives with them in place and its
-// columns are laid out once.
-let SECTIONS =
-  '.Desk_Content :is(.Card_Title, .Group):not(:is(.Cards, .Modal) *)'
-
-export let deskFrame = (
-  at: {
-    sidebar: Kids
-    title: string
-    sub: Kids
-    search?: Kids
-    actions?: Kids
-    tabs?: Kids
-    head: Kids
-    content: Kids
-    class?: string
-    person?: string
-    apex?: string
-    sidecar?: SidecarFold
-    /** The frames drawn immediately when opening one of their paths. */
-    framed?: DeskFrame[]
-    /** the space the page is of, by its eid and its address */
-    space?: { eid: string; slug: string; title?: string }
-  },
-) =>
-  frame({
-    friends: at.person && at.apex
-      ? { person: at.person, apex: at.apex }
-      : undefined,
-    sidecar: at.sidecar,
-    blockers: at.person && at.space
-      ? {
-        space: at.space.eid,
-        slug: at.space.slug,
-        ...at.space.title ? { title: at.space.title } : {},
-        person: at.person,
-      }
-      : undefined,
-    side: at.sidebar,
-    updates: at.person ? {} : undefined,
-    title: at.title,
-    sub: at.sub,
-    search: at.search,
-    tools: pageParts([at.tabs, at.actions]),
-    headed: !at.tabs && !at.search,
-    sheet: true,
-    content: h(
-      Stack,
-      { className: 'Desk_Body', 'data-contents-root': '' },
-      at.framed?.map((f) => deskTemplate(f, { class: at.class })),
-      at.tabs || at.search ? null : at.head,
-      contents({ class: 'Desk_Contents', from: SECTIONS }),
-      h(Shell.Content, {
-        as: Stack,
-        className: ['Desk_Content', at.class].filter(Boolean).join(' '),
-        'data-save-person': at.person,
-      }, at.content),
-    ),
-  })
 
 // Shared with you (Your account), drawn from the person's rows as the
 // browser draws it again (@yaks/member/shared-view), which the page carries
@@ -389,7 +328,7 @@ let connectionsPage = (at: DeskPage, env: Host, inspection?: string) => {
 // Friends (Your account): what the person sets about friends, drawn from
 // their account row as the browser draws it again
 // (@yaks/platform/friends-view), which the page carries for its first paint
-// (`data-view`). Friends themselves are over every page (frame.ts).
+// (`data-view`). Friends themselves are over every page (@yaks/friends/sidecar-view).
 let friendsPage = (at: DeskPage) => {
   let view: FriendsView = { person: at.person ?? '' }
   return deskView(
@@ -469,7 +408,7 @@ let newSpace = (at: DeskPage, env: Host) =>
     'Create space',
   )
 
-// A space's Settings, Domains and Trash, drawn from its rows as the browser
+// A space's Settings and Domains, drawn from its rows as the browser
 // draws them again (@yaks/dashboard/space-pages-view), which the page carries
 // for its first paint (`data-view`).
 let spacePage = (at: DeskPage) => {
@@ -483,25 +422,38 @@ let spacePage = (at: DeskPage) => {
   )
 }
 
-// Selling and Billing, drawn from the space's rows as the browser draws them
-// again (@yaks/selling/payment-view), which the page carries for its first
-// paint (`data-view`).
-let payment = (at: DeskPage, env: Host, view: 'selling' | 'billing') => {
-  let rows = at.drawn ?? []
-  let shown: PaymentView = {
+// A space's Trash, drawn from its rows as the browser draws it again
+// (@yaks/directory/trash-view), which the page carries for its first paint
+// (`data-view`).
+let trash = (at: DeskPage, env: Host) => {
+  let view: TrashView = {
     person: at.person ?? '',
-    view,
-    space: { eid: at.spaceEid ?? '', slug: at.space, title: named(picked(at)) },
+    space: at.spaceEid ?? '',
     apex: apex(env),
-    loading: markup(h(Yak, { pose: 'calculating' })),
   }
-  let drawn = paymentOf(rows)
-  return deskView(
-    'payment',
-    shown,
-    at,
-    drawn ? paymentView(shown, drawn) : null,
-  )
+  let rows = trashRows(at.held ?? { settings: [] })
+  return deskView('trash', view, at, rows ? trashView(view, rows) : null)
+}
+
+// What Selling and Billing say beside their rows.
+let paymentAt = (at: DeskPage, env: Host): PaymentView & BillingView => ({
+  person: at.person ?? '',
+  space: { eid: at.spaceEid ?? '', slug: at.space, title: named(picked(at)) },
+  apex: apex(env),
+})
+
+// Selling (@yaks/selling/payment-view) and Billing (@yaks/billing/plan-view),
+// each drawn from the space's rows as the browser draws it again, which the
+// page carries for its first paint (`data-view`).
+let selling = (at: DeskPage, env: Host) => {
+  let view = paymentAt(at, env)
+  let rows = paymentOf(at.drawn ?? [])
+  return deskView('payment', view, at, rows ? paymentView(view, rows) : null)
+}
+let billing = (at: DeskPage, env: Host) => {
+  let view = paymentAt(at, env)
+  let rows = billingOf(at.drawn ?? [])
+  return deskView('billing', view, at, rows ? billingView(view, rows) : null)
 }
 
 // Who is in the space and its apps, drawn from the owner's rows as the
@@ -613,17 +565,21 @@ export let desk = (
   }
   if (view == 'selling') {
     body = [
-      payment(at, env, 'selling'),
+      selling(at, env),
       at.donation ? donationFunds(at.donation) : null,
     ]
   }
-  if (view == 'settings' || view == 'domains' || view == 'trash') {
+  if (view == 'trash') {
+    search = trashSearch()
+    body = trash(at, env)
+  }
+  if (view == 'settings' || view == 'domains') {
     search = spaceSearch(view)
     body = spacePage(at)
   }
   if (view == 'billing') {
     body = [
-      at.member ? null : payment(at, env, 'billing'),
+      at.member ? null : billing(at, env),
       at.support,
       at.member ? null : domainRenewals(
         managePath('domains', at.space),
@@ -664,15 +620,18 @@ export let desk = (
     deskFrame({
       sidebar: deskSide(at, view, env, !!inspection),
       person: at.person,
-      apex: apex(env),
-      sidecar: at.panes?.sidecar,
-      space: at.spaceEid
-        ? {
-          eid: at.spaceEid,
-          slug: at.space,
-          ...space ? { title: named(space) } : {},
-        }
-        : undefined,
+      corner: at.person && corner({
+        person: at.person,
+        apex: apex(env),
+        fold: at.panes?.sidecar,
+        space: at.spaceEid
+          ? {
+            eid: at.spaceEid,
+            slug: at.space,
+            ...space ? { title: named(space) } : {},
+          }
+          : undefined,
+      }),
       title: titles[view],
       sub: over,
       search,

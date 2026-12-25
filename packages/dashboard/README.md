@@ -91,14 +91,17 @@ that runs it in the browser.
 
 - Account: `account-rows`, the rows the signed-in person's own pages draw from,
   and `agents`, the agents they connected.
-- Around the pages: `page-feedback` (what a page says of a write beside its
-  control), `admin-nav` (the admin's page addresses), `space-switch` (the same
-  page in another space), `sidecar-address`, `friend-message-view`, `turn-carry`
-  and `local-time`.
+- Around the pages: `frame` (`frame`, the side, bar and panes every signed-in
+  page stands in, and `deskFrame`, a Manage page's; the host hands in what
+  stands at the window's `corner`), `page-feedback` (what a page says of a write
+  beside its control), `admin-nav` (the admin's page addresses), `space-switch`
+  (the same page in another space), `sidecar-address`, `friend-message-view`,
+  `turn-carry` and `local-time`.
 - Visits: `visit-counts`, the counts' rows and query lines.
 - Space pages: `dashboard` (with `-view` and `-browser`), `space-apps` (the
-  same), `space-pages` (the same, for Settings, Domains and Trash),
-  `confirm-kind`, `version-view`.
+  same), `space-pages` (the same, for Settings and Domains, and the rows of
+  Trash, which @yaks/directory draws), `space-index` (a space's front door),
+  `confirm-kind`.
 - Updates: `update-cards` (yaks.app's own cards and where cards lead, over
   `./updates-view`), `offer-rows` (the offers the directory holds for a person),
   `updates-across` (a person's Updates read and answered across their spaces,

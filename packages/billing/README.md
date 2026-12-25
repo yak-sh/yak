@@ -64,6 +64,14 @@ provider's plans, the directory, the registrar and the signed-in buyer.
 `@yaks/billing/budget-door` reads and updates the space budget using the host's
 identity check and directory.
 
+## The Billing page
+
+`plan-rows` is what a space's Billing page is drawn from and what it writes
+(`planCard{space, tier}`, `billedTo{space, email, name}`,
+`allowances{space, limits, budget}`), `plan-view` draws it, and `plan-browser`
+keeps it current in the browser. The host answers the rows and does the writes
+as the space's owner.
+
 ## Trials
 
 `trial` is a space's 30-day trial of the Plus plan, whose clock pauses once its

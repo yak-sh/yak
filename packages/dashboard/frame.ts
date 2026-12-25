@@ -1,27 +1,30 @@
-// The frame a signed-in page of yaks.app stands in, the Operator's chat and
-// the settings pages alike: the kit's `Shell`, holding the side (sidebar.ts)
-// beside the page's column and whatever panes the page sets beside that, each
-// the window's height. The column is the page's bar over its body, which
-// scrolls. The bar names the page and holds its tools, and its Menu opens the
-// side where the window has no room for it; a page that names itself in a
-// head of its own (`headed`) shows the bar only there.
-//
-// A page with something to keep at its right (the conversation's helpers and
-// lists) hands it in as its `aside`, and the frame holds it the same way on
-// every page: a pane beside the column, so the page centers in the width left
-// beside it. The title bar's toggle puts it away and the page centers in
-// the whole width. Whether it is put away is the person's, kept on
-// their row (`desk_aside{shut}`) as the side's fold is, so it holds on every
-// page and device. Narrower than a laptop the pane is one press away: the
-// bar's button opens it over the page, and Close goes back.
-//
-// What differs between pages is handed in: the side's title and Back
-// are its own (@yaks/dashboard/Sidebar), and the panes beside are the page's.
-//
-// A signed-in person's page holds yaks.app's side-car at the window's corner
-// (@yaks/platform/sidecar-view): their friends one press away, and on a page
-// of a space what an owner must still set up there, whose slot names the
-// space (@yaks/connections/blockers-view), both drawn from the tab's page graph.
+/**
+ * The frame a signed-in page stands in, the Operator's chat and the settings
+ * pages alike: the kit's `Shell`, holding the side (./Sidebar.ts) beside the
+ * page's column and whatever panes the page sets beside that, each the
+ * window's height. The column is the page's bar over its body, which scrolls.
+ * The bar names the page and holds its tools, and its Menu opens the side
+ * where the window has no room for it; a page that names itself in a head of
+ * its own (`headed`) shows the bar only there.
+ *
+ * A page with something to keep at its right (the conversation's helpers and
+ * lists) hands it in as its `aside`, and the frame holds it the same way on
+ * every page: a pane beside the column, so the page centers in the width left
+ * beside it. The title bar's toggle puts it away and the page centers in the
+ * whole width. Whether it is put away is the person's, kept on their row
+ * (`desk_aside{shut}`) as the side's fold is, so it holds on every page and
+ * device. Narrower than a laptop the pane is one press away: the bar's button
+ * opens it over the page, and Close goes back.
+ *
+ * What differs between pages is handed in: the side's title and Back are its
+ * own, the panes beside are the page's, and what stands over every page at the
+ * window's corner is the host's (`corner`, @yaks/friends/sidecar-view).
+ *
+ * `deskFrame` is the frame as a dashboard page wears it: a sheet under the
+ * head that names it, with what is on the page beside it.
+ *
+ * @module
+ */
 import {
   Children,
   cloneElement,
@@ -32,6 +35,8 @@ import {
 import {
   Button,
   Close,
+  contents,
+  type El,
   el,
   Form,
   Head,
@@ -48,19 +53,15 @@ import {
 import { ACCOUNT, ADMIN, MANAGE, managePath } from '@yaks/platform/routes'
 import { FRAME, TITLE } from '@yaks/ui/navigate'
 import { OWN, SCROLL } from '@yaks/web/picture'
-import { SearchButton } from '@yaks/dashboard/site-header'
-import { icons } from '@yaks/dashboard/icons'
-import type { DockView } from '@yaks/friends/friends-dock-view'
-import { sidecarView } from '@yaks/friends/sidecar-view'
-import type { SidecarFold } from '@yaks/ux/sidecar-fold'
-import {
-  blockersSlot,
-  type BlockersView,
-} from '@yaks/connections/blockers-view'
-import { type Across, acrossBadge } from '@yaks/dashboard/places'
+import { SearchButton } from './site-header.ts'
+import { icons } from './icons.ts'
+import { type Across, acrossBadge } from './places.ts'
 
 /** The bar's page-specific controls, cleared with the title in a kept shell. */
-export let pageParts = (kids: Kids, defaults: Record<string, unknown> = {}) =>
+export let pageParts = (
+  kids: Kids,
+  defaults: Record<string, unknown> = {},
+): Kids[] =>
   Children.toArray(kids).map((kid) =>
     isValidElement(kid)
       ? cloneElement(kid, { ...defaults, ...kid.props as object, [OWN]: '' })
@@ -105,7 +106,7 @@ export type DeskFrame = {
 export let deskTemplate = (
   at: DeskFrame,
   opts: { class?: string; body?: boolean } = {},
-) => {
+): El => {
   let kids = [
     h(Head.Page, {
       key: 'head',
@@ -282,12 +283,9 @@ export let frame = (at: {
   class?: string
   // where the skip link goes, and what it says
   skip?: [string, string]
-  // whose friends the page holds over it, for a signed-in person's page
-  friends?: DockView
-  sidecar?: SidecarFold
-  // the space whose blockers the page holds a slot for, and whose tab it is
-  blockers?: BlockersView
-}) => {
+  // what stands over the page at the window's corner, for its person
+  corner?: Kids
+}): Kids => {
   let [to, said] = at.skip ?? ['#content', 'Skip to content']
   return [
     h(Skip, { href: to }, said),
@@ -371,7 +369,60 @@ export let frame = (at: {
         : null,
       at.beside,
     ),
-    at.blockers ? blockersSlot(at.blockers) : null,
-    at.friends ? sidecarView(at.friends, at.sidecar) : null,
+    at.corner,
   ]
 }
+
+// A dashboard page in the frame, as every one is drawn: a sheet under the
+// head that names it, the side beside it, and on a phone the frame's bar
+// naming it too, whose Menu opens the side over the whole screen. A page of
+// more than a few sections wears what is on it beside it, or at its top on a
+// phone (@yaks/ui `Contents`): made from the page's own section headings, a
+// card's title or a group's, but not those of the cards in a grid, which are
+// the things a section lists. They are found in the page's markup as it is
+// sent, so it arrives with them in place and its
+// columns are laid out once.
+let SECTIONS =
+  '.Desk_Content :is(.Card_Title, .Group):not(:is(.Cards, .Modal) *)'
+
+export let deskFrame = (
+  at: {
+    sidebar: Kids
+    title: string
+    sub: Kids
+    search?: Kids
+    actions?: Kids
+    tabs?: Kids
+    head: Kids
+    content: Kids
+    class?: string
+    person?: string
+    /** what stands over the page at the window's corner */
+    corner?: Kids
+    /** The frames drawn immediately when opening one of their paths. */
+    framed?: DeskFrame[]
+  },
+): Kids =>
+  frame({
+    corner: at.corner,
+    side: at.sidebar,
+    updates: at.person ? {} : undefined,
+    title: at.title,
+    sub: at.sub,
+    search: at.search,
+    tools: pageParts([at.tabs, at.actions]),
+    headed: !at.tabs && !at.search,
+    sheet: true,
+    content: h(
+      Stack,
+      { className: 'Desk_Body', 'data-contents-root': '' },
+      at.framed?.map((f) => deskTemplate(f, { class: at.class })),
+      at.tabs || at.search ? null : at.head,
+      contents({ class: 'Desk_Contents', from: SECTIONS }),
+      h(Shell.Content, {
+        as: Stack,
+        className: ['Desk_Content', at.class].filter(Boolean).join(' '),
+        'data-save-person': at.person,
+      }, at.content),
+    ),
+  })

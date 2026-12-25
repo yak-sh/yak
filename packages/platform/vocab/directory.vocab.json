@@ -1239,7 +1239,7 @@
           "type": "boolean"
         }
       },
-      "$comment": "desk-pages.ts `deskFrame`, operator-page.ts `side`"
+      "$comment": "@yaks/dashboard/Sidebar"
     },
     "desk_sidecar": {
       "$id": "urn:uuid:d049205f-934e-42dc-b139-aa722affed29",
@@ -1275,7 +1275,7 @@
           "minimum": 1
         }
       },
-      "$comment": "frame.ts `Aside`"
+      "$comment": "@yaks/dashboard/frame `Aside`"
     },
     "dismissed_suggestions": {
       "$id": "urn:uuid:680c8e2c-3f75-46d2-93f8-97bcca8066aa",

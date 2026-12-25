@@ -60,7 +60,7 @@ import { INTEGRATIONS, page as integrationsPage } from './integrations.ts'
 import { PAGES, uriOf, WHOLE } from '../../plugins/yaks-app/guide.ts'
 import { askEmail } from './signin-pages.ts'
 import { doors } from '@yaks/connector/agent-guide'
-import { paymentView } from '@yaks/selling/payment-view'
+import { billingView } from '@yaks/billing/plan-view'
 import { createElement as h, Fragment } from 'react'
 import { markup } from '@yaks/html'
 import * as site from './site/mod.ts'
@@ -411,10 +411,9 @@ let planCard = (tier: Tier) =>
   flat(markup(h(
     Fragment,
     null,
-    paymentView(
+    billingView(
       {
         person: 'p',
-        view: 'billing',
         space: { eid: 'e', slug: 'dana', title: '' },
         apex: 'yaks.app',
       },

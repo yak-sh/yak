@@ -178,7 +178,7 @@ let Offered = (
 
 // A space at its plan's connections, where another would be refused
 // (yaks.app connections.ts `admitted`): the limit, what the Plus plan gives,
-// and its checkout, the Billing page's button (./payment-view.ts), which
+// and its checkout, the Billing page's button (@yaks/billing/plan-view), which
 // ./connections-browser.ts presses the same way. None below the limit.
 let full = (
   slug: string,
