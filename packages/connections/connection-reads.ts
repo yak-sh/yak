@@ -25,14 +25,15 @@ import { SECRET } from '@yaks/secrets'
 import { EID, refuse } from '@yaks/tools/arguments'
 import { background, caught } from '@yaks/workerd/defects'
 import { vouched, type Who } from '@yaks/platform/caller'
-import type { Directory } from '@yaks/platform/directory-client'
+import type { Directory as Whole } from '@yaks/platform/directory-client'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { gmailMailboxOf, mailboxQuery, mailboxReady } from './gmail-mailbox.ts'
 import { type Host, url } from '@yaks/platform/host'
 import { sandboxed } from '@yaks/platform/installs'
 import { KERNEL, type Meta } from '@yaks/platform/meta'
 import { ceilings } from '@yaks/platform/plans'
-import { enabling, integrationLogo, manageAt } from '@yaks/platform/routes'
+import { enabling, integrationLogo } from '@yaks/platform/routes'
+import { connectionsPath } from './connections-page.ts'
 import { connectionsRefused } from '@yaks/platform/plan-words'
 import { type Vaulting, vaultOf } from './vault.ts'
 import { sampling } from '@yaks/platform/directory-types'
@@ -43,6 +44,32 @@ export type ConnectionEnv = Host & Vaulting & {
   CLOCK?: Clock
   CONNECTION_FETCH?: typeof fetch
 }
+
+/** What the Connections page, its acts and its sign-ins ask of a host's
+ * directory: the spaces, apps and people its connections belong to. */
+export type Directory = Pick<
+  Whole,
+  | 'appAt'
+  | 'apply'
+  | 'apps'
+  | 'at'
+  | 'emailAt'
+  | 'findApp'
+  | 'home'
+  | 'known'
+  | 'nameAt'
+  | 'narrowedTo'
+  | 'owners'
+  | 'people'
+  | 'phoneAt'
+  | 'purgeTrashEntities'
+  | 'read'
+  | 'role'
+  | 'seats'
+  | 'space'
+  | 'stamp'
+  | 'trash'
+>
 
 /** How a host reaches its directory: its store, and the client over it. */
 export type Directories<E> = {
@@ -76,7 +103,7 @@ export let holding = (rows: Bundle[], owner: string): number =>
 
 /** The connections page of a space, where a sign-in begun there comes back to. */
 export let pageOf = (env: Host, space: string): string =>
-  manageAt(space, 'connections', env)
+  url(env, connectionsPath(env, space))
 
 /** The connections page opened to add one integration, still naming it while
  * it is in its service's testing mode (`enabled`). */

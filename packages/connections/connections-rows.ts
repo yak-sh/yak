@@ -73,7 +73,7 @@ import { vaulted, vaultOf } from './vault.ts'
 import { MACHINE_LINK, machineOf } from './machine.ts'
 import { drawn } from './theirs.ts'
 import { type Who } from '@yaks/platform/caller'
-import type { Directory } from '@yaks/platform/directory-client'
+import type { Directory } from './connection-reads.ts'
 import { walkTo } from '@yaks/platform/platform-helpers'
 import {
   BROKER,
@@ -232,16 +232,16 @@ export type Drawing = Asked & {
 export type RowsEnv = SettlingEnv & CatalogEnv
 
 /** What a host lends the page's rows. */
-export type DrawsRows<E extends RowsEnv> =
+export type DrawsRows<E extends RowsEnv, D extends Directory = Directory> =
   & Pick<ConnectionReads<E>, 'ctxOf'>
   & Pick<Settling<E>, 'settled'>
   & {
-    directory: (env: E) => Directory
+    directory: (env: E) => D
     /** the outside services holding a grant from a person */
     services: (
       env: E,
       person: string,
-      dir: Directory,
+      dir: D,
       readOnly: boolean,
     ) => Promise<Service[]>
     /** the page of the MCP servers a person keeps in a space */
@@ -261,35 +261,39 @@ export type DrawsRows<E extends RowsEnv> =
   }
 
 /** The page's rows, bound to one host. */
-export type ConnectionRows<E extends RowsEnv> = {
-  /** Ask ahead for what a page is drawn from; the page asks again and is
-   * answered from the first asking. */
-  connectionsAsked: (
-    env: E,
-    space: Space | Promise<Space>,
-    person: string,
-    asked?: Asked,
-  ) => Promise<unknown>
-  connectionsOf: (
-    env: E,
-    space: Space | Promise<Space>,
-    person: string,
-    at?: Drawing,
-  ) => Promise<Connections>
-  connectionsRow: (
-    env: E,
-    dir: Directory,
-    who: Who & { person: string },
-    space: Space,
-    ask: string,
-    opts?: Pick<Asked, 'readOnly' | 'catalog'>,
-  ) => Promise<Bundle>
-}
+export type ConnectionRows<E extends RowsEnv, D extends Directory = Directory> =
+  {
+    /** Ask ahead for what a page is drawn from; the page asks again and is
+     * answered from the first asking. */
+    connectionsAsked: (
+      env: E,
+      space: Space | Promise<Space>,
+      person: string,
+      asked?: Asked,
+    ) => Promise<unknown>
+    connectionsOf: (
+      env: E,
+      space: Space | Promise<Space>,
+      person: string,
+      at?: Drawing,
+    ) => Promise<Connections>
+    connectionsRow: (
+      env: E,
+      dir: D,
+      who: Who & { person: string },
+      space: Space,
+      ask: string,
+      opts?: Pick<Asked, 'readOnly' | 'catalog'>,
+    ) => Promise<Bundle>
+  }
 
 /** Bind the page's rows to a host. */
-export let connectionRows = <E extends RowsEnv>(
-  { ctxOf, settled, directory, services, mcpPage }: DrawsRows<E>,
-): ConnectionRows<E> => {
+export let connectionRows = <
+  E extends RowsEnv,
+  D extends Directory = Directory,
+>(
+  { ctxOf, settled, directory, services, mcpPage }: DrawsRows<E, D>,
+): ConnectionRows<E, D> => {
   /** What a connections page is drawn from (`connectionsOf`), asked by the
    * space and the person all at once, so it travels as one trip
    * (directory-copy.ts `gathered`). A page asks it ahead of learning its space
@@ -780,7 +784,7 @@ export let connectionRows = <E extends RowsEnv>(
    * there, and the tools of the one the page opened. */
   let connectionsRow = async (
     env: E,
-    dir: Directory,
+    dir: D,
     who: Who & { person: string },
     space: Space,
     ask: string,

@@ -58,7 +58,7 @@ import {
 } from '@yaks/ux/context-menu'
 import { type Host, spaceHost } from '@yaks/platform/host'
 import { FRIENDS_ACCESS } from '@yaks/platform/app-friend-permissions'
-import { enabling, integrationLogo, managePath } from '@yaks/platform/routes'
+import { enabling, integrationLogo } from '@yaks/platform/routes'
 import { count } from '@yaks/text/money'
 import { aiUse, connectionsFull } from '@yaks/platform/plan-words'
 import {
@@ -94,6 +94,7 @@ import {
   technical,
 } from './connect-parts.ts'
 import {
+  connectionsPath,
   ending,
   integrationsOf,
   mcpKey,
@@ -2022,7 +2023,7 @@ export let connectionPath = (
 ): URL => {
   let context = new URL(
     enabling(
-      view.inspection ?? managePath('connections', view.space.slug),
+      view.inspection ?? connectionsPath(view.env, view.space.slug),
       c?.enable,
     ),
     'https://page.invalid',
@@ -2426,7 +2427,7 @@ export let connectionsView = (
       : null,
   ]
   let addTo = (name: string) => (slug: string) =>
-    openedOn(managePath('connections', slug), name)
+    openedOn(connectionsPath(env, slug), name)
   let contents = (one: Shown) =>
     connection(
       one,

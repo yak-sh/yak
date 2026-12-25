@@ -10,7 +10,7 @@ import { type Host, spaceHost, url } from '@yaks/platform/host'
 import { caught } from '@yaks/workerd/defects'
 import { seal } from '@yaks/platform/seal'
 import { refuse } from '@yaks/tools/arguments'
-import type { Directory } from '@yaks/platform/directory-client'
+import type { Directory } from './connection-reads.ts'
 import type { Letter } from '@yaks/platform/directory-letter'
 import {
   comp,

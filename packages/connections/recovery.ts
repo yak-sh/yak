@@ -36,6 +36,7 @@ import type { Sealed } from '@yaks/secrets'
 import type { Export } from '@yaks/secrets/export'
 import type { ConnectionEnv } from './connection-reads.ts'
 import {
+  connectionsPath,
   ending,
   openedOn,
   RECOVERY,
@@ -46,7 +47,6 @@ import type { Space } from '@yaks/platform/directory-types'
 import { type Host, url } from '@yaks/platform/host'
 import { envelope, signed, type Writer } from '@yaks/platform/letters'
 import { platformSpace } from '@yaks/platform/names'
-import { managePath } from '@yaks/platform/routes'
 import { opened, seal } from '@yaks/platform/seal'
 import { vaulted, vaultOf } from './vault.ts'
 
@@ -230,7 +230,7 @@ let when = (at: number) =>
   }) + ' UTC'
 
 let pageOf = (env: RecoveryEnv, slug: string) =>
-  url(env, openedOn(managePath('connections', slug), RECOVERY))
+  url(env, openedOn(connectionsPath(env, slug), RECOVERY))
 
 // The rows that tell every owner, written with what they tell of.
 let telling = async (

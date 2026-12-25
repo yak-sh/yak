@@ -29,6 +29,8 @@ import type { VocabDoc } from '@yaks/vocab'
 import type { Standing, VisitorPolicy } from './mod.ts'
 import type { Why } from './why.ts'
 import type { Tier } from '@yaks/platform/plans'
+import type { Host } from '@yaks/platform/host'
+import { managePath } from '@yaks/platform/routes'
 import type { Shown as RemoteServer } from './mcp.ts'
 
 /** One thing a person gives to connect a pasted-key service, and the one a
@@ -328,6 +330,10 @@ export type Recovery = {
 
 /** What the page's address and dialog call the recovery keys. */
 export let RECOVERY = 'recovery:keys'
+
+/** The path of the Connections page of `space` on this host. */
+export let connectionsPath = (env: Host, space: string): string =>
+  env.CONNECTIONS_PAGE ?? managePath('connections', space)
 
 /** The end of a recipient, which is what tells two apart. */
 export let ending = (recipient: string): string => recipient.slice(-8)

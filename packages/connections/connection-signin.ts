@@ -51,7 +51,7 @@ import { apart } from '@yaks/workerd/hops'
 import { opened } from '@yaks/platform/seal'
 import { refuse } from '@yaks/tools/arguments'
 import type { Who } from '@yaks/platform/caller'
-import type { Directory } from '@yaks/platform/directory-client'
+import type { Directory } from './connection-reads.ts'
 import type { ConnectionReads } from './connection-reads.ts'
 import type { Settling, SettlingEnv } from './connection-settling.ts'
 import type { Attempts } from './attempts.ts'
@@ -133,19 +133,19 @@ export type Page<E> = (
 ) => Response | Promise<Response>
 
 /** What a host lends a connection's sign-in. */
-export type SignsIn<E extends SettlingEnv> =
+export type SignsIn<E extends SettlingEnv, D extends Directory = Directory> =
   & Pick<ConnectionReads<E>, 'ctxOf' | 'readOf'>
   & Pick<Settling<E>, 'ready' | 'whose'>
   & Pick<Attempts<E>, 'hold' | 'take' | 'waiting'>
   & {
-    directory: (env: E) => Directory
+    directory: (env: E) => D
     /** who the browser is signed in as */
-    account: (req: Request, env: E, dir: Directory) => Promise<Who>
+    account: (req: Request, env: E, dir: D) => Promise<Who>
     /** the person a browser's ended session named, and why it ended */
     lapsed: (
       req: Request,
       env: E,
-      dir: Directory,
+      dir: D,
     ) => Promise<{ person: string; why: string } | null>
     /** whether a browser session still holds */
     live: (
@@ -207,7 +207,10 @@ export type ConnectionSignIn<E extends SettlingEnv> = {
 }
 
 /** Bind a connection's sign-in to a host. */
-export let connectionSignIn = <E extends SettlingEnv>({
+export let connectionSignIn = <
+  E extends SettlingEnv,
+  D extends Directory = Directory,
+>({
   ctxOf,
   readOf,
   ready,
@@ -223,7 +226,7 @@ export let connectionSignIn = <E extends SettlingEnv>({
   mailboxFor,
   page,
   installing,
-}: SignsIn<E>): ConnectionSignIn<E> => {
+}: SignsIn<E, D>): ConnectionSignIn<E> => {
   // A chat integration is heard on as soon as it is connected (chat.ts): by
   // yaks.app's own bot, or by the one the space brought. The connection stands
   // whether or not its bot could start listening.

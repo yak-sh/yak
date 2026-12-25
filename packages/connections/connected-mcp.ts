@@ -43,7 +43,7 @@ import { line } from '@yaks/query'
 import type { Reach } from '@yaks/mcp-client/space-tools'
 import { CallError } from '@yaks/tools/errors'
 import { spanned } from '@yaks/workerd/hops'
-import type { Directory } from '@yaks/platform/directory-client'
+import type { Directory } from './connection-reads.ts'
 import { type Calls, type Who } from '@yaks/platform/caller'
 import type { ConnectionEnv, ConnectionReads } from './connection-reads.ts'
 

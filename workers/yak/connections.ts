@@ -24,6 +24,7 @@ import { connectionDoors } from '@yaks/connections/connection-doors'
 import { connectionApps } from '@yaks/connections/connection-apps'
 import { spaceExport } from '@yaks/connections/recovery'
 import { passkeysOf, proved, relying } from '@yaks/identity/passkeys'
+import type { Directory } from '@yaks/platform/directory-client'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Who } from '@yaks/platform/caller'
 import { workerKeys } from './platform-keys.ts'
@@ -69,7 +70,8 @@ export let { settling } = settles
 
 /** The rows the connections page is drawn from (@yaks/connections/connections-rows). */
 export let { connectionsAsked, connectionsOf, connectionsRow } = connectionRows<
-  Env
+  Env,
+  Directory
 >({
   ctxOf,
   settled,
@@ -110,7 +112,7 @@ export let exportOf = async (
 export let dirOf = (env: Env) =>
   directory(bound(env.DIRECTORY, dirPart.fetch, env))
 
-let signs: ConnectionSignIn<Env> = connectionSignIn<Env>({
+let signs: ConnectionSignIn<Env> = connectionSignIn<Env, Directory>({
   ...reads,
   ...settles,
   hold,

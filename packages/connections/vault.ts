@@ -70,18 +70,42 @@ let timed = (vault: D1Vault): D1Vault => {
   }
 }
 
-/** The bindings a vault is kept with: the database and its key's base64. */
-export type Vaulting = { VAULT?: D1Like; VAULT_KEY?: string }
+/** What a host keeps credentials in: a vault it already holds (`vault`, a
+ * server's own files), or the database and its key's base64 to open one with. */
+export type Vaulting = { vault?: Vault; VAULT?: D1Like; VAULT_KEY?: string }
+
+// A vault a host lends, able to erase: the active value goes, then every
+// version kept of it, the one the drop itself retained among them.
+let erasing = (vault: Vault): HostedVault => ({
+  ...vault,
+  erase: async (eids) => {
+    for (let eid of eids) {
+      await vault.lock(eid, async () => {
+        await vault.drop(eid)
+        for (let was of await vault.trash()) {
+          if (was.eid == eid) await vault.purge(was.id)
+        }
+      })
+    }
+  },
+})
+let lent = new WeakMap<Vault, HostedVault>()
 
 // Per binding, then per key: the workerd probes share one database between
 // kernels that may each be handed a key.
 let vaults = new WeakMap<object, Map<string, HostedVault>>()
 
 /** Whether this deploy can keep a key. */
-export let vaulted = (env: Vaulting): boolean => !!env.VAULT && !!env.VAULT_KEY
+export let vaulted = (env: Vaulting): boolean =>
+  !!env.vault || !!env.VAULT && !!env.VAULT_KEY
 
-/** The vault over this env's bindings, or the shut one. */
+/** The vault this env lends or its bindings open, or the shut one. */
 export let vaultOf = (env: Vaulting): HostedVault => {
+  if (env.vault) {
+    let held = lent.get(env.vault) ?? erasing(env.vault)
+    lent.set(env.vault, held)
+    return held
+  }
   let { VAULT: db, VAULT_KEY: key } = env
   if (!db || !key) return shut
   let keyed = vaults.get(db) ?? new Map<string, HostedVault>()
