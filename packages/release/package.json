@@ -3,6 +3,7 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./build-worker": "./build-worker.ts",
     "./effects": "./effects.ts",
     "./rewrap": "./rewrap.ts",
     "./vocab": "./vocab.ts",

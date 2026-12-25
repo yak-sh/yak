@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "lib": ["esnext"],
+    "strict": true
+  },
+  "entries": ["index.ts"],
+  "nodeModules": [
+    "node:async_hooks",
+    "node:crypto",
+    "node:net",
+    "node:path",
+    "node:process",
+    "node:stream",
+    "node:timers",
+    "node:url",
+    "node:util",
+    "node:zlib"
+  ],
+  "hostOnly": ["../../../packages/mcp/skills-host.ts"]
+}

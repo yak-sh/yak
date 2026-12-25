@@ -1,6 +1,21 @@
 {
   "$id": "urn:uuid:c9345242-ead0-4c90-a6e0-386a6ae3fb67",
   "$defs": {
+    "keep_toolkit": {
+      "effect": true,
+      "created": [
+        "fired"
+      ],
+      "changed": [
+        "fired.at"
+      ],
+      "target": ".wake&.sweep.kind=toolkit",
+      "resource": {
+        "key": "compiler",
+        "slots": 2
+      },
+      "description": "At each release, compile and keep the toolkit packages a new app names, and theirs, before an app's deploy waits on them."
+    },
     "wrap_scripts": {
       "effect": true,
       "created": [

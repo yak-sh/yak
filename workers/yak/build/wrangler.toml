@@ -1,0 +1,147 @@
+# yak-build does the directory's build work (@yaks/release/build-worker): it
+# keeps the toolkit compiled and puts each release's wrapper on app workers. It
+# claims each run through the directory's Store. It has no address and no
+# secret: the kernel's AppDispatch entrypoint calls the app account for it, and
+# ObjectAssets answers the compiler's catalog. It deploys after the kernel
+# (../wrangler.ts `after`).
+name = "yak-build"
+main = "index.ts"
+account_id = "0f9613dfd3f0451df0bd0f12a1372ea3"
+compatibility_date = "2025-05-08"
+compatibility_flags = [
+  "nodejs_compat",
+  "global_fetch_strictly_public",
+  "enable_nodejs_process_v2",
+]
+workers_dev = false
+preview_urls = false
+minify = true
+
+[limits]
+cpu_ms = 300000
+subrequests = 200000
+
+[observability]
+redact_query_string = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+
+[observability.traces]
+enabled = true
+
+[version_metadata]
+binding = "CF_VERSION_METADATA"
+
+[vars]
+APEX = "yaks.app"
+CF_ACCOUNT = "0f9613dfd3f0451df0bd0f12a1372ea3"
+DISPATCH_NAMESPACE = "yak-apps"
+HASHED_MODULES_SPACES = "*"
+WORKER_NAME = "yak-build"
+ENVIRONMENT = "production"
+
+[[r2_buckets]]
+binding = "BLOBS"
+bucket_name = "yak-blobs"
+
+[[durable_objects.bindings]]
+name = "STORE"
+class_name = "Store"
+script_name = "yak"
+
+# The objects it works in. An update waits for the runs a room holds.
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[durable_objects.code_update_strategy]
+mode = "deferred"
+max_delay = 1800
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+[[queues.producers]]
+binding = "ERRORS"
+queue = "yak-errors"
+
+[[services]]
+binding = "ASSETS"
+service = "yak"
+entrypoint = "ObjectAssets"
+
+[[services]]
+binding = "APP_DISPATCH"
+service = "yak"
+entrypoint = "AppDispatch"
+
+[[services]]
+binding = "ESBUILD"
+service = "yak-esbuild"
+
+[env.staging]
+name = "yak-build-staging"
+workers_dev = false
+preview_urls = false
+
+[env.staging.observability]
+redact_query_string = true
+
+[env.staging.observability.logs]
+enabled = true
+invocation_logs = true
+
+[env.staging.observability.traces]
+enabled = true
+
+[env.staging.version_metadata]
+binding = "CF_VERSION_METADATA"
+
+[env.staging.vars]
+APEX = "yaks.fyi"
+CF_ACCOUNT = "0f9613dfd3f0451df0bd0f12a1372ea3"
+DISPATCH_NAMESPACE = "yak-apps-staging"
+WORKER_NAME = "yak-build-staging"
+ENVIRONMENT = "staging"
+
+[[env.staging.r2_buckets]]
+binding = "BLOBS"
+bucket_name = "yak-blobs-staging"
+
+[[env.staging.durable_objects.bindings]]
+name = "STORE"
+class_name = "Store"
+script_name = "yak-staging"
+
+[[env.staging.durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[env.staging.durable_objects.code_update_strategy]
+mode = "deferred"
+max_delay = 1800
+
+[[env.staging.migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+[[env.staging.queues.producers]]
+binding = "ERRORS"
+queue = "yak-errors"
+
+[[env.staging.services]]
+binding = "ASSETS"
+service = "yak-staging"
+entrypoint = "ObjectAssets"
+
+[[env.staging.services]]
+binding = "APP_DISPATCH"
+service = "yak-staging"
+entrypoint = "AppDispatch"
+
+[[env.staging.services]]
+binding = "ESBUILD"
+service = "yak-esbuild-staging"

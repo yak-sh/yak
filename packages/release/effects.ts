@@ -10,19 +10,38 @@ import {
 import { unheard } from '@yaks/graph/errors'
 import { Unavailable } from '@yaks/cloudflare/api'
 import type { AppAccount } from '@yaks/cloudflare/app-scripts'
+import type { Env as Compiling } from '@yaks/esbuild/app-compiler'
 
 /** What a host lends @yaks/release's effects. */
 export type Lent = {
   /** the account the apps' workers are uploaded to */
   scripts?: AppAccount
+  /** what compiles the toolkit and keeps it */
+  compiler?: Compiling
 }
 
 // Cloudflare or a service of ours not answering for now.
 let silent = (error: unknown) => error instanceof Unavailable || unheard(error)
 
 /** Each effect whose loan the host gives. */
-export let effects = (_host: unknown, { scripts }: Lent = {}): Handlers =>
-  scripts ? { wrap_scripts: wrapping(scripts) } : {}
+export let effects = (
+  _host: unknown,
+  { scripts, compiler }: Lent = {},
+): Handlers => ({
+  ...scripts ? { wrap_scripts: wrapping(scripts) } : {},
+  ...compiler ? { keep_toolkit: keeping(compiler) } : {},
+})
+
+// A package already kept is not compiled again, so a repeated run costs reads.
+let keeping = (env: Compiling) =>
+  maintenance(patient(async () => {
+    let [{ compiling }, { keptToolkit }, { appStarter }] = await Promise.all([
+      import('./compiler.ts'),
+      import('@yaks/esbuild/hashed'),
+      import('./app-starter.ts'),
+    ])
+    await keptToolkit(compiling(env), appStarter('')['package.json'])
+  }, silent))
 
 // Each script is a run of its own, so one that fails is tried again alone. One
 // run twice finds the wrapper there and writes nothing.

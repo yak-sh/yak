@@ -3,8 +3,13 @@
 import type { Config } from '@yaks/host/config'
 import { workers as letters } from './letters.ts'
 import { workers as git } from './git-worker.ts'
+import { workers as build } from './build.ts'
 
-let all: NonNullable<Config['workers']> = { ...letters, ...git }
+let all: NonNullable<Config['workers']> = {
+  ...letters,
+  ...git,
+  ...build,
+}
 
 /** A directory's config with the work of the workers `names` left to them. */
 export let staffed = (config: Config, names: string[]): Config =>
