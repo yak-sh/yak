@@ -51,10 +51,16 @@ let nav = (v: VersionView) =>
     : null
 
 /** A version's page, as `v` says it. Its title is the page's heading, unless
- * it is drawn within another page, under a heading and an id of its own. */
+ * it is drawn within another page, under a heading and an id of its own.
+ * `times` is the moment and zone its date is said in, the reader's own by
+ * default. */
 export let versionView = (
   v: VersionView,
-  { id = 'version', as = 'h1' }: { id?: string; as?: 'h1' | 'h3' } = {},
+  { id = 'version', as = 'h1', times }: {
+    id?: string
+    as?: 'h1' | 'h3'
+    times?: { now: number; timeZone: string }
+  } = {},
 ): El => {
   let live = v.live == v.version
   return h(
@@ -70,7 +76,7 @@ export let versionView = (
         title: versionTitle(v),
         subtitle: [
           `${v.by} · `,
-          h(Time, { key: 'date', at: v.at }),
+          h(Time, { ...times, key: 'date', at: v.at }),
           live ? ' · Live now' : null,
         ],
       },

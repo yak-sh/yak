@@ -20,7 +20,11 @@ let shown = (id: string, over: Partial<VersionView> = {}) =>
     before: `#${id}`,
     after: `#${id}`,
     ...over,
-  }, { id, as: 'h3' })
+  }, {
+    id,
+    as: 'h3',
+    times: { now: Date.parse('2026-11-03T11:30:00Z'), timeZone: 'UTC' },
+  })
 
 export let kits: Record<string, Kit> = {
   release: {
