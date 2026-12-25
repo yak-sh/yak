@@ -18,8 +18,8 @@ import type { Live } from '@yaks/operator/operator-live-door'
 import type { OperatorStore } from '@yaks/operator/operator-store'
 import {
   CLAIM,
+  workerAsked,
   workerDoor,
-  workerPath,
 } from '@yaks/operator/operator-worker-door'
 import type { Press } from './operator-approvals.ts'
 import {
@@ -79,6 +79,7 @@ import {
   SEATED,
   SPACE,
 } from './build-door.ts'
+import { everyoneAsked, marked } from '@yaks/operator/operator-kernel-marks'
 import { keyed, keysOn } from './platform-keys.ts'
 
 import { admitted, kernelOnly, tooLarge } from '@yaks/operator/operator-seat'
@@ -139,7 +140,7 @@ let storeParts = () =>
     import('./operator-store.ts'),
     import('@yaks/durable-object/alarm'),
     import('./operator-host.ts'),
-    import('./operator-api.ts'),
+    import('@yaks/operator/operator-api'),
     import('@yaks/operator/operator-watches'),
     import('@yaks/operator/operator-tasks'),
   ])
@@ -156,7 +157,7 @@ export class Builder extends Durable {
   // store's @yaks/api door (operator-api.ts).
   #store?: Promise<
     Pick<import('./operator-lent.ts').Operator, 'store' | 'named'> & {
-      door: ReturnType<typeof import('./operator-api.ts').operatorApi>
+      door: ReturnType<typeof import('@yaks/operator/operator-api').operatorApi>
     }
   >
   // What the pages watching the Operator are told, once it is at work.
@@ -325,7 +326,7 @@ export class Builder extends Durable {
     // What the space's workers claim its runs through, and read its rows whole
     // by: the kernel's alone. A space in the trash starts nothing.
     if (
-      workerPath(url.pathname) && request.headers.get('x-yak-kernel') == '1'
+      workerAsked(request)
     ) {
       try {
         if (url.pathname == CLAIM && !await this.#standing()) {
@@ -790,13 +791,12 @@ export class Builder extends Durable {
       seat: (space, person, administrative) =>
         this.#seat(space, person, administrative),
       viewing: async (request) =>
-        await (await import('./operator-api.ts')).viewing(request),
+        await (await import('@yaks/operator/operator-api')).viewing(request),
       panel: API.test(path) || path == '/operator/receive',
     })
     if (asked.refused) return asked.refused
     let { person, spaceId, space, role, administrative, contentApp } = asked
     let read = asked.opened
-    let { INSPECT, KEPT } = await import('./build-door.ts')
     let awake = Date.now()
     let held = {
       person,
@@ -854,102 +854,99 @@ export class Builder extends Durable {
         person,
         space: spaceId,
         contentApp,
-        ...administrative && request.headers.get(INSPECT) == '1'
-          ? { whole: true }
-          : {},
         search: async (q: string) => {
           let { operatorJump } = await import('@yaks/operator/operator-jump')
           return operatorJump(read.store, space, { person, role }, q)
         },
         tasks: pageTasks(read.store, held, () => this.#arming),
         arming: () => this.#arming,
-        ...request.headers.get(KEPT) == '1'
-          ? {
-            kept: true,
-            call: async (calling: Calling) => {
-              let [{ calledIn }, { chat, settled }] = await Promise.all([
-                import('@yaks/operator/operator-called'),
-                import('@yaks/operator/operator-conversations'),
-              ])
-              // A chat's words are worked by the store's own alarm, and its
-              // answer read once it ends or the wait does.
-              let heard = (stirred: () => void) => {
-                this.#heard.add(stirred)
-                return () => this.#heard.delete(stirred)
-              }
-              return calledIn(
-                {
-                  store: read.store,
-                  work: () => this.#work(),
-                  chat: (operator, held, args) =>
-                    chat(operator, held, space, args, (s) =>
-                      settled(operator.store.g, s, { heard })),
-                },
-                held,
-                space,
-                calling,
+        ...marked(request.headers, !!administrative, {
+          call: async (calling: Calling) => {
+            let [{ calledIn }, { chat, settled }] = await Promise.all([
+              import('@yaks/operator/operator-called'),
+              import('@yaks/operator/operator-conversations'),
+            ])
+            // A chat's words are worked by the store's own alarm, and its
+            // answer read once it ends or the wait does.
+            let heard = (stirred: () => void) => {
+              this.#heard.add(stirred)
+              return () => this.#heard.delete(stirred)
+            }
+            return calledIn(
+              {
+                store: read.store,
+                work: () => this.#work(),
+                chat: (operator, held, args) =>
+                  chat(
+                    operator,
+                    held,
+                    space,
+                    args,
+                    (s) => settled(operator.store.g, s, { heard }),
+                  ),
+              },
+              held,
+              space,
+              calling,
+            )
+          },
+          history: async (asked: HistoryAsked) => {
+            let { historyIn } = await import('./operator-host.ts')
+            return historyIn(read.store, held, asked)
+          },
+          repairs: async (ids: string[]) => {
+            let { activeRepairs } = await import(
+              '@yaks/operator/operator-wait'
+            )
+            return activeRepairs(read.store.g, spaceId, ids)
+          },
+          send: async (sending: Sending) => {
+            let { sentIn } = await import('./operator-host.ts')
+            let sent = await sentIn(
+              read.store,
+              held,
+              space,
+              sending,
+              () => this.#arming,
+              threadChat(this.#env.OPERATOR_THREAD_SPACES, spaceId),
+            )
+            if (sent?.fresh) {
+              took(sent.request)
+            }
+            return sent
+          },
+          said: async (said: Omit<Said, 'person'>) => {
+            let { keepSaid, saidFrom } = await import(
+              '@yaks/connector/person-said'
+            )
+            return keepSaid(read.store.g, saidFrom(person, said))
+          },
+          join: async (joining: Joining) => {
+            if (joining.act == 'handover') {
+              let { handOver } = await import(
+                '@yaks/operator/operator-handover'
               )
-            },
-            history: async (asked: HistoryAsked) => {
-              let { historyIn } = await import('./operator-host.ts')
-              return historyIn(read.store, held, asked)
-            },
-            repairs: async (ids: string[]) => {
-              let { activeRepairs } = await import(
-                '@yaks/operator/operator-wait'
-              )
-              return activeRepairs(read.store.g, spaceId, ids)
-            },
-            ...administrative
-              ? {
-                inspect: async (asked: Inspecting) => {
-                  let { inspectIn } = await import('./operator-host.ts')
-                  return inspectIn(read, held, asked)
-                },
-              }
-              : {},
-            send: async (sending: Sending) => {
-              let { sentIn } = await import('./operator-host.ts')
-              let sent = await sentIn(
-                read.store,
-                held,
-                space,
-                sending,
-                () =>
-                  this.#arming,
-                threadChat(this.#env.OPERATOR_THREAD_SPACES, spaceId),
-              )
-              if (sent?.fresh) {
-                took(sent.request)
-              }
-              return sent
-            },
-            said: async (said: Omit<Said, 'person'>) => {
-              let { keepSaid, saidFrom } = await import(
-                '@yaks/connector/person-said'
-              )
-              return keepSaid(read.store.g, saidFrom(person, said))
-            },
-            join: async (joining: Joining) => {
-              if (joining.act == 'handover') {
-                let { handOver } = await import('./operator-channels.ts')
-                await handOver(read.store, spaceId, joining.from, person)
-                return {}
-              }
-              let operator = await this.#work()
-              let [{ linkedTo }, { giving }] = await Promise.all([
-                import('@yaks/operator/operator-escalate'),
-                import('./operator-channels.ts'),
-              ])
-              await linkedTo(operator.store, space, joining.from, {
-                person,
-                role,
-                name: joining.name || 'the person',
-              }, giving(operator, this.#env))
+              await handOver(read.store, spaceId, joining.from, person)
               return {}
-            },
-          }
-          : {},
+            }
+            let operator = await this.#work()
+            let [{ linkedTo }, { giving }] = await Promise.all([
+              import('@yaks/operator/operator-escalate'),
+              import('./operator-channels.ts'),
+            ])
+            await linkedTo(operator.store, space, joining.from, {
+              person,
+              role,
+              name: joining.name || 'the person',
+            }, giving(operator, this.#env))
+            return {}
+          },
+        }, {
+          inspect: async (asked: Inspecting) => {
+            let { inspectIn } = await import('./operator-host.ts')
+            return inspectIn(read, held, asked)
+          },
+        }),
         // Pressed on an approval's card in the person's conversation
         // (operator-approvals.ts `approvalCard`): theirs alone.
         press: async ({ approval, digest, act }: Pressing) =>
@@ -977,7 +974,7 @@ export class Builder extends Durable {
           // Anybody's only as the kernel asks, which audits it
           // (build-door.ts `storeReading`).
           if (page) {
-            let everyone = asked.everyone && request.headers.get(KEPT) == '1'
+            let everyone = everyoneAsked(asked.everyone, request.headers)
             return conversation({
               ...asked,
               everyone,

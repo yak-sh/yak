@@ -26,6 +26,12 @@ export let workerPath = (path: string): boolean =>
   path.startsWith('/effects/')
 
 /** A worker's request, answered over `store`; none where no door is. */
+/** Whether `request` asks what a space's workers claim its runs through and
+ * read its rows whole by, which is the kernel's alone. */
+export let workerAsked = (request: Request): boolean =>
+  workerPath(new URL(request.url).pathname) &&
+  request.headers.get('x-yak-kernel') == '1'
+
 export let workerDoor = async (
   { g, fx, marks, meaningFor }: Pick<
     OperatorStore,

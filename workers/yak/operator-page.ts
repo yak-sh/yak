@@ -264,7 +264,7 @@ import {
   type Page as UpdatesPage,
   updatesPage as updatesColumn,
 } from '@yaks/dashboard/updates-page'
-import { ASKED, askedOf } from '@yaks/operator/operator-arrival'
+import { ASKED, askedOf, ownTurn } from '@yaks/operator/operator-arrival'
 import { and, eq, stringify, want } from '@yaks/query/core'
 
 // What this page draws, as markup: the edge where its parts become text.
@@ -512,8 +512,7 @@ export let operatorAnswer = async (
       who,
       stringify(and(eq('entity.eid', part.turn), ...ASKED.map((c) => want(c)))),
     ) as Bundle[]
-    let asked = askedOf(row)
-    if (asked?.person == who.person && asked?.channel == 'chat') {
+    if (ownTurn(row, who.person)) {
       recordTurn(
         env,
         { turn: part.turn, space: space.eid },

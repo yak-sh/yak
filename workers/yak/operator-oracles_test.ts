@@ -28,7 +28,7 @@ import { instructionsOf } from '@yaks/session/told'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { owned } from '@yaks/operator/operator-access'
-import { operatorApi } from './operator-api.ts'
+import { operatorApi } from '@yaks/operator/operator-api'
 import { state } from './testing.ts'
 import { link } from '@yaks/edge'
 

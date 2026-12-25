@@ -24,8 +24,14 @@ import { type Bundle, transient } from '@yaks/graph'
 import { draftEid } from '@yaks/draft'
 import { inputOf } from '@yaks/session/intake'
 import type { Wire } from '@yaks/durable-object'
+import { settingsIn } from '@yaks/operator/operator-persona'
 import { operatorMemory } from './operator-testing.ts'
-import { type Asker, FRESH, LAPSE, operatorApi } from './operator-api.ts'
+import {
+  type Asker,
+  FRESH,
+  LAPSE,
+  operatorApi,
+} from '@yaks/operator/operator-api'
 import { operatorFrames } from './operator-host.ts'
 import type { Lines } from '@yaks/operator/operator-draw'
 import { state } from './testing.ts'
@@ -65,6 +71,7 @@ let frames = operatorFrames(store)
 let door = operatorApi(store, ctx, {
   seat: (person) => (seatReads++, Promise.resolve(seats.get(person) ?? null)),
   talks: frames.talks,
+  settings: (space) => settingsIn(store.g.storage, space),
 })
 let ask = async (who: Asker, path: string, init?: RequestInit) =>
   await door.answer(new Request('https://builder/api' + path, init), who)

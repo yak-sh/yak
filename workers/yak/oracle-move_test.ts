@@ -8,7 +8,7 @@ import { MEMORY_OWNERS } from '@yaks/operator/operator-memory'
 import { operatorStore, operatorVocab } from './operator-store.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { snapshot } from '../../packages/sqlite/testing.ts'
-import { operatorApi } from './operator-api.ts'
+import { operatorApi } from '@yaks/operator/operator-api'
 import { seenBy } from '@yaks/operator/operator-access'
 import {
   BATCH,

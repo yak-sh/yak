@@ -957,3 +957,34 @@ export let handledIn = async (
   ])
   return told.map((b) => b.entity.eid).filter((eid) => done.has(eid))
 }
+
+/** A person's Updates in the space, as `filter` narrows them. */
+export let filtered = (
+  store: Store,
+  person: string,
+  space: string,
+  { q, archived, snoozed }: UpdateFilter = {},
+): ReturnType<typeof updatesOf> =>
+  snoozed
+    ? updatesOf(store, person, space, SHOWN, { snoozed })
+    : updatesOf(store, person, space, q ? Infinity : SHOWN, {
+      ...q ? { q } : {},
+      ...archived ? { archived } : {},
+    })
+
+/** The file `eid` that their question `shown` shows, by its address in the
+ * space. */
+export let shownFile = async (
+  store: Store,
+  person: string,
+  space: string,
+  shown: string,
+  eid: string,
+): Promise<NonNullable<Shown['artifact']>> => {
+  let found = await theirs(store, person, space, shown)
+  let [row] = await store.g.get([found.eid])
+  let file = (await shownOf(store, [row])).get(found.eid)
+    ?.find((s) => s.eid == eid)?.artifact
+  if (!file) throw refuse('missing', 'That question shows no such file.')
+  return file
+}

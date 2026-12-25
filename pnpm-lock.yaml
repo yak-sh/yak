@@ -5798,6 +5798,9 @@ importers:
       '@yaks/secrets':
         specifier: 0.2.43
         version: link:../secrets
+      '@yaks/selling':
+        specifier: 0.2.43
+        version: link:../selling
       '@yaks/serving':
         specifier: 0.2.43
         version: link:../serving

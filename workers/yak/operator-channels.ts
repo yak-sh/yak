@@ -111,8 +111,7 @@ import { REBUILDING } from './newcomer.ts'
 import { inputOf, type Intake } from '@yaks/session/intake'
 import { refusedSpend } from '@yaks/billing/standing'
 import { channelOf } from '@yaks/operator/operator-view'
-import { handover, naming } from '@yaks/provenance/handover'
-import { rootAt, rootOf, spaceOf } from '@yaks/operator/operator-root'
+import { rootAt, spaceOf } from '@yaks/operator/operator-root'
 import { kindOf } from '@yaks/operator/operator-escalate'
 import { posting } from '@yaks/chat'
 import { linked, PLATFORMS } from './chat.ts'
@@ -1245,33 +1244,6 @@ export let fire = async (
       ...row.withholds ? { withholds: row.withholds } : {},
     },
   )
-}
-
-/** Everything in a space's Operator store that named `from` names `to`
- * (handover.ts), so their conversation, requests, asks, wake-ups, drafts and
- * Updates are `to`'s: newcomer.ts `keep`, into an account they already had.
- * Their conversation stays where it is and is said to be `to`'s one. */
-export let handOver = async (
-  store: Store,
-  space: string,
-  from: string,
-  to: string,
-) => {
-  let root = rootOf(space, from)
-  let moved = handover(await store.g.read(naming(from)), from, to).map((b) =>
-    b.entity.eid != root ? b : b.operator_session
-      ? {
-        ...b,
-        operator_session: {
-          ...part<Comp>(b, 'operator_session'),
-          conversation: true,
-        },
-      }
-      : b.works_for
-      ? { ...b, main_conversation: {} }
-      : b
-  )
-  if (moved.length) await store.g.apply(moved, { trusted: true })
 }
 
 export let requestId = (space: string, message: string) =>

@@ -1,6 +1,13 @@
 // The kernel's door to a space's Builder, the object its Operator runs in:
 // its request protocol, independent of the Durable Object itself.
 import {
+  carried,
+  INSPECT,
+  KEPT,
+  paged,
+} from '@yaks/operator/operator-kernel-marks'
+export { carried, INSPECT, KEPT, paged }
+import {
   calledOf,
   type Calling,
   operatorCalling,
@@ -153,12 +160,6 @@ export let askedBy = (
   }
 }
 
-/** Whether a socket's attachment is one its Operator store's @yaks/api door
- * holds (operator-api.ts): the read it was opened with, as
- * @yaks/durable-object's `sockets` keeps it, rather than a `Held`. */
-export let paged = (attached: unknown): boolean =>
-  !!attached && typeof attached == 'object' && 'read' in attached
-
 export let operatorReady = async (
   env: Env,
   space: string,
@@ -180,25 +181,6 @@ export let operatorReady = async (
   if (!response.ok) {
     throw new Error(`Operator readiness returned ${response.status}`)
   }
-}
-
-/** The header on a write the kernel made itself, having kept the bytes it
- * names. `carried` takes it off a browser's. */
-export let KEPT = 'x-yak-kept'
-
-/** The header on a read the kernel makes for the platform's admin inspecting
- * the whole store, having recorded it (admin.ts `inspecting`). `carried` takes
- * it off a browser's. */
-export let INSPECT = 'x-yak-inspect'
-
-/** A request carried on to the object, with none of the words the kernel
- * vouches in left from its caller: the kernel says those itself. */
-export let carried = (to: string, req: Request): Request => {
-  let out = new Request(to, req)
-  for (let [h] of [...out.headers]) {
-    if (h == SPACE || h.startsWith('x-yak-')) out.headers.delete(h)
-  }
-  return out
 }
 
 /** This space's object. The name is the space's eid, which never moves — a

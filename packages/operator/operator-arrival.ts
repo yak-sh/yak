@@ -270,3 +270,9 @@ export let lastTexted = async (
   let address = askedOf(row)?.address
   return address == null ? undefined : String(address)
 }
+
+/** Whether `row` is words `person` said themselves in their chat. */
+export let ownTurn = (row: Bundle | undefined, person: string): boolean => {
+  let asked = askedOf(row)
+  return asked?.person == person && asked?.channel == 'chat'
+}

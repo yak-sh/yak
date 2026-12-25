@@ -1,7 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import type { Bundle, Comp } from '@yaks/graph'
-import { operatorApi } from './operator-api.ts'
+import { operatorApi } from '@yaks/operator/operator-api'
 import { operatorStore } from './operator-store.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { conversationOf, operatorFrames, standingAt } from './operator-host.ts'

@@ -6,7 +6,7 @@
 // it was: reads and their own alerts.
 import { receive } from '@yaks/operator/operator-receive'
 import { approvalPress, pressedOf } from '@yaks/operator/operator-press'
-import { operatorApi } from './operator-api.ts'
+import { operatorApi } from '@yaks/operator/operator-api'
 import { state } from './testing.ts'
 import { equal, test } from '@yaks/testing'
 import type { Request as Ask } from '@yaks/model'

@@ -18,17 +18,13 @@
 // one moved, and on a frame or delivery once the held read is older than
 // FRESH, so a notice that was lost costs that long. Once they no longer write
 // in the space it hears nothing more, and closes.
-import {
-  calledRow,
-  type Calling,
-  callingAsked,
-} from '@yaks/operator/operator-calling'
+import { calledRow, type Calling, callingAsked } from './operator-calling.ts'
 import {
   type HistoryAsked,
   historyAsked,
   historyRow,
   type OperatorRead,
-} from '@yaks/operator/operator-history'
+} from './operator-history.ts'
 import { api, type Handler, subscriptions } from '@yaks/api'
 import { beside, computed, type Reached } from '@yaks/api/reached'
 import { type Hibernation, socketRenewals, sockets } from '@yaks/durable-object'
@@ -45,8 +41,8 @@ import {
   type Joined,
   joinedRow,
   type Joining,
-} from '@yaks/operator/operator-join'
-import { searchAsked, searchRow } from '@yaks/operator/operator-search'
+} from './operator-join.ts'
+import { searchAsked, searchRow } from './operator-search.ts'
 import {
   addAsked,
   addedRow,
@@ -54,47 +50,43 @@ import {
   type TaskAdding,
   tasksAsked,
   tasksRow,
-} from '@yaks/operator/operator-tasks-page'
+} from './operator-tasks-page.ts'
 import type { TaskDetail } from '@yaks/task/page'
 import type { Destination } from '@yaks/ux/jump'
 import { UPDATE_WAITING, waitingBundle } from '@yaks/dashboard/update-waiting'
 import { cardsSpace, updateRows } from '@yaks/dashboard/update-rows'
-import {
-  draftRows,
-  draftsSpace,
-  operatorWrite,
-} from '@yaks/operator/operator-drafts'
+import { draftRows, draftsSpace, operatorWrite } from './operator-drafts.ts'
 import {
   type ReadSettings,
   settingsRow,
   settingsSpace,
-} from '@yaks/operator/operator-settings'
+} from './operator-settings.ts'
 import {
   type Read,
   type Reading,
   readingAsked,
   readingRow,
-} from '@yaks/operator/operator-reading'
+} from './operator-reading.ts'
 import {
   pressAsked,
   type Pressed,
   pressedRow,
   type Pressing,
-} from '@yaks/operator/operator-press'
+} from './operator-press.ts'
 import {
   confirmAsked,
   type Confirmed,
   confirmedRow,
   type Confirming,
-} from '@yaks/operator/operator-consent'
+} from './operator-consent.ts'
 import { CallError } from '@yaks/tools/errors'
-import { retried } from '@yaks/operator/operator-retried'
-import { retryAsked } from '@yaks/operator/operator-retry'
-import { stopAsked } from '@yaks/operator/operator-stop'
-import { stopped } from '@yaks/operator/operator-stopped'
-import { talkAsked } from '@yaks/operator/operator-talk'
-import { sendAsked, type Sending } from '@yaks/operator/operator-send'
-import { matchesAsked, pickOf } from '@yaks/operator/operator-matches'
+import { retried } from './operator-retried.ts'
+import { retryAsked } from './operator-retry.ts'
+import { stopAsked } from './operator-stop.ts'
+import { stopped } from './operator-stopped.ts'
+import { talkAsked } from './operator-talk.ts'
+import { sendAsked, type Sending } from './operator-send.ts'
+import { matchesAsked, pickOf } from './operator-matches.ts'
 import { repairsSpace } from '@yaks/dashboard/space-apps'
 import {
   type Kept,
@@ -102,13 +94,13 @@ import {
   type Said,
   saidAsked,
 } from '@yaks/connector/person-said'
-import { repairingAsked, repairingRow } from '@yaks/operator/operator-repairs'
+import { repairingAsked, repairingRow } from './operator-repairs.ts'
 import {
   inspectAsked,
   type Inspected,
   type Inspecting,
   inspectRow,
-} from '@yaks/operator/operator-inspect'
+} from './operator-inspect.ts'
 import { fixesSpace, fixRows } from '@yaks/dashboard/dashboard'
 import {
   type UpdatesAsked,
@@ -119,23 +111,25 @@ import {
 import { trialDoc } from '@yaks/trial/vocab'
 import { line } from '@yaks/query'
 import type { Bundle, ReadOpts } from '@yaks/graph'
-import { mayWrite, owns, sight } from '@yaks/operator/operator-access'
-import { openAsked, openRow, settleAsked } from '@yaks/operator/operator-open'
-import { operatorRemove, removeAsked } from '@yaks/operator/operator-removing'
-import { copiedRow, copyAsked } from '@yaks/operator/operator-skill-copy'
+import { mayWrite, owns, sight } from './operator-access.ts'
+import { openAsked, openRow, settleAsked } from './operator-open.ts'
+import { operatorRemove, removeAsked } from './operator-removing.ts'
+import { copiedRow, copyAsked } from './operator-skill-copy.ts'
 import { requestAsked } from '@yaks/selling/support-contract'
-import { escalationsMoved } from '@yaks/operator/operator-escalation-move'
+import { escalationsMoved } from './operator-escalation-move.ts'
 import { addressed, Stale } from '@yaks/graph'
-import { spaceOf } from '@yaks/operator/operator-root'
-import type { OperatorStore } from '@yaks/operator/operator-store'
-import { paged } from './build-door.ts'
+import { spaceOf } from './operator-root.ts'
+import type { OperatorStore } from './operator-store.ts'
+import { paged } from './operator-kernel-marks.ts'
 import { PROTOCOL } from '@yaks/identity/socket-bearer'
 import { protocolled } from '@yaks/identity/socket-door'
 import {
+  filtered,
   movesUpdates,
+  shownFile,
   updatesOf,
   waitingOf,
-} from '@yaks/operator/operator-updates'
+} from './operator-updates.ts'
 
 /** How long a socket's held seat stands unread: older, it is read again on
  * the socket's next frame or delivery, so a person whose seat was taken away
@@ -276,13 +270,27 @@ export let viewing = async (request: Request): Promise<boolean> => {
   return !!(searchAsked(line) || tasksAsked(line))
 }
 
+/** The Operator store's door: its `/api` requests, its pages' sockets, and
+ * the seats they hold. */
+export type OperatorApi =
+  & Pick<ReturnType<typeof sockets>, 'message' | 'close' | 'wake' | 'renew'>
+  & {
+    answer: (
+      request: Request,
+      who: Asker,
+      administrative?: boolean,
+      level?: Level | null,
+    ) => Response | Promise<Response>
+    reseat: () => Promise<void>
+  }
+
 /** @yaks/api over `store`, its sockets among the object's (`ctx`). */
 export let operatorApi = (
   store: OperatorStore,
   ctx: Hibernation,
   { seat, report, clock = system, hold, arm, talks, settings: choices }:
     Seating,
-) => {
+): OperatorApi => {
   let subs = subscriptions(store.g)
   let renewals = arm && socketRenewals(arm, { now: clock.now, keep: hold })
   // What a person's Dashboard asks of the store, on its socket and its
@@ -341,14 +349,9 @@ export let operatorApi = (
     read: async (asked, read) => {
       let space = await spaceOf(store)
       if (!read?.person || !space || settingsSpace(asked) != space) return []
-      let [{ personaFor }, { settingsIn }] = await Promise.all([
-        import('@yaks/operator/operator-model'),
-        import('@yaks/operator/operator-persona'),
-      ])
+      let { personaFor } = await import('./operator-model.ts')
       persona = personaFor(space)
-      let settings = choices
-        ? await choices(space)
-        : await settingsIn(store.g.storage, space)
+      let settings = await choices?.(space)
       return settings ? [settingsRow(space, settings)] : []
     },
     tags: { request: 'Operator settings' },
@@ -358,7 +361,7 @@ export let operatorApi = (
   // when a trial's rows move, a pick in the chat or the page among them.
   let trials = ['$delete', ...Object.keys(trialDoc.$defs ?? {})]
   // The reads load on the first ask: few stores hold a round.
-  let picking = () => import('@yaks/operator/operator-matches-answer')
+  let picking = () => import('./operator-matches-answer.ts')
   let matchesAt = async (person: string, space: string, round: string) =>
     (await picking()).matchesRead(store.g, person, space, round)
   let matches = computed(store.g, {
@@ -550,7 +553,7 @@ export let operatorApi = (
   // finishes that first, or where the store may write no more for now, is
   // asked again rather than answered without them.
   let owned = async (): Promise<Response | undefined> => {
-    let { ownerBackfill } = await import('@yaks/operator/operator-owner-move')
+    let { ownerBackfill } = await import('./operator-owner-move.ts')
     while (await ownerBackfill(store)) {
       let wait = store.waiting?.()
       if (!wait) continue
@@ -595,7 +598,6 @@ export let operatorApi = (
     asked: UpdatesAsked,
   ): Promise<Bundle[]> => {
     if (asked.space != space) return []
-    let { filtered, shownFile } = await import('./operator-updates.ts')
     if (!asked.shown) {
       return [updatesRow(asked, await filtered(store, person, space, asked))]
     }
@@ -640,7 +642,7 @@ export let operatorApi = (
       let open = who.kept ? openAsked(line) : undefined
       if (open) {
         if (open != who.space) return Response.json([])
-        let { waitingFor } = await import('@yaks/operator/operator-settle')
+        let { waitingFor } = await import('./operator-settle.ts')
         await escalationsMoved(store)
         let waiting = await waitingFor(store.g, {
           person: who.person,
@@ -720,12 +722,12 @@ export let operatorApi = (
             'One or more IDs are unavailable in this space. Read this space with no task: it lists your tasks, conversations, wake-ups and subscriptions here, and reading one of them lists its lines. Pass only those IDs as ids.',
         }
       }
-      let { remove } = await import('@yaks/operator/operator-remove')
+      let { remove } = await import('./operator-remove.ts')
       return { rows: operatorRemove(await remove(store, ids)) }
     }
     let settling = settleAsked(bundles)
     if (settling) {
-      let { settle } = await import('@yaks/operator/operator-settle')
+      let { settle } = await import('./operator-settle.ts')
       await escalationsMoved(store)
       let { settled, unknown } = await settle(
         store.g,
@@ -743,7 +745,7 @@ export let operatorApi = (
     }
     let copy = copyAsked(bundles)
     if (copy) {
-      let { keepCopy } = await import('@yaks/operator/operator-skills')
+      let { keepCopy } = await import('./operator-skills.ts')
       return {
         rows: [
           copiedRow(

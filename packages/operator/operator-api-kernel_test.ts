@@ -1,0 +1,346 @@
+// What the Operator store's door does at the kernel's word, and refuses a
+// browser whatever it names.
+import { equal, ok, test, throws } from '@yaks/testing'
+import {
+  keepSaid,
+  keptOf,
+  personSaid,
+  saidFrom,
+} from '@yaks/connector/person-said'
+import { requestAsk } from '@yaks/selling/support-contract'
+import { state } from '../durable-object/testing.ts'
+import { operatorMemory } from './testing.ts'
+import { type Asker, operatorApi } from './operator-api.ts'
+import { worked } from './app-working.ts'
+import { line } from '@yaks/query'
+import { pageTasks } from './operator-tasks.ts'
+import { conversationRead, historyIn, sentIn } from './operator-host.ts'
+import { handOver } from './operator-handover.ts'
+import { outdated } from './operator-outdated.ts'
+import { working } from './operator-work.ts'
+import { calledOf, operatorCalling } from './operator-calling.ts'
+import { historyOf, operatorHistory } from './operator-history.ts'
+import { operatorJoin } from './operator-join.ts'
+import { opensOf, operatorOpen, operatorSettle } from './operator-open.ts'
+import { operatorReading, readingOf } from './operator-reading.ts'
+import { operatorRemove } from './operator-removing.ts'
+import { confirmedOf, contactConfirm } from './operator-consent.ts'
+import { foundOf, operatorSearch } from './operator-search.ts'
+import { refuse } from '@yaks/tools/arguments'
+import { operatorSend, type Sending } from './operator-send.ts'
+import { copiedOf, operatorSkillCopy } from './operator-skill-copy.ts'
+import {
+  addedOf,
+  detailOf,
+  operatorTasks,
+  taskAdd,
+  tasksOf,
+} from './operator-tasks-page.ts'
+import { taskItem } from '@yaks/task/rows'
+import type { Bundle } from '@yaks/graph'
+
+let id = () => crypto.randomUUID()
+let space = id(), ada = id()
+let store = operatorMemory()
+let door = operatorApi(store, state(), {
+  seat: () => Promise.resolve('owner'),
+})
+let held = { person: ada, space, role: 'owner' as const }
+let browser: Asker = { person: ada, space }
+let kernel: Asker = {
+  ...browser,
+  kept: true,
+  send: (s) => sentIn(store, held, { store: 'ada' }, s, () => undefined),
+  said: (s) => keepSaid(store.g, saidFrom(ada, s)),
+  call: (c) => Promise.resolve({ ran: c.to }),
+  history: (asked) => historyIn(store, held, asked),
+  tasks: pageTasks(store, held, () => undefined),
+}
+
+let post = (who: Asker, path: string, body: unknown, admin = false) =>
+  door.answer(
+    new Request('https://builder/api' + path, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+    who,
+    admin,
+  )
+let answered = async (r: Response | Promise<Response>) => {
+  let got = await r
+  let said = await got.json()
+  if (!got.ok) throw new Error(`${got.status} ${JSON.stringify(said)}`)
+  return said as Bundle[]
+}
+let apply = (rows: Bundle[], who = kernel) =>
+  answered(post(who, '/apply', rows))
+let query = (q: string, who = kernel) => answered(post(who, '/query', { q }))
+let refused = async (rows: Bundle[], who = browser) =>
+  (await post(who, '/apply', rows)).status
+
+let chat = (say: string, more: Partial<Sending> = {}): Sending => ({
+  id: id(),
+  say,
+  request: { channel: 'chat' },
+  ...more,
+})
+
+test('words sent with a file are taken in once, and never from a browser', async () => {
+  let file = (address: string) => ({
+    files: [{ name: 'a.txt', media_type: 'text/plain', address, size: 3 }],
+  })
+  let sent = chat('Read this.', file('a'.repeat(64)))
+  let forged = chat('Read this.', file('b'.repeat(64)))
+  for (let _ of [1, 2]) {
+    equal((await apply(operatorSend(ada, sent)))[0].entity.eid, sent.id)
+  }
+  equal(await refused(operatorSend(ada, forged)), 403)
+  let kept = await store.g.read(line`.attachment&*`)
+  equal(
+    kept.map((b) => (b.attachment as { artifact: string }).artifact),
+    ['a'.repeat(64)],
+  )
+  let theirs = { id: id(), text: 'Not theirs' }
+  equal(
+    await refused(
+      operatorSend(ada, chat('Hi', { replyTo: theirs })),
+      kernel,
+    ),
+    403,
+  )
+})
+
+let opened = id()
+await apply(operatorSend(ada, chat('Sort the tables.', { id: opened })))
+
+test('a conversation is read by whose it is, or by the admin asking for everyone’s', async () => {
+  let asking = (person: string, admin: boolean): Asker => {
+    let reader = {
+      person,
+      space,
+      role: 'owner' as const,
+      administrative: admin,
+    }
+    return {
+      person,
+      space,
+      conversation: (asked) =>
+        conversationRead(
+          { store, named: () => Promise.resolve('Ada') },
+          reader,
+          asked,
+        ),
+    }
+  }
+  let read = async (who: Asker, everyone = false) =>
+    readingOf(
+      await query(
+        operatorReading({ open: opened, everyone, page: true, space }),
+        who,
+      ),
+    )?.begun
+  equal(await read(asking(ada, false)), opened)
+  let admin = asking(id(), true)
+  equal(await read(admin), undefined)
+  equal(await read(admin, true), opened)
+})
+
+test('a person reads their own work, and is told what is missing', async () => {
+  let asked = operatorHistory({ space, task: opened })
+  ok(
+    JSON.stringify(historyOf(await query(asked))).includes('Sort the tables.'),
+  )
+  equal(await query(asked, browser), [])
+  let gone = id()
+  let { missing } = await historyIn(store, held, { task: gone })
+  ok(missing?.summary.includes(gone))
+})
+
+test('a tool is called for the kernel, and never for a browser', async () => {
+  let call = operatorCalling({
+    id: id(),
+    to: 'task_new',
+    args: { title: 'Paint the barn' },
+  })
+  equal(calledOf(await apply(call)), { ran: 'task_new' })
+  equal(await refused(call), 403)
+})
+
+test('a tool or argument it lacks is refused in words that tell older code apart', async () => {
+  let reader = { person: ada, member: true }
+  let no = (name: string, args: Record<string, unknown>) =>
+    working(store, reader, name, args).then(
+      () => '',
+      (e) => (e as Error).message,
+    )
+  let taken = { task: 'T-1', chat: 'T-2' }
+  let argument = await no('session_spawn', { task: 'T-1', chta: 'T-2' })
+  equal(outdated('session_spawn', taken, argument), true)
+  equal(
+    outdated('session_spawn', taken, await no('no_such_tool', {})),
+    true,
+  )
+})
+
+test('a support request is filed once, settled and its lines removed, by the kernel alone', async () => {
+  let ask = requestAsk(ada, {
+    id: 'r1',
+    space: 'Club',
+    name: 'Bo',
+    replyTo: '',
+    words: 'Update the hours.',
+  })
+  let eid = ask.entity.eid
+  for (let _ of [0, 1]) await apply([ask])
+  let open = async () => opensOf(await query(operatorOpen(space)))
+  equal(
+    (await open()).map((w) => [w.eid, w.kind, w.approvers]),
+    [[eid, 'decision', [ada]]],
+  )
+  let settle = (...ids: string[]) => operatorSettle({ ids, reason: 'Done.' })
+  equal(await refused(settle(id()), kernel), 403)
+  equal(await refused(settle(eid)), 403)
+  equal(await refused(operatorRemove([opened])), 403)
+  equal(opensOf(await apply(settle(eid))).map((w) => w.eid), [eid])
+  equal(await open(), [])
+  let entry = id()
+  await apply(operatorSend(ada, chat('I moved.', { id: entry })))
+  await apply(operatorRemove([entry]))
+  equal((await store.g.read(line`.entity.eid=${entry}`)).length, 0)
+  equal(await refused(operatorRemove([id()]), kernel), 403)
+})
+
+test('a shared skill is kept as one copy, which its next version replaces and another offer may not', async () => {
+  let copy = {
+    title: 'tidy',
+    description: 'Use to tidy.',
+    body: 'Sweep.',
+    skill: { invoke: 'both' },
+    of: id(),
+    version: 1,
+  }
+  let keep = async (more: Partial<typeof copy> = {}) =>
+    copiedOf(await apply(operatorSkillCopy(id(), { ...copy, ...more })))
+  let first = await keep()
+  equal(first.was, null)
+  let next = await keep({ body: 'Sweep and mop.', version: 2 })
+  equal([next.eid, next.was?.body], [first.eid, 'Sweep.'])
+  await throws(
+    () => keep({ of: id() }),
+    'already keeps a skill called tidy',
+  )
+})
+
+test('words a person said elsewhere are kept once, and never from a browser', async () => {
+  let said = {
+    agent: 'ChatGPT',
+    conversation: 'c1',
+    words: 'I moved to Allegan.',
+  }
+  let row = personSaid(space, said)
+  let first = keptOf(await apply([row]))
+  let again = keptOf(await apply([row]))
+  equal([first.fresh, again], [true, { ...first, fresh: false }])
+  equal(await refused([personSaid(space, { ...said, words: 'Forged.' })]), 403)
+  let kept = await store.g.read(line`.entry&.channel.name=connector&*`)
+  equal(
+    kept.map((b) => [
+      (b.content as { body: string }).body,
+      (b.created as { by: string }).by,
+    ]),
+    [[said.words, ada]],
+  )
+})
+
+test('what a person said before signing in becomes theirs, by the kernel alone', async () => {
+  let was = id(), asked = id()
+  await store.g.apply([{
+    entity: { eid: asked },
+    operator_request: { space, person: was, channel: 'chat' },
+    doc: { body: 'Plan the picnic' },
+  }], { trusted: true })
+  let whose = async () => {
+    let [row] = await store.g.get([asked])
+    return (row.operator_request as { person: string }).person
+  }
+  equal(
+    await refused([operatorJoin(space, { act: 'handover', from: was })]),
+    403,
+  )
+  equal(await whose(), was)
+  for (let _ of [1, 2]) {
+    await handOver(store, space, was, ada)
+    equal(await whose(), ada)
+  }
+})
+
+let page = async (item?: string, at = space) =>
+  await query(operatorTasks({ space: at, item }))
+
+test('a task is added on the Tasks page once, and nothing is written beside it', async () => {
+  let add = taskAdd({ id: id(), title: 'Print the bulletin' })
+  let added = addedOf(await apply([add]))
+  equal(addedOf(await apply([add])), added)
+  ok(tasksOf(await page()).some((b) => b.entity.eid == added.task))
+  let detail = detailOf(await page(added.task))
+  equal(
+    [detail?.row.entity.eid, detail?.conversation?.request],
+    [added.task, added.request],
+  )
+  equal(detailOf(await page(id())), null)
+  equal(await page(undefined, id()), [])
+  let other = taskAdd({ id: id(), title: 'Hidden' })
+  let change = { entity: { eid: added.task! }, doc: { title: 'Changed' } }
+  equal(await refused([other, change], kernel), 403)
+})
+
+test('a task on the Tasks page shows the request behind it, the agent on it and what it released', async () => {
+  let app = id()
+  let talk = { agent: 'ChatGPT', conversation: 'c2' }
+  let change = (more = {}) =>
+    worked(store.g, { person: ada, by: ada }, 'app_work_changed', {
+      talk,
+      app,
+      change: { target: app, did: 'app_files', ...more },
+      words: 'Can it have a map?',
+    }, Date.now()) as Promise<{ task: string }>
+  let { task } = await change()
+  let row = tasksOf(await page()).find((b) => b.entity.eid == task)!
+  equal((row.session_change as { target: string }).target, app)
+  let going = detailOf(await page(task))!
+  equal(taskItem(going.row, ada)?.title, 'Unnamed work by ChatGPT')
+  equal(going.requests, ['Can it have a map?'])
+  equal(going.agents!.map((a) => [a.agent, a.now]), [['ChatGPT', true]])
+  await change({
+    did: 'app_deploy',
+    release: { commit: 'b'.repeat(40), message: 'Add a map' },
+  })
+  let done = detailOf(await page(task))!
+  equal(done.releases, ['Add a map'])
+  equal(done.agents!.map((a) => a.now), [false])
+})
+
+test('a contact card’s refusal is answered on the card', async () => {
+  let form = contactConfirm({
+    contact: id(),
+    number: '+12695550142',
+    agreed: false,
+    code: '',
+  })
+  let card = {
+    ...browser,
+    confirm: () => Promise.reject(refuse('arguments', 'Tick the box.')),
+  }
+  equal(confirmedOf(await apply([form], card)), { refused: 'Tick the box.' })
+})
+
+test('a search is answered for the asker’s own space alone', async () => {
+  let asker = {
+    ...browser,
+    search: () => Promise.resolve([{ title: 'Print', href: '/t' }]),
+  } as unknown as Asker
+  let found = async (at: string) =>
+    foundOf(await query(operatorSearch({ space: at, q: 'print' }), asker))
+      .map((d) => d.title)
+  equal([await found(space), await found(id())], [['Print'], []])
+})

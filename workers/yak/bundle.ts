@@ -44,7 +44,7 @@ let operatorRead = (meta: Metafile) => {
     '@yaks/operator/operator-root',
     'operator-store.ts',
     'operator-host.ts',
-    'operator-api.ts',
+    '@yaks/operator/operator-api',
     '../../packages/durable-object/alarm.ts',
     ...operator.imports
       .filter((i) => i.kind == 'dynamic-import').map((i) => i.path),
