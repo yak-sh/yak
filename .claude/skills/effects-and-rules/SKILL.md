@@ -252,7 +252,7 @@ in flight finish for a grace of seconds and then stops anyway, and each unit's
 cut off a run or an external action; it isn't guaranteed lossless. Recorded
 work left owed is the next worker's.
 
-## Profiling a box worker
+## Profiling a yak.sh worker
 
 A busy worker is still doing the owner's work. Read its CPU and elapsed time
 with `ps -o pid,pcpu,cputime,etimes`, and never signal it to profile it: Deno

@@ -329,7 +329,7 @@ measure: a flamegraph draws each place as wide as the work done there and in
 what it called, which hangs under it, and the places list beneath gives each
 one's figure and share, leaving out the places that recorded none. A press on a
 place opens it under its line: the statements its spans ran, alike ones summed,
-and on the box its spans, each a link to its page. Beside it stands the newest
+and on yak.sh its spans, each a link to its page. Beside it stands the newest
 ordinary trace of the same request kind in the same store, among the latest 100
 matching traces, drawn at its own scale, with the places whose own work differs
 most between the two. An **ordinary trace** has recorded root rows read and

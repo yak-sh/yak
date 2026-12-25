@@ -56,17 +56,17 @@ private vault trash so restoring the graph record can recover it.
 
 ## Where the value rests
 
-- **The box**: one private file per secret in `secrets/` beside the database
+- **yak.sh**: one private file per secret in `secrets/` beside the database
   (`~/.yak/secrets` for `~/.yak/yak.db`), plus the salt (packages/cli/vault.ts:
   directory 0700, files 0600, symlinks refused). A graph in memory keeps them in
   memory. A probe's vault sits beside the probe's database, so it holds none of
-  the box's secrets.
-- **The box's backup leaves the vault out** (`bin/backup` carries the
+  yak.sh's secrets.
+- **yak.sh's backup leaves the vault out** (`bin/backup` carries the
   databases and the directories it names, never `secrets/`). A value kept only
   there is lost with the box.
 - **1Password**: a person's interactive command can read an `op://` reference
   explicitly with `opRead` (packages/secrets/op.ts). Servers, timers and duties
-  read local vault values. The box's systemd units have no 1Password sign-in,
+  read local vault values. yak.sh's systemd units have no 1Password sign-in,
   and background reads also exhaust the account's 1,000-read daily allowance.
   A reference kept in a vault is unresolved: `reveal` and `peek` return
   `undefined`, without reading 1Password or falling to another credential in
@@ -117,7 +117,7 @@ A kept `op://` reference stays unresolved.
   processes refreshing one token never spend each other's refresh token
   (packages/secrets/records.ts; @yaks/oauth's store is this).
 
-## Writing one on the box
+## Writing one on yak.sh
 
 The write door is `graph_apply`. It takes an optional
 `doc{title, body}` beside `secret{name, value}` in the same bundle (T-64284):
@@ -135,7 +135,7 @@ scrubbing only credential shapes it recognizes (packages/session/readers.ts
 pasted into a chat.
 
 For a value held in 1Password, an interactive local script reads it with
-`opRead` and passes it directly into the box's vault in memory. It never prints
+`opRead` and passes it directly into yak.sh's vault in memory. It never prints
 the value or sends it to another machine. For an existing vault reference,
 `vault.lock(secretEid(name), ...)` holds the record while `vault.read` supplies
 its handle and `vault.seal` replaces its `op` field with `value`. Keep the same
@@ -147,7 +147,7 @@ A person can also enter a value where no transcript sees it: `yak auth [name]`
 takes a sign-in's return URL as masked input, `yak secret set <name>` takes a
 key the same way (or piped in: `op read 'op://…' | yak secret set <name>`), and
 yaks.app's connections page takes a pasted key. `yak secret list` prints the
-names the box's vault keeps, never a value, and `yak secret remove <name>`
+names yak.sh's vault keeps, never a value, and `yak secret remove <name>`
 disconnects one, to the trash. `yak auth <name> --key` is the same code as
 `yak secret set <name>` and keeps working. Both keep a connection, which
 `reveal(vault, name)` does not find: a key code reads by name is written as
@@ -182,7 +182,7 @@ one paste and nothing else to think about.
   Never send him to 1Password for one, and never copy one into a Worker
   secret: the connection serves within a minute, and the Worker secret of
   the same name is deleted once it does. The rest of this section is for
-  keys the box uses.
+  keys yak.sh uses.
 - **A key for a person's or venture's space is saved by the platform admin.**
   Ask with `store_connection_need --space <space> … --as admin`, then save it
   from 1Password with `yak admin key <connection eid> 'op://…' --as admin`
@@ -190,13 +190,13 @@ one paste and nothing else to think about.
   account is made its member (workers/yak/README.md).
 - **Look before you ask.** The key he gave weeks ago is probably already here.
   A yaks.app key shows on the `yak` space's connections page, or with
-  `yak command store_connection_list --space yak --as admin`. For the box,
+  `yak command store_connection_list --space yak --as admin`. For yak.sh,
   `op item list` lists 1Password's items by title alone (the Telnyx key is
-  "telnyx API"); a box secret shows with `graph_query` `.secret.name=NAME&*`,
-  and a connection with `connection_list`, his person as owner. A box key
-  found in 1Password is imported the way "Writing one on the box" says,
+  "telnyx API"); a yak.sh secret shows with `graph_query` `.secret.name=NAME&*`,
+  and a connection with `connection_list`, his person as owner. A yak.sh key
+  found in 1Password is imported the way "Writing one on yak.sh" says,
   without asking him at all.
-- **Ask with `connection_need`, never with steps through 1Password.** A box
+- **Ask with `connection_need`, never with steps through 1Password.** A yak.sh
   key only he can get is a task assigned to him and a connection asked for it:
   file the task (its body says what the key is for and the steps to get it),
   then call `connection_need` with his person as `owner`, `task` its id, a
@@ -208,14 +208,14 @@ one paste and nothing else to think about.
   "A key asked of a person"). Never tell him to open 1Password, save an item
   or run a command with the key.
 - **Name where the key goes as `keep`.** Each place is `{via, at}`: `1password`
-  with `<vault>/<item>[/<field>]` (field `credential` by default), lent by the
-  box's `yak` host and run as the service account whose token is
-  `OP_SERVICE_ACCOUNT_TOKEN` in the box's vault; `worker` with
+  with `<vault>/<item>[/<field>]` (field `credential` by default), lent by
+  yak.sh's `yak` host and run as the service account whose token is
+  `OP_SERVICE_ACCOUNT_TOKEN` in yak.sh's vault; `worker` with
   `<script>/<NAME>`, a Worker secret put with `CLOUDFLARE_ADMIN_TOKEN`, lent by
   @yaks/admin; `oauth-client` with a client's name (`x-ads`), which registers
   a pasted public client ID on yaks.app; `worker` is never the place for a key yaks.app spends from,
   which is a connection of the `yak` space (above). Every connection is also
-  in the box's vault, where
+  in yak.sh's vault, where
   `accountCredential` and `call` read it. A keeper that fails leaves the
   `connection_given` run failed (`effect_check`) and the task open.
 - **His own command is `yak secret set <NAME>`, any name** (`yak auth <NAME>
@@ -241,7 +241,7 @@ one paste and nothing else to think about.
   or a connection's `integration` in the graph sends a kept key nowhere new:
   its owner gives the key again (packages/connections/README.md, "Where a
   credential may go").
-- **Reading it back.** Trusted code on the box reads it by name with
+- **Reading it back.** Trusted code on yak.sh reads it by name with
   `accountCredential({graph, vault}, person, NAME)`, or sends through it with
   `call(ctx, connection, request)`, which holds it to its hosts.
 - **Hand him only a command you have run.** Run it first, as he will type it,
@@ -319,13 +319,13 @@ signal to give it a row instead.
 - **The yaks.app Slack app's** client and signing secrets are the item `Slack
   yaks.app application` in the `Yak Shaving LLC` vault; registering them is in
   packages/slack/README.md (`--as admin@bot.yak.sh`).
-- **On the box**, the harness's sign-ins (OpenAI, OpenRouter, MCP servers) are
-  connections in the box's vault; `yak auth` lists them and signs in, as does
+- **On yak.sh**, the harness's sign-ins (OpenAI, OpenRouter, MCP servers) are
+  connections in yak.sh's vault; `yak auth` lists them and signs in, as does
   Configuration at `/config`. Any `yak serve` answers a sign-in's return and a
   connection's webhooks (packages/connections/routes.ts). Nothing on
-  the box swaps a sentinel for an agent's own fetch yet (T-39537).
-- **An agent's own pictures** draw through `image_draw` (@yaks/draw), on the
-  box's `OPENAI_DRAW_KEY`, held to the session's budget with each drawing's
+  yak.sh swaps a sentinel for an agent's own fetch yet (T-39537).
+- **An agent's own pictures** draw through `image_draw` (@yaks/draw), on
+  yak.sh's `OPENAI_DRAW_KEY`, held to the session's budget with each drawing's
   cost kept in the graph. Never mint an OpenAI project key with
   `OPENAI_ADMIN_KEY` or read a key out of 1Password to draw for yourself.
 
@@ -333,7 +333,7 @@ signal to give it a row instead.
 
 Shep, the Task Graph operator, has his own yaks.app account,
 `shep@bot.yak.sh`, an editor of the `printbound`, `crayonbloom` and `yak`
-spaces. Agents on the box use PrintBound's and CrayonBloom's tools as him,
+spaces. Agents on yak.sh use PrintBound's and CrayonBloom's tools as him,
 never through Jeff's connector:
 
 - **MCP tools**: every Claude config on the box (`~/.claude.json`,
@@ -350,7 +350,7 @@ Each product's `/mcp` is a yaks.app app door, whose sign-in is yaks.app's. A
 token granted for it opens that door alone, so it is a connection of its own,
 named by the address. A bot address signs in to one without a browser:
 `yak auth https://printbound.net/mcp --as shep@bot.yak.sh` walks yaks.app's
-code and consent pages and reads the code from the box's mail
+code and consent pages and reads the code from yak.sh's mail
 (packages/connections/yaks-app.ts). A new bot account starts the same way
 with `yak auth yaks.app --as <name>@bot.yak.sh`; a standing one goes in
 `PROTECTED` (workers/yak/idle-spaces.ts) so the idle sweep keeps its seats.
@@ -460,7 +460,7 @@ with the child it was handed to.
 
 ## Registering and linking JSR packages
 
-On the box, the `full access token` field of `jsr @yaks` in the 1Password vault
+On yak.sh, the `full access token` field of `jsr @yaks` in the 1Password vault
 `Yak Shaving LLC` can create package pages and change their settings. Pass it
 directly to the registration process as `JSR_TOKEN`. Put the package name in
 `pkg` first to limit the write to that package.
@@ -471,13 +471,13 @@ JSR_TOKEN="$(op item get 'jsr @yaks' --vault 'Yak Shaving LLC' \
   deno task jsr --apply --create "$pkg"
 ```
 
-The release agent runs this from a session with access to the box's 1Password
+The release agent runs this from a session with access to yak.sh's 1Password
 service account, then cuts a release. The release publishes through GitHub
 OIDC (`packages-and-plugins`).
 
 ## Reading Cloudflare telemetry and traces
 
-The box has its own token for this: the secret `CLOUDFLARE_WORKERS_LOGS_TOKEN`
+yak.sh has its own token for this: the secret `CLOUDFLARE_WORKERS_LOGS_TOKEN`
 in its vault, which the secret's doc describes as read-only Workers
 Observability on the yaks account. A local script reads it with
 `reveal(fileVault('<home>/.yak/secrets'), 'CLOUDFLARE_WORKERS_LOGS_TOKEN')`
@@ -510,7 +510,7 @@ The admin's Wrangler commands have a token of their own:
 `CLOUDFLARE_ADMIN_TOKEN` (Workers Scripts read and write, Workers Tail read;
 packages/admin/README.md).
 
-Workers Builds logs take a user-owned token; every account-owned one gets 403 or 12006. The 1Password item "cloudflare user read-only" (vault Yak Shaving LLC, field credential) is one; it is the owner's key and stays on the box. An agent on the box reads a build's log with `yak admin builds <uuid>` (packages/admin `./built`), which sends the key of the box's `cloudflare-build-logs` connection through @yaks/cloudflare `./builds`, the reader the Worker's failed-build consumer uses. Listing a script's builds is `/accounts/<id>/builds/workers/<script tag>/builds` (yak's tag is f1694d3fa03d42dabe44ba70137c678a). The Worker's `BUILD_LOG_TOKEN` is a separate user token he made, scoped to Workers CI Read on the yaks account (it sees no scripts or zones), kept in 1Password as "Cloudflare build logs" and set on yak with `wrangler secret put`.
+Workers Builds logs take a user-owned token; every account-owned one gets 403 or 12006. The 1Password item "cloudflare user read-only" (vault Yak Shaving LLC, field credential) is one; it is the owner's key and stays on yak.sh. An agent on yak.sh reads a build's log with `yak admin builds <uuid>` (packages/admin `./built`), which sends the key of yak.sh's `cloudflare-build-logs` connection through @yaks/cloudflare `./builds`, the reader the Worker's failed-build consumer uses. Listing a script's builds is `/accounts/<id>/builds/workers/<script tag>/builds` (yak's tag is f1694d3fa03d42dabe44ba70137c678a). The Worker's `BUILD_LOG_TOKEN` is a separate user token he made, scoped to Workers CI Read on the yaks account (it sees no scripts or zones), kept in 1Password as "Cloudflare build logs" and set on yak with `wrangler secret put`.
 
 ## Limiting a connection to some calls
 
@@ -547,7 +547,7 @@ Never copy it anywhere else.
 2. `GET /accounts/<id>/tokens/permission_groups` names the groups;
    `POST /accounts/<id>/tokens` with `name` and `policies` mints. The answer
    carries the new value once.
-3. The same script hands the value to where it is used: the box's vault
+3. The same script hands the value to where it is used: yak.sh's vault
    (`graph_apply` with `secret{name, value}`), a Worker (`wrangler secret put
    NAME` on stdin), or a 1Password item. If the value is lost along the way,
    delete the token it belonged to.
@@ -642,7 +642,7 @@ config, for wrangler.
   it again. A failure on the wire does not break it.
 - **`{"secret": "NAME"}` reads `undefined`**: nothing was written for that name,
   no variable of that name is exported, or the vault holds an unresolved
-  `op://` reference. Import the value into the box's vault interactively. A
+  `op://` reference. Import the value into yak.sh's vault interactively. A
   probe's own vault starts empty.
 - **"OpenAI is not connected"**: the harness has no OpenAI sign-in; `yak auth`.
 

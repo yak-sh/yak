@@ -1515,7 +1515,7 @@ place of the host's tools, persona tool lists and MCP servers:
   task and tracker bug by id; it does not copy old task titles or fixer inputs.
   A session holding no task (a helper) names the one its work is for, such as
   the task a letter it took filed, and with a task named it may hand over no
-  patch, leaving the lander only what needs the box, such as an answer to send.
+  patch, leaving the lander only what needs yak.sh, such as an answer to send.
   The lander's first input names the tools it is offered (`sending.tools`),
   whatever its persona's own list holds: the isolation's `landing`, by default a
   checkout's machine tools, the graph and task tools, `land`, `admin_support`,
@@ -1560,7 +1560,7 @@ which holds the task's claim:
 3. Commit, `land` with a required push, and queue a `restart`, which replaces
    only the units whose code changed.
 4. Wait until the fix is live: for a yaks.app bug, `admin_deploys` says the
-   served version carries the commit; for a box bug, `restarted` says a whole
+   served version carries the commit; for a yak.sh bug, `restarted` says a whole
    restart begun after the landing has finished.
 5. Answer each support thread waiting on the task (`waitingThreads` in
    @yaks/mail/work) with the fixer's `reply`, naming the commit and completing

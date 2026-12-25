@@ -298,7 +298,7 @@ its original path and time plus `data` with the original bytes. The default root
 is `~/.yak/trash/files`, including files made in temporary directories.
 `trashIfNotEmpty` takes the same arguments and removes an empty directory
 without making a record. `restore` returns the restored path. If the original
-path is occupied, it chooses a free name. The box's nightly backup evicts older
+path is occupied, it chooses a free name. yak.sh's nightly backup evicts older
 records above its local trash budgets.
 
 ```ts

@@ -498,7 +498,7 @@ killed between saves loses what it had counted.
 
 **Single-owner mode** means exactly one process exclusively owns the store,
 including its effect execution. Set `singleOwner: true` only for such a store,
-for example a Durable Object. Shared box workers leave this option unset.
+for example a Durable Object. Shared yak.sh workers leave this option unset.
 
 `work` drains recorded runs without claims or presence leases. By default it
 owes no start-up effects and runs no expiration duty. A host calls `work` on

@@ -463,7 +463,7 @@ nothing. The recall waits a second and then answers nothing; it never fails or
 holds the write. A host with no configured person or no meaning index answers
 nothing.
 
-Both floors belong to the embedder's space and were measured on the box's model
+Both floors belong to the embedder's space and were measured on yak.sh's model
 (the constants say how). `yak trial score --arrive said` replays this over the
 cases a graph holds ([@yaks/trial](../trial/README.md)).
 

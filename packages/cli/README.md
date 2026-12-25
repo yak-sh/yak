@@ -327,7 +327,7 @@ equal((await asked(['graph', 'effects'])).has('effects'), true)
 ## Where a command runs
 
 A [host](../host/README.md) composes a graph and lends capabilities to its
-plugins. The CLI is the box's concrete host. A config file describes a local
+plugins. The CLI is yak.sh's concrete host. A config file describes a local
 graph: its SQLite database, plugins, and host settings. A command that selects a
 config asks the `yak serve` running over that graph to run its tool, at the
 address the config says it listens on, through the same `/mcp` an agent's MCP
@@ -883,7 +883,7 @@ try {
 }
 ```
 
-[`compose(config, roles)`](./host.ts) opens the box's resources and calls
+[`compose(config, roles)`](./host.ts) opens yak.sh's resources and calls
 [@yaks/host's assembly](../host/README.md#assembly). It performs these steps:
 
 1. Imports, from each configured plugin, the facets of the roles given. Every
@@ -1096,8 +1096,8 @@ replaced. It checks file identity every second. Its `--ready` file announces
 that handlers and graph are assembled, not that an old service has surrendered
 its lease. Other command hosts can still use a duty thread through
 [@yaks/threads](../threads/README.md); [`duties.ts`](./duties.ts) only opens the
-box graph for the roles it is handed. The same package works the pool and leased
-services for independent `yak work` processes.
+yak.sh graph for the roles it is handed. The same package works the pool and
+leased services for independent `yak work` processes.
 
 A web checks coverage, including with `--no-duties`: it reads the unexited
 processes once, then follows the process rows its feed hears (what it hears
@@ -1728,19 +1728,19 @@ stage starts and timings, without paths or arbitrary command output.
 `elapsed_seconds` is how long the run lasted, in whole seconds: at least its
 limit (`YAK_BACKUP_TIMEOUT`, 75 minutes by default) when the timeout ended it,
 less when someone stopped it before its limit. Intake groups it into a bug like
-other box errors. A successful backup writes no report. Reporting failure never
-changes the backup's exit code. A restore (`bin/backup restore`) is a person's:
-it runs unbounded and reports nothing. The newest seven completed nights stay in
-`snapshots/`; older and incomplete nights move to `trash/snapshots/`, which is
-never automatically purged. `bin/backup restore <new dir> trash/<night>`
-restores a completed trashed night. Copies are staged in `backup-staging/`
-beside the real `yak.db`, wherever `~/.yak/yak.db` links to, unless
-`YAK_BACKUP_SNAPSHOT_DIR` names a directory. Failed and interrupted local
-snapshot work moves into private records in `backup-failures/` there, or in
-`YAK_BACKUP_TRASH_DIR`, with its original path, time and bytes. The filesystem
-`restore(record)` operation recovers it. Interrupted runs discard raw database
-copies when the retained compressed copy decodes to the same bytes. Unique local
-snapshots are kept.
+other yak.sh errors. A successful backup writes no report. Reporting failure
+never changes the backup's exit code. A restore (`bin/backup restore`) is a
+person's: it runs unbounded and reports nothing. The newest seven completed
+nights stay in `snapshots/`; older and incomplete nights move to
+`trash/snapshots/`, which is never automatically purged.
+`bin/backup restore <new dir> trash/<night>` restores a completed trashed night.
+Copies are staged in `backup-staging/` beside the real `yak.db`, wherever
+`~/.yak/yak.db` links to, unless `YAK_BACKUP_SNAPSHOT_DIR` names a directory.
+Failed and interrupted local snapshot work moves into private records in
+`backup-failures/` there, or in `YAK_BACKUP_TRASH_DIR`, with its original path,
+time and bytes. The filesystem `restore(record)` operation recovers it.
+Interrupted runs discard raw database copies when the retained compressed copy
+decodes to the same bytes. Unique local snapshots are kept.
 
 Before copying databases, the nightly job trims local filesystem trash to 8 GiB,
 process output trash to 2 GiB, and the selected build and download caches to 8
@@ -1748,16 +1748,16 @@ GiB combined. It evicts older entries first and preserves entries modified
 within the last day.
 
 The existing cron command invoking `bin/backup` needs no change. It reads the
-box config (`$YAK_CONFIG`, otherwise `$HOME/.yak/yak.json`) only for reporting,
-and the vault beside the data dir only for the R2 key pair; it opens no graph.
-To use another spool, set `YAK_CONFIG=/path/to/yak.json` on that cron command.
-Run under `systemd-cat -t yak-backup`, its output is read with
+yak.sh config (`$YAK_CONFIG`, otherwise `$HOME/.yak/yak.json`) only for
+reporting, and the vault beside the data dir only for the R2 key pair; it opens
+no graph. To use another spool, set `YAK_CONFIG=/path/to/yak.json` on that cron
+command. Run under `systemd-cat -t yak-backup`, its output is read with
 `journalctl -t yak-backup`. `YAK_BACKUP_BOUND` is internal to the supervised
 child, not a cron setting.
 
-### Box request traces
+### yak.sh request traces
 
-Every box host records request, effect and apply span trees in memory. HTTP
+Every yak.sh host records request, effect and apply span trees in memory. HTTP
 `/query`, `/apply`, the web UI's applies, socket messages (`ws subscribe`,
 `ws unsubscribe`, `ws relay`, `ws message`) and subscription refreshes
 (`ws

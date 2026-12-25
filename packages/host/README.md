@@ -897,10 +897,10 @@ equal([facet.selected, facet.loaded], [true, true])
 
 ## Concrete hosts
 
-[@yaks/cli](../cli/README.md) opens the box's database and binds this interface.
+[@yaks/cli](../cli/README.md) opens yak.sh's database and binds this interface.
 Its caller owns shutdown and closing. This package imports no CLI, native
 storage implementation or filesystem API. It owns the shared assembly and
-contract; the box owns its loader, command line and resource provisioning.
+contract; yak.sh owns its loader, command line and resource provisioning.
 
 ## App workers
 

@@ -166,8 +166,8 @@ A `Vault` is the interface a host implements: `salt`, `resalt`, `read`, `seal`,
 `drop`, `lock`, `all`, the trash methods, and optionally `readMany` and
 `sealMany`. Every method may answer at once or with a promise. `ramVault()`
 keeps values in memory, for a test or a graph that lasts as long as its process.
-A vault that stores somewhere lives with that storage: private files on a box in
-[@yaks/cli](../cli), a D1 database in [@yaks/d1](../d1).
+A vault that stores somewhere lives with that storage: private files on yak.sh
+in [@yaks/cli](../cli), a D1 database in [@yaks/d1](../d1).
 
 A rotated or removed value goes to the vault's trash. `trash()` lists it without
 values, `past(id)` reads one without restoring it, `restore(id)` makes it

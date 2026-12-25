@@ -37,7 +37,7 @@ yaks.app is seen and driven in Cloudflare's browser, off the box ("A live page
 in a browser" below). A check that needs a real Chrome (an extension, a flow
 Cloudflare's browser can't run) runs on a yaks.app browser machine on another
 host, driven through yaks.app's `browser_start` and `browser_act` for the
-space that owns it: the checks space (the box's default account) and the jeff
+space that owns it: the checks space (yak.sh's default account) and the jeff
 space each have one on pve. `browser_start` with `extension` loads an extension
 build (packages/browser/README.md).
 
@@ -49,7 +49,7 @@ in your process.
 
 ## The doors, in your process
 
-- **The box's server.** `compose(config, roles)` from @yaks/cli/host builds what
+- **yak.sh's server.** `compose(config, roles)` from @yaks/cli/host builds what
   `yak serve` listens with, without binding a port. A config naming @yaks/api
   has a `handler`: hand it a `Request` and it answers as the server would.
   Compose over `{db: ':memory:', plugins: [...]}` with the plugins your change
@@ -95,7 +95,7 @@ don't land, and either way it runs in one process and leaves nothing running.
   animates on a phone once it is live (`ui-building`).
 - **A scratch `yak serve`, `yak work` or units of your own.** Each is a server
   that keeps running beside you, with a worker that outlives it. A change to how
-  the box's units start, stop or hand over is checked through
+  yak.sh's units start, stop or hand over is checked through
   packages/cli/restart.ts's functions with their effects handed in, then by the
   next `yak restart`; one that breaks is fixed forward.
 - **tmux driving a CLI against a probe.** The TUI's paint is checked with `lay`;
@@ -162,8 +162,8 @@ the selection even if its eid is passed.
 
 ### Acting as checks
 
-Every yaks.app tool is a `yak` command. On the shared box, a `yak` command in a
-session defaults to `checks@bot.yak.sh` for yaks.app calls. Pass `--as checks`
+Every yaks.app tool is a `yak` command. On the shared box, a `yak` command in
+a session defaults to `checks@bot.yak.sh` for yaks.app calls. Pass `--as checks`
 in scripts and examples to name the account even when running outside a session.
 The connection is already set up.
 
@@ -185,7 +185,7 @@ fixture admin and fixture data.
 
 A tool's own arguments are written `name=value`, and `name=@file` reads a
 value from a file (JSON for an array such as `drafts`). Every call made with
-`--as checks` on this box is one conversation, so drafts and other
+`--as checks` on yak.sh is one conversation, so drafts and other
 per-conversation state carry from one call to the next.
 
 The yaks.app connector in a Jeff-authenticated session writes as Jeff, including
@@ -232,7 +232,7 @@ the run itself (`operator_read`: its session's `fixed{parts}` holds each tool
 definition's size, and each tool answer's text is in its entry), not from the
 clock. A script run in the background can find another `yak` first on its PATH;
 name `~/.deno/bin/yak` in it. Acting as the owner is his to grant (M-31958).
-The box's own server runs main after `yak restart`. The platform itself is
+yak.sh's own server runs main after `yak restart`. The platform itself is
 `yaks-app`.
 
 ### Texting and calling as checks
@@ -476,7 +476,7 @@ the keyboard open. A draft is kept across visits, so clear the field first:
 ]
 ```
 
-The sign-in needs nothing from you. The checks connection on this box keeps a
+The sign-in needs nothing from you. The checks connection on yak.sh keeps a
 website session in its vault record beside its OAuth grant. The platform
 slides it forward as it is used. A website act signs checks in again when the
 session is missing or expired. `admin browse` also retries a rejected session

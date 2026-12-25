@@ -10,13 +10,13 @@ description: >
 # Packages and plugins
 
 The repo is one library cut into many `@yaks/*` packages under `packages/`, plus
-`workers/yak` (the entry that starts yaks.app's stack on Cloudflare) and
-`apps/`. Every package is also a plugin: the parts a running graph needs are its
-subpath exports, called facets, and a config decides which packages a process
-loads. Nothing else wires the platform together. yaks.app and this box are two
-such configs over the same plugins; they differ in which are listed and in the
-ones that supply the machine underneath (M-672). Code that still belongs to one
-side alone moves into a plugin both list (T-10533). `yak` reads the config and composes what it lists;
+`workers/yak` (the entry that starts yaks.app's platform kernel on Cloudflare)
+and `apps/`. Every package is also a plugin: the parts a running graph needs are
+its subpath exports, called facets, and a config decides which packages a
+process loads. Nothing else wires the platform together. yaks.app and yak.sh are
+two such configs over the same plugins; they differ in which are listed and in
+the ones that supply the machine underneath (M-672). Code that still belongs to
+one side alone moves into a plugin both list (T-10533). `yak` reads the config and composes what it lists;
 even `yak serve` is a plugin's tool (@yaks/api). packages/README.md indexes the
 packages, and packages/cli/README.md ("A plugin is a package, and each part of
 it is a subpath export") is the reference for facets and `compose()`, which
@@ -146,8 +146,8 @@ bound, read its anatomy: `visualize_anatomy` with group facets
 
 ## Turning a plugin on
 
-`~/.yak/yak.json` is this box's stack, and `~/.yak/tracker.json` the tracker's.
-yaks.app's are packages/platform/config.ts,
+`~/.yak/yak.json` is yak.sh's main stack, and `~/.yak/tracker.json` the
+tracker's. yaks.app's are packages/platform/config.ts,
 packages/directory/directory-config.ts and workers/yak/config.ts, deployed
 rather than restarted. A plugin runs in a config once its `plugins` list names
 it, as `"@yaks/x"` or `{"use": "@yaks/x", "with": {…}}`, and the server restarts.
@@ -172,7 +172,7 @@ workers/yak/config.ts `domains`, as `@yaks/admin/hosted-vocab` is. Move the
 `nouns` of its command groups with it, or `tools/list` loses their descriptions
 (workers/yak/nouns_test.ts checks this; `deno task test --own` does not run it).
 
-Which plugins the box loads is the owner's choice, and one the list leaves out
+Which plugins yak.sh loads is the owner's choice, and one the list leaves out
 is left out on purpose. A plugin can add work to every page and every commit:
 @yaks/inbox's summary is read again after nearly every commit, at about two
 seconds on the web's one read thread, so with it loaded every page on
@@ -217,8 +217,8 @@ deno task jsr --apply --create             # write them, and mint the missing pa
 ```
 
 Follow `secrets-and-connections` under "Registering and linking JSR packages"
-for the box credential. If the session lacks access to it, hand the task to a
-release agent with access to the box's 1Password service account.
+for the yak.sh credential. If the session lacks access to it, hand the task to a
+release agent with access to yak.sh's 1Password service account.
 
 ## Landing over someone's newer change
 

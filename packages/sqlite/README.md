@@ -328,7 +328,7 @@ through a table other than its own and @yaks/blob's, whose text no write changes
 under an address. A store in memory has no other connection and keeps no log.
 
 Memory keeps up to 4 MiB of entities, and an entity for every 2 KiB of that;
-`base.memory` gives a store more, as the box's host gives each of its stores 32
+`base.memory` gives a store more, as yak.sh's host gives each of its stores 32
 MiB. A read of more than a quarter of those entities is a scan, read through and
 not kept, so it pushes out nothing read again and again.
 
@@ -617,7 +617,7 @@ platform, through `#platform`: `bun:sqlite` in [@yaks/bun](../bun/README.md) and
 (@yaks/sql/engine). Deno's own `node:sqlite` cuts text at a NUL, so under Deno
 the engine is the FFI driver in `./ffi`, which opens `DENO_SQLITE_PATH` when
 set, then the checkout pin in `YAK_SQLITE_PATH`, then the system library; it
-goes when Deno stops running the box. No engine has a WAL hook: SQLite's
+goes when Deno stops running yak.sh. No engine has a WAL hook: SQLite's
 automatic checkpoint is off, and a commit that leaves the `-wal` file at its
 mark posts to the checkpoint thread. The root adapter can instead receive any
 synchronous SQLite driver.
@@ -1296,7 +1296,7 @@ lack, and is due again as soon as an owed index or a rebuilt table is in place.
 Opening a file whose print is recorded does neither.
 
 `tend(driver, {signal, daily?, chores?})` works windows and the statistics, with
-the host's `daily` and `chores` beside them, until the signal aborts; on the box
+the host's `daily` and `chores` beside them, until the signal aborts; on yak.sh
 the process serving the effects role runs it under the `@yaks/sqlite/schema`
 lease, with a daily @yaks/fts `heal` that refills a drifted text index in
 windows, and @yaks/fts `pieces` as a chore. A database in memory owes nothing.

@@ -2,7 +2,7 @@
 
 Platform operations on yaks.app as a selected connection: sign-in links, fee,
 stores, deploys, logs, rollback and revert, and the platform admin's reads of
-every space. It is unpublished: a plugin of this box's own `yak`, whose commands
+every space. It is unpublished: a plugin of yak.sh's own `yak`, whose commands
 are `yak admin …`. Sign-ins belong to
 [@yaks/connections](../connections/README.md), not to admin.
 
@@ -200,13 +200,13 @@ request before dispatch. Read them with
 Store queries, writes, uploads, fee, house, model, client, tunnel and migration
 requests send the chosen connection's bearer. The platform checks that account's
 existing permissions. Infrastructure operations (`deploys`, `errors`, `tail`,
-`rollback`, `revert`) use this box's credentials and require the selected
-account to be the platform admin or the configured person's own email. The
-Cloudflare ones (`tail`, `rollback`) run Wrangler with the person's own sign-in
-as that person; as the admin they run it with the secret
-`CLOUDFLARE_ADMIN_TOKEN` from this box's vault, an account-owned token holding
-Workers Scripts read and write and Workers Tail read, so Cloudflare's audit log
-names that token rather than the person.
+`rollback`, `revert`) use yak.sh's credentials and require the selected account
+to be the platform admin or the configured person's own email. The Cloudflare
+ones (`tail`, `rollback`) run Wrangler with the person's own sign-in as that
+person; as the admin they run it with the secret `CLOUDFLARE_ADMIN_TOKEN` from
+yak.sh's vault, an account-owned token holding Workers Scripts read and write
+and Workers Tail read, so Cloudflare's audit log names that token rather than
+the person.
 
 `deploys`, and the history `rollback` chooses from, ask Cloudflare's API
 directly with that token, whoever asks. Finding the commits that moved data is
@@ -246,7 +246,7 @@ yak admin errors --since 2026-12-22T17:22:08Z --as admin
 ```
 
 `logs` reads what yaks.app's Workers did, as Workers Logs keeps it for a week,
-with the box's own read-only token: the secret `CLOUDFLARE_WORKERS_LOGS_TOKEN`
+with yak.sh's own read-only token: the secret `CLOUDFLARE_WORKERS_LOGS_TOKEN`
 (Workers Observability read on the yaks account, nothing more). It needs no
 yaks.app account, so the session fixing a bug reads its evidence itself
 (`./observed`, over @yaks/cloudflare `./observability`). A ray answers the whole
@@ -297,7 +297,7 @@ write of the agent its person connected.
 `builds` reads one Workers Build's log by its UUID (the last segment of the
 build link a failed-build report carries): the commit, the failing step and its
 error, what it left deployed, then the last lines (`--lines`, 200 by default),
-each scrubbed of credential-shaped text. It reads with the key of the box's
+each scrubbed of credential-shaped text. It reads with the key of yak.sh's
 `cloudflare-build-logs` connection, a user-owned Workers CI read token, through
 @yaks/cloudflare `./builds`, the reader yaks.app's consumer uses with
 `BUILD_LOG_TOKEN` (`./built`).
@@ -334,14 +334,13 @@ On the shared box, `@yaks/admin` config names `forward` as
 passes requests through `bin/admin-forward.ts`; a CLI or MCP process receives
 only this transport address. The admin's connection is removed from the shared
 graph and vault after migration. Ordinary account selection, including the
-owner's own connection, stays with @yaks/connections. On this box, a `yak`
-command in an agent session calls yaks.app as `checks@bot.yak.sh` by default. An
-MCP server acts as the account its `--as` names: the box's `yaks.app-agent`
-server runs `yak mcp --host yaks.app --as admin`, which holds no seat in
-`checks`. A local MCP client can set up checks with
-`yak mcp --host yaks.app --as checks`. For an exact act the owner asked to have
-recorded as theirs, use `--as` with their email. Their separate sign-in stays
-available.
+owner's own connection, stays with @yaks/connections. On yak.sh, a `yak` command
+in an agent session calls yaks.app as `checks@bot.yak.sh` by default. An MCP
+server acts as the account its `--as` names: yak.sh's `yaks.app-agent` server
+runs `yak mcp --host yaks.app --as admin`, which holds no seat in `checks`. A
+local MCP client can set up checks with `yak mcp --host yaks.app --as checks`.
+For an exact act the owner asked to have recorded as theirs, use `--as` with
+their email. Their separate sign-in stays available.
 
 `yak-admin-forward.service` runs a bundled copy of that entry under the separate
 `yak-admin` Unix identity. Its root-owned code and runtime live in
@@ -354,7 +353,7 @@ including the website session. The service refreshes through @yaks/oauth and
 persists cookie renewal there. Credentials never enter its command line or
 environment.
 
-Neither `yak land` nor a box restart touches this service: its code is a
+Neither `yak land` nor a yak.sh restart touches this service: its code is a
 root-owned copy on purpose, so the agent's checkout can't change what holds the
 admin's credentials. After landing a change to `forward.ts` (a new `/api/*` door
 the admin tools call, say), or to anything it imports, rebuild and install it
@@ -434,7 +433,7 @@ downloading its screenshot both require a platform owner.
 
 `support` with text, a fix or `--complete` reaches whoever filed the thread:
 their Operator, which decides whether to tell them, or their connector agent.
-With `copy` set, the box sends the first address listed a copy of the
+With `copy` set, yak.sh sends the first address listed a copy of the
 conversation as letters from `copyFrom`, the way @yaks/mail's `bcc` copies
 letters and @yaks/phone's `copy` copies texts. A person's words are sent as
 their feedback letter arrives, and an answer as it is given. Each conversation
@@ -644,7 +643,7 @@ on-screen keyboard of its own.
 `yak admin client` reads the supplied 1Password references in the terminal
 process and writes the client through the selected account's bearer. It is a
 terminal command, so no stored call can ask a background process to read
-1Password. Runtime credentials come from the box's vault.
+1Password. Runtime credentials come from yak.sh's vault.
 
 ```sh
 yak admin client google 'op://vault/google/client id' 'op://vault/google/client secret' --as admin
@@ -660,7 +659,7 @@ out, since an app could not load it (push.ts `repoTest`). So is the directory's
 own `deno.json`, the repository's format and lint settings for it
 (apps/README.md). Each source directory, account and target remembers its **base
 version**: the live version first read, or the version its last successful push
-deployed. The record lives under `push/` beside the box's graph, separate from
+deployed. The record lives under `push/` beside yak.sh's graph, separate from
 the source files. A fresh file list leaves that base version intact.
 
 A checkout missing changes to the app folder from `origin/main` cannot push,
@@ -677,9 +676,9 @@ checkout deployed (a rollback through another door). The push then writes
 nothing; `--confirm` deploys the directory over what is live.
 
 A file the app holds that matches no text git has of it, and no text a push from
-this box sent, was changed on the platform. Every push keeps the texts it sends
-in `~/.yak/push/sent`, so bytes pushed from an uncommitted or unlanded checkout
-are the app's own source to the next push and to the deploy catch-up, whichever
+yak.sh sent, was changed on the platform. Every push keeps the texts it sends in
+`~/.yak/push/sent`, so bytes pushed from an uncommitted or unlanded checkout are
+the app's own source to the next push and to the deploy catch-up, whichever
 checkout or account sent them. The push merges a platform change over the
 checkout's file, merging JSON key by key and other files line by line. The
 platform's side wins where changes overlap. The push commits merged Git paths
@@ -733,7 +732,7 @@ recovers it; a failed build is the kernel's to file. The hook would start a
 second build beside a running one, which is why a running one is read first. A
 refused hook is retried after one minute, then two. If the third ask is refused,
 the catch-up reports the failure and deploys production directly after four
-minutes. It uses `bin/build-yak production` with the box's Wrangler login in a
+minutes. It uses `bin/build-yak production` with yak.sh's Wrangler login in a
 clean worktree of main's commit. This runs the usual guarded deploy for the
 kernel, siblings and public gateway. The catch-up keeps trying every four
 minutes while the head is still eligible and missing. It checks the public
@@ -788,7 +787,7 @@ starts again from a fresh file list and main tree. A failure is reported under
 `hook` is a deploy hook of the `yak` Worker's `main` (Workers & Pages → `yak` →
 Settings → Builds → Deploy hooks), a URL that can do nothing but start that
 build, kept in the vault. Without one the catch-up can still use the direct
-deploy. Serve it with the box's other duties through `yak work` and the
+deploy. Serve it with yak.sh's other duties through `yak work` and the
 `@yaks/admin` role.
 
 `pass` is one look at main, over `Doors`: what it reads and does (`box` makes
@@ -895,7 +894,7 @@ equal(said[0].includes('9 times its normal'), true)
 
 The watch keeps nothing: Cloudflare holds the history, and an hour's report has
 an eid derived from the hour, so a look repeated after a restart lands once. It
-reports through the box's spool, never through the platform tracker's Worker, so
+reports through yak.sh's spool, never through the platform tracker's Worker, so
 a jump in that tracker is still heard.
 
 The watch also checks Durable Object storage each minute over the previous
@@ -1046,5 +1045,5 @@ yak admin app-icons --queue --as admin@bot.yak.sh
 ## Limits
 
 The package grants no permission: the platform checks the selected account's. It
-keeps no store of its own on yaks.app, and `yak land` and a box restart do not
-update the forwarding service's installed copy.
+keeps no store of its own on yaks.app, and `yak land` and a yak.sh restart do
+not update the forwarding service's installed copy.

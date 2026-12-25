@@ -2,7 +2,7 @@
 
 Cloudflare's account API, its registrar, analytics, Workers Builds deploy hooks
 and the pinned Wrangler, shared by yaks.app's kernel Worker, the deploy doors of
-every Worker in this repository, and the box's admin
+every Worker in this repository, and yak.sh's admin
 ([@yaks/admin](../admin/README.md)). Each caller brings its own token, paths and
 queries; this package owns how a call is sent, how an answer is read, which
 Wrangler runs, how a deploy goes live and what a deployment says serves. No
@@ -477,7 +477,7 @@ answers the lines, or why they are unread; `failure(lines)` names the failing
 step and its error, `commitOf(lines)` the commit checked out,
 `deployed(failure)` what that step left deployed, and `scrub(line)` replaces
 what is shaped like a credential. `logsOf` is the three together. yaks.app's
-failed-build consumer and the box's `yak admin builds` both read through it.
+failed-build consumer and yak.sh's `yak admin builds` both read through it.
 
 ```ts
 import { environment, script, serving } from '@yaks/cloudflare/deployed'
@@ -692,7 +692,7 @@ This package holds no token, keeps no state and decides nothing about what a
 caller shows a person. Which names to buy, which records a zone holds and which
 Workers a deploy puts live belong to its callers:
 [@yaks/domains](../domains/README.md) asks `./registrar` for a registry, and
-[@yaks/admin](../admin/README.md) runs the box's commands.
+[@yaks/admin](../admin/README.md) runs yak.sh's commands.
 
 ## Application scripts and resources
 

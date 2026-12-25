@@ -219,11 +219,11 @@ Run `yak help --check <files>` on a skill or persona you wrote: it lists every
 
 ## Which agents load a skill
 
-A skill here reaches Claude Code, native harness sessions and agents on the
-box's MCP server; packages/harness/README.md has how each one finds and loads
+A skill here reaches Claude Code, native harness sessions and agents on yak.sh's
+MCP server; packages/harness/README.md has how each one finds and loads
 it. The yaks.app connector's app-building skills are separate work (T-61610).
 
-A skill is both a graph entity and its file, and the box keeps the two in step:
+A skill is both a graph entity and its file, and yak.sh keeps the two in step:
 an edit to the entity is committed and landed on main, and an edit to the file
 in the primary checkout is read into the graph (packages/persona/README.md).
 An export that could not land is kept on a `skills-kept-<tree>` branch.

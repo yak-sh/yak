@@ -10,10 +10,10 @@ deno add jsr:@yaks/heal
 ## Terms
 
 A **bug** is [@yaks/tracker's](../tracker/README.md): errors with the same
-fault, open until resolved or archived. The **box graph** is the graph the host
-opened, where the work is filed, and a **tracker** is a graph whose bugs are
-followed. A bug's **task** is its work item in the box graph. A **fixer** is a
-session asked to fix a bug. The **home project** is the project the config
+fault, open until resolved or archived. The **yak.sh graph** is the graph the
+host opened, where the work is filed, and a **tracker** is a graph whose bugs
+are followed. A bug's **task** is its work item in the yak.sh graph. A **fixer**
+is a session asked to fix a bug. The **home project** is the project the config
 names: tasks for bugs nobody else owns are filed under it.
 
 ## Reporting a failure
@@ -33,7 +33,7 @@ equal(actionable('no such table: bug'), true)
 ## Stored data
 
 - `task{}` + `doc{title, body}` + `filed{project, priority}` is the work item in
-  the box graph. Its eid derives from the tracker bug's global eid. An
+  the yak.sh graph. Its eid derives from the tracker bug's global eid. An
   `about{}` + `edge{from, to}` links the task to that bug; its body links to the
   tracker page. A platform bug's body adds that a failure in a person's app
   (`source: app`) is fixed in yaks.app only when yaks.app caused it, and its bug
@@ -47,7 +47,7 @@ equal(actionable('no such table: bug'), true)
   `deployed` record the report count and the latest yaks.app deployment time
   known when the fixer was prompted. Existing sessions with no receipt record
   both on their first settled reconciliation. Legacy fixers may still name their
-  box bug tasks.
+  yak.sh bug tasks.
 - `nofix{}` sits on a project. Its tasks start no fixer; on the home project
   (config `project`), no task starts one.
 
@@ -104,14 +104,14 @@ bugs cost, never every bug ever filed. A **pass** reconciles the bugs of each
 followed tracker in turn: every open bug in a periodic pass, or only the bugs
 whose answer moved. A bug that left an answer was resolved or archived, and the
 pass reads it from that tracker by id with its marks; a periodic pass also reads
-by id what the box's open work is about (`about` edges from tasks neither
-completed nor cancelled, leaving out what the box itself describes, such as a
+by id what yak.sh's open work is about (`about` edges from tasks neither
+completed nor cancelled, leaving out what yak.sh itself describes, such as a
 letter or a session), so a bug closed while no pass heard it, before a restart
 say, still closes its work. The platform's bugs reach people, so each pass takes
-them first, then each space's, then the box's. A bug no fixer has had since it
+them first, then each space's, then yak.sh's. A bug no fixer has had since it
 opened takes a slot before one that has, so a fixer that fails again, or wakes
 at each deploy, never keeps the rest waiting. Within each, a bug that reached a
-person goes first, then yaks.app's own, then one of this box's, such as a bench
+person goes first, then yaks.app's own, then one of yak.sh's, such as a bench
 (`hurts`, [`pressure.ts`](./pressure.ts)); then the one whose last fixer start
 or prompt was longest ago, then the one open longest. After a restart no other
 tracker's bug takes a fixer slot until the platform's first poll settles
@@ -121,8 +121,8 @@ link the bug's page on the first configured tracker web
 `yak bug show <eid> --source yaks.app`. Its marks carry no precondition. The
 tracker web role serves that query independently of intake. One process holds
 the `@yaks/heal` service lease: the subscription and the serial fixer decisions
-are a continuing duty, rather than work owed by a box commit to the effects
-pool. Serve that role beside the box's other worker roles, for example
+are a continuing duty, rather than work owed by a yak.sh commit to the effects
+pool. Serve that role beside yak.sh's other worker roles, for example
 `yak work --roles effects,@yaks/heal`.
 
 For a bug without a task, one apply writes the task, its `about` edge and, when
@@ -175,11 +175,11 @@ requesting a fixer: a fixer is automatic work, never realtime
 The native harness selects the account at the ask. If capacity changes between
 filing the request and asking the model, the follower retries the same fixer
 when capacity returns. Anyone can write a bug's words, so the fixer runs
-isolated: a sandbox holding a snapshot of the source, without the box's shell,
+isolated: a sandbox holding a snapshot of the source, without yak.sh's shell,
 keys or CLI
 ([@yaks/harness](../harness/README.md#sessions-outside-words-start)). It hands
 its fix to a lander with `submit_patch`; the lander takes the task's claim and
-does the steps below that need the box, without a model where the host can check
+does the steps below that need yak.sh, without a model where the host can check
 the patch
 ([@yaks/harness](../harness/README.md#a-fixers-patch-lands-without-a-model)).
 The entry identifies the task by id and gives the fixer's last step: once the
@@ -332,8 +332,8 @@ opened.
 
 The subscription reconnects with [sync](../sync/README.md)'s backoff and asks
 for a fresh answer; while disconnected, its cached answer is not ready and files
-nothing. An opening or query refusal is reported and retried. A failed box apply
-rolls back and is reported; the next pass retries the bug from the current
+nothing. An opening or query refusal is reported and retried. A failed yak.sh
+apply rolls back and is reported; the next pass retries the bug from the current
 tracker answer, without advancing a checkpoint. A failure reports at once,
 tagged with the step that caught it (`open`, `owed read`, `read by id`, `mark`,
 `reconcile`); the same failure at that step again, a blip the next passes ride
@@ -346,10 +346,10 @@ subscriptions and stops the pause between passes.
 
 ## Config
 
-Task filing needs the box's task, project, doc and edge vocabulary; fixer
+Task filing needs yak.sh's task, project, doc and edge vocabulary; fixer
 requests also need its session, model and process vocabulary. The follower keeps
-tracker vocabulary in its separate RAM client, so the box graph needs no `bug`
-component. Heal declares `fixer` and `nofix` and contributes its follower
+tracker vocabulary in its separate RAM client, so the yak.sh graph needs no
+`bug` component. Heal declares `fixer` and `nofix` and contributes its follower
 service.
 
 ```json

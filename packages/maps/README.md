@@ -214,7 +214,7 @@ deno run -A packages/maps/refresh.ts [provider] [--date YYYYMMDD] [--fonts-only]
 copies the label fonts from protomaps/basemaps-assets and the provider's newest
 build (today's, or the newest of the week before) into the `yak-maps` bucket
 with rclone. The archive is a multipart upload that replaces the object only
-once it is whole. The S3 credentials are the box's vault secrets
+once it is whole. The S3 credentials are yak.sh's vault secrets
 `MAPS_R2_ACCESS_KEY_ID` and `MAPS_R2_SECRET_ACCESS_KEY`, a token for that bucket
 alone, handed to rclone in its environment.
 

@@ -20,7 +20,7 @@ the graph gets all of them. A write that reaches around it gets none, and
 nothing says so. packages/graph/README.md is the reference ("Writes and reads",
 "IDs and names", "Stamps and actors", "Rules"); this skill is the feel of it.
 
-The graph is also shared and lasting. The box, every page, every yaks.app store
+The graph is also shared and lasting. yak.sh, every page, every yaks.app store
 and every agent write into it at once, and the owner reads it as his working
 memory. The owner, verbatim (M-39645): "assume that "the graph" is global and
 boundless, hence UUIDs. the goal will be to converge towards a p2p (CRDT
@@ -223,7 +223,7 @@ anything written before the journal began.
 
 How a query is written is `query-grammar`. How one is answered:
 
-- Row reads are the cost, on the box and in a Durable Object alike, so ask for
+- Row reads are the cost, on yak.sh and in a Durable Object alike, so ask for
   what you'll read: `.count` over rows, `.fields` over whole bundles,
   `g.get(eids, comps)` over a query by eid.
 - A key seek says where a read starts, not how often it repeats. Reading each
@@ -268,7 +268,7 @@ write never owes the effect again. Writing them is `effects-and-rules`.
 ## Files
 
 A `/blob/<sha>/…` link in a comment or a body is a file a person attached: an
-`artifact` row at the sha and an `attachment` row with its name. On this box,
+`artifact` row at the sha and an `attachment` row with its name. On yak.sh,
 read it with `curl -sL http://127.0.0.1:5173<link> -o <file>`.
 
 ## Looking at it

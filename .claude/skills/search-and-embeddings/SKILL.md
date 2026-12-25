@@ -81,7 +81,7 @@ these are the words for it:
   at once: @yaks/fts tests each match's owner against it, and @yaks/embedding
   makes no vector of it.
 - Vectors are derived data: per store, never synced, never backed up, rebuilt
-  from the text. So the box and a yaks.app store may use different models.
+  from the text. So yak.sh and a yaks.app store may use different models.
 
 ## The tools
 
@@ -92,13 +92,13 @@ these are the words for it:
   Ollama or any OpenAI-compatible endpoint, `workersAi()` for a Worker's `AI`
   binding, an in-process Model2Vec model (@yaks/model2vec), and `hashEmbedder()`
   for a test that needs vectors without a model.
-- **`vector_check`** says whether the box's index is built and current,
+- **`vector_check`** says whether yak.sh's index is built and current,
   and names the cases where every search reads every vector.
 - **The benchmark**: duplicate-task MRR and comment-to-task MRR, with the
   tables, in T-45558's and T-59058's comments. It's what a candidate model is
   run through.
 
-## On the box
+## On yak.sh
 
 - **Provider and model are rows**, the way chat models are (M-36709):
   `provider{name, base, api}` with a `serves{name}` edge to a `model{name}` row
@@ -144,10 +144,10 @@ these are the words for it:
 - The Operator's own store (operator-store.ts `Vectors`, lent by
   operator-vectors.ts) still drains its queue itself, after each commit and from
   its alarm, with @yaks/embedding `sleeper` (sleeper.ts). Both kinds of store
-  compose @yaks/embedding's graph facet, as the box does, and lend it an embedder
+  compose @yaks/embedding's graph facet, as yak.sh does, and lend it an embedder
   by name; the facet hooks the commit and offers `host.meaning`. Both set `reply: false`, since neighbours are read with no
   reader's scope. The Operator's recall before each turn passes it to
-  @yaks/session `recall`, as the box does, with the floors workers/yak/embedding.json gives Qwen3 (memories .60, words .50,
+  @yaks/session `recall`, as yak.sh does, with the floors workers/yak/embedding.json gives Qwen3 (memories .60, words .50,
   where @yaks/memory's own `FLOOR` .75 and `QUOTED` .65 are granite's).
 
 ## Words ranked by meaning
@@ -187,7 +187,7 @@ a caller may read. The `search` tool merges it with full-text hits.
   third-nearest was at .74 in the median. A floor is measured for the length of
   text it is keyed on, and a rank among long texts says little (T-161252).
 - **Changing the model or width is a migration** (`data-migration`). Every
-  vector is made again. On the box, while two models share the table no index
+  vector is made again. On yak.sh, while two models share the table no index
   is built and every search reads every vector; in a store, `.near` answers
   only from what is done until the sweep finishes. Back up ~/.yak/yak.json
   first and prove it on a `bin/copy-db` copy.
@@ -211,8 +211,8 @@ a caller may read. The `search` tool merges it with full-text hits.
   every instance of every word in rows of 20k tokens (median). No word is in
   half the rows, so every one moves the order: ranking by the distinctive
   words alone kept 4 of the top 21 (T-134349). Cut elsewhere, not the rank.
-- **Rank first, then ask which rows are live.** Testing every match against the
-  box's 4M tombstones and its quarantine took longer than ranking them. An
+- **Rank first, then ask which rows are live.** Testing every match against
+  yak.sh's 4M tombstones and its quarantine took longer than ranking them. An
   unscreened CPU sort ranks two rows for each place and tests only those,
   reading every match when too few are live: `session` went from 1,227 to 516
   ms of CPU with the same hits (T-33757). Ranking only the newest matches is no
@@ -230,7 +230,7 @@ a caller may read. The `search` tool merges it with full-text hits.
   candidates by owner, so asking whether any of its owners carries an index's
   component read it through, 3.7 s per index beside 1.9M entries. That ask
   stops at `PROVE` owners (@yaks/fts), and a wider screen opens the index.
-- **Open:** 1-bit codes for the box's scan (T-59519), `.near` on D1 (T-59333),
+- **Open:** 1-bit codes for yak.sh's scan (T-59519), `.near` on D1 (T-59333),
   embedding calls spending from an account's budget (T-59279).
 
 When this skill is wrong or missing something, fix it in the same change.

@@ -13,7 +13,7 @@ description: >
 A word in the graph outlives the code that coined it. A component is one aspect
 of an entity, and an entity is whatever its components make it. Every package
 declares its words in its own `packages/<name>/vocab.json`, and once a word
-holds rows on the box and in every app store, changing it is a migration
+holds rows on yak.sh and in every app store, changing it is a migration
 everywhere (`data-migration`), the most expensive change there is. The keyword
 table in packages/vocab/README.md ("The format") is the reference for what each
 keyword means; this skill is the judgment around it. It usually sits inside a
@@ -46,7 +46,7 @@ configured package has it, and the component list in `yak inspect` shows them
 all. A `grep '"<word>"' packages/*/vocab.json` works too, but try it on a word
 you know exists (`doc`) first: zsh drops a whole command when one of its globs
 matches nothing, and a lookup that prints nothing for every word reads as "all
-free". A component two packages declare stops every `yak` command on the box
+free". A component two packages declare stops every `yak` command on yak.sh
 (`component 'attempt' is declared twice, by @yaks/session and by @yaks/trial`).
 If the codebase already has the idea under
 another name, that's the name. If two names exist for one idea, or the existing
@@ -334,7 +334,7 @@ outside this repo too, each component one aspect homed where its idea lives,
 relations as refs and edges, lifecycles as marks with a computed `status`,
 nothing stored twice or derivable, nothing keyed on a name, a missing value on
 the safe side, every constraint traceable to him, and a description a stranger
-can use. Its rows on the box and in every app store move with it
+can use. Its rows on yak.sh and in every app store move with it
 (`data-migration`), and `deno task app-grep` says no app already declares the
 word.
 

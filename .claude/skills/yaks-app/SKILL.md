@@ -25,10 +25,10 @@ For a task changing a hosted yaks app, use its space's Operator:
 yak operator_chat --space <space> --as <tunnel-owner> --provider machine-only --say @<task-brief>
 ```
 
-On the shared box, the tunnel is on Jeff's personal space and its saved account
-is `jeff`. The default agent account is for checks. The selected account needs
-access to the app's space as well as ownership of the tunnel. Name the app and
-give the task's words and feedback. Follow the returned task with
+On the shared box, the tunnel is on Jeff's personal space and its saved
+account is `jeff`. The default agent account is for checks. The selected account
+needs access to the app's space as well as ownership of the tunnel. Name the app
+and give the task's words and feedback. Follow the returned task with
 `operator_read` in the same space and under the same account. Keep
 `--provider machine-only` when sending follow-ups. The tunnel does not serve the
 `checks` account, so for a fixture in `checks` use `--space checks --as checks`
@@ -62,7 +62,7 @@ them before you finish.
 Every person's apps run here: their recipe boxes and trip plans, their sign-ins,
 the message they haven't sent yet. Every commit on main reaches all of them
 within minutes, and nothing stands in between. A change that is merely wrong on
-the box can lock someone out here, lose what they typed or break their app, and
+yak.sh can lock someone out here, lose what they typed or break their app, and
 a careless wake is billed by the row across every store at once.
 
 So work here the way you'd work in a building full of other people's things:
@@ -321,7 +321,7 @@ Nothing gates it; main's CI reports asynchronously and files bugs. Nobody waits
 for CI or a deploy to finish their work. Safety lives in recovery, and recovery
 is quick:
 
-- The box's deploy catch-up asks the hook to build a late main head when Workers
+- yak.sh's deploy catch-up asks the hook to build a late main head when Workers
   Builds has no build running. It retries refusals with backoff, then uses
   `bin/build-yak production` from a clean checkout of main. See
   [the deploy catch-up](../../../packages/admin/README.md#the-deploy-catch-up).
@@ -399,8 +399,8 @@ dry run that must not need Docker passes `--containers-rollout=none`.
 
 ## Inside a Durable Object
 
-A store is SQLite inside a Durable Object, and the room is smaller than the box.
-A query that works on the box can be refused in a store.
+A store is SQLite inside a Durable Object, and the room is smaller than yak.sh.
+A query that works on yak.sh can be refused in a store.
 
 - **SQLite limits** (packages/durable-object/testing.ts `LIMITS`): 100 bound
   values, an expression 100 deep, a compound select of 5 arms. Only
@@ -769,7 +769,7 @@ implementing packages and working apps, not just against other prose.
 
 ## Debugging an app
 
-Use `--space checks --as checks` for platform checks. The box's agent CLI
+Use `--space checks --as checks` for platform checks. yak.sh's agent CLI
 defaults yaks.app connector calls to that account. Use fixture apps with made-up
 data in `checks` and dedicated test accounts for the roles you need
 (`end-to-end-checks`). `operator_chat --space checks --as checks` reaches its
@@ -832,7 +832,7 @@ is how T-161675 measured 80 of them.
   there: whatever the platform writes for its agents, with no person writing
   (the refusal report, the usage alert, the gallery's code review), goes to
   mail-config.ts `INTERNAL`, hello@bot.yak.sh, the yaks.app project's own
-  address. Only the box pulls it (yak.sh's Email Routing catch-all to
+  address. Only yak.sh pulls it (yak.sh's Email Routing catch-all to
   holdco-inbox, no owner copy), and @yaks/mail `mail_task` files each letter on
   the project's board.
 - `yak admin tail` follows live events. It streams local Wrangler stdout, not
@@ -862,12 +862,12 @@ is how T-161675 measured 80 of them.
   (`defects-runtime.ts`, `lib/waits.ts`). The request keeps running; a streamed
   response's lifetime after headers is separate. Cloudflare's own record of
   every invocation (outcome, wall and CPU time, the object it ran in) is Workers
-  observability, read with the cloudflare-api MCP's `telemetry/query` or the
-  box's own token (`secrets-and-connections`); an event's timestamp is when the
-  invocation ended. An object's event can outlast its answer by a minute: while
-  the object has work under way (its alarm, say), the runtime holds the last
-  request's event open until that work ends or another request comes. So the
-  directory's `/used` read 44 s and a seats query 21 s while their callers'
+  observability, read with the cloudflare-api MCP's `telemetry/query` or
+  yak.sh's own token (`secrets-and-connections`); an event's timestamp is when
+  the invocation ended. An object's event can outlast its answer by a minute:
+  while the object has work under way (its alarm, say), the runtime holds the
+  last request's event open until that work ends or another request comes. So
+  the directory's `/used` read 44 s and a seats query 21 s while their callers'
   fetch spans took 17 and 629 ms (T-149085, the alarm remaking two releases).
   Before calling an event's wall time a wait, read its caller's fetch span under
   the same `$metadata.traceId`. Calls to a store that wait with 0 ms CPU, ended

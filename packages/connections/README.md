@@ -218,7 +218,7 @@ them.
   new grant. `keep` lists where else a pasted key goes once it is given, besides
   the vault: each `{via, at}`, a keeper the host lends by that name
   (@yaks/host/keepers) and the keeper's own place for the key. This package
-  names no keeper; the box's `yak` host lends `1password`
+  names no keeper; yak.sh's `yak` host lends `1password`
   (`<vault>/<item>[/<field>]`), and @yaks/admin lends `worker`
   (`<script>/<NAME>`, a Worker secret).
 - `answered{at}` and `refused{at, reason}` are the marks the newest call through
@@ -1306,7 +1306,7 @@ The key never enters the task, a comment, or an agent's context.
    @yaks/secrets seals the value out of the write into the vault.
 2. Once it is sealed, the effect `connection_given` calls the integration's
    `check` with it. A key the service refuses (401 or 403) marks the connection
-   `refused`, with the service's reason, and the box asks again.
+   `refused`, with the service's reason, and the host asks again.
 3. A key that works is handed to each keeper `keep` names, and every open task
    that `asks` for the connection is completed. A keeper that cannot keep it
    fails the run, which the pool retries and reports, and the task stays open.
@@ -1778,8 +1778,8 @@ The grant never goes on the command line or into a tool-call record.
 
 ### Keys
 
-`yak secret set <name>` keeps a key in the box's vault as the person's
-connection through the integration of that name. It is the same code as
+`yak secret set <name>` keeps a key in yak.sh's vault as the person's connection
+through the integration of that name. It is the same code as
 `yak auth <name> --key` (`keep` in ./auth_command.ts). The value is a
 `secret: true` property: pasted at a hidden prompt, or piped in, and never an
 argument. A name no integration holds becomes a key integration with no hosts
@@ -1868,18 +1868,18 @@ yak vault open vault.age --only github --only cloudflare
 yak vault restore vault.age --d1 <account id>/<database id>
 ```
 
-- `check` opens the export and compares its names with the keys kept now: this
-  box's, or with `--space` the connections of a space on yaks.app. It then tries
-  each key whose integration has a `check`, sending it only to a host the key
-  was given for. It exits 1 when a key is missing from the export or fails its
-  check. Sign-ins and keys of several fields are not tried.
-- `open` keeps the named keys in this box's vault while yaks.app is down, each
+- `check` opens the export and compares its names with the keys kept now:
+  yak.sh's, or with `--space` the connections of a space on yaks.app. It then
+  tries each key whose integration has a `check`, sending it only to a host the
+  key was given for. It exits 1 when a key is missing from the export or fails
+  its check. Sign-ins and keys of several fields are not tried.
+- `open` keeps the named keys in yak.sh's vault while yaks.app is down, each
   with the hosts it was given for and the calls it is limited to. It lists them
   afterwards: replace each at its service once yaks.app is back. A name is the
   service's, or the secret's own where a service has several keys. A sign-in is
-  refused, since `yak auth <name>` makes a new one, and so is a name this box
+  refused, since `yak auth <name>` makes a new one, and so is a name yak.sh
   already keeps.
-- `restore` puts the whole export into this box's vault, or with `--d1` into the
+- `restore` puts the whole export into yak.sh's vault, or with `--d1` into the
   D1 database yaks.app's vault is kept in, asking next for the new `VAULT_KEY`
   and for a Cloudflare token that may write to that database. Piped in, the
   three are one to a line in that order. After a lost key, restore into a new

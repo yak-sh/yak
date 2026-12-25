@@ -10,7 +10,7 @@ description: >
 # Migrating stored data
 
 You're about to change the shape of something that already has rows. Those rows
-are people's: the owner's on the box, everyone's in a yaks.app store, and
+are people's: the owner's on yak.sh, everyone's in a yaks.app store, and
 everything a person put into them is precious (M-59093). Code can be reverted
 and written again; a migration is the one part of a change that can lose
 something for good. The persona holds the standing words (M-17876 invariants,
@@ -61,7 +61,7 @@ So the posture is care without timidity: unhurried about proof, decisive about
 letting the old shape go. Rehearse on something you can throw away, count at
 both ends, and leave one shape behind.
 
-## On the box (~/.yak/yak.db)
+## On yak.sh (~/.yak/yak.db)
 
 Write through the graph wherever it can say the change: bundles through
 `graph_apply`, or a script that opens the graph (`graph-reads-and-writes`,
@@ -84,7 +84,7 @@ name a path on a disk that has it (`df -h`). Copies left behind have filled that
 disk: one in the checkout's `.scratch/` goes with the checkout once its session
 ends, and one anywhere else is removed once the proof is done.
 
-`bin/backup` puts a snapshot of the box's databases in R2 every night and keeps
+`bin/backup` puts a snapshot of yak.sh's databases in R2 every night and keeps
 the newest seven; `bin/backup restore <new dir>` brings the newest back (the
 script's header has the rest). Cron starts it (`crontab -l` has the time and the
 staging directories), and a night takes 30 to 50 minutes. Its output is in the
@@ -138,7 +138,7 @@ A write that clears a value (a property or component set to `null`) first copies
 the whole entity into the store's `_yaks_trash`, where it stays until a person
 purges it (packages/graph/README.md). So a move that clears bulky values leaves
 the store as large as before, the copies now in the trash; count the trash's
-size too, on box and store alike, and say so rather than purging.
+size too, on yak.sh and store alike, and say so rather than purging.
 
 The script is deleted in the next commit. Its commit is the record, and the
 message says what moved, with counts.
@@ -219,7 +219,7 @@ alarm once it serves, fifty rows to a transaction. workers/yak/README.md,
   component makes archetype records (`.archetype`, the component sets a store
   holds) that every reader sees; they are no one's, so the comparison reads
   `.entity&!archetype`. Run the pass on a throwaway file of each copy, so a
-  second proof starts from the store as it stood. A copy runs in the box's
+  second proof starts from the store as it stood. A copy runs in yak.sh's
   server and ends `Interrupted` when a restart hands it over, so copy a space at
   a time and run an interrupted one again.
 
@@ -240,6 +240,6 @@ Unrelated queued records keep their place.
 
 The counts match what the script said, on the copy and live. A query that read
 wrong before the change reads right now. `admin_errors` as admin@bot.yak.sh and
-the box's logs show nothing new.
+yak.sh's logs show nothing new.
 
 When this skill is wrong or missing something, fix it in the same change.

@@ -1,7 +1,7 @@
 # @yaks/threads
 
 Threads serving a graph's roles. A thread either opens storage itself (SQLite on
-the box), or the graph stays in the thread that owns it (a page's RAM graph) and
+yak.sh), or the graph stays in the thread that owns it (a page's RAM graph) and
 is reached over a MessagePort. The package declares no
 [vocabulary](../vocab/README.md#vocabulary).
 

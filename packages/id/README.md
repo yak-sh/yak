@@ -256,7 +256,7 @@ eid it was given, read as that entity's number and letter alone, so a task a
 comment names reads back as `T-12`. `called(tx, eids)` is that read alone, for a
 door that holds no series. A series is small when fewer than `SMALL` (1,000)
 entities wear its component, among the components that declare a `prefix`:
-projects, personas, goals, boards, topics and people on the box. Nothing is read
+projects, personas, goals, boards, topics and people on yak.sh. Nothing is read
 until the first call. What is held is read again on the first call once it is
 older than `fresh` (a minute by default), so an entity another process made
 shows its short handle until then. A host passes `Known` to

@@ -144,7 +144,7 @@ equal((await bugs('open')).length, 1)
 | `./page`       | Classic browser capture script and the page's trail of thirty breadcrumbs                                    |
 | `./effects`    | `error_group`, `error_frames`, `bug_settle`, `bug_digest`                                                    |
 | `./views`      | Bug pages, list rows, error frames and the Bugs destination                                                  |
-| `./tools`      | The bug, turn and errors tools, over this graph, the box tracker, a remote, or the `tracker` a host lends    |
+| `./tools`      | The bug, turn and errors tools, over this graph, the yak.sh tracker, a remote, or the `tracker` a host lends |
 | `./timings`    | An Operator turn's timings, or the newest turns', read from the platform tracker                             |
 | `./bundled`    | A bundle's frames mapped to their sources through the maps its Worker version shipped with                   |
 | `./service`    | Spool record admission and acknowledgement                                                                   |
@@ -208,11 +208,12 @@ rerunning affected work. Leave the flag out when the fix also addresses those
 reports.
 
 The `./tools` facet's runs are `bug_list`, `bug_resolve` and the rest as
-functions of a call and a graph. A resolution of a box bug comes back as a patch
-for the runner to apply. `settle` from `./effects` then closes what the bug's
-occurrences stand for elsewhere: an occurrence tagged with a space's `scope` and
-its `occurrence` there is archived in that space's tracker, and each space whose
-stopped work one names in a `rerun` tag is handed the faults to run again.
+functions of a call and a graph. A resolution of a yak.sh bug comes back as a
+patch for the runner to apply. `settle` from `./effects` then closes what the
+bug's occurrences stand for elsewhere: an occurrence tagged with a space's
+`scope` and its `occurrence` there is archived in that space's tracker, and each
+space whose stopped work one names in a `rerun` tag is handed the faults to run
+again.
 
 ```ts
 import { loadVocab } from '@yaks/vocab'
@@ -345,7 +346,7 @@ equal(records.map((line) => JSON.parse(line)[0].error.hits ?? 1), [1, 2])
 
 The queue sink takes a binding with `send`; the spool sink takes an append
 function; the post sink takes a URL and an optional fetch implementation. The
-box service takes a `source()` yielding `{rows, ack}` records. It calls `ack`
+yak.sh service takes a `source()` yielding `{rows, ack}` records. It calls `ack`
 only after graph admission. The `/file` adapter appends one fsynced JSONL
 segment per record and removes it only on acknowledgement. An incomplete tail
 stays on disk while complete records continue. Segments use independent names,
@@ -652,7 +653,7 @@ digest can still go out.
 
 On yaks.app the Worker's tracker sends it
 ([workers/tracker](../../workers/tracker/README.md)), so its wake and its
-letters are rows in that store, read through its `/query`. A box graph holds
+letters are rows in that store, read through its `/query`. A yak.sh graph holds
 neither.
 
 `digest(bugs, now, places)` writes the letter's title and Markdown body, and
@@ -779,7 +780,7 @@ equal(metLines(rows), [
 ## Page capture
 
 The browser capture script (`./page`) is woven inline into each page an app
-serves (workers/yak/page-script.ts) and into the box's web page (@yaks/web). It
+serves (workers/yak/page-script.ts) and into yak.sh's web page (@yaks/web). It
 reads its door off its tag's `data-yak-at` and the page's release off
 `data-yak-version`, and posts each uncaught error, unhandled rejection, failed
 fetch and `console.error` to `<at>api/report`, tagged with the `mechanism` that
@@ -815,7 +816,7 @@ before intake. They count automated reports by class in Workers Logs
 (`Automated page reports`) without creating app or platform bugs. A break on a
 page one of our own checks opened (`utm_source=agent-check`) counts there as
 `check`, and files only a server failure the page met. The platform admits other
-captured failures into the tracker; the box hands them to the host's reporter,
+captured failures into the tracker; yak.sh hands them to the host's reporter,
 which spools them like any other.
 
 ```ts
@@ -912,14 +913,15 @@ equal(stackFrames('Error: x\n    at save (file:///app/shop.ts:10:3)'), [
 ])
 ```
 
-The box resolver accepts paths only under its repository's Git checkout roots,
-or HTTP module URLs at explicitly configured origins. It checks regular files in
-`error.commit`, never mutable checkout bytes. It asks the fleet's `/query` door
-for the derived file and exported-symbol eids. A module resolves only when its
-catalog blob matches that commit; a symbol resolves only by its exact export
-name in that module. No catalog record means no link. A known repository frame
-is in-app even while its catalog is missing or outdated; dependencies are not.
-Non-exported functions and anonymous arrows can resolve a module only.
+The yak.sh resolver accepts paths only under its repository's Git checkout
+roots, or HTTP module URLs at explicitly configured origins. It checks regular
+files in `error.commit`, never mutable checkout bytes. It asks the fleet's
+`/query` door for the derived file and exported-symbol eids. A module resolves
+only when its catalog blob matches that commit; a symbol resolves only by its
+exact export name in that module. No catalog record means no link. A known
+repository frame is in-app even while its catalog is missing or outdated;
+dependencies are not. Non-exported functions and anonymous arrows can resolve a
+module only.
 
 `enrichFrames(resolve)` is the step between the two: it parses an occurrence's
 stack and hands the frames and `error.commit` to the host's resolver. A stand-in
@@ -1008,10 +1010,10 @@ ok(render(views, bug, 'Page', vocab, {}, 'plain').includes('3 hits'))
 equal(headline(bug.doc.title), 'TypeError: missing row')
 ```
 
-The box config sets `@yaks/web`’s `with.home` (`title` and `query`) to list open
-bugs by descending `bug.hits` (worst first); resolved and archived bugs remain
-addressable but leave that list. The box config enables human ids, so each bug
-has an address such as `/B-7`. The same list is available through
+The yak.sh config sets `@yaks/web`’s `with.home` (`title` and `query`) to list
+open bugs by descending `bug.hits` (worst first); resolved and archived bugs
+remain addressable but leave that list. The yak.sh config enables human ids, so
+each bug has an address such as `/B-7`. The same list is available through
 `yak --config ~/.yak/tracker.json bug list`.
 
 Notification links use the tracker's `url` option when supplied, for example
@@ -1047,8 +1049,8 @@ than causal. Traces are drawn by the host registry: their trees, metrics,
 flamegraphs and comparisons belong to
 [`@yaks/timing/views`](../timing/README.md#trace-views), not this package.
 
-For a box browser, configure this package and `@yaks/timing` beside the browser
-application and use this home query:
+For a yak.sh browser, configure this package and `@yaks/timing` beside the
+browser application and use this home query:
 
 ```text
 .bug.status=open * .order=-bug.hits
@@ -1057,7 +1059,7 @@ application and use this home query:
 The trace list is at `/?.trace`. Missing affected context or missing traces are
 stated; they are not inferred from a stack's text.
 
-## The box role
+## The yak.sh role
 
 Copy `box.json` to `~/.yak/tracker.json` and `yak-tracker@.service` to the user
 systemd unit directory. The tracker uses `~/.yak/tracker.db`, never `yak.db`.
@@ -1162,14 +1164,14 @@ over. Install `packages/cli/yak-unit-handoff.conf` as `handoff.conf` in
 `yak-tracker@.service.d` and `yak-tracker-web@.service.d` too, so a direct
 `systemctl --user restart` of the only tracker unit warms a peer first
 (packages/cli/README.md). No mail recipient is configured by default. The sample
-plugin options name the box checkout and fleet HTTP catalog; adjust `code.cwd`,
+plugin options name yak.sh's checkout and fleet HTTP catalog; adjust `code.cwd`,
 `code.url` and served `code.origins` for another machine. No source records are
 copied into the tracker. Loading the mail vocabulary alone sends nothing.
 
-## Box delivery
+## yak.sh delivery
 
 The CLI reporter writes each caught failure to the durable spool, with its
-handler and target. The tracker service admits those records into the box
+handler and target. The tracker service admits those records into the yak.sh
 tracker independently of the remote forwarding loop. When `remote` is
 configured, local admission atomically renames an error segment to
 `.local.jsonl` and fsyncs the spool directory. That durable receipt survives
@@ -1274,18 +1276,18 @@ fix goes out, and logs that the tracker is set up again. Any other failure (a
 refusal of what was sent or asked, a bad page, a failure on this side) is
 reported at once. Each report is admitted directly to the local tracker as
 `Tracker <direction> sync failed: <what failed>`, with the failure as its
-`cause`, a flood coalesced, and stays open in the box tracker's bug list
+`cause`, a flood coalesced, and stays open in the yak.sh tracker's bug list
 (`yak --config ~/.yak/tracker.json bug list`).
 
 A **standing pass** reads remote bug marks every thirty seconds and reconciles
-matching box groups by global eid or their fault and app. The Worker owns
-resolved, archived, taken and regressed marks; the box retains its own
+matching yak.sh groups by global eid or their fault and app. The Worker owns
+resolved, archived, taken and regressed marks; yak.sh retains its own
 occurrences and counters. Remote-only bugs are not imported, and newer local
-evidence is not closed by an older remote snapshot. A reopening the box grouped
+evidence is not closed by an older remote snapshot. A reopening yak.sh grouped
 itself keeps its own `regressed` stamp, since the Worker's names the same
-reopening on another clock; only a reopening after a resolution the box saw
-takes the Worker's. A guarded patch leaves a group changed concurrently for the
-next pass.
+reopening on another clock; only a reopening after a resolution yak.sh saw takes
+the Worker's. A guarded patch leaves a group changed concurrently for the next
+pass.
 
 Both the standing pass and the poll below read what moved, not every bug
 (`./poll`'s `since`): each sends the tag of what it last read, a Worker where
@@ -1296,10 +1298,10 @@ bug.
 
 The heal service opens the platform `./poll` watch on the open bugs in its work
 host, and reads a closed bug by id with the watch's `get`, a page of ids to a
-request, while work on the box is still open about it. Its watches share
+request, while work on yak.sh is still open about it. Its watches share
 `./poll`'s `changes` feed: one conditional `/changes` read every 30 seconds
 names the scopes whose bugs moved. A WebSocket on the same door (`./follow.ts`)
-says as the feed moves, and every watch polls then, so a new bug reaches the box
+says as the feed moves, and every watch polls then, so a new bug reaches yak.sh
 as it is grouped; the 30 seconds find what no open line said. A line that
 closes, or answers no clock probe within 30 seconds, is opened again, and one
 down for five minutes is reported once. Each watch acknowledges its scope's
@@ -1353,7 +1355,7 @@ open.close()
 A poll the Worker cannot answer for now (a read refused 503 or 504, see `read`'s
 statuses) is a log line, and the next poll tries again. A Worker that has not
 answered for five minutes (`OUTAGE`) is reported once, with the last failure as
-its cause: when the platform tracker is down, the box is what says so. A poll
+its cause: when the platform tracker is down, yak.sh is what says so. A poll
 still running after five minutes has hung on this side, and is reported once as
 that; the next poll runs. A poll this side cannot set up (a read refused 500) is
 reported at once, once, and the poll worker is handed the remote with each read,
@@ -1364,10 +1366,10 @@ the same `./outage.ts`.
 
 `./remote` shares the signed transport with the read-through routes. Intake and
 bug marks each carry a separate capability, so a reader's ticket cannot submit
-errors or mark bugs. Box captures carry `error.tags.source=box`, and a person's
-app failures `source=app`; the platform tracker records both, so its digest
-covers them. Reports retain their capture time across retries. Host shutdown
-waits for every report's durable spool write.
+errors or mark bugs. yak.sh captures carry `error.tags.source=box`, and a
+person's app failures `source=app`; the platform tracker records both, so its
+digest covers them. Reports retain their capture time across retries. Host
+shutdown waits for every report's durable spool write.
 
 ## Bounded trace admission
 
@@ -1376,7 +1378,7 @@ trace writes. `traceBatch` accepts only complete captures of at most
 `TRACE_MAX_BUNDLES` (201) bundles with trace, span, context and independent
 metric components. References to the trace and parent spans must stay within the
 capture. Unknown properties, identity metadata and write controls are refused.
-This deliberately does not limit error intake or the box's portable immutable
+This deliberately does not limit error intake or yak.sh's portable immutable
 intake.
 
 `reserveTrace` keeps pending reservations charged until their host records a
@@ -1411,12 +1413,12 @@ equal(held, { slots: [{ reserved: 136, until: null }] })
 equal(reserveTrace(held, Date.now(), TRACE_CEILING), undefined)
 ```
 
-## Reading remote bugs and traces on the box
+## Reading remote bugs and traces on yak.sh
 
 The `./routes` facet owns read-through access to the independent
 [tracker Worker](../../workers/tracker/README.md). It signs a one-minute
 platform-admin ticket on the server and forwards only `/bugs`, `/traces` and
-`/trace`. The box keeps no remote bundles. The timing views use the returned
+`/trace`. yak.sh keeps no remote bundles. The timing views use the returned
 bundles for both sides, label them `box` or `yaks.app`, and keep comparisons
 within the selected remote scope and matching request/store context.
 
@@ -1436,7 +1438,7 @@ Set the Worker's URL and signing secret in this plugin's `with`:
 
 Preserve the plugin's other options. The CLI resolves the secret from its vault
 each time it is read; never put its value in a config. The secret must match the
-Worker's `TRACKER_SECRET`. `./ticket` signs the ticket shared by the box and
+Worker's `TRACKER_SECRET`. `./ticket` signs the ticket shared by yak.sh and
 Worker authorization.
 
 `sign(access, secret)` from `@yaks/tracker/ticket` makes that ticket, and
@@ -1502,32 +1504,32 @@ Bug tools select the platform tracker with `--source yaks.app`; `box` is the
 default. Both reads answer `{source: "box" | "yaks.app", rows: [...]}` as text
 and `output.value`, including an empty `rows` array when no bugs match. Read
 these rows with `valueIn(answer).rows` from `@yaks/tools/value`. Neither read
-applies those rows to the box graph. Remote queries, ordering and limits run in
-the Worker before selecting the returned bugs. Remote show takes a global bug
+applies those rows to the yak.sh graph. Remote queries, ordering and limits run
+in the Worker before selecting the returned bugs. Remote show takes a global bug
 eid, since numbered ids belong to their own store. Resolve, archive and reopen
 accept the same source selection, and a resolution carries its explanation to
-each store it marks. A box mark reaches the configured Worker under the bug's
+each store it marks. A yak.sh mark reaches the configured Worker under the bug's
 global eid before returning the local patch. Missing credentials, unavailable
-transport or a refused remote mark refuse the command without marking the box
-copy. Without a remote configuration, box marks remain local. A `yaks.app` mark
-requires remote configuration and marks the Worker, the platform's tracker or
-the space's `--scope` names; the standing pass brings its marks to a matching
-box group without importing remote-only bugs. Retrying a mark is safe, including
-when the box copy is already marked.
+transport or a refused remote mark refuse the command without marking the yak.sh
+copy. Without a remote configuration, yak.sh marks remain local. A `yaks.app`
+mark requires remote configuration and marks the Worker, the platform's tracker
+or the space's `--scope` names; the standing pass brings its marks to a matching
+yak.sh group without importing remote-only bugs. Retrying a mark is safe,
+including when the yak.sh copy is already marked.
 
-A config whose graph holds no bugs of its own, as the box's default yak composes
+A config whose graph holds no bugs of its own, as yak.sh's default yak composes
 the tracker's `vocab` and `tools` beside `admin errors`, names `yaks.app` its
 `source`: its bug tools read and mark the Worker with no `--source` named.
 `bug list` there reads every tracker on yaks.app, the platform's and each
 space's the platform lists (`./everywhere`), `--limit` from each; a space
 tracker's rows name its space in `$scope`, which `bug show` and the marks take
 as `--scope`, and one that could not be read is said in `unread`. It names the
-box tracker's graph as `box`, its base URL, and `--source box` reads that graph
-through its `/query` and marks it through its `/apply`, by the references that
-graph keeps (`B-7`, a short handle, a title), naming the calling run in `x-via`.
-The tracker's `box.json` composes `@yaks/api` with `who` set to the box's base
-URL, so its door asks the box who that run is and a mark records the agent in
-`by` and its session in `via`, whether it came this way or from
+yak.sh tracker's graph as `box`, its base URL, and `--source box` reads that
+graph through its `/query` and marks it through its `/apply`, by the references
+that graph keeps (`B-7`, a short handle, a title), naming the calling run in
+`x-via`. The tracker's `box.json` composes `@yaks/api` with `who` set to
+yak.sh's base URL, so its door asks yak.sh who that run is and a mark records
+the agent in `by` and its session in `via`, whether it came this way or from
 `yak --config ~/.yak/tracker.json`. So one set of tools serves both trackers.
 The `code.cwd` option names the checkout a resolution's commits are read from,
 so `--since` and `--fix` take a short sha as Git reads it. The `maps` option
@@ -1569,7 +1571,7 @@ yak bug reopen <global-bug-eid> --source yaks.app
 
 For an Operator `Slow turn` occurrence, read its timing parts with
 `yak tracker turn <turn eid>` under the same tracker config, or the
-`tracker_turn` tool on the box's MCP server. Use the occurrence's
+`tracker_turn` tool on yak.sh's MCP server. Use the occurrence's
 `error.tags.turn`, not its session eid. The platform tracker already records the
 space and session alongside the timing parts when known, so this read does not
 need a browser or a query to every space. Pass `--after` with the returned

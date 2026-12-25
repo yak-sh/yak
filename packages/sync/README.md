@@ -472,7 +472,7 @@ NTP-style, and uses the least-delayed of the last eight trips. It samples each
 second initially, then every 30 seconds while connected. Its local epoch is
 anchored to `performance.now()`, so changing the page's wall clock does not
 corrupt measurements. Closing the Sync stops calibration. The same probes tell
-the wire its socket is alive (see the drops above). The box's `@yaks/api` server
+the wire its socket is alive (see the drops above). yak.sh's `@yaks/api` server
 and yaks.app app stores implement the same exchange.
 
 Like NTP, this estimates rather than guarantees simultaneity: asymmetric network

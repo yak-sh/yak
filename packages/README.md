@@ -121,7 +121,7 @@ grouped approximately by function, **not** by dependency order.
   and explicit baseline ratchets, with process-configured reporters.
 
 - **[@yaks/tracker](./tracker)** — Error capture, bug grouping, regression,
-  notification and retention, shared by box and hosted tracker stores.
+  notification and retention, shared by yak.sh and hosted tracker stores.
 
 - **[@yaks/timing](./timing)** — Timing summaries, stored span-entity traces and
   trace views for insight into request time and rows in tracker stores.
@@ -459,7 +459,7 @@ grouped approximately by function, **not** by dependency order.
   elsewhere: `secret{name, value}` holds a random handle, and an effect seals
   the value into the host's vault once the write commits, the secret wearing
   @yaks/effects' `provisional` until it has. The package defines the vault and
-  keeps one in memory; a box's files are @yaks/cli's and yaks.app's D1 is
+  keeps one in memory; yak.sh's files are @yaks/cli's and yaks.app's D1 is
   @yaks/d1's. Trusted code reads it back by name; a config names one as
   `{"secret": "NAME"}`; code that calls out gets its sentinel, the handle hashed
   under the vault's salt.
@@ -546,7 +546,7 @@ grouped approximately by function, **not** by dependency order.
   subscription-signed-in Grok Build and Google Antigravity CLIs.
 - **[@yaks/draw](./draw)** — An agent's own pictures through one door,
   `image_draw`: small unless proofing, held to the session's drawing budget,
-  each kept as a `drawing` row with its `cost`, on the box's key or the mock.
+  each kept as a `drawing` row with its `cost`, on yak.sh's key or the mock.
 - **[@yaks/mock](./mock)** — A free, instant model provider: a fixed text reply
   and a placeholder picture at the asked size, for tests and for running a whole
   book end to end without spending.
@@ -835,7 +835,7 @@ grouped approximately by function, **not** by dependency order.
 - **[@yaks/cloudflare](./cloudflare)** — Cloudflare's account API outside a
   binding: the fetch that resends what Cloudflare failed on its own side, its
   analytics, the Workers Builds deploy hook's answer, the pinned Wrangler every
-  Worker's deploy door and the box's admin run, and the deploy of a Worker with
+  Worker's deploy door and yak.sh's admin run, and the deploy of a Worker with
   the Workers it is bound to.
 - **[@yaks/sync](./sync)** — Send local graph changes to a server and reconcile
   or revert optimistic updates. `now()` estimates store time from measured

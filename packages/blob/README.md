@@ -856,7 +856,7 @@ loads `@yaks/file/blobs`. A host builds the configured store with
   `sqliteBlobs(statements)` lends the text table, which rejects invalid UTF-8
   uploads.
 - `{ "via": "file", "dir": "..." }`: a directory for binary or text uploads,
-  made by the host's `files` (a box gives `@yaks/file/blobs` `fileBlobs`).
+  made by the host's `files` (yak.sh gives `@yaks/file/blobs` `fileBlobs`).
   Optional `prefix` and `suffix` surround the address in each filename.
 - `{ via: 'object', bucket, prefix? }`: an object-store binding supplied in
   code, not serializable JSON configuration.

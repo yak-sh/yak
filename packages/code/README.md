@@ -180,7 +180,7 @@ let changed = new Map([['src/greet.ts', 'beef']])
 equal(await resolveFrames(catalog, repository, changed, [at]), [{ app: true }])
 ```
 
-`@yaks/code/source` supplies the box boundary:
+`@yaks/code/source` supplies the yak.sh boundary:
 `sourceFrames({cwd, url,
 origins})` reads regular-file blobs from Git at the
 reported commit and reads only requested records from the catalog's HTTP query

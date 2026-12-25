@@ -69,7 +69,7 @@ says plainly what it could not see.
 
 That's why declaration, loading and binding are three separate facts. A
 declared lazy facet need not have been imported; an imported tool need not be
-bound to this host. On the box most tools read declared and neither loaded nor
+bound to this host. On yak.sh most tools read declared and neither loaded nor
 bound, because a plugin's tool code is imported only by the first call of one
 of its tools. That's the system working, not a wiring fault.
 
@@ -100,8 +100,8 @@ A radiologist reads the field of view before calling a shadow absent. Here the
 field of view is coverage, and it comes with every answer.
 
 - **Unobserved isn't absent.** A snapshot carries its scope and a per-group
-  `observed` flag. A native snapshot of the box marks views, inspectViews, tui
-  and skills unobserved; the box has views, the server just never loads them.
+  `observed` flag. A native snapshot of yak.sh marks views, inspectViews, tui
+  and skills unobserved; yak.sh has views, the server just never loads them.
 - **Empty can mean four things**: a filter, a limit, a host that can't observe
   that group, or no such parts. Selection's `{total, matched, shown,
   truncated}` tells them apart. It counts nodes; an edge is kept only when both

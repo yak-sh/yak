@@ -1075,7 +1075,7 @@ cap, so a cap is never spent twice. Runs of one round go one after another, each
 reading the cap as it starts.
 
 `running(g, asking)` is the handler, over whatever `Asking` the host gives each
-round; the `./effects` facet gives the box its own, sessions on this graph.
+round; the `./effects` facet gives yak.sh its own, sessions on this graph.
 yaks.app gives a space's Operator store one that asks the space's providers,
 charged to the space that set the cap. `yak trial run` is the same run in the
 foreground, with a cap on that run alone.

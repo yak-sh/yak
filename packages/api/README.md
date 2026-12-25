@@ -250,7 +250,7 @@ the graph and application supply that policy.
 A graph that keeps no sessions of its own names its callers by asking the door
 of one that does: `asking(url)` sends a request's `x-via` to that door's
 `GET /who` and answers its actor. A host composes it as `@yaks/api` with
-`{ "who": "<base URL>" }`, as the box's tracker asks the box.
+`{ "who": "<base URL>" }`, as yak.sh's tracker asks yak.sh.
 
 `standing(request, actor)` is what `GET /who` says of a caller beside the actor
 `authenticate` named: whether they may read and write, say, or where they sign
@@ -933,9 +933,9 @@ before returning. A read or an answer that never ends cannot hold the process.
 (SO_REUSEPORT; Deno needs `--unstable-net`, which this repository's deno.json
 turns on), and `ready` names a file it writes its pid to once listening: a
 replacement answers before the server it replaces stops, the way `yak restart`
-hands the box's web over ([@yaks/cli](../cli/README.md)). Without `share` a
-taken port is refused. See [@yaks/tools](../tools/README.md) for tool execution
-and [@yaks/cli](../cli/README.md) for host configuration.
+hands yak.sh's web over ([@yaks/cli](../cli/README.md)). Without `share` a taken
+port is refused. See [@yaks/tools](../tools/README.md) for tool execution and
+[@yaks/cli](../cli/README.md) for host configuration.
 
 A host configured with this package exposes the tool through `yak`:
 

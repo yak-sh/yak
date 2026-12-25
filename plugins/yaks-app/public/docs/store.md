@@ -724,7 +724,7 @@ For shared deadlines, use `link.now()` on a Sync from `@yaks/sync`, or
 `client.wire.now()` on an `@yaks/client` configured with a server URL. It
 returns epoch milliseconds on the app store's clock, calibrated over the same
 `./api/ws` socket the client already uses. No extra HTTP request or `Date`
-header is needed, and the box's `@yaks/api` server speaks the same protocol.
+header is needed, and the host's `@yaks/api` server speaks the same protocol.
 
 The first call starts calibration; before a reply it returns local time.
 Thereafter each call is a local read of the estimated store time. Measured round
