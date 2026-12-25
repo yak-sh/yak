@@ -1,3 +1,5 @@
+import { meta } from './speaks.ts'
+import { line } from '@yaks/query'
 import { childrenOf } from './machine.ts'
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
@@ -72,10 +74,25 @@ let cache = (draw: (req: Request) => Promise<Response>, now: () => number) => {
   }
 }
 
+// The purges the directory's writes owe, run in its alarms (@yaks/directory
+// pages-effects), until none is left.
+let purges = async (
+  env: Env,
+  time: { advance: (ms: number) => Promise<unknown> },
+  ring: () => Promise<unknown>,
+) => {
+  let owed = () => meta(env).query(line`.effect.handler=purge_pages`)
+  for (let n = 0; (await owed()).length; n++) {
+    if (n == 100) throw new Error('a purge is still owed')
+    await time.advance(100)
+    await ring()
+  }
+}
+
 let reads = await (async () => {
   let time = clock(Date.now())
   let evict: (tags: string[]) => Promise<void>
-  let { env } = platform({
+  let { env, ring } = platform({
     CLOCK: time,
     PURGER: {
       idFromName: (name) => name,
@@ -108,10 +125,12 @@ let reads = await (async () => {
       serve(visit(`/cookbook/api/${path}`, { headers }), front, {
         waitUntil: () => {},
       }),
-    private: () =>
-      dir.apply({
+    private: async () => {
+      await dir.apply({
         entities: [{ entity: { eid: app.eid }, app: { access: 'private' } }],
-      }, KERNEL),
+      }, KERNEL)
+      await purges(env, time, ring)
+    },
     time,
   }
 })()
@@ -278,10 +297,12 @@ let fixture = async (access = 'public', published = false, purged = false) => {
       serve(visit(file.url, init), front, { waitUntil: () => {} }),
     origin: () =>
       site.fetch(new Request(pageAt('ada.yaks.app', file.url, null)), env),
-    private: () =>
-      dir.apply({
+    private: async () => {
+      await dir.apply({
         entities: [{ entity: { eid: app.eid }, app: { access: 'private' } }],
-      }, KERNEL),
+      }, KERNEL)
+      await purges(env, time, ring)
+    },
     // Deleted, and the store's work after the write done, which runs in its
     // next alarm: until its app's mark moved (withdrawn.ts).
     drop: async () => {

@@ -221,9 +221,9 @@ import { equal } from '@yaks/testing'
 
 let identity = await generateIdentity()
 let vault = ramVault()
-vault.seal(secretEid('API'), { handle: 'yak_secret_a', value: 'key' })
+vault.seal(secretEid('API'), { handle: 'yak_secret_a', value: 'the key' })
 let text = await exported(vault, [await identityToRecipient(identity)])
-equal(text.includes('key'), false)
+equal(text.includes('the key'), false)
 
 let next = ramVault()
 await restored(next, text, identity)
