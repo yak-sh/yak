@@ -7,7 +7,7 @@
 // Loaded by every store that lists the package, so the code each needs is
 // imported as it first runs.
 import type { Bundle } from '@yaks/graph'
-import type { Line } from '@yaks/query'
+import { type Line, line } from '@yaks/query'
 import {
   type Attempt,
   effectInvocation,
@@ -33,7 +33,7 @@ export type AppGit = {
 /** What a host lends @yaks/git's effects. */
 export type Lent = { app?: AppGit }
 
-/** How long one run imports history before it gives way to the next (ms). */
+/** How long one run imports or walks history before it gives way to the next (ms). */
 export let STEP = 5 * 60_000
 
 /** How long a prune of an erased app's history may stay owed, while pushes
@@ -141,6 +141,56 @@ let directory = (at: AppGit): Handlers => {
       if (spent()) {
         await attempt?.defer?.(1, 'Continue importing app Git history')
       }
+    },
+    // Each walk is saved as it goes, so a run cut off or put off goes on from
+    // there, and one run twice finds nothing left to do.
+    git_collect: async (_event, _tx, _write, attempt?: Attempt) => {
+      let until = now() + STEP
+      let { collectGit } = await import('./app-collect.ts')
+      let done = await collectGit(
+        at.loan,
+        at.refs(),
+        now(),
+        () => !!attempt?.defer && now() >= until,
+      )
+      if (!done) return
+      if (done.more) {
+        console.log(`yak-git: objects: ${done.standing} found so far`)
+        await attempt?.defer?.(1, 'Continue collecting Git objects')
+        return
+      }
+      console.log(
+        `yak-git: objects: ${done.standing} standing, ${done.marked} marked, ` +
+          `${done.cleared} cleared, ${done.removed} removed`,
+      )
+    },
+    git_rehearse: async (_event, tx, _write, attempt?: Attempt) => {
+      let start = now(), until = start + STEP
+      let { rehearsed } = await import('./app-collect.ts')
+      let spaces = (await tx.read(line`.space&.trashed&.fields=entity.eid`))
+        .map((row) => row.entity.eid)
+      let apps = [
+        ...await tx.read(line`.app&.trashed&.fields=entity.eid`),
+        ...spaces.length
+          ? await tx.read(line`.app.space=${spaces}&.fields=entity.eid`)
+          : [],
+      ].map((row) => row.entity.eid)
+      let { standing, going, more } = await rehearsed(
+        at.loan,
+        at.refs(),
+        { apps: [...new Set(apps)], spaces },
+        () => !!attempt?.defer && now() >= until,
+      )
+      if (more) {
+        console.log(`yak-git: rehearsal so far: ${standing} found`)
+        await attempt?.defer?.(1, 'Continue counting Git objects')
+        return
+      }
+      let { commit = 0, tree = 0, blob = 0 } = going
+      console.log(
+        `yak-git: rehearsal: ${standing} standing, going ${commit} commits, ` +
+          `${tree} trees, ${blob} blobs, in ${now() - start} ms`,
+      )
     },
   }
 }

@@ -1,6 +1,6 @@
 // The directory's Git work, and the worker that does it (@yaks/host
-// `workers`): a release's commit, a space's clone pack, and the pruning and
-// importing of history. Minutes of it hold up nothing else the directory owes.
+// `workers`): a release's commit, a space's clone pack, the pruning and
+// importing of history, and the removal of what erasures leave. Minutes of it hold up nothing else the directory owes.
 import type { Load } from '@yaks/host'
 import type { Config, Plug } from '@yaks/host/config'
 import type { Lent } from '@yaks/git/effects'
@@ -20,6 +20,8 @@ export let git: Plug = {
     'git_prunes',
     'git_prune',
     'git_backfill',
+    'git_collect',
+    'git_rehearse',
   ],
 }
 

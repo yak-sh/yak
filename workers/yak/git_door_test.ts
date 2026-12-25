@@ -22,7 +22,8 @@ import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { doomed, erase, erased, trash } from './erase.ts'
 import { derivedEid } from '@yaks/graph/identity'
-import { job } from './jobs.ts'
+import { effects } from '@yaks/git/effects'
+import { gitRuns } from '@yaks/release/git-runs'
 import { collectGit, rehearsed, standingRoots } from '@yaks/git/app-collect'
 import { objects as objectReader } from '@yaks/git'
 import { reached } from '@yaks/git/collect'
@@ -795,16 +796,13 @@ test('the daily job removes an erased app’s Git objects, and a pass that fails
     let at = start + days * 86_400_000 + 1000
     // Only the job runs at that time: no other object's alarm comes due.
     env.CLOCK = { now: () => at, after: () => () => {} }
-    return job(
-      env,
-      'git_collect',
-      {
-        entity: { eid: derivedEid('git object collection') },
-        wake: { every: '@daily' },
-        sweep: { kind: 'git_collect' },
-        Now: { at: new Date(at).toISOString() },
-      } as unknown as Parameters<typeof job>[2],
-    )
+    let app = gitRuns({ ...lentStore(env), CLOCK: env.CLOCK }, () => meta(env))
+    let run = effects(null, { app }).git_collect
+    return Promise.resolve(run(
+      { entity: { eid: derivedEid('git object collection') } } as never,
+      null as never,
+      null as never,
+    ))
   }
   await sweep(0)
   assert((await t.says('lost.txt')).length)

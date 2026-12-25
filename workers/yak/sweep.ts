@@ -86,7 +86,7 @@ export let USES_PATH = '/api/uses'
 
 /** The rehearsal that counts the Git objects erasing everything now in the
  * trash would remove. It reads every commit and tree still needed, which
- * outlasts a request, so asking queues a one-shot job (jobs.ts
+ * outlasts a request, so asking queues a one-shot run (@yaks/git/effects
  * `git_rehearse`) that logs its counts and changes no Git object. */
 export let GIT_COLLECT = 'yak/store/git-collect/1'
 
@@ -108,25 +108,6 @@ let queueGitRehearsal = async (env: Env) => {
       batches: 0,
     }],
   })
-}
-
-/** Count what erasing everything now in the trash would remove. */
-export let gitRehearsal = async (env: Env, spent?: () => boolean) => {
-  let { rehearsed } = await import('@yaks/git/app-collect')
-  let { gitLoan, held } = await import('@yaks/directory/directory-git')
-  let { lentStore } = await import('./machine.ts')
-  let dir = dirOf(env)
-  let spaces = await dir.all()
-  let binned = new Set(spaces.filter((s) => s.trashed).map((s) => s.eid))
-  let apps = (await dir.allApps(spaces)).filter((app) =>
-    app.trashed || binned.has(app.space)
-  )
-  return await rehearsed(
-    gitLoan(lentStore(env))!,
-    held(meta(env), true),
-    { apps: apps.map((app) => app.eid), spaces: [...binned] },
-    spent,
-  )
 }
 
 let dirOf = (env: Env) => directory(bound(env.DIRECTORY, dirPart.fetch, env))

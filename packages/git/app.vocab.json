@@ -42,6 +42,28 @@
       ],
       "target": ".wake&.sweep.kind=git",
       "description": "Import retained app releases and drafts into Git when the directory's Git wake fires."
+    },
+    "git_collect": {
+      "effect": true,
+      "created": [
+        "fired"
+      ],
+      "changed": [
+        "fired.at"
+      ],
+      "target": ".wake&.sweep.kind=git_collect",
+      "description": "Each day, remove the Git objects erased apps and spaces leave: mark those nothing needs, and delete those marked long enough ago."
+    },
+    "git_rehearse": {
+      "effect": true,
+      "created": [
+        "fired"
+      ],
+      "changed": [
+        "fired.at"
+      ],
+      "target": ".wake&.sweep.kind=git_rehearse",
+      "description": "Count the Git objects that erasing everything now in the trash would remove, and log the counts. It changes no Git object."
     }
   }
 }
