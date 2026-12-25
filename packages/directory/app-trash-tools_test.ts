@@ -24,9 +24,9 @@ let bin = (app: object) => {
     },
   } as unknown as Trash
   let tools = runs({ site: {}, trash }, (out) => (said.push(out.text), []))
-  let call = async (name: string) => {
+  let call = async (name: string, args: object = {}) => {
     await tools[name](
-      { entity: { eid: 'call' }, call: { args: {} } },
+      { entity: { eid: 'call' }, call: { args } },
       undefined as unknown as Graph,
     )
     return said.at(-1)!
@@ -45,6 +45,12 @@ test('app_delete bins a live app, and app_restore brings it back', async () => {
   match(await gone.call('app_delete'), /already in the trash.*app: 'a1'/)
   match(await gone.call('app_restore'), /ada\/notes is back: https/)
   equal([live.did, gone.did], [['discard'], ['restore']])
+})
+
+test('the retired forever argument trashes like any delete', async () => {
+  let live = bin({})
+  match(await live.call('app_delete', { forever: true }), /is in the trash/)
+  equal(live.did, ['discard'])
 })
 
 test('the platform directory cannot be deleted', async () => {

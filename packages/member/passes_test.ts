@@ -21,6 +21,16 @@ let vocab = loadVocab({
       type: 'object',
       properties: { album: { type: 'string' } },
     },
+    attachment: {
+      component: true,
+      type: 'object',
+      properties: { pass: { type: 'string', ref: 'entity', death: 'keep' } },
+    },
+    capture: {
+      component: true,
+      type: 'object',
+      properties: { album: { type: 'string' } },
+    },
   },
 })
 let g = graph({ vocab, storage: ram(vocab) })
@@ -42,6 +52,18 @@ let opens = async (...rows: ReturnType<typeof row>[]) =>
 
 test('a pass opens only the rows it names', async () =>
   equal(await opens(album), ['ours']))
+
+test('a viewing link shows what a capture link took', async () => {
+  let taking = graph({ vocab, storage: ram(vocab) })
+  await taking.apply([
+    { entity: { eid: 'door' }, capture: { album: 'there' } },
+    { entity: { eid: 'in' }, attachment: { pass: 'door' } },
+    { entity: { eid: 'aside' }, attachment: {} },
+  ])
+  let look = row('l', { read: '.attachment.pass.capture.album=there' })
+  let seen = await taking.read(passReads(vocab, [look], now))
+  equal(seen.map((b) => b.entity.eid), ['in'])
+})
 
 test('a pass over, not begun, or naming nothing opens nothing', async () => {
   equal(await opens(over, early), [])
