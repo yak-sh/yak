@@ -15,7 +15,9 @@ let authorized = (headers: HeadersInit | undefined, token: string) => {
 
 /** Ask for an app's script or resource. A host with a local token calls
  * Cloudflare itself. A host without it asks the account's private relay.
- * Retries stay on the calling side so each upload has a fresh body. */
+ * Retries stay on the calling side so each upload has a fresh body, and so
+ * does the signal: Workers RPC refuses to serialize a Request that carries
+ * one, and {@link resent} stops waiting on it by itself. */
 export let appAccount = (
   account: Account,
   token: string | undefined,
@@ -37,7 +39,8 @@ export let appAccount = (
   }
   if (!relay) throw Error('Cloudflare app account credential is unavailable')
   return resent(origin + path, init, {
-    fetch: (url, options) => relay.appAccount(new Request(url, options)),
+    fetch: (url, options) =>
+      relay.appAccount(new Request(url, { ...options, signal: undefined })),
   }, wait)
 }
 

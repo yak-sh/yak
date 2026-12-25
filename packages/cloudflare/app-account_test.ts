@@ -1,5 +1,6 @@
+import { assertRejects } from '@std/assert'
 import { equal, test } from '@yaks/testing'
-import { relayAppAccount } from './app-account.ts'
+import { appAccount, relayAppAccount } from './app-account.ts'
 
 let origin = 'https://app-account.invalid'
 let namespace = 'staging-apps'
@@ -65,4 +66,25 @@ test('the relay returns an error when the account API redirects', async () => {
   )
   equal(r.status, 502)
   equal(r.headers.get('location'), null)
+})
+
+// Workers RPC refuses a Request carrying a signal (bug af641817). Deno gives
+// every Request one, so what shows it was left off is that it never fires.
+test('a relayed request leaves its signal behind, and its caller can still stop waiting', async () => {
+  let stop = new AbortController(), relayed: Request[] = []
+  let asked = appAccount(
+    { CF_ACCOUNT: 'acct' },
+    undefined,
+    {
+      appAccount: (request) => {
+        relayed.push(request)
+        return new Promise(() => {})
+      },
+    },
+    '/d1/database',
+    { signal: stop.signal },
+  )
+  stop.abort(new Error('the caller left'))
+  await assertRejects(() => asked, Error, 'the caller left')
+  equal(relayed.map((request) => request.signal.aborted), [false])
 })
