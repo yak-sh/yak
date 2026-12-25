@@ -3,7 +3,7 @@
 // The read side of one file-backed web or worker host. It composes the same
 // graph over another SQLite WAL connection so a long query cannot hold the
 // thread its requests and duties run on.
-import { read } from './config.ts'
+import { stacked } from './stack.ts'
 import { channel, context, record, scope } from '@yaks/trace'
 import { compose, facet, type Served } from './host.ts'
 import type { Heard, Said } from './read_thread.ts'
@@ -44,7 +44,9 @@ self.onmessage = ({ data }: MessageEvent<Said>) => {
     // begins here (./read_thread.ts).
     host = Promise.resolve().then(async () => {
       try {
-        let host = await compose(read(data.start), ['graph'], facet, {
+        let { config, lent } = await stacked(data.start)
+        let host = await compose(config, ['graph'], facet, {
+          ...lent,
           process: false,
           readOnly: true,
         })

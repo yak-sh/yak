@@ -7,8 +7,10 @@ import { mint } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
 import { afterAll, equal, test } from '@yaks/testing'
 import { faulted, toolEid } from '@yaks/tools/result'
-import { opened, type Running } from './released.ts'
+import type { Running } from './app-stack.ts'
+import { APP, child, SPACE } from './testing.ts'
 import { outbound } from './local-worker.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { GRANT } from '@yaks/platform/routes'
 
 let dir = new URL('./fixtures/worked', import.meta.url).pathname
@@ -32,10 +34,10 @@ let inProcess: Running = ({ load, outbound }) => ({
     },
   }),
 })
-let host = await opened(
+let host = await child(
   dir,
   ['graph', 'web'],
-  { db: ':memory:', worker: true, modules },
+  { worker: true, modules },
   undefined,
   inProcess,
 )
@@ -44,7 +46,13 @@ afterAll(async () => {
   await Deno.remove(modules, { recursive: true })
 })
 let door = (path: string, init?: RequestInit) =>
-  Promise.resolve(host.handler!(new Request(`http://host${path}`, init)))
+  Promise.resolve(host.handler!(
+    new Request(`http://host${path}`, {
+      ...init,
+      // An open app, asked by nobody its parent knows.
+      headers: { 'x-yak-app': APP, 'x-yak-access': 'open', ...init?.headers },
+    }),
+  ))
 let tally = async (label: string): Promise<Bundle> =>
   (await host.graph.read(line`.tally.label=${label}&?created`))[0]
 // Building the worker is the first request's.
@@ -95,9 +103,16 @@ test('a grant the host did not seal opens no door', async () => {
   equal((await door('/', { headers })).status, 401)
 })
 
+let held = {
+  name: 'local/worked',
+  app: { eid: APP, slug: 'worked' } as App,
+  space: { eid: SPACE, slug: 'local' } as Space,
+}
+
 test('a call elsewhere goes out, and a granted one stays in process', async () => {
   let went: string[] = []
   let go = outbound(
+    held,
     () => new Response('in process'),
     (input) => {
       went.push(new Request(input).url)
@@ -124,7 +139,7 @@ test('a door’s redirect is followed, its grant kept to its own origin', async 
       })
       : new Response(null, { status: 308, headers: { location: './out' } })
   }
-  let go = outbound(answer, (input) => {
+  let go = outbound(held, answer, (input) => {
     asked.push([
       new Request(input).url,
       new Request(input).headers.has(GRANT),
@@ -142,7 +157,7 @@ test('a door’s redirect is followed, its grant kept to its own origin', async 
 })
 
 test('without the worker turned on, its commands say it is unavailable', async () => {
-  let off = await opened(dir, ['graph', 'web'], { db: ':memory:', modules })
+  let off = await child(dir, ['graph', 'web'], { modules })
   try {
     let hello = await off.handler!(new Request('http://host/hello'))
     equal(hello.status, 404)

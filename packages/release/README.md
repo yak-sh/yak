@@ -52,71 +52,72 @@ kernel.
 ## Local release server
 
 ```sh
-yak release serve path/to/app --port 8000
+yak release serve path/to/app
 ```
 
-Add `@yaks/release` to the CLI config’s `plugins` list. A config that loads all
-facets of `@yaks/platform` also loads the release command.
+It serves a **release directory**, an app's files and its **manifest** (the
+directory's `vocab.json` or `vocab.yml`, which declares the app's own words), as
+an app of the stack the command is run against. The stack's config lists the
+machine that runs child stacks, the routes that find an app, and the `app` kind:
 
-`yak release serve <dir>` (the `./cli` facet) opens a release directory as the
-store yaks.app keeps for its app and serves it through @yaks/api. A **release
-directory** holds an app's files and its **manifest**, the directory's
-`vocab.json` (or `vocab.yml`), which declares the graph's own words. The words
-are read by `manifest`, over `appConfig`'s plugins with the `yak/*` ones
-resolved through `facets` and lent the store by `bare`. The commands its
-manifest declares, and the two each of its kinds is worth (`app-commands`
-`commandsOf`), are the store's own [tools](../graph/README.md#data-model),
-called through its runner like any host's. Its commands run through @yaks/tools
-and its effects through @yaks/effects, and its own files answer at their
-addresses through the `yak/files` routes facet, read from the directory as it
-stands, by the rules yaks.app serves them by (`@yaks/serving/files`): its inside
-(vocab.json, worker.js, seeds) and `.yak/` answer nothing. Each page is given
-its base and the tracker's page reporter (`@yaks/serving/woven`), told it is
-release 0, as yaks.app gives an app's pages theirs, and what the reporter posts
-to `./api/report` reaches the host's telemetry. Its pages import `@yaks/client`
-from `./api/client.js`, which the `@yaks/store/routes` facet bundles as the host
-warms. The same facet answers the client's `query`, `apply` and `vocab.json` in
-the page's wire (`@yaks/store/page-wire`), asking each of the store's own route,
-and the store's own routes answer beside it under `/api` as well as at the root
-(@yaks/api `under`), so `ws` and `who` are the store's own and a page's `query`,
-`apply` and `subscribe` reach this store. `./api/documents/search` searches its
-uploads and rows by words through @yaks/documents/routes, whoever asks;
-`./api/documents/ask` needs a model to answer and, with none lent, answers 503.
-`./api/pdf?page=` reads and draws one page of a posted PDF in this process. The
-forms its pages link answer at `./api/form/<name>` through @yaks/forms/routes,
-as on yaks.app, though nobody here is known as one of the app's own people and a
-form's file question takes no upload (no `./api/blob`). The store is kept in
-`.yak/store.db` in the directory unless `--db` names another file or `:memory:`;
-`--port` and `--hostname` say where it listens.
+```json
+{
+  "plugins": [
+    "@yaks/platform",
+    "@yaks/process",
+    "@yaks/release",
+    { "use": "@yaks/serving", "facets": ["routes"] }
+  ],
+  "stacks": { "app": { "use": "@yaks/release/app-stack" } }
+}
+```
 
-`@yaks/release/released` is the same in code: `release(dir)`, the directory's
-app name and manifest; `releaseConfig`, what its store composes; `reader(dir)`,
-the directory's files as `Lent.file` reads them; `opened(dir, roles)`, its store
-composed by @yaks/cli's host; and `serve`. Of the effects an app's store
-declares, a release served here keeps its builders with their provenance
-([@yaks/builders](../builders/README.md)) and reads each upload and its metadata
-([@yaks/documents](../documents/README.md)); the rest (letters, models, the
-trash sweep, attribution) are the Worker's Cloudflare work, which its own facets
-run beside these, and here they owe no run. A command's `floor` is not asked:
-this machine's store has no members.
+The command writes `app{space, slug, access, version}` in that stack's graph,
+says what the child serves in `release.json` beside the child's own graph
+(`app-stack` `Placed`), and starts the child, ending one already up. It prints
+the app's address, `/<slug>/` on the address `yak serve` listens on, and
+returns: the stack's listener starts the child again whenever it is asked for.
+`--slug` names the address (default the directory's name), `--space` the space
+(default `local`), and `--access` who may open it (default `private`, which is
+the config's `person`). Pages and scripts are read from the directory as it
+stands. Run the command again after changing `vocab.json`.
+
+`app-stack` is the module the `app` kind names ([@yaks/cli](../cli/README.md)).
+It composes `appConfig`'s plugins, the ones yaks.app composes an app's store
+from, with the app's doors beside them:
+
+- its files and worker, through [@yaks/serving](../serving/README.md)'s
+  `routes`: its inside (vocab.json, worker.js, seeds) answers nothing, and what
+  a page's reporter posts to `./api/report` reaches the host's telemetry;
+- the client its pages import at `./api/client.js`, through @yaks/store, and the
+  store's own doors under `/api`;
+- its forms, uploads and documents. `./api/documents/ask` answers 503 with no
+  model lent;
+- its commands, the manifest's and the two each of its kinds is worth
+  (@yaks/connector `commandsOf`), as the store's own
+  [tools](../graph/README.md#data-model).
+
+The parent stack says who is asking. A write is held to the app's access by
+@yaks/member's guard, as on yaks.app: a stranger writes an `open` app and no
+other. Effects that need a loan this machine lacks (letters, models) owe no run.
 
 Uploads are read with no model, so a scanned PDF is left unread and a picture is
-kept as it is. `--model-url <base> --model <name>` (`model: {url, name}` in
-code) names a vision model on an OpenAI-compatible server that asks no key.
-Scans and pictures are read through it and `./api/documents/ask` is answered by
-it, each page read and each question costing its tokens:
+kept as it is. `--model-url <base> --model <name>` names a vision model on an
+OpenAI-compatible server that asks no key. Scans and pictures are read through
+it and `./api/documents/ask` is answered by it, each page read and each question
+costing its tokens:
 
 ```sh
 yak release serve path/to/app \
   --model-url http://127.0.0.1:11434/v1 --model gemma3:4b
 ```
 
-The app's own server code runs only with `--worker` (`worker: true` in code).
-Without it, a command whose template calls the worker answers that the worker is
-unavailable. With it, the `yak/worker` routes facet asks the worker ahead of the
-files, by the config's `run_worker_first`, and a 404 from it passes the request
-to them. `@yaks/release/released-worker` builds the source and its imports into
-one module inside the platform's wrapper, again when a file it read changes, and
+The app's own server code runs only with `--worker`. Without it, a command whose
+template calls the worker answers that the worker is unavailable. With it,
+@yaks/serving asks the worker ahead of the files, by the config's
+`run_worker_first`, and a 404 from it passes the request to them.
+`@yaks/release/released-worker` builds the source and its imports into one
+module inside the platform's wrapper, again when a file it read changes, and
 `@yaks/native/app-runner` runs each request in a Deno Worker with no
 permissions. `@yaks/release/local-worker` seals the grants behind `env.STORE`
 (the visitor, who is nobody here), `env.FILES` and `env.APP` (the app), and
@@ -131,10 +132,10 @@ many requests it makes, but not in CPU or memory, and it can call any address
 this machine reaches, private ones included.
 
 Its scripts are modules of their own, as yaks.app releases them
-(`@yaks/esbuild/hashed`): `modulesOf(dir, kept, catalog)` compiles each script
-alone with sucrase and each package its lock pins with native esbuild
+(`@yaks/esbuild/hashed`): `modulesOf(dir, kept, catalog, origin)` compiles each
+script alone with sucrase and each package its lock pins with native esbuild
 (@yaks/esbuild/compile `compilePackage`), keeps them in the folder `kept`
-(`folder`; `.yak/modules` in the directory unless `--modules` names one that
+(`folder`; `modules` beside the app's graph unless `--modules` names one that
 releases share), and reads the directory's scripts again on each page
 (`sourcesIn`), compiling only what changed. Each page gets the same import map
 and preloads a page on yaks.app gets, its module scripts load beside their own

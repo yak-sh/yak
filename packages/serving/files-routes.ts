@@ -1,4 +1,4 @@
-// The `yak/files` routes facet: an app's release answering at its own
+// An app's release in its child stack, answering at its own
 // addresses with its files, by the rules every host serves them by
 // (./files.ts), read through the `file` its host lends (./lent.ts). Its
 // wrangler config is read on each request, so a release edited while it is
@@ -8,8 +8,8 @@
 // page's own folder, and the tracker's page reporter (@yaks/tracker/script)
 // first in the head, told the page's mount and release. What the reporter
 // catches it posts to `./api/report`, answered here (@yaks/tracker/report
-// `door`) into the host's own telemetry. The release is served at the root,
-// and a directory as it stands is release 0, as an app no deploy has
+// `door`) into the host's own telemetry. The release is served at the
+// mount its host says (`MOUNT`), else the root, and a directory as it stands is release 0, as an app no deploy has
 // numbered is on yaks.app.
 //
 // Where the host lends `modules` (./lent.ts), the release's scripts are
@@ -36,6 +36,7 @@ import type { Route } from '@yaks/api/routed'
 import type { Context } from '@yaks/tracker/report'
 import { door, flood, thrown } from '@yaks/tracker/report'
 import { script } from '@yaks/tracker/script'
+import { MOUNT } from '@yaks/platform/routes'
 import type { Lent, Options } from '@yaks/store/lent'
 import { loadsAsset } from './kept.ts'
 import {
@@ -65,8 +66,11 @@ import {
 
 type Read = (path: string) => Promise<Loaded | null>
 
-let AT = '/'
 let RELEASE = 0
+
+// The path the browser asked the app at: the host that forwards to an app says
+// it, and an app asked directly is at the root.
+let mountOf = (req: Request) => req.headers.get(MOUNT) ?? '/'
 
 /** What the release's wrangler config says of serving, the `.jsonc` first. */
 export let configOf = async (file: Read): Promise<Serving> => {
@@ -91,12 +95,27 @@ let SRC = /(\ssrc\s*=\s*)(["']?)([^"'\s>]+)\2/i
  * modules (./asset-url.ts `assetMaps`): each script `assets` names loads as
  * its compiled module (@yaks/esbuild/file `moduleHref`), and the map names
  * every script and package module its scripts import, each preloaded. */
-export let moduled = (page: string, base: string, assets: Assets): string => {
+export let moduled = (
+  page: string,
+  base: string,
+  assets: Assets,
+  mount = '/',
+): string => {
   let release = String(RELEASE)
   let holds = (path: string) => !!assets[path]?.module
   let move = (ref: string) =>
-    assetUrl(ref, AT, AT, release, undefined, base, holds, assets)
-  return assetMaps(page, AT, AT, release, undefined, base, null, holds, assets)
+    assetUrl(ref, mount, mount, release, undefined, base, holds, assets)
+  return assetMaps(
+    page,
+    mount,
+    mount,
+    release,
+    undefined,
+    base,
+    null,
+    holds,
+    assets,
+  )
     .replace(
       MODULE_TAG,
       (tag) => tag.replace(SRC, (_, at, q, ref) => `${at}${q}${move(ref)}${q}`),
@@ -111,11 +130,12 @@ export let dressed = (
   path: string,
   reporter: Script,
   assets?: Assets,
+  mount = '/',
 ): string => {
-  let base = baseOf(AT, path, false)
+  let base = baseOf(mount, path, false)
   return intoHead(
-    based(base, assets ? moduled(page, base, assets) : page),
-    tagged(AT, RELEASE, [[reporter]]).tags,
+    based(base, assets ? moduled(page, base, assets, mount) : page),
+    tagged(mount, RELEASE, [[reporter]]).tags,
   )
 }
 
@@ -141,13 +161,14 @@ let answer = async (
   modules?: () => Promise<Assets | undefined>,
   pack?: NonNullable<Lent['modules']>['pack'],
 ) => {
+  let mount = mountOf(req)
   let type = mimeOf(path)
   let page = type.startsWith('text/html')
   let html = page ? new TextDecoder().decode(file.bytes) : ''
   let assets = page ? await modules?.() : undefined
   if (assets && pack) {
-    let base = baseOf(AT, path, false)
-    let roots = pageRoots(html, AT, AT, () => false, base, assets)
+    let base = baseOf(mount, path, false)
+    let roots = pageRoots(html, mount, mount, () => false, base, assets)
     if (roots.length) assets = withPack(assets, await pack(roots, assets))
   }
   let etag = `"${file.version}${await tagOf(assets)}"`
@@ -161,6 +182,7 @@ let answer = async (
       path,
       await reporter(),
       assets,
+      mount,
     )
     : file.bytes
   return new Response(body, {

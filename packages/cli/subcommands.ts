@@ -9,7 +9,8 @@
 // the graph here (./local.ts).
 
 import { filesGiven } from '@yaks/blob/fields'
-import { type Config, implied, read, subpath } from './config.ts'
+import { type Config, implied, subpath } from './config.ts'
+import { stacked } from './stack.ts'
 import type { CliFacet } from './host.ts'
 import { type Declarations, declarations } from './declarations.ts'
 import { prepare } from './prepare.ts'
@@ -26,7 +27,10 @@ import cliDoc from './vocab.json' with { type: 'json' }
  * declares. */
 export let nouns = async (c: Ctx): Promise<Record<string, string>> => ({
   ...nounsIn([cliDoc]),
-  ...c.config ? (await declarations(implied(read(c.config)), true)).nouns : {},
+  ...c.config
+    ? (await declarations(implied((await stacked(c.config)).config), true))
+      .nouns
+    : {},
 })
 
 /** What a listing read before any graph was open: the config, its plugins'
@@ -40,7 +44,7 @@ export type Listing = {
 /** The subcommands of the graph `c.config` names: `yak trace`, its plugins'
  * terminal controls, then every tool it offers on a command line. */
 export let commands = async (c: Ctx): Promise<Command[]> => {
-  let config = read(c.config!)
+  let { config, lent } = await stacked(c.config!)
   let said = await declarations(implied(config), true)
   let listing: Listing = { config, said }
   let local = (
@@ -71,10 +75,10 @@ export let commands = async (c: Ctx): Promise<Command[]> => {
           graph: async (use) => {
             let { compose } = await import('./host.ts')
             let host = await compose(
-              { ...read(c.config!), duties: false },
+              { ...config, duties: false },
               ['graph'],
               undefined,
-              { process: false },
+              { ...lent, process: false },
             )
             try {
               return await use(host.graph)

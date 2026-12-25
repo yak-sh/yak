@@ -26,7 +26,9 @@ in the timings it takes (`interaction`, `interaction-browser`).
   ([@yaks/host](../host/README.md#child-stacks)) for its door, telling the child
   its mount and who is asking, never the credential. The person the config names
   is the apps' owner; anyone else is a stranger, and a path no app is at passes
-  to the next route. A config with no `stacks.app` gets no route
+  to the next route. In a child stack lent a release it answers that app's files
+  and worker (`worker-routes`), and names its callers as the parent vouched
+  them. A config with neither gets no route
 - `answers`: `moved`, a permanent redirect, and `carrying`, the headers an
   error's answer tells its page
 - `web-page`: the @yaks/web page mounted over one store, an app's or an
@@ -80,14 +82,14 @@ in the timings it takes (`interaction`, `interaction-browser`).
   the `/api/public` door that publishes them; its host says what room is left
 - `public-site`, `public-site-choice`: a signed-out visitor's page, answered
   without the kernel
-- `files-routes`: the `yak/files` routes facet: the release's files at its own
+- `files-routes`: in an app's child stack, the release's files at its own
   addresses by `./files`' rules, read through the `file` its host lends
   (`Lent.file`), its pages dressed by `./woven` with their base and the
   tracker's page reporter, whose `./api/report` it answers, and, where the host
   lends `modules` (`Lent.modules`), with the import map and preloads of the
   release's modules, each script beside its own path as `.js` with `?v=` and
   each package module at `/__m/`; a host that lends no `file` gets no route
-- `worker-routes`: the `yak/worker` routes facet: a release's files with its own
+- `worker-routes`: in an app's child stack, a release's files with its own
   worker asked ahead of them
 
 `@yaks/serving/asset-url` resolves a release's static references under its

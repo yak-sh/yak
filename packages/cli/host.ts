@@ -107,7 +107,7 @@ import { artifactsAt, fileBlobs } from '@yaks/file/blobs'
 import { blobSchema, sqliteBlobs } from '@yaks/blob/sqlite'
 import { packedText, packSchema } from '@yaks/blob/packs'
 import type { Blobs } from '@yaks/blob'
-import { type Config, dbOf, given, implied, used } from './config.ts'
+import { childIn, type Config, dbOf, given, implied, used } from './config.ts'
 import { ALIAS, aliasEid } from '@yaks/alias'
 import { format } from '@yaks/id'
 import {
@@ -476,8 +476,11 @@ let composed = async (
     )
   }
   if (load == facet) config = implied(config)
-  // A web runs the command lines typed at this config (./routes.ts).
-  if (load == facet && roles.includes('web') && opts.path) {
+  // A web runs the command lines typed at this config (./routes.ts). A child
+  // stack's callers are its parent's visitors, who type none.
+  if (
+    load == facet && roles.includes('web') && opts.path && !childIn(opts.path)
+  ) {
     config = {
       ...config,
       plugins: [

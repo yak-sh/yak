@@ -101,12 +101,14 @@ export let derive = async (
         ),
       ]),
     ),
-    vocabs: vocabs.map(({ plugin, value }) => ({
+    vocabs: vocabs.map(({ plugin, value }, i) => ({
       plugin,
       value: value
         ? {
           description: value.description,
           docs: value.docs,
+          // Only a config that chooses words can take one of these.
+          ...value.named && chosen(inputs[i]) ? { named: value.named } : {},
           keywords: value.keywords,
         }
         : null,

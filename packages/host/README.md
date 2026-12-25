@@ -702,8 +702,9 @@ config chooses (`via`) and borrows once per environment.
 A meta-stack is a stack whose config names kinds of child in `stacks`. It
 reaches a child only through a `Children` loan (`@yaks/host/children`):
 `child(kind, name)` is a door whose `fetch(request)` the child answers, started
-where it was not running. The plugin that supplies the machine lends it from its
-graph facet's `children(host, options)`, as
+where it was not running, and whose `stop()`, where the machine has one, ends
+it. The plugin that supplies the machine lends it from its graph facet's
+`children(host, options)`, as
 [@yaks/durable-object](../durable-object/README.md#child-stacks) does on
 Cloudflare and [@yaks/process](../process/README.md#child-stacks) on Linux and a
 Mac, so nothing that asks for a child learns where it runs. A composed host has

@@ -3,7 +3,7 @@
 // needs and the manifest they link, the platform's own scripts inline with
 // the hashes a page's policy admits them by, and what the badge opens.
 // yaks.app weaves them at its gateway (workers/yak
-// apps.ts `woven`), and the box's `yak/files` facet into the release pages it
+// apps.ts `woven`), and an app's child stack (./files-routes.ts) into the release pages it
 // serves (./files-routes.ts).
 import { holding } from '@yaks/blob'
 import { ICON_PNG } from '@yaks/model/app-icon'

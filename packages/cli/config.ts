@@ -203,6 +203,7 @@ export let read = (path: string): Config => {
     db: config.db && config.db != ':memory:'
       ? new URL(config.db, base).pathname
       : config.db,
+    ...config.use ? { use: near(config.use, base) } : {},
     plugins: (config.plugins ?? []).map((plug) => resolved(plug, base)),
     ...config.sandboxes
       ? {

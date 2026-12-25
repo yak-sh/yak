@@ -12,7 +12,7 @@
 // It is handed the host once the graph is open and the routes are gathered,
 // unlike `authenticate` beside it, which is asked for before anything is open.
 
-import type { Bundle, Graph, News, Storage } from '@yaks/graph'
+import type { Bundle, Graph, News, ReadOpts, Storage } from '@yaks/graph'
 import type { Authenticate } from './actor.ts'
 import {
   api,
@@ -89,6 +89,11 @@ type Options = {
   /** A path the doors answer under as well as at the root (`/api`, where a
    * page's `./api/` client finds its store). */
   under?: string
+  /** What a caller may see, where the host knows more of them than who they
+   * are (@yaks/api `api`) */
+  read?: (
+    request: Request,
+  ) => ReadOpts | undefined | Promise<ReadOpts | undefined>
 }
 
 let graphDoor = (host: Hosting, options: Options, report?: Report) => {
@@ -137,6 +142,7 @@ let graphDoor = (host: Hosting, options: Options, report?: Report) => {
     report,
     upgrade: options.upgrade ?? denoUpgrade,
     under: options.under,
+    ...options.read ? { read: options.read } : {},
   })
 }
 

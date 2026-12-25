@@ -52,14 +52,8 @@ import {
 import { ailing } from '@yaks/tools/check'
 import { registry } from './answer.ts'
 import { shown } from './shown.ts'
-import {
-  childIn,
-  type Config,
-  exported,
-  pluginViews,
-  read,
-  used,
-} from './config.ts'
+import { childIn, type Config, exported, pluginViews, used } from './config.ts'
+import { stacked } from './stack.ts'
 import { asides, hosts } from './held.ts'
 import type { Listing } from './subcommands.ts'
 import { filesGiven, receive } from '@yaks/blob/files'
@@ -137,7 +131,7 @@ let open = async (
   duties: boolean,
   readOnly = false,
 ): Promise<Served> => {
-  let config = read(path)
+  let { config, lent } = await stacked(path)
   let web = roles.includes('web')
   let reader = web ? lend(path, config) : undefined
   // A web listens first and warms after, when its server asks (@yaks/api
@@ -164,6 +158,7 @@ let open = async (
     readOnly || config.duties === false || (!duties && !web)
   ) {
     return host = await compose({ ...config, duties: false }, roles, facet, {
+      ...lent,
       path,
       reader,
       warm,
@@ -176,6 +171,7 @@ let open = async (
     let alone = !!childIn(path) && duties
     let mine = alone ? [...roles, ...await dutiesIn(config, roles)] : roles
     let served = host = await compose(config, mine, facet, {
+      ...lent,
       path,
       reader,
       warm,
@@ -194,6 +190,7 @@ let open = async (
   let aside = thread<string>(new URL('./duties.ts', import.meta.url))
   asides.add(aside)
   host = await compose(config, roles, facet, {
+    ...lent,
     path,
     thread: aside,
     reader,
@@ -333,7 +330,7 @@ export let work = async (
   tethered = false,
   process?: string,
 ): Promise<void> => {
-  let config = read(path)
+  let { config, lent } = await stacked(path)
   let lives = await lifetime(
     dbOf(config),
     tethered ? system.stdin.readable : undefined,
@@ -344,6 +341,7 @@ export let work = async (
   let key = JSON.stringify([path, roles])
   let reader = lend(path, config)
   let opening = compose(config, roles, facet, {
+    ...lent,
     path,
     reader,
     grace: GRACE,

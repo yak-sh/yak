@@ -10,7 +10,8 @@ import type { Comp } from '@yaks/graph'
 import { mint } from '@yaks/graph/identity'
 import { faulted, toolEid } from '@yaks/tools/result'
 import { type Fake, pair } from '../sync/testing.ts'
-import { opened } from './released.ts'
+import { checked } from './app-stack.ts'
+import { APP, child, OWNER } from './testing.ts'
 import { digest, store } from '@yaks/store/client'
 
 let sockets = new WeakMap<Request, Fake>()
@@ -29,7 +30,7 @@ let load: Load = async (plugin, name) => {
   })
 }
 let dir = new URL('./fixtures/recipes', import.meta.url).pathname
-let host = await opened(dir, ['graph', 'web'], { db: ':memory:' }, load)
+let host = await child(dir, ['graph', 'web'], {}, load)
 afterAll(() => host.close())
 let origin = 'http://host'
 let door = (path: string, body?: unknown) =>
@@ -55,7 +56,7 @@ test('a write in the release’s first words reads in its declared rename', asyn
   await door('/apply', [{
     entity: { eid: 'pie' },
     recipe: { title: 'Pie' },
-    $speaks: { [packageEid('@app/recipes')]: 0 },
+    $speaks: { [packageEid('@app/local/recipes')]: 0 },
   }])
   equal(await headed('Pie'), ['Pie'])
 })
@@ -221,9 +222,7 @@ test('a page uploads a file through its client at ./api/', async () => {
 })
 
 test('an upload to a served release is read into cited pages', async () => {
-  let worked = await opened(dir, ['graph', 'effects', 'web'], {
-    db: ':memory:',
-  }, load)
+  let worked = await child(dir, ['graph', 'effects', 'web'], {}, load)
   cleanup(() => (worked.stop(), worked.close()))
   void worked.duties()
   await worked.handler!(
@@ -291,7 +290,47 @@ test('each kind the release declares is worth its two commands', () => {
 test('a release whose owner names no reference is refused before its store opens', async () => {
   let unowned = new URL('./fixtures/unowned', import.meta.url).pathname
   await throws(
-    () => opened(unowned, ['graph'], { db: ':memory:' }),
+    () => checked(unowned),
     'vocab.json: note.personal names by, which is no reference',
   )
+})
+
+// A request as the parent stack forwards it, saying who asks and the access
+// the app has.
+let forwarded = (
+  path: string,
+  access: string,
+  who: Record<string, string> = {},
+  body?: unknown,
+) =>
+  Promise.resolve(host.handler!(
+    new Request(origin + path, {
+      headers: {
+        'x-yak-app': APP,
+        'x-yak-access': access,
+        'x-yak-mount': '/recipes/',
+        ...who,
+      },
+      ...body ? { method: 'POST', body: JSON.stringify(body) } : {},
+    }),
+  ))
+let named = (heading: string) => [{
+  entity: { eid: mint() },
+  recipe: { heading },
+}]
+
+test('a stranger writes an open app and no other, and its owner writes any', async () => {
+  let write = async (access: string, who = {}) =>
+    (await forwarded('/api/apply', access, who, named(`By ${access}`))).status
+  let owner = { 'x-yak-person': OWNER, 'x-yak-role': 'owner' }
+  equal(await write('open'), 200)
+  equal(await write('public') >= 400, true)
+  equal(await write('private') >= 400, true)
+  equal(await write('private', owner), 200)
+})
+
+test('a page served below its slug is based there', async () => {
+  let html = await (await forwarded('/', 'public')).text()
+  equal(html.includes('<base href="/recipes/">'), true)
+  equal(html.includes('data-yak-at="/recipes/"'), true)
 })

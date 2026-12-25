@@ -66,6 +66,8 @@ export type Door = {
     request: Request,
     init?: Pick<RequestInit, 'signal'>,
   ) => Promise<Response>
+  /** end the child, if it is up, and settle once it is gone */
+  stop: () => Promise<void>
 }
 
 /** The children of one host. */
@@ -312,6 +314,17 @@ export let children = (parent: Parent, options: Options = {}): Kept => {
         let eid = await named(kind, name)
         await used(eid)
         return await send(eid, request, init)
+      },
+      stop: async () => {
+        let eid = await named(kind, name)
+        let pid = (await rowOf(eid)).process?.pid
+        if (!pid || !await on.reached(eid)) return
+        await on.signal(eid, pid, 'TERM')
+        let by = clock.now() + birth
+        while (await on.alive(eid, pid)) {
+          if (clock.now() >= by) await on.signal(eid, pid, 'KILL')
+          await sleep(BEAT, undefined, clock)
+        }
       },
     }),
     look: async (eid) => {

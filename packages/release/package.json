@@ -34,6 +34,8 @@
     "./app-worker-shim": "./app-worker-shim.ts",
     "./app-worker-upload": "./app-worker-upload.ts",
     "./cli": "./cli.ts",
+    "./app-stack": "./app-stack.ts",
+    "./serve": "./serve.ts",
     "./copy-files": "./copy-files.ts",
     "./draft-choice": "./draft-choice.ts",
     "./draft-files": "./draft-files.ts",

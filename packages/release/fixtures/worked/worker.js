@@ -9,7 +9,7 @@ let kept = (door, label) =>
 
 export default {
   async fetch(req, env) {
-    let { pathname } = new URL(req.url)
+    let pathname = new URL(req.url).pathname.replace(/^\/worked/, '')
     if (pathname == '/hello') return new Response(said(env.GREETING, 'you'))
     if (pathname == '/front') return env.FILES.fetch('index.html')
     if (pathname == '/visit') return kept(env.STORE, 'visitor')

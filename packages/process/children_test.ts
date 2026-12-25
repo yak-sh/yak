@@ -91,6 +91,7 @@ let meta = () => {
         web.child(kind, name).fetch(new Request(`http://${name}.test/`, init))
           .then((r) => r.text()),
       ),
+    stop: (kind: string, name: string) => run(web.child(kind, name).stop()),
     // Time passes, and the parent's wakes and effects run.
     pass: async (ms: number) => {
       await time.advance(ms)
@@ -185,4 +186,14 @@ test('requests at once start one process', async () => {
 let odd = meta()
 test('a kind the config does not name is refused', async () => {
   await throws(() => odd.ask('shop', 'ada'), 'this config has no stacks.shop')
+})
+
+test('a stopped child is gone, and its next request starts it afresh', async () => {
+  let { ask, stop, box } = meta()
+  await stop('app', 'ada')
+  equal(box.launches.length, 0)
+  equal(await ask('app', 'ada'), 'http://ada.test/ from 1')
+  await stop('app', 'ada')
+  equal(box.up.size, 0)
+  equal(await ask('app', 'ada'), 'http://ada.test/ from 2')
 })

@@ -13,8 +13,6 @@ export let facets: Record<string, Specifiers> = {
     effects: '@yaks/session/model-effects',
     routes: '@yaks/model/model-routes',
   },
-  'yak/files': { routes: '@yaks/serving/files-routes' },
-  'yak/worker': { routes: '@yaks/serving/worker-routes' },
   // The names a directory still lists for these packages' own tools.
   // TODO: delete the four at the next directory listing.
   'yak/connections': {

@@ -7,10 +7,10 @@ import { secretsDoc } from '@yaks/secrets'
 import { equal, test } from '@yaks/testing'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { connectionReads } from './connection-reads.ts'
-import type { Directory } from '../directory/directory.ts'
+import { type Directory, directoryRows } from '../directory/directory.ts'
 import type { App, Role, Space } from '@yaks/platform/directory-types'
-import { localDirectory } from '../directory/directory-local.ts'
 import type { Meta } from '@yaks/store/meta'
+import type { Row } from '@yaks/platform/directory-row'
 import { platformDoc } from '@yaks/platform/vocab'
 
 let people: VocabDoc = {
@@ -31,7 +31,17 @@ let reads = connectionReads({
         return await g.apply(rows, { trusted: true })
       },
     }) as Meta,
-  directory: () => localDirectory(g) as unknown as Directory,
+  directory: () =>
+    directoryRows(
+      {
+        query: async (q) =>
+          (await g.read(q)).map((row) => ({
+            ...row as Row,
+            policy: { revision: 0 },
+          })),
+        apply: async (rows) => await g.apply(rows, { trusted: true }),
+      } as Parameters<typeof directoryRows>[0],
+    ) as unknown as Directory,
 })
 
 let [person, space, app, mine, refused, ours] = Array.from({ length: 6 }, mint)

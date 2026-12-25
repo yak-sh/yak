@@ -85,6 +85,10 @@ export type Config = {
    * platform's directory alike gives each kind its own plugins. A child reads
    * its kind's; this config's own `plugins` are what serves them. */
   stacks?: Record<string, Config>
+  /** on a kind in `stacks`: the module that makes each child of it, giving its
+   * plugins and what that child alone holds, such as an app's release
+   * (@yaks/cli/stack `StackModule`) */
+  use?: string
   /** the workers that run some of this stack's effects outside the process
    * that keeps its store, by name. Naming a plugin here takes its effects'
    * code out of that process; the plugin stays in `plugins`, whose words say

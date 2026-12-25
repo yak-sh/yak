@@ -11,6 +11,9 @@ export type ChildDoor = {
     request: Request,
     init?: Pick<RequestInit, 'signal'>,
   ): Promise<Response>
+  /** End the child where it is running, so its next request starts it on the
+   * config and code of now. Absent where the machine decides that itself. */
+  stop?(): Promise<void>
 }
 
 /** The child stacks a machine runs, by kind and name. */

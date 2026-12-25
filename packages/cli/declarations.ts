@@ -12,7 +12,9 @@ export type Declarations = {
   facets: Record<string, string[]>
   vocabs: {
     plugin: string
-    value: Pick<VocabFacet, 'description' | 'docs' | 'keywords'> | null
+    value:
+      | Pick<VocabFacet, 'description' | 'docs' | 'named' | 'keywords'>
+      | null
     factories: boolean
   }[]
   controls: {

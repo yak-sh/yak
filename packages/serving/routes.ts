@@ -8,9 +8,11 @@
 // Only a request by the person the config names, or by this process itself,
 // which a request naming nobody is, is vouched as the apps' owner. A caller
 // through a link stands in a session of its own, and is a stranger here.
-import { type Passing, rebuild } from '@yaks/api'
+import { type Arrived, type Filter, type Passing, rebuild } from '@yaks/api'
 import type { Actor, Bundle, Eid } from '@yaks/graph'
+import { identityEid } from '@yaks/graph/identity'
 import type { Host } from '@yaks/host'
+import { signer } from '@yaks/member/app-authority'
 import { mode, reads } from '@yaks/member/words'
 import { nobody, vouched, type Who } from '@yaks/platform/caller'
 import { SLUG, storeName } from '@yaks/platform/names'
@@ -24,19 +26,41 @@ import {
 } from '@yaks/platform/routes'
 import { line } from '@yaks/query'
 import { forwarding } from '@yaks/store/door'
+import type { Options } from '@yaks/store/lent'
 import { moved } from './answers.ts'
+import { routes as own } from './worker-routes.ts'
 
 /** What this facet reads off the host it is composed into. */
 export type Hosting = Pick<
   Host,
-  'graph' | 'vocab' | 'children' | 'config' | 'me' | 'who'
+  'graph' | 'vocab' | 'children' | 'config' | 'me' | 'who' | 'report'
 >
+
+type Lending = { store?: Options['store'] }
+
+/** A caller nobody vouches is refused before any door is asked. */
+export let filter =
+  (_host: unknown, { store }: Lending = {}): Filter => async (req) => {
+    await store?.caller?.(req)
+  }
+
+/** Who a child stack's parent says a request is from. A stranger writes as an
+ * instrument of its own, never as this process. */
+export let arrived =
+  (_host: unknown, { store }: Lending = {}): Arrived => async (req) => {
+    let who = await store?.caller?.(req)
+    return who &&
+      (signer(who) ?? { via: identityEid('yak/stranger', [store!.name]) })
+  }
 
 type App = Bundle & {
   app: { slug: string; space?: Eid; access?: string; store?: string | null }
 }
 
-export let routes = (host: Hosting): Passing[] => {
+/** In a child stack lent a release, that app's files and worker; in a
+ * meta-stack, its apps. */
+export let routes = (host: Hosting, options: Lending = {}): Passing[] => {
+  if (options.store?.file) return own(host, options as Options)
   if (!host.config.stacks?.app) return []
   let { graph } = host
 
@@ -55,7 +79,9 @@ export let routes = (host: Hosting): Passing[] => {
     if (!said || !actor) return nobody
     let person = (await graph.address([said])).get(said) ?? said
     let own = actor.by ? actor.by == person : actor.via == host.me
-    return own ? { person, role: 'owner' } : nobody
+    return own
+      ? { person, role: 'owner' }
+      : { ...nobody, ...actor.via ? { via: actor.via } : {} }
   }
 
   let handle = async (asked: Request): Promise<Response | null> => {

@@ -7,34 +7,15 @@ composition are in [@yaks/platform](../platform/README.md).
 
 ## Directory clients
 
-`localDirectory(graph)` reads and writes an existing graph in the same process.
-`directory(fetcher, options)` serves the same client interface over a directory
-binding and can read through a serving copy. The host gives the client storage
-or transport; the client does not own either.
-
-```ts
-import { localDirectory } from '@yaks/directory/directory-local'
-import { graph } from '@yaks/graph'
-import { platformDoc } from '@yaks/platform/vocab'
-import { line } from '@yaks/query'
-import { ram } from '@yaks/ram'
-import { equal } from '@yaks/testing'
-import { loadVocab } from '@yaks/vocab'
-
-let vocab = loadVocab(platformDoc)
-let directory = localDirectory(graph({ vocab, storage: ram(vocab) }))
-equal(await directory.count(line`.space`), 0)
-```
+`directory(fetcher, options)` serves the client interface over a directory
+binding and can read through a serving copy. `directoryRows(rows)` is the same
+client over whatever reads and writes the rows. The host gives the client
+storage or transport; the client does not own either.
 
 ## Store configuration and tools
 
 - `directory-config`: `directoryConfig` composes the directory graph;
   `directoryConfigWith(audit)` also includes the hosted audit vocabulary.
-- `directory-local`: `openDirectory({ db, person })` opens a local directory and
-  resolves the configured person from an existing person row. Read their spaces
-  with `directory.sitting(person)` and their apps with
-  `directory.reachable(person)`. Close `host` when finished. The local adapter
-  does not handle browser sign-in or serve directory reads over HTTP.
 - `directory-vocab` and `directory-graph` are the directory's words and the
   rules for writing its spaces, seats and transfers. The host supplies
   post-commit delivery for directory changes, including the payment, support,

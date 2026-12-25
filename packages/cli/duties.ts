@@ -2,12 +2,14 @@
 // here; the Worker and its lifecycle belong to threads.
 import { become } from '@yaks/process'
 import type { Host, Start } from '@yaks/threads'
-import { read } from './config.ts'
+import { stacked } from './stack.ts'
 import { compose, facet } from './host.ts'
 
 export let open = async ({ data, me, roles }: Start<string>): Promise<Host> => {
   become(me)
-  let host = await compose(read(data), ['graph', ...roles], facet, {
+  let { config, lent } = await stacked(data)
+  let host = await compose(config, ['graph', ...roles], facet, {
+    ...lent,
     path: data,
   })
   return {

@@ -11,6 +11,7 @@ import type { VocabDoc } from '@yaks/vocab'
 import type { Hashed } from '@yaks/esbuild/hashed'
 import type { Assets, Packing } from '@yaks/platform/fingerprint'
 import type { Kept } from '@yaks/esbuild/file'
+import type { Vouch } from '@yaks/member/app-authority'
 import type { LocalWorker } from './local-worker-type.ts'
 import type { AppModels } from '@yaks/session/model-effects'
 import type { Asked as ModelRequest } from '@yaks/model/model-routes'
@@ -83,6 +84,10 @@ export type Lent = {
   /** the release's own worker, lent by a host that runs it where it serves
    * the release's files (@yaks/serving/worker-routes) */
   worker?: LocalWorker
+  /** who a request is from, lent by a host whose parent stack vouches its
+   * callers: none for the parent's own request, and a refusal thrown for a
+   * worker's grant this host did not seal */
+  caller?: (req: Request) => Promise<Vouch | undefined>
   /** the graph this package's own effects write the store's bookkeeping
    * through, the host's own where it lends none */
   graph?: Graph

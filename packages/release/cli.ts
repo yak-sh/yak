@@ -1,5 +1,5 @@
-// `yak release serve <dir>`: an app's release directory served on this
-// machine as the store yaks.app keeps for it (./released.ts).
+// `yak release serve <dir>`: an app’s release directory served on this
+// machine as an app of its stack (./serve.ts).
 import type { CliCommand } from '@yaks/cli/host'
 import { Refused } from '@yaks/graph/errors'
 
@@ -9,23 +9,31 @@ export let commands: CliCommand[] = [{
   verb: 'serve',
   title: 'Serve an app’s release directory on this machine',
   description:
-    'Serve an app’s release directory on this machine: its vocab.json as the ' +
-    'words of a store composed the way yaks.app composes an app’s, answering ' +
-    'through POST /apply, /query, the /ws socket and /mcp until stopped.',
+    'Serve an app’s release directory as an app of this machine’s stack, ' +
+    'from the same plugins yaks.app serves it with, at /<slug>/ on the ' +
+    'address `yak serve` listens on. Run it again after changing the ' +
+    'app’s vocab.json; its pages are read as they stand.',
   inputSchema: {
     type: 'object',
     additionalProperties: false,
     required: ['dir'],
     properties: {
       dir: { type: 'string', description: 'the release directory' },
-      db: {
+      slug: {
         type: 'string',
-        description:
-          'the store’s SQLite file, or :memory: (default .yak/store.db in ' +
-          'the release directory)',
+        description: 'the app’s address (default the directory’s name)',
       },
-      port: { type: 'number', description: 'the port to listen on' },
-      hostname: { type: 'string', description: 'the interface to bind' },
+      space: {
+        type: 'string',
+        description: 'the space it is in, by slug (default local)',
+      },
+      access: {
+        type: 'string',
+        enum: ['private', 'public', 'open', 'friends'],
+        description:
+          'who may open it: private (the default), public to read, or open ' +
+          'to write',
+      },
       'model-url': {
         type: 'string',
         description:
@@ -42,8 +50,8 @@ export let commands: CliCommand[] = [{
       modules: {
         type: 'string',
         description:
-          'the folder compiled modules are kept in (default .yak/modules in ' +
-          'the release directory); releases sharing one compile each file ' +
+          'the folder compiled modules are kept in (default beside ' +
+          'the app’s graph); releases sharing one compile each file ' +
           'and package once',
       },
       catalog: {
@@ -62,15 +70,15 @@ export let commands: CliCommand[] = [{
     },
   },
   positional: ['dir'],
-  run: async (args, host) => {
-    let { serve } = await import('./released.ts')
+  run: async (args, host, context) => {
+    let { serve } = await import('./serve.ts')
     let { dir, model, 'model-url': url, ...at } = args as {
       dir: string
       model?: string
       'model-url'?: string
-      db?: string
-      port?: number
-      hostname?: string
+      slug?: string
+      space?: string
+      access?: string
       modules?: string
       catalog?: string
       worker?: boolean
@@ -79,6 +87,9 @@ export let commands: CliCommand[] = [{
       throw new Refused('--model and --model-url go together')
     }
     let lent = model && url ? { url, name: model } : undefined
-    return await serve(dir, { ...at, model: lent }, host.stopping) ? 0 : 1
+    context.out(
+      await serve(host, context.config!, dir, { ...at, model: lent }),
+    )
+    return 0
   },
 }]

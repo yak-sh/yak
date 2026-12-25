@@ -500,6 +500,13 @@ Its graph is `<kind>/<name>/graph.db` under the `stacks` option of the parent's
 @yaks/sqlite, by default a `stacks` directory beside the parent's own graph, and
 `person` and `tracker` are the parent's unless its kind's config names its own.
 
+A kind may name a module instead of plugins,
+`"app": { "use":
+"@yaks/release/app-stack" }`. Its
+`stack({ name, dir, config })` returns the child's whole config and what
+composing it is lent, such as an app's words and commands (`@yaks/cli/stack`).
+Every process that opens the child asks it.
+
 There is no default database path. `compose` throws unless `db` or `$DB_PATH` is
 present.
 

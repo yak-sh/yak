@@ -41,7 +41,6 @@
     "./directory-graph": "./directory-graph.ts",
     "./directory-index": "./directory-index.ts",
     "./directory-index-move": "./directory-index-move.ts",
-    "./directory-local": "./directory-local.ts",
     "./directory-pages": "./directory-pages.ts",
     "./directory-seed": "./directory-seed.ts",
     "./directory-view": "./directory-view.ts",

@@ -26,6 +26,7 @@ export let children = (
       child: (kind, name) => ({
         fetch: async (request, init) =>
           await (await kept()).child(kind, name).fetch(request, init),
+        stop: async () => await (await kept()).child(kind, name).stop(),
       }),
     },
   }

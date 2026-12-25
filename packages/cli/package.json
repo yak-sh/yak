@@ -7,6 +7,7 @@
     "./yak": "./yak.ts",
     "./main": "./main.ts",
     "./config": "./config.ts",
+    "./stack": "./stack.ts",
     "./facets": "./facets.ts",
     "./account-forward": "./account-forward.ts",
     "./host": "./host.ts",

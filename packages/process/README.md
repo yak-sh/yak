@@ -237,7 +237,8 @@ child up. The `stack_look` effect answers both, so the parent needs @yaks/wake
 and @yaks/effects, and some process of it working them. A wake is noticed within
 @yaks/wake's `cap` (a minute by default), so a stop or a start for a wake can
 come that much late. The child runs its own effects and services in its one
-process.
+process. A door's `stop()` ends the child, and its next request starts it on the
+config as it is then.
 
 ## Exports
 
