@@ -1,5 +1,6 @@
 // A space's Operator, yak-model and the kernel's `SpaceSteps`, each reached only
 // as its binding reaches it: whole turns claimed in a room and run by the relay.
+import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Live } from '@yaks/operator/operator-live-door'
 import { MEMORY_OWNERS } from '@yaks/operator/operator-memory'
@@ -9,6 +10,7 @@ import { SUMMARIES } from '@yaks/operator/operator-summary-move'
 import { workerDoor } from '@yaks/operator/operator-worker-door'
 import { ORACLES } from '@yaks/operator/oracle-move'
 import { equal, ok, test } from '@yaks/testing'
+import { background } from '@yaks/workerd/defects'
 import { platform } from '../directory-rows-probe.ts'
 import type { Env } from '../env.ts'
 import { operatorMemory, operatorModel } from '../operator-testing.ts'
@@ -75,8 +77,19 @@ p.env.BUILDER = {
 } as unknown as Env['BUILDER']
 
 let asks = 0
-let model = operatorModel((req) =>
-  Promise.resolve({
+// Work each run leaves going, counted by run since several go at once, and how
+// much of its own was unfinished as it answered.
+let runs = new AsyncLocalStorage<{ left: number; asked: boolean }>()
+let unfinished: number[] = []
+let model = operatorModel((req) => {
+  let run = runs.getStore()!
+  run.asked = true
+  run.left++
+  background(
+    new Promise<void>((done) => setTimeout(done, 300))
+      .then(() => void run.left--),
+  )
+  return Promise.resolve({
     id: crypto.randomUUID(),
     model: req.model,
     items: ++asks % 2
@@ -89,12 +102,20 @@ let model = operatorModel((req) =>
       : [{ kind: 'assistant', text: 'Done.' }],
     cost: 0.001,
   })
-)
+})
+let relay = spaceRelay(p.env, { ...model, directory: () => p.dir })
 let bound = {
   STORE: p.env.STORE,
   BUILDER: p.env.BUILDER,
   ERRORS: p.env.ERRORS,
-  STEPS: spaceRelay(p.env, { ...model, directory: () => p.dir }),
+  STEPS: {
+    effectFor: async (...said: Parameters<typeof relay.effectFor>) => {
+      let run = { left: 0, asked: false }
+      let answer = await runs.run(run, () => relay.effectFor(...said))
+      if (run.asked) unfinished.push(run.left)
+      return answer
+    },
+  },
 } as unknown as Parameters<typeof worker.fetch>[1]
 let { ROOMS, worked } = roomsOf((ctx) => new Room(ctx, bound))
 Object.assign(bound, { ROOMS })
@@ -113,7 +134,7 @@ for (let turn of [1, 2]) {
   await worked()
 }
 let lines = await base.g.read('.entry&*&.order=entry.seq') as Bundle[]
-let runs = await base.g.read('.effect&*') as Bundle[]
+let owed = await base.g.read('.effect&*') as Bundle[]
 
 test("yak-model runs a space's turns through the kernel, and its pages are told", () => {
   equal(
@@ -124,10 +145,15 @@ test("yak-model runs a space's turns through the kernel, and its pages are told"
   equal(asks, 4)
   equal(lines.filter((b) => b.interrupted || b.exception).length, 0)
   equal(
-    runs.map((b) => b.effect as Comp).filter((e) => e.error)
+    owed.map((b) => b.effect as Comp).filter((e) => e.error)
       .map((e) => [e.handler, e.error]),
     [],
   )
   ok(told.length > 0, 'a page is told of a step')
   equal(strangers, 0)
+})
+
+test('a run is answered once the work it left going is done', () => {
+  ok(unfinished.length > 0, 'steps ran')
+  equal(unfinished.filter(Boolean), [])
 })
