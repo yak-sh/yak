@@ -93,6 +93,31 @@ test('a failure is reported only when the check at once fails again', async () =
   })
 })
 
+test('a report says when the check it tells of began, not when it ended', async () => {
+  let tick = () => new Promise((done) => setTimeout(done, 5))
+  let checks: { from: string; to: string }[] = [], told: string[] = []
+  await watch(['slow', 'broken'], {
+    loaded: () => Promise.resolve(false),
+    since: () => Promise.resolve([]),
+    check: async (suite) => {
+      let from = new Date().toISOString()
+      await tick()
+      checks.push({ from, to: new Date().toISOString() })
+      await tick()
+      return outcome(suite == 'slow' ? 'regressed' : 'failed')
+    },
+    report: (_error, _suite, _kind, began) => {
+      told.push(began)
+      return Promise.resolve()
+    },
+  })
+  let [slow, first, again] = checks
+  equal(told.length, 2)
+  equal(told[0] <= slow.from, true)
+  // The failure reported is the second check's.
+  equal(told[1] > first.to && told[1] <= again.from, true)
+})
+
 test('a failure on a loaded box reports nothing and stays owed', async () => {
   equal(await monitor({ s: ['failed', 'failed'], t: [] }, true), {
     reports: [],

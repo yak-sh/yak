@@ -85,10 +85,13 @@ export type Outcome =
   | { verdict: 'deferred' | 'loaded' | 'inconclusive' }
 export type Monitor = {
   check: (suite: string) => Promise<Outcome>
+  /** `began` is when the reported check started. It measured the code of that
+   * moment, so a fix that went live while it ran is not in what it found. */
   report: (
     error: Error,
     suite: string,
     kind: 'regressed' | 'failed',
+    began: string,
   ) => Promise<void>
   /** Commits after `from` up to the checkout's head, one line each. */
   since: (from: string) => Promise<string[]>
@@ -149,7 +152,9 @@ export let watch = async (
 ): Promise<Record<string, Outcome['verdict']>> => {
   let out: Record<string, Outcome['verdict']> = {}
   for (let suite of suites) {
+    let began = ''
     let safe = async (): Promise<Outcome> => {
+      began = new Date().toISOString()
       try {
         return await m.check(suite)
       } catch (error) {
@@ -170,6 +175,7 @@ export let watch = async (
         new Error(`${suite} could not be measured: ${outcome.error}`),
         suite,
         'failed',
+        began,
       )
     } else if (outcome.verdict == 'regressed') {
       let references = [
@@ -189,6 +195,7 @@ export let watch = async (
         new Error(regressed(suite, outcome, histories.flat())),
         suite,
         'regressed',
+        began,
       )
     }
   }
@@ -395,8 +402,9 @@ if (import.meta.main) {
   })
   let monitor: Monitor = {
     ...placed({ away: remote, here: check, loaded: crowded }),
-    report: (error, suite, kind) =>
+    report: (error, suite, kind, began) =>
       send(error, {
+        windowStart: began,
         fault: `bench ${kind}: ${suite}`,
         during: { kind: 'bench' },
         tags: { job: 'bench', suite },
