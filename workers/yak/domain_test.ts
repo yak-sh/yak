@@ -1373,12 +1373,21 @@ test('a domain whose own nameservers answer SERVFAIL waits, and no bug is filed'
   )
 })
 
-test('a lookup our DNS server fails leaves the domain waiting and is filed', async () => {
+test('a lookup our DNS server fails leaves the domain waiting and is counted as its outage', async () => {
   let { k, host, look } = unreachable
+  // One outage whichever domain met it, so what is counted names none.
+  let counted = () =>
+    k.reported.filter((r) =>
+      r.unanswered &&
+      (r.error as { message?: string }).message ==
+        'dns did not answer lookup'
+    ).length
+  let before = counted()
   await dnsDown(k, host, 'resolver')
   assertEquals((await look.step()).state, 'unpointed')
   await k.flushReports()
-  assert(heard(k, host).length)
+  assert(counted() > before)
+  assertEquals(heard(k, host), [])
 })
 
 test('our own origin name failing to answer is filed', async () => {
