@@ -22,7 +22,7 @@ import { type Info, modules } from '@yaks/process/modules'
 import { createHash } from 'node:crypto'
 import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { once } from '@yaks/fp'
+import { once as lazy } from '@yaks/fp'
 import { written } from './find.ts'
 import {
   append,
@@ -668,7 +668,10 @@ let ONCE =
 /** The specifiers a module imports by an `import()` that runs once in a
  * runtime (`ONCE`), so they load with it as a static import does. */
 export let once = (source: string): string[] =>
-  Array.from(source.matchAll(ONCE), (m) => m[2])
+  // Most files hold no import() at all, which is far cheaper to say.
+  source.includes('import(')
+    ? Array.from(source.matchAll(ONCE), (m) => m[2])
+    : []
 
 /** What a path holds now: a file's bytes, a directory's listing (each entry's
  * name, a directory's ending in `/`, but for what the runner writes beside a
@@ -946,8 +949,8 @@ export let survey = async (
   known.save((path) => !facts.has(path))
   let mine = (n: string) => own.get(n) ?? n
   // Sealed when first asked: a survey asked only what reaches what never is.
-  let seals = once(() => seal(next, mine))
-  let executed = once(() =>
+  let seals = lazy(() => seal(next, mine))
+  let executed = lazy(() =>
     seal(new Map([...next].map(([n]) => [n, runtime.get(n) ?? []])), mine)
   )
   let held = new Map<string, Promise<string>>()

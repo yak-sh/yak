@@ -11,6 +11,9 @@ test('a store written again keeps a file not asked of while it is there', () => 
       [here]: [1, 0, 0, 0, 'here'],
       [`${dir}/gone.ts`]: [2, 0, 0, 0, 'gone'],
     }, store)
+    // With nothing to write, no file is asked whether it is there.
+    byStatus<string>(store).save(() => true)
+    equal(Object.keys(load(store)).length, 2)
     let known = byStatus<string>(store)
     let read = `${dir}/read.ts`
     io.writeTextFileSync(read, '')
