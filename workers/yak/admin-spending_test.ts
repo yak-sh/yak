@@ -7,7 +7,7 @@ import { test } from '@yaks/testing'
 import { searchLists } from '@yaks/ux/search'
 import { bindSort } from '@yaks/ux/sort'
 import type { Bundle } from '@yaks/graph'
-import { assertEquals } from '@std/assert'
+import { assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { answer } from './admin.ts'
 import { directoryOf, META } from './directory.ts'
@@ -147,6 +147,45 @@ test('provider grants show dated balances and their daily spend rates', () => {
     'Balance read on',
     '2026-11-30',
   ])
+})
+
+// The page as ElevenLabs answers its subscription read with `res`.
+let elevenlabs = async (res: Response) => {
+  let real = globalThis.fetch
+  globalThis.fetch = (input, init) =>
+    String(input).endsWith('/v1/user/subscription')
+      ? Promise.resolve(res)
+      : real(input, init)
+  p.env.ELEVENLABS_API_KEY = 'test-key'
+  try {
+    let { document } = await get('/admin/spending')
+    return [...document.querySelectorAll('h3')]
+      .find((h) => h.textContent == 'ElevenLabs')!.closest('.Card')!
+      .textContent!
+  } finally {
+    globalThis.fetch = real
+    delete p.env.ELEVENLABS_API_KEY
+  }
+}
+let refusedCard = await elevenlabs(Response.json({
+  detail: {
+    status: 'missing_permissions',
+    message: 'The API key is missing the permission user_read.',
+  },
+}, { status: 401 }))
+let readCard = await elevenlabs(Response.json({
+  tier: 'scale',
+  character_count: 1000,
+  character_limit: 5000,
+}))
+
+test('the ElevenLabs card shows its balance, or why it could not be read', () => {
+  assertStringIncludes(
+    refusedCard,
+    'answered 401: The API key is missing the permission user_read.',
+  )
+  assertStringIncludes(readCard, '4,000')
+  assertEquals(readCard.includes('could not be read'), false)
 })
 
 // T-4174: each person's work, wherever they did it, and what no person

@@ -22,8 +22,14 @@ export type CreditPool = {
 /** Platform provider grants in spending order where pools can cover the same
  * work. Use the renewing Anthropic credit first on eligible Anthropic work.
  * Dashboard readings are snapshots. ElevenLabs reports account counters,
- * which can include credits outside the grant. */
-export let creditPools = (subscription?: SubscriptionCredits): CreditPool[] => [
+ * which can include credits outside the grant; `unread` says why they could
+ * not be read. */
+export let creditPools = (
+  { subscription, unread }: {
+    subscription?: SubscriptionCredits
+    unread?: string
+  } = {},
+): CreditPool[] => [
   {
     name: 'ElevenLabs',
     unit: 'credits',
@@ -31,6 +37,7 @@ export let creditPools = (subscription?: SubscriptionCredits): CreditPool[] => [
     issuedOn: '2026-11-30',
     ends: '2027-11-30',
     subscription,
+    note: unread && `The balance could not be read. ${unread}`,
   },
   {
     name: 'OpenAI',
@@ -96,6 +103,29 @@ export let creditPools = (subscription?: SubscriptionCredits): CreditPool[] => [
     readOn: '2026-11-30',
   },
 ]
+
+/** Why ElevenLabs refused to read the subscription, in its own words where
+ * its answer has them: `{detail: {status, message}}`, or `detail` as text.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { subscriptionRefusal } from '@yaks/billing/provider-credits'
+ * equal(
+ *   subscriptionRefusal(401, { detail: { message: 'Missing user_read.' } }),
+ *   'ElevenLabs subscription answered 401: Missing user_read.',
+ * )
+ * equal(subscriptionRefusal(502), 'ElevenLabs subscription answered 502')
+ * ```
+ */
+export let subscriptionRefusal = (status: number, body?: unknown): string => {
+  let detail = (body as { detail?: unknown } | null | undefined)?.detail
+  let { message, status: code } = (detail ?? {}) as {
+    message?: unknown
+    status?: unknown
+  }
+  let said = [message, code, detail].find((x) => x && typeof x == 'string')
+  return `ElevenLabs subscription answered ${status}${said ? `: ${said}` : ''}`
+}
 
 /** The subscription counters shown by the ElevenLabs API. */
 export let subscriptionCredits = (value: unknown): SubscriptionCredits => {

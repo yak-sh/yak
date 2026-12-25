@@ -22,6 +22,7 @@ import {
   creditFacts,
   creditPools,
   subscriptionCredits,
+  subscriptionRefusal,
 } from '@yaks/billing/provider-credits'
 import { ADMIN } from '@yaks/platform/routes'
 import { personName } from '@yaks/dashboard/stamps'
@@ -36,9 +37,10 @@ export type SpendingHost = {
 }
 
 // Read the account the serving key belongs to. Only the counters and tier
-// reach the page, including when the account answers with other details.
+// reach the page, including when the account answers with other details; a
+// balance that can't be read says why on its card.
 let providerCredits = async (key?: string) => {
-  if (!key) return creditPools()
+  if (!key) return creditPools({ unread: 'No ElevenLabs key is connected.' })
   try {
     let res = await fetch(ELEVENLABS.api + '/v1/user/subscription', {
       headers: { [ELEVENLABS.header!]: ELEVENLABS.authorization(key) },
@@ -46,12 +48,17 @@ let providerCredits = async (key?: string) => {
       signal: AbortSignal.timeout(3000),
     })
     if (!res.ok) {
-      throw new Error(`ElevenLabs subscription answered ${res.status}`)
+      let body = await res.json().catch(() => undefined)
+      throw new Error(subscriptionRefusal(res.status, body))
     }
-    return creditPools(subscriptionCredits(await res.json()))
+    return creditPools({
+      subscription: subscriptionCredits(await res.json()),
+    })
   } catch (error) {
     caught(error, { request: 'provider credits', provider: ELEVENLABS.name })
-    return creditPools()
+    return creditPools({
+      unread: error instanceof Error ? error.message : String(error),
+    })
   }
 }
 
