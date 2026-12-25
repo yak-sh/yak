@@ -94,31 +94,30 @@ export let inherited = (
   asks: Ask[],
   above: (module: string) => Set<string>,
 ): (file: string) => string[] => {
-  let order = [...reads.keys()]
-  let loaders = new Map<string, Set<string>>()
-  let loading = (from: string) => {
-    if (!loaders.has(from)) loaders.set(from, above(from))
-    return loaders.get(from)!
+  let order = new Map([...reads.keys()].map((file, i) => [file, i]))
+  // What loading each path may hand a file: the asks of the modules it loads.
+  // One the stack named no module for is handed to every file.
+  let behind = new Map<string, Ask[]>()
+  let loose = asks.filter((a) => !a.from)
+  for (let [from, made] of Map.groupBy(asks, (a) => a.from)) {
+    if (!from) continue
+    for (let path of above(from)) {
+      let held = behind.get(path)
+      if (held) held.push(...made)
+      else behind.set(path, [...made])
+    }
   }
   return (file) => {
+    let at = order.get(file) ?? -1
     let got = new Set(reads.get(file))
-    let at = order.indexOf(file)
-    let left = asks.filter((a) => a.at < at)
-    for (;;) {
-      left = left.filter((a) => !got.has(a.to))
-      let roots = [file, ...got]
-      let held = new Map<string, boolean>()
-      let has = (from: string) => {
-        if (!held.has(from)) {
-          let set = from ? loading(from) : undefined
-          held.set(from, !set || roots.some((r) => set.has(r)))
-        }
-        return held.get(from)!
-      }
-      let more = left.filter((a) => has(a.from))
-      if (!more.length) break
-      for (let a of more) got.add(a.to)
+    let take = (given: Ask[] = []) => {
+      for (let a of given) if (a.at < at) got.add(a.to)
     }
+    take(loose)
+    take(behind.get(file))
+    // A set's walk reaches what is added during it, so this follows each ask
+    // to what that loads in turn.
+    for (let path of got) take(behind.get(path))
     got.delete(file)
     return [...got].sort()
   }

@@ -412,9 +412,10 @@ files with no distance if budget remains. The runner counts deferred files as
 `beyond`.
 
 Running a file follows its static imports and the modules recorded for it, so a
-change behind an `import()` it never made does not select it. A file with no
-record follows every `import()`. So does a module another names with `new URL`,
-which a subprocess or worker may run.
+change behind an `import()` that neither it nor its runtime made for a module it
+loads does not select it. A file with no record follows every `import()`. So
+does a module another names with `new URL`, which a subprocess or worker may
+run.
 
 A runtime's files share its modules, so a module that keeps what an `import()`
 gave it makes that call for the first file alone. A file is therefore recorded
