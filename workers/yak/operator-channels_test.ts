@@ -47,7 +47,7 @@ import {
 } from './operator-channels.ts'
 import { operating, operatorContext } from './operator-lent.ts'
 import { answering, conversationOf, operatorRequest } from './operator-host.ts'
-import { drain } from './operator-store.ts'
+import { drain } from '@yaks/operator/operator-drain'
 import { type OperatorStore } from '@yaks/operator/operator-store'
 import { inputOf } from '@yaks/session/intake'
 

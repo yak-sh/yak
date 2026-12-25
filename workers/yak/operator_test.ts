@@ -469,7 +469,7 @@ given = await askOperator(steerer, roundsHeld, roundsSpace, {
   say: 'Post the meeting.',
 }, { task: crypto.randomUUID() })
 let before = steering.length
-let { drain } = await import('./operator-store.ts')
+let { drain } = await import('@yaks/operator/operator-drain')
 await drain(steered)
 let steeredRead =
   (await operatorRead(steered, roundsHeld, { task: given.task }))!

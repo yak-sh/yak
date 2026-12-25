@@ -15,7 +15,7 @@ import {
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
-import { drain } from './operator-store.ts'
+import { drain } from '@yaks/operator/operator-drain'
 import { operating } from './operator-lent.ts'
 import { handleChannels } from './operator-channels.ts'
 import { notesOf } from './operator-calls.ts'

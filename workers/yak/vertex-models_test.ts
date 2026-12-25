@@ -11,7 +11,7 @@ import { d1 } from '../../packages/d1/testing.ts'
 import { keyed } from './platform-keys.ts'
 import { vale } from './models-probe.ts'
 import { imageNew } from './operator-images.ts'
-import { drain } from './operator-store.ts'
+import { drain } from '@yaks/operator/operator-drain'
 import { operatorMemory } from './operator-testing.ts'
 import { operating } from './operator-lent.ts'
 

@@ -12,7 +12,7 @@ import { transcript } from '@yaks/session'
 import { platform } from './directory-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorOn } from './operator-testing.ts'
-import { drain } from './operator-store.ts'
+import { drain } from '@yaks/operator/operator-drain'
 import { operating } from './operator-lent.ts'
 import { personaFor } from '@yaks/operator/operator-model'
 

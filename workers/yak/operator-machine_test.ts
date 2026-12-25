@@ -21,7 +21,7 @@ import {
   operatorModel,
   promptOf,
 } from './operator-testing.ts'
-import { drain } from './operator-store.ts'
+import { drain } from '@yaks/operator/operator-drain'
 import { operating, operatorChoice } from './operator-lent.ts'
 import { resumeWaiting } from '@yaks/operator/operator-wait'
 import {

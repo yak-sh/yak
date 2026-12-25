@@ -52,7 +52,7 @@ import {
 import { opened, seal } from '@yaks/platform/seal'
 import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
-import { drain } from './operator-store.ts'
+import { drain } from '@yaks/operator/operator-drain'
 import { line as q } from '@yaks/query'
 import { operating } from './operator-lent.ts'
 import { handleChannels, requestId } from './operator-channels.ts'

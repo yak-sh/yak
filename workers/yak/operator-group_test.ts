@@ -19,7 +19,7 @@ import { handleChannels } from './operator-channels.ts'
 import { callable, operatorMemory, operatorModel } from './operator-testing.ts'
 import { operatorDoors } from './operator-host.ts'
 import { spaceArrived, textControl } from './operator-signup.ts'
-import { drain } from './operator-store.ts'
+import { drain } from '@yaks/operator/operator-drain'
 import { texts } from './operator-texts.ts'
 import { costOf } from './text-spend.ts'
 

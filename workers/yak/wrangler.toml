@@ -49,7 +49,7 @@ upload_source_maps = true
 
 # Every invocation's CPU, a Durable Object's alarm included, may run five
 # minutes instead of the default 30 s. A Builder's alarm carries every
-# Operator step in flight on its object (operator-store.ts `drain`): eight
+# Operator step in flight on its object (@yaks/operator/operator-drain): eight
 # concurrent model steps at a few seconds each outran 30 s, and the runtime's
 # kill took each step and tool call with it (bug 4a9916fb).
 # The git_collect run (@yaks/git/effects) reads every commit and tree a standing app or

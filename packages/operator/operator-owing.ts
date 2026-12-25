@@ -1,0 +1,45 @@
+/**
+ * The Operator's effects before its code is made: a stand-in for each.
+ *
+ * @module
+ */
+import type { Effects, Handler } from '@yaks/effects'
+import { trialDoc } from '@yaks/trial/vocab'
+import { operatorDoc } from './vocab.ts'
+
+/**
+ * The Operator's own effects (./vocab.ts), and a trial round's run, owed by
+ * every write from the moment its store is made, before the Operator whose code
+ * runs them is: a commit owes runs only for effects with code, so a request a
+ * new incarnation received before it had made its Operator owed none, and was
+ * never taken up (T-150347). Each stands in until the Operator's own replaces
+ * it; a run that starts before then makes the Operator (`made`) and runs on its
+ * handler.
+ */
+export let owing = (fx: Effects, made: () => Promise<unknown>): void => {
+  // A trial round's run is the Operator's too (./operator-trials.ts), and so is
+  // what a wake set for a person asks (./operator-schedules.ts), and taking up a
+  // comment or telling of a task (@yaks/session `handling`), which reach a store
+  // asleep.
+  let own = [
+    ...[operatorDoc, trialDoc].flatMap((doc) =>
+      Object.entries(doc.$defs ?? {})
+        .filter(([, def]) => (def as { effect?: boolean }).effect)
+        .map(([id]) => id)
+    ),
+    'wake_run',
+    'session_start',
+    'session_comment',
+    'session_watch',
+    'session_knock',
+  ]
+  fx.handle(Object.fromEntries(own.map((id) => {
+    let stand: Handler = async (...args) => {
+      await made()
+      let run = fx.slots().find((s) => s.id == id)?.run
+      if (!run || run == stand) throw new Error(`nothing runs ${id}`)
+      return run(...args)
+    }
+    return [id, stand]
+  })))
+}

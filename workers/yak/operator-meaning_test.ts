@@ -1,7 +1,7 @@
 // The Operator's recall ranks by meaning over its store's own vectors
-// (operator-store.ts `Vectors`), so a memory worded differently from the
-// person's message still reaches the turn beside it (T-1674), and only for
-// someone who writes in the space.
+// (@yaks/operator/operator-durable `Vectors`), so a memory worded differently
+// from the person's message still reaches the turn beside it (T-1674), and only
+// for someone who writes in the space.
 import { receive } from '@yaks/operator/operator-receive'
 import { equal, test } from '@yaks/testing'
 import type { Embedder } from '@yaks/embedding'

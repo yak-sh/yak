@@ -1,7 +1,7 @@
 import { line } from '@yaks/query'
 import { clock, test } from '@yaks/testing'
 import type { Clock } from '@yaks/fp'
-import { drain } from './operator-store.ts'
+import { drain } from '@yaks/operator/operator-drain'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import type { Binding } from '@yaks/cloudflare-mail'
 import type { Comp } from '@yaks/graph'

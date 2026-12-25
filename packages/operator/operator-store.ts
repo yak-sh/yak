@@ -1,8 +1,8 @@
 /**
  * The Operator's store as a graph, independent of where its rows are kept: its
  * composed plan bound to the storage, blobs, senders and chatters a host lends
- * it. yaks.app's Builder object binds it to its durable storage
- * (workers/yak/operator-store.ts); a test binds it to memory.
+ * it. An object binds it to its durable storage (./operator-durable.ts); a test
+ * binds it to memory.
  *
  * @module
  */

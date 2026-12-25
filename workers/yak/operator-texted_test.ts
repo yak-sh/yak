@@ -21,7 +21,7 @@ import {
   sentRows,
 } from './operator-testing.ts'
 import { frameOf } from './operator-host.ts'
-import { drain } from './operator-store.ts'
+import { drain } from '@yaks/operator/operator-drain'
 import { operating } from './operator-lent.ts'
 import { giving, handleChannels } from './operator-channels.ts'
 import { endpoints } from './endpoints.ts'

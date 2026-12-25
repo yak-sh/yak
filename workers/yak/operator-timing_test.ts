@@ -7,7 +7,7 @@ import { directoryOf } from './directory.ts'
 import { operatorMemory } from './operator-testing.ts'
 import { operating } from './operator-lent.ts'
 import { handleChannels } from './operator-channels.ts'
-import { drain } from './operator-store.ts'
+import { drain } from '@yaks/operator/operator-drain'
 import {
   calledFor,
   toolCalled,

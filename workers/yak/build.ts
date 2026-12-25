@@ -127,6 +127,7 @@ type Paged = {
 let storeParts = () =>
   Promise.all([
     import('./operator-store.ts'),
+    import('@yaks/operator/operator-owing'),
     import('@yaks/durable-object/alarm'),
     import('./operator-host.ts'),
     import('@yaks/operator/operator-api'),
@@ -766,7 +767,8 @@ export class Builder extends Durable {
       async () => {
         let starting = Date.now()
         let [
-          { operatorStore, owing },
+          { operatorStore },
+          { owing },
           { SLICE },
           { operatorDoors, operatorFrames },
           { operatorApi },
@@ -1142,7 +1144,7 @@ export class Builder extends Durable {
           },
           drain: async (until) => {
             let [{ drain }, operator] = await Promise.all([
-              import('./operator-store.ts'),
+              import('@yaks/operator/operator-drain'),
               this.#work(),
             ])
             // The rows each phase read, summed by name over the drain: a

@@ -12,7 +12,7 @@ import { compiler } from '../../packages/esbuild/testing.ts'
 import { directoryOf } from './directory.ts'
 import { callable, operatorMemory, operatorModel } from './operator-testing.ts'
 import { operating } from './operator-lent.ts'
-import { drain } from './operator-store.ts'
+import { drain } from '@yaks/operator/operator-drain'
 import { handleChannels } from './operator-channels.ts'
 import { rootOf } from '@yaks/operator/operator-root'
 

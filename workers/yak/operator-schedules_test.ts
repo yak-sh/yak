@@ -9,7 +9,7 @@ import { directoryOf } from './directory.ts'
 import { operatorModel, operatorService, wakeCall } from './operator-testing.ts'
 import { fire, giving } from './operator-channels.ts'
 import { rootOf } from '@yaks/operator/operator-root'
-import { drain } from './operator-store.ts'
+import { drain } from '@yaks/operator/operator-drain'
 import { present } from './whereabouts.ts'
 
 // A person asks their Operator to come back to something: it sets a wake-up

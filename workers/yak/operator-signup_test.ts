@@ -20,7 +20,7 @@ import {
   textRoute,
   textStopped,
 } from './operator-signup.ts'
-import { drain } from './operator-store.ts'
+import { drain } from '@yaks/operator/operator-drain'
 import { rootOf } from '@yaks/operator/operator-root'
 import { declared } from './directory-fixture.ts'
 import { appStore, url } from './directory.ts'

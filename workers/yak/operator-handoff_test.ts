@@ -17,7 +17,7 @@ import {
   acceptHandoffReport,
 } from '@yaks/operator/operator-handoff-door'
 import { rootAt } from '@yaks/operator/operator-root'
-import { drain } from './operator-store.ts'
+import { drain } from '@yaks/operator/operator-drain'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { operating } from './operator-lent.ts'
 

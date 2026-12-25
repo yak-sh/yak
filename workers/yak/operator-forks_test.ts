@@ -10,7 +10,7 @@ import { directoryOf } from './directory.ts'
 import { platform } from './directory-rows-probe.ts'
 import { operating } from './operator-lent.ts'
 import { chatted, operatorMemory, operatorModel } from './operator-testing.ts'
-import { drain } from './operator-store.ts'
+import { drain } from '@yaks/operator/operator-drain'
 import { CHAT_QUIET, chatFork } from '@yaks/operator/operator-chat-fork'
 
 let person = crypto.randomUUID()

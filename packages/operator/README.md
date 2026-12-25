@@ -63,6 +63,12 @@ host lends.
   channel and a text's source to one shape (`channeled`, `phoneTexts`); a
   person's Updates read and answered in the store (`updatesOf`, `updating`,
   `notification`)
+- `operator-durable`, `operator-owing`, `operator-drain`: the store in its
+  object's own SQLite. `operatorStores` takes a host's config, loader and
+  embedder and answers its words, its plans and `open`, which fits the file once
+  a schema and drains its vectors; `owing` stands in for the Operator's effects
+  until its code is made; and `drain` works what the store owes, a slice an
+  alarm
 - `operator-event`: what happened in a space, told to its Operator as input,
   never an Update (`happened`): a line that waits in the conversation of whoever
   it concerns, or, where it may need them (`needs`), a turn that decides whether
