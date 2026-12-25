@@ -134,6 +134,10 @@ writes each turn as a `heard_turn` row and `heard` last
 (`@yaks/speech/hearing`), where the host lends `listen`: the bytes, the provider
 and who pays.
 
+`hearing{tried}` is written before the provider is asked. A run cut off after
+that may have been charged, so the next one fails the hearing and says so, and
+only asking again hears the recording again.
+
 ## Hearing a stream
 
 `turns({provider, key, format, told, model?})` hears audio as it streams, on one

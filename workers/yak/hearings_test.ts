@@ -15,6 +15,7 @@ import { budget } from '@yaks/billing/meter'
 import { ADA, as, platform, seeded, visit } from './serving-probe.ts'
 import { unread } from './speech.ts'
 import { shaOf } from './blob-key.ts'
+import { useOf } from '@yaks/blob/upload'
 
 // Deepgram's answer to the bytes it is sent: two speakers' turns, or a 400
 // for bytes it can't hear.
@@ -134,6 +135,30 @@ test('a recording the provider can’t hear fails with its reason, and is heard 
   let done = await row(recording)
   equal([done.heard?.turns, done.failed], [2, undefined])
   equal(sent, [16_000, 16_000])
+})
+
+test('a hearing cut off once the provider was asked is not paid for again until asked again', async () => {
+  unread()
+  sent = []
+  let url = await upload(new Uint8Array(24_000).fill(9))
+  let recording = await useOf(shaOf(url)!)
+  let at = new Date().toISOString()
+  // What a run whose isolate ended mid-request leaves, taken up again.
+  await g.apply([{
+    entity: { eid: recording },
+    hearing: { at, provider: 'deepgram', own: false, person: ADA, tried: at },
+  }], KERNEL)
+  await p.settled()
+  equal(sent, [])
+  equal(
+    String((await row(recording)).failed?.reason).includes('may have been'),
+    true,
+  )
+  equal((await hear(url))[0], 202)
+  await p.settled()
+  let done = await row(recording)
+  equal([done.heard?.turns, done.failed], [2, undefined])
+  equal(sent, [24_000])
 })
 
 test('a recording past what the provider hears, or past the budget, is refused in words that say so', async () => {

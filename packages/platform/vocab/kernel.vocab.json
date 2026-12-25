@@ -321,6 +321,13 @@
           "type": "string",
           "description": "The person who asked, for the app’s connected account or the space’s budget.",
           "stamped": true
+        },
+        "tried": {
+          "$id": "urn:uuid:c66bf189-bab6-4d70-bc3a-c54291e2b03f",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "When the recording was handed to the speech provider. One with this and no outcome may have been heard and charged, so only asking again hears it again."
         }
       },
       "$comment": "hearings.ts"

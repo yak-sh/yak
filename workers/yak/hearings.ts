@@ -98,6 +98,7 @@ export let asking = async (asked: Asked, address: unknown, on: Voicing) => {
         provider: on.provider.name,
         own: on.own,
         person: asked.who.person ?? null,
+        tried: null,
       },
       failed: null,
       $was: {
