@@ -182,3 +182,28 @@ test('the plugin carries the hooks an install writes, posting to its server opti
   assertEquals(shipped.hooks, pluginHooks())
   assertEquals(Object.keys(shipped.hooks), Object.keys(lifecycle(at)))
 })
+
+// The server is the plugin's option, a server that is down costs the timeout,
+// and only an answer it gave is printed (`--fail`). An event whose payload is
+// kept when the post fails hands it to the command line, which may fail too.
+test('each plugin hook posts to its server, and says nothing of its own when the server is down', () => {
+  let door =
+    '"${CLAUDE_PLUGIN_OPTION_SERVER:-http://127.0.0.1:8787}"/session/hook'
+  let kept = Object.entries(pluginHooks()).map(
+    ([event, [{ hooks: [hook] }]]) => {
+      let [, sent, failed] = (hook as { command: string }).command.match(
+        /; if answer=\$\((.*?)\); then printf '%s\\n' "\$answer"; (?:else (.*?); )?fi$/,
+      )!
+      assert(sent.includes('curl --fail --silent --connect-timeout 0.1'), event)
+      assert(sent.endsWith(`--data-binary @- ${door}`), event)
+      assert(!failed || failed.endsWith('|| true'), event)
+      return failed ? event : null
+    },
+  )
+  assertEquals(kept.filter(Boolean), [
+    'SessionStart',
+    'SubagentStart',
+    'UserPromptSubmit',
+    'SessionEnd',
+  ])
+})
