@@ -95,7 +95,7 @@ import { accountRates } from './account-rates.ts'
 import { runs as rateRuns } from './rates.ts'
 import { documentAt, mockupAt } from './browse-files.ts'
 import { visit } from './browse.ts'
-import { receiveScreenshot } from './screenshot.ts'
+import { type Files, receiveScreenshot } from './screenshot.ts'
 import { frameAt, type Timing } from '@yaks/browser/visit'
 import {
   current,
@@ -451,8 +451,9 @@ export let runs = (
     Host,
     'vault' | 'config' | 'graph' | 'stopping' | 'fetch' | 'report'
   >,
-  options: Pick<Options, 'copy' | 'copyFrom'> = {},
+  options: Pick<Options, 'copy' | 'copyFrom'> & { files?: Files } = {},
 ): Runs => {
+  let files = options.files ?? fs
   let acting = (a: Args, fallback?: string) =>
     account(host)(word(a, 'as') ?? fallback)
   let atStore = (a: Args, target: unknown, fallback?: string) =>
@@ -1093,7 +1094,7 @@ export let runs = (
       if (screenshot) {
         let to = within(word(a, 'cwd'), screenshot)
         let image = await supportScreenshot(at.bearer, thread)
-        if (!await receiveScreenshot(to, image)) {
+        if (!await receiveScreenshot(to, image, undefined, files)) {
           throw new CallError('screenshot', `No directory for ${to}.`)
         }
         return [said(call, to)]
@@ -1373,7 +1374,7 @@ export let runs = (
         : undefined
       let at = await writing(a, where)
       let path = String(a.path)
-      let bytes = await fs.readFile(path).catch((error) => {
+      let bytes = await files.readFile(path).catch((error) => {
         if (fs.isNotFound(error)) throw new Refused(`No local file at ${path}`)
         throw error
       })
@@ -1411,10 +1412,10 @@ export let runs = (
       }
       let to = within(word(a, 'cwd'), word(a, 'to') ?? eid)
       // A directory named as the place keeps the blob under its eid.
-      if (await fs.stat(to).then((s) => s.isDirectory, () => false)) {
+      if (await files.stat(to).then((s) => s.isDirectory, () => false)) {
         to = `${to.replace(/\/+$/, '')}/${eid}`
       }
-      await fs.writeFile(to, bytes)
+      await files.writeFile(to, bytes)
       return [said(call, `${to} — ${bytes.length} bytes`)]
     }),
 

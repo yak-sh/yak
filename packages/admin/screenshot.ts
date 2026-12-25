@@ -1,14 +1,22 @@
 import * as fs from '@yaks/file/io'
 import { CallError } from '@yaks/tools/errors'
 
+/** The files a tool reads and writes at a path its caller named: the host's
+ * own, or ones a caller keeps elsewhere. */
+export type Files = Pick<
+  typeof fs,
+  'open' | 'readFile' | 'stat' | 'writeFile'
+>
+
 /** Stream a private screenshot to a new file. Drain the frame even if
  * the directory is gone so the browser can finish its reply. */
 export let receiveScreenshot = async (
   path: string | undefined,
   body: ReadableStream<Uint8Array>,
   signal?: AbortSignal,
+  files: Pick<Files, 'open'> = fs,
 ): Promise<boolean> => {
-  using file = path == null ? undefined : await fs.open(path, {
+  using file = path == null ? undefined : await files.open(path, {
     createNew: true,
     write: true,
     mode: 0o600,

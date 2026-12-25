@@ -21,8 +21,33 @@ import { ended, errorLines, Refused, review, runs } from './tools.ts'
 import { adminDoc } from './vocab.ts'
 import { effects } from './effects.ts'
 import { INBOX, SENDER } from './support-scope.ts'
+import type { Files } from './screenshot.ts'
+import { errors } from '@yaks/file/io'
 import { readable } from '@yaks/tools/readable'
 import { structured, worded } from '@yaks/tools'
+
+// Files held in a Map, refusing what a disk would: a missing one read, and a
+// new one opened over another.
+let inMemory = (held: Record<string, Uint8Array> = {}) => ({
+  held,
+  files: {
+    readFile: (path: string) =>
+      held[path]
+        ? Promise.resolve(held[path])
+        : Promise.reject(new errors.NotFound(path)),
+    open: (path: string) => {
+      if (held[path]) return Promise.reject(new errors.AlreadyExists(path))
+      held[path] = new Uint8Array()
+      return Promise.resolve({
+        write: (chunk: Uint8Array) => {
+          held[path] = new Uint8Array([...held[path], ...chunk])
+          return Promise.resolve(chunk.length)
+        },
+        [Symbol.dispose]: () => {},
+      })
+    },
+  } as unknown as Files,
+})
 
 let box = async (
   options: Parameters<typeof runs>[1] = {},
@@ -627,8 +652,9 @@ test('support lists threads with their outcome and fixes, narrowed on request, a
 })
 
 test('support reads the page trail and fetches the private screenshot only on request', async () => {
-  let { host, kept, ask } = await box()
-  let cwd = Deno.makeTempDirSync()
+  let { held, files } = inMemory()
+  let { host, kept, ask } = await box({ files })
+  let cwd = '/work'
   let bytes = new Uint8Array([255, 216, 255, 217])
   try {
     await kept('own@example.com', 'own-bearer')
@@ -660,7 +686,7 @@ test('support reads the page trail and fetches the private screenshot only on re
       let args = { thread: 't1', cwd, screenshot: 'feedback.jpg' }
       let to = body(await ask('admin_support', args))
       equal(to, `${cwd}/feedback.jpg`)
-      equal(Deno.readFileSync(to), bytes)
+      equal(held[to], bytes)
       await assertRejects(
         () => ask('admin_support', args),
         CallError,
@@ -669,7 +695,6 @@ test('support reads the page trail and fetches the private screenshot only on re
     })
   } finally {
     await host.close()
-    Deno.removeSync(cwd, { recursive: true })
   }
 })
 
@@ -1134,11 +1159,10 @@ test('an unknown --as account is a refusal, not an exception', async () => {
 })
 
 test('upload without --as is recorded as the platform admin and sends bearer bytes', async () => {
-  let { host, kept, ask } = await box()
-  let dir = Deno.makeTempDirSync({ prefix: 't64688-' }),
-    path = `${dir}/theme.mp3`
+  let path = '/work/theme.mp3'
   let bytes = new Uint8Array([0x49, 0x44, 0x33, 0, 1])
-  Deno.writeFileSync(path, bytes)
+  let { files } = inMemory({ [path]: bytes })
+  let { host, kept, ask } = await box({ files })
   try {
     await kept('probe@bot.yak.sh', 'probe-bearer')
     await kept(ADMIN, 'admin-bearer')
@@ -1170,7 +1194,6 @@ test('upload without --as is recorded as the platform admin and sends bearer byt
     })
   } finally {
     await host.close()
-    Deno.removeSync(dir, { recursive: true })
   }
 })
 
@@ -1422,9 +1445,8 @@ test('an interrupted platform operation is cut off, not refused', () => {
 })
 
 test('an upload of a missing local file is refused before sending', async () => {
-  let { host, kept, ask } = await box()
-  let dir = Deno.makeTempDirSync({ prefix: 'missing-upload-' })
-  let path = `${dir}/missing.png`
+  let { host, kept, ask } = await box({ files: inMemory().files })
+  let path = '/work/missing.png'
   try {
     await kept(ADMIN, 'admin-bearer')
     await answering(() => {
@@ -1438,16 +1460,14 @@ test('an upload of a missing local file is refused before sending', async () => 
     })
   } finally {
     await host.close()
-    Deno.removeSync(dir, { recursive: true })
   }
 })
 
 test('private upload binds its customer and never falls through to a public blob', async () => {
-  let { host, kept, ask } = await box()
-  let dir = Deno.makeTempDirSync({ prefix: 'private-upload-' })
-  let path = `${dir}/font.ttf`
+  let path = '/work/font.ttf'
   let bytes = new Uint8Array([0, 1, 0, 0])
-  Deno.writeFileSync(path, bytes)
+  let { files } = inMemory({ [path]: bytes })
+  let { host, kept, ask } = await box({ files })
   try {
     await kept(ADMIN, 'admin-bearer')
     await answering((url, init) => {
@@ -1501,7 +1521,6 @@ test('private upload binds its customer and never falls through to a public blob
     })
   } finally {
     await host.close()
-    Deno.removeSync(dir, { recursive: true })
   }
 })
 
