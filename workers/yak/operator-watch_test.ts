@@ -11,7 +11,7 @@ import { agentRow } from '@yaks/platform/instrument'
 import { line } from '@yaks/query'
 import { equal, test } from '@yaks/testing'
 import { directoryOf } from './directory.ts'
-import { operatorChoice } from './operator.ts'
+import { operatorChoice } from './operator-lent.ts'
 import { platform } from './directory-rows-probe.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 

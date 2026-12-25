@@ -148,11 +148,11 @@ let HEAVY = 100_000
 export class Builder extends Durable {
   #ctx: State
   #env: Env
-  #operator?: Promise<import('./operator.ts').Operator>
+  #operator?: Promise<import('./operator-lent.ts').Operator>
   // What a read of the Operator needs, made without it (`#stored`), and its
   // store's @yaks/api door (operator-api.ts).
   #store?: Promise<
-    Pick<import('./operator.ts').Operator, 'store' | 'named'> & {
+    Pick<import('./operator-lent.ts').Operator, 'store' | 'named'> & {
       door: ReturnType<typeof import('./operator-api.ts').operatorApi>
     }
   >
@@ -1424,7 +1424,7 @@ export class Builder extends Durable {
         let { attachmentTools, handleChannels } = await import(
           './operator-channels.ts'
         )
-        let { operating } = await import('./operator.ts')
+        let { operating } = await import('./operator-lent.ts')
         let operator = operating(store, this.#env, {
           latencyTrial: this.#env.OPERATOR_LATENCY_TRIAL_SPACES?.split(',')
             .some((space) => space.trim() == this.ctx.id?.name),

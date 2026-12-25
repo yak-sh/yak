@@ -12,7 +12,7 @@ import { valueIn } from '@yaks/tools/value'
 import { addressed, type Bundle } from '@yaks/graph'
 import { WORK, worked } from '@yaks/operator/app-working'
 import type { Held } from './build-door.ts'
-import type { Operator } from './operator.ts'
+import type { Operator } from './operator-lent.ts'
 import { keptOf } from '@yaks/operator/operator-files'
 import { caughtUp } from './operator-host.ts'
 

@@ -6,7 +6,7 @@ import { directoryOf } from './directory.ts'
 import { connectionsOf, ctxOf } from './connections.ts'
 import { KERNEL } from '@yaks/store/meta'
 import { keepListings } from '@yaks/connections/connection-catalog'
-import { operating } from './operator.ts'
+import { operating } from './operator-lent.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 
 let { env } = platform('operator-connections')

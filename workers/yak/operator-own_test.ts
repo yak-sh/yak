@@ -11,7 +11,7 @@ import { toolEid } from '@yaks/tools'
 import { toolsIn } from '@yaks/vocab/tools'
 import { platform } from './directory-probe.ts'
 import { directoryOf } from './directory.ts'
-import { operatorContext, operatorRoster } from './operator.ts'
+import { operatorContext, operatorRoster } from './operator-lent.ts'
 import { operatorMemory } from './operator-testing.ts'
 
 let { env } = platform('operator-own')

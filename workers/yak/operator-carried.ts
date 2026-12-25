@@ -37,7 +37,7 @@ import type { Env } from './env.ts'
 import { defect } from '@yaks/workerd/defects'
 import { phoneAt } from './phones.ts'
 import { LINES, passed, setupOf, speechOf } from './speech.ts'
-import type { Operator } from './operator.ts'
+import type { Operator } from './operator-lent.ts'
 import {
   calling,
   callOf,

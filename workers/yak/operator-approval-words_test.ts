@@ -9,7 +9,7 @@ import { platform } from './directory-probe.ts'
 import { compiler } from '../../packages/esbuild/testing.ts'
 import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel, overheard } from './operator-testing.ts'
-import { operating } from './operator.ts'
+import { operating } from './operator-lent.ts'
 import { type Approval, digestOf } from './operator-approvals.ts'
 
 let { env } = platform('operator-approval-words', {

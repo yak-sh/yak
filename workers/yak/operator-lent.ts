@@ -1,0 +1,283 @@
+import {
+  type Options as RuntimeOptions,
+  type Runtime,
+  runtime,
+} from '@yaks/operator/operator-runtime'
+import { operatorFollowed } from './app-following.ts'
+import {
+  calledFor,
+  measuredModel,
+  modelStarting,
+  partOf,
+  recording,
+  recordTurn,
+  stagedFor,
+  stagedSince,
+  turnAt,
+  turnEnded,
+  waitedSince,
+} from './operator-timing.ts'
+import { fetchable } from './newcomer.ts'
+import { platform, ready, served } from './providers.ts'
+import { advertised } from './provider-names.ts'
+import {
+  attached,
+  fileContext as fileContextWith,
+  PROJECTION,
+  showing,
+} from '@yaks/operator/operator-inputs'
+import { agents, operatorProviders, operatorSocketProviders } from './config.ts'
+import { directoryOf } from './directory.ts'
+import {
+  localReach,
+  openOperatorContext,
+  operatorContext,
+  type OperatorCtx,
+  operatorDirectory,
+} from './operator-context.ts'
+import { NAMING } from '@yaks/operator/operator-conversations'
+import { inReach } from './declared.ts'
+import { described, listed } from './standing.ts'
+import { connected, reaching } from './agent.ts'
+import { coded } from './agent-code.ts'
+import { connectedCatalogue, connectedTools } from './connected-mcp.ts'
+import { decisionRelay, relayTools, waitingOn } from './operator-relay.ts'
+import { listsOf } from './operator-lists.ts'
+import { ledger } from './ledger.ts'
+import type { Env } from './env.ts'
+import { type Ctx, inSpace } from './tool.ts'
+import { platformFault } from './unseen.ts'
+import { meta } from './speaks.ts'
+import { needed } from './tools.ts'
+import { accountOf } from './meter.ts'
+import { hearing } from './refusals.ts'
+import { embedder, FLOORS, withheld } from './embedding.ts'
+import { embeddings } from './metered.ts'
+import {
+  asIs,
+  beginning,
+  fileText,
+  fire,
+  fromWhom,
+  giving,
+  keepFile,
+  madeFiles,
+  mailSend,
+  proofOf,
+  replyRows,
+  safetyOf,
+  speaker,
+  speakersOf,
+  TAKING,
+  tellAnswer,
+} from './operator-channels.ts'
+import { handoffsTool } from './operator-handoff.ts'
+import { offers, reaches, sendReach } from './operator-send.ts'
+import { spacesTool } from './operator-staff.ts'
+import { reviewerTools, reviewInstructions } from './operator-proposal.ts'
+import { operatorTexts, textPerson, textSend } from './operator-texts.ts'
+import { kept as kernelDir, whereaboutsShow } from './whereabouts.ts'
+import { updatesList } from './operator-glance.ts'
+import {
+  acquainted,
+  agreed,
+  approvals,
+  asker,
+  confirming,
+  ESCALATING,
+  spendingOf,
+} from './operator-approvals.ts'
+import { heardIn, unvouched } from '@yaks/operator/operator-heard'
+import { inApp, readIn } from './attachment-core.ts'
+import { confirmTextContact, contactAdd } from './operator-contacts.ts'
+import { SIGNUP, signupTools } from './operator-signup.ts'
+import { notificationSend, updatesDismiss } from './operator-alerts.ts'
+import {
+  chatRead,
+  chatRoomSet,
+  chatSend,
+  peopleIn,
+  readerOf,
+} from './operator-rooms.ts'
+import { PLATFORMS } from './chat.ts'
+import { phoneNumbers, phoneSend } from './operator-line.ts'
+import { imageNew } from './operator-images.ts'
+import { voiceTools } from './operator-voices.ts'
+import { googleAccounts, googleTold, googleTools } from './operator-google.ts'
+import { apiCall, integrationsTold } from './operator-integrations.ts'
+import {
+  finished as workFinished,
+  fired as fireWith,
+} from '@yaks/operator/operator-schedules'
+import { browserTools, PICTURE } from './operator-browser.ts'
+import { based, bases, heldBases, spaced } from './operator-persona.ts'
+import {
+  oracleContext,
+  oracleMap,
+  oracleTopic,
+  TOPIC,
+  topicOf,
+} from './operator-oracles.ts'
+import { appConnections } from './connection-tools.ts'
+
+export type { Operator, Wakes } from '@yaks/operator/operator-runtime'
+export { operatorContext } from './operator-context.ts'
+export type Options = RuntimeOptions<Ctx>
+
+type Hosted = Runtime<Env, Ctx>
+let made: Hosted | undefined
+// Some of the tool providers also route calls into the Operator. Bind their
+// exports on the first call, after the platform modules have loaded.
+let hosted = (): Hosted =>
+  made ??= runtime<Env, Ctx, OperatorCtx>({
+    operatorFollowed,
+    calledFor,
+    measuredModel,
+    modelStarting,
+    partOf,
+    recording,
+    recordTurn,
+    stagedFor,
+    stagedSince,
+    turnAt,
+    turnEnded,
+    waitedSince,
+    fetchable,
+    platform,
+    ready,
+    served,
+    advertised,
+    attached,
+    fileContext: (store, env, spaceOf) =>
+      fileContextWith(store, {
+        bytes: env.BLOBS,
+        clock: env.CLOCK,
+        asIs,
+        fileText: (space, file) => fileText(env, space, file),
+      }, spaceOf),
+    PROJECTION,
+    showing,
+    agents,
+    operatorProviders,
+    operatorSocketProviders,
+    directoryOf,
+    localReach,
+    openOperatorContext,
+    operatorContext,
+    operatorDirectory,
+    NAMING,
+    inReach,
+    described,
+    listed,
+    connected,
+    reaching,
+    coded,
+    connectedCatalogue,
+    connectedTools,
+    decisionRelay,
+    relayTools,
+    waitingOn,
+    listsOf,
+    ledger,
+    inSpace,
+    platformFault,
+    meta,
+    needed,
+    accountOf,
+    hearing,
+    embedder,
+    FLOORS,
+    withheld,
+    embeddings,
+    beginning,
+    fromWhom,
+    giving,
+    keepFile,
+    madeFiles,
+    mailSend,
+    proofOf,
+    replyRows,
+    safetyOf,
+    speaker,
+    speakersOf,
+    TAKING,
+    tellAnswer,
+    handoffsTool,
+    offers,
+    reaches,
+    sendReach,
+    spacesTool,
+    reviewerTools,
+    reviewInstructions,
+    operatorTexts,
+    textPerson,
+    textSend,
+    kernelDir,
+    whereaboutsShow,
+    updatesList,
+    acquainted,
+    agreed,
+    approvals,
+    asker,
+    confirming,
+    ESCALATING,
+    spendingOf,
+    heardIn,
+    unvouched,
+    inApp,
+    readIn,
+    confirmTextContact,
+    contactAdd,
+    SIGNUP,
+    signupTools,
+    notificationSend,
+    updatesDismiss,
+    chatRead,
+    chatRoomSet,
+    chatSend,
+    peopleIn,
+    readerOf,
+    PLATFORMS,
+    phoneNumbers,
+    phoneSend,
+    imageNew,
+    voiceTools,
+    googleAccounts,
+    googleTold,
+    googleTools,
+    apiCall,
+    integrationsTold,
+    workFinished,
+    fired: (store, space, row, at, capabilities) =>
+      fireWith(store, space, row, at, { ...capabilities, fire }),
+    browserTools,
+    PICTURE,
+    based,
+    bases,
+    heldBases,
+    spaced,
+    oracleContext,
+    oracleMap,
+    oracleTopic,
+    TOPIC,
+    topicOf,
+    appConnections,
+    phones: () => import('./phones.ts'),
+    connections: () => import('./connections.ts'),
+    support: () => import('./feedback.ts'),
+    tunnel: () => import('./tunnel.ts'),
+    voice: () => import('./chat-voice.ts'),
+    whereabouts: () => import('./whereabouts.ts'),
+    threads: () => import('./operator-threads.ts'),
+  })
+
+export let memberList: Hosted['memberList'] = (...args) =>
+  hosted().memberList(...args)
+export let operating: Hosted['operating'] = (...args) =>
+  hosted().operating(...args)
+export let operatorChoice: Hosted['operatorChoice'] = (...args) =>
+  hosted().operatorChoice(...args)
+export let operatorRoster: Hosted['operatorRoster'] = (...args) =>
+  hosted().operatorRoster(...args)
+export let platformBug: Hosted['platformBug'] = (...args) =>
+  hosted().platformBug(...args)

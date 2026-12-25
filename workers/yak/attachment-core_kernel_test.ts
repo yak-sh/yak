@@ -9,7 +9,7 @@ import { evaluate } from '../../packages/code-mode/testing.ts'
 import type { Env } from './env.ts'
 import { directoryOf } from './directory.ts'
 import { connector, fresh } from './probe.ts'
-import { operatorContext, operatorRoster } from './operator.ts'
+import { operatorContext, operatorRoster } from './operator-lent.ts'
 import { operatorMemory } from './operator-testing.ts'
 import { compiler } from '../../packages/esbuild/testing.ts'
 

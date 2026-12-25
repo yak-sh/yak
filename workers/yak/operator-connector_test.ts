@@ -9,7 +9,7 @@ import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { callable, operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
-import { operating } from './operator.ts'
+import { operating } from './operator-lent.ts'
 import { handleChannels } from './operator-channels.ts'
 
 // Whatever a person's own agent can do through the yaks.app connector, their

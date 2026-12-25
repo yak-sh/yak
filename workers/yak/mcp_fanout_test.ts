@@ -13,7 +13,7 @@ import {
 } from './probe.ts'
 import { type Comp, mint } from '@yaks/graph'
 import { toolEid } from '@yaks/tools'
-import { operatorContext, operatorRoster } from './operator.ts'
+import { operatorContext, operatorRoster } from './operator-lent.ts'
 import { operatorMemory } from './operator-testing.ts'
 import { type Namespace } from '@yaks/durable-object/door'
 

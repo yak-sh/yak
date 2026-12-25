@@ -391,7 +391,7 @@ boxTest(
 )
 
 // A model choice applies to file admission as well as the generated answer.
-let { operating } = await import('./operator.ts')
+let { operating } = await import('./operator-lent.ts')
 let { askOperator, chatted, operatorMemory } = await import(
   './operator-testing.ts'
 )

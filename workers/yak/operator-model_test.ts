@@ -13,7 +13,7 @@ import { platform } from './directory-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorOn } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
-import { operating } from './operator.ts'
+import { operating } from './operator-lent.ts'
 import { personaFor } from '@yaks/operator/operator-model'
 
 let { env } = platform('operator-model', {

@@ -15,7 +15,7 @@ import { acceptHandoff, acceptHandoffReport } from './operator-handoff.ts'
 import { rootAt } from '@yaks/operator/operator-root'
 import { drain } from './operator-store.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
-import { operating } from './operator.ts'
+import { operating } from './operator-lent.ts'
 
 let { env } = platform('operator-handoff')
 let dir = directoryOf(env.STORE)

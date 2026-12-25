@@ -46,7 +46,7 @@ import {
   hear,
   keepFile,
 } from './operator-channels.ts'
-import { operating, operatorContext } from './operator.ts'
+import { operating, operatorContext } from './operator-lent.ts'
 import { answering, conversationOf, operatorRequest } from './operator-host.ts'
 import { drain } from './operator-store.ts'
 import { type OperatorStore } from '@yaks/operator/operator-store'

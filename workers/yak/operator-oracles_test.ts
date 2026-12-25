@@ -11,7 +11,7 @@ import { platform } from './directory-rows-probe.ts'
 import { declared } from './directory-fixture.ts'
 import { directoryOf, stamp } from './directory.ts'
 import { operatorMemory, operatorModel, promptOf } from './operator-testing.ts'
-import { operating, operatorContext } from './operator.ts'
+import { operating, operatorContext } from './operator-lent.ts'
 import { drain } from './operator-store.ts'
 import {
   oracleContext,

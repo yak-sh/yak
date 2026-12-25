@@ -7,7 +7,7 @@ import { platform } from './testing.ts'
 import type { Env } from './env.ts'
 import { callable, operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
-import { operating } from './operator.ts'
+import { operating } from './operator-lent.ts'
 import { handleChannels } from './operator-channels.ts'
 
 // The platform admin's Operator reads the platform; nobody else's does

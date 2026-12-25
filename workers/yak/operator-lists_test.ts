@@ -20,7 +20,7 @@ import { REACH } from '@yaks/dashboard/page-graph'
 import { clock } from '@yaks/workerd/timing'
 import { reachDoor } from './reach-door.ts'
 import { listOf } from '@yaks/operator/operator-lists-view'
-import { operatorContext } from './operator.ts'
+import { operatorContext } from './operator-lent.ts'
 import { chatPage, updatesPage } from './operator-page.ts'
 import {
   operatorMemory,

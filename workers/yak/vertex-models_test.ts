@@ -13,7 +13,7 @@ import { vale } from './models-probe.ts'
 import { imageNew } from './operator-images.ts'
 import { drain } from './operator-store.ts'
 import { operatorMemory } from './operator-testing.ts'
-import { operating } from './operator.ts'
+import { operating } from './operator-lent.ts'
 
 const FLASH = 'gemini-3.5-flash-lite'
 const PNG =

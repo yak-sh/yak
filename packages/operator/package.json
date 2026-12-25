@@ -11,6 +11,7 @@
     "./operator-item-move": "./operator-item-move.ts",
     "./operator-request-move": "./operator-request-move.ts",
     "./updates-browser": "./updates-browser.ts",
+    "./operator-runtime": "./operator-runtime.ts",
     "./operator-door": "./operator-door.ts",
     "./operator-ahead-door": "./operator-ahead-door.ts",
     "./operator-live-door": "./operator-live-door.ts",

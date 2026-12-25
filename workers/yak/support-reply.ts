@@ -38,7 +38,7 @@ import { KERNEL, type Meta } from '@yaks/store/meta'
 import { directoryOf, ownOf, seatsLine } from './directory.ts'
 import { answering, link, owns, read, relayed } from './support.ts'
 import type { OperatorStore } from '@yaks/operator/operator-store'
-import type { Operator } from './operator.ts'
+import type { Operator } from './operator-lent.ts'
 import { topOf } from '@yaks/session'
 import { rootAt } from '@yaks/operator/operator-root'
 

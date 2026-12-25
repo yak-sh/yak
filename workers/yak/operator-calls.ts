@@ -107,7 +107,7 @@ import {
   type Upgraded,
   upgrading,
 } from './speech.ts'
-import type { Operator } from './operator.ts'
+import type { Operator } from './operator-lent.ts'
 import { ownerOf } from '@yaks/operator/operator-access'
 import { NOTES, requestId } from './operator-channels.ts'
 import { type Look, looks, recentText } from './operator-glance.ts'

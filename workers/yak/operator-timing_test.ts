@@ -5,7 +5,7 @@ import type { Model } from '@yaks/model'
 import { platform } from './directory-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operatorMemory } from './operator-testing.ts'
-import { operating } from './operator.ts'
+import { operating } from './operator-lent.ts'
 import { handleChannels } from './operator-channels.ts'
 import { drain } from './operator-store.ts'
 import {

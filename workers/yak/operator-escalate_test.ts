@@ -16,7 +16,7 @@ import {
   operatorModel,
   operatorService,
 } from './operator-testing.ts'
-import { operatorContext } from './operator.ts'
+import { operatorContext } from './operator-lent.ts'
 import { safetyOf } from './operator-channels.ts'
 import {
   answeringAt,

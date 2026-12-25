@@ -17,7 +17,7 @@ import { handleChannels } from './operator-channels.ts'
 import { drain } from './operator-store.ts'
 import { callable, operatorMemory, operatorModel } from './operator-testing.ts'
 import { heldConnection, vaulted } from './testing.ts'
-import { operating } from './operator.ts'
+import { operating } from './operator-lent.ts'
 
 let fixture = async () => {
   let { env, dir } = platform('voice-room', {

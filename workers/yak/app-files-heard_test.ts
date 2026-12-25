@@ -10,7 +10,7 @@ import type { Env } from './env.ts'
 import { connector, fresh, unique } from './probe.ts'
 import { directoryOf, META } from './directory.ts'
 import { KERNEL } from '@yaks/store/meta'
-import { operatorContext, operatorRoster } from './operator.ts'
+import { operatorContext, operatorRoster } from './operator-lent.ts'
 import { operatorMemory } from './operator-testing.ts'
 
 let env!: Env

@@ -3,7 +3,7 @@ import { equal, ok, test } from '@yaks/testing'
 import type { Item, Request as ModelRequest } from '@yaks/model'
 import type { Arrival } from '@yaks/phone'
 import { platform } from './directory-probe.ts'
-import { operating } from './operator.ts'
+import { operating } from './operator-lent.ts'
 import { handleChannels } from './operator-channels.ts'
 import {
   callable,

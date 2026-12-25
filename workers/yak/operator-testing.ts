@@ -43,7 +43,7 @@ import { state } from './testing.ts'
 import { HEARD } from '@yaks/store/door'
 import type { Env } from './env.ts'
 import { operatorPost } from './metered.ts'
-import { operating, type Operator, type Options } from './operator.ts'
+import { operating, type Operator, type Options } from './operator-lent.ts'
 import { chat, ended } from '@yaks/operator/operator-conversations'
 import type { Space } from '@yaks/platform/directory-types'
 import {

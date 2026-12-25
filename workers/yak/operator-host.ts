@@ -11,7 +11,7 @@ import {
   operatorRequest as accepting,
 } from '@yaks/operator/operator-host'
 import type { Env } from './env.ts'
-import type { Operator } from './operator.ts'
+import type { Operator } from './operator-lent.ts'
 
 export * from '@yaks/operator/operator-host'
 

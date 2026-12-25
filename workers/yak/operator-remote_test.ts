@@ -16,7 +16,7 @@ import { platform } from './directory-rows-probe.ts'
 import { handleChannels } from './operator-channels.ts'
 import { memoryPlan } from './operator-store.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
-import { operating } from './operator.ts'
+import { operating } from './operator-lent.ts'
 
 let kept = new Map(
   [OWNERS, SUMMARIES, ORACLES, MEMORY_OWNERS].map((k) => [k, 'done']),

@@ -12,7 +12,7 @@ import type { Bundle } from '@yaks/graph'
 import { draftEid } from '@yaks/draft'
 import { attachmentRows } from '@yaks/blob/attachment'
 import type { Held } from './build-door.ts'
-import type { Operator } from './operator.ts'
+import type { Operator } from './operator-lent.ts'
 import {
   asking,
   conversing,

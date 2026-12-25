@@ -9,7 +9,7 @@ import { assertEquals, assertRejects } from '@std/assert'
 import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { toolEid } from '@yaks/tools'
 import { machineOf } from './machine-testing.ts'
-import { operatorContext, operatorRoster } from './operator.ts'
+import { operatorContext, operatorRoster } from './operator-lent.ts'
 import { sourceReference } from '@yaks/operator/operator-source'
 import { operatorMemory } from './operator-testing.ts'
 

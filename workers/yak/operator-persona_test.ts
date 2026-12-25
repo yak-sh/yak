@@ -16,7 +16,7 @@ import {
   promptOf,
 } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
-import { operating } from './operator.ts'
+import { operating } from './operator-lent.ts'
 import { BASE, BASE_HELD, bases, heldBases } from './operator-persona.ts'
 import { personaFor } from '@yaks/operator/operator-model'
 import { spaced } from './operator-persona.ts'

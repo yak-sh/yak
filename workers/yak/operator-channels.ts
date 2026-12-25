@@ -94,7 +94,7 @@ import { countedTexts } from './meter.ts'
 import { background, caught } from '@yaks/workerd/defects'
 import { CallError } from '@yaks/tools/errors'
 import { fullFiles } from './usage.ts'
-import type { Operator } from './operator.ts'
+import type { Operator } from './operator-lent.ts'
 import { counted, reached } from '@yaks/workerd/hops'
 import { phoneTexts } from '@yaks/operator/phone-move'
 import {

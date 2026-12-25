@@ -11,7 +11,7 @@ import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
-import { operating } from './operator.ts'
+import { operating } from './operator-lent.ts'
 import { BASE, bases, held, setting } from './operator-persona.ts'
 import { KERNEL } from '@yaks/store/meta'
 import {

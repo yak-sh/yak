@@ -18,7 +18,7 @@ import { compiler } from '../../packages/esbuild/testing.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { idOf } from '@yaks/platform/listing'
-import { operatorContext, operatorRoster } from './operator.ts'
+import { operatorContext, operatorRoster } from './operator-lent.ts'
 import { operatorMemory } from './operator-testing.ts'
 
 let env!: Env

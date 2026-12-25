@@ -12,7 +12,7 @@ import { stopAll } from '@yaks/session'
 import { platform } from './directory-probe.ts'
 import { chatted, operatorMemory, operatorModel } from './operator-testing.ts'
 import { appStore } from './directory.ts'
-import { operating } from './operator.ts'
+import { operating } from './operator-lent.ts'
 import {
   conversationOf,
   frameOf,
@@ -21,7 +21,7 @@ import {
 } from './operator-host.ts'
 import { sentRows } from './operator-testing.ts'
 import { TOOLS } from './tools.ts'
-import { operatorContext } from './operator.ts'
+import { operatorContext } from './operator-lent.ts'
 import { servingCopy } from './serving-probe.ts'
 import { KERNEL } from '@yaks/store/meta'
 import { appDoc } from './vocab.ts'
