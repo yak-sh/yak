@@ -1,3 +1,4 @@
+import { appDoors } from '@yaks/serving/app-doors'
 import { releaseDoors } from '@yaks/serving/release-doors'
 import { type AppServing, appServing } from '@yaks/serving/app-serving'
 import { appAccess, queryAnswer, routeApp } from './app-access.ts'
@@ -6,17 +7,16 @@ import type {
   Asked as AskedOf,
 } from '@yaks/serving/api-answers'
 import type { FirstWrite } from '@yaks/serving/store-api'
-import { apiAsk, rejection } from '@yaks/serving/api-answers'
+import { apiAsk } from '@yaks/serving/api-answers'
 import { named, queried, queryStore, storeApi } from './store-api.ts'
 import { asset, kept, nothingAt, reported } from './app-pages.ts'
 import { releaseAssets } from '@yaks/serving/app-release'
-import { cornerOf, editsCopy } from '@yaks/serving/page-corner'
+import { cornerOf } from '@yaks/serving/page-corner'
 import { lentStore } from './machine.ts'
 import { gitLoan } from '@yaks/directory/directory-git'
 import type { Given, Handed } from '@yaks/connector/app-command'
 import { appRoleStanding } from './directory.ts'
-import { carried, fitted, unpacked } from '@yaks/visits/arrival'
-import { ADDRESS, shownRoot, signInAt } from '@yaks/platform/routes'
+import { ADDRESS, signInAt } from '@yaks/platform/routes'
 import { copyOf } from '@yaks/directory/directory-copy'
 // The app-serving part: `<space>.yaks.app/<app>/…` — the deploy seam's first
 // hosted implementation (D-32318 §v1 sequencing). One fetch handler: it
@@ -64,7 +64,6 @@ import { warmApp } from './app-warm.ts'
 import { pilled, standing } from './gallery-row.ts'
 import { declarationOf } from './declaration.ts'
 import { metaOf } from '@yaks/store/meta'
-import { FILED } from '@yaks/api/headers'
 import { batched, lined, minted } from '@yaks/store/page-wire'
 import {
   binned,
@@ -85,13 +84,12 @@ import {
 import { vouched } from '@yaks/platform/caller'
 import { agentAnswer, appActs } from '@yaks/connector/app-agent'
 import { json, MEMBER, SAYS } from '@yaks/tracker/refused'
-import { mint } from '@yaks/graph/identity'
 import { edits, mode, writes } from '@yaks/member'
 import { ACROSS } from '@yaks/store/door'
 import { type Clock } from '@yaks/workerd/timing'
 import { asked, data as edgeData, shown } from './page-cache.ts'
 import { noted } from './unseen.ts'
-import { appCodes, appReads } from '@yaks/member/app-authority'
+import { appReads } from '@yaks/member/app-authority'
 import { ledgerOf } from './visit.ts'
 import { born } from './visit-birth.ts'
 import { fullFiles } from './usage.ts'
@@ -99,12 +97,10 @@ import { scheduleBy } from '@yaks/directory/used'
 import { wake } from '@yaks/store/starting'
 import { refuse } from '@yaks/tools/arguments'
 import type { PoolCtx } from './declared.ts'
-import { CallError } from '@yaks/tools/errors'
-import { routes as commandRoutes } from '@yaks/tools/routes'
 import { commandIn, commandsIn, toolsOf, usedBy } from './app-command.ts'
 import { appMcp, isDoor } from './app-mcp.ts'
-import type { Reply } from '@yaks/connector/app-command'
-import { sandboxed, stored } from '@yaks/platform/installs'
+import type { Acts } from '@yaks/connector/app-command'
+import { stored } from '@yaks/platform/installs'
 
 /** An app's platform door, within its /api/ prefix. */
 export type Asked = AskedOf<Env>
@@ -317,346 +313,41 @@ export let acting = (env: Env, space: Space, app: App, who: Who) => {
   }
 }
 
-// These routes use the directory app and the caller's standing there.
-let appDoor = async (
-  asked: Asked,
-  dir: ReturnType<typeof directory>,
-  c: Clock,
-  mount: string,
-  worker: (req: Request) => Promise<Response | null>,
-): Promise<Response | null> => {
-  let { env, req, path, space, app, who, refuse, json } = asked
-  let mayUse = appReads(app.access, who)
-  if (path == '/feedback') {
-    if (!mayUse || itsApp(who, app)) return refuse('not_a_reader')
-    return (await import('./feedback.ts')).pageFeedback(req, env, dir, {
-      person: who.person,
-      app: { space, app },
-    })
-  }
-  let released = await releaseDoor(asked, dir, c, mount, worker)
-  if (released) return released
-  // A private app's customers reach the services it calls through its own
-  // worker, which vouches for them (session.ts `customer`).
-  if (path == '/service' || path.startsWith('/service/')) {
-    if (
-      !mayUse && !who.customer &&
-      !(path == '/service/verify' && itsApp(who, app))
-    ) {
-      return refuse('not_a_reader')
-    }
-    let { serviceRoute } = await import('./service-api.ts')
-    return serviceRoute(req, env, dir, { space, app }, who, path)
-  }
-  // `at` names a source outside the app (an MCP server, a connection, an app
-  // service): the pool uses the person's grants and the connections the
-  // app's space opened to this caller (declared.ts `grants`).
-  let sourced = async () => {
-    if (who.service) {
-      throw new CallError('access', 'Sign in to use what you connected')
-    }
+let appDoor = appDoors<Env, Acts>({
+  release: releaseDoor,
+  itsApp,
+  appStore: (env, space, app) => appStore(env.STORE, space, app, env),
+  feedback: async (...asked) =>
+    (await import('./feedback.ts')).pageFeedback(...asked),
+  service: async (...asked) =>
+    (await import('./service-api.ts')).serviceRoute(...asked),
+  sources: async (env, dir, by) => {
     let { listCommands, runCommand } = await import('./declared.ts')
-    let ctx: PoolCtx = {
-      env,
-      dir,
-      person: who.person,
-      app: { space, app, level: who.role },
-    }
+    let ctx: PoolCtx = { env, dir, ...by }
     return {
-      list: (at: string) => listCommands(ctx, at),
-      run: (at: string, name: string, args: Record<string, unknown>) =>
-        runCommand(ctx, at, name, args),
+      list: (at) => listCommands(ctx, at),
+      run: (at, name, args) => runCommand(ctx, at, name, args),
     }
-  }
-  // The app's own commands answer whoever the app lets in, and a command
-  // declaring `floor: "person"` anyone signed in (app-command.ts `admits`):
-  // the app opened that one to its customers. What a source outside the app
-  // offers stays its readers'.
-  let commander = { ...who, reads: mayUse }
-  // Whether this caller may ask the command doors at all: one the app lets
-  // in, or a person signed in where the app opened a command to them. Anyone
-  // else is answered as an app with no such door would answer them.
-  let opened = async () =>
-    mayUse || !!who.person &&
-      Object.values(await toolsOf(env, space, app))
-        .some((tool) => tool.floor == 'person')
-  if (
-    (path == '/commands' || path == '/command') && !await opened()
-  ) return refuse('not_a_reader')
-  if (path == '/commands') {
-    if (req.method != 'GET') return json(405, 'method_not_allowed')
-    let at = new URL(req.url).searchParams.get('at')
-    if (at == null) {
-      return Response.json(await commandsIn(env, space, app, commander))
-    }
-    if (!mayUse) return refuse('not_a_reader')
-    try {
-      return Response.json(await (await sourced()).list(at))
-    } catch (e) {
-      return rejection(e, {
-        request: 'GET /api/commands',
-        space: space.slug,
-        app: app.slug,
-      })
-    }
-  }
-  if (path == '/command') {
-    // A page reads what the command said; whether an Operator hears it as
-    // outsiders' words (`heard`) is the Operator's alone.
-    let said = ({ text, value }: Reply) => ({ text, value })
-    let [route] = commandRoutes({
-      command: async (name, args, at) => {
-        let acts = appActs(req, at, acting(env, space, app, who))
-        if (at == null) {
-          return said(
-            await commandIn(
-              env,
-              space,
-              app,
-              commander,
-              name,
-              args,
-              acts,
-            ),
-          )
-        }
-        if (!mayUse) throw new CallError('access', MEMBER.not_a_reader)
-        return await (await sourced()).run(at, name, args)
-      },
-    })
-    return route.handle(req)
-  }
-  let mine = await platformDoor(asked)
-  if (mine) return mine
-  // Taking money (sell.ts, T-34525). A read door as far as this app is
-  // concerned — it reads the products the cart names and writes nothing — so it
-  // asks `mayUse` and not a writer's level: a public shop sells to a stranger,
-  // which is what a shop is, and a private one sells to its members. It is
-  // keyed on the app like the doors above, so a visit holds no level here: the
-  // store a visit reads is a copy whose prices the visitor may have written.
-  // The price comes off the app's own rows, never off the request, so what a
-  // who can do here is buy what the seller put on the shelf at the price
-  // the seller wrote.
-  // Giving (sell.ts `giving`, T-3630) is a checkout too, under the same rule:
-  // the fund comes off the app's own row and the amount is the donor's.
-  // A buyer comes back where they bought: the app's root on the address they
-  // asked, its own domain's where it has one (@yaks/platform/routes
-  // `shownRoot`).
-  let shown = () => shownRoot(req, mount)
-  if (path == '/pay/give') {
-    if (!mayUse) return refuse('not_a_reader')
-    let params = new URL(req.url).searchParams
-    if (req.method == 'GET' && params.has('payment')) {
-      return (await import('./sell.ts')).giftStatus(env, space, app, params)
-    }
-    if (req.method == 'GET' && params.has('rates')) {
-      return (await import('./sell.ts')).giftRates(env)
-    }
-    if (req.method == 'GET' && params.has('cents')) {
-      return await (await import('./sell.ts')).covered(
-        env,
-        params.get('cents'),
-        params.get('monthly') == 'true',
-      )
-    }
-    if (
-      req.method == 'GET' || req.method == 'HEAD' ||
-      req.method == 'POST' &&
-        req.headers.get('content-type')?.split(';')[0] ==
-          'application/x-www-form-urlencoded'
-    ) {
-      return (await import('./sale-bindings.ts')).showGiving(asked, shown())
-    }
-    if (req.method != 'POST') return json(405, 'method_not_allowed')
-    return (await import('./sell.ts')).giving(env, {
-      space,
-      app: app.slug,
-      root: shown().href,
-      paymentDomain: shown().hostname,
-      buyer: who.service?.person ?? who.person,
-      via: who.via,
-    }, await req.json().catch(() => null))
-  }
-  if (path == '/pay/fundraiser') {
-    if (!mayUse) return refuse('not_a_reader')
-    if (req.method != 'POST') return json(405, 'method_not_allowed')
-    return (await import('./sell.ts')).fundraising(env, {
-      space,
-      app,
-      root: shown().href,
-      paymentDomain: shown().hostname,
-    }, await req.json().catch(() => null))
-  }
-  if (path == '/pay/checkout') {
-    if (req.method != 'POST') return json(405, 'method_not_allowed')
-    if (!mayUse) return refuse('not_a_reader')
-    let body = await req.json().catch(() => null)
-    // How the buyer's browser first came: as the app's worker was handed it,
-    // else as its cookie says, where the page asked itself.
-    let came = unpacked(who.arrived) ?? carried(req, app.eid)
-    return (await import('./sell.ts')).buying(
-      env,
-      {
-        space,
-        app: app.slug,
-        root: shown().href,
-        paymentDomain: shown().hostname,
-        buyer: who.service?.person ?? who.person,
-        via: who.via,
-        source: who.service?.app ?? app.eid,
-        merchant: who.person == app.eid,
-        ...came ? { arrived: fitted(came) } : {},
-      },
-      body,
-    )
-  }
-  if (path == '/copy/language') {
-    if (req.method != 'POST') return json(405, 'method_not_allowed')
-    if (!appCodes(who) || sandboxed(app)) return refuse()
-    try {
-      let { addLanguage } = await import('./save.ts')
-      return Response.json(
-        await addLanguage(
-          { env, dir, person: who.person!, clock: c },
-          space,
-          app,
-          who,
-          appStore(env.STORE, space, app, env),
-          await req.json().catch(() => ({})) ?? {},
-        ),
-      )
-    } catch (e) {
-      return rejection(e, {
-        request: 'POST /api/copy/language',
-        space: space.slug,
-        app: app.slug,
-      })
-    }
-  }
-  if (path == '/copy/suggest') {
-    if (req.method != 'POST') return json(405, 'method_not_allowed')
-    if (!appReads(app.access, who) || sandboxed(app)) {
-      return refuse('not_a_reader')
-    }
-    if (!req.headers.get('content-type')?.startsWith('application/json')) {
-      return json(400, 'arguments', 'Send translation feedback as JSON.')
-    }
-    try {
-      let sent = await req.json().catch(() => null)
-      let { suggested } = await import('./save.ts')
-      return Response.json(
-        await suggested(
-          { env, dir, person: who.person ?? '', clock: c },
-          space,
-          app,
-          who,
-          appStore(env.STORE, space, app, env),
-          req,
-          sent ?? {},
-        ),
-      )
-    } catch (e) {
-      return rejection(e, {
-        request: 'POST /api/copy/suggest',
-        space: space.slug,
-        app: app.slug,
-      })
-    }
-  }
-  // The note edit mode shows with a person's changes, drafted for them.
-  if (path == '/copy/note') {
-    if (req.method != 'POST') return json(405, 'method_not_allowed')
-    if (!editsCopy(who) || sandboxed(app)) return refuse()
-    try {
-      let [{ edited }, { copyNote }, { copies }] = await Promise.all([
-        import('@yaks/copy'),
-        import('@yaks/release/copy-files'),
-        import('./copy-files.ts'),
-      ])
-      let edit = edited(await req.json().catch(() => null))
-      if (!edit) {
-        return json(400, 'arguments', 'Send each change’s before and after.')
-      }
-      return Response.json({ note: await copyNote(copies(env), space, edit) })
-    } catch (e) {
-      return rejection(e, {
-        request: 'POST /api/copy/note',
-        space: space.slug,
-        app: app.slug,
-      })
-    }
-  }
-  // Save sets the drafted snippets in copy.json. A content editor submits
-  // the resulting files for review. A code editor can release them and undo
-  // a release through the same authority as the file door.
-  if (path == '/save' || path == '/save/undo') {
-    if (req.method != 'POST') return json(405, 'method_not_allowed')
-    let direct = appCodes(who)
-    if (!editsCopy(who) || sandboxed(app) || path == '/save/undo' && !direct) {
-      return refuse()
-    }
-    try {
-      let sent = await req.json().catch(() => ({})) as {
-        copy?: unknown
-        message?: unknown
-        version?: unknown
-        locale?: unknown
-        source?: unknown
-        propose?: unknown
-        role?: unknown
-      }
-      let { proposedCopy, saved, snippets, undone } = await import('./save.ts')
-      let ctx = { env, dir, person: who.person!, clock: c }
-      if (path == '/save' && (!direct || sent?.propose === true)) {
-        return Response.json(
-          await proposedCopy(
-            ctx,
-            space,
-            app,
-            who,
-            snippets(sent?.copy),
-            sent?.message,
-            sent,
-          ),
-        )
-      }
-      let store = appStore(env.STORE, space, app, env)
-      return Response.json(
-        path == '/save'
-          ? await saved(
-            ctx,
-            space,
-            app,
-            who,
-            store,
-            snippets(sent?.copy),
-            sent?.message,
-            sent,
-          )
-          : await undone(ctx, space, app, who, store, sent?.version),
-      )
-    } catch (e) {
-      let request = `POST /api${path}`
-      let answer = rejection(e, { request, space: space.slug, app: app.slug })
-      if (e instanceof (await import('./save.ts')).MalformedCopy) {
-        let reportKey = mint()
-        await noted({ request, message: e.summary, mirror: false }, {
-          env,
-          space,
-          app,
-          request: req,
-          entrypoint: 'save',
-          reportKey,
-          index: 0,
-        })
-        answer.headers.set('x-yak-repair', reportKey)
-        answer.headers.set(FILED, '1')
-      }
-      return answer
-    }
-  }
-  return null
-}
+  },
+  toolsOf: (...asked) => toolsOf(...asked),
+  commandsIn: (...asked) => commandsIn(...asked),
+  acts: ({ req, env, space, app, who }, at) =>
+    appActs(req, at, acting(env, space, app, who)),
+  commandIn: (...asked) => commandIn(...asked),
+  feature: (asked) => platformDoor(asked),
+  selling: () => import('./sell.ts'),
+  showGiving: async (...asked) =>
+    (await import('./sale-bindings.ts')).showGiving(...asked),
+  saving: () => import('./save.ts'),
+  copyNote: async (env, space, edit) => {
+    let [{ copyNote }, { copies }] = await Promise.all([
+      import('@yaks/release/copy-files'),
+      import('./copy-files.ts'),
+    ])
+    return copyNote(copies(env), space, edit)
+  },
+  noted: (...asked) => noted(...asked),
+})
 
 /** The app's platform door under its /api/ prefix that `path` names (its
  * models, speech, voice and the rest of `DOORS`), or null where none does:
