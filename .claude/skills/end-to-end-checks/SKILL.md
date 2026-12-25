@@ -200,6 +200,10 @@ decision, a note beside their words). For that, type into checks' own chat
 page in the browser, as a person does (below), and read the rows with
 `yak <tool> --as checks`.
 
+checks' Operator takes up a new task there within seconds and may cancel or
+change it. Before reading a test task's status or author as your own write's,
+check who wrote it.
+
 `checks` is kept from the idle sweep and has a comped plan with no app cap.
 Concurrent checks share the space, and an Operator build can keep working
 between calls. Give every app a check creates a name and slug unique to that
