@@ -93,10 +93,16 @@ the kernel does what needs one.
 - `yak-upkeep` (`upkeep/`, bound as `UPKEEP`) does what the schedules owe: the
   meter, trials and numbers (@yaks/billing/effects), the trash and the kill
   sweep, and what a directory write owes the edge and its seats
-  (@yaks/directory/effects), through the kernel's `Upkeep`.
+  (@yaks/directory/effects), through the kernel's `Upkeep`. It also relays
+  (@yaks/directory/relay) trash notices, samples, icons, splashes, member
+  letters, outreach trials and the refusal report.
 - `yak-account` (`account/`, bound as `ACCOUNT`) registers, renews and looks
   after domains (@yaks/directory/domains-effects) and keeps connections
-  (@yaks/directory/connections-effects), through the kernel's `Account`.
+  (@yaks/directory/connections-effects), through the kernel's `Account`. It also
+  relays what signing up, paying by invoice, referrals, support and chat owe.
+
+A relayed effect is claimed by its Worker and run by the kernel
+(`directory-relay.ts`), whose writes land as they are made.
 
 A schedule is a `wake` row, and firing it is a write that owes its runs. A
 Worker must be live before a binding names it, since the Store deploys first. An

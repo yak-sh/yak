@@ -58,14 +58,8 @@ let others: Plug[] = ['@yaks/platform', '@yaks/push', '@yaks/replay'].map(
   (use) => ({ use, facets: ['vocab', 'effects'], words: RELAYED[use] }),
 )
 
-/** What the directory leaves to it (./staffed.ts). */
+/** The worker that does it (./staffed.ts). */
 export let workers: Config['workers'] = {
-  upkeep: { plugins: ['@yaks/billing', { ...directory, words: OWN }] },
-}
-
-// What it has the code of. The directory deploys first, so an effect is here,
-// live, before the directory leaves it to this worker.
-let able: Config['workers'] = {
   upkeep: { plugins: ['@yaks/billing', directory, ...others] },
 }
 
@@ -141,7 +135,7 @@ export let upkeepWorker = <Env extends object>(
       stacks: {
         directory: {
           plugins: [billing, directory, ...others],
-          workers: able,
+          workers,
         },
         app: { plugins: app.plugins, workers: app.workers },
       },
