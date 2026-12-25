@@ -3,6 +3,7 @@
 import { type Bundle, type Comp, graph, match, type Storage } from '@yaks/graph'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
+import { and, eq } from '@yaks/query'
 import { ram } from '@yaks/ram'
 import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
@@ -443,6 +444,34 @@ for (let [kind, kept] of Object.entries(stores)) {
     equal((await g.read('.effect.lease_token=another' as '.post')).length, 1)
   })
 }
+
+for (let [kind, kept] of Object.entries(stores)) {
+  test(`a worker's read under a screen answers only what the screen admits (${kind})`, async () => {
+    let { g, store } = making(kept)()
+    let hidden = { entity: { eid: 'p2' }, post: { title: 'Hidden' } }
+    await g.apply([post, hidden])
+    let eids = (rows: Bundle[]) => rows.map((b) => b.entity.eid).sort()
+    let screens = ['.post.title=Hello', and(eq('post.title', 'Hello'))]
+    for (let entity of screens) {
+      let o = { visibility: { entity } }
+      equal(eids(await store.tx.read('.post', o)), ['p1'])
+      equal(eids(await store.tx.get(['p1', 'p2'], undefined, o)), ['p1'])
+      equal(eids(await store.read('.post', o)), ['p1'])
+      equal((await store.rows('.post', o)).length, 1)
+    }
+    equal(eids(await store.tx.read('.post')), ['p1', 'p2'])
+    equal((await store.rows('.post')).length, 2)
+  })
+}
+
+test('a read of a branch is refused before the store is asked', async () => {
+  let { tx } = remote(() => {
+    throw new Error('asked the store')
+  })
+  let err = await Promise.resolve(tx.read('.post', { branch: 1 }))
+    .then(() => undefined, (e) => e)
+  ok(String(err).includes('branch'), `expected a refusal, got ${err}`)
+})
 
 test('a remote lookup of an empty eid finds no row and asks for none', async () => {
   let { tx } = remote(() => {

@@ -4,13 +4,20 @@
 // the run's answer, in one apply, so a run answered late writes nothing at
 // all. What must be on record before the handler reaches outside, or is read
 // back by it, is landed first (`Attempt.land`).
-import type { Access, Bundle, Eid, ReadTx } from '@yaks/graph'
+import type { Access, Bundle, Eid, ReadOpts, ReadTx } from '@yaks/graph'
 import { backoff, type Clock, system } from '@yaks/fp'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { and, eq, every, list, stringify as text, want } from '@yaks/query'
 import type { Vocab } from '@yaks/vocab'
 import { decode, stringify } from '@yaks/vocab/wire'
-import { type Answer, type Claimed, type Door, lapsed, PATHS } from './door.ts'
+import {
+  type Answer,
+  type Claimed,
+  type Door,
+  lapsed,
+  PATHS,
+  type Scoped,
+} from './door.ts'
 import { perform, retryOf } from './perform.ts'
 import type { Attempt } from './pool.ts'
 import type { Handlers, Report } from './registry.ts'
@@ -19,7 +26,10 @@ import type { Write } from './write.ts'
 
 /** A store as a worker reaches it: its door, its committed rows, and what a
  * lease is read and written through. */
-export type Remote = Door & { tx: ReadTx } & Pick<Access, 'rows' | 'book'>
+export type Remote =
+  & Door
+  & { tx: ReadTx }
+  & Pick<Access, 'read' | 'rows' | 'book'>
 
 // What a door refused, thrown as the error it was there.
 let answered = async (response: Response): Promise<unknown> => {
@@ -51,6 +61,20 @@ let answered = async (response: Response): Promise<unknown> => {
   })
 }
 
+/** What of a read's options the store must be told, beside the eids and the
+ * moment every read may name; none where nothing is. An abort and an activity
+ * parent are this process's own. */
+export let scope = (opts: ReadOpts = {}): ReadOpts | undefined => {
+  let { signal: _, parent: __, ...said } = opts
+  if (said.branch != null) {
+    throw new Error("a store's door reads no branch: ask the branch's own")
+  }
+  let named = Object.entries(said).filter(([, v]) => v !== undefined)
+  return named.some(([k]) => k != 'eids' && k != 'now')
+    ? Object.fromEntries(named)
+    : undefined
+}
+
 /** A store reached over HTTP. `go` carries a request to it with whatever makes
  * the store trust this worker, and `query` is where that reads committed rows
  * whole (default `/query`). `vocab` decodes binary properties. */
@@ -73,6 +97,9 @@ export let remote = (
     let found = await go(`${path}${by}q=${encodeURIComponent(q)}`)
     return rows(await answered(found) as Bundle[])
   }
+  let scoped = async (asked: Scoped) =>
+    rows(await post<Bundle[]>(PATHS.scoped, asked))
+  let line = (q: unknown) => typeof q == 'string' ? q : text(q as never)
   let among = (eids: readonly Eid[]) => eq('entity.eid', list(...eids))
   return {
     claim: async (asked) =>
@@ -85,35 +112,47 @@ export let remote = (
     land: async (run, token, bundles) =>
       rows(await post<Bundle[]>(PATHS.land, { run, token, bundles })),
     answer: (run, token, answer) => post(PATHS.answer, { run, token, answer }),
-    rows: ((q) =>
-      post(PATHS.rows, {
-        q: typeof q == 'string' ? q : text(q),
-      })) as Access['rows'],
+    read: ((q, o) =>
+      scoped({
+        verb: 'read',
+        q: line(q),
+        opts: scope(o) ?? { eids: o?.eids, now: o?.now },
+      })) as Access['read'],
+    rows: ((q, o) => {
+      let { eids, now } = o ?? {}
+      let opts = scope(o) ?? (eids || now != null ? { eids, now } : undefined)
+      return opts
+        ? post(PATHS.scoped, { verb: 'rows', q: line(q), opts })
+        : post(PATHS.rows, { q: line(q) })
+    }) as Access['rows'],
     book: (bundles) => post(PATHS.book, { bundles }),
     tx: {
       read: (async (q, o, comps) => {
         if (o?.eids && !o.eids.length) return []
+        let opts = scope(o)
+        if (opts) {
+          return await scoped({ verb: 'tx.read', q: line(q), comps, opts })
+        }
         return rows(
           await post<Bundle[]>(PATHS.read, {
-            q: typeof q == 'string' ? q : text(q),
+            q: line(q),
             eids: o?.eids,
             now: o?.now,
             comps,
           }),
         )
       }) as ReadTx['read'],
-      get: async (eids, comps) =>
+      get: async (eids, comps, o) => {
         // An empty eid names no row, as in a graph's own `get`.
-        eids.some(Boolean)
-          ? await ask(
-            text(
-              and(
-                among(eids.filter(Boolean)),
-                ...comps ? comps.map(want) : [every()],
-              ),
-            ),
+        let named = eids.filter(Boolean)
+        if (!named.length) return []
+        let opts = scope(o)
+        return opts
+          ? await scoped({ verb: 'tx.get', eids: named, comps, opts })
+          : await ask(
+            text(and(among(named), ...comps ? comps.map(want) : [every()])),
           )
-          : [],
+      },
       bindings: (...asked) => post(PATHS.bindings, asked),
     },
   }

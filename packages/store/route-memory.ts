@@ -131,7 +131,12 @@ export let changingRoutes = <T>(
 
 // What a worker's door (@yaks/effects/door) reads by POST, and what it writes
 // with its bundles named.
-let READS = new Set(['/effects/read', '/effects/rows', '/effects/bindings'])
+let READS = new Set([
+  '/effects/read',
+  '/effects/rows',
+  '/effects/bindings',
+  '/effects/scoped',
+])
 let NAMED = new Set(['/effects/land', '/effects/book'])
 
 /** A request to the directory's store, sent by `send`: a write forgets the

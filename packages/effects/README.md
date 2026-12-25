@@ -594,7 +594,8 @@ await worker(remote(go), { send_receipt }).work()
 ```
 
 A handler keeps its signature. `tx` reads committed rows through the store's
-doors (`get`, `read` and `bindings` only), and `write` collects until the
+doors (`get`, `read` and `bindings` only), under every option a read in the
+store takes but a branch, `visibility` included, and `write` collects until the
 answer, so a handler does not read back what it wrote. What must be on record
 before it reaches outside goes through `attempt.land(bundles)`, which commits at
 once under the claim; the in-process pool offers it too. `attempt.perform` lands

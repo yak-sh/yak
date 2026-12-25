@@ -36,7 +36,7 @@ test('a lookup over the door takes many eids and answers the deleted', async () 
 test("a handler's read over the door answers whole rows, as in the store", async () => {
   await using p = platform()
   let { space, app } = await seeded(p.env, 'private')
-  let { apply, tx } = graphOver(
+  let { apply, get, read, tx } = graphOver(
     metaOf(appStore(p.env.STORE, space, app, p.env), KERNEL),
   )
   let eid = crypto.randomUUID(), title = crypto.randomUUID()
@@ -47,6 +47,12 @@ test("a handler's read over the door answers whole rows, as in the store", async
   let [cut] = await tx.read(`.doc.title=${title}` as never, undefined, ['doc'])
   equal([!!cut.doc, !!cut.comment], [true, false])
   equal(await tx.read('.doc' as never, { eids: [] }), [])
+  // Read through the graph, options hold as they do in the store.
+  equal(await read('.doc', { eids: [] }), [])
+  equal((await read('.doc', { eids: [eid] })).map((r) => r.entity.eid), [eid])
+  let none = { visibility: { entity: `.doc.title=${crypto.randomUUID()}` } }
+  equal(await read(`.doc.title=${title}`, none), [])
+  equal(await get([eid], undefined, none), [])
 })
 
 test("the directory's relayed reads answer whole rows too", async () => {

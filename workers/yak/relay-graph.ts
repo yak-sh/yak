@@ -1,8 +1,8 @@
 // A store's graph as its own handlers use it, over its door: every property, as
 // it now stands, each write the kernel's.
 import type { Claim } from '@yaks/effects'
-import { remote } from '@yaks/effects/work'
-import type { Bundle } from '@yaks/graph'
+import { remote, scope } from '@yaks/effects/work'
+import type { Bundle, ReadOpts } from '@yaks/graph'
 import { line, stringify } from '@yaks/query'
 import { KERNEL, type Meta } from '@yaks/store/meta'
 import type { Go } from '@yaks/tools/over'
@@ -39,11 +39,6 @@ export let reaching = (door: ReturnType<typeof appStore>): Go => (path, init) =>
   )
 
 export let graphOver = (store: Meta) => {
-  let read = (q: unknown): Promise<Bundle[]> =>
-    store.query((typeof q == 'string' ? q : stringify(q as never)) as never, {
-      trusted: true,
-      live: true,
-    })
   // The doors a store serves its own workers. A directory asked in its own
   // process has none.
   let { door } = store
@@ -55,12 +50,35 @@ export let graphOver = (store: Meta) => {
       KERNEL,
     )
   )
+  // What reads under options its store must judge by, such as whose sight they
+  // are read with: never the store's own read in their place.
+  let within = (opts?: ReadOpts) => {
+    let narrowed = scope(opts) || opts?.eids
+    if (!narrowed && opts?.now == null) return
+    if (narrowed && !doors) {
+      throw new Error('this store carries no options of a read')
+    }
+    return doors
+  }
+  let read = async (q: unknown, opts?: ReadOpts): Promise<Bundle[]> => {
+    let scoped = within(opts)
+    return scoped ? await scoped.read(q as never, opts) : await store.query(
+      (typeof q == 'string' ? q : stringify(q as never)) as never,
+      { trusted: true, live: true },
+    )
+  }
   let graph = {
     read,
     // A deleted entity comes back with its `tombstone`, as a graph's own `get`
     // answers it. An empty eid, such as the source of a call that has none,
     // names nothing there, and a query line refuses it.
-    get: async (eids: string[], comps?: string[]): Promise<Bundle[]> => {
+    get: async (
+      eids: string[],
+      comps?: string[],
+      opts?: ReadOpts,
+    ): Promise<Bundle[]> => {
+      let scoped = within(opts)
+      if (scoped) return await scoped.tx.get(eids, comps, opts)
       let wanted = comps
         ? [...comps, 'tombstone'].map((c) => `?${c}`).join('&')
         : '*'

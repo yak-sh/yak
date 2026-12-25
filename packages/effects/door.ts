@@ -9,7 +9,15 @@
 // skips the runs it has no code for. A resource's slots are counted from the
 // rows too, so its handlers belong all to workers or all to such a pool.
 import { ending } from './cleanup.ts'
-import type { Access, Below, Bundle, Comp, Eid, ReadTx } from '@yaks/graph'
+import type {
+  Access,
+  Below,
+  Bundle,
+  Comp,
+  Eid,
+  ReadOpts,
+  ReadTx,
+} from '@yaks/graph'
 import { backoff, groupBy, system } from '@yaks/fp'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { token as tokenOf } from '@yaks/graph/sha256'
@@ -453,6 +461,17 @@ export let PATHS = {
   bindings: '/effects/bindings',
   rows: '/effects/rows',
   book: '/effects/book',
+  scoped: '/effects/scoped',
+}
+
+/** A read under options, such as whose sight it is read with: which of the
+ * store's reads, and what it is asked. */
+export type Scoped = {
+  verb: 'read' | 'rows' | 'tx.read' | 'tx.get'
+  q?: string
+  eids?: Eid[]
+  comps?: string[]
+  opts: ReadOpts
 }
 
 type Said = {
@@ -502,6 +521,22 @@ let rowed = async (request: Request, graph: Access) => {
   let { q } = await request.json() as { q: string }
   return told(await graph.rows(q as never))
 }
+
+// Every option crosses, or the worker refuses to ask (./work.ts). The path is
+// its own, so a store whose code would pass over a screen has no such door,
+// and answers no rows rather than rows its reader may not see.
+let scoped = async (request: Request, graph: Access) => {
+  let { verb, q, eids = [], comps, opts } = await request.json() as Scoped
+  let { outside } = graph
+  let reads = {
+    read: () => graph.read(q as never, opts),
+    rows: () => graph.rows(q as never, opts),
+    'tx.read': () => outside.read(q as never, opts, comps),
+    'tx.get': () => outside.get(eids, comps, opts),
+  }
+  if (!Object.hasOwn(reads, verb)) throw new Refused(`no read is named ${verb}`)
+  return told(await reads[verb]())
+}
 let booked = async (request: Request, graph: Access) => {
   let { bundles } = await request.json() as { bundles: Bundle[] }
   return told(await graph.book(decode(graph.vocab, bundles)))
@@ -532,5 +567,6 @@ export let doors = (
     [PATHS.bindings]: matched,
     [PATHS.rows]: rowed,
     [PATHS.book]: booked,
+    [PATHS.scoped]: scoped,
   }
 }
