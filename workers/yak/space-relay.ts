@@ -12,7 +12,7 @@ import type { Env } from './env.ts'
 import { spaceOf } from './machine.ts'
 import { attachmentTools, handleChannels } from './operator-channels.ts'
 import { memoryPlan } from './operator-store.ts'
-import { operating } from './operator.ts'
+import { operating } from './operator-lent.ts'
 import { keyed, keysOn } from './platform-keys.ts'
 
 /** The space whose Operator rang. */
