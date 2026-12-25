@@ -1260,7 +1260,6 @@ export let textedIn = async (
 // (signin.ts `stamped`), and whether it was their first. An already-signed-in
 // browser lands here too and names none, because nothing was proved.
 type Landing = {
-  claim?: boolean
   /** The browser already holds this person's session (`GET /login` signed
    * in): it is only sent on. Its guest work was claimed and its cookie set
    * when it signed in, and the cookie slides on its own (session.ts
@@ -1293,7 +1292,6 @@ let landed = async (
     proved,
     session,
     newcomer,
-    claim,
     inviter,
     invited,
     recorded,
@@ -1368,7 +1366,9 @@ let landed = async (
       )
     }
   }
-  if (!held && (!session || claim)) {
+  // A sign-in that started a session claimed the browser in its own write
+  // (@yaks/identity/graph `arrival`).
+  if (!held && !session) {
     await c.time('claimed', () => claimGuest(req, env, person))
   }
   let set = held ? undefined : await minted(
@@ -1605,7 +1605,6 @@ let proving = (
   person: arrived.person,
   newcomer,
   own: arrived.own,
-  claim: arrived.claim,
   recorded: arrived.recorded,
   session: arrived.session,
   proved: { first: arrived.first, who: canon(address), address: true },

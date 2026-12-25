@@ -308,8 +308,6 @@ export let spend = async (
  * which is when where they came from is kept (arrivals.ts `welcomed`), and the
  * space marked their own, where they land, when they have one (directory.ts `own`). */
 export type Arrived = {
-  /** This browser has guest attribution for the landing to claim. */
-  claim?: boolean
   session?: SessionSeed
   person: string
   first: boolean
@@ -407,7 +405,6 @@ let arrivedIn = (
     person: who.entity.eid,
     first: !!signed?.first,
     ...(who.arrived ? { recorded: true } : {}),
-    ...session ? { claim: applied.some((b) => b.browser) } : {},
     ...(session &&
         applied.some((b) => b.entity.eid == session.eid && b.browser_session)
       ? { session }

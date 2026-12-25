@@ -25,7 +25,6 @@
 // pages-graph.ts `quietened`), and its counts are checked by the core's
 // `$was` like any caller's.
 import { type Line, line } from '@yaks/query'
-import { instrumentEid } from '@yaks/platform/instrument'
 import { suppliedName } from '@yaks/member/person-naming'
 import type { Bundle, Plugin, Tx } from '@yaks/graph'
 import { hook } from '@yaks/graph/plugin'
@@ -56,6 +55,7 @@ import { consentEid } from '@yaks/phone'
 import { idOf } from '@yaks/platform/listing'
 import { inside } from '@yaks/platform/directory-decisions'
 import { newcomerIs, type Row } from '@yaks/platform/directory-row'
+import { claiming, claimLine, viasOf } from './attribution.ts'
 import { ended, sessionRow, type SessionSeed } from './browser-session-rows.ts'
 
 let texts = agreeing(CONSENT)
@@ -170,14 +170,8 @@ let arrival = (
                   ),
                   (home) =>
                     after(
-                      session
-                        ? tx.read(
-                          line`.entity.eid=${
-                            instrumentEid(session.via)
-                          }&.browser`,
-                        )
-                        : [],
-                      (browser) => [
+                      session ? claims(tx, session, person.entity.eid) : [],
+                      (claim) => [
                         proof?.signup_source
                           ? { ...person, signup_source: proof.signup_source }
                           : person,
@@ -186,7 +180,7 @@ let arrival = (
                           : [],
                         ...home,
                         ...cancelled,
-                        ...browser,
+                        ...claim,
                       ],
                     ),
                 ),
@@ -194,6 +188,16 @@ let arrival = (
         )
       },
     ))
+
+// The browser signing in made the person's in the sign-in's own write, so a
+// guest write registered before it or after it finds them (T-11088).
+let claims = (tx: Tx, session: SessionSeed, person: string) => {
+  let vias = viasOf(session)
+  return after(
+    tx.read(claimLine(vias)),
+    (found) => claiming(vias, found, person),
+  )
+}
 
 let ending = (tx: Tx, person: string) =>
   after(

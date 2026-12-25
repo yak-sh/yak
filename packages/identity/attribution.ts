@@ -1,13 +1,14 @@
 // A browser's guest work, and the durable handover when it signs in. The
 // directory keeps one browser and a worked edge to each app it reached. The
 // edge remains unfinished until that store has filled every matching byline.
-import { line } from '@yaks/query'
+import { type Line, line } from '@yaks/query'
 import { link } from '@yaks/edge'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { guarded } from '@yaks/graph/guard'
 import { token } from '@yaks/graph/sha256'
 import { instrumentEid } from '@yaks/platform/instrument'
+import { type Id, idOf } from '@yaks/platform/listing'
 import type { Ledger } from '@yaks/platform/directory-types'
 
 export type Browser = { via: string; source?: string }
@@ -44,41 +45,62 @@ export let contributed = async (
   ])
 }
 
+/** Every identity a browser's guest work may stand under: its instrument, and
+ * the older name its cookie may still carry. */
+export let viasOf = ({ via, source }: Browser): string[] => [
+  ...new Set([instrumentEid(via), via, ...source ? [source] : []]),
+]
+
+/** What a claim reads: the browser's rows and its unfinished receipts. */
+export let claimLine = (vias: string[]): Line =>
+  line`.entity.eid=${vias} .browser|.worked .edge.from=${vias} !completed`
+
+/** The writes that make a browser `by`'s, given what {@link claimLine} found,
+ * or none where it is somebody's already. The browser is claimed even where
+ * the directory has not heard of it: its first guest write may be registered
+ * only after the sign-in, and is filled because the claim stands by then. */
+export let claiming = (
+  vias: string[],
+  found: Bundle[],
+  by: string,
+): Bundle[] => {
+  let rows = found.filter((row) => row.browser)
+  let holder = (row: Bundle) => {
+    let held = (row.browser as { by?: Id | null }).by
+    return held ? idOf(held) : null
+  }
+  if (rows.some((row) => holder(row) && holder(row) != by)) return []
+  let unheld = new Set([
+    ...rows.filter((row) => !holder(row)).map((row) => row.entity.eid),
+    ...rows.some((row) => row.entity.eid == vias[0]) ? [] : [vias[0]],
+  ])
+  if (!unheld.size) return []
+  return [
+    ...[...unheld].map((via) => ({
+      entity: { eid: via },
+      browser: { by },
+      $was: { browser: { by: null } },
+    })),
+    // Touched, since the receipt holds nothing new: the write is what owes
+    // the run (@yaks/graph unchanged.ts).
+    ...found.filter((row) => row.worked).map((r) => ({
+      entity: r.entity,
+      worked: {},
+      $touch: true,
+    })),
+  ]
+}
+
 /** The verified cookie alone can claim guest work. Touching its receipts in
- * this same transaction owes durable runs, which survive a restart. */
+ * this same transaction owes durable runs, which survive a restart. A sign-in
+ * that starts a session claims in its own write (graph.ts `arrival`). */
 export let claimed = async (g: Ledger, browser: Browser | null, by: string) => {
   if (!browser) return
-  let vias = [
-    ...new Set([browser.via, ...browser.source ? [browser.source] : []]),
-  ]
-  let found = await g.query(
-    line`.entity.eid=${vias} .browser|.worked .edge.from=${vias} !completed`,
-  )
-  let rows = found.filter((row) => row.browser)
-  if (
-    rows.some((row) => {
-      let held = (row.browser as Comp | undefined)?.by
-      return held && held != by
-    })
-  ) return
-  let claiming = new Set([
-    ...rows.filter((row) => !(row.browser as Comp | undefined)?.by)
-      .map((row) => row.entity.eid),
-    ...rows.some((row) => row.entity.eid == browser.via) ? [] : [browser.via],
-  ])
-  if (!claiming.size) return
-  let receipts = found.filter((row) => row.worked)
+  let vias = viasOf(browser)
+  let writes = claiming(vias, await g.query(claimLine(vias)), by)
+  if (!writes.length) return
   try {
-    await g.apply([
-      ...[...claiming].map((via) => ({
-        entity: { eid: via },
-        browser: { by },
-        $was: { browser: { by: null } },
-      })),
-      // Touched, since the receipt holds nothing new: the write is what owes
-      // the run (@yaks/graph unchanged.ts).
-      ...receipts.map((r) => ({ entity: r.entity, worked: {}, $touch: true })),
-    ])
+    await g.apply(writes)
   } catch (error) {
     // Two sign-ins may race; the first verified claimant keeps the byline.
     if (!(error instanceof Stale)) throw error

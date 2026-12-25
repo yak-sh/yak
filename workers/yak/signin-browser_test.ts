@@ -21,6 +21,11 @@ import {
   TRIES,
 } from '@yaks/identity/signin'
 import { held } from './signin-fixture.ts'
+import { contributed } from '@yaks/identity/attribution'
+import { link } from '@yaks/edge'
+import type { Bundle } from '@yaks/graph'
+import { type Id, idOf } from '@yaks/platform/listing'
+import type { Ledger } from '@yaks/platform/directory-types'
 
 let a = crypto.randomUUID(), b = crypto.randomUUID()
 let secret = 'browser-code-scope', address = 'browser@example.net'
@@ -331,4 +336,51 @@ test('a return to an app on a yaks.app address mints no space', async () => {
     entity: { eid: string }
   }[]
   assertEquals(await k.dir.seats(found.entity.eid, 'owner'), [])
+})
+
+// A sign-in on a browser, over rows the directory holds of it, and what the
+// directory says of that browser once `then` has run.
+let owned = async (
+  rows: (via: string) => Bundle[],
+  then: (at: Ledger, via: string) => Promise<unknown> = async () => {},
+) => {
+  let via = crypto.randomUUID()
+  let at = await held([scoped(via, digest), ...rows(via)])
+  let arrived = await spend(at.at, secret, address, '123456', {
+    browser: via,
+    session: {
+      eid: crypto.randomUUID(),
+      via,
+      until: new Date(Date.now() + 600_000).toISOString(),
+      agent: 'Browser',
+    },
+  })
+  await then(at.at as unknown as Ledger, via)
+  let [row] = await at.graph.get([via])
+  let by = (row?.browser as { by?: Id } | undefined)?.by
+  return { person: arrived?.person, by: by && idOf(by) }
+}
+let app = crypto.randomUUID(), somebody = crypto.randomUUID()
+let late = await owned(() => [], (at, via) => contributed(at, via, app))
+let early = await owned((via) => [
+  { entity: { eid: via }, browser: {} },
+  { ...link(via, 'worked', app) },
+])
+let taken = await owned((via) => [
+  { entity: { eid: via }, browser: { by: somebody } },
+])
+
+test('a browser first registered after its sign-in is the person’s', () => {
+  assert(late.person)
+  assertEquals(late.by, late.person)
+})
+
+test('a browser registered before its sign-in is the person’s', () => {
+  assert(early.person)
+  assertEquals(early.by, early.person)
+})
+
+test('signing in leaves a browser somebody else holds theirs', () => {
+  assert(taken.person)
+  assertEquals(taken.by, somebody)
 })
