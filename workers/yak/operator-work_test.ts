@@ -7,7 +7,8 @@ import { platform } from './directory-probe.ts'
 import { directoryOf } from './directory.ts'
 import { compiler } from '../../packages/esbuild/testing.ts'
 import { operatorModel, operatorService, wakeCall } from './operator-testing.ts'
-import { fired } from './operator-schedules.ts'
+import { fired } from '@yaks/operator/operator-schedules'
+import { fire } from './operator-channels.ts'
 import { helperInput } from '@yaks/operator/operator-offering'
 import { seenBy } from '@yaks/operator/operator-access'
 import { within } from '@yaks/workerd/defects'
@@ -215,6 +216,7 @@ let counting = (owner = crypto.randomUUID()) => () =>
   }))
 let startupRecovery: string[] = []
 let capabilities = {
+  fire,
   give: (_: unknown, words: string) => {
     startupRecovery.push(words)
     return Promise.resolve(true)
