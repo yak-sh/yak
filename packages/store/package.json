@@ -69,7 +69,8 @@
     "./fencing": "./fencing.ts",
     "./route-memory": "./route-memory.ts",
     "./app-letters-handed": "./app-letters-handed.ts",
-    "./space-letters-handed": "./space-letters-handed.ts"
+    "./space-letters-handed": "./space-letters-handed.ts",
+    "./app-declarations": "./app-declarations.ts"
   },
   "runs": {
     ".": [

@@ -304,3 +304,9 @@ let rows = sheet('cities.csv', 'name,pop\nOslo,709037\n', {
 })
 equal(rows[0].bundle.city, { name: 'Oslo', pop: 709037 })
 ```
+
+## An app store's declarations
+
+`@yaks/store/app-declarations` keeps the slots an app's vocabulary, connections
+and tools are declared in, stages a release's own, and selects the ones the
+serving release reads. The host lends atomic storage and its vocabulary words.

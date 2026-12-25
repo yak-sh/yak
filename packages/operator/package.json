@@ -186,7 +186,8 @@
     "./operator-update-title": "./operator-update-title.ts",
     "./operator-updates": "./operator-updates.ts",
     "./effects": "./effects.ts",
-    "./app-decision-ask": "./app-decision-ask.ts"
+    "./app-decision-ask": "./app-decision-ask.ts",
+    "./canvas-read": "./canvas-read.ts"
   },
   "runs": {
     "./operator-chat": [

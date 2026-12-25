@@ -171,3 +171,9 @@ let billing = destination({ kind: 'manage', tab: 'billing' })!
 equal(goPath(billing, 'ada'), '/manage/ada/billing')
 equal(destination({ kind: 'manage', tab: 'nowhere' }), undefined)
 ```
+
+## Reading an app being made
+
+`@yaks/operator/canvas-read` reads what the app beside a conversation is made
+of: `canvasReads(host)` answers its data, pages, steps and drafts once, or live
+as they change.

@@ -236,3 +236,9 @@ takes the host's rows and its confirmation letters.
 state it reaches: `appPreviews(host)` takes the host's directory, stores, pages
 and app workers. `@yaks/release/preview` holds the rules it follows: where a
 link is mounted, whom it admits and which job builds a state.
+
+## Making a release again
+
+`@yaks/release/remake` compiles a live release again once the toolkit that made
+it has moved on: `remaking(host)` queues one remake per release, makes it, and
+leaves a release already being deployed to its deploy.

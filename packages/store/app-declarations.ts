@@ -3,12 +3,12 @@
 // independent of a Durable Object and its installation duties.
 import type { Actor, Bundle } from '@yaks/graph'
 import { json, readBody } from '@yaks/api'
-import { ACCEPTED, branchCall } from '@yaks/store/door'
-import { appDoc, grew, unlent, unmixed, unsaid } from './vocab.ts'
+import { ACCEPTED, branchCall } from './door.ts'
+import type { Grown, StoreWords } from './store-words.ts'
 
-type Word = 'vocab' | 'uses' | 'tools'
-type Read = (key: string) => string | null
-type Write = (key: string, value: string) => void
+export type Word = 'vocab' | 'uses' | 'tools'
+export type Read = (key: string) => string | null
+export type Write = (key: string, value: string) => void
 export type Deferred = (() => void | Promise<void>)[]
 
 /** A candidate is prepared without moving the serving release. */
@@ -21,13 +21,17 @@ export let candidate = (request: Request): string | null => {
 }
 
 /** Read a candidate's own slot, falling back to the serving declaration. */
-export let heldDeclaration = (request: Request, word: Word, read: Read) => {
+export let heldDeclaration = (
+  request: Request,
+  word: Word,
+  read: Read,
+): string => {
   let release = candidate(request)
   return (release && read(`${word}:${release}`)) ?? read(word) ?? '{}'
 }
 
 /** The slot this request writes. */
-export let declarationKey = (request: Request, word: Word) => {
+export let declarationKey = (request: Request, word: Word): string => {
   let release = candidate(request)
   return release ? `${word}:${release}` : word
 }
@@ -38,17 +42,21 @@ export let stageDeclaration = (
   word: Word,
   value: string,
   write: Write,
-) => {
+): void => {
   write(declarationKey(request, word), value)
 }
 
 /** Admission and retained words are the same for every app graph host. */
 export let redeclared = (
+  { appDoc, grew, unlent, unmixed, unsaid }: Pick<
+    StoreWords,
+    'appDoc' | 'grew' | 'unlent' | 'unmixed' | 'unsaid'
+  >,
   request: Request,
   before: unknown,
   body: unknown,
   rows: (component: string, property?: string) => number,
-) => {
+): Grown => {
   let was = appDoc(before)
   let accepted = JSON.parse(request.headers.get(ACCEPTED) ?? '[]')
   let next = unmixed(unlent(
@@ -86,13 +94,13 @@ export let keepPrior = (
   read: Read,
   write: (key: 'seeded' | 'seed:prior', value: string) => unknown,
   bundles: Bundle[],
-) => {
+): void => {
   if (priorSeed(read, null).previous) return
   write('seed:prior', JSON.stringify({ bundles }))
   write('seeded', 'prior')
 }
 
-type Host = {
+export type Host = {
   read: Read
   write: Write
   own: boolean
@@ -124,7 +132,10 @@ export let selectingDeclaration = (
 }
 
 /** Select the directory's release, rolling back the whole transition on failure. */
-export let selectDeclaration = (request: Request, host: Host) => {
+export let selectDeclaration = (
+  request: Request,
+  host: Host,
+): { deploymentMoved: boolean; effects: Deferred } => {
   let unchanged = () => ({ deploymentMoved: false, effects: [] as Deferred })
   let release = selectingDeclaration(request, host)
   if (release == null) return unchanged()

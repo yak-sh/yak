@@ -74,7 +74,7 @@ import {
   selectDeclaration,
   selectingDeclaration,
   stageDeclaration,
-} from './app-declarations.ts'
+} from '@yaks/store/app-declarations'
 import { sowing } from '@yaks/store/reseed'
 import { storageDoor } from '@yaks/store/page-storage'
 import { APP_ROLES, PASSES } from '@yaks/platform/names'
@@ -640,6 +640,7 @@ import { apex, mailNaming } from '@yaks/platform/host'
 import { appWordAdvice, inAppWords } from '@yaks/store/app-words'
 
 import { appDoc, grew, lentDocs, meant, taught } from './vocab.ts'
+import * as manifestWords from './vocab.ts'
 import {
   appDerived,
   componentsOf,
@@ -5610,6 +5611,7 @@ export class Store extends Durable {
     try {
       if (!branchOf(this.#sql, id)) throw new Refused(`no branch ${id}`)
       let { doc, dropped, added, kept, retyped } = redeclared(
+        manifestWords,
         request,
         appDoc(this.#get('vocab') ?? '{}'),
         body,
@@ -9289,6 +9291,7 @@ export class Store extends Durable {
       try {
         let was = appDoc(this.#get('vocab') ?? '{}')
         let { doc, dropped, added, kept, retyped } = redeclared(
+          manifestWords,
           request,
           was,
           body,
