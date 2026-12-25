@@ -41,6 +41,17 @@ let final = new Set([
   'invalid_request_error',
 ])
 
+/** A stream failure's code, `request_blocked` where the provider blocked the
+ * request. The Codex backend sends that as an `invalid_request_error` saying
+ * only "Request blocked.", though nothing in the request is malformed: the same
+ * conversation, sent again minutes later, was answered (2026-12-25). Under its
+ * own code it may pass, and a malformed request stays final. */
+export let blocked = (code?: string, message?: string): string | undefined =>
+  code == 'invalid_request_error' &&
+    /^request blocked\.?$/i.test(message?.trim() ?? '')
+    ? 'request_blocked'
+    : code
+
 // Final provider failures and malformed events are not network failures.
 // A stall is a network failure: a connection that was established and then went
 // silent told us nothing about this request, so the next attempt starts as

@@ -5,7 +5,7 @@ import { type Clock, sleep, system } from '@yaks/fp'
 import { CODEX, type Credential as ProviderCredential } from './credential.ts'
 import { jsonFrames } from '@yaks/model/sse'
 import { STALL_TIMEOUT, watchdog } from '@yaks/model/stall'
-import { backoff, limited, transient, waitOf } from './retry.ts'
+import { backoff, blocked, limited, transient, waitOf } from './retry.ts'
 import { responsesSocket } from './socket.ts'
 
 /** A bearer; omitted base uses the public API (or the transport's base). */
@@ -474,9 +474,9 @@ let terminal = async (
   // headers; pass them along so the backoff honors a Retry-After sent there,
   // and keep the event that ended it, as sent, for whoever reads the failure.
   let failing = (kind: string, frame?: Record<string, unknown>) => {
-    let code = eventCode(frame as ResponseEvent) ??
-      incomplete(frame as ResponseEvent)
     let reason = eventMessage(frame as ResponseEvent)
+    let code = blocked(eventCode(frame as ResponseEvent), reason) ??
+      incomplete(frame as ResponseEvent)
     // A request that failed or stopped short says what it used.
     let answered = frame?.response
     let used = record(answered) ? answered.usage : frame?.usage

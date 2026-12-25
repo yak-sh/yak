@@ -180,6 +180,41 @@ test('a stream the provider failed is asked again, after the wait a rate limit n
   }
 })
 
+test('a blocked request may pass when asked again; an invalid one may not', async () => {
+  let failed = (message: string) => ({
+    type: 'response.failed',
+    response: { error: { type: 'invalid_request_error', code: null, message } },
+  })
+  let asking = (message: string, onSubmit?: () => Promise<void>) => {
+    let calls = 0
+    let model = responses({
+      credential: credentials.get,
+      pause: () => Promise.resolve(),
+      fetch: () =>
+        Promise.resolve(++calls == 1 ? sse(failed(message)) : complete()),
+    })
+    return model({ model: 'm', items: [], tools: [], onSubmit }).then(
+      () => ['answered', calls],
+      (e) => [e.name, e.code, e.retry, e.response?.body, calls],
+    )
+  }
+  assertEquals(await asking('Request blocked.'), ['answered', 2])
+  // A caller that records its submission asks again itself, told that it may.
+  assertEquals(await asking('Request blocked.', () => Promise.resolve()), [
+    'ModelError',
+    'request_blocked',
+    { after: 0 },
+    JSON.stringify(failed('Request blocked.')),
+    1,
+  ])
+  let invalid = await asking('No tool output found for function call call_9.')
+  assertEquals([invalid[0], invalid[1], invalid.at(-1)], [
+    'ResponseError',
+    'invalid_request_error',
+    1,
+  ])
+})
+
 test('a failure says what the provider said, and keeps what it sent', async () => {
   let failed = {
     type: 'response.failed',

@@ -286,11 +286,13 @@ equal([result.model, result.items.length], ['gpt-6-luna', 1])
 - **Retries.** Two by default (`retries`) for credential loading and transient
   failures: a connection that failed or was cut, a stalled stream, a stream that
   ends without completing or in `response.failed` or `error`, a 5xx or 429, and
-  a provider code saying it is out of capacity. Authentication and validation
-  refusals, and codes saying the request cannot succeed, fail at once.
-  `Retry-After` or a rate limit's "try again in" extends the backoff, up to 60
-  seconds. `patienceMs` keeps retrying past the attempt limit, and `pause` and
-  `clock` (an @yaks/fp `Clock`) supply the waiting and the time.
+  a provider code saying it is out of capacity. A stream that fails with only
+  "Request blocked." is one of these, under the code `request_blocked`.
+  Authentication and validation refusals, and codes saying the request cannot
+  succeed, fail at once. `Retry-After` or a rate limit's "try again in" extends
+  the backoff, up to 60 seconds. `patienceMs` keeps retrying past the attempt
+  limit, and `pause` and `clock` (an @yaks/fp `Clock`) supply the waiting and
+  the time.
 - **Replay.** `run(request, { noRetry: true })` prevents it, and `noRetry` as a
   function decides after a failure. `submit` is the transport's submission
   checkpoint: it receives the wire request, and its presence forbids replay. The
