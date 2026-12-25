@@ -306,12 +306,28 @@ export let nango = (key: string, fetcher: Fetch = fetch): Broker => {
       let said = typeof error == 'string'
         ? error
         : error?.message ?? error?.code
-      throw new BrokerError(
+      let failure = new BrokerError(
         res.status,
         `Nango refused ${init.method ?? 'GET'} ${
           path.split('?')[0]
         }: ${res.status}${said ? ` ${said}` : ''}`,
       )
+      // Retain only known correlation ID formats for upstream incident
+      // lookups. Do not put the request, query, or headers in the tracker.
+      if (res.status >= 500) {
+        let ray = res.headers.get('cf-ray')
+        let request = res.headers.get('x-request-id')
+        if (ray && /^[0-9a-f]{16}(?:-[a-z]{3})?$/i.test(ray)) {
+          Object.assign(failure, { upstreamRay: ray })
+        }
+        if (
+          request &&
+          /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(request)
+        ) {
+          Object.assign(failure, { upstreamRequest: request })
+        }
+      }
+      throw failure
     }
     return body
   }

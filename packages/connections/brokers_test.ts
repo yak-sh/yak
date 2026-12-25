@@ -75,6 +75,43 @@ test('a refusal is not retried and a timed-out sign-in creation is not replayed'
   assertEquals(asked, ['GET', 'POST'])
 })
 
+test('a Nango server error keeps only valid upstream correlation IDs', async () => {
+  let ray = '0123456789abcdef-IAD'
+  let request = crypto.randomUUID()
+  for (
+    let [headers, expected] of [
+      [{ 'cf-ray': ray, 'x-request-id': request }, {
+        upstreamRay: ray,
+        upstreamRequest: request,
+      }],
+      [{ 'cf-ray': 'not-a-ray', 'x-request-id': 'ada@example.com' }, {}],
+    ] as const
+  ) {
+    let n = nango(
+      'private-broker-key',
+      () =>
+        Promise.resolve(Response.json({ error: 'server_error' }, {
+          status: 500,
+          headers: { ...headers, 'set-cookie': 'private-cookie' },
+        })),
+    )
+    let error = await assertRejects(
+      () => n.found('google-drive', 'private-connection'),
+      BrokerError,
+    )
+    assertEquals(
+      error.message,
+      'Nango refused GET /connections: 500 server_error',
+    )
+    assertEquals({ ...error }, {
+      name: 'BrokerError',
+      answered: 500,
+      refused: false,
+      ...expected,
+    })
+  }
+})
+
 test("Nango's catalog reads its managed apps from the snippet its guide imports them from", async () => {
   let asked: string[] = []
   let n = nango('nk', (url) => {
