@@ -150,7 +150,7 @@ export let offeringOf = ({
       throw refuse('missing', 'That space is gone.')
     }
     let selected = await readying(ask, space, undefined, undefined, true)
-    await started(session, ask.space, space)
+    await started(session, ask.person, space, ask.space)
     await g.apply([{
       entity: { eid: input },
       entry: { session, from: 'the system' },
