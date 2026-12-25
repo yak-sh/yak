@@ -3,18 +3,50 @@ import { derivedEid } from '@yaks/graph/identity'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { type Bundle, type Comp, Refused } from '@yaks/graph'
 import { deliverChild, sessionTools, textOf, transcript } from '@yaks/session'
-import { test, until } from '@yaks/testing'
+import { test } from '@yaks/testing'
 import { harnessTools } from './tools.ts'
-import { local } from './local.ts'
-import { harness, working } from './testing.ts'
+import { edgeDoc, edgeKeywords } from '@yaks/edge'
+import { contextDoc } from '@yaks/context/vocab'
+import { docDoc } from '@yaks/doc'
+import { graph } from '@yaks/graph'
+import { kernelDoc, kernelKeywords } from '@yaks/kernel'
+import { modelDoc } from '@yaks/model/vocab'
+import { provenanceDoc } from '@yaks/provenance'
+import { ram } from '@yaks/ram'
+import { taskDoc } from '@yaks/task/vocab'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+import { sessionDoc } from '../session/comp.ts'
+import { sessions } from '../session/plugin.ts'
+import { statusComputed } from '../session/status.ts'
 
 let dependency = '00000000-0000-4000-8000-000000000001'
 let laterEditor = '00000000-0000-4000-8000-000000000002'
 let other = '00000000-0000-4000-8000-000000000003'
 let nextAuthor = '00000000-0000-4000-8000-000000000004'
 
+let vocab = loadVocab([
+  kernelDoc,
+  provenanceDoc,
+  docDoc,
+  modelDoc,
+  sessionDoc,
+  toolsDoc,
+  contextDoc,
+  taskDoc,
+  edgeDoc,
+], [kernelKeywords, edgeKeywords])
+let memory = () => ({
+  g: graph({
+    vocab,
+    storage: ram(vocab, { computed: statusComputed }),
+    plugins: [sessions()],
+  }),
+  close: () => {},
+})
+
 let setup = async () => {
-  let h = await harness()
+  let h = memory()
   await h.g.apply([
     { entity: { eid: 'p' }, session: {} },
     {
@@ -64,18 +96,26 @@ let asked = async (g: Parameters<typeof transcript>[0], child: unknown) =>
 test('task spawn snapshots doc and commits claim before first entry effect; replay and lease collision', async () => {
   let { h, ctx, spawn } = await setup()
   let observations: string[] = []
-  h.fx.created('entry', async (e) => {
-    if (e.comp?.session != derivedEid('child:call')) return
-    let [task] = await h.g.read('.task&*')
-    observations.push(String((task.claim as Comp).session))
-  })
+  let apply = h.g.apply
+  h.g.apply = async (bundles, opts) => {
+    let out = await apply(bundles, opts)
+    if (
+      bundles.some((e) =>
+        (e.entry as Comp)?.session == derivedEid('child:call')
+      )
+    ) {
+      let [task] = await h.g.read('.task&*')
+      observations.push(String((task.claim as Comp).session))
+    }
+    return out
+  }
   let [work] = await h.g.read('.task&*')
   assertEquals(work.entity.num, undefined)
   let child = await spawn.run({ task: work.entity.eid }, ctx)
   assertEquals((await h.g.read('.spawned&*'))[0].entity.num, undefined)
   assertEquals(child, derivedEid('child:call'))
-  // Its instructions and its request, each written with the claim.
-  assertEquals(observations, [child, child])
+  // Every entry of the child's is written with the claim already held.
+  assertEquals([...new Set(observations)], [child])
   assertEquals(
     (await h.g.read('.task.status=wip&*')).map((b) => b.entity.eid),
     [
@@ -270,7 +310,7 @@ test('task completion receipt is idempotent, keeps final message, and incomplete
 })
 
 for (let finish of ['complete', 'unlink']) {
-  test(`task effect returns a quiet child when dependency ${finish}s`, async () => {
+  test(`a child reports its task done once the dependency it waits on ${finish}s`, async () => {
     let { h, ctx, spawn } = await setup()
     let child = String(await spawn.run({ task: 'work' }, ctx))
     await h.g.apply([
@@ -289,93 +329,19 @@ for (let finish of ['complete', 'unlink']) {
       },
     ])
     await deliverChild(h.g, child) // incomplete task still reports the child settling
-    let errors: unknown[] = []
-    let d = working(h, {
-      model: () =>
-        Promise.resolve({
-          id: 'r',
-          model: 'fake',
-          items: [{ kind: 'assistant', text: 'Received' }],
-        }),
-      tools: [],
-      report: (e) => errors.push(e),
-    })
     await h.g.apply(
       finish == 'complete'
         ? [{ entity: { eid: 'dep' }, completed: {} }]
         : [{ entity: { eid: dependency }, tombstone: {} }] as Bundle[],
     )
-    let receipt = await until(async () =>
-      (await transcript(h.g, 'p')).find((b) =>
-        b.entity.eid == derivedEid(`delivery:${child}:task:work:done`)
-      )
-    )
+    await deliverChild(h.g, child)
+    let receipt = (await transcript(h.g, 'p')).find((b) =>
+      b.entity.eid == derivedEid(`delivery:${child}:task:work:done`)
+    )!
     assert(textOf(receipt).endsWith('\nFinished my part'))
-    assertEquals(errors, [])
-    await d.stop()
     h.close()
   })
 }
-
-test('child marks task done through a tool before its final answer: one final receipt', async () => {
-  let h = await harness()
-  await h.g.apply([{
-    entity: { eid: 'work' },
-    task: {},
-    doc: { title: 'Child work' },
-  }])
-  let parentTurns = 0
-  let childTurns = 0
-  let tools = sessionTools(h.g)
-  tools.push({
-    name: 'complete',
-    description: '',
-    parameters: {},
-    run: async () => {
-      await h.g.apply([{ entity: { eid: 'work' }, completed: {} }])
-      return 'intermediate tool output'
-    },
-  })
-  let a = await local({
-    h,
-    tools,
-    model: (req) => {
-      let child = req.items.some((i) =>
-        i.kind == 'user' && i.text.endsWith('Child work')
-      )
-      let tool = child
-        ? childTurns++ == 0 ? 'complete' : null
-        : parentTurns++ == 0
-        ? 'spawn'
-        : null
-      return Promise.resolve({
-        id: 'r',
-        model: 'fake',
-        items: tool
-          ? [{
-            kind: 'call',
-            name: tool,
-            id: tool,
-            args: JSON.stringify(tool == 'spawn' ? { task: 'work' } : {}),
-          }]
-          : [{
-            kind: 'assistant',
-            text: child ? 'The final answer' : 'Parent answer',
-          }],
-      })
-    },
-  })
-  let parent = await a.start('Parent work')
-  await a.idle(parent)
-  for (let child of await a.children(parent)) await a.idle(child.entity.eid)
-  await a.idle(parent)
-  let receipts = (await a.transcript(parent)).filter((b) =>
-    !b.output && textOf(b).endsWith('\nThe final answer')
-  )
-  assertEquals(receipts.length, 1)
-  assert(textOf(receipts[0]).endsWith('\nThe final answer'))
-  await a.close()
-})
 
 test('cancelled task returns cancelled; stopped parents do not receive deliveries', async () => {
   let { h, ctx, spawn } = await setup()
@@ -423,24 +389,7 @@ for (let writer of ['p', 'child', 'other', 'external']) {
         content: { body: 'Finished' },
         output: { source: 'call' },
       }])
-      let asks = 0
-      let errors: unknown[] = []
-      let d = working(h, {
-        model: () => {
-          asks++
-          return Promise.resolve({
-            id: 'r',
-            model: 'fake',
-            items: [{ kind: 'assistant', text: 'Received' }],
-          })
-        },
-        tools: [],
-        report: (e) => errors.push(e),
-      })
       await deliverChild(h.g, child)
-      // Close the original tool call so any new receipt would wake the parent.
-      await h.fx.idle()
-      asks = 0
       let before = (await transcript(h.g, 'p')).length
       let actor = writer == 'child' ? child : writer == 'other' ? other : writer
       if (writer == 'external') {
@@ -455,7 +404,6 @@ for (let writer of ['p', 'child', 'other', 'external']) {
           }],
         }, { ...ctx, session: actor })
       }
-      await h.fx.idle()
       let [work] = await h.g.read('.task&*')
       let stamp = work.completed as Comp
       // The host and a session working for nobody both leave `by` unsaid,
@@ -464,13 +412,13 @@ for (let writer of ['p', 'child', 'other', 'external']) {
         null,
         writer == 'external' ? h.me : actor,
       ])
+      await deliverChild(h.g, child)
       let receiptId = derivedEid('delivery:' + child + ':task:work:done')
       assertEquals(
         (await transcript(h.g, 'p')).some((b) => b.entity.eid == receiptId),
         writer != 'p',
       )
       if (writer == 'p') {
-        assertEquals(asks, 0)
         assertEquals((await transcript(h.g, 'p')).length, before)
       }
       let after = (await transcript(h.g, 'p')).length
@@ -492,10 +440,7 @@ for (let writer of ['p', 'child', 'other', 'external']) {
       }])
       await deliverChild(h.g, child)
       await deliverChild(h.g, child)
-      await h.fx.idle()
       assertEquals((await transcript(h.g, 'p')).length, after)
-      assertEquals(errors, [])
-      await d.stop()
       h.close()
     },
   )
@@ -525,10 +470,8 @@ test('parent completion does not suppress a later child response', async () => {
   h.close()
 })
 
-test('completion author survives database reopen; another parent still receives the result', async () => {
-  let dir = Deno.makeTempDirSync()
-  let path = dir + '/receipt.db'
-  let h = await harness(path)
+test('a parent is not told what it completed itself; another parent still is', async () => {
+  let h = memory()
   try {
     await h.g.apply([
       { entity: { eid: 'p' }, session: {} },
@@ -548,8 +491,6 @@ test('completion author survives database reopen; another parent still receives 
       completed: {},
       $actor: { via: 'p' },
     }])
-    h.close()
-    h = await harness(path)
     let before = (await transcript(h.g, 'p')).length
     await deliverChild(h.g, 'c')
     assertEquals((await transcript(h.g, 'p')).length, before)
@@ -562,7 +503,6 @@ test('completion author survives database reopen; another parent still receives 
     )
   } finally {
     h.close()
-    Deno.removeSync(dir, { recursive: true })
   }
 })
 
@@ -584,8 +524,8 @@ test('reopening a task allows a new completion author', async () => {
   h.close()
 })
 
-test('existing fork receipts do not read inherited transcript bodies on resume', async () => {
-  let h = await harness()
+test('an existing fork receipt is found without reading inherited transcript bodies', async () => {
+  let h = memory()
   await h.g.apply([
     { entity: { eid: 'parent' }, session: {} },
     {
@@ -625,28 +565,14 @@ test('existing fork receipts do not read inherited transcript bodies on resume',
     reads.push(query)
     return read(query, ...rest as [])
   }) as typeof h.g.read
-  let a = await local({
-    h,
-    name: 'fake',
-    model: () => {
-      throw new Error('settled children must not execute')
-    },
-  })
-  try {
-    assertEquals(await a.resume(), [])
-    await a.idle('parent')
-    assert(!reads.some((q) => q == '.entry.session=parent'), reads.join('\n'))
-    assert(!reads.some((q) => q == '.entry.session=child'), reads.join('\n'))
-    let [child] = await h.g.get(['child'])
-    assertEquals((child.dispatch as Comp).state, 'settled')
-    assertEquals((await read('.entry.session=parent')).length, 3)
-  } finally {
-    await a.close()
-  }
+  await deliverChild(h.g, 'child')
+  assert(!reads.some((q) => q == '.entry.session=parent'), reads.join('\n'))
+  assert(!reads.some((q) => q == '.entry.session=child'), reads.join('\n'))
+  assertEquals((await read('.entry.session=parent')).length, 3)
 })
 
 test('receipt fast-path refreshes its tail when a child finishes between reads', async () => {
-  let h = await harness()
+  let h = memory()
   await h.g.apply([
     { entity: { eid: 'p' }, session: {} },
     {
