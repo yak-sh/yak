@@ -10,6 +10,6 @@ export let searched = async (find: () => Promise<Offer[]>) => {
     return await find()
   } catch (error) {
     if (!(error instanceof Unsent)) throw error
-    throw slowPhone()
+    throw slowPhone(error)
   }
 }

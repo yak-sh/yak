@@ -1,5 +1,4 @@
-import { equal, ok } from '@yaks/testing'
-import { clock } from '@yaks/testing'
+import { clock, equal, ok, test } from '@yaks/testing'
 import {
   asked,
   AttemptFailure,
@@ -22,7 +21,7 @@ let operation = (over: Partial<Operation> = {}): Operation => ({
   ...over,
 })
 
-Deno.test('outside retries transient reads and reports recovery', async () => {
+test('outside retries transient reads and reports recovery', async () => {
   let time = clock(), seen: unknown[] = [], count = 0
   let pending = call(
     operation(),
@@ -43,7 +42,7 @@ Deno.test('outside retries transient reads and reports recovery', async () => {
   ])
 })
 
-Deno.test('outside tells an answer in a call of its own, with the operation it is of', async () => {
+test('outside tells an answer in a call of its own, with the operation it is of', async () => {
   let seen: unknown[] = [], time = clock()
   let answers = [() => Promise.reject('temporary'), () => Promise.resolve('ok')]
   for (let answer of answers) {
@@ -66,7 +65,7 @@ Deno.test('outside tells an answer in a call of its own, with the operation it i
   ])
 })
 
-Deno.test('outside answers whatever its observer does', async () => {
+test('outside answers whatever its observer does', async () => {
   for (
     let observe of [
       () => {
@@ -83,7 +82,7 @@ Deno.test('outside answers whatever its observer does', async () => {
   }
 })
 
-Deno.test('outside sets no timer for a call with no timeout', async () => {
+test('outside sets no timer for a call with no timeout', async () => {
   let time = clock(), timers = 0
   let counting = {
     now: time.now,
@@ -97,7 +96,7 @@ Deno.test('outside sets no timer for a call with no timeout', async () => {
   equal(timers, 0)
 })
 
-Deno.test('outside never retries unsafe calls or streams', async () => {
+test('outside never retries unsafe calls or streams', async () => {
   for (
     let op of [
       operation({ replay: { kind: 'never' } }),
@@ -117,7 +116,7 @@ Deno.test('outside never retries unsafe calls or streams', async () => {
   }
 })
 
-Deno.test('outside preserves explicit nonacceptance', async () => {
+test('outside preserves explicit nonacceptance', async () => {
   let count = 0
   try {
     await call(operation(), () => {
@@ -131,7 +130,7 @@ Deno.test('outside preserves explicit nonacceptance', async () => {
   equal(count, 1)
 })
 
-Deno.test('outside caller cancellation reaches attempt', async () => {
+test('outside caller cancellation reaches attempt', async () => {
   let abort = new AbortController(), heard = false
   let pending = call(
     operation({ replay: { kind: 'never' } }),
@@ -151,7 +150,7 @@ Deno.test('outside caller cancellation reaches attempt', async () => {
   ok(heard)
 })
 
-Deno.test('outside enforces attempt timeout with injected clock', async () => {
+test('outside enforces attempt timeout with injected clock', async () => {
   let time = clock(), signal: AbortSignal | undefined
   let pending = call(
     operation({ replay: { kind: 'never' }, attemptTimeout: 10 }),
@@ -168,7 +167,7 @@ Deno.test('outside enforces attempt timeout with injected clock', async () => {
   ok(signal?.aborted)
 })
 
-Deno.test('outside respects Retry-After via classified delay', async () => {
+test('outside respects Retry-After via classified delay', async () => {
   let time = clock(), count = 0
   let pending = call(
     operation({ retryDelay: (failure) => failure.retryAfter ?? 10 }),
@@ -188,7 +187,7 @@ Deno.test('outside respects Retry-After via classified delay', async () => {
   equal(await pending, 'ok')
 })
 
-Deno.test('outside sends an idempotent write again, waiting as its clock says to', async () => {
+test('outside sends an idempotent write again, waiting as its clock says to', async () => {
   let waits: number[] = [], count = 0
   let got = await call(
     operation({ replay: { kind: 'idempotent' } }),
@@ -206,7 +205,7 @@ Deno.test('outside sends an idempotent write again, waiting as its clock says to
   equal([got, count, waits], ['ok', 2, [10]])
 })
 
-Deno.test('outside ends where no delay is given, its last response unreleased', async () => {
+test('outside ends where no delay is given, its last response unreleased', async () => {
   let count = 0, released = 0
   let response = { status: 429 }
   let failed = await call(
@@ -223,7 +222,7 @@ Deno.test('outside ends where no delay is given, its last response unreleased', 
   equal([failed.raw === response, count, released], [true, 1, 0])
 })
 
-Deno.test("outside asked gives back the service's own failure, or one marked counted", async () => {
+test("outside asked gives back the service's own failure, or one marked counted", async () => {
   let error = new Error('no such item')
   let failing = () => Promise.reject(error)
   let options = { clock: clock(), observe: () => {} }

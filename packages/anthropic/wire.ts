@@ -1,6 +1,7 @@
 // The Messages API on the wire, spoken over fetch: the shapes this package
 // sends and reads (only the parts it uses), one request to the API, what a
 // refusal means, and the message a reply's event stream builds.
+import { AttemptFailure } from '@yaks/outside'
 import { ModelError } from '@yaks/model'
 import { asking, type Observe, type Operation } from '@yaks/model/asking'
 import { jsonFrames } from '@yaks/model/sse'
@@ -230,7 +231,10 @@ let sent = async (
   }
   if (response.ok) return response
   let body = await response.text().catch(() => '')
-  throw failure(response.status, body, response.headers)
+  throw new AttemptFailure({
+    error: failure(response.status, body, response.headers),
+    response: response,
+  })
 }
 
 // A dropped connection is the API being busy; one that went quiet is a stall.

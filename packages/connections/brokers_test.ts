@@ -5,6 +5,7 @@ import {
   assertRejects,
   assertStrictEquals,
 } from '@std/assert'
+import type { Observation } from '@yaks/outside'
 import { BrokerError, nango } from './brokers.ts'
 
 let timeout = () => new DOMException('The operation timed out', 'TimeoutError')
@@ -75,18 +76,15 @@ test('a refusal is not retried and a timed-out sign-in creation is not replayed'
   assertEquals(asked, ['GET', 'POST'])
 })
 
-test('a Nango server error keeps only valid upstream correlation IDs', async () => {
-  let ray = '0123456789abcdef-IAD'
-  let request = crypto.randomUUID()
+test('a Nango server error is observed with its status and its own request id, and nothing else', async () => {
+  let id = crypto.randomUUID()
   for (
-    let [headers, expected] of [
-      [{ 'cf-ray': ray, 'x-request-id': request }, {
-        upstreamRay: ray,
-        upstreamRequest: request,
-      }],
-      [{ 'cf-ray': 'not-a-ray', 'x-request-id': 'ada@example.com' }, {}],
+    let [headers, request] of [
+      [{ 'x-request-id': id }, { request: id }],
+      [{ 'x-request-id': 'ada@example.com' }, {}],
     ] as const
   ) {
+    let heard: Observation[] = []
     let n = nango(
       'private-broker-key',
       () =>
@@ -94,6 +92,7 @@ test('a Nango server error keeps only valid upstream correlation IDs', async () 
           status: 500,
           headers: { ...headers, 'set-cookie': 'private-cookie' },
         })),
+      (event) => void heard.push(event),
     )
     let error = await assertRejects(
       () => n.found('google-drive', 'private-connection'),
@@ -103,50 +102,18 @@ test('a Nango server error keeps only valid upstream correlation IDs', async () 
       error.message,
       'Nango refused GET /connections: 500 server_error',
     )
-    assertEquals({ ...error }, {
-      name: 'BrokerError',
-      answered: 500,
-      refused: false,
-      ...expected,
+    let [{ at: _at, reportAfter: _after, ...first }] = heard
+    assertEquals(first, {
+      kind: 'attempt-failed',
+      service: 'nango',
+      operation: first.operation,
+      attempt: 1,
+      transient: true,
+      status: 500,
+      ...request,
     })
+    assert(!JSON.stringify(heard).includes('private'))
   }
-})
-
-test("Nango's catalog reads its managed apps from the snippet its guide imports them from", async () => {
-  let asked: string[] = []
-  let n = nango('nk', (url) => {
-    let at = String(url)
-    asked.push(at.replace(/^https:\/\/[^/]+/, ''))
-    if (at.endsWith('/providers')) {
-      return Promise.resolve(Response.json({
-        data: [
-          { name: 'hubspot', display_name: 'HubSpot', auth_mode: 'OAUTH2' },
-          { name: 'other', display_name: 'Other', auth_mode: 'OAUTH2' },
-        ],
-      }))
-    }
-    if (at.endsWith('/guides/auth/overview.mdx')) {
-      return Promise.resolve(
-        new Response(
-          '<a id="apis-with-a-nango-managed-oauth-app"></a>\n\n' +
-            'import ManagedOAuthApps from "/snippets/generated/managed-oauth-apps.mdx"\n\n' +
-            '<ManagedOAuthApps />\n',
-        ),
-      )
-    }
-    return Promise.resolve(
-      new Response(
-        '<Accordion title="List of APIs with a Nango-managed OAuth app (1)">\n' +
-          '- [HubSpot](/api-integrations/hubspot)\n</Accordion>\n',
-      ),
-    )
-  })
-  assertEquals((await n.catalog()).map((l) => l.name), ['hubspot'])
-  assertEquals(asked.sort(), [
-    '/NangoHQ/nango/master/docs/guides/auth/overview.mdx',
-    '/NangoHQ/nango/master/docs/snippets/generated/managed-oauth-apps.mdx',
-    '/providers',
-  ])
 })
 
 test('Nango failing a read is asked once more, and renewing a grant is asked once', async () => {

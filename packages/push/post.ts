@@ -1,7 +1,13 @@
 // One request to a push service, over @yaks/outside: its operation says
 // whether it may be asked again, and the host's observer hears how the
 // service fared.
-import { call, CallFailed, type Operation, type Options } from '@yaks/outside'
+import {
+  AttemptFailure,
+  call,
+  CallFailed,
+  type Operation,
+  type Options,
+} from '@yaks/outside'
 import { retryAfter, unconnected } from '@yaks/outside/http'
 import { Unpushed } from './unpushed.ts'
 
@@ -32,7 +38,9 @@ export let posted = async (
           said.slice(0, 200),
           retryAfter(response.headers),
         )
-        if (refused.retry) throw refused
+        if (refused.retry) {
+          throw new AttemptFailure({ error: refused, response: response })
+        }
         return refused
       },
       watch,

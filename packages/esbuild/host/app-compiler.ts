@@ -346,6 +346,13 @@ let unsent = (why: string, e: unknown, cause: unknown = e) =>
     { cause },
   )
 
+// A failure no wait gets past, so a bug at once, where an `Unsent` alone is a
+// warning. The deploy still hears that it can be asked for again.
+let broken = (why: string, e: unknown) => {
+  defect(e, { request: 'esbuild' }, { level: 'error' })
+  return unsent(why, e)
+}
+
 /** A job posted to the compiler, and its answer as the container sealed it
  * (@yaks/esbuild/container `sealed`). A job compiles the same each time it is
  * sent (@yaks/esbuild/forward), so one the runtime cut off is sent again, and
@@ -414,10 +421,9 @@ class Damaged extends Error {}
 
 /** The compiler, over the binding. An interrupted or unreachable compiler
  * is `Unsent`, so a remake's run tries again (@yaks/effects `patient`). The
- * compiler answers whole JSON (@yaks/esbuild/compile `serving`), so an
- * answer that will not parse or read was cut off on its way back, as when a
- * deploy replaces the compiler mid-answer, and is `Unsent` too.
- * A container killed on the retry and other compiler failures are reported. */
+ * compiler's answer arrives sealed ({@link job}), so one that will not parse is
+ * ours to fix: it and any other failure that is not the compiler's silence are
+ * reported ({@link broken}), as is a container killed on the retry. */
 let asked = async (
   host: CompileHost,
   env: Env,
@@ -437,7 +443,8 @@ let asked = async (
       }),
     )
   } catch (e) {
-    throw e instanceof Unsent ? e : unsent('', e)
+    if (e instanceof Unsent) throw e
+    throw broken('', e)
   }
   clock?.include(r.headers.get('server-timing'))
   clock?.include(compilerStages(r.headers.get('server-timing')))
@@ -445,7 +452,7 @@ let asked = async (
     try {
       return await r.json()
     } catch (e) {
-      throw unsent('its answer was cut off: ', e)
+      throw broken('its answer does not parse: ', e)
     }
   }
   let said = (await r.text()).slice(0, 400)

@@ -131,8 +131,13 @@ type Said = { text: string }
 
 /** What a person's call is answered when the phone company is slow: an
  * `Unsent`, which the tool answers as `unavailable` in these words. */
-export let slowPhone = (): Unsent =>
-  new Unsent('The phone company is slow to answer. Try again in a minute.')
+export let slowPhone = (cause?: unknown): Unsent =>
+  new Unsent(
+    'The phone company is slow to answer. Try again in a minute.',
+    undefined,
+    undefined,
+    { cause },
+  )
 
 /** Who files a space's toll-free verification for it: the platform, as the
  * reseller carriers ask about. */
@@ -580,7 +585,7 @@ let buying = async <R extends Rows>(
     throw e instanceof ModelError && e.code == 'limit'
       ? refuse('limit', e.message)
       : e instanceof Unsent
-      ? slowPhone()
+      ? slowPhone(e)
       : e
   }
   if (bought.status == 'pending' && numbers.ordered) {

@@ -1,5 +1,6 @@
 /** GPT Image models over the Image API: one prompt in, one stored image out.
  * Binary persistence is injected; the price is OpenAI's published tariff. */
+import { AttemptFailure } from '@yaks/outside'
 import {
   acknowledged,
   type Affordable,
@@ -389,11 +390,14 @@ export let generations = (options: Generations) => {
           message ?? '',
           clock.now(),
         )
-        throw new ModelError(
-          status == 400 ? 'bad_request' : 'http_' + status,
-          refusal(status, said),
-          passes ? { after } : undefined,
-        )
+        throw new AttemptFailure({
+          error: new ModelError(
+            status == 400 ? 'bad_request' : 'http_' + status,
+            refusal(status, said),
+            passes ? { after } : undefined,
+          ),
+          response: res,
+        })
       },
       { signal: req.signal, clock, observe: options.observe },
     )

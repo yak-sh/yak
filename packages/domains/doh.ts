@@ -149,7 +149,7 @@ async (name, type) => {
           await r.body?.cancel()
           let why = `${said} answered ${r.status}`
           throw r.status >= 500 || r.status == 429
-            ? new Error(why)
+            ? new AttemptFailure({ error: new Error(why), response: r })
             : new Mistaken(why)
         }
         let body = await r.text()

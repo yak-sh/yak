@@ -1,4 +1,5 @@
 // OpenRouter's own listing, in the provider-neutral model row shape.
+import { AttemptFailure } from '@yaks/outside'
 import type { Listed } from '@yaks/model'
 import {
   asking,
@@ -87,7 +88,10 @@ let rows = (
       )
       if (res.ok) return (await res.json() as { data: Row[] }).data
       await res.body?.cancel()
-      throw refusedBy(res.status, `OpenRouter models says ${res.status}`)
+      throw new AttemptFailure({
+        error: refusedBy(res.status, `OpenRouter models says ${res.status}`),
+        response: res,
+      })
     },
     heard,
   )

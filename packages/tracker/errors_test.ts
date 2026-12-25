@@ -133,3 +133,43 @@ test('the report takes a duration back or a time, and says which', async () => {
   ok(short[0].startsWith('Tracker: 0 unresolved bugs'))
   ok(short[0].includes('last seen in the last 10m'))
 })
+
+test('admin_errors says which outside services failed, with what each answered, and leaves out the healthy', async () => {
+  let s = store(ram(vocab, options), { sink: () => {} })
+  let down = crypto.randomUUID(), up = crypto.randomUUID()
+  let outside = (service: string) => ({
+    service,
+    operation: 'read',
+    report_after: 900_000,
+    answered: '2026-12-25T10:00:00.000Z',
+  })
+  await s.graph.apply([
+    { entity: { eid: down }, outside: outside('nango') },
+    { entity: { eid: up }, outside: outside('stripe') },
+    {
+      entity: { eid: crypto.randomUUID() },
+      error: {
+        at: '2026-12-25T11:00:00.000Z',
+        level: 'warning',
+        message: 'nango did not answer read',
+        hits: 3,
+        tags: { status: 503, upstream_request: 'req_01234567' },
+      },
+      unanswered: { outside: down },
+    },
+  ], { trusted: true })
+  let answers = door(s, platform, secret)
+  let ask =
+    ((url: URL, init?: RequestInit) =>
+      new URL(url).pathname == '/scopes'
+        ? Promise.resolve(Response.json({ scopes: [] }))
+        : answers(new Request(url, init))) as typeof fetch
+  let report = await errors('1d', { remote }, {
+    fetch: ask,
+    end: Date.parse('2026-12-25T12:00:00Z'),
+  })
+  let at = report.findIndex((line) => line.startsWith('Outside services: 2'))
+  equal(report.slice(at + 1), [
+    '  3  nango read  last failed 2026-12-25T11:00:00.000Z  status 503  request req_01234567  last answered 2026-12-25T10:00:00.000Z',
+  ])
+})

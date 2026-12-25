@@ -19,6 +19,7 @@
 // timeout may have left: Email Sending takes no idempotency key, so that is
 // `Unsure`, never sent again.
 
+import { AttemptFailure } from '@yaks/outside'
 import { toBase64 } from '@yaks/fp'
 import { mailHeaders, Unsent, Unsure } from '@yaks/host/senders'
 import type { Message, Receipt, Sender } from '@yaks/host/senders'
@@ -167,7 +168,10 @@ export let deliver = (
           )
         }
         if (status >= 500) {
-          throw new Unsure(`send failed (HTTP ${status}): ${start}`, 1000)
+          throw new AttemptFailure({
+            error: new Unsure(`send failed (HTTP ${status}): ${start}`, 1000),
+            response: res,
+          })
         }
         return { status, raw }
       },

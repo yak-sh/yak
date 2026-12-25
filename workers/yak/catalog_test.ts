@@ -25,7 +25,11 @@ let door = async (
   let reports: Bundle[] = [], asked: string[] = []
   let retained: Promise<void>[] = []
   let { env } = platform({
-    ERRORS: { send: (rows) => (reports.push(...rows), Promise.resolve()) },
+    ERRORS: {
+      send: (rows) => (
+        reports.push(...rows.filter((r) => r.error)), Promise.resolve()
+      ),
+    },
   })
   if (at != null) {
     await env.BLOBS.put(

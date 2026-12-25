@@ -90,7 +90,9 @@ export let asset = async (env: ToolkitEnv, path: string): Promise<unknown> => {
 
 /** Whether the runtime cut a call off on its way, as when a deploy replaces
  * the Worker answering it, and says to send it again. */
-export let cut = (e: unknown): boolean => Object(e).retryable === true
+export let cut = (e: unknown): boolean =>
+  Object(e).retryable === true ||
+  e instanceof Error && /network connection lost/i.test(e.message)
 
 /** The toolkit the kernel serving now compiles with. */
 export let current = (

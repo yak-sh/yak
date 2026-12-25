@@ -111,3 +111,10 @@ test('what is sent names the operation', () => {
   equal(comp(row, 'unanswered').outside, service.entity.eid)
   ok(!row.exception)
 })
+test('a failure keeps the status and request id its service gave', () => {
+  let [row] = sent(
+    { ...failed(0), status: 503, request: 'req_01234567' } as Observation,
+  )
+  let tags = comp(row, 'error').tags as Record<string, unknown>
+  equal([tags.status, tags.upstream_request], [503, 'req_01234567'])
+})

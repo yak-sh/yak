@@ -2,6 +2,7 @@
 // boundary. https://docs.pinnacle.sh/api-reference/messages/send-sms
 // https://docs.pinnacle.sh/api-reference/messages/send-rcs
 // https://docs.pinnacle.sh/webhooks/message-events
+import { AttemptFailure } from '@yaks/outside'
 import type { Observe } from '@yaks/outside'
 import {
   Denied,
@@ -63,7 +64,12 @@ export let pinnacle = (
           let reason = `Pinnacle answered ${status}: ${
             said.error ?? said.description ?? 'no reason given'
           }`
-          if (quiet(status)) throw new Quiet(reason, status == 429)
+          if (quiet(status)) {
+            throw new AttemptFailure({
+              error: new Quiet(reason, status == 429),
+              response: response,
+            })
+          }
           return { said, response, reason }
         },
         { observe },

@@ -38,6 +38,8 @@ export type Operation = {
 export type Failure = {
   error?: unknown
   response?: unknown
+  /** the HTTP status it answered, where `response` is not a `Response` */
+  status?: number
   retryAfter?: number
   cancel?: () => void | Promise<void>
 }
@@ -53,9 +55,12 @@ export type Observation =
     reportAfter: number
   }
   & (
-    | { kind: 'attempt-failed'; attempt: number; transient: boolean }
+    | ({ kind: 'attempt-failed'; attempt: number; transient: boolean } & Answer)
     | { kind: 'answered' }
   )
+/** What a service said of an attempt it failed: the HTTP status, and its own
+ * id for the request, which is what to quote when asking the service why. */
+export type Answer = { status?: number; request?: string }
 /** Receives health evidence, never request values or response bodies. A call
  * neither waits for it nor fails by it. */
 export type Observe = (event: Observation) => void | Promise<void>
@@ -100,6 +105,30 @@ export class AttemptFailure extends Error {
     super('outside attempt failed')
     this.name = 'AttemptFailure'
     this.failure = failure
+  }
+}
+// The headers a service names its own id for a request in, and what an id looks
+// like: anything else in one may be words, so it is left out.
+let IDS = ['x-request-id', 'request-id', 'cf-ray']
+let ID = /^(?=.*\d)[\w-]{8,64}$/
+/** What a failure's answer says of itself, with nothing of the request.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * let headers = { 'x-request-id': 'req_0123456789', 'set-cookie': 'a=b' }
+ * let response = new Response('words', { status: 503, headers })
+ * equal(answerOf({ response }), { status: 503, request: 'req_0123456789' })
+ * equal(answerOf({ error: new Error('reset') }), {})
+ * ```
+ */
+export let answerOf = ({ response, status }: Failure): Answer => {
+  let said = response instanceof Response ? response : undefined
+  let code = status ?? said?.status
+  let request = IDS.map((name) => said?.headers.get(name))
+    .find((id) => id && ID.test(id))
+  return {
+    ...code == null ? {} : { status: code },
+    ...request ? { request } : {},
   }
 }
 /** Whether an observer has heard of `error` already, from a call beneath. */
@@ -271,6 +300,7 @@ export let call = async <T>(
             at: clock.now(),
             attempt: number,
             transient,
+            ...answerOf(failure),
           })
         }
         let replayable = replay.kind == 'read' || replay.kind == 'idempotent' ||

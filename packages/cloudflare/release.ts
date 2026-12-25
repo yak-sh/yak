@@ -3,6 +3,7 @@
 // by one runs to its end on the code that accepted it.
 import { command } from '@yaks/process/command'
 import * as io from '@yaks/file/io'
+import { AttemptFailure, call, CallFailed } from '@yaks/outside'
 import { parse } from 'smol-toml'
 import { withoutPins, WRANGLER_VERSION, wrangling } from './wrangler.ts'
 
@@ -169,14 +170,27 @@ export let release = async (
     }).output()
     if (!commit.success) throw Error('cannot identify the release commit')
     let code = 1
-    for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
-      if (attempt > 1) await new Promise((done) => setTimeout(done, PAUSE))
-      code = (await execute([
-        'deploy',
-        '--message',
-        `${decode(commit.stdout).trim()}\n${tag}:${hash}`,
-      ]).spawn().status).code
-      if (code == 0 && await workflowed(execute, workflow)) return 0
+    let message = `${decode(commit.stdout).trim()}\n${tag}:${hash}`
+    try {
+      await call({
+        service: 'cloudflare',
+        name: 'release deploy',
+        // The bundle is frozen, so deploying it again leaves the same release.
+        replay: { kind: 'idempotent' },
+        attempts: ATTEMPTS,
+        transient: ({ response }) => response != null,
+        retryDelay: () => PAUSE,
+      }, async () => {
+        code = (await execute(['deploy', '--message', message]).spawn().status)
+          .code
+        if (code || !await workflowed(execute, workflow)) {
+          throw new AttemptFailure({ response: code })
+        }
+      })
+      return 0
+    } catch (e) {
+      if (!(e instanceof CallFailed)) throw e
+      if (e.raw instanceof Error) throw e.raw
     }
     return code || 1
   } finally {

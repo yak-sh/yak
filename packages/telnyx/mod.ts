@@ -4,6 +4,7 @@
 // https://developers.telnyx.com/docs/messaging/messages/receiving-webhooks
 // https://developers.telnyx.com/docs/messaging/messages/error-codes
 
+import { AttemptFailure } from '@yaks/outside'
 import { lazy } from '@yaks/fp'
 import type { Observe } from '@yaks/outside'
 import {
@@ -118,7 +119,10 @@ async (
         'no reason given'
       }`
       if (quiet(status) && !TELNYX.blocked[code]) {
-        throw new Quiet(words, status == 429)
+        throw new AttemptFailure({
+          error: new Quiet(words, status == 429),
+          response: response,
+        })
       }
       return { said, status, code, words }
     },

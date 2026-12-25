@@ -87,6 +87,8 @@ export let health = (): (
           ...rest.tags,
           service: event.service,
           operation: event.operation,
+          ...event.status == null ? {} : { status: event.status },
+          ...event.request ? { upstream_request: event.request } : {},
           ...commit ? { release: commit } : {},
         },
       },

@@ -12,11 +12,9 @@ import {
   and,
   eq,
   fields,
-  ge,
   le,
   limit,
   lt,
-  order,
   present,
   want,
 } from '@yaks/query'
@@ -336,47 +334,12 @@ let spent = (g: Desk): Bundle[] | Promise<Bundle[]> =>
   )
 
 /** Whether an occurrence is a warning: a failure near its line, such as a
- * press a little past its budget. It files under no bug unless it is a
- * service's silence that {@link lasts} or an outage (./upstream.ts
- * `persisting`), and the digest's chart counts it on
- * its day (./digest.ts `series`). */
+ * press a little past its budget. It files under no bug unless it is an
+ * outside service's outage (./upstream.ts `persisting`), and the digest's chart
+ * counts it on its day (./digest.ts `series`). */
 let warning = (row: Bundle | undefined): boolean =>
   comp(row, 'error').level == 'warning'
 
-/** How long a service may keep not answering before its warnings open a bug,
- * for a caller that does not call it through @yaks/outside. */
-export let LASTING: number = 15 * 60_000
-// The most warnings one look back reads.
-let LOOK = 100
-/** Whether the silence these warnings of one fault tell of has lasted: the
- * same fault, in any app, also arrived within {@link LASTING} before the
- * newest of them, and in the LASTING before that. The kept warnings are the
- * record, so nothing else is stored, and a silence that ended is forgotten
- * once its warnings are that old. Only an `Unsent` (@yaks/host/senders)
- * counts: a `ServFail` is a customer's own DNS, and a `Busy` is a call still
- * running. */
-let lasts = async (g: Desk, rows: Bundle[]): Promise<boolean> => {
-  if (comp(rows[0], 'exception').type != 'Unsent') return false
-  let fault = faultOf(rows[0])
-  let newest = Math.max(
-    ...rows.map((r) => Date.parse(str(comp(r, 'error').at))),
-  )
-  if (!Number.isFinite(newest)) return false
-  let ago = (n: number) => new Date(newest - n * LASTING).toISOString()
-  let met = async (from: string, to: string) =>
-    (await g.read(and(
-      eq('error.level', 'warning'),
-      ge('error.at', from),
-      lt('error.at', to),
-      eq('exception.type', 'Unsent'),
-      want('error'),
-      want('exception'),
-      want('during'),
-      order('-error.at'),
-      limit(LOOK),
-    ))).some((row) => faultOf(row) == fault)
-  return await met(ago(2), ago(1)) && await met(ago(1), ago(0))
-}
 // The most faded warnings one grouping clears.
 let FADED = 100
 /** The deletes of the warnings older than the digest's chart, which no letter
@@ -499,8 +462,8 @@ let together = (row: Bundle): string =>
  * deterministic ids; guarded counters serialize competing workers without
  * process-local locks. Contention rebases here, without spending the effect's
  * failure attempts: a batch that lost reads its receipts again and counts only
- * what is still ungrouped. A warning joins none, unless it tells of a silence
- * that {@link lasts} or an outage. `place` moves each bug to where its latest occurrence
+ * what is still ungrouped. A warning joins none, unless it is of an outside
+ * service's outage that lasted. `place` moves each bug to where its latest occurrence
  * broke, for a host that will not reframe them. Answers the bugs this call's
  * occurrences joined. */
 export let groupAll = async (
@@ -545,7 +508,7 @@ export let groupAll = async (
         lasting.push(
           ...await landing(batch, () => persisting(g, batch)) ?? [],
         )
-      } else if (await lasts(g, batch)) lasting.push(...batch)
+      }
     }
     let full = await Promise.all(
       rows.filter((row) => !warning(row) || lasting.includes(row))

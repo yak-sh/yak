@@ -100,9 +100,9 @@ T-11162. Doors: 7.
 | File                              | Lines                                                                                                                   | Calls                                                   | Repeats today                    |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | -------------------------------- |
 | `packages/cloudflare/deploy.ts`   | [369](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/deploy.ts#L369)   | Wrangler deploys, uploads and secrets                   | `call`, for a replayable command |
-| `packages/cloudflare/wrangler.ts` | [56](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/wrangler.ts#L56)   | Wrangler for the tracker and model Workers              | release.ts repeats the deploy    |
-| `packages/cloudflare/deployed.ts` | [83](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/deployed.ts#L83)   | `wrangler auth token`                                   | none                             |
-| `packages/cloudflare/siblings.ts` | [152](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/siblings.ts#L152) | Wrangler reads of sibling Workers                       | none                             |
+| `packages/cloudflare/wrangler.ts` | [56](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/wrangler.ts#L56)   | Wrangler for the tracker and model Workers              | `call`, in release.ts            |
+| `packages/cloudflare/deployed.ts` | [83](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/deployed.ts#L83)   | `wrangler auth token`                                   | none; see Exceptions             |
+| `packages/cloudflare/siblings.ts` | [152](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/siblings.ts#L152) | Wrangler reads of sibling Workers                       | none; see Exceptions             |
 | `packages/cloudflare/image.ts`    | [30](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/image.ts#L30)      | `docker push`, registry login and `wrangler containers` | `call`, except registry login    |
 | `packages/admin/subprocess.ts`    | [41](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/admin/subprocess.ts#L41)      | Wrangler, `git` against origin and `gh api`             | `call` for Wrangler              |
 | `packages/tunnel/service.ts`      | [69](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/tunnel/service.ts#L69)        | `cloudflared`                                           | restarts with a growing pause    |
@@ -124,7 +124,7 @@ T-11162. Doors: 3.
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ | ------------------------ |
 | `packages/domains/doh.ts`    | [109](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/domains/doh.ts#L109)    | DNS over HTTPS, for domains and mail       | `call`                   |
 | `packages/admin/service.ts`  | [242](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/admin/service.ts#L242)  | system resolver, for the Git remote's host | `call`, with `ls-remote` |
-| `workers/yak/domain-zone.ts` | [302](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/workers/yak/domain-zone.ts#L302) | one look at a customer's address           | none                     |
+| `workers/yak/domain-zone.ts` | [302](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/workers/yak/domain-zone.ts#L302) | one look at a customer's address           | `call`, sent once        |
 
 ### Cloudflare Workers AI
 
@@ -279,7 +279,7 @@ T-11166. Doors: 10.
 | `packages/connections/brokers.ts`            | [257](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/connections/brokers.ts#L257), [283](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/connections/brokers.ts#L283)                                                                                                                                            | Nango's guide and API                                                        | `call`; a read twice, a grant and every write once             |
 | `packages/connections/connection-catalog.ts` | [289](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/connections/connection-catalog.ts#L289)                                                                                                                                                                                                                                                          | catalog logos                                                                | `call`; tries each address                                     |
 | `packages/connections/integration-icons.ts`  | [48](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/connections/integration-icons.ts#L48)                                                                                                                                                                                                                                                             | sites' icons                                                                 | `call`, sent once                                              |
-| `packages/cloudflare/oauth-provider.ts`      | [51](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/oauth-provider.ts#L51)                                                                                                                                                                                                                                                                 | client metadata documents, fetched inside @cloudflare/workers-oauth-provider | none                                                           |
+| `packages/cloudflare/oauth-provider.ts`      | [51](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/oauth-provider.ts#L51)                                                                                                                                                                                                                                                                 | client metadata documents, fetched inside @cloudflare/workers-oauth-provider | none; see Exceptions                                           |
 
 ### MCP servers
 
@@ -362,6 +362,44 @@ installs, map uploads and the map font checkout each run once at this boundary.
 The `connection_given` effect does not repeat an interrupted or failed run that
 may have written to a keeper. Rclone retains its own resumable transfer retries.
 The sparse font checkout can fetch objects in addition to the initial clone.
+
+## Exceptions
+
+Of the 149 doors, 144 go through `@yaks/outside`. These five do not:
+
+- `packages/cloudflare/oauth-provider.ts`: Cloudflare's OAuth library fetches a
+  client's metadata document with the global `fetch` and takes no other. It asks
+  once, at an address the client chose, so its failures would not be counted as
+  an outage in any case.
+- `packages/discord-voice/relay.ts`: `@discordjs/voice` opens the connection,
+  and the relay runs on its own machine with no `@yaks` package and no observer.
+- `packages/tunnel/service.ts`: `cloudflared` is a process kept running, not a
+  call. The service restarts it.
+- `packages/cloudflare/deployed.ts`: `wrangler auth token` reads the local
+  credential, refreshing it at most once. A failure ends the deploy that asked.
+- `packages/cloudflare/siblings.ts`: Wrangler bundles a sibling with
+  `--dry-run`. Its reads of the account go through `resent`.
+
+Some doors that do go through it have a part that does not: the registry login
+in `packages/cloudflare/image.ts` and the `gh api` read in
+`packages/admin/subprocess.ts` run once, and the compiler container's registry
+reads have no observer in the container.
+
+These repeats are not the boundary's, and stay where they are:
+
+- A delivery (mail, a text, a push, a chat message) is rescheduled by the effect
+  that owes it, which first reconciles what may have left.
+- A push that met a 5xx is offered again though the service may have taken it.
+  An alert carries its entity as its tag, so a repeat replaces the first
+  notification where the device supports that. The one push with no tag is
+  Safari's silent summary of dismissed alerts, which `packages/push/worker.js`
+  closes when it shows another.
+- Calls between our own Durable Objects are repeated by
+  `packages/durable-object/resets.ts`.
+
+A counted failure keeps the HTTP status and the service's own request id where
+it gave them, and nothing of the request. So an outage of DNS does not name the
+domain that was looked up.
 
 ## Not counted
 

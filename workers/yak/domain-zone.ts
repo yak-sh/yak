@@ -4,6 +4,7 @@
 // still serves its own zones, registered domains, and existing claims.
 // A name whose DNS is ours is attached the way a bought one is, since the
 // platform writes every record either one needs.
+import { sentOnce } from '@yaks/outside/http'
 import { afresh, type Recall } from '@yaks/api/recall'
 import type { Bundle } from '@yaks/graph'
 import { line, sub } from '@yaks/query'
@@ -296,10 +297,11 @@ async (
   ]
 }
 
-// What one look at a URL gets, its redirect unfollowed, or null for none.
+// What one look at a URL gets, its redirect unfollowed, or null for none. The
+// address is a customer's, so how it fares is no outage of ours to observe.
 let got = async (env: Env, url: string) => {
   try {
-    let r = await (env.SITE_FETCH ?? fetch)(url, {
+    let r = await sentOnce('site check', env.SITE_FETCH ?? fetch)(url, {
       redirect: 'manual',
       signal: AbortSignal.timeout(5000),
     })

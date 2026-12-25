@@ -1,6 +1,7 @@
 // Resend at the same Sender boundary as the other transports. A sending-only
 // key suffices: no account management or read credential leaves with a letter.
 // The API's `id` is not the RFC Message-ID, so it never becomes a thread id.
+import { AttemptFailure } from '@yaks/outside'
 import { mailHeaders, Undeliverable, Unsent, Unsure } from '@yaks/host/senders'
 import type { Message, Sender } from '@yaks/host/senders'
 import { toBase64 } from '@yaks/fp'
@@ -98,11 +99,14 @@ export let resend = (
           )
         }
         if (response.status >= 500) {
-          throw new Unsure(
-            'The letter may have left: the mail service did not answer.',
-            1000,
-            { cause: coded(response, said) },
-          )
+          throw new AttemptFailure({
+            error: new Unsure(
+              'The letter may have left: the mail service did not answer.',
+              1000,
+              { cause: coded(response, said) },
+            ),
+            response: response,
+          })
         }
         return { response, said, raw: response.ok ? await response.text() : '' }
       },

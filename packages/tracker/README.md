@@ -493,11 +493,11 @@ interval can reopen its bug if it starts at or after the fix went live
 commit is kept on the occurrence for diagnosis. A sample spanning the deploy
 still counts and keeps the resolution in place.
 
-An occurrence whose `error.level` is `warning` joins no bug, except a service's
-silence that lasts (below). Examples include a press or open slower than its
-budget but within twice it, a Slow turn, a storage Scan, and a SlowRead. The
-digest counts warnings on the day they occur. Grouping deletes warnings older
-than the chart's fourteen days.
+An occurrence whose `error.level` is `warning` joins no bug, unless it is of an
+outside service's outage that lasted (below). Examples include a press or open
+slower than its budget but within twice it, a Slow turn, a storage Scan, and a
+SlowRead. The digest counts warnings on the day they occur. Grouping deletes
+warnings older than the chart's fourteen days.
 
 A failure with status 503 (`unheard`) is a warning unless its catch names a
 level. Code that retries one and still fails, where the cause can only be ours,
@@ -505,12 +505,10 @@ reports it with `level: 'error'` before throwing it, so it opens a bug while its
 caller may still ask again. The compiler's catalog check does
 (`packages/esbuild/host/app-compiler.ts`, `serving`).
 
-An `Unsent` warning, a service that did not answer, joins a bug once its silence
-lasts: the same fault also arrived in the fifteen minutes before it (`LASTING`)
-and in the fifteen before those. A brief 503 stays a warning. Later warnings
-join that bug while the fault keeps arriving, and after the bug is resolved they
-reopen it by the same rule as any occurrence. `ServFail` (a customer's own DNS)
-and `Busy` (a call still running) never open one.
+A caught `Unsent`, `ServFail` (a customer's own DNS) or `Busy` (a call still
+running) is only ever a warning. A service that stays silent opens its bug
+through the call that asked it (below), and an effect that gives up on one is
+reported as an error.
 
 ### Outside services
 
@@ -537,8 +535,11 @@ no sooner than two tenths of `report_after` after it. An answer ends the outage
 and leaves its bug open. A service nobody calls opens nothing.
 
 A Worker passes `observed` (`@yaks/workerd/defects`) as the call's `observe`,
-and a yak.sh plugin passes `host.observed`. The `Unsent` rule above serves
-callers not yet on @yaks/outside.
+and a yak.sh plugin passes `host.observed`.
+
+A failure's row carries what the service said of itself in its tags: `status`,
+the HTTP status, and `upstream_request`, the service's own id for the request,
+which is what to quote when asking it why. Nothing of the request is kept.
 
 `retained(rows, count)` is that choice on its own, and `trim(graph, bug, count)`
 applies it:
@@ -742,15 +743,18 @@ equal(span(fixtime(fixed)!), '2h30m')
 ```
 
 `errors` from `@yaks/tracker/errors` reports the unresolved bugs of every
-tracker it is handed, newest first, with how long the resolved ones took to fix.
+tracker it is handed, newest first, with how long the resolved ones took to fix
+and which outside services failed in the window, whether or not that opened a
+bug.
 
 ```ts
-import { equal, ok } from '@yaks/testing'
+import { ok } from '@yaks/testing'
 import { errors } from '@yaks/tracker/errors'
 
 // A stand-in for the tracker Worker, holding one open bug.
 let worker = (async (url: URL) => {
   if (url.pathname == '/scopes') return Response.json({ scopes: [] })
+  if (url.pathname == '/query') return Response.json([])
   if (!url.searchParams.get('query')!.startsWith('!resolved')) {
     return Response.json([])
   }
@@ -764,7 +768,8 @@ let lines = await errors(undefined, {
   remote: { url: 'https://tracker.test', secret: 'shared' },
 }, { fetch: worker, end: Date.parse('2026-11-20T12:00:00Z') })
 ok(lines.includes('3 occurrences, 1 bugs'))
-equal(lines.at(-2), 'Time to fix: no bug resolved in the last 7d')
+ok(lines.includes('Time to fix: no bug resolved in the last 7d'))
+ok(lines.at(-1)!.startsWith('Outside services: 0 operations heard from'))
 ```
 
 ## What one person met

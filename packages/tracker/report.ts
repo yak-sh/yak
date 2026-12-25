@@ -90,7 +90,7 @@ export let disconnected = (error: unknown): boolean =>
  * that hung up. A service that did not answer for now (@yaks/graph
  * `unheard`, status 503) is answered 503, so its caller asks again. It is
  * refused here, yet {@link caught} reports it as a warning: a count the digest
- * keeps, and a bug only once it lasts (./group.ts `lasts`). A CallError is
+ * keeps, and never a bug: an outage is told by the call (./outside.ts). A CallError is
  * known by its mark, not its name, so a subclass that names itself
  * (@yaks/connections' `AccountError`) is one too. Hosts can exclude their own
  * accepted/deferred operation before calling caught. */
@@ -348,7 +348,7 @@ export let capture = (error: unknown, context: Context): Bundle[] => {
       at: context.at ?? new Date().toISOString(),
       ...context.windowStart ? { window_start: context.windowStart } : {},
       // A service that did not answer for now is a warning: the digest
-      // counts it, and it opens a bug only once it lasts (./group.ts).
+      // counts it, and it opens no bug (./group.ts).
       level: context.level ?? (unheard(error) ? 'warning' : 'error'),
       ...error instanceof Error
         ? {}

@@ -275,47 +275,22 @@ test('a warning joins no bug, and its grouping clears those older than the chart
   equal((await g.read('.error.level=warning')).map((r) => r.entity.eid), ['4'])
 })
 
-// A service's silence, met `minute` minutes in.
-let silent = (minute: number, type = 'Unsent', said = 'no compiler') => {
-  let error = Object.assign(new Error(said), { name: type })
-  error.stack = `${type}: ${said}\n    at ask (file:///srv/ask.ts:1:2)`
-  return capture(error, {
-    sink: () => {},
-    at: new Date(Date.now() - 3_600_000 + minute * 60_000).toISOString(),
-    during: { kind: 'call' },
-  })[0]
-}
-let silence = async (...rows: Bundle[]) => {
+// What a catcher reports of a service that did not answer is counted here; the
+// outage is the call's own to tell (./outside_test.ts).
+test('a service reported as not answering is a warning however long it lasts', async () => {
   let g = fixture()
-  for (let row of rows) await put(g, row)
-  return g
-}
-let hits = async (g: ReturnType<typeof fixture>) =>
-  (await bugs(g)).map((b) => comp(b, 'bug').hits)
-let lasted = await silence(...[0, 10, 20, 25].map((m) => silent(m)))
-let [lastedBug] = await bugs(lasted)
-let brief = await silence(...[0, 5, 14].map((m) => silent(m)))
-let apart = await silence(...[0, 20, 50].map((m) => silent(m)))
-let mingled = await silence(
-  silent(0),
-  silent(10, 'Unsent', 'no phone'),
-  silent(20),
-)
-let theirs = await silence(
-  ...['ServFail', 'Busy'].flatMap((t) => [0, 10, 20].map((m) => silent(m, t))),
-)
-
-test('a service that keeps not answering opens one bug, which later warnings join', () => {
-  equal(comp(lastedBug, 'bug').hits, 2)
-  equal(comp(lastedBug, 'bug').status, 'open')
-})
-test('a brief silence, one met now and then, or two services at once open no bug', async () => {
-  equal(await hits(brief), [])
-  equal(await hits(apart), [])
-  equal(await hits(mingled), [])
-})
-test("a customer's failing DNS and a call still running open no bug however long", async () => {
-  equal(await hits(theirs), [])
+  for (let minute of [0, 10, 20, 40]) {
+    let error = Object.assign(new Error('no phone'), { name: 'Unsent' })
+    let [row] = capture(error, {
+      sink: () => {},
+      at: new Date(Date.now() - 3_600_000 + minute * 60_000).toISOString(),
+    })
+    await put(g, row)
+  }
+  equal(
+    [(await bugs(g)).length, (await g.read('.error.level=warning')).length],
+    [0, 4],
+  )
 })
 
 let versions = await (async () => {

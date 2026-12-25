@@ -3,6 +3,7 @@
 // the work is asked for again, so how the work ended is answered as data.
 import { evicted } from '@yaks/durable-object/resets'
 import { Unsent } from '@yaks/host/senders'
+import { counted } from '@yaks/tracker/report'
 
 /** How the work ended: with what it came to, or with the failure that ended
  * it and when it asks to be tried again. */
@@ -14,6 +15,9 @@ export type Ended<T = unknown> = {
     stack?: string
     /** when it asks to be tried again (@yaks/effects `Failure`) */
     retry?: { after?: number; defer?: boolean }
+    /** an observer was told of it already (@yaks/outside `CallFailed`), so a
+     * reporter on the other side adds nothing */
+    counted?: true
   }
 }
 
@@ -34,6 +38,7 @@ export let ended = async <T>(
         message,
         stack,
         ...retry ? { retry } : {},
+        ...counted(e) ? { counted: true } : {},
       },
     }
   }

@@ -210,7 +210,12 @@ let taken = async (
     .catch(async (error) => {
       if (await find()) return
       if (error instanceof Unanswered) {
-        throw new Unsent('voip.ms has yet to confirm the SIP account')
+        throw new Unsent(
+          'voip.ms has yet to confirm the SIP account',
+          undefined,
+          undefined,
+          { cause: error },
+        )
       }
       throw error
     })

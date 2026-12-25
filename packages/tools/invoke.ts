@@ -201,8 +201,8 @@ export let invoke = async (
     }
     // A service that did not answer for now is a retry and a metric: the
     // caller is answered `unavailable` and asks again. It is reported as a
-    // warning, which the tracker counts, and files under a bug only once the
-    // silence lasts (@yaks/tracker/group `lasts`). It is told to no refusal
+    // warning, which the tracker counts; the call that asked the service opens
+    // the bug once its silence lasts (@yaks/outside). It is told to no refusal
     // hearer, since the tool did not refuse the call.
     if (unheard(error)) {
       await opts.report?.(error, call, asked)

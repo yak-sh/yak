@@ -9,6 +9,7 @@ import { fixes, fixtime, opened, span } from './fixtime.ts'
 import { explained } from './resolution.ts'
 import { type Options, read } from './routes.ts'
 import { everywhere } from './everywhere.ts'
+import { request } from './remote.ts'
 
 type Row = Record<string, unknown>
 let object = (v: unknown): Row =>
@@ -126,6 +127,55 @@ let named = (row: Bundle) =>
     line(object(row.doc).title).slice(0, 80)
   }`
 
+// How the outside services yaks.app calls fared since `from`, those that failed
+// most first: what the tracker counted, whether or not it lasted into a bug.
+let services = async (
+  options: Options,
+  go: typeof fetch,
+  from: string,
+): Promise<string[]> => {
+  let ask = async (q: string): Promise<Bundle[]> => {
+    let params = new URLSearchParams({ scope: 'platform', q })
+    let res = await request(options.remote ?? {}, 'query', params, {}, go)
+    if (res.ok) return await res.json()
+    await res.body?.cancel()
+    throw new Error(`Remote tracker refused the read (${res.status})`)
+  }
+  let [heard, failed] = await Promise.all([
+    ask('.outside .limit=1000'),
+    ask(
+      `.unanswered&.error.at>=${from} .fields=error,unanswered .order=-error.at .limit=1000`,
+    ),
+  ])
+  let rows = heard.map((row) => {
+    let { service, operation, scope, answered } = object(row.outside)
+    let mine = failed.filter((f) =>
+      object(f.unanswered).outside == row.entity.eid
+    ).map((f) => object(f.error))
+    let tags = object(mine[0]?.tags)
+    return {
+      count: mine.reduce((n, e) => n + Number(e.hits ?? 1), 0),
+      said: [
+        [service, operation, scope].filter(Boolean).join(' '),
+        `last failed ${iso(time(mine[0]?.at))}`,
+        ...tags.status == null ? [] : [`status ${text(tags.status)}`],
+        ...tags.upstream_request
+          ? [`request ${text(tags.upstream_request)}`]
+          : [],
+        `last answered ${iso(time(answered))}`,
+      ],
+    }
+  }).filter((row) => row.count).toSorted((a, b) => b.count - a.count)
+  return [
+    `Outside services: ${heard.length} operations heard from, ${rows.length} with failures counted since ${from}${
+      failed.length == 1000 ? ', from the newest 1000 reports' : ''
+    }`,
+    ...rows.map(({ count, said }) =>
+      `  ${[count, ...said].map(line).join('  ')}`
+    ),
+  ]
+}
+
 /** The report's lines. The optional window matches unresolved bugs by their
  * latest occurrence and times the fixes resolved within it; without one,
  * fixes over the last week. Hits and first seen cover the whole group,
@@ -146,6 +196,9 @@ export let errors = async (
     window = ` .bug.last>=${from} .bug.last<=${new Date(end).toISOString()}`
     seen = ` last seen ${when}`
   }
+  let fared = services(options, go, from).catch((error) => [
+    `Not read: outside services: ${(error as Error).message}`,
+  ])
   let [open, closed] = await Promise.all(
     [
       `!resolved !archived${window} .order=-bug.last`,
@@ -226,5 +279,6 @@ export let errors = async (
       `Open longest: ${span(end - opened(oldest))} (${named(oldest)})`,
     )
   }
+  report.push(...await fared)
   return report
 }

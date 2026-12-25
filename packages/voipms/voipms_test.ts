@@ -776,3 +776,15 @@ test("a callback's text brings the pictures voip.ms holds for its id, and a text
   )
   assertEquals((await called(text('listed')))?.media, [])
 })
+
+test('a carrier failure is observed with the status it answered', async () => {
+  let heard: unknown[] = []
+  let line = voipms({
+    user: 'u',
+    key: 'pw',
+    fetch: () => Promise.resolve(new Response('down', { status: 502 })),
+    observe: (event) => void heard.push('status' in event && event.status),
+  })
+  await assertRejects(() => line.lines(), Unsent)
+  assertEquals(heard, [502, 502])
+})

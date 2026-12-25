@@ -1,4 +1,5 @@
 // The voip.ms HTTP boundary. Number tools give each exchange a deadline.
+import { AttemptFailure } from '@yaks/outside'
 import { type Clock, system } from '@yaks/fp'
 import { Unsent } from '@yaks/host/senders'
 import type { Observe } from '@yaks/outside'
@@ -137,10 +138,13 @@ async (method, params = {}) => {
       let code = response.status
       if (quiet(code)) {
         await response.body?.cancel()
-        throw new Quiet(
-          `voip.ms is not answering right now (${code} to ${method})`,
-          code == 429,
-        )
+        throw new AttemptFailure({
+          error: new Quiet(
+            `voip.ms is not answering right now (${code} to ${method})`,
+            code == 429,
+          ),
+          response: response,
+        })
       }
       let body = await response.text()
       let said: Said = {}

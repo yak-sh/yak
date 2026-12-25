@@ -12,7 +12,7 @@
 // is implemented once, here, and each integration it serves is a row. Its key
 // is the secret `broker <name>`, kept the way an OAuth client is.
 
-import { call, type Observe, original } from '@yaks/outside'
+import { AttemptFailure, call, type Observe, original } from '@yaks/outside'
 import { http, passing } from '@yaks/outside/http'
 import { reveal, sealed, type Vault } from '@yaks/secrets'
 import type { Bundle } from '@yaks/graph'
@@ -350,22 +350,7 @@ export let nango = (
           path.split('?')[0]
         }: ${res.status}${said ? ` ${said}` : ''}`,
       )
-      // Retain only known correlation ID formats for upstream incident
-      // lookups. Do not put the request, query, or headers in the tracker.
-      if (res.status >= 500) {
-        let ray = res.headers.get('cf-ray')
-        let request = res.headers.get('x-request-id')
-        if (ray && /^[0-9a-f]{16}(?:-[a-z]{3})?$/i.test(ray)) {
-          Object.assign(failure, { upstreamRay: ray })
-        }
-        if (
-          request &&
-          /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(request)
-        ) {
-          Object.assign(failure, { upstreamRequest: request })
-        }
-      }
-      throw failure
+      throw new AttemptFailure({ error: failure, response: res })
     }
     return body
   }

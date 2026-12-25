@@ -51,8 +51,8 @@ export let STATUS: Record<string, number> = {
   Bounced: 409,
   // @yaks/host/senders' `Unsent`: a service out in the world that did not
   // answer for now (slow, a 5xx, a 429). The same call is taken later, so it
-  // is answered and retried. A warning: the tracker counts it, and files it
-  // under a bug only once it lasts (@yaks/tracker/group `lasts`).
+  // is answered and retried. A warning, which the tracker counts: the call
+  // that asked (@yaks/outside) is what opens a bug once the silence lasts.
   Unsent: 503,
   // @yaks/domains/doh's: SERVFAIL for a name, such as one whose own
   // nameservers do not answer. Not a fault of ours: a warning, never a bug.
