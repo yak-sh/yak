@@ -24,6 +24,9 @@ test('the platform admin stands as an owner in a space it holds no seat in', asy
   let { who } = await inSpace(ctx, { space: 'help' }, true)
   equal([who.role, who.administrative], ['owner', true])
   await owns({ person: 'admin', dir }, { space: 'help' })
+  // Reading takes it too, as the admin's connection list does.
+  let read = await inSpace({ person: 'admin', dir }, { space: 'help' })
+  equal([read.who.role, read.who.administrative], ['owner', true])
 })
 
 test('anyone else without a seat is refused there, to read or write', async () => {
