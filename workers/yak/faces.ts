@@ -19,7 +19,8 @@ import { url as appUrl } from './directory.ts'
 import type { Directory } from './directory.ts'
 import type { Env } from './env.ts'
 import { tabbed } from './model-spend.ts'
-import { blobKey, keptAt, signing } from './uploads.ts'
+import { keptAt } from './uploads.ts'
+import { blobKey, signing } from '@yaks/serving/app-uploads'
 
 type FaceStore = Awaited<ReturnType<Access>>
 

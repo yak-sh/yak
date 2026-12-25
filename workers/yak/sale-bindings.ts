@@ -12,7 +12,8 @@ import { page } from './pages.ts'
 import { keyed } from './platform-keys.ts'
 import { sellingAt, storeOfSale } from './sell.ts'
 import { asset } from './sheets.ts'
-import { signing, uploaded } from './uploads.ts'
+import { uploaded } from './uploads.ts'
+import { signing } from '@yaks/serving/app-uploads'
 
 let uploadAt =
   (env: Env): sale.SaleHost['upload'] => (space, app, bytes, file) =>

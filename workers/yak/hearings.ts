@@ -31,7 +31,7 @@ import {
   type Voicing,
   voicing,
 } from './speech.ts'
-import { blobKey } from './uploads.ts'
+import { blobKey } from '@yaks/serving/app-uploads'
 import { fixed } from '@yaks/blob'
 import { useOf } from '@yaks/blob/upload'
 import { keyed } from './platform-keys.ts'

@@ -47,7 +47,7 @@ let documents = (at: Stored): Documents => ({
     if (!found || !BLOBS) {
       throw new Error('This store has no bound app storage')
     }
-    let { uploadBlobs } = await import('./uploads.ts')
+    let { uploadBlobs } = await import('@yaks/serving/app-uploads')
     return uploadBlobs(BLOBS, found.space, found.app)
   },
 })

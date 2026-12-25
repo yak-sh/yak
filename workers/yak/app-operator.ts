@@ -50,7 +50,7 @@ import {
 } from '@yaks/operator/operator-record'
 import { aboutPath } from '@yaks/dashboard/space-switch'
 import { KERNEL, metaOf } from '@yaks/store/meta'
-import { blobKey } from './uploads.ts'
+import { blobKey } from '@yaks/serving/app-uploads'
 import { type Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
 import type { Stored } from './graph.ts'

@@ -50,6 +50,9 @@ in the timings it takes (`interaction`, `interaction-browser`).
 - `file-reads`: an app's files, uploads and kept objects read by address through
   the host's cache, or from its bucket: `fileBytes`, `fileText`, `blobBytes`,
   `keptBytes`, and `warm`, which fills the cache for a new release
+- `app-uploads`: an app's uploads kept and answered, `./api/blob` included, over
+  @yaks/blob's write half; its host lends what a release declares and what room
+  the space has
 - `upload-permission`: whether an app's rows still name an upload's bytes, asked
   of its store through the children loan, and `fetch`, the files door whole
 - `release-reads`: what an isolate keeps of the releases it served
