@@ -19,9 +19,14 @@ export let remote = async (
   host: string,
   state?: string,
   go: typeof fetch = fetch,
-  account: { config?: string; as?: string } = {},
+  account: {
+    config?: string
+    as?: string
+    /** Where the login token is read: the CLI's saved connections. */
+    token?: typeof tokenFor
+  } = {},
 ): Promise<{ url: string; wire: Connection }> => {
-  let token = await tokenFor(host, state, account)
+  let token = await (account.token ?? tokenFor)(host, state, account)
   if (!token) throw new Error('not signed in — run yak auth yaks.app first')
   let headers = { authorization: `Bearer ${token}` }
   let at = new URL('/api/app', doorUrl(host))

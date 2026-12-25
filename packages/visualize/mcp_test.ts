@@ -1,5 +1,4 @@
 import { equal, test } from '@yaks/testing'
-import { compose } from '@yaks/cli/host'
 import { loadTools } from '@yaks/graph/tools'
 import { connect, result } from '../mcp/testing.ts'
 import type { Bundle } from '@yaks/graph'
@@ -12,18 +11,9 @@ import { http } from './http.ts'
 import { readJson } from '@yaks/cli'
 
 test('MCP anatomy search and remote URL preserve JSON snapshots and activity', async () => {
-  let host = await compose(
-    { db: ':memory:', plugins: ['@yaks/kernel', '@yaks/tools'] },
-    ['graph'],
-    undefined,
-    { process: false },
-  )
   let routes = http({ graph: {}, anatomy, who: () => null })
   let asks: Request[] = []
   let original = globalThis.fetch
-  let directory = await Deno.makeTempDir()
-  let config = `${directory}/config.json`
-  await Deno.writeTextFile(config, '{}')
   globalThis.fetch = ((url, init) => {
     let request = new Request(url, init)
     asks.push(request)
@@ -32,13 +22,15 @@ test('MCP anatomy search and remote URL preserve JSON snapshots and activity', a
     )
   }) as typeof fetch
   let here = await connect({
-    graph: host.graph,
     tools: loadTools(
       docs,
       runs({
         graph: {},
         readJson: (url, options) =>
-          readJson(url, { ...options, config, state: directory }),
+          readJson(url, {
+            ...options,
+            credential: () => Promise.resolve(null),
+          }),
       }),
     ),
   })
@@ -68,7 +60,5 @@ test('MCP anatomy search and remote URL preserve JSON snapshots and activity', a
   } finally {
     globalThis.fetch = original
     await here.close()
-    await host.close()
-    await Deno.remove(directory, { recursive: true })
   }
 })
