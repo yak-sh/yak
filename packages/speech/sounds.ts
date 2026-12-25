@@ -23,6 +23,7 @@ import {
   UNANCHORED,
 } from '@yaks/model'
 import { Stalled, stallMs, watched } from '@yaks/model/stall'
+import { AttemptFailure, call, CallFailed, type Observe } from '@yaks/outside'
 import { ELEVENLABS } from './elevenlabs.ts'
 
 const PER_SECOND = 0.12 / 60
@@ -43,6 +44,8 @@ let models: Listed[] = [{
 /** The host's fetch, store and receipts, and its ElevenLabs key. */
 export type Options = Pick<Lent, 'fetch' | 'store' | 'receipts'> & {
   key: () => string | undefined
+  /** hears how ElevenLabs answers (@yaks/outside) */
+  observe?: Observe
 }
 
 type Clip = { duration?: number; loop?: boolean; prompt_influence?: number }
@@ -120,39 +123,64 @@ export let sounds = (options: Options): Model => {
     if (!key) throw new ModelError('no_credential', 'ElevenLabs needs a key')
     await mediaRoom({ store: options.store })
     await submitted(req)
+    // Whether the failure was told to an observer, so no reporter adds it.
+    let counted = false
+    let told = (error: ModelError) =>
+      counted ? Object.assign(error, { counted }) : error
     let failed = (error: unknown): never => {
       req.signal?.throwIfAborted()
-      if (error instanceof Stalled) {
-        throw new ModelError('stalled', 'ElevenLabs ' + error.message)
-      }
-      throw new ModelError('transport', 'ElevenLabs connection failed')
+      throw told(
+        error instanceof Stalled
+          ? new ModelError('stalled', 'ElevenLabs ' + error.message)
+          : new ModelError('transport', 'ElevenLabs connection failed'),
+      )
     }
-    let res = await watched(options.fetch, stallMs(req))(
-      ELEVENLABS.api + '/v1/sound-generation?output_format=mp3_44100_128',
+    // A sound is paid for, so it is asked for once.
+    let res = await call(
       {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          [ELEVENLABS.header!]: ELEVENLABS.authorization(key),
-        },
-        body: JSON.stringify({
-          text,
-          model_id: req.model,
-          ...duration == null ? {} : { duration_seconds: duration },
-          ...clip,
-        }),
-        signal: req.signal,
-        redirect: 'manual',
+        service: ELEVENLABS.name,
+        name: 'POST sound-generation',
+        transient: () => true,
       },
-    ).catch(failed)
+      async (signal) => {
+        let got = await watched(options.fetch, stallMs(req))(
+          ELEVENLABS.api + '/v1/sound-generation?output_format=mp3_44100_128',
+          {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              [ELEVENLABS.header!]: ELEVENLABS.authorization(key),
+            },
+            body: JSON.stringify({
+              text,
+              model_id: req.model,
+              ...duration == null ? {} : { duration_seconds: duration },
+              ...clip,
+            }),
+            // The caller's own signal goes with the answer, to stop its body.
+            signal: req.signal ? AbortSignal.any([signal, req.signal]) : signal,
+            redirect: 'manual',
+          },
+        )
+        if (got.status != 429 && got.status < 500) return got
+        throw new AttemptFailure({ response: got })
+      },
+      { signal: req.signal, observe: options.observe },
+    ).catch((error) => {
+      if (!(error instanceof CallFailed)) throw error
+      counted = error.counted
+      return error.raw instanceof Response ? error.raw : failed(error.raw)
+    })
     if (!res.ok) {
       await res.body?.cancel()
-      throw new ModelError(
-        res.status == 401 || res.status == 403
-          ? 'no_credential'
-          : 'http_' + res.status,
-        `ElevenLabs refused the sound (HTTP ${res.status})`,
-        res.status == 429 || res.status >= 500 ? { after: 0 } : undefined,
+      throw told(
+        new ModelError(
+          res.status == 401 || res.status == 403
+            ? 'no_credential'
+            : 'http_' + res.status,
+          `ElevenLabs refused the sound (HTTP ${res.status})`,
+          res.status == 429 || res.status >= 500 ? { after: 0 } : undefined,
+        ),
       )
     }
     await acknowledged(req, {})

@@ -53,6 +53,7 @@ export {
 export { replyEid, replyText, returnPath } from './reply.ts'
 export { owed, sending, type Texting } from './send.ts'
 export type { Options, Transport } from './options.ts'
+export { exchange, Quiet, quiet, texted, Unanswered } from './carrier.ts'
 
 export {
   type Account,

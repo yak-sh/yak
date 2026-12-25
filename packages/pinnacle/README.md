@@ -9,10 +9,10 @@ here (**sender**, receipt, arrival, outcome) are
 
 ## Sending
 
-`pinnacle({ key, number, api?, fetch? })` is a sender that posts SMS to
-`/messages/send/sms`, or RCS with an SMS fallback to `/messages/send/rcs` when
-the text names an `agent`. It authenticates with `PINNACLE-API-KEY` and returns
-Pinnacle's `messageId` as the receipt's `id`.
+`pinnacle({ key, number, api?, fetch?, observe? })` is a sender that posts SMS
+to `/messages/send/sms`, or RCS with an SMS fallback to `/messages/send/rcs`
+when the text names an `agent`. It authenticates with `PINNACLE-API-KEY` and
+returns Pinnacle's `messageId` as the receipt's `id`.
 
 ```ts
 import { pinnacle } from '@yaks/pinnacle'
@@ -35,8 +35,9 @@ await sender.send({ to: '+12695550142', text: 'Hi', agent: 'agent-1' })
 equal(posted, ['/messages/send/sms', '/messages/send/rcs'])
 ```
 
-A send rejects with `Denied` for a 401 or 403, `Unsent` for a network failure, a
-429 or a 5xx, and otherwise an `Error`.
+A send rejects with `Denied` for a 401 or 403, `Unsent` for a 429, `Unsure` for
+a network failure or a 5xx, since Pinnacle may have taken the text, and
+otherwise an `Error`. A text is posted once.
 
 ## Receiving
 

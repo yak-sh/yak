@@ -15,12 +15,12 @@ named group of numbers; `profile` is its name.
 
 ## Sending
 
-`telnyx({ key, profile, tollFree?, api?, fetch? })` is a sender over Telnyx's
-messaging API. Without `from`, it sends from the first number on the messaging
-profile, or with `tollFree` its toll-free number when it has one. A text with an
-`agent` goes as RCS, falling back to SMS on a phone without it. An SMS longer
-than the ten segments carriers join into one text is cut to fit, ending with the
-text's `more` and keeping a short closing paragraph.
+`telnyx({ key, profile, tollFree?, api?, fetch?, observe? })` is a sender over
+Telnyx's messaging API. Without `from`, it sends from the first number on the
+messaging profile, or with `tollFree` its toll-free number when it has one. A
+text with an `agent` goes as RCS, falling back to SMS on a phone without it. An
+SMS longer than the ten segments carriers join into one text is cut to fit,
+ending with the text's `more` and keeping a short closing paragraph.
 
 ```ts
 import { telnyx } from '@yaks/telnyx'
@@ -56,8 +56,9 @@ carries group texts on long codes only, not on toll-free numbers or short codes
 
 A send rejects with @yaks/phone's errors: `Blocked` for the codes in
 `TELNYX.blocked` (a number whose registration is not approved, a person who
-replied STOP), `Denied` for a 401, `Unsent` for a failed connection, a 429 or a
-5xx, and otherwise an `Error` carrying Telnyx's words.
+replied STOP), `Denied` for a 401, `Unsent` for a 429, `Unsure` for a failed
+connection or a 5xx, since Telnyx may have taken the text, and otherwise an
+`Error` carrying Telnyx's words.
 
 ## Receiving
 

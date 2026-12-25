@@ -22,9 +22,8 @@
 //   provider was too slow to set.
 //
 // A provider slow to answer any of them (Unsent) is asked again the next hour,
-// from where each stood, and nothing reports it: each step tallies what its
-// provider answered (phone-slow.ts `tally`), and the meter notes each
-// provider's hour once, so only one that stays slow is reported.
+// from where each stood. The tracker counts each failure (@yaks/outside) and
+// opens a bug only for a provider that stays slow.
 import { PLATFORM_SPACE } from '@yaks/platform/names'
 import { line as q } from '@yaks/query'
 import { type Bundle, token } from '@yaks/graph'
@@ -41,7 +40,6 @@ import { spaceNow } from './model-spend.ts'
 import { purchaseConfirmed } from './numbers.ts'
 import { syncVoice, voiceOf } from './number-voice.ts'
 import { caught } from '@yaks/workerd/defects'
-import { type Tally, tally } from './phone-slow.ts'
 
 type Line = {
   number: string
@@ -147,14 +145,13 @@ export let month = async (env: Env, eid: string, now: Date) => {
 
 /** Confirm the carrier's result for a submitted order. The existing budget
  * hold and line stay in place while the carrier has yet to show the DID. */
-export let orders = async (env: Env, now: Date, met: Tally = tally()) => {
+export let orders = async (env: Env, now: Date) => {
   for (let row of await meta(env).query(q`.phone_line.ordering`)) {
     let l = row.phone_line as Line & { upfront: number; monthly: number }
     let ordered = (await phoneNamed(env, l.via))?.numbers?.().ordered
     if (!ordered) continue
     try {
       let confirmed = await ordered(l.number)
-      met.answered(l.via)
       if (confirmed) {
         await purchaseConfirmed(env, { ...l, eid: row.entity.eid }, true)
         continue
@@ -180,17 +177,14 @@ export let orders = async (env: Env, now: Date, met: Tally = tally()) => {
           request: 'confirm phone number order',
           provider: l.via,
         })
-      } else met.slow(l.via, error)
+      }
     }
   }
 }
 
 /** Point every number's texts here again, where its provider takes a URL
  * for them; how many it pointed. A number in the trash takes no texts. */
-export let pointed = async (
-  env: Env,
-  met: Tally = tally(),
-): Promise<number> => {
+export let pointed = async (env: Env): Promise<number> => {
   let n = 0
   let pending = await releasing(env)
   for (let row of await lines(env)) {
@@ -204,11 +198,9 @@ export let pointed = async (
       await callbackOf(env, line.via, phone.own, line.number),
     ).then(() => false, (error) => {
       if (!(error instanceof Unsent)) throw error
-      met.slow(line.via, error)
       return true
     })
     if (slow) continue
-    met.answered(line.via)
     n++
   }
   return n
@@ -219,7 +211,6 @@ export let pointed = async (
 export let minutes = async (
   env: Env,
   now: Date,
-  met: Tally = tally(),
 ): Promise<number> => {
   let charged = 0
   for (let row of await lines(env)) {
@@ -227,12 +218,8 @@ export let minutes = async (
     let calls = (await phoneNamed(env, line.via))?.numbers?.().calls
     if (!calls) continue
     let since = line.called ?? line.at ?? now.toISOString()
-    let took = await calls(line.number, since).then((took) => {
-      met.answered(line.via)
-      return took
-    }, (error) => {
+    let took = await calls(line.number, since).catch((error) => {
       if (!(error instanceof Unsent)) throw error
-      met.slow(line.via, error)
       return []
     })
     if (!took.length) continue
@@ -252,7 +239,6 @@ export let minutes = async (
 export let allowed = async (
   env: Env,
   now: Date,
-  met: Tally = tally(),
 ): Promise<void> => {
   let pending = await releasing(env)
   for (let row of await lines(env)) {
@@ -263,9 +249,9 @@ export let allowed = async (
       env,
       { ...line, eid: row.entity.eid, space: space.eid },
       voiceOf(!!row.trashed, space, now),
-    ).then(() => met.answered(line.via), (e) => {
-      if (e instanceof Unsent) met.slow(line.via, e)
-      else caught(e, { request: 'apply phone call policy', space: space.eid })
+    ).catch((e) => {
+      if (e instanceof Unsent) return
+      caught(e, { request: 'apply phone call policy', space: space.eid })
     })
   }
 }

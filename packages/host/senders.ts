@@ -235,8 +235,8 @@ export class AwaitingSender extends Unsent {
  * `retry.after` milliseconds. */
 export class Unsure extends Error {
   retry: { after: number }
-  constructor(message: string, after = 60_000) {
-    super(message)
+  constructor(message: string, after = 60_000, options?: ErrorOptions) {
+    super(message, options)
     this.name = 'Unsure'
     this.retry = { after }
   }

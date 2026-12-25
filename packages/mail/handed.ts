@@ -18,6 +18,9 @@ export type Refused = {
   message: string
   after?: number
   detail?: string
+  /** an observer was told of the failure already (@yaks/outside
+   * `CallFailed`), so a reporter on the other side adds nothing */
+  counted?: true
 }
 
 /** What became of a letter handed over: its receipt, or why it was not
@@ -28,11 +31,13 @@ export type Handed = { receipt: Receipt } | { refused: Refused }
 export let refusedBy = (error: unknown): Refused => {
   let e = error instanceof Error ? error : new Error(String(error))
   let { retry, detail } = e as Partial<Unsent>
+  let told = [e, e.cause].some((x) => Object(x).counted === true)
   return {
     name: e.name,
     message: e.message,
     ...retry ? { after: retry.after } : {},
     ...detail ? { detail } : {},
+    ...retry && told ? { counted: true } : {},
   }
 }
 
@@ -68,7 +73,12 @@ export let handing = (sender: Sender): Handing => ({
 })
 
 /** The error a {@link Refused} was. */
-export let thrown = (
+export let thrown = (refused: Refused): Error => {
+  let error = made(refused)
+  return refused.counted ? Object.assign(error, { counted: true }) : error
+}
+
+let made = (
   { name, message, after, detail }: Refused,
 ): Error =>
   name == 'AwaitingSender'

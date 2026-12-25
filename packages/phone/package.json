@@ -31,7 +31,8 @@
     "@yaks/model": "0.2.43",
     "@yaks/text": "0.2.43",
     "@yaks/wake": "0.2.43",
-    "@yaks/workerd": "0.2.43"
+    "@yaks/workerd": "0.2.43",
+    "@yaks/outside": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

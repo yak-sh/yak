@@ -6103,6 +6103,7 @@
             "npm:@yaks/id@0.2.43",
             "npm:@yaks/mail@0.2.43",
             "npm:@yaks/model@0.2.43",
+            "npm:@yaks/outside@0.2.43",
             "npm:@yaks/query@0.2.43",
             "npm:@yaks/ram@0.2.43",
             "npm:@yaks/testing@0.2.43",
@@ -6131,6 +6132,7 @@
             "npm:@jsr/std__assert@1",
             "npm:@yaks/hook@0.2.43",
             "npm:@yaks/host@0.2.43",
+            "npm:@yaks/outside@0.2.43",
             "npm:@yaks/phone@0.2.43",
             "npm:@yaks/testing@0.2.43"
           ]
@@ -6813,6 +6815,7 @@
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/model@0.2.43",
+            "npm:@yaks/outside@0.2.43",
             "npm:@yaks/query@0.2.43",
             "npm:@yaks/testing@0.2.43",
             "npm:@yaks/ui@0.2.43",
@@ -7077,6 +7080,7 @@
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/hook@0.2.43",
             "npm:@yaks/host@0.2.43",
+            "npm:@yaks/outside@0.2.43",
             "npm:@yaks/phone@0.2.43",
             "npm:@yaks/testing@0.2.43"
           ]
@@ -7533,6 +7537,7 @@
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/hook@0.2.43",
             "npm:@yaks/host@0.2.43",
+            "npm:@yaks/outside@0.2.43",
             "npm:@yaks/phone@0.2.43",
             "npm:@yaks/testing@0.2.43"
           ]
@@ -7772,6 +7777,7 @@
             "npm:@yaks/openai@0.2.43",
             "npm:@yaks/openrouter@0.2.43",
             "npm:@yaks/operator@0.2.43",
+            "npm:@yaks/outside@0.2.43",
             "npm:@yaks/page@0.2.43",
             "npm:@yaks/passkey@0.2.43",
             "npm:@yaks/people@0.2.33",

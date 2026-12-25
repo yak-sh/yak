@@ -1,4 +1,5 @@
 import type { Lent, MediaReceipt, Request as Asked } from '@yaks/model'
+import type { Observation } from '@yaks/outside'
 import { equal, test, throws } from '@yaks/testing'
 import { providers } from './provider.ts'
 import { SOUND_EFFECTS } from './sounds.ts'
@@ -50,4 +51,18 @@ test('a sound effect is held at its longest, charged at its length and recovered
   equal(sent.length, 1)
   status = 422
   await throws(() => elevenlabs(req), 'refused the sound (HTTP 422)')
+  equal(sent.length, 2)
+  status = 503
+  let kinds: string[] = []
+  let watching = {
+    ...lent,
+    observe: (e: Observation) => void kinds.push(e.kind),
+  }
+  let down = providers(watching, { key: 'k1' }).elevenlabs
+  let error = await throws(() => down(req), 'refused the sound (HTTP 503)')
+  equal([(error as { counted?: boolean }).counted, sent.length, kinds], [
+    true,
+    3,
+    ['attempt-failed'],
+  ])
 })

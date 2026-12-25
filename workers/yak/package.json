@@ -94,6 +94,7 @@
     "@yaks/openai": "0.2.43",
     "@yaks/openrouter": "0.2.43",
     "@yaks/operator": "0.2.43",
+    "@yaks/outside": "0.2.43",
     "@yaks/page": "0.2.43",
     "@yaks/passkey": "0.2.43",
     "@yaks/people": "0.2.33",

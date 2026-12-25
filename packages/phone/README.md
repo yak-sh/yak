@@ -160,14 +160,15 @@ chose one, or rejects:
 - `Undeliverable` (@yaks/host/senders): the text as written can never go, such
   as one its sender's budget cannot pay. It is bounced with the message as its
   reason, as a letter is, and reports nothing.
-- `Unsent` (@yaks/host/senders): the text never left (no connection, a 429, a
-  5xx), so it is tried again.
+- `Unsent` (@yaks/host/senders): the provider turned the text away (a 429), so
+  it never left and is tried again.
 - `Unsure` (@yaks/host/senders): the provider may have taken the text before its
-  answer was lost, as when a call timed out. The text is marked `deliver.unsure`
-  and never handed over again; the sender's `went(text, since)` is asked every
-  minute whether the provider lists it as sent, and it is delivered once it
-  does. One still unlisted after an hour (`LOOK`) is bounced as our fault and
-  reported.
+  answer was lost: a dropped connection, a 5xx, or a call that timed out. A
+  provider with no `went` fails the text at once instead, since nothing could
+  find it later. The text is marked `deliver.unsure` and never handed over
+  again; the sender's `went(text, since)` is asked every minute whether the
+  provider lists it as sent, and it is delivered once it does. One still
+  unlisted after an hour (`LOOK`) is bounced as our fault and reported.
 - `Denied`: the provider refused the credentials (a wrong key, or an address its
   allowlist does not name). Its message says how the account's owner mends it;
   it is bounced and reported like any other error, and a host that holds the
@@ -195,8 +196,10 @@ This package names no provider. Provider adapters live in
 [@yaks/pinnacle](../pinnacle/README.md). Each exports `provider`, its `Provider`
 given as data: `sender(options)` returns this package's `Sender`; verified
 webhook providers also supply `scheme` for @yaks/hook and `heard(event)` for
-normalized events. `sender(options, provider)` attaches the selected transport
-to receipts. Provider HTTP fields never become graph components.
+normalized events. `observe` in a transport's options hears how the provider
+answers ([@yaks/outside](../outside/README.md)); a provider plugin takes its
+host's. `sender(options, provider)` attaches the selected transport to receipts.
+Provider HTTP fields never become graph components.
 
 Each provider package is also a plugin a config names, built from
 `@yaks/phone/plugin`: `texters(via, provider)` is its graph facet, lending the

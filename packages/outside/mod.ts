@@ -234,7 +234,7 @@ export let call = async <T>(
         try {
           await failure.cancel?.()
         } catch { /* body cancellation is best-effort */ }
-        await pause(clock, delay, controller.signal)
+        if (delay) await pause(clock, delay, controller.signal)
       } finally {
         timer?.()
         controller.signal.removeEventListener('abort', abort)

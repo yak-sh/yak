@@ -9,7 +9,8 @@ import { createElement as h } from 'react'
 import { line } from '@yaks/query'
 import { type Payer, SpendingPage, spendingSearch } from '@yaks/spend/ui'
 import { ELEVENLABS } from '@yaks/speech'
-import { caught } from '@yaks/workerd/defects'
+import { call, CallFailed } from '@yaks/outside'
+import { caught, observer } from '@yaks/workerd/defects'
 import { type AdminView, adminView } from '@yaks/dashboard/admin-nav'
 import { split, unmeasured } from '@yaks/billing/budget'
 import { fieldsOf, legacyWork, spendingSince, TILES, workOf } from './census.ts'
@@ -42,22 +43,37 @@ export type SpendingHost = {
 let providerCredits = async (key?: string) => {
   if (!key) return creditPools({ unread: 'No ElevenLabs key is connected.' })
   try {
-    let res = await fetch(ELEVENLABS.api + '/v1/user/subscription', {
-      headers: { [ELEVENLABS.header!]: ELEVENLABS.authorization(key) },
-      redirect: 'manual',
-      signal: AbortSignal.timeout(3000),
-    })
-    if (!res.ok) {
-      let body = await res.json().catch(() => undefined)
-      throw new Error(subscriptionRefusal(res.status, body))
-    }
-    return creditPools({
-      subscription: subscriptionCredits(await res.json()),
-    })
+    let { status, body } = await call(
+      {
+        service: ELEVENLABS.name,
+        name: 'GET user',
+        replay: { kind: 'read' },
+        attempts: 2,
+        totalTimeout: 3000,
+        transient: () => true,
+      },
+      async (signal) => {
+        let res = await fetch(ELEVENLABS.api + '/v1/user/subscription', {
+          headers: { [ELEVENLABS.header!]: ELEVENLABS.authorization(key) },
+          redirect: 'manual',
+          signal,
+        })
+        let { status } = res
+        let body = await res.json().catch(() => undefined)
+        if (status == 429 || status >= 500) {
+          throw new Error(subscriptionRefusal(status, body))
+        }
+        return { status, body }
+      },
+      { observe: observer() },
+    )
+    if (status != 200) throw new Error(subscriptionRefusal(status, body))
+    return creditPools({ subscription: subscriptionCredits(body) })
   } catch (error) {
     caught(error, { request: 'provider credits', provider: ELEVENLABS.name })
+    let why = error instanceof CallFailed ? error.raw : error
     return creditPools({
-      unread: error instanceof Error ? error.message : String(error),
+      unread: why instanceof Error ? why.message : String(why),
     })
   }
 }

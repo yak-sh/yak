@@ -62,21 +62,16 @@ export let heldDoor = async (
  * A callback door's answer, where the provider was too slow to say what the
  * text brought (`Unsent`, such as its pictures not listed in time): a 503
  * instead of `ok`, so the provider calls again later with the same text (a
- * number is pointed with its callback's retry on, voipms `point`). Nothing is
- * reported for one; the provider's run of slow answers is noted
- * (phone-slow.ts), which reports one that stays slow.
+ * number is pointed with its callback's retry on, voipms `point`). The tracker
+ * counts the failure and opens a bug for one that lasts (@yaks/outside).
  */
 export let slowly = async (
-  env: Env,
-  via: string,
   door: () => Promise<Response>,
 ): Promise<Response> => {
   try {
     return await door()
   } catch (error) {
     if (!(error instanceof Unsent)) throw error
-    let { noted } = await import('./phone-slow.ts')
-    await noted(env, via, error)
     return new Response('slow; call again', {
       status: 503,
       headers: { 'content-type': 'text/plain', 'retry-after': '60' },

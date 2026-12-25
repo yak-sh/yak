@@ -9,6 +9,7 @@ import { phoneConfig } from './config.ts'
 import type { Env } from './env.ts'
 import { sharing } from '@yaks/workerd/shared'
 import { keyed, keysOn } from './platform-keys.ts'
+import { observer } from '@yaks/workerd/defects'
 import { spanned } from '@yaks/workerd/hops'
 import { CARRIER } from '@yaks/operator/operator-timing'
 
@@ -18,10 +19,12 @@ let held = new WeakMap<object, Record<string, Phone>>()
 
 // A phone plugin's texter is its phone (@yaks/phone/plugin `texters`).
 let lend = async (env: Env) =>
-  await (await import('./lent.ts')).lent(env, 'texters', phoneConfig) as Record<
-    string,
-    Phone
-  >
+  await (await import('./lent.ts')).lent(env, 'texters', phoneConfig, {
+    // Read at each call: a phone outlives the request that first lent it.
+    get observe() {
+      return observer()
+    },
+  }) as Record<string, Phone>
 let configured = (env: Env) => sharing(held, env, () => lend(env))
 
 /** Every phone config.ts `phoneConfig` lends, by name. Two plugins lending

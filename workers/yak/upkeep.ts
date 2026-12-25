@@ -50,12 +50,10 @@ export let upkeep = (env: Env): Upkeep => ({
       let { allowed, minutes, orders, pointed } = await import(
         './number-upkeep.ts'
       )
-      let met = (await import('./phone-slow.ts')).tally()
-      await orders(env, now, met)
-      await minutes(env, now, met)
-      await allowed(env, now, met)
-      await pointed(env, met)
-      await met.settle(env, now.getTime())
+      await orders(env, now)
+      await minutes(env, now)
+      await allowed(env, now)
+      await pointed(env)
       let { expireReferences } = await import('@yaks/selling/reference-files')
       await expireReferences(env.BLOBS, now.getTime())
       let { forgotten } = await import('@yaks/visits/arrivals')

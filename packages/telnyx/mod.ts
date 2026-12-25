@@ -5,12 +5,13 @@
 // https://developers.telnyx.com/docs/messaging/messages/error-codes
 
 import { lazy } from '@yaks/fp'
-import { Unsent } from '@yaks/host/senders'
+import type { Observe } from '@yaks/outside'
 import {
   addressed,
   Blocked,
   type Caller,
   Denied,
+  exchange,
   fitted,
   type Heard,
   type Line,
@@ -18,10 +19,13 @@ import {
   type Numbers,
   type Offer,
   othersIn,
+  Quiet,
+  quiet,
   type Receipt,
   segments,
   type Sender,
   type Text,
+  texted,
   type TollFree,
   type Verification,
 } from '@yaks/phone'
@@ -50,6 +54,8 @@ export type Telnyx = {
   /** the API's base URL (default {@link TELNYX}.api) */
   api?: string
   fetch?: typeof fetch
+  /** hears how Telnyx answers (@yaks/outside) */
+  observe?: Observe
 }
 
 // The toll-free area codes of the North American plan.
@@ -60,51 +66,67 @@ type Said = {
   errors?: { code?: unknown; title?: string; detail?: string }[]
 }
 
+type Account = Pick<Telnyx, 'key' | 'api' | 'fetch' | 'observe'>
+
+/// operationOf('POST', '/calls/c1/actions/answer') -> 'POST calls'
+/// operationOf('GET', '/phone_numbers?filter[phone_number]=1') -> 'GET phone_numbers'
+/** What a call is counted as: its method and the product its path is under,
+ * never an id or a number the path names. */
+export let operationOf = (method: string, path: string): string =>
+  `${method} ${path.split(/[/?]/)[1]}`
+
 // Telnyx's API with a key: a POST when there is a body, a GET otherwise,
-// unless `method` says.
+// unless `method` says. A GET it does not answer is asked once more, and
+// nothing else is.
 // A refusal Telnyx lists in {@link TELNYX}.blocked rejects with
-// {@link Blocked}; a 401 with {@link Denied}; a connection that failed, a 429
-// or a 5xx with `Unsent`, since nothing was done; anything else with an Error
-// carrying Telnyx's words.
+// {@link Blocked}; a 401 with {@link Denied}; a 429 with `Unsent`; a
+// connection that failed or a 5xx with `Unanswered`, since it may have acted;
+// anything else with an Error carrying Telnyx's words.
 let requester = (
-  { key, api = TELNYX.api, fetch: given }: Pick<
-    Telnyx,
-    'key' | 'api' | 'fetch'
-  >,
+  { key, api = TELNYX.api, fetch: given, observe }: Account,
 ) =>
 async (
   path: string,
   body?: unknown,
   method = body ? 'POST' : 'GET',
 ): Promise<Said> => {
-  let response
-  try {
-    // The global fetch as it is at the call, not as it was when this was made.
-    response = await (given ?? globalThis.fetch)(api + path, {
-      method,
-      headers: {
-        authorization: `Bearer ${key}`,
-        accept: 'application/json',
-        ...(body ? { 'content-type': 'application/json' } : {}),
-      },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-    })
-  } catch (error) {
-    throw new Unsent(`Telnyx could not be reached: ${error}`)
-  }
-  let said = await response.json().catch(() => ({})) as Said
-  if (response.ok) return said
-  let error = said.errors?.[0]
-  let code = String(error?.code ?? '')
+  let { said, status, code, words } = await exchange(
+    {
+      service: 'Telnyx',
+      name: operationOf(method, path),
+      replay: { kind: method == 'GET' ? 'read' : 'never' },
+      attempts: 2,
+    },
+    async (signal) => {
+      // The global fetch as it is at the call, not as it was when this was made.
+      let response = await (given ?? globalThis.fetch)(api + path, {
+        method,
+        headers: {
+          authorization: `Bearer ${key}`,
+          accept: 'application/json',
+          ...(body ? { 'content-type': 'application/json' } : {}),
+        },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+        signal,
+      })
+      let { status } = response
+      let said = await response.json().catch(() => ({})) as Said
+      let error = said.errors?.[0]
+      let code = String(error?.code ?? '')
+      let words = `Telnyx answered ${status} to ${path}: ${
+        [code, error?.title, error?.detail].filter(Boolean).join(' ') ||
+        'no reason given'
+      }`
+      if (quiet(status) && !TELNYX.blocked[code]) {
+        throw new Quiet(words, status == 429)
+      }
+      return { said, status, code, words }
+    },
+    { observe },
+  )
+  if (status < 300) return said
   if (TELNYX.blocked[code]) throw new Blocked(TELNYX.blocked[code], code)
-  let words = `Telnyx answered ${response.status} to ${path}: ${
-    [code, error?.title, error?.detail].filter(Boolean).join(' ') ||
-    'no reason given'
-  }`
-  if (response.status == 429 || response.status >= 500) {
-    throw new Unsent(words, 30_000)
-  }
-  if (response.status == 401) throw new Denied(words, code)
+  if (status == 401) throw new Denied(words, code)
   throw new Error(words)
 }
 
@@ -127,9 +149,9 @@ let profileOf = async (call: ReturnType<typeof requester>, profile: string) => {
  * {@link requester} says.
  */
 export let telnyx = (
-  { key, profile, tollFree, api = TELNYX.api, fetch: given }: Telnyx,
+  { profile, tollFree, ...account }: Telnyx,
 ): Sender => {
-  let call = requester({ key, api, fetch: given })
+  let call = requester(account)
   // The profile and its number, asked until they answer and kept as values
   // (@yaks/fp `lazy`): a client may serve many requests.
   let ours = lazy(async () => {
@@ -152,14 +174,15 @@ export let telnyx = (
       let short = fitted(text, MOST, more)
       // A group text goes to everyone in it as one MMS, from a long code
       // only: Telnyx carries none on a toll-free number.
+      let post = (path: string, body: object) => texted(() => call(path, body))
       let said = group?.length
-        ? await call('/messages/group_mms', {
+        ? await post('/messages/group_mms', {
           from: sender,
           to: [to, ...group],
           text,
         })
         : agent
-        ? await call('/messages/rcs', {
+        ? await post('/messages/rcs', {
           agent_id: agent,
           to,
           messaging_profile_id: (await ours()).id,
@@ -168,7 +191,7 @@ export let telnyx = (
           // example of it was found.
           sms_fallback: { from: sender, text: short },
         })
-        : await call('/messages', { from: sender, to, text: short })
+        : await post('/messages', { from: sender, to, text: short })
       return {
         ...said.data?.id ? { id: String(said.data.id) } : {},
         ...!group?.length && !agent && short != text ? { sent: short } : {},
@@ -307,7 +330,7 @@ export let heard = (event: unknown): Heard => {
  * https://developers.telnyx.com/docs/voice/programmable-voice/media-streaming
  */
 export let caller = (
-  o: Pick<Telnyx, 'key' | 'api' | 'fetch'>,
+  o: Account,
 ): Caller => {
   let call = requester(o)
   let act = (id: string, action: string, body: object = {}) =>
@@ -474,12 +497,9 @@ type Available = {
  * https://developers.telnyx.com/docs/numbers/phone-numbers/number-orders
  */
 export let numbers = (
-  { key, profile, api, fetch: given }: Pick<
-    Telnyx,
-    'key' | 'profile' | 'api' | 'fetch'
-  >,
+  { profile, ...account }: Account & Pick<Telnyx, 'profile'>,
 ): Numbers => {
-  let call = requester({ key, api, fetch: given })
+  let call = requester(account)
   let held = async (number: string) => {
     let found = await call(
       `/phone_numbers?filter[phone_number]=${encodeURIComponent(number)}`,

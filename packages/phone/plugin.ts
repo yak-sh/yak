@@ -30,7 +30,8 @@ import {
 import type { Sender } from './text.ts'
 import type { Caller, Line } from './call.ts'
 import type { Numbers } from './numbers.ts'
-import { AwaitingSender, type Texter } from '@yaks/host/senders'
+import { AwaitingSender, type Texter, Unsure } from '@yaks/host/senders'
+import type { Observe } from '@yaks/outside'
 
 /** The webhook door: where the provider posts, and the key that verifies it. */
 export type Door = {
@@ -99,7 +100,20 @@ let phone = (via: string, provider: Provider, options: () => Lent): Phone => {
   }
   return {
     transport,
-    send: async (text) => await made().send(text),
+    // Where the provider cannot say later whether an unanswered text went,
+    // nothing is left to wait for: it fails now, and is never sent again.
+    send: async (text) => {
+      let sender = made()
+      try {
+        return await sender.send(text)
+      } catch (cause) {
+        if (!(cause instanceof Unsure) || sender.went) throw cause
+        throw new Error(
+          `${cause.message}, and ${via} cannot say whether the text went`,
+          { cause },
+        )
+      }
+    },
     cuts: (text) => !waiting() && !!made().cuts?.(text),
     went: async (text, since) => {
       let sender = made()
@@ -137,20 +151,33 @@ export let lent = (
   options: Lent = {},
 ): Phone => phone(via, provider, () => options)
 
+/** What a host lends a provider: who hears how it answers. */
+type Observing = { observed?: Observe }
+
 /** A provider plugin's graph facet, lending its phone by name. */
 export type Texters = (
-  host: unknown,
+  host: Observing,
   options?: Lent,
 ) => Record<string, Phone>
 
 /** A provider plugin's routes facet, its webhook door. */
-export type Routes = (host: { graph: Graph }, options?: Lent) => Route[]
+export type Routes = (
+  host: { graph: Graph } & Observing,
+  options?: Lent,
+) => Route[]
+
+// The options a plugin was given, the host hearing how its provider answers
+// unless they name another; read at each use.
+let heeded = (host: Observing, options: Lent): Lent => ({
+  observe: host.observed,
+  ...options,
+})
 
 /** The graph facet of the provider plugin `via`: `texters(host, options)`
  * lends its phone under that name. */
 export let texters =
-  (via: string, provider: Provider): Texters => (_host, options = {}) => ({
-    [via]: lent(via, provider, options),
+  (via: string, provider: Provider): Texters => (host, options = {}) => ({
+    [via]: phone(via, provider, () => heeded(host, options)),
   })
 
 // What a door keeps of what its provider said: a text that arrived, from
@@ -242,7 +269,7 @@ export let routes =
         try {
           let arrival = await called(
             url.searchParams,
-            lent(via, provider, options),
+            phone(via, provider, () => heeded(host, options)),
           )
           if (arrival) await keep(host.graph, via, { arrival })
           return new Response('ok', {

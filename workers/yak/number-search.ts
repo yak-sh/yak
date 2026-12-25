@@ -1,29 +1,15 @@
 // A person's number search, and what a phone provider slow to answer it says
-// to them: plainly that it is slow, never a fault reported. Each search notes
-// the provider's answer, so one that stays slow is reported (phone-slow.ts).
+// to them: plainly that it is slow, never a fault reported. The tracker counts
+// each failure and opens a bug for one that lasts (@yaks/outside).
 import type { Offer } from '@yaks/phone'
 import { Unsent } from '@yaks/host/senders'
-import { caught } from '@yaks/workerd/defects'
-import type { Env } from './env.ts'
 import { slowPhone } from '@yaks/phone/number-tools'
-import { noted } from './phone-slow.ts'
 
-export let searched = async (
-  env: Env,
-  via: string,
-  find: () => Promise<Offer[]>,
-) => {
-  let note = (slow?: Unsent) =>
-    noted(env, via, slow).catch((e) =>
-      caught(e, { request: 'note phone provider', provider: via })
-    )
+export let searched = async (find: () => Promise<Offer[]>) => {
   try {
-    let offers = await find()
-    await note()
-    return offers
+    return await find()
   } catch (error) {
     if (!(error instanceof Unsent)) throw error
-    await note(error)
     throw slowPhone()
   }
 }

@@ -17,6 +17,7 @@ import {
   echo,
   keyword,
   owed,
+  quiet,
   sending,
   type Text,
   thread,
@@ -41,7 +42,8 @@ import {
   textOutbox,
   unread,
 } from '@yaks/operator/operator-sent'
-import { caught, defect } from '@yaks/workerd/defects'
+import { call, CallFailed } from '@yaks/outside'
+import { caught, defect, observer } from '@yaks/workerd/defects'
 import { drawn, mint } from '@yaks/identity/signin'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
@@ -190,7 +192,22 @@ export let pictures = async (env: Env, space: Space, arrival: Arrival) => {
   for (let [i, m] of arrival.media.entries()) {
     let name = named(i, m.type)
     try {
-      let got = await fetch(m.url)
+      let got = await call(
+        {
+          service: 'text media',
+          name: 'picture',
+          replay: { kind: 'read' },
+          attempts: 2,
+          transient: () => true,
+        },
+        async (signal) => {
+          let got = await fetch(m.url, { signal })
+          if (!quiet(got.status)) return got
+          await got.body?.cancel()
+          throw new Error(`Text media answered ${got.status}`)
+        },
+        { observe: observer() },
+      )
       if (!got.ok) throw new Error(`Text media answered ${got.status}`)
       let type = m.type || got.headers.get('content-type')?.split(';')[0] ||
         'application/octet-stream'
@@ -202,7 +219,8 @@ export let pictures = async (env: Env, space: Space, arrival: Arrival) => {
         space: space.eid,
         file: name,
       })
-      let reason = error instanceof Error ? error.message : String(error)
+      let why = error instanceof CallFailed ? error.raw : error
+      let reason = why instanceof Error ? why.message : String(why)
       missing.push(`Attachment ${name} did not come through: ${reason}`)
     }
   }

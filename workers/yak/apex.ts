@@ -153,8 +153,6 @@ let phoneDoor = async (
     let { heldDoor, slowly } = await import('./number-door.ts')
     let { lineDoor } = await import('./operator-line.ts')
     return await slowly(
-      env,
-      via,
       async () =>
         await heldDoor(req, env, via, phone.own!, phone) ??
           await lineDoor(req, env, via, phone.own!),

@@ -55,7 +55,7 @@ import {
   type Replies,
   shown,
 } from '@yaks/phone'
-import { caught } from '@yaks/workerd/defects'
+import { caught, observer } from '@yaks/workerd/defects'
 import { mobile } from '@yaks/phone/mobile'
 import { ownPhones as owned, phoneAt, phoneOf } from './phones.ts'
 import { charged, unpaid } from './text-spend.ts'
@@ -111,7 +111,7 @@ let accountKey = async (
     methods: (await known(c.graph.read, via))?.methods ?? [],
     ...(number ? { number } : {}),
   }
-  return (attempt) => own.account(settings, attempt)
+  return (attempt) => own.account({ ...settings, observe: observer() }, attempt)
 }
 
 let accountOf = async (...args: Parameters<typeof accountKey>) =>

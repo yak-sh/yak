@@ -1,6 +1,6 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
-import { Unsent } from '@yaks/host/senders'
+import { Unsent, Unsure } from '@yaks/host/senders'
 import { arrivalEid, Blocked, consentEid, Denied, phoneDoc } from '@yaks/phone'
 import { effects } from '@yaks/phone/effects'
 import { routes } from './routes.ts'
@@ -51,13 +51,15 @@ test('Pinnacle distinguishes rejected credentials, retryable sends and unexpecte
       [401, Denied],
       [403, Denied],
       [429, Unsent],
-      [503, Unsent],
+      [503, Unsure],
       [400, Error],
       [402, Error],
     ] as const
   ) {
     response = () => Response.json({ error: 'Refused' }, { status })
+    posted.length = 0
     let error = await assertRejects(() => sender.send(input), kind)
+    assertEquals(posted.length, 1)
     assertEquals(error instanceof Blocked, false)
   }
   response = () => Response.json({ messageId: 'msg_1' })
@@ -66,7 +68,7 @@ test('Pinnacle distinguishes rejected credentials, retryable sends and unexpecte
     number: FROM,
     fetch: () => Promise.reject(new Error('offline')),
   })
-  await assertRejects(() => offline.send(input), Unsent)
+  await assertRejects(() => offline.send(input), Unsure)
 })
 
 let event = (text: string, id = 'msg_in', extra = {}) => ({
@@ -206,7 +208,7 @@ let fx = pool(vocab, { write: (b) => selected.apply(b, { trusted: true }) })
 selected.use(fx)
 fx.handle(
   effects(
-    { texters: texters(null, { key: 'test', number: FROM, fetch: fake }) },
+    { texters: texters({}, { key: 'test', number: FROM, fetch: fake }) },
     { sender: { via: 'pinnacle' } },
   ),
 )

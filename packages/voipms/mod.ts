@@ -7,7 +7,7 @@
 // as its docs and an account's answers name them)
 
 import { type Clock, lazy, system } from '@yaks/fp'
-import { Unsent, Unsure } from '@yaks/host/senders'
+import { Unsent } from '@yaks/host/senders'
 import {
   type Account,
   type Arrival,
@@ -21,15 +21,15 @@ import {
   type Sender,
   type Sent,
   type Text,
+  texted,
+  Unanswered,
 } from '@yaks/phone'
 
 import {
-  bounded,
   type Call,
+  client,
   type Params,
-  requester,
   type Said,
-  TimedOut,
   VOIPMS,
   type Voipms,
 } from './request.ts'
@@ -184,10 +184,10 @@ let sentSince = async (
  * holds can cancel, release or reroute one of their numbers. A text of up to {@link VOIPMS}.sms characters
  * goes as SMS, a longer one as MMS. A status voip.ms lists in
  * {@link VOIPMS}.blocked rejects with {@link Blocked}; one in `denied`, which
- * the account's owner mends, with {@link Denied}; a connection that failed
- * or a 5xx with `Unsent`; anything else with an Error carrying voip.ms's
- * words. voip.ms often takes a text and answers after the call's time is
- * up: the text is then never handed over again. Whether it went is what
+ * the account's owner mends, with {@link Denied}; a 429 with `Unsent`; no
+ * answer with {@link Unanswered}; anything else with an Error carrying
+ * voip.ms's words. voip.ms often takes a text and its answer is lost or comes
+ * after the call's time: the text is then never handed over again. Whether it went is what
  * voip.ms lists as sent, asked at once; one it does not list yet is `Unsure`,
  * and `went` asks again later.
  *
@@ -214,12 +214,7 @@ export let voipms = (
   time: Clock = system,
   attempt?: Attempt,
 ): Account => {
-  let call = bounded(
-    requester({ ...account, methods }),
-    time,
-    attempt?.by,
-    !attempt,
-  )
+  let call = client({ ...account, methods }, time, attempt?.by, !!attempt)
   let lines = async (): Promise<Held[]> =>
     (await didsOf(call)).map((d) => ({
       number: e164(String(d.did ?? '')),
@@ -262,18 +257,20 @@ export let voipms = (
       let sms = text.length <= VOIPMS.sms
       let method = sms ? 'sendSMS' : 'sendMMS'
       // A text goes at most once: one voip.ms may have taken before its
-      // answer timed out is never handed over again, so it is no Unsent.
+      // answer was lost is never handed over again, so it is no Unsent.
       // Whether it went is what voip.ms lists as sent since it was asked:
       // asked at once, and through `went` later while voip.ms lags.
       let asked = await params({ to, text, from: given })
       let since = time.now()
-      let said = await call(method, asked).catch(async (error) => {
-        if (!(error instanceof TimedOut)) throw error
-        let id = await sentSince(call, sms, asked, since, time.now())
-          .catch(() => null)
-        if (id) return { [sms ? 'sms' : 'mms']: id }
-        throw new Unsure(`voip.ms did not answer ${method} in time`)
-      })
+      let said = await texted(() =>
+        call(method, asked).catch(async (error) => {
+          if (!(error instanceof Unanswered)) throw error
+          let id = await sentSince(call, sms, asked, since, time.now())
+            .catch(() => null)
+          if (id) return { [sms ? 'sms' : 'mms']: id }
+          throw error
+        })
+      )
       let id = said[sms ? 'sms' : 'mms']
       return id == null ? {} : { id: String(id) }
     },
@@ -417,11 +414,12 @@ let routed = (did: Available, digits: string) =>
  * ```
  */
 export let numbers = (
-  { user, key, api, fetch }: Omit<Voipms, 'number' | 'methods'>,
+  { user, key, api, fetch, observe }: Omit<Voipms, 'number' | 'methods'>,
   time: Clock = system,
 ): Numbers => {
-  let request = requester({ user, key, api, fetch })
-  let call = bounded(request, time)
+  let lasting = (ms = Infinity) =>
+    client({ user, key, api, fetch, observe }, time, time.now() + ms)
+  let call = lasting()
   let found = async (call: Call, method: string, params: Params) => {
     try {
       return ((await call(method, params)).dids ?? []) as Available[]
@@ -450,7 +448,7 @@ export let numbers = (
   return {
     find: async (s) => {
       if (s.tollFree || (s.country ?? 'US') != 'US') return []
-      let search = bounded(request, time, time.now() + FIND)
+      let search = lasting(FIND)
       let limit = s.limit ?? 5
       let all: Available[]
       if (s.number) {
@@ -503,7 +501,7 @@ export let numbers = (
     buy: async (number) => {
       let digits = ten(number)
       let heldOrder = { number, order: digits, status: 'held' } as const
-      let purchase = bounded(request, time, time.now() + BUY)
+      let purchase = lasting(BUY)
       // A number already ringing the sub-account made for it was bought
       // here before, by a purchase that ended before its host kept it.
       let held = await heldDid(purchase, digits)
@@ -527,7 +525,7 @@ export let numbers = (
         })
       } catch (error) {
         if (!uncertain(error)) throw error
-        let recovery = bounded(request, time, time.now() + CLEANUP)
+        let recovery = lasting(CLEANUP)
         let found = await heldDid(recovery, digits).catch((e) => {
           if (!uncertain(e)) throw e
           return undefined
@@ -546,7 +544,7 @@ export let numbers = (
         // The DID is held. The directory's voice reconciler can finish the
         // sub-account and routing even if this request has ended.
         if (uncertain(error)) return heldOrder
-        let cleanup = bounded(request, time, time.now() + CLEANUP)
+        let cleanup = lasting(CLEANUP)
         try {
           await abandon(cleanup, digits)
         } catch (cause) {

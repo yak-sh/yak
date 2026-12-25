@@ -11,11 +11,13 @@ import { textedOperator } from './operator-texts.ts'
 
 let runtime = platform('operator-text-media')
 let oversized = new Uint8Array(16 * 1024 * 1024 + 1)
+let dropped = 0
 let media = endpoints(globalThis).open((req) => {
   switch (new URL(req.url).pathname) {
     case '/http':
       return new Response(null, { status: 404 })
     case '/network':
+      dropped++
       throw new Error('Media connection lost')
     case '/body':
       return new Response(
@@ -30,6 +32,11 @@ let media = endpoints(globalThis).open((req) => {
   }
 })
 cleanup(media.stop)
+
+// What a run reported that opens a bug, apart from the tracker's counts of how
+// the pictures' service answered.
+let faults = (reports: Bundle[]) =>
+  reports.filter((r) => r.exception && !r.unanswered)
 
 let scenario = (
   paths: string[],
@@ -84,7 +91,6 @@ let scenario = (
 for (
   let [path, reason] of [
     ['/http', 'Text media answered 404'],
-    ['/network', 'Media connection lost'],
     ['/body', 'Media body interrupted'],
   ]
 ) {
@@ -101,9 +107,10 @@ for (
     equal(files.map((f) => f.name), ['text-1.png', 'text-3.png'])
     let bytes = await (await s.env.BLOBS.get(files[1].key))!.arrayBuffer()
     equal(new TextDecoder().decode(bytes), 'a picture')
-    equal(s.reports.length, 1)
-    equal((s.reports[0].exception as Comp).value, reason)
-    equal((s.reports[0].error as Comp).tags, {
+    let [fault, ...more] = faults(s.reports)
+    equal(more, [])
+    equal((fault.exception as Comp).value, reason)
+    equal((fault.error as Comp).tags, {
       request: 'operator-texts.pictures',
       space: s.space.eid,
       file: 'text-2.png',
@@ -117,7 +124,17 @@ test('text intake keeps large attachments available with the message', async () 
   let { request: { files: [file] } } = s.received[0]
   equal(file.size, oversized.length)
   equal((await s.env.BLOBS.head(file.key))?.size, file.size)
-  equal(s.reports, [])
+  equal(faults(s.reports), [])
+})
+
+let lost = scenario(['/network'])
+test('a picture whose connection drops is asked for twice, and counted rather than filed as a bug', async () => {
+  let before = dropped
+  await lost.run()
+  equal(dropped - before, 2)
+  ok(lost.received[0].say.endsWith('come through: Media connection lost'))
+  equal(faults(lost.reports), [])
+  ok(lost.reports.some((r) => r.unanswered))
 })
 
 let full = scenario(['/ok'])
@@ -147,8 +164,10 @@ test('a full space keeps the text and reports its refused attachment', async () 
       'Attachment text-1.png did not come through:',
     ),
   )
-  equal(full.reports.length, 1)
-  equal((full.reports[0].exception as Comp).type, 'CallError')
+  equal(
+    faults(full.reports).map((r) => (r.exception as Comp).type),
+    ['CallError'],
+  )
 })
 
 let bare = scenario([])
@@ -168,5 +187,5 @@ test('a media-only text still tells the Operator every file that failed', async 
       'Attachment text-2.png did not come through: Media connection lost',
   )
   equal(only.received[0].request.files, [])
-  equal(only.reports.length, 2)
+  equal(faults(only.reports).length, 1)
 })

@@ -1,3 +1,5 @@
+import type { Observe } from '@yaks/outside'
+
 /** What a config passes to @yaks/phone: which lent texter sends, by name
  * (`stash` keeps texts in memory), and where the owner's copies go. */
 export type Options = {
@@ -25,4 +27,6 @@ export type Transport = {
    * `Integration.methods`) */
   methods?: string[]
   fetch?: typeof fetch
+  /** hears how the provider answers (@yaks/outside) */
+  observe?: Observe
 }

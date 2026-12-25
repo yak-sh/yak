@@ -32,6 +32,7 @@ export {
 } from './voices.ts'
 export { type Speech, speechFrom } from './speech-from.ts'
 import { message } from '@yaks/model'
+import { AttemptFailure, call, CallFailed, type Observe } from '@yaks/outside'
 import { type Clock, system } from '@yaks/fp'
 import { muted, recoded, sounds, trimmed } from './audio.ts'
 
@@ -645,8 +646,13 @@ export let heard = (
 export class SpeechError extends Error {
   readonly status: number
   readonly retry: boolean
-  constructor(message: string, status = 0) {
-    super(message)
+  /** its failure was told to an observer already (@yaks/outside
+   * `CallFailed`), so a reporter that meets it adds nothing */
+  readonly counted: boolean
+  constructor(message: string, status = 0, options?: ErrorOptions) {
+    super(message, options)
+    let { cause } = options ?? {}
+    this.counted = cause instanceof CallFailed && cause.counted
     this.name = 'SpeechError'
     this.status = status
     this.retry = status == 0 || status == 429 || status >= 500
@@ -689,26 +695,67 @@ export type Calling = {
   key: string
   fetch?: typeof fetch
   signal?: AbortSignal
+  /** hears how the provider answers (@yaks/outside) */
+  observe?: Observe
 }
 
-/** The provider's API, asked with the key; a refusal is a SpeechError. */
+/// operationOf('POST', '/v1/text-to-speech/v1?output_format=mp3') -> 'POST text-to-speech'
+/// operationOf('POST', '/v1/projects/p1/models/m:generateContent') -> 'POST generateContent'
+/** What a request is counted as: its method and what it asks for, never a
+ * voice, a model or a call its path names. */
+export let operationOf = (method: string, path: string): string => {
+  let [at] = path.split('?')
+  let act = /:(\w+)$/.exec(at)?.[1]
+  return `${method} ${act ?? at.split('/')[2] ?? at}`
+}
+
+/** The provider's API, asked with the key; a refusal is a SpeechError. A GET
+ * it does not answer is asked once more. Anything else is paid for or makes
+ * something, so it goes once, and audio under way never starts again. */
 export let asking = (
-  { provider, key, fetch: given, signal }: Calling,
+  { provider, key, fetch: given, signal, observe }: Calling,
 ): Ask =>
 async (path, init = {}) => {
-  let response
+  let method = init.method ?? 'GET'
+  let response: Response, cause: CallFailed | undefined
   try {
-    response = await (given ?? globalThis.fetch)(provider.api + path, {
-      ...init,
-      signal,
-      headers: {
-        [provider.header ?? 'authorization']: provider.authorization(key),
-        ...init.headers as Record<string, string>,
+    response = await call(
+      {
+        service: provider.name,
+        name: operationOf(method, path),
+        replay: { kind: method == 'GET' ? 'read' : 'never' },
+        attempts: 2,
+        transient: () => true,
       },
-    })
+      async (scoped) => {
+        let got = await (given ?? globalThis.fetch)(provider.api + path, {
+          ...init,
+          // The caller's own signal goes with the answer, to stop its body.
+          signal: signal ? AbortSignal.any([scoped, signal]) : scoped,
+          headers: {
+            [provider.header ?? 'authorization']: provider.authorization(key),
+            ...init.headers as Record<string, string>,
+          },
+        })
+        if (got.status != 429 && got.status < 500) return got
+        throw new AttemptFailure({
+          response: got,
+          cancel: () => got.body?.cancel(),
+        })
+      },
+      { signal, observe },
+    )
   } catch (error) {
-    if (signal?.aborted) throw error
-    throw new SpeechError(`${provider.name} could not be reached: ${error}`)
+    if (!(error instanceof CallFailed)) throw error
+    if (!(error.raw instanceof Response)) {
+      throw new SpeechError(
+        `${provider.name} could not be reached: ${error.raw}`,
+        0,
+        { cause: error },
+      )
+    }
+    response = error.raw
+    cause = error
   }
   if (response.ok) return response
   let said = await response.text().catch(() => '')
@@ -717,6 +764,7 @@ async (path, init = {}) => {
       said.slice(0, 300) || 'no reason given'
     }`,
     response.status,
+    { cause },
   )
 }
 

@@ -3,7 +3,7 @@ import { assertEquals, assertRejects } from '@std/assert'
 import { Unsent, Unsure } from '@yaks/host/senders'
 import { Blocked, Denied } from '@yaks/phone'
 import { called, connected, numbers, TEXTING, voipms } from './mod.ts'
-import { requester } from './request.ts'
+import { client } from './request.ts'
 
 // An account whose API answers every call with `said`, keeping what it was
 // asked.
@@ -45,13 +45,14 @@ test('a text goes from the first number that texts, as SMS up to 160 characters 
   )
 })
 
-test("voip.ms's refusals are told apart: a limit is Blocked, a key it refuses Denied, a 5xx Unsent", async () => {
+test("voip.ms's refusals are told apart: a limit is Blocked, a key it refuses Denied, a 429 Unsent, a 5xx Unsure", async () => {
   for (
     let [said, error] of [
       [answering({ status: 'limit_reached' }), Blocked],
       [answering({ status: 'ip_not_enabled' }), Denied],
       [answering({ status: 'invalid_credentials' }), Denied],
-      [() => new Response('', { status: 503 }), Unsent],
+      [() => new Response('', { status: 429 }), Unsent],
+      [() => new Response('', { status: 503 }), Unsure],
       [answering({ status: 'sms_failed', message: 'no' }), Error],
     ] as const
   ) {
@@ -78,15 +79,21 @@ test('a read voip.ms answers 200 with no status is asked once more, then Unsent;
     await assertRejects(
       () => line.lines(),
       Unsent,
-      'slow to answer getDIDsInfo',
+      'answered getDIDsInfo with no status',
     )
     let sent = await line.send({ to: '+12695550142', text: 'Hi' })
       .then(() => null, (e) => e)
     assertEquals(
-      [sent instanceof Unsent, String(sent.message)],
-      [false, 'voip.ms answered 200 to sendSMS: no reason given'],
+      [sent instanceof Unsure, /sendSMS with no status/.test(sent.message)],
+      [true, true],
     )
-    assertEquals(asked, ['getDIDsInfo', 'getDIDsInfo', 'sendSMS'])
+    assertEquals(asked, [
+      'getDIDsInfo',
+      'getDIDsInfo',
+      'sendSMS',
+      'getSMS',
+      'getSMS',
+    ])
   }
 })
 
@@ -315,7 +322,7 @@ test('a search voip.ms answers late is waited for, and one it never answers is U
   let refused = assertRejects(
     () => never.shop.find({ area: '269' }),
     Unsent,
-    'voip.ms is slow to answer searchDIDsUSA',
+    'voip.ms did not answer searchDIDsUSA in time',
   )
   await never.time.advance(16_000)
   await refused
@@ -687,12 +694,18 @@ test('a read voip.ms is slow to answer is asked once more, and a text is never s
       return Promise.resolve(new Response('', { status: 503 }))
     },
   }, time)
-  await assertRejects(() => line.lines(), Unsent, 'slow to answer getDIDsInfo')
+  await assertRejects(() => line.lines(), Unsent, '503 to getDIDsInfo')
   await assertRejects(
     () => line.send({ to: '+12695550142', text: 'Hi' }),
-    Unsent,
+    Unsure,
   )
-  assertEquals(asked, ['getDIDsInfo', 'getDIDsInfo', 'sendSMS'])
+  assertEquals(asked, [
+    'getDIDsInfo',
+    'getDIDsInfo',
+    'sendSMS',
+    'getSMS',
+    'getSMS',
+  ])
   assertEquals(time.pending(), 0)
 })
 
@@ -726,7 +739,7 @@ test("a person's own account asks voip.ms for only its integration's methods, an
 
 test('a client made from a method list sends voip.ms no other', async () => {
   let sent = 0
-  let call = requester({
+  let call = client({
     user: 'u',
     key: 'k',
     methods: TEXTING,

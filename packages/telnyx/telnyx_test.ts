@@ -1,6 +1,6 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
-import { Unsent } from '@yaks/host/senders'
+import { Unsent, Unsure } from '@yaks/host/senders'
 import { Blocked, segments, sender as configured } from '@yaks/phone'
 import {
   attests,
@@ -32,7 +32,7 @@ let telnyxAt = (input: RequestInfo | URL, init?: RequestInit) => {
   posted.push({ path, body })
   if (refuse) {
     return Response.json({ errors: [{ code: refuse, title: 'No' }] }, {
-      status: refuse == '50000' ? 503 : 400,
+      status: { 50000: 503, 42900: 429 }[refuse] ?? 400,
     })
   }
   return Response.json({ data: { id: `msg-${posted.length}` } })
@@ -93,17 +93,20 @@ test('a sender says the number people text to reach it', async () => {
   assertEquals(await configured(pinned, telnyxProvider).from?.(), ANA)
 })
 
-test('telnyx refuses an unregistered number as Blocked, a 5xx as Unsent, else an error', async () => {
+test('telnyx refuses an unregistered number as Blocked, a 429 as Unsent, a 5xx as Unsure, else an error', async () => {
   for (
     let [code, kind] of [
       ['40010', Blocked],
       ['40300', Blocked],
-      ['50000', Unsent],
+      ['42900', Unsent],
+      ['50000', Unsure],
       ['10002', Error],
     ] as const
   ) {
     refuse = code
+    posted.length = 0
     await assertRejects(() => sender.send({ to: ANA, text: 'Hi' }), kind)
+    assertEquals(posted.length, 1)
   }
   refuse = ''
 })

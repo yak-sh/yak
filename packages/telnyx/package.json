@@ -13,7 +13,8 @@
     "@yaks/fp": "0.2.43",
     "@yaks/phone": "0.2.43",
     "@yaks/host": "0.2.43",
-    "@yaks/hook": "0.2.43"
+    "@yaks/hook": "0.2.43",
+    "@yaks/outside": "0.2.43"
   },
   "devDependencies": {
     "@yaks/testing": "0.2.43",

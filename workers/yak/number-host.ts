@@ -36,7 +36,7 @@ export let numberHost = (ctx: Ctx): Numbering<NumberRows> => {
     settings: (space) => manageAt(space.slug, 'settings', env),
     pools: platformSpace,
     phones: () => phones(env),
-    searched: (via, find) => searched(env, via, find),
+    searched: (_via, find) => searched(find),
     reserved: (space, dollars, order) =>
       reserved(
         env,

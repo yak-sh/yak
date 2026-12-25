@@ -18,19 +18,19 @@ caller. Nothing reads the environment.
 
 ## Sending and pointing
 
-`voipms({ user, key, number?, api?, fetch? })` sends SMS or MMS from a voip.ms
-account. `user` is the sign-in email and `key` its API password. `lines()` lists
-account numbers, each with whether it texts, its description on the account
-(`label`) and its SMS URL callback; `point(number, url?)` updates the SMS
-callback, or turns it off without a `url`, while preserving the account's other
-forwarding settings. `called(query, account)` translates the callback to an
-`Arrival` after the host authenticates its URL. The callback names no pictures
-(its variables are `{ID}`, `{FROM}`, `{TO}`, `{MESSAGE}` and `{TIMESTAMP}`), so
-the account holding the number is asked for them by the text's `{ID}`:
-`media(id)`, voip.ms's `getMediaMMS`, which answers `invalid_mms` for a text
-without any. Every callback a number was ever pointed with carries the `{ID}`,
-so no number needs pointing again. The pictures come without a type; the file
-says it when it is fetched.
+`voipms({ user, key, number?, api?, fetch?, observe? })` sends SMS or MMS from a
+voip.ms account. `user` is the sign-in email and `key` its API password.
+`lines()` lists account numbers, each with whether it texts, its description on
+the account (`label`) and its SMS URL callback; `point(number, url?)` updates
+the SMS callback, or turns it off without a `url`, while preserving the
+account's other forwarding settings. `called(query, account)` translates the
+callback to an `Arrival` after the host authenticates its URL. The callback
+names no pictures (its variables are `{ID}`, `{FROM}`, `{TO}`, `{MESSAGE}` and
+`{TIMESTAMP}`), so the account holding the number is asked for them by the
+text's `{ID}`: `media(id)`, voip.ms's `getMediaMMS`, which answers `invalid_mms`
+for a text without any. Every callback a number was ever pointed with carries
+the `{ID}`, so no number needs pointing again. The pictures come without a type;
+the file says it when it is fetched.
 
 The API's address and parameters are voip.ms's; `fetch` answers here as voip.ms
 would:
@@ -86,10 +86,11 @@ equal(arrival?.media.map((m) => m.url), ['https://voip.ms/77.jpg'])
 ## Delivery
 
 A text goes at most once. voip.ms often takes a text and answers after the
-call's 15 seconds are up. The text is then never handed over again: whether it
-went is what voip.ms lists as sent from that number to that person since the
-send began (`getSMS`, or `getMMS` for a long one, in UTC), asked at once. A text
-it lists is delivered with its id; one it does not list yet fails as `Unsure`
+call's 15 seconds are up, or its answer is lost (a dropped connection, a 5xx, a
+page with no status). The text is then never handed over again: whether it went
+is what voip.ms lists as sent from that number to that person since the send
+began (`getSMS`, or `getMMS` for a long one, in UTC), asked at once. A text it
+lists is delivered with its id; one it does not list yet fails as `Unsure`
 (@yaks/host/senders), and `went(text, since)` asks the same list later, as
 @yaks/phone does every minute for an hour while voip.ms lags.
 

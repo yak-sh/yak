@@ -62,7 +62,8 @@ import { ADMIN } from '@yaks/platform/routes'
 import type { Ctx as Connecting } from '@yaks/connections'
 import type { Bundle } from '@yaks/graph'
 import type { Answer } from './apps.ts'
-import { bound, caught } from '@yaks/workerd/defects'
+import type { Observe } from '@yaks/outside'
+import { bound, caught, observer } from '@yaks/workerd/defects'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Ctx } from './tool.ts'
 import type { Namespace } from '@yaks/durable-object/door'
@@ -672,7 +673,12 @@ export type Charging = Speaking & { STORE: Namespace }
 
 /** A provider and the key it is asked with: a space's own connection's
  * (`own`), whose account pays, or the platform's, charged to the space. */
-export type Voicing = { provider: Provider; key: string; own: boolean }
+export type Voicing = {
+  provider: Provider
+  key: string
+  own: boolean
+  observe?: Observe
+}
 
 /** A space's own credential for a provider: a pasted key, sent as the
  * provider sends one (no `header`), or what the service's MCP server took,
@@ -702,6 +708,7 @@ export let voicing = async (
       provider: env.SPEECH_API ? aimed(sent, env.SPEECH_API) : sent,
       key: own.key,
       own: true,
+      observe: observer(),
     }
   }
   let on = await speechOf(env, provider)
@@ -827,7 +834,7 @@ export let isOn = (
 export let speechOf = async (
   env: Speaking,
   provider: Provider = defaultSpeech(env),
-): Promise<{ provider: Provider; key: string } | null> => {
+): Promise<{ provider: Provider; key: string; observe?: Observe } | null> => {
   let secret = secretOf(env, provider)
   if (!secret) return null
   let mint = MINTS.get(provider.name)
@@ -838,6 +845,7 @@ export let speechOf = async (
   return {
     provider: env.SPEECH_API ? aimed(placed, env.SPEECH_API) : placed,
     key: minted ? minted.key : secret,
+    observe: observer(),
   }
 }
 

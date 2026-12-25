@@ -4,10 +4,11 @@ import {
   CallStopError,
   type Login,
   type SubmitLogin,
+  Unanswered,
   type Voice,
 } from '@yaks/phone'
 import { Unsent } from '@yaks/host/senders'
-import { type Call, type Params, TimedOut, VOIPMS } from './request.ts'
+import { type Call, type Params, VOIPMS } from './request.ts'
 
 type Fields = Record<string, string | number | undefined>
 
@@ -208,7 +209,7 @@ let taken = async (
   )
     .catch(async (error) => {
       if (await find()) return
-      if (error instanceof TimedOut) {
+      if (error instanceof Unanswered) {
         throw new Unsent('voip.ms has yet to confirm the SIP account')
       }
       throw error
