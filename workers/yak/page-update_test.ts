@@ -5,7 +5,9 @@ import { pageUpdates } from '../../packages/serving/release-page.js'
 import { reloadState } from '../../packages/serving/release-state.js'
 import { tick } from './page-release_fixture.ts'
 
-let resolve = createRequire(import.meta.resolve('@yaks/platform')).resolve
+let resolve = createRequire(
+  new URL('../../packages/serving/package.json', import.meta.url),
+).resolve
 let idiomorph = await Deno.readTextFile(
   resolve('idiomorph/dist/idiomorph.min.js'),
 )
