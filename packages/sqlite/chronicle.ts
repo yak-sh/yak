@@ -7,6 +7,7 @@ import {
   col,
   type Driver,
   eq,
+  exists,
   type Expr,
   field,
   isNull,
@@ -25,7 +26,6 @@ import type { Comp } from '@yaks/graph'
 import { TOMBSTONE } from '@yaks/graph/bundle'
 import { covered, keeps, stored } from './history.ts'
 import { beside, BRANCH, FROM, SHAPES, TO } from './history-shapes.ts'
-import { objects } from './physical.ts'
 import { unraised } from './raise.ts'
 import { upsertSql } from './write.ts'
 
@@ -66,22 +66,39 @@ export let chronicle = (
   let mine = and(eq(col('entity'), val(id)), eq(col(BRANCH), lit(0)))
   let open = and(mine, eq(col(TO), lit(0)))
   let shapes: Stmt[] = []
-  for (let comp of covered(vocab)) {
-    if (!keeps(vocab, comp)) continue
+  // Only the components this entity holds, held or is told to have held: one
+  // read each for what stands, rather than several of every component kept.
+  let comps = [...covered(vocab)].filter((comp) => keeps(vocab, comp))
+  let raised = comps.filter((comp) => !absent.has(comp))
+  let [holding = {}] = raised.length
+    ? driver.query(select({
+      cols: raised.map((comp) =>
+        as(
+          exists(select({
+            cols: [lit(1)],
+            from: table(comp),
+            where: eq(col('entity', comp), val(id)),
+          })),
+          comp,
+        )
+      ),
+    }))
+    : []
+  let worn = new Set(
+    driver.query(select({
+      distinct: true,
+      cols: [col('component')],
+      from: table(SHAPES),
+      where: mine,
+    })).map((r) => String(r.component)),
+  )
+  for (let comp of comps) {
     let to = beside(comp), cols = stored(vocab, comp)
     let own = spans.filter((s) => s.comp == comp)
-    // A component nobody has written may have no table of versions.
-    if (!own.length && !objects(driver, { type: 'table', name: to }).length) {
-      continue
-    }
-    driver.query({ t: 'delete', from: to, where: mine })
+    let live = !!holding[comp]
+    if (!own.length && !live && !worn.has(comp)) continue
+    if (worn.has(comp)) driver.query({ t: 'delete', from: to, where: mine })
     for (let s of own) driver.query(spanSql(vocab, id, eid, s))
-    let live = !absent.has(comp) &&
-      driver.query(select({
-          cols: [lit(1)],
-          from: table(comp),
-          where: eq(col('entity'), val(id)),
-        })).length > 0
     let now = (c: string): Expr =>
       sub(select({
         cols: [col(c, comp)],
@@ -187,7 +204,7 @@ export let chronicle = (
       })
     }
   }
-  driver.query({ t: 'delete', from: SHAPES, where: mine })
+  if (worn.size) driver.query({ t: 'delete', from: SHAPES, where: mine })
   for (let s of shapes) driver.query(s)
 }
 

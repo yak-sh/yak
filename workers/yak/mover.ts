@@ -267,6 +267,7 @@ export let SIZE = 50
 export let BATCHES = 5
 export let PAUSE = 1_000
 export let REHEARSED = 20
+export let WORKED = 2
 
 /** The share of each of its store's windows (@yaks/durable-object `WINDOWS`)
  * a mover spends before it waits for the window to end, leaving the rest to
@@ -463,7 +464,10 @@ export let rehearse = (
           ? { moved: 0, at: '', past }
           : null
         let now = new Date().toISOString()
-        while (!s?.done && r.batches < bound) {
+        // A batch of `work` costs many statements a row, so it takes fewer a
+        // request: the store's callers wait on each.
+        let most = rule.work ? Math.min(bound, WORKED) : bound
+        while (!s?.done && r.batches < most) {
           s = step(m, rule, s, n, now)
           r.batches++
         }
