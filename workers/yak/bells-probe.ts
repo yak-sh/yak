@@ -110,13 +110,14 @@ let staff: Record<Bell, {
   },
 }
 
+type Event = ReturnType<typeof AsyncLocalStorage.snapshot>
+
 // A Worker's rooms, each working through its own alarm one turn at a time.
 let rooms = (
   make: (ctx: never) => Held,
   hold: (work: Promise<void>) => void,
+  event: Event,
 ) => {
-  // An alarm is an event of its own, never the ringing request's.
-  let event = AsyncLocalStorage.snapshot()
   let made = new Map<string, Held>()
   return {
     idFromName: (name: string) => name,
@@ -149,13 +150,18 @@ export let bellsOf = (
   hold: (work: Promise<void>) => void,
   stores: () => Env['STORE'] = () => env().STORE,
 ): Pick<Env, Bell> => {
+  // A room's alarm is an event of its own: the platform's, never the ringing
+  // request's.
+  let event = AsyncLocalStorage.snapshot()
   let bell = ([name, { load, bound }]: [string, typeof staff[Bell]]) => {
     let ready: Promise<(request: Request) => Promise<Response>> | undefined
     let start = async () => {
       let [made, lent] = await Promise.all([load(), bound(env())])
       let { default: worker, Room } = made as Worker
       let own = Object.assign(Object.create(env()), { STORE: stores() }, lent)
-      if (Room) own.ROOMS = rooms((ctx) => new Room(ctx, own as never), hold)
+      if (Room) {
+        own.ROOMS = rooms((ctx) => new Room(ctx, own as never), hold, event)
+      }
       let ctx: Ctx = { waitUntil: (work) => hold(work.then(() => {})) }
       return (request: Request) => worker.fetch(request, own as never, ctx)
     }

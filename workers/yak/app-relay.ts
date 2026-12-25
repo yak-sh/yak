@@ -106,12 +106,12 @@ export let appRelay = (env: Env): Relays<AppAbout> => ({
     let door = appStore(env.STORE, space, app, env)
     // A preview runs its draft's code at its own mount, never the live app's.
     // Its name says so: what a ring said may be older than the preview.
-    let preview = of.store.startsWith('preview/')
-    if (preview) {
-      let expires: Expiry | null = JSON.parse(await declares(door, '/expires'))
-      if (!expires?.context) return {}
+    let draft = of.store.startsWith('preview/')
+      ? (JSON.parse(await declares(door, '/expires')) as Expiry | null)?.context
+      : undefined
+    if (draft) {
       app = {
-        ...expires.context.app,
+        ...draft.app,
         store: of.store,
         policy: found.app.policy,
       }
@@ -136,7 +136,7 @@ export let appRelay = (env: Env): Relays<AppAbout> => ({
       meta: false,
       app: of.app,
       name: of.store,
-      ...preview ? { context: { space, app } } : {},
+      ...draft ? { context: { space, app } } : {},
       graph: graph as unknown as Graph,
       now: () => env.CLOCK?.now() ?? Date.now(),
     } as unknown as Stored
