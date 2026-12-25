@@ -159,12 +159,18 @@ them down together, and that has happened. Treat the edit like work on a running
 patient: prove it composes first, with no server, by copying the edited file
 beside a scratch graph (`yak init --config <dir>/yak.json` makes one; keep
 its `"db"`) and running any command over it, `yak --config
-
 <dir>/yak.json graph schema`. Keep a copy of the old file and a `bin/copy-db` copy of
 its db, then edit it and run `yak restart`, the agent restart door. The file
 is plain JSON on disk, so a
 key in `with` is `{"secret": "NAME"}` and the value lives in the vault
 (`secrets-and-connections`).
+
+An entry's `words` narrow which definitions a stack takes, never what it
+imports, so a Worker still bundles the package's whole `./vocab`. Where one takes
+a few words of a large vocabulary, export a smaller document and name it in
+workers/yak/config.ts `domains`, as `@yaks/admin/hosted-vocab` is. Move the
+`nouns` of its command groups with it, or `tools/list` loses their descriptions
+(workers/yak/nouns_test.ts checks this; `deno task test --own` does not run it).
 
 Which plugins the box loads is the owner's choice, and one the list leaves out
 is left out on purpose. A plugin can add work to every page and every commit:
