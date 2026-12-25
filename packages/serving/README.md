@@ -58,6 +58,15 @@ in the timings it takes (`interaction`, `interaction-browser`).
 - `upload-permission`: whether an app's rows still name an upload's bytes, asked
   of its store through the children loan, and `fetch`, the files door whole
 - `release-reads`: what an isolate keeps of the releases it served
+- `app-pages`: an app's pages and files answered from its release or its worker,
+  over a host that lends the page for an empty address, the packer, and the
+  stale check and remake.
+- `app-release`, `app-icons` and `page-corner`: what a release holds, an app's
+  icon and manifest, and what a page wears for the person it is served to.
+- `api-answers`: what the doors under an app's `/api/` are asked, and their
+  refusals.
+- `store-api`: an app's rows read and written, who is asking, its page reports
+  and its trash, over a host that lends the store and the other doors.
 - `public-files`: the files an app publishes to anyone at its own address, and
   the `/api/public` door that publishes them; its host says what room is left
 - `public-site`, `public-site-choice`: a signed-out visitor's page, answered

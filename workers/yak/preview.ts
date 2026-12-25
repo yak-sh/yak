@@ -37,7 +37,8 @@ import {
 } from '@yaks/workerd/defects-runtime'
 import { FORM } from '@yaks/forms/routes'
 import { declarationOf } from './declaration.ts'
-import { previewDoor, storeApi, storing } from './apps.ts'
+import { previewDoor, storing } from './apps.ts'
+import { storeApi } from './store-api.ts'
 import {
   appStore,
   type Directory,

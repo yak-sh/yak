@@ -2,6 +2,7 @@
 // App serving and the page wire: requests through the app router, with the
 // directory's decisions over RAM rows. Storage's size and erasure use private
 // SQLite through the same host seams as Store; the Operator is a service door.
+import { apiAllowed } from '@yaks/serving/api-answers'
 import { unwritten } from '@yaks/serving/app-icons'
 import { reported, woven as weave } from './app-pages.ts'
 import { worn } from '@yaks/serving/page-corner'
@@ -2058,7 +2059,7 @@ test("a stranger past the rate still gets the app's files and images, and sends 
   assertEquals(
     await Promise.all(
       rateFiles.map(({ req, path }) =>
-        apps.apiAllowed(req, path, null, false, limit)
+        apiAllowed(req, path, null, false, limit)
       ),
     ),
     rateFiles.map(() => true),
@@ -2067,7 +2068,7 @@ test("a stranger past the rate still gets the app's files and images, and sends 
   assertEquals(
     await Promise.all(
       rateData.map(({ req, path }) =>
-        apps.apiAllowed(req, path, null, false, limit)
+        apiAllowed(req, path, null, false, limit)
       ),
     ),
     rateData.map(() => false),

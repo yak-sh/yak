@@ -1,9 +1,21 @@
-import { reportAudience } from '@yaks/tracker/report-audience'
+import type {
+  Answer as AnswerOf,
+  Asked as AskedOf,
+} from '@yaks/serving/api-answers'
+import type { FirstWrite } from '@yaks/serving/store-api'
+import {
+  apiAllowed,
+  apiAsk,
+  formPath,
+  redirect,
+  rejection,
+  waiting,
+} from '@yaks/serving/api-answers'
+import { appRows, named, queried, queryStore, storeApi } from './store-api.ts'
 import { asset, kept, nothingAt, reported } from './app-pages.ts'
 import {
   fromAppGuide,
   mutable,
-  namedClient,
   pageWithPartials,
   platformFile,
 } from '@yaks/serving/app-pages'
@@ -30,21 +42,11 @@ import {
 import { childrenOf, lentStore } from './machine.ts'
 import { gitLoan } from '@yaks/directory/directory-git'
 import { meta } from './speaks.ts'
-import { noStore } from '@yaks/workerd/cache'
 import type { Given, Handed } from '@yaks/connector/app-command'
 import { appRoleStanding } from './directory.ts'
 import { releasesPrefix } from '@yaks/blob/file-root'
 import { carried, fitted, unpacked } from '@yaks/visits/arrival'
 import { browsersOf } from '@yaks/identity/attribution'
-import {
-  firstImport,
-  poured,
-  readBody,
-  refuse as refusedOptions,
-  whoDoor,
-  writeBytes,
-  writeOptions,
-} from '@yaks/api'
 import {
   ADDRESS,
   APP_WARM,
@@ -65,7 +67,6 @@ import {
   signInAt,
 } from '@yaks/platform/routes'
 import { serves, stamped } from '@yaks/identity/site-data'
-import { BINARY } from '@yaks/vocab/wire'
 import {
   anonymousPage,
   anonymousRead,
@@ -103,7 +104,7 @@ import { APP } from '@yaks/platform/link-preview'
 // door refused on purpose never becomes one (@yaks/tracker/report `meant`): a
 // signed-out visitor sent to sign in is the platform working.
 import { url as hostUrl } from '@yaks/platform/host'
-import { r2Objects, r2RawObjects, releasedBytes } from '@yaks/platform/bucket'
+import { r2RawObjects, releasedBytes } from '@yaks/platform/bucket'
 import {
   iconPath,
   installFile,
@@ -112,7 +113,6 @@ import {
 import { installOut } from '@yaks/serving/installed-icons'
 import { installVersion } from '@yaks/serving/install-icons'
 import { splashAsked, splashPrefix } from '@yaks/serving/splash'
-import { CHECK } from '@yaks/browser/checking'
 import { forwarded, NOBODY, NOT_A_WRITER } from './build-door.ts'
 import { asset as siteAsset, client } from './sheets.ts'
 import { apiOut } from '@yaks/serving/asset-url'
@@ -172,40 +172,22 @@ import { bound, type Env } from './env.ts'
 import { warmApp } from './app-warm.ts'
 import { warmable } from '@yaks/serving/app-warm'
 import { pilled, standing } from './gallery-row.ts'
-import { addressed, bodyOf, prefixed, rangedOpen, stage } from '@yaks/blob'
+import { bodyOf, prefixed, rangedOpen, stage } from '@yaks/blob'
 import { declarationOf } from './declaration.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
-import { Pending } from '@yaks/api/log'
-import { FILED, IDEMPOTENCY, REFUSED } from '@yaks/api/headers'
-import { belowFloor, blobDoor } from './uploads.ts'
-import { blobImageSource } from '@yaks/serving/app-uploads'
-import { sourceParam } from '@yaks/blob/blob-images'
-import { OWNED, writeOwnerRefusal } from '@yaks/store/write-owner'
-import { uploadRefusal } from '@yaks/blob/uploads'
+import { FILED } from '@yaks/api/headers'
+import { writeOwnerRefusal } from '@yaks/store/write-owner'
 import {
   passCookie,
   passesAfter,
   passesHeld,
   passesIn,
-  passLink,
   passOpening,
   passRows,
   passToken,
-  type Rows,
-  type Standing,
-  standings,
-  uploadedWith,
   working,
 } from '@yaks/member/pass-links'
-import { instrumentEid } from '@yaks/platform/instrument'
-import {
-  batched,
-  lined,
-  lineOf,
-  minted,
-  receipt,
-  resend,
-} from '@yaks/store/page-wire'
+import { batched, lined, minted } from '@yaks/store/page-wire'
 import {
   binned,
   editor,
@@ -223,7 +205,6 @@ import {
   newcomer,
   sessionPerson,
   sessionReading,
-  titling,
   type Who,
   whoIs,
 } from './session.ts'
@@ -239,7 +220,6 @@ import {
   agentDenied,
   appActs,
 } from '@yaks/connector/app-agent'
-import { inviteFriend, queried, queryFriends } from './page-graph.ts'
 import { local } from './homes.ts'
 import { dataAsset, webAsset, webPage } from '@yaks/serving/web-page'
 import {
@@ -258,10 +238,8 @@ import {
   paintedManifest,
   pinnedPage,
 } from '@yaks/serving/woven'
-import { json, MEMBER, SAYS, WAITING } from '@yaks/tracker/refused'
-import { mint, minted as generated } from '@yaks/graph/identity'
-import { Refused } from '@yaks/graph/errors'
-import { mistaken } from '@yaks/tracker/mistake'
+import { json, MEMBER, SAYS } from '@yaks/tracker/refused'
+import { mint } from '@yaks/graph/identity'
 import { edits, mode, reads, writes } from '@yaks/member'
 import { ACROSS } from '@yaks/store/door'
 import { type Clock, clock, timed } from '@yaks/workerd/timing'
@@ -271,14 +249,12 @@ import { SITE_CHECKED } from '@yaks/serving/kept-page'
 import {
   type Alone,
   browserImmutable,
-  CLIENT,
   COPIED,
   dataAtEdge,
   fixed,
   keepable,
   loadsAsset,
   moduleAt,
-  NAMED_CLIENT,
   passed,
   publicRead,
   recordsUse,
@@ -287,23 +263,15 @@ import {
   workerMaxAge,
 } from '@yaks/serving/kept'
 import { immutable } from '@yaks/platform/answers'
-import { carrying } from '@yaks/serving/answers'
 import { sessionCookie } from '@yaks/identity/browser-cookie'
-import { noted, serving } from './unseen.ts'
-import { door as reportDoor, flood } from '@yaks/tracker/report'
-import {
-  appCodes,
-  appReads,
-  appStanding,
-  writer,
-} from '@yaks/member/app-authority'
+import { noted } from './unseen.ts'
+import { appCodes, appReads, appStanding } from '@yaks/member/app-authority'
 import { FORM } from '@yaks/forms/routes'
 import {
   background,
   caught,
   failing,
   invocationKey,
-  refusing,
 } from '@yaks/workerd/defects'
 import {
   atApp,
@@ -311,7 +279,6 @@ import {
   due,
   onSample,
   revisited,
-  unborn,
   used,
   type Visit,
   visitable,
@@ -326,12 +293,10 @@ import {
   tellBorn,
   toldStores,
 } from '@yaks/visits/visit-serving'
-import { classed } from '@yaks/visits/visitor'
 import { ledgerOf } from './visit.ts'
 import { born } from './visit-birth.ts'
 import { MOVED } from '@yaks/sync'
-import { SOCKET_ATTEMPT, socketAttempt } from '@yaks/trace/browser'
-import { full, fullFiles } from './usage.ts'
+import { fullFiles } from './usage.ts'
 import { scheduleBy } from '@yaks/directory/used'
 import { wake } from '@yaks/store/starting'
 import { seen } from '@yaks/serving/page-cache'
@@ -342,7 +307,7 @@ import { routes as commandRoutes } from '@yaks/tools/routes'
 import { commandIn, commandsIn, toolsOf, usedBy } from './app-command.ts'
 import { appMcp, isDoor } from './app-mcp.ts'
 import type { Reply } from '@yaks/connector/app-command'
-import { type Limiter, source, tooMany, within } from '@yaks/workerd/rate'
+import { source, tooMany, within } from '@yaks/workerd/rate'
 import {
   bearerOf,
   sandboxed,
@@ -353,8 +318,6 @@ import {
 import { paged } from './page-token.ts'
 import { lasting, paging, type Reaches } from '@yaks/serving/page-token'
 import { opens, reaching } from '@yaks/store/attached'
-
-let senders = { classed, own: bearing, check: CHECK }
 
 let visitReads = { scope: invocationKey, hold: background }
 
@@ -383,21 +346,10 @@ type Rewriter = {
 declare let HTMLRewriter: { new (): Rewriter }
 
 /** An app's platform door, within its /api/ prefix. */
-export type Asked = {
-  env: Env
-  req: Request
-  path: string
-  space: Space
-  app: App
-  who: Who
-  refuse: (what?: string) => Promise<Response>
-  json: (status: number, code: string, says?: string) => Response
-}
+export type Asked = AskedOf<Env>
 
 /** An app door, or null when the path belongs elsewhere. */
-export type Answer = (
-  asked: Asked,
-) => Promise<Response | null> | Response | null
+export type Answer = AnswerOf<Env>
 
 let lineMetadata = () => import('./app-texts.ts').then((m) => m.lineAnswer)
 
@@ -438,66 +390,6 @@ let DOORS = /* @__PURE__ */ new Map<string, () => Promise<Answer>>([
   ['form', async () => (await import('./forms.ts')).forms],
   ['line', lineMetadata],
 ])
-/** A visitor sending a form's file, at a store's API `path`: whole at
- * `/blob`, or in parts at the file's SHA-256 (@yaks/blob/routes). */
-let formFile = (path: string, req: Request) =>
-  (req.method == 'POST' || req.method == 'PUT') &&
-  /^\/blob(?:\/[0-9a-f]{64}(?:\/\d+)?)?$/.test(path) &&
-  new URL(req.url).searchParams.has('form')
-
-// The form door's paths, whose forms are the app's own whoever asks.
-let formPath = (path: string, req: Request) =>
-  path.startsWith('/api/form/') ||
-  path.startsWith('/api/') && formFile(path.slice('/api'.length), req)
-
-// Whether the owner already let `person` in and an invitation waits for them
-// to accept (invite.ts), which is what a refusal then tells them
-// (@yaks/tracker/refused `WAITING`).
-export let waiting = async (
-  dir: Pick<ReturnType<typeof directory>, 'invite'>,
-  space: Space,
-  app: App,
-  person: string,
-  what: string,
-) => {
-  let [mine, all] = await Promise.all([
-    dir.invite(app.eid, person),
-    dir.invite(space.eid, person),
-  ])
-  let held = mine ?? all
-  return held && (what == 'not_a_reader' || held.role != 'viewer')
-}
-
-/** What a signed-in person is told when an app refuses them: the click in
- * their letter if the owner already let them in, else who can let them in. */
-export let refusedSaid = async (
-  dir: Parameters<typeof waiting>[0],
-  space: Space,
-  app: App,
-  person: string,
-  what: string,
-) => await waiting(dir, space, app, person, what) ? WAITING : MEMBER[what]
-
-/** Whether a page asking who is looking (`/who`) hears that an invitation
- * waits for them: signed in, unable to write here, and let in by the owner,
- * so the page can say so before they type. */
-export let invitedHere = async (
-  dir: Parameters<typeof waiting>[0],
-  space: Space,
-  app: App,
-  person: string | null,
-  mayRead: boolean,
-  mayPost: boolean,
-) =>
-  !!person && !mayPost &&
-  !!await waiting(
-    dir,
-    space,
-    app,
-    person,
-    mayRead ? 'not_a_writer' : 'not_a_reader',
-  )
-
 let joinable: typeof import('./join-eligibility.ts').joinable = async (
   ...asked
 ) => (await import('./join-eligibility.ts')).joinable(...asked)
@@ -524,127 +416,6 @@ export let shut = async (
       env,
     )
     : nothingHere(env)
-}
-
-// A refusal, or a store's answer it relays, keeps its HTTP status through the
-// page's error envelope, and the wait it asks for. A failure raised here is
-// reported with the door's tags and thrown on, never answered as the page's
-// mistake (defects.ts `refusing`).
-let rejection = (
-  error: unknown,
-  tags: Record<string, string>,
-  hint?: string,
-) => {
-  // Reported first, so the answer can say it is on file.
-  let status = refusing(error, tags)
-  return Response.json({
-    error: {
-      code: 'refused',
-      message: hint ?? (error instanceof Error ? error.message : String(error)),
-      ...(error instanceof Error ? { name: error.name } : {}),
-      ...(error instanceof Error && 'partial' in error && error.partial === true
-        ? { partial: true }
-        : {}),
-    },
-  }, { status, headers: carrying(error) })
-}
-
-// A store's answer read as `read` reads it, or, where it refused, the answer
-// itself to relay as it came: its status, and a stopped store's wait.
-let readOr = <T>(read: (res: Response) => Promise<T>) =>
-async (
-  res: Response,
-): Promise<{ read: T } | { failed: Response }> =>
-  res.ok
-    ? { read: await read(res) }
-    : { failed: new Response(await res.text(), res) }
-
-// What the page's own code got wrong, as the store refused it: a break in the
-// app, filed here at its door because the page may catch the refusal. The page
-// still hears the refusal as it always has. It names the release the page
-// ran, which client.js sends (mistake.ts).
-let mistake = async (
-  req: Request,
-  env: Env,
-  space: Space,
-  app: App,
-  e: unknown,
-  entrypoint: 'query' | 'apply',
-) => {
-  try {
-    let reportKey: string | undefined
-    await mistaken(req, e, entrypoint, {
-      note: (report) => {
-        reportKey = mint()
-        return noted(report, {
-          env,
-          space,
-          app,
-          request: req,
-          entrypoint,
-          reportKey,
-          index: 0,
-        })
-      },
-    })
-    return reportKey
-  } catch (why) {
-    caught(why, {
-      request: `report ${entrypoint} failure`,
-      space: space.slug,
-      app: app.slug,
-    })
-  }
-}
-
-// The refusal a mistake was judged by, telling the page's reporter what came
-// of it: on file under `key` (`FILED`), or nobody's break (`REFUSED`), such as
-// a query typed into the console.
-let judged = (answer: Response, key: string | false | undefined) => {
-  if (key) {
-    answer.headers.set('x-yak-repair', key)
-    answer.headers.set(FILED, '1')
-  } else if (answer.status < 500) answer.headers.set(REFUSED, '1')
-  return answer
-}
-
-// Where a refusal sends someone who has not signed in (@yaks/platform/routes `signInAt`).
-// At the file door the page to return to is the request itself; at an `/api/`
-// door — nowhere to return to — it is the Referer, and the request's own
-// address when the browser sent none.
-
-export let redirect = (to: string, status = 302) =>
-  new Response(null, { status, headers: { location: to } })
-
-// What a browser is told when every pass it holds has uploaded all it may.
-let PASS_USED = 'This link has added all the files it may. ' +
-  'Ask whoever shared it for a new one.'
-
-// An app's own rows, read as the platform: what a pass says, and how many
-// files a browser uploaded with one (@yaks/member/pass-links).
-let appRows = (env: Env, space: Space, app: App): Rows => (q) =>
-  metaOf(appStore(env.STORE, space, app, env)).query(q, { trusted: true })
-
-// What this browser may still do with each pass it holds: its uploads left,
-// counted by the files it uploaded with each (`attachment{pass}`, its
-// instrument). A browser with no instrument has nothing to count by, so it
-// uploads nothing.
-let passStandings = async (
-  env: Env,
-  space: Space,
-  app: App,
-  who: Who,
-): Promise<Standing[]> => {
-  if (!who.passes?.length) return []
-  let read = appRows(env, space, app)
-  let via = who.via ? instrumentEid(who.via) : null
-  return standings(
-    await passRows(read, who.passes),
-    who.passes,
-    async (pass, most) =>
-      via ? (await read(uploadedWith(pass, via, most))).length : most,
-    Date.now(),
-  )
 }
 
 // A worker can open its storefront while keeping its files private.
@@ -723,71 +494,6 @@ export let cornerAt = async (
     skin: page.skin,
     sidecar: page.sidecar,
   })
-}
-
-// Reports per app per minute (@yaks/tracker/report `flood`): a page in a
-// render loop that throws every frame must not write a thousand entities a
-// second.
-let over = flood(30)
-let flooding = (space: Space, app: App) => over(`${space.eid}/${app.eid}`)
-
-/** Whether a request reads one of the app's files by its address: an upload
- * (`/api/blob/<sha>` or `/api/blob/<sha>/<representation>`), a release's
- * asset (`/api/assets/<release>/<path>`), a platform module its pages
- * import (@yaks/serving/kept `fixed`) or an image of its splash, which an
- * iPhone asks for a few dozen of at once. Bytes, not the app's data. */
-let fileRead = (req: Request, path: string) =>
-  (req.method == 'GET' || req.method == 'HEAD') &&
-  (path.startsWith('/api/blob/')
-    ? !!addressed(path.slice('/api/blob/'.length))
-    : fixed(path) || !!splashAsked(path.slice('/api'.length)))
-
-/** Whether a request is one part of an upload in parts (`PUT
- * /api/blob/<sha>/<n>`, @yaks/blob/routes). A part goes to the bucket and
- * never to the store, and only after the upload's begin, which is counted,
- * said how many bytes it is. */
-let partSent = (req: Request, path: string) =>
-  req.method == 'PUT' && /^\/api\/blob\/[0-9a-f]{64}\/[1-9]\d*$/.test(path)
-
-/** Whether the API door admits a request before any store traffic. Addressed
- * files are static reads, even when this stranger has exhausted API_RATE, and
- * an upload's parts are not counted: guests on one venue's Wi-Fi share one
- * address, and each photo is counted once, at its begin. */
-export let apiAllowed = (
-  req: Request,
-  path: string,
-  person: string | null,
-  itself: boolean,
-  limit: Limiter | undefined,
-): Promise<boolean> =>
-  itself || person || fileRead(req, path) || partSent(req, path)
-    ? Promise.resolve(true)
-    : within(limit, source(req), failing('rate limit'))
-
-// What to call this person, for the store to write beside their rows: the
-// write door's half of the vouch (session.ts `titling`), over this door's own
-// directory. An app writing as itself (dispatch.ts `owning`, `env.APP`) is not
-// a person, so the directory is not asked to name one — the store knows the
-// app it holds and writes no person row for it (graph.ts `#vouching`).
-export let named = (
-  env: Env,
-  who: Who,
-  app?: App,
-): Promise<Record<string, string>> => {
-  if (app && itsApp(who, app)) return Promise.resolve({})
-  if (who.title !== undefined) {
-    return Promise.resolve<Record<string, string>>(
-      who.title ? { 'x-yak-title': who.title } : {},
-    )
-  }
-  return titling(
-    directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-      git: gitLoan(lentStore(env)),
-      copy: copyOf(env),
-      time: env.CLOCK,
-    }),
-    who.person,
-  )
 }
 
 // What a write answers, either way it was routed: the entities it touched, and
@@ -1527,33 +1233,6 @@ export let previewDoor = (
   who: Who,
 ) => platformDoor(apiAsk(req, env, dir, space, app, path, who))
 
-let apiAsk = (
-  req: Request,
-  env: Env,
-  dir: ReturnType<typeof directory>,
-  space: Space,
-  app: App,
-  path: string,
-  who: Who,
-): Asked => ({
-  req,
-  env,
-  path,
-  space,
-  app,
-  who,
-  json,
-  refuse: async (what = 'not_a_writer') =>
-    who.person
-      ? json(403, what, await refusedSaid(dir, space, app, who.person, what))
-      : json(
-        401,
-        what,
-        SAYS[what],
-        appSignIn(req, env, app, true),
-      ),
-})
-
 let api = async (
   req: Request,
   env: Env,
@@ -1591,629 +1270,6 @@ let api = async (
       visitor,
       first,
     )
-
-let pageVouch = async (
-  { req, env, space, app, who }: Asked,
-  dir: Directory,
-  c: Clock,
-  lenses: boolean,
-) => {
-  let headers = vouched(who)
-  if (lenses && app.lenses) {
-    try {
-      Object.assign(
-        headers,
-        await c.time(
-          'speaks',
-          async () =>
-            (await import('./lenses.ts')).pageSpeaks(
-              req,
-              dir,
-              r2Objects(env.BLOBS),
-              space,
-              app,
-              (await import('./vocab.ts')).appDoc,
-            ),
-        ),
-      )
-    } catch (e) {
-      return rejection(e, {
-        request: 'page vocabulary',
-        space: space.slug,
-        app: app.slug,
-      })
-    }
-  }
-  return headers
-}
-
-let queryStore = async (
-  ask: Asked,
-  dir: Directory,
-  c: Clock,
-  friendPage: boolean,
-) => {
-  let { req, env, space, app, who } = ask
-  let headers = await pageVouch(ask, dir, c, true)
-  if (headers instanceof Response) return headers
-  if (!appReads(app.access, who)) return ask.refuse('not_a_reader')
-  // The page writes its filter as the query string itself, or escaped once
-  // as `?q=`, and either way in the page's grammar (`id=`, `limit=`), which
-  // @yaks/store/page-wire `lineOf` turns into the Store's line. The ask
-  // then carries the listing's own screen (listing.ts `asking`), so what a
-  // count counts is what a list lists.
-  let line: string | null = null
-  try {
-    let url = new URL(req.url)
-    line = lineOf(url)
-    if (line == null) throw new Refused('/query needs a query: ?q=…')
-    let friends = await queryFriends(
-      dir,
-      app,
-      friendPage ? who.person : null,
-      line,
-    )
-    if (friends) return friends
-    let live = url.searchParams.get('live') == '1'
-    if (noStore(req)) headers['cache-control'] = 'no-store'
-    return Response.json(
-      await queried(env, space, app, who, line, live, headers, req.signal),
-    )
-  } catch (e) {
-    if (req.signal.aborted && e === req.signal.reason) throw e
-    // A missing query is a request error at this door. Once a line is
-    // present, the Store can identify a query that fails against the app.
-    let key = line != null && await mistake(req, env, space, app, e, 'query')
-    let { queryRefusal } = await import('@yaks/store/query-refusal')
-    let answer = rejection(
-      e,
-      { request: 'GET /api/query', space: space.slug, app: app.slug },
-      (await queryRefusal(e, line ?? '', `${space.slug}/${app.slug}`, true))
-        ?.message,
-    )
-    return judged(answer, key)
-  }
-}
-
-type FirstWrite = (req: Request) => Promise<Visit | null>
-
-// The graph and its uploaded files use the store and standing of the visit.
-export let storeApi = async (
-  req: Request,
-  env: Env,
-  dir: ReturnType<typeof directory>,
-  space: Space,
-  app: App,
-  path: string,
-  who: Who,
-  c: Clock,
-  mount: string,
-  friendPage = false,
-  visitor = req,
-  first?: FirstWrite,
-) => {
-  // The store client and its named modules come from the platform's assets.
-  if (path == '/client.js') return platformFile(req, env, '/_client.js')
-  if (path == '/operator-chat.js') {
-    return platformFile(req, env, '/_operator-chat.js')
-  }
-  if (path == '/embedded-payment.js') {
-    return platformFile(req, env, '/_embedded-payment.js')
-  }
-  if (NAMED_CLIENT.test(path)) return namedClient(req, env, path)
-  if (CLIENT.includes(path)) return platformFile(req, env, path)
-  let ask = apiAsk(req, env, dir, space, app, path, who)
-  if (path == '/query') return queryStore(ask, dir, c, friendPage)
-  if (path == '/line') return (await (await lineMetadata())(ask))!
-  let { refuse: refused } = ask
-  let store = appStore(env.STORE, space, app, env)
-  // What the page (or the browser itself) says broke, filed as the app's
-  // (@yaks/tracker/report `door`). A no somebody answered on purpose is not a
-  // break, whoever answered it: the platform's own doors, or the app's worker
-  // relaying an outside service's refusal (@yaks/tracker/report `meant` is
-  // the rule). A break whose page named no version ran the one serving, read past
-  // the directory's cache. Automated reports are counted apart from bugs.
-  if (path == '/report') {
-    // A beacon cannot send headers, so it carries its key in the URL.
-    let key = new URL(req.url).searchParams.get('repair')
-    let reportKey = key && generated(key)
-      ? key
-      : req.headers.get(IDEMPOTENCY) || undefined
-    if (key && req.method == 'GET') {
-      if (
-        !reportKey || !who.person || !who.role || who.guest ||
-        !appReads(app.access, who)
-      ) {
-        return refused('not_a_reader')
-      }
-      let { repairStatus } = await import('./app-errors.ts')
-      let { FIXED } = await import('@yaks/tracker/app-recovery')
-      let found = await repairStatus(env, space, who, app.eid, {
-        reportKey,
-        index: 0,
-      })
-      let message = found.get(app.eid)
-      return Response.json({ message, fixed: message == FIXED }, {
-        headers: { 'cache-control': 'private, no-store' },
-      })
-    }
-    return reportDoor({
-      ...reportAudience(visitor, 'app', senders),
-      flooding: () => flooding(space, app),
-      serving: () => serving(env, space, app),
-      file: (broke, index) =>
-        noted(broke, {
-          env,
-          space,
-          app,
-          request: req,
-          reportKey,
-          index,
-        }),
-    })(req)
-  }
-  let headers = await pageVouch(
-    first ? { ...ask, who: { ...who, role: 'editor' } } : ask,
-    dir,
-    c,
-    ['/apply', '/ws', '/vocab', '/vocab.json'].includes(path),
-  )
-  if (headers instanceof Response) return headers
-  let mayRead = appReads(app.access, who)
-  let mayPost = edits(mode(app.access), who.role)
-  // Who is looking, before the first write (T-32679), as @yaks/api's `/who`
-  // answers it: the actor the store signs this caller's writes as, and beside
-  // it their standing here. A page could only learn this from a refusal,
-  // which is too late twice over: on an `open` app a signed-out write has no
-  // `created.by`, so the page must ask a guest their name and nothing said
-  // so; on a `public` one the sign-in bounce arrives after the guest typed,
-  // and their work goes with them (C-32675 items 5 and 6). `person` is null
-  // signed out, `name` is what to call them (never an address — T-32654),
-  // `reads`/`writes` are this app's own access answered for this caller, and
-  // `signIn` is where a signed-out visitor signs in, holding this page as its
-  // return address — null once they are in. `invited` is what a refusal would
-  // tell a signed-in friend the owner let in (WAITING): their way through is
-  // the click in the letter, so the page can say so before they type rather
-  // than offer them nothing (T-124071). `visit` is null unless this is a
-  // stranger served the app from its sample or a store of their own
-  // (visit.ts), when `kept` says whether that store is an app of theirs yet:
-  // an app can word its own prompt to keep what they made, beside the
-  // platform's bar. Answered to anyone: a stranger learning they must sign in
-  // is the point. `/me` is the same door by the name shipped pages ask it by
-  // (@yaks/store/client.js `me()` before it asked `who`, and store.md's).
-  if (path == '/who' || path == '/me') {
-    return await whoDoor({
-      authenticate: () => writer(new Request(req.url, { headers })),
-      standing: async () => {
-        let person = who.person
-        // Asked together, so they travel as one trip (directory-copy.ts
-        // `gathered`): each in turn was a round trip of the page's first
-        // wait.
-        let [name, invited, join, passes] = await Promise.all([
-          who.title !== undefined
-            ? who.title
-            : person
-            ? dir.nameAt(person)
-            : null,
-          invitedHere(dir, space, app, person, mayRead, mayPost),
-          // The role pressing Join gives them, where the app's own rows list
-          // them and it is more than they hold (join.ts), else null.
-          joinable(env, dir, space, app, who),
-          // Each pass this browser holds that works, and its uploads left
-          // (@yaks/member/pass-links).
-          passStandings(env, space, app, who),
-        ])
-        return {
-          person,
-          name,
-          role: who.role,
-          roles: who.roles ?? (who.role ? [who.role] : []),
-          reads: mayRead,
-          // A stranger reading the sample writes, and their first write gives
-          // them a store of their own (visit.ts).
-          writes: mayPost || onSample(app),
-          writeOwner: true,
-          signIn: person ? null : appSignIn(req, env, app, true),
-          invited,
-          join,
-          visit: who.visit ?? null,
-          passes,
-        }
-      },
-    })(req)
-  }
-  // Joining an app whose own rows list them (join.ts): signed in, and the
-  // rows asked again here rather than taken from the page that offered it.
-  // A browser's form lands back on the app; anything else hears the role.
-  if (path == '/join') {
-    if (req.method != 'POST') return json(405, 'method_not_allowed')
-    if (!who.person) return await refused('not_a_reader')
-    let role = await joinable(env, dir, space, app, who)
-    if (!role) return json(403, 'not_listed')
-    await (await import('./join.ts')).join(
-      env,
-      dir,
-      space,
-      app,
-      who.person,
-      role,
-    )
-    return req.headers.get('accept')?.includes('text/html')
-      ? redirect(mount, 303)
-      : Response.json({ joined: role })
-  }
-  if (path == '/graph') {
-    if (!mayRead) return refused('not_a_reader')
-    let r = await store.consume(
-      '/graph',
-      readOr((res) => res.json() as Promise<Record<string, unknown>>),
-      {},
-      headers,
-    )
-    if ('failed' in r) return r.failed
-    return Response.json({ ...r.read, person: who.person, role: who.role })
-  }
-  // The app's trash, its editors' to read, restore from, and erase from for
-  // good (@yaks/store/graph-trash).
-  if (path == '/trash' || path == '/trash/restore' || path == '/trash/erase') {
-    if (!who.person || !['owner', 'editor'].includes(who.role ?? '')) {
-      return refused('not_a_writer')
-    }
-    let read = path == '/trash'
-    if (req.method != (read ? 'GET' : 'POST')) {
-      return json(405, 'method_not_allowed')
-    }
-    return store(
-      path + new URL(req.url).search,
-      read ? {} : {
-        method: 'POST',
-        body: req.body,
-      },
-      headers,
-    )
-  }
-  // A pass's link (@yaks/member/pass-links), for whoever hands passes out: the
-  // app's owners and editors, as its `pass` floor says. `page` is where the
-  // link lands, relative to the app's root.
-  let passing = /^\/pass\/([\w-]+)$/.exec(path)
-  if (passing) {
-    if (req.method != 'GET') return json(405, 'method_not_allowed')
-    if (!who.person || !['owner', 'editor'].includes(who.role ?? '')) {
-      return refused('not_a_writer')
-    }
-    if (!env.SESSION_SECRET) return json(503, 'no_secret')
-    let [row] = await passRows(appRows(env, space, app), [passing[1]])
-    if (!row) return json(404, 'no_pass', 'No pass has that id.')
-    let pass = row.pass as { from?: string; until?: string }
-    return Response.json({
-      link: await passLink(
-        env.SESSION_SECRET,
-        app.eid,
-        new URL(mount, req.url).href,
-        row.entity.eid,
-        new URL(req.url).searchParams.get('page') ?? '',
-      ),
-      from: pass.from ?? null,
-      until: pass.until ?? null,
-    })
-  }
-  // The vocabulary a page's local graph loads: this store's words and the
-  // borrowed words its own manifest uses, from their component homes, as
-  // documents (`vocab.json`) or with the keywords they are written in.
-  if (path == '/vocab') {
-    if (req.method != 'GET') return json(405, 'method_not_allowed')
-    if (!mayRead) return refused('not_a_reader')
-    return store('/api/vocab', {}, { ...headers, [ACROSS]: '1' })
-  }
-  if (path == '/vocab.json') {
-    if (!mayRead) return refused('not_a_reader')
-    return store('/vocab.json', {}, { ...headers, [ACROSS]: '1' })
-  }
-  // A page listens to its store, which answers a watch of another app's word
-  // across that word's home, told by the home of each commit (graph.ts
-  // `#lending`). The handshake is a read, and writes use /apply.
-  if (path == '/ws') {
-    if (req.headers.get('upgrade') != 'websocket') {
-      return json(426, 'expected_websocket')
-    }
-    if (!mayRead) return refused('not_a_reader')
-    let attempt = socketAttempt(new URL(req.url))
-    return store(
-      attempt ? `/ws?${SOCKET_ATTEMPT}=${attempt}` : '/ws',
-      req,
-      headers,
-      { readOnly: true },
-    )
-  }
-  if (path == '/choose') {
-    if (req.method != 'POST') return json(405, 'method_not_allowed')
-    // An open visitor can edit game rows, not pick the account's generated
-    // media. This is the same editor-only door the connector offers.
-    if (!who.person || !['owner', 'editor'].includes(who.role ?? '')) {
-      return refused()
-    }
-    let body = await req.json() as { output?: unknown }
-    if (typeof body.output != 'string') return json(400, 'output_required')
-    try {
-      let { callStored } = await import('@yaks/store/store-roster')
-      let [answer] = await callStored(
-        store,
-        'builder_choose',
-        { output: body.output },
-        who,
-        { title: await named(env, who) },
-      )
-      return Response.json({
-        output: (answer.content as { body: string }).body,
-      })
-    } catch (e) {
-      return rejection(e, {
-        request: 'POST /api/choose',
-        space: space.slug,
-        app: app.slug,
-      })
-    }
-  }
-  if (path == '/apply') {
-    let check: boolean
-    try {
-      check = writeOptions(req, [OWNED]).check
-    } catch (e) {
-      return refusedOptions(e)
-    }
-    if (req.method != 'POST') return json(405, 'method_not_allowed')
-    let changed = writeOwnerRefusal(req, who.person)
-    if (changed) return changed
-    if (!first && !mayPost && (!mayRead || !who.person || !friendPage)) {
-      return refused()
-    }
-    let type = req.headers.get('content-type')?.split(';')[0].trim()
-    let write = async (
-      send: (target: typeof store, check: boolean) => Promise<Response>,
-    ) => {
-      if (!first) return send(store, check)
-      // The sample only rehearses the write. In particular, a caller's own
-      // dry run never starts a visitor store or claims a birth slot.
-      let checked = await send(store, true)
-      if (check || !checked.ok) return checked
-      await checked.body?.cancel()
-      return commit((target) => send(target, false))
-    }
-    let commit = async (send: (target: typeof store) => Promise<Response>) => {
-      let own = await first!(req)
-      if (!own) return unborn(req, env, app.eid)
-      let target = appStore(env.STORE, space, {
-        ...app,
-        store: own.store,
-        blobs: own.blobs,
-      }, env)
-      let answer = await send(target)
-      if (answer.ok && !bearing(req)) {
-        tellBorn(visitor, who.via!, app.eid)
-        answer = new Response(answer.body, answer)
-        answer.headers.set(MOVED, '1')
-      }
-      return answer
-    }
-    if (poured(req)) {
-      if (!mayPost && !first) return refused()
-      let length = Number(req.headers.get('content-length'))
-      let stopped = await full(
-        env,
-        space,
-        Number.isSafeInteger(length) && length > 0 ? length : 0,
-      )
-      if (stopped) return json(413, 'space_full', stopped)
-      let author = { ...headers, ...await named(env, who, app) }
-      let send = (
-        target: typeof store,
-        checking: boolean,
-        body: typeof req.body,
-      ) =>
-        target(`/apply${checking ? '?check=1' : ''}`, {
-          method: 'POST',
-          body,
-          headers: { 'content-type': 'application/x-ndjson' },
-        }, author)
-      return first && !check
-        ? firstImport(
-          req,
-          (body) => send(store, true, body),
-          (body) => commit((target) => send(target, false, body)),
-        )
-        : send(store, check, req.body)
-    }
-    if (type == BINARY) {
-      if (!mayPost && !first) return refused()
-      let bytes = await writeBytes(req).catch((error) => {
-        if (error instanceof Refused) return refusedOptions(error)
-        throw error
-      })
-      if (bytes instanceof Response) return bytes
-      let stopped = await full(env, space, bytes.byteLength)
-      if (stopped) return json(413, 'space_full', stopped)
-      let title = await named(env, who, app)
-      return write((target, checking) =>
-        target(`/apply${checking ? '?check=1' : ''}`, {
-          method: 'POST',
-          body: bytes,
-          headers: { 'content-type': BINARY },
-        }, {
-          ...headers,
-          ...(!first || !checking ? resend(req) : {}),
-          ...title,
-        })
-      )
-    }
-    // A page that sends the write again after a 202 names it, and the store
-    // answers the resend as it answered the first (@yaks/api/log `first`) rather
-    // than keeping a second copy that its guards refuse once the first lands.
-    // Each wire in, the same wire out (@yaks/store/page-wire): the page's
-    // envelope is answered `{ok, aliases, bundles}`, and the Store's bare
-    // array, which a page keeping its own copy sends, is answered with the
-    // batch as applied.
-    let sent: unknown
-    try {
-      let raw = await readBody(req)
-      let stopped = await full(env, space, raw.length)
-      if (stopped) return json(413, 'space_full', stopped)
-      let bundles
-      try {
-        sent = JSON.parse(raw)
-        bundles = batched(sent)
-      } catch (e) {
-        if (!mayPost && !first) return refused()
-        throw e
-      }
-      let invited = !first && mayRead && friendPage &&
-        await inviteFriend(env, dir, space, app, who, bundles, check)
-      if (invited) return Response.json(receipt(sent, invited))
-      if (!mayPost && !first) return refused()
-      let title = await named(env, who, app)
-      return await write(async (target, checking) => {
-        let applied = await metaOf(target).apply(bundles, {
-          ...headers,
-          ...title,
-          ...(!first || !checking ? resend(req) : {}),
-          [ACROSS]: '1',
-        }, { check: checking })
-        return Response.json(receipt(sent, applied))
-      })
-    } catch (e) {
-      // Kept by the store's write log (@yaks/api/log): the page's edit is safe
-      // and lands when the app recovers, so it is not told it failed. Nothing
-      // is applied yet, so the Store's wire hears an empty batch.
-      if (e instanceof Pending) {
-        return Response.json(
-          Array.isArray(sent) ? [] : {
-            ok: true,
-            pending: true,
-            message: e.message,
-            aliases: {},
-            bundles: [],
-          },
-          { status: 202, headers: carrying(e) },
-        )
-      }
-      // A write the store's words cannot keep is the page's code wrong about
-      // its own vocabulary. Every other no here (a name somebody holds, a
-      // bound the schema sets, access, a pace) was meant.
-      let key = await mistake(req, env, space, app, e, 'apply')
-      let answer = rejection(e, {
-        request: 'POST /api/apply',
-        space: space.slug,
-        app: app.slug,
-      })
-      return judged(answer, key)
-    }
-  }
-  // What a sandboxed page keeps in localStorage (installed.ts,
-  // public/storage.js): the person's own keys in this app's store, never
-  // graph rows, which the app's other readers could query. Anybody who may
-  // read the app keeps their own; a visitor who is not signed in keeps
-  // theirs in the page alone.
-  if (path == '/storage') {
-    if (!who.person && !(app.shows && app.branch != null && who.via)) {
-      return refused('not_a_reader')
-    }
-    if (!mayRead) return refused('not_a_reader')
-    if (req.method != 'GET' && req.method != 'POST') {
-      return json(405, 'method_not_allowed')
-    }
-    let body = req.method == 'POST'
-      ? await readBody(req).catch((e) =>
-        rejection(e, {
-          request: 'POST /api/storage',
-          space: space.slug,
-          app: app.slug,
-        })
-      )
-      : undefined
-    if (body instanceof Response) return body
-    return store('/storage', { method: req.method, body }, headers)
-  }
-  if (path == '/face/matches') {
-    if (req.method != 'GET') return json(405, 'method_not_allowed')
-    if (!mayRead || (who.role != 'editor' && who.role != 'owner')) {
-      return refused()
-    }
-    let query = new URL(req.url).search
-    let answer = await store('/face/matches' + query, {}, {
-      ...headers,
-      ...KERNEL,
-    })
-    let headersOut = new Headers(answer.headers)
-    headersOut.set('cache-control', 'private, no-store')
-    return new Response(answer.body, {
-      status: answer.status,
-      headers: headersOut,
-    })
-  }
-  // The file door: bytes in, one content-addressed address out. Uploaded
-  // bytes are app data, not the app's own files — a vote page's photo is the
-  // visitor's, not the deploy's — so the app's `access` governs both halves:
-  // its write rule the upload, its read rule the download. Deleting is the
-  // content row's: its bytes follow it out (`delete_upload`), so whoever may
-  // delete that row deletes the file, and this door takes no DELETE.
-  // Who may upload (app-authority.ts `uploadFloor`), held here before any
-  // bytes are kept, as the store's guard holds the rows that name them.
-  let unfloored = async () => {
-    let denied = await belowFloor(env, space, app, who)
-    return denied
-      ? rejection(
-        denied,
-        {
-          request: 'POST /api/blob',
-          space: space.slug,
-          app: app.slug,
-        },
-      )
-      : null
-  }
-  if (path == '/blob' || path.startsWith('/blob/')) {
-    let source = new URL(req.url).searchParams.get(sourceParam)
-    if (source != null) {
-      return blobImageSource(req, env, space, app, path, source)
-    }
-    let writes = req.method == 'POST' || req.method == 'PUT'
-    let looks = req.method == 'GET' || req.method == 'HEAD'
-    let pass: string | null = null
-    if (path == '/blob' ? req.method != 'POST' : !writes && !looks) {
-      return json(405, 'method_not_allowed')
-    }
-    // A form's uploads are the app's own, whoever sends them (forms.ts): a
-    // file whole, or a large one in parts, begun and finished at its address.
-    let form = formFile(path, req)
-    if (form) {
-      let denied = await (await import('./forms.ts')).formUpload(req, store)
-      if (denied) return denied
-    } else if (writes) {
-      // Somebody the app's access does not let write uploads with a pass
-      // that has uploads left for their browser, and the file is marked
-      // with it, which is how the next one is counted (@yaks/member/pass-links).
-      // The owner who made the pass chose who uploads, so its floor is theirs.
-      pass = mayPost ? null : (await passStandings(env, space, app, who))
-        .find((s) => s.left > 0)?.pass ?? null
-      if (!mayPost && !pass) {
-        return who.passes?.length
-          ? json(403, 'pass_used', PASS_USED)
-          : refused()
-      }
-      let owner = uploadRefusal(req, who.person)
-      if (owner) return owner
-      let below = pass ? null : await unfloored()
-      if (below) return below
-    } else if (!mayRead) return refused('not_a_reader')
-    return await blobDoor(req, env, space, app, store, path, {
-      reader: headers,
-      pass,
-      owner: form ? null : who.person,
-      writer: async () =>
-        form ? headers : { ...headers, ...await named(env, who, app) },
-    })
-  }
-  return json(404, 'not_found')
-}
 
 // The space's own address, listed: every app this person may open, and how
 // many they may not. What a stranger must never learn is the name of a

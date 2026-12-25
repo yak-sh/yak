@@ -6604,6 +6604,7 @@
             "npm:@yaks/secrets@0.2.43",
             "npm:@yaks/session@0.2.43",
             "npm:@yaks/store@0.2.43",
+            "npm:@yaks/sync@0.2.43",
             "npm:@yaks/testing@0.2.43",
             "npm:@yaks/timing@0.2.43",
             "npm:@yaks/tools@0.2.43",

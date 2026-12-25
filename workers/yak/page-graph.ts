@@ -1,8 +1,6 @@
 // A page's query of its app's store: asked across the homes of the words the
 // app borrows, which the store composes itself (graph.ts `#across`), and
 // answered by the platform's listing rule, as every door answers a page.
-import { bundles, whole } from '@yaks/query'
-import { listed, type Row } from '@yaks/platform/listing'
 import { type Bundle, type Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { presence } from '@yaks/notify/whereabouts'
@@ -15,41 +13,12 @@ import {
   friendsStatus,
 } from '@yaks/friends/app-friends'
 import { appLink } from '@yaks/dashboard/app-link'
-import { appStore, type Directory, url } from './directory.ts'
+import { type Directory, url } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { ACROSS } from '@yaks/store/door'
 import type { Env } from './env.ts'
-import { metaOf } from '@yaks/store/meta'
 import { type Who } from './session.ts'
-import { vouched } from '@yaks/platform/caller'
 import { EID, refuse } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
-
-/** A page's query of its app's store, as `who` with `headers` beside. The
- * page wrote `line` whole, so it is read as written. */
-export let queried = async (
-  env: Env,
-  space: Space,
-  app: App,
-  who: Who,
-  line: string,
-  live = false,
-  headers: Record<string, string> = {},
-  signal?: AbortSignal,
-): Promise<unknown> => {
-  let rows = await metaOf(appStore(env.STORE, space, app, env), {
-    ...vouched(who),
-    ...headers,
-    [ACROSS]: '1',
-  }).query(whole(line), { live, listing: true, names: true, signal })
-  if (!Array.isArray(rows)) return rows
-  let parts = bundles(line)
-  return parts.length == 1
-    ? listed(rows as Row[], line)
-    : (rows as unknown[]).map((one, i) =>
-      Array.isArray(one) ? listed(one as Row[], parts[i]) : one
-    )
-}
 
 let friendsAllowed = async (dir: Directory, app: App, person: string | null) =>
   !!person && (await dir.read(friendPermission(app.eid, person))).length > 0

@@ -7367,6 +7367,9 @@ importers:
       '@yaks/store':
         specifier: 0.2.43
         version: link:../store
+      '@yaks/sync':
+        specifier: 0.2.43
+        version: link:../sync
       '@yaks/timing':
         specifier: 0.2.43
         version: link:../timing
