@@ -5,7 +5,7 @@
 import * as systemProcess from '@yaks/process/system'
 
 import type { Model } from '@yaks/model'
-import { type Bundle } from '@yaks/graph'
+import { type Bundle, offered, toolName } from '@yaks/graph'
 import {
   type ChildLimits,
   contextManagement,
@@ -27,6 +27,7 @@ import { homeAt as checkoutHome } from '@yaks/session/checkout'
 import { openingFor } from '@yaks/session/instructions'
 import { transcriptViews } from './transcript.ts'
 import type { Harness } from './store.ts'
+import { codeTool } from './code.ts'
 import { graphTools, harnessTools, skillTools } from './tools.ts'
 import { skillItems } from './skills.ts'
 import { pooledHttp } from './http.ts'
@@ -190,16 +191,28 @@ export let here = async (
         ...skillTools(h.g, h.reply, h.readable),
       ],
     remote: mcp.snapshot,
-    // The host's other tools, its plugins' own among them, adapted the first
-    // time a transcript is offered one by name: a session whose persona
-    // contains task_new and search carries those and nothing else, as a
-    // builder's offered memory_around and memory_save does.
-    named: () =>
-      named ??= graphTools(h.g, {
-        tools: h.hostTools?.(),
-        reply: h.reply,
-        readable: h.readable,
-      }),
+    // The host's other tools, its plugins' own among them, adapted at the
+    // first ask. A session is told each one an agent may call by name and
+    // loads what it needs, with code_mode beside them to work over many; one
+    // whose persona contains task_new and search carries those and nothing
+    // else, as a builder's offered memory_around and memory_save does.
+    named: () => {
+      if (named) return named
+      let all = h.hostTools?.()
+      let lent = { reply: h.reply, readable: h.readable }
+      let served = new Set(all?.filter(offered('mcp')).map(toolName))
+      return named = [
+        ...graphTools(h.g, { tools: all, ...lent }).map((t) =>
+          served.has(t.name) ? { ...t, deferred: true } : t
+        ),
+        ...all && !all.some((t) => toolName(t) == 'code_mode')
+          ? [{
+            ...codeTool(h.g, { tools: all.filter(offered('mcp')), ...lent }),
+            deferred: false,
+          }]
+          : [],
+      ]
+    },
     streaming: streamingEnabled(opts, env),
     // A session here may run for weeks, so no ask is told a snapshot from the
     // day it opened: each says the persona it wears and the topic it is

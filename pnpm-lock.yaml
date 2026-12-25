@@ -1778,6 +1778,9 @@ importers:
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
+      '@yaks/process':
+        specifier: 0.2.43
+        version: link:../process
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
@@ -3907,6 +3910,9 @@ importers:
       '@yaks/client':
         specifier: 0.2.43
         version: link:../client
+      '@yaks/code-mode':
+        specifier: 0.2.43
+        version: link:../code-mode
       '@yaks/connections':
         specifier: 0.2.43
         version: link:../connections
@@ -3922,6 +3928,9 @@ importers:
       '@yaks/effects':
         specifier: 0.2.43
         version: link:../effects
+      '@yaks/esbuild':
+        specifier: 0.2.43
+        version: link:../esbuild
       '@yaks/file':
         specifier: 0.2.43
         version: link:../file

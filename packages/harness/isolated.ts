@@ -620,7 +620,7 @@ export let isolate = (
     let host = new Map(
       [...runner.tools, ...runner.named?.() ?? []]
         .filter((t) => allowed.has(t.name))
-        .map((t) => [t.name, t]),
+        .map((t) => [t.name, { ...t, deferred: undefined }]),
     )
     let saved = box && patches(g, box, session)
     let tools: Tool[] = [

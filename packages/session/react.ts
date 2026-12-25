@@ -495,9 +495,9 @@ export type Deps = {
     boundary: Eid | undefined,
     open: Bundle[],
   ) => Promise<Tool[]>
-  /** Tools offered only to a turn whose `sending.tools` names them, beside the
-   * runner's own: the ones a host can run that every transcript need not
-   * carry. Asked for only when a turn names some. */
+  /** The other tools a host can run, beside the runner's own: a turn whose
+   * `sending.tools` names one is sent it, and a turn that names none is offered
+   * each that says whether it is `deferred` ({@link offered}). */
   named?: () => Tool[]
   /** aborts the step in flight: its model request and its tool calls */
   signal?: AbortSignal
@@ -633,10 +633,10 @@ let objectIn = (text: string): Record<string, unknown> | undefined => {
 }
 
 /**
- * The tools a turn is offered: the runner's own, or, where the turn's
- * `sending.tools` names some, exactly those, each found among the runner's own
- * and then among the ones it runs only by name, which are asked for only
- * then. A name nothing answers to is left out.
+ * The tools a turn is offered. Where the turn's `sending.tools` names some,
+ * exactly those, each found among the runner's own and then among its `named`
+ * ones, and sent whole. Otherwise the runner's own, and each `named` one that
+ * says whether it is deferred. A name nothing answers to is left out.
  *
  * ```ts
  * let tool = (name: string) =>
@@ -644,6 +644,10 @@ let objectIn = (text: string): Record<string, unknown> | undefined => {
  * offered([tool('shell')], () => [tool('memory_around')], ['memory_around'])
  *   .map((t) => t.name)
  * // ['memory_around']
+ * let later = { ...tool('task_new'), deferred: true }
+ * offered([tool('shell')], () => [tool('serve'), later], undefined)
+ *   .map((t) => t.name)
+ * // ['shell', 'task_new']
  * ```
  */
 export let offered = (
@@ -651,11 +655,19 @@ export let offered = (
   named: () => Tool[],
   names: unknown,
 ): Tool[] => {
-  if (!Array.isArray(names)) return own
   let more = named()
+  if (!Array.isArray(names)) {
+    let held = new Set(own.map((t) => t.name))
+    return [
+      ...own,
+      ...more.filter((t) => t.deferred != null && !held.has(t.name)),
+    ]
+  }
   return names.flatMap((name) => {
-    let t = own.find((t) => t.name == name) ?? more.find((t) => t.name == name)
-    return t ? [t] : []
+    let mine = own.find((t) => t.name == name)
+    if (mine) return [mine]
+    let t = more.find((t) => t.name == name)
+    return t ? [{ ...t, deferred: undefined }] : []
   })
 }
 

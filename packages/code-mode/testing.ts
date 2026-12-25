@@ -1,4 +1,5 @@
 // Trusted fixture scripts only: production supplies an isolated evaluator.
+import { entrypoint } from './deno.ts'
 import type { Evaluate } from './mod.ts'
 import { type Carried, cells } from './repl.ts'
 
@@ -26,6 +27,7 @@ export let evaluating = (
 ): Evaluate =>
 async (modules, bridge) => {
   let key = `code mode env ${++runs}`
+  let lent = `globalThis[${JSON.stringify(key)}]`
   let user = `data:text/javascript,${encodeURIComponent(modules['user.js'])}`
   let files = modules['files.js']
   let root = files ? await Deno.makeTempDir() : undefined
@@ -55,16 +57,11 @@ async (modules, bridge) => {
     )
     .replace(
       "import { WorkerEntrypoint } from 'cloudflare:workers';",
-      `class WorkerEntrypoint { env = globalThis[${JSON.stringify(key)}].env }
-       const scheduler = {wait:(ms,{signal})=>new Promise((resolve,reject)=>{let id=setTimeout(resolve,ms);signal.addEventListener('abort',()=>{clearTimeout(id);reject(signal.reason)},{once:true})})};`,
+      entrypoint('WorkerEntrypoint', `env = ${lent}.env`),
     )
     .replace(
       "import { DurableObject } from 'cloudflare:workers';",
-      `class DurableObject {
-         env = globalThis[${JSON.stringify(key)}].env;
-         ctx = globalThis[${JSON.stringify(key)}].ctx;
-       }
-       const scheduler = {wait:(ms,{signal})=>new Promise((resolve,reject)=>{let id=setTimeout(resolve,ms);signal.addEventListener('abort',()=>{clearTimeout(id);reject(signal.reason)},{once:true})})};`,
+      entrypoint('DurableObject', `env = ${lent}.env; ctx = ${lent}.ctx`),
     )
   ;(globalThis as Record<string, unknown>)[key] = { env, ctx }
   try {

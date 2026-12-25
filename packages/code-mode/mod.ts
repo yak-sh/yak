@@ -47,6 +47,13 @@ export let HOSTED_LIMITS = {
   cpuMs: 30_000,
   calls: 64,
 }
+/** On a person's own computer, where a script may wait on slow work. */
+export let LOCAL_LIMITS = {
+  ...LIMITS,
+  wallMs: 600_000,
+  cpuMs: 600_000,
+  calls: 256,
+}
 export type Result = {
   content: { type: 'text'; text: string }[]
   structuredContent?: Record<string, unknown>

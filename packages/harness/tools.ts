@@ -70,6 +70,36 @@ let failure = (fault: Bundle): Error => {
   })
 }
 
+/** The directory a session's calls are made in: its home's, where it has one. */
+export let placeOf = async (
+  g: Graph,
+  session?: string,
+): Promise<string | undefined> => {
+  if (!session || !g.vocab.comp('home')) return
+  let home = (await g.get([session], ['home']))[0]?.home as Comp | undefined
+  if (home?.workspace) return (await targetFor(g, session, {})).cwd
+  return typeof home?.cwd == 'string' ? home.cwd : undefined
+}
+
+let takesCwd = (t: GraphTool) =>
+  !!(inputSchemaOf(t).properties as Comp | undefined)?.cwd
+
+/** A call's arguments with the caller's directory where the tool takes a `cwd`
+ * and was given none, as a command line fills its own. */
+export let placed = (t: GraphTool, args: unknown, cwd?: string): Comp => {
+  let said = (args ?? {}) as Comp
+  return cwd && said.cwd == null && takesCwd(t) ? { ...said, cwd } : said
+}
+
+// The arguments a model is asked for: a `cwd` is never one it owes.
+let asks = (t: GraphTool) => {
+  let schema = inputSchemaOf(t)
+  let required = schema.required as string[] | undefined
+  return required?.includes('cwd')
+    ? { ...schema, required: required.filter((name) => name != 'cwd') }
+    : schema
+}
+
 /**
  * Graph tools as tools a model may call: the generic tier (`graph_apply`,
  * `graph_query`, `graph_show`, `graph_schema`) where `tools` names none, or
@@ -107,7 +137,7 @@ export let graphTools = (
     ...t.title ? { title: t.title } : {},
     ...t.step ? { step: t.step } : {},
     description: t.description,
-    parameters: inputSchemaOf(t),
+    parameters: asks(t),
     ...t.readOnly ? { readOnly: true } : {},
     ...t.whole ? { whole: true } : {},
     // A call, signed as the session that asked: `by` the actor it works for
@@ -125,7 +155,12 @@ export let graphTools = (
         : mint()
       let landed = await r.call({
         entity: { eid: id },
-        call: { to: toolEid(toolName(t)), args: args ?? {} },
+        call: {
+          to: toolEid(toolName(t)),
+          args: takesCwd(t)
+            ? placed(t, args, await placeOf(g, call?.session))
+            : args ?? {},
+        },
         ...(actor ? { $actor: actor } : {}),
       })
       let fault = faultOf(landed, id)

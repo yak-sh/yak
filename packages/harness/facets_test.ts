@@ -632,3 +632,48 @@ test('a transcript naming a plugin’s tool is offered it alone, and it runs', a
     await a.close()
   }
 })
+
+// A session that names no tool, over a host with a plugin's: it looks a tool up
+// through code_mode, loads it and calls it.
+test('a session is told the host’s tools by name, and loads and runs one', async () => {
+  let asked: { tools: string[]; told: string }[] = []
+  let calls = [
+    { name: 'code_mode', args: '{"search":"task_new"}' },
+    { name: 'tool_load', args: '{"names":["task_new"]}' },
+    { name: 'task_new', args: '{"title":"y"}' },
+  ]
+  let a = await local({
+    name: 'gpt-6-astra',
+    h: { ...memory(), hostTools: () => loadTools(taskDoc, taskRuns()) },
+    tools: [],
+    model: (req) => {
+      asked.push({
+        tools: req.tools?.map((t) => t.name) ?? [],
+        told: JSON.stringify(req),
+      })
+      let call = calls[asked.length - 1]
+      return Promise.resolve({
+        id: `r${asked.length}`,
+        model: 'fake',
+        items: call
+          ? [{ kind: 'call', id: `c${asked.length}`, ...call }]
+          : [{ kind: 'assistant', text: 'filed' }],
+      })
+    },
+  })
+  try {
+    let s = await a.start('file y')
+    await a.idle(s)
+    let first = asked[0]
+    assert(first.tools.includes('code_mode'))
+    assert(first.tools.includes('tool_load'))
+    assert(!first.tools.includes('task_new'))
+    assert(first.told.includes('- task_new: '))
+    assert(asked[2].tools.includes('task_new'))
+    assertEquals((await a.h.g.read('.task&.doc.title=y')).length, 1)
+    let faults = (await a.transcript(s)).filter((e) => e.refusal || e.exception)
+    assertEquals(faults, [])
+  } finally {
+    await a.close()
+  }
+})
