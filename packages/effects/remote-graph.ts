@@ -13,8 +13,16 @@ import {
 import { Refused } from '@yaks/graph/errors'
 import type { Vocab } from '@yaks/vocab'
 import { decode, stringify } from '@yaks/vocab/wire'
+import { lapsed } from './door.ts'
 import type { Claim } from './pool.ts'
 import { answered, landing, remote, scope } from './work.ts'
+
+/** A write refused because its run's claim is no longer held. It is no `Stale`:
+ * a handler answers that by reading again and writing again, which a lost claim
+ * would refuse forever. */
+export class Lapsed extends Error {
+  override name = 'Lapsed'
+}
 
 /** Where a store answers what only its composed graph can. */
 export let GRAPH = '/effects/graph'
@@ -65,17 +73,20 @@ let crossing = (opts: ReadOpts = {}) => {
 }
 
 /** The graph of the store `go` reaches, speaking `vocab`, written under
- * `claim`. It hears no commits, keeps no revision, and runs no plugin here. */
+ * `claim`, or under the one `claim()` names as each write is made, for a graph
+ * several runs share. It hears no commits, keeps no revision, and runs no plugin here. */
 export let remoteGraph = (
   go: (path: string, init?: RequestInit) => Promise<Response>,
-  { vocab, claim, over = (g) => g }: {
+  { vocab, claim, query, over = (g) => g }: {
     vocab: Vocab
-    claim: Claim
+    claim: Claim | (() => Claim)
+    /** where `go` reads committed rows whole (`remote`) */
+    query?: string
     /** wraps the graph and every namespace of it, as `readAhead` does */
     over?: (g: Graph) => Graph
   },
 ): Graph => {
-  let store = remote(go, { vocab })
+  let store = remote(go, { vocab, query })
   let ask = async <T>(asked: Asked): Promise<T> =>
     await answered(
       await go(GRAPH, {
@@ -94,6 +105,10 @@ export let remoteGraph = (
     bindings: store.tx.bindings,
     install: refuse,
     tx: refuse,
+    // Callers read an absent archive as an empty one, and would forget nothing.
+    trash: refuse,
+    purgeTrash: refuse,
+    purgeHistory: refuse,
   } as unknown as Storage
   let g = {
     vocab,
@@ -149,12 +164,14 @@ export let remoteGraph = (
         if (!await (when as () => boolean | Promise<boolean>)()) return []
         when = undefined
       }
-      return await store.land(
-        claim.run,
-        claim.token,
-        bundles,
-        { ...landing({ ...opts, ...when ? { when } : {} }), own: true },
-      )
+      let { run, token } = typeof claim == 'function' ? claim() : claim
+      let how = landing({ ...opts, ...when ? { when } : {} })
+      try {
+        return await store.land(run, token, bundles, { ...how, own: true })
+      } catch (cause) {
+        if (!lapsed(cause, run)) throw cause
+        throw new Lapsed(`the claim on run ${run} is no longer held`, { cause })
+      }
     },
     admit: async (bundles, opts) =>
       decode(

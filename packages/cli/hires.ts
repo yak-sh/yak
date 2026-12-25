@@ -4,6 +4,7 @@
 // nobody came for. A worker's own side is ./worker.ts.
 import { api, denoListen, type Listener } from '@yaks/api'
 import { doors, type Effects } from '@yaks/effects'
+import { graphDoor } from '@yaks/effects/remote-graph'
 import * as disk from '@yaks/file/io'
 import { type Clock, sleep, system } from '@yaks/fp'
 import type { Graph } from '@yaks/graph'
@@ -28,7 +29,7 @@ export let doorOf = (
     // A worker reads as the store does, never as a caller nobody named.
     read: () => ({ person: undefined }),
     trust: () => ({ graph, actor: null }),
-    trusted: doors(() => store().fx),
+    trusted: { ...doors(() => store().fx), ...graphDoor },
   })
 }
 

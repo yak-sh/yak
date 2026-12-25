@@ -22,7 +22,8 @@ type Waiting = {
  * event spends only its own tries: `run` must be safe to repeat, as any
  * pooled handler is. Where all of them then succeed, no run is left to tell of
  * the failure, so `report` is. Outside a pool an event is handled at once,
- * alone.
+ * alone, and so is one a worker took through its store's door: a write there
+ * lands under one run's claim, so no call may write for several.
  *
  * ```ts
  * import { gathered } from '@yaks/effects/gather'
@@ -73,7 +74,7 @@ export let gathered = (
     }
   }
   return (event, _tx, _write, attempt) => {
-    if (!attempt) return run([event])
+    if (!attempt || attempt.claim) return run([event])
     return new Promise<void>((done, fail) => {
       waiting.push({ event, done, fail })
       if (waiting.length == 1) clock.after(0, () => void flush())

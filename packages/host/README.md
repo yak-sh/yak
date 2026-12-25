@@ -743,8 +743,13 @@ store. The config declares each by name, beside `plugins`:
 ```
 
 - The worker composes only its plugins' `./vocab` and `./effects`, and opens no
-  graph. An entry with no options takes the stack's own for that plugin; `words`
-  names the effects it takes where that is not all of them, one the graph's own
+  database. Its `host.graph` is the stack's own, over the stack's door, where
+  that serves `graphDoor` (`@yaks/effects/remote-graph`). Each write lands under
+  the claim of the run it is made in, and is refused once that claim is gone, so
+  work a run leaves going can read but not write. Outside a run the graph is
+  refused.
+- An entry with no options takes the stack's own for that plugin; `words` names
+  the effects it takes where that is not all of them, one the graph's own
   documents declare included.
 - An entry with `facets: ["graph"]` names a provider, such as
   `{"use": "@yaks/resend", "facets": ["graph"]}`: the worker is lent its
@@ -768,7 +773,8 @@ config that declares workers and has no machine to lend them fails composition.
 
 `hired(config, name, load, lent)` (`@yaks/host/hired`) composes a declared
 worker on any machine, and its `work(door)` takes a stack's ready runs through
-that stack's door until none is left.
+that stack's door until none is left. Its `close()` runs what the plugins
+deferred (`Host.defer`), once it takes no more runs.
 
 ## Payment providers
 

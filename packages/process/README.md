@@ -244,8 +244,8 @@ config as it is then.
 
 Where a config has `workers`, the graph facet lends the bell named `process`
 ([@yaks/host](../host/README.md#workers)): each worker is a process of this
-computer that opens no graph. Only a host that serves `effects` lends it, so a
-passing command never starts one.
+computer that opens no database. Only a host that serves `effects` lends it, so
+a passing command never starts one.
 
 The first ring starts a worker, and rings that arrive meanwhile wait for it. The
 worker looks for ready runs as it starts and at each ring, taking them through

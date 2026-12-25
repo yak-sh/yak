@@ -49,11 +49,6 @@ test('an entry that names words takes only those effects', async () => {
   equal(names, ['mail_post'])
 })
 
-test("a worker's host has no graph", async () => {
-  let { given } = await made({ plugins: ['mail'] })
-  await throws(() => given.host!.graph, 'opens no graph')
-})
-
 test('code for an effect its plugin does not declare is refused', async () => {
   await throws(
     () => made({ plugins: ['mail'] }, { mail_typo: run }),

@@ -205,10 +205,14 @@ roles in `process{roles}`, so `.process.roles` shows who serves what.
 A stack's config can leave some plugins' effects to a **worker**
 (`workers: {letters: {realtime: true, plugins: ['@yaks/mail']}}`,
 packages/host/README.md, "Workers"). The store owes those runs but loads none of
-their code. The worker opens no graph: it is rung, claims runs through the
-store's door and answers each with bundles. So a handler a worker takes uses
-`tx` and `write`, never `host.graph`, and lands what must be on record before it
-reaches outside with `attempt.land`. On Cloudflare a `realtime` worker is rung by
+their code. The worker opens no database: it is rung, claims runs through the
+store's door and answers each with bundles. Its `host.graph` is the store's own
+over that door, where the store serves `graphDoor` (yak.sh's does): each write
+lands under the claim of the run it is made in, and throws `Lapsed` once that
+claim is gone, also for work a run left going. Outside a run it is refused, and
+so are `storage.tx`, trash, branches and conditions that take a transaction. A
+handler lands what must be on record before it reaches outside with
+`attempt.land`. On Cloudflare a `realtime` worker is rung by
 a service call and has 30 seconds; any other is rung the same way and works in
 rooms, Durable Objects of its own with 15 minutes each, as many as there are runs
 for (packages/durable-object/README.md, "Workers beside an object"). Two runs

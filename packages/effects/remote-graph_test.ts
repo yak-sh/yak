@@ -8,7 +8,7 @@ import { equal, ok, test } from '@yaks/testing'
 import { stringify } from '@yaks/vocab/wire'
 import { doors } from './door.ts'
 import { effects } from './registry.ts'
-import { graphDoor, remoteGraph } from './remote-graph.ts'
+import { graphDoor, Lapsed, remoteGraph } from './remote-graph.ts'
 import { pooledBlog as vocab } from './testing.ts'
 import { remote } from './work.ts'
 
@@ -92,6 +92,6 @@ test('a graph over the door writes under its claim, on conditions that cross', a
   let late = await failed(
     writes.over('lost').apply([post('p4', 'Four')]) as Promise<unknown>,
   )
-  ok(late instanceof Stale, String(late))
+  ok(late instanceof Lapsed && !(late instanceof Stale), String(late))
   equal(await writes.own.get(['p4']), [])
 })

@@ -50,6 +50,7 @@ import { common, ROLES } from './roles.ts'
 import { type Taken, taking, type Words, wordsOf } from './words.ts'
 import { entered } from './documents.ts'
 import { lending } from './lending.ts'
+import { released } from './released.ts'
 import { away, bell, roster } from './workers.ts'
 
 /** The parts built from facets, rather than lent by a concrete host. */
@@ -215,22 +216,6 @@ let withoutEffects = (plugin: Plugin): Plugin => {
     hooks,
     rules: plugin.rules?.filter((rule) => rule.phase != 'effect'),
   }
-}
-
-// Each release a host deferred, last first, every one run though an earlier
-// throws; one failure is thrown as itself, several together. Safari lacks
-// AsyncDisposableStack, and a host is shipped to browsers.
-let released = async (releases: (() => void | Promise<void>)[]) => {
-  let failed: unknown[] = []
-  for (let release of releases.toReversed()) {
-    try {
-      await release()
-    } catch (e) {
-      failed.push(e)
-    }
-  }
-  if (failed.length == 1) throw failed[0]
-  if (failed.length) throw new AggregateError(failed, 'releases failed')
 }
 
 /** The role-selected modules, loaded before a host opens its transaction. */

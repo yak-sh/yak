@@ -70,7 +70,7 @@ export let worker = async (
   let failed = (error: unknown, handler?: string) =>
     void report(error, { tags: handler ? { handler } : {} })
   try {
-    let { work } = await hired(speaking(config, name), name, facet, {
+    let { work, close } = await hired(speaking(config, name), name, facet, {
       host: {
         artifacts: artifactsAt(dbOf(config)),
         observed: report.observe,
@@ -109,6 +109,8 @@ export let worker = async (
     try {
       await going.done
     } finally {
+      // What its plugins deferred, while the store's door still answers.
+      await close().catch((error) => failed(error))
       await server.shutdown()
       await disk.remove(socket).catch((error) => {
         if (!(error instanceof disk.errors.NotFound)) throw error

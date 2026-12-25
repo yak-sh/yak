@@ -30,7 +30,7 @@ export type Plug = string | {
 /** A resolved plugin, its options and optional word and facet selections. */
 export type Configured = [string, Options, string[]?, FacetName[]?]
 
-/** A worker beside a stack: it opens no graph, and runs the effects its
+/** A worker beside a stack: it opens no database, and runs the effects its
  * plugins declare, taken from the stack's own door. */
 export type Worker = {
   /** Kept ready, for runs a person waits on. A machine may hold each to a

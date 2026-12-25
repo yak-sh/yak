@@ -1,3 +1,4 @@
+import { Lapsed } from '@yaks/effects/remote-graph'
 import { awaitedSince, taskContext } from './task-session.ts'
 import { compactAsk, summarizing } from './compact_ask.ts'
 import { answeredBy } from './cost.ts'
@@ -1617,10 +1618,12 @@ export let react = async (
     try {
       added = await g.apply(added, { trusted: true })
     } catch (error) {
-      superseded = error instanceof Stale && error.comp == 'attempt' &&
-        error.prop == 'by' && added.some((b) =>
-          b.entity.eid == error.eid && b.$was?.attempt?.by != null
-        )
+      // Whoever holds the run now answers for it.
+      superseded = error instanceof Lapsed ||
+        error instanceof Stale && error.comp == 'attempt' &&
+          error.prop == 'by' && added.some((b) =>
+            b.entity.eid == error.eid && b.$was?.attempt?.by != null
+          )
       throw error
     } finally {
       if (failure && !superseded) {
@@ -2182,7 +2185,7 @@ export let react = async (
         : undefined
     }
   } catch (error) {
-    if (error instanceof Stale) throw error
+    if (error instanceof Stale || error instanceof Lapsed) throw error
     let retry = retryingStep(deps, error, session, 'tools')
     if (retry) throw retry
     if (error instanceof Refused || error instanceof CallError) {
@@ -2894,7 +2897,7 @@ export let react = async (
     sentMeter = meter
     gauge = message({ kind: 'instruction', text: meter }, 'the system')
   } catch (error) {
-    if (error instanceof Stale) throw error
+    if (error instanceof Stale || error instanceof Lapsed) throw error
     let retry = retryingStep(deps, error, session, 'context')
     if (retry) throw retry
     // A host refusing to prepare context cannot be fixed by asking again.

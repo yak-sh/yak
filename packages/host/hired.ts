@@ -1,8 +1,17 @@
 // What a declared worker composes (./config.ts `workers`), on any machine: its
 // plugins' `./vocab` and `./effects`, and nothing that opens a graph. A
 // machine's plugin starts it and hands it a stack's door as it is rung.
-import type { Clock } from '@yaks/fp'
-import type { Handlers, Report } from '@yaks/effects'
+//
+// Its `host.graph` is the stack's own, over that door. Plugins take it once, as
+// they are composed, while several runs go at once and for several stacks, so
+// each read and write finds the run it is made in, by the async context the
+// handler was called in, and lands under that run's claim. Work a run leaves
+// going still reads, and its writes are refused once the run has ended. Outside
+// any run there is no claim and no door, so both are refused.
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { type Clock, mapObj } from '@yaks/fp'
+import type { Claim, Handler, Handlers, Report } from '@yaks/effects'
+import { remoteGraph } from '@yaks/effects/remote-graph'
 import { remote, worker, type WorkerOpts } from '@yaks/effects/work'
 import { CallError } from '@yaks/tools/errors'
 import { effectsIn } from '@yaks/vocab'
@@ -19,6 +28,7 @@ import {
 import { entered } from './documents.ts'
 import type { Load } from './facets.ts'
 import { lending } from './lending.ts'
+import { released } from './released.ts'
 import type { Host } from './mod.ts'
 import { type Taken, taking, wordsOf } from './words.ts'
 
@@ -54,7 +64,14 @@ export type Hired = {
     signal?: AbortSignal,
     more?: Pick<WorkerOpts, 'hear' | 'full'>,
   ) => Promise<number>
+  /** Run what its plugins deferred (`Host.defer`), last first, while the doors
+   * it worked still answer: once it takes no more runs. */
+  close: () => Promise<void>
 }
+
+// The run some code is called in: its stack's door, and its claim.
+type Go = (path: string, init?: RequestInit) => Promise<Response>
+type Running = { go: Go; claim: Claim }
 
 // An entry as the worker composes it: with the stack's options and words where
 // it says none.
@@ -87,15 +104,25 @@ export let hired = async (
     taking(plugins, 'effects', load),
   ])
   let { vocab } = wordsOf(vocabs)
-  let host = Object.defineProperty(
-    { ...lent.host, config, roles: ['effects'], vocab },
-    'graph',
-    {
-      get: () => {
-        throw new Error(`the worker ${name} opens no graph: use tx and write`)
-      },
-    },
-  ) as Host
+  let current = new AsyncLocalStorage<Running>()
+  let running = (): Running => {
+    let run = current.getStore()
+    if (run) return run
+    throw new Error(`the worker ${name} reaches its graph only within a run`)
+  }
+  let releases: (() => void | Promise<void>)[] = []
+  let host = {
+    ...lent.host,
+    config,
+    roles: ['effects'],
+    vocab,
+    graph: remoteGraph(async (path, init) => await running().go(path, init), {
+      vocab,
+      claim: () => running().claim,
+      query: lent.query,
+    }),
+    defer: (release: () => void | Promise<void>) => void releases.push(release),
+  } as unknown as Host
   // A provider is lent only where the worker's own entry names its `graph`
   // facet: the stack's others stay unread.
   let lenders = (await taking(
@@ -132,8 +159,19 @@ export let hired = async (
       if (taken.some((e) => e.name == id)) handlers[id] = run
     }
   }
+  // Each handler as one door's runs call it, with what it says beside its code.
+  let within = (go: Go) => (run: Handler): Handler =>
+    Object.assign(
+      ((event, tx, write, attempt) =>
+        current.run(
+          { go, claim: attempt!.claim! },
+          () => run(event, tx, write, attempt),
+        )) as Handler,
+      run,
+    )
   return {
     handlers,
+    close: () => released(releases.splice(0)),
     work: (door, signal, more) => {
       let go = (path: string, init: RequestInit = {}) =>
         door.fetch(
@@ -146,7 +184,8 @@ export let hired = async (
           }),
         )
       let { query, version, max, clock, report } = lent
-      return worker(remote(go, { query, vocab }), handlers, {
+      let bound = mapObj(within(go))(handlers)
+      return worker(remote(go, { query, vocab }), bound, {
         version,
         max,
         ...more,

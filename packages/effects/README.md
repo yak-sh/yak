@@ -622,8 +622,10 @@ graph's `outside` is read ahead in the same way, apart from its own reads.
 
 Code that needs a whole `Graph` takes `remoteGraph(go, { vocab, claim })`
 (`@yaks/effects/remote-graph`): the store answers what an id names and what a
-reader may see, and each write lands under the claim. A store that lends it
-serves `graphDoor` beside its effects door.
+reader may see, and each write lands under the claim. `claim` may be a function,
+asked at each write, for a graph several runs share. A write whose claim is gone
+throws `Lapsed`, not `Stale`, so code that reads again and retries on `Stale`
+stops. A store that lends it serves `graphDoor` beside its effects door.
 
 ### Ringing a worker
 
@@ -745,7 +747,8 @@ rollup is written once for them rather than once a run. Each run keeps its own
 claim, attempts and ending. If a call for several fails, each event is handled
 again alone, so one bad event spends only its own tries; `report` hears a
 failure they all recovered from. `max` and `page` bound how many arrive
-together.
+together. In a worker each event is handled alone, since a write there lands
+under one run's claim.
 
 A handler can expose `waiting()` to report a dependency this worker still lacks.
 A pending run deferred with that reason stays in the queue without another

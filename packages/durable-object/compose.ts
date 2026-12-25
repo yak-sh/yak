@@ -59,6 +59,7 @@ import {
 import { lazy } from '@yaks/fp'
 import type { Trusted } from '@yaks/api'
 import { doors, effects } from '@yaks/effects'
+import { graphDoor as wholeGraph } from '@yaks/effects/remote-graph'
 import { type Blobs, blobSchema, sqliteBlobs } from '@yaks/blob'
 import { ramVault } from '@yaks/secrets/vault'
 import { statements } from '@yaks/sqlite'
@@ -240,7 +241,7 @@ let graphDoor =
       ...trust
         ? {
           trust: (request: Request) => trust(request, graph),
-          trusted: doors(() => host.fx),
+          trusted: { ...doors(() => host.fx), ...wholeGraph },
         }
         : {},
     })
