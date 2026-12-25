@@ -239,6 +239,40 @@ test('selection failures settle source checks waiting for the shared graph', asy
   equal(settled, true)
 })
 
+test('a run with nothing changed does not survey every source', async () => {
+  let resolved = 0
+  await prepare(
+    ['a_test.ts'],
+    '/sqlite.so',
+    {
+      edits: () => Promise.resolve({}),
+      changes: () => Promise.resolve([]),
+      format: (paths) => Promise.resolve(paths),
+      find: () => Promise.resolve({ tests: ['a_test.ts'], pages: [] }),
+      chosen: async (files, _all, _also, _changed, _sources, inspect) => {
+        await inspect!([])
+        return {
+          keys: new Map(),
+          run: files,
+          affected: files,
+          sources: [],
+          own: [],
+          beyond: 0,
+          cases: new Map(),
+          reaches: () => false,
+          read: () => undefined,
+        }
+      },
+      check: () => Promise.resolve(true),
+    },
+    () => {
+      resolved++
+      return Promise.resolve(undefined)
+    },
+  )
+  equal(resolved, 0)
+})
+
 test('source planning and selection consume one command snapshot', async () => {
   let queried: string[][] = []
   let checked: unknown

@@ -797,7 +797,11 @@ export let prepare = async (
   let inspected = false
   let inspect = (paths: string[]) => {
     inspected = true
-    let work = all ? survey(paths, undefined, FACTS) : resolve(paths)
+    // The type check shares a survey of every source; with nothing changed it
+    // checks none, so only the files being chosen among are surveyed.
+    let work = all || !changedFiles.length
+      ? survey(paths, undefined, FACTS)
+      : resolve(paths)
     snapshot.resolve(work)
     return work
   }
