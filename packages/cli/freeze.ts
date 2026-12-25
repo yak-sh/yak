@@ -19,7 +19,7 @@ import { declarations } from './declarations.ts'
 import { frozenAt, frozenFor, type Kept, keptText } from './kept.ts'
 import { placed } from './line.ts'
 import { reporter } from './report.ts'
-import { runtimeSource } from './runtime.ts'
+import { runtimeRoot, runtimeSource } from './runtime.ts'
 
 let FACETS = [
   'vocab',
@@ -332,6 +332,7 @@ export let keep = async (path: string): Promise<void> => {
         kept = { ...kept, blob, commands: await commandsOf(path) }
       }
     } catch (error) {
+      if (!runtimeRoot()) throw error
       // A machine with no Node has no snapshots.
       if (!(error instanceof disk.errors.NotFound)) {
         await reporter(read(path))(error, { tags: { step: 'freeze' } })
@@ -352,4 +353,12 @@ export let keep = async (path: string): Promise<void> => {
   }
 }
 
-if (import.meta.main) await keep(system.args[0])
+if (import.meta.main) {
+  await keep(system.args[0]).catch((error) => {
+    // Only a runtime slot's failure is the product's. Run by hand from a
+    // checkout, which may hold an experiment, it is told to whoever ran it.
+    if (runtimeRoot()) throw error
+    console.error(error)
+    system.exit(1)
+  })
+}
