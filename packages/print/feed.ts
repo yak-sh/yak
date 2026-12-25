@@ -84,8 +84,8 @@ type Observation = {
   taxon?: { preferred_common_name?: string }
 }
 
-// Asked once: a writer is waiting, and the chance words do without it. Nobody
-// else reports its failure, so each counts toward an outage.
+// Asked once: a writer is waiting, and the chance words do without it. The
+// caller gets no error, so only an observer it lends hears of a failure.
 let OBSERVATIONS: Operation = {
   service: 'inaturalist',
   name: 'list observations',

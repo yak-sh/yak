@@ -1,8 +1,7 @@
 // The Stripe client (mod.ts): what goes on the wire, and a call asked
-// again when it did not get through, against a Stripe stood in by `fetch`.
+// again when it did not get through, against a Stripe lent as `fetch`.
 import { type Clock, clock, test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
-import { stub } from '@std/testing/mock'
 import { CallFailed, type Observation } from '@yaks/outside'
 import { ask, form, StripeError } from './mod.ts'
 
@@ -33,18 +32,15 @@ test('form encoding nests the way Stripe reads it', () => {
 // connection threw. `heard` is the headers each call carried.
 let stripe = (...answers: (Response | Error)[]) => {
   let heard: Headers[] = []
-  let fetch = stub(
-    globalThis,
-    'fetch',
-    (_url: string | URL | Request, init?: RequestInit) => {
-      heard.push(new Headers(init?.headers))
-      let a = answers.shift()!
-      return a instanceof Error ? Promise.reject(a) : Promise.resolve(a)
-    },
-  )
-  return { heard, [Symbol.dispose]: () => fetch.restore() }
+  // As a Worker's fetch does, refuse a call that hands it a `this`.
+  let fetch = function (this: unknown, _url: unknown, init?: RequestInit) {
+    if (this !== undefined) throw new TypeError('Illegal invocation')
+    heard.push(new Headers(init?.headers))
+    let a = answers.shift()!
+    return a instanceof Error ? Promise.reject(a) : Promise.resolve(a)
+  } as typeof globalThis.fetch
+  return { heard, at: { key: 'sk_test_1', fetch } }
 }
-let KEY = { key: 'sk_test_1' }
 let made = () => Response.json({ id: 'cus_1' })
 let held = () =>
   Response.json({ error: { message: 'held' } }, {
@@ -65,8 +61,8 @@ let settled = async <T>(time: Clock, p: Promise<T>) => {
 test('a write that did not get through is asked again, as one write', async () => {
   for (let first of [lost(), held()]) {
     let time = clock()
-    using s = stripe(first, made())
-    let out = ask({ ...KEY, clock: time }, '/v1/customers', {
+    let s = stripe(first, made())
+    let out = ask({ ...s.at, clock: time }, '/v1/customers', {
       email: 'ana@books.example',
     })
     assertEquals(await settled(time, out), { id: 'cus_1' })
@@ -78,18 +74,18 @@ test('a write that did not get through is asked again, as one write', async () =
 
 test('a refusal is said once, and a call never answered fails', async () => {
   {
-    using s = stripe(
+    let s = stripe(
       Response.json({ error: { message: 'No such customer' } }, {
         status: 400,
       }),
     )
-    await assertRejects(() => ask(KEY, '/v1/customers/cus_x'), 'No such')
+    await assertRejects(() => ask(s.at, '/v1/customers/cus_x'), 'No such')
     assertEquals(s.heard.length, 1)
   }
   let time = clock()
-  using s = stripe(lost(), lost(), lost(), lost())
+  let s = stripe(lost(), lost(), lost(), lost())
   await assertRejects(
-    () => settled(time, ask({ ...KEY, clock: time }, '/v1/customers/cus_1')),
+    () => settled(time, ask({ ...s.at, clock: time }, '/v1/customers/cus_1')),
     CallFailed,
     'stripe failed GET /v1/customers/:id',
   )
@@ -104,13 +100,13 @@ let down = (retry?: string) =>
 
 test('a charge Stripe keeps failing is sent three times under its one key, and counted', async () => {
   let time = clock(), told: Observation[] = []
-  using s = stripe(down(), down(), down(), down())
+  let s = stripe(down(), down(), down(), down())
   let error = await assertRejects(
     () =>
       settled(
         time,
         ask(
-          { ...KEY, clock: time, observe: (event) => void told.push(event) },
+          { ...s.at, clock: time, observe: (event) => void told.push(event) },
           '/v1/refunds',
           { amount: 100 },
           undefined,
@@ -134,9 +130,9 @@ test('a charge Stripe keeps failing is sent three times under its one key, and c
 })
 
 test('a call Stripe says not to retry is sent once', async () => {
-  using s = stripe(down('false'), made())
+  let s = stripe(down('false'), made())
   await assertRejects(
-    () => ask(KEY, '/v1/customers', { email: 'ana@books.example' }),
+    () => ask(s.at, '/v1/customers', { email: 'ana@books.example' }),
     StripeError,
     'stripe: down',
   )
@@ -145,9 +141,9 @@ test('a call Stripe says not to retry is sent once', async () => {
 
 test('a write that takes no idempotency key is sent once', async () => {
   for (let first of [lost(), down()]) {
-    using s = stripe(first, made())
+    let s = stripe(first, made())
     await assertRejects(() =>
-      ask(KEY, 'https://connect.stripe.com/oauth/token', { code: 'ac_1' })
+      ask(s.at, 'https://connect.stripe.com/oauth/token', { code: 'ac_1' })
     )
     assertEquals(s.heard.map((h) => h.get('idempotency-key')), [null])
   }

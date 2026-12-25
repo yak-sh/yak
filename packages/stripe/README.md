@@ -21,41 +21,36 @@ doors it lends a host as a payment provider
 
 ## One call
 
-`ask({key, clock, observe}, path, fields?, on?)` makes one call: a GET without
-`fields`, otherwise a form-encoded POST (`form` nests keys as `a[b][c]`). `on`
-names a connected account, sent as the `Stripe-Account` header, so the platform
-key acts on that merchant's books. A call that did not get through (a lost
-connection, a 429 or a 5xx, or `Stripe-Should-Retry: true`) is asked again,
-`TRIES` times in all, waiting on the lent clock, unless Stripe says not to. A
-write is asked again under one `Idempotency-Key`; one to Connect's OAuth
-endpoints, which take no key, goes once. `observe` hears each failure and
+`ask({key, clock, observe, fetch}, path, fields?, on?)` makes one call: a GET
+without `fields`, otherwise a form-encoded POST (`form` nests keys as
+`a[b][c]`). `on` names a connected account, sent as the `Stripe-Account` header,
+so the platform key acts on that merchant's books. A call that did not get
+through (a lost connection, a 429 or a 5xx, or `Stripe-Should-Retry: true`) is
+asked again, `TRIES` times in all, waiting on the lent clock, unless Stripe says
+not to. A write is asked again under one `Idempotency-Key`; one to Connect's
+OAuth endpoints, which take no key, goes once. `observe` hears each failure and
 answer, as [@yaks/outside](../outside/README.md) tells them. A refusal throws
 `StripeError`, whose message is Stripe's own sentence and whose `code` tells one
 refusal from another. A connection lost on every try throws @yaks/outside's
-`CallFailed`.
+`CallFailed`. The call leaves by the lent `fetch`, or else the runtime's own.
 
 ```ts
 import { ask, form, found, StripeError } from '@yaks/stripe'
-import { stub } from '@std/testing/mock'
 import { equal, ok } from '@yaks/testing'
 
 equal(form({ metadata: { space: 's1' }, customer: null }), [
   ['metadata[space]', 's1'],
 ])
 
-let fetch = stub(globalThis, 'fetch', () =>
+let fetch = () =>
   Promise.resolve(Response.json({
     error: { message: 'No such customer', code: 'resource_missing' },
-  }, { status: 404 })))
-try {
-  let at = { key: 'sk_test_1' }
-  let refused = await ask(at, '/v1/customers/cus_x').catch((e) => e)
-  ok(refused instanceof StripeError)
-  equal(refused.code, 'resource_missing')
-  equal(await found(at, '/v1/customers/cus_x'), null)
-} finally {
-  fetch.restore()
-}
+  }, { status: 404 }))
+let at = { key: 'sk_test_1', fetch }
+let refused = await ask(at, '/v1/customers/cus_x').catch((e) => e)
+ok(refused instanceof StripeError)
+equal(refused.code, 'resource_missing')
+equal(await found(at, '/v1/customers/cus_x'), null)
 ```
 
 `list(at, path, fields, on?)` walks every page of a Stripe list.

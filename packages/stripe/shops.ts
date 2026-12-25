@@ -705,6 +705,7 @@ export let shops = (options: Options): Shops => {
       key,
       clock: options.clock,
       observe: options.observe,
+      fetch: options.fetch,
     }
     let path = '/v1/payment_method_domains'
     let listed = await ask(

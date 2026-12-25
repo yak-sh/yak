@@ -128,9 +128,15 @@ export let list = async function* <T extends { id: string }>(
 // traded twice, so a write there goes once.
 export let TRIES = 3
 
-/** What a call is made with: the secret key, the clock retries wait on, and
- * who hears how Stripe fares. */
-export type Keyed = { key?: string; clock?: Clock; observe?: Observe }
+/** What a call is made with: the secret key, the clock retries wait on, who
+ * hears how Stripe fares, and the `fetch` it leaves by, the runtime's own by
+ * default. */
+export type Keyed = {
+  key?: string
+  clock?: Clock
+  observe?: Observe
+  fetch?: typeof fetch
+}
 
 /** A call's name, the same whatever it asks about: what follows a plural in
  * Stripe's paths is an id, and is left out. */
@@ -168,6 +174,8 @@ export let ask = async (
   key?: string,
 ): Promise<Record<string, unknown>> => {
   if (!at.key) throw new Error('stripe: no key was lent')
+  // Called bare: a Worker's fetch refuses `at` as its `this`.
+  let send = at.fetch ?? fetch
   let url = new URL(path, API)
   let once = method == 'POST' && url.origin == API
     ? key ?? crypto.randomUUID()
@@ -193,7 +201,7 @@ export let ask = async (
   let said = (r: Response) => r.json().catch(() => null)
   try {
     let { r, out } = await call(operation, async (signal) => {
-      let r = await fetch(url, { method, headers, body, signal })
+      let r = await send(url, { method, headers, body, signal })
       if (passing(r)) {
         throw new AttemptFailure({
           response: r,
