@@ -869,7 +869,7 @@ let composed = async (
         secret: lookup(vault),
         // A key given to the box can be kept in 1Password too
         // (@yaks/connections `keep`), where this machine has `op`.
-        keepers: { '1password': opKeeper(vault) },
+        keepers: { '1password': opKeeper(vault, { observe: told.observe }) },
         blobs,
         artifacts,
         reader: opts.reader,

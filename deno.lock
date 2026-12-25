@@ -5791,6 +5791,8 @@
           "dependencies": [
             "npm:@huggingface/tokenizers@0.2.0",
             "npm:@jsr/std__assert@1",
+            "npm:@yaks/blob@0.2.43",
+            "npm:@yaks/outside@0.2.43",
             "npm:@yaks/testing@0.2.43"
           ]
         }
@@ -5877,6 +5879,7 @@
       "packages/onnx": {
         "packageJson": {
           "dependencies": [
+            "npm:@yaks/outside@0.2.43",
             "npm:onnxruntime-node@1.31.1",
             "npm:sharp@0.35.5"
           ]
@@ -6594,6 +6597,7 @@
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/kernel@0.2.43",
+            "npm:@yaks/outside@0.2.43",
             "npm:@yaks/process@0.2.43",
             "npm:@yaks/query@0.2.43",
             "npm:@yaks/ram@0.2.43",

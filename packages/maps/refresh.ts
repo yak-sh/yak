@@ -10,6 +10,8 @@
 // bucket's S3 credentials are the box's vault secrets MAPS_R2_ACCESS_KEY_ID
 // and MAPS_R2_SECRET_ACCESS_KEY: a token that reads and writes the yak-maps
 // bucket alone, handed to rclone in its environment and nowhere else.
+import { call, type Options } from '@yaks/outside'
+import { backoff, http } from '@yaks/outside/http'
 import { reveal } from '@yaks/secrets'
 import { vaultOf } from '@yaks/cli/vault'
 import { TILES, type Tiles } from './providers.ts'
@@ -53,10 +55,22 @@ export let buildOf = (p: Tiles, date: string): string => {
 export let newest = async (
   p: Tiles,
   now = new Date(),
+  go: typeof fetch = fetch,
+  outside: Options = {},
 ): Promise<{ url: string; bytes: number }> => {
   for (let date of days(now)) {
     let url = buildOf(p, date)
-    let res = await fetch(url, { method: 'HEAD' })
+    let res = await http(
+      {
+        service: 'map-builds',
+        name: 'check-build',
+        replay: { kind: 'read' },
+        ...backoff([250]),
+        totalTimeout: 20_000,
+      },
+      (signal) => go(url, { method: 'HEAD', signal }),
+      { ...outside, timeout: 10_000 },
+    )
     if (res.ok) {
       return { url, bytes: Number(res.headers.get('content-length') ?? 0) }
     }
@@ -64,28 +78,45 @@ export let newest = async (
   throw new Error(`${p.name}: no build in the last week at ${p.builds}`)
 }
 
-let rclone = async (args: string[], env: Record<string, string>) => {
-  let child = new Deno.Command('rclone', {
-    args: [
-      ...args,
-      '--s3-provider=Cloudflare',
-      `--s3-endpoint=${BUCKET.endpoint}`,
-      '--s3-no-check-bucket',
-      '--stats=1m',
-      '--stats-one-line',
-    ],
-    env,
-    stdout: 'inherit',
-    stderr: 'inherit',
+// rclone already reopens interrupted reads at the current offset. Retrying
+// the command here could start a large transfer again from the beginning.
+let rclone = (name: string, args: string[], env: Record<string, string>) =>
+  call({
+    service: 'maps-r2',
+    name,
+    replay: { kind: 'never' },
+  }, async (signal) => {
+    let child = new Deno.Command('rclone', {
+      args: [
+        ...args,
+        '--s3-provider=Cloudflare',
+        `--s3-endpoint=${BUCKET.endpoint}`,
+        '--s3-no-check-bucket',
+        '--stats=1m',
+        '--stats-one-line',
+      ],
+      env,
+      signal,
+      stdout: 'inherit',
+      stderr: 'inherit',
+    })
+    let { success } = await child.output()
+    if (!success) throw new Error(`rclone ${name} failed`)
   })
-  let { success } = await child.output()
-  if (!success) throw new Error(`rclone ${args[0]} failed`)
-}
 
-let git = async (args: string[], cwd?: string) => {
-  let { success } = await new Deno.Command('git', { args, cwd }).output()
-  if (!success) throw new Error(`git ${args[0]} failed`)
-}
+// A sparse checkout can fetch promised objects too. Neither git command
+// is safe to repeat in a partially populated checkout.
+let git = (name: string, args: string[], cwd?: string) =>
+  call({
+    service: 'github',
+    name,
+    totalTimeout: 5 * 60_000,
+    replay: { kind: 'never' },
+  }, async (signal) => {
+    let { success } = await new Deno.Command('git', { args, cwd, signal })
+      .output()
+    if (!success) throw new Error(`git ${name} failed`)
+  })
 
 /** Copy the label fonts the style names into the bucket under the
  * provider's `glyphs`. */
@@ -93,7 +124,7 @@ export let fonts = async (p: Tiles, env: Record<string, string>) => {
   if (!p.glyphs) return
   let dir = await Deno.makeTempDir({ prefix: 'maps-fonts-' })
   try {
-    await git([
+    await git('clone-map-fonts', [
       'clone',
       '--depth=1',
       '--filter=blob:none',
@@ -102,8 +133,9 @@ export let fonts = async (p: Tiles, env: Record<string, string>) => {
       dir,
     ])
     let stacks = Object.values(FONTS).map((f) => `fonts/${f}`)
-    await git(['sparse-checkout', 'set', ...stacks], dir)
+    await git('checkout-map-fonts', ['sparse-checkout', 'set', ...stacks], dir)
     await rclone(
+      'upload-fonts',
       [
         'copy',
         `${dir}/fonts`,
@@ -132,7 +164,7 @@ export let archive = async (
   // provider's server breaks off is opened again at the byte it reached
   // (--low-level-retries), where copyurl starts all 140 GB over.
   let { origin, pathname } = new URL(url)
-  await rclone([
+  await rclone('upload-archive', [
     'copyto',
     `:http:${pathname}`,
     `:s3:${BUCKET.name}/${p.archive}`,

@@ -1,3 +1,4 @@
+import { AttemptFailure, call, CallFailed } from '@yaks/outside'
 import * as system from '@yaks/process/system'
 import * as disk from '@yaks/file/io'
 import { command as launchCommand } from '@yaks/process/command'
@@ -151,13 +152,31 @@ let answered = async (url: string, by: number) => {
   }
 }
 
-let deno = (args: string[], cwd: string, quiet = false) =>
+let deno = (args: string[], cwd: string, quiet = false, signal?: AbortSignal) =>
   launchCommand(system.execPath(), {
     args,
     cwd,
+    signal,
     stdout: quiet ? 'null' : 'inherit',
     stderr: quiet ? 'piped' : 'inherit',
   }).output()
+
+let installed = (args: string[], cwd: string) =>
+  call({
+    service: 'jsr',
+    name: 'install-cli',
+    replay: { kind: 'never' },
+    totalTimeout: 10 * 60_000,
+  }, async (signal) => {
+    let { code } = await deno(args, cwd, false, signal)
+    if (code) throw new AttemptFailure({ response: code })
+    return code
+  }).catch((error) => {
+    if (
+      error instanceof CallFailed && typeof error.raw == 'number'
+    ) return error.raw
+    throw error
+  })
 
 if (import.meta.main) {
   let dir = await disk.makeTempDir({ prefix: 'yak-install-' })
@@ -166,7 +185,7 @@ if (import.meta.main) {
     await disk.writeTextFile(config, JSON.stringify(released))
     // Run from the empty directory, since `deno install` also folds in the
     // dependencies of any package.json it finds above where it runs.
-    let { code } = await deno(install(cli.version, config), dir)
+    let code = await installed(install(cli.version, config), dir)
     if (code == 0) {
       console.log('fetching the plugins a first command needs…')
       // A warm-up is a first command: one that fails is a `yak` that does not

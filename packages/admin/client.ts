@@ -17,12 +17,13 @@ import {
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { Bundle } from '@yaks/graph'
 
-export let client = (read: OpRead = opRead()): CliCommand['run'] =>
+export let client = (read?: OpRead): CliCommand['run'] =>
 async (
   args,
   host,
   context,
 ) => {
+  let get = read ?? opRead(undefined, { observe: host.observed })
   let name = String(args.name)
   let refs = {
     id: String(args.id),
@@ -45,7 +46,7 @@ async (
   try {
     let at = await account(host)(args.as as string | undefined ?? context.as)
     let signal = AbortSignal.timeout(10_000)
-    let got = (ref?: string) => ref ? read(ref, signal) : undefined
+    let got = (ref?: string) => ref ? get(ref, signal) : undefined
     let [id, secret, bot, signing, pem, kid, issuer] = await Promise.all(
       [
         refs.id,
@@ -72,12 +73,13 @@ async (
   }
 }
 
-export let broker = (read: OpRead = opRead()): CliCommand['run'] =>
+export let broker = (read?: OpRead): CliCommand['run'] =>
 async (
   args,
   host,
   context,
 ) => {
+  let get = read ?? opRead(undefined, { observe: host.observed })
   let name = String(args.name)
   let ref = String(args.key)
   if (!isOpRef(ref)) {
@@ -88,7 +90,7 @@ async (
     await keepBroker(
       at.bearer,
       name,
-      await read(ref, AbortSignal.timeout(10_000)),
+      await get(ref, AbortSignal.timeout(10_000)),
     )
     context.out(`kept the ${name} broker's key on ${zone()}`)
     return 0
@@ -109,12 +111,13 @@ let ownerOf = (rows: Bundle[], eid: string) => {
 /** A key for a connection someone asked for (store_connection_need lists it
  * with store_connection_list), saved as its space's Connections page saves a
  * pasted one. Each value is an op:// reference read here and never printed. */
-export let key = (read: OpRead = opRead()): CliCommand['run'] =>
+export let key = (read?: OpRead): CliCommand['run'] =>
 async (
   args,
   host,
   context,
 ) => {
+  let get = read ?? opRead(undefined, { observe: host.observed })
   let connection = String(args.connection)
   let refs: Record<string, string> = args.fields
     ? JSON.parse(String(args.fields))
@@ -139,7 +142,7 @@ async (
     let signal = AbortSignal.timeout(10_000)
     let form: Record<string, string> = { do: 'key', connection }
     for (let [name, ref] of Object.entries(refs)) {
-      form[args.fields ? `key.${name}` : 'key'] = await read(ref, signal)
+      form[args.fields ? `key.${name}` : 'key'] = await get(ref, signal)
     }
     let said = await connectionPress(at.session ?? at.bearer, space, form)
     context.out(`${connection} on ${zone()}: ${said}`)

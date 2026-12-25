@@ -10,6 +10,7 @@
     "./image": "./image.ts"
   },
   "dependencies": {
+    "@yaks/outside": "0.2.43",
     "onnxruntime-node": "1.31.1",
     "sharp": "0.35.5"
   }

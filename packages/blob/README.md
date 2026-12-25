@@ -378,6 +378,8 @@ what is past it, rather than loading it:
 | A Durable Object's answer (@yaks/durable-object `received`)           | sent again if a restart cuts it off                | `WHOLE`, 1 MiB; a larger one streams                  |
 | An outbound call's body (@yaks/egress, @yaks/connections)             | secrets substituted, sent again on an OAuth retry  | none yet                                              |
 | A store's sandbox `/apply` or a form's fields                         | parsed as rows                                     | the store's own limits; files go through `./api/blob` |
+| A Model2Vec tokenizer and model table (@yaks/model2vec)               | parsed and loaded into memory                      | 16 MiB for the tokenizer, 256 MiB for the table       |
+| An ONNX model (@yaks/onnx/native)                                     | verified and loaded into native inference          | 512 MiB, refused past it                              |
 | A body read in a box's tools (git packs, npm tarballs, model weights) | parsed whole by their libraries                    | the box's memory, not a Worker's                      |
 | A fixed sample sentence spoken (workers/yak speech.ts `sampled`)      | kept and served as one MP3                         | one sentence of audio                                 |
 

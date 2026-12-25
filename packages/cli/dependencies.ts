@@ -1,9 +1,13 @@
 // The workspace's members and install, shared by the CLI, its hooks, runtime
 // copies, builds and probes. pnpm shares both package contents and resolved
 // package trees across checkouts (pnpm-workspace.yaml).
+import { AttemptFailure, call, CallFailed } from '@yaks/outside'
 import * as io from '@yaks/file/io'
 import * as platform from '@yaks/process/system'
-import { command as spawnCommand } from '@yaks/process/command'
+import {
+  command as spawnCommand,
+  type CommandOutput,
+} from '@yaks/process/command'
 import { fileURLToPath } from 'node:url'
 import { existsSync } from 'node:fs'
 import { current, differs, installedFrom, wanted } from './lockfile.ts'
@@ -102,19 +106,41 @@ let linkWorkspace = async (source: string, root: string): Promise<boolean> => {
   return true
 }
 
+// A package manager may have changed the workspace or run a lifecycle script
+// before failing. Do not launch it again, and retain its exit status/output.
+let pnpm = async (name: string, args: string[], cwd: string) => {
+  try {
+    return await call({
+      service: 'pnpm-registry',
+      name,
+      replay: { kind: 'never' },
+      totalTimeout: 10 * 60_000,
+    }, async (signal) => {
+      let out = await spawnCommand('pnpm', { args, cwd, stdin: 'null', signal })
+        .output()
+      if (!out.success) throw new AttemptFailure({ response: out })
+      return out
+    })
+  } catch (error) {
+    if (
+      error instanceof CallFailed && error.raw &&
+      typeof error.raw == 'object' && 'code' in error.raw
+    ) {
+      return error.raw as CommandOutput
+    }
+    throw error
+  }
+}
+
 /** Bring root's lockfile up to its manifests, without touching node_modules:
  * a frozen install refuses one that lags them. About 0.1 s when they agree. */
 export let relock = async (root: string = dir()): Promise<void> => {
-  let { code, stdout, stderr } = await spawnCommand('pnpm', {
-    args: [
-      'install',
-      '--lockfile-only',
-      '--prefer-offline',
-      '--ignore-scripts',
-    ],
-    cwd: root,
-    stdin: 'null',
-  }).output()
+  let { code, stdout, stderr } = await pnpm('resolve-lockfile', [
+    'install',
+    '--lockfile-only',
+    '--prefer-offline',
+    '--ignore-scripts',
+  ], root)
   if (code) {
     await platform.stderr.write(stdout)
     await platform.stderr.write(stderr)
@@ -148,11 +174,11 @@ export let installed = async (
   // call's output is an agent's tool result and a session's report, and a
   // landing that moved a dependency makes the next call install. Only a failed
   // install shows what pnpm said.
-  let { code, stdout, stderr } = await spawnCommand('pnpm', {
-    args: ['install', '--frozen-lockfile', '--prefer-offline'],
-    cwd: root,
-    stdin: 'null',
-  }).output()
+  let { code, stdout, stderr } = await pnpm('install-workspace', [
+    'install',
+    '--frozen-lockfile',
+    '--prefer-offline',
+  ], root)
   if (code) {
     await platform.stderr.write(stdout)
     await platform.stderr.write(stderr)

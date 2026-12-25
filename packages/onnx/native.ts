@@ -1,3 +1,5 @@
+import { AttemptFailure, call, type Options } from '@yaks/outside'
+import { backoff, passing } from '@yaks/outside/http'
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
@@ -25,19 +27,23 @@ let { InferenceSession, Tensor: NativeTensor } = ort as unknown as {
 }
 
 let MODEL_LIMIT = 512 * 1024 * 1024
-let models = new Map<string, Session>()
 
 let sizeOf = (size: number) =>
   Number.isSafeInteger(size) && size > 0 && size <= MODEL_LIMIT
 
-let downloaded = async (url: URL) => {
-  let response = await fetch(url, { signal: AbortSignal.timeout(45_000) })
+let downloaded = async (url: URL, signal: AbortSignal, go: typeof fetch) => {
+  let response = await go(url, { signal })
   let size = Number(response.headers.get('content-length'))
   if (response.ok && response.body && sizeOf(size)) {
     return { size, stream: response.body }
   }
-  await response.body?.cancel()
-  throw new Error(`ONNX model response ${response.status} has no bounded body`)
+  await response.body?.cancel().catch(() => {})
+  throw new AttemptFailure({
+    response,
+    error: new Error(
+      `ONNX model response ${response.status} has no bounded body`,
+    ),
+  })
 }
 
 let opened = async (url: URL) => {
@@ -46,10 +52,10 @@ let opened = async (url: URL) => {
   return { size, stream: createReadStream(url) }
 }
 
-let read = async (model: Model): Promise<Uint8Array<ArrayBuffer>> => {
-  let url = new URL(model.url)
-  let { size, stream } =
-    await (url.protocol == 'file:' ? opened(url) : downloaded(url))
+let verified = async (
+  model: Model,
+  { size, stream }: Awaited<ReturnType<typeof opened | typeof downloaded>>,
+): Promise<Uint8Array<ArrayBuffer>> => {
   let bytes = new Uint8Array(size), at = 0
   for await (let part of stream) {
     bytes.set(part, at)
@@ -64,7 +70,34 @@ let read = async (model: Model): Promise<Uint8Array<ArrayBuffer>> => {
   return bytes
 }
 
-let session = async (model: Model) => {
+let read = async (model: Model, go: typeof fetch, outside: Options) => {
+  let url = new URL(model.url)
+  if (url.protocol == 'file:') return await verified(model, await opened(url))
+  return await call(
+    {
+      service: 'onnx-model-host',
+      name: 'download-model',
+      replay: { kind: 'read' },
+      ...backoff([250]),
+      attemptTimeout: 45_000,
+      totalTimeout: 90_000,
+      transient: ({ error, response }) =>
+        response instanceof Response
+          ? passing(response.status)
+          : error instanceof TypeError ||
+            error instanceof DOMException && error.name == 'TimeoutError',
+    },
+    async (signal) => verified(model, await downloaded(url, signal, go)),
+    outside,
+  )
+}
+
+let session = async (
+  models: Map<string, Session>,
+  model: Model,
+  go: typeof fetch,
+  outside: Options,
+) => {
   let held = models.get(model.sha256)
   if (held) return held
   if (models.size >= 3) {
@@ -72,7 +105,7 @@ let session = async (model: Model) => {
     models.delete(key)
     await coldest.release()
   }
-  let loaded = await InferenceSession.create(await read(model), {
+  let loaded = await InferenceSession.create(await read(model, go, outside), {
     executionProviders: ['cpu'],
     intraOpNumThreads: 1,
     interOpNumThreads: 1,
@@ -91,11 +124,17 @@ let feeds = (inputs: Tensors): Tensors =>
 
 /** CPU inference with a small session cache. Serialize execution so a model
  * being evicted cannot still have a call using its session. */
-export let run: Run = (() => {
+export let inference = (
+  go: typeof fetch = fetch,
+  outside: Options = {},
+): Run => {
+  let models = new Map<string, Session>()
   let tail: Promise<unknown> = Promise.resolve()
   return (model, inputs) => {
     let current = tail.then(async (): Promise<Tensors> => {
-      let output = await (await session(model)).run(feeds(inputs))
+      let output = await (await session(models, model, go, outside)).run(
+        feeds(inputs),
+      )
       return Object.fromEntries(
         Object.entries(output).map(([name, t]) => [
           name,
@@ -106,4 +145,7 @@ export let run: Run = (() => {
     tail = current.catch(() => {})
     return current
   }
-})()
+}
+
+/** The native CPU runner. */
+export let run: Run = inference()

@@ -1107,6 +1107,8 @@
     },
     "connection_given": {
       "effect": true,
+      "idempotent": false,
+      "tries": 1,
       "removed": [
         "provisional"
       ],

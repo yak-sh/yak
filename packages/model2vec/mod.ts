@@ -29,6 +29,9 @@
  * @module
  */
 
+import { holding } from '@yaks/blob/stream'
+import { AttemptFailure, call, CallFailed, type Options } from '@yaks/outside'
+import { backoff, passing } from '@yaks/outside/http'
 import { type Table, table } from './table.ts'
 
 export { type Table, table }
@@ -106,17 +109,64 @@ export let space = (said: Model2Vec): string =>
 // file never changes, so a hit is always right.
 let SHELF = '@yaks/model2vec'
 
-// A file of the model: from the shelf, or from the hub and then shelved.
-// Without a `caches` (some runtimes have none) every load fetches.
-let file = async (url: string, go: typeof fetch): Promise<Uint8Array> => {
+let HUB = 'https://huggingface.co'
+let limits = {
+  'tokenizer.json': 16 * 1024 * 1024,
+  'model.safetensors': 256 * 1024 * 1024,
+}
+type ModelFile = keyof typeof limits
+
+let bytesOf = async (res: Response, name: ModelFile) => {
+  if (!res.body) throw new Error(`Model2Vec ${name} has no body`)
+  let bytes = await holding({ stream: res.body }, limits[name])
+  if (bytes instanceof Uint8Array) return bytes
+  await bytes.stream.cancel()
+  throw new Error(`Model2Vec ${name} exceeds its size limit`)
+}
+
+// Read the whole bounded file in the attempt: an interrupted body can be
+// replayed before it has been cached or handed to the model loader.
+let file = async (
+  root: string,
+  name: ModelFile,
+  go: typeof fetch,
+  outside: Options,
+) => {
+  let url = root + name
   let shelf = await globalThis.caches?.open(SHELF)
   let hit = await shelf?.match(url)
-  if (hit) return new Uint8Array(await hit.arrayBuffer())
-  let res = await go(url)
-  if (!res.ok) {
-    throw new Error(`@yaks/model2vec: ${url} answered ${res.status}`)
-  }
-  let bytes = new Uint8Array(await res.arrayBuffer())
+  if (hit) return await bytesOf(hit, name)
+  let bytes = await call({
+    service: 'hugging-face',
+    name: 'download-model-file',
+    replay: { kind: 'read' },
+    ...backoff([250]),
+    attemptTimeout: 45_000,
+    totalTimeout: 90_000,
+    transient: ({ error, response }) =>
+      response instanceof Response
+        ? passing(response.status)
+        : error instanceof TypeError ||
+          error instanceof DOMException && error.name == 'TimeoutError',
+  }, async (signal) => {
+    let res = await go(url, { signal })
+    if (res.ok) return await bytesOf(res, name)
+    await res.body?.cancel().catch(() => {})
+    throw new AttemptFailure({
+      response: res,
+      error: new Error(`Model2Vec ${name} answered ${res.status}`),
+    })
+  }, outside).catch((error) => {
+    if (error instanceof CallFailed && error.raw instanceof Error) {
+      throw new CallFailed(undefined, {
+        counted: error.counted,
+        message: error.raw instanceof TypeError
+          ? error.message
+          : error.raw.message,
+      })
+    }
+    throw error
+  })
   await shelf?.put(url, new Response(bytes))
   return bytes
 }
@@ -166,20 +216,21 @@ let loaded = new Map<string, Embed>()
  * loaded. A load that fails rejects the embeds waiting on it and is tried
  * again on the next.
  */
-export let model2vec = (said: Model2Vec): Embedder => {
+export let model2vec = (said: Model2Vec, outside: Options = {}): Embedder => {
   let name = space(said)
   let [repo, rev = 'main'] = said.model.split('@')
-  let root = `${
-    (said.hub ?? 'https://huggingface.co').replace(/\/+$/, '')
-  }/${repo}/resolve/${rev}/`
+  let hub = (said.hub ?? HUB).replace(/\/+$/, '')
+  let root = `${hub}/${repo}/resolve/${rev}/`
+  // An arbitrary mirror cannot trigger a platform outage for Hugging Face.
+  if (hub != HUB) outside = { ...outside, observe: undefined }
   let key = `${root} ${name} ${said.max ?? MAX}`
   let go = said.fetch ?? fetch
   let start = (): Promise<Embed> => {
     let now = loading.get(key)
     if (now) return now
     let next = Promise.all([
-      file(root + 'tokenizer.json', go),
-      file(root + 'model.safetensors', go),
+      file(root, 'tokenizer.json', go, outside),
+      file(root, 'model.safetensors', go, outside),
     ])
       .then(([tokenizer, safetensors]) =>
         load(name, { tokenizer, safetensors }, said)

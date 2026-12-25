@@ -1,7 +1,7 @@
 // A static model read the way Model2Vec reads it, and a model on the hub
 // fetched once and kept.
 
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
 import { load, model2vec, space, table } from './mod.ts'
 import { files, raw, safetensors } from './testing.ts'
@@ -92,11 +92,43 @@ test('a hub model is fetched on the first embed, then kept', async () => {
 })
 
 test('a load that fails is tried again on the next embed', async () => {
-  let { root, go, forget } = hub(1)
+  let { root, go, forget } = hub(2)
   try {
-    let m = model2vec({ model: 'o/tiny@abc', hub: root, fetch: go })
+    let time = { ...clock(), pause: () => Promise.resolve() }
+    let m = model2vec({ model: 'o/tiny@abc', hub: root, fetch: go }, {
+      clock: time,
+    })
     await assertRejects(async () => await m.embed('red'), Error, '503')
     near(await m.embed('red'), [1, 0, 0, 0])
+  } finally {
+    await forget()
+  }
+})
+
+test('a model file whose body breaks is downloaded again in the same load', async () => {
+  let { asked, root, go, forget } = hub()
+  let broken = false
+  let time = { ...clock(), pause: () => Promise.resolve() }
+  let m = model2vec({
+    model: 'o/tiny@abc',
+    hub: root,
+    fetch: async (url, init) => {
+      let res = await go(url, init)
+      if (!String(url).endsWith('model.safetensors') || broken) return res
+      broken = true
+      return new Response(
+        new ReadableStream({
+          pull: (c) => c.error(new TypeError('body interrupted')),
+        }),
+      )
+    },
+  }, { clock: time })
+  try {
+    near(await m.embed('red'), [1, 0, 0, 0])
+    assertEquals(
+      asked.filter((url) => url.endsWith('model.safetensors')).length,
+      2,
+    )
   } finally {
     await forget()
   }

@@ -5472,6 +5472,12 @@ importers:
       '@huggingface/tokenizers':
         specifier: 0.2.0
         version: 0.2.0
+      '@yaks/blob':
+        specifier: 0.2.43
+        version: link:../blob
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
     devDependencies:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0
@@ -5634,6 +5640,9 @@ importers:
 
   packages/onnx:
     dependencies:
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       onnxruntime-node:
         specifier: 1.31.1
         version: 1.31.1
@@ -7353,6 +7362,9 @@ importers:
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/process':
         specifier: 0.2.43
         version: link:../process
