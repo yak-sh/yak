@@ -50,7 +50,8 @@ import {
   stamped,
   type Via,
 } from './signin-rules.ts'
-import { texts } from '@yaks/platform/consent-rows'
+import { CONSENT } from '@yaks/platform/consent'
+import { agreeing } from '@yaks/phone/consent-rows'
 import { consentEid } from '@yaks/phone'
 import { idOf } from '@yaks/platform/listing'
 import { inside } from '@yaks/platform/directory-decisions'
@@ -60,6 +61,8 @@ import {
   sessionRow,
   type SessionSeed,
 } from '@yaks/platform/browser-session-rows'
+
+let texts = agreeing(CONSENT)
 
 type Guess = {
   browser?: string

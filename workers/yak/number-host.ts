@@ -1,6 +1,12 @@
-// What the number tools (@yaks/platform/number-tools) are lent for one caller.
+// What the number tools (@yaks/phone/number-tools) are lent for one caller.
 import { near, placesOf } from '@yaks/friends/located'
-import type { Numbering } from '@yaks/platform/number-tools'
+import type { Numbering } from '@yaks/phone/number-tools'
+import type { Who } from '@yaks/platform/caller'
+import type { PhoneLine } from '@yaks/platform/directory-client'
+import type { App, Space } from '@yaks/platform/directory-types'
+import { legacySeat, ownerSeats } from '@yaks/platform/owner-seats'
+import { platformSpace } from '@yaks/platform/names'
+import { manageAt } from '@yaks/platform/routes'
 import { requested } from './confirm.ts'
 import { reserved } from './model-spend.ts'
 import { callbackOf } from './number-door.ts'
@@ -13,7 +19,10 @@ import { phones } from './phones.ts'
 import { type Ctx, noApp } from './tool.ts'
 import { kept } from './whereabouts.ts'
 
-export let numberHost = (ctx: Ctx): Numbering => {
+/** The directory's rows and the caller, as the number tools hand them back. */
+export type NumberRows = { space: Space; app: App; line: PhoneLine; who: Who }
+
+export let numberHost = (ctx: Ctx): Numbering<NumberRows> => {
   let { env } = ctx
   return {
     ...carrier(env),
@@ -22,7 +31,10 @@ export let numberHost = (ctx: Ctx): Numbering => {
       return ctx.dir
     },
     person: ctx.person,
-    site: env,
+    seat: async (space) =>
+      legacySeat(await ctx.dir.read(ownerSeats(space.eid))),
+    settings: (space) => manageAt(space.slug, 'settings', env),
+    pools: platformSpace,
     phones: () => phones(env),
     searched: (via, find) => searched(env, via, find),
     reserved: (space, dollars, order) =>

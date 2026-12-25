@@ -1,11 +1,12 @@
-// A number's order and its return (@yaks/platform/number-tools), over this
+// A number's order and its return (@yaks/phone/number-tools), over this
 // Worker's directory, phones and budget.
 import {
   type Carrying,
   purchaseConfirmed as confirmed,
   released as gaveBack,
-} from '@yaks/platform/number-tools'
+} from '@yaks/phone/number-tools'
 import { directoryOf, type PhoneLine, stamp } from './directory.ts'
+import { erasure } from '@yaks/platform/erasure'
 import type { Env } from './env.ts'
 import { settled } from './model-spend.ts'
 import { phoneNamed } from './phones.ts'
@@ -16,6 +17,8 @@ export let carrier = (env: Env): Omit<Carrying, 'directory'> => ({
   stamp: (body) => stamp(env, body),
   phone: (via) => phoneNamed(env, via),
   settled: (order, dollars) => settled(env, order, dollars),
+  erased: (line, now) =>
+    erasure('number', line.eid, line.space, now, line.trashed),
 })
 
 export let carrying = (env: Env): Carrying => ({

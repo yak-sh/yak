@@ -32,6 +32,7 @@ import { groupBy } from '@yaks/fp'
 import type { Bundle } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { ago } from '@yaks/notify/whereabouts'
+import type { Near } from '@yaks/phone'
 import { dialing } from '@yaks/phone/mobile'
 import { line } from '@yaks/query'
 import type { Tool } from '@yaks/session'
@@ -126,15 +127,7 @@ let FROM: Record<Source, string> = {
 
 let called = (kind: string) => kind == 'current' ? 'where you are now' : kind
 
-/** Where to look for a local number near a person, and why there; `wider`
- * says why its state alone, where a city is named. */
-export type Near = {
-  area?: string
-  state?: string
-  city?: string
-  why: string
-  wider?: string
-}
+export type { Near }
 
 /**
  * Where a local number near a person is looked for: their home, else their

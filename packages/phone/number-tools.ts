@@ -1,16 +1,16 @@
 // A space's own numbers: finding one on offer, buying it on the platform's
 // account, putting it on the space or one of its apps, giving it back, and
 // the toll-free verification carriers ask before it texts. Every call goes
-// through the numbers of a phone the host lends (@yaks/phone
+// through the numbers of a phone the host lends (./numbers.ts
 // `Numbers`): the one whose `sells` names the kind of number, local or
 // toll-free, so nothing here names a provider. A space pays the provider's
-// price and our markup (@yaks/platform/numbers `numberPrice`), and each
+// price and our markup (./resale.ts `numberPrice`), and each
 // minute a number's calls take as its provider charged them, with our share
 // (number-upkeep.ts).
 //
 // A number bought is a `phone_line{number, via, space, upfront, monthly, at,
 // verification, sms, voice, campaign}` row (@yaks/directory/directory-vocab), which
-// says what the number is approved for (@yaks/platform/numbers `uses`): calls, texts to people who
+// says what the number is approved for (./resale.ts `uses`): calls, texts to people who
 // know it, and texts to many once its toll-free verification or 10DLC
 // campaign stands. Where it texts from is the space or app row wearing it as
 // `phone{number}`, the field every text path already reads, with the
@@ -20,82 +20,113 @@
 //
 // Each later month a number is held is charged by a wake on its row, on the
 // day of the month it was bought (@yaks/billing/meter-graph `lines`), and a
-// space that is erased releases every number it holds (erase.ts).
-import { erasure } from './erasure.ts'
+// space that is erased releases every number it holds.
 import type { Bundle, Comp } from '@yaks/graph'
 import { token } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { Unsent } from '@yaks/host/senders'
 import { ModelError } from '@yaks/model'
-import {
-  type Numbers,
-  type Offer,
-  type Own,
-  shown,
-  type TollFree,
-} from '@yaks/phone'
-import type { Phone } from '@yaks/phone/plugin'
+import { dollars, perUnit } from '@yaks/text/money'
 import { refuse, text } from '@yaks/tools/arguments'
 import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { saying } from '@yaks/tools/value'
 import { next } from '@yaks/wake'
 import { caught } from '@yaks/workerd/defects'
-import type { Who } from './caller.ts'
-import type { Directory, PhoneLine } from './directory-client.ts'
-import type { App, Space } from './directory-types.ts'
-import type { Host } from './host.ts'
-import type { near } from './person-location.ts'
-import { platformSpace } from './names.ts'
-import { numberPrice, uses } from './numbers.ts'
-import { legacySeat, ownerSeats } from './owner-seats.ts'
-import { dollars, perUnit } from '@yaks/text/money'
-import { manageAt } from './routes.ts'
-import type { Reach } from './tool-reach.ts'
+
+import { shown } from './mod.ts'
+import type { Near, Numbers, Offer, PhoneLine, TollFree } from './numbers.ts'
+import type { Phone } from './plugin.ts'
+import type { Own } from './provider.ts'
+import { numberPrice, uses } from './resale.ts'
+
+/** What these tools read of a space; a host's own carries more. */
+export type Spaced = {
+  eid: string
+  slug: string
+  sender?: { number?: string }
+}
+
+/** What these tools read of an app; a host's own carries more. */
+export type Apped = { eid: string; slug: string; phone?: string | null }
+
+/** A host's own rows and its caller, as these tools hand them back to it. */
+export type Rows = {
+  space: Spaced
+  app: Apped
+  line: PhoneLine
+  who: unknown
+}
 
 /** What buying a number and giving it back take from a host. */
-export type Carrying = {
-  directory: Directory
+export type Carrying<R extends Rows = Rows> = {
+  directory: {
+    lines: (space: Pick<Spaced, 'eid'>) => Promise<R['line'][]>
+    apps: (space: Pick<Spaced, 'eid'>) => Promise<R['app'][]>
+    /** the space that texts from this number */
+    textSpace: (number: string) => Promise<{ eid: string } | null>
+    /** the app that texts from this number */
+    lined: (number: string) => Promise<{ app: { eid: string } } | null>
+  }
   clock?: { now: () => number }
   stamp: (body: { entities: Bundle[] }) => Promise<unknown>
   /** the phone lent under this name, where one is */
   phone: (via: string) => Promise<Phone | undefined>
   /** charge what an order held of the budget */
   settled: (order: string, dollars: number) => Promise<unknown>
+  /** what a host keeps of a number erased at `now` */
+  erased: (line: PhoneLine, now: number) => Bundle
 }
 
 /** What a host lends the number tools, as one person. */
-export type Numbering = Carrying & {
+export type Numbering<R extends Rows = Rows> = Carrying<R> & {
   person: string
-  site: Host
   phones: () => Promise<Record<string, Phone>>
   /** a provider's search, its slowness noted */
   searched: (via: string, find: () => Promise<Offer[]>) => Promise<Offer[]>
   /** hold an order's cost on the space's budget, refused past it */
   reserved: (
-    space: Space,
+    space: R['space'],
     dollars: number,
     order: string,
   ) => Promise<{ release: () => Promise<boolean> }>
+  /** the owner's seat a new number's softphone sign-in goes to, or empty */
+  seat: (space: R['space']) => Promise<string>
   /** give a line's softphone sign-in to an owner's seat */
   claimVoice: (line: string, seat: string) => Promise<unknown>
+  /** the page that shows an owner a line's softphone sign-in */
+  settings: (space: R['space']) => string
+  /** whether this space may put a number in the shared pool */
+  pools: (space: R['space']) => boolean
   /** where a provider sends a number's texts */
   callback: (via: string, own: Own, number: string) => Promise<string>
   /** where the person is, as far as is known */
-  near: () => Promise<ReturnType<typeof near>>
+  near: () => Promise<Near | undefined>
   /** the refusal of an app the space does not have */
-  missing: (space: Space, slug: string, apps: App[]) => Promise<CallError>
-  trash: (line: PhoneLine, who: Who) => Promise<string>
+  missing: (
+    space: R['space'],
+    slug: string,
+    apps: R['app'][],
+  ) => Promise<CallError>
+  trash: (line: R['line'], who: R['who']) => Promise<string>
   /** write to the person to confirm giving back a number in the trash */
-  confirming: (space: Space, line: PhoneLine) => Promise<string>
+  confirming: (space: R['space'], line: R['line']) => Promise<string>
   /** how giving a number back stands */
   releasing: (line: string) => Promise<{ calls: string; returning: boolean }>
 }
 
 /** What a host lends these tools, as their `reach` option. */
-export type Numbered = { numbers: Numbering }
+export type Numbered<R extends Rows = Rows> = { numbers: Numbering<R> }
 
-type Spaces = Pick<Reach, 'space'>
+/** The space a call names, and who is asking; `write` asks for its owner's
+ * or writer's seat. */
+export type Spaces<R extends Rows = Rows> = {
+  space: (
+    args: Comp,
+    write?: boolean,
+  ) => Promise<{ space: R['space']; who: R['who'] }>
+}
+
 type Said = { text: string }
 
 /** What a person's call is answered when the phone company is slow: an
@@ -123,7 +154,7 @@ export let monthly = (at: Date): string =>
   } * *`
 
 // The phone that sells this kind of number: its numbers and its name.
-let sellerOf = async (host: Numbering, kind: Kind) => {
+let sellerOf = async (host: Pick<Numbering, 'phones'>, kind: Kind) => {
   for (let [via, phone] of Object.entries(await host.phones())) {
     if (!phone.transport().sells?.includes(kind) || phone.waiting?.()) continue
     let numbers = phone.numbers?.()
@@ -195,21 +226,15 @@ export let released = async (
   await host.stamp({
     entities: [
       { entity: { eid: line.eid }, tombstone: {} },
-      erasure(
-        'number',
-        line.eid,
-        line.space,
-        host.clock?.now() ?? Date.now(),
-        line.trashed,
-      ),
+      host.erased(line, host.clock?.now() ?? Date.now()),
     ],
   })
 }
 
 // A number the space holds, by the number the call names.
-let heldBy = async (
-  host: Numbering,
-  space: Space,
+let heldBy = async <R extends Rows>(
+  host: Numbering<R>,
+  space: R['space'],
   args: Comp,
   trash = false,
 ) => {
@@ -258,7 +283,7 @@ let heldBy = async (
 }
 
 // Where a number texts from: the space, one of its apps, or nowhere yet.
-let wearer = async (dir: Directory, number: string) =>
+let wearer = async (dir: Carrying['directory'], number: string) =>
   await dir.textSpace(number) ?? (await dir.lined(number))?.app ?? null
 
 let unwear = (on: { eid: string }) => ({ entity: { eid: on.eid }, phone: null })
@@ -268,7 +293,7 @@ let unworn = async (host: Carrying, number: string) => {
   if (on) await host.stamp({ entities: [unwear(on)] })
 }
 
-let where = (space: Space, apps: App[], line: PhoneLine) => {
+let where = (space: Spaced, apps: Apped[], line: PhoneLine) => {
   let app = apps.find((a) => a.phone == line.number)
   return app
     ? `texts for ${space.slug}/${app.slug}`
@@ -347,9 +372,9 @@ let formOf = (number: string, a: Comp): TollFree => {
 }
 
 // A softphone's sign-in to a number the space holds, for its owner.
-let signIn = async (
-  reach: Spaces,
-  host: Numbering,
+let signIn = async <R extends Rows>(
+  reach: Spaces<R>,
+  host: Numbering<R>,
   args: Comp,
 ): Promise<Said> => {
   let { space } = await reach.space(args, true)
@@ -361,7 +386,7 @@ let signIn = async (
       `${shown(line.number)} takes no calls on a softphone of its own`,
     )
   }
-  let url = new URL(manageAt(space.slug, 'settings', host.site))
+  let url = new URL(host.settings(space))
   url.searchParams.set('softphone', line.eid)
   return {
     text: `[Open your softphone sign-in for ${shown(line.number)}](${url}).`,
@@ -369,8 +394,8 @@ let signIn = async (
 }
 
 // Where a local number near the person calling would be looked for, none
-// when nothing places them (located.ts). Reading it never fails the search.
-let nearPerson = async (host: Numbering) => {
+// when nothing places them (the host's `near`). Reading it never fails the search.
+let nearPerson = async (host: Pick<Numbering, 'near'>) => {
   let close = await host.near()
     .catch((e) => void caught(e, { request: 'number_find near' }))
   if (!close) return
@@ -378,9 +403,9 @@ let nearPerson = async (host: Numbering) => {
   return { where: { area, region: state, city }, why, wider }
 }
 
-let finding = async (
-  reach: Spaces,
-  host: Numbering,
+let finding = async <R extends Rows>(
+  reach: Spaces<R>,
+  host: Numbering<R>,
   args: Comp,
 ): Promise<Said> => {
   let { space } = await reach.space(args)
@@ -397,7 +422,7 @@ let finding = async (
     city: maybe('city'),
   }
   // A local number named nowhere is looked for near the person, and
-  // says why there (@yaks/platform/located `near`).
+  // says why there (the host's `near`).
   let close = tollFree || asked.area || asked.region
     ? undefined
     : await nearPerson(host)
@@ -445,9 +470,9 @@ let finding = async (
   }
 }
 
-let buying = async (
-  reach: Spaces,
-  host: Numbering,
+let buying = async <R extends Rows>(
+  reach: Spaces<R>,
+  host: Numbering<R>,
   args: Comp,
 ): Promise<Said> => {
   let { space } = await reach.space(args, true)
@@ -511,7 +536,7 @@ let buying = async (
   let eid = crypto.randomUUID()
   let now = new Date()
   let every = monthly(now)
-  let legacy = legacySeat(await host.directory.read(ownerSeats(space.eid)))
+  let legacy = await host.seat(space)
   await host.stamp({
     entities: [{
       entity: { eid },
@@ -581,15 +606,15 @@ let buying = async (
   }
 }
 
-let assigning = async (
-  reach: Spaces,
-  host: Numbering,
+let assigning = async <R extends Rows>(
+  reach: Spaces<R>,
+  host: Numbering<R>,
   args: Comp,
 ): Promise<Said> => {
   let { space } = await reach.space(args, true)
   let line = await heldBy(host, space, args)
   let pool = args.pool === true
-  if (pool && (!platformSpace(space) || args.app != null)) {
+  if (pool && (!host.pools(space) || args.app != null)) {
     throw refuse(
       'arguments',
       "Only yaks.app's own space puts a number in the shared pool, and a pool number is on no app.",
@@ -658,9 +683,9 @@ let assigning = async (
   }
 }
 
-let releasing = async (
-  reach: Spaces,
-  host: Numbering,
+let releasing = async <R extends Rows>(
+  reach: Spaces<R>,
+  host: Numbering<R>,
   args: Comp,
 ): Promise<Said> => {
   let { space, who } = await reach.space(args, true)
@@ -672,9 +697,9 @@ let releasing = async (
   }
 }
 
-let verifying = async (
-  reach: Spaces,
-  host: Numbering,
+let verifying = async <R extends Rows>(
+  reach: Spaces<R>,
+  host: Numbering<R>,
   args: Comp,
 ): Promise<Said> => {
   let { space } = await reach.space(args, true)
@@ -698,9 +723,9 @@ let verifying = async (
   }
 }
 
-let stating = async (
-  reach: Spaces,
-  host: Numbering,
+let stating = async <R extends Rows>(
+  reach: Spaces<R>,
+  host: Numbering<R>,
   args: Comp,
 ): Promise<Said> => {
   if (args.login === true) return await signIn(reach, host, args)
@@ -749,9 +774,9 @@ let stating = async (
 }
 
 /** The number tools. */
-export let runs = (
+export let runs = <R extends Rows>(
   _host: unknown,
-  { reach }: { reach: Spaces & Numbered },
+  { reach }: { reach: Spaces<R> & Numbered<R> },
 ): Runs =>
   Object.fromEntries(
     Object.entries({

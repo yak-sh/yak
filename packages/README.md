@@ -624,7 +624,8 @@ grouped approximately by function, **not** by dependency order.
   or a stash) with their outcomes written back; a provider plugin takes its
   signed webhook at `/<via>/webhook`. Phone names no provider. A provider that
   takes calls says when one rings, answers it with its audio streamed, and names
-  its stream's frames.
+  its stream's frames. A host that resells numbers lends its spaces the tools
+  that find, buy, assign, verify and release them (`@yaks/phone/number-tools`).
 - **[@yaks/chat](./chat)** — Chat platforms as plugins: a message said in a room
   as
   `chat_message{via, room, author, message_id, reply_to, at,

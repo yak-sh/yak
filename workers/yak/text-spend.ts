@@ -8,7 +8,7 @@
 // number a person connected of their own (operator-line.ts) is theirs to pay
 // and is counted nowhere here.
 import type { Texter } from '@yaks/host/senders'
-import { usage } from '@yaks/platform/numbers'
+import { usage } from '@yaks/phone/resale'
 import { ModelError } from '@yaks/model'
 import { CallError } from '@yaks/tools/errors'
 import { segments } from '@yaks/phone'
@@ -19,7 +19,7 @@ import { refuse } from '@yaks/tools/arguments'
 
 /** Dollars a segment of a text costs a space: Telnyx's US rate, $0.004 a
  * segment each way, with the carriers' pass-through fees (up to about
- * $0.004) on top, and our share (@yaks/platform/numbers `usage`). */
+ * $0.004) on top, and our share (@yaks/phone/resale `usage`). */
 export let PER_SEGMENT = usage(0.008)
 
 /** The dollars `text` costs, sent or received. */

@@ -5,7 +5,7 @@ import type { Offer } from '@yaks/phone'
 import { Unsent } from '@yaks/host/senders'
 import { caught } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
-import { slowPhone } from '@yaks/platform/number-tools'
+import { slowPhone } from '@yaks/phone/number-tools'
 import { noted } from './phone-slow.ts'
 
 export let searched = async (

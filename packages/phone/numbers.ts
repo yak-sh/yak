@@ -257,3 +257,39 @@ export let shelf = (offers: Offer[] = []): Shelf => {
     verification: (id) => Promise.resolve().then(() => state(id)),
   }
 }
+
+/** A number a space holds, as its `phone_line` row says. */
+export type PhoneLine = {
+  eid: string
+  number: string
+  via: string
+  space: string
+  upfront: number
+  monthly: number
+  at: string
+  verification: string | null
+  /** texts to people who know it; absent on a line bought before it was
+   * kept, which texted */
+  sms: boolean
+  /** calls, both ways */
+  voice: boolean
+  /** the 10DLC campaign its texts to many are registered under */
+  campaign: string | null
+  /** in the shared pool of numbers */
+  pool: boolean
+  legacySeat?: string | null
+  ordering?: string | null
+  returned?: string | null
+  /** when it entered the trash, where it has */
+  trashed: { at: string } | null
+}
+
+/** Where to look for a local number near a person, and why there; `wider`
+ * says why its state alone, where a city is named. */
+export type Near = {
+  area?: string
+  state?: string
+  city?: string
+  why: string
+  wider?: string
+}

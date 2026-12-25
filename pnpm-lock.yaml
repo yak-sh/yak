@@ -5726,15 +5726,27 @@ importers:
       '@yaks/mail':
         specifier: 0.2.43
         version: link:../mail
+      '@yaks/model':
+        specifier: 0.2.43
+        version: link:../model
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
+      '@yaks/text':
+        specifier: 0.2.43
+        version: link:../text
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab
+      '@yaks/wake':
+        specifier: 0.2.43
+        version: link:../wake
+      '@yaks/workerd':
+        specifier: 0.2.43
+        version: link:../workerd
       libphonenumber-js:
         specifier: ^1.13.15
         version: 1.13.15

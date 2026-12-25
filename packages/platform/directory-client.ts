@@ -1,3 +1,4 @@
+import type { PhoneLine as NumberLine } from '@yaks/phone'
 import type { AppDraft } from './draft-row.ts'
 import type { GitLoan } from '@yaks/git/app-source'
 import type { Id } from './listing.ts'
@@ -84,29 +85,8 @@ export type SkillOffer = Shared & {
  * at its price in dollars (numbers.ts), and the toll-free verification
  * filed for it, by the provider's id. Where it is used is whichever space or
  * app row carries it as `phone{number}`. */
-export type PhoneLine = {
-  eid: string
-  number: string
-  via: string
-  space: string
-  upfront: number
-  monthly: number
-  at: string
-  verification: string | null
-  /** texts to people who know it; absent on a line bought before it was
-   * kept, which texted */
-  sms: boolean
-  /** calls, both ways */
-  voice: boolean
-  /** the 10DLC campaign its texts to many are registered under */
-  campaign: string | null
-  /** in the platform's shared pool (text-pool.ts) */
-  pool: boolean
-  legacySeat?: string | null
-  ordering?: string | null
-  returned?: string | null
-  trashed: Trashed | null
-}
+/** A number a space holds, and the trash it may be in. */
+export type PhoneLine = NumberLine & { trashed: Trashed | null }
 
 export type Host = {
   trashed?: Trashed | null

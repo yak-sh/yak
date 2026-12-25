@@ -1832,7 +1832,7 @@
           "description": "in the platform's shared pool: held by the platform's own space and worn by no row, it texts for the apps of every paid space that have no number of their own, one app for each person it texts (pool_pair)"
         }
       },
-      "$comment": "numbers.ts `uses`, workers/yak/number-upkeep.ts, meter-graph.ts `lines`. Stamped, all of it, for the reason `seller` is: it is money the platform spends."
+      "$comment": "@yaks/phone/resale `uses`, workers/yak/number-upkeep.ts, meter-graph.ts `lines`. Stamped, all of it, for the reason `seller` is: it is money the platform spends."
     },
     "pool_pair": {
       "$id": "urn:uuid:c3414765-aad6-47a2-b003-5b95d53157a5",

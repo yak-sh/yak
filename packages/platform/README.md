@@ -288,9 +288,6 @@ equal(hostable('All rights reserved'), false)
 - `trial-state`: where a trial stands (`trialOf`, `tally`)
 - `spending`: the port a model call holds and spends a budget through
   (`Spending`), which [@yaks/billing](../billing/README.md) answers
-- `numbers`: what a space pays over a phone provider's charges (`MARKUP`): for a
-  number (`numberPrice`) and for each minute and text (`usage`), what a number's
-  line approves it for (`uses`), and whether it is a public line (`many`)
 
 What a space has used, and where that leaves it, is @yaks/billing's.
 

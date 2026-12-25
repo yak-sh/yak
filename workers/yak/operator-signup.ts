@@ -290,7 +290,7 @@ export let textRoute = (
 /** A text to a space's own number or inbound line, sent where `textRoute`
  * says. `sender` is a connected line's scoped sender (operator-line.ts
  * `lineSender`), and a `personal` number one approved only for texts to people
- * who know it (@yaks/platform/numbers `many`), which signs nobody up. */
+ * who know it (@yaks/phone/resale `many`), which signs nobody up. */
 export let spaceArrived = async (
   env: Env,
   space: Space,

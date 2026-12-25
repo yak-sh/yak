@@ -5943,11 +5943,15 @@
             "npm:@yaks/host@0.2.43",
             "npm:@yaks/id@0.2.43",
             "npm:@yaks/mail@0.2.43",
+            "npm:@yaks/model@0.2.43",
             "npm:@yaks/query@0.2.43",
             "npm:@yaks/ram@0.2.43",
             "npm:@yaks/testing@0.2.43",
+            "npm:@yaks/text@0.2.43",
             "npm:@yaks/tools@0.2.43",
             "npm:@yaks/vocab@0.2.43",
+            "npm:@yaks/wake@0.2.43",
+            "npm:@yaks/workerd@0.2.43",
             "npm:libphonenumber-js@^1.13.15"
           ]
         }

@@ -3,7 +3,7 @@
 //
 // - `minutes`: every call a number took or made, read from its provider's
 //   records, charged to the space's budget under its texts at what the
-//   provider charged us with our share (@yaks/platform/numbers `usage`). The
+//   provider charged us with our share (@yaks/phone/resale `usage`). The
 //   line keeps when its last charged call began (`phone_line.called`), so
 //   each call is charged once. A provider that bills no calls
 //   (@yaks/phone `Numbers.calls`) is read for none.
@@ -31,7 +31,7 @@ import { type Bundle, token } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { Unsent } from '@yaks/host/senders'
 import { monthOf } from '@yaks/billing/meter'
-import { usage } from '@yaks/platform/numbers'
+import { usage } from '@yaks/phone/resale'
 import { idOf, type PhoneLine, stamp } from './directory.ts'
 import type { Env } from './env.ts'
 import { meta } from './speaks.ts'

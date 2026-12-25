@@ -23,6 +23,8 @@ import {
 } from '@yaks/phone'
 import { named } from '@yaks/session/turn'
 import { mobile } from '@yaks/phone/mobile'
+import { agreeing } from '@yaks/phone/consent-rows'
+import { CONSENT } from '@yaks/platform/consent'
 import { writes } from '@yaks/member'
 import { type Ctx } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
@@ -52,8 +54,10 @@ import { countedTexts } from './meter.ts'
 import { charged, costOf, unpaid } from './text-spend.ts'
 import { wholeLine } from './text-whole.ts'
 
-export { CONSENT } from '@yaks/platform/consent'
-export { texts } from '@yaks/platform/consent-rows'
+export { CONSENT }
+
+/** The rows that agree to texts under the consent box's words. */
+export let texts = agreeing(CONSENT)
 
 /** The campaign's words (T-134538): the text sent when someone agrees on the
  * Operator page, and the answers to START, STOP and HELP. */
@@ -265,7 +269,7 @@ export let arrived = async (
   let own = await dir.textSpace(arrival.to)
   if (own) {
     let { spaceArrived } = await import('./operator-signup.ts')
-    let { many } = await import('@yaks/platform/numbers')
+    let { many } = await import('@yaks/phone/resale')
     return await spaceArrived(env, own, arrival, undefined, {
       personal: !!held && !many(held.line),
     })

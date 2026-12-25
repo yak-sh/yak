@@ -11,8 +11,8 @@ import { browserHost } from './managed-browser-tools.ts'
 import type { Mailboxing } from '@yaks/connections/gmail-mailbox-tool'
 import type { Operated } from '@yaks/operator/operator-tools'
 import { operatorsHost } from './operator-tools.ts'
-import type { Numbered } from '@yaks/platform/number-tools'
-import { numberHost } from './number-host.ts'
+import type { Numbered } from '@yaks/phone/number-tools'
+import { numberHost, type NumberRows } from './number-host.ts'
 import { proposalHost } from './app-proposals.ts'
 import type { Befriending } from '@yaks/friends/friend-tools'
 import { friendHost } from './friends.ts'
@@ -185,7 +185,7 @@ let appAt = (
 type Reaches =
   & Loading
   & Befriending
-  & Numbered
+  & Numbered<NumberRows>
   & Operated
   & Supporting
   & Browsed<Space>

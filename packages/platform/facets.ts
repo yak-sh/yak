@@ -102,7 +102,12 @@ export let facets: Record<string, Specifiers> = {
     vocab: '@yaks/friends/friend-tools-vocab',
     tools: '@yaks/friends/friend-tools',
   },
-  'yak/numbers': { vocab: at('number-tools-vocab'), tools: at('number-tools') },
+  // @yaks/phone's tools for a space's own numbers. The package's own `./tools`
+  // is `text_send`, so these keep a name of their own.
+  'yak/numbers': {
+    vocab: '@yaks/phone/number-tools-vocab',
+    tools: '@yaks/phone/number-tools',
+  },
   'yak/operator-tools': {
     vocab: '@yaks/operator/operator-tools-vocab',
     tools: '@yaks/operator/operator-tools',

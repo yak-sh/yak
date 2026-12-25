@@ -1,10 +1,13 @@
-// What yaks.app resells of a phone provider's (workers/yak/numbers.ts): what
-// a number, a minute and a text cost a space over what the provider charges
-// us, and what a number is approved for.
+// What a host reselling a phone provider's numbers charges: what a number, a
+// minute and a text cost a space over what the provider charges the host, and
+// what a number is approved for.
 
 /** What we add to what a provider charges us: dollars a month on each
  * number, and a share of every minute and text. */
-export let MARKUP = { monthly: 1, usage: 0.25 }
+export let MARKUP: { monthly: number; usage: number } = {
+  monthly: 1,
+  usage: 0.25,
+}
 
 // Dollars to the cent above.
 let cents = (n: number) => Math.ceil(Number((n * 100).toFixed(6))) / 100
@@ -15,14 +18,16 @@ let cents = (n: number) => Math.ceil(Number((n * 100).toFixed(6))) / 100
  *
  * ```ts
  * import { equal } from '@yaks/testing'
- * import { numberPrice } from '@yaks/platform/numbers'
+ * import { numberPrice } from '@yaks/phone/resale'
  * equal(numberPrice({ upfront: 0.4, monthly: 1.1 }), {
  *   upfront: 0.4,
  *   monthly: 2.1,
  * })
  * ```
  */
-export let numberPrice = (cost: { upfront: number; monthly: number }) => ({
+export let numberPrice = (
+  cost: { upfront: number; monthly: number },
+): { upfront: number; monthly: number } => ({
   upfront: cents(cost.upfront),
   monthly: cents(cost.monthly + MARKUP.monthly),
 })
@@ -33,11 +38,11 @@ export let numberPrice = (cost: { upfront: number; monthly: number }) => ({
  *
  * ```ts
  * import { equal } from '@yaks/testing'
- * import { usage } from '@yaks/platform/numbers'
+ * import { usage } from '@yaks/phone/resale'
  * equal(usage(0.008), 0.01)
  * ```
  */
-export let usage = (cost: number) =>
+export let usage = (cost: number): number =>
   Number((cost * (1 + MARKUP.usage)).toFixed(6))
 
 /** What a number's line says it may do: texts to people who know it, calls,
@@ -54,12 +59,11 @@ export type Approval = {
  * is a space's public line, where a stranger's text signs them up with the
  * Operator when the space holds a form; any other texts only people who know
  * it, a personal line, which signs nobody up. Elsewhere the space's guest
- * helper answers a stranger's text (workers/yak/operator-signup.ts
- * `textRoute`).
+ * helper answers a stranger's text.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
- * import { many } from '@yaks/platform/numbers'
+ * import { many } from '@yaks/phone/resale'
  * equal(many({ campaign: null, verification: null }), false)
  * equal(many({ campaign: 'CX1', verification: null }), true)
  * equal(many({ campaign: null, verification: 'tfv-1' }), true)
@@ -67,7 +71,7 @@ export type Approval = {
  */
 export let many = (
   line: { campaign: string | null; verification: string | null },
-) => !!line.campaign || !!line.verification
+): boolean => !!line.campaign || !!line.verification
 
 /**
  * What a number is approved for, as its line says and, for texts to many,
@@ -78,7 +82,7 @@ export let many = (
  *
  * ```ts
  * import { equal } from '@yaks/testing'
- * import { uses } from '@yaks/platform/numbers'
+ * import { uses } from '@yaks/phone/resale'
  * let line = { sms: true, voice: true, campaign: null }
  * equal(uses(line), ['calls', 'texts to people who know it'])
  * equal(
