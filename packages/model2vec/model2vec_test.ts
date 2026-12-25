@@ -49,15 +49,17 @@ test('a table in a layout this does not read is refused', () => {
 })
 
 // A hub that serves the tiny model's files and counts what it was asked for.
+// Its first `fail` answers for the tokenizer are 503s: the two files are asked
+// for at once, so a count across both would fall on either.
 let hub = (fail = 0) => {
   let asked: string[] = []
   let root = `https://hub.test/${crypto.randomUUID()}`
   let go = (url: string | URL | Request) => {
     asked.push(String(url))
-    if (fail-- > 0) {
+    let name = String(url).split('/').at(-1)
+    if (name == 'tokenizer.json' && fail-- > 0) {
       return Promise.resolve(new Response('down', { status: 503 }))
     }
-    let name = String(url).split('/').at(-1)
     let body = name == 'tokenizer.json' ? files.tokenizer : files.safetensors
     return Promise.resolve(new Response(body))
   }
