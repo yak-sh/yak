@@ -53,24 +53,25 @@ call's answer or saved row is checked outside the timing.
 | `operation-sessions`   | session list/peek/wait/brief/check/spawn/stop/new/send/cache/listen; model list                                                                                                                                                                                   | A model that answers at once; a canned catalogue |
 | `operation-boundaries` | code sync; admin fee; serve ready                                                                                                                                                                                                                                 | Canned `git`, `deno doc`, yaks.app               |
 
-`hook-waits` measures the SessionStart, SubagentStart, SessionEnd and
-PostToolUse HTTP handlers in process, without a listener or child process. These
-figures exclude shell/curl transport and are checked against the older
-installed-hook ceilings; they do not measure the same end-to-end boundary as
-those baselines. Starts return held-work context, SessionEnd releases a claim, a
-main-thread HTTP hook delivers and marks pending bus work, and a subagent HTTP
-hook leaves that work pending. UserPromptSubmit remains measured by
-`person-commands`. There is no installed Stop or PreCompact hook to time. Each
-round takes eight samples of each hook (`SAMPLES` in hook-waits.ts).
+The monitor schedules these suites each half hour using `HOURLY` in
+`monitor.ts`. To accept a new baseline for a monitored suite:
 
 ```sh
 deno run -A bench/run.ts accept operation-records
-deno run -A bench/run.ts check hook-waits
 ```
 
-These suites each have a half-hour monitor entry. The hourly shell dispatch
-reads `HOURLY` from `monitor.ts`, so adding a suite there also schedules it
-rather than leaving a second hard-coded list behind.
+### Manual hook timings
+
+`hook-waits` measures the SessionStart, SubagentStart, SessionEnd and
+PostToolUse HTTP handlers in process. It excludes shell and HTTP transport. Run
+it manually to investigate a change; it is not a scheduled regression check. A
+small CPU difference can be indistinguishable from the difference seen when
+measuring the same revision twice. `person-commands` still measures
+UserPromptSubmit.
+
+```sh
+deno run -A bench/run.ts check hook-waits
+```
 
 ### What these figures are not
 

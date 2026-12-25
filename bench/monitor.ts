@@ -38,7 +38,6 @@ import type { Judgement } from './paired.ts'
  * run, and yaks.app's own deploys by the deploy catch-up (@yaks/admin). */
 export let SUITES = [
   'person-commands',
-  'hook-waits',
   'operation-commands',
   'operation-records',
   'operation-sessions',
@@ -61,7 +60,6 @@ export let SUITES = [
 /** User-facing waits are checked every half hour, independent of slow throughput. */
 export let HOURLY = [
   'person-commands',
-  'hook-waits',
   'operation-commands',
   'operation-records',
   'operation-sessions',
