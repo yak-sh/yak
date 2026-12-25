@@ -187,7 +187,8 @@ let proven = (
   )
 
 test('a root is proven by all it and its examples reach, whichever process wrote them', async () => {
-  let doc = (pid: string) => beside('a.ts', 3, 'ts').replace(`${Deno.pid}`, pid)
+  let doc = (pid: string) =>
+    beside('a.ts', 3, 'ts', 'deno').replace(`${Deno.pid}`, pid)
   let program = (pid: string, bytes: Record<string, string>) =>
     proven(
       {

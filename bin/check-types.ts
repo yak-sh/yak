@@ -112,7 +112,7 @@ export let nearest = (roots: string[], changed: string[], most = NEAR) => {
   return [...own, ...rest.slice(0, Math.max(0, most - own.length))]
 }
 
-/// unreached('unchecked /c/a.ts\nunchecked /c/.b.ts.t3.42.example.ts\n', ['a.ts', 'b.ts', 'c.ts'], false, '/c') -> ['a.ts', 'b.ts']
+/// unreached('unchecked /c/a.ts\nunchecked /c/.b.ts.deno.t3.42.example.ts\n', ['a.ts', 'b.ts', 'c.ts'], false, '/c') -> ['a.ts', 'b.ts']
 /// unreached('', ['a.ts', 'b.ts'], true, '/c') -> ['a.ts', 'b.ts']
 /// unreached('', ['a.ts', 'b.ts'], false, '/c') -> []
 /** The `roots` a compiler with a deadline left, or whose examples it left, by
@@ -168,7 +168,7 @@ export let TYPED = `${CACHE}/types-passed.log`
 
 let hex = (text: string) => createHash('sha256').update(text).digest('hex')
 
-/// anonymous(`a/.b.ts.t3.${Deno.pid}.example.ts`) -> 'a/.b.ts.t3.example.ts'
+/// anonymous(`a/.b.ts.deno.t3.${Deno.pid}.example.ts`) -> 'a/.b.ts.deno.t3.example.ts'
 /// anonymous('a/b.ts') -> 'a/b.ts'
 /** A path as every run names it: an example written `beside` its page
  * without the process that wrote it. */
@@ -713,29 +713,34 @@ let reached = async (
   return { roots, hosted, survey: s, preact, farther: [] }
 }
 
-/// beside('a/b.ts', 3, 'tsx') -> `a/.b.ts.t3.${Deno.pid}.example.tsx`
-/** Where a page's example at `line` is written while it is checked: hidden
- * beside the page, so its imports resolve as the page's do, named so the test
- * runner sweeps one a dead process left (@yaks/testing's `written`). */
-export let beside = (page: string, line: number, lang: string) =>
-  page.replace(/[^/]*$/, (base) => `.${base}.t${line}.${Deno.pid}.example.`) +
+/// beside('a/b.ts', 3, 'tsx', 'deno') -> `a/.b.ts.deno.t3.${Deno.pid}.example.tsx`
+/// beside('a/b.ts', 3, 'tsx', 'preact') -> `a/.b.ts.preact.t3.${Deno.pid}.example.tsx`
+/** Where a page's example at `line` is written while the program `on` checks
+ * it: hidden beside the page, so its imports resolve as the page's do, named so
+ * the test runner sweeps one a dead process left (@yaks/testing's `written`).
+ * Two programs check a page at once and each removes its own when it ends. */
+export let beside = (page: string, line: number, lang: string, on: string) =>
+  page.replace(
+    /[^/]*$/,
+    (base) => `.${base}.${on}.t${line}.${Deno.pid}.example.`,
+  ) +
   (/^(tsx|jsx)$/.test(lang)
     ? lang
     : /^(js|javascript|mjs)$/.test(lang)
     ? 'js'
     : 'ts')
 
-/// paged('a/.b.ts.t3.42.example.ts') -> 'a/b.ts'
+/// paged('a/.b.ts.deno.t3.42.example.ts') -> 'a/b.ts'
 /// paged('a/b.ts') -> 'a/b.ts'
 /** The page an example written `beside` it belongs to. */
 export let paged = (path: string) =>
-  path.replace(/(^|\/)\.([^/]+)\.t\d+\.\d+\.example\.[jt]sx?$/, '$1$2')
+  path.replace(/(^|\/)\.([^/]+)\.\w+\.t\d+\.\d+\.example\.[jt]sx?$/, '$1$2')
 
 /// reported('a.ts(1,2): error TS1: no\n  because\n.types/jsr/j.ts(3,4): error TS2: x\n') -> ['a.ts(1,2): error TS1: no\n  because']
 /// reported('error TS5023: Unknown compiler option') -> ['error TS5023: Unknown compiler option']
 /// reported("b.ts(1,1): error TS2726: Cannot find lib definition for 'deno.ns'.\n") -> []
 /// reported("b.ts(1,1): error TS7016: Could not find a declaration file for module 'x'. '/c/.types/node_modules/x/i.js' implicitly has an 'any' type.") -> []
-/// reported('a/.b.ts.t3.42.example.ts(4,1): error TS2: x\n') -> ['a/b.ts(4,1): error TS2: x']
+/// reported('a/.b.ts.deno.t3.42.example.ts(4,1): error TS2: x\n') -> ['a/b.ts(4,1): error TS2: x']
 /// reported('.types/workers/node_modules/x/i.d.ts(1,1): error TS2: x\n') -> []
 /**
  * The diagnostics tsc printed (`--pretty false`) that are the checkout's: not
@@ -889,14 +894,15 @@ let bounded = async (
   return { success, out, err }
 }
 
-/** Writes each example of `roots` beside its page, and names them. */
-let examples = async (roots: string[]) =>
+/** Writes each example of `roots` beside its page for the program `on`, and
+ * names them. */
+let examples = async (roots: string[], on: string) =>
   (await Promise.all(roots.map(async (page) => {
     let source = await Deno.readTextFile(`${CHECKOUT}/${page}`)
     let names = exported(source)
     return await Promise.all(
       fences(source, page).filter((f) => !f.skip).map(async (f) => {
-        let path = beside(page, f.line, f.lang)
+        let path = beside(page, f.line, f.lang, on)
         await Deno.writeTextFile(`${CHECKOUT}/${path}`, typed(page, f, names))
         return path
       }),
@@ -999,7 +1005,7 @@ let program = async (
   left = new Set<string>(),
   bounds: string[] = [],
 ) => {
-  let docs = on.examples ? await examples(roots) : []
+  let docs = on.examples ? await examples(roots, on.name) : []
   let inputs = [...roots, ...docs]
   // What the host is asked whether it can load, compiled or not.
   let loaded = [...new Set([...inputs, ...bounds])]
