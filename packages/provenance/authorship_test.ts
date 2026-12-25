@@ -4,6 +4,7 @@ import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
 import { loadVocab } from '@yaks/vocab'
 import { authors, retained } from './authorship.ts'
+import { plugins } from './graph.ts'
 import { authorship } from './tracker.ts'
 import { provenanceDoc } from './vocab.ts'
 import { writers as derived } from './writers.ts'
@@ -273,4 +274,39 @@ test('a computed value has no writer', () => {
     ),
     { '["job","name"]': [{ by: stranger, via: undefined, from: 0, to: 5 }] },
   )
+})
+
+let running = loadVocab([provenanceDoc, {
+  $defs: {
+    note: { component: true, properties: { title: { type: 'string' } } },
+    run: {
+      component: true,
+      journal: false,
+      properties: { state: { type: 'string' }, by: { type: 'string' } },
+    },
+  },
+}])
+let runs = storage(open(':memory:'), running)
+runs.install()
+let host = graph({
+  vocab: running,
+  storage: runs,
+  plugins: plugins({ vocab: running }, { journaled: true }),
+})
+await host.apply([owner, stranger].map((eid) => ({ entity: { eid } })))
+let put = (row: Bundle, by: string) => host.apply(signed([row], { by }))
+let spans = async (eid: string) =>
+  ((await host.get([eid]))[0].authorship as Comp | undefined)?.fields
+await put({ entity: { eid: 'ran' }, run: { state: 'open' } }, owner)
+await put({ entity: { eid: 'ran' }, run: { by: 'worker' } }, stranger)
+await put({
+  entity: { eid: 'both' },
+  note: { title: 'Sweep' },
+  run: { state: 'open' },
+}, owner)
+await put({ entity: { eid: 'both' }, run: { state: 'done' } }, stranger)
+
+test('a host attributes only what its journal keeps', async () => {
+  equal(await spans('ran'), undefined)
+  equal(Object.keys(await spans('both') as Comp), ['["note","title"]'])
 })

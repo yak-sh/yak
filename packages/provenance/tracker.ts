@@ -3,7 +3,7 @@
 // here.
 import { after, same } from '@yaks/fp'
 import type { Bundle, Comp, Plugin, Tracker, Tx } from '@yaks/graph'
-import { writers } from '@yaks/graph/provenance'
+import { PROVENANCE, writers } from '@yaks/graph/provenance'
 import type { Vocab } from '@yaks/vocab'
 import {
   authors,
@@ -25,8 +25,21 @@ let told = (row: Bundle, fields: Fields): boolean => {
     (!by.length || stamped(undefined, stampsOf(row), by[0]))
 }
 
-/** Retain value writers inside the same transaction as the values. */
-export let authorship = (vocab: Vocab): Plugin => ({
+// A row as attribution reads it: its stamps, and the components `keeps` takes.
+let narrowed = (row: Bundle, keeps: (comp: string) => boolean): Bundle =>
+  Object.fromEntries(
+    Object.entries(row).filter(([name]) =>
+      name == 'entity' || name[0] == '$' || PROVENANCE.includes(name) ||
+      keeps(name)
+    ),
+  ) as Bundle
+
+/** Retain value writers inside the same transaction as the values. `keeps`
+ * says which components' values are attributed: every one by default. */
+export let authorship = (
+  vocab: Vocab,
+  keeps: (comp: string) => boolean = () => true,
+): Plugin => ({
   name: '@yaks/provenance',
   admission: () => true,
   wants: (bundles) => [{ eids: bundles.map((b) => b.entity.eid) }],
@@ -97,14 +110,15 @@ export let authorship = (vocab: Vocab): Plugin => ({
           let patches: Bundle[] = []
           let applied = rows.flatMap((row): Bundle[] => {
             let { eid } = row.entity
+            let held = before.get(eid)
             let fields = retained(
-              before.get(eid),
-              row,
+              held && narrowed(held, keeps),
+              narrowed(row, keeps),
               writer(eid),
               vocab,
               restores.get(eid),
             )
-            if (!before.get(eid)?.authorship && told(row, fields)) return []
+            if (!held?.authorship && told(row, fields)) return []
             let authorship = { fields }
             if (!same(row.authorship, authorship)) {
               patches.push({ entity: { eid }, $quiet: true, authorship })

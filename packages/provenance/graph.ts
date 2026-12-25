@@ -6,8 +6,20 @@ import type { Vocab } from '@yaks/vocab'
 import { authorship } from './tracker.ts'
 import { turns } from './turn.ts'
 
-/** Attribution of every value, and the properties a model's turn fills. */
-export let plugins = ({ vocab }: { vocab: Vocab }): Plugin[] => [
-  ...vocab.comp('authorship') ? [authorship(vocab)] : [],
+/** Attribution of values, and the properties a model's turn fills. With
+ * `journaled` set, a component the host's journal keeps no history of
+ * (`journal: false`) has no attribution either. */
+export let plugins = (
+  { vocab }: { vocab: Vocab },
+  options: Record<string, unknown> = {},
+): Plugin[] => [
+  ...vocab.comp('authorship')
+    ? [authorship(
+      vocab,
+      options.journaled === true
+        ? (comp) => vocab.comp(comp)?.journal !== false
+        : undefined,
+    )]
+    : [],
   ...turns(vocab),
 ]

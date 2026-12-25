@@ -69,6 +69,11 @@ A row only one actor has written keeps no `authorship`: its stamps already name
 that writer, and `authors(row)` reads them. Spans begin with the first write by
 anyone else.
 
+A host whose processes write their own state onto each other's rows (a tool call
+its session wrote and a worker ran) can leave that out:
+`{"use": "@yaks/provenance", "with": {"journaled": true}}` attributes only the
+components its journal keeps history of, those not declared `journal: false`.
+
 `authorship.fields` maps a field, the JSON text of its component, property and
 any path inside the value, to spans of `{from, to, by, via}`. A string's `from`
 and `to` are UTF-16 offsets; any other value's are `0` and `1`. `authors(row)`
