@@ -43,6 +43,8 @@ import { sealed } from '@yaks/secrets'
 import { col, lit, select, table } from '@yaks/sql'
 import { writes } from '@yaks/api/log'
 import { open } from '@yaks/sqlite/db'
+import * as disk from '@yaks/file/io'
+import { memory } from '@yaks/file/memory'
 import { meta, REQUIRED } from '@yaks/sqlite/meta'
 import { signer } from './local.ts'
 import { via } from './run.ts'
@@ -2663,4 +2665,35 @@ test("the page's keyed write is received in the host's write log, once", async (
   } finally {
     await host.close()
   }
+})
+
+// Two graphs of one vocabulary, composed once when the file loads.
+let pair = await (async () => {
+  let at = () =>
+    composing({ db: ':memory:', plugins: ['shop'] }, ['graph'], only({ shop }))
+  let one = await at(), two = await at()
+  await one.close()
+  await two.close()
+  return [one.vocab === two.vocab, one.derived === two.derived]
+})()
+test('two graphs of one vocabulary share its read overrides', () => {
+  assertEquals(pair, [true, true])
+})
+
+test('a plugin that will not load creates no database', async () => {
+  // A directory held in memory, where opening the database would make one.
+  let at = memory()
+  await assertRejects(
+    () =>
+      composing(
+        { db: `${at}/absent/graph.db`, plugins: ['broken'] },
+        ['graph'],
+        () => {
+          throw new Error('broken plugin import')
+        },
+      ),
+    Error,
+    'broken plugin import',
+  )
+  assertThrows(() => disk.statSync(`${at}/absent`), disk.errors.NotFound)
 })

@@ -2,7 +2,8 @@
 // and never part of it.
 import { equal, test, throws } from '@yaks/testing'
 import type { GraphFacet, Load } from '@yaks/host'
-import { compose, facet } from './host.ts'
+import { compose, type Config, facet } from './host.ts'
+import { passing } from './local.ts'
 import { open } from '@yaks/sqlite/db'
 import { col, select, table } from '@yaks/sql'
 
@@ -42,7 +43,7 @@ let loading: Load = async (plugin, name) => {
 }
 
 // One store, written and then opened again to be read.
-let stored = async (plugins: string[], load: Load = facet) => {
+let stored = async (plugins: Config['plugins'], load: Load = facet) => {
   let db = open(':memory:')
   let config = { db: ':memory:', duties: false, plugins }
   let writer = await compose(config, ['graph', 'effects'], facet, {
@@ -67,8 +68,12 @@ let plain = await stored([
   '@yaks/kernel',
   '@yaks/doc',
   '@yaks/archetype',
+  '@yaks/id',
   '@yaks/journal',
   '@yaks/tools',
+  '@yaks/effects',
+  '@yaks/process',
+  '@yaks/embedding',
 ], loading)
 
 test('a read-only host reads, refuses every write and runs no write hook', async () => {
@@ -102,7 +107,7 @@ test('a read-only host reads, refuses every write and runs no write hook', async
 let versioned = await stored([
   '@yaks/kernel',
   '@yaks/doc',
-  '@yaks/journal',
+  { use: '@yaks/journal', with: { versions: true } },
   '@yaks/effects',
 ])
 
@@ -114,4 +119,29 @@ test('a read-only host opens a graph that runs its effects where they are commit
     await reader.close()
     db.close()
   }
+})
+
+test('a command that only reads opens its graph to read, whatever duties it could run', () => {
+  let file = { db: '/graph.db', plugins: [] }
+  let opens = (readOnly: boolean, duties: boolean, web = false) =>
+    passing(file, { readOnly, duties, web })
+  equal([
+    opens(true, true),
+    opens(true, false, true),
+    opens(false, false),
+    opens(false, true),
+    opens(false, false, true),
+    passing({ db: ':memory:', plugins: [] }, {
+      readOnly: true,
+      duties: true,
+      web: false,
+    }),
+  ], [
+    { readOnly: true },
+    { readOnly: true },
+    { readOnly: false },
+    null,
+    null,
+    { readOnly: false },
+  ])
 })

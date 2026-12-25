@@ -121,6 +121,23 @@ let HOUR = 60 * 60 * 1000
 let lend = (path: string, config: Config) =>
   dbOf(config) != ':memory:' ? readThread(path) : undefined
 
+/** How a command that starts no duties opens its graph, or null for one that
+ * does: a command that only reads opens it to read, so it installs and writes
+ * nothing. */
+export let passing = (
+  config: Config,
+  { readOnly, duties, web }: {
+    readOnly: boolean
+    duties: boolean
+    web: boolean
+  },
+): { readOnly: boolean } | null =>
+  readOnly || config.duties === false || (!duties && !web)
+    // A graph in memory holds no tables until its host installs them, so
+    // there is nothing to open only to read.
+    ? { readOnly: readOnly && dbOf(config) != ':memory:' }
+    : null
+
 // The graph a command opens: composed for its own roles, with its duty roles
 // external for web, otherwise planned in a thread beside it. Only a host
 // explicitly serving duties starts that thread. Every commit still records the effects it owes for a worker to
@@ -154,17 +171,14 @@ let open = async (
           cover()
         )
     : undefined
-  if (
-    readOnly || config.duties === false || (!duties && !web)
-  ) {
+  let quiet = passing(config, { readOnly, duties, web })
+  if (quiet) {
     return host = await compose({ ...config, duties: false }, roles, facet, {
       ...lent,
       path,
       reader,
       warm,
-      // A graph in memory holds no tables until its host installs them, so
-      // there is nothing to open only to read.
-      readOnly: readOnly && dbOf(config) != ':memory:',
+      ...quiet,
     })
   }
   if (web) {
