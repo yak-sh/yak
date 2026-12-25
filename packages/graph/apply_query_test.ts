@@ -133,6 +133,14 @@ await graphTests(async ({ test, store }) => {
     assertEquals((await freshGraph.get([fresh]))[0].book, { pages: 501 })
   })
 
+  test('query apply with only an id says what to write after it', async () => {
+    await assertRejects(
+      async () => await freshGraph.apply(write(fresh)),
+      Error,
+      "q: '<eid> .component.property=value'",
+    )
+  })
+
   test('query apply leaves $name creation to the normal write door', async () => {
     let [created] = await aliasGraph.apply(write('$new .book.title=Dune'))
     assertEquals(created.entity.eid.startsWith('$'), false)

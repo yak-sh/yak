@@ -559,7 +559,12 @@ let queryPatch = (graph: Graph, q: unknown): Bundle[] => {
       throw new Arguments('Give a nonempty entity.eid.')
     }
     if (!Object.keys(patch).some((name) => name != 'entity')) {
-      throw new Arguments('Give a component or property to write.')
+      throw new Arguments(
+        'Give a component or property to write after the id: ' +
+          "q: '<eid> .component.property=value' sets a property, " +
+          '.component adds a component and !component removes it. ' +
+          'To read the entity, use graph_show.',
+      )
     }
     // Addressing is the write door's job, just as for --bundles: names and
     // human ids must already exist; a fresh UUID or $name creates an entity.
