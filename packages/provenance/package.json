@@ -9,7 +9,8 @@
     "./tracker": "./tracker.ts",
     "./authorship": "./authorship.ts",
     "./writers": "./writers.ts",
-    "./turn": "./turn.ts"
+    "./turn": "./turn.ts",
+    "./handover": "./handover.ts"
   },
   "runs": {
     ".": [

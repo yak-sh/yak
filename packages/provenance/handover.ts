@@ -41,4 +41,5 @@ export let handover = (rows: Bundle[], from: string, to: string): Bundle[] =>
   })
 
 /** The query reading every row that names `person`, whole. */
-export let naming = (person: string) => line`.refs=${person}&*`
+export let naming = (person: string): ReturnType<typeof line> =>
+  line`.refs=${person}&*`

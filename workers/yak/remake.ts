@@ -7,7 +7,7 @@ import { directory } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { releaseHost } from './release-host.ts'
 import { meta } from './speaks.ts'
-import { waits } from './wake.ts'
+import { waits } from '@yaks/directory/maintenance'
 
 export type { Remake } from '@yaks/release/effects'
 

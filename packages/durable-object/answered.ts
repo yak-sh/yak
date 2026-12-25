@@ -22,7 +22,6 @@
 // together are written together, and an object that stops before the write
 // forgets them, as it forgets a line past REMEMBERED.
 import { sha256 } from '@yaks/graph/sha256'
-import { onceRead } from '@yaks/directory/running'
 
 /** The names a line is refused with when it does not compile (@yaks/query's
  * parser, @yaks/sql, @yaks/match, @yaks/vocab). */
@@ -47,7 +46,13 @@ let short = (text: string) => sha256(text).slice(0, 16)
 /** The memory over `slot`: which lines were answered under which words. The
  * words are the texts the store holds them as, printed once while they stay
  * the same strings. */
-export let answers = (slot: Slot) => {
+type Answers = {
+  answered: (words: string[], line: string) => boolean
+  keep: () => void
+  regressed: (words: string[], line: string, name: unknown) => boolean
+}
+
+export let answers = (slot: Slot): Answers => {
   let held: Held | undefined
   let was: string[] = []
   let print = ''
@@ -104,7 +109,12 @@ export let recalling = (
   memory: ReturnType<typeof answers>,
   report: (error: unknown) => void,
   behind: (work: () => void) => void,
-) =>
+  onceRead: (answer: Response, gone: () => void) => Response,
+): (
+  words: string[],
+  line: string,
+  answer: () => Response | Promise<Response>,
+) => Promise<Response> =>
 async (
   words: string[],
   line: string,

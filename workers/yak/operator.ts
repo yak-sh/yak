@@ -242,7 +242,7 @@ import {
   spendingOf,
   type Standing,
 } from './operator-approvals.ts'
-import { heardIn, unvouched } from './operator-heard.ts'
+import { heardIn, unvouched } from '@yaks/operator/operator-heard'
 import { inApp, readIn } from './attachment-core.ts'
 import { confirmTextContact, contactAdd } from './operator-contacts.ts'
 import { SIGNUP, signupTools } from './operator-signup.ts'

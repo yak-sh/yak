@@ -709,7 +709,7 @@ export class Builder extends Durable {
           // A conversation a fixed yaks.app bug stopped, taken up again
           // (operator-rerun.ts).
           if (url.pathname == '/operator/rerun') {
-            let { rerun } = await import('./operator-rerun.ts')
+            let { rerun } = await import('@yaks/operator/operator-rerun')
             let { store } = await this.#stored()
             let requests = await rerun(store, space, await request.json())
             await this.#arming

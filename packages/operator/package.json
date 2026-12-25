@@ -190,7 +190,9 @@
     "./operator-updates": "./operator-updates.ts",
     "./effects": "./effects.ts",
     "./app-decision-ask": "./app-decision-ask.ts",
-    "./canvas-read": "./canvas-read.ts"
+    "./canvas-read": "./canvas-read.ts",
+    "./operator-heard": "./operator-heard.ts",
+    "./operator-rerun": "./operator-rerun.ts"
   },
   "runs": {
     "./operator-chat": [
@@ -242,6 +244,7 @@
     "@yaks/persona": "0.2.43",
     "@yaks/phone": "0.2.43",
     "@yaks/platform": "0.2.43",
+    "@yaks/provenance": "0.2.43",
     "@yaks/push": "0.2.43",
     "@yaks/query": "0.2.43",
     "@yaks/reach": "0.2.43",

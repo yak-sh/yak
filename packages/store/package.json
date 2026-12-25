@@ -70,7 +70,8 @@
     "./route-memory": "./route-memory.ts",
     "./app-letters-handed": "./app-letters-handed.ts",
     "./space-letters-handed": "./space-letters-handed.ts",
-    "./app-declarations": "./app-declarations.ts"
+    "./app-declarations": "./app-declarations.ts",
+    "./store-expiry": "./store-expiry.ts"
   },
   "runs": {
     ".": [

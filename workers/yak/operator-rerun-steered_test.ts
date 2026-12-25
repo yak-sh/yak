@@ -7,7 +7,7 @@ import { type Item, ModelError } from '@yaks/model'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
-import { rerun } from './operator-rerun.ts'
+import { rerun } from '@yaks/operator/operator-rerun'
 import { present } from './whereabouts.ts'
 import { within } from '@yaks/workerd/defects'
 

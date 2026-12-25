@@ -37,7 +37,7 @@ import {
   renewalRecovered,
 } from '@yaks/domains/renewing'
 import { type Directory, directory, fetch, type Host } from './directory.ts'
-import { waits } from './wake.ts'
+import { waits } from '@yaks/directory/maintenance'
 import type { Env } from './env.ts'
 import { look, registrationOf, registryOf, renewingAt } from './domains.ts'
 import { attachOwned, graphOf, zonePorts } from './domain-zone.ts'

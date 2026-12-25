@@ -17,7 +17,7 @@ import type { Stored } from './graph.ts'
 import { embedding } from './embedding-work.ts'
 import { graphOver, reaching } from './relay-graph.ts'
 import { directoryStore, meta } from './speaks.ts'
-import { waits } from './wake.ts'
+import { waits } from '@yaks/directory/maintenance'
 
 // The directory's graph, and the writes its handlers book.
 let graphOf = (env: Env) => {

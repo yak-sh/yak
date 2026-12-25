@@ -35,7 +35,7 @@ export let expiring = (value: unknown): Expiry => {
 export let expired = async (storage: {
   put?(key: string, value: unknown): Promise<void>
   delete?(key: string): Promise<unknown>
-}, value: Expiry) => {
+}, value: Expiry): Promise<void> => {
   await storage.put?.('trashed', value)
   await storage.delete?.('expires')
 }

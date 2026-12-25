@@ -1,3 +1,4 @@
+import { onceRead } from '@yaks/workerd/worker-version'
 // A store's query door across deploys (answered.ts): its memory outlives each
 // deploy, as the store's own slot does, and a deploy is a new platform
 // vocabulary under the same app words. The second one drops `effect.attempts`,
@@ -8,7 +9,7 @@ import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { api, json } from '@yaks/api'
-import { answers, recalling } from './answered.ts'
+import { answers, recalling } from '@yaks/durable-object/answered'
 
 let platform = (attempts: boolean): VocabDoc => ({
   $defs: {
@@ -48,6 +49,7 @@ let deploy = (slot: Map<string, string>, attempts = true, words = APP) => {
     }),
     (e) => heard.push(`${(e as Error).name}: ${(e as Error).message}`),
     (work) => work(),
+    onceRead,
   )
   let held = [JSON.stringify(words), '']
   let status = async (r: Response) => (await r.text(), r.status)

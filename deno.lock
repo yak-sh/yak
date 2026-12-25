@@ -5928,6 +5928,7 @@
             "npm:@yaks/persona@0.2.43",
             "npm:@yaks/phone@0.2.43",
             "npm:@yaks/platform@0.2.43",
+            "npm:@yaks/provenance@0.2.43",
             "npm:@yaks/push@0.2.43",
             "npm:@yaks/query@0.2.43",
             "npm:@yaks/ram@0.2.43",

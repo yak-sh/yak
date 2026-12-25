@@ -74,7 +74,8 @@
     "./letter-links": "./letter-links.ts",
     "./trash-view": "./trash-view.ts",
     "./trash-browser": "./trash-browser.ts",
-    "./lexicon": "./lexicon.ts"
+    "./lexicon": "./lexicon.ts",
+    "./maintenance": "./maintenance.ts"
   },
   "runs": {
     "./views": [

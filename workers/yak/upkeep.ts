@@ -10,7 +10,7 @@ import { purge } from '@yaks/workerd/purge'
 import { ended } from '@yaks/workerd/ended'
 import type { Env } from './env.ts'
 import { ledgerOf } from './visit.ts'
-import { waits } from './wake.ts'
+import { waits } from '@yaks/directory/maintenance'
 
 export let upkeep = (env: Env): Upkeep => ({
   month: (line, at) =>

@@ -21,7 +21,7 @@ import { directory, fetch } from './directory.ts'
 import type { Env } from './env.ts'
 import { letterRows } from './mail.ts'
 import { meta } from './speaks.ts'
-import { waits } from './wake.ts'
+import { waits } from '@yaks/directory/maintenance'
 
 // The directory as its own graph reads it: every property, as it now stands.
 let graphOf = (env: Env): Kept['graph'] => ({

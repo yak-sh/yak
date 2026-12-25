@@ -27,13 +27,13 @@ import { effects as workflow } from '@yaks/workflow/effects'
 import { loansOf } from './app-loans.ts'
 import { appStore, directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
-import type { Expiry } from './expires.ts'
+import type { Expiry } from '@yaks/store/store-expiry'
 import { lexiconOf } from './lexicon.ts'
 import { lexiconOver, telling } from '@yaks/directory/lexicon'
 import type { Stored } from './graph.ts'
 import { declares, graphOver, reaching } from './relay-graph.ts'
 import { appVocab } from './vocab.ts'
-import { waits } from './wake.ts'
+import { waits } from '@yaks/directory/maintenance'
 
 let FACES = new Set(relayed['@yaks/face'])
 let TURNS = new Set([...relayed['@yaks/session'], ...relayed['yak/models']])

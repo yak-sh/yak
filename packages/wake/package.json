@@ -12,7 +12,8 @@
     "./service": "./service.ts",
     "./run": "./run.ts",
     "./snooze": "./snooze.ts",
-    "./SnoozeControl": "./SnoozeControl.ts"
+    "./SnoozeControl": "./SnoozeControl.ts",
+    "./seed": "./seed.ts"
   },
   "runs": {
     ".": [

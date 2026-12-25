@@ -42,7 +42,7 @@ import {
   type RegionalJournal,
 } from '@yaks/serving/regional-route'
 import { queryCache } from './query-cache.ts'
-import { answers, recalling } from './answered.ts'
+import { answers, recalling } from '@yaks/durable-object/answered'
 import {
   appListing,
   appRead,
@@ -107,7 +107,7 @@ import {
   expired,
   expiring,
   type Expiry,
-} from './expires.ts'
+} from '@yaks/store/store-expiry'
 import { spoken } from '@yaks/store/lenses'
 import {
   sessionLens,
@@ -462,7 +462,7 @@ import {
   tabSaid,
   tabsState,
 } from '@yaks/notify/whereabouts'
-import { refusals } from './wake.ts'
+import { wakeRefusals } from '@yaks/durable-object/wake-refusals'
 import { ledger } from './ledger.ts'
 import {
   ACROSS,
@@ -4816,7 +4816,7 @@ export class Store extends Durable {
   }
 
   // Each refused wake's streak, reported once it lasts (wake.ts `refusals`).
-  #refusals = refusals()
+  #refusals = wakeRefusals()
 
   // A tick that refused an occurrence comes back for it a minute on.
   #again = (fired: Ticked, now: number) =>
@@ -8719,6 +8719,7 @@ export class Store extends Durable {
     }),
     (error) => defect(error, { request: 'query', store: this.#name() }),
     (work) => this.#behind(work),
+    onceRead,
   )
 
   // The word a row is named by. `kind` is not a property and no client can

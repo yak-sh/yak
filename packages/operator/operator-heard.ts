@@ -5,10 +5,10 @@ import { type Built, conjoin, line, sub, whole } from '@yaks/query'
 import { deliveryField } from '@yaks/mail'
 import { authors } from '@yaks/provenance/authorship'
 import { idOf } from '@yaks/platform/listing'
-import { askedOf } from '@yaks/operator/operator-arrival'
-import { appNotice } from '@yaks/operator/operator-source'
-import type { Directory } from './directory.ts'
-import type { Reach } from './reach.ts'
+import { askedOf } from './operator-arrival.ts'
+import { appNotice } from './operator-source.ts'
+import type { Directory } from '@yaks/platform/directory-client'
+import type { Space } from '@yaks/platform/directory-types'
 
 type Stamp = { by?: string | { eid: string } | null; via?: string | null }
 
@@ -53,7 +53,10 @@ let writersOf = (row: Bundle): Stamp[] => {
  * hearsay. Reads may project away a notice's source and hearsay mark, so
  * those are read again by identity, including for notices already kept by
  * older code. */
-export let heardIn = async (g: Pick<Graph, 'read'>, out: Bundle[]) => {
+export let heardIn = async (
+  g: Pick<Graph, 'read'>,
+  out: Bundle[],
+): Promise<boolean> => {
   let eids = eidsOf(out)
   if (!eids.length) return false
   if (worded(eids)) return true
@@ -77,12 +80,12 @@ export let heardIn = async (g: Pick<Graph, 'read'>, out: Bundle[]) => {
 export let unvouched = async (
   g: Pick<Graph, 'read'>,
   dir: Pick<Directory, 'members' | 'browserOwners'>,
-  reach: Reach[],
+  reach: { space: Pick<Space, 'eid'> }[],
   person: string,
   operator: string,
   out: Bundle[],
   within?: string,
-) => {
+): Promise<boolean> => {
   let eids = eidsOf(out)
   if (!eids.length) return false
   if (worded(eids) || answering(out)) return true
