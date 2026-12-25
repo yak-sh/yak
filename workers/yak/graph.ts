@@ -446,7 +446,13 @@ import { type Host as PluginHost, type Load } from '@yaks/host'
 import type { Words } from '@yaks/host/words'
 import { meet, overlaid } from '@yaks/host/config'
 import { bells, directoryFor, worker } from './config.ts'
-import { appVersionsConfig, versions } from '@yaks/platform/config'
+import {
+  appStaffedConfig,
+  appVersionsConfig,
+  appVersionsStaffedConfig,
+  versions,
+} from '@yaks/platform/config'
+import { type AppAbout, copied } from '@yaks/platform/app-letters'
 import { privacyRules } from './privacy-move.ts'
 import { COPY as READ_OUT, copying } from './store-copy.ts'
 import { freely } from '@yaks/durable-object/sql'
@@ -769,7 +775,9 @@ let planKind = (kind: StoreKind, versioned: boolean): PlanKind =>
   kind == 'app' && versioned ? 'versions' : kind
 let configOf = (kind: PlanKind, bind: Partial<Env>) =>
   kind == 'versions'
-    ? appVersionsConfig
+    ? bind.LETTERS ? appVersionsStaffedConfig : appVersionsConfig
+    : kind == 'app' && bind.LETTERS
+    ? appStaffedConfig
     : kind == 'directory'
     ? directoryFor(bind)
     : worker.stacks[kind]
@@ -2299,7 +2307,7 @@ export class Store extends Durable {
             from: () => this.#get('mail'),
             // The owner's copy (directory `bcc`), which also turns on
             // `mail_copy`: a change rebuilds (app-serving-authority.ts).
-            bcc: [this.#get('bcc')].filter((a): a is string => !!a),
+            bcc: copied(this.#get('bcc')),
           }
         }
         if (
@@ -2436,7 +2444,27 @@ export class Store extends Durable {
     // What the store lends its plugins, main's graph and each branch's.
     let lending = {
       ...lent(app ?? name, bytes),
-      ...name ? { stack: { kind: this.kind, name } } : {},
+      ...name
+        ? {
+          stack: {
+            kind: this.kind,
+            name,
+            // What a worker sends this app's letters and texts by.
+            ...this.kind == 'app'
+              ? {
+                about: (): AppAbout => ({
+                  store: name,
+                  app: this.#get('app'),
+                  space: this.#get('space'),
+                  mail: this.#get('mail'),
+                  phone: this.#get('phone'),
+                  bcc: this.#get('bcc'),
+                }),
+              }
+              : {},
+          },
+        }
+        : {},
       vault: vaultOf(this.#bind),
       senders: {
         worker: metering(

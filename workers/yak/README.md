@@ -69,9 +69,13 @@ longer than 2 s before the kernel answers it.
 them, and its texts (@yaks/directory/letters). Where the kernel's `LETTERS`
 binding names it, the directory's Store rings it and runs no `mail_post` or
 `text_post` of its own; it claims each through the Store's door and hands it to
-the kernel's `Mail` or `Texts` entrypoint, so it holds no key. Without the
-binding the directory sends them itself, so removing the binding is the way
-back: what is still owed is rows, and the Store's own pool takes them.
+the kernel's `Mail` or `Texts` entrypoint, so it holds no key. It does the same
+for each app's Store (@yaks/platform/app-letters): its `mail_post`, `mail_copy`,
+`text_post` and `notice_post`. An app's ring says its app, space and addresses,
+and the kernel's `AppLetters` entrypoint sends from them and counts each letter
+to that space. Without the binding each Store sends its own, so removing the
+binding is the way back: what is still owed is rows, and the Store's own pool
+takes them.
 
 Four more Workers do what the directory owes and nobody waits on. Its Store
 rings each as a service, and each claims its runs through the Store's door and
