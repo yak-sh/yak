@@ -125,20 +125,24 @@ export let transcribe = (
   mime = 'image/png',
   scan?: Scan,
 ): Promise<string> => {
+  // A half with nothing drawn on it comes back from the splitter empty, and no
+  // model is asked about it: one asked to read a blank makes text up.
+  let readHalf = async (half: string, depth: number, chars: number) =>
+    half ? await read(half, depth, chars) : ''
   let readParts = async (
     [top, bottom]: [string, string],
     depth: number,
     chars: number,
   ) =>
-    [await read(top, depth, chars), await read(bottom, depth, chars)]
-      .filter(Boolean).join('\n\n')
+    [
+      await readHalf(top, depth, chars),
+      await readHalf(bottom, depth, chars),
+    ].filter(Boolean).join('\n\n')
   let read = async (
     part: string,
     depth: number,
     chars: number,
   ): Promise<string> => {
-    // A half with nothing drawn on it: a model asked to read it makes text up.
-    if (!part) return ''
     let split = depth < DIVISIONS ? scan?.split : undefined
     if (split && (depth < (scan?.halvings ?? 0) || chars >= DENSE)) {
       let halves = await split(part)

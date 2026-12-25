@@ -3,9 +3,12 @@
 import { after } from '@yaks/fp'
 import { type Bundle, type Comp, dead, hook, type Plugin } from '@yaks/graph'
 import { line } from '@yaks/query'
-import { seeable } from './documents.ts'
+import { supported } from './documents.ts'
 
-export let documentPages = (): Plugin => ({
+/** Keeps the pages of the files `reads` says this host reads. */
+export let documentPages = (
+  reads: (name: string, mime: string) => boolean = supported,
+): Plugin => ({
   name: 'yak/document-pages',
   admission: () => true,
   hooks: {
@@ -45,7 +48,7 @@ export let documentPages = (): Plugin => ({
         let current = (document: string, blob: unknown) => {
           let file = files.get(document)
           return !!file && file.blob == blob &&
-            seeable(String(file.name ?? ''), String(file.mime ?? ''))
+            reads(String(file.name ?? ''), String(file.mime ?? ''))
         }
         return after(
           tx.read(line`.document_page.document=${ids}&*`),
