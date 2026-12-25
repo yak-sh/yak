@@ -66,6 +66,9 @@ export type SplitScan = (
 type Scan = {
   split: SplitScan
   text: string
+  /** how many times the page is halved before any of it is read, for a model
+   * that sees a page at a small size */
+  halvings?: number
   timedOut?: (error: unknown) => boolean
 }
 
@@ -134,8 +137,10 @@ export let transcribe = (
     depth: number,
     chars: number,
   ): Promise<string> => {
+    // A half with nothing drawn on it: a model asked to read it makes text up.
+    if (!part) return ''
     let split = depth < DIVISIONS ? scan?.split : undefined
-    if (split && chars >= DENSE) {
+    if (split && (depth < (scan?.halvings ?? 0) || chars >= DENSE)) {
       let halves = await split(part)
       if (halves) return readParts(halves, depth + 1, chars / 2)
       split = undefined
@@ -176,6 +181,14 @@ let ink = ({ data, width }: Bitmap, row: number) => {
     if ((255 - shade) * data[i + 3] > 32 * 255) count++
   }
   return count
+}
+
+/** Whether nothing is drawn on an RGBA scan. */
+export let blank = (image: Bitmap): boolean => {
+  for (let row = 0; row < image.height; row++) {
+    if (ink(image, row)) return false
+  }
+  return true
 }
 
 /** Split an RGBA scan between rows. Prefer a gap in the text near the middle

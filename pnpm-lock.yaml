@@ -6840,6 +6840,9 @@ importers:
       '@yaks/native':
         specifier: 0.2.43
         version: link:../native
+      '@yaks/openai':
+        specifier: 0.2.43
+        version: link:../openai
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform

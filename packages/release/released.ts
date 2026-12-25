@@ -18,7 +18,8 @@
 // called through its runner as any host's are.
 // Of the effects the store's plugins declare it runs @yaks/builders's and
 // @yaks/documents's, which reads an upload with no
-// model; the rest are yaks.app's Cloudflare work, which owes no
+// model but the one `--model` names, for scans, pictures and questions; the
+// rest are yaks.app's Cloudflare work, which owes no
 // run here.
 //
 // Its scripts are modules of their own as yaks.app releases them
@@ -39,7 +40,8 @@ import { read } from '@yaks/yaml'
 import { commandsOf } from '@yaks/connector/app-commands'
 import { appConfig } from '@yaks/platform/config'
 import { resolved } from '@yaks/platform/facets'
-import { local } from '@yaks/documents/document-local'
+import { local, seeing } from '@yaks/documents/document-local'
+import { completions, type Server } from '@yaks/openai/completions'
 import { bare, lends } from '@yaks/store/lent'
 import { pages, published } from '@yaks/platform/fingerprint'
 import { appDocs, manifest, owned, owns, VOCABS } from '@yaks/store/manifest'
@@ -80,6 +82,11 @@ export type Placing = {
   db?: string
   port?: number
   hostname?: string
+  /** a vision model that reads scanned PDFs and pictures uploaded to the
+   * release and answers questions about its documents, each costing its
+   * tokens: an OpenAI-compatible server that asks no key, and the model's name
+   * there (default none, so scans are left unread and questions refused) */
+  model?: Server
   /** where compiled modules are kept (default `.yak/modules` in the release
    * directory); one folder shared by releases compiles each file and
    * package once for all of them */
@@ -130,7 +137,9 @@ let doors = (plug: Plug): Plug =>
  * its files, behind its own worker where that runs, its file door and its
  * pages' client, and @yaks/api's doors to answer for it. */
 export let releaseConfig = (
-  { worker, modules: _, catalog: __, ...at }: Placing & { db: string },
+  { worker, modules: _, catalog: __, model: ___, ...at }:
+    & Placing
+    & { db: string },
 ): Config => ({
   ...at,
   plugins: [
@@ -323,6 +332,8 @@ export let opened = async (
     runner,
     report: (error) => host?.report?.(error),
   })
+  let ask = at.model && completions(at.model)
+  let converter = ask ? seeing(ask) : local
   let lend = lends({
     ...bare(name, vocab),
     file,
@@ -343,10 +354,11 @@ export let opened = async (
         commandsOf(source, vocab, name, host.graph.vocab.all, manifestFile),
         worker?.command,
       ),
-    // An upload is read on this machine, with no model.
+    // An upload is read on this machine; a scan or picture is read, and a
+    // question about the documents answered, by the model lent.
     options: (plugin, own) => ({
       ...lend(plugin, own),
-      ...plugin == '@yaks/documents' ? { converter: local } : {},
+      ...plugin == '@yaks/documents' ? { converter, answer: ask } : {},
     }),
   })
 }

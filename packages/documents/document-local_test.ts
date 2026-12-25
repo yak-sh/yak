@@ -4,7 +4,8 @@ import payload from '@e965/xlsx/dist/xlsx.zahl'
 import { equal, match, test, throws } from '@yaks/testing'
 import { strToU8, zipSync } from 'fflate'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
-import { local } from './document-local.ts'
+import { pageText } from './document-index.ts'
+import { local, seeing } from './document-local.ts'
 
 let file = (name: string, mime: string, text: string | Uint8Array) =>
   local({
@@ -89,4 +90,51 @@ test('what needs more than this machine reads is refused', async () => {
   await throws(() => broken.markdown(), 'a.docx could not be read')
   let blank = await file('a.pdf', 'application/pdf', await pdf(''))
   await throws(() => blank.pdf(), 'holds no text')
+})
+
+// A vision model that numbers what it is asked about.
+let looking = () => {
+  let asked: string[] = []
+  let read = seeing((input) => {
+    let { messages } = input as {
+      messages: { content: { image_url?: { url: string } }[] }[]
+    }
+    asked.push(messages[0].content[1].image_url!.url.split(';')[0])
+    return Promise.resolve({ response: `part ${asked.length}` })
+  })
+  return { asked, read }
+}
+
+// One page with no text of its own: a line drawn near its top and its foot.
+let scan = await (async () => {
+  let doc = await PDFDocument.create()
+  let page = doc.addPage([100, 100])
+  for (let y of [8, 90]) page.drawRectangle({ x: 10, y, width: 80, height: 2 })
+  return doc.save()
+})()
+
+test('a scanned page is read in quarters, the blank ones unasked', async () => {
+  let { asked, read } = looking()
+  let source = await read({
+    name: 'a.pdf',
+    mime: 'application/pdf',
+    body: scan.slice().buffer,
+  })
+  equal(
+    await pageText(source, await source.pdf(1)),
+    'part 1\n\npart 2',
+  )
+  equal(asked.length, 2)
+})
+
+test('a picture is read by the type its bytes are', async () => {
+  let { asked, read } = looking()
+  let png = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10)
+  let source = await read({
+    name: 'a.jpg',
+    mime: 'image/jpeg',
+    body: png.buffer,
+  })
+  equal(await source.markdown(), 'part 1')
+  equal(asked, ['data:image/png'])
 })

@@ -105,6 +105,7 @@
     "@yaks/member": "0.2.43",
     "@yaks/model": "0.2.43",
     "@yaks/native": "0.2.43",
+    "@yaks/openai": "0.2.43",
     "@yaks/platform": "0.2.43",
     "@yaks/query": "0.2.43",
     "@yaks/sandbox": "0.2.43",

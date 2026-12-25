@@ -23,6 +23,12 @@ let documentName = new RegExp(`\\.(${DOCUMENTS.join('|')})$`, 'i')
 export let supported = (name: string, mime: string): boolean =>
   mime == 'application/pdf' || mime.startsWith('text/html') ||
   plain(mime) || documentName.test(name)
+/** A picture, read only by a host whose converter reads pictures, since every
+ * one costs a model call. */
+export let picture = (mime: string): boolean => mime.startsWith('image/')
+/// seeable('photo.png', 'image/png') -> true
+export let seeable = (name: string, mime: string): boolean =>
+  supported(name, mime) || picture(mime)
 // What is read as it is, with no conversion.
 export let plain = (mime = ''): boolean =>
   /^text\/(plain|markdown)\b/.test(mime)

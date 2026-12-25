@@ -1,14 +1,22 @@
-// An upload's text read on this machine, with no model: text and web pages as
-// they stand, Word, OpenDocument and spreadsheet files (./document-office.ts),
-// and the text a PDF already holds (PDFium). A scan or a file that can't be
-// read is left unread, with the reason on the upload.
+// An upload's text read on this machine: text and web pages as they stand,
+// Word, OpenDocument and spreadsheet files (./document-office.ts), and the text
+// a PDF already holds (PDFium). `local` asks no model, so it leaves a scan
+// unread, with the reason on the upload; `seeing` reads scans and pictures
+// through the vision model a host lends it.
 import { createRequire } from 'node:module'
 import { gathered } from '@yaks/blob/stream'
 import * as disk from '@yaks/file/io'
 import { parseDocument } from '@yaks/html/parse'
-import { converted } from './document-convert.ts'
+import type { PDFiumLibrary } from '@hyzyla/pdfium'
+import {
+  converted,
+  type Lending,
+  type Rasterizer,
+  type Upload,
+} from './document-convert.ts'
 import { type Converter, UnreadableDocument } from './document-index.ts'
 import { docx, odt, sheets } from './document-office.ts'
+import { pdf, split } from './raster-pdf.ts'
 
 type Node = ReturnType<typeof parseDocument>['children'][number]
 
@@ -59,31 +67,31 @@ let markdown = async (name: string, file: Response) => {
 }
 
 // PDFium, handed its WebAssembly from disk: left to find its own, it takes a
-// process with a `window` global for a browser and refuses to start.
-let engine = async () => {
-  let { PDFiumLibrary } = await import('@hyzyla/pdfium')
-  let at = createRequire(import.meta.url).resolve('@hyzyla/pdfium/pdfium.wasm')
-  let wasmBinary = new Uint8Array(await disk.readFile(at)).buffer
-  return await PDFiumLibrary.init({ wasmBinary })
-}
+// process with a `window` global for a browser and refuses to start. One
+// engine serves every file, started on the first PDF.
+let started: Promise<PDFiumLibrary> | undefined
+let engine = () =>
+  started ??= (async () => {
+    let { PDFiumLibrary } = await import('@hyzyla/pdfium')
+    let at = createRequire(import.meta.url)
+      .resolve('@hyzyla/pdfium/pdfium.wasm')
+    let wasmBinary = new Uint8Array(await disk.readFile(at)).buffer
+    return await PDFiumLibrary.init({ wasmBinary })
+  })()
 
 /** The text of each page of a PDF, as the file holds it. */
 let pagesOf = async (bytes: Uint8Array): Promise<string[]> => {
   let library = await engine()
+  let doc = await library.loadDocument(bytes).catch((e) => {
+    throw new UnreadableDocument('PDF extraction failed: ' + e.message)
+  })
   try {
-    let doc = await library.loadDocument(bytes).catch((e) => {
-      throw new UnreadableDocument('PDF extraction failed: ' + e.message)
-    })
-    try {
-      return Array.from(
-        { length: doc.getPageCount() },
-        (_, i) => doc.getPage(i).getText(),
-      )
-    } finally {
-      doc.destroy()
-    }
+    return Array.from(
+      { length: doc.getPageCount() },
+      (_, i) => doc.getPage(i).getText(),
+    )
   } finally {
-    library.destroy()
+    doc.destroy()
   }
 }
 
@@ -91,9 +99,9 @@ let none = () =>
   Promise.reject(new UnreadableDocument('This host reads no pictures.'))
 
 export let local: Converter = (file) => {
-  let { body } = file
   let pages: Promise<string[]> | undefined
   let open = async () => {
+    let { body } = file
     let found = await pagesOf(
       typeof body == 'function'
         ? await gathered({ stream: await body() })
@@ -115,3 +123,20 @@ export let local: Converter = (file) => {
     },
   }
 }
+
+// A PDF's pages read and drawn in this process (./raster-pdf.ts).
+let raster: Rasterizer = {
+  fetch: async (req) =>
+    new URL(req.url).pathname == '/pdf/split'
+      ? split(req)
+      : pdf(req, await engine()),
+}
+
+/** What `local` reads, and scans and pictures too, through `ask`: a vision
+ * model taking a Chat Completions request. A scanned page is read in
+ * quarters. */
+export let seeing = (ask: Lending['ask']): Converter =>
+  Object.assign(
+    (file: Upload) => converted({ raster, ask, markdown, halvings: 2 }, file),
+    { pictures: true },
+  )

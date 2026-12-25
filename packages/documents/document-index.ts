@@ -45,7 +45,11 @@ export let pageBundle = (
 type Store = Pick<Graph, 'read' | 'get' | 'apply'>
 
 /** A host's reading of one file's bytes (./document-convert.ts). */
-export type Converter = (file: Upload) => Extractor | Promise<Extractor>
+export type Converter = {
+  (file: Upload): Extractor | Promise<Extractor>
+  /** whether it reads pictures too, through its `markdown` */
+  pictures?: boolean
+}
 
 /** The current upload, opened for reading. */
 export type DocumentSource = (
@@ -83,6 +87,7 @@ async ({ blob, name, mime }) => {
 export let extraction = (
   graph: Store,
   source: DocumentSource,
+  reads: (name: string, mime: string) => boolean = supported,
 ): Handler =>
 async ({ entity }, _tx, _write, attempt) => {
   let document = entity.eid
@@ -92,7 +97,7 @@ async ({ entity }, _tx, _write, attempt) => {
     | undefined
   let blob = file?.blob
   let name = file?.name ?? '', mime = file?.mime ?? ''
-  if (!blob || !supported(name, mime)) return
+  if (!blob || !reads(name, mime)) return
   if ((row.document_text as Comp | undefined)?.blob == blob) return
   try {
     await indexDocument(

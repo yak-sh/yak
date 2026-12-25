@@ -602,6 +602,24 @@ equal((answer as { response: string }).response, 'Hi.')
 equal(settled, [0.125])
 ```
 
+## Chat Completions servers
+
+`completions({ url, name })` (`@yaks/openai/completions`) puts one Chat
+Completions request to an OpenAI-compatible server that asks no key (Ollama,
+llama.cpp, vLLM) and answers with the server's own JSON. A bare
+`response_format.json_schema` is sent named, as that API takes it.
+
+```ts
+import { completions } from '@yaks/openai/completions'
+import { equal } from '@yaks/testing'
+
+let ask = completions(
+  { url: 'http://127.0.0.1:11434/v1', name: 'gemma3:4b' },
+  () => Promise.resolve(Response.json({ choices: [] })),
+)
+equal(await ask({ messages: [] }), { choices: [] })
+```
+
 ## Model listing
 
 `listing(credential, fetch?, refresh?, headers?, options?)` reads the

@@ -2,10 +2,10 @@
 // a vision model for a page that is a picture, and a converter for every other
 // format.
 import { mediaTypeOf } from '@yaks/blob'
-import { fromBase64 } from '@yaks/fp'
+import { fromBase64, toBase64 } from '@yaks/fp'
 import { type SplitScan, transcribe } from './document-ocr.ts'
 import { type Extractor, UnreadableDocument } from './document-index.ts'
-import { plain } from './documents.ts'
+import { picture, plain } from './documents.ts'
 
 /** The model that reads a page's picture. */
 export let VISION = '@cf/google/gemma-4-26b-a4b-it'
@@ -28,6 +28,9 @@ export type Lending = {
   /** Whether a failed `ask` ran out of time, so the scan is read in smaller
    * parts. */
   timedOut?: (error: unknown) => boolean
+  /** How many times a page's picture is halved before it is read: a small model
+   * reads a dense page's figures in quarters and not whole. */
+  halvings?: number
 }
 
 /** A file to read: its bytes in hand, or a fresh stream of them each call. */
@@ -39,7 +42,7 @@ export type Upload = {
 
 /** An upload's {@link Extractor} through what the host lends. */
 export let converted = (
-  { raster, ask, markdown, timedOut }: Lending,
+  { raster, ask, markdown, timedOut, halvings }: Lending,
   { name, mime, body }: Upload,
 ): Extractor => {
   let opened = () => typeof body == 'function' ? body() : body
@@ -80,12 +83,21 @@ export let converted = (
             ? mime
             : mediaTypeOf(new Uint8Array(body)) ?? mime)
           : undefined,
-        text != null ? { split, text, timedOut } : undefined,
+        text != null ? { split, text, timedOut, halvings } : undefined,
       ),
     markdown: async () => {
       let file = new Response(await opened(), {
         headers: mime ? { 'content-type': mime } : undefined,
       })
+      if (mime && picture(mime)) {
+        let bytes = new Uint8Array(await file.arrayBuffer())
+        // Named by what its bytes are, not by the type it was sent with.
+        let type = mediaTypeOf(bytes)
+        if (!type) {
+          throw new UnreadableDocument(`${name} is no picture this reads.`)
+        }
+        return await transcribe(ask, toBase64(bytes), type)
+      }
       if (plain(mime) || /\.(txt|md)$/i.test(name)) return await file.text()
       let out = await markdown(name, file)
       if ('reason' in out) throw new UnreadableDocument(out.reason)

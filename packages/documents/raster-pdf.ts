@@ -3,7 +3,7 @@
 import type { PDFiumLibrary, PDFiumPage } from '@hyzyla/pdfium'
 import { decode, encode } from 'fast-png'
 import { holding } from '@yaks/blob/stream'
-import { needsScan, SCAN_BYTES, splitRows } from './document-ocr.ts'
+import { blank, needsScan, SCAN_BYTES, splitRows } from './document-ocr.ts'
 import { toBase64 } from '@yaks/fp'
 
 /** Whether any drawn pixel's channels differ by more than 2: colored ink. */
@@ -55,7 +55,9 @@ export let split = async (req: Request): Promise<Response> => {
   let halves = splitRows({ ...image, data: image.data })
   return halves
     ? Response.json(
-      halves.map((part) => toBase64(encode({ ...part, channels: 4 }))),
+      halves.map((part) =>
+        blank(part) ? '' : toBase64(encode({ ...part, channels: 4 }))
+      ),
     )
     : new Response(null, { status: 204 })
 }

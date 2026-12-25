@@ -1,6 +1,7 @@
 // `yak release serve <dir>`: an app's release directory served on this
 // machine as the store yaks.app keeps for it (./released.ts).
 import type { CliCommand } from '@yaks/cli/host'
+import { Refused } from '@yaks/graph/errors'
 
 export let commands: CliCommand[] = [{
   name: 'release_serve',
@@ -25,6 +26,19 @@ export let commands: CliCommand[] = [{
       },
       port: { type: 'number', description: 'the port to listen on' },
       hostname: { type: 'string', description: 'the interface to bind' },
+      'model-url': {
+        type: 'string',
+        description:
+          'an OpenAI-compatible server that asks no key, by its base ' +
+          '(http://127.0.0.1:11434/v1), whose --model reads uploaded scans ' +
+          'and pictures and answers document questions',
+      },
+      model: {
+        type: 'string',
+        description:
+          'the vision model there; each page it reads and question it ' +
+          'answers costs its tokens',
+      },
       modules: {
         type: 'string',
         description:
@@ -50,8 +64,10 @@ export let commands: CliCommand[] = [{
   positional: ['dir'],
   run: async (args, host) => {
     let { serve } = await import('./released.ts')
-    let { dir, ...at } = args as {
+    let { dir, model, 'model-url': url, ...at } = args as {
       dir: string
+      model?: string
+      'model-url'?: string
       db?: string
       port?: number
       hostname?: string
@@ -59,6 +75,10 @@ export let commands: CliCommand[] = [{
       catalog?: string
       worker?: boolean
     }
-    return await serve(dir, at, host.stopping) ? 0 : 1
+    if (!model != !url) {
+      throw new Refused('--model and --model-url go together')
+    }
+    let lent = model && url ? { url, name: model } : undefined
+    return await serve(dir, { ...at, model: lent }, host.stopping) ? 0 : 1
   },
 }]

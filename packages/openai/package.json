@@ -8,7 +8,8 @@
     "./provider": "./provider.ts",
     "./batches": "./batches.ts",
     "./project-keys": "./project-keys.ts",
-    "./organization": "./organization.ts"
+    "./organization": "./organization.ts",
+    "./completions": "./completions.ts"
   },
   "runs": {
     ".": [

@@ -3,7 +3,7 @@
 import { after } from '@yaks/fp'
 import { type Bundle, type Comp, dead, hook, type Plugin } from '@yaks/graph'
 import { line } from '@yaks/query'
-import { supported } from './documents.ts'
+import { seeable } from './documents.ts'
 
 export let documentPages = (): Plugin => ({
   name: 'yak/document-pages',
@@ -45,7 +45,7 @@ export let documentPages = (): Plugin => ({
         let current = (document: string, blob: unknown) => {
           let file = files.get(document)
           return !!file && file.blob == blob &&
-            supported(String(file.name ?? ''), String(file.mime ?? ''))
+            seeable(String(file.name ?? ''), String(file.mime ?? ''))
         }
         return after(
           tx.read(line`.document_page.document=${ids}&*`),

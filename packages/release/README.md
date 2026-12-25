@@ -86,10 +86,21 @@ the directory's files as `Lent.file` reads them; `opened(dir, roles)`, its store
 composed by @yaks/cli's host; and `serve`. Of the effects an app's store
 declares, a release served here keeps its builders with their provenance
 ([@yaks/builders](../builders/README.md)) and reads each upload and its metadata
-with no model ([@yaks/documents](../documents/README.md)); the rest (letters,
-models, the trash sweep, attribution) are the Worker's Cloudflare work, which
-its own facets run beside these, and here they owe no run. A command's `floor`
-is not asked: this machine's store has no members.
+([@yaks/documents](../documents/README.md)); the rest (letters, models, the
+trash sweep, attribution) are the Worker's Cloudflare work, which its own facets
+run beside these, and here they owe no run. A command's `floor` is not asked:
+this machine's store has no members.
+
+Uploads are read with no model, so a scanned PDF is left unread and a picture is
+kept as it is. `--model-url <base> --model <name>` (`model: {url, name}` in
+code) names a vision model on an OpenAI-compatible server that asks no key.
+Scans and pictures are read through it and `./api/documents/ask` is answered by
+it, each page read and each question costing its tokens:
+
+```sh
+yak release serve path/to/app \
+  --model-url http://127.0.0.1:11434/v1 --model gemma3:4b
+```
 
 The app's own server code runs only with `--worker` (`worker: true` in code).
 Without it, a command whose template calls the worker answers that the worker is

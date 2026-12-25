@@ -27,10 +27,15 @@ whose host lends none extracts nothing.
 | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `converted(lending, file)` (`@yaks/documents/document-convert`) | what the host's rasterizer, vision model and file converter read, scans and pictures included |
 | `local` (`@yaks/documents/document-local`)                      | text, CSV, web pages, Word, OpenDocument, spreadsheets and the text a PDF already holds       |
+| `seeing(ask)` (`@yaks/documents/document-local`)                | what `local` reads, and scans and pictures through the vision model `ask` puts a request to   |
 
-`yak release serve` lends `local`. It reads a file in this process with no
-model, a spreadsheet as a heading to each sheet and a tab between cells, and
-refuses one that unpacks to more than 64 MiB.
+`yak release serve` lends `local`, or `seeing` where `--model` names a model.
+`local` reads a file in this process with no model, a spreadsheet as a heading
+to each sheet and a tab between cells, and refuses one that unpacks to more than
+64 MiB. `seeing` halves a scanned page twice before reading it, since a small
+model misses figures on a dense page read whole, and asks nothing about a part
+with nothing drawn on it. A picture is read whole. Only a converter that says it
+reads pictures is handed them (`Converter.pictures`).
 
 ## Store plugin
 

@@ -9,6 +9,7 @@ import type { Host } from '@yaks/host'
 import { kernelDoc } from '@yaks/platform/app-vocab'
 import { extractMetadata, type PdfReader } from './metadata-effect.ts'
 import { type Converter, extraction, uploaded } from './document-index.ts'
+import { seeable, supported } from './documents.ts'
 
 /** What a host lends a store that reads its uploads. */
 export type Lent = {
@@ -41,7 +42,11 @@ export let effects = (
     ...converter
       ? {
         document_extract: maintenance(
-          extraction(graph(), uploaded(blobs, converter)),
+          extraction(
+            graph(),
+            uploaded(blobs, converter),
+            converter.pictures ? seeable : supported,
+          ),
         ),
       }
       : {},
