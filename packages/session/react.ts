@@ -879,14 +879,21 @@ let continuing = (g: Graph, deps: Deps) => {
 }
 
 // The newest of a transcript's own lines among the entries a step read.
-export let ownNewest = (entries: Bundle[], session: Eid) =>
+export let ownNewest = (
+  entries: Bundle[],
+  session: Eid,
+): Bundle | undefined =>
   entries.findLast((b) => comp(b, ENTRY)?.session == session)
 
 // Whether a transcript may have stopped since a step read it, `seen` being
 // the newest of its own lines read. A stop lands as a newer line or as
 // `session.ended`, so with neither, the status the step read stands, and it
 // need not read every open call again to find out.
-export let moved = async (g: Graph, session: Eid, seen: Bundle | undefined) => {
+export let moved = async (
+  g: Graph,
+  session: Eid,
+  seen: Bundle | undefined,
+): Promise<boolean> => {
   let [row] = await g.rows(query`.entity.eid=${session}&.fields=session.ended`)
   if (row?.['session.ended'] === true) return true
   let [last] = await g.rows(
