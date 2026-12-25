@@ -135,9 +135,11 @@ test('every recorded change reads the same from the versions', () => {
   let { after } = turn(f.db)
   equal(f.told().changes, was.changes)
   // Written between a page and the switch, it is rebuilt at its newer change.
+  // So is one that held its component all along, over the versions it has.
   f.page('p3', { title: 'Back' })
+  f.page('p1', { title: 'Between' })
   was = f.told()
-  equal(turn(f.db, after).entities, 1)
+  equal(turn(f.db, after).entities, 2)
   first(f)
   let now = open(f.db, versioned)
   first(now)
@@ -154,7 +156,7 @@ test('every recorded change reads the same from the versions', () => {
   equal(
     sync(now.g.get(['p1', 'old', 'edited'])).map((b) => b.page),
     [
-      { title: 'Fixed' },
+      { title: 'Between' },
       { title: 'Before history' },
       { title: 'After', text: 'first' },
     ],
