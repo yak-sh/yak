@@ -202,11 +202,18 @@ and replaces the old field with the file argument.
 For an HTTP handler built with `mcp()`, pass the authenticated blob request
 handler as `blobs`. An in-process `server()` can supply its own `file` resolver.
 
-A composed host takes an upload and passes the tool its address:
+The blob routes take an upload, and the tool is passed its address:
 
 ```ts
-import { compose } from '@yaks/cli/host'
-import { argsOf, type NamedTool } from '@yaks/graph'
+import { routed } from '@yaks/api'
+import { routes } from '@yaks/blob/routes'
+import { memoryBlobs } from '@yaks/blob/store'
+import { artifactDoc } from '@yaks/blob/vocab'
+import { mcp } from '@yaks/mcp'
+import { argsOf, graph, type NamedTool } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { toolsDoc } from '@yaks/tools'
+import { loadVocab } from '@yaks/vocab'
 import { equal } from '@yaks/testing'
 
 let attach: NamedTool = {
@@ -224,22 +231,15 @@ let attach: NamedTool = {
     output: { source: call.entity.eid },
   }],
 }
-let host = await compose(
-  {
-    db: ':memory:',
-    plugins: [
-      '@yaks/kernel',
-      '@yaks/file',
-      '@yaks/blob',
-      '@yaks/api',
-      '@yaks/mcp',
-    ],
-  },
-  ['graph', 'web'],
-  undefined,
-  { tools: () => [attach] },
-)
-let uploaded = await host.handler(
+let vocab = loadVocab([toolsDoc, artifactDoc])
+let shop = graph({ vocab, storage: ram(vocab) })
+let doors = routes({ graph: shop, blobs: memoryBlobs() })
+let blobs = (request: Request) =>
+  doors.find((r) => routed(r, request.method, new URL(request.url).pathname))!
+    .handle(request)
+let handler = mcp({ graph: shop, tools: [attach], blobs })
+
+let uploaded = await blobs(
   new Request('http://shop.test/blob', {
     method: 'POST',
     body: 'a photo',
@@ -247,7 +247,7 @@ let uploaded = await host.handler(
   }),
 )
 let { url, eid } = await uploaded.json()
-let called = await host.handler(
+let called = await handler(
   new Request('http://shop.test/mcp', {
     method: 'POST',
     body: JSON.stringify({
@@ -259,7 +259,6 @@ let called = await host.handler(
   }),
 )
 equal((await called.json()).result.content[0].text, eid)
-await host.close()
 ```
 
 ## Storage
