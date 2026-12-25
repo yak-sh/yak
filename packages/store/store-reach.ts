@@ -94,7 +94,11 @@ let spokenOnce = (key: string, load: () => Vocab): Vocab => {
 // A write's `check` rehearses the batch: every phase runs and the transaction
 // is rolled back (@yaks/graph `check`). The access rule is the page's: an
 // owner or editor writes, and so does anyone at all when the app is open.
-let rejectedBy = async (response: Response, address: string, write = false) => {
+export let rejectedBy = async (
+  response: Response,
+  address: string,
+  write = false,
+) => {
   let no = await answered(response)
   let claim = response.status == STATUS.Stale ? claimConflict(no) : undefined
   let eid = write && response.status == STATUS.Stale && no.name == 'Stale' &&

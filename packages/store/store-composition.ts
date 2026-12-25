@@ -21,7 +21,6 @@ import {
   type Tx,
 } from '@yaks/graph'
 import { addressing, aggregate, bareHandles, fits } from '@yaks/graph/read'
-import { minted } from '@yaks/graph/identity'
 import { composed as perEntity } from '@yaks/graph/bundle'
 import { counted } from '@yaks/graph/trash'
 import { answers } from '@yaks/graph/tools'
@@ -62,7 +61,7 @@ import type { Outside } from '@yaks/reach'
 import type { Who } from '@yaks/platform/caller'
 import { at, type Reach, type Reaches, writeSpace } from './store-reach.ts'
 import type { StoreWords } from './store-words.ts'
-import { inWriteSpace } from './write-space.ts'
+import { aimedAt, exactIds, inWriteSpace } from './write-space.ts'
 
 /** The bindings a composed read takes of a host's environment. */
 export type ComposingEnv = Host & {
@@ -372,12 +371,7 @@ export let compositionOf = <E extends ComposingEnv, C extends Composing<E>>(
     // translated again.
     let asked = async (q: Query) => {
       let { said, line } = scope(stringify(q))
-      let matches = said
-        ? reach.filter((r) =>
-          said == `${r.space.slug}/${r.app.slug}` ||
-          !said.includes('/') && said == r.app.slug
-        )
-        : []
+      let matches = said ? aimedAt(reach, said) : []
       let known = matches.length == 1 ? matches[0] : undefined
       let where = said ? [known || await named(ctx, said)] : reach
       if (said && !line) throw refuse('arguments', unasked(said))
@@ -387,15 +381,7 @@ export let compositionOf = <E extends ComposingEnv, C extends Composing<E>>(
       // translation for every door a person's own line arrives at (@yaks/store/page-wire).
       let at = where.length == 1 ? where[0] : undefined
       let asked = typeof q == 'string' ? lined(line) : line
-      // A scoped lookup of full eids alone is answered locally by the Store's
-      // query reader, which resolves aliases with its own rows. Pre-resolving
-      // here would read the directory's filters and potentially send a second
-      // Store request before the lookup. Keep pre-resolution for compound
-      // queries, which can be composed across homes of borrowed components.
-      let id = '.entity.eid='
-      let exact = asked.startsWith(id) &&
-        asked.slice(id.length).split(',').every(minted)
-      let one = said && at && at.app.store != META_STORE && exact
+      let one = said && at && at.app.store != META_STORE && exactIds(asked)
         ? asked
         : await byName(
           said && at

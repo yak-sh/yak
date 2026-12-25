@@ -1,5 +1,6 @@
 // A worker command's HTTP answer as both human text and its existing data.
 import { test } from '@yaks/testing'
+import { mint } from '@yaks/graph'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { commandReply, runsAs, workerReply } from './app-command.ts'
 
@@ -102,4 +103,22 @@ test('a command for people is refused to a signed-out turn before its worker is 
   assertEquals(asked, [])
   await call('vale')
   assertEquals(asked, ['/service/spark'])
+})
+
+test('a command counts the deleted rows its caller may not read', async () => {
+  let note = mint()
+  let out = await commandReply(
+    'jeff/tidy',
+    { person: 'ada', role: 'editor' },
+    'drop_note',
+    { apply: { entity: { eid: '$note' }, tombstone: {} } },
+    { note },
+    {
+      query: () => Promise.resolve([]),
+      apply: () =>
+        Promise.resolve({ entities: [note], aliases: {}, unread: 1 }),
+    },
+  )
+  assertStringIncludes(out.text, '1 more deleted row is not listed')
+  assertEquals(out.value.unread, 1)
 })
