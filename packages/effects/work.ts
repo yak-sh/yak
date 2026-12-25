@@ -102,9 +102,15 @@ export let remote = (
         return await ask(more.length ? `${line}&${text(and(...more))}` : line)
       }) as ReadTx['read'],
       get: async (eids, comps) =>
-        eids.length
+        // An empty eid names no row, as in a graph's own `get`.
+        eids.some(Boolean)
           ? await ask(
-            text(and(among(eids), ...comps ? comps.map(want) : [every()])),
+            text(
+              and(
+                among(eids.filter(Boolean)),
+                ...comps ? comps.map(want) : [every()],
+              ),
+            ),
           )
           : [],
       bindings: (...asked) => post(PATHS.bindings, asked),

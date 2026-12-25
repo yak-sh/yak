@@ -403,3 +403,10 @@ for (let [kind, kept] of Object.entries(stores)) {
     equal((await g.read('.effect.lease_token=another' as '.post')).length, 1)
   })
 }
+
+test('a remote lookup of an empty eid finds no row and asks for none', async () => {
+  let { tx } = remote(() => {
+    throw new Error('asked the store')
+  })
+  equal(await tx.get(['']), [])
+})
