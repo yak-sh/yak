@@ -4561,9 +4561,6 @@
     "workers/yak/visit_test.ts": {
       "a visitor to an open app adds, and changes only what they wrote": 183.6
     },
-    "workers/yak/vocab_test.ts": {
-      "every example vocab.json in the repo loads": 10.8
-    },
     "workers/yak/wake_test.ts": {
       "a call wearing a wake waits for it, and answers when it fires": 156.7,
       "a condition naming a word the app does not speak is refused when written": 26.3,

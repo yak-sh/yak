@@ -1,89 +1,13 @@
-// The Worker's own words: every example the guide teaches loads against them,
-// and its stores are configured as each kind needs. What storesOf does with any
-// words is checked beside it (@yaks/store store-words_test.ts).
+// The Worker's own words: its stores are configured as each kind needs. What
+// storesOf does with any words is checked beside it (@yaks/store
+// store-words_test.ts), and the guide's examples of an app's words beside the
+// guide (plugins/yaks-app/guide-examples_test.ts).
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { schema } from '@yaks/sqlite'
 import type { Stmt } from '@yaks/sql'
-import { PAGES } from '../../plugins/yaks-app/guide.ts'
-import { EXAMPLE } from '@yaks/store/manifest'
 import { appVocab, gitVocab, platformVocab } from './vocab.ts'
 import { numbered } from '@yaks/store/manifest-words'
-import type { VocabDoc } from '@yaks/vocab'
-import { parseTools } from '@yaks/tools/declared'
-
-let read = (path: string) =>
-  Deno.readTextFileSync(new URL(path, import.meta.url))
-
-// Every balanced `{…}` in a text that parses as JSON. The guide is where the
-// examples live — the format has no file of its own in this repo — so this is
-// how the converter meets the ones people copy.
-let braced = (text: string): unknown[] => {
-  let out: unknown[] = []
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] != '{') continue
-    let depth = 0
-    for (let j = i; j < text.length; j++) {
-      if (text[j] == '{') depth++
-      else if (text[j] == '}' && !--depth) {
-        try {
-          out.push(JSON.parse(text.slice(i, j + 1)))
-        } catch { /* prose that happened to hold a brace */ }
-        break
-      }
-    }
-  }
-  return out
-}
-
-// A manifest in a page, by its own shape: a JSON Schema document.
-let manifest = (v: unknown): v is VocabDoc =>
-  !!v && typeof v == 'object' && !Array.isArray(v) &&
-  !!(v as VocabDoc).$defs
-
-let examples = (): [string, VocabDoc][] => {
-  let sources: [string, string][] = [
-    ['vocab.ts EXAMPLE', EXAMPLE],
-    ['docs.md', read('../../plugins/yaks-app/public/docs.md')],
-    ...PAGES.map((
-      p,
-    ) =>
-      [
-        `docs/${p.slug}.md`,
-        read(`../../plugins/yaks-app/public/docs/${p.slug}.md`),
-      ] as [
-        string,
-        string,
-      ]
-    ),
-  ]
-  return sources.flatMap(([where, text]) =>
-    braced(text).filter(manifest).map((m) => [where, m] as [string, VocabDoc])
-  )
-}
-
-test('every example vocab.json in the repo loads', () => {
-  let found = examples()
-  // The guide is full of them; finding almost none means the extractor broke,
-  // not that the examples went away.
-  assert(found.length >= 15, `only ${found.length} examples found`)
-  for (let [where, m] of found) {
-    let v = appVocab(m)
-    // A command is a declaration too, and deploys against the words beside it.
-    parseTools(m, v.comps, where)
-    for (let [name, schema] of Object.entries(m.$defs ?? {})) {
-      // A rule or a command is a declaration and not a component: it has a
-      // match or a template where a component has properties, and no table is
-      // raised for it.
-      if (schema.rule || schema.tool) continue
-      assertEquals(
-        v.comp(name)?.writable.sort(),
-        Object.keys(schema.properties ?? {}).sort(),
-        where,
-      )
-    }
-  }
-})
 
 let tablesOf = (stmts: Stmt[]) =>
   stmts.flatMap((s) => s.t == 'create table' ? [s.name] : []).sort()
@@ -121,8 +45,9 @@ test('the platform declares the uniques its races are decided by', () => {
   assert(platformIndexes.includes('index former slug'))
 })
 
+let bareTables = new Set(tablesOf(schema(appVocab())))
+
 test('none of the fleet vocabulary comes with it', () => {
-  let mine = new Set(tablesOf(schema(appVocab())))
   // What must not come with it is the fleet's own working life: its canvas,
   // its memories, and the claims its agents hold. A transcript does come, for
   // the app's own models to answer in (D-40545).
@@ -137,7 +62,7 @@ test('none of the fleet vocabulary comes with it', () => {
       '_change',
     ]
   ) {
-    assert(!mine.has(word), `an app's store still plants ${word}`)
+    assert(!bareTables.has(word), `an app's store still plants ${word}`)
   }
 })
 
