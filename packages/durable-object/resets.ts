@@ -510,8 +510,9 @@ export let opaque = (e: unknown): e is Error =>
 
 /**
  * The runtime refused a call as too deep. An object makes every call at the
- * depth of the newest request it is serving, not of the work that makes it
- * (workerd io-context.h, `getCurrentIncomingRequest`). So the object's own
+ * depth of its newest event still running, not of the work that makes it, or
+ * of its newest event where all have returned (workerd io-context.c++,
+ * `getIncomingRequestForIoChannels`). So the object's own
  * work, an alarm's effect run, inherits the depth of whatever request is in
  * flight beside it. When that request is one the object's own earlier call
  * sent back into it, each step of a chain goes one round deeper. Tried again

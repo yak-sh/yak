@@ -1,6 +1,7 @@
 /// <reference lib="deno.ns" />
 // A store and its `letters` worker, each composed apart: the store has none of
 // the handler's code, and the two meet only through the ring and the door.
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import type { Load } from '@yaks/host'
@@ -11,7 +12,7 @@ import { children } from './children.ts'
 import { composed } from './compose.ts'
 import * as machine from './graph.ts'
 import { Durable } from './object.ts'
-import { rung } from './rung.ts'
+import { rung, type Working } from './rung.ts'
 import { durable } from './testing.ts'
 
 let vocab = {
@@ -27,10 +28,34 @@ let vocab = {
 }
 let TRUST = { 'x-trusted': '1' }
 
+// What the runtime counts toward its subrequest depth limit (./resets.ts
+// `looped`): an object makes every call at the depth of its newest event still
+// running, or of its newest where all have returned (workerd io-context.c++
+// `getIncomingRequestForIoChannels`). A call's is its caller's and one more, an
+// alarm's is zero.
+type Actor = { running: { depth: number }[]; last: number }
+let actor = (): Actor => ({ running: [], last: 0 })
+let calling = new AsyncLocalStorage<Actor>()
+let depthNow = () => {
+  let at = calling.getStore()
+  return at ? at.running.at(-1)?.depth ?? at.last : -1
+}
+let took = async <T>(at: Actor, depth: number, run: () => Promise<T>) => {
+  let event = { depth }
+  at.last = depth
+  at.running.push(event)
+  try {
+    return await calling.run(at, run)
+  } finally {
+    at.running.splice(at.running.indexOf(event), 1)
+  }
+}
+
 let made = (
   mail_post: Handlers[string],
   queued = false,
-  roomed = false,
+  // How many runs a room of the worker takes at once; none has it no rooms.
+  roomed = 0,
 ) => {
   let pending = new Set<Promise<unknown>>()
   let waitUntil = (work: Promise<unknown>) => {
@@ -46,7 +71,8 @@ let made = (
     fetch: (request: Request): Promise<Response> =>
       line.cut
         ? Promise.reject(new Error('the call was dropped'))
-        : letters.fetch(request, env, { waitUntil }),
+        : took(actor(), depthNow() + 1, () =>
+          letters.fetch(request, env, { waitUntil })),
   }
   // A Queue delivers after the send has answered.
   let queue = {
@@ -98,11 +124,13 @@ let made = (
         report: (e) => void errors.push((e as Error).message),
       }),
     )
-  let at = { object: instance() }
+  let at = { object: instance() }, store = actor()
+  let arrive = (request: Request) =>
+    took(store, depthNow() + 1, () => at.object.fetch(request))
   let env = {
     STORE: {
       idFromName: (name: string): unknown => name,
-      get: () => ({ fetch: (request: Request) => at.object.fetch(request) }),
+      get: () => ({ fetch: (request: Request) => arrive(request) }),
     },
   }
   // The Worker's own objects. The runtime runs one alarm of an object at a
@@ -110,33 +138,38 @@ let made = (
   let rooms = new Map<string, { fetch(r: Request): Promise<Response> }>()
   let ROOMS = {
     idFromName: (name: string): unknown => name,
-    get: (id: unknown) => {
+    get: (id: unknown): { fetch(r: Request): Promise<Response> } => {
       let name = String(id), held = rooms.get(name)
       if (held) return held
       let kept = new Map<string, unknown>(), last = Promise.resolve()
-      let room = new letters.Room({
+      let own = actor()
+      let room: InstanceType<typeof letters.Room> = new letters.Room({
         storage: {
           get: <T>(key: string) => Promise.resolve(kept.get(key) as T),
           put: (key, value) => Promise.resolve(void kept.set(key, value)),
           setAlarm: () => {
-            last = last.then(() => room.alarm())
+            last = last.then(() => took(own, 0, () => room.alarm()))
             waitUntil(last)
             return Promise.resolve()
           },
         },
       }, env)
-      rooms.set(name, room)
-      return room
+      let door = {
+        fetch: (request: Request) =>
+          took(own, depthNow() + 1, () => room.fetch(request)),
+      }
+      rooms.set(name, door)
+      return door
     },
   }
-  let letters = rung('letters', config, inWorker, (e: typeof env) => ({
-    ...roomed ? { rooms: ROOMS, max: 1 } : {},
+  let letters: Working<typeof env> = rung('letters', config, inWorker, (e) => ({
+    ...roomed ? { rooms: ROOMS, max: roomed } : {},
     children: children({ binding: e.STORE }),
     headers: TRUST,
     report: (e) => void errors.push((e as Error).message),
   }))
   let send = (path: string, body: unknown, headers = {}) =>
-    at.object.fetch(
+    arrive(
       new Request(`https://do${path}`, {
         method: 'POST',
         headers,
@@ -269,7 +302,7 @@ for (let queued of [false, true]) {
         write([{ entity, letter: { sent: true } }])
       },
       queued,
-      true,
+      1,
     )
     await s.send(
       '/apply',
@@ -283,6 +316,36 @@ for (let queued of [false, true]) {
     await s.settled()
     equal(await sent(s.read), [true, true, true, true, true])
     equal(await s.read('.effect'), [])
+    equal(s.errors, [])
+  })
+}
+
+// One room that holds them all, and a room for each.
+for (let max of [20, 1]) {
+  test(`a chain of runs, each written by the last before it ends, goes no deeper, ${max} to a room`, async () => {
+    let depths: number[] = []
+    let began = Array.from({ length: 21 }, () => Promise.withResolvers<void>())
+    let s = made(
+      async ({ entity }, _tx, write) => {
+        let n = depths.push(depthNow())
+        began[n].resolve()
+        if (n < 20) {
+          await s.send('/apply', [{
+            ...letter[0],
+            entity: { eid: `l${n + 1}` },
+          }])
+          // Still going when the next is taken, so its ring finds the room at
+          // work.
+          await began[n + 1].promise
+        }
+        write([{ entity, letter: { sent: true } }])
+      },
+      false,
+      max,
+    )
+    await s.send('/apply', letter)
+    await s.settled()
+    equal(depths, Array(20).fill(0))
     equal(s.errors, [])
   })
 }

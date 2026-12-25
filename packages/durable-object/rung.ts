@@ -160,6 +160,10 @@ export let rung = <Env extends object>(
       this.#ctx = ctx
       this.#env = env
     }
+    // Answered at once, never held while it works. The runtime makes an object's
+    // calls at the depth of its newest event still running (./resets.ts
+    // `looped`), so a ring held open would send the next run deeper than the one
+    // that rang, and a chain of runs deeper with each.
     async fetch(request: Request) {
       let ring = await request.json() as Placed
       if (this.#heard) this.#heard()

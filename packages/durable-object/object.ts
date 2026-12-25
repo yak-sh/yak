@@ -508,7 +508,7 @@ export class Durable {
 
   /** Wait for the alarm's next ring, so what the caller does next, before it
    * awaits anything, is done in an event of the object's own. The runtime
-   * makes an object's calls at the depth of the newest event it took
+   * makes an object's calls at the depth of its newest event still running
    * (`./resets.ts` `looped`), so work that calls out beside a request its
    * last step sent back in goes one round deeper each step, until the
    * runtime refuses it. A call made in a fresh ring starts at depth zero. An
