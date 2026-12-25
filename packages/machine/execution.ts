@@ -5,6 +5,7 @@ import { CallError } from '@yaks/tools/errors'
 import type { Comp, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Proc } from './mod.ts'
+import { recordings } from './recording.ts'
 import {
   type ComputerTransport,
   decode,
@@ -73,8 +74,15 @@ export let executionWorkspace = (
     `${receipts}/${safeId(target.workspace)}/${safeId(id)}`
   let processFor = (call: string) =>
     derivedEid(`workspace process|${target.workspace}|${call}`)
-  let row = async (id: string) => {
-    let [record] = await g.get([id], ['process', 'exit'])
+  let { recording, during } = recordings()
+  // `asked` is the id a caller knows the work by: the call, until `start` has
+  // answered the process.
+  let row = async (id: string, asked = id) => {
+    let [record] = await during(
+      asked,
+      'reading its process record',
+      () => g.get([id], ['process', 'exit']),
+    )
     if (!record?.process) return
     let process = record.process as Comp
     if (process.workspace != target.workspace) {
@@ -82,8 +90,8 @@ export let executionWorkspace = (
     }
     return { process, exit: record.exit }
   }
-  let observed = async (id: string): Promise<Proc | null> => {
-    let record = await row(id)
+  let observed = async (id: string, asked = id): Promise<Proc | null> => {
+    let record = await row(id, asked)
     if (!record) return null
     let data = await transport.execute(
       `set -eu\nd=${quote(location(id))}\n${identity}
@@ -102,10 +110,15 @@ else printf 'pending'; fi`,
         throw new Error('Invalid process exit receipt')
       }
       if (!record.exit) {
-        await g.apply([{
-          entity: { eid: id },
-          exit: code == null ? {} : { code },
-        }])
+        await during(
+          asked,
+          'recording what the machine said of it',
+          () =>
+            g.apply([{
+              entity: { eid: id },
+              exit: code == null ? {} : { code },
+            }]),
+        )
       }
       return {
         ...record.process.pid != null
@@ -120,7 +133,11 @@ else printf 'pending'; fi`,
         throw new Error('Invalid process pid receipt')
       }
       if (record.process.pid != pid) {
-        await g.apply([{ entity: { eid: id }, process: { pid } }])
+        await during(
+          asked,
+          'recording what the machine said of it',
+          () => g.apply([{ entity: { eid: id }, process: { pid } }]),
+        )
       }
       return { pid }
     }
@@ -156,10 +173,12 @@ else printf 'pending'; fi`,
   }
   return {
     poll: transport.poll,
+    recording,
     start: async (command, cwd, call, session) => {
       let directory = cwd == null ? root : fileAt(root, cwd)
       let id = call ? processFor(call) : crypto.randomUUID()
-      let prior = await row(id)
+      let asked = call ?? id
+      let prior = await row(id, asked)
       if (
         prior &&
         (prior.process?.command != command || prior.process?.cwd != directory)
@@ -170,15 +189,25 @@ else printf 'pending'; fi`,
       }
       if (!prior) {
         try {
-          await g.apply([{
-            entity: { eid: id },
-            process: { workspace: target.workspace, command, cwd: directory },
-            $was: { process: { workspace: null } },
-            // Whose command it is, so it ends with its session (./targets.ts).
-            ...session ? { $actor: { via: session } } : {},
-          }])
+          await during(
+            asked,
+            'recording it before the machine was asked',
+            () =>
+              g.apply([{
+                entity: { eid: id },
+                process: {
+                  workspace: target.workspace,
+                  command,
+                  cwd: directory,
+                },
+                $was: { process: { workspace: null } },
+                // Whose command it is, so it ends with its session
+                // (./targets.ts).
+                ...session ? { $actor: { via: session } } : {},
+              }]),
+          )
         } catch (error) {
-          let winner = await row(id)
+          let winner = await row(id, asked)
           if (
             !winner || winner.process?.command != command ||
             winner.process?.cwd != directory
@@ -230,14 +259,14 @@ if test ! -f "$d/claimed"; then
     sleep 0.01
   done
 fi`)
-      await observed(id)
+      await observed(id, asked)
       return id
     },
     receipt: async (call) => {
       let id = processFor(call)
       return await row(id) ? id : undefined
     },
-    look: observed,
+    look: (id) => observed(id),
     tail: async (id, n) => {
       if (!Number.isSafeInteger(n) || n < 0) {
         throw new Error('Tail count must be a nonnegative integer')

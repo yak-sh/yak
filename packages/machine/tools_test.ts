@@ -1,15 +1,16 @@
 // A machine that stops answering never holds a call open: shell and wait end
 // with an error once their timeout and its slack have passed.
 import { assertRejects } from '@std/assert'
-import { equal, test } from '@yaks/testing'
+import { clock, equal, test } from '@yaks/testing'
 import { type Graph, graph, mint } from '@yaks/graph'
 import { kernelDoc } from '@yaks/kernel'
 import { processDoc } from '@yaks/process'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import type { Machine } from './mod.ts'
+import { executionWorkspace } from './execution.ts'
 import { recordedWorkspace } from './recorded.ts'
-import { machineOperations, machineTools } from './tools.ts'
+import { machineOperations, machineTools, within } from './tools.ts'
 import { machineDoc } from './vocab.ts'
 
 let silent = (started: string[]): Machine => ({
@@ -111,4 +112,59 @@ test('a recorded machine that never answers is still the one named', async () =>
     Error,
     'The machine stopped answering',
   )
+})
+
+// The same graph work, in a workspace that keeps its receipts on the computer.
+test('a command on a computer held up by the graph names the graph work', async () => {
+  let shell = (on: Graph, state: string) =>
+    machineOperations(
+      executionWorkspace(on, {
+        execute: (script) =>
+          Promise.resolve(script.includes("printf 'exit '") ? state : ''),
+      }, { workspace, root: '/repo', receipts: '/receipts' }),
+      { slack: 20, call: mint() },
+    ).shell({ command: 'true', timeout: 10 })
+  for (
+    let [after, state, words] of [
+      [0, 'exit 0', 'recording it before the machine was asked'],
+      [1, 'exit 0', 'recording what the machine said of it'],
+      [1, 'running 7', 'recording what the machine said of it'],
+    ] as [number, string, string][]
+  ) {
+    let error = await assertRejects(
+      () => shell(stuck(after), state),
+      Error,
+      words,
+    )
+    equal(error.message.startsWith('The graph stopped answering'), true)
+  }
+})
+
+// A disk held this thread for a minute (bug 6f6ac08b): its timers came due
+// together, ahead of answers that had long been waiting.
+test('time the thread was held is not time the machine had to answer', async () => {
+  for (let before of [6000, 64_500]) {
+    let time = clock()
+    let answer = Promise.withResolvers<string>()
+    let call = within(answer.promise, 65_000, () => 'late', time)
+    await time.advance(before)
+    time.stall(61_000)
+    await time.advance(500)
+    answer.resolve('done')
+    equal(await call, 'done')
+    equal(time.pending(), 0)
+  }
+})
+
+test('a machine that never answers ends the wait, held thread or not', async () => {
+  for (let held of [0, 61_000]) {
+    let time = clock()
+    let call = within(new Promise(() => {}), 65_000, () => 'late', time)
+    let ended = assertRejects(() => call, Error, 'late')
+    await time.advance(6000)
+    time.stall(held)
+    await time.advance(60_000)
+    await ended
+    equal(time.pending(), 0)
+  }
 })

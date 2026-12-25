@@ -2,6 +2,7 @@
 // receipts in the graph without knowing anything about the graph themselves.
 import type { Comp, Eid, Graph } from '@yaks/graph'
 import { derivedEid, mint } from '@yaks/graph/identity'
+import { recordings } from './recording.ts'
 import type { Workspace } from './workspace.ts'
 
 /** Give a workspace graph identities for its running commands and exits. */
@@ -11,21 +12,7 @@ export let recordedWorkspace = (
   port: Workspace,
 ): Workspace => {
   let idOf = (call: Eid) => derivedEid(`workspace process|${workspace}|${call}`)
-  // The graph work each call or process is waiting for, so a caller that gives
-  // up can tell a slow graph from a machine that stopped answering.
-  let waits = new Map<string, string>()
-  let during = async <T>(
-    id: string,
-    words: string,
-    work: () => T | Promise<T>,
-  ): Promise<T> => {
-    waits.set(id, words)
-    try {
-      return await work()
-    } finally {
-      waits.delete(id)
-    }
-  }
+  let { recording, during } = recordings()
   let record = async (eid: Eid, asked: string = eid) => {
     let [row] = await during(
       asked,
@@ -69,7 +56,7 @@ export let recordedWorkspace = (
   }
   return {
     ...port,
-    recording: (id) => waits.get(id),
+    recording,
     start: async (command, cwd, call, session) => {
       let eid = call ? idOf(call) : mint()
       let asked = call ?? eid

@@ -63,27 +63,60 @@ export type MachineOpts = {
   cwd?: (ctx?: ToolContext) => string | undefined | Promise<string | undefined>
 }
 
+/** The time a deadline is kept by. */
+type Clock = {
+  now: () => number
+  /** runs `callback` once `ms` have passed; answers its cancel */
+  after: (ms: number, callback: () => void) => () => void
+}
+let real: Clock = {
+  now: () => performance.now(),
+  after: (ms, callback) => {
+    let timer = setTimeout(callback, ms)
+    return () => clearTimeout(timer)
+  },
+}
+
 // How long `shell` waits for its command unless told otherwise (ms).
 let BUDGET = 5000
 
 // How long past its timeout a call waits for the machine to answer (ms).
 let SLACK = 60_000
 
+// The longest a deadline sleeps at once (ms).
+let SLICE = 1000
+
 /** `work`, or past `ms` an error saying what `said` says. The work goes on
- * unheard; the call has its answer. */
-let within = async <T>(
+ * unheard; the call has its answer.
+ *
+ * Only time this thread could have heard an answer counts. A thread held for a
+ * minute (a synchronous write on a stalled disk) comes free with its timers
+ * due and the answers still unread behind them, so the wait is kept in slices:
+ * a hold costs one slice however long it was, and the wait never ends on a
+ * slice that ran late. */
+export let within = async <T>(
   work: Promise<T>,
   ms: number,
   said: () => string,
+  { now, after }: Clock = real,
 ): Promise<T> => {
-  let timer: ReturnType<typeof setTimeout> | undefined
+  let cancel = () => {}
   let late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(said())), ms)
+    let wait = (left: number) => {
+      let slice = Math.min(SLICE, Math.max(0, left)), due = now() + slice
+      cancel = after(slice, () => {
+        let held = now() - due >= SLICE
+        if (left > slice) wait(left - slice)
+        else if (held) wait(SLICE)
+        else reject(new Error(said()))
+      })
+    }
+    wait(ms)
   })
   try {
     return await Promise.race([work, late])
   } finally {
-    clearTimeout(timer)
+    cancel()
   }
 }
 

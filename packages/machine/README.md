@@ -274,6 +274,10 @@ Its `recording(id)` says what graph work a call or process is waiting for. A
 `shell` or `wait` that gives up during that work says the graph stopped
 answering, and names the work, rather than blaming the machine.
 
+Time the calling thread was itself held, as by a synchronous write on a stalled
+disk, does not count against either one: an answer that arrived meanwhile is
+read before the call gives up.
+
 ## Workspace tools and session defaults
 
 `@yaks/machine/tools` supplies `workspaceTools(graph, workspaces)`: `shell`,
