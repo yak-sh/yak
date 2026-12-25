@@ -185,7 +185,7 @@ export let FACTS: string = `${stores()}/facts-v6.json`
 
 // What the store keeps of a module: what `Info` reads, without the source
 // spans and sizes deno says beside it, by what decides its imports (`said`).
-let VERSION = 5
+let VERSION = 6
 type Module = Info['modules'][number]
 type Kept = {
   version: number
@@ -302,6 +302,20 @@ let slim = (m: Module): Module => ({
     })),
   },
 })
+
+// A module without its links to what a process writes beside a page while it
+// runs. Deno resolves a template import, as of `./${name}.ts`, to every file
+// there it could name, and those are gone once their process ends.
+let lasting = (m: Module): Module => {
+  let passing = (s?: string) =>
+    !!s && !!written(s.slice(s.lastIndexOf('/') + 1))
+  return m.dependencies?.some((d) => passing(d.code?.specifier))
+    ? {
+      ...m,
+      dependencies: m.dependencies.filter((d) => !passing(d.code?.specifier)),
+    }
+    : m
+}
 
 let CONFIGS = ['deno.json', 'deno.jsonc', 'package.json']
 
@@ -581,7 +595,7 @@ async (roots: string[], bytes: Bytes = said): Promise<Info | undefined> => {
       let local = said.modules.map((m) => m.specifier).filter(file).map(rel)
       let unseen = configs(local).filter((c) => !(c in kept.configs))
       let found = await Promise.all(unseen.map(bytes))
-      for (let [i, m] of said.modules.entries()) {
+      for (let [i, m] of said.modules.map(lasting).entries()) {
         reached.set(m.specifier, m)
         kept.modules[m.specifier] = { digest: digests[i], module: slim(m) }
       }

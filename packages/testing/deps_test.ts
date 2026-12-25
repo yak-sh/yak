@@ -778,3 +778,24 @@ test("a member's changed manifest asks again of its own modules, and the root's 
   await look()
   equal(asked, [roots, ['member/file.ts'], roots])
 })
+
+test('a template import does not keep what a process wrote beside a page', async () => {
+  let scratch = `beside/.b.ts.preact.t3.${Deno.pid}.example.ts`
+  write('beside/a.ts', 'export let f = (n) => import(`./${n}.ts`)')
+  write('beside/b.ts')
+  write(scratch, "import './b.ts'")
+  let resolve = deno({
+    'beside/a.ts': ['beside/b.ts', scratch],
+    'beside/b.ts': [],
+    [scratch]: ['beside/b.ts'],
+  })
+  let saved = at('beside/graph.json')
+  let reached = async (root: string) =>
+    (await remembered(resolve, saved)([at(root)]))!.modules
+      .map((m) => m.specifier.slice(`file://${dir}/`.length)).sort()
+  // An example asked about by name is still answered.
+  equal(await reached(scratch), [scratch, 'beside/b.ts'].sort())
+  equal(await reached('beside/a.ts'), ['beside/a.ts', 'beside/b.ts'])
+  Deno.removeSync(at(scratch))
+  equal(await reached('beside/a.ts'), ['beside/a.ts', 'beside/b.ts'])
+})
