@@ -230,6 +230,8 @@ test('a refusal the door meant is not a break', async () => {
     })
     assertEquals(query.status, 400)
     assertStringIncludes(await query.text(), 'unknown prop: .book')
+    // The door filed it, so the page's reporter files it no second time.
+    assertEquals(query.headers.get('x-yak-filed'), '1')
     // Replays can carry a release header. A malformed request still answers
     // its caller without opening an app repair.
     for (
@@ -245,6 +247,7 @@ test('a refusal the door meant is not a break', async () => {
         { headers: { 'x-yak-version': '1' } },
       )
       assertEquals(outside.status, 400)
+      assertEquals(outside.headers.get('x-yak-refused'), '1')
       assertStringIncludes(await outside.text(), message)
     }
     // Through app_set, as its owner closes it.

@@ -44,6 +44,7 @@
   "description": "Who is asking: sign-in by code, link and passkey, the session token, admitting a caller to a space or app, and a person's account and profile pages.",
   "dependencies": {
     "@types/ua-parser-js": "0.7.39",
+    "@yaks/api": "0.2.43",
     "@yaks/client": "0.2.43",
     "@yaks/connections": "0.2.43",
     "@yaks/durable-object": "0.2.43",

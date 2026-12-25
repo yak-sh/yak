@@ -12,6 +12,7 @@
 // A write, a send and a spend all arrive as something other than a plain
 // read: a POST, a socket, a sign-in, admin or invitation door, or a voice
 // asked for by its query.
+import { REFUSED } from '@yaks/api/headers'
 import { ADMIN as ADMIN_BOT, isFleetAddress } from '@yaks/platform/bots'
 import { apex } from '@yaks/platform/host'
 import { ADMIN, HANDOFF, hostOf, LOGOUT, MANAGE } from '@yaks/platform/routes'
@@ -107,7 +108,11 @@ export let spaceIn = (path: string): string | null => {
 }
 
 let refused = (message: string) =>
-  Response.json({ error: { code: 'look', message } }, { status: 403 })
+  Response.json({ error: { code: 'look', message } }, {
+    status: 403,
+    // A HEAD's answer has no body to say it in.
+    headers: { [REFUSED]: '1' },
+  })
 
 /** Why the gateway answers this request of a look with a refusal, or null
  * when it is a read the look may make. */

@@ -101,6 +101,7 @@ import { EntityPopup } from '@yaks/ux/entity-popup'
 import { LightboxShell } from '@yaks/ux/lightbox'
 import { tags as previewTags } from './link-preview.ts'
 
+import { REFUSED } from '@yaks/api/headers'
 import { FILED } from '@yaks/api/refuse'
 
 import type { Accepts } from '@yaks/blob'
@@ -393,6 +394,11 @@ ${
     ...headers,
   })
   responseHeaders.append('link', styleHint(file(sheet)))
+  // A page can't say in JSON that its no was meant. One at an address that
+  // holds nothing is left unmarked: whoever asked for it asked wrongly.
+  if (status >= 400 && status < 500 && ![404, 405].includes(status)) {
+    responseHeaders.set(REFUSED, '1')
+  }
   return staged(open, close, later, { status, headers: responseHeaders })
 }
 

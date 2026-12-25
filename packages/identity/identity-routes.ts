@@ -109,6 +109,17 @@ let routes = (
     }
   },
   at('GET', '/login', 'signIn'),
+  // A link to the sign-in is warmed with a HEAD (@yaks/ui/ahead). Answering it
+  // as the GET would sign a held session in again, which only a press does.
+  (i) =>
+    i.method == 'HEAD' && i.path == '/login'
+      ? new Response(null, {
+        headers: {
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'private, no-store',
+        },
+      })
+      : undefined,
   at('POST', '/login/handoff', 'handoffConsent'),
   at('POST', '/login', 'mailCode'),
   at('POST', '/login/code', 'spendCode'),

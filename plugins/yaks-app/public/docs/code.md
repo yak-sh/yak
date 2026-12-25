@@ -1914,6 +1914,10 @@ it, and the platform records each of these:
   refusal ("no city by that name", or the 401 an outside service returned for a
   mistyped key). The rule depends only on the status, so an outside service's
   refusal passed through does not fill the person's error list.
+- **A 4xx from the platform's own endpoints** is recorded when your page's code
+  asked wrongly: an `./api/` route that does not exist, a method it does not
+  take, or a query or write naming a component or property the store lacks. A
+  refusal, such as someone signed out or without access, records nothing.
 
 For an exception and a 5xx, `app_errors` lists the open errors, and the person's
 agent is told about each one once, in its next response from a tool that changes

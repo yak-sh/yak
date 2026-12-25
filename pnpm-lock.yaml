@@ -3980,6 +3980,9 @@ importers:
       '@types/ua-parser-js':
         specifier: 0.7.39
         version: 0.7.39
+      '@yaks/api':
+        specifier: 0.2.43
+        version: link:../api
       '@yaks/client':
         specifier: 0.2.43
         version: link:../client

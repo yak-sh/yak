@@ -272,18 +272,21 @@ test('a tab is recorded unless it declines, is driven, framed or skipped', () =>
       top: self,
       self,
       navigator: { webdriver: false, ...nav } as unknown as Navigator,
-      location: { pathname: '/' },
+      location: { pathname: '/', origin: 'https://y.test' },
       ...over,
     }
   }
-  let gate = { skip: ['/admin'] }
+  let gate = { skip: ['/admin'], to: 'https://y.test/api/replay' }
   equal(recorded(gate, win()), true)
   equal(recorded(gate, win({}, { doNotTrack: '1' })), false)
   equal(recorded(gate, win({}, { globalPrivacyControl: true })), false)
   equal(recorded(gate, win({ doNotTrack: '1' })), false)
   equal(recorded(gate, win({}, { webdriver: true })), false)
   equal(recorded(gate, win({ top: {} })), false)
-  equal(recorded(gate, win({ location: { pathname: '/admin' } })), false)
+  let at = (pathname: string, origin = 'https://y.test') =>
+    recorded(gate, win({ location: { pathname, origin } }))
+  equal(at('/admin'), false)
+  equal(at('/', 'https://ada.y.test'), false, "another host than the door's")
   equal(skipped('/admin/replays', ['/admin']), true)
 })
 

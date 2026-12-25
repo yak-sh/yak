@@ -528,9 +528,73 @@ let PROBE = /^(?:\d{3} )?\/\S*\/ws: /
 let probed = (b: Record<string, unknown>) =>
   b.mechanism == 'wrapper' && PROBE.test(String(b.message ?? ''))
 
-/** A no the page was answered on purpose: a 4xx status. */
-export let meant = (_answer: string, status: number): boolean =>
-  status >= 400 && status < 500
+// What a door answers when the page's code is wrong about the door: no such
+// route, a method or a body it does not take, a word the graph lacks.
+let WRONG = new Set([
+  'not_found',
+  'NotFound',
+  'method_not_allowed',
+  'NotAllowed',
+  'expected_websocket',
+  'bad_request',
+  'Unknown',
+  'Unsupported',
+  'Ambiguous',
+])
+
+/** Whether an answer is a no somebody meant, read off what it says: a 4xx its
+ * server marked (@yaks/api `REFUSED`), or one whose JSON names a code or says
+ * why. An empty body, a page, or a code that says the page asked wrongly is a
+ * fault. A reporter from before the mark says nothing of it (`refused`
+ * absent), and its 4xx is let go as it always was.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { meant } from '@yaks/tracker/report'
+ *
+ * let says = (status: number, answer: unknown, refused = false) =>
+ *   meant({ status, answer: JSON.stringify(answer), refused })
+ * equal(says(401, { error: 'Unauthorized', message: 'Sign in again.' }), true)
+ * equal(says(403, { error: { code: 'not_a_writer' } }), true)
+ * equal(says(404, { error: { code: 'not_found', message: 'no door' } }), false)
+ * equal(says(400, { error: 'Refused', message: 'm', misfit: true }), false)
+ * equal(meant({ status: 404, answer: '<h1>Lost</h1>', refused: false }), false)
+ * equal(meant({ status: 404, answer: '', refused: true }), true)
+ * equal(meant({ status: 404, answer: '' }), true)
+ * let cut = '{"error":"Stale","message":"doc.body has mov'
+ * equal(meant({ status: 409, answer: cut, refused: false }), true)
+ * equal(says(500, { error: 'Refused' }, true), false)
+ * ```
+ */
+export let meant = (
+  { status, answer, refused }: {
+    status?: unknown
+    answer?: unknown
+    refused?: unknown
+  },
+): boolean => {
+  let code = Number(status)
+  if (!(code >= 400 && code < 500)) return false
+  if (typeof refused != 'boolean' || refused) return true
+  try {
+    let said = JSON.parse(String(answer ?? ''))
+    let inner = said?.error && typeof said.error == 'object' ? said.error : said
+    if (said?.misfit === true || inner?.misfit === true) return false
+    let words = [inner?.code, inner?.error, inner?.name].filter((w) =>
+      typeof w == 'string' && w
+    )
+    if (words.some((w) => WRONG.has(w))) return false
+    return !!(words.length || inner?.message || inner?.say)
+  } catch {
+    // The reporter cuts a long answer short (a conflict carries the value it
+    // met): its code still stands at the front. An empty answer or a page
+    // names no refusal.
+    let code = /^\{\s*"error":\s*(?:\{\s*"code":\s*)?"([^"]+)"/
+      .exec(String(answer ?? ''))?.[1]
+    return !!code && !WRONG.has(code) &&
+      !/"misfit":\s*true/.test(String(answer))
+  }
+}
 
 /**
  * The breaks a page's report door was sent, out of either body: the page
@@ -538,8 +602,8 @@ export let meant = (_answer: string, status: number): boolean =>
  * mechanism?, version?, breadcrumbs?}`, or the Reporting API's array of `{type, url,
  * body}`. A native shell sends the reporter's, naming itself as `type` and
  * adding `tags` of its own. Junk answers with nothing: a malformed body is the sender's bug, not
- * a break in the page. An answer the reporter saw that `refusal` calls a no
- * somebody meant (default {@link meant}) is the page working, not a break,
+ * a break in the page. An answer the reporter saw that was a no somebody
+ * meant ({@link meant}) is the page working, not a break,
  * and so is a fetch of the page's own origin that had no answer, which an older
  * reporter, in a tab left open or a copy reopened from the cache, still sends.
  * An installed iOS shell can likewise report a caught fetch disconnect; the
@@ -611,10 +675,7 @@ export let meant = (_answer: string, status: number): boolean =>
  * equal(broken('not json'), [])
  * ```
  */
-export let broken = (
-  body: string,
-  refusal: (answer: string, status: number) => boolean = meant,
-): Break[] => {
+export let broken = (body: string): Break[] => {
   let sent: unknown
   try {
     sent = JSON.parse(body)
@@ -637,7 +698,7 @@ export let broken = (
     // The reporter sends the answer's status beside its bytes (./page); a
     // report with no status at all is a script error or an unhandled
     // rejection, and those are breaks.
-    if (!filed && refusal(String(b.answer ?? ''), Number(b.status))) return []
+    if (!filed && meant(b)) return []
     if ((b.filed && !filed) || unanswered(b) || probed(b)) return []
     // Installed shells may still report a caught iOS fetch disconnect. An
     // HTTP answer, or the trail for a known failure, is not a disconnect.
@@ -733,10 +794,9 @@ export let trail = (occurrence: string, breadcrumbs: Crumb[]): Bundle[] =>
  */
 export let received = async (
   request: Request,
-  refusal?: (answer: string, status: number) => boolean,
 ): Promise<Break[]> => {
   let agent = request.headers.get('user-agent')?.slice(0, 1000)
-  let breaks = broken(await request.text(), refusal)
+  let breaks = broken(await request.text())
   return agent ? breaks.map((b) => ({ ...b, agent })) : breaks
 }
 
@@ -785,8 +845,6 @@ export type Filing = {
   /** joins a break's trail to the occurrence its server filed (`filed`); a
    * door without it lets such a break go, since it is on file */
   trail?: (broke: Break & { filed: string }) => unknown
-  /** a no somebody answered on purpose (default {@link meant}) */
-  refusal?: (answer: string, status: number) => boolean
   /** whether whoever this door files for has sent too many this minute
    * ({@link flood}) */
   flooding?: () => boolean
@@ -837,7 +895,7 @@ export let door =
     if (request.method != 'POST') {
       return no(405, 'method_not_allowed', 'a report is posted')
     }
-    let breaks = await received(request, filing.refusal)
+    let breaks = await received(request)
     let indexes: number[] | undefined
     let automated = filing.automated
     if (automated) {

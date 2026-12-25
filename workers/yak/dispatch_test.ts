@@ -1097,6 +1097,7 @@ test("a worker's own no is not a break; its 5xx is", async () => {
   let no = await ran(envOf(mirror(401).get), space, app, visit(), who)
   assertEquals(no!.status, 401)
   assertEquals(await no!.text(), 'from the worker')
+  assertEquals(no!.headers.get('x-yak-refused'), '1')
   assertEquals(wrote.length, 0, 'a refusal filed something')
   let out = await ran(envOf(mirror(503).get), space, app, visit(), who)
   assertEquals(out!.status, 503)

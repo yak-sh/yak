@@ -663,6 +663,32 @@ test('a refusal is reported at once', async () => {
   equal(await p.said(), ['403 /cookbook/api/release: body'])
 })
 
+// What the report door files of what a page says when its server answers a
+// fetch, and an uncaught rejection carrying that answer, with a 4xx.
+let nos = async (status: number, body: string, headers = {}) => {
+  let answer = () => Promise.resolve(new Response(body, { status, headers }))
+  let p = page({ [release]: answer() })
+  await p.win.fetch(release)
+  await p.heard.get('unhandledrejection')!({
+    reason: Object.assign(Error('no'), {
+      status,
+      answer: body,
+      refused: 'x-yak-refused' in headers,
+    }),
+  })
+  return broken(JSON.stringify(await p.bodies())).length
+}
+
+test('a 4xx is filed unless its answer says somebody meant it', async () => {
+  let no = (code: string) => JSON.stringify({ error: { code, message: 'm' } })
+  equal(await nos(404, no('not_found')), 2, 'a route that is not there')
+  equal(await nos(405, ''), 2, 'an empty answer')
+  equal(await nos(404, '<h1>Lost</h1>'), 2, 'a page')
+  equal(await nos(403, no('not_a_writer')), 0, 'a refusal')
+  equal(await nos(401, '{"error":"Unauthorized"}'), 0, 'signed out')
+  equal(await nos(400, '', { 'x-yak-refused': '1' }), 0, 'marked')
+})
+
 test('a fetch that never had an answer is its caller’s, not a report', async () =>
   equal(await call(release, {}), { heard: 'Load failed', said: [] }))
 

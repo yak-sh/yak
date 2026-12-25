@@ -5191,6 +5191,7 @@
           "dependencies": [
             "npm:@jsr/std__assert@1",
             "npm:@types/ua-parser-js@0.7.39",
+            "npm:@yaks/api@0.2.43",
             "npm:@yaks/client@0.2.43",
             "npm:@yaks/connections@0.2.43",
             "npm:@yaks/durable-object@0.2.43",

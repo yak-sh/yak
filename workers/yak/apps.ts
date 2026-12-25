@@ -55,7 +55,7 @@ import { APP } from './link-preview.ts'
 // writes the same `exception` entity a route that threw does, by the rules
 // every page's report door keeps (@yaks/tracker/report `door`). Rate-limited
 // per app: a page in a loop is a bug to see once, not a write flood. What the
-// door refused on purpose never becomes one (unseen.ts `refusal`): a
+// door refused on purpose never becomes one (@yaks/tracker/report `meant`): a
 // signed-out visitor sent to sign in is the platform working.
 import { type Host, url as hostUrl } from '@yaks/platform/host'
 import {
@@ -156,7 +156,7 @@ import {
 import { declarationOf } from './declaration.ts'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { Pending } from '@yaks/api/log'
-import { FILED, IDEMPOTENCY } from '@yaks/api/headers'
+import { FILED, IDEMPOTENCY, REFUSED } from '@yaks/api/headers'
 import { belowFloor, blobDoor, blobImageSource } from './uploads.ts'
 import { sourceParam } from '@yaks/platform/blob-images'
 import { OWNED, writeOwnerRefusal } from '@yaks/platform/write-owner'
@@ -300,7 +300,6 @@ import {
 import { immutable } from '@yaks/platform/answers'
 import { sessionCookie } from './browser-cookie.ts'
 import { noted, serving } from './unseen.ts'
-import { refusal } from '@yaks/tracker/unseen'
 import { door as reportDoor, flood } from '@yaks/tracker/report'
 import {
   appCodes,
@@ -584,8 +583,7 @@ async (
     : { failed: new Response(await res.text(), res) }
 
 // What the page's own code got wrong, as the store refused it: a break in the
-// app, filed here at its door because the page may catch the refusal and the
-// browser reporter deliberately files no 4xx (unseen.ts `refusal`). The page
+// app, filed here at its door because the page may catch the refusal. The page
 // still hears the refusal as it always has. It names the release the page
 // ran, which client.js sends (mistake.ts).
 let mistake = async (
@@ -620,6 +618,17 @@ let mistake = async (
       app: app.slug,
     })
   }
+}
+
+// The refusal a mistake was judged by, telling the page's reporter what came
+// of it: on file under `key` (`FILED`), or nobody's break (`REFUSED`), such as
+// a query typed into the console.
+let judged = (answer: Response, key: string | false | undefined) => {
+  if (key) {
+    answer.headers.set('x-yak-repair', key)
+    answer.headers.set(FILED, '1')
+  } else if (answer.status < 500) answer.headers.set(REFUSED, '1')
+  return answer
 }
 
 let nothingAt = (pathname: string, env: Env) =>
@@ -2226,6 +2235,7 @@ let appDoor = async (
           index: 0,
         })
         answer.headers.set('x-yak-repair', reportKey)
+        answer.headers.set(FILED, '1')
       }
       return answer
     }
@@ -2407,8 +2417,7 @@ let queryStore = async (
       (await queryRefusal(e, line ?? '', `${space.slug}/${app.slug}`, true))
         ?.message,
     )
-    if (key) answer.headers.set('x-yak-repair', key)
-    return answer
+    return judged(answer, key)
   }
 }
 
@@ -2447,8 +2456,8 @@ export let storeApi = async (
   // What the page (or the browser itself) says broke, filed as the app's
   // (@yaks/tracker/report `door`). A no somebody answered on purpose is not a
   // break, whoever answered it: the platform's own doors, or the app's worker
-  // relaying an outside service's refusal (unseen.ts `refusal` is the one
-  // rule). A break whose page named no version ran the one serving, read past
+  // relaying an outside service's refusal (@yaks/tracker/report `meant` is
+  // the rule). A break whose page named no version ran the one serving, read past
   // the directory's cache. Automated reports are counted apart from bugs.
   if (path == '/report') {
     // A beacon cannot send headers, so it carries its key in the URL.
@@ -2475,7 +2484,6 @@ export let storeApi = async (
       })
     }
     return reportDoor({
-      refusal,
       ...reportAudience(visitor, 'app', classed),
       flooding: () => flooding(space, app),
       serving: () => serving(env, space, app),
@@ -2842,8 +2850,7 @@ export let storeApi = async (
         space: space.slug,
         app: app.slug,
       })
-      if (key) answer.headers.set('x-yak-repair', key)
-      return answer
+      return judged(answer, key)
     }
   }
   // What a sandboxed page keeps in localStorage (installed.ts,

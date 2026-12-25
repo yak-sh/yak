@@ -5,9 +5,12 @@ import { type Ahead, lookingAhead, WARM, warmAhead } from './ahead.ts'
 
 // A page at y.test holding `html`, whose warms are written down as
 // `method url how`, with a clock to move and links to bring into view.
-let page = (html: string) => {
+let page = (html: string, base = 'https://y.test/') => {
   let { document, window } = parseHTML(`<body>${html}</body>`)
   let asked: string[] = [], at = 0
+  for (let a of document.querySelectorAll('a')) {
+    Object.defineProperty(a, 'baseURI', { value: base })
+  }
   let seen: (e: { isIntersecting: boolean; target: Element }[]) => void
   let win = {
     document,
@@ -37,6 +40,15 @@ let page = (html: string) => {
       link(id).dispatchEvent(new window.Event('touchstart', { bubbles: true })),
   }
 }
+
+test("a link is warmed against the page's base, where its press goes", () => {
+  let p = page(
+    `<a id="in" href="/login" ${WARM}="/login">Sign in</a>`,
+    'https://apex.test/',
+  )
+  p.show('in')
+  assertEquals(p.asked, ['HEAD https://apex.test/login no-cors'])
+})
 
 test('a page warms its links as they near the screen and when touched, at most once a while', () => {
   let p = page(`

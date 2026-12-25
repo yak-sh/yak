@@ -72,7 +72,7 @@ export let interaction = (env: Host, names = NAMES, base?: string) =>
   `<script type="module" src="${
     asset(env, '_interaction.js', names, base)
   }" data-yak-interaction="${
-    base ? base + DATA_TIMING : INTERACTION_PATH
+    base ? base + DATA_TIMING : url(env, INTERACTION_PATH)
   }"></script>`
 
 /** What yaks.app's pages record for replay (@yaks/replay), and what they
@@ -107,7 +107,7 @@ export let replay = (env: Host, names = NAMES) =>
   }" data-yak-replay="${
     esc(JSON.stringify({
       ...REPLAY,
-      to: DOOR,
+      to: url(env, DOOR),
       record: asset(env, '_replay-record.js', names),
       rate: RATE,
     }))
@@ -180,7 +180,7 @@ export let links = (
     url(env, '/'),
     env.CF_VERSION_METADATA?.id,
   ) + `<script data-yak-early-report>${EARLY_REPORT}</script>\n`
-  let timed = base ? base + DATA_TIMING + '?open=1' : OPEN_PATH
+  let timed = base ? base + DATA_TIMING + '?open=1' : url(env, OPEN_PATH)
   let icon = favicon ? faviconTag(at('favicon-32.png')) : ''
   let opens = openingHead(
     {

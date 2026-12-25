@@ -39,6 +39,7 @@ import {
   sentinelsIn,
   usable,
 } from '@yaks/egress'
+import { REFUSED } from '@yaks/api/headers'
 import { bodyOf, holding } from '@yaks/blob'
 import type { Comp } from '@yaks/graph'
 import { storesOf } from './attached.ts'
@@ -353,6 +354,8 @@ export let outbounds = <E extends ConnectionEnv>(
     // A cookie from somebody else's service would be set on this app's origin.
     let back = new Headers(res.headers)
     back.delete('set-cookie')
+    // Another service's no, or the egress's, in words of its own.
+    if (res.status >= 400 && res.status < 500) back.set(REFUSED, '1')
     return new Response(res.body, { status: res.status, headers: back })
   }
 

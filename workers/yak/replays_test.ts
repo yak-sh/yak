@@ -40,7 +40,7 @@ test('a page is recorded only as it says, and the admin plays and maps it', asyn
     href =
       'https://example.test/pricing?token=synthetic-replay-marker#code=synthetic-replay-marker',
   ) =>
-    (await k.at(k.host, gate.to, {
+    (await k.at(k.host, new URL(gate.to).pathname, {
       method: 'POST',
       body: await gzipped({
         session,

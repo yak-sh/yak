@@ -19,7 +19,6 @@
 import { type Break, door, flood, pageAttempt } from '@yaks/tracker/report'
 import { caught, defect, trailed } from '@yaks/workerd/defects'
 import { fromOurs, type Host, onApex } from '@yaks/platform/host'
-import { refusal } from '@yaks/tracker/unseen'
 import { reportInteractions } from '@yaks/platform/interaction-report'
 import { INTERACTION_PATH } from '@yaks/timing/interaction'
 import { classed, isPerson } from '@yaks/visits/visitor'
@@ -83,7 +82,7 @@ let timingOf = ({ mechanism, tags }: Break) => {
 
 /** File what a platform page, or the iOS shell, says broke, by the rules
  * every page's report door keeps (@yaks/tracker/report `door`), a no one of
- * our doors meant being no break (unseen.ts `refusal`). What no page of ours
+ * our doors meant being no break (`meant`). What no page of ours
  * sent, or our scripts did not throw, is not ours (`ours`). A failure a door
  * of ours already filed, and named in its answer, gets the page's trail. */
 export let answer = (
@@ -93,7 +92,6 @@ export let answer = (
   let page = fromOurs(req, env)
   let viewer: Promise<string | null> | undefined
   return door({
-    refusal,
     ...reportAudience(req, 'platform', classed),
     file: async (broke) => {
       let said = shell(broke)

@@ -426,6 +426,12 @@
     return named == null ? false : named == '1' || named
   }
 
+  // Whether an answer is marked a refusal somebody meant (@yaks/api
+  // `REFUSED`), or is Cloudflare's challenge, which no code of ours answered.
+  // Always said, so the door can tell this reporter from an older one.
+  let marked = (r) =>
+    r.headers.has('x-yak-refused') || r.headers.has('cf-mitigated')
+
   // A ResizeObserver loop names neither the code that resized a box nor the
   // box. The sizes the page's observers were told of around it do (the early
   // buffer keeps them, @yaks/platform/early-report): the callback told just
@@ -535,6 +541,9 @@
       cause: causes(e.reason),
       url: location.href,
       status,
+      ...typeof e.reason?.answer == 'string'
+        ? { answer: e.reason.answer, refused: e.reason.refused === true }
+        : {},
       mechanism: 'onunhandledrejection',
       ...onFile(e.reason),
     }
@@ -801,10 +810,11 @@
           url: location.href,
           // The answer as it came, so the door can tell a no it meant — a
           // signed-out visitor sent to sign in — from one it did not
-          // (unseen.ts `refusal`). This script decides nothing: it is cached
+          // (report.ts `meant`). This script decides nothing: it is cached
           // in browsers we cannot reach, and the rule lives where we can.
           status: r.status,
           answer: why.slice(0, 2000),
+          refused: marked(r),
           // The server reported this answer itself where it caught it
           // (report.ts `FILED`); the door files it no second time. Where the
           // answer names the occurrence it filed, a no it said or not, the

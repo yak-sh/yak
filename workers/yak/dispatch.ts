@@ -4,6 +4,7 @@ import { scriptName } from '@yaks/cloudflare/app-scripts'
 import { opaque } from '@yaks/durable-object/resets'
 import { mint } from '@yaks/graph'
 import { FILED } from '@yaks/api/refuse'
+import { REFUSED } from '@yaks/api/headers'
 import { shownVersion } from '@yaks/platform/app-recovery'
 import { AppWorkerTimeout, PlatformCallStall } from '@yaks/platform/app-worker'
 import {
@@ -166,8 +167,8 @@ let failure = (env: Env, req: Request, key: string, response?: Response) => {
 
 // What the worker's answer means, whichever caller asked for it: a 4xx —
 // its 404 too, which is its pass — is the app's own deliberate no and files
-// nothing (unseen.ts `refusal`), and a 5xx is not a throw and would otherwise
-// go unseen, so it is written here.
+// nothing (unseen.ts `refusal`), marked so for the page's reporter. A 5xx is
+// not a throw and would otherwise go unseen, so it is written here.
 let verdict = async (
   env: Env,
   space: Space,
@@ -177,7 +178,12 @@ let verdict = async (
 ) => {
   if (!answer) return null
   let { res, message } = answer
-  if (!message) return res
+  if (!message) {
+    if (res.status < 400) return res
+    let no = new Response(res.body, res)
+    no.headers.set(REFUSED, '1')
+    return no
+  }
   let key = mint()
   await workerBreak(env, space, app, req, new Error(message), {
     workerStatus: res.status,

@@ -8,6 +8,9 @@ type App = { eid: string; slug: string }
 // A refusal is NOT a break (C-32652 item 3, T-32655; C-32869 item 5) — one
 // rule, read off whichever half of the answer the platform is holding.
 //
+// This judges an answer the server holds. What a page reports of an answer it
+// was given is judged by what the answer says (report.ts `meant`).
+//
 // The status is the rule. A 4xx is somebody's deliberate no: the app doors'
 // `not_a_writer`/`not_a_reader` (apps.ts says), identity's `unauthorized`,
 // the store's `method_not_allowed` — and equally an app's own worker saying

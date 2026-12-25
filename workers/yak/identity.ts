@@ -316,6 +316,7 @@ import { qr } from '@yaks/platform/qr'
 import { asking, unauthorized, withAuth } from './asking.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 import * as oidc from './oidc.ts'
+import { REFUSED } from '@yaks/api/headers'
 import { identityRoute } from '@yaks/identity/identity-routes'
 
 import { endpoints, forUs } from './oauth.ts'
@@ -1747,7 +1748,10 @@ let passkeyDoor = async (
   }
   let person = await browser(env, req)
   if (!person) {
-    return new Response('Sign in to add a passkey.', { status: 401 })
+    return new Response('Sign in to add a passkey.', {
+      status: 401,
+      headers: { [REFUSED]: '1' },
+    })
   }
   if (path == PASSKEY_ADD_OPTIONS) {
     let dir = dirOf(env)
@@ -2308,7 +2312,10 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
           field('consent'),
         )
       ) {
-        return new Response(LAPSED, { status: 403 })
+        return new Response(LAPSED, {
+          status: 403,
+          headers: { [REFUSED]: '1' },
+        })
       }
       let to = await handoffTo(
         secret(env),

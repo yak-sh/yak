@@ -10,7 +10,10 @@ export let sidecarFold = async (
   clock: Clock = system,
 ): Promise<Response> => {
   let headers = { 'cache-control': 'private, no-store' }
-  if (!person) return new Response(null, { status: 401, headers })
+  // Each no says why, so the page's reporter reads it as one (@yaks/tracker).
+  let no = (status: number, error: string, message: string) =>
+    Response.json({ error, message }, { status, headers })
+  if (!person) return no(401, 'Unauthorized', 'Sign in to keep this choice.')
   if (req.method == 'GET') {
     let { sidecar } = await dir.panes(person)
     return Response.json({ person, tucked: false, ...sidecar }, { headers })
@@ -26,7 +29,7 @@ export let sidecarFold = async (
     !change || typeof change != 'object' || !('person' in change) ||
     change.person != person
   ) {
-    return new Response(null, { status: 409, headers })
+    return no(409, 'Stale', 'Someone else is signed in here now.')
   }
   if (!('tucked' in change) || typeof change.tucked != 'boolean') {
     return new Response(null, { status: 400, headers })

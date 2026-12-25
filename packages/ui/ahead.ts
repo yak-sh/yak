@@ -47,7 +47,8 @@ export let warmer = (
   return (link) => {
     let path = link.getAttribute(WARM)
     if (!path) return
-    let to = new URL(path, win.location.href)
+    // Against the page's `<base>`, as a press of the link resolves.
+    let to = new URL(path, link.baseURI || win.location.href)
     if (to.protocol != 'https:' && to.protocol != 'http:') return
     if (now() - (warmed.get(to.href) ?? -Infinity) < fresh) return
     warmed.delete(to.href)

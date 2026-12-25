@@ -68,6 +68,11 @@ let refused = (r, body) => {
   if (said?.signIn) e.signIn = said.signIn
   if (said?.code) e.code = said.code
   e.status = r.status
+  // What the reporter judges a refusal by when the page leaves this uncaught
+  // (@yaks/tracker/report `meant`).
+  e.answer = body.slice(0, 2000)
+  e.refused = r.headers.has('x-yak-refused') ||
+    r.headers.has('cf-mitigated')
   return carrying(e, r)
 }
 

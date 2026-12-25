@@ -1089,6 +1089,19 @@ test('a letter that never leaves is said on its own card, and reported', async (
 
 // An address no provider takes a letter for is the person's typo: the card
 // refuses it before any code is minted or letter sent, and nobody is told.
+test('warming a link to the sign-in answers without signing anyone in', async () => {
+  let k = await kernel()
+  let warmed = await k.at('yaks.app', '/login', {
+    method: 'HEAD',
+    redirect: 'manual',
+    headers: { cookie: k.owner.cookie, purpose: 'prefetch' },
+  })
+  equal([
+    warmed.status,
+    warmed.headers.getSetCookie().filter((c) => c.startsWith(`${COOKIE}=`)),
+  ], [200, []])
+})
+
 test('an address that is not one is refused on the card, before any send', async () => {
   let k = await kernel()
   // What earlier tests on the shared kernel reported is theirs.

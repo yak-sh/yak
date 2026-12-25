@@ -47,18 +47,21 @@ export let tabOf = (
   }
 }
 
-/** Whether a page is recorded, from what its window says of itself. */
+/** Whether a page is recorded, from what its window says of itself. A page
+ * drawn on another host than its door's is not: the door keeps only what its
+ * own origin's pages post. */
 export let recorded = (
-  gate: Pick<Gate, 'skip'>,
+  gate: Pick<Gate, 'skip' | 'to'>,
   win: {
     top: unknown
     self: unknown
     navigator: Navigator & { globalPrivacyControl?: boolean }
-    location: { pathname: string }
+    location: { pathname: string; origin: string }
     doNotTrack?: string | null
   },
 ): boolean =>
   win.top == win.self && !win.navigator.webdriver &&
+  new URL(gate.to, win.location.origin).origin == win.location.origin &&
   !declined(win.navigator) && win.doNotTrack != '1' &&
   !skipped(win.location.pathname, gate.skip) &&
   typeof CompressionStream == 'function'

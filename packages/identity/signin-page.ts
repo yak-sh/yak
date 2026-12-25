@@ -11,6 +11,7 @@
 // any page on a space's address may run one. The page sends the person there
 // with a sealed `Errand` saying where they go back to (`sendAway`), and
 // `awayPage` is what is drawn there.
+import { REFUSED } from '@yaks/api/headers'
 import { markup } from '@yaks/html'
 import { mode, reads } from '@yaks/member'
 import { shown } from '@yaks/phone'
@@ -236,6 +237,8 @@ let document = (
         'cache-control': 'private, no-store',
         'referrer-policy': 'no-referrer',
         'content-security-policy': "frame-ancestors 'none'",
+        // A card asked again says why in words, never in JSON.
+        ...status >= 400 && status < 500 ? { [REFUSED]: '1' } : {},
       },
     },
   )
