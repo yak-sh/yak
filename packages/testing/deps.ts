@@ -11,7 +11,7 @@ import { type Info, modules } from '@yaks/process/modules'
 // root, a working directory), not what lies in it. That is the file's key.
 //
 // As it runs, a file reads what no graph can say: a directory it walks, a
-// file at a path it computes, a module it imports by a computed specifier
+// file at a path it computes, a module it asks for by `import()`
 // (./reads.ts says how the runner sees them). Each is a dependency too: a
 // file's bytes, a directory's listing, a module's whole graph. A pass is kept
 // by its proof, the file's key with what each of those holds; a run that
@@ -158,7 +158,7 @@ export let graphSeed = (cwd: string = system.cwd()): string =>
 
 /** Where what each file of the checkout held, as last read, is kept by the
  * file's status (`survey`). */
-export let FACTS: string = `${stores()}/facts-v4.json`
+export let FACTS: string = `${stores()}/facts-v5.json`
 
 // What the store keeps of a module: what `Info` reads, without the source
 // spans and sizes deno says beside it, by what decides its imports (`said`).
@@ -559,6 +559,26 @@ export let named = (
   ]
 }
 
+// A literal `import()` a runtime makes only for the first file that needs it:
+// a module's own top-level `await`, or one it keeps (`??=`, `once`). The
+// record of what a later file asks for never holds it (./reads.ts).
+let ONCE =
+  /(?:^(?:let|const|export|await|\})(?:(?!=>)[^\n])*?(?:\bawait\s+|=\s*)|(?:\?\?|\|\|)=[\s(]*(?:await\s+)?|\bonce\(\s*(?:async\s*)?\(\)\s*=>\s*)import\(\s*(['"])([^'"\n]+)\1/gm
+
+/// once("let { a } = await import('./a.ts')") -> ['./a.ts']
+/// once("let {\n  a,\n} = await import(\n  './a.ts'\n)") -> ['./a.ts']
+/// once("let load = () => made ??= import('./a.ts')") -> ['./a.ts']
+/// once("let site = once(() => import('./a.ts'))") -> ['./a.ts']
+/// once("worded ??= (await import('./a.ts')).text") -> ['./a.ts']
+/// once("let loading = import('./a.ts')") -> ['./a.ts']
+/// once("let load = () => import('./a.ts')") -> []
+/// once("let load = async () => await import('./a.ts')") -> []
+/// once("let load = async () => {\n  await import('./a.ts')\n}") -> []
+/** The specifiers a module imports by an `import()` that runs once in a
+ * runtime (`ONCE`), so they load with it as a static import does. */
+export let once = (source: string): string[] =>
+  Array.from(source.matchAll(ONCE), (m) => m[2])
+
 /** What a path holds now: a file's bytes, a directory's listing (each entry's
  * name, a directory's ending in `/`, but for what the runner writes beside a
  * page while it is keyed or loads), or nothing. A directory a module only
@@ -696,9 +716,14 @@ export type Survey = {
  * path does not make them relevant to the change. */
 export const WIDE = 200
 
-// What `survey` keeps of a file: its digest, the files it names, and what
-// decides its imports (`said`).
-type Fact = { digest: string; names: string[]; imports: string }
+// What `survey` keeps of a file: its digest, the files it names, what it
+// imports once (`once`), and what decides its imports (`said`).
+type Fact = {
+  digest: string
+  names: string[]
+  once: string[]
+  imports: string
+}
 
 /** The survey of `paths`, their modules' graph from `info` (`deno info`), or
  * undefined when it cannot say what they import. Given a `store`, what each
@@ -721,6 +746,13 @@ export let survey = async (
     names.push(path)
     aliases.set(target, names)
   }
+  // A file that is no module of code: it names and imports nothing.
+  let bare = (digest: string, imports = digest): Fact => ({
+    digest,
+    names: [],
+    once: [],
+    imports,
+  })
   let look = (path: string): Promise<Fact> => {
     let s
     try {
@@ -730,24 +762,21 @@ export let survey = async (
         s = io.statSync(path)
       }
     } catch {
-      return Promise.resolve({ digest: 'absent', names: [], imports: 'absent' })
+      return Promise.resolve(bare('absent'))
     }
-    if (!s.isFile) {
-      return Promise.resolve({ digest: 'place', names: [], imports: 'place' })
-    }
+    if (!s.isFile) return Promise.resolve(bare('place'))
     return Promise.resolve(known.of(path, s, () => {
       let bytes = io.readFileSync(path)
       let digest = hex(bytes)
       if (!code(path) && !data(path)) {
-        return { digest, names: [], imports: digest }
+        return bare(digest)
       }
       let text = new TextDecoder().decode(bytes)
-      if (!code(path)) {
-        return { digest, names: [], imports: hex(deciding(path, text)) }
-      }
+      if (!code(path)) return bare(digest, hex(deciding(path, text)))
       return {
         digest,
         names: named(text, path, where),
+        once: once(text),
         imports: hex(importing(text)),
       }
     }))
@@ -774,17 +803,19 @@ export let survey = async (
   let next = new Map<string, string[]>()
   let still = new Map<string, string[]>()
   let runtime = new Map<string, string[]>()
+  // The modules naming files, and the files each names.
+  let naming = new Map<string, string[]>()
   let own = new Map<string, string>()
   for (let m of local) {
     let path = rel(m.specifier)
-    let { digest: d, names } = await fact(path)
+    let { digest: d, names, once: kept } = await fact(path)
     own.set(m.specifier, `${path} ${d}`)
     let deps = (m.dependencies ?? []).flatMap((d) =>
       [d.code?.specifier, d.type?.specifier].flatMap((specifier) =>
         specifier
           ? [{
             to: at(specifier),
-            asked: d.isDynamic,
+            asked: d.isDynamic && !kept.includes(d.specifier!),
             typed: specifier != d.code?.specifier,
           }]
           : []
@@ -796,6 +827,7 @@ export let survey = async (
       own.set(n, `${n} ${(await fact(n)).digest}`)
       next.set(n, [])
     }
+    if (names.length) naming.set(m.specifier, names)
     next.set(m.specifier, [...deps.map((d) => d.to), ...names])
     runtime.set(m.specifier, [
       ...deps.flatMap((d) => d.typed ? [] : [d.to]),
@@ -864,6 +896,35 @@ export let survey = async (
     }
     return wides.get(key)!
   }
+  // Every node that reaches a changed one. A file a module names may run
+  // where no record of its `import()`s is kept, as a subprocess or a worker
+  // does, so what loads with a module still counts all a named file imports.
+  let closure = (
+    changed: string[],
+    loaded: boolean,
+    run: boolean,
+  ): Set<string> => {
+    let cache = JSON.stringify([loaded, run, changed])
+    let held = closures.get(cache)
+    if (held) return held
+    let edges = incoming(loaded ? still : run ? runtime : next)
+    let seen = new Set<string>()
+    let visit = changedNodes(changed)
+    if (loaded && run) {
+      let ran = closure(changed, false, true)
+      for (let [m, names] of naming) {
+        if (names.some((n) => ran.has(n) || ran.has(at(url(n))))) visit.push(m)
+      }
+    }
+    while (visit.length) {
+      let node = visit.pop()!
+      if (seen.has(node)) continue
+      seen.add(node)
+      visit.push(...edges.get(node) ?? [])
+    }
+    closures.set(cache, seen)
+    return seen
+  }
   return {
     info: async (roots, refreshed = []) => {
       let reached = new Map<string, Module>()
@@ -926,20 +987,7 @@ export let survey = async (
       return Promise.resolve(hex([...reached].map(mine).sort().join('\n')))
     },
     reaches: (roots, changed, loaded = false, run = false) => {
-      let cache = JSON.stringify([loaded, run, changed])
-      if (!closures.has(cache)) {
-        let edges = incoming(loaded ? still : run ? runtime : next)
-        let seen = new Set<string>()
-        let visit = changedNodes(changed)
-        while (visit.length) {
-          let node = visit.pop()!
-          if (seen.has(node)) continue
-          seen.add(node)
-          visit.push(...edges.get(node) ?? [])
-        }
-        closures.set(cache, seen)
-      }
-      let reached = closures.get(cache)!
+      let reached = closure(changed, loaded, run)
       return roots.some((p) => reached.has(p) || reached.has(at(url(p))))
     },
     distance: (changed, owner = () => undefined, run = true) => {
@@ -1053,7 +1101,7 @@ export let proof = async (
 export let STORE: string = `${cache}/yak/tests-passed.log`
 
 /** Where what each file read as it last passed is kept, beside them. */
-export let READS: string = `${cache}/yak/tests-reads.json`
+export let READS: string = `${cache}/yak/tests-reads-v2.json`
 
 // Enough passes for every file of many checkouts; the oldest go first.
 let KEEP = 100_000

@@ -68,7 +68,7 @@ no browser tests or slow platform tier.
 | `@yaks/testing/examples` | `fences`, `doctests`, `typed`, `exported`, `declared`: a page's examples, compiled to run as tests or to type-check                                                      |
 | `@yaks/testing/choose`   | `choose`: which of a run's files run, and each one's key                                                                                                                 |
 | `@yaks/testing/deps`     | `survey`, `key`, `shared`, `proof`, `seal`, `digest`, `named`, `graph`, `remembered`; the pass record: `passed`, `remember`, `forget`, `recall`, `note`, `took`, `tally` |
-| `@yaks/testing/reads`    | `observe`, `path`: file reads and computed module loads seen at their boundaries                                                                                         |
+| `@yaks/testing/reads`    | `observe`, `path`: file reads and modules asked for, seen at their boundaries                                                                                            |
 | `@yaks/testing/matrix`   | `matrix` declares the same cases for named fixtures                                                                                                                      |
 | `@yaks/testing/main`     | The Deno runner entry point                                                                                                                                              |
 
@@ -360,34 +360,32 @@ a Deno file read, the runner's unconditional imports, config, lock, Deno version
 and paths supplied by `--also`. A directory named this way is a place, not its
 contents, and a directory's listing leaves out what the runner writes beside a
 page while it runs. The runner also observes Deno file reads: a directory it
-walks (its listing) and a file at a computed path. Computed module loaders use
-`importing` from `@yaks/fp/imports`; their resolved specifiers are retained with
-each module's whole graph, including cached loads. Prefer static imports in
-tests, or supply statically imported modules at an injected loading boundary. A
-pass is kept by its **proof**: the key and what each observed path holds.
-Observation retains unique paths in memory; it produces no permission audit and
-never observes FFI calls. The pass record is
+walks (its listing), a file at a computed path, and each module it asks for by
+`import()` or `importing` from `@yaks/fp/imports`, one already loaded included,
+with that module's whole graph. A pass is kept by its **proof**: the key and
+what each observed path holds. Observation retains unique paths in memory; it
+produces no permission audit and never observes FFI calls. The pass record is
 `$XDG_CACHE_HOME/yak/tests-passed.log`, or `~/.cache/yak/tests-passed.log` when
 `XDG_CACHE_HOME` is unset, a proof a line, shared by checkouts on the machine: a
 run appends its own passes, so runs at once keep each other's. What each file
-read as it last passed is kept beside it in `tests-reads.json`, reading nothing
-included. Each checkout keeps its own stores under `yak/checkouts/` (`stores`
-from `@yaks/testing/kept`), since checkouts differ: what deno says each module
-imports, in `graph.json` by the module's import lines (`importing`) and the
-configs and lock that resolve it (`remembered`), so a survey asks `deno info`
-only of modules whose imports changed since, or that a package's changed
-manifest may resolve otherwise. What an example page imports is worked out from
-the rest, and a long ask is kept part by part, so a run cut short leaves the
-next one less to ask. A new checkout starts from the one any checkout under the
-same deno.json, deno.lock, package.json and pnpm lock wrote last (`yak/graphs/`,
-`graphSeed`), compared by what in them decides how an import resolves
-(`deciding` in `resolves.ts`). Kept there too: what each file surveyed held, in
-the file facts cache, and what each page's examples are, in `pages.json`
-(`discover`'s `store`), each by the file's inode, size and times (`byStatus`),
-so a file unchanged is not read again. What each file took to load and run in
-`tests-took.json` (`took`, `tally`), which a caller can hand `choose` as a
-file's `cost`. `--all` bypasses the record; a run filtered by tag records no
-passes. `--keys` names a JSON file holding the key of each file given, from a
+read as it last passed is kept beside it in `tests-reads-v2.json`, reading
+nothing included. Each checkout keeps its own stores under `yak/checkouts/`
+(`stores` from `@yaks/testing/kept`), since checkouts differ: what deno says
+each module imports, in `graph.json` by the module's import lines (`importing`)
+and the configs and lock that resolve it (`remembered`), so a survey asks
+`deno info` only of modules whose imports changed since, or that a package's
+changed manifest may resolve otherwise. What an example page imports is worked
+out from the rest, and a long ask is kept part by part, so a run cut short
+leaves the next one less to ask. A new checkout starts from the one any checkout
+under the same deno.json, deno.lock, package.json and pnpm lock wrote last
+(`yak/graphs/`, `graphSeed`), compared by what in them decides how an import
+resolves (`deciding` in `resolves.ts`). Kept there too: what each file surveyed
+held, in the file facts cache, and what each page's examples are, in
+`pages.json` (`discover`'s `store`), each by the file's inode, size and times
+(`byStatus`), so a file unchanged is not read again. What each file took to load
+and run in `tests-took.json` (`took`, `tally`), which a caller can hand `choose`
+as a file's `cost`. `--all` bypasses the record; a run filtered by tag records
+no passes. `--keys` names a JSON file holding the key of each file given, from a
 caller that chose them already (`choose` from `@yaks/testing/choose`): every
 file given runs. `--cases` names a JSON file holding, for a file that runs only
 some of its tests, their names; such a file records no pass.
@@ -412,6 +410,14 @@ changed package from another, and a changed package's files reached only through
 a wide module, come next. The rest run nearest and cheapest first, followed by
 files with no distance if budget remains. The runner counts deferred files as
 `beyond`.
+
+Running a file follows its static imports and the modules recorded for it, so a
+change behind an `import()` it never made does not select it. A file with no
+record follows every `import()`. So does a module another names with `new URL`,
+which a subprocess or worker may run, and an `import()` a runtime makes once: a
+top-level one, or one kept with `??=` or `once`. A loader that keeps a module
+behind a call of its own says so on each hit, with `imported` from
+`@yaks/fp/imports`.
 
 In this repository, `deno task test` chooses what runs before it starts
 anything, then starts one runner runtime for each platform holding a file that
@@ -457,6 +463,6 @@ Assertions and waiting work in runtimes with timers. Without `Deno.test` or the
 runner, declaring tests does not execute them. The runner and discovery
 functions need Deno. The runner uses `deno info` for dependencies and `/proc` to
 identify temporary examples left by ended processes. Native code, child
-processes, Node filesystem APIs and a raw computed `import()` are outside read
-observation. Keep those dependencies static, supply them through a generic
-boundary, or name additional inputs with `--also`.
+processes and Node filesystem APIs are outside read observation: keep those
+dependencies static, supply them through a generic boundary, or name additional
+inputs with `--also`.

@@ -257,7 +257,7 @@ export let choose = async (
           [f, plans.get(f) ?? f, ...also(kind(f))],
           runner,
           changed,
-          reads(f),
+          read[f],
         )
       ) continue
       reached.push(f)
@@ -267,7 +267,7 @@ export let choose = async (
           [f, plans.get(f) ?? f, ...also(kind(f))],
           runner,
           changed,
-          reads(f),
+          read[f],
           s,
           true,
         )
@@ -442,19 +442,25 @@ let text = (path: string) => {
 }
 
 /** Whether a change reaches a file, its shared dependencies or its observed
- * reads. Runner dependencies count only when they load unconditionally. */
+ * reads. Runner dependencies count only when they load unconditionally.
+ * `runtime` asks what running the file loads, so type-only imports do not
+ * count; and where what it read as it ran is on record (`reads`, empty when
+ * it read nothing), neither does an `import()` the record leaves out. A file
+ * with no record follows every `import()`. */
 export let affected = (
   s: Survey,
   roots: string[],
   runner: string[],
   changed: string[],
-  reads: string[] = [],
+  reads?: string[],
   observed: Survey = s,
   runtime = false,
-): boolean =>
-  s.reaches(roots, changed, false, runtime) ||
-  s.reaches(runner, changed, true) ||
-  readChange(observed, reads, changed, runtime)
+): boolean => {
+  let loaded = runtime && !!reads
+  return s.reaches(roots, changed, loaded, runtime) ||
+    s.reaches(runner, changed, true) ||
+    readChange(observed, reads ?? [], changed, loaded, runtime)
+}
 
 let inDir = (dir: string, file: string) =>
   dir == '.' ? !file.includes('/') : file.startsWith(`${dir}/`)
@@ -463,8 +469,9 @@ let readChange = (
   s: Survey,
   reads: string[],
   changed: string[],
+  loaded: boolean,
   runtime: boolean,
 ): boolean =>
   reads.length > 0 &&
-  (s.reaches(reads, changed, false, runtime) ||
+  (s.reaches(reads, changed, loaded, runtime) ||
     reads.some((path) => changed.some((file) => inDir(path, file))))

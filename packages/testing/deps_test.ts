@@ -393,6 +393,46 @@ test('relevance includes type-only consumers', () => {
   equal(affected(typed, [at('a_test.ts')], [], [at('types.ts')]), true)
 })
 
+write('lazy.ts', "export let go = () => import('./subject.ts')")
+write('kept.ts', "let held = () => made ??= import('./subject.ts')")
+write('named_test.ts', "new URL('./lazy.ts', import.meta.url)")
+let loads = (table: Record<string, [string, boolean?][]>) => () =>
+  Promise.resolve({
+    modules: Object.entries(table).map(([m, deps]) => ({
+      specifier: `file://${at(m)}`,
+      dependencies: deps.map(([d, isDynamic]) => ({
+        specifier: `./${d}`,
+        code: { specifier: `file://${at(d)}` },
+        ...isDynamic && { isDynamic },
+      })),
+    })),
+    redirects: {},
+  })
+let lazy = (await survey(
+  [at('lazy.ts'), at('kept.ts'), at('named_test.ts')],
+  loads({
+    'lazy.ts': [['subject.ts', true]],
+    'kept.ts': [['subject.ts', true]],
+    'named_test.ts': [],
+    'subject.ts': [],
+  }),
+))!
+// What running `root` loads of `subject.ts`, given what it was recorded
+// reading.
+let runs = (root: string, reads?: string[]) =>
+  affected(lazy, [at(root)], [], [at('subject.ts')], reads, lazy, true)
+
+test('an import() reaches a file that asked for it, or has no record', () => {
+  equal(runs('lazy.ts'), true)
+  equal(runs('lazy.ts', []), false)
+  equal(runs('lazy.ts', [at('subject.ts')]), true)
+})
+
+test('an import() kept for the runtime, or in a module a file names, always counts', () => {
+  equal(runs('kept.ts', []), true)
+  equal(runs('named_test.ts', []), true)
+})
+
 test('erased type dependencies reach checks but do not reach execution or its pass key', async () => {
   equal(typed.reaches([at('a_test.ts')], [at('types.ts')]), true)
   equal(typed.reaches([at('a_test.ts')], [at('types.ts')], false, true), false)

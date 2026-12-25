@@ -30,6 +30,21 @@ modules.mark('two_test.ts')
 await importing(module.href)
 let loaded = modules.reads()
 modules.close()
+let at = (name: string) => `${dir}/${name}`
+Deno.writeTextFileSync(at('subject.ts'), 'export let x = 1')
+Deno.writeTextFileSync(at('still.ts'), 'export let y = 1')
+Deno.writeTextFileSync(
+  at('caller.ts'),
+  "import './still.ts'\nexport let go = () => import('./subject.ts')",
+)
+let asking = observe(await Deno.realPath(dir))
+asking.mark('one_test.ts')
+let caller = await import(new URL(`file://${at('caller.ts')}`).href)
+await caller.go()
+asking.mark('two_test.ts')
+await caller.go()
+let asked = asking.reads()
+asking.close()
 let fixtureSurvey = (await survey(
   [fixture],
   () => Promise.resolve({ modules: [], redirects: {} }),
@@ -60,6 +75,11 @@ test('computed and cached module loads retain dependency paths for both consumer
   equal(loaded.get('one_test.ts'), ['packages/fp/imports.ts'])
   equal(loaded.get('unrelated_test.ts'), [])
   equal(loaded.get('two_test.ts'), ['packages/fp/imports.ts'])
+})
+
+test('a module asked for by import() is recorded for each file that asks', () => {
+  equal(asked.get('one_test.ts'), ['caller.ts', 'subject.ts'])
+  equal(asked.get('two_test.ts'), ['subject.ts'])
 })
 
 test('an observed fixture edit invalidates its pass and selects its consumer', () => {
