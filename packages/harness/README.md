@@ -1158,8 +1158,9 @@ hand off the work, or record what it is waiting for. A hand-off is the session
 releasing its own claim (`claim: null`) after it says what is left on the task;
 nothing is reported for it. If the session still holds the claim and does no
 more work after a reminder, the harness keeps the latest reply on the task,
-releases the claim, and reports the fallback to the tracker. It caps reminders
-for each claim.
+releases the claim, and reports the fallback to the tracker. Any call earns each
+of a claim's first five reminders; every later one takes ten calls since the
+last, so long work keeps its claim however often it pauses.
 
 The reply given before a reminder stays the session's report: once the task is
 closed, a reply of `(listening)` alone leaves it so, and any other reply

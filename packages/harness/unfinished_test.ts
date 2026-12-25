@@ -208,7 +208,9 @@ let fixture = async (mode: string) => {
           { trusted: true },
         )
       }
-      if (asks == 4 && mode == 'resumed') {
+      if (
+        asks == 4 && mode == 'resumed' || asks == 16 && mode == 'long'
+      ) {
         await g.apply([{ entity: { eid: task }, completed: {} }], {
           trusted: true,
         })
@@ -227,6 +229,14 @@ let fixture = async (mode: string) => {
               name: 'look',
               args: '{}',
             }]
+            : [],
+          ...asks % 2 == 0 && asks < 16 && mode.startsWith('long')
+            ? Array.from({ length: 10 }, (_, n) => ({
+              kind: 'call' as const,
+              id: `look-${asks}-${n}`,
+              name: 'look',
+              args: '{}',
+            }))
             : [],
         ],
       }
@@ -301,6 +311,19 @@ for (let mode of ['resumed', 'resumed-unfinished']) {
     equal(!!work.completed, mode == 'resumed')
     equal(work.claim, undefined)
     equal(reports.length, mode == 'resumed' ? 0 : 1)
+  })
+}
+
+// Seven stretches of work, a pause after each: more than the reminders a
+// session gets for a call or two.
+for (let mode of ['long', 'long-unfinished']) {
+  let f = await fixture(mode)
+  test(`long work keeps its claim through every pause when ${mode}`, async () => {
+    let { work, reports, asks } = await f.run()
+    equal(asks, 16)
+    equal(!!work.completed, mode == 'long')
+    equal(work.claim, undefined)
+    equal(reports.length, mode == 'long' ? 0 : 1)
   })
 }
 

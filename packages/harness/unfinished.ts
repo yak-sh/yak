@@ -1,7 +1,8 @@
 // Recover a native reply that left its claim open. A recovery input is durable
 // and belongs to one claim. A session that has called a tool since its last
-// reminder is asked again, up to REMINDERS times a claim. Otherwise keep its
-// reply on the task and release the claim in one write.
+// reminder is asked again: up to REMINDERS times for any call, and after that
+// for each stretch of STRETCH calls. Otherwise keep its reply on the task and
+// release the claim in one write.
 
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
@@ -36,7 +37,7 @@ let lastCall = async (
   session: string,
 ): Promise<Bundle | undefined> =>
   (await g.read(
-    line`.entry.session=${session}&.call&.order=-entry.seq&.limit=1&.fields=entry.seq,created.at`,
+    line`.entry.session=${session}&.call&.order=-entry.seq&.limit=1&.fields=created.at`,
   ))[0]
 
 // A comment-started session keeps its claim once it has answered the comment.
@@ -112,9 +113,11 @@ let guard = (g: Graph, session: string, task: Bundle): Bundle => ({
   },
 })
 
-// Enough for long work that pauses between steps, and an end to a session that
-// answers every reminder with a call that changes nothing.
+// A session that answers every reminder with a call or two that changes nothing
+// is handed back after REMINDERS. Work can take hours and pause any number of
+// times, so past that a reminder is owed for STRETCH calls since the last one.
 let REMINDERS = 5
+let STRETCH = 10
 
 let recovery = (session: string, task: Bundle, nth: number) =>
   derivedEid(
@@ -123,28 +126,28 @@ let recovery = (session: string, task: Bundle, nth: number) =>
     }`,
   )
 
-// The next reminder this claim is owed, or none once the session has answered
-// the last one without a call or has had them all.
+// The next reminder this claim is owed, or none once the session has done too
+// little since the last one.
 let owing = async (
   g: Graph,
   session: string,
   task: Bundle,
-  called: number,
 ): Promise<string | undefined> => {
-  let ids = Array.from(
-    { length: REMINDERS },
-    (_, nth) => recovery(session, task, nth),
-  )
-  let sent = new Map(
-    (await g.get(ids, ['entry'])).filter((b) => b.entry).map((b) => [
-      b.entity.eid,
-      Number(comp(b, 'entry')?.seq),
-    ]),
-  )
-  let last = Math.max(0, ...sent.values())
-  return !sent.size || called > last
-    ? ids.find((id) => !sent.has(id))
-    : undefined
+  let last = 0
+  for (let nth = 0;; nth++) {
+    let eid = recovery(session, task, nth)
+    let [sent] = await g.get([eid], ['entry'])
+    if (sent?.entry) {
+      last = Math.max(last, Number(comp(sent, 'entry')?.seq))
+      continue
+    }
+    if (!nth) return eid
+    let due = nth < REMINDERS ? 1 : STRETCH
+    let calls = await g.read(
+      line`.entry.session=${session}&.call&.entry.seq>${last}&.limit=${due}&.fields=entity.eid`,
+    )
+    return calls.length < due ? undefined : eid
+  }
 }
 
 let reminder = (
@@ -250,12 +253,10 @@ export let recoverSettled = (g: Graph, report?: Report) => {
         )}&.order=-entry.seq&.limit=1&.fields=entity.eid,output.source,content.body,created.by`,
     )
     if (!reply || await currentStatus(g, session) != 'settled') return false
-    let worked = await lastCall(g, session)
-    let called = Number(comp(worked, 'entry')?.seq ?? 0)
     let owed: [Bundle, string][] = []
     let used: Bundle[] = []
     for (let task of tasks) {
-      let eid = !deferred(task) && await owing(g, session, task, called)
+      let eid = !deferred(task) && await owing(g, session, task)
       if (eid) owed.push([task, eid])
       else used.push(task)
     }
