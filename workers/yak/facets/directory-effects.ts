@@ -4,25 +4,30 @@
 // effects to run, not as a store wakes.
 import type { Handlers } from '@yaks/effects'
 import { effects as packaged, type Lent } from '@yaks/directory/effects'
+import {
+  BINDING_EFFECTS,
+  VAULT_EFFECTS,
+} from '@yaks/directory/connections-effects'
 import type { Options } from './store.ts'
 
 /** The effects ./directory-work.ts handles in this environment. */
 export let working = (env: Options['store']['env']): string[] => [
   'sign_up',
-  'connection_sealed',
-  'connection_limited',
-  'connection_linked',
-  'bind_connections',
-  'gmail_poll',
   'operator_funds',
   'issue_plan_invoice',
   ...env.RASTER && env.BLOBS ? ['app_icon_draw', 'app_splash_draw'] : [],
-  ...env.STORE ? ['make_sample', 'clear_sample', 'clear_face_templates'] : [],
+  ...env.STORE
+    ? [
+      'make_sample',
+      'clear_sample',
+      'clear_face_templates',
+      ...BINDING_EFFECTS,
+      ...VAULT_EFFECTS,
+    ]
+    : [],
   'delete_retired_files',
   'sweep_install',
-  'collect_mcp_orphans',
   'push_receipts',
-  'erase_mcp_credentials',
   ...env.BUILDER && env.WIRE
     ? [
       'badge_referral_update',

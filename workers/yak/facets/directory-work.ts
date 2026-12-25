@@ -192,7 +192,8 @@ export let owned = (at: Options['store']): Handlers => {
           : undefined,
       })
     },
-    ...declared({ connections: connectionWork(at.env as Env) }),
+    // Reached through the directory's door, so only where one is bound.
+    ...stores ? declared({ connections: connectionWork(at.env as Env) }) : {},
     operator_funds: async ({ entity }) => {
       if (!at.env.BUILDER) return
       let { operatorReady } = await import('../build-door.ts')
