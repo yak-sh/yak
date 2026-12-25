@@ -203,7 +203,7 @@ let appDoor = appDoors<Env, Acts>({
   selling: () => import('./sell.ts'),
   showGiving: async (...asked) =>
     (await import('./sale-bindings.ts')).showGiving(...asked),
-  saving: () => import('./save.ts'),
+  saving: async () => (await import('./save.ts')).saves,
   copyNote: async (env, space, edit) => {
     let [{ copyNote }, { copies }] = await Promise.all([
       import('@yaks/release/copy-files'),

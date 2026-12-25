@@ -1,46 +1,53 @@
-// What Workers Builds says happened to a build of this Worker. Its event
-// subscription writes to the `yak-builds` queue (wrangler.toml
-// `[[queues.consumers]]`). bin/build-yak deploys production and then staging,
-// so a build says what it deployed only through the step its log shows
-// failing: one that fails before production deploys leaves the live version
-// serving and the fix in it never arrives, while one that fails at staging
-// has already deployed production. An unreadable log claims neither.
-//
-// The subscription reports failures, and when the build uploaded the serving
-// kernel, warms recently used app Stores, compiles the toolkit packages its
-// catalog names that nobody has compiled yet (@yaks/esbuild/app-compiler `toolkitCompiled`),
-// and takes the apex's pages the old kernel drew out of Site's cache, which
-// keeps them a day (@yaks/serving/kept `APEX`). Reading the directory's current rows works
-// while its object is still serving the previous code.
+// What Workers Builds says happened to a build of a Worker, read from the queue
+// its event subscription writes to. A deploy command may deploy production and
+// then staging, so a build says what it deployed only through the step its log
+// shows failing: one that fails before production deploys leaves the live
+// version serving and the fix in it never arrives, while one that fails at
+// staging has already deployed production. An unreadable log claims neither.
 //
 // Every failed build goes to the tracker before the event is acknowledged.
 // Its UUID identifies the occurrence on redelivery. The failing step and
 // diagnostic group builds by cause, or the report says why the log is unread.
 //
-// A push's first failure also starts a rebuild of main. The directory receipt
+// A push's first failure also starts a rebuild of main. The host's receipt
 // gives each commit one rebuild. Deploy hook events omit the commit, so they
-// only report their failure. The log's checkout or the directory's retry note
-// names their commit when available. The box's deploy catch-up covers builds
-// that never announce a failure and leave main behind.
+// only report their failure. The log's checkout or the host's retry note
+// names their commit when available. A build that uploaded the Worker handling
+// its event is handed to the host's `started`.
 
-import { childrenOf } from './machine.ts'
-import { line } from '@yaks/query'
+import type { Bundle } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
-import type { Env } from './env.ts'
+import { type Built as Line, line } from '@yaks/query'
 import { caught, deliverDefect } from '@yaks/workerd/defects'
-import { wakeRecentStores } from '@yaks/directory/store-wake'
-import { type Hooked, hooked } from '@yaks/cloudflare/hook'
-import { meta } from './speaks.ts'
-import { type Breaks, metaBreaks } from './unseen.ts'
-import {
-  buildUrl as dashboard,
-  deployed,
-  workerBuildLogs,
-} from '@yaks/cloudflare/builds'
-import { purge } from '@yaks/workerd/purge'
-import { SITE_TAG } from '@yaks/serving/kept'
-import { toolkitCompiled } from '@yaks/release/compiler'
+import type { Account } from './api.ts'
+import { buildUrl as dashboard, deployed, workerBuildLogs } from './builds.ts'
+import { type Hooked, hooked } from './hook.ts'
+
+/** The bindings a Worker that hears of its builds holds. */
+export type Env = Account & {
+  /** the user-owned token a build's log is read with */
+  BUILD_LOG_TOKEN?: string
+  /** the deploy hook of {@link PRODUCTION}, a URL that is its own credential */
+  BUILD_HOOK?: string
+  WORKER_NAME?: string
+  CF_VERSION_METADATA?: { id: string; tag?: string; timestamp?: string }
+}
+
+/** The rows a commit's receipt and a rebuild's note are kept in. A write whose
+ * `$was` no longer holds is refused as Stale. */
+export type Rows = {
+  query: (line: Line) => Promise<Bundle[]>
+  write: (bundles: Bundle[]) => Promise<unknown>
+}
+
+/** What a host lends the reading of its builds. */
+export type Host = {
+  rows: Rows
+  /** what a newly uploaded Worker starts with; a throw leaves its event
+   * unacknowledged, to be tried again */
+  started: () => Promise<unknown>
+}
 
 /** The part of a Workers Builds event this reads. */
 export type Built = {
@@ -63,12 +70,22 @@ export class BuildFailed extends Error {
   override name = 'BuildFailed'
 }
 
+/** A failed build as it is reported. */
+export type Broke = {
+  build: string
+  uuid?: string
+  commit?: string
+  request: string
+  error: BuildFailed
+  tags: { worker: string; commit?: string; branch?: string }
+}
+
 /** The branch whose builds deploy. */
-export let PRODUCTION = 'main'
+export let PRODUCTION: string = 'main'
 
 /** What a failed build of {@link PRODUCTION} is filed as, and nothing for any
  * other event. */
-export let broke = (b: Built) => {
+export let broke = (b: Built): Broke | null => {
   if (b.type != 'cf.workersBuilds.worker.build.failed') return null
   let worker = b.source?.workerName ?? 'yak'
   let { branch, commitHash, commitMessage } = b.payload?.buildTriggerMetadata ??
@@ -88,10 +105,8 @@ export let broke = (b: Built) => {
   }
 }
 
-type Broke = NonNullable<ReturnType<typeof broke>>
-
 /** The dashboard's build details page for a reported failure. */
-export let buildUrl = (env: Env, b: Broke) =>
+export let buildUrl = (env: Env, b: Broke): string | undefined =>
   dashboard(env, b.tags.worker, b.uuid)
 
 /** The failure as the build of `commit`. */
@@ -105,11 +120,11 @@ let named = (b: Broke, commit: string): Broke => ({
   ),
 })
 
-/** The failure as the build of the commit the kernel asked the deploy hook to
- * build, when it names none and the kernel started it. */
-export let asked = async (env: Env, b: Broke): Promise<Broke> => {
+/** The failure as the build of the commit the host asked the deploy hook to
+ * build, when it names none and the host started it. */
+export let asked = async (rows: Rows, b: Broke): Promise<Broke> => {
   if (b.commit || !b.uuid) return b
-  let [row] = await meta(env).query(line`.entity.eid=${b.uuid}&.built`)
+  let [row] = await rows.query(line`.entity.eid=${b.uuid}&.built`)
     .catch((error) => {
       caught(error, { request: 'read built', build: b.uuid })
       return []
@@ -125,7 +140,7 @@ let logsOf = (env: Env, uuid?: string) =>
   })
 
 /** Enrich one failure at the reporting boundary, leaving raw logs behind.
- * It names the commit it built, from its event, the kernel's note or its log.
+ * It names the commit it built, from its event, the host's note or its log.
  * Its `cause` is the failing step and its error, or why the log is unread. */
 export let diagnosed = async (
   env: Env,
@@ -151,16 +166,20 @@ export let diagnosed = async (
   }
 }
 
-/** Note a failed build in the meta store as `eid`'s receipt, and say whether
+/** Note a failed build in the host's rows as `eid`'s receipt, and say whether
  * it is the first: a later note finds the receipt and lands nothing. */
 export let first = async (
-  breaks: Breaks,
+  rows: Rows,
   eid: string,
   b: Broke,
 ): Promise<boolean> => {
   let failed = { at: new Date().toISOString(), reason: b.error.message }
   try {
-    await breaks([{ entity: { eid }, $was: { failed: { at: null } }, failed }])
+    await rows.write([{
+      entity: { eid },
+      $was: { failed: { at: null } },
+      failed,
+    }])
     return true
   } catch (e) {
     if (e instanceof Stale) return false
@@ -187,26 +206,31 @@ export let rebuild = async (env: Env): Promise<Hooked> => {
   }
 }
 
-type Batch = { messages: readonly { body: Built; ack(): void }[] }
+/** The queue's messages, as Cloudflare hands a consumer them. */
+export type Batch = { messages: readonly { body: Built; ack(): void }[] }
 
-let retryPush = async (env: Env, event: Broke, commit: string) => {
-  let breaks = metaBreaks(env)
-  let once = await first(breaks, commit, event).catch((why) => {
+let retryPush = async (
+  env: Env,
+  rows: Rows,
+  event: Broke,
+  commit: string,
+) => {
+  let once = await first(rows, commit, event).catch((why) => {
     caught(why, { request: `record the first failure of ${event.request}` })
     return false
   })
   if (!once) return
   let retry = await rebuild(env)
   if (retry.build) {
-    await breaks([{
+    await rows.write([{
       entity: { eid: retry.build },
       built: { commit },
     }]).catch((why) => caught(why, { request: `note ${event.request}` }))
   }
 }
 
-let reportBuild = async (env: Env, event: Broke) => {
-  let b = await diagnosed(env, await asked(env, event))
+let reportBuild = async (env: Env, rows: Rows, event: Broke) => {
+  let b = await diagnosed(env, await asked(rows, event))
   await deliverDefect(b.error, {
     request: b.request,
     ...b.tags,
@@ -218,8 +242,12 @@ let reportBuild = async (env: Env, event: Broke) => {
   })
 }
 
-/** Whether this production build uploaded the kernel handling its event. */
-export let uploaded = (build: Built, worker: string, timestamp?: string) => {
+/** Whether this production build uploaded the Worker handling its event. */
+export let uploaded = (
+  build: Built,
+  worker: string,
+  timestamp?: string,
+): boolean => {
   let payload = build.payload
   let branch = payload?.buildTriggerMetadata?.branch
   if (
@@ -231,39 +259,21 @@ export let uploaded = (build: Built, worker: string, timestamp?: string) => {
     version <= Date.parse(payload?.stoppedAt ?? '')
 }
 
-// What a new kernel starts with: recently used Stores awake, its toolkit
-// compiled before a release names it, and the apex's pages it draws in place
-// of the old kernel's. A purge that fails leaves the event unacknowledged, to
-// be tried again; a package that fails to compile is reported, and the first
-// release that names it compiles it.
-let started = (env: Env) => {
-  let dir = meta(env)
-  return Promise.all([
-    env.STORE && wakeRecentStores(
-      childrenOf(env.STORE),
-      (q) => dir.query(q),
-      (error, store) => caught(error, { request: 'deploy store wake', store }),
-      env.CLOCK?.now(),
-      env.CLOCK,
-    ),
-    toolkitCompiled(env).catch((error) =>
-      caught(error, { request: 'deploy toolkit compile' })
-    ),
-    purge(env.PURGER, [SITE_TAG]),
-  ])
-}
-
-/** Report a build's failure, or start its new kernel (`started`), before
+/** Report a build's failure, or start its new Worker (`started`), before
  * acknowledging the event. */
-export let builds = async (batch: Batch, env: Env) => {
+export let builds = async (
+  batch: Batch,
+  env: Env,
+  { rows, started }: Host,
+): Promise<void> => {
   for (let m of batch.messages) {
     let event = broke(m.body)
     if (event) {
       let recovery = event.commit
-        ? retryPush(env, event, event.commit)
+        ? retryPush(env, rows, event, event.commit)
         : undefined
       try {
-        await reportBuild(env, event)
+        await reportBuild(env, rows, event)
       } finally {
         await recovery
       }
@@ -273,7 +283,7 @@ export let builds = async (batch: Batch, env: Env) => {
         env.WORKER_NAME ?? 'yak',
         env.CF_VERSION_METADATA?.timestamp,
       )
-    ) await started(env)
+    ) await started()
     m.ack()
   }
 }

@@ -13,7 +13,7 @@ export type Standing = (
 ) => Promise<{ app?: App; who: Who; store?: Door }>
 
 /** Each app a refused space push put live, back at the version it served
- * before (git_receive.ts): what the push put live is in no commit on the
+ * before (git-push.ts): what the push put live is in no commit on the
  * space's branch. `live` is the version the push put live, by app; an app
  * something has moved on from it since is left where it is. */
 export let takenBack = async (

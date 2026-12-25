@@ -1,6 +1,6 @@
 // A space push that went live and was then refused, because another push
 // moved the space's branch first, puts each app it put live back on the
-// version it served before (git_receive.ts, T-5730).
+// version it served before (git-push.ts, T-5730).
 import { equal, test } from '@yaks/testing'
 import { platform } from './deploy-probe.ts'
 import { ADA, seeded } from './serving-data-probe.ts'

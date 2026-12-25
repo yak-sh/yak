@@ -57,7 +57,12 @@
     "./stale": "./stale.ts",
     "./stages": "./stages.ts",
     "./ui": "./ui.ts",
-    "./version-view": "./version-view.ts"
+    "./version-view": "./version-view.ts",
+    "./kernel-started": "./kernel-started.ts",
+    "./git-door": "./git-door.ts",
+    "./git-push": "./git-push.ts",
+    "./page-save": "./page-save.ts",
+    "./app-drop": "./app-drop.ts"
   },
   "runs": {
     "./vocab": [

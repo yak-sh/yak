@@ -526,7 +526,7 @@ type Recorded = {
   /** where its commits are made; none makes no commits */
   git?: Recording
   /** The commit a push made of what it releases, which its objects being
-   * stored make (git_receive.ts); the rows that select the release don't
+   * stored make (git-push.ts); the rows that select the release don't
    * wait for it. */
   sourceCommit?: string | Promise<string>
   releaseEid?: string

@@ -144,7 +144,7 @@ let iconed = async (host: Drafting, app: App, sent: Change[]) => {
  * Bytes into the next release's private draft —
  * the write half of app_files, with no tool call in it, because bytes arrive
  * by other doors too: a zip somebody dropped on their space's page carries
- * pictures (drop.ts, T-34230), and `sandbox_ship` carries what a compiler
+ * pictures (app-drop.ts, T-34230), and `sandbox_ship` carries what a compiler
  * made (T-34264). Neither is `content: string` — a `.wasm` would not survive
  * a decode — which is why this takes bytes. Answers their app-relative paths,
  * and which of them the draft already held as sent (written.ts `modifying`),
@@ -373,7 +373,7 @@ export let fannedAt = async (
 }
 
 /**
- * A stream's files pinned as they arrive (drop.ts): `pin` checks a file as
+ * A stream's files pinned as they arrive (app-drop.ts): `pin` checks a file as
  * any write does, names it by its sha and puts it at its content address,
  * then answers once no more than `held` bytes wait on their puts, so however
  * long the stream, its files hold that much and the one in hand. A file is

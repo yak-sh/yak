@@ -1628,12 +1628,18 @@ importers:
       '@yaks/process':
         specifier: 0.2.43
         version: link:../process
+      '@yaks/query':
+        specifier: 0.2.43
+        version: link:../query
       '@yaks/sql':
         specifier: 0.2.43
         version: link:../sql
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
+      '@yaks/workerd':
+        specifier: 0.2.43
+        version: link:../workerd
       smol-toml:
         specifier: ^1.9.1
         version: 1.9.1

@@ -1,7 +1,6 @@
 // What broke in a space's apps (@yaks/tracker/app-breaks), over this Worker's
 // directory, stores and sessions.
-import type { Bundle } from '@yaks/graph'
-import { KERNEL, metaOf } from '@yaks/store/meta'
+import { metaOf } from '@yaks/store/meta'
 import { appBreaks } from '@yaks/tracker/app-breaks'
 import { vouched, type Who } from '@yaks/platform/caller'
 import type { App, Space } from '@yaks/platform/directory-types'
@@ -14,7 +13,6 @@ import { appStore, directory, directoryOf, fetch, stamp } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { lentStore } from './machine.ts'
 import { sessionAt } from './session.ts'
-import { meta } from './speaks.ts'
 import { scheduleMark } from '@yaks/directory/used'
 
 export let {
@@ -59,10 +57,3 @@ export let ceiling = ceilingLine<Env>({
   budgets: (env) => directoryOf(env.STORE),
   stamp: (env, body) => stamp(env, body),
 })
-
-export type Breaks = (bundles: Bundle[]) => Promise<unknown>
-
-/** Workers Builds keeps its retry receipt in the directory's store. Ordinary
- * platform and app failures enter the tracker rather than this receipt log. */
-export let metaBreaks = (env: Env): Breaks => (bundles) =>
-  meta(env).apply(bundles, KERNEL)

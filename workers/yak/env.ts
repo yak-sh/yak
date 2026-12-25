@@ -266,7 +266,7 @@ export type Env = AdSettings & AiBindings & {
   // machine the owner already has a tunnel for (`adopt`); nothing new is made.
   CF_TUNNEL_TOKEN?: string
   // The deploy hook that builds `main` again after a push's build failed
-  // (builds.ts): a URL whose path is its own credential, scoped to this
+  // (@yaks/cloudflare/build-events): a URL whose path is its own credential, scoped to this
   // Worker's production branch and able to do nothing but start a build.
   // Production's alone, like the queue that uses it.
   BUILD_HOOK?: string

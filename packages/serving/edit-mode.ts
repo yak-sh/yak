@@ -22,7 +22,7 @@
 //
 // The panel beside the pencil counts the person's changes to this app and
 // discards them, which empties each draft (the journal keeps what it held).
-// Save sends them to the app's `api/save` (save.ts), which sets them in its
+// Save sends them to the app's `api/save` (@yaks/release/page-save), which sets them in its
 // copy.json and releases it. Its note is drafted by a model (`api/copy/note`)
 // once typing pauses, and shown for the person to change or keep; what they
 // type themselves always stands. Save never waits for it: without a note the

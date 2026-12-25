@@ -2296,7 +2296,7 @@ export let directoryRows = (rows: {
     // The space an address reaches: the one living there, else the one that
     // left it and still answers there. What a letter, a webhook and a clone
     // aimed at an old address follow (inbox.ts, connection-doors.ts `hook`,
-    // git_door.ts) and are served by where they land, since none of their
+    // @yaks/release/git-door) and are served by where they land, since none of their
     // senders follows a redirect — the hostname's pages redirect instead
     // (apps.ts `served`). Asked in that order, so a space living at the name
     // always wins it.

@@ -20,7 +20,8 @@ import type { Lent } from '../kernel.ts'
 import type { EntryCache } from '@yaks/workerd/cache'
 import type { Assets } from '@yaks/platform/fingerprint'
 import type { Conversion } from '@yaks/visits/platform-arrival'
-import type { builds } from '../builds.ts'
+import type { Batch } from '@yaks/cloudflare/build-events'
+import type { Built } from '@yaks/query'
 import type { Remake } from '../remake.ts'
 import type { Bundle } from '@yaks/graph'
 import type { Explanation } from '@yaks/tracker/resolution'
@@ -590,10 +591,24 @@ export let email: WorkerFacet['email'] =
     return k.email(message, e, ctx)
   }
 
-// Workers Builds telling us a build of this Worker failed (builds.ts).
+// Workers Builds telling us how a build of this Worker ended.
 export let queue: WorkerFacet['queue'] =
-  (_options, env) => async (batch: Parameters<typeof builds>[0]) =>
-    (await import('../builds.ts')).builds(batch, env as Env)
+  (_options, bound) => async (batch: Batch) => {
+    let env = bound as Env
+    let [{ builds }, { kernelStarted }, { meta }, { KERNEL }] = await Promise
+      .all([
+        import('@yaks/cloudflare/build-events'),
+        import('@yaks/release/kernel-started'),
+        import('../speaks.ts'),
+        import('@yaks/store/meta'),
+      ])
+    let dir = meta(env)
+    let query = (q: Built) => dir.query(q)
+    await builds(batch, env, {
+      rows: { query, write: (bundles) => dir.apply(bundles, KERNEL) },
+      started: () => kernelStarted(lentStore(env), query),
+    })
+  }
 
 export let entry: WorkerFacet['entry'] = async () =>
   (await import('../defects-runtime.ts')).entry

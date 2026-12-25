@@ -681,7 +681,7 @@ let releasePackages = async (
 }
 
 /** Compile each toolkit package the serving catalog names that nobody has
- * compiled before, as a new kernel starts (builds.ts `started`): a release
+ * compiled before, as a new kernel starts (@yaks/release/kernel-started): a release
  * that names a toolkit version first finds it kept, rather than packing it
  * in the container and putting each of its modules on its way to live. */
 export let toolkitCompiled =

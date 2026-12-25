@@ -478,8 +478,15 @@ when a build of the branch already waits, which started nothing.
 answers the lines, or why they are unread; `failure(lines)` names the failing
 step and its error, `commitOf(lines)` the commit checked out,
 `deployed(failure)` what that step left deployed, and `scrub(line)` replaces
-what is shaped like a credential. `logsOf` is the three together. yaks.app's
-failed-build consumer and yak.sh's `yak admin builds` both read through it.
+what is shaped like a credential. `logsOf` is the three together.
+`./build-events` and yak.sh's `yak admin builds` both read through it.
+
+`./build-events`: `builds(batch, env, {rows, started})` consumes the queue a
+Workers Builds event subscription writes to. A failed build of main is reported
+to the tracker with its failing step, and a commit's first failure is built
+again through the deploy hook, `BUILD_HOOK`. The host lends the `rows` that
+receipt is kept in, and `started`, which runs when a build uploaded the Worker
+hearing of it.
 
 ```ts
 import { environment, script, serving } from '@yaks/cloudflare/deployed'

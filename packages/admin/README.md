@@ -721,23 +721,23 @@ progress while the build runs, and the catch-up reads it with `gh`. A head that
 changed no watched path has no build of its own, so the check run read is that
 of the newest commit before it that did. A head whose build failed waits a
 `BOUND` from the failure: Builds tells the kernel, which reports each failure
-and builds main again through the deploy hook (workers/yak/builds.ts). No GitHub
-check run shows the hook build. Any other head that is not live, or a failed one
-still not live a `BOUND` on, asks main's deploy hook for a build, and the ask
-leaves a `rebuilt{at, by, via, attempts, said}` mark on the commit with what
-Builds answered. The hook starts none while one is queued or initializing, so a
-build waiting its turn is neither duplicated nor reported. A build it did start
-is reported to the tracker, tagged with the commit, what is live and what Builds
-said, only when the failure is ours: the head's own build passed and something
-older went live over it, or Builds started no build for the head nor for the
-Worker source change before it, so its trigger stopped building pushes. One push
-with no build is Cloudflare dropping it, and the build the catch-up started
-recovers it; a failed build is the kernel's to file. The hook would start a
-second build beside a running one, which is why a running one is read first. A
-refused hook is retried after one minute, then two. If the third ask is refused,
-the catch-up reports the failure and deploys production directly after four
-minutes. It uses `bin/build-yak production` with yak.sh's Wrangler login in a
-clean worktree of main's commit. This runs the usual guarded deploy for the
+and builds main again through the deploy hook (@yaks/cloudflare/build-events).
+No GitHub check run shows the hook build. Any other head that is not live, or a
+failed one still not live a `BOUND` on, asks main's deploy hook for a build, and
+the ask leaves a `rebuilt{at, by, via, attempts, said}` mark on the commit with
+what Builds answered. The hook starts none while one is queued or initializing,
+so a build waiting its turn is neither duplicated nor reported. A build it did
+start is reported to the tracker, tagged with the commit, what is live and what
+Builds said, only when the failure is ours: the head's own build passed and
+something older went live over it, or Builds started no build for the head nor
+for the Worker source change before it, so its trigger stopped building pushes.
+One push with no build is Cloudflare dropping it, and the build the catch-up
+started recovers it; a failed build is the kernel's to file. The hook would
+start a second build beside a running one, which is why a running one is read
+first. A refused hook is retried after one minute, then two. If the third ask is
+refused, the catch-up reports the failure and deploys production directly after
+four minutes. It uses `bin/build-yak production` with yak.sh's Wrangler login in
+a clean worktree of main's commit. This runs the usual guarded deploy for the
 kernel, siblings and public gateway. The catch-up keeps trying every four
 minutes while the head is still eligible and missing. It checks the public
 gateway's kernel version before counting a promotion as live.

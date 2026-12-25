@@ -178,3 +178,36 @@ through the host and answered with its page.
 `@yaks/release/app-worker-run` prepares page and command requests, then invokes
 the runner supplied by the host. It applies the app-worker deadlines and sends
 scoped grants without forwarding the visitor's platform credentials.
+
+## A new kernel
+
+`@yaks/release/kernel-started` is what a newly deployed kernel starts with: it
+wakes the recently used app Stores, compiles the toolkit packages nobody has
+compiled yet, and purges the apex pages the kernel before it drew.
+
+## Clones and pushes
+
+`@yaks/release/git-door` answers a space's repository and each of its apps' over
+@yaks/git's door: which app an address names, whether the caller may read or
+write its source, and where its refs and objects are. `gitDoor(host)` takes the
+host's directory, sessions and object store.
+
+`@yaks/release/git-push` applies an authenticated push. One to an app's
+repository becomes that person's draft; one to a space's repository releases
+each app it changed, and puts back what it made live when another push moved the
+branch first.
+
+## Saving from the page
+
+`@yaks/release/page-save` releases the words a member edited on an app's own
+page: it sets them in the app's copy.json or a language's file, merges against
+the live release, and answers the version made. It also proposes them, adds a
+language, applies a note on a translation, and undoes a save that is still live.
+`pageSaves(lend)` binds those to a host's callers.
+
+## Dropping a file
+
+`@yaks/release/app-drop` is the door a zip or a single page of HTML is posted
+to. `received` pins its files as they arrive, within the room the space has, and
+`dropDoor(host)` makes the app where its name is new, writes the draft and
+releases it.

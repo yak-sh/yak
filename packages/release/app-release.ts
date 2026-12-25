@@ -252,7 +252,7 @@ export type Released = {
 
 export type DeferredRelease = {
   /** The app's own commit of what this releases, which a push makes beside
-   * the release (git_receive.ts) and the release's record waits for. */
+   * the release (git-push.ts) and the release's record waits for. */
   sourceCommit: string | Promise<string>
   incoming?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>
   previous?: ReleaseRecord
@@ -976,7 +976,7 @@ let published = async (
   // A release that would tell the store what it told the serving release
   // tells it nothing (D-499): the store goes on serving the declaration it
   // holds, and this release names that declaration again, copied under its
-  // own name as a save copies it (save.ts). Each declaration keeps the digest
+  // own name as a save copies it (page-save.ts). Each declaration keeps the digest
   // of what its release told the store, so the same is what was sent, not
   // what came back; a declaration without one is planted again, as is one
   // whose store kept words the manifest no longer names. What its packages
@@ -1571,7 +1571,7 @@ export let released = async (
     /** What the release changed and why (app_deploy `message`). */
     message?: string
     /** The files to release made from the live ones while the fence holds
-     * them, in place of the draft's (save.ts): two callers each change what
+     * them, in place of the draft's (page-save.ts): two callers each change what
      * the one before them released. */
     over?: (live: Files) => Promise<Files>
     /** The draft stays as it is, its edits still unreleased: this release is
@@ -1612,7 +1612,7 @@ export let released = async (
   if (!target && message != null) message = releaseMessage(message)
   let c = host.clock ?? clock()
   // A push hands over the seat it read since its last directory write
-  // (git_receive.ts), so its release reads it again only after a fence.
+  // (git-push.ts), so its release reads it again only after a fence.
   if (host.reacquire && !deferred) {
     let current = await host.reacquire(space, app, !!who.administrative)
     space = current.space

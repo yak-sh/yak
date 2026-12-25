@@ -7,7 +7,7 @@
 // A head gets `LATE` to go live, since Builds starts a build within seconds of
 // a push. Past it, a head Builds is still building waits: its build is under
 // way, only slower than LATE. A head whose build failed waits a `BOUND` from
-// the failure: Workers Builds tells the kernel (workers/yak/builds.ts), which
+// the failure: Workers Builds tells the kernel (@yaks/cloudflare/build-events), which
 // builds main again through the deploy hook, a build no check run shows, and
 // files that build's failure; a look that started a second build beside it
 // would only race it. Otherwise the catch-up asks main's deploy hook for a

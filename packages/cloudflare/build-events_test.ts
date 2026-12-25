@@ -15,12 +15,11 @@ import {
   builds,
   type Built,
   diagnosed,
+  type Env,
   rebuild,
-} from './builds.ts'
-import { deployed, failure } from '@yaks/cloudflare/builds'
-import type { Env } from './env.ts'
-import type { Meta } from '@yaks/store/meta'
-import { mint } from '@yaks/graph'
+  type Rows,
+} from './build-events.ts'
+import { deployed, failure } from './builds.ts'
 
 let event = (type: string): Built => ({
   type: `cf.workersBuilds.worker.build.${type}`,
@@ -255,7 +254,7 @@ test('builds: any other event is nothing to file', () => {
   }
 })
 
-test('builds: the production upload wakes apps and renews the apex pages, even while its directory serves older code', async () => {
+test('builds: only the production build that uploaded this Worker starts it', async () => {
   let version = '2026-12-01T20:01:00.000Z'
   let since = '2026-12-01T20:00:00.000Z'
   let until = '2026-12-01T20:02:00.000Z'
@@ -265,42 +264,20 @@ test('builds: the production upload wakes apps and renews the apex pages, even w
     body.payload!.buildTriggerMetadata!.branch = branch
     return body
   }
-  let asked: string[] = []
-  let purged: string[][] = []
+  let started = 0
   let acked = 0
-  let env = {
-    CF_VERSION_METADATA: { id: 'new', timestamp: version },
-    PURGER: {
-      idFromName: (name: string) => name,
-      get: () => ({
-        purge: (tags: string[]) => Promise.resolve(void purged.push(tags)),
-      }),
-    },
-    META: {
-      query: () =>
-        Promise.resolve([{
-          entity: { eid: mint() },
-          app: { store: 'ada/notes' },
-        }]),
-    },
-    STORE: {
-      idFromName: (name: string) => name,
-      get: (name: string) => ({
-        fetch: (req: Request) => {
-          asked.push(name + new URL(req.url).pathname)
-          return Promise.resolve(new Response(null, { status: 204 }))
-        },
-      }),
-    },
-  } as unknown as Env
   let messages = [
     built('main', since, until),
     built('preview', since, until),
     built('main', until, until),
   ].map((body) => ({ body, ack: () => acked++ }))
-  await builds({ messages }, env)
-  assertEquals(asked, ['ada/notes/wake'])
-  assertEquals(purged, [['site']])
+  await builds({ messages }, {
+    CF_VERSION_METADATA: { id: 'new', timestamp: version },
+  }, {
+    rows: receipts(),
+    started: () => Promise.resolve(started++),
+  })
+  assertEquals(started, 1)
   assertEquals(acked, 3)
 })
 
@@ -310,17 +287,16 @@ test('builds: a failed build of a branch that deploys nothing is not filed', () 
   assertEquals(broke(branch), null)
 })
 
-// The meta store's receipts, as its conditional write answers them (meta.ts
-// `written`): an entity's second receipt finds its first and is Stale. A
+// The host's receipts, as its conditional write answers them: an entity's second receipt finds its first and is Stale. A
 // `built` note is read back by its build.
-let receipts = (): Meta => {
+let receipts = (): Rows => {
   let held = new Map<string, Bundle>()
   return {
     query: (line) => {
       let row = held.get(line.match(/eid=([^&]+)/)?.[1] ?? '')
       return Promise.resolve(row?.built ? [row] : [])
     },
-    apply: (bundles) => {
+    write: (bundles) => {
       for (let bundle of bundles) {
         let eid = String(bundle.entity?.eid)
         if (bundle.$was && held.get(eid)?.failed) {
@@ -335,14 +311,16 @@ let receipts = (): Meta => {
 
 // What reaches the deploy hook and the tracker. Tracker intake keeps one
 // occurrence per eid, also when it receives the same occurrence again.
+let still = () => Promise.resolve()
+
 let consumed = async (
   batches: Built[][],
   hook: number | null = 200,
   answer: unknown = { success: true, result: { build_uuid: 'build-2' } },
 ) => {
   let rows: Bundle[] = []
+  let host = { rows: receipts(), started: still }
   let env = {
-    META: receipts(),
     ...hook == null ? {} : { BUILD_HOOK: 'https://hook.test/main' },
     ERRORS: {
       send: (sent: Bundle[]) => {
@@ -362,6 +340,7 @@ let consumed = async (
         await builds(
           { messages: batch.map((body) => ({ body, ack() {} })) },
           env,
+          host,
         )
       }
     })
@@ -439,8 +418,8 @@ test('builds: an unlinked hook failure is filed without another rebuild', async 
 test('builds: a tracker queue outage leaves the build event unacknowledged', async () => {
   let sent: string[] = []
   let acked = 0
+  let host = { rows: receipts(), started: still }
   let env = {
-    META: receipts(),
     ERRORS: {
       send: (rows: Bundle[]) => {
         let occurrence = rows.find((r) =>
@@ -455,7 +434,7 @@ test('builds: a tracker queue outage leaves the build event unacknowledged', asy
     },
   } as Env
   let batch = { messages: [{ body: event('failed'), ack: () => acked++ }] }
-  let consume = () => within(env, {}, () => builds(batch, env), clock())
+  let consume = () => within(env, {}, () => builds(batch, env, host), clock())
   await assertRejects(consume, Error, 'tracker queue unavailable')
   assertEquals(acked, 0)
   await consume()
@@ -681,6 +660,7 @@ let reported = async (readable: boolean) => {
       },
     },
   } as Env
+  let host = { rows: receipts(), started: still }
   let fetch = globalThis.fetch
   globalThis.fetch = (input) =>
     Promise.resolve(
@@ -700,7 +680,7 @@ let reported = async (readable: boolean) => {
   try {
     await within(env, {}, async () => {
       for (let body of [push, hooked(), catchup]) {
-        await builds({ messages: [{ body, ack() {} }] }, env)
+        await builds({ messages: [{ body, ack() {} }] }, env, host)
       }
     })
     return {

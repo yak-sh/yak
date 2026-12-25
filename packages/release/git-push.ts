@@ -1,7 +1,6 @@
-import { lentStore } from './machine.ts'
+// What an authenticated push does: one to an app's repository is written to
+// that person's draft, and one to a space's releases each app it changed.
 import { paused } from '@yaks/directory/app-birth'
-import { releaseHost } from './release-host.ts'
-import { draftHost } from './draft-files.ts'
 import { advancing, DRAFT, listTrees, MAIN, unmoved } from '@yaks/git'
 import {
   BadPush,
@@ -14,33 +13,64 @@ import {
 } from '@yaks/git/push'
 import { Stale } from '@yaks/graph/errors'
 import { type Bundle } from '@yaks/graph'
-import { spaceHost } from '@yaks/platform/host'
+import { type Host as Site, spaceHost } from '@yaks/platform/host'
 import { owned } from '@yaks/platform/versions'
 import { CallError } from '@yaks/tools/errors'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { gitLoan, held } from '@yaks/directory/directory-git'
+import { held } from '@yaks/directory/directory-git'
+import type { Directory } from '@yaks/directory/directory'
+import type { Door } from '@yaks/durable-object/door'
+import type { Objects } from '@yaks/blob'
+import type { Meta } from '@yaks/store/meta'
+import type { Who } from '@yaks/platform/caller'
+import type { Clock } from '@yaks/workerd/timing'
 import {
   atCommit,
+  type GitLoan,
   objectsOf,
   refAt,
   repository,
   revivedGit,
 } from '@yaks/git/app-source'
-import { meta } from './speaks.ts'
-import { type Ctx, reacquire } from './tool.ts'
-import { takenBack } from '@yaks/release/app-rerelease'
-import { type DeferredRelease, released } from '@yaks/release/app-release'
-import { pinRelease, wroteGitDraft } from '@yaks/release/draft-files'
-import { recordLive, recordPush } from '@yaks/release/release-record'
-import { ownBy } from '@yaks/release/written'
-import { filesAt } from '@yaks/release/release-files'
-import { r2RawObjects } from '@yaks/platform/bucket'
+import { takenBack } from './app-rerelease.ts'
+import {
+  type DeferredRelease,
+  released,
+  type Releasing,
+} from './app-release.ts'
+import { type Drafting, pinRelease, wroteGitDraft } from './draft-files.ts'
+import { recordLive, recordPush } from './release-record.ts'
+import { ownBy } from './written.ts'
+import { filesAt } from './release-files.ts'
 import { caught } from '@yaks/workerd/defects'
 import { waiting } from '@yaks/workerd/waits'
 
-// A stage of the push on the request's clock (git_door.ts), where it has one.
-let timing = (ctx: Ctx) => <T>(name: string, work: () => Promise<T>) =>
-  ctx.clock ? ctx.clock.time(name, () => waiting('git ' + name, work)) : work()
+/** What a host lends a push, as the person who made it. */
+export type Pushing = {
+  /** the platform's apex, which a repository's address is under */
+  site: Site
+  clock?: Clock
+  /** the directory as last acquired: {@link Pushing} `reacquire` replaces it */
+  readonly directory: Directory
+  /** read the space, the app and the caller's standing again */
+  reacquire: (space: Space, app?: App) => Promise<
+    { space: Space; app: App | undefined; who: Who; store: Door | undefined }
+  >
+  /** the platform directory's rows, where refs are kept */
+  rows: Meta
+  git: GitLoan
+  /** the bucket's own keys */
+  raw: Objects
+  /** both are made over the directory as it stands when asked */
+  drafting: () => Drafting
+  releasing: () => Releasing
+}
+
+// A stage of the push on the request's clock (git-door.ts), where it has one.
+let timing = (host: Pushing) => <T>(name: string, work: () => Promise<T>) =>
+  host.clock
+    ? host.clock.time(name, () => waiting('git ' + name, work))
+    : work()
 
 let refusing = async <T>(app: string, work: () => Promise<T>): Promise<T> => {
   try {
@@ -66,20 +96,18 @@ let filesOf = async (
 }
 
 let stageApp = async (
-  ctx: Ctx,
+  host: Pushing,
   space: Space,
   app: App,
   { update }: Push,
   incoming: ReadonlyMap<string, Uint8Array<ArrayBuffer>>,
 ) => {
-  let { app: standing, who } = await reacquire(ctx, space, app)
-  let { bytes } = objectsOf(gitLoan(lentStore(ctx.env))!)
+  let { app: standing, who } = await host.reacquire(space, app)
+  let { bytes } = objectsOf(host.git)
   await refusing(app.slug, async () => {
-    let files = await filesOf(() =>
-      atCommit(gitLoan(lentStore(ctx.env))!, update.after)
-    )
+    let files = await filesOf(() => atCommit(host.git, update.after))
     await wroteGitDraft(
-      draftHost(ctx.env, ctx.dir),
+      host.drafting(),
       space,
       standing!,
       who,
@@ -96,23 +124,23 @@ let stageApp = async (
               update.before && d.commit == update.before && ownBy(who)(d)
             ) ?? null,
         ),
-      ctx.clock,
+      host.clock,
     )
   })
 }
 
 let releaseSpace = async (
-  ctx: Ctx,
+  host: Pushing,
   space: Space,
   { update, objects, read }: Push,
   importing: Promise<unknown>,
 ) => {
-  let time = timing(ctx)
+  let time = timing(host)
   // Nothing before the release writes, so the caller's seat, the space's
   // apps and what the push changed are read together.
-  let seating = time('reacquire', () => reacquire(ctx, space))
+  let seating = time('reacquire', () => host.reacquire(space))
   seating.catch(() => {})
-  let listing = time('apps', () => ctx.dir.apps(space))
+  let listing = time('apps', () => host.directory.apps(space))
   listing.catch(() => {})
   let { commits, changes } = await time('changes', () =>
     pushChanges(
@@ -127,8 +155,8 @@ let releaseSpace = async (
     'revived',
     () =>
       revivedGit(
-        gitLoan(lentStore(ctx.env))!,
-        held(meta(ctx.env), true),
+        host.git,
+        held(host.rows, true),
         space,
         {
           tip: update.before,
@@ -143,7 +171,7 @@ let releaseSpace = async (
     if (revived) throw new BadPush(revived)
   })
   reviving.catch(() => {})
-  let origin = repository(`https://${spaceHost(ctx.env, space.slug)}/.git`)
+  let origin = repository(`https://${spaceHost(host.site, space.slug)}/.git`)
   // The pushed commits go live with the releases made of them, which name
   // them; the space's branch moves onto them once they are stored.
   let pushed: Bundle[] = [
@@ -160,14 +188,14 @@ let releaseSpace = async (
     })),
   ]
   let advanced = advancing(space.eid, MAIN, update.before, update.after)
-  let storage = objectsOf(gitLoan(lentStore(ctx.env))!)
+  let storage = objectsOf(host.git)
   let clean: (() => Promise<unknown>)[] = []
   let finish: (() => Promise<unknown>)[] = []
   let wentLive: (() => void)[] = []
   let releases: Parameters<typeof recordPush>[3] = []
   let lookup = await listing
   let seat = await seating
-  paused(seat.space, ctx.env)
+  paused(seat.space, host.site)
   // The release is made of what the push carried, in hand, while the push's
   // objects are stored: its files are listed from them (and the graph for
   // what it named without carrying), and only each app's own commit, made of
@@ -205,20 +233,18 @@ let releaseSpace = async (
   try {
     for (let { app, versions } of targets) {
       await refusing(app.slug, async () => {
-        let at = await time('standing', () => reacquire(ctx, space, app))
+        let at = await time('standing', () => host.reacquire(space, app))
         let standing = at.app!
         // The app's own branch tip is only the parent of its commit, which
         // follows the live write: read beside the release, not before it.
-        let parent = refAt(held(meta(ctx.env)), app.eid)
+        let parent = refAt(held(host.rows), app.eid)
         parent.catch(() => {})
         // The serving release's manifest, which names every file it pinned:
         // what a push need not put again.
         let live = await time(
           'serving_files',
           async () =>
-            standing.source
-              ? await filesAt(r2RawObjects(ctx.env.BLOBS), standing.source)
-              : {},
+            standing.source ? await filesAt(host.raw, standing.source) : {},
         )
         let staged = []
         // What each version pinned, which its record waits for.
@@ -250,13 +276,13 @@ let releaseSpace = async (
           )
           let { files: release, kept } = await time('pin', () =>
             pinRelease(
-              draftHost(ctx.env, ctx.dir),
+              host.drafting(),
               space,
               standing,
               files,
               live,
               (sha) => incoming.get(sha) ?? storage.bytes.get(sha, 'blob'),
-              ctx.clock,
+              host.clock,
             ))
           live = release
           pins.push(kept)
@@ -285,7 +311,7 @@ let releaseSpace = async (
           await time(
             'released',
             () =>
-              released(releaseHost(ctx), space, standing, at.who, at.store!, {
+              released(host.releasing(), space, standing, at.who, at.store!, {
                 files,
                 message: commit.message,
                 expectedVersion: standing.version ?? 0,
@@ -303,24 +329,24 @@ let releaseSpace = async (
     // recorded after, and the push answers once they are (D-499).
     await reviving
     let live = clean.length
-      ? await time('reacquire', () => reacquire(ctx, space))
+      ? await time('reacquire', () => host.reacquire(space))
       : seat
     // Live only on the branch the door saw: a push that another moved the
     // branch under while it released is refused before anything serves it.
     // One that moves it between here and this push's record has this push
     // put back what it put live, below.
     await time('live', () =>
-      recordLive(ctx.dir, live.who, [
+      recordLive(host.directory, live.who, [
         ...pushed,
         unmoved(space.eid, MAIN, update.before),
       ], releases))
     for (let went of wentLive) went()
     // The space's ref moves only onto stored objects.
     await time('stored', () => importing)
-    let current = await time('reacquire', () => reacquire(ctx, space))
+    let current = await time('reacquire', () => host.reacquire(space))
     await time(
       'record_push',
-      () => recordPush(ctx.dir, current.who, advanced, releases),
+      () => recordPush(host.directory, current.who, advanced, releases),
     ).catch(async (error) => {
       // Refused live: another push moved the branch after this one went
       // live (T-5730). What it put live is in no commit on the branch, so
@@ -328,8 +354,8 @@ let releaseSpace = async (
       // pushes again.
       if (error instanceof Stale) {
         await takenBack(
-          releaseHost(ctx),
-          (space, app) => reacquire(ctx, space, app),
+          host.releasing(),
+          (space, app) => host.reacquire(space, app),
           space,
           targets.map(({ app }) => app),
           new Map(
@@ -357,16 +383,16 @@ let releaseSpace = async (
 
 /** Apply an authenticated push to the app draft or the space release branch. */
 export let received = async (
-  ctx: Ctx,
+  host: Pushing,
   space: Space,
   app: App | null,
   push: Push,
-) => {
+): Promise<void> => {
   try {
-    let time = timing(ctx)
+    let time = timing(host)
     let importing = time('import', () =>
       importPush(
-        objectsOf(gitLoan(lentStore(ctx.env))!),
+        objectsOf(host.git),
         push.update.after,
         push.objects,
         push.kind,
@@ -375,9 +401,9 @@ export let received = async (
     importing.catch(() => {})
     if (app) {
       let incoming = await importing
-      await time('stage', () => stageApp(ctx, space, app, push, incoming))
+      await time('stage', () => stageApp(host, space, app, push, incoming))
     } else {
-      await time('release', () => releaseSpace(ctx, space, push, importing))
+      await time('release', () => releaseSpace(host, space, push, importing))
     }
   } catch (error) {
     if (error instanceof Stale) {
@@ -389,7 +415,7 @@ export let received = async (
         request: 'git receive-pack',
         space: space.slug,
         app: app?.slug,
-        server_timing: ctx.clock?.header(),
+        server_timing: host.clock?.header(),
       })
     }
     throw error

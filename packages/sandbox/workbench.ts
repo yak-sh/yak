@@ -594,7 +594,7 @@ export let workbenches = <S extends Tenant>(
   // What a container's placeholder stands for on one call: the token of the
   // grant it wears, lent as @yaks/egress lends a credential, to this platform
   // and the address of the one space the grant reaches, where a clone of its
-  // apps knocks (git_door.ts). None when it wears none.
+  // apps knocks (@yaks/release/git-door). None when it wears none.
   let lent = async (env: Keys, container: string) => {
     let book = host.grants(env)
     let secret = env.SESSION_SECRET

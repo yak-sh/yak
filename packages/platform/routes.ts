@@ -1075,7 +1075,7 @@ export let GRANT = 'x-yak-grant'
 export let bearing = (req: Request): boolean => req.headers.has(GRANT)
 
 // The addresses on a space's hostname its apps never answer: a repository's
-// (@yaks/git/door, mounted by workers/yak git_door.ts) and a service's
+// (@yaks/git/door, answered by @yaks/release/git-door) and a service's
 // webhooks (connections.ts). They come before the apps and before the edge's
 // kept pages.
 export let spaceDoor = (path: string): boolean =>

@@ -125,7 +125,7 @@ host = "127.0.0.1"
 [triggers]
 crons = []
 
-# Workers Builds, reporting failed builds and warming deployed Stores (builds.ts). The
+# Workers Builds, reporting failed builds and warming deployed Stores (@yaks/cloudflare/build-events). The
 # queue and its event subscription are account resources, made once:
 #   wrangler queues create yak-builds
 #   wrangler queues subscription create yak-builds --source \
