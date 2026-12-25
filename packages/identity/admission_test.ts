@@ -1,4 +1,6 @@
-import { equal, test } from '@yaks/testing'
+import type { CallError } from '@yaks/tools/errors'
+import { equal, ok, test } from '@yaks/testing'
+import { mint } from '@yaks/graph'
 import { assertRejects } from '@std/assert'
 import { admissionOf, type Admitting } from './admission.ts'
 
@@ -71,4 +73,53 @@ test('a space in the trash says who can bring it back', async () => {
       said,
     )
   }
+})
+
+let help = { eid: mint(), slug: 'help' }
+
+test('a space is read by its id as by its name', async () => {
+  let byId = {
+    ...dir,
+    page: (slug: string) =>
+      Promise.resolve(slug == 'help' ? { space: help, role: 'viewer' } : {}),
+    at: () => Promise.resolve(help),
+    space: (slug: string) => Promise.resolve(slug == 'help' ? help : null),
+    role: () => Promise.resolve('viewer'),
+  } as unknown as Admitting['dir']
+  let { space } = await inSpace({ person: 'ada', dir: byId }, {
+    space: help.eid,
+  })
+  equal(space, help)
+})
+
+test("a member's own call reads the directory once", async () => {
+  let asked: string[] = []
+  let one = new Proxy({} as Admitting['dir'], {
+    get: (_, name) => () => {
+      asked.push(String(name))
+      return Promise.resolve({ space: help, role: 'editor' })
+    },
+  })
+  await inSpace({ person: 'ada', dir: one }, { space: 'help' }, true)
+  equal(asked, ['page'])
+})
+
+test('a refusal in a space names the spaces the caller can use instead', async () => {
+  let seats = ['first', 'second', 'home'].map((slug) => ({
+    space: { slug },
+    own: slug == 'home',
+  }))
+  let mine = {
+    ...dir,
+    seats: () => Promise.resolve(seats),
+  } as unknown as Admitting['dir']
+  let error = await assertRejects(
+    () => inSpace({ person: 'stranger', dir: mine }, { space: 'help' }),
+    Error,
+  )
+  ok(
+    (error as CallError).detail?.includes(
+      'Your spaces are first, home, second.',
+    ),
+  )
 })
