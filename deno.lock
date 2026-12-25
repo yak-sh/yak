@@ -5966,6 +5966,13 @@
           ]
         }
       },
+      "packages/outside": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@yaks/fp@0.2.43"
+          ]
+        }
+      },
       "packages/page": {
         "packageJson": {
           "dependencies": [

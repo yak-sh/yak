@@ -1258,3 +1258,6 @@ package:
 
 Run `deno publish --dry-run` in a package to check it before landing — it
 reports missing docs, slow types, and metadata gaps.
+
+- **[@yaks/outside](./outside)** retries declared safe outside-service calls
+  with bounded attempts and emits value-free outage and recovery observations.

@@ -227,6 +227,8 @@ To inspect an app's store, a space owner calls `store_inspect`.
 - **@yaks/operator**: A space's Operator, the agent that answers its people: the
   channels words reach it by, whose authority they carry, its tools, its
   settings and the chat beside an app.
+- **@yaks/outside**: Portable retries and outage observations for
+  outside-service calls.
 - **@yaks/page**: Records a web page as it was seen: its canonical address
   becomes its entity id, and its bytes are stored as one self-contained
   document.

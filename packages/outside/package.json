@@ -1,0 +1,10 @@
+{
+  "name": "@yaks/outside",
+  "version": "0.2.43",
+  "type": "module",
+  "exports": { ".": "./mod.ts" },
+  "runs": { ".": ["browser"] },
+  "license": "Apache-2.0",
+  "description": "Portable retries and outage observations for outside-service calls.",
+  "dependencies": { "@yaks/fp": "0.2.43" }
+}

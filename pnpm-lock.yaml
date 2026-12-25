@@ -5851,6 +5851,12 @@ importers:
         specifier: 19.3.0
         version: 19.3.0
 
+  packages/outside:
+    dependencies:
+      '@yaks/fp':
+        specifier: 0.2.43
+        version: link:../fp
+
   packages/page:
     dependencies:
       '@yaks/api':
