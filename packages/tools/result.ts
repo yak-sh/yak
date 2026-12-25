@@ -1,6 +1,15 @@
 // Tool identities and invocation receipts, shared by recorded work and reads.
 import { type Built, line as query } from '@yaks/query'
-import type { Bundle, Comp, Declared, Eid, Ready, Tool } from '@yaks/graph'
+import type {
+  Actor,
+  Bundle,
+  Comp,
+  Declared,
+  Eid,
+  Graph,
+  Ready,
+  Tool,
+} from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { namedTool } from '@yaks/graph/call'
 import { asked, emitted, ready } from '@yaks/graph/declared'
@@ -471,6 +480,21 @@ export let faultOf = (landed: Bundle[], call: Eid): Bundle | undefined =>
  */
 export let answerOf = (landed: Bundle[], call: Eid): Bundle[] =>
   landed.filter((b) => !owned(call)(b))
+
+/** The call a command says it runs under (`id`), as the `source` its own call
+ * keeps: nothing unless `g` holds that call and `actor`'s session made it, so an
+ * id left over from another session or store costs the command nothing. */
+export let under = async (
+  g: Pick<Graph, 'get'>,
+  id: string | null | undefined,
+  actor: Actor | null | undefined,
+): Promise<{ source?: Eid }> => {
+  if (!id || !actor?.via) return {}
+  let [row] = await g.get([id], ['call', 'created'])
+  return row?.call && (row.created as Comp | undefined)?.via == actor.via
+    ? { source: row.entity.eid }
+    : {}
+}
 
 /** Plan invocation receipts from the declared rules, including their stable IDs. */
 export let results = (

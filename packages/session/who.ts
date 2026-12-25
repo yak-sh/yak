@@ -109,13 +109,17 @@ export let sessionEid = (id: string, parent?: string): Eid =>
     : identityEid(SESSION, [id])
 
 /** The variables a command speaks for `session` by, over whatever its launcher
- * had: the other harness IDs are unset, since `yak` chooses the first it sees. */
+ * had: the other harness IDs are unset, since `yak` chooses the first it sees.
+ * `call` is the tool call that runs the command, which a call the command makes
+ * names as its source; a command no call runs has its launcher's unset. */
 export let sessionVars = (
   session: string,
+  call?: string,
 ): Record<string, string | undefined> => ({
   CLAUDE_CODE_SESSION_ID: undefined,
   CODEX_THREAD_ID: undefined,
   TASKS_SESSION: session,
+  TASKS_CALL: call,
 })
 
 /** A command's whole environment, speaking for its own transcript and never

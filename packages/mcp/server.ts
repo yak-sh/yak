@@ -32,6 +32,7 @@ import {
   structured,
   texts,
   toolEid,
+  under,
   worded,
 } from '@yaks/tools/result'
 import {
@@ -167,6 +168,10 @@ export type Options = {
    * `by` the identity it acts for, `via` the run it came through (default:
    * nobody, and writes are stored unattributed) */
   actor?: Actor | null
+  /** the call the caller says this request runs under, kept as the source of
+   * a recorded call where the same session made it (@yaks/tools/result
+   * `under`) */
+  under?: string | null
   /** the server's name, as a client displays it (default: `yaks`) */
   name?: string
   /** the server's version (default: `0.0.0`) */
@@ -738,10 +743,17 @@ export let server = (
       : [undefined, args ?? {}]
     // `timing` was once listed too, and is no tool's unless it declares it.
     let { timing, ...rest } = given
-    let own = catalog.list().find((t) => t.name == name)?.inputSchema
-      ?.properties as Record<string, unknown> | undefined
+    let found = catalog.list().find((t) => t.name == name)
+    let own = found?.inputSchema?.properties as
+      | Record<string, unknown>
+      | undefined
     let input = translated(name, own?.timing ? given : rest)
-    let request = { to: toolEid(name), args: input }
+    let request = {
+      to: toolEid(name),
+      args: input,
+      // A read is not recorded, so nothing would keep its source.
+      ...found && !found.readOnly ? await under(calls, opts.under, actor) : {},
+    }
     let asked: Bundle = {
       entity: { eid: id },
       call: request,

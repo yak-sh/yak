@@ -218,7 +218,9 @@ else printf 'pending'; fi`,
       // The record is down first: it is what keeps a directory in use.
       await target.enter?.()
       let d = location(id)
-      let vars = Object.entries(session ? target.env?.(session) ?? {} : {})
+      let vars = Object.entries(
+        session ? target.env?.(session, call) ?? {} : {},
+      )
         .map(([name, value]) =>
           value == null ? `unset ${name}\n` : `export ${name}=${quote(value)}\n`
         ).join('')

@@ -82,6 +82,8 @@ export type Ctx = {
   /** The session this command line speaks for ({@link via}), named the same
    * way to a host over HTTP and to a graph this process opened. */
   via?: string
+  /** The tool call this command line runs under ({@link callOver}). */
+  under?: string
   /** The directory this machine keeps its token and tool lists in
    * (./store.ts): its own, unless a test hands in a scratch one. */
   state?: string
@@ -783,6 +785,13 @@ export let via = (
     parent()
 }
 
+/** The tool call whose shell this command line was typed in, where the native
+ * harness named it (@yaks/session `sessionVars`). Only a line speaking for that
+ * same session has it: another harness started inside the shell inherits the
+ * variable, and its commands are not that call's. */
+export let callOver = (env: Env, speaks?: string): string | undefined =>
+  speaks && speaks == env('TASKS_SESSION') ? env('TASKS_CALL') : undefined
+
 // The worktree Claude Code makes for a subagent, named by the subagent's id.
 let WORKTREE = /\/\.claude\/worktrees\/agent-([0-9a-f]+)(?:\/|$)/
 
@@ -889,6 +898,7 @@ export let cli = async (
       tty: opts.tty ?? (opts.out ? undefined : terminal(env)),
       help,
       via: speaks,
+      under: callOver(env, speaks),
       state,
       ask: asks(),
       reads: opts.reads ?? disk,

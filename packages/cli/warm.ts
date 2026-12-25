@@ -44,7 +44,7 @@ import {
   MEASUREMENTS,
   measuringCommand,
 } from '@yaks/tools/measurements'
-import { DB, served, TEXT } from '@yaks/api/address'
+import { DB, served, TEXT, UNDER } from '@yaks/api/address'
 import { type Config, pluginViews, used } from './config.ts'
 import type { Declared } from './words.ts'
 import { doorUrl, Refused, type Rpc, rpc } from './rpc.ts'
@@ -86,6 +86,7 @@ export let warm = async (
     via: c.via,
     headers: {
       [DB]: config.db!,
+      ...c.under ? { [UNDER]: c.under } : {},
       ...measuringCommand() ? { [MEASUREMENTS]: '1' } : {},
       ...c.json || c.tty ? {} : { [TEXT]: 'drawn' },
     },

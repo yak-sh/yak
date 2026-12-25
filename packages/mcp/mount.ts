@@ -34,7 +34,7 @@ import {
   type Told,
 } from '@yaks/api'
 import { receive } from '@yaks/blob/files'
-import { DB, TEXT } from '@yaks/api/address'
+import { DB, TEXT, UNDER } from '@yaks/api/address'
 import type { Actor, Bundle, Graph } from '@yaks/graph'
 import { status } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
@@ -69,38 +69,43 @@ import {
 
 /** How the HTTP handler is built: everything {@link Options} takes except the
  * actor, which is decided per HTTP request. */
-export type MountOptions = Omit<Options, 'actor' | 'only' | 'command'> & {
-  /** The host's blob routes, behind its usual request filters. */
-  blobs?: Handler
-  /** the graph that owns MCP connection transcripts. Without one, the
-   * calling application owns its own Mcp-Session-Id and this transport does
-   * not create graph sessions. */
-  sessions?: Graph
-  /** who is calling — what it returns signs every write the call makes
-   * (default: nobody). Throwing `Unauthorized` refuses the request with a
-   * 401. */
-  authenticate?: Authenticate
-  /** The process serving this door: a login of nobody through it is the
-   * host's own fallback, which opens a connection of its own. */
-  me?: string
-  /** the only tools this request is offered, by name, where the way it
-   * arrived narrows them (@yaks/api `Offers`); nothing for a request offered
-   * every tool. Asked per request, as the actor is. */
-  offers?: (request: Request) => string[] | undefined
-  /** what this request is told before the server's own instructions, where
-   * the way it arrived says so (@yaks/api `Told`): a tunnel's caller is told
-   * the text of the persona it writes as. Asked only for `initialize`. */
-  told?: Told
-  /** Follow what a `subscriptions/listen` stream is to hear: `publish` sends
-   * one `list_changed` notification, by its method, to a client that asked for
-   * it. Answers what stops it, called as the stream ends. */
-  news?: (publish: (method: string) => void) => () => void
-  /** Legacy one-shot call timeout in ms; modern exchanges use client cancellation. */
-  timeout?: number
-  /** The clock the handler keeps time by: the legacy `timeout`, and its
-   * runner's (default the runtime's). */
-  clock?: Clock
-}
+export type MountOptions =
+  & Omit<
+    Options,
+    'actor' | 'only' | 'command' | 'under'
+  >
+  & {
+    /** The host's blob routes, behind its usual request filters. */
+    blobs?: Handler
+    /** the graph that owns MCP connection transcripts. Without one, the
+     * calling application owns its own Mcp-Session-Id and this transport does
+     * not create graph sessions. */
+    sessions?: Graph
+    /** who is calling — what it returns signs every write the call makes
+     * (default: nobody). Throwing `Unauthorized` refuses the request with a
+     * 401. */
+    authenticate?: Authenticate
+    /** The process serving this door: a login of nobody through it is the
+     * host's own fallback, which opens a connection of its own. */
+    me?: string
+    /** the only tools this request is offered, by name, where the way it
+     * arrived narrows them (@yaks/api `Offers`); nothing for a request offered
+     * every tool. Asked per request, as the actor is. */
+    offers?: (request: Request) => string[] | undefined
+    /** what this request is told before the server's own instructions, where
+     * the way it arrived says so (@yaks/api `Told`): a tunnel's caller is told
+     * the text of the persona it writes as. Asked only for `initialize`. */
+    told?: Told
+    /** Follow what a `subscriptions/listen` stream is to hear: `publish` sends
+     * one `list_changed` notification, by its method, to a client that asked for
+     * it. Answers what stops it, called as the stream ends. */
+    news?: (publish: (method: string) => void) => () => void
+    /** Legacy one-shot call timeout in ms; modern exchanges use client cancellation. */
+    timeout?: number
+    /** The clock the handler keeps time by: the legacy `timeout`, and its
+     * runner's (default the runtime's). */
+    clock?: Clock
+  }
 
 let refused = (message: string, code: number) =>
   json({ error: code == 405 ? 'NotAllowed' : 'Refused', message }, code)
@@ -698,6 +703,7 @@ export let mcp = (opts: MountOptions): Mount => {
         only: opts.offers?.(request),
         // Only a command names the graph file it means (@yaks/cli ./warm.ts).
         command: request.headers.has(DB),
+        under: request.headers.get(UNDER),
         runner: running(),
         text: drawing(request),
         reading: () => reads(request),

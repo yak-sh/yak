@@ -186,9 +186,10 @@ export type WorkspaceTarget = {
   enter?: () => Promise<unknown>
 }
 
-/** The variables a session's command is run with. */
+/** The variables a session's command is run with, and the call that runs it. */
 export type SessionEnv = (
   session: string,
+  call?: string,
 ) => Record<string, string | undefined>
 
 /** A computer transport executes a short control script, not a managed run.

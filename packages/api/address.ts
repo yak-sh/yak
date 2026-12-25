@@ -47,3 +47,9 @@ export let served = (
   let any = ['0.0.0.0', '::', '[::]'].includes(hostname)
   return `http://${any ? HOSTNAME : hostname}:${port}`
 }
+
+/** The header a command names the tool call it runs under in, such as the
+ * shell call whose script typed it. It is provenance, never a credential: a
+ * server keeps it as the command's `call.source` only where the same session
+ * made that call (@yaks/tools/result `under`). */
+export let UNDER = 'x-yak-under'

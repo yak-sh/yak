@@ -135,13 +135,19 @@ let speaking = executionWorkspace(g, {
     told.push(script)
     return Promise.resolve(script.includes("printf 'exit '") ? 'pending' : '')
   },
-}, { ...target, env: (session) => ({ WHO: session, OTHER: undefined }) })
-await speaking.start('true', undefined, undefined, speaker)
+}, {
+  ...target,
+  env: (session, call) => ({ WHO: session, CALL: call, OTHER: undefined }),
+})
+let running = mint()
+await g.apply([{ entity: { eid: running } }])
+await speaking.start('true', undefined, running, speaker)
 let named = told.join('\n')
 told.length = 0
 await speaking.start('true')
 let unnamed = told.join('\n')
-test('a command is run with the variables of the session that starts it', () => {
+test('a command is run with the variables of the session and call that start it', () => {
+  ok(new RegExp(`export CALL=\\S*${running}`).test(named))
   ok(new RegExp(`export WHO=\\S*${speaker}`).test(named))
   ok(named.includes('unset OTHER'))
   ok(!unnamed.includes('WHO'))

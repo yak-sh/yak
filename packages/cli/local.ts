@@ -59,6 +59,7 @@ import type { Listing } from './subcommands.ts'
 import { filesGiven, receive } from '@yaks/blob/files'
 import { uploads } from './files.ts'
 import { VIA } from './rpc.ts'
+import { under } from '@yaks/tools/result'
 import type { Ctx } from './run.ts'
 import {
   type CliCommand,
@@ -572,10 +573,17 @@ export let tool = async (
   if (!declared.readOnly) await host.runner.ensure([declared.name])
   let id = mint()
   let invoke = declared.readOnly ? host.runner.read : host.runner.call
+  let signed = await signer(host, c.via)
   let call = {
     entity: { eid: id },
-    call: { to: toolEid(declared.name), args: args ?? {} },
-    ...await signer(host, c.via),
+    call: {
+      to: toolEid(declared.name),
+      args: args ?? {},
+      ...declared.readOnly
+        ? {}
+        : await under(host.graph, c.under, signed.$actor),
+    },
+    ...signed,
   }
   let via = who(call)?.via ?? c.via
   let notice = remoteKnocks(via, (error) => {

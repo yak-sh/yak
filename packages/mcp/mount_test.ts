@@ -9,7 +9,7 @@ import { assert, assertEquals, assertRejects } from '@std/assert'
 import { type Bundle, derivedEid, graph } from '@yaks/graph'
 import { graphDoc } from '@yaks/graph/vocab'
 import { served, subscriptions, Unauthorized } from '@yaks/api'
-import { TEXT } from '@yaks/api/address'
+import { TEXT, UNDER } from '@yaks/api/address'
 import { ram } from '@yaks/ram'
 import { sessionDoc, sessionEid } from '@yaks/session'
 import { authenticate as sessionAuth } from '@yaks/session/graph'
@@ -418,6 +418,37 @@ test('x-via keeps its session, and a one-shot CLI call gets one', async () => {
     session.entity.eid,
   )
   assertEquals((await g.read('.session')).length, 2)
+})
+
+test('a recorded call names the call it ran under, where its own session made that one', async () => {
+  let g = sessionGraph()
+  await g.apply([
+    { entity: { eid: 's1' }, session: { id: 'mine' } },
+    { entity: { eid: 's2' }, session: { id: 'theirs' } },
+  ])
+  await g.apply([{ entity: { eid: 'c1' }, call: {}, $actor: { via: 's1' } }])
+  await g.apply([{ entity: { eid: 'c2' }, call: {}, $actor: { via: 's2' } }])
+  let door = mcp({
+    graph: g,
+    sessions: g,
+    authenticate: sessionAuth({ graph: g }),
+  })
+  let sources: unknown[] = []
+  for (let [i, under] of ['c1', 'c2', 'gone'].entries()) {
+    let eid = `u${i}`
+    let request = call('graph_apply', {
+      bundles: [{ entity: { eid }, book: { price: 12 } }],
+    })
+    request.headers.set('x-via', 'mine')
+    request.headers.set(UNDER, under)
+    await (await door(request)).text()
+    assert((await g.get([eid]))[0]?.book, under)
+    let made = (await g.read('.call&*')).filter((b) =>
+      JSON.stringify(comp(b, 'call').args ?? '').includes(eid)
+    )
+    sources.push(...made.map((b) => comp(b, 'call').source))
+  }
+  assertEquals(sources, ['c1', undefined, undefined])
 })
 
 let unknownVia = await (async () => {

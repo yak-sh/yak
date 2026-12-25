@@ -17,6 +17,7 @@ import { globals as adminGlobals } from '../admin/cli.ts'
 import { adminDoc } from '../admin/vocab.ts'
 import { toolsIn } from '@yaks/vocab/tools'
 import {
+  callOver,
   cli,
   type Command,
   commandFor,
@@ -970,6 +971,13 @@ for (
     assertEquals(via(env, cwd), run)
   })
 }
+
+test("a line runs under its shell's call only as that shell's session", () => {
+  let env = harness({ TASKS_SESSION: 'native', TASKS_CALL: 'call' })
+  assertEquals(callOver(env, 'native'), 'call')
+  assertEquals(callOver(env, 'claude'), undefined)
+  assertEquals(callOver(harness({ TASKS_CALL: 'call' })), undefined)
+})
 
 test('a local MCP client names the session of its Claude Code parent', () => {
   let paths: string[] = []

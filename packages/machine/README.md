@@ -469,7 +469,9 @@ A CLI host enables connectors explicitly in its config:
 
 A command a session starts is run with the variables the host's `env(session)`
 binding answers, over the computer's own; the CLI host names the session in
-`TASKS_SESSION`, so a `yak` run in a session's shell writes as that session.
+`TASKS_SESSION`, so a `yak` run in a session's shell writes as that session, and
+the tool call running it in `TASKS_CALL`, so a call that `yak` records names the
+shell's call in `call.source`.
 
 The host's `enter(workspace)` binding makes a workspace's directory ready before
 a command starts there or a file is reached. The CLI host puts back a managed
