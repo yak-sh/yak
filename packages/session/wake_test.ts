@@ -6,7 +6,14 @@
 
 import { line } from '@yaks/query'
 import { assert, assertEquals, assertRejects } from '@std/assert'
-import { type Bundle, type Comp, graph, identityEid } from '@yaks/graph'
+import { storage as objectStore } from '@yaks/durable-object'
+import {
+  type Bundle,
+  type Comp,
+  graph,
+  identityEid,
+  type Storage,
+} from '@yaks/graph'
 import { dead } from '@yaks/graph/bundle'
 import { ram } from '@yaks/ram'
 import { effectDoc, type Event } from '@yaks/effects'
@@ -22,12 +29,13 @@ import { personaDoc } from '@yaks/persona/vocab'
 import { projectDoc } from '@yaks/project/vocab'
 import { sessions } from './plugin.ts'
 import { sessionDoc } from './comp.ts'
-import { statusComputed, textOf } from './status.ts'
+import { sessionDerived, statusComputed, textOf } from './status.ts'
 import { running, settle } from './run.ts'
 import { runs } from './tools.ts'
 import { rouse, wake } from './wake.ts'
 import { transcript } from './react.ts'
 import { test } from '@yaks/testing'
+import { durable } from '../durable-object/testing.ts'
 
 let vocab = loadVocab([
   kernelDoc,
@@ -94,8 +102,7 @@ let memory = () => ram(vocab, { computed: statusComputed })
 // One graph in memory holding a fixture's rows, and the handlers a host lends
 // the commit's effects: called with the event the fixture's last commit would
 // raise, since the pool that raises them is not what is under test.
-let world = (rows: Bundle[]) => {
-  let storage = memory()
+let world = (rows: Bundle[], storage: Storage = memory()) => {
   storage.tx((tx) => {
     tx.patch(rows.filter((b) => !dead(b)))
     tx.remove(rows.filter(dead).map((b) => b.entity))
@@ -188,6 +195,7 @@ let native = [
 ]
 let NATIVE = await image(native, finished('x'))
 let TOLD = await image(native, finished('x'))
+let HOSTED = await image(native, finished('x'))
 await TOLD.finish('x')
 // A managed run holding `y`: ended, with `x` since finished, deleted or its
 // link gone, or with `y` cancelled; failed; woken for `x`, its next run over
@@ -607,6 +615,24 @@ test('a dependency wake carries completion news and the parked provider choice',
       '#x (done), which #y waits on, has finished; nothing it waits on is open.',
   })
   assertEquals(told.using, { provider: CLI })
+})
+
+// The object's transaction commits when its body returns, so the check for a
+// newer stop has to answer inside it.
+test('a dependency wakes a native transcript inside a Durable Object transaction', async () => {
+  using db = durable()
+  let told: string[] = []
+  let s = objectStore(db, vocab, {
+    derived: sessionDerived(vocab),
+    report: (e) => void told.push(e.name),
+  })
+  s.install()
+  let { g } = world(await HOSTED.g.read('*'), s)
+  let entries = async () => (await g.read('.entry.session=s1')).length
+  let before = await entries()
+  await rouse(g, 's1')
+  assert(await entries() > before)
+  assertEquals(told, [])
 })
 
 let stoppedDuringWake = await image(native, OUTSIDE)

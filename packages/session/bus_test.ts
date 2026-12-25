@@ -2,6 +2,7 @@
 // caller as a reply, through the graph interfaces both use.
 
 import { assertEquals } from '@std/assert'
+import { storage as objectStore } from '@yaks/durable-object'
 import {
   type Bundle,
   type Comp,
@@ -45,6 +46,7 @@ import { sessionDoc } from './comp.ts'
 import { sessionDerived, statusComputed } from './status.ts'
 import { sessions } from './plugin.ts'
 import { service } from './service.ts'
+import { durable } from '../durable-object/testing.ts'
 import { preparedStore } from '../sqlite/testing.ts'
 import { parse } from '@yaks/query'
 import { runs } from './tools.ts'
@@ -158,6 +160,20 @@ test('native bus delivery appends input and marks the item once', async () => {
   )
   assertEquals(await feed(g), 0)
   assertEquals((await g.read('.entry.session=native')).length, 3)
+})
+
+// The object's transaction commits when its body returns, so the check for a
+// session waiting on budget has to answer inside it.
+test('native bus delivery lands inside a Durable Object transaction', async () => {
+  using db = durable()
+  let told: string[] = []
+  let s = objectStore(db, vocab, {
+    derived,
+    report: (e) => void told.push(e.name),
+  })
+  s.install()
+  let g = await fresh(s)
+  assertEquals([await feed(g), told], [2, []])
 })
 
 test('a plan reset delivers held news and its resume note together', async () => {

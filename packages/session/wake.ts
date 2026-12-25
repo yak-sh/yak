@@ -20,6 +20,7 @@
 // task finds the run already on it even after its claim was let go
 // ({@link carrying}), and gives that run the instruction.
 
+import { after } from '@yaks/fp'
 import type { Bundle, Comp, Eid, Graph, ReadTx } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
@@ -490,10 +491,13 @@ let dependencyNotice = async (
   }]
 }
 
-let lastStop = async (tx: Pick<ReadTx, 'read'>, session: Eid) =>
-  (await tx.read(
-    line`.entry.session=${session}&.${STOP_ENTRY}&.order=-entry.seq&.limit=1&.fields=entity.eid`,
-  ))[0]?.entity.eid
+let lastStop = (tx: Pick<ReadTx, 'read'>, session: Eid) =>
+  after(
+    tx.read(
+      line`.entry.session=${session}&.${STOP_ENTRY}&.order=-entry.seq&.limit=1&.fields=entity.eid`,
+    ),
+    ([last]) => last?.entity.eid,
+  )
 
 /**
  * Wake a transcript for news of the tasks it holds: where its run is over,
@@ -615,7 +619,7 @@ export let rouse = async (
       // Do not let a wake prepared before a native stop reopen it.
       when: row?.process
         ? undefined
-        : async (tx) => await lastStop(tx, session) == stop,
+        : (tx) => after(lastStop(tx, session), (last) => last == stop),
     })
   } catch (err) {
     // Told already, or a run started under it, which reads the news itself

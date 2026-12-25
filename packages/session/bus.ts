@@ -25,7 +25,7 @@
 
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import type { Feed } from '@yaks/host'
-import { type Clock, groupBy, resolvers, sleep, system } from '@yaks/fp'
+import { after, type Clock, groupBy, resolvers, sleep, system } from '@yaks/fp'
 import { derivedEid } from '@yaks/graph/identity'
 import { who } from '@yaks/graph/call'
 import {
@@ -396,7 +396,8 @@ export let give = async (g: Graph, due: Due[]): Promise<number> => {
       null,
       said,
       waitsOnPlans(g)
-        ? async (tx) => !(await tx.read(waitingOnPlan([session]))).length
+        ? (tx) =>
+          after(tx.read(waitingOnPlan([session])), (plans) => !plans.length)
         : undefined,
     )).length
   }
