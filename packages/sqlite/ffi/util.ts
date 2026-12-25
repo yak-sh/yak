@@ -4,6 +4,8 @@ import ffi from './ffi.ts'
 const {
   sqlite3_errmsg,
   sqlite3_errstr,
+  sqlite3_extended_errcode,
+  sqlite3_system_errno,
 } = ffi
 
 export const encoder = new TextEncoder()
@@ -27,6 +29,18 @@ export class SqliteError extends Error {
   }
 }
 
+// SQLITE_IOERR and SQLITE_CANTOPEN: the failures the operating system caused.
+let SYSTEM = [10, 14]
+
+// Which file operation failed, and the system's reason: a full disk, a spent
+// quota and a failing device all read "disk I/O error" without it.
+export let cause = (db: Deno.PointerValue): string => {
+  let code = sqlite3_extended_errcode(db)
+  return SYSTEM.includes(code & 0xff)
+    ? ` (SQLite code ${code}, errno ${sqlite3_system_errno(db)})`
+    : ''
+}
+
 export function unwrap(code: number, db?: Deno.PointerValue): void {
   if (code === SQLITE3_OK || code === SQLITE3_DONE) return
   if (code === SQLITE3_MISUSE) {
@@ -34,7 +48,7 @@ export function unwrap(code: number, db?: Deno.PointerValue): void {
   } else if (db !== undefined) {
     const errmsg = sqlite3_errmsg(db)
     if (errmsg === null) throw new SqliteError(code)
-    throw new Error(Deno.UnsafePointerView.getCString(errmsg))
+    throw new Error(Deno.UnsafePointerView.getCString(errmsg) + cause(db))
   } else {
     throw new SqliteError(
       code,

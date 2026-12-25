@@ -12,7 +12,7 @@ import {
   SQLITE_NULL,
   SQLITE_TEXT,
 } from './constants.ts'
-import { readCstr, toCString, unwrap } from './util.ts'
+import { cause, readCstr, toCString, unwrap } from './util.ts'
 import {
   type RestBindParameters,
   Statement,
@@ -371,7 +371,7 @@ export class Database {
       )
       const errPtr = Deno.UnsafePointer.create(pErr[0])
       if (errPtr !== null) {
-        const err = readCstr(errPtr)
+        const err = readCstr(errPtr) + cause(this.#handle)
         sqlite3_free(errPtr)
         throw new Error(err)
       }

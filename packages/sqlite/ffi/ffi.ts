@@ -349,6 +349,20 @@ const symbols = {
     result: 'i32',
   },
 
+  sqlite3_extended_errcode: {
+    parameters: [
+      'pointer', // sqlite3 *db
+    ],
+    result: 'i32',
+  },
+
+  sqlite3_system_errno: {
+    parameters: [
+      'pointer', // sqlite3 *db
+    ],
+    result: 'i32',
+  },
+
   sqlite3_errmsg: {
     parameters: [
       'pointer', // sqlite3 *db
