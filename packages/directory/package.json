@@ -22,6 +22,7 @@
     "./directory": "./directory.ts",
     "./directory-config": "./directory-config.ts",
     "./git-worker": "./git-worker.ts",
+    "./upkeep-worker": "./upkeep-worker.ts",
     "./letters": "./letters.ts",
     "./staffed": "./staffed.ts",
     "./directory-copy": "./directory-copy.ts",

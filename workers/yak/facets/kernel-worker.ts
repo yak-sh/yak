@@ -225,6 +225,13 @@ export let classes: Record<string, Deferred> = {
     remake: async (job: Remake) =>
       (await import('../remake.ts')).answering(env, job),
   })),
+  // What yak-upkeep (upkeep/) asks for: the phone companies, the vault and the
+  // letters stay in this Worker.
+  Upkeep: entered(
+    WorkerEntrypoint,
+    ['month', 'release', 'trials'],
+    async (_ctx, env) => (await import('../upkeep.ts')).upkeep(env),
+  ),
   GitPacks: entered(WorkerEntrypoint, ['refresh'], async (_ctx, env) => {
     let { refreshSpacePack } = await import('@yaks/git/app-source')
     let { held, gitLoan } = await import('@yaks/directory/directory-git')
