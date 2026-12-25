@@ -22,6 +22,7 @@ import { type Info, modules } from '@yaks/process/modules'
 import { createHash } from 'node:crypto'
 import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { once } from '@yaks/fp'
 import { written } from './find.ts'
 import {
   append,
@@ -94,8 +95,24 @@ export type Bytes = (path: string) => Promise<string>
 
 // The tokens that can bring a module a dependency: a static, dynamic or
 // CommonJS import, a re-export, and the compiler's pragmas.
-let IMPORTING = /^.*(?:\b(?:import|from|require)\b|<reference|@ts-|@jsx).*$/gm
+let IMPORTING = /\b(?:import|from|require)\b|<reference|@ts-|@jsx/g
 let SPECIFIER = /\b(?:import|from|require)\s*\(?\s*(['"`])[^'"`]*\1/g
+
+// Each line holding one of those, found from the word: a pattern anchored at
+// every line's start takes twice as long, and a checkout's first run asks of
+// every file.
+let importLines = (source: string): string[] => {
+  let out: string[] = []
+  IMPORTING.lastIndex = 0
+  while (IMPORTING.test(source)) {
+    let from = source.lastIndexOf('\n', IMPORTING.lastIndex - 1) + 1
+    let to = source.indexOf('\n', IMPORTING.lastIndex)
+    if (to < 0) to = source.length
+    out.push(source.slice(from, to))
+    IMPORTING.lastIndex = to
+  }
+  return out
+}
 
 /// importing("import a from './a.ts'\nlet x = 1") == importing("import a from './a.ts'\nlet x = 2") -> true
 /// importing("import a from './a.ts'") == importing("import a from './b.ts'") -> false
@@ -107,7 +124,7 @@ let SPECIFIER = /\b(?:import|from|require)\s*\(?\s*(['"`])[^'"`]*\1/g
  * versions of a module alike in these resolve alike. */
 export let importing = (source: string): string =>
   [
-    ...source.match(IMPORTING) ?? [],
+    ...importLines(source),
     '',
     ...source.match(SPECIFIER)?.map((m) => m.replace(/\s+/g, '')) ?? [],
   ].join('\n')
@@ -128,7 +145,7 @@ export let said: Bytes = (path) =>
   })
 
 /** Where what deno said each module imports is kept, by what decides it. */
-export let GRAPH: string = `${stores()}/graph.json`
+export let GRAPH: string = `${stores()}/graph-v4.json`
 
 // The configuration a whole graph is resolved under: a change to what it
 // decides (./resolves.ts) has every module asked of deno again
@@ -147,13 +164,16 @@ let ROOT = [
 export let graphSeed = (cwd: string = system.cwd()): string =>
   seed(
     'graphs',
-    ROOT.map((f) => {
-      try {
-        return hex(deciding(f, io.readTextFileSync(`${cwd}/${f}`)))
-      } catch {
-        return 'absent'
-      }
-    }).join('\n'),
+    [
+      `v${VERSION}`,
+      ...ROOT.map((f) => {
+        try {
+          return hex(deciding(f, io.readTextFileSync(`${cwd}/${f}`)))
+        } catch {
+          return 'absent'
+        }
+      }),
+    ].join('\n'),
   )
 
 /** Where what each file of the checkout held, as last read, is kept by the
@@ -162,7 +182,7 @@ export let FACTS: string = `${stores()}/facts-v5.json`
 
 // What the store keeps of a module: what `Info` reads, without the source
 // spans and sizes deno says beside it, by what decides its imports (`said`).
-let VERSION = 3
+let VERSION = 4
 type Module = Info['modules'][number]
 type Kept = {
   version: number
@@ -180,6 +200,75 @@ let empty = (): Kept => ({
   modules: {},
   redirects: {},
   npmPackages: {},
+})
+
+// The store names each specifier once, and each module by places in that
+// list: a graph names a module from every module importing it, and written
+// out each time it was four times as long, and as slow to parse.
+type Row = [
+  specifier: number,
+  digest: string,
+  local: number,
+  kind: string,
+  mediaType: string,
+  npmPackage: number,
+  // Each dependency's specifier, code, type and whether it is dynamic.
+  dependencies: number[] | null,
+]
+type Packed = Omit<Kept, 'modules'> & { ids: string[]; modules: Row[] }
+
+let pack = ({ modules, ...kept }: Kept): Packed => {
+  let ids: string[] = [], at = new Map<string, number>()
+  let id = (name?: string) => {
+    if (name == null) return -1
+    let n = at.get(name)
+    if (n == null) at.set(name, n = ids.push(name) - 1)
+    return n
+  }
+  let rows = Object.entries(modules).map(([s, { digest, module: m }]): Row => [
+    id(s),
+    digest,
+    id(m.local),
+    m.kind ?? '',
+    m.mediaType ?? '',
+    id(m.npmPackage),
+    m.dependencies?.flatMap((d) => [
+      id(d.specifier),
+      id(d.code?.specifier),
+      id(d.type?.specifier),
+      d.isDynamic ? 1 : 0,
+    ]) ?? null,
+  ])
+  return { ...kept, ids, modules: rows }
+}
+
+let unpack = ({ ids, modules, ...kept }: Packed): Kept => ({
+  ...kept,
+  modules: Object.fromEntries(
+    modules.map(([s, digest, local, kind, mediaType, npm, deps]) => {
+      let specifier = ids[s]
+      let module = {
+        specifier,
+        ...local >= 0 && { local: ids[local] },
+        ...kind && { kind },
+        ...mediaType && { mediaType },
+        ...npm >= 0 && { npmPackage: ids[npm] },
+      } as Module
+      if (deps) {
+        module.dependencies = []
+        for (let i = 0; i < deps.length; i += 4) {
+          let [said, code, type] = [deps[i], deps[i + 1], deps[i + 2]]
+          module.dependencies.push({
+            ...said >= 0 && { specifier: ids[said] },
+            ...code >= 0 && { code: { specifier: ids[code] } },
+            ...type >= 0 && { type: { specifier: ids[type] } },
+            ...deps[i + 3] && { isDynamic: true },
+          })
+        }
+      }
+      return [specifier, { digest, module }]
+    }),
+  ),
 })
 
 let configuration = async (kept: Kept, bytes: Bytes) =>
@@ -392,10 +481,10 @@ async (roots: string[], bytes: Bytes = said): Promise<Info | undefined> => {
     let here = `${cwd}/`, pid = `.${system.pid}.example.`
     let load = (from: string): Kept | undefined => {
       try {
-        return JSON.parse(
+        return unpack(JSON.parse(
           io.readTextFileSync(from).replaceAll('<checkout>/', here)
             .replaceAll('.<pid>.example.', pid),
-        )
+        ))
       } catch { /* none kept */ }
     }
     // The configs that changed since a graph was kept, or nothing when it
@@ -476,7 +565,7 @@ async (roots: string[], bytes: Bytes = said): Promise<Info | undefined> => {
     }
     let save = () =>
       put(
-        JSON.stringify(kept).replaceAll(here, '<checkout>/')
+        JSON.stringify(pack(kept)).replaceAll(here, '<checkout>/')
           .replaceAll(pid, '.<pid>.example.'),
         store,
         shared,
@@ -541,6 +630,8 @@ export let named = (
   path: string,
   { cwd, url, rel }: Location = location(),
 ): string[] => {
+  // Most files hold neither, and stripping their comments to say so costs more.
+  if (!/import\.meta\.url|\bDeno\./.test(source)) return []
   let text = source.replace(/^\s*(\/\/|\/\*|\*).*$/gm, '')
   let urls = text.matchAll(
     /new URL\(\s*(['"])([^'"]+)\1,\s*import\.meta\.url\s*\)/g,
@@ -854,10 +945,10 @@ export let survey = async (
   }
   known.save((path) => !facts.has(path))
   let mine = (n: string) => own.get(n) ?? n
-  let seals = seal(next, mine)
-  let executed = seal(
-    new Map([...next].map(([n]) => [n, runtime.get(n) ?? []])),
-    mine,
+  // Sealed when first asked: a survey asked only what reaches what never is.
+  let seals = once(() => seal(next, mine))
+  let executed = once(() =>
+    seal(new Map([...next].map(([n]) => [n, runtime.get(n) ?? []])), mine)
   )
   let held = new Map<string, Promise<string>>()
   let reverse = new Map<Map<string, string[]>, Map<string, string[]>>()
@@ -963,7 +1054,8 @@ export let survey = async (
     of: (path, run = false) => {
       let key = `${run} ${path}`
       if (!held.has(key)) {
-        let s = code(path) && (run ? executed : seals).get(at(url(path)))
+        let s = code(path) && next.has(at(url(path))) &&
+          (run ? executed : seals)().get(at(url(path)))
         // A file surveyed is as it was read; a directory, its listing now.
         held.set(
           key,
@@ -975,7 +1067,7 @@ export let survey = async (
     },
     loads: (path) => {
       let root = at(url(path))
-      if (!code(path) || !seals.has(root)) return digest(path)
+      if (!code(path) || !next.has(root)) return digest(path)
       let reached = new Set<string>()
       let go = [root]
       while (go.length) {
@@ -1030,7 +1122,7 @@ export let survey = async (
       path,
       run = false,
     ) => (((run ? runtime : next).get(at(url(path))) ?? []).map((n) =>
-      (run ? executed : seals).get(n)!
+      (run ? executed : seals)().get(n)!
     )),
   }
 }
@@ -1108,16 +1200,32 @@ let KEEP = 100_000
 // A proof's line: a digest in hex, and its end.
 let LINE = 65
 
-let proofs = (store: string): string[] => {
+let held = (store: string): string => {
   try {
-    return io.readTextFileSync(store).split('\n').filter(Boolean)
+    return io.readTextFileSync(store)
   } catch {
-    return []
+    return ''
   }
 }
+let proofs = (store: string): string[] =>
+  held(store).split('\n').filter(Boolean)
 
-/** The passes kept. */
-export let passed = (store = STORE): Set<string> => new Set(proofs(store))
+// A set of the store's lines costs as much as about a hundred searches of its
+// text, and a run of a few files asks only a few.
+let SEARCHES = 32
+
+/** The passes kept, asked one proof at a time. */
+export let passed = (store = STORE): { has: (proof: string) => boolean } => {
+  let text = held(store), asked = 0
+  let all: Set<string> | undefined
+  return {
+    has: (proof) =>
+      !all && ++asked <= SEARCHES
+        // A whole line: the first, or one after another's end.
+        ? text.startsWith(`${proof}\n`) || text.includes(`\n${proof}\n`)
+        : (all ??= new Set(text.split('\n'))).has(proof),
+  }
+}
 
 /** Adds passes made now to what the store holds. A run appends only its
  * own, so runs adding at once keep each other's; a store grown past twice
@@ -1146,12 +1254,13 @@ type Reads = {
 /** What each file read as it last passed, in any checkout. A proof holds
  * the file's key, so reads kept from another version of it match only a
  * pass of that version that read the same. */
-export let recall = (store = READS): Record<string, string[]> => {
-  let { paths = [], files = {} } = load(store) as Reads
-  return Object.fromEntries(
+export let recall = (store = READS): Record<string, string[]> =>
+  listed(load(store) as Reads)
+
+let listed = ({ paths = [], files = {} }: Reads): Record<string, string[]> =>
+  Object.fromEntries(
     Object.entries(files).map(([f, at]) => [f, at.map((i) => paths[i])]),
   )
-}
 
 /** The key each file had as it last passed, where its run knew it: the
  * version of it its reads (`recall`) are what. */
@@ -1167,8 +1276,15 @@ export let note = (
   keys: Record<string, string> = {},
 ): void => {
   if (!Object.keys(reads).length) return
-  let all = recall(store)
-  let known = versions(store)
+  let was = load(store) as Reads
+  let all = listed(was)
+  let known = was.keys ?? {}
+  // A file that passed again having read the same is already kept.
+  if (
+    Object.entries(reads).every(([f, paths]) =>
+      known[f] == keys[f] && all[f]?.join('\n') == paths.join('\n')
+    )
+  ) return
   for (let [f, paths] of Object.entries(reads)) {
     delete all[f]
     all[f] = paths

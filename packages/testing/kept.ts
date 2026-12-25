@@ -117,11 +117,13 @@ type Status = [number, number, number, number]
  * What files held, by `read`, kept in `store` beside each file's status: a
  * file whose status still matches is not read again. A file changed within
  * the second before it was read could change again within its times' grain,
- * so it is not kept. `save` writes the store when what it holds changed: a
- * file read anew, or one it held and no longer does. A file not asked of
- * stays held when it lies `beyond` what the caller looked at, and while it is
- * there: an example a run writes beside its page is gone by the next, and a
- * machine's store kept two million of them, until it was too long to write.
+ * so it is not kept. `save` writes the store when a file was read anew, or
+ * one the caller looked at is no longer asked of. A file not asked of stays
+ * held when it lies `beyond` what the caller looked at, and, as the store is
+ * next written, while it is there: an example a run writes beside its page is
+ * gone by the next, and a machine's store kept two million of them, until it
+ * was too long to write. Saying which are there takes a stat each, so a run
+ * with nothing to write asks none.
  */
 export let byStatus = <T>(store?: string): {
   of: (path: string, s: io.FileInfo, read: () => T) => T
@@ -146,13 +148,10 @@ export let byStatus = <T>(store?: string): {
       return got
     },
     save: (beyond: (path: string) => boolean = () => false) => {
-      for (let [path, was] of Object.entries(before)) {
-        if (!(path in after) && beyond(path) && there(path)) after[path] = was
-      }
-      if (
-        store &&
-        (fresh || Object.keys(after).length != Object.keys(before).length)
-      ) write(after, store)
+      let rest = Object.keys(before).filter((p) => !(p in after))
+      if (!store || !(fresh || rest.some((p) => !beyond(p)))) return
+      for (let p of rest) if (beyond(p) && there(p)) after[p] = before[p]
+      write(after, store)
     },
   }
 }

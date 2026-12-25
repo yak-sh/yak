@@ -17,7 +17,7 @@ import type { Suite } from './test-budget.ts'
 import type { Survey } from '@yaks/testing/deps'
 import type { Examples } from '@yaks/testing/examples'
 import { backgroundCheck, onRunner } from './check-work.ts'
-import { preactImports, usesPreact } from './app-renderer.ts'
+import { keepRenderers, preactImports, usesPreact } from './app-renderer.ts'
 
 /** Set in a run's environment, naming the run: every process it starts
  * inherits it, so a run started from inside one refuses. */
@@ -649,7 +649,7 @@ export let chosen = async (
   ownOnly = false,
 ) => {
   let left = () => ownOnly ? 0 : allowance(until, Date.now())
-  return await choose(files, {
+  let picked = await choose(files, {
     edits: edited,
     listed: entries,
     budget: reached ? undefined : left,
@@ -667,6 +667,8 @@ export let chosen = async (
     inspect,
     parsed,
   })
+  keepRenderers()
+  return picked
 }
 
 /// source('workers/yak/operator-line.ts') -> true

@@ -256,6 +256,8 @@ test('a remembered resolver retains compiler metadata and returns only the reque
         dependencies: [{
           specifier: 'lexer',
           code: { specifier: `npm:lexer@${i}` },
+          type: { specifier: `npm:lexer@${i}` },
+          isDynamic: true,
         }],
       },
       { specifier: `npm:/lexer@${i}`, kind: 'npm', npmPackage: `lexer@${i}` },
@@ -302,7 +304,8 @@ note({ 'a_test.ts': ['x.json'], 'b_test.ts': [], 'c_test.ts': ['y'] }, reads)
 note({ 'c_test.ts': [] }, reads)
 
 test('a pass forgotten is no longer kept, and the others stay', () => {
-  equal([...passed(store)], ['b'])
+  let all = passed(store)
+  equal(['a', 'b', 'c'].filter(all.has), ['b'])
 })
 
 test('passes added at once are all kept, and a store grown past twice what it keeps holds the newest', () => {
@@ -311,9 +314,21 @@ test('passes added at once are all kept, and a store grown past twice what it ke
   remember([hex(1), hex(2)], kept, 2)
   remember([hex(3)], kept, 2)
   remember([hex(1)], kept, 2)
-  equal([...passed(kept)], [hex(1), hex(2), hex(3)])
+  let held = () => [1, 2, 3, 4].filter((n) => passed(kept).has(hex(n)))
+  equal(held(), [1, 2, 3])
   remember([hex(4)], kept, 2)
-  equal([...passed(kept)], [hex(1), hex(4)])
+  equal(held(), [1, 4])
+})
+
+test('asking many passes answers as asking a few does', () => {
+  let many = `${dir}/many.log`
+  remember(['aa', 'bb'], many)
+  let asked = passed(many)
+  let answers = Array.from(
+    { length: 100 },
+    (_, i) => asked.has(i % 2 ? 'bb' : 'b'),
+  )
+  equal(answers, Array.from({ length: 100 }, (_, i) => !!(i % 2)))
 })
 
 test('what a file read is kept by its name, reading nothing included', () => {
