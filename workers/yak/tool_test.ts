@@ -111,6 +111,8 @@ test('a space that is not there is refused with the spaces the caller has', asyn
         Promise.resolve(slug == 'old' ? spaces[0] : null),
       seats: () => Promise.resolve(seated.map((space) => ({ space }))),
       role: () => Promise.resolve('owner'),
+      spaceRoom: () =>
+        Promise.resolve({ held: [], allowed: 1, canCreate: true }),
     }) as unknown as Directory
   let said = (d: Directory, slug: string) =>
     seatIn({ dir: d, person: 'p' } as unknown as Ctx, slug).then(

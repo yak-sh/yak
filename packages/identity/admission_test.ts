@@ -3,7 +3,7 @@ import { equal, ok, test } from '@yaks/testing'
 import { mint } from '@yaks/graph'
 import { appStanding } from '@yaks/member/app-authority'
 import { assertRejects } from '@std/assert'
-import { admissionOf, type Admitting } from './admission.ts'
+import { admissionOf, type Admitting, seatIn } from './admission.ts'
 
 // A directory holding one space nobody here has a seat in, and the meta space
 // `admin` owns.
@@ -279,4 +279,43 @@ test('a person who only belongs to a space is given their own when none is named
     },
   } as unknown as Admitting
   equal(await doors.ownSpace(ctx), theirs)
+})
+
+// A name no space holds, asked for by a person who holds one free space of
+// their own. The refusal says how to make the space while they have room for
+// another, and leaves that out at the limit, where space_new would refuse.
+let unheld = (canCreate: boolean) =>
+  seatIn(
+    {
+      person: 'ada',
+      dir: {
+        ...dir,
+        space: () => Promise.resolve(null),
+        formerly: () => Promise.resolve(null),
+        seats: () => Promise.resolve([{ space: { slug: 'home' }, own: true }]),
+        spaceRoom: () =>
+          Promise.resolve({
+            held: canCreate ? [] : [{ slug: 'home' }],
+            allowed: 1,
+            canCreate,
+          }),
+      },
+    } as unknown as Admitting,
+    'garden',
+  ).then(() => '', (error: Error) => error.message)
+
+test('a name no space holds says how to make it while the caller has room', async () => {
+  let said = await unheld(true)
+  ok(said.startsWith('no space garden. Your spaces are home.'))
+  ok(
+    said.endsWith(
+      'To make garden, call space_new {"slug":"garden","title":"<its name>"}.',
+    ),
+  )
+})
+
+test('at the limit, the refusal for a name no space holds leaves out space_new', async () => {
+  let said = await unheld(false)
+  ok(said.startsWith('no space garden. Your spaces are home.'))
+  equal(said.includes('space_new'), false)
 })

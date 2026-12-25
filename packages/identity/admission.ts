@@ -472,12 +472,17 @@ let named = async (ctx: Admitting, slug: string, seats?: Seat[]) => {
       ),
     )
   }
+  // The hint to make the space is said only where space_new would take the
+  // call: roomFor (space-settings-tools.ts) refuses a person at their limit by
+  // the same spaceRoom read. With no person there is no room to ask about.
+  let canMake = !EID.test(slug) &&
+    (!ctx.person || (await ctx.dir.spaceRoom(ctx.person)).canCreate)
   throw refuse(
     'missing',
     words(
       `no space ${slug}. `,
       await yours(ctx, seats, false, slug),
-      EID.test(slug) ? '' : words(' ', makeSpace(slug)),
+      canMake ? words(' ', makeSpace(slug)) : '',
     ),
   )
 }
