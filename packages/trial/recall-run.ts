@@ -46,12 +46,11 @@ import {
   tally,
   told,
   TOOLS,
-  USER,
   writing,
 } from './recall.ts'
+import { questioned } from './attempt.ts'
 import { gather, keyed, unreturned } from './round.ts'
 import type { Compacts } from './behavior.ts'
-import { contextTools } from '@yaks/session'
 import paper from './recall-paper.json' with { type: 'json' }
 
 /** Where LongMemEval-S is published (https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned). */
@@ -80,9 +79,6 @@ let PLUGINS = [
   '@yaks/memory',
   '@yaks/harness',
 ]
-
-/** How long one session may take before it counts as failed. */
-let PATIENCE = 10 * 60_000
 
 /** A run's settings. */
 export type Recall = {
@@ -138,53 +134,6 @@ let committed = async () => {
   return ran?.success ? new TextDecoder().decode(ran.stdout).trim() : undefined
 }
 
-// One session on `host`, asked `prompt` under `instructions` with `tools`:
-// its transcript, or a failure once it has run past its patience.
-let session = async (o: {
-  host: Served
-  model: Model
-  provider: string
-  name: string
-  effort?: string
-  instructions: string
-  prompt: string
-  tools: ReturnType<typeof graphTools>
-  compacts?: Compacts
-}) => {
-  let compacts = o.compacts ?? 'harness'
-  let a = agent({
-    h: hosted(o.host),
-    model: o.model,
-    provider: o.provider,
-    name: o.name,
-    instructions: o.instructions,
-    tools: [
-      ...o.tools,
-      ...compacts == 'harness' ? [] : contextTools(o.host.graph),
-    ],
-    ...compacts == 'model' ? { compact: false } : {},
-  })
-  let timer: ReturnType<typeof setTimeout> | undefined
-  try {
-    // The question is the user's own, asked by the person whose history it
-    // is, so a persona that weighs who is asking answers it.
-    let s = await a.start(o.prompt, {
-      ...o.effort ? { effort: o.effort } : {},
-      by: USER,
-    })
-    await Promise.race([
-      a.idle(s),
-      new Promise((_, no) => {
-        timer = setTimeout(() => no(new Error('timed out')), PATIENCE)
-      }),
-    ])
-    return await a.transcript(s)
-  } finally {
-    clearTimeout(timer)
-    await a.close()
-  }
-}
-
 // One question, answered in a graph of its own.
 let answer = async (
   item: Item,
@@ -205,9 +154,9 @@ let answer = async (
     let tools = graphTools(h.g, { tools: h.hostTools?.(), reply: h.reply })
       .filter((t) => TOOLS.includes(t.name))
     let began = Date.now()
-    let entries = await session({
+    let entries = await questioned(agent, {
       ...o,
-      host,
+      h,
       prompt: asked(item),
       tools,
     })
@@ -434,8 +383,9 @@ let scoring = async (g: Host['graph'], o: {
     o.jobs,
     async ({ b, a }) => {
       let said = reply(
-        await session({
+        await questioned(agent, {
           ...o.judging,
+          h: hosted(o.judging.host),
           instructions: '',
           prompt: judging(a),
           tools: [],

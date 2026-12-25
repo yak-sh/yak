@@ -3,11 +3,15 @@ import type { Bundle } from '@yaks/graph'
 import { type Model, ModelError } from '@yaks/model'
 import { CONTENT, ENTRY } from '@yaks/session'
 import { type Behavior, grade, type Trace } from './behavior.ts'
+import { USER } from './recall.ts'
 import {
+  attempting,
   ended,
   type Held,
   limited,
+  questioned,
   rewriting,
+  type Runs,
   seeded,
   stubbed,
   type Writing,
@@ -211,4 +215,118 @@ test('an edit whose passage is not found once leaves the persona as it was', asy
     cases: { a: 'missing read the guide' },
     held: { passed: 0, total: 1, cases: { b: 'missing read the guide' } },
   })
+})
+
+// A harness and a graph that record what an attempt asks of them. A session's
+// first turn calls its first tool, as a model would.
+let ran = () => {
+  let asked: unknown[][] = []
+  let given: Parameters<Runs['harness']>[0]
+  let called = false
+  let harness = ((o: typeof given) => {
+    given = o
+    return {
+      start: (prompt: string, more: { by?: string }) => {
+        asked.push(['start', prompt, more.by])
+        return Promise.resolve('s')
+      },
+      send: (s: string, words: string, by?: string) => {
+        asked.push(['send', s, words, by])
+        return Promise.resolve()
+      },
+      idle: async () => {
+        asked.push(['idle'])
+        if (called) return
+        called = true
+        await (o.tools![0] as unknown as { run: (a: unknown) => unknown }).run({
+          path: 'guide.md',
+        })
+      },
+      transcript: () => Promise.resolve([answer('done', 3)]),
+      close: () => Promise.resolve(void asked.push(['close'])),
+    }
+  }) as unknown as Runs['harness']
+  let graph = {
+    apply: (bundles: Bundle[]) => {
+      asked.push(['apply', bundles])
+      return Promise.resolve(bundles)
+    },
+    read: () => Promise.resolve([]),
+  }
+  let open = (() =>
+    Promise.resolve({
+      graph,
+      close: () => Promise.resolve(void asked.push(['shut'])),
+    })) as unknown as Runs['open']
+  return { harness, open, asked, given: () => given }
+}
+let at = { model: answers, provider: 'p', name: 'm', instructions: 'Be brief.' }
+let names = (given: ReturnType<ReturnType<typeof ran>['given']>) =>
+  given.tools!.map((t) => t.name)
+
+let turned = ran()
+let said = await attempting(turned)({
+  ...at,
+  prompt: 'go',
+  spec: { ...spec, then: 'and this', turns: ['more'] },
+})
+
+test("a behavior attempt runs its turns on the harness, a case's next message reaching the session at work", () => {
+  let { instructions, compact } = turned.given()
+  equal([instructions, compact, names(turned.given())], [
+    'Be brief.',
+    undefined,
+    ['file_read'],
+  ])
+  equal(turned.asked, [
+    ['start', 'go', undefined],
+    ['idle'],
+    ['send', 's', 'and this', undefined],
+    ['send', 's', 'more', undefined],
+    ['idle'],
+    ['close'],
+    ['shut'],
+  ])
+  equal(said.reply, 'done')
+})
+
+let kept = ran()
+await attempting(kept)({
+  ...at,
+  prompt: 'go',
+  compacts: 'model',
+  spec: {
+    ...spec,
+    window: 4000,
+    earlier: [{ said: 'hi', answered: ['hello'] }],
+  },
+})
+
+test('a case with an earlier conversation, a window and a model keeping its own context is set up before its message', () => {
+  equal(kept.given().compact, false)
+  equal(names(kept.given()).length > 1, true)
+  let [window, started, seed, sent] = kept.asked
+  equal((window[1] as Bundle[])[0].model, {
+    name: 'm',
+    context: 4000,
+    output: 768,
+  })
+  equal([started.slice(0, 2), seed[0], sent.slice(0, 3)], [
+    ['start', ''],
+    'apply',
+    ['send', 's', 'go'],
+  ])
+})
+
+let asking = ran()
+let transcript = await questioned(asking.harness, {
+  ...at,
+  h: {} as Parameters<Runs['harness']>[0]['h'],
+  tools: stubbed(spec, () => Promise.resolve()),
+  prompt: 'how many?',
+})
+
+test('a recall question is asked on the harness by the person whose history it is', () => {
+  equal(asking.asked, [['start', 'how many?', USER], ['idle'], ['close']])
+  equal(transcript.length, 1)
 })

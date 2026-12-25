@@ -1,34 +1,21 @@
 // The native harness runs fixture tools on a fresh in-memory graph for each
 // attempt. Only the model provider is lent by the host.
 import { compose, type Host } from '@yaks/cli/host'
-import { type Bundle, type Comp, mint } from '@yaks/graph'
+import type { Bundle, Comp } from '@yaks/graph'
 import { agent } from '@yaks/harness'
 import { here, hosted } from '@yaks/harness/local'
-import {
-  MODEL,
-  type Model,
-  ModelError,
-  type Price,
-  type Usage,
-  weigh,
-} from '@yaks/model'
-import { contextTools, summarizing } from '@yaks/session'
-import { identityEid } from '@yaks/graph/identity'
+import { ModelError, type Price, type Usage, weigh } from '@yaks/model'
 import type { Behavior, Scoring } from './behavior.ts'
 import {
-  ended,
-  limited,
+  type Attempt,
+  attempting,
   REQUESTS,
   rewriting,
-  seeded,
-  stubbed,
   TOKENS,
-  type Writing,
 } from './attempt.ts'
 import { tokens as estimateTokens } from './mod.ts'
 import type { Asking, Call, Said } from './run.ts'
 import { coldReader } from '@yaks/copy'
-import { and, eq, present, want } from '@yaks/query'
 
 /** The cheap model that reads a built app's words cold (@yaks/copy
  * `coldReader`), one call per app, and the host provider it is asked on. */
@@ -54,90 +41,16 @@ let plugins = [
 
 let comp = (b: Bundle, key: string) => (b[key] ?? {}) as Comp
 
-type Attempt = Writing & {
-  model: Model
-  provider: string
-  name: string
-  effort?: string
-  signal?: AbortSignal
-  price?: Price
-}
-
-export let attempt = async (o: Attempt): Promise<Said> => {
-  let host = await compose(
-    { db: ':memory:', plugins },
-    ['graph'],
-    undefined,
-    { process: false },
-  )
-  // Whose words the case's messages are, named as a person's are: without
-  // one they come from an unknown sender, whom a persona may rightly refuse.
-  let by = o.spec.by ? mint() : undefined
-  if (by) {
-    await host.graph.apply([{ entity: { eid: by }, doc: { title: o.spec.by } }])
-  }
-  let session: Promise<string> | undefined
-  let a: ReturnType<typeof agent>
-  let tools = stubbed(o.spec, async (words) => {
-    await a.send(await session!, words, by)
-  })
-  let out = o.spec.output ?? TOKENS
-  let { model, held } = limited(o)
-  // A window set by hand stands over the catalog's (@yaks/model `windows`),
-  // beside the longest reply an attempt asks for, which is where the harness
-  // summarizes under it.
-  if (o.spec.window) {
-    await host.graph.apply([{
-      entity: { eid: identityEid(MODEL, [o.name]) },
-      [MODEL]: { name: o.name, context: o.spec.window, output: out },
-    }])
-  }
-  let compacts = o.compacts ?? 'harness'
-  let own = compacts == 'harness' ? [] : contextTools(host.graph)
-  a = agent({
-    h: { g: host.graph, fx: host.fx, vocab: host.vocab, me: host.me },
-    model,
-    provider: o.provider,
-    name: o.name,
-    instructions: o.instructions,
-    tools: [...tools, ...o.more ?? [], ...own],
-    ...compacts == 'model' ? { compact: false } : {},
-  })
-  // The conversation so far: a session holding its model until the case's
-  // message, with each earlier message and its replies already in it.
-  let earlier = o.spec.earlier ?? []
-  let begun = async () => {
-    if (!earlier.length) {
-      return await a.start(o.prompt, { effort: o.effort, by })
-    }
-    let s = await a.start('', { effort: o.effort, by })
-    await host.graph.apply(seeded(s, earlier, by))
-    await a.send(s, o.prompt, by)
-    return s
-  }
-  try {
-    session = begun()
-    let s = await session
-    await a.idle(s)
-    for (let words of o.spec.turns ?? []) {
-      if (held.incomplete || held.measured) break
-      await a.send(s, words, by)
-      await a.idle(s)
-    }
-    let entries = await a.transcript(s)
-    // What summarizing it spent is in its own conversation.
-    let summaries = await host.graph.read(and(
-      eq('entry.session', summarizing(s)),
-      present('usage'),
-      want('usage'),
-      want('cost'),
-    ))
-    return ended(o.spec, held, entries, summaries)
-  } finally {
-    await a.close()
-    await host.close()
-  }
-}
+export let attempt: (o: Attempt) => Promise<Said> = attempting({
+  harness: agent,
+  open: () =>
+    compose(
+      { db: ':memory:', plugins },
+      ['graph'],
+      undefined,
+      { process: false },
+    ),
+})
 
 // The most one attempt's session can use: each request carrying the opening
 // and every reply before it at its largest.

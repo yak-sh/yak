@@ -1,17 +1,30 @@
-// What a behavior attempt does beside running the harness: the fixture tools
-// it is offered, the limit its model is held to, the conversation a case
-// starts from, what the attempt came to, and a prompt-writing attempt over
-// other attempts. All of it takes its inputs in memory; ./behavior-run.ts
-// runs the session.
+// An attempt's session and what surrounds it: the fixture tools it is offered,
+// the limit its model is held to, the conversation a case starts from, what
+// the attempt came to, and a prompt-writing attempt over other attempts. The
+// harness and the graph it runs on are handed in; ./behavior-run.ts and
+// ./recall-run.ts hand the real ones.
+import type { Host } from '@yaks/cli/host'
 import { type Bundle, type Comp, type Eid, mint } from '@yaks/graph'
+import { identityEid } from '@yaks/graph/identity'
+import type { agent } from '@yaks/harness'
 import {
+  MODEL,
   type Model,
   ModelError,
   type Price,
   type Tool,
   weigh,
 } from '@yaks/model'
-import { CONTENT, ENTRY, said, statusOf, textOf } from '@yaks/session'
+import { and, eq, present, want } from '@yaks/query'
+import {
+  CONTENT,
+  contextTools,
+  ENTRY,
+  said,
+  statusOf,
+  summarizing,
+  textOf,
+} from '@yaks/session'
 import { CallError } from '@yaks/tools/errors'
 import {
   type Action,
@@ -25,6 +38,7 @@ import {
   status,
   type Trace,
 } from './behavior.ts'
+import { USER } from './recall.ts'
 import { tokens as estimateTokens } from './mod.ts'
 import type { Said } from './run.ts'
 
@@ -321,5 +335,156 @@ export let rewriting = async <T extends Writing>(
       cases: shown.cases,
       ...held.total ? { held } : {},
     },
+  }
+}
+
+type Harness = typeof agent
+
+/** One session's settings, whatever it is asked. */
+export type Sitting = {
+  h: Parameters<Harness>[0]['h']
+  model: Model
+  provider: string
+  name: string
+  instructions: string
+  tools: NonNullable<Parameters<Harness>[0]['tools']>
+  compacts?: Compacts
+}
+
+// A session on the harness. Its context is kept by the harness alone unless
+// the case says otherwise: a model that keeps its own is offered the tools
+// for it, and then summarized by no checkpoint.
+let sitting = (harness: Harness, o: Sitting) => {
+  let compacts = o.compacts ?? 'harness'
+  return harness({
+    h: o.h,
+    model: o.model,
+    provider: o.provider,
+    name: o.name,
+    instructions: o.instructions,
+    tools: [
+      ...o.tools,
+      ...compacts == 'harness' ? [] : contextTools(o.h.g),
+    ],
+    ...compacts == 'model' ? { compact: false } : {},
+  })
+}
+
+/** How long one question's session may take before it counts as failed. */
+let PATIENCE = 10 * 60_000
+
+/** One question asked on `harness`, by the person whose history it is, so a
+ * persona that weighs who is asking answers it: its session's transcript. */
+export let questioned = async (
+  harness: Harness,
+  o: Sitting & { prompt: string; effort?: string },
+): Promise<Bundle[]> => {
+  let a = sitting(harness, o)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    let s = await a.start(o.prompt, {
+      ...o.effort ? { effort: o.effort } : {},
+      by: USER,
+    })
+    await Promise.race([
+      a.idle(s),
+      new Promise((_, no) => {
+        timer = setTimeout(() => no(new Error('timed out')), PATIENCE)
+      }),
+    ])
+    return await a.transcript(s)
+  } finally {
+    clearTimeout(timer)
+    await a.close()
+  }
+}
+
+/** What a behavior attempt runs on: a graph of its own, and the harness. */
+export type Runs = {
+  open: () => Promise<
+    Pick<Host, 'graph' | 'fx' | 'vocab' | 'me'> & {
+      close: () => unknown
+    }
+  >
+  harness: Harness
+}
+
+export type Attempt = Writing & {
+  model: Model
+  provider: string
+  name: string
+  effort?: string
+  signal?: AbortSignal
+  price?: Price
+}
+
+/** One attempt at a behavior case: its session run to rest, and each of the
+ * case's later turns after it. */
+export let attempting = (runs: Runs) => async (o: Attempt): Promise<Said> => {
+  let host = await runs.open()
+  // Whose words the case's messages are, named as a person's are: without
+  // one they come from an unknown sender, whom a persona may rightly refuse.
+  let by = o.spec.by ? mint() : undefined
+  if (by) {
+    await host.graph.apply([{ entity: { eid: by }, doc: { title: o.spec.by } }])
+  }
+  let session: Promise<string> | undefined
+  let a: ReturnType<Harness>
+  let tools = stubbed(o.spec, async (words) => {
+    await a.send(await session!, words, by)
+  })
+  let out = o.spec.output ?? TOKENS
+  let { model, held } = limited(o)
+  // A window set by hand stands over the catalog's (@yaks/model `windows`),
+  // beside the longest reply an attempt asks for, which is where the harness
+  // summarizes under it.
+  if (o.spec.window) {
+    await host.graph.apply([{
+      entity: { eid: identityEid(MODEL, [o.name]) },
+      [MODEL]: { name: o.name, context: o.spec.window, output: out },
+    }])
+  }
+  a = sitting(runs.harness, {
+    h: { g: host.graph, fx: host.fx, vocab: host.vocab, me: host.me },
+    model,
+    provider: o.provider,
+    name: o.name,
+    instructions: o.instructions,
+    tools: [...tools, ...o.more ?? []],
+    compacts: o.compacts,
+  })
+  // The conversation so far: a session holding its model until the case's
+  // message, with each earlier message and its replies already in it.
+  let earlier = o.spec.earlier ?? []
+  let begun = async () => {
+    if (!earlier.length) {
+      return await a.start(o.prompt, { effort: o.effort, by })
+    }
+    let s = await a.start('', { effort: o.effort, by })
+    await host.graph.apply(seeded(s, earlier, by))
+    await a.send(s, o.prompt, by)
+    return s
+  }
+  try {
+    session = begun()
+    let s = await session
+    await a.idle(s)
+    for (let words of o.spec.turns ?? []) {
+      if (held.incomplete || held.measured) break
+      await a.send(s, words, by)
+      await a.idle(s)
+    }
+    let entries = await a.transcript(s)
+    // What summarizing it spent is in its own conversation.
+    let summaries = await host.graph.read(and(
+      eq('entry.session', summarizing(s)),
+      present('usage'),
+      want('usage'),
+      want('cost'),
+    ))
+    return ended(o.spec, held, entries, summaries)
+  } finally {
+    await a.close()
+    await host.close()
   }
 }
