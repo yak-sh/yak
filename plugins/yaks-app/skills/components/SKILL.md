@@ -1010,7 +1010,7 @@ The complete list of reserved names:
     using verified visit visitor_build visitor_calls visitor_share volume
     wait waitlisted wake wake_brief wake_run wants watch web whereabouts why
     withdrawn withholds work_review_send work_spend worked workflow
-    workflow_case workspace worktree write written yaks_account
+    workflow_case workspace worktree wrap_scripts write written yaks_account
 
 A reserved name listed under Platform components above is in your store already,
 and the refusal names its properties: when it means what you meant, such as

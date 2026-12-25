@@ -90,6 +90,7 @@ let git = ({ env }: Stored): Git => {
 
 let loans: Record<string, (at: Stored) => object> = {
   '@yaks/directory': ({ env }) => ({ kills: env }),
+  '@yaks/release': ({ env }) => ({ scripts: env }),
   '@yaks/git': git,
   '@yaks/platform': platform,
   '@yaks/replay': replay,

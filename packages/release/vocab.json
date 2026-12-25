@@ -1,0 +1,20 @@
+{
+  "$id": "urn:uuid:c9345242-ead0-4c90-a6e0-386a6ae3fb67",
+  "$defs": {
+    "wrap_scripts": {
+      "effect": true,
+      "created": [
+        "fired"
+      ],
+      "changed": [
+        "fired.at"
+      ],
+      "target": ".wake&.sweep.kind=wrap",
+      "resource": {
+        "key": "app_scripts",
+        "slots": 2
+      },
+      "description": "Put this release's wrapper on app workers when the wrap wake fires: list the scripts without it and owe a run for each, which names its script in its arguments and replaces that one's wrapper."
+    }
+  }
+}

@@ -222,6 +222,7 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     },
     { use: '@yaks/directory', words: directoryWords },
     { use: '@yaks/billing', with: { paidStatus: 'active' } },
+    { use: '@yaks/release', facets: ['vocab', 'effects'] },
     // Page views of yaks.app's own pages recorded for replay, one row a
     // view and a click, forgotten 90 days on by the daily `yak-replays` wake.
     '@yaks/replay',

@@ -3,6 +3,9 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./effects": "./effects.ts",
+    "./rewrap": "./rewrap.ts",
+    "./vocab": "./vocab.ts",
     "./git-runs": "./git-runs.ts",
     "./app-deploy-tool": "./app-deploy-tool.ts",
     "./app-files-tool": "./app-files-tool.ts",
@@ -50,6 +53,9 @@
     "./stale": "./stale.ts"
   },
   "runs": {
+    "./vocab": [
+      "browser"
+    ],
     "./draft-frame-browser": [
       "browser"
     ]

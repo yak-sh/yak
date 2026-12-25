@@ -2,17 +2,27 @@
 // back, what it writes, and what it leaves alone; and the directory bringing
 // it forward at each version of the Worker.
 import { test } from '@yaks/testing'
-import { assertEquals, assertInstanceOf } from '@std/assert'
+import type { Bundle, Comp } from '@yaks/graph'
+import { assertEquals, assertRejects } from '@std/assert'
 import { Unavailable } from '@yaks/cloudflare/api'
-import { ESM } from '@yaks/cloudflare/app-scripts'
-import { shim, WRAP, wrapping } from '@yaks/release/app-worker-shim'
+import { type AppAccount, ESM } from '@yaks/cloudflare/app-scripts'
+import { shim, WRAP, wrapping } from './app-worker-shim.ts'
 import { uploadLimits } from '@yaks/platform/app-worker'
-import { DAILY, forward, parts, rewrapped, ROW } from './rewrap.ts'
-import type { Env } from './env.ts'
+import { DAILY, forward, parts, rewrap, ROW, stale } from './rewrap.ts'
+import { effects } from './effects.ts'
 
 let wait = () => Promise.resolve()
 
-let env = { CF_ACCOUNT: 'acct', CF_WORKERS_TOKEN: 'a-token' } as Env
+let env = { CF_ACCOUNT: 'acct', CF_WORKERS_TOKEN: 'a-token' } as AppAccount
+
+// Every stale script rewrapped in turn: the names of those that were.
+let pass = async () => {
+  let done: string[] = []
+  for (let name of await stale(env, wait)) {
+    if (await rewrap(env, name, wait)) done.push(name)
+  }
+  return done
+}
 let AT = '/client/v4/accounts/acct/workers/dispatch/namespaces/yak-apps/scripts'
 let ENC = new TextEncoder()
 
@@ -172,9 +182,9 @@ test("a stale script gets this release's wrapper and keeps its own modules", asy
   let scripts = staleScripts
   let { out, writes } = await account(
     scripts,
-    () => rewrapped(env, undefined, wait),
+    pass,
   )
-  assertEquals(out, { rewrapped: 1, failed: 0, left: 0 })
+  assertEquals(out, ['jeff_recipes'])
   let form = writes[0].form!
   let meta = JSON.parse(await (form.get('metadata') as File).text())
   assertEquals(meta, {
@@ -214,7 +224,7 @@ test('a compiled module goes back as the ES module it was sent as, though the co
       tags: null,
     },
   }
-  let { writes } = await account(scripts, () => rewrapped(env, undefined, wait))
+  let { writes } = await account(scripts, pass)
   let types = (name: string) => (writes[0].form.get(name) as File).type
   assertEquals(
     ['worker.ts', 'data.json', 'lib.wasm'].map(types),
@@ -240,7 +250,7 @@ test('a value module under a wrapper that never recorded types goes back as the 
       tags: null,
     },
   }
-  let { writes } = await account(scripts, () => rewrapped(env, undefined, wait))
+  let { writes } = await account(scripts, pass)
   let types = (name: string) => (writes[0].form.get(name) as File).type
   let values = { 'words.json': ESM, 'note.txt': ESM }
   assertEquals(
@@ -293,9 +303,9 @@ test('rewrapping removes the kernel binding while retaining resources and secret
   }
   let { out, writes } = await account(
     scripts,
-    () => rewrapped(env, undefined, wait),
+    pass,
   )
-  assertEquals(out, { rewrapped: 1, failed: 0, left: 0 })
+  assertEquals(out, ['recipes'])
   assertEquals(writes.length, 1)
   let form = writes[0].form!
   assertEquals(JSON.parse(await (form.get('metadata') as File).text()), {
@@ -324,8 +334,8 @@ test('a pass after it finds nothing left to do', async () => {
       tags: [WRAP],
     },
   }
-  let again = await account(scripts, () => rewrapped(env, undefined, wait))
-  assertEquals(again.out, { rewrapped: 0, failed: 0, left: 0 })
+  let again = await account(scripts, pass)
+  assertEquals(again.out, [])
   assertEquals(again.writes, [])
 })
 
@@ -343,10 +353,10 @@ test('a script a deploy just uploaded is left alone', async () => {
       meanwhile(
         1,
         () => scripts.jeff_recipes.tags = [WRAP],
-        () => rewrapped(env, undefined, wait),
+        pass,
       ),
   )
-  assertEquals(out, { rewrapped: 0, failed: 0, left: 0 })
+  assertEquals(out, [])
   assertEquals(writes, [])
 })
 
@@ -365,18 +375,12 @@ let meanwhile = async <T>(nth: number, then: () => unknown, run: () => T) => {
   }
 }
 
-test('a script Cloudflare cannot answer for is handed back, and the others rewrapped', async () => {
-  let scripts: Record<string, Script> = {
-    broken: { modules: null, tags: null },
-    jeff_recipes: {
-      modules: { '__yak_entry.js': ENC.encode(OLD) },
-      tags: null,
-    },
-  }
-  let { out } = await account(scripts, () => rewrapped(env, undefined, wait))
-  let { unanswered, ...counts } = out
-  assertEquals(counts, { rewrapped: 1, failed: 1, left: 0 })
-  assertInstanceOf(unanswered, Unavailable)
+test('a script Cloudflare cannot answer for fails as unavailable', async () => {
+  let scripts = { broken: { modules: null, tags: null } }
+  await account(
+    scripts,
+    () => assertRejects(() => rewrap(env, 'broken', wait), Unavailable),
+  )
 })
 
 test('Cloudflare failing a read on its own side is asked again', async () => {
@@ -387,19 +391,41 @@ test('Cloudflare failing a read on its own side is asked again', async () => {
       failing: 2,
     },
   }
-  let { out } = await account(scripts, () => rewrapped(env, undefined, wait))
-  assertEquals(out, { rewrapped: 1, failed: 0, left: 0 })
+  let { out } = await account(scripts, pass)
+  assertEquals(out, ['jeff_recipes'])
 })
 
-test('a pass takes at most so many, and says how many are left', async () => {
-  let scripts: Record<string, Script> = Object.fromEntries(
-    ['a', 'b', 'c'].map((n) => [n, {
-      modules: { '__yak_entry.js': ENC.encode(OLD) },
-      tags: null,
-    }]),
+test('the wrap wake owes a run for each stale script, and each rewraps its own', async () => {
+  let old = { '__yak_entry.js': ENC.encode(OLD) }
+  let scripts: Record<string, Script> = {
+    a: { modules: old, tags: null },
+    b: { modules: old, tags: [WRAP] },
+    c: { modules: old, tags: null },
+  }
+  let { wrap_scripts } = effects(null, { scripts: env })
+  let run = async (args?: Record<string, unknown>) => {
+    let wrote: Bundle[] = []
+    await wrap_scripts(
+      {
+        at: new Date().toISOString(),
+        kind: 'changed',
+        name: 'fired',
+        entity: { eid: ROW },
+        ...args ? { invocation: { args } } : {},
+      },
+      null as never,
+      (bundles) => (wrote.push(...bundles), bundles),
+    )
+    return wrote.map(({ effect }) => effect as Comp)
+  }
+  let { out } = await account(scripts, () => run())
+  assertEquals(
+    out.map(({ handler, target, invocation }) => [handler, target, invocation]),
+    ['a', 'c'].map((script) => ['wrap_scripts', ROW, { args: { script } }]),
   )
-  let { out } = await account(scripts, () => rewrapped(env, 2, wait))
-  assertEquals(out, { rewrapped: 2, failed: 0, left: 1 })
+  let { writes } = await account(scripts, () => run({ script: 'c' }))
+  assertEquals(writes.map(({ name }) => name), ['c'])
+  assertEquals([scripts.a.tags, scripts.c.tags], [null, [WRAP]])
 })
 
 test('each version of the Worker brings the wrap pass forward, once', () => {

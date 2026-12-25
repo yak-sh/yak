@@ -26,11 +26,13 @@ export let enqueue = (
 }
 
 /** The durable invocation patch, for a trusted writer already in a batch,
- * due at `next` (an ISO time) or at once. */
+ * due at `next` (an ISO time) or at once. Its handler reads `args` as
+ * `event.invocation.args`. */
 export let effectInvocation = (
   handler: string,
   target: Eid,
   next?: string,
+  args?: Record<string, unknown>,
 ): Bundle => ({
   entity: { eid: mint() },
   effect: {
@@ -42,6 +44,7 @@ export let effectInvocation = (
     generation: 0,
     at: new Date().toISOString(),
     ...next ? { next } : {},
+    ...args ? { invocation: { args } } : {},
   },
 })
 

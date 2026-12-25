@@ -12,7 +12,7 @@
 // (https://developers.cloudflare.com/api/resources/workers_for_platforms/subresources/dispatch/subresources/namespaces/subresources/scripts/methods/update/).
 // The app's own modules go back byte for byte and typed as they were sent,
 // tagged in that same upload.
-// The directory runs it at each release and daily after (facets/wrap-*.ts),
+// The directory runs it at each release and daily after (./effects.ts `wrap_scripts`),
 // so a script an older kernel uploaded while a release rolled out is caught
 // by the next pass.
 //
@@ -28,20 +28,18 @@ import {
   moduleType,
   sent,
 } from '@yaks/cloudflare/app-scripts'
-import { shim, WRAP, wrapping } from '@yaks/release/app-worker-shim'
+import { shim, WRAP, wrapping } from './app-worker-shim.ts'
 import { observability, WRAPPER } from '@yaks/platform/app-worker-config'
 import { uploadLimits } from '@yaks/platform/app-worker'
-import { Unavailable } from '@yaks/cloudflare/api'
-import { defect } from '@yaks/workerd/defects'
-import { type Env } from './env.ts'
+import type { AppAccount } from '@yaks/cloudflare/app-scripts'
 import { hasAppAccount } from '@yaks/cloudflare/app-scripts'
 import type { Bundle } from '@yaks/graph'
 import { sleep } from '@yaks/fp'
 import { retirementExports } from '@yaks/platform/app-migrations'
 
 /** The directory's wrap row, and the daily pass it is seeded with. */
-export let ROW = 'yak-wrap'
-export let DAILY = '10 5 * * *'
+export let ROW: string = 'yak-wrap'
+export let DAILY: string = '10 5 * * *'
 
 /** The write that brings the wrap pass forward to `now`, for the wrap row as
  * the directory holds it: none where someone paused it (an explicit
@@ -124,10 +122,10 @@ export let parts = (
 
 // The script's modules as Cloudflare holds them.
 export let held = async (
-  env: Env,
+  env: AppAccount,
   name: string,
   wait: (ms: number) => Promise<void>,
-) => {
+): Promise<Module[]> => {
   let r = await sent(env, `/${name}/content`, {}, wait)
   if (!r.ok) return await answered(r) as never
   let type = r.headers.get('content-type') ?? ''
@@ -137,10 +135,10 @@ export let held = async (
 }
 
 export let tags = async (
-  env: Env,
+  env: AppAccount,
   name: string,
   wait: (ms: number) => Promise<void>,
-) =>
+): Promise<string[]> =>
   (await answered(await sent(env, `/${name}/tags`, {}, wait)) ?? []) as string[]
 
 type Settings = Record<string, unknown> & {
@@ -151,7 +149,7 @@ type Settings = Record<string, unknown> & {
 // `inherit` keeps the binding itself, including secret values and provisioned
 // namespaces, without reading or reconstructing it. The settings response's
 // reconciliation report is read-only, and tags are read again before upload.
-export let retained = (held: Settings) => {
+export let retained = (held: Settings): Record<string, unknown> => {
   let {
     bindings = [],
     exports_reconciliation: _report,
@@ -172,7 +170,7 @@ export let retained = (held: Settings) => {
  * false when it is not a script the platform wrapped or a deploy has just
  * uploaded it new. */
 export let rewrap = async (
-  env: Env,
+  env: AppAccount,
   name: string,
   wait: (ms: number) => Promise<void> = sleep,
 ): Promise<boolean> => {
@@ -223,40 +221,14 @@ export let rewrap = async (
   return true
 }
 
-// How many scripts one pass rewraps: four account calls each keeps a pass
-// well inside an invocation's subrequests, and a pass that leaves some asks to
-// run again (`left`).
-export let MOST = 100
-
-/** Every script in the namespace not wearing this release's wrapper,
- * rewrapped, up to {@link MOST} a pass. A script that fails is left for the
- * next pass; the others go on. Cloudflare refusing an upload is reported: the
- * upload is the platform's own, so its 400 is our fault and not a caller's.
- * Cloudflare failing on its own side through every resend
- * (@yaks/cloudflare/api `Unavailable`) is an outage, not a fault: the pass
- * hands it back as `unanswered`, and its job (jobs.ts `wrap`) throws it to
- * the wake's streak, which reports it once it lasts (wake.ts `STUCK`). */
-export let rewrapped = async (
-  env: Env,
-  most = MOST,
+/** The scripts in the namespace not wearing this release's wrapper. */
+export let stale = async (
+  env: AppAccount,
   wait: (ms: number) => Promise<void> = sleep,
-) => {
-  if (!hasAppAccount(env)) return { rewrapped: 0, failed: 0, left: 0 }
-  let stale = (await answered(
+): Promise<string[]> => {
+  if (!hasAppAccount(env)) return []
+  let found = await answered(
     await sent(env, `?tags=${WRAP}:no`, {}, wait),
-  ) ?? []) as { id: string }[]
-  let done = 0
-  let failed = 0
-  let unanswered: Unavailable | undefined
-  for (let { id } of stale.slice(0, most)) {
-    try {
-      if (await rewrap(env, id, wait)) done++
-    } catch (e) {
-      failed++
-      if (e instanceof Unavailable) unanswered = e
-      else defect(e, { request: 'rewrap', script: id })
-    }
-  }
-  let left = Math.max(0, stale.length - most)
-  return { rewrapped: done, failed, left, ...unanswered ? { unanswered } : {} }
+  ) as { id: string }[] | null
+  return (found ?? []).map(({ id }) => id)
 }
