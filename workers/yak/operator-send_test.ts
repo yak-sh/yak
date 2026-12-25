@@ -160,7 +160,7 @@ test("a stranger wakes no thread but the room's it was addressed in, and nobody 
     assertRejects(
       () => send(person, from, { session }, { handoff: false, member: false }),
       Error,
-      'No session',
+      'Use your own conversations',
     )
   await refused(kit, kits, adas)
   await refused(kit, kits, 'no-such-session')
