@@ -25,7 +25,6 @@ import { blobPrefix, receiptPrefix, uploadPrefix } from './blob-key.ts'
 import type { Wire } from '@yaks/durable-object'
 import {
   abandoned,
-  collected,
   DAILY,
   type Doomed,
   doomed as census,
@@ -42,9 +41,9 @@ import {
   trashSpace,
   untrash,
 } from './erase.ts'
+import { collected } from './erase-testing.ts'
 import { directory, ranked } from './directory.ts'
 import { daysLeft, due, goes, GRACE } from '@yaks/platform/trash-expiry'
-import { MORE } from './wake.ts'
 import * as dirPart from './directory.ts'
 import type { Host } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
@@ -660,10 +659,6 @@ test(
       }],
     }, { 'x-yak-person': ADA, 'x-yak-role': 'owner' })
 
-    // A run out of time stops before the next piece of work and leaves it
-    // for the run after (wake.ts `STEP`).
-    assertEquals(await collected(env, new Date(), () => true), MORE)
-    assertEquals((await dir.apps(space)).length, 4)
     assertEquals(await collected(env), 1)
     assertEquals(
       (await dir.app(space, 'live'))!.title,

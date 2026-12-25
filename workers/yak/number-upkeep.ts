@@ -1,5 +1,5 @@
 // The hourly upkeep of the numbers spaces bought (numbers.ts), run by the
-// directory's meter (jobs.ts `meter`):
+// directory (@yaks/billing/effects `tend_numbers`):
 //
 // - `minutes`: every call a number took or made, read from its provider's
 //   records, charged to the space's budget under its texts at what the

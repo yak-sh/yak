@@ -7,7 +7,7 @@ import type { Host as Running } from '@yaks/host'
 // graph.ts `Stored`); another host lends what it has.
 import type { Blobs, Loaded } from '@yaks/blob'
 import type { Telling } from '@yaks/fts/telling'
-import type { Bound, Bundle, Comp, Graph, Tx } from '@yaks/graph'
+import type { Bundle, Comp, Graph, Tx } from '@yaks/graph'
 import type { Children } from '@yaks/host/children'
 import type { VocabDoc } from '@yaks/vocab'
 import type { Hashed } from '@yaks/esbuild/hashed'
@@ -68,10 +68,6 @@ export type Lent = {
   kernel?: Kernel
   /** the app's manifest, its `vocab.json`, as deployed now */
   manifest: () => VocabDoc
-  /** the platform's own job a rule's row asks for by name (a sweep its wake
-   * row's kind names, a held number's month), lent only by the store that
-   * keeps the platform's schedules */
-  job?: (name: string, row: Bound) => Promise<undefined>
   /** a file of the app's release by its path from the release's root
    * (`/index.html`), or null where it has none, lent by a host that serves
    * the release's files beside its store (@yaks/serving/files-routes); yaks.app

@@ -57,7 +57,7 @@ import {
 } from '@yaks/admin/idle-spaces'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
-import { MORE } from './wake.ts'
+import type { TrashPiece } from '@yaks/directory/effects'
 import { type Given, VISITS, visits } from '@yaks/visits/visits'
 import { ledgerOf } from './visit.ts'
 import type { Kind } from './confirm.ts'
@@ -847,70 +847,139 @@ let ownerOf = async (
   }
 }
 
-/** Erase what a person deleted and whose date has come: spaces, then numbers
- * and apps. Each is on its own, so one that fails is reported, holds up none
- * of the rest and is finished by the next run. Answers how many went, and
- * whether `spent` stopped it with more to do. */
-export let expired = async (
+/** What the day's trash pass has to do at `now`, a piece at a time: each
+ * expired space, number and app to erase, each abandoned space to trash, and
+ * the bytes nothing names. What is in a space that goes is the space's. */
+export let trashDue = async (
   env: Env,
-  dir: Directory,
-  now: number,
-  spent: () => boolean = () => false,
-): Promise<{ gone: number; more: boolean }> => {
-  let gone = 0
-  let each = async (kind: string, eid: string, act: () => Promise<unknown>) => {
-    try {
-      if (await act() !== false) gone++
-    } catch (why) {
-      // Restored since it was read: it is not in the trash any more.
-      if (why instanceof Stale && why.comp == 'trashed') return
-      // Nobody asked, so nobody hears a refusal either: it is a failure here.
-      caught(
-        new Error(`An expired ${kind} was not erased: ${why}`, { cause: why }),
-        { request: `erase an expired ${kind}`, target: eid },
-      )
-    }
-  }
+  now = new Date(),
+): Promise<TrashPiece[]> => {
+  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
+  let at = now.getTime()
   let spaces = await dir.all()
+  let going = new Set<string>()
   for (let space of spaces) {
     let { trashed } = space
-    if (!trashed || !due(trashed, now) || protectedSpace(space)) continue
-    if (spent()) return { gone, more: true }
-    await each('space', space.eid, async () => {
-      // One still subscribed waits until its subscription ends.
-      if (await refused(space, env)) return false
-      let who = await ownerOf(dir, space, trashed)
-      let d = await doomed(dir, space, who.person ?? undefined)
-      await erase(env, dir, d, who)
-    })
+    if (!trashed || !due(trashed, at) || protectedSpace(space)) continue
+    // One still subscribed waits until its subscription ends.
+    if (!await refused(space, env)) going.add(space.eid)
   }
-  let standing = new Map((await dir.all()).map((s) => [s.eid, s]))
+  let standing = new Map(
+    spaces.filter((s) => !going.has(s.eid)).map((s) => [s.eid, s]),
+  )
   let lines = (await dir.read(
     line`.phone_line&.trashed&!phone_line.returned`,
-  )).map(lineOf)
-  for (let held of lines) {
-    let space = standing.get(held.space)
-    let { trashed } = held
-    if (!space || !trashed || held.ordering || !due(trashed, now)) continue
-    if (spent()) return { gone, more: true }
-    await each('number', held.eid, async () => {
-      let who = await ownerOf(dir, space, trashed)
-      await claimed(env, dir, held.eid, trashed, who)
-      return await returnNumber(env, held.eid)
-    })
+  )).map(lineOf).filter((held) =>
+    standing.has(held.space) && held.trashed && !held.ordering &&
+    due(held.trashed, at)
+  )
+  let apps = (await dir.allApps([...standing.values()])).filter((app) =>
+    app.trashed && due(app.trashed, at) &&
+    !platformSpace(standing.get(app.space)!)
+  )
+  // Never the directory itself, whatever its row says: the app that holds
+  // every space on the platform is not one a sweep may erase (`refused`
+  // above and tools.ts app_delete hold the same line at the doors).
+  let idle = (await abandoned(env, now)).filter((eid) => {
+    let space = standing.get(eid)
+    return space && !protectedSpace(space)
+  })
+  let pieces = (kind: TrashPiece['kind'], eids: string[]) =>
+    eids.map((eid): TrashPiece => ({ kind, eid }))
+  return [
+    ...pieces('space', [...going]),
+    ...pieces('number', lines.map((l) => l.eid)),
+    ...pieces('app', apps.map((a) => a.eid)),
+    ...pieces('idle', idle),
+    { kind: 'pins' },
+  ]
+}
+
+/** Do one piece of the pass, from what stands now: whether anything went. A
+ * piece run twice finds its thing gone, or finishes what the first began. */
+export let trashed = async (
+  env: Env,
+  { kind, eid = '' }: TrashPiece,
+  now = new Date(),
+): Promise<boolean> => {
+  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
+  try {
+    return await piece[kind](env, dir, eid, now)
+  } catch (why) {
+    // Restored since it was read: it is not in the trash any more.
+    if (why instanceof Stale && why.comp == 'trashed') return false
+    throw why
   }
-  for (let app of await dir.allApps([...standing.values()])) {
-    let space = standing.get(app.space)
-    let { trashed } = app
-    if (!space || !trashed || !due(trashed, now) || platformSpace(space)) {
-      continue
+}
+
+type Doing = (
+  env: Env,
+  dir: Directory,
+  eid: string,
+  now: Date,
+) => Promise<boolean>
+
+let piece: Record<TrashPiece['kind'], Doing> = {
+  space: async (env, dir, eid, now) => {
+    let space = await dir.at(eid)
+    if (
+      !space?.trashed || !due(space.trashed, now.getTime()) ||
+      protectedSpace(space) || await refused(space, env)
+    ) return false
+    let who = await ownerOf(dir, space, space.trashed)
+    await erase(
+      env,
+      dir,
+      await doomed(dir, space, who.person ?? undefined),
+      who,
+    )
+    return true
+  },
+  number: async (env, dir, eid, now) => {
+    let [row] = await dir.read(
+      line`.entity.eid=${eid}&.phone_line&.trashed&!phone_line.returned`,
+    )
+    let held = row && lineOf(row)
+    let space = held && await dir.at(held.space)
+    if (
+      !space || !held.trashed || held.ordering ||
+      !due(held.trashed, now.getTime())
+    ) return false
+    let who = await ownerOf(dir, space, held.trashed)
+    await claimed(env, dir, eid, held.trashed, who)
+    return await returnNumber(env, eid)
+  },
+  app: async (env, dir, eid, now) => {
+    let at = await dir.appAt(eid)
+    let gone = at?.app.trashed
+    if (!at || !gone || !due(gone, now.getTime()) || platformSpace(at.space)) {
+      return false
     }
-    if (spent()) return { gone, more: true }
-    await each('app', app.eid, async () => {
-      await erased(env, dir, space, app, await ownerOf(dir, space, trashed))
-    })
-  }
-  return { gone, more: false }
+    await erased(env, dir, at.space, at.app, await ownerOf(dir, at.space, gone))
+    return true
+  },
+  idle: async (env, dir, eid, now) => {
+    let space = await dir.at(eid)
+    if (
+      !space || protectedSpace(space) ||
+      !(await abandoned(env, now, eid)).includes(eid)
+    ) return false
+    let d = await doomed(dir, space)
+    if (
+      await refused(space, env) || !await nobodys(dir, d) ||
+      d.apps.some((a) => a.published)
+    ) return false
+    await trashSpace(env, dir, space, {
+      person: d.members[0]?.person ?? null,
+      role: 'owner',
+    }, true)
+    return true
+  },
+  pins: async (env, dir, _eid, now) => {
+    let n = await unpinned(env, dir, now)
+    if (n) console.log(`yak-trash: ${n} pinned blobs let go`)
+    return false
+  },
 }
 
 let retitled = async (
@@ -922,49 +991,9 @@ let retitled = async (
   if (entities.length) await dir.apply({ entities })
 }
 
-/** The daily sweep: erase what has expired, trash abandoned test and unowned
- * spaces, and let go of bytes nothing names. Answers how many things it erased
- * or trashed, or `MORE` between pieces. */
-export let collected = async (
-  env: Env,
-  now = new Date(),
-  spent: () => boolean = () => false,
-): Promise<number | typeof MORE> => {
-  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
-  let out = await expired(env, dir, now.getTime(), spent)
-  if (out.gone) {
-    console.log(`yak-trash: ${out.gone} erased at ${now.toISOString()}`)
-  }
-  if (out.more) return MORE
-  let gone = 0
-  let more = () => {
-    if (gone) console.log(`yak-trash: ${gone} trashed, and more to do`)
-    return MORE
-  }
+// The bytes no app names any more, let go; how many.
+let unpinned = async (env: Env, dir: Directory, now: Date) => {
   let spaces = await dir.all()
-  let idle = new Set(await abandoned(env, now))
-  for (let space of spaces) {
-    // Never the directory itself, whatever its row says: the app that holds
-    // every space on the platform is not one a sweep may erase (`refused`
-    // above and tools.ts app_delete hold the same line at the doors).
-    if (!idle.has(space.eid) || protectedSpace(space)) continue
-    if (spent()) return more()
-    // Other requests can write while an external read yields. Read the
-    // present again before moving an abandoned space to the trash.
-    if (!(await abandoned(env, now, space.eid)).includes(space.eid)) continue
-    let d = await doomed(dir, space)
-    if (
-      !await refused(space, env) && await nobodys(dir, d) &&
-      !d.apps.some((a) => a.published)
-    ) {
-      await trashSpace(env, dir, space, {
-        person: d.members[0]?.person ?? null,
-        role: 'owner',
-      }, true)
-      gone++
-    }
-  }
-  if (spent()) return more()
   // Trashed apps retain their files and versions alongside active apps. Every
   // app of these spaces, a page at a time: one read of them all held the
   // directory.
@@ -983,7 +1012,7 @@ export let collected = async (
   // It rides here rather than on every write because the rule needs to see the
   // whole bucket at once, and rather than only on a deploy because an app that
   // stopped deploying would then keep its pins forever.
-  let unpinned = await pruned(
+  return await pruned(
     dir,
     r2RawObjects(env.BLOBS),
     standing,
@@ -1015,9 +1044,6 @@ export let collected = async (
       )
     },
   )
-  if (gone) console.log(`yak-trash: ${gone} trashed at ${now.toISOString()}`)
-  if (unpinned) console.log(`yak-trash: ${unpinned} pinned blobs let go`)
-  return out.gone + gone
 }
 
 // ---- an account's end ----

@@ -47,7 +47,7 @@ import {
   unkeptTool,
 } from './newcomer.ts'
 import { START } from '@yaks/platform/routes'
-import { collected } from './erase.ts'
+import { collected } from './erase-testing.ts'
 import { answer } from './admin.ts'
 import { type Id, idOf, META } from './directory.ts'
 import { meta } from './speaks.ts'

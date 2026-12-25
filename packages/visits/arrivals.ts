@@ -92,7 +92,7 @@ let KEPT = 23 * 60 * 60_000
 /** Drop the user agent (and the click's time) from everybody who came by an
  * ad more than a day ago: it is kept for what the ad's network is told of a
  * sign-up (`signedUp`), and no sign-up followed. Run by the hourly meter
- * (jobs.ts). */
+ * (@yaks/billing/effects `tend_numbers`). */
 export let forgotten = async (
   store: Ledger,
   now: Date = new Date(),

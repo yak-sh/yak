@@ -5,7 +5,13 @@
 // an upload no row names any more.
 import { line } from '@yaks/query'
 import type { Bundle, Eid } from '@yaks/graph'
-import { type Handlers, maintenance, patient } from '@yaks/effects'
+import {
+  effectInvocation,
+  type Handlers,
+  maintenance,
+  patient,
+} from '@yaks/effects'
+import { asked, type Ended } from '@yaks/workerd/ended'
 import { unheard } from '@yaks/graph/errors'
 import { Unavailable } from '@yaks/cloudflare/api'
 import type { Env as Killing } from './kills.ts'
@@ -21,6 +27,23 @@ export type Lent = {
   withdraw?: () => Promise<unknown>
   /** what the directory's kill sweep reads Cloudflare with */
   kills?: Killing
+  /** the directory's daily trash pass */
+  trash?: Trash
+}
+
+/** One piece of the trash pass: an expired thing to erase, an abandoned
+ * (`idle`) space to trash, or the bytes nothing names (`pins`). */
+export type TrashPiece = {
+  kind: 'space' | 'number' | 'app' | 'idle' | 'pins'
+  eid?: Eid
+}
+
+/** The trash pass as its host does it, where the keys it needs are. */
+export type Trash = {
+  /** every piece due at `at` */
+  due(at: string): Promise<Ended<TrashPiece[]>>
+  /** do one, if it is still due */
+  collect(piece: TrashPiece, at: string): Promise<Ended>
 }
 
 // Upkeep tried again until it is taken, at least `after` ms apart.
@@ -40,11 +63,12 @@ let told = (run: (eid: Eid) => Promise<unknown>, after: number) =>
 /** Each effect whose loan the host gives. */
 export let effects = (
   _host: unknown,
-  { store, mourn, withdraw, kills }: Partial<Options> & Lent = {},
+  { store, mourn, withdraw, kills, trash }: Partial<Options> & Lent = {},
 ): Handlers => ({
   ...trashing(store?.directory),
   ...purging(store),
   ...kills ? { report_kills: killing(kills) } : {},
+  ...trash ? { collect_trash: collecting(trash) } : {},
   // A death is the whole space's. Retried until every sibling takes it: a
   // sibling still on older code answers it missing for a while.
   ...mourn ? { notify_deaths: told((eid) => mourn([eid]), 60_000) } : {},
@@ -57,6 +81,29 @@ export let effects = (
 
 // Cloudflare or a service of ours not answering for now.
 let silent = (error: unknown) => error instanceof Unavailable || unheard(error)
+
+// Each piece is a run of its own, so one that fails is tried again alone, and
+// one left unfinished is due again the next day.
+let collecting = (trash: Trash) =>
+  maintenance(patient(async ({ entity, at, invocation }, _tx, write) => {
+    let args = invocation?.args as
+      | { at: string; piece: TrashPiece }
+      | undefined
+    if (args?.piece) {
+      await asked(() => trash.collect(args.piece, args.at))
+      return
+    }
+    let now = at ?? new Date().toISOString()
+    let pieces = await asked(() => trash.due(now))
+    await write(
+      pieces.map((piece) =>
+        effectInvocation('collect_trash', entity.eid, undefined, {
+          at: now,
+          piece,
+        })
+      ),
+    )
+  }, silent))
 
 let killing = (env: Killing) =>
   maintenance(patient(async ({ entity }, tx, write) => {

@@ -944,8 +944,8 @@ The complete list of reserved names:
     byline call call_ready call_woken called calls cancel cancelled
     charge_number_month chat_account chat_hears chat_message chat_post
     chat_private chat_room chat_serves checkout chosen cites
-    clear_face_templates cli_grant code_review comment commit comp compat
-    completed compute_allowance connection connection_binding
+    clear_face_templates cli_grant code_review collect_trash comment commit
+    comp compat completed compute_allowance connection connection_binding
     connection_given connection_gone connection_hold_lapse connection_holds
     connection_limited connection_linked connection_owner_gone
     connection_sealed contains content conversation cost counted created

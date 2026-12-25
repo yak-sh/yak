@@ -29,12 +29,12 @@ import {
 import { endpoints } from './endpoints.ts'
 import {
   closed,
-  collected,
   doomed,
   erase,
   ticket as spaceTicket,
   untrashSpace,
 } from './erase.ts'
+import { collected } from './erase-testing.ts'
 import { door, ticket } from './confirm.ts'
 import { managePath } from '@yaks/platform/routes'
 import { arrived } from './operator-texts.ts'

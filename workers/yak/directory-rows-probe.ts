@@ -85,7 +85,7 @@ export let rows = (
   let options = { store: bare(PLATFORM_STORE, {}) }
   for (
     let plugin of [
-      ...trash(undefined, options),
+      ...trash(),
       ...meter(undefined, options),
       ...trials(undefined, { ...options, paidStatus: 'active' }),
       // The directory's own, which tells a space's Operator of its seats

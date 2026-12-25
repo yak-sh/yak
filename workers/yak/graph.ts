@@ -112,7 +112,6 @@ import {
   sessionStep,
 } from '@yaks/session/lens'
 import { sessionMove } from './session-move.ts'
-import { job } from './jobs.ts'
 import { bytesOf, statements } from '@yaks/sqlite'
 import {
   CREDENTIAL_DRAFT_MOVE,
@@ -357,7 +356,6 @@ import type {
   Actor,
   AdmitOpts,
   ApplyOpts,
-  Bound,
   Bundle,
   Comp,
   Eid,
@@ -2218,10 +2216,6 @@ export class Store extends Durable {
     let context = () => this.#expires?.context
     let at: Stored = {
       ...this.#stored(this.#graph),
-      // Only the directory keeps the platform's schedules and runs its jobs.
-      ...meta
-        ? { job: (name: string, row: Bound) => job(env as Env, name, row) }
-        : {},
       get context() {
         return context()
       },

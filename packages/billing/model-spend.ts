@@ -207,7 +207,7 @@ let SWEPT = 1000
 /** Every hold past the moment its call could still be running, released with
  * what the call most likely cost (its `likely`) kept as its estimate: its
  * owner died with it, so nothing else ever will. The hourly meter runs it
- * (jobs.ts `meter`). */
+ * (./effects.ts `tend_numbers`). */
 export let expired = async (
   ledger: Ledger,
   now: Date = new Date(),

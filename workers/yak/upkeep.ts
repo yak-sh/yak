@@ -2,6 +2,7 @@
 // `Upkeep`): it needs the phone companies, the vault and the letters, whose
 // keys stay here. Each failure is answered as data, so another Worker may ask.
 import type { Upkeep } from '@yaks/billing/effects'
+import type { Trash } from '@yaks/directory/effects'
 import { ended } from '@yaks/workerd/ended'
 import type { Env } from './env.ts'
 import { ledgerOf } from './visit.ts'
@@ -55,5 +56,21 @@ export let upkeep = (env: Env): Upkeep => ({
       await expireReferences(env.BLOBS, now.getTime())
       let { forgotten } = await import('@yaks/visits/arrivals')
       await forgotten(ledgerOf(env), now)
+    }, waits),
+})
+
+/** The directory's trash pass (@yaks/directory/effects `Trash`). */
+export let trash = (env: Env): Trash => ({
+  due: (at) =>
+    ended(async () => {
+      let { trashDue } = await import('./erase.ts')
+      return await trashDue(env, new Date(at))
+    }, waits),
+  collect: (piece, at) =>
+    ended(async () => {
+      let { trashed } = await import('./erase.ts')
+      if (await trashed(env, piece, new Date(at))) {
+        console.log(`yak-trash: ${piece.kind} ${piece.eid} went`)
+      }
     }, waits),
 })

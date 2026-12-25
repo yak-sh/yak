@@ -97,6 +97,21 @@
         }
       }
     },
+    "collect_trash": {
+      "effect": true,
+      "created": [
+        "fired"
+      ],
+      "changed": [
+        "fired.at"
+      ],
+      "target": ".wake&.sweep.kind=trash",
+      "resource": {
+        "key": "erasures",
+        "slots": 4
+      },
+      "description": "Each day, list what the trash is due and owe a run for each, which names it in its arguments: an expired space, number or app to erase, an abandoned space to trash, or the bytes nothing names."
+    },
     "report_kills": {
       "effect": true,
       "created": [
