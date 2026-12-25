@@ -391,7 +391,7 @@ export let textedOperator = async (
       headers: {
         'content-type': 'application/json',
         'x-yak-person': room ?? person,
-        ...kernel ? { 'x-yak-kernel': '1' } : {},
+        'x-yak-kernel': '1',
         [SPACE]: space.eid,
       },
       body: JSON.stringify({

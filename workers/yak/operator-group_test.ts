@@ -111,7 +111,7 @@ env.BUILDER = {
     fetch: async (req: globalThis.Request) => {
       let path = new URL(req.url).pathname
       let person = req.headers.get('x-yak-person')!
-      return req.headers.get('x-yak-kernel') == '1'
+      return path != '/operator/receive'
         ? await operatorReply(
           operator,
           env,
