@@ -453,7 +453,8 @@ test('wakes that arrive together still take up owed work', async () => {
 // A wake answers while the space's standing is still being read: the read
 // runs behind the answer (waitUntil), so a slow directory holds no 204.
 test('a wake answers while the space’s standing is still being read', async () => {
-  let o = await seeded()
+  let time = clock(Date.now())
+  let o = await seeded([], { CLOCK: time })
   await (await o.object.fetch(pageRead(o.space.eid))).text()
   await Promise.all(o.ctx.pending)
   let gate = Promise.withResolvers<void>()
@@ -466,18 +467,19 @@ test('a wake answers while the space’s standing is still being read', async ()
       return real.fetch(r)
     },
   } as unknown as Env['DIRECTORY']
-  let timer: ReturnType<typeof setTimeout> | undefined
-  let late = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () => reject(new Error('the wake waited on the directory')),
-      10000,
-    )
-  })
-  let woke = await Promise.race([posted(o, WAKE).then((r) => r.status), late])
-  clearTimeout(timer)
+  // Virtual time moves in steps, ten seconds at most, until the answer is in.
+  // A wake that waits on the gate never answers, and the test takes milliseconds.
+  let answer = posted(o, WAKE).then((r) => r.status)
+  let answered = false
+  answer.then(() => (answered = true))
+  for (let i = 0; i < 100 && !answered; i++) await time.advance(100)
   gate.resolve()
+  let woke = await answer
   await Promise.all(o.ctx.pending)
-  assertEquals([woke, asked > 0, await armed(o)], [204, true, true])
+  assertEquals(
+    [woke, answered, asked > 0, await armed(o)],
+    [204, true, true, true],
+  )
 })
 
 test('a wake starts nothing the Operator of a trashed space owes', async () => {
