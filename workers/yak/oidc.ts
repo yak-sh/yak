@@ -40,7 +40,7 @@ import { type Registered, registered } from '@yaks/connections'
 import { url } from '@yaks/platform/host'
 import { cookieValue } from '@yaks/platform/cookie'
 import { opened, seal } from '@yaks/platform/seal'
-import { vaulted, vaultOf } from '@yaks/platform/vault'
+import { vaulted, vaultOf } from '@yaks/connections/vault'
 import { caught } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 

@@ -1,9 +1,9 @@
-// The install door (@yaks/platform/connection-install), lent this Worker's
+// The install door (@yaks/connections/connection-install), lent this Worker's
 // pages, sign-in and Slack.
 import {
   type ConnectionInstall,
   connectionInstall,
-} from '@yaks/platform/connection-install'
+} from '@yaks/connections/connection-install'
 import { domain } from '@yaks/slack'
 import { finish, hold, waiting } from './attempts.ts'
 import { ctxOf, dirOf, finishConnection } from './connections.ts'

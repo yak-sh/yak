@@ -126,7 +126,7 @@ let mailboxes = (
 }
 
 // What an attach that is not serving yet says of the owners' step
-// (@yaks/platform/blockers).
+// (@yaks/connections/blockers).
 let STEPPED = (host: string) =>
   `The space's owners also have connecting ${host} as a step in Finish ` +
   'setting up on yaks.app, which leads to the Operator and checks itself off ' +

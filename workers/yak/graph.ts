@@ -119,7 +119,7 @@ import {
   type CredentialDraftMove,
   moveCredentialDrafts,
   prepareCredentialWrites,
-} from '@yaks/platform/credential-draft-move'
+} from '@yaks/connections/credential-draft-move'
 import type { Context as Reported } from '@yaks/tracker/report'
 import { installedProviders } from '@yaks/model/graph'
 import { Unnamed } from '@yaks/session'
@@ -603,7 +603,7 @@ import {
   personLine,
   presenceWatches,
 } from '@yaks/directory/person-lines'
-import { movedSpace } from '@yaks/platform/connections-page'
+import { movedSpace } from '@yaks/connections/connections-page'
 import { GRANTS } from '@yaks/platform/agents'
 import {
   type Committed,
@@ -642,7 +642,7 @@ import { added, eids as everyEid } from '@yaks/sqlite/meta'
 import { writeLog } from '@yaks/sqlite/writes'
 import { instrumentActor, instrumentEid } from '@yaks/platform/instrument'
 import { admits, commandReply, runsAs } from '@yaks/connector/app-command'
-import { vaulted, vaultOf } from '@yaks/platform/vault'
+import { vaulted, vaultOf } from '@yaks/connections/vault'
 import { connectionAccess } from '@yaks/connections/access'
 import { decoded, INTENT, logged, rekey, replayed, writes } from '@yaks/api/log'
 import { type Door, door } from '@yaks/api/receipts'

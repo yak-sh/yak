@@ -16,7 +16,7 @@
 // where no integration holds the name yet — so no verb a space can reach
 // writes over a built integration, or changes where its tokens are sent.
 
-import { joined, line, sub } from '@yaks/query'
+import { joined, type Line, line, sub } from '@yaks/query'
 import { after, cmp } from '@yaks/fp'
 import type { Bundle, Eid, Reads } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
@@ -841,3 +841,12 @@ export let install = (
       })
     },
   )
+
+/** A directory's integrations: every built one and every custom one its owner
+ * listed, which anyone may read, signed in or not (`listing`), over the
+ * directory's own read, so they travel with what else the request asks. */
+export let listingIn = (
+  dir: { read: (asked: Line) => Promise<Bundle[]> },
+  words?: ListingQuery,
+  catalog?: Catalog,
+): Promise<Listed[]> => listing((q) => dir.read(q as Line), words, catalog)

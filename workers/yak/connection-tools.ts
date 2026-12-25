@@ -1,11 +1,11 @@
 // What yaks.app lends the integration tools (@yaks/connections/space-tools), and
 // what a turn's approvals ask of the connections a call names.
 import { meta } from './speaks.ts'
-import { discoverIcon, suppliedIcon } from '@yaks/platform/connection-icons'
+import { discoverIcon, suppliedIcon } from '@yaks/connections/connection-icons'
 import {
   instructionsOf,
   integrationDirectory,
-} from '@yaks/platform/connection-catalog'
+} from '@yaks/connections/connection-catalog'
 import { url } from '@yaks/platform/host'
 import { type Ctx, inApp, inSpace } from './tool.ts'
 import { text } from '@yaks/tools/arguments'

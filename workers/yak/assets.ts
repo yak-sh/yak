@@ -237,10 +237,10 @@ export let ASSETS: Asset[] = [
     named: true,
   },
   // What an owner must still set up in the space a page is of
-  // (@yaks/platform/blockers-browser).
+  // (@yaks/connections/blockers-browser).
   {
     name: '_blockers.js',
-    bundle: of('@yaks/platform/blockers-browser'),
+    bundle: of('@yaks/connections/blockers-browser'),
     ...operator,
     named: true,
   },
@@ -302,18 +302,18 @@ export let ASSETS: Asset[] = [
     named: true,
   },
   // A space's Connections kept current
-  // (@yaks/platform/connections-browser).
+  // (@yaks/connections/connections-browser).
   {
     name: '_connections.js',
-    bundle: of('@yaks/platform/connections-browser'),
+    bundle: of('@yaks/connections/connections-browser'),
     ...paged,
     named: true,
   },
   // A recovery key made in the browser, loaded when one is asked for
-  // (@yaks/platform/recovery-browser).
+  // (@yaks/connections/recovery-browser).
   {
     name: '_recovery.js',
-    bundle: of('@yaks/platform/recovery-browser'),
+    bundle: of('@yaks/connections/recovery-browser'),
   },
   // A space's Operator settings kept current
   // (@yaks/operator/operator-settings-browser).

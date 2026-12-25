@@ -17,10 +17,10 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import { parseHTML } from 'linkedom'
-import { blockers, blockersHeld } from '@yaks/platform/blockers'
+import { blockers, blockersHeld } from '@yaks/connections/blockers'
 import { pendingRecords } from '@yaks/platform/domain-settings'
 import { MAIL_TOO } from '@yaks/domains/setup'
-import { blockersSteps } from '@yaks/platform/blockers-view'
+import { blockersSteps } from '@yaks/connections/blockers-view'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { domainsOf, spaceDomains } from '@yaks/platform/space-pages'
 import {

@@ -8,7 +8,7 @@ import {
   connectionsWords,
   pageOf,
   pageRow,
-} from '@yaks/platform/connections-page'
+} from '@yaks/connections/connections-page'
 import { integrationLogo } from '@yaks/platform/routes'
 import { type Line, line } from '@yaks/query'
 import { test } from '@yaks/testing'
@@ -50,10 +50,10 @@ import {
   own,
   spaceKeeps,
 } from './connections.ts'
-import { APPROVE } from '@yaks/platform/connection-settling'
-import { type Said } from '@yaks/platform/connection-acts'
-import { backTo } from '@yaks/platform/connection-signin'
-import { CALLBACK, CLIENT, comp } from '@yaks/platform/connection-reads'
+import { APPROVE } from '@yaks/connections/connection-settling'
+import { type Said } from '@yaks/connections/connection-acts'
+import { backTo } from '@yaks/connections/connection-signin'
+import { CALLBACK, CLIENT, comp } from '@yaks/connections/connection-reads'
 import { TOOLS } from './tools.ts'
 import { operating } from './operator.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
@@ -67,13 +67,13 @@ import { envDoor, fetchDoor, outbound } from './outbound.ts'
 import type { Asked } from './apps.ts'
 import { desk } from './desk-pages.ts'
 import { signedOut, type Who } from './session.ts'
-import { vaultOf } from '@yaks/platform/vault'
+import { vaultOf } from '@yaks/connections/vault'
 import {
   retainedCredentials,
   trashedCredential,
-} from '@yaks/platform/credential-trash'
+} from '@yaks/connections/credential-trash'
 import { refused as theirs, within } from '@yaks/workerd/defects'
-import { logoDoor } from '@yaks/platform/connection-catalog'
+import { logoDoor } from '@yaks/connections/connection-catalog'
 import { tallying } from '@yaks/workerd/hops'
 import type { Env } from './env.ts'
 import { parseHTML } from 'linkedom'

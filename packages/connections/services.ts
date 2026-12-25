@@ -2,7 +2,9 @@
 import { line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
+import type { ServiceAuthority } from '@yaks/platform/caller'
 import { CallError } from '@yaks/tools/errors'
+export type { ServiceAuthority }
 import { integrationEid } from './identity.ts'
 import { grantOf } from './sources.ts'
 import {
@@ -52,19 +54,6 @@ export let publishService = async (
       : { [PUBLISHED]: publishing(a.listed) },
     ...i ? { $was: { integration: { owner: token(i.owner) } } } : {},
   }]
-}
-
-/** The authority retained by a service order or delayed operation. */
-export type ServiceAuthority = {
-  person: string
-  app: string
-  space: string
-  service: string
-  connection: string
-  operation: string
-  /** The source app's worker vouched for the person as its customer when
-   * this call began, which stands for their use of a private source app. */
-  customer?: true
 }
 
 /** Check the current person-owned connection and its source-app link: the

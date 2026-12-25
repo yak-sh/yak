@@ -18,7 +18,7 @@ import {
   sidecarFoldAttrs,
   sidecarFoldScript,
 } from '@yaks/ux/sidecar-fold'
-import { setupPane, setupTab } from '@yaks/platform/blockers-view'
+import { setupPane, setupTab } from '@yaks/connections/blockers-view'
 import {
   dock,
   dockToasts,

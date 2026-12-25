@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import type { Deferred } from '@yaks/workerd'
 import type { Env } from '../env.ts'
-import { dispatchThrough } from '@yaks/platform/app-outbound'
+import { dispatchThrough } from '@yaks/serving/app-outbound'
 import type { Caller } from '@yaks/egress'
 
 export let openFiles = () => caches.open('Files')

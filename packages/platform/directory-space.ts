@@ -1,7 +1,7 @@
 // Read a directory space, including the rows it shares with an app.
 import { calledOf } from './names.ts'
 import { caught } from '@yaks/workerd/defects'
-import type { Tunnel } from '@yaks/tunnel/hosted'
+import type { Tunnel } from '@yaks/host/tunnels'
 import type {
   MailDomain,
   Metered,

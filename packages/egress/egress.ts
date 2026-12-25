@@ -38,7 +38,8 @@
 // service echoes comes back to it as its sentinel (./scrub.ts).
 
 import { type Bundle, type Comp, type Eid, mint } from '@yaks/graph'
-import { callsOut, type Level } from '@yaks/member'
+import { type Caller, callsOut } from '@yaks/member'
+export type { Caller }
 import { sentinels, swap, swapBytes } from '@yaks/secrets'
 import {
   among,
@@ -67,11 +68,6 @@ import {
 } from '@yaks/connections'
 import { calling, capOf, monthOf, spent } from './calls.ts'
 import { scrubbed } from './scrub.ts'
-
-/** Who is calling out: the app, what the host vouches the caller holds on it
- * (@yaks/member) or `null` for nothing, and the person the host vouches they
- * are, or `null` for nobody signed in. */
-export type Caller = { app: Eid; level: Level | null; person: Eid | null }
 
 /** A machine calling out for itself: the entity that is its link to a space,
  * which the host has checked still stands. The connections it is given are

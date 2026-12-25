@@ -3,7 +3,6 @@
 // run in the store that keeps the rows. A host lends its stores' plugins, and
 // for each call the caller's way in.
 import type { Door } from '@yaks/durable-object/door'
-import { INTEGRATION, known } from '@yaks/connections'
 import { once } from '@yaks/fp'
 import type { Bundle, Comp, NamedTool } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
@@ -16,7 +15,6 @@ import { refuse, rejected, str } from '@yaks/tools/arguments'
 import { type ToolDefinition, toolsIn } from '@yaks/vocab/tools'
 import { APP, SPACE } from './aim.ts'
 import { vouched, type Who } from './caller.ts'
-import { discoverIcon, suppliedIcon } from './connection-icons.ts'
 import { type Directory } from './directory-client.ts'
 import { mailbox } from './platform-helpers.ts'
 import type { App, Space } from './directory-types.ts'
@@ -51,11 +49,12 @@ export type Invoking = {
   work: (name: string, args: Comp, write: boolean) => Promise<Bundle[]>
   /** the directory's own store */
   store: () => Door
-  connections: () => Parameters<typeof known>[0]
-  icons: {
-    bucket: Parameters<typeof discoverIcon>[0]
-    graph: Parameters<typeof discoverIcon>[1]
-  }
+  /** a connection_need's icon: kept before the call, from what it was given,
+   * and found for the rows it made (@yaks/connections `needIcon`) */
+  icon: (
+    input: Comp,
+    owner: boolean,
+  ) => Promise<(made: Bundle[]) => Promise<void>>
   /** headers naming the person to the store */
   title: (person: string | null) => Promise<Record<string, string>>
 }
@@ -321,45 +320,15 @@ export let rosterOf = (
     } else if (name == 'mail_send' && input.from == null && appTarget) {
       input.from = mailbox(space, appTarget.app, host.site)
     }
-    let integration = kind == 'directory' && name == 'connection_need'
-      ? String(input.integration ?? '')
-      : ''
-    let read = integration ? host.connections() : undefined
-    let earlier = read && (input.site != null || input.image != null)
-      ? await known(read, integration)
+    let found = kind == 'directory' && name == 'connection_need'
+      ? await host.icon(input, who.role == 'owner')
       : undefined
-    if (earlier?.built) delete input.image
-    if (integration && input.image != null) {
-      if (who.role != 'owner') {
-        throw refuse('access', 'Only the owner can set an integration icon.')
-      }
-      input.image = await suppliedIcon(
-        host.icons.bucket,
-        host.icons.graph,
-        integration,
-        String(input.owner),
-        String(input.image),
-      )
-    }
     let made = await callStored(store, name, input, who, {
       space: kind == 'directory' ? space.eid : undefined,
       source: source ?? host.call,
       title: await host.title(who.person),
     })
-    if (read && !earlier?.built && input.site != null && input.image == null) {
-      let current = await known(read, integration)
-      if (current?.site && current.site != earlier?.site) {
-        let image = await discoverIcon(
-          host.icons.bucket,
-          host.icons.graph,
-          current,
-        )
-        let row = made.find((b) => b[INTEGRATION])
-        if (image && row) {
-          row[INTEGRATION] = { ...(row[INTEGRATION] as Comp), image }
-        }
-      }
-    }
+    await found?.(made)
     return made
   }
 

@@ -1,11 +1,11 @@
-// A person's MCP servers (@yaks/platform/connected-mcp), lent this Worker's
+// A person's MCP servers (@yaks/connections/connected-mcp), lent this Worker's
 // connections and its tunnels. The tunnel's code is loaded by the first server
 // on a machine, which almost nobody has.
-import { connectedServers } from '@yaks/platform/connected-mcp'
+import { connectedServers } from '@yaks/connections/connected-mcp'
 import { ctxOf } from './connections.ts'
 import type { Env } from './env.ts'
 
-export { heardFrom, reaches } from '@yaks/platform/connected-mcp'
+export { heardFrom, reaches } from '@yaks/connections/connected-mcp'
 
 export let {
   pageServers,

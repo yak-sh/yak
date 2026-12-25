@@ -39,7 +39,7 @@ import {
   retireOrphans,
 } from '@yaks/connections/mcp-retirement'
 import { letterRows } from '../mail.ts'
-import { vaultOf } from '@yaks/platform/vault'
+import { vaultOf } from '@yaks/connections/vault'
 import { ctxOf, rebind } from '../connections.ts'
 import { bindingEffects } from '@yaks/connections/effects'
 import { ledgerOf } from '../visit.ts'

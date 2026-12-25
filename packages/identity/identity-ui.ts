@@ -8,7 +8,7 @@ import { Reason } from '@yaks/ui/Reason'
 import { Button, Card, Field, Form, Loading, Rows } from '@yaks/ui/parts'
 import { SENT } from '@yaks/ux/sending'
 import { createElement as h, Fragment } from 'react'
-import type { Face } from '@yaks/platform/connections-page'
+import type { Face } from '@yaks/connections/connections-page'
 import { appTile as tile } from '@yaks/platform/app-tile'
 import { shown } from '@yaks/phone'
 import type { Failed } from './signin-page.ts'
@@ -38,8 +38,8 @@ import {
   said,
 } from '@yaks/platform/page-presentation'
 import { held, send, status } from '@yaks/platform/page-parts'
-import { howTo, keyBox, logo, signingIn } from '@yaks/platform/connect-parts'
-import { credentialLabel } from '@yaks/platform/connect-parts'
+import { howTo, keyBox, logo, signingIn } from '@yaks/connections/connect-parts'
+import { credentialLabel } from '@yaks/connections/connect-parts'
 
 export type { Failed } from './signin-page.ts'
 export type Page = (env: Host, at: Said, ...parts: Kids[]) => Response

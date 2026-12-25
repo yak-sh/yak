@@ -3,7 +3,7 @@
 // upload, where only the isolates that run a sandbox compile it.
 import { env } from 'cloudflare:workers'
 import * as sdk from '@cloudflare/sandbox'
-import { outgoing } from '@yaks/platform/app-outbound'
+import { outgoing } from '@yaks/serving/app-outbound'
 import { apex, type Host } from '@yaks/platform/host'
 import { type Sdk, workbenchObject } from '@yaks/sandbox/workbench-object'
 

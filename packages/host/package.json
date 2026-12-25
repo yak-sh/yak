@@ -22,7 +22,8 @@
     "./loans": "./loans.ts",
     "./payments": "./payments.ts",
     "./report": "./report.ts",
-    "./sandboxes": "./sandboxes.ts"
+    "./sandboxes": "./sandboxes.ts",
+    "./tunnels": "./tunnels.ts"
   },
   "runs": {
     "./assembly": [

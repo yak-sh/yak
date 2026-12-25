@@ -258,7 +258,7 @@ equal((await lending(store, space)).map((l) => l.to), [ada])
 ### A linked machine's sandboxes
 
 `./space` is the provider for a machine linked to a yaks.app space
-(@yaks/platform/machine-link). Every call is one request to
+(@yaks/serving/machine-link). Every call is one request to
 `/api/machine/sandbox` with the link's token, so the machine holds no Cloudflare
 credential:
 

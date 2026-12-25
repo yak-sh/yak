@@ -4,7 +4,9 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { addresses, answer, listedPages } from './publisher-page.ts'
-import { keepListings } from '@yaks/platform/connection-catalog'
+import { keepListings } from '@yaks/connections/connection-catalog'
+import { INTEGRATION, integrationEid } from '@yaks/connections/identity'
+import { PUBLISHED } from '@yaks/connections/integrations'
 import type { Directory, Host, SkillOffer } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
@@ -74,9 +76,15 @@ let held = (at: {
       Promise.resolve(
         (at.skills ?? []).map((s) => ({ space: of(s.space), skill: s })),
       ),
-    integrations: () =>
+    read: (asked: string) =>
       Promise.resolve(
-        (at.integrations ?? []).map((i) => ({ hosts: [], ...i })),
+        asked.includes(INTEGRATION)
+          ? (at.integrations ?? []).map(({ published, ...i }) => ({
+            entity: { eid: integrationEid(i.name) },
+            [INTEGRATION]: { hosts: [], ...i },
+            ...published ? { [PUBLISHED]: { at: published } } : {},
+          }))
+          : [],
       ),
     hosts: () => Promise.resolve(at.hosts ?? []),
     uptakes,

@@ -64,9 +64,9 @@ import { meta } from './speaks.ts'
 import { reservation, reserved, settled } from './model-spend.ts'
 import { sessionAt, sessionReading } from './session.ts'
 import { activityViewer } from './stream.ts'
-import { vaulted, vaultOf } from '@yaks/platform/vault'
+import { vaulted, vaultOf } from '@yaks/connections/vault'
 import { ctxOf } from './connections.ts'
-import { comp } from '@yaks/platform/connection-reads'
+import { comp } from '@yaks/connections/connection-reads'
 
 type LegacyLogin = {
   person: string

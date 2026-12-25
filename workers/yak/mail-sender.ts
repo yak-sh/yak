@@ -3,7 +3,7 @@ import { customFrom, keyId, senderKeys } from '@yaks/platform/mail-senders'
 import type { Directory } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { vaulted, vaultOf } from '@yaks/platform/vault'
+import { vaulted, vaultOf } from '@yaks/connections/vault'
 
 export { customFrom }
 

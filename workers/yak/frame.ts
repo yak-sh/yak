@@ -21,7 +21,7 @@
 // A signed-in person's page holds yaks.app's side-car at the window's corner
 // (@yaks/platform/sidecar-view): their friends one press away, and on a page
 // of a space what an owner must still set up there, whose slot names the
-// space (@yaks/platform/blockers-view), both drawn from the tab's page graph.
+// space (@yaks/connections/blockers-view), both drawn from the tab's page graph.
 import {
   Children,
   cloneElement,
@@ -53,7 +53,10 @@ import { icons } from '@yaks/platform/icons'
 import type { DockView } from '@yaks/friends/friends-dock-view'
 import { sidecarView } from '@yaks/friends/sidecar-view'
 import type { SidecarFold } from '@yaks/ux/sidecar-fold'
-import { blockersSlot, type BlockersView } from '@yaks/platform/blockers-view'
+import {
+  blockersSlot,
+  type BlockersView,
+} from '@yaks/connections/blockers-view'
 import { type Across, acrossBadge } from '@yaks/dashboard/places'
 
 /** The bar's page-specific controls, cleared with the title in a kept shell. */

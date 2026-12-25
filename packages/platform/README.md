@@ -133,10 +133,6 @@ kept, and retry a write or a failed effect. `store_trace` and
 `@yaks/platform/aim` describes the `space` and `app` arguments once, for every
 declaration that names them.
 
-`platform_connection_import` (plugin `yak/credentials`) moves a provider key the
-host itself spends from into the connection that serves it. Its `reach` is
-`platform()`, which admits only the platform's admin.
-
 ## Rows from a CSV
 
 `sheet(file, text, {as, props, map})` (`@yaks/platform/csv`) reads a CSV as one
@@ -330,8 +326,9 @@ equal(signed(space), 'Nova\nGarden’s Operator')
 
 `seal` signs a value for one named use, and `opened` reads it back for that use
 alone. A person's session is one such use
-([@yaks/identity](../identity/README.md)). `vault` keeps a connection's
-credential (below).
+([@yaks/identity](../identity/README.md)). A connection's credential is kept by
+`@yaks/connections/vault`
+([@yaks/connections](../connections/README.md#a-spaces-connections-page)).
 
 ```ts
 import { opened, seal } from '@yaks/platform/seal'
@@ -359,136 +356,6 @@ import { equal } from '@yaks/testing'
 let link = shareLink('https://yaks.app/docs', 'abcde')
 equal(link, 'https://yaks.app/docs?ref=abcde')
 equal(referredBy(new URL(link)), { ref: 'abcde' })
-```
-
-## Setup blockers
-
-A **blocker** is one thing a person must do before something in a space works,
-asked for by whoever needs it and shown to the space's owners in a card
-(`@yaks/platform/blockers`, `blockers-view`, `blockers-browser`). Nothing keeps
-the list: it is computed from the requests, a needed or broken connection an app
-uses and each `need{space, app, of}` in the directory, and from each domain
-serving the space that is not live yet.
-
-The test for where one blocker ends is: can this be completed in isolation?
-
-- If it can, it is a blocker of its own, a `need` (or a needed connection).
-  Setting up Stripe, turning on ACH Direct Debit, granting another space
-  donation access and applying for nonprofit pricing are four blockers, never
-  one blocker with a numbered list.
-- A blocker that can only be done after another names it in `need.requires`. It
-  shows as waiting, saying what it waits on, until that blocker is done.
-- `why{does, who, skipped}` (@yaks/connections) says what the blocker is for,
-  who should do it and what happens if they skip it. Write all three on every
-  need; a `marked` blocker has no reason of its own to fall back on.
-- `directions{body}` carries only what has no completion of its own: open a
-  page, sign in, which value goes in which box. It never points at a control
-  ("choose Set up payments below"): the blocker's own button, inside its pane,
-  does its action and says what it does with a verb.
-
-A blocker's done state is computed from where the truth lives, never a stored
-flag: `payments` from the seller's account status (`seller.ready`), `bank_debit`
-from its bank debit capability (`seller.bankDebit`), `donation_loan` from the
-`donation_loan` row granting `borrower`, `domain` from the custom hostname as it
-stands live: done once its ownership is verified and its certificate active.
-Where nothing can tell, as with a provider's application reviewed by email, the
-need is `of: 'marked'` with a `title` and the page it is done on as its `link`,
-which the blocker opens beside its Mark done, and the person marks it done from
-its pane; that `done{at, by}` mark is the record.
-
-Each blocker has an address of its own, the space's Dashboard with the Setup
-pane open on it: `https://yaks.app/<space slug>?blocker=<eid>` (`blockersPath`),
-the eid of its need, connection or hostname. The blocker's name is that link, so
-a long press copies or shares it; send it to point a person at the blocker.
-
-A `payments` blocker begun and not done opens to what the provider is still
-waiting for (`seller.due`, in plain words, one item each), before the asker's
-directions, so the person knows what to have at hand. The provider's word on the
-account arrives as a webhook, which rewrites the seller row, and the card on an
-open page redraws from it: the blocker turns done seconds after the provider
-says the account can take payments.
-
-Filing one, write each blocker as its own `need` row in the directory, with
-`requires` on every blocker that must wait, and directions only where a blocker
-leaves yaks.app:
-
-```json
-[
-  {
-    "entity": { "eid": "$pay" },
-    "need": { "space": "<space>", "app": "<app>", "of": "payments" }
-  },
-  {
-    "entity": { "eid": "$ach" },
-    "need": {
-      "space": "<space>",
-      "app": "<app>",
-      "of": "bank_debit",
-      "requires": "$pay"
-    }
-  },
-  {
-    "entity": { "eid": "$apply" },
-    "need": {
-      "space": "<space>",
-      "of": "marked",
-      "title": "Apply for nonprofit pricing",
-      "link": "https://support.stripe.com/questions/nonprofit-pricing-program",
-      "requires": "$pay"
-    },
-    "why": {
-      "does": "Lowers the fee Stripe takes from each donation.",
-      "who": "Someone who can sign in to the Stripe account.",
-      "skipped": "Donations still arrive, at Stripe's standard fee."
-    },
-    "directions": {
-      "body": "Sign in to the Stripe account first."
-    }
-  }
-]
-```
-
-A `domain` blocker is filed by nobody: every `hostname` serving the space or one
-of its apps is one until its stage is `active`, a domain's bare name and its
-`www` together where they open one place. A name bought here, or under one, is
-none, since the platform holds its DNS, nor is a name on the platform's own
-zone. While it is not live it says where it stands in one plain line and leads
-to the space's Operator, with no reasons beside it. While a bare name waits, its
-step says the line its row on the Domains page says. The records a person adds
-for a domain are on that page, under Set it up myself. Reading the blocker asks
-Cloudflare, so it turns done on its own.
-
-Done blockers stay in the card, checked, so a person sees how far they are; the
-next blocker that can be done opens by itself, and the card goes once every
-blocker is done.
-
-`blockersOf` computes the list from what a host has read, and `blockersPath`
-gives each its address:
-
-```ts
-import { blockersOf, blockersPath } from '@yaks/platform/blockers'
-import { equal } from '@yaks/testing'
-
-let asked = blockersOf({
-  space: { slug: 'grove' },
-  seller: null,
-  apps: [{ eid: 'give', title: 'Give' }],
-  connections: [],
-  uses: [],
-  needs: [
-    { eid: 'pay', of: 'payments', app: 'give' },
-    { eid: 'ach', of: 'bank_debit', app: 'give', requires: 'pay' },
-  ],
-  lent: [],
-  spaces: new Map(),
-  integrations: new Map(),
-  provider: { title: 'Stripe', bankDebit: 'ACH Direct Debit' },
-})
-equal(asked.map((b) => [b.title, b.state]), [
-  ['Set up Stripe', 'unstarted'],
-  ['Turn on ACH Direct Debit', 'waiting'],
-])
-equal(blockersPath('grove', 'pay'), '/grove?blocker=pay')
 ```
 
 ## App store plugins
@@ -609,10 +476,6 @@ its callers use. Three documents only point at another package's words:
   against the caller's own vocabulary while a deploy is half out
 - `trash-wire`: the retained-trash request and answer a Store's clients share:
   `trashSearch`, `Restored`
-- `vault`: where yaks.app keeps a connection's credential: `vaultOf(env)`, the
-  `VAULT` D1 database with every value sealed under `VAULT_KEY` (@yaks/d1
-  `d1Vault`), each wait timed, or a shut vault where either is missing;
-  `vaulted(env)` says which
 - `seal`: `seal(use, value, secret)` and `opened`, a signed value for one named
   use
 - `door`: the kernel's requests to one store:
@@ -652,9 +515,6 @@ the runtime's bindings and compiled WebAssembly.
 - `./raster-draw`: `draw(req)` turns a posted SVG into a PNG, or answers 422
   with the reason it cannot. `./raster` is the caller's side, over the `RASTER`
   binding.
-- `./outbound`: `outbounds(host)` makes an app's calls to outside services over
-  the directory and connections its host lends: the two ways in (a Worker's own
-  fetch, a page's `./api/fetch`) and the one way out, through @yaks/egress.
 
 ## Site pages and serving
 
@@ -666,24 +526,18 @@ that draws them and a `-browser` module that runs it in the browser.
 
 - Space pages: `dashboard`, `dashboard-view`, `dashboard-browser`, `space-apps`,
   `space-apps-view`, `space-apps-browser`, `people-rows`, `people-view`,
-  `people-browser`, `visit-counts`, `connections-page`, `connections-view`,
-  `connections-browser`, `connections-rows`, `connection-settling`,
-  `connection-signin`, `connection-acts`, `connection-doors`,
-  `connection-install`, `connected-mcp`, `connection-reads`, `connection-apps`,
-  `connection-catalog`, `connection-icons`, `credential-trash`, `attempts`,
-  `confirm-kind`, `theirs`, `connect-parts`, `integration-icons`, `space-file`,
-  `space-pages`, `space-pages-view`, `space-pages-browser`, `domain-pages`,
-  `domain-settings`, `domain-transfer`, `space-logo`, `space-pick`,
-  `space-switch`, `app-made`, `version-view`.
+  `people-browser`, `visit-counts`, `confirm-kind`, `space-file`, `space-pages`,
+  `space-pages-view`, `space-pages-browser`, `domain-pages`, `domain-settings`,
+  `domain-transfer`, `space-logo`, `space-pick`, `space-switch`, `app-made`,
+  `version-view`.
 - Billing: `billing`, `billing-host`, `plan-billing`, `domain-billing`,
   `domain-renewal`, `plan-details`, `plan-invoice`, `plan-given`,
   `plan-payment`, `trial`, `comp`, `leave`.
 - Account pages: `account-rows`, `page-feedback`, `person-lines`, `shared-view`,
   `shared-browser`, `agents`, `invite-view`, `invite-binding`, `invite-browser`,
-  `settings-drafts`, `settings-drafts-browser`, `credential-drafts`,
-  `credential-draft-move`, `recovery` (a space's recovery keys and the export
-  they open), `recovery-browser`, `consent`. The account and profile pages
-  themselves are [@yaks/identity's](../identity/README.md).
+  `consent`. The account and profile pages themselves are
+  [@yaks/identity's](../identity/README.md), and a space's Connections page is
+  [@yaks/connections'](../connections/README.md#a-spaces-connections-page).
 - Administration: `admin-nav` (the admin's page addresses and what a page is
   drawn as), `directory-row`, `directory-view`, `stamps`. The directory census,
   spending, letters and replays pages are
@@ -713,18 +567,17 @@ that draws them and a `-browser` module that runs it in the browser.
   `poster-backfill`, `stream-posters`, `face-input`, `uploads`, `upload-erase`,
   `connector-upload`, `reference-read`. Document OCR is in
   `@yaks/documents/document-ocr`.
-- Apps and agents: `agent-page`, `app-patch`, `app-worker`, `app-outbound`,
-  `app-models`, `app-roles`, `app-role-tools`, `app-role-vocab`, `app-proposal`,
+- Apps and agents: `agent-page`, `app-patch`, `app-worker`, `app-models`,
+  `app-roles`, `app-role-tools`, `app-role-vocab`, `app-proposal`,
   `app-recovery`, `app-referral`, `app-transfer`, `app-tile`, `app-link`,
-  `app-starter`, `passes`, `platform-credentials`, `provider-credits`.
+  `app-starter`, `passes`, `provider-credits`.
 - Requests and visitors: `bots`, `local-time`, `located`, `report-audience`,
   `interaction`, `interaction-browser`, `interaction-report`, `query-refusal`,
   `write-owner`, `eid-keeper`.
 - Directory reads and upkeep: `directory-index`, `directory-index-move`,
   `directory-derived`, `directory-eid-filter`, `directory-pages`, `store-wake`,
   `store-listing`, `newcomer-builds`, `sweep-vocab`, `outreach-vocab`.
-- Email, feeds and support: `mail-request`, `mail-senders`, `gmail-mailbox`,
-  `gmail-outbox`, `owner-news`.
+- Email, feeds and support: `mail-request`, `mail-senders`, `owner-news`.
 
 ### Space pages
 
@@ -802,5 +655,5 @@ equal((await answer.json())[0].href, '/docs')
 This package is yaks.app's platform code, not a deployment server or a billing
 system for another host. `@yaks/platform/vocab` is a JSON document with no
 runtime calls. The routes and graph facets act through what a host lends them,
-and the kernel's own exports (`door`, `meta`, `vault`) need Cloudflare's
-bindings. `released` and `cli` read a directory on this machine.
+and the kernel's own exports (`door`, `meta`) need Cloudflare's bindings.
+`released` and `cli` read a directory on this machine.

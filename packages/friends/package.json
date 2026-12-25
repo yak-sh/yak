@@ -36,6 +36,7 @@
   "description": "Friends, presence and conversations on yaks.app.",
   "dependencies": {
     "@yaks/client": "0.2.43",
+    "@yaks/connections": "0.2.43",
     "@yaks/dashboard": "0.2.43",
     "@yaks/directory": "0.2.43",
     "@yaks/feedback": "0.2.43",

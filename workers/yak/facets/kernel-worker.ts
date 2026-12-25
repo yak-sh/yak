@@ -11,7 +11,7 @@
 // The legacy module registry loads them (wrangler.toml, T-148980).
 import { lentStore } from '../machine.ts'
 import { meta } from '../speaks.ts'
-import { dispatchIn, incoming } from '@yaks/platform/app-outbound'
+import { dispatchIn, incoming } from '@yaks/serving/app-outbound'
 import {
   DurableObject,
   exports as loopback,
@@ -408,7 +408,7 @@ export let classes: Record<string, Deferred> = {
   }),
   // An app's worker calling out (outbound.ts): the namespace's outbound
   // Worker, yak-out (outbound/), hands each fetch back here over HTTP with
-  // the CALLER dispatch.ts said (@yaks/platform/app-outbound `outgoing`).
+  // the CALLER dispatch.ts said (@yaks/serving/app-outbound `outgoing`).
   // `send` is the JS RPC form a yak-out of an earlier release calls while
   // this Worker rolls out ahead of it.
   Outbound: entered(WorkerEntrypoint, ['send', 'fetch'], async (_ctx, env) => {

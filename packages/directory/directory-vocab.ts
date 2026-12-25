@@ -2,7 +2,7 @@
 import { type VocabDoc } from '@yaks/vocab'
 import { mcpRetirementDoc, sweepDoc } from './sweep-vocab.ts'
 import { appPermissionsWords } from '@yaks/platform/app-friend-permissions'
-import bindingJson from '@yaks/platform/vocab/connection-binding.vocab.json' with {
+import bindingJson from '@yaks/connections/vocab/connection-binding.vocab.json' with {
   type: 'json',
 }
 import proposalJson from '@yaks/platform/vocab/app-proposal.vocab.json' with {
@@ -22,10 +22,10 @@ import previewJson from '@yaks/platform/vocab/preview.vocab.json' with {
 import presenceJson from '@yaks/platform/vocab/person-presence.vocab.json' with {
   type: 'json',
 }
-import gmailMailboxJson from '@yaks/platform/vocab/gmail-mailbox.vocab.json' with {
+import gmailMailboxJson from '@yaks/connections/vocab/gmail-mailbox.vocab.json' with {
   type: 'json',
 }
-import needsJson from '@yaks/platform/vocab/needs.vocab.json' with {
+import needsJson from '@yaks/connections/vocab/needs.vocab.json' with {
   type: 'json',
 }
 import sweepInstallJson from './vocab/sweep-install.vocab.json' with {

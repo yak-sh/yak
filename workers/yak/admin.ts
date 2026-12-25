@@ -17,7 +17,7 @@ import { operatorTimingView } from '@yaks/operator/operator-timing-view'
 import { bound as trackerAt } from '@yaks/tracker/remote'
 import { timings } from '@yaks/tracker/timings'
 import { minted } from '@yaks/graph'
-import { askOf } from '@yaks/platform/connections-page'
+import { askOf } from '@yaks/connections/connections-page'
 import { platformSpace, SLUG } from '@yaks/platform/names'
 import {
   contractAdmin,

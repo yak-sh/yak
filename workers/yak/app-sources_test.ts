@@ -4,7 +4,7 @@
 // and stopped as soon as they take it back. It calls the tools of a
 // connection its space connected it to the same way, as far as the caller
 // may call out through it.
-import { pageRow } from '@yaks/platform/connections-page'
+import { pageRow } from '@yaks/connections/connections-page'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { fixture } from '../../packages/mcp-client/testing.ts'

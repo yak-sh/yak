@@ -3,7 +3,7 @@
 import type { Payments, Plans, Shops } from '@yaks/host/payments'
 import { type Borrow, lent } from '@yaks/host/lending'
 import type { Crediting } from '@yaks/platform/billing-host'
-import type { Provider } from '@yaks/platform/blockers'
+import type { Provider } from '@yaks/connections/blockers'
 import type { Space } from '@yaks/platform/directory-types'
 import * as policy from '@yaks/selling/payments'
 import { payments as config, sandboxPayments as sandbox } from './config.ts'

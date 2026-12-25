@@ -4,7 +4,7 @@
 // active the platform attaches both names and writes their records itself.
 import { assertRejects } from '@std/assert'
 import { equal, ok, test } from '@yaks/testing'
-import { blockers, blockersHeld } from '@yaks/platform/blockers'
+import { blockers, blockersHeld } from '@yaks/connections/blockers'
 import { domainsOf, spaceDomains } from '@yaks/platform/space-pages'
 import {
   attached,

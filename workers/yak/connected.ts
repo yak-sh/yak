@@ -27,7 +27,7 @@ export type { Brand }
 /** An agent connected, as the pages list it, and when its first grant was. */
 export type Agent = Listed & { connectedAt: number }
 /** An outside service holding a grant, as the connections page lists it. */
-import type { Service } from '@yaks/platform/connections-page'
+import type { Service } from '@yaks/connections/connections-page'
 
 export type Clients = Pick<OAuthHelpers, 'listUserGrants'> & {
   // A missing registration or unavailable metadata cannot hide a held grant.

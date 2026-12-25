@@ -1,4 +1,4 @@
-import { pageRow } from '@yaks/platform/connections-page'
+import { pageRow } from '@yaks/connections/connections-page'
 import { equal, test } from '@yaks/testing'
 import { bindSave } from '@yaks/ux/save'
 import { heldDrafts } from '@yaks/ux'

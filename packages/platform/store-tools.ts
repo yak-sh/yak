@@ -2,10 +2,9 @@
 // attaches one app to another app's store, writing the `uses` link the serving
 // path reads; `store_merge` is ./store-merge-tool.ts, and the tools that inspect
 // a store and retry what it left undone are ./store-log-tools.ts.
-import { link, unlink } from '@yaks/edge'
+import { link, unlink, USES } from '@yaks/edge'
 import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
-import { USES } from '@yaks/connections/identity'
 import { refuse, text } from '@yaks/tools/arguments'
 import { addressOf, bindingOf, comp, held } from './attached.ts'
 import { type Loading, loading } from './store-load-tool.ts'

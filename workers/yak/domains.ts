@@ -96,7 +96,7 @@ import {
   type Reply,
   type Type,
 } from '@yaks/domains/doh'
-import type { Pointing } from '@yaks/platform/blockers'
+import type { Pointing } from '@yaks/connections/blockers'
 
 // What a door says where this platform lacks a setting, named as the README
 // names it.
@@ -280,7 +280,7 @@ let sought = (env: Env, row: Hostname, now: { records: Rec[] } | null) =>
 let domainOf = (name: string) => bareOf(name) ?? name
 
 /** How each of `space`'s domains stands live for its setup step
- * (@yaks/platform/blockers `Pointing`), from its attachments `eids`, those not
+ * (@yaks/connections/blockers `Pointing`), from its attachments `eids`, those not
  * live yet: a domain's bare name and its `www` that open one place are one
  * step, and two that open two places a step each. It goes by the bare name's
  * eid and name while either waits, so the bare name turning live first swaps

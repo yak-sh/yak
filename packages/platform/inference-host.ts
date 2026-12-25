@@ -2,7 +2,6 @@
 // the original ask, settle the budget, and deliver the saved receipt.
 import { line } from '@yaks/query'
 import { type Bucket, objectBlobs, stored } from '@yaks/blob'
-import type { Grant } from '@yaks/egress'
 import type { Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
@@ -36,7 +35,7 @@ export type Located = { app: App; space: Space }
 export type AppAt = (app: string) => Promise<Located | null>
 
 /** Authority held by the platform, not by the executor that calls it. */
-export type Host = Receipts & {
+export type Host<Grant = unknown> = Receipts & {
   blobs?: Bucket
   appAt: AppAt
   graph: (found: Located) => Meta
@@ -101,7 +100,9 @@ let budgetRefusal = (failure?: InferenceReceipt['failure']) =>
 /** Only the private ModelHost service entrypoint calls this interface. The
  * frozen app and the ask's server-owned pin authenticate paid operations;
  * complete private receipts retain accounting authority while an app sleeps. */
-export let hosting = (host: Host): InferenceKernel<Grant> => ({
+export let hosting = <Grant>(
+  host: Host<Grant>,
+): InferenceKernel<Grant> => ({
   submitted: async (job) => !!(await authenticated(host, job)).ask.submitted,
   claim: async (job) => {
     let { graph, found, ask, frozen } = await authenticated(host, job)

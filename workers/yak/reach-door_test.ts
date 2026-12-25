@@ -95,7 +95,7 @@ import {
   connectionsPage,
   connectionsWords,
   pageOf,
-} from '@yaks/platform/connections-page'
+} from '@yaks/connections/connections-page'
 import {
   matchesOf,
   matchesPage,
@@ -115,7 +115,7 @@ import { within } from '@yaks/workerd/defects'
 import { pageGraph, WHO } from './reach-door.ts'
 import { stamp } from '@yaks/platform/worker-version'
 import { SEAT, seated, seatOf } from './build-door.ts'
-import { blockers } from '@yaks/platform/blockers'
+import { blockers } from '@yaks/connections/blockers'
 import {
   attach,
   cloudflare,

@@ -3,6 +3,7 @@
 import { DIRECTORY } from '@yaks/platform/names'
 import type { Bundle, NamedTool } from '@yaks/graph'
 import { type Invoking, rosterOf } from '@yaks/platform/store-roster'
+import { needIcon } from '@yaks/connections/connection-icons'
 import { worker } from './config.ts'
 import { ctxOf } from './connections.ts'
 import { load } from './gateway-load.ts'
@@ -34,13 +35,12 @@ let invoking = (ctx: Ctx): Invoking => ({
   missing: (space, slug, apps) => noApp(ctx, space, slug, apps),
   work: (name, args, write) => operatorWork(ctx, name, args, write),
   store: () => storeOf(ctx.env.STORE, DIRECTORY),
-  connections: () => ctxOf(ctx.env).graph.read,
-  icons: {
-    bucket: ctx.env.BLOBS,
-    get graph() {
-      return meta(ctx.env)
-    },
-  },
+  icon: (input, owner) =>
+    needIcon({
+      read: ctxOf(ctx.env).graph.read,
+      bucket: ctx.env.BLOBS,
+      graph: meta(ctx.env),
+    })(input, owner),
   title: (person) => titling(ctx.dir, person),
 })
 

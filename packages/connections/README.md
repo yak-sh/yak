@@ -341,7 +341,7 @@ verified for that scope. Gmail stands in for Nango's own listing of Gmail
 opened at `#google-mail` all offer `gmail` instead. A gmail connection made
 earlier, directly as the `google` client asking for `gmail.send`, keeps using
 its existing grant until reconnected. A space's own mailbox is one of its gmail
-connections, chosen as the mailbox (@yaks/platform/gmail-mailbox).
+connections, chosen as the mailbox (@yaks/connections/gmail-mailbox).
 `google-calendar` and `google-drive` are brokered by Nango's managed Google apps
 the same way: Calendar's fixed grant is `calendar`, every calendar read and
 written, and Drive's is `drive`, every file read, made and shared. Each sends
@@ -1363,6 +1363,169 @@ let form = new FormData()
 form.set('key', ' k ')
 equal(givenOf(form, [KEY]), { key: 'k' })
 equal(givenOf(new FormData(), [KEY]), 'Enter the API key.')
+```
+
+## A space's Connections page
+
+A hosting platform's page of a space's connections, and the work behind it. Each
+name is `@yaks/connections/<name>`, and each takes the directory, the vault and
+the space's rows from its host.
+
+- The page: `connections-page` (its row and its forms), `connections-rows` (what
+  it is drawn from), `connections-view`, `connections-browser`, `connect-parts`,
+  `theirs`, `connection-links` (its rows in site search).
+- Its acts and doors: `connection-acts`, `connection-doors`,
+  `connection-install`, `connection-signin`, `connection-settling`,
+  `connection-reads`, `connection-apps`, `connected-mcp`, `attempts`,
+  `credential-trash`.
+- The catalog and icons: `connection-catalog`, `connection-icons`,
+  `integration-icons`.
+- Drafts of what a person typed: `settings-drafts`, `settings-drafts-browser`,
+  `credential-drafts`, `credential-draft-move`.
+- Recovery keys: `recovery` (a space's recovery keys and the export they open)
+  and `recovery-browser`.
+- A space's Gmail: `gmail-mailbox`, `gmail-mailbox-tool`, `gmail-outbox`.
+- `machine`: the rows that let the machine linked to a space send through a
+  connection. The door it calls is `@yaks/serving/machine-link`.
+- `calls`: how many calls went out through a `uses` link this month, and the
+  most it may make. [@yaks/egress](../egress/README.md) counts them.
+- `vault`: where yaks.app keeps a connection's credential: `vaultOf(env)`, the
+  `VAULT` D1 database with every value sealed under `VAULT_KEY` (@yaks/d1
+  `d1Vault`), each wait timed, or a shut vault where either is missing;
+  `vaulted(env)` says which
+
+`platform_connection_import` (plugin `yak/credentials`) moves a provider key the
+host itself spends from into the connection that serves it. Its `reach` is
+`platform()`, which admits only the platform's admin.
+
+## Setup blockers
+
+A **blocker** is one thing a person must do before something in a space works,
+asked for by whoever needs it and shown to the space's owners in a card
+(`@yaks/connections/blockers`, `blockers-view`, `blockers-browser`). Nothing
+keeps the list: it is computed from the requests, a needed or broken connection
+an app uses and each `need{space, app, of}` in the directory, and from each
+domain serving the space that is not live yet.
+
+The test for where one blocker ends is: can this be completed in isolation?
+
+- If it can, it is a blocker of its own, a `need` (or a needed connection).
+  Setting up Stripe, turning on ACH Direct Debit, granting another space
+  donation access and applying for nonprofit pricing are four blockers, never
+  one blocker with a numbered list.
+- A blocker that can only be done after another names it in `need.requires`. It
+  shows as waiting, saying what it waits on, until that blocker is done.
+- `why{does, who, skipped}` (@yaks/connections) says what the blocker is for,
+  who should do it and what happens if they skip it. Write all three on every
+  need; a `marked` blocker has no reason of its own to fall back on.
+- `directions{body}` carries only what has no completion of its own: open a
+  page, sign in, which value goes in which box. It never points at a control
+  ("choose Set up payments below"): the blocker's own button, inside its pane,
+  does its action and says what it does with a verb.
+
+A blocker's done state is computed from where the truth lives, never a stored
+flag: `payments` from the seller's account status (`seller.ready`), `bank_debit`
+from its bank debit capability (`seller.bankDebit`), `donation_loan` from the
+`donation_loan` row granting `borrower`, `domain` from the custom hostname as it
+stands live: done once its ownership is verified and its certificate active.
+Where nothing can tell, as with a provider's application reviewed by email, the
+need is `of: 'marked'` with a `title` and the page it is done on as its `link`,
+which the blocker opens beside its Mark done, and the person marks it done from
+its pane; that `done{at, by}` mark is the record.
+
+Each blocker has an address of its own, the space's Dashboard with the Setup
+pane open on it: `https://yaks.app/<space slug>?blocker=<eid>` (`blockersPath`),
+the eid of its need, connection or hostname. The blocker's name is that link, so
+a long press copies or shares it; send it to point a person at the blocker.
+
+A `payments` blocker begun and not done opens to what the provider is still
+waiting for (`seller.due`, in plain words, one item each), before the asker's
+directions, so the person knows what to have at hand. The provider's word on the
+account arrives as a webhook, which rewrites the seller row, and the card on an
+open page redraws from it: the blocker turns done seconds after the provider
+says the account can take payments.
+
+Filing one, write each blocker as its own `need` row in the directory, with
+`requires` on every blocker that must wait, and directions only where a blocker
+leaves yaks.app:
+
+```json
+[
+  {
+    "entity": { "eid": "$pay" },
+    "need": { "space": "<space>", "app": "<app>", "of": "payments" }
+  },
+  {
+    "entity": { "eid": "$ach" },
+    "need": {
+      "space": "<space>",
+      "app": "<app>",
+      "of": "bank_debit",
+      "requires": "$pay"
+    }
+  },
+  {
+    "entity": { "eid": "$apply" },
+    "need": {
+      "space": "<space>",
+      "of": "marked",
+      "title": "Apply for nonprofit pricing",
+      "link": "https://support.stripe.com/questions/nonprofit-pricing-program",
+      "requires": "$pay"
+    },
+    "why": {
+      "does": "Lowers the fee Stripe takes from each donation.",
+      "who": "Someone who can sign in to the Stripe account.",
+      "skipped": "Donations still arrive, at Stripe's standard fee."
+    },
+    "directions": {
+      "body": "Sign in to the Stripe account first."
+    }
+  }
+]
+```
+
+A `domain` blocker is filed by nobody: every `hostname` serving the space or one
+of its apps is one until its stage is `active`, a domain's bare name and its
+`www` together where they open one place. A name bought here, or under one, is
+none, since the platform holds its DNS, nor is a name on the platform's own
+zone. While it is not live it says where it stands in one plain line and leads
+to the space's Operator, with no reasons beside it. While a bare name waits, its
+step says the line its row on the Domains page says. The records a person adds
+for a domain are on that page, under Set it up myself. Reading the blocker asks
+Cloudflare, so it turns done on its own.
+
+Done blockers stay in the card, checked, so a person sees how far they are; the
+next blocker that can be done opens by itself, and the card goes once every
+blocker is done.
+
+`blockersOf` computes the list from what a host has read, and `blockersPath`
+gives each its address:
+
+```ts
+import { blockersOf, blockersPath } from '@yaks/connections/blockers'
+import { equal } from '@yaks/testing'
+
+let asked = blockersOf({
+  space: { slug: 'grove' },
+  seller: null,
+  apps: [{ eid: 'give', title: 'Give' }],
+  connections: [],
+  uses: [],
+  needs: [
+    { eid: 'pay', of: 'payments', app: 'give' },
+    { eid: 'ach', of: 'bank_debit', app: 'give', requires: 'pay' },
+  ],
+  lent: [],
+  spaces: new Map(),
+  integrations: new Map(),
+  provider: { title: 'Stripe', bankDebit: 'ACH Direct Debit' },
+})
+equal(asked.map((b) => [b.title, b.state]), [
+  ['Set up Stripe', 'unstarted'],
+  ['Turn on ACH Direct Debit', 'waiting'],
+])
+equal(blockersPath('grove', 'pay'), '/grove?blocker=pay')
 ```
 
 ## Minting

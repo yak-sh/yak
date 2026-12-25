@@ -2,7 +2,7 @@
 // tools chosen, turned off, removed to the trash and restored, through the
 // page's own forms against a server that takes a key in a header.
 import { listConnectedCommands, runConnectedCommand } from './connected-mcp.ts'
-import { pageRow } from '@yaks/platform/connections-page'
+import { pageRow } from '@yaks/connections/connections-page'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import type { D1Like } from '@yaks/d1'

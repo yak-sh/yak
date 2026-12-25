@@ -1,9 +1,9 @@
 // A space's blockers as the directory answers them (side.ts `personRows`,
-// @yaks/platform/blockers): computed from its needs, its connections and its
+// @yaks/connections/blockers): computed from its needs, its connections and its
 // seller, to an owner only, and gone once what fulfils each arrives.
 import { equal, test } from '@yaks/testing'
 import { link } from '@yaks/edge'
-import { blockers, blockersHeld } from '@yaks/platform/blockers'
+import { blockers, blockersHeld } from '@yaks/connections/blockers'
 import { ownedBy } from './directory-fixture.ts'
 import { directory, fetch as directoryFetch } from './directory.ts'
 import { KERNEL } from '@yaks/platform/meta'

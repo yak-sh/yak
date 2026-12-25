@@ -65,7 +65,7 @@ import { openInvite } from '@yaks/platform/open-invite'
 import { managePath } from '@yaks/platform/routes'
 import { bindInvitePane } from '@yaks/platform/invite-binding'
 import { pageGraph } from '@yaks/platform/page-graph'
-import { settingsDrafts } from '@yaks/platform/settings-drafts-browser'
+import { settingsDrafts } from '@yaks/connections/settings-drafts-browser'
 
 /** How long a toast stays. */
 export let TOAST = 6_000

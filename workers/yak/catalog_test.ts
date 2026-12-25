@@ -1,4 +1,4 @@
-import { keepIcon, siteIcon } from '@yaks/platform/integration-icons'
+import { keepIcon, siteIcon } from '@yaks/connections/integration-icons'
 import { integrationLogo } from '@yaks/platform/routes'
 import { seeds } from '@yaks/connections'
 // A catalog card's logo door answers only an SVG document: the broker's, kept
@@ -8,7 +8,7 @@ import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { within } from '@yaks/workerd/defects'
 import { platform } from './serving-probe.ts'
-import { logoDoor } from '@yaks/platform/connection-catalog'
+import { logoDoor } from '@yaks/connections/connection-catalog'
 
 let SVG = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h1"/></svg>'
 let PAGE = '<!doctype html><html><body><svg></svg></body></html>'

@@ -10,7 +10,7 @@ import {
   route,
   spaced,
 } from '@yaks/platform/routes'
-import { ITEM, OPEN } from './blockers.ts'
+import { BLOCKER, BLOCKERS } from './routes.ts'
 import { PITCH } from '@yaks/platform/names'
 
 export type Preview = {
@@ -214,9 +214,9 @@ let ROUTES: [RegExp, Destination, string?][] = [
 let shows = (view: string, at: URL) =>
   at.searchParams.has(ATTACHMENT)
     ? 'file'
-    : at.searchParams.get(ITEM)
+    : at.searchParams.get(BLOCKER)
     ? 'todo'
-    : at.searchParams.has(OPEN)
+    : at.searchParams.has(BLOCKERS)
     ? 'todos'
     : view
 

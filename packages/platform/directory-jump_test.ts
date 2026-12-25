@@ -2,9 +2,7 @@ import { equal, test } from '@yaks/testing'
 import { jump } from '@yaks/ux/jump'
 import { parseHTML } from 'linkedom'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { connections, shown } from './connections_fixture_test.ts'
-import { chosen, holds } from './connections-view.ts'
-import { connectionLinks, directoryDestinations } from './directory-jump.ts'
+import { directoryDestinations } from './directory-jump.ts'
 import { pageLinks } from './jump-browser.ts'
 import { link } from '@yaks/dashboard/places'
 import { aboutPath } from './side-parts.ts'
@@ -114,37 +112,4 @@ test('an app on the sidebar has a single search result until the query names an 
   equal(await hits('Visits diary'), ['/manage/gift/visits#visits-diary', root])
   equal(await hits('diary version 1'), ['/gift/versions/diary/1', root])
   equal(await hits('"version 1" diary'), ['/gift/versions/diary/1'])
-})
-
-test('connections resolve to the right account or server without exposing server URLs', () => {
-  let c = connections({
-    list: [{ ...shown('mail'), account: 'one' }, {
-      ...shown('mail'),
-      eid: 'mail-two',
-      account: 'two',
-    }, shown('notes')],
-    services: [{ name: 'Assistant', connectedAt: 2 }],
-    mcp: {
-      servers: [{
-        id: 'notes',
-        name: 'Notes',
-        connection: 'c-notes',
-        url: 'https://secret.test/access',
-        apps: [],
-        enabled: true,
-        trashed: false,
-        everyone: false,
-        status: 'open',
-      }],
-    },
-  })
-  let hits = connectionLinks(SPACE, c)
-  equal(
-    hits.map(({ href }) => {
-      let key = decodeURIComponent(href.split('#')[1])
-      return holds(c, key) && chosen(c, key).key
-    }),
-    ['c-mail', 'mail-two', 'service:Assistant', 'mcp:notes'],
-  )
-  equal(JSON.stringify(hits).includes('secret.test'), false)
 })

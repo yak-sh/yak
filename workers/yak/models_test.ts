@@ -30,7 +30,7 @@ import {
   weigh,
 } from '@yaks/model'
 import { records } from '@yaks/secrets'
-import { vaultOf } from '@yaks/platform/vault'
+import { vaultOf } from '@yaks/connections/vault'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { meta as appMeta } from './speaks.ts'
 import { receiptPrefix } from './blob-key.ts'

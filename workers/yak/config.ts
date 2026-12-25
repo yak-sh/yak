@@ -237,7 +237,7 @@ export let phoneConfig: Config = {
  * owner's to set (README.md); a door whose secret is unset answers 503.
  * `bankDebit` is what the provider calls US bank debits, and `methods` the
  * page of a seller's dashboard where they turn them on (a space's blockers,
- * @yaks/platform/blockers).
+ * @yaks/connections/blockers).
  */
 export let payments: Config & {
   via: string

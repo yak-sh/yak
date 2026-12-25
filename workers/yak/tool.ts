@@ -68,7 +68,7 @@ export type Ctx = {
   person: string
   /** Whether this channel can reach the person’s connected MCP servers. Unsaid
    * at a door, where a credential narrowed to one space reaches none
-   * (@yaks/platform/connected-mcp `reaches`). */
+   * (@yaks/connections/connected-mcp `reaches`). */
   remote?: boolean
   /** The app whose code is calling, as the person using it (./api/command
    * with `at`), and what they hold on it: it reaches only the sources that

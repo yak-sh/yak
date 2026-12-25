@@ -1,6 +1,6 @@
 // `/api/machine`, the door a machine linked to a space calls out through
-// (@yaks/platform/machine-link), over this Worker's directory and egress.
-import { boxCalls, machineDoor } from '@yaks/platform/machine-link'
+// (@yaks/serving/machine-link), over this Worker's directory and egress.
+import { boxCalls, machineDoor } from '@yaks/serving/machine-link'
 import { adminWho } from './asking.ts'
 import { ctxOf, dirOf, exported } from './connections.ts'
 import { stamp } from './directory.ts'

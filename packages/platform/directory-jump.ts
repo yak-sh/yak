@@ -2,13 +2,6 @@
 import type { Destination } from '@yaks/ux/jump'
 import { FRIENDS_TAB, paneAddress } from './sidecar-address.ts'
 import { appActions } from './app-actions.ts'
-import {
-  type Connections,
-  integrationsOf,
-  mcpKey,
-  openedOn,
-  serviceKey,
-} from './connections-page.ts'
 import type { App, Role, Space } from './directory-types.ts'
 import { type Host, spaceHost } from './host.ts'
 import { type Holder, memberId } from './people-rows.ts'
@@ -71,39 +64,6 @@ let appLinks = ({ space, role, apps }: Visible, host: Host): Destination[] => {
       }]
     )
   })
-}
-
-/** Links to the same dialogs as the Connections page's cards. */
-export let connectionLinks = (
-  space: Named,
-  page: Connections,
-): Destination[] => {
-  let path = managePath('connections', space.slug)
-  let link = (key: string, title: string, ...tags: string[]) => ({
-    title,
-    href: openedOn(path, key),
-    group: 'Connection',
-    space: location(space),
-    subtitle: name(space),
-    keywords: [space.slug, ...tags].join(' '),
-  })
-  return [
-    ...integrationsOf(page).map((one) =>
-      link(
-        one.eid,
-        [one.face.title, one.title || one.account].filter(Boolean).join(' · '),
-        one.integration,
-        ...one.apps.map((a) => a.title),
-      )
-    ),
-    ...page.borrowed.map((b) =>
-      link(b.eid, b.face.title, b.integration, b.lender, b.app.title)
-    ),
-    ...page.services.map((s) => link(serviceKey(s.name), s.name)),
-    ...(page.mcp?.servers ?? []).map((s) =>
-      link(mcpKey(s), s.name, 'MCP server')
-    ),
-  ]
 }
 
 /** A guest can open the apps shared with them. Only owners see a space's

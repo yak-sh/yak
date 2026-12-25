@@ -8,7 +8,7 @@ import type { Bundle } from '@yaks/graph'
 import type { Trash, TrashPage } from '@yaks/graph/trash'
 export type Restored = { bundles: Bundle[]; notices: string[] }
 import type { Mode } from '@yaks/member'
-import type { Tunnel } from '@yaks/tunnel/hosted'
+import type { Tunnel } from '@yaks/host/tunnels'
 import type { UsedCredit } from '@yaks/domains'
 import type { SidecarFold } from '@yaks/ux/sidecar-fold'
 

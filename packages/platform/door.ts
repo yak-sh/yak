@@ -15,7 +15,7 @@ import { APP_ROLES, FRIEND_READER, PASSES } from '@yaks/platform/app-authority'
 // graph.ts replaced: living beside that class dragged src/db.ts into the
 // object's graph and failed that check. That class is gone (T-33807).
 import { ARRIVED_HEADER } from './names.ts'
-import type { Caller } from '@yaks/egress'
+import type { Caller } from '@yaks/member/words'
 import { type Clock, system } from '@yaks/fp'
 import { sha256 } from '@yaks/graph/sha256'
 import { drifts, maskPath, parse } from '@yaks/query'
@@ -141,7 +141,7 @@ export type Fetcher = import('@yaks/workerd/fetch').Bound
 export type Dispatch = import('@yaks/workerd/app-runner').Dispatch<Calling>
 
 /** What the dispatch namespace hands its outbound Worker for every fetch a
- * script makes: who calls out (@yaks/egress `Caller`), and when the request
+ * script makes: who calls out (@yaks/member `Caller`), and when the request
  * that ran the script stops waiting, in ms since the epoch, so a call back
  * into the platform is answered before then (app-outbound.ts `callerLeft`),
  * and the deploy that ran the script, so an older one its call reaches knows

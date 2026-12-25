@@ -7,7 +7,7 @@ import { identityEid } from '@yaks/graph/identity'
 
 export let INTEGRATION = 'integration'
 export let CONNECTION = 'connection'
-export let USES = 'uses'
+export { USES } from '@yaks/edge'
 export let ASKS = 'asks'
 /** Why a person is asked, worn by whatever asks: an app's `uses` link, or a
  * host's own request (./why.ts). */

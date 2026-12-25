@@ -15,7 +15,7 @@ import { clock, test } from '@yaks/testing'
 import { within } from '@yaks/workerd/defects'
 import { d1, interceptAll } from '../../packages/d1/testing.ts'
 import { connecting, ctxOf } from './connections.ts'
-import { comp } from '@yaks/platform/connection-reads'
+import { comp } from '@yaks/connections/connection-reads'
 import {
   directoryOf,
   fetch as directoryFetch,
@@ -34,7 +34,7 @@ import { connector, fresh as kernel, signIn } from './probe.ts'
 import type { Env } from './env.ts'
 import { speaking } from './speech.ts'
 import { platform } from './testing.ts'
-import { vaultOf } from '@yaks/platform/vault'
+import { vaultOf } from '@yaks/connections/vault'
 
 let asked: string[] = []
 let eleven = endpoints(globalThis).open((req) => {

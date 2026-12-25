@@ -8,7 +8,7 @@ import { loadVocab } from '@yaks/vocab'
 import { kernelDoc } from '@yaks/kernel'
 import { connectionsDoc, integrationEid } from '@yaks/connections'
 import { platformDoc } from '@yaks/platform/vocab'
-import gmailDoc from '../../packages/platform/vocab/gmail-mailbox.vocab.json' with {
+import gmailDoc from '../../packages/connections/vocab/gmail-mailbox.vocab.json' with {
   type: 'json',
 }
 import type { VocabDoc } from '@yaks/vocab'

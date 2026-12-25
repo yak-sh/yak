@@ -8,11 +8,6 @@ import type { Asked, Built } from '@yaks/query'
 import type { Row as WhereaboutsRow } from '@yaks/notify/whereabouts'
 import type { Alerting } from '@yaks/notify/alerts'
 import type { Gone, Target } from '@yaks/push'
-import type {
-  Catalog,
-  Listed,
-  ListingQuery,
-} from '@yaks/connections/integrations'
 import type { SidecarFold } from '@yaks/ux/sidecar-fold'
 import type { HostStage, Rec, Row } from './platform-row.ts'
 import type { Seat } from './directory-decisions.ts'
@@ -579,7 +574,6 @@ export type Directory = {
   offers: () => Promise<OnOffer[]>
   galleryListings: () => Promise<Listings>
   offer: (eid: string) => Promise<OnOffer | null>
-  integrations: (words?: ListingQuery, catalog?: Catalog) => Promise<Listed[]>
   switches: (
     app: Pick<App, 'eid'>,
   ) => Promise<

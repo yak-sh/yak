@@ -359,7 +359,7 @@ with `yak auth yaks.app --as <name>@bot.yak.sh`; a standing one goes in
 
 A space's owner keeps a copy of its keys with an export encrypted to age
 recipients, `recovery{recipients}` on the space, and a change that waits 72
-hours, `recovery_next{recipients, starts}` (@yaks/platform/recovery, D-529). The
+hours, `recovery_next{recipients, starts}` (@yaks/connections/recovery, D-529). The
 identity is made in the owner's browser and never sent. An ordinary space's
 export holds its own connections, with what each was given for and is limited
 to, and no salt, since every space shares the vault's one salt. The `yak`
@@ -390,7 +390,7 @@ grants one the space already has. What app builders read is the guide's
   query or the body) is the default; a worker is for `direct` keys and what a
   page can't do.
 - Every fetch a worker makes leaves through the outbound Worker; a page sends
-  its call to `./api/fetch?url=…` (@yaks/platform/outbound). @yaks/egress
+  its call to `./api/fetch?url=…` (@yaks/serving/outbound). @yaks/egress
   `forward` swaps the sentinel, in a header, a Basic credential, the query or
   the body, for the credential only for a connected
   connection the app uses, a caller allowed to call out through it, and https to
@@ -399,7 +399,7 @@ grants one the space already has. What app builders read is the guide's
   (packages/egress/README.md).
 - Every call that goes out is counted on its `uses` link by the month,
   `calls{month, count}` (@yaks/egress), written to the directory after the
-  answer through the host's `defer` (@yaks/platform/outbound `egressOf`), so nobody waits
+  answer through the host's `defer` (@yaks/serving/outbound `egressOf`), so nobody waits
   on it and a count that fails reaches the tracker. A link's `uses.cap` is the
   most calls a month it may make; the connections page and `connection_list`
   say both.
@@ -410,7 +410,7 @@ grants one the space already has. What app builders read is the guide's
   and counted on the app's link by @yaks/egress `admit`, the same rules as
   `./api/fetch`.
 - A machine linked to a space calls out the same way with no app between, at
-  `/api/machine/fetch?url=…` (@yaks/platform/machine-link), its link's token in
+  `/api/machine/fetch?url=…` (@yaks/serving/machine-link), its link's token in
   `x-yak-link`. The space's owner links it with `yak machine link <space>`,
   which keeps the token in the machine's vault, and gives it each connection on
   the Connections page or with `yak machine give`. Each request sent is a
@@ -522,7 +522,7 @@ no graph write widens it; the connection's `limited{calls}` is a copy to read.
 Query and body are not checked, so this does not narrow a GraphQL service
 (packages/connections/README.md, "Limits"). On yaks.app the owner writes the
 calls on the space's Connections page, as they paste the key or later under
-Advanced (@yaks/platform/connection-acts, `limit`). No tool sets them, since
+Advanced (@yaks/connections/connection-acts, `limit`). No tool sets them, since
 whoever sets the list can widen it: ask the owner, naming the calls. Trusted
 code that reads a key whole (`keysOf`, `credential`) is not held by a limit.
 

@@ -21,6 +21,11 @@ export type Role = 'owner' | 'member'
  * it, `editor` writes it, `viewer` reads it. */
 export type Level = 'owner' | 'editor' | 'viewer'
 
+/** Who is calling out: the app, what the host vouches the caller holds on it
+ * or `null` for nothing, and the person the host vouches they
+ * are, or `null` for nobody signed in. */
+export type Caller = { app: string; level: Level | null; person: string | null }
+
 /** What an app allows everyone with no grant on it:
  *
  * - `public` — anyone with the link reads it; only the granted write.

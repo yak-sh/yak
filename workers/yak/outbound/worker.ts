@@ -3,7 +3,7 @@
 // kernel said for that request (dispatch.ts). Store reads on space hosts
 // use the query Worker. The kernel's Outbound entrypoint handles other calls.
 
-import { appQuery, caughtUp, outgoing } from '@yaks/platform/app-outbound'
+import { appQuery, caughtUp, outgoing } from '@yaks/serving/app-outbound'
 import type { Host } from '@yaks/platform/host'
 import { QUERY_PASS } from '@yaks/platform/routes'
 import { caught, origin, queue, type Sink } from '@yaks/tracker/report'

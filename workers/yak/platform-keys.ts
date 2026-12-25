@@ -15,7 +15,7 @@ import { line, whole } from '@yaks/query'
 import { caught } from '@yaks/workerd/defects'
 import { type Env, hasStore } from './env.ts'
 import { inFlight } from '@yaks/workerd/shared'
-import { vaulted } from '@yaks/platform/vault'
+import { vaulted } from '@yaks/connections/vault'
 
 let FRESH = 60_000
 

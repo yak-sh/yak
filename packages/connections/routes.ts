@@ -9,7 +9,7 @@
 // - `/connections/hooks/<connection>` keeps a webhook the service sends
 //   (./webhook.ts) in this graph, where @yaks/hook is composed too.
 //
-// yaks.app serves its own addresses for these (@yaks/platform/connection-signin
+// yaks.app serves its own addresses for these (@yaks/connections/connection-signin
 // and connection-doors), for many people and spaces.
 import { readBody } from '@yaks/api/body'
 import type { Handler, Route } from '@yaks/api/routed'

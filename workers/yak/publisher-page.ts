@@ -13,6 +13,7 @@
 // (domains.ts), or else its own subdomain. The installs are counted when the
 // page is read, never stored, the way each listing counts its own
 // (gallery-row.ts `reputation`).
+import { type Listed, listingIn } from '@yaks/connections/integrations'
 import { type Directory, NO_UPTAKE, type SkillOffer } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
@@ -25,7 +26,7 @@ import {
 } from '@yaks/platform/routes'
 import { type Reputation, reputation, reputationOf } from './gallery-row.ts'
 import { INTEGRATIONS, type Rated, rating } from './integrations.ts'
-import { integrationDirectory } from '@yaks/platform/connection-catalog'
+import { integrationDirectory } from '@yaks/connections/connection-catalog'
 import { listingResults, publishedPages } from '@yaks/platform/jump-listings'
 import { paged } from './skill-page.ts'
 import { createElement as h, type ReactNode } from 'react'
@@ -82,7 +83,7 @@ export let publishedBy = async (
   let [apps, skills, integrations, hosts] = await Promise.all([
     listed(dir, env).then((all) => all.filter((a) => a.space.eid == space.eid)),
     paged(dir).then((all) => all.filter((s) => s.space.eid == space.eid)),
-    dir.integrations().then((all) =>
+    listingIn(dir).then((all) =>
       rating(dir, all.filter((i) => i.owner == space.eid))
     ),
     dir.hosts(space),
@@ -113,7 +114,7 @@ export let publishedBy = async (
 let publications = async (
   dir: Directory,
   env: Host,
-  services: ReturnType<Directory['integrations']>,
+  services: Promise<Listed[]>,
 ) => {
   let [apps, skills, integrations] = await Promise.all([
     listed(dir, env),
@@ -140,10 +141,14 @@ let publications = async (
 
 /** Every public app, skill and publisher page for the sitemap. */
 export let addresses = async (dir: Directory, env: Host = {}) =>
-  (await publications(dir, env, dir.integrations())).pages.map((p) => p.href)
+  (await publications(dir, env, listingIn(dir))).pages.map((p) => p.href)
 
 /** The public directory's matches, including only integrations offered on its page. */
-export let listedPages = async (dir: Directory, env: Env, q: string) => {
+export let listedPages = async (
+  dir: Directory,
+  env: Env,
+  q: string,
+) => {
   let { pages, integrations } = await publications(
     dir,
     env,

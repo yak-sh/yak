@@ -3,7 +3,6 @@ import { createElement as h, type ReactNode } from 'react'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Notice } from '@yaks/ui/parts'
 import type { Preview } from './link-preview.ts'
-import type { Face } from './connections-page.ts'
 import { type Host, url } from './host.ts'
 
 export type Kids = ReactNode
@@ -49,7 +48,9 @@ export type Said = {
 
 // A line about a service and a link to its site, where it has them. Only an
 // https address is linked, so a site can never be a script.
-export let about = (f: Face): ReactNode => {
+export let about = (
+  f: { site: string; tagline: string; theirs?: boolean },
+): ReactNode => {
   let site = /^https:\/\/\S+$/.test(f.site)
     ? h(
       'a',

@@ -34,10 +34,10 @@ import { paymentLine, paymentPart } from '@yaks/selling/payment-rows'
 import { spaceLine } from '@yaks/platform/space-pages'
 import { draftedApp } from '@yaks/platform/names'
 import { GRANTS } from '@yaks/platform/agents'
-import { movedSpace } from '@yaks/platform/connections-page'
+import { movedSpace } from '@yaks/connections/connections-page'
 import { confirmedFriends } from '@yaks/platform/friend-relationship'
 import { suggestedSpace, workSpace } from '@yaks/platform/dashboard'
-import { blockersSpace } from '@yaks/platform/blockers'
+import { blockersSpace } from '@yaks/connections/blockers'
 
 /** A directory socket following the lifetime of a signed-in page. */
 export let PAGE_PRESENCE = 'x-yak-page-presence'

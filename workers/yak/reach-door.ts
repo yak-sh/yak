@@ -83,7 +83,7 @@ import { AGENTS, disconnecting, GRANTS } from '@yaks/platform/agents'
 import { agentsIn, disconnected } from './agent-rows.ts'
 import { paymentPart, paymentWrite } from '@yaks/selling/payment-rows'
 import { ownedSpace, paymentApply, paymentRead } from './payment-reads.ts'
-import { needDo, needWrite } from '@yaks/platform/blockers'
+import { needDo, needWrite } from '@yaks/connections/blockers'
 import { shareDonationAccount } from './payments.ts'
 import { makingApp } from '@yaks/operator/app-canvas'
 import { making, watchMaking } from './canvas-read.ts'
@@ -94,7 +94,7 @@ import {
   connectionsMoved,
   formOf,
   pageAsked,
-} from '@yaks/platform/connections-page'
+} from '@yaks/connections/connections-page'
 import { writes } from '@yaks/member'
 import { personRows, visitDay, visitsRows } from './side.ts'
 import { countsSpace, daySpace } from '@yaks/platform/visit-counts'
@@ -166,7 +166,7 @@ import { reachedApply } from './reached-writes.ts'
 import { peopleWrites } from '@yaks/platform/people-rows'
 import { peopleApply } from './people-writes.ts'
 import { connecting, connectionsRow } from './connections.ts'
-import { pageOf } from '@yaks/platform/connection-reads'
+import { pageOf } from '@yaks/connections/connection-reads'
 
 let TAGS = { request: 'reach door' }
 

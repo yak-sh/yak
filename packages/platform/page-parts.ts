@@ -35,6 +35,13 @@ export let section = (
   query = '',
 ): PageSection => ({ id, title, keywords, query })
 
+/** The Connections page's section of services to add. */
+export let availableSection = section(
+  'find',
+  'Available connections',
+  'integrations API keys MCP servers',
+)
+
 /** The Profile page's sections, which site search lists. */
 export let profileSections: Record<
   'name' | 'skin' | 'passkeys' | 'browsers',

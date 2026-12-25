@@ -2734,7 +2734,7 @@
           "description": "Each key's age recipient, all post-quantum (age1pq1...) or all classic (age1...)."
         }
       },
-      "$comment": "@yaks/platform/recovery writes it."
+      "$comment": "@yaks/connections/recovery writes it."
     },
     "recovery_next": {
       "$id": "urn:uuid:1000e611-2051-4635-8ad9-953c10ee9936",
@@ -2757,7 +2757,7 @@
           "description": "When exports begin to use them."
         }
       },
-      "$comment": "@yaks/platform/recovery writes it."
+      "$comment": "@yaks/connections/recovery writes it."
     },
     "platform_news": {
       "$id": "urn:uuid:4080f652-8cd1-4506-95b8-c5485b7e28ad",

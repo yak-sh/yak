@@ -1,6 +1,6 @@
 // Attempts a person begins here and an outside service finishes
-// (@yaks/platform/attempts), over this Worker's directory.
-import { attempts } from '@yaks/platform/attempts'
+// (@yaks/connections/attempts), over this Worker's directory.
+import { attempts } from '@yaks/connections/attempts'
 import type { Env } from './env.ts'
 import { meta } from './speaks.ts'
 

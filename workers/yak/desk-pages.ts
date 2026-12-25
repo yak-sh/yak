@@ -36,8 +36,8 @@ import {
   connectionsSearch,
   type ConnectionsView,
   connectionsView,
-} from '@yaks/platform/connections-view'
-import { pageOf } from '@yaks/platform/connections-page'
+} from '@yaks/connections/connections-view'
+import { pageOf } from '@yaks/connections/connections-page'
 import { markup, raw } from './html.ts'
 import { drawnRows } from '@yaks/platform/page-graph'
 import { listedOf } from '@yaks/platform/space-apps'
@@ -362,7 +362,7 @@ let drawing = (at: DeskPage) =>
     : null
 
 // A space's Connections, drawn from its `connectionsPage` row as the browser
-// draws it again (@yaks/platform/connections-view), which the page carries
+// draws it again (@yaks/connections/connections-view), which the page carries
 // for its first paint (`data-view`).
 let connectionsPage = (at: DeskPage, env: Host, inspection?: string) => {
   let rows = at.drawn ?? []

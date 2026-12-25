@@ -38,7 +38,7 @@
 // `tracker_wait` on a space's tracker (app-errors.ts), `machine_wait` on a
 // person's machine through their space's tunnel (tunnel.ts `machine`),
 // `catalog_wait` on the integration catalog a place's cache keeps
-// (@yaks/platform/connection-catalog `keptCatalog`).
+// (@yaks/connections/connection-catalog `keptCatalog`).
 //
 // Every `at_<stage>` is when, in ms from the request's start, it first
 // reached that stage (hops.ts `reached`): the waits overlap, and these say

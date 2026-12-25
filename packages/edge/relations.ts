@@ -20,6 +20,10 @@ import type { Vocab } from '@yaks/vocab'
 /** The component every edge carries: its two ends, and its place in a list. */
 export let EDGE = 'edge'
 
+/** The relation from what calls out or reads (an app, a machine's link) to
+ * what it may use: a connection, or another app's store. */
+export let USES = 'uses'
+
 /**
  * Every relation the vocabulary declares, as query name → component name:
  * `{ cites: 'cites', referenced: 'references' }`. Reads the `edge` keyword,

@@ -6,26 +6,12 @@
 // ever sends a sum back. A new month starts the count over.
 
 import type { Bundle, Comp, Eid, Plugin } from '@yaks/graph'
-import { USES } from '@yaks/connections/identity'
+import { CALLS, capOf, monthOf, spent } from '@yaks/connections/calls'
+export { CALLS, capOf, monthOf, spent }
 import { egressDoc } from './vocab.ts'
 
-/** The component a link's month of calls is kept in. */
-export let CALLS = 'calls'
 /** The event one call out adds to its link. */
 export let CALLED = 'called'
-
-/**
- * The UTC month an instant falls in, as YYYY-MM.
- *
- * ```ts
- * import { monthOf } from './calls.ts'
- * import { equal } from '@yaks/testing'
- *
- * equal(monthOf(Date.UTC(2026, 9, 31, 23, 59)), '2026-10')
- * ```
- */
-export let monthOf = (ms: number): string =>
-  new Date(ms).toISOString().slice(0, 7)
 
 let comp = (b: Bundle | undefined, name: string): Comp =>
   (b?.[name] ?? {}) as Comp
@@ -49,19 +35,6 @@ export let counted = (calls: Comp | undefined, month: string): Comp => {
   let held = typeof calls?.month == 'string' ? calls.month : ''
   if (held > month) return { month: held, count: Number(calls?.count ?? 0) }
   return { month, count: held == month ? Number(calls?.count ?? 0) + 1 : 1 }
-}
-
-/** How many calls went out through a link in a month: none for a month it
- * holds no count of. */
-export let spent = (link: Bundle | undefined, month: string): number => {
-  let c = comp(link, CALLS)
-  return c.month == month ? Number(c.count ?? 0) : 0
-}
-
-/** The most calls a month a link may make, or `null` for no limit. */
-export let capOf = (link: Bundle | undefined): number | null => {
-  let cap = comp(link, USES).cap
-  return typeof cap == 'number' ? cap : null
 }
 
 /** The write that counts one call out through each link, in `month`. */

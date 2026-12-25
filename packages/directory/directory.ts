@@ -202,12 +202,6 @@ import type { Release, Uses } from '@yaks/platform/dashboard'
 import type { Host as HostEnv } from '@yaks/platform/host'
 import { upstreamOf } from '@yaks/platform/upstream'
 import type { Bundle } from '@yaks/graph'
-import {
-  type Catalog,
-  type Listed,
-  listing,
-  type ListingQuery,
-} from '@yaks/connections/integrations'
 import { integrationEid } from '@yaks/connections/identity'
 import { identityEid, minted } from '@yaks/graph/identity'
 import { BARE, SHORT } from '@yaks/id'
@@ -3138,16 +3132,6 @@ export let directoryRows = (rows: {
           ),
         )[0] ?? null
         : null,
-    // The integration directory (T-132636): every built integration and every
-    // custom one its owner listed, which anyone may read, signed in or not
-    // (integrations.ts); with `words`, those holding them, the catalog's
-    // rows found in what `catalog` holds of it (connection-catalog.ts `catalogOf`).
-    integrations: (
-      words?: ListingQuery,
-      catalog?: Catalog,
-    ): Promise<Listed[]> =>
-      // `listing` asks lines of text it writes itself.
-      listing((q) => query(q as Line) as Promise<Bundle[]>, words, catalog),
     // An app's moves of its live pointer, its `switched` rows.
     switches: async (app: Pick<App, 'eid'>) =>
       (await inPages(line`.switched.app=${app.eid}`)).map((row) => ({

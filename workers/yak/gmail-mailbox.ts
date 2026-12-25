@@ -1,7 +1,7 @@
 import {
   mailboxCalls as asking,
   mailboxConnection as connection,
-} from '@yaks/platform/gmail-mailbox-tool'
+} from '@yaks/connections/gmail-mailbox-tool'
 // Host bindings for the directory's Gmail mailbox and the mail transports. A
 // space's mailbox is one of its Gmail connections, chosen by address: only the
 // connection connected as that address sends and receives as the mailbox.
@@ -27,10 +27,10 @@ import {
   mailboxBelongs,
   mailboxQuery,
   mailboxReady,
-} from '@yaks/platform/gmail-mailbox'
+} from '@yaks/connections/gmail-mailbox'
 import { line } from '@yaks/query'
 import { ctxOf } from './connections.ts'
-import { comp } from '@yaks/platform/connection-reads'
+import { comp } from '@yaks/connections/connection-reads'
 import type { Directory } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'

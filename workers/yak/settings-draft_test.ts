@@ -6,12 +6,12 @@ import { type Bundle, type Comp, graph, mint } from '@yaks/graph'
 import {
   moveCredentialDrafts,
   prepareCredentialWrites,
-} from '@yaks/platform/credential-draft-move'
+} from '@yaks/connections/credential-draft-move'
 import {
   draftReference,
   openDraft,
   openDraftRow,
-} from '@yaks/platform/credential-drafts'
+} from '@yaks/connections/credential-drafts'
 import { line } from '@yaks/query'
 import { ramVault } from '@yaks/secrets'
 import { storage } from '@yaks/sqlite'

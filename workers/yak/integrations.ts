@@ -13,9 +13,9 @@
 // (@yaks/connections `listing`). Nothing is reviewed before it is listed, as
 // a gallery listing is: an entry is a few lines of text and the hosts its key
 // may go to, and what its owner wrote is drawn as theirs, its links marked
-// rel="nofollow ugc" (@yaks/platform/theirs). Each entry adds it to a space of the
+// rel="nofollow ugc" (@yaks/connections/theirs). Each entry adds it to a space of the
 // reader's own: the connections page opened with `#<name>`, which offers
-// it ready to paste a key or sign in (@yaks/platform/connections-rows `connectionsOf`).
+// it ready to paste a key or sign in (@yaks/connections/connections-rows `connectionsOf`).
 import type { Listed } from '@yaks/connections'
 import { keyed } from '@yaks/connections'
 import { createElement as h, type ReactNode } from 'react'
@@ -25,7 +25,7 @@ import { type Host, url } from '@yaks/platform/host'
 import { managePath } from '@yaks/platform/routes'
 import { drawn, head } from './shell.ts'
 import { logo } from './pages.ts'
-import { drawn as theirs } from '@yaks/platform/theirs'
+import { drawn as theirs } from '@yaks/connections/theirs'
 import { type Directory, NO_UPTAKE } from './directory.ts'
 import { type Reputation, reputationOf, reputed } from './gallery-row.ts'
 
@@ -98,7 +98,7 @@ let hostsOf = (i: Listed) =>
 
 // One service, as a card: its head the service and the way to add it, then
 // what it is, where its key goes, and how to get one. How to get its key is
-// its owner's Markdown, drawn as theirs (@yaks/platform/theirs).
+// its owner's Markdown, drawn as theirs (@yaks/connections/theirs).
 let card = async (i: Rated, env: Host) => {
   let title = i.title || i.name
   let how = await theirs(i.instructions)

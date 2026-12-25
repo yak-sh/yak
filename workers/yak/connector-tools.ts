@@ -8,7 +8,7 @@ import { faultFeedback } from './feedback.ts'
 import type { Browsed } from '@yaks/browser/tools'
 import type { Space } from '@yaks/platform/directory-types'
 import { browserHost } from './managed-browser-tools.ts'
-import type { Mailboxing } from '@yaks/platform/gmail-mailbox-tool'
+import type { Mailboxing } from '@yaks/connections/gmail-mailbox-tool'
 import type { Operated } from '@yaks/operator/operator-tools'
 import { operatorsHost } from './operator-tools.ts'
 import type { Numbered } from '@yaks/platform/number-tools'
@@ -47,7 +47,7 @@ import type { AppAt, Reach } from '@yaks/platform/tool-reach'
 import type { ReachingCommands } from '@yaks/connector/command-tools'
 import { KEPT_DAYS } from '@yaks/cloudflare/analytics-engine'
 import { system } from '@yaks/fp'
-import type { Reach as Crediting } from '@yaks/platform/credential-tools'
+import type { Reach as Crediting } from '@yaks/connections/credential-tools'
 import {
   signUpload,
   UPLOAD_LIFETIME,
@@ -55,7 +55,7 @@ import {
 } from '@yaks/platform/connector-upload'
 import { apex, url as hostUrl } from '@yaks/platform/host'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
-import { vaulted } from '@yaks/platform/vault'
+import { vaulted } from '@yaks/connections/vault'
 import { refuse, text } from '@yaks/tools/arguments'
 import { attachmentBytes, attachmentStream } from './attachments.ts'
 import { operatorRecovery } from './build-door.ts'
@@ -76,7 +76,7 @@ import {
   ownersOf,
   spaceConnections,
 } from './connections.ts'
-import { addingAt, pageOf } from '@yaks/platform/connection-reads'
+import { addingAt, pageOf } from '@yaks/connections/connection-reads'
 import {
   appRoleRows,
   mailbox,

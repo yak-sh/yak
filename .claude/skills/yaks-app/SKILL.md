@@ -302,7 +302,7 @@ package each area goes to; the move for your area is the one to do or to follow.
   `swapped`), since only the kernel holds the secret.
 - **Keys**: a key a space or app uses is a connection, kept in the directory's
   vault; an app is handed only a sentinel, swapped for the key on the way out
-  (@yaks/platform/outbound). That whole corner is `secrets-and-connections`.
+  (@yaks/serving/outbound). That whole corner is `secrets-and-connections`.
 
 ## Deploying
 

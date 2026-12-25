@@ -69,8 +69,8 @@ export let facets: Record<string, Specifiers> = {
     tools: '@yaks/wake/listed-tools',
   },
   'yak/credentials': {
-    vocab: at('credential-vocab'),
-    tools: at('credential-tools'),
+    vocab: '@yaks/connections/credential-vocab',
+    tools: '@yaks/connections/credential-tools',
   },
   'yak/app-tools': {
     vocab: '@yaks/connector/app-tools-vocab',
@@ -108,8 +108,8 @@ export let facets: Record<string, Specifiers> = {
     tools: '@yaks/operator/operator-tools',
   },
   'yak/gmail-mailbox': {
-    vocab: at('gmail-mailbox-tool-vocab'),
-    tools: at('gmail-mailbox-tool'),
+    vocab: '@yaks/connections/gmail-mailbox-tool-vocab',
+    tools: '@yaks/connections/gmail-mailbox-tool',
   },
   'yak/support': {
     vocab: '@yaks/connector/support-tools-vocab',

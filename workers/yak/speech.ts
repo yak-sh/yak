@@ -724,13 +724,13 @@ export let appKey = async (
   person?: string | null,
   space?: string,
 ): Promise<Own | undefined> => {
-  let { vaulted } = await import('@yaks/platform/vault')
+  let { vaulted } = await import('@yaks/connections/vault')
   if (!vaulted(env)) return undefined
   let { CONNECTION, credential, grantedTo, used } = await import(
     '@yaks/connections'
   )
   let { ctxOf } = await import('./connections.ts')
-  let { comp } = await import('@yaks/platform/connection-reads')
+  let { comp } = await import('@yaks/connections/connection-reads')
   let c = ctxOf(env)
   let r = (await used(c, app.eid)).find((r) =>
     comp(r.connection, CONNECTION).integration == provider.name
@@ -751,7 +751,7 @@ export let appKey = async (
 // owns it (@yaks/connections/mcp `sharing`).
 let everyones = async (c: Pick<Connecting, 'graph'>, space: string) => {
   let { line } = await import('@yaks/query')
-  let { comp } = await import('@yaks/platform/connection-reads')
+  let { comp } = await import('@yaks/connections/connection-reads')
   let owner = (r: Bundle) => String(comp(r, 'mcp_server').owner)
   let shared = await c.graph.read(
     line`.mcp_server.space=${space}&.mcp_server.everyone=true&*`,
@@ -777,7 +777,7 @@ export let ownKey = async (
   space: Pick<Space, 'eid'>,
   provider: Provider,
 ): Promise<Own | undefined> => {
-  let { vaulted } = await import('@yaks/platform/vault')
+  let { vaulted } = await import('@yaks/connections/vault')
   if (!vaulted(env) || !ctx.person) return undefined
   let { credential } = await import('@yaks/connections')
   let { hostKey, reachedIn } = await import('@yaks/connections/mcp')

@@ -8,6 +8,7 @@ import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { slug } from '@yaks/connector/address-arguments'
 import type { Answer } from '@yaks/release/app-tools'
 import { vouched } from '@yaks/platform/caller'
+import { listingIn } from '@yaks/connections/integrations'
 import { type Directory, NO_UPTAKE } from '@yaks/directory/directory'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { reputation, reputed } from './gallery-reputation.ts'
@@ -76,7 +77,6 @@ export type GalleryWork = {
     Directory,
     | 'deployAt'
     | 'integrationInstallers'
-    | 'integrations'
     | 'integrationUptakes'
     | 'installers'
     | 'offered'
@@ -85,6 +85,7 @@ export type GalleryWork = {
     | 'personAt'
     | 'platform'
     | 'rate'
+    | 'read'
     | 'skillOffered'
     | 'space'
     | 'apps'
@@ -126,7 +127,7 @@ export let decider = async (
 let ratable = async (directory: GalleryWork['directory'], args: Comp) => {
   if (args.integration != null) {
     let name = text(args.integration, 'integration')
-    let i = (await directory.integrations()).find((i) => i.name == name)
+    let i = (await listingIn(directory)).find((i) => i.name == name)
     if (!i) {
       throw refuse('missing', `${name} is not in the integration directory`)
     }
@@ -352,7 +353,7 @@ let featured = async (
     : what == 'skill'
     ? (await directory.skillOffered({ name }))?.skill.eid
     : what == 'integration'
-    ? (await directory.integrations()).some((i) => i.name == name)
+    ? (await listingIn(directory)).some((i) => i.name == name)
       ? integrationEid(name)
       : undefined
     : (await directory.space(name))?.eid

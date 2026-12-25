@@ -1,7 +1,7 @@
 /**
  * The `/repl` page in the browser (./mcp-repl.ts): the REPL
  * (@yaks/mcp-client/repl) over yaks.app's own `/mcp`. What is typed is kept as
- * the person's drafts (@yaks/platform/settings-drafts-browser), the session's calls in
+ * the person's drafts (@yaks/connections/settings-drafts-browser), the session's calls in
  * the tab's storage, and what is picked in the address.
  *
  * @module
@@ -14,7 +14,7 @@ import { caught } from '@yaks/client/caught'
 import { Repl, type ReplProps } from '@yaks/mcp-client/repl'
 import { rpcClient } from '@yaks/mcp-client/rpc'
 import { MCP_REPL } from '@yaks/platform/routes'
-import { settingsDrafts } from '@yaks/platform/settings-drafts-browser'
+import { settingsDrafts } from '@yaks/connections/settings-drafts-browser'
 
 /** The view's root. */
 export let VIEW = '[data-mcp-repl]'

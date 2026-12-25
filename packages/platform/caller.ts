@@ -1,11 +1,23 @@
 // The caller's verified identity and authority on an app request.
-import type { ServiceAuthority } from '@yaks/connections'
 import type { Bundle } from '@yaks/graph'
 import type { Withholds } from '@yaks/model'
 import type { SidecarFold } from '@yaks/ux/sidecar-fold'
 import { APP_ROLES, FRIEND_READER, PASSES } from './app-authority.ts'
 import type { Role } from './directory-types.ts'
 import { agentEid, agentRow, instrumentEid } from './instrument.ts'
+
+/** The authority retained by a service order or delayed operation. */
+export type ServiceAuthority = {
+  person: string
+  app: string
+  space: string
+  service: string
+  connection: string
+  operation: string
+  /** The source app's worker vouched for the person as its customer when
+   * this call began, which stands for their use of a private source app. */
+  customer?: true
+}
 
 export type Who = {
   /** The bearer covers this app's data and optionally its commands. */

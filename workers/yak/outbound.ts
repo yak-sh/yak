@@ -1,6 +1,6 @@
-// Apps' calls to outside services (@yaks/platform/outbound), over this
+// Apps' calls to outside services (@yaks/serving/outbound), over this
 // Worker's directory and connections.
-import { outbounds } from '@yaks/platform/outbound'
+import { outbounds } from '@yaks/serving/outbound'
 import { ctxOf } from './connections.ts'
 import * as dir from './directory.ts'
 import { bound, type Env } from './env.ts'

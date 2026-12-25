@@ -62,6 +62,10 @@ export let MANAGE = '/manage'
 export let DASHBOARD_WARM_VERSION = 'x-yak-dashboard-warm-version'
 /** Where a provider-started connection is attached to a space after sign-in. */
 export let CONNECTION_INSTALL = '/connections/install'
+/** The query naming a space's card of blockers
+ * (@yaks/connections/blockers) opened, and the one naming one item in it. */
+export let BLOCKERS = 'blockers'
+export let BLOCKER = 'blocker'
 /** The person's Updates from every space's Operator. */
 export let UPDATES = '/updates'
 /** A texted link's page approving one act the Operator was asked for by a

@@ -11,18 +11,18 @@
 import { appStore, directory } from './directory.ts'
 import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'
-import { connectionReads } from '@yaks/platform/connection-reads'
-import { connectionSettling } from '@yaks/platform/connection-settling'
-import { chatRows, connectionRows } from '@yaks/platform/connections-rows'
+import { connectionReads } from '@yaks/connections/connection-reads'
+import { connectionSettling } from '@yaks/connections/connection-settling'
+import { chatRows, connectionRows } from '@yaks/connections/connections-rows'
 export { chatRows }
 import {
   type ConnectionSignIn,
   connectionSignIn,
-} from '@yaks/platform/connection-signin'
-import { connectionActs } from '@yaks/platform/connection-acts'
-import { connectionDoors } from '@yaks/platform/connection-doors'
-import { connectionApps } from '@yaks/platform/connection-apps'
-import { spaceExport } from '@yaks/platform/recovery'
+} from '@yaks/connections/connection-signin'
+import { connectionActs } from '@yaks/connections/connection-acts'
+import { connectionDoors } from '@yaks/connections/connection-doors'
+import { connectionApps } from '@yaks/connections/connection-apps'
+import { spaceExport } from '@yaks/connections/recovery'
 import { passkeysOf, proved, relying } from '@yaks/identity/passkeys'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Who } from '@yaks/platform/caller'
@@ -42,7 +42,7 @@ let reads = connectionReads<Reading>({
 })
 let { readOf } = reads
 
-/** The connections reads (@yaks/platform/connection-reads) over this Worker's
+/** The connections reads (@yaks/connections/connection-reads) over this Worker's
  * directory. */
 export let {
   ctxOf,
@@ -64,10 +64,10 @@ let settles = connectionSettling<Env>({
 })
 let { settled } = settles
 
-/** Settling a sign-in finished at its broker (@yaks/platform/connection-settling). */
+/** Settling a sign-in finished at its broker (@yaks/connections/connection-settling). */
 export let { settling } = settles
 
-/** The rows the connections page is drawn from (@yaks/platform/connections-rows). */
+/** The rows the connections page is drawn from (@yaks/connections/connections-rows). */
 export let { connectionsAsked, connectionsOf, connectionsRow } = connectionRows<
   Env
 >({
@@ -80,16 +80,16 @@ export let { connectionsAsked, connectionsOf, connectionsRow } = connectionRows<
     (await import('./connected-mcp.ts')).mcpPage(env, dir, who, space, asked),
 })
 
-/** What an app gets from its connections (@yaks/platform/connection-apps). */
+/** What an app gets from its connections (@yaks/connections/connection-apps). */
 export let { connectedEnv, rebind, carried, usedBy } = connectionApps(reads)
 
 /** The space's keys as the text its recovery keys open, or null for a space
- * with none (@yaks/platform/recovery). */
+ * with none (@yaks/connections/recovery). */
 export let exported = (env: Env, space: Space): Promise<string | null> =>
   spaceExport(env, readOf(env), space, () => workerKeys(env))
 
 /** The space's keys as the file its recovery keys open, for an owner to keep
- * (@yaks/platform/recovery); null for anyone else, or a space with no key. */
+ * (@yaks/connections/recovery); null for anyone else, or a space with no key. */
 export let exportOf = async (
   env: Env,
   space: Space,
@@ -135,10 +135,10 @@ let signs: ConnectionSignIn<Env> = connectionSignIn<Env>({
   },
 })
 
-/** Signing in at a service for a connection (@yaks/platform/connection-signin). */
+/** Signing in at a service for a connection (@yaks/connections/connection-signin). */
 export let { callback, finishConnection, linkOwn } = signs
 
-/** What a press on the page does (@yaks/platform/connection-acts). */
+/** What a press on the page does (@yaks/connections/connection-acts). */
 export let { connecting, ended } = connectionActs<Env>({
   ...reads,
   ...settles,
@@ -167,7 +167,7 @@ export let { connecting, ended } = connectionActs<Env>({
   },
 })
 
-/** An app's Connect door and the webhook door (@yaks/platform/connection-doors). */
+/** An app's Connect door and the webhook door (@yaks/connections/connection-doors). */
 export let { own, hook } = connectionDoors<Env>({
   ...reads,
   ...settles,

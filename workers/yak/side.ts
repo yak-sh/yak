@@ -6,7 +6,7 @@ import { caught } from '@yaks/workerd/defects'
 // friends (@yaks/platform/account-rows), the apps a space's Apps page lists
 // (@yaks/platform/space-apps), a space's month against its allowances
 // (@yaks/selling/payment-rows), and what an owner must set up in a space
-// before something works (@yaks/platform/blockers). A page asks it as it is
+// before something works (@yaks/connections/blockers). A page asks it as it is
 // drawn (manage.ts `beside`), and the directory answers the same as a live
 // read of the person (graph.ts `/person/ws`), so the side the page drew and
 // the one its rows redraw agree.
@@ -97,8 +97,13 @@ import { provider } from './payments.ts'
 import { draftedRow } from '@yaks/operator/app-canvas'
 import { draftedApp } from '@yaks/platform/names'
 import { withLegacy } from '@yaks/release/draft-choice'
-import { movedRow, movedSpace, pageOf } from '@yaks/platform/connections-page'
-import { connectionLinks, directoryLinks } from '@yaks/platform/directory-jump'
+import {
+  movedRow,
+  movedSpace,
+  pageOf,
+} from '@yaks/connections/connections-page'
+import { connectionLinks } from '@yaks/connections/connection-links'
+import { directoryLinks } from '@yaks/platform/directory-jump'
 import { gauges } from '@yaks/billing/standing'
 import { budget, monthOf, spent } from '@yaks/billing/meter'
 import { split } from '@yaks/billing/budget'
@@ -108,7 +113,7 @@ import {
   blockerRows,
   blockersRead,
   blockersSpace,
-} from '@yaks/platform/blockers'
+} from '@yaks/connections/blockers'
 
 // The apps of other people's spaces this person may open (T-124081): each app
 // of a space they hold a seat in and do not own, and each app they are a guest

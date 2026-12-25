@@ -14,8 +14,7 @@
 // What serves a request is here; the tool that writes the link is
 // ./store-tools.ts.
 import { line, sub } from '@yaks/query'
-import { edgeEid } from '@yaks/edge'
-import { USES } from '@yaks/connections/identity'
+import { edgeEid, USES } from '@yaks/edge'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { App } from './directory-types.ts'
 import type { Meta } from './meta.ts'

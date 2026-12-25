@@ -89,6 +89,16 @@ equal(await resolve('/docs', load), { to: 'docs/' })
   listing, `./view-point` writes the page view as an analytics point, and
   `./site-data` clears an origin's storage when its address changes spaces.
 
+## Calls out
+
+An app's worker and a linked machine reach outside services through the host.
+
+- `./outbound`: `outbounds(host)` makes an app's calls to outside services over
+  the directory and connections its host lends: the two ways in (a Worker's own
+  fetch, a page's `./api/fetch`) and the one way out, through @yaks/egress.
+- `./app-outbound`: the kernel's side of a request an app's worker makes.
+- `./machine-link`: the door a machine linked to a space calls out through.
+
 ## Reload levels
 
 `reloadLevel(was, next, crossed)` compares two releases (`files` and `vocab`)

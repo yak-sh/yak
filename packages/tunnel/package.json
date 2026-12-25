@@ -21,6 +21,7 @@
     "@yaks/file": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
+    "@yaks/host": "0.2.43",
     "@yaks/persona": "0.2.43",
     "@yaks/process": "0.2.43",
     "@yaks/sandbox": "0.2.43",

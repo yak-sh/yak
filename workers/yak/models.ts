@@ -23,7 +23,7 @@ import {
   modelDoor,
 } from '@yaks/platform/model-routes'
 import { modelInputs } from '@yaks/platform/model-inputs'
-import { vaulted, vaultOf } from '@yaks/platform/vault'
+import { vaulted, vaultOf } from '@yaks/connections/vault'
 import { KERNEL } from '@yaks/platform/meta'
 import type { Asked } from './apps.ts'
 import { type Env } from './env.ts'

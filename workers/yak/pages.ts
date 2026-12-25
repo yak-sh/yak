@@ -26,7 +26,7 @@ import {
   state,
   status,
 } from '@yaks/platform/page-parts'
-import { howTo, keyBox, logo, signingIn } from '@yaks/platform/connect-parts'
+import { howTo, keyBox, logo, signingIn } from '@yaks/connections/connect-parts'
 export {
   copyable,
   dropZone,
@@ -57,7 +57,7 @@ import { Time } from '@yaks/ui/parts'
 // what a person typed is escaped by Preact wherever it lands; a page carries
 // an email address a stranger typed, and web content never speaks HTML (the
 // repo's md.ts rule, one floor down). Markup the platform made itself (an
-// icon, the yak, a QR code, markdown @yaks/platform/theirs drew) goes in whole (`raw`),
+// icon, the yak, a QR code, markdown @yaks/connections/theirs drew) goes in whole (`raw`),
 // and so does a page's own script.
 
 import {

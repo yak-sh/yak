@@ -7,7 +7,7 @@ import { asked } from '@yaks/graph/tools'
 import { SHOW_MISSING } from '@yaks/graph/errors'
 import { CallError } from '@yaks/tools/errors'
 import type { Tool } from '@yaks/session'
-import { pageOf } from '@yaks/platform/connections-page'
+import { pageOf } from '@yaks/connections/connections-page'
 
 let selectedApp = (
   id: string,
