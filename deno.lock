@@ -4466,6 +4466,7 @@
             "npm:@yaks/testing@0.2.43",
             "npm:@yaks/text@0.2.43",
             "npm:@yaks/tools@0.2.43",
+            "npm:@yaks/tracker@0.2.43",
             "npm:@yaks/ui@0.2.43",
             "npm:@yaks/ux@0.2.43",
             "npm:@yaks/visits@0.2.43",

@@ -5,7 +5,10 @@
 // an upload no row names any more.
 import { line } from '@yaks/query'
 import type { Bundle, Eid } from '@yaks/graph'
-import { type Handlers, maintenance } from '@yaks/effects'
+import { type Handlers, maintenance, patient } from '@yaks/effects'
+import { unheard } from '@yaks/graph/errors'
+import { Unavailable } from '@yaks/cloudflare/api'
+import type { Env as Killing } from './kills.ts'
 import type { Options } from '@yaks/platform/lent'
 import { delivered } from './trash.ts'
 import { purging } from './pages-effects.ts'
@@ -16,6 +19,8 @@ export type Lent = {
   mourn?: (died: Eid[]) => Promise<unknown>
   /** move the app's mark that an upload is served no more */
   withdraw?: () => Promise<unknown>
+  /** what the directory's kill sweep reads Cloudflare with */
+  kills?: Killing
 }
 
 // Upkeep tried again until it is taken, at least `after` ms apart.
@@ -35,10 +40,11 @@ let told = (run: (eid: Eid) => Promise<unknown>, after: number) =>
 /** Each effect whose loan the host gives. */
 export let effects = (
   _host: unknown,
-  { store, mourn, withdraw }: Partial<Options> & Lent = {},
+  { store, mourn, withdraw, kills }: Partial<Options> & Lent = {},
 ): Handlers => ({
   ...trashing(store?.directory),
   ...purging(store),
+  ...kills ? { report_kills: killing(kills) } : {},
   // A death is the whole space's. Retried until every sibling takes it: a
   // sibling still on older code answers it missing for a while.
   ...mourn ? { notify_deaths: told((eid) => mourn([eid]), 60_000) } : {},
@@ -48,6 +54,19 @@ export let effects = (
   // recovery.
   ...withdraw ? { delete_upload: told(() => withdraw(), 5_000) } : {},
 })
+
+// Cloudflare or a service of ours not answering for now.
+let silent = (error: unknown) => error instanceof Unavailable || unheard(error)
+
+let killing = (env: Killing) =>
+  maintenance(patient(async ({ entity }, tx, write) => {
+    let [row] = await tx.get([entity.eid], ['sweep'])
+    let sweep = row?.sweep as { through?: string | null } | undefined
+    if (!sweep) return
+    let { swept } = await import('./kills.ts')
+    let through = await swept(env, sweep.through, Date.now())
+    if (through) await write([{ entity, sweep: { through } }])
+  }, silent))
 
 // `notify_trash`, where the host lends the directory its children.
 let trashing = (directory: Options['store']['directory']): Handlers => {

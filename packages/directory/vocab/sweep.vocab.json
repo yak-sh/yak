@@ -97,6 +97,17 @@
         }
       }
     },
+    "report_kills": {
+      "effect": true,
+      "created": [
+        "fired"
+      ],
+      "changed": [
+        "fired.at"
+      ],
+      "target": ".wake&.sweep.kind=kills",
+      "description": "Report what the runtime killed for its limits since the last run finished, and keep how far it read in sweep.through."
+    },
     "delete_retired_files": {
       "effect": true,
       "created": [

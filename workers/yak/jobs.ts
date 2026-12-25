@@ -143,19 +143,6 @@ let jobs: Record<string, Job> = {
       let n = await trials(env, new Date(row.Now.at))
       if (n) console.log(`yak-trial: ${n} spaces`)
     }),
-  // The kill sweep (kills.ts). Each run reads on from where the last one
-  // finished, which the row keeps as `sweep.through`.
-  kills: (env, row) =>
-    reporting(env, row, async () => {
-      let { swept } = await import('./kills.ts')
-      let sweep = row.sweep as { through?: string | null }
-      let through = await swept(env, sweep.through, Date.parse(row.Now.at))
-      if (!through) return
-      await meta(env).apply(
-        [{ entity: row.entity, sweep: { through } }],
-        KERNEL,
-      )
-    }),
   // The wrap pass (rewrap.ts). Scripts Cloudflare could not answer for come
   // round again with those left, and its failure goes to the wake's streak.
   wrap: (env, row) =>

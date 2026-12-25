@@ -2296,6 +2296,9 @@ importers:
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
+      '@yaks/tracker':
+        specifier: 0.2.43
+        version: link:../tracker
       '@yaks/ui':
         specifier: 0.2.43
         version: link:../ui

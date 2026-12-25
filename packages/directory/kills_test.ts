@@ -2,7 +2,7 @@
 // the minutes since the last one and reports every kill it finds there, once.
 import { equal, test } from '@yaks/testing'
 import { memoryDeaths, swept } from './kills.ts'
-import type { Env } from './env.ts'
+import type { Env } from './kills.ts'
 
 let wait = () => Promise.resolve()
 

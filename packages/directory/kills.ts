@@ -12,16 +12,22 @@
 // running as `scriptThrewException` (T-9210). Workers Logs keeps the runtime's
 // words, so those deaths are read there, whatever each object was running.
 //
-// The directory's kill sweep (jobs.ts `kills`) reads the minutes since
+// The directory's kill sweep (./effects.ts `report_kills`) reads the minutes since
 // the last run finished and reports each kill it finds, once.
-import { ask, said } from '@yaks/cloudflare/analytics'
+import { type Analytics, ask, said } from '@yaks/cloudflare/analytics'
 import { alarmKills } from '@yaks/cloudflare/alarm-logs'
 import { filter, telemetry } from '@yaks/cloudflare/observability'
-import { objectHosts, objectScript } from '@yaks/directory/object-hosts'
+import { objectHosts, objectScript } from './object-hosts.ts'
 import { normalize } from '@yaks/tracker/report'
 import { defect, masked } from '@yaks/workerd/defects'
-import type { Env } from './env.ts'
 import { sleep } from '@yaks/fp'
+
+/** What the sweep reads Cloudflare with. */
+export type Env = Analytics & {
+  CF_ACCOUNT?: string
+  CF_ALARM_LOGS_TOKEN?: string
+  WORKER_NAME?: string
+}
 
 /** How often the sweep runs, and so how late a kill is heard. */
 export let EVERY = '5m'
@@ -89,7 +95,10 @@ let minute = (ms: number) => new Date(ms - ms % 60_000).toISOString()
  * assertEquals(span('2026-10-13T15:07:00.000Z', now), null)
  * ```
  */
-export let span = (through: string | null | undefined, now: number) => {
+export let span = (
+  through: string | null | undefined,
+  now: number,
+): { since: string; until: string } | null => {
   let until = Date.parse(minute(now - LAG))
   let since = Math.max(
     through ? Date.parse(through) : until - STEP,

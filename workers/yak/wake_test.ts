@@ -461,6 +461,41 @@ test('the meter wake runs its job at the supplied hour', async () => {
   }
 })
 
+test('the kills wake owes the directory a run that reads on from the last one', async () => {
+  let asked: { since: string; until: string }[] = []
+  let fetch = globalThis.fetch
+  globalThis.fetch = (url, init) => {
+    if (url != `${API}/graphql`) return fetch(url, init)
+    asked.push(JSON.parse(String(init?.body)).variables)
+    return Promise.resolve(
+      Response.json({ data: { viewer: { accounts: [] } } }),
+    )
+  }
+  try {
+    let p = platform('kills wake', { CF_ANALYTICS_TOKEN: 'test' })
+    await directory(p)
+    let through = new Date(Date.now() - 3_600_000).toISOString()
+    await meta(p.env).apply([{
+      entity: { eid: 'yak-kills' },
+      sweep: { through },
+      fired: { at: new Date().toISOString() },
+    }], KERNEL)
+    await p.settled()
+    assertEquals(asked.map((v) => v.since), [through])
+    let row = await wake(p.env, 'yak-kills')
+    assertEquals(
+      (row.sweep as { through?: string }).through,
+      asked[0].until,
+    )
+    assertEquals(
+      await meta(p.env).query('.effect.handler=report_kills'),
+      [],
+    )
+  } finally {
+    globalThis.fetch = fetch
+  }
+})
+
 // A Durable Object shares one I/O context across its in-flight requests, so a
 // fetch to its own stub deepens the chain rather than starting one; the meter
 // asking the directory once per space ran past the runtime's depth limit
