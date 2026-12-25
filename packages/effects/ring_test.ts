@@ -8,7 +8,10 @@ import { pooledBlog } from './testing.ts'
 
 let post = { entity: { eid: 'p1' }, post: { title: 'Hello' } }
 
-let store = (ring?: (worker: string) => unknown) => {
+let store = (
+  ring?: (worker: string) => unknown,
+  signal?: AbortSignal,
+) => {
   let time = clock(1_000_000)
   let rung: string[] = [], errors: unknown[] = []
   let kept: Promise<unknown>[] = []
@@ -24,6 +27,7 @@ let store = (ring?: (worker: string) => unknown) => {
     workers: { notes: ['post_note'] },
     ring: ring ?? ((worker) => void rung.push(worker)),
     graph: () => g,
+    signal,
   })
   let g = graph({ storage: ram(pooledBlog), vocab: pooledBlog, plugins: [fx] })
   let looked = async () => {
@@ -42,6 +46,21 @@ test('a commit that owes a worker a run rings it, and another rings nobody', asy
   await g.apply([{ entity: { eid: 'p1' }, post: { title: 'Again' } }])
   await looked()
   equal(rung, ['notes'])
+})
+
+test('a store that is stopping rings nobody, and a ring it cut short is no failure', async () => {
+  let stop = new AbortController()
+  let rings = 0
+  let { g, errors, looked } = store(() => {
+    rings++
+    stop.abort()
+    throw new Error('the reader closed')
+  }, stop.signal)
+  await g.apply([post])
+  await looked()
+  await g.apply([{ entity: { eid: 'p2' }, post: { title: 'Late' } }])
+  await looked()
+  equal([rings, errors], [1, []])
 })
 
 test('a run nobody came for is rung for again, less and less often', async () => {

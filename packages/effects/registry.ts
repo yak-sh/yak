@@ -1194,10 +1194,12 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
   // The workers' bell: heard after a commit here, and after another process's
   // where the host can hear those.
   let bell: Ringer | undefined, unwatch = () => {}
-  let unrung = (err: unknown, worker: string) =>
-    report(err, { handler: `ring ${worker}` })
+  let stopping: AbortSignal | undefined
+  let unrung = (err: unknown, worker: string) => {
+    if (!stopping?.aborted) report(err, { handler: `ring ${worker}` })
+  }
   let heard = () => {
-    if (!bell) return
+    if (!bell || stopping?.aborted) return
     let looked = (opts.apart ?? ((work) => work()))(() => bell!.heard())
       .catch((err) => unrung(err, 'workers'))
     opts.keep?.(looked)
@@ -1363,6 +1365,8 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
       }, { now: () => (opts.clock ?? system).now(), report: unrung })
       unwatch()
       unwatch = opts.watch?.(heard) ?? (() => {})
+      stopping = hired.signal
+      stopping?.addEventListener('abort', () => unwatch(), { once: true })
       return fx
     },
     ring: () => bell?.next() ?? Promise.resolve(null),

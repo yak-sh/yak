@@ -20,6 +20,9 @@ export type Hired = {
   ring: (worker: string) => unknown
   /** the store */
   graph: () => Pick<Access, 'rows'>
+  /** Aborted as the store stops: it looks for no more runs, and a look or a
+   * ring its closing cut short is no failure. */
+  signal?: AbortSignal
 }
 
 /** A store's bell. */

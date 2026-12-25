@@ -807,6 +807,7 @@ export let assemble = (
             .filter((name) => config.workers?.[name].realtime),
           ring: (worker) => ring(worker, kind, name, about?.()),
           graph: () => host.graph,
+          signal: host.stopping,
         })
       }
       part?.('search')
