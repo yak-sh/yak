@@ -9,11 +9,13 @@ import { type Graph, graph, identityEid } from '@yaks/graph'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel/vocab'
 import { machineDoc } from '@yaks/machine/vocab'
 import { modelDoc } from '@yaks/model/vocab'
+import { openaiDoc } from '@yaks/openai/vocab'
 import { processDoc } from '@yaks/process/vocab'
 import { provenanceDoc } from '@yaks/provenance'
 import { ram } from '@yaks/ram'
 import { sessions } from '@yaks/session'
 import { statusComputed } from '@yaks/session/state'
+import { attemptComputed } from '../session/attempt.ts'
 import { sessionDoc } from '@yaks/session/vocab'
 import { taskDoc } from '@yaks/task/vocab'
 import { executionComputed } from '@yaks/tools'
@@ -25,6 +27,7 @@ export let vocab = loadVocab([
   provenanceDoc,
   docDoc,
   modelDoc,
+  openaiDoc,
   sessionDoc,
   toolsDoc,
   contextDoc,
@@ -40,7 +43,11 @@ export let vocab = loadVocab([
 export let memory = () => {
   let storage = ram(vocab, {
     number: true,
-    computed: { ...executionComputed, ...statusComputed },
+    computed: {
+      ...attemptComputed,
+      ...executionComputed,
+      ...statusComputed,
+    },
   })
   let me = identityEid('model', ['memory-host'])
   let fx = effects(vocab, {

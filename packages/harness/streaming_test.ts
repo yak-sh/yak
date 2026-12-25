@@ -1,14 +1,11 @@
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
-import { local } from './local.ts'
-import { tally } from '@yaks/sql'
+import { memory, runner } from './runner_testing.ts'
 import { type Comp, transient } from '@yaks/graph'
 import { ModelError } from '@yaks/model'
 import { react, statusOf } from '@yaks/session'
 
-import { harness } from './testing.ts'
-import { seed } from './agent.ts'
 import { identityEid } from '@yaks/graph'
 
 import { CODEX, responses } from '@yaks/openai'
@@ -16,7 +13,7 @@ import { resolve } from '@yaks/render'
 import { statusViews, statusVocab } from './status.ts'
 
 test('streaming records the ask and first words, then batches later tokens in the same entry', async () => {
-  const h = await harness()
+  const h = await memory()
   let release!: () => void, started!: () => void
   const gate = new Promise<void>((r) => release = r)
   const sent = new Promise<void>((r) => started = r)
@@ -32,7 +29,7 @@ test('streaming records the ask and first words, then batches later tokens in th
   })
   const frames: import('@yaks/graph').TransientFrame[] = []
   transient(h.g).subscribe((f) => frames.push(f))
-  const a = await local({
+  const a = runner({
     h,
     streaming: true,
     checkpointMs: 60_000,
@@ -91,9 +88,9 @@ test('streaming records the ask and first words, then batches later tokens in th
 })
 
 test('partial failure preserves text and does not automatically retry ambiguous request', async () => {
-  const h = await harness()
+  const h = await memory()
   let calls = 0
-  const a = await local({
+  const a = runner({
     h,
     streaming: true,
     model: (req) => {
@@ -126,12 +123,12 @@ test('partial failure preserves text and does not automatically retry ambiguous 
 })
 
 test('new input while streaming is outside frozen ask boundary and served in follow-up', async () => {
-  const h = await harness()
+  const h = await memory()
   let release!: () => void, started!: () => void, calls = 0
   const gate = new Promise<void>((r) => release = r)
   const sent = new Promise<void>((r) => started = r)
   const requests: import('@yaks/model').Request[] = []
-  const a = await local({
+  const a = runner({
     h,
     streaming: true,
     model: async (req) => {
@@ -178,9 +175,9 @@ test('new input while streaming is outside frozen ask boundary and served in fol
 })
 
 test('restart resumes a dispatched attempt from its partial history', async () => {
-  const h = await harness()
+  const h = await memory()
   let requests = 0
-  const a = await local({
+  const a = runner({
     h,
     streaming: true,
     model: (req) => {
@@ -197,7 +194,6 @@ test('restart resumes a dispatched attempt from its partial history', async () =
   })
   try {
     await h.g.apply([
-      ...seed(),
       { entity: { eid: 'interrupted-session' }, session: {} },
       {
         entity: { eid: 'question' },
@@ -247,7 +243,7 @@ test('restart resumes a dispatched attempt from its partial history', async () =
 })
 
 test('fork admission cannot capture mutable in-flight output', async () => {
-  const h = await harness()
+  const h = await memory()
   try {
     await h.g.apply([
       { entity: { eid: 'parent' }, session: {} },
@@ -290,9 +286,9 @@ test('fork admission cannot capture mutable in-flight output', async () => {
 })
 
 test('an empty successful reply completes its ask rather than issuing another request', async () => {
-  const h = await harness()
+  const h = await memory()
   let count = 0
-  const a = await local({
+  const a = runner({
     h,
     streaming: true,
     model: () => {
@@ -310,15 +306,23 @@ test('an empty successful reply completes its ask rather than issuing another re
   }
 })
 
-test('checkpoints bound blob versions and finalization persists one stable response', async () => {
-  const h = await harness()
-  const blobs = () => tally(h.sql, 'blob_text')
-  const initial = blobs()
+test('checkpoints bound writes and finalization persists one stable response', async () => {
+  const h = await memory()
+  let writes = 0
+  h.g.use({
+    name: 'count',
+    hooks: {
+      effect: (b) => {
+        writes++
+        return b
+      },
+    },
+  })
   let appends = 0
   transient(h.g).subscribe((f) => {
     if (f.op == 'append') appends++
   })
-  const a = await local({
+  const a = runner({
     h,
     streaming: true,
     checkpointMs: 0,
@@ -334,16 +338,15 @@ test('checkpoints bound blob versions and finalization persists one stable respo
   try {
     const id = await a.start('hello')
     await a.idle(id)
-    const count = blobs()
     assertEquals(appends, 2000)
-    assert(count - initial < 20, 'not one blob per delta')
+    assert(writes < 20, 'not one write per delta')
   } finally {
     await a.close()
   }
 })
 
 test('operational interruption retains partial context, waits, and continues from completed anchor', async () => {
-  const h = await harness()
+  const h = await memory()
   const requests: import('@yaks/model').Request[] = []
   const model: import('@yaks/model').Model = (req) => {
     requests.push(req)
@@ -360,7 +363,7 @@ test('operational interruption retains partial context, waits, and continues fro
   model.mark = (reply) => ({ openai: { response_id: reply.id } })
   model.anchor = (entry) =>
     (entry.openai as Comp | undefined)?.response_id as string | undefined
-  const a = await local({ h, streaming: true, model })
+  const a = runner({ h, streaming: true, model })
   try {
     const id = await a.start('first')
     await a.idle(id)
@@ -369,6 +372,16 @@ test('operational interruption retains partial context, waits, and continues fro
     let rows = await a.transcript(id)
     assertEquals(statusOf(rows), 'failed')
     assertEquals(rows.filter((b) => b.exception).length, 0)
+    console.log(
+      rows.map((b) =>
+        JSON.stringify({
+          ...b,
+          entity: b.entity.eid.slice(0, 4),
+          created: 0,
+          entry: 0,
+        })
+      ),
+    )
     assertEquals(rows.filter((b) => b.interrupted).length, 1)
     await a.resume()
     await a.resume()
@@ -399,8 +412,8 @@ test('operational interruption retains partial context, waits, and continues fro
 })
 
 test('unexpected model programming failure remains an exception', async () => {
-  const h = await harness()
-  const a = await local({
+  const h = await memory()
+  const a = runner({
     h,
     streaming: true,
     model: () => {
@@ -424,12 +437,12 @@ test('unexpected model programming failure remains an exception', async () => {
 })
 
 test('input admitted during an aborted turn is served once after interruption', async () => {
-  const h = await harness()
+  const h = await memory()
   let started!: () => void, abort!: () => void
   const entered = new Promise<void>((r) => started = r)
   const gate = new Promise<void>((r) => abort = r)
   const requests: import('@yaks/model').Request[] = []
-  const a = await local({
+  const a = runner({
     h,
     streaming: true,
     model: async (req) => {
@@ -477,8 +490,8 @@ test('input admitted during an aborted turn is served once after interruption', 
 })
 
 test('invalid provider history records a healable exception, not an operational interruption', async () => {
-  let h = await harness()
-  let a = await local({
+  let h = await memory()
+  let a = runner({
     h,
     streaming: true,
     model: responses({
@@ -516,10 +529,15 @@ test('invalid provider history records a healable exception, not an operational 
 })
 
 test('a compaction refusal keeps the provider detail in its refusal entry', async () => {
-  let h = await harness()
+  let h = await memory()
   try {
     await h.g.apply([
-      ...seed({ provider: 'openai', model: 'gpt-6-sol' }),
+      {
+        entity: { eid: identityEid('model', ['gpt-6-sol']) },
+        model: {
+          name: 'gpt-6-sol',
+        },
+      },
       { entity: { eid: 'session' }, session: {} },
       {
         entity: { eid: 'input' },
@@ -564,9 +582,9 @@ test('a compaction refusal keeps the provider detail in its refusal entry', asyn
 })
 
 test('provider rejection paints crashed and successful recovery clears it', async () => {
-  let h = await harness()
+  let h = await memory()
   let calls = 0
-  let a = await local({
+  let a = runner({
     h,
     streaming: true,
     model: () => {
