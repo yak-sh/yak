@@ -243,7 +243,7 @@ export let mapped = (html: string): string[] =>
 
 // Whether an import map's keys resolve a specifier: a key names it, or ends
 // in `/` and begins it.
-let covers = (map: string[], spec: string) =>
+export let covers = (map: string[], spec: string): boolean =>
   map.some((key) => key == spec || key.endsWith('/') && spec.startsWith(key))
 
 /**

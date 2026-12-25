@@ -56,6 +56,7 @@ import {
   serverModules as uploaded,
   type Staged,
   subpathsOf,
+  uncompiled,
 } from './hashed.ts'
 import { KILLED, opened, PACKED_BY, REPLACED, UNKNOWN } from '../container.ts'
 import { ESM, type Module } from '@yaks/cloudflare/app-scripts'
@@ -119,6 +120,7 @@ export type CompileHost = {
   /** what the release at `source` serves */
   assets: (files: Objects, source: string) => Promise<Assets>
   published: Modules['published']
+  pages: Modules['pages']
 }
 
 /** A request's stopwatch, as far as a compile marks it. */
@@ -589,6 +591,7 @@ export let compiling =
     },
     origin: host.origin(env),
     published: host.published,
+    pages: host.pages,
   })
 
 // This isolate's pages' packs (@yaks/esbuild/packs).
@@ -1138,14 +1141,7 @@ async (
     }
   }
   if (answer.errors.length) {
-    throw refuse(
-      'arguments',
-      `could not compile ${named(ask)}:\n${answer.errors.join('\n')}\n` +
-        (/@yaks\/(?:ui|ux)\b/.test(answer.errors.join('\n'))
-          ? 'For shared parts and their import paths, call guide {"page":"kits"} or open https://yaks.app/docs/kits.md#component-lookup.\n'
-          : '') +
-        'The draft remains private; the last release still serves.',
-    )
+    throw uncompiled(named(ask), answer.errors)
   }
   let missed = pending.pages.filter((entry) => !(entry in answer.pages))
   if (pending.worker && !answer.worker || missed.length) {

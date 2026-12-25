@@ -300,6 +300,10 @@ compute time, together with the sandbox's.
 - A package a page imports that `package.json` does not name is left for the
   browser to load, through the page's import map; the deploy reports it when the
   import map does not name it either.
+- A page script that imports an `@yaks/` path the package does not offer to
+  browsers refuses the deploy. The error names the file, the import and the
+  paths the package does offer. An import in a comment, or of types alone, is
+  not checked.
 - CSS a script imports is dropped: link it from the page.
 - A file imported `with { type: 'text' }` is compiled in as its text:
   `import sheet from './look.css' with { type: 'text' }` gives a worker its

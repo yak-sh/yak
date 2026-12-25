@@ -6,7 +6,7 @@ import * as compiler from '@yaks/esbuild/app-compiler'
 import { r2Objects } from '@yaks/platform/bucket'
 import type { Space } from '@yaks/platform/directory-types'
 import { prefixOf } from '@yaks/blob/file-root'
-import { published } from '@yaks/platform/fingerprint'
+import { pages, published } from '@yaks/platform/fingerprint'
 import { url } from '@yaks/platform/host'
 import { assetsIn } from '@yaks/platform/release-objects'
 
@@ -15,6 +15,7 @@ export let host: compiler.CompileHost = {
   objects: r2Objects,
   prefix: prefixOf,
   assets: assetsIn,
+  pages,
   published,
 }
 

@@ -1892,14 +1892,14 @@ test('a space trying modules releases each script as its own, named in the page 
   )
 })
 
-test('a hashed page refreshes once when its toolkit gains a new export', async () => {
-  let spec = '@yaks/client/chat'
+test('a hashed page refreshes once when its toolkit moves on, and one importing a path it lacks is refused', async () => {
+  let spec = '@yaks/client'
   let next = 'sha256:' + 'b'.repeat(64)
   let kit = structuredClone(catalog)
   let client = kit['@yaks/client']
   client.version = 'sha256:' + 'a'.repeat(64)
   client.files['package.json'] = '{}'
-  let file = 'd'.repeat(64) + '.js'
+  let old = 'c'.repeat(64) + '.js', file = 'd'.repeat(64) + '.js'
   await using s = await scenario(compiles, true, {
     HASHED_MODULES_SPACES: 'ada',
     ESBUILD: {
@@ -1907,12 +1907,12 @@ test('a hashed page refreshes once when its toolkit gains a new export', async (
         let job = (await req.json()).package
         if (!job) return new Response(null, { status: UNKNOWN })
         if (job.subpath) return new Response(null, { status: 404 })
-        let added = job.version == next
+        let made = job.version == next ? file : old
         return Response.json({
-          entries: { [added ? spec : job.name]: file },
-          modules: { [file]: 'export let chat = 1' },
+          entries: { [job.name]: made },
+          modules: { [made]: 'export let chat = 1' },
           imports: [],
-          links: { [file]: [] },
+          links: { [made]: [] },
           tarballs: {},
         })
       },
@@ -1942,7 +1942,16 @@ test('a hashed page refreshes once when its toolkit gains a new export', async (
       /<script type="importmap">(.*?)<\/script>/.exec(page)![1],
     ).imports[spec]
   }
-  assertEquals(await mapped(), undefined)
+  assertStringIncludes(await mapped(), old)
+  await s.write({ 'main.ts': `import '${spec}/nothing'` })
+  await assertRejects(
+    () => s.tool('app_deploy'),
+    CallError,
+    `main.ts: ${spec}/nothing: the platform's ${spec} has no such browser ` +
+      `export; it exports ${spec}.`,
+  )
+  assertEquals((await app())!.version, 1)
+  await s.write({ 'main.ts': `import '${spec}'` })
   let paid = await s.seconds()
   kit['@yaks/other'] = { ...client, version: next }
   s.env.ASSETS = before(assets, kit)

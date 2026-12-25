@@ -25,15 +25,8 @@ import type { Files } from './npm.ts'
 import { type Catalog, located, packageFor, type Seed } from './platform.ts'
 import { type Shelf, type Shelves, under } from './shelf.ts'
 import { phase, type Report } from './timing.ts'
+import { singletons, unserved } from './unserved.ts'
 import { offered, used } from './used.ts'
-
-let singletons = [
-  'preact',
-  '@preact/signals',
-  '@preact/signals-core',
-  'react',
-  'react-dom',
-]
 
 let production: Options = {
   minify: true,
@@ -560,20 +553,8 @@ export let external = (
   if (mapped.includes(spec)) return spec
   let url = urls[spec]
   if (url) return url
-  let name = packageOf(spec) ?? ''
-  if (!spec.startsWith('@yaks/') && !singletons.includes(name)) return
-  let served = Object.keys(urls).filter((s) => packageOf(s) == name).sort()
-  throw new Error(
-    served.length
-      ? `${spec}: the platform's ${name} has no such browser export; it ` +
-        `exports ${served.join(', ')}. Import one of those, or deploy ` +
-        `again once the platform's ${name} exports it`
-      : `${spec}: missing browser package in the platform catalog; add ` +
-        `"${name}": ${
-          spec.startsWith('@yaks/') ? '"platform"' : '"<npm version range>"'
-        } to package.json dependencies, or map ${spec} in the import map ` +
-        'of every page that loads this script',
-  )
+  let why = unserved(spec, Object.keys(urls))
+  if (why) throw new Error(why)
 }
 
 // A shared module's path under `__packages/`, or '' for another URL.

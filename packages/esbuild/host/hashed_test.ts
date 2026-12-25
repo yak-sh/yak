@@ -1,7 +1,13 @@
 // A release's pages packed together (./hashed.ts `packsFor`).
 import { equal, ok, test, throws } from '@yaks/testing'
 import { CallError } from '@yaks/tools/errors'
-import { addressOf, appModules, heldIn, MODULES } from '@yaks/esbuild/file'
+import {
+  addressOf,
+  appModules,
+  heldIn,
+  MODULES,
+  Unexported,
+} from '@yaks/esbuild/file'
 import { specifiersOf } from '@yaks/esbuild/link'
 import {
   compiledModules,
@@ -119,6 +125,7 @@ export default config + seed`,
       }),
     origin: 'https://platform.test',
     published: () => Promise.resolve(new Set(['style.css'])),
+    pages: () => Promise.resolve([]),
   }
   let read = (path: string) => Promise.resolve(sources[path] ?? null)
   let release = async (previous?: Hashed) => {
@@ -203,6 +210,7 @@ test('a copy of a release takes its packages as that release compiled them', asy
     },
     origin: 'https://platform.test',
     published: () => Promise.resolve(new Set<string>()),
+    pages: () => Promise.resolve([]),
   }
   let files = Object.fromEntries(
     await Promise.all(
@@ -255,6 +263,7 @@ test('a release that locked two versions of React is made again at one', async (
     },
     origin: 'https://platform.test',
     published: () => Promise.resolve(new Set<string>()),
+    pages: () => Promise.resolve([]),
   }
   let make = async (dependencies: Record<string, string>) => {
     let sources: Record<string, string> = {
@@ -353,6 +362,7 @@ export default () => import('./late.js').then(() => style + secret)`,
       }),
     origin: 'https://platform.test',
     published: () => Promise.resolve(new Set(['style.css'])),
+    pages: () => Promise.resolve([]),
   }
   let source = (path: string) => (read.push(path), sources[path])
   let release = async (previous?: Hashed, server?: string) => {
@@ -423,6 +433,7 @@ test('an edit to a worker renames the script that starts it, and compiles only t
     pack: () => Promise.reject(new Error('no packages')),
     origin: 'https://platform.test',
     published: () => Promise.resolve(new Set<string>()),
+    pages: () => Promise.resolve([]),
   }
   let release = async (previous?: Hashed) => {
     compiled.length = 0
@@ -452,4 +463,86 @@ test('an edit to a worker renames the script that starts it, and compiles only t
   let two = await release(same)
   equal(compiled, ['grow.js'])
   ok(two.modules['main.js'] != one.modules['main.js'])
+})
+
+test('a page importing a toolkit path no browser is offered refuses the release, and a comment, a type or a test does not', async () => {
+  let { compiled } = await import('../strip.ts')
+  let kept = new Map<string, Uint8Array>()
+  let modules: Modules = {
+    compile: compiled,
+    store: {
+      read: (key) => Promise.resolve(kept.get(key) ?? null),
+      has: (key) => Promise.resolve(kept.has(key)),
+      put: (key, bytes) => Promise.resolve(void kept.set(key, bytes)),
+    },
+    catalog: async () => ({
+      '@yaks/kit': {
+        files: { 'package.json': '{}' },
+        dependencies: {},
+        version: `sha256:${await addressOf('kit')}`,
+      },
+    }),
+    pack: ({ subpath }) =>
+      subpath ? Promise.reject(new Unexported(subpath)) : Promise.resolve({
+        entries: { '@yaks/kit': 'a.js' },
+        modules: { 'a.js': 'export {}' },
+        imports: [],
+        links: { 'a.js': [] },
+      }),
+    origin: 'https://platform.test',
+    published: () => Promise.resolve(new Set<string>()),
+    pages: () => Promise.resolve(['index.html']),
+  }
+  let release = async (lib: string, previous?: Hashed, more = {}) => {
+    let sources: Record<string, string> = {
+      'package.json': '{"dependencies":{"@yaks/kit":"platform"}}',
+      'index.html': '<script type="module" src="./main.ts"></script>',
+      'main.ts': "import './lib.ts'\nimport '@yaks/kit'",
+      'lib.ts': lib,
+      'lib_test.ts': "import '@yaks/testing'",
+      ...more,
+    }
+    let files = Object.fromEntries(
+      await Promise.all(
+        Object.entries(sources).map(
+          async ([path, code]) => [path, await addressOf(code)],
+        ),
+      ),
+    )
+    return (await hashedModules(
+      modules,
+      files,
+      (path) => Promise.resolve(sources[path] ?? null),
+      previous,
+    ))!
+  }
+  let words = 'could not compile lib.ts:\nlib.ts: @yaks/kit/nothing: the ' +
+    "platform's @yaks/kit has no such browser export; it exports @yaks/kit."
+  let one = await release(
+    "// import '@yaks/kit/nothing'\n" +
+      "import type { A } from '@yaks/kit/nothing'\n" +
+      "import { type B } from '@yaks/kit/nothing'\nexport let n: A | B = 1",
+  )
+  for (let previous of [undefined, one]) {
+    for (
+      let code of [
+        "import '@yaks/kit/nothing'",
+        "let later = () => import('@yaks/kit/nothing')",
+      ]
+    ) {
+      let no = await throws(() => release(code, previous), words)
+      ok(no instanceof CallError && no.code == 'arguments')
+    }
+  }
+  // A worker a page starts has no page's map to name it.
+  await throws(
+    () =>
+      release("new Worker(new URL('./w.ts', import.meta.url))", one, {
+        'index.html':
+          '<script type="importmap">{"imports":{"@yaks/kit/nothing":"/x.js"}}' +
+          '</script><script type="module" src="./main.ts"></script>',
+        'w.ts': "import '@yaks/kit/nothing'",
+      }),
+    'w.ts: @yaks/kit/nothing: ',
+  )
 })

@@ -73,13 +73,41 @@ export let attributed = (code: string): string => {
  *   'import {jsx as _jsx} from "preact/jsx-runtime";\n' +
  *     "let n = _jsx('b', {} )",
  * )
+ * assertEquals(
+ *   compiled('a.ts', "import { type T } from 't'\nimport { type U, u } from 'u'"),
+ *   "\nimport { u } from 'u'",
+ * )
  * ```
  */
 export let compiled = (
   path: string,
   source: string,
   options: FileOptions = {},
-): string => attributed(stripped(path, source, options))
+): string => {
+  let code = stripped(path, source, options)
+  return attributed(
+    STRIP[kindOf(path)]?.includes('typescript') ? elided(code) : code,
+  )
+}
+
+// TypeScript's `import { type T } from 't'` with its types gone,
+// `import { } from 't'`, would still have the browser load `t`: it goes too,
+// as a bundle leaves it out, its lines kept.
+let elided = (code: string): string => {
+  let imports
+  try {
+    imports = parse(code)[0]
+  } catch {
+    return code
+  }
+  let out = code
+  for (let { d, ss, se } of [...imports].reverse()) {
+    let said = code.slice(ss, se)
+    if (d != -1 || !/^(?:import|export)\s*\{\s*\}\s*from\b/.test(said)) continue
+    out = out.slice(0, ss) + said.replace(/[^\n]/g, '') + out.slice(se)
+  }
+  return out
+}
 
 // A module as JavaScript, its imports as written.
 let stripped = (

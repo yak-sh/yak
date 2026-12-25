@@ -40,7 +40,7 @@ import { commandsOf } from '@yaks/connector/app-commands'
 import { appConfig } from '@yaks/platform/config'
 import { resolved } from '@yaks/platform/facets'
 import { bare, lends } from '@yaks/store/lent'
-import { published } from '@yaks/platform/fingerprint'
+import { pages, published } from '@yaks/platform/fingerprint'
 import { appDocs, manifest, owned, owns, VOCABS } from '@yaks/store/manifest'
 import {
   type Hashed,
@@ -249,6 +249,7 @@ export let modulesOf = (
       })
     },
     origin: '',
+    pages,
     published,
   }
   let previous: Hashed | null = null

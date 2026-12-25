@@ -255,6 +255,39 @@ export let fingerprints = async (
   )
 }
 
+// A release's wrangler config, and the folder it serves, as a prefix of its
+// source's paths.
+let configured = async (read: (path: string) => Promise<string | null>) => {
+  let config = serving(
+    await read('wrangler.jsonc') ?? await read('wrangler.json') ?? '',
+  )
+  let root = rootOf('', config).slice(1)
+  return { config, folder: root ? root + '/' : '' }
+}
+
+/** The HTML files a release serves, by their paths in its source
+ * (@yaks/esbuild/hashed `Modules.pages`).
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let files = { 'wrangler.jsonc': 'w', 'www/index.html': 'a', 'old.html': 'b' }
+ * let text = '{"assets": {"directory": "www"}}'
+ * let read = (path: string) =>
+ *   Promise.resolve(path == 'wrangler.jsonc' ? text : null)
+ * assertEquals(await pages(files, read), ['www/index.html'])
+ * ```
+ */
+export let pages = async (
+  files: Files,
+  read: (path: string) => Promise<string | null>,
+): Promise<string[]> => {
+  let { folder } = await configured(read)
+  return Object.keys(files).filter((path) =>
+    /\.html?$/i.test(path) && path.startsWith(folder) &&
+    !path.startsWith(BUILT) && !path.startsWith('node_modules/')
+  )
+}
+
 /** The paths of a release's source that anyone may load, as its wrangler
  * config's `assets.public` says: what a compile shares as modules of their
  * values (@yaks/esbuild/hashed `Modules.published`).
@@ -272,11 +305,7 @@ export let published = async (
   files: Files,
   read: (path: string) => Promise<string | null>,
 ): Promise<ReadonlySet<string>> => {
-  let config = serving(
-    await read('wrangler.jsonc') ?? await read('wrangler.json') ?? '',
-  )
-  let root = rootOf('', config).slice(1)
-  let folder = root ? root + '/' : ''
+  let { config, folder } = await configured(read)
   return new Set([...browserFiles(files, config)].flatMap(([path, asset]) => {
     let source = folder + path
     return asset.public && files[source] == asset.original ? [source] : []

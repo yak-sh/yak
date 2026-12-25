@@ -50,6 +50,7 @@ import {
 import {
   type Linking,
   linkWorkers,
+  resolver,
   serverUpload,
   type Upload,
 } from '../link.ts'
@@ -61,6 +62,7 @@ import { publicTextModules, TEXT } from './text-modules.ts'
 export type { Pack, Packing } from './built.ts'
 import { type Files, LOCK, own, script } from './built.ts'
 import { refuse } from '@yaks/tools/arguments'
+import { pageLoads, unservedIn } from '../unserved.ts'
 
 /** How a host compiles and keeps modules. */
 export type Modules = {
@@ -95,6 +97,26 @@ export type Modules = {
     files: Files,
     read: (path: string) => Promise<string | null>,
   ) => Promise<ReadonlySet<string>>
+  /** the paths of the HTML files a release serves, as the same rules read
+   * them, whose imports the release must be able to answer */
+  pages: (
+    files: Files,
+    read: (path: string) => Promise<string | null>,
+  ) => Promise<string[]>
+}
+
+/** The refusal of a release whose `named` files do not compile, for the
+ * reasons in `errors`, whichever way it is built. */
+export let uncompiled = (named: string, errors: string[]): Error => {
+  let said = errors.join('\n')
+  return refuse(
+    'arguments',
+    `could not compile ${named}:\n${said}\n` +
+      (/@yaks\/(?:ui|ux)\b/.test(said)
+        ? 'For shared parts and their import paths, call guide {"page":"kits"} or open https://yaks.app/docs/kits.md#component-lookup.\n'
+        : '') +
+      'The draft remains private; the last release still serves.',
+  )
 }
 
 // The name package.json gives the app, which its lock repeats.
@@ -265,6 +287,7 @@ let packAt = async (modules: Modules, key?: string) => {
  *   catalog: async () => ({}),
  *   origin: '',
  *   published: () => Promise.resolve(new Set<string>()),
+ *   pages: () => Promise.resolve([]),
  * }
  * let release = async (files: Record<string, string>, previous?: string) => {
  *   let manifest = Object.fromEntries(
@@ -613,6 +636,7 @@ let keptPackages = (modules: Modules, packages: Pinned[]) =>
  *   catalog: async () => ({ '@yaks/ui': toolkit, '@yaks/cli': toolkit }),
  *   origin: '',
  *   published: () => Promise.resolve(new Set<string>()),
+ *   pages: () => Promise.resolve([]),
  * }
  * let pkg = JSON.stringify({
  *   dependencies: { '@yaks/ui': 'platform', '@yaks/ux': 'platform' },
@@ -741,6 +765,10 @@ export let hashedModules = async (
   let keeping = standing ? null : keep()
   keeping?.catch(() => {})
   let options = { jsxImportSource: setup.jsxImportSource }
+  let pages = modules.pages(files, text).then((paths) =>
+    Promise.all(paths.map(async (path) => pageLoads(path, (await text(path))!)))
+  )
+  pages.catch(() => {})
   let valueModules = publicTextModules(
     modules,
     Object.fromEntries(
@@ -816,6 +844,27 @@ export let hashedModules = async (
         keptIn(modules.store, node.startsWith('./') ? APP_MODULES : MODULES),
       previous,
     })
+    // What its pages import that their map cannot name refuses the release,
+    // read from the compiled modules, where a comment or a type is no import.
+    let within = resolver(all, {})
+    let unserved = unservedIn(
+      await pages,
+      Object.keys(hashed.imports),
+      (path) => [
+        ...ownGraph[`./${path}`] ?? [],
+        ...ownLater[`./${path}`] ?? [],
+      ],
+      (path) =>
+        (linking.starts[`./${path}`] ?? []).flatMap((spec) =>
+          within(`./${path}`, spec)?.slice(2) ?? []
+        ),
+    )
+    if (unserved.length) {
+      throw uncompiled(
+        [...new Set(unserved.map(([file]) => file))].join(', '),
+        unserved.map(([file, why]) => `${file}: ${why}`),
+      )
+    }
     let starters = Object.entries(linking.starters ?? {})
     return {
       ...hashed,

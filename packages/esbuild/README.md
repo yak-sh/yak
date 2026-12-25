@@ -533,10 +533,10 @@ packages it depends on, small enough to keep beside the catalog, and
 reaches. yaks.app records the latter with every compile and compiles a release
 again when a page of it is served by a toolkit whose digests differ
 (@yaks/esbuild/compiler-toolkit). An absent toolkit package or browser export
-refuses compilation with the missing specifier in its error. App files cannot
-use the reserved `node_modules/` namespace, and shared builds read only
-compiler-owned package files, so an app's private source cannot enter public
-shared output.
+refuses the release, bundled or made of modules, naming the file, the import and
+what the package does offer (`./unserved.ts`). App files cannot use the reserved
+`node_modules/` namespace, and shared builds read only compiler-owned package
+files, so an app's private source cannot enter public shared output.
 
 ```ts
 import { seed, toolkitOf, toolkits } from '@yaks/esbuild'
