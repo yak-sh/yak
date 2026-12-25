@@ -63,8 +63,9 @@ test('a turn another kernel isolate is running is asked of the model once', asyn
 })
 
 test('a turn cut off after it was sent is not asked of the model again', async () => {
+  let heard = new Set<string>()
   let v = await vale(() => ({ response: 'Welcome.' }), {
-    steps: () => {},
+    steps: (effect) => void heard.add(effect),
     // Recovering an ask reads the keys its provider was reached with.
     env: {
       VAULT: d1() as unknown as D1Like,
@@ -94,4 +95,9 @@ test('a turn cut off after it was sent is not asked of the model again', async (
   equal(v.asked.length, 1)
   let [ask] = await v.read(`.entity.eid=${cut}&*`)
   equal((ask.interrupted as Comp)?.code, 'restart')
+  equal(
+    ['session_result', 'models_install', 'builder_install']
+      .filter((e) => !heard.has(e)),
+    [],
+  )
 })

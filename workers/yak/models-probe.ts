@@ -176,6 +176,8 @@ export let vale = async (
     return { status: res.status, said: await res.json() }
   }
   return {
+    /** Fire the store's wakes due at `at`, as its alarm does. */
+    tick: (at = Date.now()) => p.object('ada/vale').tick(at),
     asked,
     env: p.env,
     app,
