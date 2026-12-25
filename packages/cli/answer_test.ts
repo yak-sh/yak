@@ -26,7 +26,14 @@ import type { Shown } from '@yaks/render/views'
 import { graph, token } from '@yaks/graph'
 import { parse, whole } from '@yaks/query'
 import { ram } from '@yaks/ram'
-import { NONE, printed, referenced, registry, terminal } from './answer.ts'
+import {
+  NONE,
+  printed,
+  referenced,
+  registry,
+  standing,
+  terminal,
+} from './answer.ts'
 import { show } from './terminal.ts'
 
 let vocab = loadVocab([kernelDoc, edgeDoc, docDoc, taskDoc, toolsDoc], [
@@ -737,4 +744,23 @@ test('a read that found nothing says none, and a write that changed nothing says
   }
   assertEquals(await drawn({ readOnly: true }), [[NONE], [NONE]])
   assertEquals(await drawn({}), [[], []])
+})
+
+test('a write keeps its own words where the lookup finds nothing and says so', async () => {
+  let said = (body: string) => ({
+    entity: { eid: '$said' },
+    content: { body },
+    output: { source: 'call' },
+  })
+  let answer = [
+    { entity: { eid: 'elsewhere' }, cancelled: {} },
+    said('Checked: nothing was written.'),
+  ]
+  assertEquals(
+    await standing(answer, {
+      lookup: () => [said('These references name nothing.')],
+      query: () => [],
+    }),
+    answer,
+  )
 })

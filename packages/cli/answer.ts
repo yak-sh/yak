@@ -583,8 +583,10 @@ export let standing = async (
 ): Promise<Bundle[]> => {
   let eids = parted(answer).them.filter((b) => !spoken(b))
     .map((b) => b.entity.eid)
+  // The lookup's own words are about the lookup, never this answer's.
   let now = new Map(
-    (eids.length ? await from.lookup(eids) : []).map((b) => [b.entity.eid, b]),
+    (eids.length ? await from.lookup(eids) : []).filter((b) => !spoken(b))
+      .map((b) => [b.entity.eid, b]),
   )
   return answer.map((b) => hitOf(b) ? b : now.get(b.entity.eid) ?? b)
 }
