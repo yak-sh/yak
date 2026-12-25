@@ -6,23 +6,12 @@
 import { type Bundle, signed } from '@yaks/graph'
 import type { Options } from '@yaks/forms/graph'
 import { emailOf } from '@yaks/people/row'
+import type { Namespace } from '@yaks/durable-object/door'
 import type { Stored } from './graph.ts'
 import { stamp } from './directory.ts'
 import { ARRIVED_HEADER } from '@yaks/platform/names'
+import { siteOf } from '@yaks/platform/app-letters'
 import { arrived, unpacked } from '@yaks/visits/arrival'
-
-/** Where an app's pages are served, from the address its letters leave under:
- * `<space>.<app>@<apex>`, or `<space>@<apex>` for the app that is the
- * space's home. */
-/// siteOf('ward.app@yaks.app') -> 'https://ward.yaks.app/app/'
-/// siteOf('ward@yaks.app') -> 'https://ward.yaks.app/'
-/// siteOf(null) -> undefined
-export let siteOf = (mail: string | null): string | undefined => {
-  let [, name, apex] =
-    /^([a-z0-9-]+(?:\.[a-z0-9-]+)?)@(.+)$/.exec(mail ?? '') ?? []
-  let [space, app] = (name ?? '').split('.')
-  return space ? `https://${space}.${apex}/${app ? `${app}/` : ''}` : undefined
-}
 
 /** The forms plugin's options in the store `at`: a store that holds no app
  * writes nothing. */
@@ -47,11 +36,19 @@ export let formsOptions = (
   held: async () => {
     let { STORE } = at.env
     if (!STORE || !at.app || at.context) return
-    await stamp({ STORE }, {
-      entities: [{
-        entity: { eid: at.app },
-        forms: { at: new Date(at.now()).toISOString() },
-      }],
-    })
+    await formed({ STORE }, at.app, at.now())
   },
 })
+
+/** Mark in the directory that the app `app` holds a form. */
+export let formed = (
+  env: { STORE: Namespace },
+  app: string,
+  now: number,
+): Promise<unknown> =>
+  stamp(env, {
+    entities: [{
+      entity: { eid: app },
+      forms: { at: new Date(now).toISOString() },
+    }],
+  })

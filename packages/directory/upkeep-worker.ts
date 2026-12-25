@@ -2,13 +2,16 @@
 // what its schedules owe the meters, plans and numbers its spaces hold
 // (@yaks/billing/effects), its trash and its kill sweep, and what its writes owe
 // the edge and its seats (./effects.ts); and, done by its host (./relay.ts),
-// yaks.app's letters and reports, its samples, icons and splashes. A slow phone company or a long sweep
+// yaks.app's letters and reports, its samples, icons and splashes. It does what
+// each app's store owes outside itself too (@yaks/platform/app-upkeep). A slow
+// phone company or a long sweep
 // holds up nothing else the directory owes.
 import type { Load } from '@yaks/host'
 import type { Config, Plug } from '@yaks/host/config'
 import type { Lent as Billing } from '@yaks/billing/effects'
 import type { Lent as Directory } from './effects.ts'
 import { type Relay, relayed } from './relay.ts'
+import * as app from '@yaks/platform/app-upkeep'
 import { type Rung, rung, type Working } from '@yaks/durable-object/rung'
 
 let billing: Plug = { use: '@yaks/billing', facets: ['vocab', 'effects'] }
@@ -79,19 +82,46 @@ let facets: Record<string, () => Promise<unknown>> = {
       }),
     }
   },
-  // Only the directory's words of it.
+  // The directory's words of it, and an app store's.
   '@yaks/platform/vocab': async () => ({
     docs: (await Promise.all([
       import('@yaks/platform/letters-vocab'),
       import('@yaks/platform/outreach-vocab'),
       import('@yaks/tracker/refusals-vocab'),
+      import('@yaks/platform/app-vocab').then(({ kernelDoc }) => ({
+        docs: [kernelDoc],
+      })),
     ])).flatMap(({ docs }) => docs),
   }),
-  '@yaks/platform/effects': () => Promise.resolve(relays('@yaks/platform')),
+  // The directory's stack is lent a relay, an app's the ways to its
+  // directory: each gets the handlers of what it is lent.
+  '@yaks/platform/effects': async () => {
+    let { effects } = await import('./effects.ts')
+    return {
+      effects: (host: unknown, lent: Directory & { relay?: Relay }) => ({
+        ...effects(host, lent),
+        ...relays('@yaks/platform').effects(host, lent),
+      }),
+    }
+  },
   '@yaks/push/vocab': () => import('@yaks/push/vocab'),
   '@yaks/push/effects': () => Promise.resolve(relays('@yaks/push')),
   '@yaks/replay/vocab': () => import('@yaks/replay/vocab'),
   '@yaks/replay/effects': () => Promise.resolve(relays('@yaks/replay')),
+  '@yaks/forms/vocab': () => import('@yaks/forms/vocab'),
+  '@yaks/forms/effects': () => import('@yaks/forms/effects'),
+  '@yaks/rtc/vocab': () => import('@yaks/rtc/vocab'),
+  '@yaks/rtc/effects': () => import('@yaks/rtc/effects'),
+  '@yaks/identity/vocab': () => import('@yaks/identity/vocab'),
+  '@yaks/identity/effects': async () => {
+    let { registering } = await import('@yaks/identity/attribution-effects')
+    return {
+      effects: (
+        _host: unknown,
+        { register }: { register: (via: string) => Promise<unknown> },
+      ) => registering(register),
+    }
+  },
 }
 let load: Load =
   (async (plugin: string, facet: string) =>
@@ -113,6 +143,7 @@ export let upkeepWorker = <Env extends object>(
           plugins: [billing, directory, ...others],
           workers: able,
         },
+        app: { plugins: app.plugins, workers: app.workers },
       },
     },
     load,

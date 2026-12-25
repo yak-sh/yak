@@ -223,7 +223,7 @@ export let classes: Record<string, Deferred> = {
   // that app's.
   AppLetters: entered(
     WorkerEntrypoint,
-    ['send', 'once', 'text', 'went', 'unsubscribes'],
+    ['send', 'once', 'text', 'went', 'post', 'unsubscribes'],
     async (_ctx, env) => (await import('../metered.ts')).appLetters(env),
   ),
   // What yak-build (build/) asks to make a release again: the keys a release
@@ -249,10 +249,15 @@ export let classes: Record<string, Deferred> = {
       'purge',
       'reseated',
       'ownersLeft',
+      'formed',
+      'registered',
+      'mourned',
+      'withdrew',
+      'closed',
       'effect',
     ],
     async (_ctx, env) => {
-      let [{ kills, pages, seats, trash, upkeep }, { relayDoor }] =
+      let [{ appUpkeep, kills, pages, seats, trash, upkeep }, { relayDoor }] =
         await Promise.all([
           import('../upkeep.ts'),
           import('../relay-door.ts'),
@@ -264,6 +269,7 @@ export let classes: Record<string, Deferred> = {
         ...pages(env),
         ...seats(env),
         ...relayDoor(env),
+        ...appUpkeep(env),
       }
     },
   ),

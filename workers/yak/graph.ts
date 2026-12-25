@@ -445,13 +445,8 @@ import { type Assembling, lent, planned } from '@yaks/durable-object/compose'
 import { type Host as PluginHost, type Load } from '@yaks/host'
 import type { Words } from '@yaks/host/words'
 import { meet, overlaid } from '@yaks/host/config'
-import { bells, directoryFor, worker } from './config.ts'
-import {
-  appStaffedConfig,
-  appVersionsConfig,
-  appVersionsStaffedConfig,
-  versions,
-} from '@yaks/platform/config'
+import { bells, directoryFor, staffOf, worker } from './config.ts'
+import { appFor, versions } from '@yaks/platform/config'
 import { type AppAbout, copied } from '@yaks/platform/app-letters'
 import { privacyRules } from './privacy-move.ts'
 import { COPY as READ_OUT, copying } from './store-copy.ts'
@@ -774,10 +769,8 @@ type PlanKind = StoreKind | 'versions'
 let planKind = (kind: StoreKind, versioned: boolean): PlanKind =>
   kind == 'app' && versioned ? 'versions' : kind
 let configOf = (kind: PlanKind, bind: Partial<Env>) =>
-  kind == 'versions'
-    ? bind.LETTERS ? appVersionsStaffedConfig : appVersionsConfig
-    : kind == 'app' && bind.LETTERS
-    ? appStaffedConfig
+  kind == 'versions' || kind == 'app'
+    ? appFor(staffOf(bind), kind == 'versions')
     : kind == 'directory'
     ? directoryFor(bind)
     : worker.stacks[kind]

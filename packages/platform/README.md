@@ -327,9 +327,13 @@ its callers use. Three documents only point at another package's words:
   (`notices`, `Noticing`). `notice-post` is its code, which needs no graph and
   no secret
 - `app-letters`: an app store's mail and phone plugins, the `letters` worker
-  that can send for it, and what the store says of itself as it rings
-  (`AppAbout`). `app-letters-handed` is the sender, texter and notice links that
+  that can send its letters, texts, chat messages, notices and sign-up letters,
+  and what the store says of itself as it rings (`AppAbout`).
+  `app-letters-handed` is the sender, texter, chatters and notice links that
   worker is lent, served by the process that holds the keys
+- `app-upkeep`: what an app's store owes outside itself that nobody waits on,
+  the `upkeep` worker that does it, and the work it asks its host for
+  (`AppUpkeep`)
 - `directory-row`, `directory-space`, `directory-decisions`: the directory's
   read model, space projection, and seat and landing decisions. `inside(tx)`
   uses the write's transaction and stays synchronous with synchronous storage.

@@ -187,6 +187,7 @@
     "./notices": "./notices.ts",
     "./notice-post": "./notice-post.ts",
     "./app-letters": "./app-letters.ts",
+    "./app-upkeep": "./app-upkeep.ts",
     "./app-letters-handed": "./app-letters-handed.ts"
   },
   "yaksMoved": {
@@ -248,6 +249,7 @@
     "@yaks/extension": "0.2.43",
     "@yaks/feedback": "0.2.43",
     "@yaks/file": "0.2.43",
+    "@yaks/forms": "0.2.33",
     "@yaks/fp": "0.2.43",
     "@yaks/fts": "0.2.43",
     "@yaks/git": "0.2.43",
@@ -277,6 +279,7 @@
     "@yaks/notify": "0.2.43",
     "@yaks/openai": "0.2.43",
     "@yaks/passkey": "0.2.43",
+    "@yaks/people": "0.2.33",
     "@yaks/persona": "0.2.43",
     "@yaks/phone": "0.2.43",
     "@yaks/provenance": "0.2.43",

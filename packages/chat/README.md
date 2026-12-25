@@ -564,6 +564,7 @@ equal(reading({ reads: ['rooms/{room}'] }, 'rooms/42'), { room: '42' })
 | `@yaks/chat`         | `Platform` and its types, `kept`, `framing`, `recounted`, `pieces` |
 | `@yaks/chat/vocab`   | the components above                                               |
 | `@yaks/chat/effects` | the `chat_post` effect                                             |
+| `@yaks/chat/handed`  | chatters whose credentials are in another process                  |
 | `@yaks/chat/socket`  | `holder`                                                           |
 | `@yaks/chat/listen`  | `listener`                                                         |
 | `@yaks/chat/voice`   | `voiceRooms`                                                       |

@@ -1296,6 +1296,9 @@ importers:
       '@yaks/host':
         specifier: 0.2.43
         version: link:../host
+      '@yaks/mail':
+        specifier: 0.2.43
+        version: link:../mail
       '@yaks/phone':
         specifier: 0.2.43
         version: link:../phone
@@ -1312,9 +1315,6 @@ importers:
       '@yaks/doc':
         specifier: 0.2.43
         version: link:../doc
-      '@yaks/mail':
-        specifier: 0.2.43
-        version: link:../mail
       '@yaks/ram':
         specifier: 0.2.43
         version: link:../ram
@@ -2248,6 +2248,9 @@ importers:
       '@yaks/effects':
         specifier: 0.2.43
         version: link:../effects
+      '@yaks/forms':
+        specifier: 0.2.33
+        version: link:../forms
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
@@ -2305,6 +2308,9 @@ importers:
       '@yaks/replay':
         specifier: 0.2.0
         version: link:../replay
+      '@yaks/rtc':
+        specifier: 0.2.43
+        version: link:../rtc
       '@yaks/selling':
         specifier: 0.2.43
         version: link:../selling
@@ -5936,6 +5942,9 @@ importers:
       '@yaks/file':
         specifier: 0.2.43
         version: link:../file
+      '@yaks/forms':
+        specifier: 0.2.33
+        version: link:../forms
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
@@ -6023,6 +6032,9 @@ importers:
       '@yaks/passkey':
         specifier: 0.2.43
         version: link:../passkey
+      '@yaks/people':
+        specifier: 0.2.33
+        version: link:../people
       '@yaks/persona':
         specifier: 0.2.43
         version: link:../persona

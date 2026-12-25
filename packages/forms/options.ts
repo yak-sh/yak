@@ -14,9 +14,10 @@ export type Options = {
   now?: () => number
   /** how the rows this plugin writes are written, such as signed as the
    * app: a sign-up's letters, and the registration a form's door files.
-   * A refusal it throws is the door's answer. The effect's own write, and
-   * the host's graph at the door, by default */
-  post?: (rows: Bundle[]) => unknown
+   * A refusal it throws is the door's answer. An effect hands it its own
+   * write, for a host that has no graph to write through. The effect's own
+   * write, and the host's graph at the door, by default */
+  post?: (rows: Bundle[], write?: (rows: Bundle[]) => unknown) => unknown
   /** the address of the app's pages, before a form's `seen`; asked at send
    * time, and without one the alert links nowhere */
   site?: () => string | undefined

@@ -8,6 +8,7 @@
     "./vocab": "./vocab.ts",
     "./socket": "./socket.ts",
     "./effects": "./effects.ts",
+    "./handed": "./handed.ts",
     "./listen": "./listen.ts",
     "./voice": "./voice.ts"
   },
@@ -21,6 +22,7 @@
     "@yaks/effects": "0.2.43",
     "@yaks/host": "0.2.43",
     "@yaks/hook": "0.2.43",
+    "@yaks/mail": "0.2.43",
     "@yaks/phone": "0.2.43"
   },
   "devDependencies": {
@@ -28,7 +30,6 @@
     "@yaks/ram": "0.2.43",
     "@yaks/testing": "0.2.43",
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/mail": "0.2.43",
     "@yaks/vocab": "0.2.43"
   }
 }

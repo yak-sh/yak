@@ -388,6 +388,13 @@ export let lapse = async (
   store: Pick<Store, 'write'>,
   row: Bundle,
 ): Promise<void> => {
+  await close(r, row)
+  await store.write([{ entity: { eid: row.entity.eid }, $delete: true }])
+}
+
+/** Every track and channel still open on the session of the lease `row`,
+ * closed at Realtime. Closing one twice changes nothing. */
+export let close = async (r: Realtime, row: Bundle): Promise<void> => {
   let session = String(comp(row, 'sfu').session ?? '')
   if (session) {
     let res = await realtime(r, 'GET', `/apps/${r.app}/sessions/${session}`)
@@ -413,5 +420,4 @@ export let lapse = async (
       throw new Error(`Realtime session read failed (${res.status})`)
     }
   }
-  await store.write([{ entity: { eid: row.entity.eid }, $delete: true }])
 }

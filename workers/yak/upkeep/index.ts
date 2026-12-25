@@ -1,4 +1,5 @@
-// yak-upkeep: the directory's `upkeep` worker (@yaks/directory/upkeep-worker).
+// yak-upkeep: the `upkeep` worker of the directory and of every app's store
+// (@yaks/directory/upkeep-worker).
 // It works in objects of its own (@yaks/durable-object/rung `Room`) and holds no
 // key: the kernel's `Upkeep` entrypoint does what needs one.
 import { upkeepWorker } from '@yaks/directory/upkeep-worker'
@@ -8,6 +9,8 @@ import type { Pages } from '@yaks/directory/pages-effects'
 import type { Relay } from '@yaks/directory/relay'
 import type { Seats } from '@yaks/directory/seats-effects'
 import type { Namespace } from '@yaks/durable-object/door'
+import type { AppAbout } from '@yaks/platform/app-letters'
+import { type AppUpkeep, lent } from '@yaks/platform/app-upkeep'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { type Bindings, caught } from '@yaks/workerd/defects'
 import { observed } from '../defects-runtime.ts'
@@ -16,7 +19,14 @@ import { childrenOf } from '../machine.ts'
 type Env = Bindings & {
   STORE: Namespace
   ROOMS: Namespace
-  UPKEEP: Upkeep & Trash & Kills & Pages & Seats & Relay
+  UPKEEP:
+    & Upkeep
+    & Trash
+    & Kills
+    & Pages
+    & Seats
+    & Relay
+    & AppUpkeep
   CF_VERSION_METADATA?: { id: string }
 }
 
@@ -34,6 +44,14 @@ let worker = upkeepWorker<Env>((env) => ({
     seats: env.UPKEEP,
   },
   relay: env.UPKEEP,
+  of: ({ kind, name, about }) => {
+    if (kind != 'app') return
+    let own = lent(env.UPKEEP, about as AppAbout)
+    return {
+      headers: { 'x-yak-kernel': '1', 'x-store': name },
+      options: (plugin, said) => ({ ...said, ...own[plugin] }),
+    }
+  },
   report: (error, request) => caught(error, { request }),
 }))
 

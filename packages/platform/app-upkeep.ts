@@ -1,0 +1,57 @@
+// What an app's store owes outside itself that nobody waits on, and the worker
+// that does it (@yaks/host `workers`): its directory told that it holds a form,
+// whose guest writes it took and that an upload is served no more, its space's
+// other apps told of a death, and a lapsed call closed at Realtime. The keys and
+// the directory are its host's, so the worker asks.
+import type { Config, Plug } from '@yaks/host/config'
+import type { Bundle, Eid } from '@yaks/graph'
+import { asked, type Ended } from '@yaks/workerd/ended'
+import type { AppAbout } from './app-letters.ts'
+
+/** The work a host does for the store of the app named. Each may be asked
+ * twice. */
+export type AppUpkeep = {
+  /** the app holds a form */
+  formed(app: Eid): Promise<Ended>
+  /** a browser nobody is signed in on wrote in the app */
+  registered(app: Eid, via: string): Promise<Ended>
+  /** tell the space's other apps of these deaths */
+  mourned(app: Eid, died: Eid[]): Promise<Ended>
+  /** an upload of the app is served no more */
+  withdrew(app: Eid): Promise<Ended>
+  /** close the session of a lapsed `sfu` row */
+  closed(row: Bundle): Promise<Ended>
+}
+
+/** The plugins whose effects it runs, as an app's store composes them. */
+export let plugins: Plug[] = [
+  { use: '@yaks/forms', words: ['form_held'] },
+  '@yaks/rtc',
+  { use: '@yaks/identity', words: ['register_writes'] },
+  // Declared among an app store's own words, run by @yaks/directory's code.
+  { use: '@yaks/platform', words: ['notify_deaths', 'delete_upload'] },
+]
+
+/** The worker that does it. */
+export let workers: Config['workers'] = { upkeep: { plugins } }
+
+/** What each plugin is lent for the app store `of`, whose work goes through
+ * `door`. A store that holds no app owes nobody. */
+export let lent = (
+  door: AppUpkeep,
+  { app }: Pick<AppAbout, 'app'>,
+): Record<string, object> => {
+  let on = (work: (app: Eid) => Promise<Ended>) =>
+    app ? asked(() => work(app)) : Promise.resolve()
+  return {
+    '@yaks/forms': { held: () => on((app) => door.formed(app)) },
+    '@yaks/rtc': { close: (row: Bundle) => asked(() => door.closed(row)) },
+    '@yaks/identity': {
+      register: (via: string) => on((app) => door.registered(app, via)),
+    },
+    '@yaks/platform': {
+      mourn: (died: Eid[]) => on((app) => door.mourned(app, died)),
+      withdraw: () => on((app) => door.withdrew(app)),
+    },
+  }
+}

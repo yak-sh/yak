@@ -6,7 +6,7 @@ import type { Config, Plug } from '@yaks/host/config'
 import type { FacetName } from '@yaks/host'
 import { sessionLens } from '@yaks/session/lens'
 import { hosted } from './app-vocab.ts'
-import { mail, phone, workers } from './app-letters.ts'
+import { mail, phone, workers as letters } from './app-letters.ts'
 import { modelFamilies, modelOutputs } from '@yaks/model/app-model-families'
 
 /** The sandbox image a store's shell jobs run in, by the tag its Dockerfile
@@ -303,16 +303,31 @@ export let appVersionsConfig: Config = {
   plugins: [...appStack, versions, ...appBehind],
 }
 
-let left = (config: Config): Config => ({
-  ...config,
-  plugins: [
-    ...config.plugins ?? [],
-    { use: '@yaks/durable-object', facets: ['graph'] },
-  ],
-  workers,
-})
+// The workers an app's store may leave its effects to.
+let staff: NonNullable<Config['workers']> = { ...letters }
 
-/** {@link appConfig} and {@link appVersionsConfig} with their letters, texts and
- * notices left to the `letters` worker (./app-letters.ts). */
-export let appStaffedConfig: Config = left(appConfig)
-export let appVersionsStaffedConfig: Config = left(appVersionsConfig)
+let staffs = new Map<string, Config>()
+/** {@link appConfig}, or {@link appVersionsConfig} for a store that keeps
+ * `versions`, with the work of those of its workers its host binds (`names`)
+ * left to them: a store does the work of any other itself. */
+export let appFor = (names: string[], versions = false): Config => {
+  let config = versions ? appVersionsConfig : appConfig
+  let bound = names.filter((name) => Object.hasOwn(staff, name))
+  if (!bound.length) return config
+  let key = `${versions} ${bound}`
+  let made = staffs.get(key)
+  if (!made) {
+    staffs.set(
+      key,
+      made = {
+        ...config,
+        plugins: [
+          ...config.plugins ?? [],
+          { use: '@yaks/durable-object', facets: ['graph'] },
+        ],
+        workers: Object.fromEntries(bound.map((name) => [name, staff[name]])),
+      },
+    )
+  }
+  return made
+}

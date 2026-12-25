@@ -18,25 +18,30 @@ type Host = {
   attribute: (target: Target, via: string, by: string) => Promise<Pass>
 }
 
+/** `register_writes`: hand each browser a guest write came through to
+ * `register`, which may be asked twice for one. */
+export let registering = (
+  register: (via: string) => Promise<unknown>,
+): Handlers => ({
+  register_writes: maintenance(async (event, tx) => {
+    let [row] = await tx.get([event.entity.eid])
+    let vias = new Set<string>()
+    for (let name of ['created', 'updated']) {
+      let stamp = row?.[name] as Comp | undefined
+      if (typeof stamp?.via == 'string' && !stamp.by) vias.add(stamp.via)
+    }
+    for (let via of vias) await register(via)
+  }),
+})
+
 export let attributionEffects = (at: Host): Handlers => {
   if (!at.meta) {
     if (
       !effectsIn(at.graph.vocab.docs).some((e) => e.name == 'register_writes')
     ) return {}
-    return {
-      register_writes: maintenance(async (event, tx) => {
-        if (!at.app) return
-        let [row] = await tx.get([event.entity.eid])
-        let vias = new Set<string>()
-        for (let name of ['created', 'updated']) {
-          let stamp = row?.[name] as Comp | undefined
-          if (typeof stamp?.via == 'string' && !stamp.by) vias.add(stamp.via)
-        }
-        for (let via of vias) {
-          await contributed(at.ledger, via, at.app)
-        }
-      }),
-    }
+    return registering(async (via) => {
+      if (at.app) await contributed(at.ledger, via, at.app)
+    })
   }
   return {
     attribute_writes: async (event, tx, write, attempt) => {

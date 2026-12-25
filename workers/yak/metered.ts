@@ -160,16 +160,19 @@ export let embeddings = (
  * app's own addresses, counted against its space, as the store itself would
  * (graph.ts `lending`). */
 export let appLetters = async (env: Env): Promise<Handing> => {
-  let [{ handing }, { appTexter }, { link }] = await Promise.all([
-    import('@yaks/platform/app-letters-handed'),
-    import('./app-texts.ts'),
-    import('@yaks/platform/notices'),
-  ])
+  let [{ handing }, { appTexter }, { appChatters }, { link }] = await Promise
+    .all([
+      import('@yaks/platform/app-letters-handed'),
+      import('./app-texts.ts'),
+      import('./chat.ts'),
+      import('@yaks/platform/notices'),
+    ])
   return handing({
     sender: (of) =>
       metering(env, () => of.mail, outgoing(env, mailTags(of.store)), () => of),
     texter: (of) =>
       appTexter(env, () => of.phone, () => of.space, () => of.app),
+    chatters: (of) => appChatters(env, () => of),
     unsubscribes: ({ app }, rows) =>
       Promise.all(
         rows.map((row) =>

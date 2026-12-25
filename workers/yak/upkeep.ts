@@ -3,6 +3,7 @@
 // keys stay here. Each failure is answered as data, so another Worker may ask.
 import type { Upkeep } from '@yaks/billing/effects'
 import type { Kills, Trash } from '@yaks/directory/effects'
+import type { AppUpkeep } from '@yaks/platform/app-upkeep'
 import type { Pages } from '@yaks/directory/pages-effects'
 import type { Seats } from '@yaks/directory/seats-effects'
 import { purge } from '@yaks/workerd/purge'
@@ -104,5 +105,40 @@ export let seats = (env: Env): Seats => ({
     ended(async () => {
       let { ownersLeft } = await import('./number-voice.ts')
       await ownersLeft(env, space, left)
+    }, waits),
+})
+
+/** What an app's store owes its directory, its space's other apps and
+ * Realtime (@yaks/platform/app-upkeep). */
+export let appUpkeep = (env: Env): AppUpkeep => ({
+  formed: (app) =>
+    ended(async () => {
+      let { formed } = await import('./forms-host.ts')
+      await formed(env, app, env.CLOCK?.now() ?? Date.now())
+    }, waits),
+  registered: (app, via) =>
+    ended(async () => {
+      let { contributed } = await import('@yaks/identity/attribution')
+      await contributed(ledgerOf(env), via, app)
+    }, waits),
+  mourned: (app, died) =>
+    ended(async () => {
+      let { mourned } = await import('./deaths.ts')
+      await mourned(env, app, died)
+    }, waits),
+  withdrew: (app) =>
+    ended(async () => {
+      let { withdrew } = await import('./withdrawn.ts')
+      await withdrew(env, app)
+    }, waits),
+  closed: (row) =>
+    ended(async () => {
+      let [{ close }, { realtimeOf }] = await Promise.all([
+        import('@yaks/rtc/door'),
+        import('./rtc.ts'),
+      ])
+      let realtime = realtimeOf(env)
+      if (!realtime) throw new Error('waiting for Realtime credentials')
+      await close(realtime, row)
     }, waits),
 })

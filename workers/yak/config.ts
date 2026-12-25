@@ -36,12 +36,15 @@ export let bells = {
 /** The directory with every worker it may have. */
 export let staffedConfig: Config = staffed(directoryConfig, Object.keys(bells))
 
+/** The workers whose bells a deploy binds. */
+export let staffOf = (bind: { [B in Bell]?: unknown }): string[] =>
+  Object.entries(bells).filter(([, bell]) => bind[bell]).map(([name]) => name)
+
 let staffs = new Map<string, Config>()
 /** The directory where the deploy binds these workers' bells: it does the work
  * of any other itself. */
 export let directoryFor = (bind: { [B in Bell]?: unknown }): Config => {
-  let names = Object.entries(bells).filter(([, bell]) => bind[bell])
-    .map(([name]) => name)
+  let names = staffOf(bind)
   let key = names.join()
   let made = staffs.get(key)
   if (!made) staffs.set(key, made = staffed(directoryConfig, names))

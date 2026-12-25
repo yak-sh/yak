@@ -49,6 +49,10 @@ let facets: Record<string, () => Promise<unknown>> = {
   '@yaks/mail/effects': () => import('@yaks/mail/effects'),
   '@yaks/phone/vocab': () => import('@yaks/phone/vocab'),
   '@yaks/phone/effects': () => import('@yaks/phone/effects'),
+  '@yaks/chat/vocab': () => import('@yaks/chat/vocab'),
+  '@yaks/chat/effects': () => import('@yaks/chat/effects'),
+  '@yaks/forms/vocab': () => import('@yaks/forms/vocab'),
+  '@yaks/forms/effects': () => import('@yaks/forms/effects'),
   '@yaks/platform/vocab': async () => ({
     docs: [(await import('@yaks/platform/notices-vocab')).anyNotice],
   }),
@@ -68,8 +72,14 @@ export let letters = <Env extends object>(
       stacks: {
         directory: { plugins: [mail, phone], workers },
         app: {
-          plugins: [app.mail, app.phone, '@yaks/platform'],
-          workers: app.workers,
+          plugins: [
+            app.mail,
+            app.phone,
+            '@yaks/platform',
+            '@yaks/chat',
+            '@yaks/forms',
+          ],
+          workers: app.able,
         },
       },
     },

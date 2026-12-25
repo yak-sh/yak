@@ -18,7 +18,7 @@ import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import type { Handler, Handlers } from '@yaks/effects'
 import type { Host } from '@yaks/host'
-import { type Control, Unsent } from '@yaks/host/senders'
+import { AwaitingSender, type Control, Unsent } from '@yaks/host/senders'
 import { notice } from './mod.ts'
 
 let comp = (b: Bundle | undefined, name: string) =>
@@ -70,8 +70,11 @@ async (event, tx, write, attempt) => {
     throw new Error(`@yaks/chat — ${waiting}`)
   }
   let stamp = now()
+  // On record before it reaches the chatter: a worker's `write` lands only
+  // with its answer.
+  let landing = attempt?.land ?? write
   try {
-    await write([{
+    await landing([{
       entity,
       deliver: { tried: stamp, waiting: null },
       $was: { deliver: { tried: token(comp(message, 'deliver')?.tried) } },
@@ -102,6 +105,9 @@ async (event, tx, write, attempt) => {
         deliver: { tried: null, waiting: error.message.slice(0, 240) },
         $was: { deliver: { tried: token(stamp) } },
       }])
+      if (error instanceof AwaitingSender && attempt?.defer) {
+        return attempt.defer(error.retry.after)
+      }
       throw error
     }
     await bounce(error instanceof Error ? error.message : String(error))

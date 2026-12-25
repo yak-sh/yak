@@ -184,7 +184,8 @@ export let formPost =
         ) + open,
       ]),
     ]
-    let post = options.post ?? write
+    let post = (rows: Bundle[]) =>
+      options.post ? options.post(rows, write) : write(rows)
     let from = form.form.from?.trim()
     for (let [to, purpose, body] of recipients) {
       if (typeof to != 'string' || !to.trim()) continue
