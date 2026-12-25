@@ -90,33 +90,9 @@ export let around = (d: Reading, r: Row): Context => {
 let shown = (d: Reading, rows: Row[]) =>
   d.tests ? rows : rows.filter((r) => !d.uses.get(r.entity.eid)?.test)
 
-// Most recently active first; never-active last, by name.
-let ordered = (d: Reading, rows: Row[]) =>
-  [...rows].sort((a, b) =>
-    (d.uses.get(b.entity.eid)?.active ?? '').localeCompare(
-      d.uses.get(a.entity.eid)?.active ?? '',
-    ) || refOf(d, a).name.localeCompare(refOf(d, b).name)
-  )
-
 /** A list on one card, of rows already drawn. */
 export let card = (drawings: string[]): ReactElement =>
   listCard(raw(drawings.join('')))
-
-let rows = (d: Reading, all: Row[]) =>
-  all.length
-    ? card(
-      ordered(d, all).map((r) =>
-        d.drawn(r, 'Directory.List.Tile', around(d, r))
-      ),
-    )
-    : null
-/** These rows under a heading, or nothing for none. */
-export let grouped = (
-  d: Reading,
-  title: string,
-  all: Row[],
-): ReactElement | null =>
-  all.length ? h(Fragment, null, h(Group, null, title), rows(d, all)) : null
 
 // A person a row points at, by name, or said gone once erased.
 let personRef = (d: Reading, eid: string): Ref => {

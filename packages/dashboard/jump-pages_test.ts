@@ -55,7 +55,7 @@ test('account and space shortcuts name their location and remain searchable by s
 
 test('site search includes the admin directory and skips disabled sales', () => {
   let admin = pageDestinations({ ...at, admin: true, shops: false })
-  ok(admin.some((i) => i.href == '/admin/sessions'))
+  ok(admin.some((i) => i.href == '/admin/spending'))
   equal(admin.some((i) => i.href.startsWith('/manage/ada/selling')), false)
   equal(pageDestinations({ ...at, signedIn: false }), [])
 })

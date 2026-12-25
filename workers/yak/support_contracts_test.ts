@@ -228,7 +228,7 @@ test('support billing uses the space plan, and members ask Jeff privately', asyn
   let admin = await read(k.owner.cookie, '/admin/support-contracts')
   assertStringIncludes(admin, '1.25 hours used · 2.25 hours left this month')
   assertStringIncludes(
-    await read(k.owner.cookie, `/admin/${space.eid}`),
+    await read(k.owner.cookie, `/admin/support-contracts/${space.eid}`),
     'Update the office hours',
   )
   let client = await k.dir.own(guest.person)

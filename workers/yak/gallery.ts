@@ -107,7 +107,8 @@ import { DEMO } from './gallery-demo.ts'
 import { DEMOS } from '@yaks/site/examples'
 import { PICTURES } from '@yaks/platform/routes'
 import { DEMOED } from '@yaks/site/home/demos'
-import type { Args, Ctx, Out } from './tool.ts'
+import { admin, type Args, type Ctx, type Out } from './tool.ts'
+import { sessionAt } from './session.ts'
 import { CallError } from '@yaks/tools/errors'
 
 // Where the gallery lives, and where a letter's links land. What the page says
@@ -794,7 +795,8 @@ export let answer = async (
   }
   // Signed out, which is what an agent is here: sent to sign in and handed back
   // to this very page. Signed in as anybody but the platform's admin: refused.
-  let who = await (await import('./admin.ts')).staff(req, env, dir)
+  let person = (await sessionAt(req, env))?.person
+  let who = person ? await admin({ dir, person }) ? person : '' : null
   if (who == null) {
     let back = asked.pathname +
       (req.method == 'POST' ? `?t=${encodeURIComponent(held)}` : asked.search)

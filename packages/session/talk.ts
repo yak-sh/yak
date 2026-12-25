@@ -236,8 +236,57 @@ export type TalkCtx = {
   flow?: boolean
 }
 
-// A line, with the way to its entry's page beside it.
-let framed = (io: Io, b: Bundle, said: Said): ReactNode =>
+/** What the model request that made an entry came to: its model, by `name`,
+ * its price and its tokens. Nothing for an entry no request made, or one whose
+ * request is not at hand.
+ *
+ * ```ts
+ * import { requested } from './talk.ts'
+ * import { equal } from '@yaks/testing'
+ * let ask = {
+ *   entity: { eid: 'a' },
+ *   ask: { to: 'm' },
+ *   cost: { dollars: 0.0123 },
+ *   usage: { input_tokens: 1200, cached_tokens: 1000, output_tokens: 80 },
+ * }
+ * equal(requested(ask, () => 'gpt'), [
+ *   'gpt',
+ *   '$0.0123',
+ *   '1200 tokens in',
+ *   '1000 cached',
+ *   '80 out',
+ * ])
+ * equal(requested({ ...ask, cost: undefined, usage: undefined }, () => 'gpt'), [
+ *   'gpt',
+ *   'price not recorded',
+ * ])
+ * equal(requested(undefined, () => 'gpt'), [])
+ * ```
+ */
+export let requested = (
+  ask: Bundle | undefined,
+  name: (model: string) => string,
+): string[] => {
+  if (!ask) return []
+  let model = modelOf(ask), cost = comp(ask, 'cost')?.dollars
+  let usage = comp(ask, 'usage')
+  let count = (n: unknown, of: string) => n == null ? [] : [`${n} ${of}`]
+  return [
+    ...model ? [name(model)] : [],
+    cost == null ? 'price not recorded' : `$${cost}`,
+    ...count(usage?.input_tokens, 'tokens in'),
+    ...count(usage?.cached_tokens, 'cached'),
+    ...count(usage?.output_tokens, 'out'),
+  ]
+}
+let modelOf = (ask: Bundle) =>
+  String(comp(ask, 'using')?.model ?? comp(ask, 'ask')?.to ?? '')
+let sourceOf = (b: Bundle) =>
+  String((comp(b, 'output') ?? comp(b, CALL))?.source ?? '')
+
+// A line, with the way to its entry's page beside it, whose tip says what the
+// request that made it came to.
+let framed = (io: Io, b: Bundle, said: Said, came: string[]): ReactNode =>
   h(
     ui.Transcript.Entry,
     { as: ui.Reveal, mod: [said.is, 'actions'] },
@@ -251,7 +300,7 @@ let framed = (io: Io, b: Bundle, said: Said): ReactNode =>
           as: 'a',
           href: io.link(b.entity.eid),
           'aria-label': `Open entry ${seqOf(b)}`,
-          'data-tip': `Entry ${seqOf(b)}`,
+          'data-tip': [`Entry ${seqOf(b)}`, ...came].join(' · '),
         },
         h(ui.Icon, { of: ScanSearch }),
       ),
@@ -278,7 +327,12 @@ let Talk = ({ e, io, ctx }: Props): JSX.Element => {
   let tools = [
     ...new Set(rows.flatMap((b) => b[CALL] ? [String(comp(b, CALL)!.to)] : [])),
   ].slice(-60)
-  let ids = persona ? [persona, ...tools] : tools
+  // A request is an entry of the session too, so what it cost is at hand.
+  let asks = new Map(
+    rows.flatMap((b) => b.ask ? [[b.entity.eid, b] as const] : []),
+  )
+  let models = [...new Set([...asks.values()].map(modelOf))].filter(Boolean)
+  let ids = [...persona ? [persona] : [], ...tools, ...models]
   let { named } = io.ask(
     ids.length ? { named: `.entity.eid=${ids.join(',')}&*` } : {},
   )
@@ -309,7 +363,15 @@ let Talk = ({ e, io, ctx }: Props): JSX.Element => {
       id,
       at: comp(entry, 'created')?.at as string | undefined,
       seq: seqOf(entry),
-      node: framed(io, entry, said),
+      node: framed(
+        io,
+        entry,
+        said,
+        requested(
+          asks.get(sourceOf(entry)),
+          (m) => String(comp(byId.get(m), 'model')?.name ?? io.name(m)),
+        ),
+      ),
       // A call a session left unanswered as it ended is under way no more.
       transient: live && said.tone == 'on',
     }]

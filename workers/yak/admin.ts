@@ -1,22 +1,16 @@
 import { ledgerOf } from './visit.ts'
 import { type Row } from '@yaks/platform/directory-row'
 import {
-  around,
   buildsView,
-  card,
-  grouped,
-  invited,
   invitesView,
   type Reading,
-  referrals,
-  refOf,
   rowsSearch,
-  slugOf,
 } from '@yaks/admin/admin-directory-view'
 import { operatorTimingView } from '@yaks/operator/operator-timing-view'
 import { bound as trackerAt } from '@yaks/tracker/remote'
 import { timings } from '@yaks/tracker/timings'
 import { minted } from '@yaks/graph'
+import { line } from '@yaks/query'
 import { askOf } from '@yaks/connections/connections-page'
 import { platformSpace, SLUG } from '@yaks/platform/names'
 import {
@@ -29,21 +23,12 @@ import {
   supportFor,
   todayOf,
 } from './support-contracts.ts'
-import { possessive } from '@yaks/text'
-import {
-  detailRow,
-  empty,
-  linkedRow,
-  listCard,
-} from '@yaks/dashboard/page-parts'
+import { empty, linkedRow, listCard } from '@yaks/dashboard/page-parts'
 import { funnelSearch, funnelView } from '@yaks/visits/admin-funnel-view'
-// The platform admin's directory (T-124291): every person, space and app on
-// yaks.app and what each uses, at /admin on the apex. A person's row says
-// what the spaces they own spent this month (each against its own budget), the
-// storage and apps of the spaces they own, and when they were last active; a
-// space's says its own spend, storage, apps and latest use; an app's, its
-// requests, visits, storage, version, owners, last deploy, last write to its
-// store, last error and latest use. Each opens to a page of its own. The
+// The platform admin's pages, at /admin on the apex. Its people, spaces and
+// apps are the directory's own store in the inspector, at /admin/_web, and a
+// space's Operator store is at /admin/<space>/_web (`inspecting`). The pages
+// here are those that count or change something no single row says. The
 // Invites page says who signed up through whose invite and the month each
 // first app gave, and who was given the starter and when. The Visitor builds
 // page says how many builds the home page's box opened today against the
@@ -58,36 +43,22 @@ import { funnelSearch, funnelView } from '@yaks/visits/admin-funnel-view'
 // answered (@yaks/speech/ui `CallsCard`): its form posts to a door of its
 // own (speech.ts `callsDoor`), so the desk itself still only reads.
 //
-// Only an owner of the `yak` space sees it, signed in by the platform's
-// session cookie (`staff`); anybody else is told nothing is here, and an
-// agent reads the same rows through `yak admin query yak/platform`. It only
-// reads, and only what a page draws: a list's page of rows, in the order and
-// with the test accounts left out as the directory works them out
-// (@yaks/platform/directory-derived), each count down the side as a count,
-// and the rows those rows point at by key (`gather`). Nothing is written and
-// there is no socket, so an open tab costs the directory nothing. What a row says is
-// kept on the rows as the app changes (@yaks/directory/used, usage.ts), so no
-// store, tracker or analytics read waits under a list.
+// Only an owner of the `yak` space sees any of it, signed in by the platform's
+// session cookie; anybody else is told nothing is here, and an agent reads the
+// same rows through `yak admin query yak/platform`. It only reads. A page here
+// reads only what it draws, each count down the side as a count, and holds no
+// socket; the inspector holds one, and each query and socket it opens is
+// recorded. Test accounts are left out unless asked for.
 //
-// The rows and pages are drawn by the worker's registry (@yaks/platform/directory-view);
-// this file counts what each uses and draws the desk around them.
-//
-// A space's page opens on its Operator's conversations, every person's, each
-// read and drawn as its own chat app reads and draws it (operator-page.ts
-// `conversationOf`, `column`), with everything its model was told and
-// offered, for inspecting while the Operator's prompts change (T-137672). They are read from the space's
-// Builder object, which lets the admin in by the platform's administrative
-// vouch. The Sessions page lists them across the most recently active spaces,
-// newest first, each opening on that same page.
+// An invite, a starter and a visitor's build are drawn by the worker's registry
+// (@yaks/directory/directory-view); this file draws the desk around them.
 
 import { bound, type Env } from './env.ts'
 import {
-  appAbout,
   type Directory,
   directory,
   directoryOf,
   fetch as directoryFetch,
-  idOf,
   spaceOf,
   stamping,
 } from './directory.ts'
@@ -98,30 +69,20 @@ import { sessionAt, type Who } from './session.ts'
 import { recorded } from '@yaks/admin/action'
 import { drawn } from './render/mod.ts'
 import {
-  activeSpaces,
   type Counts,
   countsOf,
   type Figures,
   gather,
   indexed,
-  PAGE,
-  type Page,
-  seatPerson,
-  seatSpace,
   shownAt,
   uses,
 } from '@yaks/admin/census'
 import { appSpace } from '@yaks/platform/directory-types'
-import { personName, writers } from '@yaks/dashboard/stamps'
-import {
-  createElement as h,
-  Fragment,
-  type ReactElement,
-  type ReactNode,
-} from 'react'
-import { Card, Form, Group, Head, Search } from '@yaks/ui/parts'
+import { writers } from '@yaks/dashboard/stamps'
+import { createElement as h, Fragment, type ReactNode } from 'react'
+import { Form, Head, Search } from '@yaks/ui/parts'
 import { esc } from '@yaks/html/escape'
-import { markup, raw } from '@yaks/html'
+import { markup } from '@yaks/html'
 import { lost, oops, shell } from './pages.ts'
 import { adminFrame, deskFrame, FRAMED } from '@yaks/dashboard/frame'
 import { LIVE } from '@yaks/web/picture'
@@ -130,9 +91,7 @@ import {
   type AdminPage,
   adminPages,
   type AdminView,
-  directoryLists as LISTS,
   isList,
-  type List,
 } from '@yaks/dashboard/admin-nav'
 import { type Host, spaceHost, url } from '@yaks/platform/host'
 import { NOT_ON, platformOf, statsFor, statsOf } from './views.ts'
@@ -145,13 +104,15 @@ import {
 } from '@yaks/visits/admin-funnel'
 import { lettersAt } from '@yaks/admin/admin-letters-view'
 import { replayEvents, replaysAt } from '@yaks/admin/admin-replays-view'
-import { OPERATORS, receipted, spendingPage } from '@yaks/admin/admin-spending'
+import { receipted, spendingPage } from '@yaks/admin/admin-spending'
 import { visitsPage } from '@yaks/visits/admin-visits-page'
 import { GRAPH } from './operator-graph.ts'
 import { caught } from '@yaks/workerd/defects'
 import { keyed as withPlatformKeys } from './platform-keys.ts'
-import { builderOf, INSPECT, storeInspect } from './build-door.ts'
-import { type Listed, listed } from '@yaks/operator/operator-view'
+import { builderOf, carried, INSPECT, storeInspect } from './build-door.ts'
+import { directoryStore, meta } from './speaks.ts'
+import { KERNEL } from '@yaks/store/meta'
+import { vouched } from '@yaks/platform/caller'
 import type { Inspecting } from '@yaks/operator/operator-inspect'
 import {
   ADMIN,
@@ -160,7 +121,6 @@ import {
   adminPath,
   type MarkedApp,
 } from '@yaks/platform/routes'
-import { NAMES } from '@yaks/ui/navigate'
 import { lookingAhead } from '@yaks/ui/ahead'
 import { keepingOf } from './replays.ts'
 import { admin } from './tool.ts'
@@ -172,15 +132,6 @@ import { brand } from '@yaks/site/mascot'
 import { type Clock, clock } from '@yaks/workerd/timing'
 
 export let PATH = ADMIN
-
-// Who may read it: an owner of the meta space, by the platform session cookie
-// and nothing else, never a bearer token, which is what an agent holds. Null
-// for nobody signed in, '' for somebody who is not the admin.
-export let staff = async (req: Request, env: Env, dir: Directory) => {
-  let person = (await sessionAt(req, env))?.person
-  if (!person) return null
-  return await admin({ dir, person }) ? person : ''
-}
 
 // What every space is given free each month: the platform space's word.
 let freeOf = (d: Reading) =>
@@ -211,8 +162,6 @@ export let read = (
     ready,
   }
 }
-
-let tested = (d: Reading) => d.tests ? '?tests=1' : ''
 
 // The desk: the three lists down the side, each with how many it holds, the
 // funnel below them, the invites with how many signed up through one, and the
@@ -278,100 +227,14 @@ let desk = (
 let drawnOn = (d: Reading, key: AdminPage, view: AdminView) =>
   desk(d, view, key, view.body, null, view.status)
 
-// One page of a list, searched: a word finds every row that says it, and the
-// next page starts after the last row this one draws.
-export let listing = (
-  d: Reading,
-  key: List,
-  q: string,
-  { rows: found, hidden, next }: Page,
-) => {
-  let what = LISTS[key].title.toLowerCase()
-  let asked = (more: Record<string, string>) => {
-    let at = new URLSearchParams({
-      ...q ? { q } : {},
-      ...d.tests ? { tests: '1' } : {},
-      ...more,
-    }).toString()
-    return `${PATH}/${key}${at ? `?${at}` : ''}`
-  }
-  let toggle = d.tests
-    ? h('a', {
-      className: 'Directory_Toggle',
-      [NAMES]: LISTS[key].title,
-      href: `${PATH}/${key}${q ? `?q=${encodeURIComponent(q)}` : ''}`,
-    }, 'Leave out test accounts')
-    : hidden
-    ? h('a', {
-      className: 'Directory_Toggle',
-      [NAMES]: LISTS[key].title,
-      href: `${PATH}/${key}?tests=1${q ? `&q=${encodeURIComponent(q)}` : ''}`,
-    }, `Show ${hidden} more from test accounts`)
-    : null
-  return h(
-    Fragment,
-    null,
-    toggle,
-    found.length
-      ? card(found.map((r) => drawn(r, 'Directory.List.Tile', around(d, r))))
-      : empty(q ? `Nothing here says “${q}”` : `No ${what} yet`),
-    next &&
-      h('a', {
-        className: 'Directory_Toggle',
-        [NAMES]: LISTS[key].title,
-        href: asked({ after: next }),
-      }, `Next ${PAGE}`),
-  )
-}
-
-export let list = (d: Reading, key: List, q: string, found: Page) =>
-  desk(
-    d,
-    {
-      title: LISTS[key].title,
-      search: h(
-        Search,
-        {
-          label: `Search ${LISTS[key].title.toLowerCase()}`,
-          defaultValue: q,
-          action: `${PATH}/${key}`,
-          'data-search-get': '',
-        },
-        d.tests && h(Form.Hidden, { name: 'tests', value: '1' }),
-      ),
-    },
-    key,
-    listing(d, key, q, found),
-  )
-
-export let possessions = (d: Reading, r: Row) => {
-  let c = d.census
-  let byId = (eid: string) =>
-    [...c.people, ...c.spaces, ...c.apps].find((x) => x.entity.eid == eid)
-  let seats = c.seats.filter((s) => seatPerson(s) == r.entity.eid)
-  let held = (role: string) =>
-    seats.filter((s) => s.member!.role == role)
-      .flatMap((s) => byId(seatSpace(s)) ?? [])
-  let owns = new Set(held('owner').map((s) => s.entity.eid))
-  let brought = invited(d).filter((i) =>
-    idOf(i.referral!.inviter!) == r.entity.eid
-  )
-  return h(
-    Fragment,
-    null,
-    grouped(d, 'Owner of', held('owner')),
-    grouped(d, 'Editor of', held('editor')),
-    grouped(d, 'Viewer of', held('viewer')),
-    grouped(d, 'Apps', c.apps.filter((a) => owns.has(appSpace(a)))),
-    brought.length
-      ? h(Fragment, null, h(Group, null, 'Invited'), referrals(d, brought))
-      : null,
-  )
-}
-
 // Who visited these apps of one space, each drawn as its owner's Visits page
 // draws it (@yaks/visits/visits-view), read as the admin.
-let visiting = async (env: Env, d: Reading, apps: Row[], bots: boolean) => {
+let visiting = async (
+  env: Env,
+  slug: string,
+  apps: Row[],
+  bots: boolean,
+) => {
   if (!apps.length) return null
   let eids = apps.map((a) => a.entity.eid)
   let now = Date.now()
@@ -383,12 +246,10 @@ let visiting = async (env: Env, d: Reading, apps: Row[], bots: boolean) => {
     caught(e, { request: 'admin visits' })
     return e instanceof Error ? e : new Error(String(e))
   })
-  let site = `https://${spaceHost(d.env, slugOf(d, appSpace(apps[0])))}`
+  let site = `https://${spaceHost(env, slug)}`
   return h(
     Fragment,
     null,
-    h(Group, null, 'Visits'),
-    botTabs(bots),
     !counts
       ? h(Form.Hint, null, NOT_ON)
       : counts instanceof Error
@@ -407,116 +268,53 @@ let marked = (r: Row): MarkedApp => ({
   title: r.doc?.title ?? '',
 })
 
-// One row's page: its own facts, drawn by its renderer, then what it holds.
-export let page = async (
+// Who visited an app, or each app of a space.
+let visitsAt = async (
   d: Reading,
   dir: Directory,
-  r: Row,
   env: Env,
-  bots = false,
+  eid: string,
+  bots: boolean,
 ) => {
-  let c = d.census
-  let byId = (eid: string) =>
-    [...c.people, ...c.spaces, ...c.apps].find((x) => x.entity.eid == eid)
-  let ctx: Record<string, unknown> = around(d, r)
-  let more: ReactElement | null = r.person ? possessions(d, r) : null
-  let key: List = r.person ? 'people' : r.space ? 'spaces' : 'apps'
-  if (r.space) {
-    let seats = c.seats.filter((s) => seatSpace(s) == r.entity.eid)
-    let held = (role: string) =>
-      seats.filter((s) => s.member!.role == role)
-        .flatMap((s) => byId(seatPerson(s)) ?? [])
-    ctx.owners = held('owner').map((p) => refOf(d, p))
-    let space = spaceOf(r)
-    let apps = c.apps.filter((a) => appSpace(a) == r.entity.eid)
-    let [support, retry, visits] = await Promise.all([
-      supportFor(env, space),
-      setupWaiting(env, space),
-      visiting(env, d, apps, bots),
-    ])
-    let subscription = space.plan?.status == 'canceled' ||
-        space.plan?.status == 'incomplete_expired'
-      ? undefined
-      : space.plan?.subscription
-    more = h(
-      Fragment,
-      null,
-      h(
-        'p',
-        null,
-        h(
-          'a',
-          { href: `${PATH}/${r.entity.eid}/operator` },
-          `${
-            possessive(spaceOf(r).operator)
-          } conversations, and what its model was told`,
-        ),
-      ),
-      h(
-        'p',
-        null,
-        h(
-          'a',
-          { href: `${PATH}/${r.entity.eid}/_web`, target: '_blank' },
-          `Inspect ${possessive(spaceOf(r).operator)} store`,
-        ),
-      ),
-      contractAdmin(
-        space.slug,
-        support?.contract,
-        support ?? undefined,
-        subscription,
-        todayOf(env),
-        retry,
-      ),
-      grouped(d, 'Owners', held('owner')),
-      held('owner').map((owner) =>
-        h(
-          'p',
-          { key: owner.entity.eid },
-          h(
-            'a',
-            { href: adminConnectionsPath(space.slug, owner.entity.eid) },
-            `View Connections as ${personName(owner)}`,
-          ),
-        )
-      ),
-      grouped(d, 'Editors', held('editor')),
-      grouped(d, 'Viewers', held('viewer')),
-      grouped(d, 'Apps', apps),
-      visits,
-    )
-  }
-  if (r.app) {
-    let home = byId(appSpace(r))
-    let from = r.installed?.of ? d.apps.get(idOf(r.installed.of)) : undefined
-    let [deploys, visits] = await Promise.all([
-      dir.deploys(appAbout(r)),
-      visiting(env, d, [r], bots),
-    ])
-    ctx.home = home ? refOf(d, home) : undefined
-    ctx.from = from ? refOf(d, from) : undefined
-    ctx.deploys = deploys.length
-    ctx.message = deploys.find((v) => v.version == r.app!.version)?.message ??
-      undefined
-    let copies = c.apps.filter((a) =>
-      a.installed?.of && idOf(a.installed.of) == r.entity.eid
-    )
-    more = h(Fragment, null, visits, grouped(d, 'Installed as', copies))
-  }
+  let space = await dir.at(eid)
+  let apps = await dir.read(
+    space
+      ? line`.app.space=${eid}&.fields=app,doc.title,former`
+      : line`.entity.eid=${eid}&.app&.fields=app,doc.title,former`,
+  ) as Row[]
+  let home = space ?? (apps[0] && await dir.at(appSpace(apps[0])))
+  if (!home) return null
+  let name = space ? space.slug : `${home.slug}/${marked(apps[0]).slug}`
   return desk(
     d,
-    (r.app && r.doc?.title) || refOf(d, r).name,
-    key,
-    h(Fragment, null, raw(drawn(r, 'Directory.Page', ctx)), more),
-    h(
-      'a',
-      {
-        className: 'Head_Address',
-        href: `${PATH}/${key}${tested(d)}`,
-        [NAMES]: LISTS[key].title,
-      },
-      LISTS[key].title,
+    { title: `Visits to ${name}`, tabs: botTabs(bots) },
+    'visits',
+    await visiting(env, home.slug, apps, bots) ?? empty('No apps yet'),
+  )
+}
+
+// A space's support contract: its terms and the hours worked.
+let contractAt = async (d: Reading, dir: Directory, env: Env, eid: string) => {
+  let space = await dir.at(eid)
+  if (!space) return null
+  let [support, retry] = await Promise.all([
+    supportFor(env, space),
+    setupWaiting(env, space),
+  ])
+  let ended = ['canceled', 'incomplete_expired'].includes(
+    space.plan?.status ?? '',
+  )
+  return desk(
+    d,
+    `Support for ${space.slug}`,
+    'support-contracts',
+    contractAdmin(
+      space.slug,
+      support?.contract,
+      support ?? undefined,
+      ended ? undefined : space.plan?.subscription,
+      todayOf(env),
+      retry,
     ),
   )
 }
@@ -540,7 +338,6 @@ let asking = <K extends Inspecting['read']>(
     caught(e, { request: `admin operator ${asked.read}` })
     return e instanceof Error ? e : new Error(String(e))
   })
-let failed = (e: Error) => empty(`The Operator could not be read: ${e.message}`)
 
 let spendingRead = async (
   env: Env,
@@ -558,93 +355,35 @@ let spendingRead = async (
   return await receipted((q) => dir.read(q), spending)
 }
 
-// A space's Operator, inspected: every person's conversation with it and the
-// work each started, or, with `open`, one of them drawn as its chat app
-// draws it. Each is read when asked, so a reload shows what has happened.
-let operatorPage = async (
-  d: Reading,
-  env: Env,
-  r: Row,
-  person: string,
-  open: string,
-) => {
-  let space = spaceOf(r)
-  let home = `${PATH}/${r.entity.eid}/operator`
-  let back = (to: string, said: string) =>
-    h('a', {
-      className: 'Head_Address',
-      href: `${to}${tested(d)}`,
-      [NAMES]: said,
-    }, said)
-  if (!open) {
-    let items = await asking(env, space, person, { read: 'work' })
-    return desk(
-      d,
-      {
-        title: `${possessive(space.operator)} conversations`,
-        search: !(items instanceof Error) && items.length > 0 &&
-          rowsSearch('Search conversations'),
-      },
-      'spaces',
-      items instanceof Error ? failed(items) : items.length
-        ? h(
-          Card,
-          { as: 'div' },
-          raw(listed(items, (w) => `${home}/${w.open}`)),
-        )
-        : empty('Nobody has talked to this Operator yet'),
-      back(`${PATH}/${r.entity.eid}`, space.slug),
-    )
-  }
-  // Read and drawn as the chat app reads and draws it.
-  let { column, conversationOf } = await import('./operator-page.ts')
-  let talked = await conversationOf(
-    env,
-    space,
-    vouch(person),
-    open,
-    { everyone: true, opens: home },
-  ).catch((e) => {
-    caught(e, { request: 'admin operator conversation' })
-    return e instanceof Error ? e : new Error(String(e))
-  })
-  let found = !(talked instanceof Error) && !!talked.html
-  return desk(
-    d,
-    talked instanceof Error || !talked.title
-      ? 'Not a conversation'
-      : talked.title,
-    'spaces',
-    talked instanceof Error
-      ? failed(talked)
-      : found
-      ? column(talked.html)
-      : empty('This Operator has no conversation with that id'),
-    back(home, `${possessive(space.operator)} conversations`),
-    talked instanceof Error || found ? 200 : 404,
-  )
-}
-
-// A space's Operator store, inspected: the browsing app and the inspector over
-// every row of it (config.ts `inspectorPlugins`), mounted as an app's is
-// (web.ts) with its reads at `/api`. It only reads: there is no `/apply` here,
-// and the page names no owner to write as. Each read of the store is recorded
-// first, and one that cannot be is refused.
-let INSPECTED = /^([^/]+)\/(?:(_web)(?:\/(.*))?|api\/(query|vocab|ws))$/
+// A store inspected: the browsing app and the inspector over every row of it
+// (config.ts `inspectorPlugins`), mounted as an app's is (web.ts) with its
+// reads at `api`: a space's Operator store at `/admin/<space>`, and the
+// directory's own at `/admin`. It only reads: there is no `/apply` here, and
+// the page names no owner to write as. Each read is recorded first, and one
+// that cannot be is refused.
+let INSPECTED = /^(?:([^/]+)\/)?(?:(_web)(?:\/(.*))?|api\/(query|vocab|ws))$/
 let inspecting = async (
   req: Request,
   env: Env,
   dir: Directory,
   person: string,
-  [, eid, page, file = '', door]: string[],
+  [, eid, page, file = '', door]: (string | undefined)[],
 ): Promise<Response> => {
-  let space = minted(eid) ? await dir.at(eid) : null
-  if (!space) return lost(env)
+  let space = eid && minted(eid) ? await dir.at(eid) : null
+  if (eid && !space) return lost(env)
   if (page) {
-    let { webAsset, webPage } = await import('./web.ts')
+    let { DIRECTORY_INSPECTOR, INSPECTOR, webAsset, webPage } = await import(
+      './web.ts'
+    )
     return file.startsWith('web/')
       ? webAsset(req, env, file.slice('web/'.length))
-      : webPage(req, env, `${PATH}/${eid}`, person, true)
+      : webPage(
+        req,
+        env,
+        eid ? `${PATH}/${eid}` : PATH,
+        person,
+        eid ? INSPECTOR : DIRECTORY_INSPECTOR,
+      )
   }
   // An app's page is on the same site, so its socket would carry the cookie.
   if (
@@ -653,78 +392,43 @@ let inspecting = async (
   let who: Who = vouch(person)
   if (
     door != 'vocab' &&
-    !await recorded(stamping(env), who, {
-      operation: 'operator_inspect',
-      space: space.eid,
-    })
-  ) return oops(env, undefined, true)
-  let { storeAnswer } = await import('./operator-page.ts')
-  return storeAnswer(req, env, space, who, door as 'query' | 'vocab' | 'ws', {
-    [INSPECT]: '1',
-  })
-}
-
-// How many spaces the Sessions page asks, and how many sessions it shows.
-let SPACES = 30
-let SESSIONS = 100
-
-// Every person's sessions with the Operator in the most recently active
-// spaces, newest first, each saying its space and opening on its page, then
-// the spaces whose Operator could not be read.
-let sessionsPage = async (
-  d: Reading,
-  dir: Directory,
-  env: Env,
-  person: string,
-) => {
-  let spaces = await activeSpaces(dir, d.tests, d.ready, SPACES, OPERATORS)
-  let asked = await Promise.all(spaces.map(async (r) => ({
-    r,
-    items: await asking(env, spaceOf(r), person, { read: 'work' }),
-  })))
-  let all = asked
-    .flatMap(({ r, items }) =>
-      items instanceof Error ? [] : items.map((w) => ({
-        ...w,
-        where: r.space!.slug,
-        space: r.entity.eid,
-      }))
+    !await recorded(
+      stamping(env),
+      who,
+      space
+        ? { operation: 'operator_inspect', space: space.eid }
+        : { operation: 'directory_inspect' },
     )
-    .sort((a, b) => b.at.localeCompare(a.at))
-    .slice(0, SESSIONS)
-  let unread = asked.filter((a) => a.items instanceof Error)
-  return desk(
-    d,
-    {
-      title: 'Sessions',
-      search: h(Search, { label: 'Search sessions', items: '[data-help]' }),
-    },
-    'sessions',
-    h(
-      Fragment,
-      null,
-      all.length
-        ? h(
-          Card,
-          { as: 'div' },
-          raw(listed<Listed & { space: string }>(
-            all,
-            (w) => `${PATH}/${w.space}/operator/${w.open}`,
-          )),
-        )
-        : empty('Nobody has talked to an Operator yet'),
-      unread.length
-        ? h(
-          Fragment,
-          null,
-          h(Group, null, 'Could not be read'),
-          listCard(unread.map(({ r, items }) =>
-            detailRow(r.space!.slug, (items as Error).message)
-          )),
-        )
-        : null,
-    ),
+  ) return oops(env, undefined, true)
+  if (!space) return directoryAnswer(req, env, who, door as Asked)
+  let { storeAnswer } = await import('./operator-page.ts')
+  return storeAnswer(req, env, space, who, door as Asked, { [INSPECT]: '1' })
+}
+type Asked = 'query' | 'vocab' | 'ws'
+
+// The directory's own answer to the inspector. Its socket is the one the
+// kernel opens for a person's reads, which here reads every row.
+let directoryAnswer = async (
+  req: Request,
+  env: Env,
+  who: Who,
+  door: Asked,
+): Promise<Response> => {
+  let store = meta(env).door ?? directoryStore(env)
+  let headers = { ...vouched(who), ...KERNEL }
+  if (door == 'ws') {
+    return req.headers.get('upgrade') == 'websocket'
+      ? store('/person/ws', carried('https://store/person/ws', req), headers)
+      : new Response("This is the directory's WebSocket.", { status: 426 })
+  }
+  let answer = await store(
+    door == 'vocab' ? '/api/vocab' : '/query' + new URL(req.url).search,
+    {},
+    headers,
   )
+  let kept = new Response(answer.body, answer)
+  kept.headers.set('cache-control', 'private, no-store')
+  return kept
 }
 
 // What the funnel is read with (@yaks/visits/admin-funnel).
@@ -763,7 +467,6 @@ export let funnelDoor = (req: Request, env: Env): Promise<Response> =>
     funnelAt(env, directory(bound(env.DIRECTORY, directoryFetch, env))),
   )
 
-/** The admin's directory, at {@link PATH}, or null for any other path. */
 // The subject is used only for the page's read model. The caller remains
 // the platform admin and never receives a session for the subject. Each
 // inspection is recorded before it is drawn, and one that cannot be is
@@ -817,6 +520,24 @@ let inspectConnections = async (
   )
 }
 
+// Where an address from before the inspector drew the directory's rows and an
+// Operator's conversations is now, or null for a page still here. The
+// spending audit (`format=json`) is read where it was.
+let movedTo = (rest: string, q: URLSearchParams): string | null => {
+  let [head, part, open] = rest.split('/')
+  if (!rest || isList(rest)) {
+    return `${PATH}/_web/${q.has('tests') ? 'tests' : rest || 'people'}`
+  }
+  // The conversations the spaces that spend had, newest first.
+  if (rest == 'sessions') return `${PATH}/spending`
+  if (!minted(head)) return null
+  if (!part) return `${PATH}/_web/${head}`
+  return part == 'operator' && q.get('format') != 'json'
+    ? `${PATH}/${head}/_web/${open || 'sessions'}`
+    : null
+}
+
+/** The admin's pages, at {@link PATH}, or null for any other path. */
 export let answer = async (
   req: Request,
   env: Env,
@@ -827,7 +548,7 @@ export let answer = async (
   if (!adminPath(path)) return null
   // A look ahead (a pointer resting on a link, a browser's prefetch) is
   // answered with nothing to hold: a pointer passing down a list's rows would
-  // ask the directory, and the Sessions and Spending pages thirty Operators,
+  // ask the directory, and the Spending page many Operators,
   // a row at a time. A press draws the frame at once and reads the page then.
   if (lookingAhead(req)) return new Response(null, { status: 204 })
   let asked = new URL(req.url)
@@ -837,6 +558,11 @@ export let answer = async (
   // but the platform's admin: nothing is here, the same as a wrong address.
   let visitor = reading && await browsingAdmin(req, env)
   let who: string | null
+  let signedIn = async () => {
+    let person = visitor || (await sessionAt(req, env))?.person
+    if (!person) return null
+    return await admin({ dir, person }) ? person : ''
+  }
   let via: string | undefined
   if (inspection && reading && req.headers.has('authorization')) {
     let meta = await dir.platform()
@@ -845,9 +571,7 @@ export let answer = async (
     who = offered?.role == 'owner' ? offered.person : ''
     via = offered?.via
   } else {
-    who = visitor
-      ? await admin({ dir, person: visitor }) ? visitor : ''
-      : await staff(req, env, dir)
+    who = await signedIn()
   }
   if (who == null) {
     return new Response(null, {
@@ -864,20 +588,22 @@ export let answer = async (
     let by: Who = { person: who, role: 'owner', ...via ? { via } : {} }
     return inspectConnections(asked, env, dir, by)
   }
-  let rest = path.slice(PATH.length + 1) || 'people'
+  let rest = path.slice(PATH.length + 1)
+  let moved = movedTo(rest, asked.searchParams)
+  if (moved) {
+    return new Response(null, { status: 302, headers: { location: moved } })
+  }
   let inspected = INSPECTED.exec(rest)
   if (inspected) return inspecting(req, env, dir, who, inspected)
   if (rest == 'replays/events') {
     return await replayEvents(keepingOf(env), asked.searchParams) ?? lost(env)
   }
   let tests = asked.searchParams.has('tests')
-  let q = asked.searchParams.get('q') ?? ''
-  let after = asked.searchParams.get('after') ?? ''
   let ready = await indexed(dir)
   let [counts, at, panes] = await c.time('directory_read', () =>
     Promise.all([
       countsOf(dir, tests, ready),
-      shownAt(dir, rest, tests, q, after, ready),
+      shownAt(dir, rest, tests, ready),
       dir.panes(who),
     ]))
   let census = await c.time(
@@ -889,9 +615,6 @@ export let answer = async (
     () => read(env, census, tests, counts, ready),
   )
   d.skin = panes.skin
-  if (isList(rest)) {
-    return c.measure('render', () => list(d, rest, q, at.found!))
-  }
   if (rest == 'invites') {
     return desk(
       d,
@@ -911,7 +634,6 @@ export let answer = async (
       buildsView(d, await opened(dir)),
     )
   }
-  if (rest == 'sessions') return await sessionsPage(d, dir, env, who)
   if (rest == 'support-contracts') {
     let rows = await allSupport(env)
     return desk(
@@ -924,7 +646,7 @@ export let answer = async (
       rows.length
         ? listCard(rows.map((r) =>
           linkedRow(
-            `${PATH}/${r.contract.space}#support-contract`,
+            `${PATH}/support-contracts/${r.contract.space}`,
             r.slug,
             supportHours(r),
           )
@@ -1003,6 +725,14 @@ export let answer = async (
     return drawnOn(d, rest, await visitsPage(dir, platformOf(env), bots))
   }
   let [section, inside] = rest.split('/')
+  let found = inside && minted(inside)
+    ? section == 'visits'
+      ? await visitsAt(d, dir, env, inside, asked.searchParams.has('bots'))
+      : section == 'support-contracts'
+      ? await contractAt(d, dir, env, inside)
+      : null
+    : null
+  if (found) return found
   if (section == 'letters') {
     return drawnOn(d, section, await lettersAt(dir, inside))
   }
@@ -1033,12 +763,9 @@ export let answer = async (
       funnelView(f, days),
     )
   }
-  let [, part, open = ''] = rest.split('/')
-  let r = at.row
-  if (
-    !r || !(r.person || r.space || r.app) ||
-    part && !(part == 'operator' && r.space)
-  ) {
+  let [eid, part, ...past] = rest.split('/')
+  let space = part == 'operator' && !past.length && await dir.at(eid)
+  if (!space) {
     return desk(
       d,
       'Not in the directory',
@@ -1050,20 +777,13 @@ export let answer = async (
   }
   // The same bounded spending read as the page, with every helper retained
   // for audits rather than the page's first few and a combined remainder.
-  if (
-    part == 'operator' && !open && asked.searchParams.get('format') == 'json'
-  ) {
-    let spending = await spendingRead(
-      env,
-      spaceOf(r),
-      who,
-      asked.searchParams.get('conversation') ?? undefined,
-    )
-    return spending instanceof Error
-      ? Response.json({ message: spending.message }, { status: 503 })
-      : Response.json(spending)
-  }
-  return part
-    ? await operatorPage(d, env, r, who, open)
-    : await page(d, dir, r, env, asked.searchParams.has('bots'))
+  let spending = await spendingRead(
+    env,
+    space,
+    who,
+    asked.searchParams.get('conversation') ?? undefined,
+  )
+  return spending instanceof Error
+    ? Response.json({ message: spending.message }, { status: 503 })
+    : Response.json(spending)
 }

@@ -31,8 +31,10 @@ export let dataAsset = async (
   at.pathname = at.pathname.slice(0, -name.length) + was.slice(1)
   return Response.redirect(at.href, 302)
 }
-/** The page's script with the inspector's views (assets.ts `drawn`). */
+/** The page's script with the inspector's views (assets.ts `drawn`), over an
+ * Operator's store and over the directory's. */
 export let INSPECTOR = 'inspector.js'
+export let DIRECTORY_INSPECTOR = 'directory-inspector.js'
 
 export let webHost = (at: string): Hosting => ({
   page: at + '/_web',
@@ -69,15 +71,15 @@ export let webAsset = async (req: Request, env: Env, name: string) => {
   })
 }
 
-/** The page mounted at `at` for `person`. The admin's (`inspecting`) runs the
- * script built with the inspector's views, names no owner, so it only reads,
+/** The page mounted at `at` for `person`. The admin's runs
+ * `inspecting`, a script built with the inspector's views, names no owner, so it only reads,
  * and loads the platform's scripts from the apex it is on. */
 export let webPage = async (
   req: Request,
   env: Env,
   at: string,
   person: string,
-  inspecting = false,
+  inspecting?: string,
 ) => {
   let path = new URL(req.url).pathname
   if (path == at + '/_web/owner') {
@@ -97,7 +99,7 @@ export let webPage = async (
   let assets = '/web/'
   page = page.replaceAll(
     assets + 'app.js"',
-    `${assets}${inspecting ? INSPECTOR : 'app.js'}?v=${version}"`,
+    `${assets}${inspecting ?? 'app.js'}?v=${version}"`,
   )
     .replaceAll(assets + 'styles.css"', `${assets}styles.css?v=${version}"`)
   page = page.replace(

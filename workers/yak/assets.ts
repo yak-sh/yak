@@ -538,7 +538,7 @@ export let scriptImports = (
 
 /** What the build draws: the Operator store's words as its chat page's
  * graph holds them, the site's pages, the documentation's (docs.ts
- * `DRAWINGS`), the admin's inspector (config.ts `inspectorPlugins`), the kit's
+ * `DRAWINGS`), the admin's inspectors (config.ts `inspectorPlugins`), the kit's
  * sheet, and the puppeteer a script's browser runs. */
 export let drawn = async (): Promise<Asset[]> => {
   let [
@@ -547,8 +547,8 @@ export let drawn = async (): Promise<Asset[]> => {
     sheet,
     docs,
     { made: inspector },
-    { inspectorPlugins },
-    { INSPECTOR },
+    { directoryInspectorPlugins, inspectorPlugins },
+    { DIRECTORY_INSPECTOR, INSPECTOR },
   ] = await Promise.all([
     import('./site/mod.ts'),
     import('./operator-store.ts'),
@@ -568,6 +568,11 @@ export let drawn = async (): Promise<Asset[]> => {
     {
       name: `_web/${INSPECTOR}`,
       body: async (signal) => await inspector(inspectorPlugins, {}, signal),
+    },
+    {
+      name: `_web/${DIRECTORY_INSPECTOR}`,
+      body: async (signal) =>
+        await inspector(directoryInspectorPlugins, {}, signal),
     },
     ...Object.keys(PAGES).map((name) => ({ name, body: () => page(name) })),
     ...docs.DRAWINGS.map((path) => ({

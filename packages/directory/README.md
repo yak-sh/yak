@@ -98,6 +98,14 @@ equal(hostable('MIT'), true)
 equal(hostable('All rights reserved'), false)
 ```
 
+## In a browsing app
+
+`./views` draws a person, a space and an app by name in @yaks/browse, and offers
+the sidebar's People, Spaces, Apps and Test accounts pages, each most recently
+active first. A test account and what is only its own are listed on the last
+page alone. A space's page links to its Operator's store, its visits, its
+support contract and its Connections as each owner; an app's, to its visits.
+
 ## Directory write fences
 
 The directory has a serving copy that answers reads from copied answers. A

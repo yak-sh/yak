@@ -206,6 +206,14 @@ export let inspectorPlugins: Plug[] = [
   ...operatorConfig.plugins ?? [],
 ]
 
+/** What the admin's view of the directory's own store draws with: the same,
+ * and the directory's people, spaces and apps (@yaks/directory/views). */
+export let directoryInspectorPlugins: Plug[] = [
+  '@yaks/browse',
+  '@yaks/inspect',
+  ...directoryConfig.plugins ?? [],
+]
+
 // A provider plugin's options, with the secrets in the Worker's environment
 // that its credentials are kept in.
 let phone = (use: string, options: Record<string, unknown>): Plug => ({

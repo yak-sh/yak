@@ -288,7 +288,7 @@ export let supportDoor = async (req: Request, env: Env) => {
       if (get('browser')) {
         return new Response(null, {
           status: 303,
-          headers: { location: `/admin/${space.eid}#support-contract` },
+          headers: { location: `/admin/support-contracts/${space.eid}` },
         })
       }
     }

@@ -90,9 +90,6 @@ test('a deploy is stamped with the person, or the agent writing for them, and wh
     let again = await page(managePath('apps', owner.name), owner.cookie)
     assertStringIncludes(again, `/${ours} · changed ${today} `)
     assert(!again.includes(`/${ours} · changed ${today} by`))
-    let admin = await page(`/admin/${theirs.entity.eid}`, k.owner.cookie)
-    assertStringIncludes(admin, `the last ${today} by ${called} `)
-    assertStringIncludes(admin, `Made ${today} by ${called} `)
   } finally {
     await k.stop()
   }

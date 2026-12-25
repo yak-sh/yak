@@ -601,19 +601,26 @@ yak admin browse https://checks.yaks.app/ --width 1280 --height 800 --touch=fals
 ```
 
 To inspect a space's Connections page, open its entry under **Spaces** in
-`/admin` and follow **View Connections as** for its owner. Pass the resulting
-address to `yak admin browse --as admin` to inspect it in an isolated browser.
-Catalog search and connection details use the selected owner's data. The view is
+`/admin` and follow **Connections as** for its owner. Pass the resulting address
+to `yak admin browse --as admin` to inspect it in an isolated browser. Catalog
+search and connection details use the selected owner's data. The view is
 read-only and uses the admin's sign-in. It shows each MCP server by its origin
 alone, and no text on it holds a server's path or query, where a hosted server's
 URL may carry the account's secret. Each inspection is recorded as an
 `admin_action` (`connections_inspect`, naming the space and the person) before
 it is drawn, and one that cannot be recorded is refused.
 
+`/admin/_web` is the directory's own store in the same inspector: its people,
+spaces and apps, most recently active first, with test accounts on a page of
+their own (@yaks/directory/views). Each query and socket is recorded as an
+`admin_action` (`directory_inspect`). A space's or an app's visits are at
+`/admin/visits/<id>`, and a space's support contract at
+`/admin/support-contracts/<space>`.
+
 To inspect a space's Operator store, open the space in `/admin` and follow
-**Inspect … store**. `/admin/<space>/_web` is @yaks/browse with @yaks/inspect
-and the views of every plugin the store composes, over every row, whoever's it
-is. It only reads. Each query and socket is recorded as an `admin_action`
+**Operator store**. `/admin/<space>/_web` is @yaks/browse with @yaks/inspect and
+the views of every plugin the store composes, over every row, whoever's it is.
+It only reads. Each query and socket is recorded as an `admin_action`
 (`operator_inspect`, naming the space) before it is answered, and one that
 cannot be recorded is refused.
 

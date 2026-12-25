@@ -1751,10 +1751,13 @@ reads, writes and subscriptions use `/<app>/api`.
 Deployment preparation builds the package assets into ignored `public/_web`,
 including the inspector in `public/_web/inspect`.
 
-`/admin/<space>/_web` mounts the same page over a space's Operator store, for
-the platform's admin alone and read-only. What it draws with is a plugin list,
-`inspectorPlugins` in config.ts, built as `public/_web/inspector.js`. A person's
-view loads none of those renderers.
+`/admin/<space>/_web` mounts the same page over a space's Operator store, and
+`/admin/_web` over the directory's, for the platform's admin alone and
+read-only. What each draws with is a plugin list in config.ts,
+`inspectorPlugins` and `directoryInspectorPlugins`, built as
+`public/_web/inspector.js` and `public/_web/directory-inspector.js`. A person's
+view loads none of those renderers. The directory's socket is its `/person/ws`,
+opened with the kernel's administrative vouch and no writer.
 
 ### Remote terminal inspector
 

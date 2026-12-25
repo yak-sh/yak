@@ -311,15 +311,9 @@ let audit = async (person: string) => {
 let exported = await audit(root)
 let spending = await exported.json()
 let denied = await audit(jeff)
-let summaryPage = await get(`/admin/${eid}/operator/${compaction}`)
 test('the admin reads every helper’s cost, lineage and standing as structured spending', () => {
   assertEquals(exported.status, 200)
   assertEquals(denied.status, 404)
-  assertEquals(summaryPage.status, 200)
-  assertEquals(
-    summaryPage.document.querySelector('.Desk_Head h1')?.textContent,
-    'Context summary',
-  )
   let [run] = spending.runs
   assertEquals([run.turns, run.unpriced, run.helpers.length], [9, 2, 7])
   assertEquals(run.cost.toFixed(4), '15.2505')
