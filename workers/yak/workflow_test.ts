@@ -202,6 +202,21 @@ test('a five-step chain of builders runs to its end', async () => {
   assertEquals((await w.rows('.requires&*')).length, steps.length - 1)
 })
 
+test("a build whose worker command fails says so, and isn't left waiting", async () => {
+  let asked = 0
+  await using w = await workflow([{ slot: 'only' }], () => {
+    asked++
+    return Promise.reject(new Error('the press is out of ink'))
+  })
+  await w.text('msg-1', 'go')
+  let build = await until(
+    async () => (await w.rows('.build&.failed&*'))[0],
+    { label: 'the build failed', timeout: 5_000 },
+  )
+  assertEquals(!!(build.failed as Comp).reason, true)
+  assertEquals(asked, 1)
+})
+
 test('steps that require none of each other run at once', async () => {
   // Three steps read the first; each waits until all three are running, so
   // they finish together only when they started together.

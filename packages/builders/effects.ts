@@ -242,14 +242,44 @@ async (
   }
 }
 
+// A call that ended in a fault answers no outputs, so its build fails with the
+// fault's words. A cut-off shell or model call is asked again instead
+// (`shelling`, `modeling`).
+let faulted = async (
+  said: Bundle,
+  call: Bundle,
+  tx: ReadTx,
+  write: Parameters<Handler>[2],
+) => {
+  let to = str(comp(call, 'call'), 'to')
+  let cut = !!call.interrupted && to != toolEid(SHELL) && to != modelToolEid()
+  if (!said.refusal && !said.exception && !cut) return
+  let [build] = await tx.get([str(comp(call, 'call'), 'source')])
+  if (str(comp(build, BUILD), 'call') != call.entity.eid || build.failed) return
+  try {
+    await write([{
+      entity: build.entity,
+      failed: {
+        reason: refusalText(str(comp(said, 'refusal'), 'code'), textOf(said)) ||
+          'The tool failed without saying why',
+      },
+      $was: { [BUILD]: { call: token(call.entity.eid) } },
+    }])
+  } catch (err) {
+    // The build moved on to another call.
+    if (!(err instanceof Stale)) throw err
+  }
+}
+
 /** The output source is a call; that call's source is its stable build. */
 export let answering = (vocab: Vocab): Handler => async (event, tx, write) => {
   let [said] = await tx.get([event.entity.eid])
   let source = str(comp(said, 'output'), 'source')
   let value = comp(said, 'output')?.value
-  if (!source || value == null) return
+  if (!source) return
   let [call] = await tx.get([source])
   if (!call?.call) return
+  if (value == null) return await faulted(said, call, tx, write)
   let [build] = await tx.get([str(comp(call, 'call'), 'source')])
   if (!build?.[BUILD]) return
   let cost = spent(call, value)

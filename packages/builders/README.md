@@ -566,6 +566,10 @@ again on the same work. An explicit rebuild or changed inputs starts a fresh
 call and clears the failure. A store refusal ends the answer effect after
 recording the failure; unexpected errors also reach the host's effect reporter.
 
+A code tool that is refused, throws or is cut off answers no outputs, so its
+build fails the same way, with the fault's words as the reason. A cut-off shell
+or model call is asked again instead, as described above.
+
 An output wearing `edge{from,to}` and one relation beside it is a link:
 
 ```json
