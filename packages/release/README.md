@@ -211,3 +211,21 @@ language, applies a note on a translation, and undoes a save that is still live.
 to. `received` pins its files as they arrive, within the room the space has, and
 `dropDoor(host)` makes the app where its name is new, writes the draft and
 releases it.
+
+## A member's acts on a draft
+
+`@yaks/release/draft-actions` opens a draft's preview, releases it or discards
+it, as the member who asked from a page.
+
+## Running an app's tests
+
+`@yaks/release/app-test-run` runs an app's suite over the files a release would
+serve: `suiteRan` compiles it once and runs each file in its own isolated
+Worker, on a private branch of the app's store, and `testsLanded` records what a
+live release's tests found and rolls it back where the app asks for that.
+
+## Retired storage
+
+`@yaks/release/durable-retirement` keeps a Durable Object class an app's
+migration deleted until a space owner confirms its erasure. `retirements(host)`
+takes the host's rows and its confirmation letters.

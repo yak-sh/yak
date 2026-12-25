@@ -2,7 +2,8 @@
 // Worker's directory, sessions, pages and tools.
 import { dropDoor } from '@yaks/release/app-drop'
 import { r2RawObjects } from '@yaks/platform/bucket'
-import { releaseDraft } from './app-draft-door.ts'
+import { releaseDraft } from '@yaks/release/draft-actions'
+import { draftActing } from './app-draft-door.ts'
 import * as dirPart from './directory.ts'
 import { directory } from './directory.ts'
 import { draftHost } from './draft-files.ts'
@@ -27,7 +28,7 @@ export let fetch = dropDoor<Env>({
         inAppCode(ctx, { space: space.slug, app: slug }, true),
       drafting: draftHost(env),
       release: (at, draft, message) =>
-        releaseDraft(ctx, req, at, draft, message),
+        releaseDraft(draftActing(ctx, req), at, draft, message),
     }
   },
 })

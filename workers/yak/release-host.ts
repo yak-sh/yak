@@ -7,7 +7,8 @@ import { TOOLKIT } from '../../plugins/yaks-app/content.ts'
 import type { Releasing } from '@yaks/release/app-release'
 import { r2Objects, r2RawObjects } from '@yaks/platform/bucket'
 import { gitLoan, recordingIn } from '@yaks/directory/directory-git'
-import { suiteRan, testsLanded } from './app-test.ts'
+import { suiteRan, testsLanded } from '@yaks/release/app-test-run'
+import { testHost } from './app-test.ts'
 import { merges, tell } from './build-door.ts'
 import { rebind } from './connections.ts'
 import { copies } from './copy-files.ts'
@@ -68,8 +69,8 @@ export let releaseHost = (ctx: Ctx): Releasing => {
       retirementLetter(env, ctx.dir, space, retirement),
     tests: env.CODE_MODE
       ? {
-        run: (...args) => suiteRan(ctx, ...args),
-        landed: (...args) => testsLanded(ctx, ...args),
+        run: (...args) => suiteRan(testHost(ctx), ...args),
+        landed: (...args) => testsLanded(testHost(ctx), ...args),
       }
       : undefined,
     rollback: (args) => call(ctx, 'app_rollback', args),

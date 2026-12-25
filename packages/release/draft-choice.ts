@@ -359,6 +359,14 @@ async <A extends App, D extends AppDraft>(
   )
 }
 
+/** What a writer asks to do with one of the drafts listed on the app. */
+export type DraftAction = {
+  app: string
+  draft: string
+  act: 'release' | 'discard'
+  message?: string
+}
+
 /** A release result suitable for a member’s page. */
 export class ReleaseRefusal extends CallError {}
 

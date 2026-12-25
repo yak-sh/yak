@@ -6780,6 +6780,9 @@ importers:
       '@yaks/cloudflare':
         specifier: 0.2.43
         version: link:../cloudflare
+      '@yaks/code-mode':
+        specifier: 0.2.43
+        version: link:../code-mode
       '@yaks/connector':
         specifier: 0.2.43
         version: link:../connector

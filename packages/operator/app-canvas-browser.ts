@@ -1,3 +1,4 @@
+import type { DraftAction } from '@yaks/release/draft-choice'
 import type { MarkedApp } from '@yaks/platform/routes'
 /**
  * The app open beside the chat, in the browser (D-475 step 5). The server
@@ -26,12 +27,7 @@ import { sidecar } from '@yaks/ux/sidecar'
 import { SIDECAR } from '@yaks/platform/names'
 import { pageGraph } from '@yaks/dashboard/page-graph'
 import { appsOf, sideApps, sideWords } from '@yaks/dashboard/side-rows'
-import {
-  appCanvasWords,
-  appMaking,
-  type DraftAction,
-  makingOf,
-} from './app-canvas.ts'
+import { appCanvasWords, appMaking, makingOf } from './app-canvas.ts'
 import {
   appCanvas,
   appQuestion,

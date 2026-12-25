@@ -62,7 +62,10 @@
     "./git-door": "./git-door.ts",
     "./git-push": "./git-push.ts",
     "./page-save": "./page-save.ts",
-    "./app-drop": "./app-drop.ts"
+    "./app-drop": "./app-drop.ts",
+    "./durable-retirement": "./durable-retirement.ts",
+    "./app-test-run": "./app-test-run.ts",
+    "./draft-actions": "./draft-actions.ts"
   },
   "runs": {
     "./vocab": [
@@ -131,7 +134,8 @@
     "@yaks/workerd": "0.2.43",
     "@yaks/yaml": "0.2.43",
     "entities": "6.0.1",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "@yaks/code-mode": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

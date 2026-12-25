@@ -439,8 +439,14 @@ export let reachDoor = async (
       })
     }
     if (door == DRAFT_PREVIEW && req.method == 'GET') {
-      let { previewDraft } = await import('./app-draft-door.ts')
-      return await previewDraft({ ...caller, reopen }, url.searchParams)
+      let [{ previewDraft }, { draftActing }] = await Promise.all([
+        import('@yaks/release/draft-actions'),
+        import('./app-draft-door.ts'),
+      ])
+      return await previewDraft(
+        draftActing({ ...caller, reopen }, req),
+        url.searchParams,
+      )
     }
     if (door == ACTIVITY_LINK && req.method == 'GET') {
       let absent = () =>
@@ -551,9 +557,15 @@ export let reachDoor = async (
     if (door == '/apply' && req.method == 'POST') {
       let bundles = await req.json() as Bundle[]
       if (bundles.length == 1 && bundles[0].appDraftAct) {
-        let { actOnDraft } = await import('./app-draft-door.ts')
+        let [{ actOnDraft }, { draftActing }] = await Promise.all([
+          import('@yaks/release/draft-actions'),
+          import('./app-draft-door.ts'),
+        ])
         return Response.json(
-          await actOnDraft({ ...caller, reopen, clock: c }, bundles[0], req),
+          await actOnDraft(
+            draftActing({ ...caller, reopen, clock: c }, req),
+            bundles[0],
+          ),
         )
       }
       let agent = disconnecting(bundles)

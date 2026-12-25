@@ -88,14 +88,6 @@ export let shownDrafts = (
     a.eid.localeCompare(b.eid)
   )
 
-/** What a writer asks to do with one of the drafts listed on the app. */
-export type DraftAction = {
-  app: string
-  draft: string
-  act: 'release' | 'discard'
-  message?: string
-}
-
 /** What an app beside the chat is made of as it is being made: its kinds and
  * commands (@yaks/platform/app-made), its pages, its workflow stage by stage, and its
  * draft's preview link while the draft holds a page that is not live (before
