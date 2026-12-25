@@ -35,3 +35,20 @@ test('a write to the directory forgets the routes it may move', async () => {
     false,
   )
 })
+
+test("a worker's reads keep every route, and what it lands forgets those it may move", async () => {
+  let door = (path: string, body: unknown) =>
+    new Request(`http://store/effects/${path}`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    })
+  let land = (bundles: unknown) =>
+    door('land', { run: 'r', token: 't', bundles })
+  for (let path of ['read', 'rows', 'bindings']) {
+    equal(await kept('s', door(path, { q: '.app' })), true)
+  }
+  equal(await kept('s', land([{ entity: { eid: 't' }, space: {} }])), true)
+  equal(await kept('s', land([{ entity: { eid: 's' }, space: {} }])), false)
+  equal(await kept('s', land([{ entity: { eid: 'a' }, app: {} }])), false)
+  equal(await kept('s', door('land', {})), false)
+})

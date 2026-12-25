@@ -129,19 +129,30 @@ export let changingRoutes = <T>(
   )
 }
 
+// What a worker's door (@yaks/effects/door) reads by POST, and what it writes
+// with its bundles named.
+let READS = new Set(['/effects/read', '/effects/rows', '/effects/bindings'])
+let NAMED = new Set(['/effects/land', '/effects/book'])
+
 /** A request to the directory's store, sent by `send`: a write forgets the
  * routes it may move, whichever door made it. A read goes straight through.
- * An `/apply` names its bundles; any other write forgets every route. */
+ * An `/apply` names its bundles, as a landed write does; any other write
+ * forgets every route. */
 export let routedWrite = async <T>(
   binding: object,
   req: Request,
   send: () => Promise<T>,
 ): Promise<T> => {
-  if (req.method == 'GET' || req.method == 'HEAD' || !memories.has(binding)) {
-    return send()
-  }
-  let bundles = new URL(req.url).pathname == '/apply'
+  let path = new URL(req.url).pathname
+  if (
+    req.method == 'GET' || req.method == 'HEAD' || READS.has(path) ||
+    !memories.has(binding)
+  ) return send()
+  let body: unknown = path == '/apply' || NAMED.has(path)
     ? await req.clone().json().catch(() => null)
     : null
+  let bundles = NAMED.has(path)
+    ? (body as { bundles?: unknown } | null)?.bundles
+    : body
   return changingRoutes(binding, Array.isArray(bundles) ? bundles : null, send)
 }
