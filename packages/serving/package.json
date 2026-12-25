@@ -3,6 +3,7 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./web-page": "./web-page.ts",
     "./answers": "./answers.ts",
     "./app-file": "./app-file.ts",
     "./app-style-guide": "./app-style-guide.ts",

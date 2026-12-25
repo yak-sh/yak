@@ -245,7 +245,7 @@ import {
 } from '@yaks/connector/app-agent'
 import { inviteFriend, queried, queryFriends } from './page-graph.ts'
 import { local } from './homes.ts'
-import { dataAsset, webAsset, webPage } from './web.ts'
+import { dataAsset, webAsset, webPage } from '@yaks/serving/web-page'
 import {
   appApi,
   behind,

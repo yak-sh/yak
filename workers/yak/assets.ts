@@ -556,7 +556,7 @@ export let drawn = async (): Promise<Asset[]> => {
     import('../../plugins/yaks-app/docs.ts'),
     import('@yaks/web/canvas'),
     import('./config.ts'),
-    import('./web.ts'),
+    import('@yaks/serving/web-page'),
   ])
   let markdown = (file: string) => Deno.readTextFile(docFile(file))
   return [

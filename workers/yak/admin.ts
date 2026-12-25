@@ -321,7 +321,7 @@ let vouch = (person: string) => ({
 })
 
 // A store inspected: the browsing app and the inspector over every row of it
-// (config.ts `inspectorPlugins`), mounted as an app's is (web.ts) with its
+// (config.ts `inspectorPlugins`), mounted as an app's is (@yaks/serving/web-page) with its
 // reads at `api`: a space's Operator store at `/admin/<space>`, and the
 // directory's own at `/admin`. It only reads: there is no `/apply` here, and
 // the page names no owner to write as. Each read is recorded first, and one
@@ -338,7 +338,7 @@ let inspecting = async (
   if (eid && !space) return lost(env)
   if (page) {
     let { DIRECTORY_INSPECTOR, INSPECTOR, webAsset, webPage } = await import(
-      './web.ts'
+      '@yaks/serving/web-page'
     )
     return file.startsWith('web/')
       ? webAsset(req, env, file.slice('web/'.length))

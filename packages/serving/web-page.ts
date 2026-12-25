@@ -1,25 +1,92 @@
 // The @yaks/web page over one store: an app's, or an Operator's for the
-// platform's admin (admin.ts). Assets are built from the package at deploy;
-// this door only mounts that page onto the store's existing API and identity.
-import type { Env } from './env.ts'
-import type { Hosting } from '../../packages/browse/hosting.ts'
-import { reportTag } from '@yaks/tracker/early-report'
-import {
-  asset as namedAsset,
-  assetFile,
-  feedbackTag,
-  interaction,
-  named,
-} from './sheets.ts'
+// platform's admin. Its assets are built from the package at deploy; this
+// mounts that page onto the store's existing API and identity.
+import { esc } from '@yaks/html/escape'
+import { FEEDBACK_PILL } from '@yaks/identity/skins'
+import { type Host, url } from '@yaks/platform/host'
+import { ACCOUNT_SIDECAR_FOLD, APP_SIDECAR_FOLD } from '@yaks/platform/names'
 import { ADDRESS } from '@yaks/platform/routes'
+import { asset as namedAsset, NAMES } from '@yaks/platform/site-assets'
+import { INTERACTION_PATH } from '@yaks/timing/interaction'
+import { reportTag } from '@yaks/tracker/early-report'
+import { DATA_TIMING } from './ladder.ts'
+
+/** What mounting the page takes of its host: the built files, and the deploy
+ * they came with. */
+export type Mounting = Host & {
+  ASSETS: { fetch(req: Request): Promise<Response> }
+  CF_VERSION_METADATA?: { id: string }
+}
+
+/** The addresses a mounted page is told (@yaks/browse/hosting `Hosting`). */
+export type Address = {
+  page: string
+  api: string
+  apply: string
+  owner: string
+}
+
+/** The same observer in platform pages and the platform's mounted editors. */
+export let interaction = (
+  env: Host,
+  names: Record<string, string> = NAMES,
+  base?: string,
+): string =>
+  `<script type="module" src="${
+    namedAsset(env, '_interaction.js', names, base)
+  }" data-yak-interaction="${
+    base ? base + DATA_TIMING : url(env, INTERACTION_PATH)
+  }"></script>`
+
+/** The feedback-only pill for pages with no other sidecar. */
+export let feedbackTag = (script: string, mount?: string): string =>
+  `<script src="${
+    esc(script)
+  }" defer fetchpriority="low" data-yak-sidecar="${FEEDBACK_PILL}"${
+    mount ? ` data-yak-at="${esc(mount)}"` : ''
+  } data-sidecar-save="${
+    mount ? esc(`${mount}api/${APP_SIDECAR_FOLD}`) : ACCOUNT_SIDECAR_FOLD
+  }"></script>`
+
+/** The source behind a content-made address, for one no longer deployed. */
+export let named = (path: string): string | null => {
+  let [, name, ext] = path.match(/^\/_yak\/(.+)\.[0-9a-f]{10}(\.\w+)$/) ?? []
+  return name ? `/${name}${ext}` : null
+}
+
+/** Serve the current flattened stylesheet when a page names one from an
+ * earlier deploy. Its relative URLs still resolve from the same directory.
+ * The browser must not keep these bytes under the old fingerprint. */
+export let assetFile = async (
+  req: Request,
+  files: { fetch(req: Request): Promise<Response> },
+  names: Record<string, string> = NAMES,
+): Promise<Response> => {
+  let at = new URL(req.url)
+  let page = await files.fetch(req)
+  if (page.status != 404) return page
+  let was = named(at.pathname)
+  let current = was?.endsWith('.css') && names[was.slice(1)]
+  if (!current || at.pathname == '/' + current) return page
+  at.pathname = '/' + current
+  let sheet = await files.fetch(new Request(at, req))
+  if (!sheet.ok) {
+    await sheet.body?.cancel()
+    return page
+  }
+  await page.body?.cancel()
+  let grown = new Response(sheet.body, sheet)
+  grown.headers.set('cache-control', 'no-store')
+  return grown
+}
 
 /** The data editor's skin beside its page, by `name` (@yaks/serving/ladder
  * `door`): SVG filters must share its origin. */
 export let dataAsset = async (
   req: Request,
-  env: Pick<Env, 'ASSETS'>,
+  env: Pick<Mounting, 'ASSETS'>,
   name: string,
-) => {
+): Promise<Response> => {
   let response = await assetFile(
     new Request(new URL('/' + name, req.url), req),
     env.ASSETS,
@@ -33,16 +100,20 @@ export let dataAsset = async (
 }
 /** The page's script with the inspector's views (assets.ts `drawn`), over an
  * Operator's store and over the directory's. */
-export let INSPECTOR = 'inspector.js'
-export let DIRECTORY_INSPECTOR = 'directory-inspector.js'
+export let INSPECTOR: string = 'inspector.js'
+export let DIRECTORY_INSPECTOR: string = 'directory-inspector.js'
 
-export let webHost = (at: string): Hosting => ({
+export let webHost = (at: string): Address => ({
   page: at + '/_web',
   api: at + '/api',
   apply: at + '/api/apply',
   owner: at + '/_web/owner',
 })
-export let webAsset = async (req: Request, env: Env, name: string) => {
+export let webAsset = async (
+  req: Request,
+  env: Mounting,
+  name: string,
+): Promise<Response> => {
   let response = await env.ASSETS.fetch(
     new Request(new URL('/_web/' + name, req.url), req),
   )
@@ -76,11 +147,11 @@ export let webAsset = async (req: Request, env: Env, name: string) => {
  * and loads the platform's scripts from the apex it is on. */
 export let webPage = async (
   req: Request,
-  env: Env,
+  env: Mounting,
   at: string,
   person: string,
   inspecting?: string,
-) => {
+): Promise<Response> => {
   let path = new URL(req.url).pathname
   if (path == at + '/_web/owner') {
     return Response.json(inspecting ? {} : { owner: person }, {

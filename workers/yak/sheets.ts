@@ -8,11 +8,10 @@ import { type Host, url } from '@yaks/platform/host'
 import { createElement as h } from 'react'
 import { markup } from '@yaks/html'
 import { SiteDashboard } from '@yaks/dashboard/site-header'
-import { FEEDBACK_PILL } from '@yaks/identity/skins'
-import { ACCOUNT_SIDECAR_FOLD, APP_SIDECAR_FOLD } from '@yaks/platform/names'
 import { island } from '@yaks/dashboard/site-nav'
 import { DATA_TIMING } from '@yaks/serving/ladder'
-import { INTERACTION_PATH, OPEN_PATH } from '@yaks/timing/interaction'
+import { feedbackTag, interaction } from '@yaks/serving/web-page'
+import { OPEN_PATH } from '@yaks/timing/interaction'
 import { EARLY_REPORT, reportTag } from '@yaks/tracker/early-report'
 import { openScript } from '@yaks/serving/open-script'
 import { opening } from '@yaks/dashboard/opening'
@@ -66,14 +65,6 @@ export let chatPreloads = (env: Host): string =>
     .join('\n') +
   '\n' +
   preloads(['_talk.js', '_talk-views.js', '_updates.js', '_inbox-actions.js'])
-
-/** The same observer in platform pages and the platform's mounted editors. */
-export let interaction = (env: Host, names = NAMES, base?: string) =>
-  `<script type="module" src="${
-    asset(env, '_interaction.js', names, base)
-  }" data-yak-interaction="${
-    base ? base + DATA_TIMING : url(env, INTERACTION_PATH)
-  }"></script>`
 
 /** What yaks.app's pages record for replay (@yaks/replay), and what they
  * never do: text is shown only in the site's public pages (sheets.ts
@@ -215,16 +206,6 @@ ${beforeSheet ? beforeSheet + '\n' : ''}<link rel="stylesheet" href="${
   }"${choices}>`
 }
 
-/** The feedback-only pill for pages with no other sidecar. */
-export let feedbackTag = (script: string, mount?: string) =>
-  `<script src="${
-    esc(script)
-  }" defer fetchpriority="low" data-yak-sidecar="${FEEDBACK_PILL}"${
-    mount ? ` data-yak-at="${esc(mount)}"` : ''
-  } data-sidecar-save="${
-    mount ? esc(`${mount}api/${APP_SIDECAR_FOLD}`) : ACCOUNT_SIDECAR_FOLD
-  }"></script>`
-
 // The platform's scripts an app's page is woven (page-script.ts), the
 // reporter first: the home app's pages come with them (site.ts `HOME`).
 let WOVEN = /<script data-yak-at="[^"]*" data-yak-version="/
@@ -279,36 +260,4 @@ export let sheeted = (html: string, env: Host, names = NAMES) => {
           : whole,
     )
   return { body, preload }
-}
-
-/** The source behind a content-made address, for one no longer deployed. */
-export let named = (path: string) => {
-  let [, name, ext] = path.match(/^\/_yak\/(.+)\.[0-9a-f]{10}(\.\w+)$/) ?? []
-  return name ? `/${name}${ext}` : null
-}
-
-/** Serve the current flattened stylesheet when a page names one from an
- * earlier deploy. Its relative URLs still resolve from the same directory.
- * The browser must not keep these bytes under the old fingerprint. */
-export let assetFile = async (
-  req: Request,
-  files: { fetch(req: Request): Promise<Response> },
-  names = NAMES,
-): Promise<Response> => {
-  let at = new URL(req.url)
-  let page = await files.fetch(req)
-  if (page.status != 404) return page
-  let was = named(at.pathname)
-  let current = was?.endsWith('.css') && names[was.slice(1)]
-  if (!current || at.pathname == '/' + current) return page
-  at.pathname = '/' + current
-  let sheet = await files.fetch(new Request(at, req))
-  if (!sheet.ok) {
-    await sheet.body?.cancel()
-    return page
-  }
-  await page.body?.cancel()
-  let grown = new Response(sheet.body, sheet)
-  grown.headers.set('cache-control', 'no-store')
-  return grown
 }

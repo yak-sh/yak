@@ -29,6 +29,9 @@ in the timings it takes (`interaction`, `interaction-browser`).
   to the next route. A config with no `stacks.app` gets no route
 - `answers`: `moved`, a permanent redirect, and `carrying`, the headers an
   error's answer tells its page
+- `web-page`: the @yaks/web page mounted over one store, an app's or an
+  Operator's: `webPage` draws it, `webAsset` and `dataAsset` serve its files,
+  and it takes the built files and the deploy's version from its host.
 
 ## Which file answers
 
