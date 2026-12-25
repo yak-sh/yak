@@ -4,29 +4,9 @@
 // the refusal can still name it.
 import * as disk from '@yaks/file/io'
 import { busy } from '@yaks/sqlite/error'
+import { writer } from './locks.ts'
 import { kernelWait } from './stall_wait.ts'
 import { named, type Proc, proc } from './stall_writes.ts'
-
-// The byte of `<db>-shm` that a WAL writer locks (SQLite's WAL_WRITE_LOCK).
-let WRITER = 120
-
-/// writer('36: POSIX  ADVISORY  WRITE 6 00:2e:19 120 120', 19) -> '6'
-/// writer('36: POSIX  ADVISORY  READ 6 00:2e:19 124 124', 19) -> undefined
-/// writer('36: -> POSIX  ADVISORY  WRITE 6 00:2e:19 120 120', 19) -> undefined
-/** The pid holding the write lock of the database whose `-shm` file is
- * `inode`, from the text of /proc/locks. The device is left out: an overlay
- * file system lists another than stat gives. */
-export let writer = (locks: string, inode: number): string | undefined => {
-  for (let line of locks.split('\n')) {
-    let [, pid, ino, from, to] = line.match(
-      /^\d+: POSIX +\S+ +WRITE +(\d+) +\w+:\w+:(\d+) +(\d+) +(\d+|EOF)/,
-    ) ?? []
-    if (
-      pid && Number(ino) == inode && Number(from) <= WRITER &&
-      (to == 'EOF' || Number(to) >= WRITER)
-    ) return pid
-  }
-}
 
 /** The process holding `db`'s write lock and what its main thread is doing,
  * or that none does any more. Nothing where the platform lists no locks or

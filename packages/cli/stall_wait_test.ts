@@ -1,5 +1,12 @@
 import { equal, ok, test } from '@yaks/testing'
-import { kernelWait, waitLog, waits, waitSampler } from './stall_wait.ts'
+import { writers } from './locks.ts'
+import {
+  kernelWait,
+  waitLog,
+  waits,
+  waitSampler,
+  watchWait,
+} from './stall_wait.ts'
 
 let sample = (at: number, state = 'D/io_schedule') => ({
   at,
@@ -196,4 +203,42 @@ test('unavailable and failed observers leave an explanation in the stall', () =>
   })
   ok(observer.take(1000)?.includes('wait worker failed: Error: cannot start'))
   observer.close()
+})
+
+test('a sleeping thread names who holds the write lock of a database it has open', async () => {
+  let files: Record<string, string> = {
+    '/proc/12/task/12/stat': '12 (deno) S 1 0 0',
+    '/proc/12/task/12/wchan': 'hrtimer_nanosleep\n',
+    '/proc/12/task/12/schedstat': '150000000 25000000 3\n',
+    '/proc/locks': '1: POSIX  ADVISORY  WRITE 7 00:2e:19 120 120\n' +
+      '2: POSIX  ADVISORY  WRITE 12 00:2e:20 120 120\n',
+    '/proc/7/cmdline': 'deno\0run\0/srv/yak.ts\0--token=hidden\0',
+    '/proc/7/cgroup': '0::/user.slice/work.service\n',
+  }
+  let from = { read: (path: string) => ok(files[path]), list: () => [] }
+  let open = (): [string, number][] => [['/cache', 19], ['/own', 20]]
+  let log = waitLog()
+  let added = Promise.withResolvers<void>()
+  let stop = watchWait('12/task/12', {
+    ...log,
+    add: (value) => {
+      let kept = log.add(value)
+      added.resolve()
+      return kept
+    },
+  }, {
+    read: (path) => Promise.resolve(ok(files[path])),
+    now: () => 1000,
+    tick: () => () => {},
+    locked: (pid) => writers(pid, from, open),
+  })
+  await added.promise
+  stop()
+  let said = waits(log.read(), 0, 2000)
+  ok(said.includes(
+    'write lock held while it slept, 1 observations 1.0 s–1.0 s: ' +
+      '/cache by 7 deno /srv/yak.ts in work.service',
+  ))
+  ok(!said.includes('/own'))
+  ok(!said.includes('hidden'))
 })

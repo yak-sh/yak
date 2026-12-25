@@ -3,6 +3,7 @@
 // when the held tick resumes, before any queued worker message is delivered.
 import * as disk from '@yaks/file/io'
 import * as system from '@yaks/process/system'
+import { writers } from './locks.ts'
 import { type Ring, ring } from './ring.ts'
 import { type Writes, writesLog, writesReader, wrote } from './stall_writes.ts'
 
@@ -25,12 +26,20 @@ export type WaitSample = {
   cpu?: number
   wait?: number
   zfs?: Zfs
+  /** while it sleeps: the databases it has open that another process is
+   * writing to, each with that process */
+  locks?: string[]
 }
 export type WaitLog = Ring<WaitSample>
 
 /** Four minutes of 4 Hz samples, bounded even if the main thread never runs. */
 export let waitLog = (buffer?: SharedArrayBuffer): WaitLog =>
-  ring(1024, 512, buffer)
+  ring(1024, 1024, buffer)
+
+// A thread asleep on a timer, as SQLite's busy handler waits for a lock, and
+// how much of a sample its slot has room to say of who holds one.
+let SLEEP = 'S/hrtimer_nanosleep'
+let LOCKS = 3, LOCK = 240
 
 // /proc reports syscall numbers and register contents. On these Linux ABIs,
 // decode only the clock selector: keep pointers and the other arguments out
@@ -151,10 +160,12 @@ export let watchWait = (
     read = disk.readTextFile,
     now = epoch,
     tick = ticking,
+    locked = writers,
   }: {
     read?: (path: string) => Promise<string>
     now?: () => number
     tick?: (fn: () => void, ms: number) => () => void
+    locked?: (pid: string) => string[]
   } = {},
 ): () => void => {
   let active = false, closed = false
@@ -163,7 +174,16 @@ export let watchWait = (
     active = true
     try {
       let value = await kernelWait(place, read)
-      if (!closed) log.add({ at: now(), ...value })
+      if (closed) return
+      let at = now()
+      // The holder leaves the lock list once it commits, so the list is read
+      // while the thread sleeps.
+      let locks = value.state.startsWith(SLEEP)
+        ? locked(place.split('/')[0]).slice(0, LOCKS)
+          .map((said) => said.slice(0, LOCK))
+        : []
+      let kept = log.add({ at, ...value, ...locks.length && { locks } })
+      if (!kept) log.add({ at, ...value })
     } finally {
       active = false
     }
@@ -270,6 +290,17 @@ export let waits = (
       `${group.count} observations ${seconds(group.first - start)}–${
         seconds(group.last - start)
       }: ${state}`,
+    )
+  }
+  let locks = new Map<string, number[]>()
+  for (let { at, locks: held = [] } of kept) {
+    for (let said of held) locks.set(said, [...locks.get(said) ?? [], at])
+  }
+  for (let [said, at] of [...locks].sort((a, b) => b[1].length - a[1].length)) {
+    lines.push(
+      `write lock held while it slept, ${at.length} observations ${
+        seconds(at[0] - start)
+      }–${seconds(at.at(-1)! - start)}: ${said}`,
     )
   }
   let zfs = kept.flatMap((s) => s.zfs ?? [])
