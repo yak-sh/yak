@@ -21,7 +21,7 @@ import { docs as lensDocs } from '@yaks/lens/vocab'
 import { sessionLens } from '@yaks/session/lens'
 import { url } from '@yaks/platform/host'
 import { VOCABS } from '@yaks/platform/names'
-import { noticeEffects } from '@yaks/platform/notices-vocab'
+import { noticeEffects } from '@yaks/mail/notices-vocab'
 
 let refuse = (code: string, text: string) => new CallError(code, text)
 

@@ -16,28 +16,16 @@
  *
  * ```ts
  * import { equal } from '@yaks/testing'
- * import { envelope, signed } from '@yaks/platform/letters'
+ * import { signed } from '@yaks/mail/letters'
  * let ada = { slug: 'ada', title: 'Ada', operator: 'Nova' }
- * equal(envelope(ada), { from: 'ada@yaks.app', name: 'Nova' })
  * equal(signed(ada), 'Nova\nAda’s Operator')
  * ```
  */
 import { possessive } from '@yaks/text'
-import { type Host, mailFrom } from './host.ts'
 
 /** The space a letter's Operator works for: its slug, its title and what
  * its Operator is called. */
 export type Writer = { slug: string; title?: string; operator: string }
-
-/** Who a letter is from: the space's own address, under its Operator's
- * name, which the reader's mail shows. */
-export let envelope = (space: Writer, env: Host = {}): {
-  from: string
-  name: string
-} => ({
-  from: mailFrom(space.slug, null, env),
-  name: space.operator,
-})
 
 /** How the Operator signs a letter: its name, and whose Operator it is. */
 export let signed = (space: Writer) =>
@@ -89,7 +77,7 @@ export type Invited = {
  *
  * ```ts
  * import { assertStringIncludes } from '@std/assert'
- * import { invitation } from '@yaks/platform/letters'
+ * import { invitation } from '@yaks/mail/letters'
  * let body = invitation({
  *   space: { slug: 'ada', title: 'Ada', operator: 'Nova' },
  *   by: 'Ada', verb: 'use', what: 'Cookbook (ada.yaks.app/cookbook)',
@@ -140,7 +128,7 @@ export type Confirming = {
  *
  * ```ts
  * import { assertStringIncludes } from '@std/assert'
- * import { confirmation } from '@yaks/platform/letters'
+ * import { confirmation } from '@yaks/mail/letters'
  * let l = confirmation({
  *   space: { slug: 'ada', operator: 'Nova' }, subject: 'Delete ada.yaks.app?',
  *   asked: 'Your assistant asked to delete ada.yaks.app.',
@@ -172,7 +160,7 @@ export let confirmation = (o: Confirming): {
  *
  * ```ts
  * import { equal } from '@yaks/testing'
- * import { contactCode } from '@yaks/platform/letters'
+ * import { contactCode } from '@yaks/mail/letters'
  * let l = contactCode({ slug: 'ada', operator: 'Nova' }, '123456')
  * equal(l.subject, '123456 is your yaks.app contact code')
  * ```
@@ -241,7 +229,7 @@ export let mcpUnshared = (
  *
  * ```ts
  * import { assertStringIncludes } from '@std/assert'
- * import { alerted } from '@yaks/platform/letters'
+ * import { alerted } from '@yaks/mail/letters'
  * let ada = { slug: 'ada', operator: 'Nova' }
  * let body = alerted(ada, 'Your report is ready.', 'https://yaks.app/ada/updates')
  * assertStringIncludes(body, 'Reply to this email to answer me')

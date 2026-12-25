@@ -54,7 +54,7 @@ let facets: Record<string, () => Promise<unknown>> = {
   '@yaks/forms/vocab': () => import('@yaks/forms/vocab'),
   '@yaks/forms/effects': () => import('@yaks/forms/effects'),
   '@yaks/platform/vocab': async () => ({
-    docs: [(await import('@yaks/platform/notices-vocab')).anyNotice],
+    docs: [(await import('@yaks/mail/notices-vocab')).anyNotice],
   }),
   '@yaks/platform/effects': () => import('@yaks/platform/notice-post'),
 }

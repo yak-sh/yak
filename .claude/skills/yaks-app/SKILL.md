@@ -38,7 +38,7 @@ Send a space platform news only when your brief asks for it; each item starts
 that space's Operator, which spends the space's budget. To send it, once the
 change is live: `yak admin news <space> '<what
 yaks.app now does, and what to use for which need>' --app <slug> --as
-admin@bot.yak.sh` (@yaks/platform/platform-news). Its Operator is started on
+admin@bot.yak.sh` (@yaks/mail/platform-news). Its Operator is started on
 the `platform` channel and keeps what it learns as the app's memory, for
 when the person next works on it, and the words ride once on the next write
 of the agent the person connected. Write them for a builder who cannot read our tasks.
@@ -707,7 +707,7 @@ from that:
 - **A letter to a person comes from their Operator.** Anything yaks.app mails a
   person that they might answer is from the Operator of the space it concerns:
   its name, the space's own address (`<space>@yaks.app`), its first person, and
-  what a reply can ask for (@yaks/platform/letters). A letter the Operator
+  what a reply can ask for (@yaks/mail/letters). A letter the Operator
   writes lives in its store (operator-channels.ts `letterRows`, and mail.ts
   `owe` from the kernel for one yaks.app owes the person, uncounted), so a reply
   from anyone finds it (inbox.ts `replied`). A confirmation link goes through

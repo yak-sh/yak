@@ -57,11 +57,12 @@ receipt as the original call.
 `@yaks/billing/billing` derives plan entitlement and billing terms from provider
 subscriptions. `@yaks/billing/plan-billing` opens a plan's checkout, portal and
 invoice, applies what a subscription changing does to the plan, and bills use
-past it. `@yaks/billing/domain-billing` sells and renews domains. Both take a
-`Billing` host (`@yaks/billing/billing-host`): the payment provider's plans, the
-directory, the registrar and the signed-in buyer. `@yaks/billing/budget-door`
-reads and updates the space budget using the host's identity check and
-directory.
+past it. `@yaks/billing/plan-news` is the owners' news of a plan paid, refunded,
+cancelled or ended. `@yaks/billing/domain-billing` sells and renews domains.
+Both take a `Billing` host (`@yaks/billing/billing-host`): the payment
+provider's plans, the directory, the registrar and the signed-in buyer.
+`@yaks/billing/budget-door` reads and updates the space budget using the host's
+identity check and directory.
 
 ## Trials
 

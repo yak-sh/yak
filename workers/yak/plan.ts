@@ -7,7 +7,8 @@ import { directory, stamp } from './directory.ts'
 import { mint } from '@yaks/graph'
 import { givenPlan, planShown } from '@yaks/billing/plan-given'
 import { paidPlan } from '@yaks/billing/plan-payment'
-import * as news from '@yaks/platform/owner-news'
+import * as news from '@yaks/mail/owner-news'
+import { planPaid } from '@yaks/billing/plan-news'
 import { paid, planTier } from '@yaks/platform/plans'
 import { Stale } from '@yaks/graph/errors'
 import { bound, type Env } from './env.ts'
@@ -65,7 +66,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
     let owners = await dir.owners(space)
     if (owners.length && paid(tier)) {
       told(env, owners, (rows) =>
-        news.planPaid(
+        planPaid(
           space.slug,
           news.namedOf(rows.get(owners[0])!),
           tier!,

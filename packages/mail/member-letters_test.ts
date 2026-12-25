@@ -5,12 +5,15 @@ import {
   letterEffects,
   type Mailroom,
   sentTo,
-  ticketed,
+  type Site,
   unsubscribeDoor,
-  unsubscribeLink,
 } from './member-letters.ts'
 
-let env = { APEX: 'yaks.app' }
+let site: Site = {
+  url: (path = '') => `https://yaks.app${path}`,
+  replyTo: 'hello@yaks.app',
+  invite: (code) => `https://yaks.app/i/${code}`,
+}
 let person = (eid: string, address: string, more: object = {}): Bundle => ({
   entity: { eid },
   person: {},
@@ -34,12 +37,14 @@ let room = (...people: Bundle[]) => {
     doc: { title: 'News', body: 'Hi {name},\n\n{invite}\n\nBye' },
   }, ...people])
   let at: Mailroom = {
-    env,
     graph: {
       read: () => Promise.resolve([...rows.values()].filter((r) => r.person)),
       get: (eids: string[]) => Promise.resolve(eids.map((e) => rows.get(e)!)),
       apply: (bs: Bundle[]) => Promise.resolve(keep(bs)),
     } as unknown as Mailroom['graph'],
+    site,
+    anybodys: (rows) =>
+      rows.every((r) => !r.test && !r.email?.address?.endsWith('@bot.yak.sh')),
     code: (p) => Promise.resolve(`c-${p}`),
     unsubscribe: (p) => Promise.resolve(`https://yaks.app/unsubscribe?t=${p}`),
   }
@@ -94,16 +99,12 @@ test('a letter goes once to each member, never to the unsubscribed or the fleet'
   )
 })
 
-let secret = 'a secret long enough to seal with'
 let door = async (method: string, ticket: string) => {
   let off: string[] = []
   let r = await unsubscribeDoor(
-    new Request(
-      `https://yaks.app/unsubscribe?t=${encodeURIComponent(ticket)}`,
-      { method },
-    ),
+    new Request(`https://yaks.app/unsubscribe?t=${ticket}`, { method }),
     {
-      person: (t) => ticketed(t, secret),
+      person: (t) => Promise.resolve(t == 'anns' ? 'ann' : null),
       off: (p) => Promise.resolve(off.push(p)),
       page: (title, _lead, status, ...parts) =>
         Response.json({ title, form: parts.length > 0 }, { status }),
@@ -113,14 +114,11 @@ let door = async (method: string, ticket: string) => {
 }
 
 test('the unsubscribe link asks first, and its press or one-click unsubscribes', async () => {
-  let link = new URL(await unsubscribeLink(env, secret, 'ann'))
-  let t = link.searchParams.get('t')!
-  equal(link.origin + link.pathname, 'https://yaks.app/unsubscribe')
-  equal(await door('GET', t), {
+  equal(await door('GET', 'anns'), {
     off: [],
     status: 200,
     said: { title: 'Unsubscribe from yaks.app’s letters?', form: true },
   })
-  equal((await door('POST', t)).off, ['ann'])
+  equal((await door('POST', 'anns')).off, ['ann'])
   equal((await door('POST', 'forged')).status, 400)
 })

@@ -1,4 +1,4 @@
-// The spaces an outreach trial writes to (@yaks/platform/outreach-trial,
+// The spaces an outreach trial writes to (@yaks/mail/outreach-trial,
 // T-1712): what every space's Operator would email its people between visits,
 // written in one batch and kept as rows on the admin's Letters page. Nothing
 // is sent.
@@ -9,7 +9,7 @@
 // space); everyone else is in, pilots included.
 import { platformSpace } from '@yaks/platform/names'
 import type { Comp } from '@yaks/graph'
-import type { Facts } from '@yaks/platform/outreach'
+import type { Facts } from '@yaks/mail/outreach'
 import { BOT } from '@yaks/platform/bots'
 import { type Census, fieldsOf, TILES, uses } from '@yaks/admin/census'
 import { idOf, spaceOf } from './directory.ts'

@@ -2,7 +2,7 @@
 // (bot.yak.sh, DKIM signed, SPF/DMARC on cf-bounce.bot.yak.sh), which the
 // platform's own post sends from: sign-in codes, and what it writes for its
 // agents. A letter to a person they might answer comes from their space's
-// Operator instead, at the space's own address (@yaks/platform/letters),
+// Operator instead, at the space's own address (@yaks/mail/letters),
 // which the apps' post sends from yaks.app (post.ts `platformPost`), signed
 // and authorized for that domain the same way.
 import type { Bundle } from '@yaks/graph'

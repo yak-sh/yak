@@ -6,7 +6,7 @@ import { token } from '@yaks/graph/sha256'
 import { Stale } from '@yaks/graph/errors'
 import { parts } from '@yaks/mail'
 import { opened, seal } from './seal.ts'
-import { noticeEnabled } from './notices-vocab.ts'
+import { noticeEnabled } from '@yaks/mail/notices-vocab'
 import { privateLetter, type Subscription } from './notice-post.ts'
 
 /** What a host lends the store that sends an app's notices. */

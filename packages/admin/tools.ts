@@ -766,7 +766,7 @@ export let runs = (
     }),
 
     // What yaks.app changed that bears on a space's apps, told to its
-    // Operator and its connected agents (@yaks/platform/platform-news).
+    // Operator and its connected agents (@yaks/mail/platform-news).
     // Answered only to an owner of `yak`.
     admin_news: verb(async (call) => {
       let a = argsOf(call)
@@ -1197,7 +1197,7 @@ export let runs = (
     }),
 
     // A trial of every Operator's email between visits
-    // (@yaks/platform/outreach-trial): one directory row, which the directory
+    // (@yaks/mail/outreach-trial): one directory row, which the directory
     // sends as a batch and reads back onto its Letters page. Nothing is sent
     // to anyone.
     admin_letters: verb(async (call) => {

@@ -25,7 +25,7 @@ import {
 } from './mod.ts'
 import type { Vocab, VocabDoc } from '@yaks/vocab'
 import { instrumentEid } from '@yaks/platform/instrument'
-import { noticeComponents } from '@yaks/platform/notices-vocab'
+import { noticeComponents } from '@yaks/mail/notices-vocab'
 import { APP_ROLES, FRIEND_READER, PASSES } from '@yaks/platform/names'
 export { sessionAccess } from './app-session-access.ts'
 

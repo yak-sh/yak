@@ -99,7 +99,7 @@ import {
 } from './payments.ts'
 import { priced, type Product, syncTerm } from './sales.ts'
 import { boughtCopy, paidTwice, type Purchases, renew } from './purchases.ts'
-import * as news from '@yaks/platform/owner-news'
+import * as news from '@yaks/mail/owner-news'
 import { Stale } from '@yaks/graph/errors'
 import { protectedSale } from './sale-private.ts'
 import {

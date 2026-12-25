@@ -9,13 +9,9 @@ import { system } from '@yaks/fp'
 import { signer } from '@yaks/secrets/signed'
 import { refusing } from '@yaks/workerd/defects'
 import { UPLOAD_PATH } from '@yaks/blob/connector-upload'
-import { NEWS, newsDoor } from '@yaks/platform/platform-news'
-import {
-  inviteQrDoor,
-  ticketed,
-  UNSUBSCRIBE,
-  unsubscribeDoor,
-} from '@yaks/platform/member-letters'
+import { NEWS, newsDoor } from '@yaks/mail/platform-news'
+import { UNSUBSCRIBE, unsubscribeDoor } from '@yaks/mail/member-letters'
+import { inviteQrDoor, ticketed } from '@yaks/platform/letter-links'
 // The apex's own pages and doors (kernel.ts routes here): the home page and
 // the listings Site caches, sign-in, the dashboard, the admin's directory,
 // money, phones and the owner's doors. Loaded on the first request to the
@@ -201,7 +197,7 @@ export let answer = async (req: Request, env: Env, path: string) => {
   let code = await inviteQrDoor(req, env)
   if (code) return code
   // A member's one-click unsubscribe from yaks.app's letters to its members
-  // (@yaks/platform/member-letters), signed out.
+  // (@yaks/mail/member-letters), signed out.
   if (path == UNSUBSCRIBE) {
     let { page } = await import('./pages.ts')
     let secret = env.SESSION_SECRET
@@ -330,7 +326,7 @@ export let answer = async (req: Request, env: Env, path: string) => {
   // same owner's door for the same reason.
   if (path == '/api/house') return sell.houses(req, env)
   // What yaks.app changed that bears on a space's apps, told to its Operator
-  // and its connected agents (@yaks/platform/platform-news): the same
+  // and its connected agents (@yaks/mail/platform-news): the same
   // owner's door for the same reason.
   if (path == NEWS) {
     let at = await sell.platformOwner(req, env, 'a space is told of changes')

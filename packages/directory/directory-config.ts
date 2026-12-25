@@ -212,7 +212,7 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
         'outreach_write',
         'outreach_read',
         // yaks.app's letters to its members and who unsubscribed from them
-        // (@yaks/platform/member-letters).
+        // (@yaks/mail/member-letters).
         'member_letter',
         'member_letter_proof',
         'member_letter_sent',

@@ -2,7 +2,7 @@
 // name (./vocab.ts `named`); package words stay in their facets.
 import type { VocabDoc } from '@yaks/vocab'
 import { archetypeDoc } from '@yaks/archetype/vocab'
-import { noticesDoc } from './notices-vocab.ts'
+import { noticesDoc } from '@yaks/mail/notices-vocab'
 import appFriendsJson from './vocab/app-friend-access.vocab.json' with {
   type: 'json',
 }

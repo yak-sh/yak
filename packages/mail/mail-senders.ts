@@ -1,6 +1,5 @@
 import { secretEid, type Vault } from '@yaks/secrets'
 import { parts } from '@yaks/mail'
-import { apex, type Host } from './host.ts'
 
 type Key = { token: string; verified: boolean }
 
@@ -41,7 +40,8 @@ export let senderKeys = (vault: Vault): SenderKeys => {
   }
 }
 
-export let customFrom = (env: Host, address: string): string | undefined => {
+/** The domain `address` is at, when it is not the deployment's own `apex`. */
+export let customFrom = (apex: string, address: string): string | undefined => {
   let domain = parts(address)?.[1]?.toLowerCase()
-  return domain && domain != apex(env) ? domain : undefined
+  return domain && domain != apex ? domain : undefined
 }

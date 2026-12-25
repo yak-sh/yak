@@ -1,4 +1,4 @@
-// yaks.app's owners told of people (@yaks/platform/owner-news): a sign-up,
+// yaks.app's owners told of people (@yaks/mail/owner-news): a sign-up,
 // a friend invited, an invitation accepted, each one line for every owner of
 // the `yak` space, in their conversation with its Operator (build-door.ts
 // `tell`), which decides what they hear of. The people it is
@@ -8,7 +8,8 @@
 // same way (`heard`), from wherever the payment is applied (billing.ts,
 // sell.ts).
 import { and, eq, every, list, stringify } from '@yaks/query'
-import { anybodys, type News, type Row } from '@yaks/platform/owner-news'
+import type { News, Row } from '@yaks/mail/owner-news'
+import { anybodys } from '@yaks/platform/bots'
 import { isFleetAddress } from '@yaks/platform/bots'
 import { background, caught } from '@yaks/workerd/defects'
 import { apart } from '@yaks/workerd/hops'

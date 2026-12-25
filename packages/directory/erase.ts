@@ -14,7 +14,8 @@ import {
   under as boughtName,
 } from '@yaks/platform/domain-erasure'
 import { apex, appUrl, type Host as HostEnv } from '@yaks/platform/host'
-import { confirmation, envelope } from '@yaks/platform/letters'
+import { confirmation } from '@yaks/mail/letters'
+import { envelope } from '@yaks/platform/host'
 import { platformSpace, protectedSpace } from '@yaks/platform/names'
 import { dollars, perUnit } from '@yaks/text/money'
 import { planSettings } from '@yaks/platform/routes'
@@ -257,7 +258,7 @@ export let keeping = (
 ]
 
 // The letter an agent's ask sends, from the space's Operator
-// (@yaks/platform/letters `confirmation`), and never counted against a
+// (@yaks/mail/letters `confirmation`), and never counted against a
 // space's month: refusing to send it would lock a person inside a space they
 // are trying to close. The directory sends it, so a space already in the
 // trash still gets the letter that erases it.

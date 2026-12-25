@@ -2771,7 +2771,7 @@
           "description": "The changes in the admin's words, a paragraph each."
         }
       },
-      "$comment": "@yaks/platform/platform-news; unseen.ts `news` says it and takes it off."
+      "$comment": "@yaks/mail/platform-news; unseen.ts `news` says it and takes it off."
     }
   }
 }

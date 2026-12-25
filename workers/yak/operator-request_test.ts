@@ -17,7 +17,7 @@ import { operating } from './operator.ts'
 import { handleChannels } from './operator-channels.ts'
 import { connected } from './located.ts'
 import { BROWSER_ZONE } from '@yaks/platform/local-time'
-import { CHANNEL as PLATFORM, SPEAKS } from '@yaks/platform/platform-news'
+import { CHANNEL as PLATFORM, SPEAKS } from '@yaks/mail/platform-news'
 import { answering } from './operator-host.ts'
 import type { Ctx } from './tools.ts'
 

@@ -3,10 +3,10 @@
  * inviting a friend, an invitation accepted, and someone paying, with how
  * much: a plan started, renewed, moved, cancelled or ended, a domain, a sale
  * or a subscription in any space's store, a gift, and money refunded. Each is one short Update
- * for every owner of the `yak` space (./names.ts `PLATFORM_SPACE`), which
+ * for every owner of the `yak` space (@yaks/platform/names `PLATFORM_SPACE`), which
  * reaches their phone the way they chose for every other Update
  * (@yaks/operator/operator-alerts). Nothing here is told of a bot account
- * (./bots.ts `testIs`, `isFleetAddress`): a test sign-up or invite is
+ * (@yaks/platform/bots `testIs`, `isFleetAddress`): a test sign-up or invite is
  * nobody's news.
  *
  * Jeff, 2026-12-13: "Also, I should get notified when someone joins or
@@ -17,13 +17,10 @@
  *
  * @module
  */
-import { isFleetAddress, testIs } from './bots.ts'
 import { amount, perUnit } from '@yaks/text/money'
-import type { PlanPayment } from '@yaks/host/payments'
-import { NAMES, paid as paidTier, planName } from './plans.ts'
-import type { Plan } from './directory-types.ts'
 
-type Per = 'month' | 'year'
+/** How often a payment comes round. */
+export type Per = 'month' | 'year'
 
 /** A person as the news names them: what they are called, and their
  * address or number. */
@@ -34,33 +31,15 @@ export type Named = { name?: string | null; who: string }
 export type News = { id: string; subject: string; words: string }
 
 /** A person's row as the news reads it: what says whether they are anybody's
- * and what they are called. */
-export type Row = Parameters<typeof testIs>[0] & {
+ * (@yaks/platform/bots `anybodys`) and what they are called. */
+export type Row = {
   entity: { eid: string }
   doc?: { title?: string | null } | null
+  email?: { address?: string } | null
+  phone?: { number?: string } | null
+  newcomer?: { client?: string | null } | null
+  test?: unknown
 }
-
-/**
- * Whether news of these people is anybody's: each is a person, and none of
- * them a bot account, the platform's admin and the demo account among them.
- *
- * ```ts
- * import { equal } from '@yaks/testing'
- * import { anybodys } from './owner-news.ts'
- * let ann = { email: { address: 'ann@example.com' } }
- * equal(anybodys([ann]), true)
- * equal(anybodys([ann, { email: { address: 'probe-1@bot.yak.sh' } }]), false)
- * equal(anybodys([{ email: { address: 'admin@bot.yak.sh' } }]), false)
- * equal(anybodys([{ newcomer: { client: 'agent' } }]), false)
- * equal(anybodys([ann, undefined]), false)
- * ```
- */
-export let anybodys = (
-  rows: (Parameters<typeof testIs>[0] | undefined)[],
-): boolean =>
-  rows.every((r) =>
-    !!r && !testIs(r) && !isFleetAddress(r.email?.address ?? '')
-  )
 
 /** What a person's row calls them. */
 export let namedOf = (r: Row): Named => ({
@@ -255,105 +234,3 @@ export let cancelled = (
     Date.parse(ending) > Date.now() ? 'ends' : 'ended'
   } ${ending.slice(0, 10)}.`,
 })
-
-/** A space's plan as the news reads it (./directory-types.ts `Plan`). */
-export type Planned = Pick<Plan, 'tier' | 'subscription' | 'until' | 'ending'>
-
-let money = (value: number, currency: string): string => {
-  if (currency.toLowerCase() == 'usd') return amount(value)
-  let format = new Intl.NumberFormat('en-US', { style: 'currency', currency })
-  let digits = format.resolvedOptions().maximumFractionDigits ?? 2
-  // Stripe still represents these zero-decimal currencies with two places.
-  let places = ['isk', 'ugx'].includes(currency.toLowerCase()) ? 2 : digits
-  return format.format(value / 10 ** places)
-}
-
-/** One invoice paid or refunded, independently of when the plan row moved. */
-export let planPaid = (
-  slug: string,
-  who: Named,
-  tier: Plan['tier'],
-  per: Per | undefined,
-  payment: PlanPayment,
-): News => {
-  let name = planName(tier)
-  let cadence = payment.per ?? per
-  let interval = cadence ? ` (billed per ${cadence})` : ''
-  let total = money(payment.cents, payment.currency)
-  let person = called(who)
-  if (payment.refund) {
-    let back = money(payment.refund.cents, payment.currency)
-    return {
-      id: `plan-refund|${payment.refund.id}`,
-      subject: `${back} refunded for ${slug}`,
-      words:
-        `${person} received a ${back} refund on the ${total} invoice for ${name} for ${slug}${interval}.`,
-    }
-  }
-  let action = payment.reason == 'started'
-    ? `started ${name} for ${slug}`
-    : payment.reason == 'renewed'
-    ? `renewed ${name} for ${slug}`
-    : payment.reason == 'changed'
-    ? `paid for a change to ${name} for ${slug}`
-    : `paid an invoice for ${name} for ${slug}`
-  let paid = payment.cents == 0
-    ? `${total} charged`
-    : payment.outside
-    ? `${total} paid outside the payment provider`
-    : `${total} paid`
-  let subject = `${person} ${action}: ${paid}${interval}`
-  return {
-    id: `plan-payment|${payment.invoice}`,
-    subject,
-    words: `${subject}.`,
-  }
-}
-
-/** A paid plan was cancelled or ended. Its subscription tells us when.
- *
- * ```ts
- * import { equal } from '@yaks/testing'
- * import { planStopped } from './owner-news.ts'
- * let ann = { name: 'Ann', who: 'ann@example.com' }
- * let space = { eid: 's1', slug: 'recipes' }
- * let plus = { tier: 'plus', subscription: 'sub_1', until: '2027-01-01', ending: null } as const
- * equal(planStopped(space, ann, plus, { ...plus, ending: '2099-01-01' })?.words, 'Ann (ann@example.com) cancelled the Plus plan for recipes; it ends 2099-01-01.')
- * equal(planStopped(space, ann, plus, { ...plus, tier: 'free' })?.subject, 'The Plus plan for recipes ended')
- * equal(planStopped(space, ann, plus, plus), null)
- * equal(planStopped(space, ann, null, { ...plus, tier: 'free' }), null)
- * ```
- */
-export let planStopped = (
-  space: { eid: string; slug: string },
-  who: Named,
-  was: Planned | null | undefined,
-  next: Planned,
-): News | null => {
-  if (!was || !paidTier(was.tier)) return null
-  let { slug } = space
-  let news = (kind: string, subject: string, words: string): News => ({
-    id: `plan|${space.eid}|${next.subscription}|${kind}|${
-      next.ending ?? next.until ?? ''
-    }`,
-    subject,
-    words,
-  })
-  if (!paidTier(next.tier)) {
-    return news(
-      'ended',
-      `The ${NAMES[was.tier]} plan for ${slug} ended`,
-      `The ${NAMES[was.tier]} plan for ${slug} ended; it is on the free plan.`,
-    )
-  }
-  if (next.ending && next.ending != was.ending) {
-    return news(
-      'cancelled',
-      `${called(who)} cancelled ${planName(next.tier)} for ${slug}`,
-      `${called(who)} cancelled ${planName(next.tier)} for ${slug}; it ${
-        Date.parse(next.ending) > Date.now() ? 'ends' : 'ended'
-      } ${next.ending.slice(0, 10)}.`,
-    )
-  }
-  return null
-}

@@ -4121,6 +4121,9 @@ importers:
       '@yaks/html':
         specifier: 0.2.43
         version: link:../html
+      '@yaks/mail':
+        specifier: 0.2.43
+        version: link:../mail
       '@yaks/member':
         specifier: 0.2.43
         version: link:../member
@@ -4630,15 +4633,27 @@ importers:
       '@yaks/id':
         specifier: 0.2.43
         version: link:../id
+      '@yaks/model':
+        specifier: 0.2.43
+        version: link:../model
       '@yaks/notify':
         specifier: 0.2.43
         version: link:../notify
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
+      '@yaks/secrets':
+        specifier: 0.2.43
+        version: link:../secrets
+      '@yaks/text':
+        specifier: 0.2.43
+        version: link:../text
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
+      '@yaks/ui':
+        specifier: 0.2.43
+        version: link:../ui
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab
@@ -4664,6 +4679,9 @@ importers:
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
 
   packages/maps:
     dependencies:

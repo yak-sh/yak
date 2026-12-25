@@ -277,15 +277,15 @@ yak admin logs --since 10m --match /api/ai/run --errors
 ## Letters and news to Operators
 
 `yak admin letters @changelog.md --as admin` starts a trial of every Operator's
-email between visits (@yaks/platform/outreach-trial): one directory row, which
-the directory writes as one batch on the Operator's own model and reads back
-onto the admin's Letters page, one letter a space beside what its Operator was
-told. Nothing is sent.
+email between visits (@yaks/mail/outreach-trial): one directory row, which the
+directory writes as one batch on the Operator's own model and reads back onto
+the admin's Letters page, one letter a space beside what its Operator was told.
+Nothing is sent.
 
 `yak admin news <space> '<words>' --app <slug> --as admin` tells one space what
-yaks.app changed that bears on its apps (@yaks/platform/platform-news): its
-Operator is started on it, on the `platform` channel, and the words ride once on
-the next write of the agent its person connected.
+yaks.app changed that bears on its apps (@yaks/mail/platform-news): its Operator
+is started on it, on the `platform` channel, and the words ride once on the next
+write of the agent its person connected.
 
 ## Build logs
 

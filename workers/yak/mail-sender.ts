@@ -1,11 +1,19 @@
-import { mailFrom } from '@yaks/platform/host'
-import { customFrom, keyId, senderKeys } from '@yaks/platform/mail-senders'
+import { apex, mailFrom } from '@yaks/platform/host'
+import {
+  customFrom as outside,
+  keyId,
+  senderKeys,
+} from '@yaks/mail/mail-senders'
 import type { Directory } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { vaulted, vaultOf } from '@yaks/connections/vault'
 
-export { customFrom }
+/** The attached domain `address` is at, when it is not the deployment's. */
+export let customFrom = (
+  env: Partial<Env>,
+  address: string,
+): string | undefined => outside(apex(env), address)
 
 /** Whether the Worker already holds this domain's scoped sending key. */
 export let hasMailSender = async (env: Partial<Env>, domain: string) =>

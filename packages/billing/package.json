@@ -31,7 +31,8 @@
     "./standing": "./standing.ts",
     "./trial": "./trial.ts",
     "./vocab": "./vocab.ts",
-    "./vocab/use.vocab.json": "./vocab/use.vocab.json"
+    "./vocab/use.vocab.json": "./vocab/use.vocab.json",
+    "./plan-news": "./plan-news.ts"
   },
   "runs": {
     "./vocab": [

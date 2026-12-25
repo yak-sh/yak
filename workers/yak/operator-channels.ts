@@ -52,7 +52,8 @@ import { extractor } from './documents.ts'
 import { legible } from '@yaks/workers-ai/documents'
 import { pageText } from '@yaks/documents/document-index'
 import { isPdf, supported } from '@yaks/documents/documents'
-import { envelope, signed, signedFor } from '@yaks/platform/letters'
+import { signed, signedFor } from '@yaks/mail/letters'
+import { envelope } from '@yaks/platform/host'
 import { sha256 } from '@yaks/graph/sha256'
 import { attachments } from './attachments.ts'
 import { attachmentKey } from '@yaks/platform/space-file'
@@ -136,7 +137,7 @@ import { cue, passes } from '@yaks/session/turn'
 import type { Routed } from '@yaks/operator/operator-route'
 import { reportSafety } from '@yaks/operator/operator-safety'
 import { toPlatform } from './mail-config.ts'
-import { CHANNEL as PLATFORM, SPEAKS } from '@yaks/platform/platform-news'
+import { CHANNEL as PLATFORM, SPEAKS } from '@yaks/mail/platform-news'
 import {
   EVENT,
   happened,

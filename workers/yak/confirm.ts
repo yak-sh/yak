@@ -15,7 +15,8 @@
 // is two acts there: its owner may put it in the trash by typing its name,
 // and only a ticket erases it.
 import { apex, type Host } from '@yaks/platform/host'
-import { bullets, confirmation, envelope } from '@yaks/platform/letters'
+import { bullets, confirmation } from '@yaks/mail/letters'
+import { envelope } from '@yaks/platform/host'
 import type { Directory } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'

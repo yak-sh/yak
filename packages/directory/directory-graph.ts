@@ -41,7 +41,7 @@ import {
 } from '@yaks/connections/mcp-retirement'
 import { type Host, spaceHost } from '@yaks/platform/host'
 import { linkedAccounts } from './chat-accounts.ts'
-import { mcpUnshared } from '@yaks/platform/letters'
+import { mcpUnshared } from '@yaks/mail/letters'
 import {
   decide as decideAppTransfer,
   type Request as AppTransfer,

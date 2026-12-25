@@ -2,7 +2,7 @@
 import type { Comp } from '@yaks/graph'
 import type { Payments } from '@yaks/host/payments'
 import type { Who } from './caller.ts'
-import type { Letter } from './directory-letter.ts'
+import type { Letter } from '@yaks/mail/directory-letter'
 import type { Directory } from './directory-client.ts'
 import type { Space } from './directory-types.ts'
 import type { Host } from './host.ts'

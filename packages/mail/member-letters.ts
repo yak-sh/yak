@@ -15,7 +15,7 @@
  * and a line holding only `{invite}` is their invite to yaks.app, drawn as a
  * card in the HTML, their QR code itself beside their link, and as two links
  * in the plain text. The QR code is a PNG yaks.app draws at
- * `/i/<code>/qr.png` ({@link inviteQrDoor}), since mail clients draw neither
+ * `/i/<code>/qr.png` (@yaks/platform/letter-links), since mail clients draw neither
  * SVG nor a data URI. Every copy carries a
  * one-click unsubscribe link, in its footer and as its `List-Unsubscribe`
  * header (@yaks/mail `mail.unsubscribe`), whose press marks the person
@@ -37,11 +37,6 @@ import { derivedEid } from '@yaks/graph/identity'
 import { escape, html as markup } from '@yaks/mail'
 import { type Built, line } from '@yaks/query'
 import { Button } from '@yaks/ui/Button'
-import { isFleetAddress, testIs } from './bots.ts'
-import { type Host, replyTo, url } from './host.ts'
-import { INVITED } from './names.ts'
-import { qrPng } from './qr.ts'
-import { opened, seal } from './seal.ts'
 
 /** Where a member's one-click unsubscribe link opens. */
 export let UNSUBSCRIBE = '/unsubscribe'
@@ -74,6 +69,21 @@ export type Reader = {
   unsubscribe: string | null
 }
 
+/** What the platform lends a letter of its addresses
+ * (@yaks/platform/host `site`). */
+export type Site = {
+  /** the address of a path on the platform's own pages */
+  url: (path?: string) => string
+  /** the address a reader answers, which the letters are from */
+  replyTo: string
+  /** the link a friend opens to be invited by whoever holds `code` */
+  invite: (code: string) => string
+}
+
+/** Whether these rows are all people rather than test or fleet accounts
+ * (@yaks/platform/bots `anybodys`). */
+export type Anybodys = (rows: Person[]) => boolean
+
 /** The rows a letter reads its members from: everyone with an address and
  * no test mark, who has not unsubscribed. {@link reading} sets the fleet's
  * own accounts aside. */
@@ -94,23 +104,22 @@ type Person = Bundle & {
  * fleet's own.
  *
  * ```ts
- * import { reading } from '@yaks/platform/member-letters'
+ * import { reading } from '@yaks/mail/member-letters'
  * import { equal } from '@yaks/testing'
  * let ann = { entity: { eid: 'a' }, person: {}, email: { address: 'ann@example.com' } }
+ * let people = (rows: { test?: unknown; email?: { address?: string } }[]) =>
+ *   !rows.some((r) => r.test || r.email?.address?.endsWith('@bot.yak.sh'))
  * equal([
  *   ann,
  *   { ...ann, unsubscribed: { at: '2026-12-12T00:00:00Z' } },
  *   { ...ann, email: { address: 'admin@bot.yak.sh' } },
  *   { ...ann, test: {} },
  *   { ...ann, email: undefined },
- * ].map(reading), [true, false, false, false, false])
+ * ].map((row) => reading(row, people)), [true, false, false, false, false])
  * ```
  */
-export let reading = (row: Person): boolean => {
-  let address = row.email?.address ?? ''
-  return !!row.person && !!address && !row.unsubscribed &&
-    !testIs(row) && !isFleetAddress(address)
-}
+export let reading = (row: Person, anybodys: Anybodys): boolean =>
+  !!row.person && !!row.email?.address && !row.unsubscribed && anybodys([row])
 
 /// firstName('Jeffrey Peterson') -> 'Jeffrey'
 /// firstName('  ') -> ''
@@ -119,45 +128,9 @@ export let reading = (row: Person): boolean => {
 export let firstName = (title?: string | null): string =>
   title?.trim().split(/\s+/)[0] ?? ''
 
-/// inviteLink({ APEX: 'yaks.app' }, 'k7q2m') -> 'https://yaks.app/i/k7q2m'
-/** The link a friend opens to be invited by whoever holds `code`. */
-export let inviteLink = (env: Host, code: string): string =>
-  url(env, `${INVITED}${code}`)
-
-/// inviteQr({ APEX: 'yaks.app' }, 'k7q2m') -> 'https://yaks.app/i/k7q2m/qr.png'
-/** The invite's QR code as a PNG, which opens {@link inviteLink}. */
-export let inviteQr = (env: Host, code: string): string =>
-  url(env, `${INVITED}${code}/qr.png`)
-
-let QR_AT = /^\/i\/([a-z0-9]{4,12})\/qr\.png$/i
-
-/**
- * The door {@link inviteQr} names: the QR code for the invite link a path's
- * code makes, or null for any other path. It reads nothing, since the code is
- * in the link, so it is the same for everyone and is cached a long time.
- *
- * ```ts
- * import { inviteQrDoor } from '@yaks/platform/member-letters'
- * import { equal } from '@yaks/testing'
- * let res = await inviteQrDoor(new Request('https://yaks.app/i/k7q2m/qr.png'), { APEX: 'yaks.app' })
- * equal(res?.headers.get('content-type'), 'image/png')
- * equal(await inviteQrDoor(new Request('https://yaks.app/i/k7q2m'), { APEX: 'yaks.app' }), null)
- * ```
- */
-export let inviteQrDoor = async (
-  req: Request,
-  env: Host,
-): Promise<Response | null> => {
-  let code = QR_AT.exec(new URL(req.url).pathname)?.[1]?.toLowerCase()
-  if (!code || (req.method != 'GET' && req.method != 'HEAD')) return null
-  let bytes = await qrPng(inviteLink(env, code))
-  return new Response(req.method == 'HEAD' ? null : bytes, {
-    headers: {
-      'content-type': 'image/png',
-      'cache-control': 'public, max-age=31536000, immutable',
-    },
-  })
-}
+// The invite's QR code as a PNG, which the platform draws beside its link.
+let inviteQr = (site: Site, code: string): string =>
+  `${site.invite(code)}/qr.png`
 
 let INVITE = /^\s*\{invite\}\s*$/
 
@@ -181,25 +154,30 @@ let named = (words: string, reader: Reader) =>
  * reader with no code), and the footer.
  *
  * ```ts
- * import { personal } from '@yaks/platform/member-letters'
+ * import { personal } from '@yaks/mail/member-letters'
  * import { assertStringIncludes } from '@std/assert'
+ * let site = {
+ *   url: (path = '') => `https://yaks.app${path}`,
+ *   replyTo: 'hello@yaks.app',
+ *   invite: (code: string) => `https://yaks.app/i/${code}`,
+ * }
  * let body = personal(
  *   { eid: 'l', title: 'Hi', body: 'Hi {name},\n\n{invite}\n\nBye' },
  *   { person: 'p', address: 'a@x.com', name: 'Ann', code: 'k7q2m', unsubscribe: 'https://yaks.app/unsubscribe?t=1' },
- *   { APEX: 'yaks.app' },
+ *   site,
  * )
  * assertStringIncludes(body, 'Hi Ann,')
  * assertStringIncludes(body, 'Your invite link: https://yaks.app/i/k7q2m')
  * assertStringIncludes(body, 'Unsubscribe: https://yaks.app/unsubscribe?t=1')
  * ```
  */
-export let personal = (letter: Letter, reader: Reader, env: Host): string =>
+export let personal = (letter: Letter, reader: Reader, site: Site): string =>
   [
     around(letter.body).map((words) => named(words, reader).trim())
       .filter(Boolean).join(
         reader.code
-          ? `\n\nYour invite link: ${inviteLink(env, reader.code)}\n` +
-            `Your QR code, to show a friend: ${inviteQr(env, reader.code)}\n\n`
+          ? `\n\nYour invite link: ${site.invite(reader.code)}\n` +
+            `Your QR code, to show a friend: ${inviteQr(site, reader.code)}\n\n`
           : '\n\n',
       ),
     '---',
@@ -255,8 +233,8 @@ let styled = (html: string): string =>
 // The reader's invite: their QR code, which a friend scans, beside their
 // link, which a friend opens. Two cells, which stack on a narrow screen as
 // inline blocks do.
-let card = (reader: Reader, env: Host) => {
-  let link = inviteLink(env, reader.code!)
+let card = (reader: Reader, site: Site) => {
+  let link = site.invite(reader.code!)
   let cell = 'display:inline-block;vertical-align:middle'
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 24px">` +
     `<tr><td style="background:${C.leaf};border:1px solid ${C.vein};border-radius:18px;padding:20px">` +
@@ -266,7 +244,7 @@ let card = (reader: Reader, env: Host) => {
     `<div style="${cell};margin:0 18px 12px 0">` +
     `<a href="${escape(link)}" style="text-decoration:none">` +
     `<img src="${
-      escape(inviteQr(env, reader.code!))
+      escape(inviteQr(site, reader.code!))
     }" width="160" height="160" alt="Your invite's QR code: a friend scans it to sign up for yaks.app" style="display:block;border:0;width:160px;height:160px;border-radius:10px;background:#ffffff">` +
     `</a></div>` +
     `<div style="${cell};margin:0 0 12px">` +
@@ -288,12 +266,17 @@ let card = (reader: Reader, env: Host) => {
  * strip a sheet still draw it.
  *
  * ```ts
- * import { drawn } from '@yaks/platform/member-letters'
+ * import { drawn } from '@yaks/mail/member-letters'
  * import { assertStringIncludes } from '@std/assert'
+ * let site = {
+ *   url: (path = '') => `https://yaks.app${path}`,
+ *   replyTo: 'hello@yaks.app',
+ *   invite: (code: string) => `https://yaks.app/i/${code}`,
+ * }
  * let page = drawn(
  *   { eid: 'l', title: 'News', body: 'Hi {name}, <b>\n\n{invite}' },
  *   { person: 'p', address: 'a@x.com', name: 'Ann', code: 'k7q2m', unsubscribe: 'https://yaks.app/unsubscribe?t=1' },
- *   { APEX: 'yaks.app' },
+ *   site,
  * )
  * assertStringIncludes(page, 'Hi Ann, &lt;b&gt;')
  * assertStringIncludes(page, 'yaks.app/i/k7q2m')
@@ -301,11 +284,11 @@ let card = (reader: Reader, env: Host) => {
  * assertStringIncludes(page, 'href="https://yaks.app/unsubscribe?t=1"')
  * ```
  */
-export let drawn = (letter: Letter, reader: Reader, env: Host): string => {
+export let drawn = (letter: Letter, reader: Reader, site: Site): string => {
   let words = around(letter.body).map((part) =>
     styled(markup(named(part, reader)))
-  ).join(reader.code ? card(reader, env) : '')
-  let home = url(env, '/')
+  ).join(reader.code ? card(reader, site) : '')
+  let home = site.url('/')
   let small = `margin:0 0 6px;font-size:13px;line-height:1.55;color:${C.muted}`
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width,initial-scale=1">` +
@@ -324,7 +307,7 @@ export let drawn = (letter: Letter, reader: Reader, env: Host): string => {
     `<tr><td style="padding:0 6px 18px">` +
     `<a href="${escape(home)}" style="text-decoration:none;color:${C.ink}">` +
     `<img src="${
-      escape(url(env, '/icon-512.png'))
+      escape(site.url('/icon-512.png'))
     }" width="48" height="48" alt="" style="vertical-align:middle;border:0;width:48px;height:48px">` +
     `<span style="vertical-align:middle;margin-left:8px;font-size:22px;font-weight:800;letter-spacing:-.01em;color:${C.ink}">yaks.app</span>` +
     `</a></td></tr>` +
@@ -352,46 +335,20 @@ export let copy = (
   letter: Letter,
   reader: Reader,
   to: string,
-  env: Host,
+  site: Site,
 ): Bundle => ({
   entity: { eid },
-  doc: { title: letter.title, body: personal(letter, reader, env) },
+  doc: { title: letter.title, body: personal(letter, reader, site) },
   mail: {
-    from: replyTo(env),
+    from: site.replyTo,
     name: NAME,
     target: letter.eid,
-    html: drawn(letter, reader, env),
+    html: drawn(letter, reader, site),
     ...reader.unsubscribe ? { unsubscribe: reader.unsubscribe } : {},
   },
   deliver: { to },
 })
 
-/** The link that unsubscribes `person` with one click, sealed with the
- * platform's `secret` so it names nobody else. */
-export let unsubscribeLink = async (
-  env: Host,
-  secret: string,
-  person: string,
-): Promise<string> =>
-  url(
-    env,
-    `${UNSUBSCRIBE}?t=${
-      encodeURIComponent(await seal('letters', { person }, secret))
-    }`,
-  )
-
-/** The person an unsubscribe link's ticket names, or null for one sealed
- * for anything else. */
-export let ticketed = async (
-  ticket: string,
-  secret: string,
-): Promise<string | null> => {
-  let held = await opened<{ person?: unknown }>('letters', ticket, secret)
-  return typeof held?.person == 'string' ? held.person : null
-}
-
-/** The copy of `letter` that `person` is sent: one each, however often the
- * send runs. */
 /// sentTo('l', 'p') == sentTo('l', 'p') -> true
 export let sentTo = (letter: string, person: string): string =>
   derivedEid(JSON.stringify(['member_letter', letter, person]))
@@ -411,7 +368,8 @@ export let addressRow = (address: string): Bundle => ({
  * sealed link that unsubscribes them. */
 export type Mailroom = {
   graph: Pick<Graph, 'read' | 'get' | 'apply'>
-  env: Host
+  site: Site
+  anybodys: Anybodys
   code: (person: string) => Promise<string>
   unsubscribe: (person: string) => Promise<string>
 }
@@ -473,14 +431,16 @@ export let letterEffects = (room: Mailroom): Handlers => ({
     let at = member ? member.entity.eid : addressRow(to).entity.eid
     await room.graph.apply([
       ...member ? [] : [addressRow(to)],
-      copy(eid, letter, reader, at, room.env),
+      copy(eid, letter, reader, at, room.site),
     ])
   },
   member_letter_send: async (event) => {
     let [row] = await room.graph.get([event.entity.eid]) as Held[]
     let letter = letterOf(row)
     if (!letter) return
-    let members = (await room.graph.read(AUDIENCE) as Person[]).filter(reading)
+    let members = (await room.graph.read(AUDIENCE) as Person[]).filter((r) =>
+      reading(r, room.anybodys)
+    )
     for (let i = 0; i < members.length; i += BATCH) {
       let some = members.slice(i, i + BATCH)
       let held = new Set(
@@ -498,7 +458,7 @@ export let letterEffects = (room: Mailroom): Handlers => ({
             letter,
             await readerOf(room, m),
             m.entity.eid,
-            room.env,
+            room.site,
           ),
         )
       }

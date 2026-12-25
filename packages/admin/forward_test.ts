@@ -10,7 +10,7 @@ import {
 import { account } from './account.ts'
 import { equal, test } from '@yaks/testing'
 import { forward, FORWARDED, forwarded } from './forward.ts'
-import { NEWS } from '@yaks/platform/platform-news'
+import { NEWS } from '@yaks/mail/platform-news'
 
 let bearer = 'private-bearer', session = 'private-session'
 let renewed: string[] = []

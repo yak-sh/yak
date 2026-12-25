@@ -14,7 +14,8 @@
  * @module
  */
 import type { Naming } from '@yaks/mail/mailboxes'
-import { PLATFORM, SLUG } from './names.ts'
+import type { Site } from '@yaks/mail/member-letters'
+import { INVITED, PLATFORM, SLUG } from './names.ts'
 
 /** A deployment: its addresses, and which deploy of it is running, read
  * from its bindings, so a Worker's env is one. */
@@ -163,3 +164,38 @@ export let subdomainBox = (
   return `${app.slug}@${name}` +
     (app.home ? ` and any other name at ${name}` : '')
 }
+
+/** Who a space's letter is from: the space's own address, under its
+ * Operator's name, which the reader's mail shows.
+ *
+ * ```ts
+ * import { envelope } from '@yaks/platform/host'
+ * import { equal } from '@yaks/testing'
+ * equal(envelope({ slug: 'ada', operator: 'Nova' }), {
+ *   from: 'ada@yaks.app',
+ *   name: 'Nova',
+ * })
+ * ```
+ */
+export let envelope = (
+  space: { slug: string; operator: string },
+  env: Host = {},
+): { from: string; name: string } => ({
+  from: mailFrom(space.slug, null, env),
+  name: space.operator,
+})
+
+/** What a member letter (@yaks/mail/member-letters) is lent of this
+ * deployment's addresses.
+ *
+ * ```ts
+ * import { site } from '@yaks/platform/host'
+ * import { equal } from '@yaks/testing'
+ * equal(site({ APEX: 'yaks.app' }).invite('k7q2m'), 'https://yaks.app/i/k7q2m')
+ * ```
+ */
+export let site = (env: Host = {}): Site => ({
+  url: (path = '') => url(env, path),
+  replyTo: replyTo(env),
+  invite: (code) => url(env, `${INVITED}${code}`),
+})

@@ -28,7 +28,7 @@ import {
   renewalRefunded,
 } from '@yaks/platform/domain-renewal'
 import { apex } from '@yaks/platform/host'
-import * as news from '@yaks/platform/owner-news'
+import * as news from '@yaks/mail/owner-news'
 import { json, payerFor, tagsOf, whose } from './plan-billing.ts'
 import { CURRENCY, planName } from '@yaks/platform/plans'
 import { manageAt } from '@yaks/platform/routes'

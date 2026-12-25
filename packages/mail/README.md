@@ -891,6 +891,50 @@ equal(seen(history, seal(history)), true)
 equal(markOf(review(history, 'Bring a dish.')), seal(history))
 ```
 
+## yaks.app's letters
+
+What yaks.app writes its members and owners. Each module takes what it needs of
+a deployment's addresses and accounts from its host, so none reads the platform:
+`envelope`, who a space's letter is from, and the invite and unsubscribe links
+are [@yaks/platform](../platform/README.md)'s.
+
+- `letters`: what a space's Operator writes a person by email, in its own voice:
+  `signed` and `signedFor`, its sign-off; `invitation`, `confirmation`,
+  `contactCode` and `alerted`, the letters' words
+- `directory-letter`: `Letter`, one the platform writes through the directory
+- `member-letters`, `letters-vocab`: yaks.app's own occasional letter to its
+  members, from hello@yaks.app: a `member_letter{}` row's `doc{title, body}`
+  sent as a proof to one address (`member_letter_proof{to, at}`) or to every
+  member who has not unsubscribed (`member_letter_sent{at}`), each copy the
+  reader's own (`{name}`, their invite card at `{invite}`), drawn in yaks.app's
+  look (`drawn`) with a one-click unsubscribe (`unsubscribeDoor` at
+  `/unsubscribe`, marking `unsubscribed{at}`). The host lends a `Mailroom`
+- `owner-news`: what yaks.app's owners hear of people: a sign-up, an invitation,
+  a payment. Plan news is `@yaks/billing/plan-news`
+- `platform-news`: what yaks.app changed that bears on one space's apps, told to
+  that space: `newsBrief` for its Operator on the `platform` channel,
+  `newsBlock` for the next write of its connected agent, and `newsDoor`, the
+  platform admin's `POST /api/platform-news` (`yak admin news`)
+- `outreach`, `outreach-trial`, `outreach-vocab`: what every space's Operator
+  would email its people between visits, tried with sending off: `stageOf`,
+  `prefix`, `brief`, `asked`, `letters` (pure), and `write` and `collect`, which
+  send a trial's batch on the Operator's own model and keep its letters with
+  what each Operator was told
+- `notices-vocab`: `noticesDoc`, an app's notice subscriptions and letters, and
+  `noticeEffects`, the effects an app that keeps them runs
+- `mail-request`: an HTTP request sent as a letter from the app's own mailbox
+- `mail-senders`: the sending keys of attached domains, kept in the vault
+
+A letter is signed by the Operator that writes it:
+
+```ts
+import { signed } from '@yaks/mail/letters'
+import { equal } from '@yaks/testing'
+
+let space = { slug: 'ada', title: 'Garden', operator: 'Nova' }
+equal(signed(space), 'Nova\nGarden’s Operator')
+```
+
 ## Exports
 
 The root import `@yaks/mail` provides:

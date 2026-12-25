@@ -5,7 +5,7 @@
       "$id": "urn:uuid:8e2ef6f4-bb92-4e2c-b10c-aed135ed189e",
       "component": true,
       "type": "object",
-      "description": "a letter from yaks.app to its members, its subject and Markdown words in `doc{title, body}`. A line holding only `{invite}` is where each reader's own invite goes, and `{name}` is their first name. Nothing is sent until `member_letter_proof` or `member_letter_sent` asks (@yaks/platform/member-letters)",
+      "description": "a letter from yaks.app to its members, its subject and Markdown words in `doc{title, body}`. A line holding only `{invite}` is where each reader's own invite goes, and `{name}` is their first name. Nothing is sent until `member_letter_proof` or `member_letter_sent` asks (@yaks/mail/member-letters)",
       "properties": {
         "preview": {
           "$id": "urn:uuid:94542a8d-246b-4836-badf-175b23b9922c",

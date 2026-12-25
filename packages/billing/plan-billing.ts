@@ -94,7 +94,8 @@ import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { type Metered, OVERAGE, unbilled } from './meter.ts'
 import { defect } from '@yaks/workerd/defects'
-import * as news from '@yaks/platform/owner-news'
+import * as news from '@yaks/mail/owner-news'
+import { planPaid, planStopped } from './plan-news.ts'
 
 // The space a subscription is about. The subscription's own tags are the
 // answer we put there at checkout, so they are the one that always works; the
@@ -567,7 +568,7 @@ export let apply = async (host: Billing, heard: Changed): Promise<string> => {
     let owners = await dir.owners(space)
     if (paid(tier)) {
       host.told(owners, (rows) =>
-        news.planPaid(
+        planPaid(
           space.slug,
           news.namedOf(rows.get(owners[0])!),
           tier,
@@ -644,7 +645,7 @@ let follow = async (
   })
   let owners = await dir.owners(space)
   host.told(owners, (rows) =>
-    news.planStopped(
+    planStopped(
       space,
       news.namedOf(rows.get(owners[0])!),
       space.plan,

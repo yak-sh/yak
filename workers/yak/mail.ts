@@ -1,5 +1,5 @@
-import type { Letter } from '@yaks/platform/directory-letter'
-export type { Letter } from '@yaks/platform/directory-letter'
+import type { Letter } from '@yaks/mail/directory-letter'
+export type { Letter } from '@yaks/mail/directory-letter'
 // Platform letters are rows, as every letter is (@yaks/mail): `mail` writes
 // each address its own letter into the directory (mail-config.ts
 // `toPlatform`), and the directory's pool sends it once the write commits,

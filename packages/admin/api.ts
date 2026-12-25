@@ -1,5 +1,5 @@
 import { CONTRACTS } from '@yaks/selling/support-contract'
-import { NEWS } from '@yaks/platform/platform-news'
+import { NEWS } from '@yaks/mail/platform-news'
 import type { Checked } from '@yaks/speech'
 // yaks.app as a client speaks it: the sign-in card, the connector, an app's
 // two store doors, and the platform's own fee. Everything here is something a
@@ -501,7 +501,7 @@ export let setHouse = (
 ): Promise<House> =>
   said(posted(apex(HOUSE), { space, house: String(house) }, session))
 
-/** What a space was told of a change to yaks.app (@yaks/platform/platform-news):
+/** What a space was told of a change to yaks.app (@yaks/mail/platform-news):
  * whether its Operator was asked, and what waits for its connected agent. */
 export type News = { space: string; operator: boolean; waiting: string }
 

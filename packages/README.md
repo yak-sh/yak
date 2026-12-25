@@ -599,7 +599,8 @@ grouped approximately by function, **not** by dependency order.
   effect on `created(mail)` sends messages that also have `deliver`, through a
   supplied transport. Incoming messages become bundles; subjects and bodies use
   @yaks/doc, and a configured package's `./mail` facet says what else one means.
-  Failed delivery cannot roll back the original graph transaction.
+  It also holds yaks.app's letters to its members and owners, and its outreach
+  trials. Failed delivery cannot roll back the original graph transaction.
 - **[@yaks/pinnacle](./pinnacle)** — Pinnacle texting transport and webhook
   events.
 - **[@yaks/speech](./speech)** — Speech to text, text to speech and speech to

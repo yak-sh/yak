@@ -4,11 +4,11 @@
 // members, the outreach trials and the hourly refusal report.
 import type { Comp } from '@yaks/graph'
 import type { Handlers } from '@yaks/effects'
-import { noticeEnabled } from './notices-vocab.ts'
+import { noticeEnabled } from '@yaks/mail/notices-vocab'
 import type { Noticing } from './notices.ts'
 import type { Subscription } from './notice-post.ts'
-import type { Mailroom } from './member-letters.ts'
-import type { Trials } from './outreach-trial.ts'
+import type { Mailroom } from '@yaks/mail/member-letters'
+import type { Trials } from '@yaks/mail/outreach-trial'
 
 /** What a host lends this package's effects. */
 export type Lent = {
@@ -42,10 +42,10 @@ export let effects = (
   ...trials
     ? {
       outreach_write: async (event) =>
-        await (await import('./outreach-trial.ts'))
+        await (await import('@yaks/mail/outreach-trial'))
           .write(await trials(), event.entity.eid),
       outreach_read: async (event) =>
-        await (await import('./outreach-trial.ts'))
+        await (await import('@yaks/mail/outreach-trial'))
           .collect(await trials(), event.entity.eid),
     } satisfies Handlers
     : {},
@@ -66,7 +66,7 @@ let lettering = (room: Mailroom): Handlers =>
     ['member_letter_prove', 'member_letter_send'].map((name) => [
       name,
       async (...args: Parameters<Handlers[string]>) =>
-        await (await import('./member-letters.ts'))
+        await (await import('@yaks/mail/member-letters'))
           .letterEffects(room)[name](...args),
     ]),
   )

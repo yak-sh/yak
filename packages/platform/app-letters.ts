@@ -21,7 +21,7 @@ export let phone: Plug = {
 }
 
 /** The worker that sends them. `notice_post` is declared by an app's own
- * manifest (./notices-vocab.ts `noticeEffects`). */
+ * manifest (@yaks/mail/notices-vocab `noticeEffects`). */
 export let workers: Config['workers'] = {
   letters: {
     realtime: true,

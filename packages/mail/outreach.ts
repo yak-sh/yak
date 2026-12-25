@@ -68,7 +68,7 @@ export type Stage = 'nothing built' | 'quiet' | 'building' | 'in use'
  * lately, or apps left alone.
  *
  * ```ts
- * import { stageOf } from '@yaks/platform/outreach'
+ * import { stageOf } from '@yaks/mail/outreach'
  * import { assertEquals } from '@std/assert'
  *
  * let app = { slug: 'a', title: 'A', visits: 3, requests: 0, deployed: '2026-11-01T00:00:00Z', changed: null, errored: null, used: null }
@@ -178,7 +178,7 @@ export let asked = (
  * An answer read as an email: its subject line and its words.
  *
  * ```ts
- * import { read } from '@yaks/platform/outreach'
+ * import { read } from '@yaks/mail/outreach'
  * import { assertEquals } from '@std/assert'
  *
  * assertEquals(read('Subject: Roster can be searched\n\nHi,\nI drafted it.'), {

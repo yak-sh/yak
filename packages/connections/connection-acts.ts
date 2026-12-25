@@ -6,7 +6,7 @@ import { line } from '@yaks/query'
 import { CallError } from '@yaks/tools/errors'
 import { type Confirming, UNCONFIRMED } from './connections-page.ts'
 import * as recovery from './recovery.ts'
-import type { Letter } from '@yaks/platform/directory-letter'
+import type { Letter } from '@yaks/mail/directory-letter'
 import {
   ABOUT,
   attach,

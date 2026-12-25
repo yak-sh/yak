@@ -51,7 +51,7 @@ import { funnelSearch, funnelView } from '@yaks/visits/admin-funnel-view'
 // signing up (newcomer.ts, D-146737).
 // The Visits page counts every space's and app's visits together, test
 // spaces apart, from one platform-wide analytics read (views.ts `platformOf`).
-// The Letters page lists the outreach trials (@yaks/platform/outreach-trial):
+// The Letters page lists the outreach trials (@yaks/mail/outreach-trial):
 // what every space's Operator would email its people, one letter a space
 // beside what it was told, never sent.
 // The Calls page is where the admin picks how every Operator's calls are

@@ -42,10 +42,11 @@ import {
   RECOVERY,
   type Recovery,
 } from './connections-page.ts'
-import type { Letter } from '@yaks/platform/directory-letter'
+import type { Letter } from '@yaks/mail/directory-letter'
 import type { Space } from '@yaks/platform/directory-types'
 import { type Host, url } from '@yaks/platform/host'
-import { envelope, signed, type Writer } from '@yaks/platform/letters'
+import { signed, type Writer } from '@yaks/mail/letters'
+import { envelope } from '@yaks/platform/host'
 import { platformSpace } from '@yaks/platform/names'
 import { opened, seal } from '@yaks/platform/seal'
 import { vaulted, vaultOf } from './vault.ts'

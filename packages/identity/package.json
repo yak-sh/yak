@@ -53,6 +53,7 @@
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/html": "0.2.43",
+    "@yaks/mail": "0.2.43",
     "@yaks/member": "0.2.43",
     "@yaks/passkey": "0.2.43",
     "@yaks/phone": "0.2.43",

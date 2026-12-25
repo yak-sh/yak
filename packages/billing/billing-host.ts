@@ -11,7 +11,7 @@ import type {
 } from '@yaks/platform/billing-host'
 import type { Step } from '@yaks/visits/funnel'
 import type { Host } from '@yaks/platform/host'
-import type { News, Row } from '@yaks/platform/owner-news'
+import type { News, Row } from '@yaks/mail/owner-news'
 import type { Address } from '@yaks/platform/person-location'
 
 /** What selling a space its plan takes. */

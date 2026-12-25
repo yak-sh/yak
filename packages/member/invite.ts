@@ -44,10 +44,10 @@ import {
   spaceHost,
   url as hostUrl,
 } from '@yaks/platform/host'
-import { invitation } from '@yaks/platform/letters'
+import { invitation } from '@yaks/mail/letters'
 import { INVITE } from '@yaks/platform/names'
 import { sentence } from '@yaks/platform/page-parts'
-import * as news from '@yaks/platform/owner-news'
+import * as news from '@yaks/mail/owner-news'
 import { remembered } from './referral-link.ts'
 import { credit, joinLink, mintJoin, numberOf } from './referral.ts'
 import { cookieValue } from '@yaks/platform/cookie'

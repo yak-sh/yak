@@ -36,7 +36,7 @@ import { declared } from '@yaks/directory/connections-effects'
 import { connectionWork } from '../connection-work.ts'
 import { ledgerOf } from '../visit.ts'
 import { url } from '@yaks/platform/host'
-import { joined, namedOf } from '@yaks/platform/owner-news'
+import { joined, namedOf } from '@yaks/mail/owner-news'
 import type { PushTicket } from '../operator-alerts.ts'
 
 /** What the directory is born holding: a schedule for each sweep. */

@@ -12,6 +12,8 @@ import { meta } from './speaks.ts'
 import { domainWork } from './domain-work.ts'
 import { kills, pages, seats, trash, upkeep } from './upkeep.ts'
 import { type Env, hasStore } from './env.ts'
+import { anybodys } from '@yaks/platform/bots'
+import { site } from '@yaks/platform/host'
 
 let rows = async (at: Stored) =>
   (await import('./facets/directory-work.ts')).inStore(at)
@@ -22,14 +24,15 @@ let platform = (at: Stored): Platform => ({
     get graph() {
       return at.graph
     },
-    env: at.env,
+    site: site(at.env),
+    anybodys,
     code: async (person) =>
       await (await import('@yaks/member/referral'))
         .codeOf(await rows(at), person),
     unsubscribe: async (person) => {
       let secret = at.env.SESSION_SECRET
       if (!secret) throw new Error('member letters need SESSION_SECRET')
-      let { unsubscribeLink } = await import('@yaks/platform/member-letters')
+      let { unsubscribeLink } = await import('@yaks/platform/letter-links')
       return await unsubscribeLink(at.env, secret, person)
     },
   },

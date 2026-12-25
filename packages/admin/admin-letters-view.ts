@@ -19,7 +19,7 @@ import { empty, facts, linkedRow, listCard } from '@yaks/platform/page-parts'
 import { ADMIN } from '@yaks/platform/routes'
 
 let date = (at: string) => day(at, 'UTC')
-// Outreach trials (@yaks/platform/outreach-trial): what every space's
+// Outreach trials (@yaks/mail/outreach-trial): what every space's
 // Operator would email its people, given what yaks.app can do now. Started
 // with `yak admin letters`; nothing here is ever sent.
 let trialState = (r: Row) =>

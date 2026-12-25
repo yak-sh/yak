@@ -8,7 +8,7 @@ export type Letter = {
   // `codeLetter`, the Operator's).
   name?: string
   // The address it leaves from, where not the platform's: a space's own,
-  // whose Operator it is from (@yaks/platform/letters `envelope`). A reply
+  // whose Operator it is from (@yaks/mail/letters `envelope`). A reply
   // goes there unless `replyTo` says otherwise.
   from?: string
   /** the entity it concerns */

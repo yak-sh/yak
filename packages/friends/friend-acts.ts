@@ -41,7 +41,7 @@ import {
   namedOf,
   type News,
   type Row as Told,
-} from '@yaks/platform/owner-news'
+} from '@yaks/mail/owner-news'
 import { background } from '@yaks/workerd/defects'
 import { apart } from '@yaks/workerd/hops'
 

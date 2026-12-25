@@ -11,7 +11,7 @@ import { caught } from '@yaks/workerd/defects'
 import { seal } from '@yaks/platform/seal'
 import { refuse } from '@yaks/tools/arguments'
 import type { Directory } from './connection-reads.ts'
-import type { Letter } from '@yaks/platform/directory-letter'
+import type { Letter } from '@yaks/mail/directory-letter'
 import {
   comp,
   type ConnectionEnv,

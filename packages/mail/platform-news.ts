@@ -64,7 +64,7 @@ export type Teller = {
  * keeps what it learns for when its person next works on them.
  *
  * ```ts
- * import { newsBrief } from '@yaks/platform/platform-news'
+ * import { newsBrief } from '@yaks/mail/platform-news'
  * import { equal } from '@yaks/testing'
  * let say = newsBrief({ space: 'ada', apps: ['album'], words: 'Uploads can be erased.' })
  * equal(say.includes('ada/album') && say.includes('Uploads can be erased.'), true)
@@ -92,7 +92,7 @@ export let newsBrief = (
  * `how`, how it calls a tool its client does not list yet.
  *
  * ```ts
- * import { newsBlock } from '@yaks/platform/platform-news'
+ * import { newsBlock } from '@yaks/mail/platform-news'
  * import { equal } from '@yaks/testing'
  * equal(newsBlock(''), '')
  * equal(newsBlock('Uploads can be erased.').startsWith('\n\n## yaks.app changed\n'), true)

@@ -249,24 +249,6 @@ equal(ceilings('plus')?.apps, null)
 equal(allowance('emails', 'plus') > allowance('emails', null), true)
 ```
 
-### Letters, counts and administration
-
-- `letters`: what a space's Operator writes a person by email, in its own voice:
-  `envelope`, its name and the space's own address; `signed` and `signedFor`,
-  its sign-off; `invitation`, `confirmation`, `contactCode` and `alerted`, the
-  letters' words
-
-A letter is sent from the space's own address under its Operator's name:
-
-```ts
-import { envelope, signed } from '@yaks/platform/letters'
-import { equal } from '@yaks/testing'
-
-let space = { slug: 'ada', title: 'Garden', operator: 'Nova' }
-equal(envelope(space), { from: 'ada@yaks.app', name: 'Nova' })
-equal(signed(space), 'Nova\nGarden’s Operator')
-```
-
 ## Sealed values
 
 `seal` signs a value for one named use, and `opened` reads it back for that use
@@ -329,26 +311,8 @@ its callers use. Three documents only point at another package's words:
   facets, the one table every host resolves those names through; `beside(own)`,
   that table with a host's own facets added; and `resolved(load)`, a host's
   loader resolving them through it
-- `notices-vocab`: `noticesDoc`, an app's notice subscriptions and letters, and
-  `noticeEffects`, the effects an app that keeps them runs
 - `schema`: the scalar and ownership property shapes a retired declaration is
   written with (workers/yak seller-move.ts)
-- `outreach`, `outreach-trial`: what every space's Operator would email its
-  people between visits, tried with sending off: `stageOf`, `prefix`, `brief`,
-  `asked`, `letters` (pure), and `write` and `collect`, which send a trial's
-  batch on the Operator's own model and keep its letters with what each Operator
-  was told
-- `platform-news`: what yaks.app changed that bears on one space's apps, told to
-  that space: `newsBrief` for its Operator on the `platform` channel,
-  `newsBlock` for the next write of its connected agent, and `newsDoor`, the
-  platform admin's `POST /api/platform-news` (`yak admin news`)
-- `member-letters`, `letters-vocab`: yaks.app's own occasional letter to its
-  members, from hello@yaks.app: a `member_letter{}` row's `doc{title, body}`
-  sent as a proof to one address (`member_letter_proof{to, at}`) or to every
-  member who has not unsubscribed (`member_letter_sent{at}`), each copy the
-  reader's own (`{name}`, their invite card at `{invite}`), drawn in yaks.app's
-  look (`drawn`) with a one-click unsubscribe (`unsubscribeDoor` at
-  `/unsubscribe`, marking `unsubscribed{at}`)
 - `qr`: `qr(text, label)`: a QR code as inline SVG, which the client re-exports
   for app pages
 - `friends-at`: the signed-in person's yaks.app friends at an app and inviting
@@ -436,8 +400,11 @@ that draws them and a `-browser` module that runs it in the browser.
   [@yaks/tracker's](../tracker/README.md#hosted-app-failures-and-tool-refusals).
 - Directory reads and upkeep: `directory-index`, `directory-index-move`,
   `directory-derived`, `directory-eid-filter`, `directory-pages`, `store-wake`,
-  `newcomer-builds`, `sweep-vocab`, `outreach-vocab`.
-- Email, feeds and support: `mail-request`, `mail-senders`, `owner-news`.
+  `newcomer-builds`, `sweep-vocab`.
+- Email: `envelope` and `site` (`host`), who a space's letter is from and the
+  addresses a member letter is lent; `inviteQrDoor`, `unsubscribeLink` and
+  `ticketed` (`letter-links`), what its links open. The letters themselves are
+  [@yaks/mail](../mail/README.md#yaksapps-letters)'s.
 
 ### Space pages
 

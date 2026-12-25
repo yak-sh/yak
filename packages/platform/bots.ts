@@ -107,3 +107,25 @@ export let testIs = (r?: Account): boolean =>
 export let seenBy =
   (bots: ReadonlySet<string>, viewer?: string) => (other: string): boolean =>
     !bots.has(other) || (!!viewer && bots.has(viewer))
+
+/**
+ * Whether news of these people is anybody's: each is a person, and none of
+ * them a bot account, the platform's admin and the demo account among them.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { anybodys } from '@yaks/platform/bots'
+ * let ann = { email: { address: 'ann@example.com' } }
+ * equal(anybodys([ann]), true)
+ * equal(anybodys([ann, { email: { address: 'probe-1@bot.yak.sh' } }]), false)
+ * equal(anybodys([{ email: { address: 'admin@bot.yak.sh' } }]), false)
+ * equal(anybodys([{ newcomer: { client: 'agent' } }]), false)
+ * equal(anybodys([ann, undefined]), false)
+ * ```
+ */
+export let anybodys = (
+  rows: (Account | undefined)[],
+): boolean =>
+  rows.every((r) =>
+    !!r && !testIs(r) && !isFleetAddress(r.email?.address ?? '')
+  )

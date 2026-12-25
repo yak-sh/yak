@@ -5,8 +5,8 @@
 import type { VocabDoc } from '@yaks/vocab'
 import doc from './vocab.json' with { type: 'json' }
 import { docs as hosted } from './app-vocab.ts'
-import { docs as letters } from './letters-vocab.ts'
-import { docs as outreach } from './outreach-vocab.ts'
+import { docs as letters } from '@yaks/mail/letters-vocab'
+import { docs as outreach } from '@yaks/mail/outreach-vocab'
 import { docs as refusals } from '@yaks/tracker/refusals-vocab'
 import manifest from './package.json' with { type: 'json' }
 
