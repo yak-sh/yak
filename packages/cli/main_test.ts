@@ -4,16 +4,20 @@
 // line adds to the tool: a dry run is `check` on the call, and a sign-out ends
 // the token rather than only forgetting it.
 
+import { memory } from '@yaks/file/memory'
+import * as io from '@yaks/file/io'
 import { line } from '@yaks/query'
+import { mint } from '@yaks/graph/mint'
 import { human } from '@yaks/id'
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import type { Reads } from './args.ts'
 import { cli, GLOBALS } from './run.ts'
 import { cached, remember, tokenFor } from './store.ts'
-import { own, TOOLS, YAK } from './main.ts'
+import { init, own, rename, TOOLS, YAK } from './main.ts'
+import { compose } from './host.ts'
+import { starter } from './init.ts'
 import type { Schema } from './tool.ts'
-import { close, opened } from './local.ts'
 
 type Call = { name: string; arguments: Record<string, unknown> }
 
@@ -26,39 +30,35 @@ let ran = async (
   argv: string[],
   o: { token?: string; refusing?: boolean; reads?: Reads } = {},
 ): Promise<{ calls: Call[]; said: string[]; kept: string | null }> => {
-  let home = Deno.makeTempDirSync()
+  let home = memory()
   let calls: Call[] = []
   let said: string[] = []
-  try {
-    await cli(own, {
-      ...YAK,
-      argv,
-      env: (name) =>
-        name == 'YAKS_HOME' ? home : name == 'YAKS_TOKEN' ? o.token : undefined,
-      host: 'yaks.test',
-      reads: o.reads ?? { file: () => '', stdin: () => '' },
-      out: (l) => said.push(l),
-      note: (l) => said.push(l),
-      ask: (method, params) => {
-        if (method == 'tools/list') {
-          return Promise.resolve({ tools: [{ name: 'graph_apply' }] })
-        }
-        if (method == 'initialize') {
-          return Promise.resolve({ protocolVersion: '2025-06-18' })
-        }
-        calls.push(params as Call)
-        return o.refusing
-          ? Promise.reject(new Error('no tool grant'))
-          : Promise.resolve({ content: [{ type: 'text', text: 'Revoked.' }] })
-      },
-    })
-    return {
-      calls,
-      said,
-      kept: await tokenFor('yaks.test', home, { env: () => undefined }),
-    }
-  } finally {
-    Deno.removeSync(home, { recursive: true })
+  await cli(own, {
+    ...YAK,
+    argv,
+    env: (name) =>
+      name == 'YAKS_HOME' ? home : name == 'YAKS_TOKEN' ? o.token : undefined,
+    host: 'yaks.test',
+    reads: o.reads ?? { file: () => '', stdin: () => '' },
+    out: (l) => said.push(l),
+    note: (l) => said.push(l),
+    ask: (method, params) => {
+      if (method == 'tools/list') {
+        return Promise.resolve({ tools: [{ name: 'graph_apply' }] })
+      }
+      if (method == 'initialize') {
+        return Promise.resolve({ protocolVersion: '2025-06-18' })
+      }
+      calls.push(params as Call)
+      return o.refusing
+        ? Promise.reject(new Error('no tool grant'))
+        : Promise.resolve({ content: [{ type: 'text', text: 'Revoked.' }] })
+    },
+  })
+  return {
+    calls,
+    said,
+    kept: await tokenFor('yaks.test', home, { env: () => undefined }),
   }
 }
 
@@ -92,7 +92,7 @@ test('a dry run is the tool’s check, and nothing else moves', async () => {
 test('apply reads a path, an @file and stdin as the same bundles', async () => {
   let reads: Reads = {
     file: (path) => {
-      if (path != 'one.ndjson') throw new Deno.errors.NotFound(path)
+      if (path != 'one.ndjson') throw new io.errors.NotFound(path)
       return '{"doc":{"title":"One"}}\n{"doc":{"title":"Two"}}\n'
     },
     stdin: () => '[{"doc":{"title":"One"}},{"doc":{"title":"Two"}}]',
@@ -108,7 +108,7 @@ test('apply on a path that is not there says so, and applies nothing', async () 
   let { calls, said } = await ran(['apply', 'absent.ndjson'], {
     reads: {
       file: (path) => {
-        throw new Deno.errors.NotFound(path)
+        throw new io.errors.NotFound(path)
       },
       stdin: () => '',
     },
@@ -122,51 +122,48 @@ test('apply on a path that is not there says so, and applies nothing', async () 
 // leaves the first alone; `init --force` rewrites it, keeping graph and person
 // and saving the old one beside it.
 test('init writes a config whose graph knows its person', async () => {
-  let dir = Deno.makeTempDirSync()
+  let dir = memory()
   let path = `${dir}/yak.json`
   let said: string[] = []
-  let yak = (argv: string[]) =>
-    cli(own, {
-      ...YAK,
-      argv: [...argv, '--config', path],
-      env: () => undefined,
-      reads: { file: () => '', stdin: () => '' },
-      out: (line: string) => void said.push(line),
-      note: () => {},
-    })
-  try {
-    assertEquals(await yak(['init']), 0)
-    let first = Deno.readTextFileSync(path)
-    let { person } = JSON.parse(first)
-    let host = await opened(path, ['graph'], false)
-    let [task] = await host.graph.read(line`.task&.filed.assignee=${person}`)
-    assertEquals(human(host.vocab)(task), 'T-1')
-    assertEquals(await yak(['name', 'Ada']), 0)
-    let [me] = await host.graph.read(line`.entity.eid=${person}&.person&.doc`)
-    assertEquals((me?.doc as { title?: string } | undefined)?.title, 'Ada')
-    await close(0)
-    assertEquals(await yak(['init']), 1)
-    assertEquals(Deno.readTextFileSync(path), first)
-    let older = { ...JSON.parse(first), db: 'mine.db', port: 9 }
-    Deno.writeTextFileSync(path, JSON.stringify(older))
-    said.length = 0
-    assertEquals(await yak(['init', '--force']), 0)
-    let now = JSON.parse(Deno.readTextFileSync(path))
-    assertEquals([now.person, now.db, now.port], [
-      person,
-      'mine.db',
-      undefined,
-    ])
-    assertEquals(said.includes('Replaced port: dropped 9'), true)
-    let [saved] = [...Deno.readDirSync(dir)]
-      .filter((e) => e.name.startsWith('yak.json.'))
-    assertEquals(
-      JSON.parse(Deno.readTextFileSync(`${dir}/${saved.name}`)),
-      older,
-    )
-  } finally {
-    Deno.removeSync(dir, { recursive: true })
+  // The machine `init` and `name` reach: its graph in memory, its git unnamed.
+  let host = await compose({ ...starter(mint()), db: ':memory:' }, ['graph'])
+  let machine = {
+    open: () => Promise.resolve(host),
+    whose: () => Promise.resolve(undefined),
   }
+  let c = {
+    config: path,
+    out: (line: string) => void said.push(line),
+    note: () => {},
+  }
+  assertEquals(await init({}, c, machine), 0)
+  let first = io.readTextFileSync(path)
+  let { person } = JSON.parse(first)
+  let [task] = await host.graph.read(line`.task&.filed.assignee=${person}`)
+  assertEquals(human(host.vocab)(task), 'T-1')
+  assertEquals(await rename({ name: 'Ada' }, c, machine), 0)
+  let [me] = await host.graph.read(line`.entity.eid=${person}&.person&.doc`)
+  assertEquals((me?.doc as { title?: string } | undefined)?.title, 'Ada')
+  await host.close()
+  assertEquals(await init({}, c, machine), 1)
+  assertEquals(io.readTextFileSync(path), first)
+  let older = { ...JSON.parse(first), db: 'mine.db', port: 9 }
+  io.writeTextFileSync(path, JSON.stringify(older))
+  said.length = 0
+  assertEquals(await init({ force: true }, c, machine), 0)
+  let now = JSON.parse(io.readTextFileSync(path))
+  assertEquals([now.person, now.db, now.port], [
+    person,
+    'mine.db',
+    undefined,
+  ])
+  assertEquals(said.includes('Replaced port: dropped 9'), true)
+  let [saved] = [...io.readDirSync(dir)]
+    .filter((e) => e.name.startsWith('yak.json.'))
+  assertEquals(
+    JSON.parse(io.readTextFileSync(`${dir}/${saved.name}`)),
+    older,
+  )
 })
 
 // A host a release has moved on from what this machine cached: its `connect`
@@ -174,7 +171,7 @@ test('init writes a config whose graph knows its person', async () => {
 // roster v2 where the cache is stamped `version`. What comes back is every
 // exit code, every method and tool asked, and the cache after the lines ran.
 let moved = async (version: string | undefined, lines: string[][]) => {
-  let home = Deno.makeTempDirSync()
+  let home = memory()
   let connect = (...props: string[]) => ({
     name: 'connect',
     inputSchema: {
@@ -193,41 +190,37 @@ let moved = async (version: string | undefined, lines: string[][]) => {
     },
   }
   let asked: string[] = []
-  try {
-    let old = [{ name: 'about' }, connect('name')]
-    await remember('yaks.test', { version, tools: old }, home)
-    let codes = []
-    for (let argv of lines) {
-      codes.push(
-        await cli(own, {
-          ...YAK,
-          argv,
-          env: (name) => name == 'YAKS_HOME' ? home : undefined,
-          host: 'yaks.test',
-          reads: { file: () => '', stdin: () => '' },
-          out: () => {},
-          note: () => {},
-          ask: (method, params) => {
-            let name = (params as { name?: string } | undefined)?.name
-            asked.push(name ?? method)
-            if (method == 'tools/list') return Promise.resolve({ tools })
-            if (method != 'tools/call') return Promise.resolve({})
-            return Promise.resolve(
-              name == 'about'
-                ? about
-                : { content: [{ type: 'text', text: 'ok' }] },
-            )
-          },
-        }),
-      )
-    }
-    let now = await cached('yaks.test', home)
-    let asks = now?.tools.find((t) => t.name == 'connect')?.inputSchema
-      ?.properties?.asks
-    return { codes, asked, version: now?.version, asks: !!asks }
-  } finally {
-    Deno.removeSync(home, { recursive: true })
+  let old = [{ name: 'about' }, connect('name')]
+  await remember('yaks.test', { version, tools: old }, home)
+  let codes = []
+  for (let argv of lines) {
+    codes.push(
+      await cli(own, {
+        ...YAK,
+        argv,
+        env: (name) => name == 'YAKS_HOME' ? home : undefined,
+        host: 'yaks.test',
+        reads: { file: () => '', stdin: () => '' },
+        out: () => {},
+        note: () => {},
+        ask: (method, params) => {
+          let name = (params as { name?: string } | undefined)?.name
+          asked.push(name ?? method)
+          if (method == 'tools/list') return Promise.resolve({ tools })
+          if (method != 'tools/call') return Promise.resolve({})
+          return Promise.resolve(
+            name == 'about'
+              ? about
+              : { content: [{ type: 'text', text: 'ok' }] },
+          )
+        },
+      }),
+    )
   }
+  let now = await cached('yaks.test', home)
+  let asks = now?.tools.find((t) => t.name == 'connect')?.inputSchema
+    ?.properties?.asks
+  return { codes, asked, version: now?.version, asks: !!asks }
 }
 
 test('a cached schema that lacks an argument is listed again before the line is refused', async () => {
@@ -286,7 +279,7 @@ test('a description names only flags its command or the program takes', () => {
 })
 
 test('yak lists the host from the list kept on disk, and asks it nothing', async () => {
-  let home = Deno.makeTempDirSync()
+  let home = memory()
   let asked: string[] = []
   let said: string[] = []
   let page = async () => {
@@ -302,35 +295,31 @@ test('yak lists the host from the list kept on disk, and asks it nothing', async
     })
     return said.join('\n')
   }
-  try {
-    // No list kept: the host's heading says how to sign in.
-    let none = await page()
-    assert(
-      none.includes('\nyaks.test (not signed in: yak auth yaks.test)\n'),
-      none,
-    )
-    await remember('yaks.test', {
-      nouns: Object.fromEntries(
-        Array.from({ length: 20 }, (_, i) => ['noun' + i, 'Does a thing.']),
-      ),
-      tools: Array.from({ length: 200 }, (_, i) => ({
-        name: `noun${i % 20}_verb_${i}`,
-        description: 'Does a thing. '.repeat(20),
-      })),
-    }, home)
-    let lines = (await page()).split('\n')
-    assert(lines.includes('yaks.test (signed in)'), lines.join('\n'))
-    assertEquals(lines.filter((l) => /^ {2}noun\d+ /.test(l)).length, 20)
-    assert(lines.length < 70, `${lines.length} lines`)
-    assertEquals(lines.filter((l) => l.length > 80), [])
-    assertEquals(asked, [])
-  } finally {
-    Deno.removeSync(home, { recursive: true })
-  }
+  // No list kept: the host's heading says how to sign in.
+  let none = await page()
+  assert(
+    none.includes('\nyaks.test (not signed in: yak auth yaks.test)\n'),
+    none,
+  )
+  await remember('yaks.test', {
+    nouns: Object.fromEntries(
+      Array.from({ length: 20 }, (_, i) => ['noun' + i, 'Does a thing.']),
+    ),
+    tools: Array.from({ length: 200 }, (_, i) => ({
+      name: `noun${i % 20}_verb_${i}`,
+      description: 'Does a thing. '.repeat(20),
+    })),
+  }, home)
+  let lines = (await page()).split('\n')
+  assert(lines.includes('yaks.test (signed in)'), lines.join('\n'))
+  assertEquals(lines.filter((l) => /^ {2}noun\d+ /.test(l)).length, 20)
+  assert(lines.length < 70, `${lines.length} lines`)
+  assertEquals(lines.filter((l) => l.length > 80), [])
+  assertEquals(asked, [])
 })
 
 test('a list cached before the server sent its group lines is listed again once', async () => {
-  let home = Deno.makeTempDirSync()
+  let home = memory()
   let asked: string[] = []
   let ask = (
     method: string,
@@ -340,23 +329,19 @@ test('a list cached before the server sent its group lines is listed again once'
         ? { tools: [], nouns: { space: 'Spaces.' } }
         : { tools: [] },
     ))
-  try {
-    await remember('yaks.test', { tools: [] }, home)
-    for (let _ of [1, 2]) {
-      await cli(own, {
-        ...YAK,
-        argv: [],
-        env: (name) => name == 'YAKS_HOME' ? home : undefined,
-        host: 'yaks.test',
-        out: () => {},
-        note: () => {},
-        ask,
-      })
-    }
-    assertEquals(asked.filter((m) => m == 'tools/list').length, 1)
-  } finally {
-    Deno.removeSync(home, { recursive: true })
+  await remember('yaks.test', { tools: [] }, home)
+  for (let _ of [1, 2]) {
+    await cli(own, {
+      ...YAK,
+      argv: [],
+      env: (name) => name == 'YAKS_HOME' ? home : undefined,
+      host: 'yaks.test',
+      out: () => {},
+      note: () => {},
+      ask,
+    })
   }
+  assertEquals(asked.filter((m) => m == 'tools/list').length, 1)
 })
 
 test('yak completion prints a script whose callback answers from the lists in hand', async () => {

@@ -3,6 +3,7 @@
 // addressed as `yak serve` addresses it, is this client's `fetch`, so the
 // replies are the ones a server sends, and no server listens.
 
+import { memory } from '@yaks/file/memory'
 import { equal, ok, test, throws } from '@yaks/testing'
 import { addressed } from '@yaks/api/tools'
 import { docDoc } from '@yaks/doc'
@@ -71,34 +72,30 @@ let asked = async (
   args: Record<string, unknown> = { q: '.task&*' },
   more: Partial<Ctx> = { via: crypto.randomUUID() },
 ) => {
-  let home = Deno.makeTempDirSync()
+  let home = memory()
   let said: string[] = []
   let sent: string[] = []
-  try {
-    let c: Ctx = {
-      host: 'yaks.app',
-      duties: false,
-      json: false,
-      tui: false,
-      help: false,
-      state: home,
-      ask: () => Promise.reject(new Error('asked yaks.app')),
-      reads: { file: () => '', stdin: () => '' },
-      out: (line) => said.push(line),
-      note: (line) => said.push(line),
-      all: () => Promise.resolve([]),
-      held: () => Promise.resolve({ here: [] }),
-      page: () => Promise.resolve(''),
-      ...more,
-    }
-    let code = await warm(c, config, declared, args, async (request) => {
-      sent.push((await request.clone().json()).method)
-      return fetch(request)
-    })
-    return { code, said: said.join('\n'), sent }
-  } finally {
-    Deno.removeSync(home, { recursive: true })
+  let c: Ctx = {
+    host: 'yaks.app',
+    duties: false,
+    json: false,
+    tui: false,
+    help: false,
+    state: home,
+    ask: () => Promise.reject(new Error('asked yaks.app')),
+    reads: { file: () => '', stdin: () => '' },
+    out: (line) => said.push(line),
+    note: (line) => said.push(line),
+    all: () => Promise.resolve([]),
+    held: () => Promise.resolve({ here: [] }),
+    page: () => Promise.resolve(''),
+    ...more,
   }
+  let code = await warm(c, config, declared, args, async (request) => {
+    sent.push((await request.clone().json()).method)
+    return fetch(request)
+  })
+  return { code, said: said.join('\n'), sent }
 }
 
 test('the server for this graph answers a command, drawn as a local one is', async () => {

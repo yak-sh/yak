@@ -1,4 +1,5 @@
 // Reader teardown finishes before telemetry drains, including close failures.
+import { memory } from '@yaks/file/memory'
 import { equal, test } from '@yaks/testing'
 import { files } from '@yaks/tracker/file'
 import { comp } from '../tracker/model.ts'
@@ -7,7 +8,7 @@ import { reporter } from './report.ts'
 import type { Overrun } from './read_thread.ts'
 
 let closing = await (async () => {
-  let dir = await Deno.makeTempDir()
+  let dir = memory()
   let log = console.error
   console.error = () => {}
   try {
@@ -33,7 +34,6 @@ let closing = await (async () => {
     return rows.filter((row) => row.error)
   } finally {
     console.error = log
-    await Deno.remove(dir, { recursive: true })
   }
 })()
 
@@ -49,29 +49,25 @@ test('an unexpected reader teardown failure is durable before host close returns
 })
 
 let overrun = await (async () => {
-  let dir = await Deno.makeTempDir()
-  try {
-    let spool = `${dir}/spool`, tell: Overrun | undefined
-    let host = await compose(
-      { db: ':memory:', tracker: { spool, commit: 'a'.repeat(40) } },
-      ['graph'],
-      undefined,
-      {
-        reader: {
-          read: () => [],
-          rows: () => [],
-          get: () => [],
-          overrun: (report) => void (tell = report),
-        },
+  let dir = memory()
+  let spool = `${dir}/spool`, tell: Overrun | undefined
+  let host = await compose(
+    { db: ':memory:', tracker: { spool, commit: 'a'.repeat(40) } },
+    ['graph'],
+    undefined,
+    {
+      reader: {
+        read: () => [],
+        rows: () => [],
+        get: () => [],
+        overrun: (report) => void (tell = report),
       },
-    )
-    tell!(Error('a read is still running'), { door: 'graph_query' }, 'warning')
-    await host.close()
-    let [record] = await Array.fromAsync(files(spool).source())
-    return record.rows.find((row) => row.error)
-  } finally {
-    await Deno.remove(dir, { recursive: true })
-  }
+    },
+  )
+  tell!(Error('a read is still running'), { door: 'graph_query' }, 'warning')
+  await host.close()
+  let [record] = await Array.fromAsync(files(spool).source())
+  return record.rows.find((row) => row.error)
 })()
 
 test('the host spools a slow-read warning with its caller', () => {
@@ -87,7 +83,7 @@ test('the host spools a slow-read warning with its caller', () => {
 })
 
 let reporting = await (async () => {
-  let dir = await Deno.makeTempDir(), log = console.error
+  let dir = memory(), log = console.error
   console.error = () => {}
   try {
     let commit = Promise.withResolvers<string>()
@@ -110,12 +106,11 @@ let reporting = await (async () => {
     return drained
   } finally {
     console.error = log
-    await Deno.remove(dir, { recursive: true })
   }
 })()
 
 let disposal = await (async () => {
-  let dir = await Deno.makeTempDir(), log = console.error
+  let dir = memory(), log = console.error
   console.error = () => {}
   try {
     let spool = `${dir}/spool`
@@ -138,7 +133,6 @@ let disposal = await (async () => {
     return { released, same, errors }
   } finally {
     console.error = log
-    await Deno.remove(dir, { recursive: true })
   }
 })()
 

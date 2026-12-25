@@ -1,3 +1,5 @@
+import { memory } from '@yaks/file/memory'
+import * as io from '@yaks/file/io'
 import { equal, test } from '@yaks/testing'
 import { integrationEid } from '@yaks/connections'
 import { secretEid } from '@yaks/secrets'
@@ -189,7 +191,7 @@ test('the next local graph read gets knocks for its own session only', async () 
     { entity: { eid: via }, session: { id: 'harness-owner', persona } },
     { entity: { eid: other }, session: { id: 'harness-other', persona } },
   ])
-  let state = Deno.makeTempDirSync()
+  let state = memory()
   let explicit = Deno.env.get('YAKS_TOKEN')
   let prior = Deno.env.get('YAKS_HOME')
   let fetcher = globalThis.fetch
@@ -258,7 +260,7 @@ test('the next local graph read gets knocks for its own session only', async () 
       ? Deno.env.set('YAKS_TOKEN', explicit)
       : Deno.env.delete('YAKS_TOKEN')
     prior ? Deno.env.set('YAKS_HOME', prior) : Deno.env.delete('YAKS_HOME')
-    Deno.removeSync(state, { recursive: true })
+    io.removeSync(state, { recursive: true })
     await host.close()
   }
 })

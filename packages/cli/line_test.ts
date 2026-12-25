@@ -2,16 +2,19 @@
 // A command line handed to the server running over its graph: the client's own
 // `ask`, over a connection held in memory, to the route a composed web host
 // answers it at.
+import { memory } from '@yaks/file/memory'
+import * as io from '@yaks/file/io'
 import { equal, ok, test, throws } from '@yaks/testing'
 import { compose } from './host.ts'
 import { read } from './config.ts'
 import { ask, type Line, placed, type Wire } from './line.ts'
 import { answer, lineStart } from './routes.ts'
 import { close } from './held.ts'
+import { open } from '@yaks/sqlite/db'
 
-let dir = await Deno.makeTempDir()
+let dir = memory()
 let config = `${dir}/yak.json`
-await Deno.writeTextFile(
+await io.writeTextFile(
   config,
   JSON.stringify({
     db: './yak.db',
@@ -32,12 +35,14 @@ await Deno.writeTextFile(
     ],
   }),
 )
+// The graph the config names is held in memory.
 let host = await compose(read(config), ['graph', 'web'], undefined, {
   path: config,
+  db: open(':memory:'),
 })
 let eid = crypto.randomUUID()
 await host.graph.apply([{ entity: { eid }, doc: { title: 'Fix ü' }, task: {} }])
-let { db } = placed(JSON.parse(await Deno.readTextFile(config)), config)!
+let { db } = placed(JSON.parse(await io.readTextFile(config)), config)!
 
 let line = (argv: string[], more: Partial<Line> = {}): Line => ({
   argv: ['--config', config, ...argv],
@@ -130,15 +135,28 @@ test('a line the server cannot run whole is left, with nothing run', async () =>
   equal(await ask(wire(), '/other.db', line(['version'])), undefined)
 })
 
+// A command with no server opens the graph itself, so this one's is in memory.
+let own = `${dir}/own.json`
+await io.writeTextFile(
+  own,
+  JSON.stringify({
+    ...JSON.parse(await io.readTextFile(config)),
+    db: ':memory:',
+  }),
+)
+
 test('with no server, a line that only reads runs here and the rest are left', async () => {
+  let asked = (...argv: string[]) =>
+    line([], { argv: ['--config', own, ...argv] })
   try {
-    let said = await answer(line(['graph', 'show', eid, '--json']), config)
+    let said = await answer(asked('graph', 'query', '.task', '--json'), own)
     equal(said?.code, 0)
-    equal(JSON.parse(said!.said[0][1]).result[0].doc.title, 'Fix ü')
-    let write = line(['graph', 'apply', '--bundles', '[]'], {
+    equal(JSON.parse(said!.said[0][1]).result, [])
+    let write = {
+      ...asked('graph', 'apply', '--bundles', '[]'),
       env: { HOME: dir, CLAUDE_CODE_SESSION_ID: 'run' },
-    })
-    equal(await answer(write, config), undefined)
+    }
+    equal(await answer(write, own), undefined)
   } finally {
     await close()
   }

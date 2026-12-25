@@ -1,12 +1,14 @@
 // A child whose kind names a module is composed from what that module gives it,
 // told the child's name and the directory its graph is kept in.
-import { cleanup, equal, test } from '@yaks/testing'
+import { memory } from '@yaks/file/memory'
+import * as io from '@yaks/file/io'
+import { equal, test } from '@yaks/testing'
 import { childPath } from './config.ts'
 import { type Child, stacked } from './stack.ts'
 
-let dir = await Deno.makeTempDir()
+let dir = memory()
 let path = `${dir}/yak.json`
-await Deno.writeTextFile(
+await io.writeTextFile(
   path,
   JSON.stringify({
     db: 'meta.db',
@@ -17,7 +19,6 @@ await Deno.writeTextFile(
 )
 
 test('a kind’s module makes its child whole, and no other config asks one', async () => {
-  cleanup(() => Deno.remove(dir, { recursive: true }))
   let told: Child[] = []
   let load = () =>
     Promise.resolve({

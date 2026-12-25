@@ -18,7 +18,7 @@
 //   yak serve --config yak.json
 
 import { hold } from '@yaks/git/hold'
-import { readFile, stat } from 'node:fs/promises'
+import * as io from '@yaks/file/io'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -28,10 +28,10 @@ import { fileURLToPath } from 'node:url'
  * Git checkout. */
 export let common = async (root: string): Promise<string | undefined> => {
   let dot = resolve(root, '.git')
-  let found = await stat(dot).catch(() => undefined)
-  if (!found?.isFile()) return found && dot
-  let own = resolve(root, (await readFile(dot, 'utf8')).slice(8).trim())
-  let shared = await readFile(`${own}/commondir`, 'utf8').catch(() => '.')
+  let found = await io.stat(dot).catch(() => undefined)
+  if (!found?.isFile) return found && dot
+  let own = resolve(root, (await io.readTextFile(dot)).slice(8).trim())
+  let shared = await io.readTextFile(`${own}/commondir`).catch(() => '.')
   return resolve(own, shared.trim())
 }
 

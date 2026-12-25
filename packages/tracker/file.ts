@@ -36,9 +36,11 @@ let abandoned = async (path: string, now: number) => {
  * and `open` is how a segment is opened, so a test can hold either. */
 export let files = (
   dir: string,
-  { clock = system, open = io.open }: {
+  { clock = system, open = io.open, discard = trash }: {
     clock?: Pick<Clock, 'now'>
     open?: typeof io.open
+    /** Puts away a record that is acknowledged or abandoned. */
+    discard?: typeof trash
   } = {},
 ): {
   append: (line: string) => Promise<void>
@@ -96,7 +98,7 @@ export let files = (
       // One its writer abandoned goes to trash, with whatever bytes it holds.
       if (!text.endsWith('\n')) {
         if (await abandoned(path, clock.now())) {
-          await trash(path, `${dir}/.trash`)
+          await discard(path, `${dir}/.trash`)
         }
         continue
       }
@@ -120,7 +122,7 @@ export let files = (
           await sync(dir)
         },
         ack: async () => {
-          await trash(path, `${dir}/.trash`)
+          await discard(path, `${dir}/.trash`)
           await sync(dir)
         },
       }

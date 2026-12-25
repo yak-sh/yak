@@ -162,7 +162,9 @@ let open = async (
       path,
       reader,
       warm,
-      readOnly,
+      // A graph in memory holds no tables until its host installs them, so
+      // there is nothing to open only to read.
+      readOnly: readOnly && dbOf(config) != ':memory:',
     })
   }
   if (web) {

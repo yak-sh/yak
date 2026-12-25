@@ -1,6 +1,8 @@
 // A host's report hook writes outside its watched graph. Intake opens the
 // independent tracker and preserves the failing call's attribution.
 
+import { memory } from '@yaks/file/memory'
+import * as io from '@yaks/file/io'
 import { clock, equal, test } from '@yaks/testing'
 import { reporter } from './report.ts'
 import { files } from '@yaks/tracker/file'
@@ -35,7 +37,7 @@ export let trackerConfig = (dir: string) => ({
 })
 
 let recalled = await (async () => {
-  let dir = await Deno.makeTempDir()
+  let dir = memory()
   let config = { ...trackerConfig(dir), db: ':memory:' }
   let host = await compose(config, ['graph', '@yaks/tracker'], undefined, {})
   let report = reporter(config)
@@ -62,7 +64,6 @@ let recalled = await (async () => {
     return await host.graph.read('.error ?during ?exception *')
   } finally {
     await host.close()
-    await Deno.remove(dir, { recursive: true })
   }
 })()
 
@@ -78,9 +79,13 @@ test('a prompt recall deadline is admitted by the box tracker', () => {
 // Reopen the composed spool and exercise both remote outcomes once at load;
 // the case inspects their receipts without timing real fsyncs or composition.
 let composed = await (async () => {
-  let dir = await Deno.makeTempDir()
+  let dir = memory()
   let config = { ...trackerConfig(dir), db: ':memory:' }
   let host = await compose(config, ['graph', '@yaks/tracker'], undefined, {})
+  // The spool drops a record it is done with: the trash is the host's disk.
+  let spool = files(config.tracker.spool, {
+    discard: (path) => Promise.resolve(void io.removeSync(path)) as never,
+  })
   try {
     let actor = { by: mint(), via: mint() }
     let entity = mint(), process = mint()
@@ -101,7 +106,7 @@ let composed = await (async () => {
       }]
     }
     let traced = trace(), mixed = trace()
-    await files(config.tracker.spool).append(`${JSON.stringify(traced)}\n`)
+    await spool.append(`${JSON.stringify(traced)}\n`)
     let resolve!: (commit: string) => void
     let commit = new Promise<string>((done) => resolve = done)
     let report = reporter(config, actor, commit, {
@@ -113,16 +118,15 @@ let composed = await (async () => {
       tags: { handler: 'mail_post' },
     })
     let closing = report.close()
-    let beforeCommit =
-      (await Array.fromAsync(files(config.tracker.spool).source())).length
+    let beforeCommit = (await Array.fromAsync(spool.source())).length
     resolve('a'.repeat(40))
     await pending
     await closing
-    let records = await Array.fromAsync(files(config.tracker.spool).source())
+    let records = await Array.fromAsync(spool.source())
     let original = records.find((record) =>
       record.rows.some((row) => row.error)
     )!
-    await files(config.tracker.spool).append(
+    await spool.append(
       `${JSON.stringify([...original.rows, ...mixed])}\n`,
     )
     await original.ack()
@@ -134,17 +138,17 @@ let composed = await (async () => {
       Promise.resolve(new Response(null, { status: 400 }))) as typeof fetch
     let refused = false
     try {
-      await service(host, { remote, fetch: failed })
+      await service(host, { remote, fetch: failed, source: spool.source })
     } catch {
       refused = true
     }
-    let [record] = await Array.fromAsync(files(config.tracker.spool).source())
+    let [record] = await Array.fromAsync(spool.source())
     let retainedRows = record.rows.length
     let refusedTraces = (await host.graph.read('.trace *')).length
     await delivery(remote, go)(record.rows.filter((row) =>
       row.error
     ))
-    await service(host, { remote, fetch: go })
+    await service(host, { remote, fetch: go, source: spool.source })
     let remoteRows = await tracker.graph.read('.error ?created ?during *')
     let local = await host.graph.read('.error ?created ?during *')
     let eid = original.rows.find((row) => row.error)!.entity.eid
@@ -163,11 +167,10 @@ let composed = await (async () => {
       remoteTraces: await tracker.graph.read('.trace *'),
       traces: (await host.graph.read('.trace *')).length,
       spans: (await host.graph.read('.span *')).length,
-      left: await Array.fromAsync(files(config.tracker.spool).source()),
+      left: await Array.fromAsync(spool.source()),
     }
   } finally {
     await host.close()
-    await Deno.remove(dir, { recursive: true })
   }
 })()
 test('a composed tracker drains a separate spool, preserving error attribution', () => {
@@ -199,7 +202,7 @@ test('a composed tracker drains a separate spool, preserving error attribution',
 })
 
 test('a reporter leaves the caller untouched when its spool cannot open', async () => {
-  let blocked = Deno.makeTempFileSync()
+  let blocked = `${memory({ blocked: '' })}/blocked`
   let log = console.error
   let errors: unknown[][] = []
   console.error = (...args) => {
@@ -212,30 +215,25 @@ test('a reporter leaves the caller untouched when its spool cannot open', async 
     equal(errors[1].some((part) => String(part).includes('broken')), true)
   } finally {
     console.error = log
-    Deno.removeSync(blocked)
   }
 })
 
 test('relative reporter spool resolves with its config, not process cwd', async () => {
-  let dir = await Deno.makeTempDir()
-  try {
-    await Deno.writeTextFile(
-      `${dir}/yak.json`,
-      JSON.stringify({
-        db: 'tracker.db',
-        tracker: { spool: 'spool' },
-      }),
-    )
-    equal(read(`${dir}/yak.json`).tracker?.spool, `${dir}/spool`)
-  } finally {
-    await Deno.remove(dir, { recursive: true })
-  }
+  let dir = memory()
+  await io.writeTextFile(
+    `${dir}/yak.json`,
+    JSON.stringify({
+      db: 'tracker.db',
+      tracker: { spool: 'spool' },
+    }),
+  )
+  equal(read(`${dir}/yak.json`).tracker?.spool, `${dir}/spool`)
 })
 
 // What a stopping host aborts with is its own winding down: a model call or
 // tool that rejects with it, and whoever catches that, reports nothing.
 test('a host that stops reports its own abort as no failure', async () => {
-  let dir = await Deno.makeTempDir()
+  let dir = memory()
   let config = { ...trackerConfig(dir), db: ':memory:' }
   let log = console.error
   console.error = () => {}
@@ -254,14 +252,13 @@ test('a host that stops reports its own abort as no failure', async () => {
   let thrown = records.flatMap((r) => r.rows).flatMap((row) =>
     row.exception ? [comp(row, 'exception')] : []
   )
-  await Deno.remove(dir, { recursive: true })
   equal(thrown.map((e) => e.value), ['broken while stopping'])
 })
 
 // A rejection nobody held, a refusal's too, answered no one: the host it
 // surfaced in reports it once and goes on answering.
 test('a host reports a stray rejection and lives on', async () => {
-  let dir = await Deno.makeTempDir()
+  let dir = memory()
   let config = { ...trackerConfig(dir), db: ':memory:' }
   let log = console.error
   console.error = () => {}
@@ -281,7 +278,6 @@ test('a host reports a stray rejection and lives on', async () => {
   let thrown = records.flatMap((r) => r.rows).flatMap((row) =>
     row.exception ? [comp(row, 'exception')] : []
   )
-  await Deno.remove(dir, { recursive: true })
   equal(Array.isArray(read), true)
   equal(thrown.map((e) => [e.value, e.mechanism]), [
     ['Remote tracker refused the read (400)', 'onunhandledrejection'],
@@ -289,7 +285,7 @@ test('a host reports a stray rejection and lives on', async () => {
 })
 
 test('a tracker-only report files without printing a command failure', async () => {
-  let dir = await Deno.makeTempDir()
+  let dir = memory()
   let spool = `${dir}/spool`
   let log = console.error
   let errors: unknown[][] = []
@@ -304,11 +300,10 @@ test('a tracker-only report files without printing a command failure', async () 
     equal(comp(row, 'exception').value, error.message)
     // An unavailable spool must not turn the same notice into a stderr error.
     let blocked = `${dir}/blocked`
-    await Deno.writeTextFile(blocked, '')
+    await io.writeTextFile(blocked, '')
     await reporter({ tracker: { spool: `${blocked}/bad` } })(error, notice)
     equal(errors, [])
   } finally {
     console.error = log
-    await Deno.remove(dir, { recursive: true })
   }
 })

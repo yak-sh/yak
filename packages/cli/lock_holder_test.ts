@@ -1,4 +1,5 @@
 // Whom a "database is locked" report names, over a /proc held in memory.
+import { memory } from '@yaks/file/memory'
 import * as disk from '@yaks/file/io'
 import { equal, ok, test } from '@yaks/testing'
 import { described } from '@yaks/tracker/report'
@@ -50,25 +51,21 @@ test('a lock let go, a platform with no list and other errors name nobody', asyn
 })
 
 test('a database reached through a symlink is looked up beside its own file', async () => {
-  let dir = await disk.makeTempDir()
-  try {
-    disk.mkdirSync(`${dir}/disk`)
-    disk.writeTextFileSync(`${dir}/disk/graph.db`, '')
-    disk.writeTextFileSync(`${dir}/disk/graph.db-shm`, '')
-    disk.symlinkSync(`${dir}/disk/graph.db`, `${dir}/link.db`)
-    let { ino } = disk.statSync(`${dir}/disk/graph.db-shm`)
-    let held = {
-      ...files,
-      '/proc/locks': `1: POSIX  ADVISORY  WRITE 7 00:2e:${ino} 120 120\n`,
-    }
-    equal(
-      await holder(`${dir}/link.db`, over(held)),
-      '7 deno /srv/yak.ts in work.service, main thread D/folio_wait, ' +
-        `on ${dir}/link.db`,
-    )
-    disk.removeSync(`${dir}/disk/graph.db-shm`)
-    ok((await holder(`${dir}/link.db`, over(held)))?.startsWith('unknown, on'))
-  } finally {
-    await disk.remove(dir, { recursive: true })
+  let dir = memory()
+  disk.mkdirSync(`${dir}/disk`)
+  disk.writeTextFileSync(`${dir}/disk/graph.db`, '')
+  disk.writeTextFileSync(`${dir}/disk/graph.db-shm`, '')
+  disk.symlinkSync(`${dir}/disk/graph.db`, `${dir}/link.db`)
+  let { ino } = disk.statSync(`${dir}/disk/graph.db-shm`)
+  let held = {
+    ...files,
+    '/proc/locks': `1: POSIX  ADVISORY  WRITE 7 00:2e:${ino} 120 120\n`,
   }
+  equal(
+    await holder(`${dir}/link.db`, over(held)),
+    '7 deno /srv/yak.ts in work.service, main thread D/folio_wait, ' +
+      `on ${dir}/link.db`,
+  )
+  disk.removeSync(`${dir}/disk/graph.db-shm`)
+  ok((await holder(`${dir}/link.db`, over(held)))?.startsWith('unknown, on'))
 })

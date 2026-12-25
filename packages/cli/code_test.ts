@@ -1,9 +1,27 @@
 // What a process runs, proved against another tree, in two small trees.
+import { memory } from '@yaks/file/memory'
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import * as disk from '@yaks/file/io'
 import { imported } from '@yaks/fp/imports'
+import type { modules } from '@yaks/process/modules'
 import { type Code, ENTRY, record, stale } from './code.ts'
+
+// The modules `roots` reach by their literal imports, as `deno info` answers.
+let resolver = async (roots: string[]) => {
+  let seen = new Set<string>()
+  let visit = async (url: URL) => {
+    if (seen.has(url.href)) return
+    seen.add(url.href)
+    let text = await disk.readTextFile(url)
+    let literal = /import\b[^'\n]*'(\.[^']+)'/g
+    for (let [, spec] of text.matchAll(literal)) await visit(new URL(spec, url))
+  }
+  for (let root of roots) await visit(new URL(root))
+  return {
+    modules: [...seen].map((href) => ({ local: new URL(href).pathname })),
+  } as Awaited<ReturnType<typeof modules>>
+}
 
 // Two trees holding `files`, the second with `edits` over them, and the code
 // record of a process running from the first.
@@ -12,7 +30,7 @@ let trees = async (
   edits: Record<string, string>,
   code: Partial<Code> = {},
 ) => {
-  let dir = await disk.makeTempDir({ prefix: 'yak-code-' })
+  let dir = memory()
   let write = async (root: string, at: Record<string, string>) => {
     for (let [path, text] of Object.entries(at)) {
       await disk.mkdir(disk.dirname(`${root}/${path}`), { recursive: true })
@@ -28,8 +46,7 @@ let trees = async (
     reads: [],
     ...code,
   }
-  let why = await stale(ran, { root: `${dir}/1`, id: 'b' })
-  await disk.remove(dir, { recursive: true })
+  let why = await stale(ran, { root: `${dir}/1`, id: 'b' }, resolver)
   return why
 }
 
@@ -111,12 +128,18 @@ test("a record's graph speaks for its roots, and only the rest are resolved", as
 })
 
 test('a supervised process resolves its graph once its imports go quiet', async () => {
-  let dir = await disk.makeTempDir({ prefix: 'yak-code-' })
+  let dir = memory()
   for (let [path, text] of Object.entries(FILES)) {
     await disk.mkdir(disk.dirname(`${dir}/${path}`), { recursive: true })
     await disk.writeTextFile(`${dir}/${path}`, text)
   }
-  let kept = record(`${dir}/web.code`, undefined, { root: dir, id: 'a' }, 0)
+  let kept = record(
+    `${dir}/web.code`,
+    undefined,
+    { root: dir, id: 'a' },
+    0,
+    resolver,
+  )
   let graph
   for (let i = 0; i < 200 && !graph; i++) {
     await new Promise((resolve) => setTimeout(resolve, 25))
@@ -127,11 +150,10 @@ test('a supervised process resolves its graph once its imports go quiet', async 
     files: ['packages/cli/lazy.ts', 'packages/cli/main.ts', ENTRY],
   })
   await kept.stop()
-  await disk.remove(dir, { recursive: true })
 })
 
 test('a supervised process keeps what it imports and reads in its tree, and its config', async () => {
-  let dir = await disk.makeTempDir({ prefix: 'yak-code-' })
+  let dir = memory()
   let config = `${dir}/yak.json`
   await disk.writeTextFile(config, '{}')
   await disk.mkdir(`${dir}/tree/packages/web`, { recursive: true })
@@ -150,10 +172,9 @@ test('a supervised process keeps what it imports and reads in its tree, and its 
     ['packages/web/views.ts'],
     ['packages/web/styles.css'],
   ])
-  assertEquals(await stale(code, tree), undefined)
+  assertEquals(await stale(code, tree, resolver), undefined)
   await disk.writeTextFile(config, '{"port": 1}')
-  assertEquals(await stale(code, tree), `${config} differs`)
+  assertEquals(await stale(code, tree, resolver), `${config} differs`)
   await kept.stop()
   assertEquals(await disk.stat(file).catch(() => 'gone'), 'gone')
-  await disk.remove(dir, { recursive: true })
 })

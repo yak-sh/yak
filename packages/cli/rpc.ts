@@ -55,6 +55,8 @@ export type Door = {
   /** more headers sent on every request */
   headers?: Record<string, string>
   fetch?: (request: Request) => Response | Promise<Response>
+  /** Opens a file an argument names; the filesystem's by default. */
+  open?: (path: string) => Promise<Blob>
 }
 
 /** Send one JSON-RPC method and return its result. */
@@ -170,7 +172,7 @@ export let rpc = (door: Door): Rpc => {
       { headers: headers(token) },
     )
     let { upload } = await import('./uploads.ts')
-    return await upload(path, new URL(url), go, init.headers)
+    return await upload(path, new URL(url), go, init.headers, door.open)
   }
   return ask
 }

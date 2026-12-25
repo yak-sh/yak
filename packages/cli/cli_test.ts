@@ -3,6 +3,7 @@
 // handed over as this client's `fetch`, so the JSON-RPC, the schemas and the
 // results are the real ones and nothing opens a socket.
 
+import { memory } from '@yaks/file/memory'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { Unauthorized as Refuse } from '@yaks/api'
@@ -175,36 +176,32 @@ test('a tool that refused says so, and the words are what is printed', async () 
   })
   assertEquals(malformed.isError, true)
   assert(saidBy(malformed).text.includes('bundle 1 of 1 has no entity'))
-  let home = Deno.makeTempDirSync()
-  try {
-    for (let check of [false, true]) {
-      let said: string[] = []
-      let code = await cli([], {
-        ...YAK,
-        argv: [
-          'graph',
-          'apply',
-          '--bundles',
-          JSON.stringify([
-            { entity: { eid: 'b1' }, book: { price: 12 } },
-            { entity: { eid: 'b2' }, created: { at: null } },
-          ]),
-          ...(check ? ['--check'] : []),
-        ],
-        host: 'shop.test',
-        ask,
-        env: (name) => name == 'YAKS_HOME' ? home : undefined,
-        reads,
-        out: (line) => said.push(line),
-        note: (line) => said.push(line),
-      })
-      assertEquals(code, 1)
-      assert(said.join('\n').includes('created.at is server-owned'))
-      assert(said.join('\n').includes('only trusted writers'))
-      assertEquals(await graph.get(['b1', 'b2']), [])
-    }
-  } finally {
-    Deno.removeSync(home, { recursive: true })
+  let home = memory()
+  for (let check of [false, true]) {
+    let said: string[] = []
+    let code = await cli([], {
+      ...YAK,
+      argv: [
+        'graph',
+        'apply',
+        '--bundles',
+        JSON.stringify([
+          { entity: { eid: 'b1' }, book: { price: 12 } },
+          { entity: { eid: 'b2' }, created: { at: null } },
+        ]),
+        ...(check ? ['--check'] : []),
+      ],
+      host: 'shop.test',
+      ask,
+      env: (name) => name == 'YAKS_HOME' ? home : undefined,
+      reads,
+      out: (line) => said.push(line),
+      note: (line) => said.push(line),
+    })
+    assertEquals(code, 1)
+    assert(said.join('\n').includes('created.at is server-owned'))
+    assert(said.join('\n').includes('only trusted writers'))
+    assertEquals(await graph.get(['b1', 'b2']), [])
   }
 })
 
@@ -292,29 +289,25 @@ test('the same missing argument names its command at each door', async () => {
   let reply = await ask('tools/call', { name: 'graph_show', arguments: {} })
   assertEquals(reply.isError, true)
   assertEquals(saidBy(reply).text, 'graph_show: Give at least one id.')
-  let home = Deno.makeTempDirSync()
-  try {
-    for (let words of [['graph', 'show'], ['show', 'graph'], ['graph_show']]) {
-      let out: string[] = [], notes: string[] = []
-      let code = await cli([], {
-        ...YAK,
-        argv: words,
-        host: 'shop.test',
-        ask,
-        env: (name) => name == 'YAKS_HOME' ? home : undefined,
-        reads,
-        out: (line) => out.push(line),
-        note: (line) => notes.push(line),
-      })
-      let command = `yak ${words.join(' ')}`
-      assertEquals([code, out], [1, []])
-      assertEquals(notes.length, 1)
-      assert(notes[0].startsWith(`${command}: Give at least one id.`), notes[0])
-      assert(notes[0].includes(`Usage: ${command} [ids...]`), notes[0])
-      assert(notes[0].includes(`Example: ${command} T-12 M-34`), notes[0])
-      if (words.length == 2) assert(!notes[0].includes('graph_show'), notes[0])
-    }
-  } finally {
-    Deno.removeSync(home, { recursive: true })
+  let home = memory()
+  for (let words of [['graph', 'show'], ['show', 'graph'], ['graph_show']]) {
+    let out: string[] = [], notes: string[] = []
+    let code = await cli([], {
+      ...YAK,
+      argv: words,
+      host: 'shop.test',
+      ask,
+      env: (name) => name == 'YAKS_HOME' ? home : undefined,
+      reads,
+      out: (line) => out.push(line),
+      note: (line) => notes.push(line),
+    })
+    let command = `yak ${words.join(' ')}`
+    assertEquals([code, out], [1, []])
+    assertEquals(notes.length, 1)
+    assert(notes[0].startsWith(`${command}: Give at least one id.`), notes[0])
+    assert(notes[0].includes(`Usage: ${command} [ids...]`), notes[0])
+    assert(notes[0].includes(`Example: ${command} T-12 M-34`), notes[0])
+    if (words.length == 2) assert(!notes[0].includes('graph_show'), notes[0])
   }
 })

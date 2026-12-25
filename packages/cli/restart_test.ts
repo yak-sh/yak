@@ -1,4 +1,5 @@
 // Handover ordering and failures, with no systemd or filesystem operations.
+import { memory } from '@yaks/file/memory'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertMatch, assertRejects } from '@std/assert'
 import {
@@ -478,7 +479,7 @@ test('a targeted handover replaces only the named role even when others are stal
 // Exercise the OS lock too: three calls start before the first snapshot
 // completes.
 // Finish filesystem work outside the timed assertion.
-let concurrent = await Deno.makeTempDir({ prefix: 'yak-restart-' })
+let concurrent = memory()
 let active = new Set(['probe@old.service'])
 let snapshots: string[][] = []
 let starts: string[] = []
@@ -527,7 +528,6 @@ await assertRejects(() =>
   })
 )
 await restart(options)
-await Deno.remove(concurrent, { recursive: true })
 
 test('a restart called during another rolls once more after it, and a third coalesces', () => {
   assertEquals(said.filter((s) => s.startsWith('Coalesced')).length, 1)

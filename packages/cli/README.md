@@ -465,13 +465,9 @@ one a command opens:
 import { configPath, read } from '@yaks/cli/config'
 import { equal } from '@yaks/testing'
 
-let dir = await Deno.makeTempDir()
-await Deno.writeTextFile(
-  `${dir}/yak.json`,
-  JSON.stringify({ db: 'graph.db', plugins: ['@yaks/task'] }),
-)
-let config = read(`${dir}/yak.json`)
-equal(config.db, `${dir}/graph.db`)
+let text = () => JSON.stringify({ db: 'graph.db', plugins: ['@yaks/task'] })
+let config = read('/box/yak.json', text)
+equal(config.db, '/box/graph.db')
 equal(config.plugins, ['@yaks/task'])
 
 let env = (name: string) => name == 'YAK_CONFIG' ? 'env.json' : undefined
@@ -502,8 +498,9 @@ background job purges this trash. `fileVault` and `vaultOf`
 import { vaultOf } from '@yaks/cli/vault'
 import { secretEid } from '@yaks/secrets'
 import { equal } from '@yaks/testing'
+import { memory } from '@yaks/file/memory'
 
-let dir = await Deno.makeTempDir()
+let dir = memory()
 let vault = vaultOf(`${dir}/graph.db`)
 let eid = secretEid('MAIL_TOKEN')
 vault.seal(eid, { handle: 'yak_secret_a', value: 'key' })
@@ -940,8 +937,9 @@ can reject a cached value whose generated outputs were lost or changed.
 ```ts
 import { remember } from '@yaks/cli/memo'
 import { equal } from '@yaks/testing'
+import { memory } from '@yaks/file/memory'
 
-let dir = await Deno.makeTempDir()
+let dir = memory()
 let made = 0
 let squares = () =>
   remember(['squares'], [], () => (made++, [1, 4, 9]), { dir })
@@ -1482,14 +1480,12 @@ equal(lines, [text])
 ```ts
 import { members } from '@yaks/cli/dependencies'
 import { equal } from '@yaks/testing'
+import { memory } from '@yaks/file/memory'
 
-let root = await Deno.makeTempDir()
-await Deno.mkdir(`${root}/packages/shop`, { recursive: true })
-await Deno.writeTextFile(`${root}/packages/shop/package.json`, '{}')
-await Deno.writeTextFile(
-  `${root}/package.json`,
-  JSON.stringify({ workspaces: ['./packages/*'] }),
-)
+let root = memory({
+  'package.json': JSON.stringify({ workspaces: ['./packages/*'] }),
+  'packages/shop/package.json': '{}',
+})
 equal(members(root), ['packages/shop'])
 ```
 
@@ -1529,13 +1525,8 @@ as @yaks/browse.
 import { bundle } from '@yaks/cli/page'
 import { match } from '@yaks/testing'
 
-let dir = await Deno.makeTempDir()
-await Deno.writeTextFile(`${dir}/name.ts`, `export let name: string = 'Ada'`)
-await Deno.writeTextFile(
-  `${dir}/app.ts`,
-  `import { name } from './name.ts'\ndocument.title = name`,
-)
-match(await bundle(new URL(`file://${dir}/app.ts`)), /Ada/)
+let code = `let name: string = 'Ada'; document.title = name`
+match(await bundle({ code, at: new URL(import.meta.url) }), /Ada/)
 ```
 
 ## Exports
@@ -1647,13 +1638,15 @@ lock and what its main thread is waiting on, where Linux lists it
 
 ```ts
 import { reporter } from './report.ts'
+import { readDirSync } from '@yaks/file/io'
 import { equal } from '@yaks/testing'
+import { memory } from '@yaks/file/memory'
 
-let spool = await Deno.makeTempDir()
+let spool = `${memory()}/spool`
 let report = reporter({ plugins: [], tracker: { spool } })
 await report(new Error('the mail poll failed'), { tags: { step: 'poll' } })
 await report.close()
-equal([...Deno.readDirSync(spool)].length > 0, true)
+equal([...readDirSync(spool)].length > 0, true)
 ```
 
 The daily `bin/backup` uses this same reporter for nonzero exits, including its
@@ -1755,8 +1748,9 @@ import { traceCommand, traceControl } from './trace_control.ts'
 import { traces } from './traces.ts'
 import { during, peek } from '@yaks/trace'
 import { equal, until } from '@yaks/testing'
+import { memory } from '@yaks/file/memory'
 
-let db = `${await Deno.makeTempDir()}/graph.db` // never opened
+let db = `${memory()}/graph.db` // never opened
 equal(
   await cli([traceCommand({ db, plugins: [] })], {
     argv: ['trace', '--next', '1'],

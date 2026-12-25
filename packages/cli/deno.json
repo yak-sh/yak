@@ -10,7 +10,8 @@
     "exclude": [
       "**/*_test.ts",
       "npm.json",
-      "yak.mjs"
+      "yak.mjs",
+      "fixtures"
     ]
   }
 }

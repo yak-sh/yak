@@ -473,8 +473,10 @@ export type FsFile = {
 // claim, never a subsequent holder. The directory stays across acquisitions.
 let locking = (fd: number) => {
   let { dev, ino } = fs.fstatSync(fd)
+  // A file of a mounted disk (a negative descriptor) keeps its claims on that
+  // disk, where no other process looks.
   let at = join(
-    tmpdir(),
+    fd < 0 ? '/@memory' : tmpdir(),
     `yaks-file-locks-${process.getuid?.() ?? 'user'}`,
     `${dev}.${ino}`,
   )

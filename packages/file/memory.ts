@@ -21,6 +21,8 @@ type Node = {
   atime: Date
   mtime: Date
   kids?: Map<string, Node>
+  /** where a symbolic link points */
+  to?: string
 }
 let inodes = 0
 let node = (dir = false, mode = dir ? 0o755 : 0o644): Node => ({
@@ -36,11 +38,26 @@ let fail = (code: string, path: unknown): never => {
   throw Object.assign(new Error(`${code}: ${path}`), { code })
 }
 let tree = node(true)
-let find = (path: string): Node | undefined =>
-  resolve(path).split('/').filter(Boolean).reduce<Node | undefined>(
-    (at, name) => at?.kids?.get(name),
-    tree,
-  )
+// The node at a path, its links followed; the last one only where asked.
+let find = (path: string, follow = true): Node | undefined => {
+  let names = resolve(path).split('/').filter(Boolean)
+  let at = tree
+  for (let [i, name] of names.entries()) {
+    let next = at.kids?.get(name)
+    if (next?.to != null && (follow || i < names.length - 1)) {
+      next = find(resolve(`/${names.slice(0, i).join('/')}`, next.to))
+    }
+    if (!next) return
+    at = next
+  }
+  return at
+}
+let real = (path: string): string =>
+  resolve(path).split('/').filter(Boolean).reduce((dir, name) => {
+    let to = find(`${dir}/${name}`, false)?.to
+    return to == null ? `${dir}/${name}` : real(resolve(dir || '/', to))
+  }, '')
+let own = (path: string): Node => find(path, false) ?? fail('ENOENT', path)
 let get = (path: string): Node => find(path) ?? fail('ENOENT', path)
 let entries = (path: string): Map<string, Node> =>
   get(path).kids ?? fail('ENOTDIR', path)
@@ -51,15 +68,15 @@ let open = new Map<number, Node>()
 let held = (fd: number): Node => open.get(fd) ?? fail('EBADF', fd)
 
 let kind = (n: Node) => ({
-  isFile: () => !n.kids,
+  isFile: () => !n.kids && n.to == null,
   isDirectory: () => !!n.kids,
-  isSymbolicLink: () => false,
+  isSymbolicLink: () => n.to != null,
 })
 let stats = (n: Node) => ({
   ...kind(n),
   dev: 0,
   ino: n.ino,
-  mode: (n.kids ? 0o040000 : 0o100000) | n.mode,
+  mode: (n.kids ? 0o040000 : n.to != null ? 0o120000 : 0o100000) | n.mode,
   nlink: 1,
   size: n.data.length,
   atime: n.atime,
@@ -100,7 +117,7 @@ let openSync = (
 }
 
 let remove = (path: string): void => {
-  get(path)
+  own(path)
   entries(dirname(path)).delete(basename(path))
 }
 
@@ -146,7 +163,7 @@ let calls = {
     return encoding ? new TextDecoder().decode(n.data) : n.data.slice()
   },
   statSync: (path: string) => stats(get(path)),
-  lstatSync: (path: string) => stats(get(path)),
+  lstatSync: (path: string) => stats(own(path)),
   readdirSync: (path: string, o: { withFileTypes?: boolean } = {}) =>
     [...entries(path)].sort(([a], [b]) => a < b ? -1 : 1).map(([name, n]) =>
       o.withFileTypes ? { name, ...kind(n) } : name
@@ -161,7 +178,7 @@ let calls = {
     entries(dirname(path)).set(basename(path), node(true, o.mode))
   },
   renameSync: (from: string, to: string): void => {
-    let n = get(from)
+    let n = own(from)
     let into = entries(dirname(to))
     remove(from)
     into.set(basename(to), n)
@@ -187,7 +204,19 @@ let calls = {
   chmodSync: (path: string, mode: number): void => void (get(path).mode = mode),
   copyFileSync: (from: string, to: string): void =>
     calls.writeFileSync(to, get(from).data),
-  realpathSync: (path: string): string => (get(path), resolve(path)),
+  realpathSync: (path: string): string => (get(path), real(path)),
+  symlinkSync: (to: string, path: string): void => {
+    if (find(path, false)) fail('EEXIST', path)
+    entries(dirname(path)).set(basename(path), { ...node(), to })
+  },
+  linkSync: (from: string, to: string): void => {
+    if (find(to, false)) fail('EEXIST', to)
+    entries(dirname(to)).set(basename(to), get(from))
+  },
+  fsyncSync: (fd: number): void => void held(fd),
+  ftruncateSync: (fd: number, size = 0): void => {
+    held(fd).data = held(fd).data.slice(0, size)
+  },
 }
 
 type Call = (...args: unknown[]) => unknown
@@ -216,10 +245,10 @@ mount({
     typeof target == 'number'
       ? target < 0
       : target == ROOT || target.startsWith(`${ROOT}/`),
-  fs: { ...calls, ...each('open read write fstat', back) },
+  fs: { ...calls, ...each('open read write fstat fsync ftruncate', back) },
   fsp: each(
     'readFile writeFile mkdir readdir stat lstat rename rm rmdir unlink ' +
-      'utimes chmod copyFile realpath',
+      'utimes chmod copyFile realpath symlink link',
     later,
   ),
 })

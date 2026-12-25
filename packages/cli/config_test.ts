@@ -1,3 +1,5 @@
+import { memory } from '@yaks/file/memory'
+import * as io from '@yaks/file/io'
 import { test } from '@yaks/testing'
 import { assertEquals, assertThrows } from '@std/assert'
 import { Usage } from './args.ts'
@@ -11,7 +13,7 @@ let envOf = (vars: Record<string, string>) => (name: string) => vars[name]
 test('a line says where it runs: a config it opens, or a door it talks to', () => {
   // A home with no graph of its own, so a case that means "nothing said" is
   // not answered by the box this test runs on.
-  let bare = Deno.makeTempDirSync()
+  let bare = memory()
   let env = envOf({ HOME: bare })
   // Nothing said: the platform this command came with.
   assertEquals(aimed({}, 'yaks.app', env), {
@@ -56,11 +58,10 @@ test('a line says where it runs: a config it opens, or a door it talks to', () =
     config: 'yak.json',
     host: 'yaks.app',
   })
-  Deno.removeSync(bare)
 })
 
 test('a box that keeps a graph of its own is where a bare line runs', () => {
-  let home = Deno.makeTempDirSync()
+  let home = memory()
   let own = `${home}/${OWN_CONFIG}`
   let env = envOf({ HOME: home })
   // Nothing there is nothing said.
@@ -69,8 +70,8 @@ test('a box that keeps a graph of its own is where a bare line runs', () => {
     host: 'yaks.app',
     unplaced: true,
   })
-  Deno.mkdirSync(own.slice(0, own.lastIndexOf('/')), { recursive: true })
-  Deno.writeTextFileSync(own, '{"db": "./yak.db"}')
+  io.mkdirSync(own.slice(0, own.lastIndexOf('/')), { recursive: true })
+  io.writeTextFileSync(own, '{"db": "./yak.db"}')
   assertEquals(configPath(undefined, env), own)
   assertEquals(aimed({}, 'yaks.app', env), {
     config: own,
@@ -86,14 +87,13 @@ test('a box that keeps a graph of its own is where a bare line runs', () => {
     configPath(undefined, envOf({ YAK_CONFIG: '/srv/yak.json', HOME: home })),
     '/srv/yak.json',
   )
-  Deno.removeSync(home, { recursive: true })
 })
 
 test("a child's config is its kind's, over a graph of its own", () => {
-  let dir = Deno.makeTempDirSync()
+  let dir = memory()
   let path = `${dir}/yak.json`
   let write = (plugins: unknown[]) =>
-    Deno.writeTextFileSync(
+    io.writeTextFileSync(
       path,
       JSON.stringify({
         db: 'meta.db',
@@ -103,24 +103,20 @@ test("a child's config is its kind's, over a graph of its own", () => {
         stacks: { app: { plugins: ['@yaks/doc'] } },
       }),
     )
-  try {
-    write([])
-    let child = read(childPath(path, 'app', 'a/b'))
-    assertEquals(
-      [child.db, child.person, child.port, child.plugins],
-      [`${dir}/stacks/app/a%2Fb/graph.db`, 'ada', undefined, ['@yaks/doc']],
-    )
-    write([{ use: '@yaks/sqlite', with: { stacks: './kids' } }])
-    assertEquals(
-      read(childPath(path, 'app', 'a')).db,
-      `${dir}/kids/app/a/graph.db`,
-    )
-    assertThrows(
-      () => read(childPath(path, 'shop', 'a')),
-      Error,
-      'no stacks.shop',
-    )
-  } finally {
-    Deno.removeSync(dir, { recursive: true })
-  }
+  write([])
+  let child = read(childPath(path, 'app', 'a/b'))
+  assertEquals(
+    [child.db, child.person, child.port, child.plugins],
+    [`${dir}/stacks/app/a%2Fb/graph.db`, 'ada', undefined, ['@yaks/doc']],
+  )
+  write([{ use: '@yaks/sqlite', with: { stacks: './kids' } }])
+  assertEquals(
+    read(childPath(path, 'app', 'a')).db,
+    `${dir}/kids/app/a/graph.db`,
+  )
+  assertThrows(
+    () => read(childPath(path, 'shop', 'a')),
+    Error,
+    'no stacks.shop',
+  )
 })

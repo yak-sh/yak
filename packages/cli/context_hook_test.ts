@@ -1,13 +1,15 @@
 // A transcript-only hook is a local command even when its configured graph
 // cannot be opened. Validation and session-start delegation still apply.
+import { memory } from '@yaks/file/memory'
+import * as io from '@yaks/file/io'
 import { equal, test } from '@yaks/testing'
 import { cli } from './run.ts'
 import { TOOLS, YAK } from './main.ts'
 
-let dir = Deno.makeTempDirSync({ prefix: 'T-127094-hook-' })
+let dir = memory()
 let config = `${dir}/yak.json`
 let spool = `${dir}/tracker`
-Deno.writeTextFileSync(
+io.writeTextFileSync(
   config,
   JSON.stringify({
     db: dir,
@@ -17,7 +19,7 @@ Deno.writeTextFileSync(
   }),
 )
 let transcript = `${dir}/transcript.jsonl`
-Deno.writeTextFileSync(
+io.writeTextFileSync(
   transcript,
   JSON.stringify({
     type: 'assistant',
@@ -73,8 +75,8 @@ let timedOut = await (async () => {
   }
 })()
 // The CLI can also spool a slow-command report on a busy runner.
-let report = [...Deno.readDirSync(spool)].flatMap(({ name }) =>
-  JSON.parse(Deno.readTextFileSync(`${spool}/${name}`))
+let report = [...io.readDirSync(spool)].flatMap(({ name }) =>
+  JSON.parse(io.readTextFileSync(`${spool}/${name}`))
 ).find((row) => row.error?.tags?.step == 'prompt recall transport')
 
 test('a local context hook succeeds without an openable graph', () => {

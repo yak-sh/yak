@@ -1,4 +1,4 @@
-import { cleanup, equal, test } from '@yaks/testing'
+import { equal, test } from '@yaks/testing'
 import { routed } from '@yaks/api'
 import {
   addressOf,
@@ -21,9 +21,11 @@ import { cli } from './run.ts'
 import type { Roster } from './store.ts'
 
 let bytes = new Uint8Array([0, 255, 128, 1])
-let path = Deno.makeTempFileSync()
-Deno.writeFileSync(path, bytes)
-cleanup(() => Deno.removeSync(path))
+let path = '/box/upload.bin'
+let open = (at: string) =>
+  at == path
+    ? Promise.resolve(new Blob([bytes]))
+    : Promise.reject(new Error(`no file at ${at}`))
 let sha = await addressOf(bytes)
 
 let echo: NamedTool = {
@@ -58,6 +60,7 @@ let fixture = async () => {
     rpc({
       token,
       url: 'http://test/mcp',
+      open,
       fetch: (r) => r.url.endsWith('/mcp') ? door(r) : store(r),
     })
   let ask = client('permitted')

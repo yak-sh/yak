@@ -1,10 +1,11 @@
+import { memory } from '@yaks/file/memory'
 import { test } from '@yaks/testing'
 import * as io from '@yaks/file/io'
 import { assertEquals } from '@std/assert'
 import { stale } from './dependencies.ts'
 
 let checkout = (wanted?: string, installed?: string) => {
-  let root = io.makeTempDirSync({ prefix: 'dependencies-' })
+  let root = memory()
   if (wanted != null) io.writeTextFileSync(`${root}/pnpm-lock.yaml`, wanted)
   if (installed != null) {
     io.mkdirSync(`${root}/node_modules/.pnpm`, { recursive: true })
@@ -24,10 +25,6 @@ test('a checkout is stale until node_modules holds its lockfile', () => {
     ] as [string | undefined, string | undefined, boolean][]
   ) {
     let root = checkout(wanted, installed)
-    try {
-      assertEquals(stale(root), want, `${wanted} installed as ${installed}`)
-    } finally {
-      io.removeSync(root, { recursive: true })
-    }
+    assertEquals(stale(root), want, `${wanted} installed as ${installed}`)
   }
 })

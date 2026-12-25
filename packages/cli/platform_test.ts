@@ -4,6 +4,7 @@
 // packages it names. @yaks/mcp's own HTTP door is this client's `fetch`, so
 // the replies are the ones a server sends.
 
+import { memory } from '@yaks/file/memory'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { docDoc } from '@yaks/doc'
@@ -56,52 +57,48 @@ let asking = async (
   ) => Promise<void>,
   roster?: NonNullable<Parameters<typeof mcp>[0]['roster']>,
 ) => {
-  let home = Deno.makeTempDirSync()
-  try {
-    let g = graph({ storage: ram(vocab, { number: true }), vocab })
-    await g.apply([
-      { entity: { eid: '$a' }, doc: { title: 'Fix the bar' }, task: {} },
-      {
-        entity: { eid: '$b' },
-        doc: { title: 'Ship it' },
-        task: {},
-        completed: {},
-      },
-    ])
-    let door = mcp({ graph: g, authenticate: () => null, roster })
-    let ask = rpc({ url: doorUrl('tasks.test'), fetch: (r) => door(r) })
-    let said: string[] = []
-    let c: Ctx = {
-      host: 'tasks.test',
-      duties: false,
-      json: false,
-      tui: false,
-      help: false,
-      state: home,
-      ask,
-      reads: { file: () => '', stdin: () => '' },
-      out: (line) => said.push(line),
-      note: (line) => said.push(line),
-      all: () => Promise.resolve([]),
-      held: () => Promise.resolve({ here: [] }),
-      page: () => Promise.resolve(''),
-    }
-    let call = async (name: string, args = {}) => {
-      said.length = 0
-      let roster = await rosterOf(c.host, ask, home)
-      let result = await ask('tools/call', { name, arguments: args })
-      // Drawn as the server listed the tool, as a command made of it draws.
-      let listed = roster.tools.find((t) => t.name == name)!
-      await printed(c, roster, name, result as Result, args, {
-        readOnly: listed.annotations?.readOnlyHint,
-        page: spelling(listed).page,
-      })
-      return said.join('\n')
-    }
-    await go(c, call)
-  } finally {
-    Deno.removeSync(home, { recursive: true })
+  let home = memory()
+  let g = graph({ storage: ram(vocab, { number: true }), vocab })
+  await g.apply([
+    { entity: { eid: '$a' }, doc: { title: 'Fix the bar' }, task: {} },
+    {
+      entity: { eid: '$b' },
+      doc: { title: 'Ship it' },
+      task: {},
+      completed: {},
+    },
+  ])
+  let door = mcp({ graph: g, authenticate: () => null, roster })
+  let ask = rpc({ url: doorUrl('tasks.test'), fetch: (r) => door(r) })
+  let said: string[] = []
+  let c: Ctx = {
+    host: 'tasks.test',
+    duties: false,
+    json: false,
+    tui: false,
+    help: false,
+    state: home,
+    ask,
+    reads: { file: () => '', stdin: () => '' },
+    out: (line) => said.push(line),
+    note: (line) => said.push(line),
+    all: () => Promise.resolve([]),
+    held: () => Promise.resolve({ here: [] }),
+    page: () => Promise.resolve(''),
   }
+  let call = async (name: string, args = {}) => {
+    said.length = 0
+    let roster = await rosterOf(c.host, ask, home)
+    let result = await ask('tools/call', { name, arguments: args })
+    // Drawn as the server listed the tool, as a command made of it draws.
+    let listed = roster.tools.find((t) => t.name == name)!
+    await printed(c, roster, name, result as Result, args, {
+      readOnly: listed.annotations?.readOnlyHint,
+      page: spelling(listed).page,
+    })
+    return said.join('\n')
+  }
+  await go(c, call)
 }
 
 test('a server’s answer is drawn through its packages’ views', async () => {

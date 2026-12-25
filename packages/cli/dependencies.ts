@@ -31,7 +31,8 @@ export let members = (root: string = dir()): string[] => {
     let parent = path.slice(0, -2)
     return [...io.readDirSync(`${root}/${parent}`)]
       .filter((e) =>
-        e.isDirectory && existsSync(`${root}/${parent}/${e.name}/package.json`)
+        e.isDirectory &&
+        read(`${root}/${parent}/${e.name}/package.json`) != null
       )
       .map((e) => `${parent}/${e.name}`)
       .sort()

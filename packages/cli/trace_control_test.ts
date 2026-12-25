@@ -1,3 +1,5 @@
+import { memory } from '@yaks/file/memory'
+import * as io from '@yaks/file/io'
 import { equal, test, throws, until } from '@yaks/testing'
 import { traceControl } from './trace_control.ts'
 
@@ -9,12 +11,8 @@ let noticed = (fact: () => Promise<boolean>, label: string) =>
   until(fact, { poll: 1, label })
 
 let scratch = async <T>(run: (db: string) => T | Promise<T>): Promise<T> => {
-  let dir = await Deno.makeTempDir({ prefix: 'T-64930-control-' })
-  try {
-    return await run(`${dir}/watched.db`)
-  } finally {
-    await Deno.remove(dir, { recursive: true })
-  }
+  let dir = memory()
+  return await run(`${dir}/watched.db`)
 }
 
 test('trace control targets one PID and preserves independent rates and captures', () =>
@@ -87,7 +85,7 @@ test('idle trace controls make no files and notice arming in a newly created par
       for (let i = 0; i < 20; i++) {
         equal(await idle.take(), { requested: false, rate: 0 })
       }
-      throws(() => Deno.statSync(`${nested}.trace.json`))
+      throws(() => io.statSync(`${nested}.trace.json`))
       await arm.set({ process: 101, next: 1 })
       await noticed(
         async () => (await idle.take()).requested,
@@ -113,7 +111,7 @@ test('trace controls reject invalid probability and capture counts without writi
       for (let process of [-1, 0, 0.5, Infinity]) {
         throws(() => control.set({ process }))
       }
-      throws(() => Deno.statSync(`${db}.trace.json`))
+      throws(() => io.statSync(`${db}.trace.json`))
     } finally {
       control.close()
     }
@@ -129,9 +127,9 @@ let commandResult = await scratch(async (db) => {
   }, { out: (line) => void said.push(line) } as import('./run.ts').Ctx)
   let absent = false
   try {
-    Deno.statSync(db)
+    io.statSync(db)
   } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) throw error
+    if (!(error instanceof io.errors.NotFound)) throw error
     absent = true
   }
   let control = traceControl(db, 101)
@@ -160,7 +158,7 @@ let kept = await scratch(async (db) => {
   let arm = traceControl(db)
   let wrote = (pid: number) => {
     try {
-      return JSON.parse(Deno.readTextFileSync(`${db}.${pid}.cpuprofile`))
+      return JSON.parse(io.readTextFileSync(`${db}.${pid}.cpuprofile`))
     } catch {
       return undefined
     }

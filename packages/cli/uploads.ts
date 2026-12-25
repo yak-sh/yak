@@ -11,8 +11,9 @@ export let upload = async (
   at: URL,
   send: Send,
   headers?: HeadersInit,
+  open: (path: string) => Promise<Blob> = openAsBlob,
 ): Promise<string> => {
-  let file = await openAsBlob(path).catch((e) => {
+  let file = await open(path).catch((e) => {
     throw new CallError('file', `Cannot open ${path}: ${e.message}`)
   })
   let receipt = await postFile(send, at, {

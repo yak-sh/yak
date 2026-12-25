@@ -1,3 +1,4 @@
+import { memory } from '@yaks/file/memory'
 import { equal, test } from '@yaks/testing'
 import * as disk from '@yaks/file/io'
 import { mintIds } from './vocab-ids.ts'
@@ -6,20 +7,16 @@ let word = JSON.stringify({ $defs: { pin: { component: true } } })
 
 // A checkout holding each file, and what mintIds wrote there.
 let minting = async (files: string[]) => {
-  let at = await disk.makeTempDir({ prefix: 'yaks-vocab-ids-' })
+  let at = memory()
   let root = disk.pathToFileURL(`${at}/`)
-  try {
-    for (let file of files) {
-      let url = new URL(file, root)
-      await disk.mkdir(new URL('.', url), { recursive: true })
-      await disk.writeTextFile(url, file.endsWith('.html') ? '' : word)
-    }
-    let wrote = await mintIds(root)
-    equal(await mintIds(root), [])
-    return wrote
-  } finally {
-    await disk.remove(at, { recursive: true })
+  for (let file of files) {
+    let url = new URL(file, root)
+    await disk.mkdir(new URL('.', url), { recursive: true })
+    await disk.writeTextFile(url, file.endsWith('.html') ? '' : word)
   }
+  let wrote = await mintIds(root)
+  equal(await mintIds(root), [])
+  return wrote
 }
 
 test('a package’s vocabulary documents get ids; apps and fixtures do not', async () => {

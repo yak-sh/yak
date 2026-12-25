@@ -56,11 +56,11 @@ let made = async (key: string, at: URL) => new URL(`${await sha(key)}.json`, at)
 export let ahead = async (
   key: string,
   at: URL = MADE,
+  load: (url: URL) => Promise<{ default: { body: string } }> = (url) =>
+    import(url.href, { with: { type: 'json' } }),
 ): Promise<string | undefined> => {
   try {
-    let { default: { body } } = await import((await made(key, at)).href, {
-      with: { type: 'json' },
-    })
+    let { default: { body } } = await load(await made(key, at))
     return body
   } catch (e) {
     if ((e as { code?: string }).code == 'ERR_MODULE_NOT_FOUND') return
@@ -222,6 +222,8 @@ export type Bundling = {
   external?: string[]
   alias?: Record<string, string>
   format?: 'esm' | 'cjs'
+  /** esbuild plugins asked before the page's own. */
+  plugins?: import('esbuild').Plugin[]
 }
 
 /** Import maps name exact specifiers. An external root does not cover its subpaths. */

@@ -192,9 +192,21 @@ export let YAK: Opts = {
 // replaces a config unless forced: one already there is somebody's graph. A
 // forced one is rewritten at this release with its graph and person kept, the
 // old file saved beside it.
-let init = async (
+/** What making and naming the person reach outside themselves for. */
+export type Machine = {
+  open: (path: string) => Promise<Pick<Served, 'graph'>>
+  whose: () => Promise<string | undefined>
+}
+
+let MACHINE: Machine = {
+  open: async (path) => (await local()).opened(path, ['graph'], false),
+  whose: () => whose(),
+}
+
+export let init = async (
   args: Record<string, unknown>,
-  c: Ctx,
+  c: Pick<Ctx, 'config' | 'out' | 'note'>,
+  machine: Machine = MACHINE,
 ): Promise<number> => {
   let path = c.config ?? system.env.get('YAK_CONFIG') ?? ownConfig()
   if (!path) {
@@ -230,7 +242,7 @@ let init = async (
     return 0
   }
   let person = crypto.randomUUID()
-  let name = await whose()
+  let name = await machine.whose()
   disk.mkdirSync(dir, { recursive: true })
   try {
     disk.writeTextFileSync(
@@ -244,8 +256,7 @@ let init = async (
     return 1
   }
   try {
-    let { opened } = await local()
-    let host = await opened(path, ['graph'], false)
+    let host = await machine.open(path)
     await host.graph.apply([
       personOf(person, name),
       naming(person, name),
@@ -286,7 +297,11 @@ let whose = async (): Promise<string | undefined> => {
 
 // `name` renames the person who works in this machine's graph: their
 // `doc.title`, which is how what they type is signed.
-let rename = async (args: Record<string, unknown>, c: Ctx): Promise<number> => {
+export let rename = async (
+  args: Record<string, unknown>,
+  c: Pick<Ctx, 'config' | 'out'>,
+  machine: Machine = MACHINE,
+): Promise<number> => {
   let path = configPath(c.config)
   if (!path) {
     throw new Usage('no graph on this machine yet: `yak init` starts one')
@@ -295,8 +310,7 @@ let rename = async (args: Record<string, unknown>, c: Ctx): Promise<number> => {
   if (!name) throw new Usage('yak name <your name>')
   let eid = read(path).person
   if (!eid) throw new Usage(`${path} names no person`)
-  let { opened } = await local()
-  let host = await opened(path, ['graph'], false)
+  let host = await machine.open(path)
   await host.graph.apply([{ entity: { eid }, doc: { title: name } }])
   c.out(`you are ${name}`)
   return 0

@@ -1,3 +1,5 @@
+import { memory } from '@yaks/file/memory'
+import * as io from '@yaks/file/io'
 import { test, tick } from '@yaks/testing'
 import { assertEquals, assertMatch } from '@std/assert'
 import {
@@ -176,54 +178,62 @@ test('a failed build releases its context', async () => {
   assertEquals(seen.disposed, 1)
 })
 
-test('a bundled page compiles its JSX against React', async () => {
-  let path = await Deno.makeTempFile({
-    dir: new URL('./', import.meta.url).pathname,
-    prefix: '.page-',
-    suffix: '.tsx',
-  })
-  try {
-    await Deno.writeTextFile(path, 'export let page = <><b>hi</b></>\n')
-    let code = await bundle(new URL(`file://${path}`))
-    let url = `data:text/javascript;base64,${btoa(code)}`
-    let { page } = await import(url)
-    assertEquals(page.props.children.type, 'b')
-    assertEquals(page.props.children.props.children, 'hi')
-  } finally {
-    await Deno.remove(path)
+// Modules held in memory, at paths under this package, as esbuild reads them.
+let held = (files: Record<string, string>) => {
+  let at = (name: string) => new URL(`./held/${name}`, import.meta.url)
+  let texts = new Map(
+    Object.entries(files).map(([name, text]) => [at(name).pathname, text]),
+  )
+  let plugin: import('esbuild').Plugin = {
+    name: 'held',
+    setup: (build) => {
+      build.onResolve({ filter: /./ }, ({ path, importer }) => {
+        let from = path.startsWith('.') ? `file://${importer}` : at('')
+        let found = new URL(path, from).pathname
+        return texts.has(found) ? { path: found } : undefined
+      })
+      build.onLoad({ filter: /./ }, ({ path }) => {
+        let contents = texts.get(path)
+        if (contents == null) return
+        return {
+          contents,
+          loader: path.endsWith('.tsx') ? 'tsx' : 'ts',
+          resolveDir: new URL('../', at('')).pathname,
+        }
+      })
+    },
   }
+  return { at, opts: { plugins: [plugin] } }
+}
+
+test('a bundled page compiles its JSX against React', async () => {
+  let { at, opts } = held({ 'page.tsx': 'export let page = <><b>hi</b></>\n' })
+  let code = await bundle(at('page.tsx'), undefined, opts)
+  let url = `data:text/javascript;base64,${btoa(code)}`
+  let { page } = await import(url)
+  assertEquals(page.props.children.type, 'b')
+  assertEquals(page.props.children.props.children, 'hi')
 })
 
 test('pages bundled together run what they share from one chunk at the site root', async () => {
-  let dir = await Deno.makeTempDir({
-    dir: new URL('./', import.meta.url).pathname,
-    prefix: '.split-',
+  let { at, opts } = held({
+    'shared.ts': `export let shared = () => 'one copy'\n`,
+    'a.ts':
+      `import { shared } from './shared.ts'\nconsole.log('a', shared())\n`,
+    'b.ts':
+      `import { shared } from './shared.ts'\nconsole.log('b', shared())\n`,
   })
-  try {
-    let file = async (name: string, code: string) => {
-      await Deno.writeTextFile(`${dir}/${name}`, code)
-      return new URL(`file://${dir}/${name}`)
-    }
-    await file('shared.ts', `export let shared = () => 'one copy'\n`)
-    let made = await split({
-      '_a.js': await file(
-        'a.ts',
-        `import { shared } from './shared.ts'\nconsole.log('a', shared())\n`,
-      ),
-      '_b.js': await file(
-        'b.ts',
-        `import { shared } from './shared.ts'\nconsole.log('b', shared())\n`,
-      ),
-    })
-    let [chunk, ...more] = Object.keys(made.chunks)
-    assertEquals(more, [])
-    assertEquals(imports(made.entries['_a.js']), [chunk])
-    assertEquals(imports(made.entries['_b.js']), [chunk])
-    assertEquals(made.chunks[chunk].includes('one copy'), true)
-    assertEquals(made.entries['_a.js'].includes('one copy'), false)
-  } finally {
-    await Deno.remove(dir, { recursive: true })
-  }
+  let made = await split(
+    { '_a.js': at('a.ts'), '_b.js': at('b.ts') },
+    undefined,
+    opts,
+  )
+  let [chunk, ...more] = Object.keys(made.chunks)
+  assertEquals(more, [])
+  assertEquals(imports(made.entries['_a.js']), [chunk])
+  assertEquals(imports(made.entries['_b.js']), [chunk])
+  assertEquals(made.chunks[chunk].includes('one copy'), true)
+  assertEquals(made.entries['_a.js'].includes('one copy'), false)
 })
 
 test('a bundled page carries a package it reaches only by a dynamic import', async () => {
@@ -250,24 +260,29 @@ test('a shared browser package leaves only the specifiers its import map names',
 })
 
 test('a body made ahead is found under its key, and only there', async () => {
-  let dir = new URL(`file://${await Deno.makeTempDir()}/made/`)
-  try {
-    await keep(dir, 'canvas', 'made')
-    assertEquals(await ahead('canvas', dir), 'made')
-    assertEquals(await ahead('other', dir), undefined)
-  } finally {
-    await Deno.remove(new URL('../', dir), { recursive: true })
+  let dir = new URL(`file://${memory()}/made/`)
+  await keep(dir, 'canvas', 'made')
+  // As a JSON import answers: the module, or that there is none.
+  let load = async (url: URL) => {
+    try {
+      return { default: JSON.parse(await io.readTextFile(url)) }
+    } catch {
+      throw Object.assign(new Error(), { code: 'ERR_MODULE_NOT_FOUND' })
+    }
   }
+  assertEquals(await ahead('canvas', dir, load), 'made')
+  assertEquals(await ahead('other', dir, load), undefined)
 })
 
 test('a written entry keeps the module it stands at when it imports it', async () => {
-  let dir = await Deno.makeTempDir()
-  try {
-    let at = new URL(`file://${dir}/main.ts`)
-    await Deno.writeTextFile(at, `globalThis.document.title = 'mounted'\n`)
-    let code = await bundle({ code: `import ${JSON.stringify(at.href)}`, at })
-    assertMatch(code, /mounted/)
-  } finally {
-    await Deno.remove(dir, { recursive: true })
-  }
+  let { at, opts } = held({
+    'main.ts': `globalThis.document.title = 'mounted'\n`,
+  })
+  let main = at('main.ts')
+  let code = await bundle(
+    { code: `import ${JSON.stringify(main.href)}`, at: new URL('../x', main) },
+    undefined,
+    opts,
+  )
+  assertMatch(code, /mounted/)
 })

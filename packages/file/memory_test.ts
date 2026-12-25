@@ -26,3 +26,14 @@ test('files in memory are read, listed, renamed and removed like files', async (
   io.removeSync(at, { recursive: true })
   throws(() => io.readTextFileSync(`${at}/two.txt`))
 })
+
+test('a link is followed where a file is read and kept where it is named', () => {
+  let dir = memory({ 'kept/a.txt': 'abc' })
+  io.symlinkSync(`${dir}/kept`, `${dir}/link`)
+  equal(io.readTextFileSync(`${dir}/link/a.txt`), 'abc')
+  equal(io.lstatSync(`${dir}/link`).isSymlink, true)
+  equal(io.statSync(`${dir}/link`).isDirectory, true)
+  equal(io.realPathSync(`${dir}/link/a.txt`), `${dir}/kept/a.txt`)
+  io.removeSync(`${dir}/link`)
+  equal(io.readTextFileSync(`${dir}/kept/a.txt`), 'abc')
+})

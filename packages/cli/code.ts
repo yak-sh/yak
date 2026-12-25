@@ -68,8 +68,12 @@ export let inside = (root: string, at: string | URL): string | undefined => {
 
 // The files in the tree at `root` that the module graph of `roots` (paths
 // in it) reaches, or undefined when deno can't say.
-let reach = async (root: string, roots: string[]) => {
-  let graph = await modules(roots.map((p) => `file://${root}/${p}`), root)
+let reach = async (
+  root: string,
+  roots: string[],
+  resolver: typeof modules,
+) => {
+  let graph = await resolver(roots.map((p) => `file://${root}/${p}`), root)
   if (!graph) return
   let files = new Set<string>()
   for (let m of graph.modules) {
@@ -88,6 +92,7 @@ export let record = (
   config?: string,
   tree = runtimeTree(),
   quiet = 10_000,
+  resolver: typeof modules = modules,
 ): { now: () => Code | undefined; stop: () => Promise<void> } => {
   if (!tree) return { now: () => undefined, stop: async () => {} }
   let imports = new Set<string>(), reads = new Set<string>()
@@ -132,7 +137,7 @@ export let record = (
     if (stopped || resolving || !roots.length) return
     resolving = true
     try {
-      let files = await reach(tree.root, roots)
+      let files = await reach(tree.root, roots, resolver)
       if (!files || stopped) return
       for (let p of roots) graphed.add(p)
       for (let f of files) reached.add(f)
@@ -194,6 +199,7 @@ let held = async (path: string): Promise<string | undefined> => {
 export let stale = async (
   code: Code,
   tree: { root: string; id: string },
+  resolver: typeof modules = modules,
 ): Promise<string | undefined> => {
   if (code.config && (await digest(code.config.path)) != code.config.sum) {
     return `${code.config.path} differs`
@@ -204,7 +210,9 @@ export let stale = async (
   if (!(await disk.stat(code.root).then(() => true, () => false))) {
     return `${code.root} is gone`
   }
-  let reached = rest.length ? await reach(code.root, rest) : new Set<string>()
+  let reached = rest.length
+    ? await reach(code.root, rest, resolver)
+    : new Set<string>()
   if (!reached) return `deno can't say what ${code.root} loads`
   let files = new Set([...SHARED, ...code.reads])
   for (let rel of [...code.graph?.files ?? [], ...reached]) {
