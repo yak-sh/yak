@@ -191,7 +191,7 @@ settings:
 
 patchedDependencies:
   '@cloudflare/puppeteer@1.4.0': 2f5547bad838b182f3ec3197f15badc7929d079a0d5f26c6b218b83a345dfbbf
-  '@gabrielbryk/jq-ts@1.7.0': f45905b45538f8eb1b5415e775caab60e7f6c401d763d55deee5ff1ebd4f9165
+  '@gabrielbryk/jq-ts@1.8.0': 6e8f259e9846ceb94ce05cc7e991882e559d4415900e5e17726d3383a1716396
   '@hyzyla/pdfium@3.0.0': 13b521d0d22a4ef1c25a8dd057dce84603326d66edc79f702c4330068546c3ce
   html2canvas-pro@2.6.6: c8f936c4cdbcf8470b466b597daa48c6f735d3f15884bef3e27324271e70c08f
   linkedom@0.18.15: 0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52
@@ -219,8 +219,8 @@ importers:
         specifier: ^4.20260702.1
         version: 4.20260702.1
       '@gabrielbryk/jq-ts':
-        specifier: 1.7.0
-        version: 1.7.0(patch_hash=f45905b45538f8eb1b5415e775caab60e7f6c401d763d55deee5ff1ebd4f9165)(typescript@6.0.3)
+        specifier: 1.8.0
+        version: 1.8.0(patch_hash=6e8f259e9846ceb94ce05cc7e991882e559d4415900e5e17726d3383a1716396)
       '@huggingface/tokenizers':
         specifier: 0.2.0
         version: 0.2.0
@@ -2091,8 +2091,8 @@ importers:
   packages/context:
     dependencies:
       '@gabrielbryk/jq-ts':
-        specifier: 1.7.0
-        version: 1.7.0(patch_hash=f45905b45538f8eb1b5415e775caab60e7f6c401d763d55deee5ff1ebd4f9165)(typescript@6.0.3)
+        specifier: 1.8.0
+        version: 1.8.0(patch_hash=6e8f259e9846ceb94ce05cc7e991882e559d4415900e5e17726d3383a1716396)
       '@yaks/file':
         specifier: 0.2.43
         version: link:../file
@@ -10130,8 +10130,8 @@ importers:
         specifier: 0.12.9
         version: 0.12.9
       '@gabrielbryk/jq-ts':
-        specifier: 1.7.0
-        version: 1.7.0(patch_hash=f45905b45538f8eb1b5415e775caab60e7f6c401d763d55deee5ff1ebd4f9165)(typescript@6.0.3)
+        specifier: 1.8.0
+        version: 1.8.0(patch_hash=6e8f259e9846ceb94ce05cc7e991882e559d4415900e5e17726d3383a1716396)
       '@hyzyla/pdfium':
         specifier: 3.0.0
         version: 3.0.0(patch_hash=13b521d0d22a4ef1c25a8dd057dce84603326d66edc79f702c4330068546c3ce)
@@ -11090,11 +11090,9 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@gabrielbryk/jq-ts@1.7.0':
-    resolution: {integrity: sha512-zGi4yjqLP0XvXRJs/OfQ/EKAk4vJDnV7pq0DMbaiQg3Vfy6LA2tECEiU7STaRH6TbUdAzJZYpldpb0kwsnvCcg==}
+  '@gabrielbryk/jq-ts@1.8.0':
+    resolution: {integrity: sha512-M+TiO+C1Sbk131ZsUSo8T5hOkens8UWP9PwjA3K31fEcP7WP376uNGi+d6HJKT/LI5127IdIcxmmfwr3VFUkZQ==}
     engines: {node: '>=20'}
-    peerDependencies:
-      typescript: ^5.0.0
 
   '@hono/node-server@2.1.6':
     resolution: {integrity: sha512-p/KH9MnfNcsm3sR6x4lNgm5j+QN4Et8srKredl9DZfXiyZ1UQ3aQ2YVpFLbqktYN5JI+DB+VZFKM2PqE5hLKjQ==}
@@ -13670,9 +13668,7 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@gabrielbryk/jq-ts@1.7.0(patch_hash=f45905b45538f8eb1b5415e775caab60e7f6c401d763d55deee5ff1ebd4f9165)(typescript@6.0.3)':
-    dependencies:
-      typescript: 6.0.3
+  '@gabrielbryk/jq-ts@1.8.0(patch_hash=6e8f259e9846ceb94ce05cc7e991882e559d4415900e5e17726d3383a1716396)': {}
 
   '@hono/node-server@2.1.6(hono@4.13.16)':
     dependencies:

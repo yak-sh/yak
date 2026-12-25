@@ -154,7 +154,7 @@ returns the outputs. A failed filter throws with a correction to retry.
 
 A filter runs on the caller's thread, so its work is bounded by a step limit.
 Compiling and searching a regex count against that limit
-(`patches/@gabrielbryk__jq-ts@1.7.0.patch`): a wide repeat such as `.{0,300}`
+(`patches/@gabrielbryk__jq-ts@1.8.0.patch`): a wide repeat such as `.{0,300}`
 over a long string costs hundreds of instructions per character. A filter past
 the limit is refused with a cheaper way to search.
 

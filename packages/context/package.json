@@ -23,7 +23,7 @@
   "license": "Apache-2.0",
   "description": "Constructs instruction snapshots and prompt entries for graph transcripts, leaving admission, storage, and execution to the caller.",
   "dependencies": {
-    "@gabrielbryk/jq-ts": "1.7.0",
+    "@gabrielbryk/jq-ts": "1.8.0",
     "@yaks/file": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/id": "0.2.43",

@@ -40,4 +40,4 @@ patchedDependencies:
   html2canvas-pro@2.6.6: patches/html2canvas-pro@2.6.6.patch
   # Count compiling and searching a regex against `maxSteps`: one regex over
   # a long string was a single step, and held the calling thread for seconds.
-  '@gabrielbryk/jq-ts@1.7.0': patches/@gabrielbryk__jq-ts@1.7.0.patch
+  '@gabrielbryk/jq-ts@1.8.0': patches/@gabrielbryk__jq-ts@1.8.0.patch

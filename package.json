@@ -15,7 +15,7 @@
     "@cloudflare/sandbox": "0.12.9",
     "@cloudflare/workers-oauth-provider": "0.10.3",
     "@cloudflare/workers-types": "^4.20260702.1",
-    "@gabrielbryk/jq-ts": "1.7.0",
+    "@gabrielbryk/jq-ts": "1.8.0",
     "@huggingface/tokenizers": "0.2.0",
     "@hyzyla/pdfium": "3.0.0",
     "@jridgewell/trace-mapping": "^0.3.31",

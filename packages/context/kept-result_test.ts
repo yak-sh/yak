@@ -94,6 +94,11 @@ test('a jq refusal of null names the path that was null and where rows are', () 
   ok(!said.includes('evaluated to null'), said)
 })
 
+test('jq length treats null inputs and missing values as empty', () => {
+  equal(run('null | length', null), [0])
+  equal(run('.result | map(.missing | length)', { result: [{}, {}] }), [[0, 0]])
+})
+
 test('jq accepts regex escapes alongside valid jq escapes', async () => {
   let query = '# Keep \\. as written here\n' +
     '(.result[0].name + "?\\nrow 0!") | split("\\n") | ' +
