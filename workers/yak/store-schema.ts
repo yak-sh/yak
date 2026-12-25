@@ -248,6 +248,16 @@ let WORDS = 'words:'
 let SAID = 'branch-words:'
 let WHOLE = 'branch:'
 
+// A release's or a draft's vocabulary and tool list are kept once too:
+// `text-of:vocab:<release>` names the `text:<sha>` slot holding the text. Most
+// releases change neither, and one store held 4,302 of them in 6 distinct
+// texts, 118 MB (T-11316). Apart from `words:`, whose every text widens the
+// schema. A release's seed names who shipped it, so no two are the same text
+// and each stays whole.
+let NAMED = 'text-of:'
+let SHARED = ['vocab:', 'tools:']
+let shared = (key: string) => SHARED.some((prefix) => key.startsWith(prefix))
+
 /** The Store's raw key/value slots, with a cache its transaction holder clears. */
 export let slotsOf = <K extends string = string>(
   driver: () => Driver,
@@ -287,7 +297,10 @@ export let slotsOf = <K extends string = string>(
     },
     read: (key: K): string | null => {
       if (cache.has(key)) return cache.get(key)!
-      let value = kv().get(key)
+      // A whole value is newer than a text its key names: only code from
+      // before the names were written writes one.
+      let value = kv().get(key) ??
+        (shared(key) ? kv().through(NAMED + key) : null)
       cache.set(key, value)
       return value
     },

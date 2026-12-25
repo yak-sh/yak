@@ -145,4 +145,7 @@ export let BOUNDARIES = [
   // What was in the trash is dated (T-10738), and code
   // before it would restore a thing whose erasure has begun.
   'yak/store/trash-date/1',
+  // Each release's vocabulary and tool list kept once, by its hash
+  // (store-schema.ts `text-of:`); code before it reads neither (T-11316).
+  'yak/store/release-texts/1',
 ]

@@ -545,6 +545,17 @@ test('words an earlier release kept under each branch are kept once, in its orde
   equal([slots.said(2), slots.said(11)], ['d', 'a'])
 })
 
+test('a release reads the text its name points at, and a whole value over it', () => {
+  using kept = state(name).storage
+  let kv = keyed(driver(kept), KV)
+  kv.raise()
+  kv.setAll([['text:a', 'one'], ['text-of:vocab:1', 'text:a']])
+  let read = (key: string) => slotsOf(() => driver(kept)).read(key)
+  equal(['vocab:1', 'vocab:2', 'vocab'].map(read), ['one', null, null])
+  kv.set('vocab:1', 'newer')
+  equal(read('vocab:1'), 'newer')
+})
+
 test('a listing after a deploy keeps that the schema stood, until it moves', async () => {
   let { ctx, open, request, expected } = await cookbook()
   using _db = ctx.storage
