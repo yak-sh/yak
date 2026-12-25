@@ -111,7 +111,11 @@ test('a command counts the deleted rows its caller may not read', async () => {
     'jeff/tidy',
     { person: 'ada', role: 'editor' },
     'drop_note',
-    { apply: { entity: { eid: '$note' }, tombstone: {} } },
+    {
+      description: 'Delete a note',
+      input: { note: { type: 'string' } },
+      apply: { entity: { eid: '$note' }, tombstone: {} },
+    },
     { note },
     {
       query: () => Promise.resolve([]),
