@@ -89,3 +89,27 @@ test('a read too large to hold is refused in words, not failed', async () => {
   ok((await answer.json()).message.includes('too large to read'))
   throws(() => tooLarge(new TypeError('broken')))
 })
+
+test('a writer may ask anything, and an app’s panel only at its own paths, whoever holds it', async () => {
+  let asks = async (
+    role: 'editor' | 'viewer' | 'owner',
+    panel: boolean,
+    contentApp?: string,
+  ) => {
+    let got = await admitted(
+      asked(seated(space, { person: 'ada', role, contentApp })),
+      {
+        open: () => Promise.resolve('store'),
+        seat: () => ({ space, role }),
+        viewing: () => false,
+        panel,
+      },
+    )
+    return got.refused ? got.refused.status : 'in'
+  }
+  equal([
+    await asks('editor', false),
+    await asks('viewer', true, 'recipes'),
+    await asks('owner', false, 'recipes'),
+  ], ['in', 'in', 403])
+})

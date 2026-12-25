@@ -1,17 +1,15 @@
 /// <reference lib="deno.ns" />
-// A space's Operator's object (build.ts), on the stand-in: its doors, its
-// wake and its wipe, and the old builder door that forwards a line into the
-// person's conversation.
-import { operatorReading, type Reading } from '@yaks/operator/operator-reading'
+// What only the Worker's wiring decides for a space's Operator's object
+// (build.ts): which of its bindings runs a space's steps and sends its letters.
+// Its other decisions are tested in @yaks/operator.
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { Builder } from './build.ts'
 import { type Held } from './build-door.ts'
-import { WAKE, WARM } from '@yaks/store/door'
 import { directory } from './directory.ts'
 import * as dirPart from './directory.ts'
 import type { Env } from './env.ts'
 import { ai, modelPage, preparedPlatform, state, type Turn } from './testing.ts'
-import { clock, test, until } from '@yaks/testing'
+import { test, until } from '@yaks/testing'
 import { line } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
 import { GRAPH } from './operator-graph.ts'
@@ -75,69 +73,6 @@ let seeded = async (
     },
   }
 }
-
-// A page's read of its conversation, as the store's /query is asked it.
-let pageRead = (
-  space: string,
-  headers: Record<string, string> = {},
-  asked: Partial<Reading> = {},
-) =>
-  new Request('https://builder/api/query', {
-    method: 'POST',
-    headers: { 'x-space-eid': space, 'x-yak-person': ADA, ...headers },
-    body: JSON.stringify({
-      q: operatorReading({ ...asked, space, page: true }),
-    }),
-  })
-
-// What a new incarnation owes (a step a deploy reset under its reply) is taken
-// up on a wake, which nobody waits on, never behind an answer somebody does:
-// the runtime sends an answer on in turns of the object's event loop.
-let posted = (o: Awaited<ReturnType<typeof seeded>>, path: string) =>
-  o.object.fetch(
-    new Request(`https://builder${path}`, {
-      method: 'POST',
-      headers: path == WAKE || path == WARM
-        ? { 'x-yak-kernel': '1' }
-        : { 'x-space-eid': o.space.eid, 'x-yak-person': ADA },
-      body: '{}',
-    }),
-  )
-
-let armed = async (o: { ctx: ReturnType<typeof state> }) =>
-  (await o.ctx.storage.getAlarm()) != null
-
-// A wake answers while the space's standing is still being read: the read
-// runs behind the answer (waitUntil), so a slow directory holds no 204.
-test('a wake answers while the space’s standing is still being read', async () => {
-  let time = clock(Date.now())
-  let o = await seeded([], { CLOCK: time })
-  await (await o.object.fetch(pageRead(o.space.eid))).text()
-  await Promise.all(o.ctx.pending)
-  let gate = Promise.withResolvers<void>()
-  let real = { fetch: (r: Request) => dirPart.fetch(r, o.env) }
-  let asked = 0
-  o.env.DIRECTORY = {
-    fetch: async (r: Request) => {
-      asked++
-      await gate.promise
-      return real.fetch(r)
-    },
-  } as unknown as Env['DIRECTORY']
-  // Virtual time moves in steps, ten seconds at most, until the answer is in.
-  // A wake that waits on the gate never answers, and the test takes milliseconds.
-  let answer = posted(o, WAKE).then((r) => r.status)
-  let answered = false
-  answer.then(() => (answered = true))
-  for (let i = 0; i < 100 && !answered; i++) await time.advance(100)
-  gate.resolve()
-  let woke = await answer
-  await Promise.all(o.ctx.pending)
-  assertEquals(
-    [woke, answered, asked > 0, await armed(o)],
-    [204, true, true, true],
-  )
-})
 
 // The space is switched between two incarnations of its object, as a deploy
 // switches it.
