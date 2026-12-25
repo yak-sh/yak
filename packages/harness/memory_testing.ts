@@ -1,5 +1,6 @@
 /** An agent's host over a graph held in memory (@yaks/ram), with the words a
  * transcript is written in and no config, database or plugin to load. */
+import { artifactDoc, blobKeywords } from '@yaks/blob/vocab'
 import { contextDoc } from '@yaks/context/vocab'
 import { docDoc } from '@yaks/doc'
 import { edgeDoc, edgeKeywords } from '@yaks/edge/vocab'
@@ -24,6 +25,7 @@ import { sessionDoc } from '@yaks/session/vocab'
 import { taskDoc } from '@yaks/task/vocab'
 import { executionComputed } from '@yaks/tools'
 import { toolsDoc } from '@yaks/tools/vocab'
+import { topicDoc } from '@yaks/topic/vocab'
 import { loadVocab } from '@yaks/vocab'
 import { docs as harnessDocs } from './vocab.ts'
 
@@ -37,6 +39,7 @@ export let vocab = loadVocab([
   sessionDoc,
   toolsDoc,
   contextDoc,
+  artifactDoc,
   taskDoc,
   edgeDoc,
   effectDoc,
@@ -45,13 +48,13 @@ export let vocab = loadVocab([
   processDoc,
   personaDoc,
   projectDoc,
+  topicDoc,
   ...harnessDocs,
-], [kernelKeywords, edgeKeywords])
+], [kernelKeywords, edgeKeywords, blobKeywords])
 
 /** A new host, as `agent()` takes one. */
 export let memory = () => {
   let storage = ram(vocab, {
-    number: true,
     computed: {
       ...attemptComputed,
       ...executionComputed,

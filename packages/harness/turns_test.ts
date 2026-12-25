@@ -6,8 +6,10 @@ import { transcript } from '@yaks/session'
 import { standIn } from '@yaks/session/who'
 import { begin } from '@yaks/session/begin'
 import { defaultUsing } from '@yaks/session/default'
-import { harness } from './testing.ts'
-import { local } from './local.ts'
+import { memory } from './memory_testing.ts'
+import { memoryBlobs } from '@yaks/blob'
+import { agent } from './agent.ts'
+import { sentContext } from './artifact_tools.ts'
 import { carrying, turns } from './turns.ts'
 
 let asked: Request[] = []
@@ -35,8 +37,15 @@ let fake: Model = async (req) => {
 // It reads a PNG as it is, and a PDF only as its text.
 fake.reads = { 'image/png': 1024 }
 
-let h = await harness()
-let a = await local({ h, providers: { openai: fake } })
+let h = memory()
+let blobs = memoryBlobs()
+// Sent files reach the model as a box's harness hands them over.
+let a = agent({
+  h,
+  providers: { openai: fake },
+  context: (window, _entries, current) =>
+    sentContext(h.g, window, current, blobs),
+})
 let by = crypto.randomUUID(), persona = crypto.randomUUID()
 let project = crypto.randomUUID()
 await h.g.apply([
@@ -53,7 +62,7 @@ let turn = turns(h.g, { by }, {
   project,
   provider: 'openai',
   model: 'gpt-6-astra',
-}, { blobs: h.artifacts })
+}, { blobs })
 let said = (...words: string[]) =>
   words.map((text) => ({ kind: 'user' as const, text }))
 let step = (conversation: string, call: string, ...words: string[]) =>

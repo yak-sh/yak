@@ -10,10 +10,10 @@ import { toolEid } from '@yaks/tools/result'
 import { agent } from './agent.ts'
 import { begin } from '@yaks/session/begin'
 import { dropsFor } from './worn.ts'
-import { harness } from './testing.ts'
+import { memory } from './memory_testing.ts'
 
-let h = await harness()
-let bases = await harness()
+let h = memory()
+let bases = memory()
 let persona = (eid: string, body: string, base?: string) => ({
   entity: { eid },
   persona: base ? { base } : {},
@@ -57,7 +57,7 @@ await a.close()
 // a helper it started, a session wearing its project's common persona, one
 // wearing nothing whose first line chose its own instructions, and one whose
 // persona contains tools, the runner's own and the host's others.
-let t = await harness()
+let t = memory()
 let tool = (name: string) => ({
   name,
   description: name,

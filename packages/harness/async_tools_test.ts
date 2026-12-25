@@ -5,7 +5,7 @@ import type { Item, Model, Request } from '@yaks/model'
 import { PENDING, react, saidOf, statusOf } from '@yaks/session'
 import { test, until } from '@yaks/testing'
 import { agent, lend, seed } from './agent.ts'
-import { harness } from './testing.ts'
+import { memory } from './memory_testing.ts'
 
 // Prepare each independent real graph/effects scenario before cases are timed.
 // A case checks captured decisions/outcomes, not worker startup, polling latency
@@ -55,7 +55,7 @@ let final = (req: Request, text: string) =>
     item.kind == 'user' && item.text.includes(text)
   )
 
-const h = await harness()
+const h = memory()
 
 await observed(
   'native async effects overlap, accept steering and append late results without polling',
@@ -177,7 +177,7 @@ await observed(
   },
 )
 
-const heldHost = await harness()
+const heldHost = memory()
 
 await observed(
   'a final during a held ask does not interrupt it or rewrite its wire prefix',
@@ -245,7 +245,7 @@ await observed(
   },
 )
 
-const stoppedHost = await harness()
+const stoppedHost = memory()
 
 await observed(
   'stopping a session retains a running tool final without asking the model again',
@@ -302,7 +302,7 @@ await observed(
   },
 )
 
-const recoveredHost = await harness()
+const recoveredHost = memory()
 
 await observed(
   'a durable async call recovers a crashed execution without replay and ignores redelivery',
@@ -392,7 +392,7 @@ await observed(
   },
 )
 
-const endedHost = await harness()
+const endedHost = memory()
 
 await observed(
   'a tool whose result ends the turn is not followed by a request until new input',
