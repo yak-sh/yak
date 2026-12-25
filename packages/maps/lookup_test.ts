@@ -1,6 +1,8 @@
 import { assertEquals, assertRejects } from '@std/assert'
 import { AGENT, type Geocode, lookup, type Lookups } from './lookup.ts'
 import { GEOCODERS } from './providers.ts'
+import { system } from '@yaks/fp'
+import { test } from '@yaks/testing'
 
 let nominatim = GEOCODERS.nominatim
 
@@ -17,15 +19,18 @@ let host = (answers: unknown[], status = 200) => {
       asked.push(req)
       return Promise.resolve(Response.json(answers.shift(), { status }))
     },
-    now: () => t,
-    sleep: (ms) => Promise.resolve(void (slept.push(ms), t += ms)),
+    clock: {
+      ...system,
+      now: () => t,
+      pause: (ms) => Promise.resolve(void (slept.push(ms), t += ms)),
+    },
   }
   return { h, kept, asked, slept }
 }
 
 let MASOOLI = [{ lat: '0.4300', lon: '32.5825', display_name: 'Masooli' }]
 
-Deno.test('a lookup asks once and keeps the answer', async () => {
+test('a lookup asks once and keeps the answer', async () => {
   let { h, asked, kept } = host([MASOOLI])
   let first = await lookup(nominatim, ' Masooli,  Uganda', h)
   assertEquals([first.lat, first.lng, first.address], [
@@ -41,7 +46,7 @@ Deno.test('a lookup asks once and keeps the answer', async () => {
   assertEquals(kept.size, 1)
 })
 
-Deno.test('nothing found is kept too', async () => {
+test('nothing found is kept too', async () => {
   let { h, asked } = host([[]])
   let none = await lookup(nominatim, 'nowhere at all', h)
   assertEquals([none.lat, none.address], [undefined, undefined])
@@ -49,15 +54,25 @@ Deno.test('nothing found is kept too', async () => {
   assertEquals(asked.length, 1)
 })
 
-Deno.test('calls are paced by the geocoder interval', async () => {
+test('calls are paced by the geocoder interval', async () => {
   let { h, slept } = host([MASOOLI, MASOOLI])
   await lookup(nominatim, 'paced one', h)
   await lookup(nominatim, 'paced two', h)
   assertEquals(slept.at(-1), nominatim.interval)
 })
 
-Deno.test('a refusal is thrown and nothing kept', async () => {
-  let { h, kept } = host([{ error: 'busy' }], 429)
+test('a refusal is thrown and nothing kept', async () => {
+  let { h, kept, asked } = host([{ error: 'busy' }], 429)
   await assertRejects(() => lookup(nominatim, 'refused place', h), Error, '429')
-  assertEquals(kept.size, 0)
+  assertEquals([kept.size, asked.length], [0, 1])
+})
+
+test('a geocoder that is down is asked three times, a slower pace each', async () => {
+  let { h, kept, asked, slept } = host([{}, {}, {}], 503)
+  let seen: string[] = []
+  h.observe = (event) => void seen.push(`${event.service} ${event.kind}`)
+  await assertRejects(() => lookup(nominatim, 'down', h), Error, '503')
+  assertEquals([kept.size, asked.length], [0, 3])
+  assertEquals(slept.slice(-2), [nominatim.interval, 2 * nominatim.interval])
+  assertEquals(seen, Array(3).fill('nominatim attempt-failed'))
 })

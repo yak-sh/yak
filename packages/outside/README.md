@@ -53,6 +53,29 @@ let item = await call(read, async (signal) => {
 })
 ```
 
+`@yaks/outside/http` sends one HTTP request this way. `http(operation, send)`
+answers any response that is not the service's own failure (`passing`: a 5xx or
+a 429), refusals included, and throws a `CallFailed` for the rest. `backoff`
+declares an operation's attempts from the pauses between them.
+
+```ts
+import { equal } from '@yaks/testing'
+import { backoff, http } from '@yaks/outside/http'
+
+let sent = 0
+let answer = await http(
+  {
+    service: 'catalog',
+    name: 'item',
+    replay: { kind: 'read' },
+    ...backoff([1, 1]),
+  },
+  () =>
+    Promise.resolve(new Response(null, { status: ++sent == 1 ? 503 : 200 })),
+)
+equal([answer.status, sent], [200, 2])
+```
+
 ## Compatibility
 
 Portable TypeScript using `AbortController`, `AbortSignal`, `DOMException` and

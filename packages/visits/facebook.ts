@@ -2,10 +2,13 @@ import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { sha256, token } from '@yaks/graph/sha256'
 import { CallError } from '@yaks/tools/errors'
+import type { Options } from '@yaks/outside'
+import { backoff, http } from '@yaks/outside/http'
 
 let GRAPH = 'https://graph.facebook.com/v27.0'
 let DAYS = 90
 let MAX_POSTS = 500
+let TIMEOUT = 20_000
 let ATTACHMENT = 'media_type,media,target,url'
 let FIELDS = [
   'id',
@@ -57,7 +60,10 @@ type Story = {
 }
 type Send = (req: Request) => Promise<Response>
 
-export type Feed = {
+/** What a host lends a sync: `account` asks as the connected person, `fetch`
+ * reaches Facebook, and `clock` and `observe` are its calls' own
+ * (@yaks/outside). */
+export type Feed = Pick<Options, 'clock' | 'observe'> & {
   account: Send
   fetch: typeof fetch
   read: (page: string) => Promise<Bundle[]>
@@ -77,10 +83,20 @@ let ask = (path: string, fields: string, params = {}) =>
       limit: '50',
       ...params,
     })}`,
+    { redirect: 'manual' },
+  )
+
+// A read of Facebook, asked again when Facebook fails on its own side.
+let get = (host: Feed, name: string, req: Request) =>
+  http(
     {
-      redirect: 'manual',
-      signal: AbortSignal.timeout(20_000),
+      service: 'facebook',
+      name,
+      replay: { kind: 'read' },
+      ...backoff([500, 2_000]),
     },
+    (signal) => host.fetch(new Request(req, { signal })),
+    { timeout: TIMEOUT, clock: host.clock, observe: host.observe },
   )
 
 // Follow opaque cursors on the original endpoint. Meta's next URL can carry
@@ -120,7 +136,9 @@ let pageToken = async (send: Send, page: string) => {
   for await (
     let pages of edge<Page>(
       send,
-      ask('me/accounts', 'id,access_token'),
+      new Request(ask('me/accounts', 'id,access_token'), {
+        signal: AbortSignal.timeout(TIMEOUT),
+      }),
       'Pages',
     )
   ) {
@@ -136,7 +154,7 @@ let asPage = async (host: Feed, page: string): Promise<Send> => {
   let bearer = await pageToken(host.account, page)
   return (req) => {
     req.headers.set('authorization', `Bearer ${bearer}`)
-    return host.fetch(req)
+    return get(host, 'page read', req)
   }
 }
 
@@ -225,10 +243,11 @@ let fetchMedia = async (
   kind: Media['kind'],
   name: string,
 ) => {
-  let res = await host.fetch(url, {
-    redirect: 'manual',
-    signal: AbortSignal.timeout(20_000),
-  })
+  let res = await get(
+    host,
+    'media file',
+    new Request(url, { redirect: 'manual' }),
+  )
   let mime = res.headers.get('content-type')?.split(';')[0].trim() ?? ''
   let accepted = kind == 'photo'
     ? ['image/jpeg', 'image/png', 'image/webp', 'image/gif']

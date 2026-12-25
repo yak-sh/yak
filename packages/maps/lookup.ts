@@ -19,6 +19,9 @@
  * @module
  */
 import { identityEid } from '@yaks/graph/identity'
+import { pause, system } from '@yaks/fp'
+import type { Options } from '@yaks/outside'
+import { backoff, http } from '@yaks/outside/http'
 import type { Geocoder } from './providers.ts'
 
 /** One kept answer: where the words found, or no `address` when they found
@@ -33,13 +36,12 @@ export type Geocode = {
 }
 
 /** What a host lends a lookup: where answers are kept and read, and how it
- * calls out. `now` and `sleep` are the clock, for pacing. */
-export type Lookups = {
+ * calls out: `clock` paces its calls, and `observe` hears each that failed
+ * (@yaks/outside). */
+export type Lookups = Pick<Options, 'clock' | 'observe'> & {
   read: (provider: string, query: string) => Promise<Geocode | null>
   keep: (answer: Geocode) => Promise<void>
   fetch: (req: Request) => Promise<Response>
-  now?: () => number
-  sleep?: (ms: number) => Promise<void>
 }
 
 /** Who yaks.app says it is to a geocoder. */
@@ -129,18 +131,27 @@ export let lookup = async (
   if (!query) throw new Error('lookup: say what to look for')
   let had = await host.read(geocoder.name, query)
   if (had) return had
-  let now = host.now ?? Date.now
-  let wait = pace(called[geocoder.name] ?? 0, now(), geocoder.interval)
-  if (wait) {
-    await (host.sleep ?? ((ms) => new Promise((ok) => setTimeout(ok, ms))))(
-      wait,
-    )
-  }
-  called[geocoder.name] = now()
-  let res = await host.fetch(
-    new Request(askAt(geocoder, query, lang), {
-      headers: { 'user-agent': AGENT, accept: 'application/json' },
-    }),
+  let clock = host.clock ?? system
+  let { name, interval } = geocoder
+  let wait = pace(called[name] ?? 0, clock.now(), interval)
+  if (wait) await pause(wait, clock)
+  let res = await http(
+    {
+      service: name,
+      name: 'geocode',
+      replay: { kind: 'read' },
+      ...backoff([interval, 2 * interval]),
+    },
+    (signal) => {
+      called[name] = clock.now()
+      return host.fetch(
+        new Request(askAt(geocoder, query, lang), {
+          headers: { 'user-agent': AGENT, accept: 'application/json' },
+          signal,
+        }),
+      )
+    },
+    { timeout: 10_000, clock, observe: host.observe },
   )
   if (!res.ok) {
     await res.body?.cancel()
@@ -148,10 +159,10 @@ export let lookup = async (
   }
   let place = placeOf(await res.json())
   let answer: Geocode = {
-    provider: geocoder.name,
+    provider: name,
     query,
     ...place,
-    at: new Date(now()).toISOString(),
+    at: new Date(clock.now()).toISOString(),
   }
   await host.keep(answer)
   return answer

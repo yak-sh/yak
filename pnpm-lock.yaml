@@ -4912,9 +4912,15 @@ importers:
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
+      '@yaks/fp':
+        specifier: 0.2.43
+        version: link:../fp
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
@@ -9515,6 +9521,9 @@ importers:
       '@yaks/member':
         specifier: 0.2.43
         version: link:../member
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform

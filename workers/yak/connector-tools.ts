@@ -7,6 +7,7 @@ import { NARROW, PAGES, uriOf, whole } from '../../plugins/yaks-app/guide.ts'
 import { publics, servedGuideText, what } from './preauth.ts'
 import { faultFeedback } from './feedback.ts'
 import type { Browsed } from '@yaks/browser/tools'
+import type { Places } from '@yaks/maps/tools'
 import type { Space } from '@yaks/platform/directory-types'
 import { browserHost } from './managed-browser-tools.ts'
 import type { Mailboxing } from '@yaks/connections/gmail-mailbox-tool'
@@ -22,7 +23,7 @@ import { bench } from './sandbox.ts'
 import { onHold } from './model-spend.ts'
 import { signer } from '@yaks/secrets/signed'
 import { entered } from '@yaks/host/documents'
-import { within as observing } from '@yaks/workerd/defects'
+import { observer, within as observing } from '@yaks/workerd/defects'
 import { released, versionSource } from '@yaks/release/app-release'
 import { gitLoan, held } from '@yaks/directory/directory-git'
 import { importReleases } from '@yaks/git/app-source'
@@ -203,6 +204,7 @@ type Reaches =
   & Connecting
   & Serving
   & Crediting
+  & Pick<Places, 'outside'>
   & ReturnType<typeof peopleReach>
   & ReturnType<typeof domainReach>
 
@@ -322,6 +324,7 @@ export let reachOf = (
   // and so this file.
   call: async (name, args) =>
     await (await import('./package-tools.ts')).invokePackage(ctx, name, args),
+  outside: () => ({ clock: ctx.env.CLOCK, observe: observer() }),
   directory: {
     query: (line, opts) => meta(ctx.env).query(line, opts),
     apply: (bundles, headers, opts) =>

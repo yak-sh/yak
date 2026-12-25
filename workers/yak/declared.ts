@@ -88,7 +88,7 @@ import {
 import { ctxOf } from './connections.ts'
 import { admit, type Caller, Refused, usable } from '@yaks/egress'
 import { egressOf } from './outbound.ts'
-import { caught } from '@yaks/workerd/defects'
+import { caught, observer } from '@yaks/workerd/defects'
 
 // What one app declares, as its store last accepted it: read once per request
 // until the store is written to (hops.ts `recall`), since the listing, the
@@ -326,6 +326,8 @@ let facebook = async (): Promise<Built> => {
           {
             account: (req) => call(c, held.entity.eid, req),
             fetch: c.fetch ?? fetch,
+            clock: env.CLOCK,
+            observe: observer(),
             read: (page) =>
               graph.query(
                 line`(.facebook_post.page=${page}|.facebook_feed.page=${page})`,

@@ -2,6 +2,7 @@ import { assertEquals, assertRejects } from '@std/assert'
 import type { Bundle, Comp } from '@yaks/graph'
 import { merged } from '../graph/gather.ts'
 import { test } from '@yaks/testing'
+import { system } from '@yaks/fp'
 import { type Feed, syncPosts } from './facebook.ts'
 
 let now = Date.parse('2026-12-01T22:00:00Z')
@@ -23,6 +24,7 @@ let fixture = () => {
     media: { image: { src: cdn + '?signature=' + signature } },
   })
   let host: Feed = {
+    clock: { ...system, pause: () => Promise.resolve() },
     account: (req) => {
       let url = new URL(req.url)
       assertEquals(url.pathname, '/v27.0/me/accounts')
@@ -138,20 +140,41 @@ test('Facebook polls mirror posts, edits and deletions while retaining stored ph
 })
 
 test('a partial Facebook response keeps the previous feed available', async () => {
-  let { host, rows, batches } = fixture()
+  let { host, rows, batches, requests } = fixture()
   batches.push({ data: [post('789', 'School event')] })
   await syncPosts(host, page, now)
   let before = [...rows.values()]
   batches.push({
     data: [],
     paging: { next: 'next', cursors: { after: 'second' } },
-  }, new Response(null, { status: 503 }))
+  }, ...[1, 2, 3].map(() => new Response(null, { status: 503 })))
+  let earlier = requests.length
   await assertRejects(
     () => syncPosts(host, page, now + 60_000),
     Error,
     'HTTP 503',
   )
   assertEquals([...rows.values()], before)
+  assertEquals(requests.length - earlier, 4)
+})
+
+test('a Facebook read that fails once is asked again, and a refused one is not', async () => {
+  let { host, batches, requests } = fixture()
+  let seen: string[] = []
+  host.observe = (event) => void seen.push(event.kind)
+  batches.push(new Response(null, { status: 503 }), {
+    data: [post('789', 'School event')],
+  })
+  assertEquals(await syncPosts(host, page, now), 1)
+  assertEquals(requests.length, 2)
+  assertEquals(seen, ['attempt-failed', 'answered'])
+  batches.push(Response.json({ error: { code: 190 } }, { status: 400 }))
+  await assertRejects(
+    () => syncPosts(host, page, now + 60_000),
+    Error,
+    'Reconnect Facebook',
+  )
+  assertEquals(requests.length, 3)
 })
 
 test('Facebook originals use the largest photo and playable video once per media ID', async () => {

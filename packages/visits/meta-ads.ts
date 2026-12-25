@@ -52,6 +52,9 @@ let NAMES = { view: 'PageView', signup: 'CompleteRegistration' } as const
 export let meta: Network<MetaSettings> = {
   name: 'meta',
   click: 'fbclid',
+  // Meta keeps the first event of an event_id and event_name it already has
+  // (developers.facebook.com/docs/marketing-api/conversions-api/using-the-api).
+  dedupes: true,
   request: (c, click, env) => {
     if (!env.META_DATASET || !env.META_CONVERSIONS_TOKEN) return null
     let event = {

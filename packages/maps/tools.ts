@@ -8,6 +8,7 @@ import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { type Built, line } from '@yaks/query'
 import { refuse } from '@yaks/tools/arguments'
+import type { Options } from '@yaks/outside'
 import { type Geocode, geocodeEid, lookup, type Lookups } from './lookup.ts'
 import { GEOCODERS } from './providers.ts'
 
@@ -22,9 +23,14 @@ export type Places = {
     query: (q: Built) => Promise<Bundle[]>
     apply: (bundles: Bundle[]) => Promise<unknown>
   }
+  /** The clock and observer of a call to an outside service. */
+  outside?: () => Pick<Options, 'clock' | 'observe'>
 }
 
-let kept = ({ query, apply }: Places['directory']): Lookups => ({
+let kept = (
+  { directory: { query, apply }, outside }: Places,
+): Lookups => ({
+  ...outside?.(),
   read: async (provider, words) => {
     let eid = geocodeEid(provider, words)
     let [row] = await query(line`.entity.eid=${eid}&.geocode`)
@@ -67,7 +73,7 @@ export let runs = (_host: unknown, { reach }: { reach: Places }): Runs => ({
     let query = String(args.query ?? '').trim()
     if (!query) throw refuse('arguments', 'query: say which place to find')
     let lang = String(args.lang ?? '').trim() || 'en'
-    let answer = await lookup(GEOCODER, query, kept(reach.directory), lang)
+    let answer = await lookup(GEOCODER, query, kept(reach), lang)
     return [{ entity: { eid: '$said' }, content: { body: said(answer) } }]
   },
 })

@@ -171,8 +171,10 @@ the words are: the kept answer when there is one, else the geocoder's, kept
 before it is answered, nothing found included. An answer is
 `geocode{provider, query, lat, lng, address, at}`, its eid derived from the
 provider and the words as `queryOf` writes them (`geocodeEid`). The host lends
-`read`, `keep` and `fetch`. Calls to a geocoder from one isolate are paced by
-its `interval`. yaks.app keeps the answers in its directory and asks through the
+`read`, `keep` and `fetch`, and may lend a `clock` and an `observe`
+([@yaks/outside](../outside/README.md)). Calls to a geocoder from one isolate
+are paced by its `interval`, and one it fails on its own side is asked again, up
+to twice. yaks.app keeps the answers in its directory and asks through the
 `place_find` tool (`@yaks/maps/tools`), whose host lends the graph answers are
 kept in.
 
