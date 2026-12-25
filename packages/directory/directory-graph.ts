@@ -50,7 +50,7 @@ import {
   decide as decideDomainTransfer,
   type Request as DomainTransfer,
 } from '@yaks/domains/transfer'
-import { friendsPlugin } from '@yaks/platform/friend-relationship'
+import { friendsPlugin } from './friend-relationship.ts'
 import {
   countBuild,
   dayOf,

@@ -133,7 +133,7 @@ import {
   directoryLists as LISTS,
   isList,
   type List,
-} from '@yaks/platform/admin-nav'
+} from '@yaks/dashboard/admin-nav'
 import { type Host, spaceHost, url } from '@yaks/platform/host'
 import { NOT_ON, platformOf, statsFor, statsOf } from './views.ts'
 import { DAYS } from '@yaks/cloudflare/view-queries'

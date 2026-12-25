@@ -3,13 +3,13 @@
  * waiting out a snapshot already underway (workers/yak sandbox.ts
  * `workbench`). A cold container is no part of the command's latency, so the
  * tool's budget leaves it out, and the wake is held to a budget of its own
- * (@yaks/platform/stages). */
+ * (@yaks/release/stages). */
 export let WOKE = 'wake'
 
 /** The stage a tool reports for the time the compiler's container spent on
  * the app's code once it was up (../container.ts `compiler`): a service of its
  * own, so the tool's budget leaves it out and the compile is held to a budget
- * of its own, `COMPILE` (@yaks/platform/stages). The container's cold start is
+ * of its own, `COMPILE` (@yaks/release/stages). The container's cold start is
  * reported as {@link WOKE}. */
 export let COMPILED = 'compiler'
 

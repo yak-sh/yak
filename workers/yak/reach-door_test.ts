@@ -41,7 +41,7 @@ import {
   sharedOf,
   SIGNED_IN,
   signedInOf,
-} from '@yaks/platform/account-rows'
+} from '@yaks/dashboard/account-rows'
 import { updateCards } from '@yaks/dashboard/update-rows'
 import { spaceUpdates, updateOffers } from '@yaks/dashboard/offer-rows'
 import type { UpdatesView } from '@yaks/dashboard/updates-view'
@@ -64,9 +64,9 @@ import {
   dayVisits,
   visitCounts,
   visitWords,
-} from '@yaks/platform/visit-counts'
+} from '@yaks/dashboard/visit-counts'
 import { listedOf, spaceApps } from '@yaks/dashboard/space-apps'
-import { AGENTS, agentsOf, agentsWords } from '@yaks/platform/agents'
+import { AGENTS, agentsOf, agentsWords } from '@yaks/dashboard/agents'
 import {
   allowancesLine,
   allowancesOf,
@@ -723,7 +723,9 @@ test('a skin follows its person between Profile, the workspace and an app', asyn
     )
     let profile = await page(managePath('profile'), k.host)
     let editor = await page('/lists/_web/data')
-    let friends = new URL(paneUrl(`https://${k.host}`, 'https://adas.yaks.app'))
+    let friends = new URL(
+      paneUrl(`https://${k.host}`, 'https://adas.yaks.app'),
+    )
     let opening = await k.at('adas.yaks.app', '/lists/api/operator/panel', {
       headers: { cookie: ada.cookie, ...frame },
       redirect: 'manual',
@@ -1048,7 +1050,9 @@ test('a Builder settings subscription supplies its voice choices', async () => {
       let read = Promise.withResolvers<Bundle[]>()
       ws.addEventListener('message', ({ data }) => {
         let frame = JSON.parse(String(data)) as Frame
-        if (frame.id == 'settings' && frame.bundles) read.resolve(frame.bundles)
+        if (frame.id == 'settings' && frame.bundles) {
+          read.resolve(frame.bundles)
+        }
       })
       ws.send(
         JSON.stringify({

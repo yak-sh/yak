@@ -87,7 +87,7 @@ import {
   NOT_ON,
   type Stats,
   type Step,
-} from '@yaks/platform/visit-counts'
+} from '@yaks/dashboard/visit-counts'
 import type { Bundle } from '@yaks/graph'
 import { storeName } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
@@ -646,13 +646,13 @@ let askedOf = async (
 
 /**
  * What the page and the tool both say when the token is not set. Said once,
- * in @yaks/platform/visit-counts, so the doors cannot say different things.
+ * in @yaks/dashboard/visit-counts, so the doors cannot say different things.
  */
 export { NOT_ON }
 
 /**
  * The views of each of `apps` in the space `space`, as its Visits page holds
- * them (@yaks/platform/visit-counts): in the same four queries as
+ * them (@yaks/dashboard/visit-counts): in the same four queries as
  * {@link statsFor}, or that the platform cannot say, where analytics are not
  * switched on or the read failed. A failure is reported, not thrown: the page
  * does not go down because Cloudflare's analytics did.
@@ -674,7 +674,7 @@ export let visitRows = async (
 }
 
 /** The last day's views of each of `apps` of the space `space`, as rows
- * (@yaks/platform/visit-counts `dayRows`): none counted where the platform
+ * (@yaks/dashboard/visit-counts `dayRows`): none counted where the platform
  * cannot say, or its analytics did not answer. */
 export let visitDayRows = async (
   env: Env,

@@ -60,7 +60,17 @@
     "./stamps": "./stamps.ts",
     "./updates-day-browser": "./updates-day-browser.ts",
     "./person-presence-view": "./person-presence-view.ts",
-    "./open-invite": "./open-invite.ts"
+    "./open-invite": "./open-invite.ts",
+    "./admin-nav": "./admin-nav.ts",
+    "./turn-carry": "./turn-carry.ts",
+    "./space-switch": "./space-switch.ts",
+    "./account-rows": "./account-rows.ts",
+    "./visit-counts": "./visit-counts.ts",
+    "./agents": "./agents.ts",
+    "./local-time": "./local-time.ts",
+    "./sidecar-address": "./sidecar-address.ts",
+    "./friend-message-view": "./friend-message-view.ts",
+    "./page-feedback": "./page-feedback.ts"
   },
   "runs": {
     "./places": [
@@ -113,6 +123,7 @@
     "@yaks/html": "0.2.43",
     "@yaks/inbox": "0.2.43",
     "@yaks/markdown": "0.2.43",
+    "@yaks/notify": "0.2.43",
     "@yaks/platform": "0.2.43",
     "@yaks/query": "0.2.43",
     "@yaks/react": "0.2.43",

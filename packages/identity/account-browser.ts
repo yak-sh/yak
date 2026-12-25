@@ -1,6 +1,6 @@
 /**
  * The person's account saved through the tab's page graph: the Save bar of a
- * page drawn from their `account` row (./account-rows.ts), Profile's or
+ * page drawn from their `account` row (@yaks/dashboard/account-rows), Profile's or
  * Friends', writes that row with what its form holds, and the page shows it
  * at once. What the door refuses, or a save that could not reach it, the bar
  * says, keeping what was typed.
@@ -9,13 +9,13 @@
  */
 import type { Client } from '@yaks/client'
 import { CallError } from '@yaks/tools/errors'
-import { refusal } from '@yaks/platform/page-feedback'
+import { refusal } from '@yaks/dashboard/page-feedback'
 import {
   type Account,
   accountEid,
   accountOf,
   type AccountWrite,
-} from '@yaks/platform/account-rows'
+} from '@yaks/dashboard/account-rows'
 import { SAVE_THROUGH, type SavingForm } from '@yaks/dashboard/page-parts'
 
 /** What a settings form holding `body` makes of `account`; a blank name

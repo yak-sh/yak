@@ -92,7 +92,7 @@ import { FRAME } from '@yaks/ui/navigate'
 import { apex, spaceHost, url } from '@yaks/platform/host'
 import { earlyDraftScript } from '@yaks/operator/operator-early-draft'
 import { liftScript } from '@yaks/operator/operator-box-lift'
-import { BROWSER_ZONE, timeZone } from '@yaks/platform/local-time'
+import { BROWSER_ZONE, timeZone } from '@yaks/dashboard/local-time'
 import {
   backTo,
   chatPath,
@@ -117,7 +117,7 @@ import {
 } from '@yaks/serving/woven'
 import type { Request as Intake } from '@yaks/operator/operator-receive'
 import { type Clock, clock } from '@yaks/workerd/timing'
-import { attachmentKey } from '@yaks/platform/space-file'
+import { attachmentKey } from '@yaks/serving/space-file'
 import { mailFrom, subdomainMail } from '@yaks/platform/host'
 import { parts } from './form.ts'
 import { capped } from '@yaks/blob/reader'
@@ -138,7 +138,7 @@ import {
   accountOf,
   FRIENDS,
   friendsOf,
-} from '@yaks/platform/account-rows'
+} from '@yaks/dashboard/account-rows'
 import {
   DAY_WAIT,
   dayLine,
@@ -147,7 +147,7 @@ import {
   type Said,
 } from '@yaks/dashboard/updates-day'
 import { cards } from '@yaks/dashboard/update-cards'
-import { dayOf } from '@yaks/platform/visit-counts'
+import { dayOf } from '@yaks/dashboard/visit-counts'
 import { within } from '@yaks/fp'
 import { visitDayRows } from './views.ts'
 import { drawnRows } from '@yaks/dashboard/page-graph'

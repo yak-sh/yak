@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import { sideApps } from '@yaks/dashboard/side-rows'
-import { visitCounts } from '@yaks/platform/visit-counts'
+import { visitCounts } from '@yaks/dashboard/visit-counts'
 import { bindVisits } from './visits-browser.ts'
 import { graph } from '../dashboard/page-graph_fixture_test.ts'
 import {
@@ -33,7 +33,9 @@ test('an app renamed or made elsewhere redraws the page, with the views read aga
   set(rows([{ ...RECIPES, title: 'Dinners' }]))
   equal(titles(root), ['Dinners'])
   let notes = { eid: 'notes', slug: 'notes', title: 'Notes' }
-  set(rows([RECIPES, notes], new Map([[RECIPES.eid, NINE], [notes.eid, NONE]])))
+  set(
+    rows([RECIPES, notes], new Map([[RECIPES.eid, NINE], [notes.eid, NONE]])),
+  )
   equal(titles(root), ['Recipes', 'Notes'])
   set(rows([], new Map()))
   equal(root.textContent!.includes('No visits yet'), true)

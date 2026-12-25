@@ -1,6 +1,6 @@
 /** Search destinations drawn from the directory as the person sees it. @module */
 import type { Destination } from '@yaks/ux/jump'
-import { FRIENDS_TAB, paneAddress } from '@yaks/platform/sidecar-address'
+import { FRIENDS_TAB, paneAddress } from './sidecar-address.ts'
 import { appActions } from './app-actions.ts'
 import type { App, Role, Space } from '@yaks/platform/directory-types'
 import { type Host, spaceHost } from '@yaks/platform/host'
@@ -12,7 +12,7 @@ import {
   versionPath,
   viewTitles,
 } from '@yaks/platform/routes'
-import { aboutPath } from '@yaks/platform/space-switch'
+import { aboutPath } from './space-switch.ts'
 
 type Named = Pick<Space, 'eid' | 'slug' | 'title'>
 type Person = Pick<Holder, 'on' | 'person' | 'held' | 'name' | 'email'>

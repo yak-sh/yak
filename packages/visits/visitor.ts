@@ -63,7 +63,7 @@
  * @module
  */
 import { isbot } from 'isbot'
-import type { Split } from '@yaks/platform/visit-counts'
+import type { Split } from '@yaks/dashboard/visit-counts'
 import { and, eq, type Expr, fn, lit, lt } from '@yaks/sql/core'
 
 /** A request as the runtime hands it over, with Cloudflare's own facts on

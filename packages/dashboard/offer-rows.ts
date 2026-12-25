@@ -10,7 +10,7 @@
 import type { Bundle } from '@yaks/graph'
 import { rowsOf, type Update as Card, updatesIn } from './update-rows.ts'
 import type { VocabDoc } from '@yaks/vocab'
-import type { FriendMessage } from '@yaks/platform/account-rows'
+import type { FriendMessage } from './account-rows.ts'
 import offerJson from './vocab/update.vocab.json' with { type: 'json' }
 
 /** One item of a person's Updates on yaks.app. */
@@ -25,7 +25,7 @@ export type Update = Card & {
   /** A friend request or suggestion from this person (friends.ts). */
   friend?: { person: string; suggested: boolean }
   /** A friend's messages the person has not read, oldest first, as the
-   * friend chat holds them (@yaks/platform/account-rows); in a search, those that
+   * friend chat holds them (@yaks/dashboard/account-rows); in a search, those that
    * match. One no longer a friend can be read and not answered
    * (`readOnly`). */
   message?: {

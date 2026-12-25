@@ -1,4 +1,4 @@
-import type { Directory } from './directory-client.ts'
+import type { Directory } from '@yaks/platform/directory-client'
 import { standingsOf } from './friend-standing.ts'
 import { EID, refuse, text } from '@yaks/tools/arguments'
 

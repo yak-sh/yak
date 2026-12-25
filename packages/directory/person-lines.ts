@@ -1,7 +1,7 @@
 /**
  * The lines the directory answers as reads of the signed-in person, live on
  * its `/person/ws` (graph.ts): the sidebar's (./side-rows.ts), their account
- * and friends (./account-rows.ts), the Updates waiting on them
+ * and friends (@yaks/dashboard/account-rows), the Updates waiting on them
  * (./update-waiting.ts), what it holds for them in a space
  * (./update-rows.ts `updateOffers`), how they are told things away from the
  * page (@yaks/operator/operator-settings), the apps a space's Apps page lists
@@ -9,7 +9,7 @@
  * space's payments (./payment-rows.ts), of a space they own, its
  * Settings, Domains and Trash pages' (./space-pages.ts), where an app's
  * drafts stand (@yaks/operator/app-canvas `appDrafted`), the grants they hold
- * (./agents.ts `GRANTS`), when a space's Connections page moved
+ * (@yaks/dashboard/agents `GRANTS`), when a space's Connections page moved
  * (./connections-page.ts `connectionsMoved`), a space's Dashboard's
  * agents' work and suggestions (./dashboard.ts), and what an owner must set
  * up in a space before something works (./blockers.ts).
@@ -24,7 +24,7 @@ import {
   accountLine,
   CHAT_LINKS,
   FRIENDS,
-} from '@yaks/platform/account-rows'
+} from '@yaks/dashboard/account-rows'
 import { UPDATE_WAITING } from '@yaks/dashboard/update-waiting'
 import { offersSpace } from '@yaks/dashboard/offer-rows'
 import { reachedLine } from '@yaks/platform/names'
@@ -33,9 +33,9 @@ import { peopleLine } from '@yaks/member/people-rows'
 import { paymentLine, paymentPart } from '@yaks/selling/payment-rows'
 import { spaceLine } from '@yaks/dashboard/space-pages'
 import { draftedApp } from '@yaks/platform/names'
-import { GRANTS } from '@yaks/platform/agents'
+import { GRANTS } from '@yaks/dashboard/agents'
 import { movedSpace } from '@yaks/connections/connections-page'
-import { confirmedFriends } from '@yaks/platform/friend-relationship'
+import { confirmedFriends } from './friend-relationship.ts'
 import { suggestedSpace, workSpace } from '@yaks/dashboard/dashboard'
 import { blockersSpace } from '@yaks/connections/blockers'
 

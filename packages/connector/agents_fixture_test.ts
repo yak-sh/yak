@@ -1,7 +1,7 @@
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { createElement as h } from 'react'
 import { parseHTML } from 'linkedom'
-import { type Agent, agentsOf, agentsRow } from '@yaks/platform/agents'
+import { type Agent, agentsOf, agentsRow } from '@yaks/dashboard/agents'
 import { type AgentsView, agentsView } from './agents-view.ts'
 
 export let ADA = 'person-ada'

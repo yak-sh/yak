@@ -26,7 +26,7 @@
 // `$was` like any caller's.
 import { type Line, line } from '@yaks/query'
 import { instrumentEid } from '@yaks/platform/instrument'
-import { suppliedName } from '@yaks/platform/person-naming'
+import { suppliedName } from '@yaks/member/person-naming'
 import type { Bundle, Plugin, Tx } from '@yaks/graph'
 import { hook } from '@yaks/graph/plugin'
 import { Refused } from '@yaks/graph/errors'
@@ -50,17 +50,13 @@ import {
   stamped,
   type Via,
 } from './signin-rules.ts'
-import { CONSENT } from '@yaks/platform/consent'
+import { CONSENT } from './consent.ts'
 import { agreeing } from '@yaks/phone/consent-rows'
 import { consentEid } from '@yaks/phone'
 import { idOf } from '@yaks/platform/listing'
 import { inside } from '@yaks/platform/directory-decisions'
 import { newcomerIs, type Row } from '@yaks/platform/directory-row'
-import {
-  ended,
-  sessionRow,
-  type SessionSeed,
-} from '@yaks/platform/browser-session-rows'
+import { ended, sessionRow, type SessionSeed } from './browser-session-rows.ts'
 
 let texts = agreeing(CONSENT)
 

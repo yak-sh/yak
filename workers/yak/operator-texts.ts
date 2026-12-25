@@ -24,7 +24,7 @@ import {
 import { named } from '@yaks/session/turn'
 import { mobile } from '@yaks/phone/mobile'
 import { agreeing } from '@yaks/phone/consent-rows'
-import { CONSENT } from '@yaks/platform/consent'
+import { CONSENT } from '@yaks/identity/consent'
 import { writes } from '@yaks/member'
 import { type Ctx } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
@@ -206,7 +206,10 @@ export let pictures = async (env: Env, space: Space, arrival: Arrival) => {
       missing.push(`Attachment ${name} did not come through: ${reason}`)
     }
   }
-  return { files, say: [arrival.text, ...missing].filter(Boolean).join('\n\n') }
+  return {
+    files,
+    say: [arrival.text, ...missing].filter(Boolean).join('\n\n'),
+  }
 }
 
 // A stranger's text to the platform's number (D-136811) is the whole of

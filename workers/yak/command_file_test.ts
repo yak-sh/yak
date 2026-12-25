@@ -10,7 +10,7 @@ import { call, type Ctx } from './tools.ts'
 import { staged } from '@yaks/release/release-files'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { keepFile } from './operator-channels.ts'
-import { attachmentId } from '@yaks/platform/space-file'
+import { attachmentId } from '@yaks/serving/space-file'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { resultDoor } from './build-door.ts'
 

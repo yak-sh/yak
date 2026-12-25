@@ -16,14 +16,14 @@
 // `/api/waiting/ws`, and a write of drafts goes to that store. Their
 // conversation with that Operator (@yaks/operator/operator-talk) is its
 // store's too, and the tab's whereabouts are said on to it. A space's
-// visits (@yaks/platform/visit-counts) are in no store: they are read from
+// visits (@yaks/dashboard/visit-counts) are in no store: they are read from
 // Cloudflare's analytics here, again each time the space's apps move.
 //
 // Domain search offers and suggestions, and the lists a person's servers
 // offer their Operator page, are read as the page asks, and
 // a watch of either is answered once. The person's agents are read
 // from their grants, and again each time the directory says those moved
-// (@yaks/platform/agents `GRANTS`).
+// (@yaks/dashboard/agents `GRANTS`).
 //
 // A space's Settings, Domains and Trash pages (@yaks/dashboard/space-pages)
 // are reads of its owner the directory answers too.
@@ -57,7 +57,7 @@ import {
   watchWaiting,
 } from '@yaks/dashboard/update-waiting'
 import { PAGE_PRESENCE, personLine } from '@yaks/directory/person-lines'
-import { FRIENDS } from '@yaks/platform/account-rows'
+import { FRIENDS } from '@yaks/dashboard/account-rows'
 import { cardsSpace } from '@yaks/dashboard/update-rows'
 import { draftsSpace, operatorWrite } from '@yaks/operator/operator-drafts'
 import { talkAsked, warmTalk } from '@yaks/operator/operator-talk'
@@ -79,7 +79,7 @@ import { matchesAsked, pickOf } from '@yaks/operator/operator-matches'
 import { dismissing, fixesSpace } from '@yaks/dashboard/dashboard'
 import { repairRows, repairsSpace } from '@yaks/dashboard/space-apps'
 import { repairStatus } from './app-errors.ts'
-import { AGENTS, disconnecting, GRANTS } from '@yaks/platform/agents'
+import { AGENTS, disconnecting, GRANTS } from '@yaks/dashboard/agents'
 import { agentsIn, disconnected } from './agent-rows.ts'
 import { paymentPart, paymentWrite } from '@yaks/selling/payment-rows'
 import { ownedSpace, paymentApply, paymentRead } from './payment-reads.ts'
@@ -97,7 +97,7 @@ import {
 } from '@yaks/connections/connections-page'
 import { writes } from '@yaks/member'
 import { personRows, visitDay, visitsRows } from './side.ts'
-import { countsSpace, daySpace } from '@yaks/platform/visit-counts'
+import { countsSpace, daySpace } from '@yaks/dashboard/visit-counts'
 import { sideApps } from '@yaks/dashboard/side-rows'
 import {
   offersQuery,
@@ -503,7 +503,9 @@ export let reachDoor = async (
       let visits = visitsOf(line)
       if (visits) return Response.json(await visits.read())
       if (once(line)) return Response.json(await readOnce(line))
-      if (line == AGENTS) return Response.json(await agentsIn(env, dir, person))
+      if (line == AGENTS) {
+        return Response.json(await agentsIn(env, dir, person))
+      }
       let paid = paymentPart(line)
       if (paid && paid.part != 'allowances') {
         let space = await ownedSpace(dir, person, paid.space)

@@ -6,7 +6,7 @@
 // (`looks`). All of it is read: every action stays with the Operator,
 // which the voice asks (operator-calls.ts `ASK`).
 import { line } from '@yaks/query'
-import { clockItem } from '@yaks/platform/local-time'
+import { clockItem } from '@yaks/dashboard/local-time'
 import type { Directory } from './directory.ts'
 import { moment } from './html.ts'
 import { rootAt } from '@yaks/operator/operator-root'

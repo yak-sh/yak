@@ -46,10 +46,10 @@ import { minted } from '@yaks/store/page-wire'
 import { secretKey } from '@yaks/secrets/signed'
 
 import { network } from '@yaks/workerd/rate'
-import { type NameSource, nameVersion } from '@yaks/platform/person-naming'
+import { type NameSource, nameVersion } from '@yaks/member/person-naming'
 import { type Host, signupAddress } from '@yaks/platform/host'
 import type { Letter } from '@yaks/mail/directory-letter'
-import type { SessionSeed } from '@yaks/platform/browser-session-rows'
+import type { SessionSeed } from './browser-session-rows.ts'
 
 // Five texted codes an hour from any one visitor. A text costs us and lands on
 // a stranger's phone, and the form texts whatever number is typed into it, so

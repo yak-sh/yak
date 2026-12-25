@@ -1,4 +1,4 @@
-import { callNow } from '@yaks/platform/tool-by-name'
+import { callNow } from '@yaks/connector/tool-by-name'
 import {
   acknowledgement,
   type Capture,

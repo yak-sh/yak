@@ -281,7 +281,7 @@ import {
   TOPIC,
   topicOf,
 } from './operator-oracles.ts'
-import { attachmentKey } from '@yaks/platform/space-file'
+import { attachmentKey } from '@yaks/serving/space-file'
 import { appConnections } from './connection-tools.ts'
 import { lastTexted } from '@yaks/operator/operator-arrival'
 
@@ -1626,7 +1626,9 @@ export let platformBug = (ctx: Ctx, space: Space, g?: Graph): Tool => ({
       occurrence && faultOf(occurrence),
     ).catch((error) => {
       // The tracker has it either way; a thread it could not open is ours.
-      if (!refused(error)) caught(error, { request: 'operator support thread' })
+      if (!refused(error)) {
+        caught(error, { request: 'operator support thread' })
+      }
       return undefined
     })
     let id = (told?.value as { thread?: string } | undefined)?.thread

@@ -17,11 +17,8 @@ import type {
   OAuthHelpers,
 } from '@yaks/cloudflare/oauth-provider'
 
-import {
-  type Agent as Listed,
-  agentCalled,
-  type Brand,
-} from '@yaks/platform/agents'
+import { type Agent as Listed, type Brand } from '@yaks/dashboard/agents'
+import { agentCalled } from '@yaks/platform/instrument'
 
 export type { Brand }
 /** An agent connected, as the pages list it, and when its first grant was. */

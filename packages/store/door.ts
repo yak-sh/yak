@@ -54,7 +54,7 @@ import type { Vocab } from '@yaks/vocab'
 import { FILED } from '@yaks/api/refuse'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { type Child, KIND } from '@yaks/durable-object/kind'
-import { ROUTE_MEMORY, routedWrite } from '@yaks/platform/route-memory'
+import { ROUTE_MEMORY, routedWrite } from './route-memory.ts'
 import { childOf, DEADLINE, KERNEL, SENT, WAKE } from './store-waking.ts'
 import {
   opaque,
@@ -551,7 +551,9 @@ export let keptKey = (name: string, req: Request): Request | undefined => {
     )
   ) return
   // The former keys could hold answers to a browser instrument's queries.
-  let key = new URL(`https://yaks.app/_kept/public/${encodeURIComponent(name)}`)
+  let key = new URL(
+    `https://yaks.app/_kept/public/${encodeURIComponent(name)}`,
+  )
   key.search = url.search
   key.searchParams.set('release', req.headers.get('x-yak-release') ?? '')
   key.searchParams.set('across', req.headers.get(ACROSS) ?? '')

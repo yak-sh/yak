@@ -48,7 +48,7 @@ import {
   recordStatuses,
   recordThread,
 } from '@yaks/operator/operator-record'
-import { aboutPath } from '@yaks/platform/space-switch'
+import { aboutPath } from '@yaks/dashboard/space-switch'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import { blobKey } from './uploads.ts'
 import { type Who } from './session.ts'
@@ -185,7 +185,11 @@ export let record: Answer = async (
     !Array.isArray(ids) ||
     !ids.every((id) => typeof id == 'string' && SHA.test(id))
   ) {
-    return json(400, 'arguments', 'Name an app record and provide its context.')
+    return json(
+      400,
+      'arguments',
+      'Name an app record and provide its context.',
+    )
   }
   let graph = metaOf(appStore(env.STORE, space, app, env), {
     ...KERNEL,
@@ -459,7 +463,9 @@ export let tell: Answer = async ({ env, req, path, space, app, who, json }) => {
   }
   let [owner] = await directory(bound(env.DIRECTORY, dirPart.fetch, env))
     .owners(space)
-  if (!owner) return json(404, 'no_owner', `${space.slug} has no owner to tell`)
+  if (!owner) {
+    return json(404, 'no_owner', `${space.slug} has no owner to tell`)
+  }
   return await appNotice(env, space, app, owner, key, say)
 }
 

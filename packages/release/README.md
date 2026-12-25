@@ -32,6 +32,9 @@ release's index, and served as modules from the platform's origin. `./stale`
 asks whether a release in the bucket is to be made again by the toolkit serving
 now, apart so that serving a page loads no compiler.
 
+`./stages` names the time a tool idled because its caller asked it to, which its
+budget does not count.
+
 ## Local release server
 
 ```sh

@@ -1,5 +1,9 @@
 // The directory reads behind an app's friends and their shared whereabouts.
-import { type Stand, type Standing, standings } from '@yaks/platform/friends'
+import {
+  type Stand,
+  type Standing,
+  standings,
+} from '@yaks/directory/friend-relationship'
 import type { Row } from '@yaks/notify/whereabouts'
 import { logoPath } from '@yaks/platform/routes'
 import type { SpaceChoice } from '@yaks/ui/space-pick'
@@ -7,8 +11,8 @@ import type { Directory } from '@yaks/directory/directory'
 import type { Seat } from '@yaks/platform/directory-decisions'
 import { nameOf } from '@yaks/directory/named'
 
-import { sidesRead } from '@yaks/platform/friend-standing'
-export { standingsOf } from '@yaks/platform/friend-standing'
+import { sidesRead } from '@yaks/directory/friend-standing'
+export { standingsOf } from '@yaks/directory/friend-standing'
 
 /** Another person, where they stand with the reader, and since when. */
 export type Friend = Stand & { person: string; name: string }

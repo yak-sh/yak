@@ -30,7 +30,7 @@ import { START } from '@yaks/platform/routes'
 import { meta } from './speaks.ts'
 import { monthOn } from '@yaks/billing/referral-reward'
 import { friendsOf } from '@yaks/friends/friend-reads'
-import { INVITE_PAGE, inviteOf } from '@yaks/platform/account-rows'
+import { INVITE_PAGE, inviteOf } from '@yaks/dashboard/account-rows'
 import { shareCodeOf, shareLink } from '@yaks/member/referral'
 import { personRows } from './side.ts'
 import { analytics } from '../../packages/cloudflare/testing.ts'
@@ -89,7 +89,11 @@ await signUp(
   await opened('/churches?utm_source=meta&utm_campaign=pilot'),
 )
 await signUp('bo@example.com', await opened(`/?app=${app}`))
-await signUp('cy@example.com', '', (await authorizing(k, { name: 'Claude' })).q)
+await signUp(
+  'cy@example.com',
+  '',
+  (await authorizing(k, { name: 'Claude' })).q,
+)
 await agent.tool('member_add', { email: 'di@example.com' })
 let invited = await letter(k, 'di@example.com', '/invite?t=')
 let t = new URL(/https:\/\/\S+\/invite\?t=\S+/.exec(invited.body)![0])
@@ -184,7 +188,9 @@ test('each was marked a sign-up, once they had a space', async () => {
 test("a person's invite link says who invited them and what they get, over the sign-in form", () => {
   equal(link.pathname.length, '/i/'.length + 5)
   equal(card.querySelector('h1')?.textContent, 'owner invited you to yaks.app')
-  ok(card.querySelector('h1 + p')?.textContent?.includes('a space of your own'))
+  ok(
+    card.querySelector('h1 + p')?.textContent?.includes('a space of your own'),
+  )
   ok(card.querySelector('form[action="/login"] [name=address]'))
 })
 

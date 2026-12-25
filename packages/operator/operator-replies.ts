@@ -11,7 +11,7 @@ import { type Host, spaceHost, url } from '@yaks/platform/host'
 import { monogram } from '@yaks/dashboard/monogram'
 import { transcribed } from './operator-voice.ts'
 import { appMark, type MarkedApp } from '@yaks/platform/routes'
-import { aboutPath } from '@yaks/platform/space-switch'
+import { aboutPath } from '@yaks/dashboard/space-switch'
 import { scheduledNotice } from './operator-source.ts'
 import { CONTENT_CHAT } from './operator-panel.ts'
 import { ASKED, askedOf, newestFirst } from './operator-arrival.ts'
@@ -274,7 +274,9 @@ export let personalMarks = async (
     let target = byId.get(to)
     let call = part(target, 'operator_call')
     let own = !!target?.intake || !!call && !call.said
-    let mark: ChatMark = { replyTo: { id: to, text: replyPreview(quote), own } }
+    let mark: ChatMark = {
+      replyTo: { id: to, text: replyPreview(quote), own },
+    }
     marks[b.entity.eid] = mark
     let entry = part(target, 'entry')
     let session = part(b, 'entry')?.session

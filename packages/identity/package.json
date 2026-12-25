@@ -33,7 +33,9 @@
     "./skin-assets": "./skin-assets.ts",
     "./skins": "./skins.ts",
     "./socket-bearer": "./socket-bearer.ts",
-    "./token": "./token.ts"
+    "./token": "./token.ts",
+    "./consent": "./consent.ts",
+    "./browser-session-rows": "./browser-session-rows.ts"
   },
   "runs": {
     "./vocab": [

@@ -19,7 +19,7 @@ import { leaving, PAGE } from '@yaks/ui/navigate'
 import { showError } from '@yaks/ui/ErrorNotice'
 import { copying } from '@yaks/ui/copy-browser'
 import { share, type Sharer } from './invite-binding.ts'
-import { actionFailure, tell } from '@yaks/platform/page-feedback'
+import { actionFailure, tell } from '@yaks/dashboard/page-feedback'
 import { drawn, pageGraph } from '@yaks/dashboard/page-graph'
 import {
   PEOPLE_ACTS,
@@ -111,7 +111,9 @@ export let bindPeople = (
           error,
           'The invitation could not be sent. Try again.',
         )
-        failed.push(tokens.length == 1 ? message : `${token.label}: ${message}`)
+        failed.push(
+          tokens.length == 1 ? message : `${token.label}: ${message}`,
+        )
       }
     }
     if (accepted.size == tokens.length) {

@@ -47,7 +47,7 @@ import { appRepairs, spaceApps, spaceAppsWords } from './space-apps.ts'
 import { updateCards } from './update-rows.ts'
 import { offerWords, updateOffers } from './offer-rows.ts'
 import { updateWords } from './vocab.ts'
-import { keepTurn } from '@yaks/platform/turn-carry'
+import { keepTurn } from './turn-carry.ts'
 import { VIEW as TALK_VIEW, VIEWED } from '@yaks/platform/names'
 
 /** The Dashboard's view. */

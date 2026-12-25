@@ -10,7 +10,7 @@ import type { AppAbout } from '@yaks/platform/app-letters'
 import {
   handed as ofApp,
   type Handing as Apps,
-} from '@yaks/platform/app-letters-handed'
+} from '@yaks/store/app-letters-handed'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { type Bindings, caught } from '@yaks/workerd/defects'
 import { observed } from '../defects-runtime.ts'

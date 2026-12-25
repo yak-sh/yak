@@ -18,7 +18,7 @@ import {
   PASSKEYS,
   SIGNED_IN,
   signedInRows,
-} from '@yaks/platform/account-rows'
+} from '@yaks/dashboard/account-rows'
 import { type Picked, SIDE_SPACES, spaceRows } from '@yaks/dashboard/side-rows'
 import { SAVE_THROUGH, type SavingForm } from '@yaks/dashboard/page-parts'
 import { graph } from '../dashboard/page-graph_fixture_test.ts'

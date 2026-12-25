@@ -29,7 +29,7 @@ import { arrival, checked } from '@yaks/visits/platform-arrival'
 import { sessionPerson } from './session.ts'
 import { bound, type Env } from './env.ts'
 import { directory, fetch as directoryFetch } from './directory.ts'
-import * as names from '@yaks/platform/interaction'
+import * as names from '@yaks/serving/interaction'
 
 let senders = { classed, own: bearing, check: CHECK }
 

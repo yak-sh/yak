@@ -1,7 +1,8 @@
-// The gateway's door to an app's notices (@yaks/platform/notices), which its
+// The gateway's door to an app's notices (@yaks/mail/notices), which its
 // store answers.
 import { appReads } from '@yaks/member/app-authority'
-import { type Noticing, reply } from '@yaks/platform/notices'
+import { type Noticing, reply } from '@yaks/mail/notices'
+import { noticeSeals } from '@yaks/platform/seal'
 import type { Answer } from './apps.ts'
 import type { Stored } from './graph.ts'
 import { appStore, url } from './directory.ts'
@@ -18,7 +19,7 @@ export let noticing = (at: Stored): Noticing => ({
     return at.app
   },
   mail: () => at.mail(),
-  secret: at.env.SESSION_SECRET,
+  seals: at.env.SESSION_SECRET ? noticeSeals(at.env.SESSION_SECRET) : undefined,
 })
 
 /** Public app API: a visitor can request consent, never send arbitrary mail. */

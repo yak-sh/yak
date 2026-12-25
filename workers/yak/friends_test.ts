@@ -15,7 +15,7 @@ import {
   FRIENDS,
   friendsOf,
   messagesOf,
-} from '@yaks/platform/account-rows'
+} from '@yaks/dashboard/account-rows'
 import { noted } from '@yaks/notify/whereabouts'
 import {
   connector,
@@ -239,7 +239,10 @@ test('an owner invites a friend by picking them, never typing their email', asyn
       'Remove ' + choice.querySelector('.Choices_Text')?.textContent,
     )
     for (let option of form.querySelectorAll('[name=app] option')) {
-      option.toggleAttribute('selected', option.getAttribute('value') == 'gift')
+      option.toggleAttribute(
+        'selected',
+        option.getAttribute('value') == 'gift',
+      )
     }
     fire(form, 'submit')
     assert(sent, 'The invite form did not write to the page graph.')
@@ -373,7 +376,11 @@ test('a friend’s unread messages are one chat in Updates until a reply reads t
   assertEquals(replied.status, 303, await replied.text())
   let theirs = (await tools(eve).answer('friend_messages', {})).value
     ?.messages as { outgoing: boolean; words: string }[]
-  assertEquals(theirs[0], { ...theirs[0], outgoing: false, words: 'On my way' })
+  assertEquals(theirs[0], {
+    ...theirs[0],
+    outgoing: false,
+    words: 'On my way',
+  })
   assertEquals(await unread(), [])
   assertEquals(await chats(), [])
   await tools(eve).answer('friend_message', {
@@ -579,7 +586,9 @@ test('app friends require the player’s consent and a play invite reaches both 
   })
   assertEquals(await read(APP_FRIEND), [])
   assertEquals((await invite(fay.person)).status, 403)
-  let allow = new URL((await api('/allow?at=friends')).headers.get('location')!)
+  let allow = new URL(
+    (await api('/allow?at=friends')).headers.get('location')!,
+  )
   assertEquals(allow.searchParams.get('grant'), gift!.eid)
   let prompt = await k.at(
     k.host,

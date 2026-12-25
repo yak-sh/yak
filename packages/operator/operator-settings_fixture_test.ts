@@ -14,7 +14,7 @@ import {
   textingRows,
 } from './operator-settings.ts'
 import { ALERTING, TEXTING } from '@yaks/platform/names'
-import { ACCOUNT, accountRow } from '@yaks/platform/account-rows'
+import { ACCOUNT, accountRow } from '@yaks/dashboard/account-rows'
 
 export let SPACE = 'space-ada'
 export let ADA = 'person-ada'

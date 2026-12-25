@@ -1,1 +1,1 @@
-export * from '@yaks/platform/app-friends-api'
+export * from '@yaks/store/friends-at'

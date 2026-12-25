@@ -8,7 +8,7 @@ import { comp } from '@yaks/connections/connection-reads'
 import type { Space } from '@yaks/platform/directory-types'
 import { apex, url } from '@yaks/platform/host'
 import { chatPath, manageAt } from '@yaks/platform/routes'
-import { attachmentId } from '@yaks/platform/space-file'
+import { attachmentId } from '@yaks/serving/space-file'
 import { caught } from '@yaks/workerd/defects'
 import { browserMachine } from './browser-machines.ts'
 import {

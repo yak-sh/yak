@@ -33,7 +33,7 @@ import { spaceTrash } from './space-pages.ts'
 import { UPDATE_WAITING, waitingCounts } from './update-waiting.ts'
 import { askTarget } from '@yaks/ux/context-menu-browser'
 import type { MenuEntity } from '@yaks/ux/context-menu'
-import { switchPage } from '@yaks/platform/space-switch'
+import { switchPage } from './space-switch.ts'
 
 // Keep an open selector and its placement when its rows redraw.
 let OPEN = {
@@ -109,7 +109,9 @@ export let drawSide = (
   drawParts(root, view, rows, choice)
   if (choice) present(root, choice)
   if (rows.binned) tallied(root, 'binned', rows.binned.length)
-  if (rows.waiting) countAcross(root.ownerDocument, waitingCounts(rows.waiting))
+  if (rows.waiting) {
+    countAcross(root.ownerDocument, waitingCounts(rows.waiting))
+  }
 }
 
 let drawParts = (

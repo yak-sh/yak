@@ -73,7 +73,7 @@ import {
   talkPath,
 } from '@yaks/platform/routes'
 import { type UpdateFilter, updateFilter } from '@yaks/dashboard/update-rows'
-import type { Roster } from '@yaks/platform/directory-route'
+import type { Roster } from '@yaks/directory/directory-route'
 import { REACH } from '@yaks/dashboard/page-graph'
 import { ACCOUNT_SIDECAR_FOLD, SLUG } from '@yaks/platform/names'
 import { type Who, whoIs } from './session.ts'
@@ -121,11 +121,15 @@ import {
   PASSKEYS,
   SHARED_APPS,
   SIGNED_IN,
-} from '@yaks/platform/account-rows'
+} from '@yaks/dashboard/account-rows'
 import { SIDE_SPACES } from '@yaks/dashboard/side-rows'
 import { billedDomains } from './domains.ts'
 import type { SpacePage } from '@yaks/dashboard/space-pages-view'
-import { aboutPath, SWITCH_FROM, switchPage } from '@yaks/platform/space-switch'
+import {
+  aboutPath,
+  SWITCH_FROM,
+  switchPage,
+} from '@yaks/dashboard/space-switch'
 import { attributionTag } from '@yaks/visits/platform-arrival'
 
 // The identity part, asked for at request time rather than imported at the
@@ -741,7 +745,13 @@ export let manage = async (
     )
     if (side) return side
     let { matchesPage } = await import('./operator-page.ts')
-    return matchesPage(req, env, space, who, await beside(env, dir, space, who))
+    return matchesPage(
+      req,
+      env,
+      space,
+      who,
+      await beside(env, dir, space, who),
+    )
   }
   // A version of one of its apps, where its Dashboard's Recent work leads.
   if (view == 'versions' && gate == 'page') {
@@ -1611,7 +1621,7 @@ let paymentDrawn = async (
 }
 
 // The lines of the page graph each page of the person's own is drawn from
-// (@yaks/platform/account-rows, side-rows).
+// (@yaks/dashboard/account-rows, side-rows).
 let DRAWN: Partial<Record<AccountView, string[]>> = {
   profile: [ACCOUNT, SIDE_SPACES, SIGNED_IN, CHAT_LINKS, PASSKEYS],
   friends: [ACCOUNT],
@@ -1709,7 +1719,7 @@ let mine = async (
     reads[2],
     payments(env),
     // The rows a page drawn from the page graph's reads is drawn from
-    // (@yaks/platform/account-rows), carried for its first paint, and the
+    // (@yaks/dashboard/account-rows), carried for its first paint, and the
     // agents Agents lists (agent-rows.ts).
     view == 'agents' ? agentsIn(env, dir, person) : DRAWN[view] &&
       Promise.all(DRAWN[view].map((l) => personRows(dir, person, l, env)))

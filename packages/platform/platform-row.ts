@@ -15,6 +15,7 @@ import type {
   MailDomain,
   Payment,
   Role,
+  Upstream,
 } from './directory-types.ts'
 import type {
   Answer as DomainTransferAnswer,
@@ -25,7 +26,6 @@ import type { Join } from './directory-types.ts'
 import type { MeteredRow } from './space-row.ts'
 import type { Allowance } from './plans.ts'
 import type { Reload } from './versions.ts'
-import type { Upstream } from './upstream.ts'
 
 /** How far a hostname's provisioning has come. */
 export type HostStage = 'pending' | 'active' | 'error'

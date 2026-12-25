@@ -24,7 +24,7 @@ import { capture, type Context, type Sink } from './report.ts'
 import { rayOf } from '@yaks/trace/browser'
 
 /** What a host names of its pages: only these code coordinates are ever kept
- * (@yaks/platform/interaction is yaks.app's). */
+ * (@yaks/serving/interaction is yaks.app's). */
 export type Names = {
   /** the view an address names */
   pageKind: (path: string, app?: boolean) => string

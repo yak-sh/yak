@@ -38,7 +38,7 @@ import { type Host, spaceHost } from '@yaks/platform/host'
 import { lost } from './pages.ts'
 import { drawn, head } from './shell.ts'
 import { type Measured, versions } from '@yaks/trial/measured'
-import { linked } from '@yaks/platform/upstream'
+import { linked } from '@yaks/directory/upstream'
 
 /** The Builder's route answering what a skill's rounds measured, the kernel's
  * to ask for its public page. */

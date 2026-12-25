@@ -1,6 +1,6 @@
 /** Search the pages the router and the directory sidebar know how to open. */
 import type { Destination } from '@yaks/ux/jump'
-import { adminPages } from '@yaks/platform/admin-nav'
+import { adminPages } from './admin-nav.ts'
 import {
   ACCOUNT_VIEWS,
   admits,

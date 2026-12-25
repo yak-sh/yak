@@ -68,6 +68,27 @@ equal(await directory.count(line`.space`), 0)
   `publishing{paths}`, in the transaction that writes its `public_file` rows
   (`pathsOf`).
 
+## Friends, listings and letter links
+
+- `friend-relationship`, `friend-standing`, `friend-recipient`: a friendship two
+  people each confirm, where everyone stands with a person, and the address a
+  tool's `friend` names. The friends pages are
+  [@yaks/friends'](../friends/README.md).
+- `directory-route`: what a page's read of a space and its apps asks for.
+- `app-test-setting`: what an app does when its tests fail.
+- `letter-links`: the invite, QR code and unsubscribe addresses in yaks.app's
+  letters.
+- `upstream`: `hostable(licence)`, whether something written outside the
+  platform may be hosted as a copy; `linked`, a listing that is only a link.
+
+```ts
+import { hostable } from '@yaks/directory/upstream'
+import { equal } from '@yaks/testing'
+
+equal(hostable('MIT'), true)
+equal(hostable('All rights reserved'), false)
+```
+
 ## Directory write fences
 
 The directory has a serving copy that answers reads from copied answers. A

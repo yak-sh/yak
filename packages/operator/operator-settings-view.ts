@@ -5,7 +5,7 @@ import { Select } from '@yaks/ui/parts'
  * A space's Operator settings page (`/manage/<space>/operator`), drawn from
  * rows (./operator-settings.ts): what the Operator is called and how it
  * speaks, off its persona; how the person is told things away from the page;
- * the number they agreed to texts at; and their email (@yaks/platform/account-rows).
+ * the number they agreed to texts at; and their email (@yaks/dashboard/account-rows).
  * What changes only by leaving the page (the voices offered, the numbers to
  * text and call, Discord's servers, where else the Operator works) the page
  * says beside the rows (`OperatorView`). The server draws it for the first
@@ -36,7 +36,7 @@ import {
   inLanguage,
   inTheirLanguage,
 } from '@yaks/speech/voices'
-import { CONSENT } from '@yaks/platform/consent'
+import { CONSENT } from '@yaks/identity/consent'
 import { chatPath, enabling } from '@yaks/platform/routes'
 import { labeled, said } from '@yaks/dashboard/page-parts'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
@@ -516,7 +516,11 @@ export let chatCard = (
       )
     let hearing = (s: ChatServer, i: number) => {
       if (s.rooms === undefined) {
-        return h('p', null, s.title ? `Connected to ${s.title}.` : 'Connected.')
+        return h(
+          'p',
+          null,
+          s.title ? `Connected to ${s.title}.` : 'Connected.',
+        )
       }
       let id = `chat-room-${i}`
       // A server the bot was removed from, or never joined: it is added

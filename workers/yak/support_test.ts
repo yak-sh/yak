@@ -1,7 +1,7 @@
 // Support threads (support.ts): feedback opens one, its person reads and adds
 // to it, Shep answers it through the platform's door, and every message
 // from the thread's side owes a letter that waits out a mail outage.
-import { callNow } from '@yaks/platform/tool-by-name'
+import { callNow } from '@yaks/connector/tool-by-name'
 import { cleanup, equal, ok, test, until } from '@yaks/testing'
 import { assertRejects, assertStringIncludes } from '@std/assert'
 import { platform } from './directory-rows-probe.ts'
@@ -173,7 +173,10 @@ test('an answer to the owner is relayed to Shep once, with its words', () => {
   )
   equal(address.email, { address: 'shep@bot.yak.sh' })
   equal(relayed({}, t, m, 'm')[1].entity.eid, mail.entity.eid)
-  equal((mail.doc as { title: string }).title, 'answered: Subscribe to queries')
+  equal(
+    (mail.doc as { title: string }).title,
+    'answered: Subscribe to queries',
+  )
   assertStringIncludes(
     String((mail.doc as { body: string }).body),
     'Use subscription_set.',
@@ -365,7 +368,11 @@ test('the page chat follows one support thread from receipt to progress and a fi
   let resolved = await chat({ thread })
   ok(resolved.completed)
   equal(resolved.messages.at(-1)?.fixes, [fix])
-  equal(resolved.messages.slice(1).map((m) => m.words), [progress, extra, done])
+  equal(resolved.messages.slice(1).map((m) => m.words), [
+    progress,
+    extra,
+    done,
+  ])
   await k.settled()
   let own = await k.dir.own(me.person)
   let updates = await opened(talkPath('updates', own.slug), me.cookie)
@@ -456,7 +463,10 @@ test('a thread is titled by a summary of all its words', async () => {
     equal(sent?.doc.title, 'feedback: Printing cuts off the margin')
     ok(sent?.delivered)
     let { text } = await feedback(me.agent, { thread })
-    assertStringIncludes(text, `Thread ${thread}: Printing cuts off the margin`)
+    assertStringIncludes(
+      text,
+      `Thread ${thread}: Printing cuts off the margin`,
+    )
   } finally {
     k.env.AI = was
   }
@@ -603,7 +613,10 @@ test('a private receipt reads only its signed-out yak support thread', async () 
     yak_version: '0.2.33',
   })
   ok(receipt)
-  assertStringIncludes(String((await letterOf(thread))?.doc.body), 'yak 0.2.33')
+  assertStringIncludes(
+    String((await letterOf(thread))?.doc.body),
+    'yak 0.2.33',
+  )
   let admin = await (await k.at(k.host, `/api/support?thread=${thread}`, {
     headers: { cookie: k.owner.cookie },
   })).json()

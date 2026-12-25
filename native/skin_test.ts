@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
-import { nativeLooks } from '@yaks/platform/skin-assets'
+import { nativeLooks } from '@yaks/identity/skin-assets'
 import { keptSkin, type Skin, skinReader } from './skin.ts'
 
 test('the phone fetches only the selected skin and keeps both appearances offline', async () => {

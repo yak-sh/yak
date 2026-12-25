@@ -6,8 +6,8 @@ import { DAY, type Day, dayCards, type Said } from './updates-day.ts'
 import { fragment } from '@yaks/html/dom'
 import { VIEW, VIEWED } from '@yaks/platform/names'
 import { appRows, sideApps } from './side-rows.ts'
-import { dayRows, dayVisits } from '@yaks/platform/visit-counts'
-import { friendRows, FRIENDS } from '@yaks/platform/account-rows'
+import { dayRows, dayVisits } from './visit-counts.ts'
+import { friendRows, FRIENDS } from './account-rows.ts'
 import { graph } from './page-graph_fixture_test.ts'
 
 // A chat page holding its space's Updates hidden, their day's slot, holding

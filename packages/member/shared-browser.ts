@@ -18,7 +18,7 @@ import {
   accountWords,
   SHARED_APPS,
   sharedOf,
-} from '@yaks/platform/account-rows'
+} from '@yaks/dashboard/account-rows'
 import { pageGraph } from '@yaks/dashboard/page-graph'
 import { type SharedView, sharedView } from './shared-view.ts'
 

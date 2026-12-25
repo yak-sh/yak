@@ -122,7 +122,10 @@
     "preact-render-to-string": "6.7.0",
     "react": "19.3.0",
     "@yaks/react": "0.2.43",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "@yaks/serving": "0.2.43",
+    "@yaks/operator": "0.2.43",
+    "@yaks/release": "0.2.43"
   },
   "peerDependencies": {
     "react": "^18.3.0 || ^19.0.0"

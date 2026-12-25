@@ -1,6 +1,6 @@
 /**
  * Friends over every signed-in page of yaks.app (T-3528), drawn from the
- * person's rows (./account-rows.ts): a tab of the side-car (./sidecar-view.ts)
+ * person's rows (@yaks/dashboard/account-rows): a tab of the side-car (./sidecar-view.ts)
  * saying who is online and how many messages wait, and the pane it opens
  * over the page. The pane lists each friend, online first, with their last
  * message or when they were last on; pressed, a friend's conversation opens
@@ -50,7 +50,7 @@ import ChevronLeft from 'lucide/dist/esm/icons/chevron-left.mjs'
 import UserPlus from 'lucide/dist/esm/icons/user-plus.mjs'
 // @ts-types="@yaks/ui/lucide"
 import Users from 'lucide/dist/esm/icons/users.mjs'
-import type { Befriended, FriendMessage } from '@yaks/platform/account-rows'
+import type { Befriended, FriendMessage } from '@yaks/dashboard/account-rows'
 import { appTile } from '@yaks/dashboard/app-tile'
 import { FACE, FRIENDS_TAB } from './friends-pane.ts'
 import { empty, said } from '@yaks/dashboard/page-parts'
@@ -317,8 +317,8 @@ let list = (
   ]
 }
 
-import { messageLine } from '@yaks/platform/friend-message-view'
-export { messageLine } from '@yaks/platform/friend-message-view'
+import { messageLine } from '@yaks/dashboard/friend-message-view'
+export { messageLine } from '@yaks/dashboard/friend-message-view'
 
 // A friend's conversation in place of the list: back to it, who they are and
 // where, what they shared, what was said, and a box to say more.

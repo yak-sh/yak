@@ -7,7 +7,7 @@ import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { type Host, signupAddress, url } from '@yaks/platform/host'
 import { INVITE, INVITED } from '@yaks/platform/names'
-import type { Invitation } from '@yaks/platform/account-rows'
+import type { Invitation } from '@yaks/dashboard/account-rows'
 import { type Referred, shareLink } from './referral-link.ts'
 import type { RecordedReferral } from '@yaks/platform/directory-types'
 

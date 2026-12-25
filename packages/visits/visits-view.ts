@@ -1,6 +1,6 @@
 /**
  * A space's Visits page (Manage, T-34497), drawn from rows: the space's apps
- * (./side-rows.ts `appsOf`) and each one's views (./visit-counts.ts). A block
+ * (./side-rows.ts `appsOf`) and each one's views (@yaks/dashboard/visit-counts). A block
  * an app: a bar per day for the window, then three short lists (the pages
  * people opened, the sites that sent them, the countries they were in) as
  * tables, because a table reads on a phone. The server draws it for the first
@@ -25,7 +25,7 @@ import {
   type Line,
   NOT_ON,
   type Split,
-} from '@yaks/platform/visit-counts'
+} from '@yaks/dashboard/visit-counts'
 
 /** What the Visits page says about itself beside the rows: whose page it is,
  * the space it counts (its eid), where its apps are served, and whether it

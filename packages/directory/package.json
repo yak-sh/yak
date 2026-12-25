@@ -61,7 +61,14 @@
     "./trash": "./trash.ts",
     "./trash-graph": "./trash-graph.ts",
     "./vocab": "./vocab.ts",
-    "./weigh": "./weigh.ts"
+    "./weigh": "./weigh.ts",
+    "./directory-route": "./directory-route.ts",
+    "./upstream": "./upstream.ts",
+    "./friend-relationship": "./friend-relationship.ts",
+    "./friend-standing": "./friend-standing.ts",
+    "./friend-recipient": "./friend-recipient.ts",
+    "./app-test-setting": "./app-test-setting.ts",
+    "./letter-links": "./letter-links.ts"
   },
   "runs": {
     "./vocab": [
@@ -73,6 +80,7 @@
     "@yaks/billing": "0.2.43",
     "@yaks/blob": "0.2.43",
     "@yaks/builders": "0.2.43",
+    "@yaks/chat": "0.2.0",
     "@yaks/cli": "0.2.43",
     "@yaks/cloudflare": "0.2.43",
     "@yaks/connections": "0.2.43",
@@ -80,6 +88,7 @@
     "@yaks/dashboard": "0.2.43",
     "@yaks/domains": "0.2.43",
     "@yaks/durable-object": "0.2.43",
+    "@yaks/edge": "0.2.43",
     "@yaks/effects": "0.2.43",
     "@yaks/egress": "0.2.43",
     "@yaks/face": "0.2.0",

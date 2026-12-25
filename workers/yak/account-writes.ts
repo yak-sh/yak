@@ -1,5 +1,5 @@
 // What the person writes to their own pages through the tab's page graph
-// (@yaks/platform/account-rows), done here as the person: their account's
+// (@yaks/dashboard/account-rows), done here as the person: their account's
 // name, skin, whether friends see when they are online and the space `/manage`
 // opens first, a browser signed out, a message to a friend or one read, a
 // friend asked by their sign-in email, answered with the friends now
@@ -16,7 +16,7 @@ import {
   accountEid,
   type AccountWrite,
   FRIENDS,
-} from '@yaks/platform/account-rows'
+} from '@yaks/dashboard/account-rows'
 import { skin } from '@yaks/identity/skins'
 import { CallError } from '@yaks/tools/errors'
 import { browsers, end, endAll } from './browser-sessions.ts'
@@ -90,7 +90,11 @@ export let accountApply = async (
       }
       answered.push(b)
     } else if (b.friendMessage) {
-      let m = b.friendMessage as { to?: string; words?: string; read?: boolean }
+      let m = b.friendMessage as {
+        to?: string
+        words?: string
+        read?: boolean
+      }
       let as = { person, role: null }
       if (m.words !== undefined) {
         await sendFriend(dir, as, {

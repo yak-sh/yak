@@ -1,19 +1,10 @@
 // Directory rows that hold or cancel a person's browser sessions.
 import { identityEid } from '@yaks/graph/identity'
 import type { Bundle } from '@yaks/graph'
-import { instrumentEid } from './instrument.ts'
+import { instrumentEid } from '@yaks/platform/instrument'
+import type { BrowserSession } from '@yaks/platform/directory-types'
+export type { BrowserSession }
 
-export type BrowserSession = {
-  eid: string
-  person: string
-  via: string
-  until: string
-  agent: string
-  /** Where its network placed it, when it said. */
-  place?: string
-  /** When it signed in. */
-  at?: string
-}
 export type SessionSeed = Omit<BrowserSession, 'person' | 'at'>
 
 export let sessionRow = (seed: SessionSeed, person: string): Bundle => ({

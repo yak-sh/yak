@@ -15,7 +15,7 @@ import { Refused } from '@yaks/graph/errors'
 import { edgeEid } from '@yaks/edge'
 import { after, each } from '@yaks/fp'
 import { type Line, line, sub } from '@yaks/query'
-import { seenBy } from './bots.ts'
+import { seenBy } from '@yaks/platform/bots'
 
 /** The relationship role a friend's side carries. */
 export let FRIEND = 'friend'
@@ -94,7 +94,7 @@ export let othersOf = (person: string, rows: Bundle[]): string[] => [
 ]
 
 /** The rows `sidesOf` read, as `person` sees them, given the bots among the
- * people at their ends (./bots.ts `seenBy`): a side whose far end is a bot,
+ * people at their ends (@yaks/platform/bots `seenBy`): a side whose far end is a bot,
  * and that bot's row, are left out for a person, so a bot is nobody's
  * friend, request or suggestion to people.
  *

@@ -121,8 +121,8 @@ front.close()
 ## Friends
 
 A player's yaks.app friends, and inviting one, are every app's:
-`@yaks/platform/friends-at`, which a page's `./api/client.js` offers as
-`friends`. `@yaks/game/friends` re-exports it for games that import it there.
+`@yaks/store/friends-at`, which a page's `./api/client.js` offers as `friends`.
+`@yaks/game/friends` re-exports it for games that import it there.
 
 `friendsOver(doors, allow)` takes the app's `query` and `apply`, stand-ins here:
 

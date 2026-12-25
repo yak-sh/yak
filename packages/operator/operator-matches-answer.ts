@@ -16,7 +16,7 @@ import {
   type Pick as Picked,
   sideFile,
 } from './operator-matches.ts'
-import { fileAnswer } from '@yaks/platform/space-file'
+import { fileAnswer } from '@yaks/serving/space-file'
 
 /** The Matches page of `space` as `person` reads it from its Operator's
  * store: its rounds, or with `round` that one. */

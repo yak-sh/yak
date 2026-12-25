@@ -1,4 +1,4 @@
-import { turnKey } from '@yaks/platform/turn-carry'
+import { turnKey } from '@yaks/dashboard/turn-carry'
 export type SeenTurnPart = {
   turn: string
   at: number

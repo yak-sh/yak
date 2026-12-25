@@ -13,6 +13,7 @@
 //
 // The protocol itself is @yaks/secrets/signed's, a use signing under the label
 // `yaks.app/<use>`. Nothing here reads a cookie or an env.
+import type { Sealer, Ticket } from '@yaks/mail/notices'
 import {
   labelKey,
   openedWith,
@@ -121,3 +122,10 @@ export let opened = async <T>(
   sealed: string,
   secret: string,
 ): Promise<T | null> => ((await open(use, sealed, secret))?.value as T) ?? null
+
+/** What an app's notices seal their subscription links with
+ * (@yaks/mail/notices `Sealer`). */
+export let noticeSeals = (secret: string): Sealer => ({
+  seal: (ticket) => seal('notice', ticket, secret),
+  opened: (raw) => opened<Ticket>('notice', raw, secret),
+})

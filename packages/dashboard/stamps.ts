@@ -8,7 +8,7 @@ export type { Stamp }
 // yaks.app and /admin that shows one says it through `stamped`, with the names
 // `writers` gives the rows its writers are, so each says the same of it: a
 // person by the name they go by, an agent by the name the person's connections
-// call it, "Claude" (@yaks/platform/agents `agentCalled`, M-31958), a space by
+// call it, "Claude" (@yaks/dashboard/agents `agentCalled`, M-31958), a space by
 // its Operator, which writes as the space (operator.ts `opened`), and only the
 // day where who wrote it is not known.
 

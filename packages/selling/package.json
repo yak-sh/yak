@@ -41,7 +41,8 @@
     "./vocab": "./vocab.ts",
     "./vocab/fundraising.vocab.json": "./vocab/fundraising.vocab.json",
     "./vocab/payment.vocab.json": "./vocab/payment.vocab.json",
-    "./effects": "./effects.ts"
+    "./effects": "./effects.ts",
+    "./space-reach": "./space-reach.ts"
   },
   "runs": {
     "./vocab": [
@@ -52,6 +53,7 @@
     "@yaks/billing": "0.2.43",
     "@yaks/blob": "0.2.43",
     "@yaks/client": "0.2.43",
+    "@yaks/connections": "0.2.43",
     "@yaks/connector": "0.2.43",
     "@yaks/dashboard": "0.2.43",
     "@yaks/effects": "0.2.43",

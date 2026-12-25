@@ -70,7 +70,7 @@ import { type Clock, clock, timed } from '@yaks/workerd/timing'
 import { INTERACTION_PATH } from '@yaks/timing/interaction'
 import { COUNTED, counted } from './views.ts'
 import { textable } from './phones.ts'
-import { OPERATOR, PATHS } from '@yaks/platform/variant'
+import { OPERATOR, PATHS } from '@yaks/visits/variant'
 
 // Said between the gateway's serving and Site (`fromHome`), never a browser's.
 let COPIED = 'x-yak-directory-copy'
@@ -292,7 +292,9 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
   }
   let root = `/${encodeURIComponent(apex(env))}`
   let path = new URL(req.url).pathname
-  if (req.method == 'GET' && path.startsWith(COUNTED)) return counted(env, path)
+  if (req.method == 'GET' && path.startsWith(COUNTED)) {
+    return counted(env, path)
+  }
   if (
     req.method != 'GET' || !isListing(path.slice(root.length)) ||
     !path.startsWith(`${root}/`)

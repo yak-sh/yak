@@ -691,7 +691,10 @@ test('the pill fold follows the person between platform pages and hosted apps', 
     )
   }
   for (let path of ['/', '/manage/']) {
-    assertEquals((await hosted(path)).getAttribute('data-sidecar-fold'), 'true')
+    assertEquals(
+      (await hosted(path)).getAttribute('data-sidecar-fold'),
+      'true',
+    )
   }
   assert(!(await platform(profile, other.cookie)).hasAttribute('data-tucked'))
   let anotherPerson = await save(
@@ -1132,7 +1135,7 @@ test('an app chat switch follows the chosen space’s installed copy', async () 
     installed: { of: source.entity.eid, version: 1 },
   }])
   // Where a switch from an app no copy of which is there goes is
-  // @yaks/platform/space-switch_test.ts's ('app absent').
+  // @yaks/dashboard/space-switch_test.ts's ('app absent').
   let destination = `${chatPath(target)}?app=kitchen`
   let { document } = parseHTML(await (await get(`${home}?app=site`)).text())
   let choice = document.querySelector(`[data-space-choice="${target}"]`)

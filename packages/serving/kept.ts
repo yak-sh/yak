@@ -69,7 +69,7 @@ import { noStore } from '@yaks/workerd/cache'
 import { COOKIE, cookieValue, HOST_COOKIE } from '@yaks/platform/cookie'
 import { declared, workerFirst } from './files.ts'
 import { type Assets, decoded, page } from '@yaks/platform/file-rules'
-import { agentPage, companion } from '@yaks/platform/agent-page'
+import { agentPage, companion } from './agent-page.ts'
 import { apex, type Host, url } from '@yaks/platform/host'
 import { offered, sandboxed } from '@yaks/platform/installs'
 import { bearing, MOUNT, previews, SIGNIN_PAGE } from '@yaks/platform/routes'
@@ -830,4 +830,4 @@ export let stranger = (req: Request): boolean =>
   !req.headers.has('authorization') &&
   !new URL(req.url).searchParams.has('return')
 
-export { browserImmutable } from '@yaks/platform/space-file'
+export { browserImmutable } from './space-file.ts'

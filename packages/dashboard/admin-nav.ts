@@ -1,6 +1,6 @@
 /** The directory's pages, shared by its sidebar and site search. */
 import type { ReactNode } from 'react'
-import { ADMIN } from './routes.ts'
+import { ADMIN } from '@yaks/platform/routes'
 
 /** The icon each of the admin's pages goes by. */
 export type AdminIcon =

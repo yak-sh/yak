@@ -44,7 +44,7 @@ import { choices, paceOf, type Speaking, voiceOf } from './speech.ts'
 import { speechFrom } from '@yaks/speech'
 import { personaFor } from '@yaks/operator/operator-model'
 import { BASE } from '@yaks/model/app-models'
-import { timePolicy } from '@yaks/platform/local-time'
+import { timePolicy } from '@yaks/dashboard/local-time'
 import { type Clock, expiring, type Kept, system } from '@yaks/fp'
 import { refreshing } from '@yaks/workerd/shared'
 

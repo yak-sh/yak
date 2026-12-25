@@ -1,1 +1,1 @@
-export * from '@yaks/platform/friend-relationship'
+export * from '@yaks/directory/friend-relationship'

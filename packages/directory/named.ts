@@ -1,2 +1,2 @@
 // Person names in the directory.
-export * from '@yaks/platform/person-naming'
+export * from '@yaks/member/person-naming'

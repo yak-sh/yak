@@ -21,7 +21,7 @@ import { type Address, navigable } from '@yaks/ui/navigable'
  * button was pressed, and a sign-in sends the person to the service. A
  * sign-in into another tab (a broker's) is the form's own post. A space at
  * its plan's connections is offered the Plus plan, whose button writes a
- * `leave` as the Billing page's does (@yaks/platform/leave `leaveTo`).
+ * `leave` as the Billing page's does (@yaks/connections/leave `leaveTo`).
  *
  * The view is `[data-view="connections"]`, saying what it draws for in
  * `data-connections-view` (`ConnectionsView`).
@@ -40,10 +40,10 @@ import { mint } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
 import { showError } from '@yaks/ui/ErrorNotice'
 import { DRAW, type Drawing, leaving, morph, PAGE } from '@yaks/ui/navigate'
-import { actionFailure, tell } from '@yaks/platform/page-feedback'
+import { actionFailure, tell } from '@yaks/dashboard/page-feedback'
 import { bindConnectionIcon } from './connection-icon-browser.ts'
 import { drawn, pageGraph } from '@yaks/dashboard/page-graph'
-import { leaveTo, leaveWords } from '@yaks/platform/leave'
+import { leaveTo, leaveWords } from './leave.ts'
 import { SAVE_THROUGH, type SavingForm } from '@yaks/dashboard/page-parts'
 import {
   actedOf,

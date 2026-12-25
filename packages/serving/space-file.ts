@@ -3,9 +3,10 @@
  *
  * @module
  */
+import { YEAR } from '@yaks/platform/answers'
 import type { Bucket } from '@yaks/blob'
 import { PICTURES } from '@yaks/session/conversation'
-import type { Space } from './directory-types.ts'
+import type { Space } from '@yaks/platform/directory-types'
 
 /** A file kept in the space, as a page shows it: a picture in place, and
  * anything else saved. One asked for by its bytes (`?sha=`) is kept by the
@@ -47,10 +48,6 @@ export let attachmentPrefix = (space: Pick<Space, 'store'>) =>
  */
 export let attachmentKey = (space: Pick<Space, 'store'>, sha: string): string =>
   attachmentPrefix(space) + sha
-
-// A release source never changes. A new release gets a new key, so old
-// entries can expire on their own without a purge.
-export let YEAR = 31536000
 
 /** What the gateway tells a browser of the same bytes: it may keep the exact
  * asset it fetched, while a shared cache must never retain the gateway's

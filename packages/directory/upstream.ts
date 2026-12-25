@@ -4,15 +4,8 @@
 // notice kept with it; no licence, or any other, lets it list a link to the
 // source and nothing of the text.
 
-/** Where something shared came from when someone outside the platform wrote
- * it, as `upstream{…}` holds it. */
-export type Upstream = {
-  source: string
-  author?: string
-  commit?: string
-  licence?: string
-  notice?: string
-}
+import type { Upstream } from '@yaks/platform/directory-types'
+export type { Upstream }
 
 // The licences that let anyone keep a copy with its notice, by SPDX id or
 // usual name, folded to letters and digits: "Apache License 2.0" folds to
@@ -30,7 +23,10 @@ let COPYABLE: Set<string> = new Set([
 ])
 
 let folded = (licence: string): string =>
-  licence.toLowerCase().replace(/\blicen[cs]e\b/g, '').replace(/[^a-z0-9]/g, '')
+  licence.toLowerCase().replace(/\blicen[cs]e\b/g, '').replace(
+    /[^a-z0-9]/g,
+    '',
+  )
 
 /** Whether `licence` lets the platform host a copy of someone else's text. */
 export let hostable = (licence = ''): boolean => COPYABLE.has(folded(licence))

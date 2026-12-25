@@ -2,7 +2,7 @@ import { cloneElement, createElement as h, type ReactElement } from 'react'
 import type { Kit } from '@yaks/ui'
 import { beside } from '@yaks/ui/parts'
 import { Sidecar } from '@yaks/ui/Sidecar'
-import type { Befriended } from '@yaks/platform/account-rows'
+import type { Befriended } from '@yaks/dashboard/account-rows'
 import { dock } from './friends-dock-view.ts'
 
 let here = beside(import.meta.url)

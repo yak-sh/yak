@@ -1,6 +1,6 @@
 // Bind the host's phone provider to the account's invite page.
 import { caught } from '@yaks/workerd/defects'
-import type { Invitation } from '@yaks/platform/account-rows'
+import type { Invitation } from '@yaks/dashboard/account-rows'
 import { invitation as invite } from '@yaks/member/referral'
 import type { Directory } from './directory.ts'
 import type { Env } from './env.ts'

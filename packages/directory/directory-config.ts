@@ -35,7 +35,7 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
         'cancelled',
         'unchecked',
         // A person's answer on their side of a friendship, and a side the
-        // platform suggested (@yaks/platform/friends, D-472).
+        // platform suggested (@yaks/directory/friend-relationship, D-472).
         'decided',
         'proposed',
       ],
@@ -67,7 +67,7 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     // The directory keeps the persona every Operator is worn on
     // (operator-persona.ts), each skill a space publishes, at the version
     // on offer (shared-skill.ts), and each person's side of a friendship
-    // (@yaks/platform/friends).
+    // (@yaks/directory/friend-relationship).
     ...machine(['person', 'persona', 'skill', 'relationship']),
     // How every Operator's calls are answered, on that base persona: the
     // platform's choice (operator-voice.ts).

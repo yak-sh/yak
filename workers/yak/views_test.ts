@@ -47,7 +47,7 @@ import {
   viewed,
   visited,
 } from './views.ts'
-import { ago, FRESH, NOT_ON } from '@yaks/platform/visit-counts'
+import { ago, FRESH, NOT_ON } from '@yaks/dashboard/visit-counts'
 
 test('referred: the host, never the path — and never ourselves', () => {
   assertEquals(
@@ -444,7 +444,12 @@ test('a platform of apps is asked about in queries the SQL API takes', async () 
     let views = await visited(env(), apps)
     assertEquals(api.asked.length, 3)
     assertEquals(apps.filter((app) => views.get(app) == 1).length, apps.length)
-    let all = await statsFor(env(), apps, 3, Date.parse('2026-09-06T12:00:00Z'))
+    let all = await statsFor(
+      env(),
+      apps,
+      3,
+      Date.parse('2026-09-06T12:00:00Z'),
+    )
     assertEquals(api.asked.length, 3 + 3 * 5)
     assertEquals(
       apps.filter((app) => all?.get(app)?.total == 1).length,

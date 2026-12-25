@@ -30,8 +30,8 @@ export {
   PANE,
   paneAddress,
   paneValue,
-} from '@yaks/platform/sidecar-address'
-import { FRIENDS_TAB } from '@yaks/platform/sidecar-address'
+} from '@yaks/dashboard/sidecar-address'
+import { FRIENDS_TAB } from '@yaks/dashboard/sidecar-address'
 
 /** The mark on the friends tab's face, which the dock draws into. */
 export let FACE = 'data-dock-face'

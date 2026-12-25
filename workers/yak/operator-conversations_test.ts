@@ -5,7 +5,7 @@ import { mint } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { agentEid } from '@yaks/platform/instrument'
 import { readyTasks } from '@yaks/operator/operator-tasks'
-import { attachmentKey } from '@yaks/platform/space-file'
+import { attachmentKey } from '@yaks/serving/space-file'
 import { addressOf } from '@yaks/blob'
 import { platform } from './directory-rows-probe.ts'
 import { calls, operatorModel, operatorService } from './operator-testing.ts'
@@ -52,7 +52,10 @@ g.apply = (async (...a: Parameters<typeof apply>) => {
   swept.push(...(await readyTasks(g, g)).map((b) => b.entity.eid))
   return out
 }) as typeof apply
-let started = await talk('conversation_start', { prompt: 'Hi.', request: 'r1' })
+let started = await talk('conversation_start', {
+  prompt: 'Hi.',
+  request: 'r1',
+})
 g.apply = apply
 let again = await talk('conversation_start', { prompt: 'Hi.', request: 'r1' })
 await service.drain()

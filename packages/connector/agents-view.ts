@@ -1,7 +1,7 @@
 /**
  * The person's Agents page (`/manage/account/agents`) and a space's New app
  * page (`/manage/<space>/new`), drawn from the agents the person connected
- * (@yaks/platform/agents): Agents lists each with its way to open it and to disconnect
+ * (@yaks/dashboard/agents): Agents lists each with its way to open it and to disconnect
  * it, and says how to connect another (./agent-guide.ts); New app offers each
  * agent with a web app as the place to ask for one, beside asking the space's
  * Operator and uploading a website. What the page says beside the row
@@ -24,7 +24,7 @@ import { Rows } from '@yaks/ui/Rows'
 import { State } from '@yaks/ui/State'
 // @ts-types="@yaks/ui/lucide"
 import ExternalLink from 'lucide/dist/esm/icons/external-link.mjs'
-import { type Agent, DESTINATIONS } from '@yaks/platform/agents'
+import { type Agent, DESTINATIONS } from '@yaks/dashboard/agents'
 import { doors } from './agent-guide.ts'
 import { type Host, spaceHost } from '@yaks/platform/host'
 import {

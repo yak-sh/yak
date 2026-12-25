@@ -233,7 +233,7 @@ import { domainOf } from '@yaks/platform/routes'
 import { nobody, vouched } from '@yaks/platform/caller'
 import { asking } from './asking.ts'
 import { held as sessionHeld } from './browser-sessions.ts'
-import { agentPage, companion, MARKDOWN_GUIDE } from '@yaks/platform/agent-page'
+import { agentPage, companion, MARKDOWN_GUIDE } from '@yaks/serving/agent-page'
 import {
   agentAnswer,
   agentBearer,
@@ -1668,7 +1668,7 @@ let appDoor = async (
       return asset?.sha == sha && !asset.module ? asset : null
     }
     let current = await inRelease(app.source)
-    // A route this isolate remembered (@yaks/platform/route-memory) can name
+    // A route this isolate remembered (@yaks/store/route-memory) can name
     // the release before one made elsewhere, and only what a release dropped
     // is kept apart from it (release.ts `departed`): a file it added is in
     // the release the directory says is live.

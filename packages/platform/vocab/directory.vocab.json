@@ -700,7 +700,7 @@
           "description": "when the source said so"
         }
       },
-      "$comment": "@yaks/platform/located"
+      "$comment": "@yaks/member/person-location"
     },
     "cli_grant": {
       "$id": "urn:uuid:7a458865-ae6a-4380-a5b8-a12fe8113311",

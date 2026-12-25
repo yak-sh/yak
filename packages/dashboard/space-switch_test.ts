@@ -5,7 +5,11 @@ import { switchPage } from './space-switch.ts'
 let id = mint()
 let original = { slug: 'recipes', eid: mint() }
 let copy = { slug: 'kitchen', eid: mint(), installed: { of: original.eid } }
-let renamed = { slug: 'cookbook', eid: mint(), installed: { of: original.eid } }
+let renamed = {
+  slug: 'cookbook',
+  eid: mint(),
+  installed: { of: original.eid },
+}
 let unrelated = { slug: 'recipes', eid: mint() }
 let target = { slug: 'grove', owner: true, apps: [copy] }
 let member = { ...target, owner: false }

@@ -1,7 +1,7 @@
 /**
  * The platform's visits, every space's and app's together, for the admin's
  * Visits page (./admin-visits-view.ts). They come from the same page views an
- * app's people see (./visit-counts.ts), counted by Cloudflare's analytics in
+ * app's people see (@yaks/dashboard/visit-counts), counted by Cloudflare's analytics in
  * two answers across every app at once (yaks.app's views.ts `tallied`): the
  * views of each day by the space they were served under and the kind of
  * visit, and each app's views by the kind of visit. No store is read.
@@ -49,9 +49,9 @@
  * @module
  */
 import { type ByDay, series } from '@yaks/ui/chart'
-import type { Day } from '@yaks/platform/visit-counts'
+import type { Day } from '@yaks/dashboard/visit-counts'
 import { all, split } from './visitor.ts'
-import type { Split } from '@yaks/platform/visit-counts'
+import type { Split } from '@yaks/dashboard/visit-counts'
 
 /** One day's views of one space by one kind of visit
  * (@yaks/visits/visitor `kindOf`), as Cloudflare answers it: the day a

@@ -11,7 +11,7 @@ import { embeds } from './testing.ts'
 import { connector, fresh, meta, seed, signIn } from './probe.ts'
 import { digest } from '@yaks/graph/sha256'
 import type { Env } from './env.ts'
-import { attachmentKey } from '@yaks/platform/space-file'
+import { attachmentKey } from '@yaks/serving/space-file'
 import { resultDoor } from './build-door.ts'
 import { TOOLS } from './tools.ts'
 

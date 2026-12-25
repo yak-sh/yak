@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { createElement as h } from 'react'
 import { Button, Check, ErrorNotice, Field, Form, Notice } from '@yaks/ui/parts'
-import { CONSENT } from '@yaks/platform/consent'
+import { CONSENT } from '@yaks/identity/consent'
 
 /** A proposed mobile number stays a proposal until the person submits the
  * same optional checkbox the Operator's settings page uses. */

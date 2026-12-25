@@ -56,7 +56,7 @@ let facets: Record<string, () => Promise<unknown>> = {
   '@yaks/platform/vocab': async () => ({
     docs: [(await import('@yaks/mail/notices-vocab')).anyNotice],
   }),
-  '@yaks/platform/effects': () => import('@yaks/platform/notice-post'),
+  '@yaks/platform/effects': () => import('@yaks/mail/notice-post'),
 }
 let load: Load =
   (async (plugin: string, facet: string) =>

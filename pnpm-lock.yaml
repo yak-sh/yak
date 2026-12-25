@@ -773,6 +773,9 @@ importers:
       '@yaks/mail':
         specifier: 0.2.43
         version: link:../mail
+      '@yaks/member':
+        specifier: 0.2.43
+        version: link:../member
       '@yaks/model':
         specifier: 0.2.43
         version: link:../model
@@ -2142,6 +2145,9 @@ importers:
       '@yaks/markdown':
         specifier: 0.2.43
         version: link:../markdown
+      '@yaks/notify':
+        specifier: 0.2.43
+        version: link:../notify
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform
@@ -2281,6 +2287,9 @@ importers:
       '@yaks/builders':
         specifier: 0.2.43
         version: link:../builders
+      '@yaks/chat':
+        specifier: 0.2.0
+        version: link:../chat
       '@yaks/cli':
         specifier: 0.2.43
         version: link:../cli
@@ -2302,6 +2311,9 @@ importers:
       '@yaks/durable-object':
         specifier: 0.2.43
         version: link:../durable-object
+      '@yaks/edge':
+        specifier: 0.2.43
+        version: link:../edge
       '@yaks/effects':
         specifier: 0.2.43
         version: link:../effects
@@ -3422,6 +3434,9 @@ importers:
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
+      '@yaks/store':
+        specifier: 0.2.43
+        version: link:../store
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
@@ -3449,6 +3464,13 @@ importers:
       react:
         specifier: 19.3.0
         version: 19.3.0
+    devDependencies:
+      linkedom:
+        specifier: ^0.18.12
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
+      react-dom:
+        specifier: 19.3.0
+        version: 19.3.0(react@19.3.0)
 
   packages/fts:
     dependencies:
@@ -5047,6 +5069,12 @@ importers:
       '@yaks/model':
         specifier: 0.2.43
         version: link:../model
+      '@yaks/notify':
+        specifier: 0.2.43
+        version: link:../notify
+      '@yaks/phone':
+        specifier: 0.2.43
+        version: link:../phone
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform
@@ -6056,9 +6084,6 @@ importers:
 
   packages/platform:
     dependencies:
-      '@types/ua-parser-js':
-        specifier: 0.7.39
-        version: 0.7.39
       '@yaks/alias':
         specifier: 0.2.43
         version: link:../alias
@@ -6068,9 +6093,6 @@ importers:
       '@yaks/archetype':
         specifier: 0.2.43
         version: link:../archetype
-      '@yaks/benchmark':
-        specifier: 0.2.43
-        version: link:../benchmark
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
@@ -6083,27 +6105,9 @@ importers:
       '@yaks/chat':
         specifier: 0.2.0
         version: link:../chat
-      '@yaks/cli':
-        specifier: 0.2.43
-        version: link:../cli
-      '@yaks/client':
-        specifier: 0.2.43
-        version: link:../client
-      '@yaks/cloudflare':
-        specifier: 0.2.43
-        version: link:../cloudflare
       '@yaks/code':
         specifier: 0.2.43
         version: link:../code
-      '@yaks/copy':
-        specifier: 0.2.43
-        version: link:../copy
-      '@yaks/d1':
-        specifier: 0.2.43
-        version: link:../d1
-      '@yaks/data-editor':
-        specifier: 0.2.43
-        version: link:../data-editor
       '@yaks/doc':
         specifier: 0.2.43
         version: link:../doc
@@ -6131,15 +6135,6 @@ importers:
       '@yaks/esbuild':
         specifier: 0.2.43
         version: link:../esbuild
-      '@yaks/extension':
-        specifier: 0.2.43
-        version: link:../extension
-      '@yaks/feedback':
-        specifier: 0.2.43
-        version: link:../feedback
-      '@yaks/file':
-        specifier: 0.2.43
-        version: link:../file
       '@yaks/forms':
         specifier: 0.2.33
         version: link:../forms
@@ -6188,15 +6183,6 @@ importers:
       '@yaks/mail':
         specifier: 0.2.43
         version: link:../mail
-      '@yaks/maps':
-        specifier: 0.2.23
-        version: link:../maps
-      '@yaks/match':
-        specifier: 0.2.43
-        version: link:../match
-      '@yaks/mcp':
-        specifier: 0.2.43
-        version: link:../mcp
       '@yaks/mcp-client':
         specifier: 0.2.43
         version: link:../mcp-client
@@ -6209,18 +6195,12 @@ importers:
       '@yaks/names':
         specifier: 0.2.43
         version: link:../names
-      '@yaks/native':
-        specifier: 0.2.43
-        version: link:../native
       '@yaks/notify':
         specifier: 0.2.43
         version: link:../notify
       '@yaks/openai':
         specifier: 0.2.43
         version: link:../openai
-      '@yaks/passkey':
-        specifier: 0.2.43
-        version: link:../passkey
       '@yaks/people':
         specifier: 0.2.33
         version: link:../people
@@ -6239,15 +6219,6 @@ importers:
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
-      '@yaks/reach':
-        specifier: 0.2.43
-        version: link:../reach
-      '@yaks/replay':
-        specifier: 0.2.0
-        version: link:../replay
-      '@yaks/sandbox':
-        specifier: 0.2.43
-        version: link:../sandbox
       '@yaks/secrets':
         specifier: 0.2.43
         version: link:../secrets
@@ -6257,15 +6228,9 @@ importers:
       '@yaks/speech':
         specifier: 0.2.43
         version: link:../speech
-      '@yaks/sql':
-        specifier: 0.2.43
-        version: link:../sql
       '@yaks/sqlite':
         specifier: 0.2.43
         version: link:../sqlite
-      '@yaks/sync':
-        specifier: 0.2.43
-        version: link:../sync
       '@yaks/task':
         specifier: 0.2.43
         version: link:../task
@@ -6275,15 +6240,9 @@ importers:
       '@yaks/text':
         specifier: 0.2.43
         version: link:../text
-      '@yaks/timing':
-        specifier: 0.2.43
-        version: link:../timing
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
-      '@yaks/topic':
-        specifier: 0.2.43
-        version: link:../topic
       '@yaks/tracker':
         specifier: 0.2.43
         version: link:../tracker
@@ -6299,39 +6258,12 @@ importers:
       '@yaks/wake':
         specifier: 0.2.43
         version: link:../wake
-      '@yaks/web':
-        specifier: 0.2.43
-        version: link:../web
       '@yaks/workerd':
         specifier: 0.2.43
         version: link:../workerd
-      '@yaks/yaml':
-        specifier: 0.2.43
-        version: link:../yaml
-      age-encryption:
-        specifier: 0.4.0
-        version: 0.4.0
-      csv-parse:
-        specifier: ^7.0.3
-        version: 7.0.3
-      entities:
-        specifier: 6.0.1
-        version: 6.0.1
       es-module-lexer:
         specifier: 2.3.2
         version: 2.3.2
-      idiomorph:
-        specifier: 0.8.0
-        version: 0.8.0
-      preact:
-        specifier: 10.29.7
-        version: 10.29.7(preact-render-to-string@6.7.0)
-      react-dom:
-        specifier: 19.3.0
-        version: 19.3.0(react@19.3.0)
-      ua-parser-js:
-        specifier: 1.0.41
-        version: 1.0.41
     devDependencies:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0
@@ -7211,6 +7143,9 @@ importers:
       '@yaks/client':
         specifier: 0.2.43
         version: link:../client
+      '@yaks/connections':
+        specifier: 0.2.43
+        version: link:../connections
       '@yaks/connector':
         specifier: 0.2.43
         version: link:../connector
@@ -7365,6 +7300,9 @@ importers:
       '@yaks/sandbox':
         specifier: 0.2.43
         version: link:../sandbox
+      '@yaks/session':
+        specifier: 0.2.43
+        version: link:../session
       '@yaks/store':
         specifier: 0.2.43
         version: link:../store
@@ -8117,6 +8055,9 @@ importers:
       '@yaks/builders':
         specifier: 0.2.43
         version: link:../builders
+      '@yaks/chat':
+        specifier: 0.2.0
+        version: link:../chat
       '@yaks/cli':
         specifier: 0.2.43
         version: link:../cli
@@ -8144,6 +8085,9 @@ importers:
       '@yaks/esbuild':
         specifier: 0.2.43
         version: link:../esbuild
+      '@yaks/forms':
+        specifier: 0.2.33
+        version: link:../forms
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
@@ -8183,6 +8127,12 @@ importers:
       '@yaks/model':
         specifier: 0.2.43
         version: link:../model
+      '@yaks/people':
+        specifier: 0.2.33
+        version: link:../people
+      '@yaks/phone':
+        specifier: 0.2.43
+        version: link:../phone
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform
@@ -8868,6 +8818,9 @@ importers:
         specifier: 10.29.7
         version: 10.29.7(preact-render-to-string@6.7.0)
     devDependencies:
+      '@yaks/operator':
+        specifier: 0.2.43
+        version: link:../operator
       '@yaks/preact':
         specifier: 0.2.43
         version: link:../preact
@@ -8877,6 +8830,12 @@ importers:
       '@yaks/react':
         specifier: 0.2.43
         version: link:../react
+      '@yaks/release':
+        specifier: 0.2.43
+        version: link:../release
+      '@yaks/serving':
+        specifier: 0.2.43
+        version: link:../serving
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing

@@ -12,11 +12,11 @@ import { desk } from './desk-pages.ts'
 import { binnedRows, settingsRow } from '@yaks/dashboard/space-pages'
 import { chatPath, managePath } from '@yaks/platform/routes'
 import { INVITE_PANE } from '@yaks/dashboard/site-nav'
-import { accountRow } from '@yaks/platform/account-rows'
+import { accountRow } from '@yaks/dashboard/account-rows'
 import { appRows, spaceRows } from '@yaks/dashboard/side-rows'
-import { countRows } from '@yaks/platform/visit-counts'
+import { countRows } from '@yaks/dashboard/visit-counts'
 import { listedRows } from '@yaks/dashboard/space-apps'
-import { type Agent, agentsRow } from '@yaks/platform/agents'
+import { type Agent, agentsRow } from '@yaks/dashboard/agents'
 
 // The dashboard itself, drawn straight (pages.ts `desk` is pure): the order
 // it puts its blocks in, and what stands where the connect steps were. Every

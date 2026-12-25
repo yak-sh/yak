@@ -1,1 +1,1 @@
-export * from '@yaks/platform/person-location'
+export * from '@yaks/member/person-location'

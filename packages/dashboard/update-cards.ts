@@ -32,7 +32,7 @@ import {
   updateResultAt as resultAt,
 } from './updates-view.ts'
 import { views as shared } from './views.ts'
-import { messageLine } from '@yaks/platform/friend-message-view'
+import { messageLine } from './friend-message-view.ts'
 import { chatPath, talkPath, taskEntityPath } from '@yaks/platform/routes'
 import type { Update } from './offer-rows.ts'
 

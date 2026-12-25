@@ -10,7 +10,7 @@ import type { Env } from './env.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { OperatorStore } from '@yaks/operator/operator-store'
 import { owns } from '@yaks/operator/operator-access'
-import { attachmentKey } from '@yaks/platform/space-file'
+import { attachmentKey } from '@yaks/serving/space-file'
 import { asIs, fileText, type Shown } from './operator-channels.ts'
 import { sharing, SHOWN, shownCost } from '@yaks/session/shown'
 import {
@@ -19,7 +19,7 @@ import {
   keptOf,
   moved,
 } from '@yaks/operator/operator-files'
-import { attachmentId } from '@yaks/platform/space-file'
+import { attachmentId } from '@yaks/serving/space-file'
 import { refuse } from '@yaks/tools/arguments'
 
 type Store = OperatorStore

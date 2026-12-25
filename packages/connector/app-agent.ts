@@ -4,7 +4,7 @@ import {
   type AgentFormat,
   agentPage,
   companion,
-} from '@yaks/platform/agent-page'
+} from '@yaks/serving/agent-page'
 import { AGENT_PREFIX, agentApproval, agentOf } from './agent-token.ts'
 import { type Acts } from './app-command.ts'
 import { appGuide, callableTools, type Guide } from './app-guide.ts'

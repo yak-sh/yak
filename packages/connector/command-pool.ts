@@ -17,7 +17,7 @@ import type { Who } from '@yaks/platform/caller'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { type Host, spaceHost } from '@yaks/platform/host'
 import { closestApps } from '@yaks/platform/names'
-import { PLATFORM, toolAt } from '@yaks/platform/tool-by-name'
+import { PLATFORM, toolAt } from './tool-by-name.ts'
 
 /** One app, as a command names it: `recipes`, or `yourname/recipes` where two
  * spaces spell one slug. */

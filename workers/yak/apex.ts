@@ -12,7 +12,7 @@ import { UPLOAD_PATH } from '@yaks/blob/connector-upload'
 import { NEWS, newsDoor } from '@yaks/mail/platform-news'
 import { UNSUBSCRIBE, unsubscribeDoor } from '@yaks/mail/member-letters'
 import { qrPng } from '@yaks/dashboard/qr'
-import { inviteQrDoor, ticketed } from '@yaks/platform/letter-links'
+import { inviteQrDoor, ticketed } from '@yaks/directory/letter-links'
 // The apex's own pages and doors (kernel.ts routes here): the home page and
 // the listings Site caches, sign-in, the dashboard, the admin's directory,
 // money, phones and the owner's doors. Loaded on the first request to the
@@ -189,7 +189,9 @@ export let answer = async (req: Request, env: Env, path: string) => {
   }
   // The whole of a text that went cut to fit (text-whole.ts).
   let whole = wholed(path)
-  if (whole) return (await import('./text-whole.ts')).wholeDoor(req, env, whole)
+  if (whole) {
+    return (await import('./text-whole.ts')).wholeDoor(req, env, whole)
+  }
   // A TV paired by a code (screen.ts): its page, and the phone's.
   if (path == '/tv' || path.startsWith('/tv/')) {
     return (await import('./screen.ts')).fetch(req, env)

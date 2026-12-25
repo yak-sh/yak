@@ -11,7 +11,7 @@ import {
   turnRows,
   WAKE,
 } from '@yaks/operator/operator-timing'
-import { compilerStages, TRANSLATED } from '@yaks/platform/stages'
+import { compilerStages, TRANSLATED } from '@yaks/release/stages'
 import { options, platform, store, vocab } from './core.ts'
 import { consume } from './queue.ts'
 

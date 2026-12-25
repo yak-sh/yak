@@ -75,7 +75,7 @@ let openSettle = (win: Browser): Settle | undefined =>
   ]?.settle
 
 /** What a page's script names of its pages and controls
- * (@yaks/platform/interaction is yaks.app's). */
+ * (@yaks/serving/interaction is yaks.app's). */
 export type Watching = Pick<Labels, 'page' | 'target' | 'form' | 'explicit'> & {
   /** the target a reloaded page is counted under, by why it reloaded */
   reload: (cause: string | null) => string

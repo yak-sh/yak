@@ -780,6 +780,13 @@ about the membership entity with `deliver.to` set to the member's person id. The
 normal sending effect handles it, including recording `bounced` if that entity
 has no email address.
 
+## An app's notices
+
+`notices` takes a visitor's request for an app's notices: `subscription` answers
+the subscribe, confirm and unsubscribe addresses over the app's graph, its links
+sealed by the `seals` the host lends. `notice-post` sends a posted notice to
+each confirmed subscriber as a letter, and needs no graph and no secret.
+
 ## Addresses
 
 `canon(domain)` lowercases addresses at the configured domain and removes
@@ -895,8 +902,8 @@ equal(markOf(review(history, 'Bring a dish.')), seal(history))
 
 What yaks.app writes its members and owners. Each module takes what it needs of
 a deployment's addresses and accounts from its host, so none reads the platform:
-`envelope`, who a space's letter is from, and the invite and unsubscribe links
-are [@yaks/platform](../platform/README.md)'s.
+the invite and unsubscribe links are [@yaks/directory](../directory/README.md)'s
+`letter-links`.
 
 - `letters`: what a space's Operator writes a person by email, in its own voice:
   `signed` and `signedFor`, its sign-off; `invitation`, `confirmation`,

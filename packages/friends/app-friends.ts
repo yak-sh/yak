@@ -5,7 +5,7 @@ import {
   APP_FRIENDS,
   type FriendInvite,
   type Presence,
-} from '@yaks/platform/friends-at'
+} from '@yaks/store/friends-at'
 import { monogram } from '@yaks/dashboard/monogram'
 export {
   appPermissionsWords,

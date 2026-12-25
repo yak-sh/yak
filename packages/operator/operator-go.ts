@@ -9,7 +9,7 @@ import {
   talkPath,
   taskEntityPath,
 } from '@yaks/platform/routes'
-import { aboutPath } from '@yaks/platform/space-switch'
+import { aboutPath } from '@yaks/dashboard/space-switch'
 
 export let manageTabs = [
   'apps',

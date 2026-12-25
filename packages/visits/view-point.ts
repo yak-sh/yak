@@ -5,7 +5,7 @@
 import { arrival, cameFrom, campaign } from './platform-arrival.ts'
 import { type Arrival, referred, sourceOf } from './arrival.ts'
 import { classed, isPerson, type Visited } from './visitor.ts'
-import { PATHS } from '@yaks/platform/variant'
+import { PATHS } from './variant.ts'
 import { lookingAhead } from '@yaks/ui/ahead'
 import { clipped, point } from '@yaks/cloudflare/view-point'
 export { point, type View } from '@yaks/cloudflare/view-point'

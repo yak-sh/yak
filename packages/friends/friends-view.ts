@@ -3,7 +3,7 @@
  * "Show when I'm online", saved as it changes. Their friends and messages
  * are over every page, one press away (./friends-dock-view.ts), which this
  * page opens too. The server draws it from the person's account row
- * (./account-rows.ts), and the browser draws it again as the row moves
+ * (@yaks/dashboard/account-rows), and the browser draws it again as the row moves
  * (./friends-browser.ts).
  *
  * @module
@@ -12,7 +12,7 @@ import { createElement as h, type ReactElement } from 'react'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
 import { Form } from '@yaks/ui/Form'
-import type { Account } from '@yaks/platform/account-rows'
+import type { Account } from '@yaks/dashboard/account-rows'
 import { fieldsOf, saving } from '@yaks/dashboard/page-parts'
 import { managePath } from '@yaks/platform/routes'
 

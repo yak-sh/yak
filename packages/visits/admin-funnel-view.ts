@@ -25,7 +25,7 @@ import {
   untold,
 } from './funnel.ts'
 import { ADMIN } from '@yaks/platform/routes'
-import { NOT_ON } from '@yaks/platform/visit-counts'
+import { NOT_ON } from '@yaks/dashboard/visit-counts'
 
 // The windows the funnel is read over, in days.
 let WINDOWS = [1, 7, 30, 90]

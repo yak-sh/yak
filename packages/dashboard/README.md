@@ -89,6 +89,13 @@ The pages yaks.app draws around a person's work. Each name is
 rows it is drawn from, a `-view` module that draws them and a `-browser` module
 that runs it in the browser.
 
+- Account: `account-rows`, the rows the signed-in person's own pages draw from,
+  and `agents`, the agents they connected.
+- Around the pages: `page-feedback` (what a page says of a write beside its
+  control), `admin-nav` (the admin's page addresses), `space-switch` (the same
+  page in another space), `sidecar-address`, `friend-message-view`, `turn-carry`
+  and `local-time`.
+- Visits: `visit-counts`, the counts' rows and query lines.
 - Space pages: `dashboard` (with `-view` and `-browser`), `space-apps` (the
   same), `space-pages` (the same, for Settings, Domains and Trash),
   `confirm-kind`, `version-view`.
@@ -111,12 +118,12 @@ that runs it in the browser.
 ### Space pages
 
 A space page watches a query line, and its host answers with rows built from
-what it read. `space-apps` does this for the Apps page and
-[@yaks/platform](../platform/README.md)'s `visit-counts` for Visits:
+what it read. `space-apps` does this for the Apps page and `visit-counts` for
+Visits:
 
 ```ts
 import { listedOf, listedRows, spaceApps } from '@yaks/dashboard/space-apps'
-import { countRows, countsOf, visitCounts } from '@yaks/platform/visit-counts'
+import { countRows, countsOf, visitCounts } from './visit-counts.ts'
 import { equal } from '@yaks/testing'
 
 equal(spaceApps('s1'), '.spaceApp.space=s1')

@@ -844,7 +844,10 @@ await remote.restore(added.server)
 
 // What erasing the server for good takes with it: its integration and the
 // person's connection to it.
-let [plan] = await retirement(host.graph, [{ id: added.server, owner: person }])
+let [plan] = await retirement(host.graph, [{
+  id: added.server,
+  owner: person,
+}])
 equal(plan.rows.length, 2)
 equal(retiring([plan]).length, 3)
 await host.close()
@@ -1345,7 +1348,9 @@ let [connection] = await graph.apply(
   }),
 )
 // What the page writes when the person pastes the key.
-await graph.apply([pasted(connection, 'builds', [KEY], { key: 'private-key' })])
+await graph.apply([
+  pasted(connection, 'builds', [KEY], { key: 'private-key' }),
+])
 
 // The effect a process working effects runs once the key is sealed.
 let service: typeof fetch = () => Promise.resolve(Response.json({}))
@@ -1409,6 +1414,9 @@ the space's rows from its host.
 `platform_connection_import` (plugin `yak/credentials`) moves a provider key the
 host itself spends from into the connection that serves it. Its `reach` is
 `platform()`, which admits only the platform's admin.
+
+`./leave` is the button that leaves for the payment provider's page, pressed by
+this page's upgrade and a space's payment pages alike.
 
 ## Setup blockers
 

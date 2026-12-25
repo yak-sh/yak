@@ -6,7 +6,7 @@ import {
   released as gaveBack,
 } from '@yaks/phone/number-tools'
 import { directoryOf, type PhoneLine, stamp } from './directory.ts'
-import { erasure } from '@yaks/platform/erasure'
+import { erasure } from '@yaks/store/erasure'
 import type { Env } from './env.ts'
 import { settled } from './model-spend.ts'
 import { phoneNamed } from './phones.ts'

@@ -64,6 +64,7 @@ equal(charge({ cents: 10000, cover: true }, card, 50), {
   `space-selling-tools`, `price`, `pricing`, `fee`.
 - Payment pages: `payments`, `payment-doors`, `payment-rows`, `payment-view`,
   `payment-browser`, `embedded-payment`.
+- `space-reach`: what a host lends the space tools.
 - Giving and fundraising: `donation-loans`, `fundraising`, `fundraising-orders`,
   `gift-savings`, `giving`, `giving-view`, `giving-pages`, `giving-routes`,
   `giving-browser`.

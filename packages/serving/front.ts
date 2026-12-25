@@ -100,7 +100,7 @@ import {
 } from '@yaks/workerd/fetch'
 import { dispatchRetryWindow, workerWaits } from '@yaks/store/app-worker'
 import { gzipped } from '@yaks/workerd/gzip'
-import { ANSWERS, pageKind } from '@yaks/platform/interaction'
+import { ANSWERS, pageKind } from './interaction.ts'
 import { releaseFile, releaseScript } from '@yaks/web/release-assets'
 import { wakeStore } from '@yaks/store/store-waking'
 import { visitorLocation } from '@yaks/visits/visitor-location'
@@ -591,7 +591,7 @@ let recoverModule = async (
 // and none of those is held to this budget. 70 of them filed one bug when a
 // cold custom domain's moved image took 2.2 s (T-7711). A form press's 303 is
 // not a decision either: it answers the write the press made, so it is held
-// to a save's budget (@yaks/platform/interaction `ANSWERS`). A Connections
+// to a save's budget (@yaks/serving/interaction `ANSWERS`). A Connections
 // save on staging took 2.6 s, nearly all of it the store's write, and filed a
 // bug against the 1 s a decision gets.
 export let REDIRECT_BUDGET: number = 1000
@@ -654,7 +654,11 @@ let browseBody = (
   ) return res.body
   let browse_id = browserRequestId(req.headers.get(BROWSE_ID))
   let ray = rayOf(req.headers.get('cf-ray'))
-  console.log({ message: 'Browse front opened the reply body', browse_id, ray })
+  console.log({
+    message: 'Browse front opened the reply body',
+    browse_id,
+    ray,
+  })
   return relayBrowseBody(res.body, env.CLOCK?.now ?? Date.now, (delivery) => {
     let { bytes, last_byte_ms, elapsed_ms, outcome } = delivery
     console.log({
@@ -812,7 +816,9 @@ let serving = async (
       signal,
       fileRace ? FILE_SITE_WAIT : SITE_WAIT,
     )
-    if (raced.primary) return finished(raced.response, req, env, at, cold, said)
+    if (raced.primary) {
+      return finished(raced.response, req, env, at, cold, said)
+    }
     fallback = raced.response
   } else {try {
       if (cli(req, env)) {
@@ -910,7 +916,9 @@ let serving = async (
           : answer
       } catch (error) {
         if (req.signal.aborted) throw error
-        if (!request.signal.aborted) report(error, env, ctx, 'front query', req)
+        if (!request.signal.aborted) {
+          report(error, env, ctx, 'front query', req)
+        }
         return null
       }
     }

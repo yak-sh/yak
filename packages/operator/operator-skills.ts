@@ -12,7 +12,7 @@ import { renderSkill } from '@yaks/persona/skill-text'
 import { caught } from '@yaks/workerd/defects'
 import { refuse } from '@yaks/tools/arguments'
 import type { Role, Space } from '@yaks/platform/directory-types'
-import type { Upstream } from '@yaks/platform/upstream'
+import type { Upstream } from '@yaks/directory/upstream'
 
 // A skill's name as the Agent Skills format takes it, as @yaks/mcp checks
 // it: one row that is not is left out of the listing rather than refusing

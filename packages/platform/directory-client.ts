@@ -13,9 +13,9 @@ import type { SidecarFold } from '@yaks/ux/sidecar-fold'
 import type { HostStage, Rec, Row } from './platform-row.ts'
 import type { Seat } from './directory-decisions.ts'
 import type { MeteredSpace } from './directory-space.ts'
-import type { Roster } from './directory-route.ts'
 import type {
   App,
+  BrowserSession,
   CensusFields,
   CensusKind,
   MailDomain,
@@ -24,15 +24,15 @@ import type {
   Reach,
   Restored,
   Role,
+  Roster,
   Space,
   Texting,
   Trashed,
   Unmeasured,
+  Upstream,
   Written,
 } from './directory-types.ts'
 import type { Allowance } from './plans.ts'
-import type { Upstream } from './upstream.ts'
-import type { BrowserSession } from './browser-session-rows.ts'
 import type { Gallery, Offer, Release, Stamp, Uses } from './directory-types.ts'
 import type { Walk } from './platform-helpers.ts'
 import type {

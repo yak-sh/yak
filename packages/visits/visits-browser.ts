@@ -16,7 +16,7 @@ import type { Client } from '@yaks/client'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { pageGraph } from '@yaks/dashboard/page-graph'
 import { appsOf, sideApps, sideWords } from '@yaks/dashboard/side-rows'
-import { countsOf, visitCounts, visitWords } from '@yaks/platform/visit-counts'
+import { countsOf, visitCounts, visitWords } from '@yaks/dashboard/visit-counts'
 import { type VisitsView, visitsView } from './visits-view.ts'
 
 /** The Visits view. */

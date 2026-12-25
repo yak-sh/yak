@@ -26,8 +26,8 @@ import { storeName } from '@yaks/platform/names'
 import { ADDRESS, GRANT } from '@yaks/platform/routes'
 
 /** What a release's worker answers where it is served. */
-import type { LocalWorker } from '@yaks/platform/local-worker-type'
-export type { LocalWorker } from '@yaks/platform/local-worker-type'
+import type { LocalWorker } from '@yaks/store/local-worker-type'
+export type { LocalWorker } from '@yaks/store/local-worker-type'
 
 let HOST = { APEX: 'localhost' }
 let SPACE = { slug: 'local' } as Space

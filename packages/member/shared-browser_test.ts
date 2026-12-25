@@ -8,7 +8,7 @@ import {
   type Shared,
   SHARED_APPS,
   sharedRows,
-} from '@yaks/platform/account-rows'
+} from '@yaks/dashboard/account-rows'
 import { graph } from '../dashboard/page-graph_fixture_test.ts'
 
 let ADA = 'person-ada'

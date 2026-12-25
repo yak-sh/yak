@@ -1,5 +1,11 @@
-import { SLUG } from './names.ts'
-import { chatPath, managed, managePath, spaced, talkPath } from './routes.ts'
+import { SLUG } from '@yaks/platform/names'
+import {
+  chatPath,
+  managed,
+  managePath,
+  spaced,
+  talkPath,
+} from '@yaks/platform/routes'
 
 export let SWITCH_FROM = 'switch-from'
 

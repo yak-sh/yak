@@ -33,7 +33,7 @@ import {
 } from '@yaks/operator/operator-conversation'
 import { CHAT_SESSION } from '@yaks/operator/operator-draw'
 import { operatorRetry } from '@yaks/operator/operator-retry'
-import { BROWSER_ZONE } from '@yaks/platform/local-time'
+import { BROWSER_ZONE } from '@yaks/dashboard/local-time'
 import { Draw, Host, Icon } from './kit.tsx'
 import { styled, Text, useDrawing } from './appearance.tsx'
 import plus from 'lucide/dist/esm/icons/plus.mjs'

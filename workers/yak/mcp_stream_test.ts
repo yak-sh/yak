@@ -1,5 +1,5 @@
 // The connector through the whole kernel (probe.ts `kernel`), by subject.
-import { callNow } from '@yaks/platform/tool-by-name'
+import { callNow } from '@yaks/connector/tool-by-name'
 import { BROWSER_UA } from './report-testing.ts'
 import {
   assert,

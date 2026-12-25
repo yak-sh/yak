@@ -18,7 +18,7 @@
 import { once } from '@yaks/fp'
 import { createElement as h } from 'react'
 import { Card } from '@yaks/ui/Card'
-import type { Befriended, Seen } from '@yaks/platform/account-rows'
+import type { Befriended, Seen } from './account-rows.ts'
 import type { El } from '@yaks/ui/parts'
 
 /** What the browser needs to say the day's lines of a space's Updates: the

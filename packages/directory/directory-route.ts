@@ -1,8 +1,11 @@
 import { type Built, joined, line, sub } from '@yaks/query'
-import type { Metered } from './directory-types.ts'
-import { meteredOf, type MeteredRow } from './space-row.ts'
-import { firstOf } from './routes.ts'
-import type { ReleaseView } from './release-index.ts'
+import { SPACE_ABOUT } from '@yaks/platform/directory-space'
+import type { Roster } from '@yaks/platform/directory-types'
+export type { Roster }
+import type { Metered } from '@yaks/platform/directory-types'
+import { meteredOf, type MeteredRow } from '@yaks/platform/space-row'
+import { firstOf } from '@yaks/platform/routes'
+import type { ReleaseView } from '@yaks/platform/release-index'
 
 let NONE = line``
 let parts = (names: string[]): Built =>
@@ -39,50 +42,6 @@ export let APP_PARTS: string[] = [
   'testing',
 ]
 export let ABOUT: Built = parts(APP_PARTS)
-
-// And what every read of a space asks for, for the same reason.
-export let SPACE_PARTS: string[] = [
-  'doc',
-  'plan',
-  'domain_choice',
-  'domain_credit_used',
-  'overage',
-  'meter',
-  'notified',
-  'trashed',
-  'seller',
-  'fee',
-  'budget',
-  'starter',
-  'visitor_share',
-  'files_extra',
-  'compute_allowance',
-  'limits_told',
-  'former',
-  'tunnel',
-  'tunnel_trashed',
-  'operator',
-  'sender',
-  'phone',
-  'comped',
-  'plan_trial',
-  'comp',
-  'space_logo',
-  'preview',
-  'featured',
-  'byline',
-  'space_name_public',
-  'badge_hidden',
-  'face_recognition',
-  'mail_domain',
-  'platform_news',
-]
-export let SPACE_ABOUT: Built = parts(SPACE_PARTS)
-
-/** Which of a space's apps a page reads beside its own: every one, those out
- * of the trash (`live`), or none but the app at the address and the front
- * page. */
-export type Roster = boolean | 'live'
 
 /** An app out of the trash. One in the trash has left its address and keeps
  * it as `former.slug` (erase.ts `trash`), so the apps with an address are read

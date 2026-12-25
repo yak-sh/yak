@@ -5,7 +5,7 @@ import { markOf } from '@yaks/mail/sent'
 import './runtime-resolve.ts'
 import { settingsEid as spaceEid } from '@yaks/dashboard/space-pages'
 import { apex } from '@yaks/platform/host'
-import { routesOf } from '@yaks/platform/route-memory'
+import { routesOf } from '@yaks/store/route-memory'
 import { challenge } from '@yaks/oauth'
 import { afterAll, cleanup, clock } from '@yaks/testing'
 import { COOKIE } from '@yaks/platform/cookie'
@@ -19,9 +19,9 @@ import {
   ACCOUNT,
   accountEid,
   type AccountWrite,
-} from '@yaks/platform/account-rows'
+} from '@yaks/dashboard/account-rows'
 import { REACH, TAB_PERSON } from '@yaks/dashboard/page-graph'
-import { AGENTS, agentsOf } from '@yaks/platform/agents'
+import { AGENTS, agentsOf } from '@yaks/dashboard/agents'
 import type { PeopleAct } from '@yaks/member/people-rows'
 import type { Load } from '@yaks/host'
 import type { Env, Vars } from './env.ts'
@@ -142,7 +142,7 @@ export let wrote = (
 ) => reach(k, p, '/apply', { method: 'POST', body: JSON.stringify(bundles) })
 
 /** The agents `p` connected, as their tab's page graph reads them
- * (@yaks/platform/agents), or undefined when the door refuses. */
+ * (@yaks/dashboard/agents), or undefined when the door refuses. */
 export let agentsAt = async (
   k: Pick<Kernel, 'at' | 'host'>,
   p: Pick<Person, 'person' | 'cookie'>,
@@ -229,7 +229,7 @@ export type Kernel = Door & {
   dir: Directory
   // The Worker's bindings, for a test that reads as the kernel's own code does.
   env: Env
-  // The routes this isolate remembers (@yaks/platform/route-memory), which a
+  // The routes this isolate remembers (@yaks/store/route-memory), which a
   // directory write made in another isolate never reaches.
   routes: ReturnType<typeof routesOf<Route>>
   // The stand-in for Resend's Domains API a space's mail domains are set up
@@ -287,7 +287,14 @@ let account =
     let req = new Request(`https://${host}/`)
     let session = await sessionStart(req, env)
     let { person } = await arrive(meta(env), email, 'code', { session })
-    let set = await minted(req, env, env.SESSION_SECRET!, person, null, session)
+    let set = await minted(
+      req,
+      env,
+      env.SESSION_SECRET!,
+      person,
+      null,
+      session,
+    )
     return {
       person,
       cookie: set.split(';')[0],

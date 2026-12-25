@@ -18,9 +18,9 @@ import { type Later, whenIdle } from '@yaks/ui/idle'
 import { fragment } from '@yaks/html/dom'
 import type { Client, Watch } from '@yaks/client'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
-import { accountWords, FRIENDS, friendsOf } from '@yaks/platform/account-rows'
+import { accountWords, FRIENDS, friendsOf } from './account-rows.ts'
 import { appsOf, sideApps, sideWords } from './side-rows.ts'
-import { dayOf, dayVisits, visitWords } from '@yaks/platform/visit-counts'
+import { dayOf, dayVisits, visitWords } from './visit-counts.ts'
 import {
   DAY,
   type Day,

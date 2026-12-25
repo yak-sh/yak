@@ -31,7 +31,7 @@ import {
 } from '@yaks/dashboard/updates-read'
 import { storeApply, storeQuery } from './build-door.ts'
 import { actedOf, updateAct } from '@yaks/dashboard/updates-act'
-import { fileAnswer } from '@yaks/platform/space-file'
+import { fileAnswer } from '@yaks/serving/space-file'
 import { type Directory, directory, directoryOf, fetch } from './directory.ts'
 import { inApp } from './tool.ts'
 import { draftsOf, theirs } from '@yaks/release/written'

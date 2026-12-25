@@ -2,8 +2,9 @@
 
 What a hosting platform keeps about the apps it serves: spaces, apps, deploys,
 hostnames, plans and meters. The package declares those as graph components, and
-holds what serves them: rules a platform and its clients share, plugins for an
-app's store, and the site's pages.
+holds what every package of the host shares: the rules a platform and its
+clients read, and what each store composes. A package per feature holds that
+feature's pages and tools ([what stays here](#what-stays-here-and-why)).
 [`yak release serve`](../release/README.md#local-release-server) serves one
 app's release on this machine.
 
@@ -214,17 +215,6 @@ equal(cookieValue('a=1; b=2', 'b'), '2')
   and its page's storage (`stored`). Publishing, the gallery and the copies
   themselves are [@yaks/gallery](../gallery/README.md), which this package does
   not import
-- `upstream`: `Upstream`, where something shared came from when someone outside
-  the platform wrote it; `hostable(licence)`, whether its licence allows a
-  hosted copy; `linked`, a listing that is only a link to its source
-
-```ts
-import { hostable } from '@yaks/platform/upstream'
-import { equal } from '@yaks/testing'
-
-equal(hostable('MIT'), true)
-equal(hostable('All rights reserved'), false)
-```
 
 ### Plans and what a space is told
 
@@ -283,13 +273,11 @@ its callers use. Three documents only point at another package's words:
   a config takes them by listing them in `words`; one that lists @yaks/platform
   whole does not get them
 - `effects`: `notice_post`, where the host lends what notices are sent with
-  (`notices`, `Noticing`). `notice-post` is its code, which needs no graph and
-  no secret
+  ([@yaks/mail](../mail/README.md)'s `notices`, `Noticing`)
 - `app-letters`: an app store's mail and phone plugins, the `letters` worker
   that can send its letters, texts, chat messages, notices and sign-up letters,
-  and what the store says of itself as it rings (`AppAbout`).
-  `app-letters-handed` is the sender, texter, chatters and notice links that
-  worker is lent, served by the process that holds the keys
+  and what the store says of itself as it rings (`AppAbout`). What the worker is
+  lent is [@yaks/store](../store/README.md)'s `app-letters-handed`
 - `app-steps`: the builders and stored steps of an app's store, and the `steps`
   worker that has its host run them
 - `app-upkeep`: what an app's store owes outside itself that nobody waits on,
@@ -311,96 +299,45 @@ its callers use. Three documents only point at another package's words:
   facets, the one table every host resolves those names through; `beside(own)`,
   that table with a host's own facets added; and `resolved(load)`, a host's
   loader resolving them through it
-- `schema`: the scalar and ownership property shapes a retired declaration is
-  written with (workers/yak seller-move.ts)
-- `friends-at`: the signed-in person's yaks.app friends at an app and inviting
-  one (`friendsAt`, `friendsOver`, `ranked`), which the client offers app pages
-  as `friends`
-- `@yaks/store/app-storage`: `eraseStore`, an app's storage cleared and planted
-  again
 - `listing`: what a listing carries: `STAMPS`, `KERNEL`, `PLATFORM`, `asking`,
   `listed`, `named`, `listing`; `Id` and `idOf`, a reference as a read hands it
   back and the eid it holds
 - `instrument`: `instrumentEid` and `instrumentActor`, a credential's one graph
-  identity; `agentEid` and `agentRow`, an agent writing for a person
-- `running`: which deploy an isolate runs and whether a caller's is newer:
-  `stamp`, `learn`, `behind`, `skewed`, `settled`, `refuses`, `WORKER_VERSION`
+  identity; `agentEid` and `agentRow`, an agent writing for a person;
+  `agentCalled`, what an agent is called
 - `seal`: `seal(use, value, secret)` and `opened`, a signed value for one named
-  use
+  use; `noticeSeals(secret)`, what an app's notice links are sealed with
 - `directory-types`: a space and an app as the directory reads them: `Space`,
   `App`, `AppInfo`, `Role`, `Reach`, `Plan`, `Seller`, `Offer`, `Pin`,
   `Gallery`, `Preview`, `Trashed`, `Sowed`, `MailDomain`, `Panes`, `Access`; a
   package that takes a space or an app from its host names it in these
 
-## Edge gateway and drawing
+## What stays here, and why
 
-Each runs in a small Worker of its own, whose entry in workers/yak only hands it
-the runtime's bindings and compiled WebAssembly.
+A file stays when several packages of the host read it and none of them can
+import another for it. Words, names, addresses, row types and the store
+compositions above are the bulk. The rest:
 
-- `./raster-draw`: `draw(req)` turns a posted SVG into a PNG, or answers 422
-  with the reason it cannot. `./raster` is the caller's side, over the `RASTER`
-  binding.
-
-## Site pages and serving
-
-These exports draw and serve yaks.app's own pages, or do the work of one part of
-its Worker. Each name is `@yaks/platform/<name>`. The Operator's own exports are
-in [@yaks/operator](../operator/README.md). A page is split by what runs where:
-a module for the rows it is drawn from (such as `people-rows`), a `-view` module
-that draws them and a `-browser` module that runs it in the browser.
-
-- Space pages: `visit-counts`, `space-file`, `space-switch`.
-- Billing: `billing-host`, the directory reads and writes
-  [@yaks/billing](../billing/README.md) decides over, `trial` and `leave`.
-- Domains: `domain-host`, what this platform lends
-  [@yaks/domains](../domains/README.md#a-spaces-domains): what a plan covers of
-  a renewal, where a space's domain pages link to, and what an owner is told
-  when a space that bought one is erased.
-- Account pages: `account-rows`, `page-feedback`, `person-lines`, `agents`,
-  `consent`. The account and profile pages themselves are
-  [@yaks/identity's](../identity/README.md), a space's Connections page is
-  [@yaks/connections'](../connections/README.md#a-spaces-connections-page), and
-  invitations, a space's People page and the Shared with you page are
-  [@yaks/member's](../member/README.md#invitations-and-the-people-page).
-- Administration: `admin-nav` (the admin's page addresses and what a page is
-  drawn as), `directory-row`, `directory-view`. The directory census, spending,
-  letters and replays pages are
-  [@yaks/admin's](../admin/README.md#the-platform-admins-reads).
-- Public site: `link-preview`, `site-assets`. The signed-in pages (Updates, the
-  sidebar, site search and the page frame) are
-  [@yaks/dashboard's](../dashboard/README.md#the-signed-in-pages), and the
-  public pages and the brand they share are [@yaks/site's](../site/README.md);
-  this package imports neither.
-- Releases, drafts and routing: `bucket`, `release-files`, `release-record`,
-  `written`, `app-bindings`, `app-birth`, `ship`, `release-index`,
-  `release-reads`, `asset-bytes`, `fingerprint`, `draft-choice`, `app-release`,
-  `draft-files`, `draft-merge`, `copy-files`, `draft-frame`, `directory-copy`,
-  `route-memory`, `object-hosts`, `directory-route`.
-- Files and media: `bucket`, the platform's bucket with its trips counted, and
-  `asset-bytes`. An app's uploads, pictures and posters are
-  [@yaks/blob's](../blob/README.md#an-apps-uploads). Document OCR is in
-  `@yaks/documents/document-ocr`.
-- Apps and agents: `agent-page`, `app-patch`, `app-proposal`, `app-transfer`,
-  `app-starter`, `provider-credits`. An app's roles and passes are
-  [@yaks/member's](../member/README.md#app-roles-and-authority).
-- Requests and visitors: `bots`, `local-time`, `located`, `eid-keeper`, and
-  `interaction` and `interaction-browser`, the names yaks.app gives its pages
-  and controls in the timings it takes. What broke in a space's apps is
-  [@yaks/tracker's](../tracker/README.md#hosted-app-failures-and-tool-refusals).
-- Directory reads and upkeep: `directory-index`, `directory-index-move`,
-  `directory-derived`, `directory-eid-filter`, `directory-pages`, `store-wake`,
-  `newcomer-builds`, `sweep-vocab`.
-- Email: `envelope` and `site` (`host`), who a space's letter is from and the
-  addresses a member letter is lent; `inviteQrDoor`, `unsubscribeLink` and
-  `ticketed` (`letter-links`), what its links open. The letters themselves are
-  [@yaks/mail](../mail/README.md#yaksapps-letters)'s.
-
-### Selling
-
-Selling, giving and the sale routes are [@yaks/selling's](../selling/README.md),
-which this package does not import. What the two share is here: `leave`, the
-button that leaves for the payment provider's page. Where a reference photo's
-bytes are kept is [@yaks/blob's](../blob/README.md) `reference-read`.
+- **A release's files.** @yaks/release writes them; serving, the Store and the
+  directory read them, and release depends on all three: `release-index`,
+  `release-objects`, `versions`, `fingerprint`, `file-rules`, `css-urls`,
+  `bucket`, `asset-bytes`, `answers`, `installs`, `draft-row`.
+- **A space as the directory reads it.** Billing, identity, serving and others
+  take a space or a directory client from their host, below @yaks/directory:
+  `directory-client`, `directory-decisions`, `directory-names`, `directory-row`,
+  `directory-space`, `platform-row`, `platform-helpers`, `transfer-types`,
+  `eid-filter-types`, `listing`.
+- **A space's plan.** `plans`, `comp`, `plan-words`, `space-row` and
+  `trial-state` answer what a space may do wherever a limit applies.
+- **A caller and their reach.** `caller`, `cookie`, `seal`, `instrument`,
+  `bots`, `tool-reach`, `visit-types`, `aim`, `access`, `app-answer`.
+- **What a page or a link says of the host.** `link-preview` and `site-assets`,
+  read by the signed-in, sign-in, public and served pages.
+- **What this host lends a package below it.** `domain-host`, what
+  [@yaks/domains](../domains/README.md#a-spaces-domains) is told of plans and
+  page addresses.
+- `browser-visit` keeps the path scripts outside the platform import a browser
+  visit from.
 
 ## Limits
 

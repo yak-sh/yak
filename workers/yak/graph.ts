@@ -85,7 +85,7 @@ import {
   vouchOf,
   writer,
 } from '@yaks/member/app-authority'
-import { ROUTE_MEMORY } from '@yaks/platform/route-memory'
+import { ROUTE_MEMORY } from '@yaks/store/route-memory'
 export {
   appGuard,
   authenticating,
@@ -388,7 +388,7 @@ import { operationsOf } from './app-operations.ts'
 import { storeWorkspace } from './sandbox.ts'
 import { heldBy } from '@yaks/mail/mailboxes'
 import { posting } from '@yaks/mail/posting'
-import { subscription } from '@yaks/platform/notices'
+import { subscription } from '@yaks/mail/notices'
 import { noticing } from './notices.ts'
 import { loansOf } from './app-loans.ts'
 import { directoryLoansOf } from './directory-loans.ts'
@@ -593,7 +593,7 @@ import {
   presenceWatches,
 } from '@yaks/directory/person-lines'
 import { movedSpace } from '@yaks/connections/connections-page'
-import { GRANTS } from '@yaks/platform/agents'
+import { GRANTS } from '@yaks/dashboard/agents'
 import {
   type Committed,
   fenceActivity,

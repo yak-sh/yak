@@ -71,7 +71,7 @@ let STAMPS = new Set(PROVENANCE)
  * ```ts
  * import { equal } from '@yaks/testing'
  * import { loadVocab } from '@yaks/vocab'
- * import { fenceKeywords, fences } from '@yaks/platform/fencing'
+ * import { fenceKeywords, fences } from './fencing.ts'
  * let f = fences(loadVocab([{
  *   $defs: {
  *     used: { component: true, fence: 'none' },
@@ -173,7 +173,7 @@ let turn = 0
  * ```ts
  * import { equal } from '@yaks/testing'
  * import { loadVocab } from '@yaks/vocab'
- * import { fenceWords } from '@yaks/platform/fencing'
+ * import { fenceWords } from './fencing.ts'
  * let vocab = loadVocab([{
  *   $defs: { app: { component: true }, doc: { component: true } },
  * }])
@@ -218,7 +218,7 @@ export type Committed = {
  *
  * ```ts
  * import { equal } from '@yaks/testing'
- * import { unconfirmed } from '@yaks/platform/fencing'
+ * import { unconfirmed } from './fencing.ts'
  * let at = (revision: number, word: string) => ({
  *   revision, words: [word], raised: 1, committed: 2,
  * })

@@ -20,7 +20,7 @@ import { sandboxed } from '@yaks/platform/installs'
 import { admitted, based, hasBase, inline, intoHead, pinned } from './woven.ts'
 import { platformPath } from './home-router.ts'
 import { appReferralLink } from '@yaks/member/app-referral'
-import { agentLinks } from '@yaks/platform/agent-page'
+import { agentLinks } from './agent-page.ts'
 import { esc } from '@yaks/html/escape'
 
 type PageApp = Parameters<typeof pinned>[2] & {

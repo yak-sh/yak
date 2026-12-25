@@ -1,4 +1,4 @@
-import type { OnFail } from './directory-types.ts'
+import type { OnFail } from '@yaks/platform/directory-types'
 
 export let ON_FAIL: readonly OnFail[] = ['report', 'gate', 'rollback']
 

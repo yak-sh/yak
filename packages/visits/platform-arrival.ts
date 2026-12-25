@@ -25,7 +25,7 @@ import type { Arrived, Door } from '@yaks/platform/directory-row'
 import { classed, isPerson } from './visitor.ts'
 import { lookingAhead } from '@yaks/ui/ahead'
 import { CHECK } from '@yaks/browser/checking'
-import { shown, VARIANTS } from '@yaks/platform/variant'
+import { shown, VARIANTS } from './variant.ts'
 import { cookieValue } from '@yaks/platform/cookie'
 import {
   appIn,

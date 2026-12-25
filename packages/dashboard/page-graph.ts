@@ -109,7 +109,7 @@ export let recovering = (
 
 // The page's own: whether a newer deploy answers (yaks.app's deploy.js), and
 // a reload onto it, stamped for the reloaded page's telemetry
-// (@yaks/platform/interaction-browser `reloaded`).
+// (@yaks/serving/interaction-browser `reloaded`).
 let OUTLIVED = Symbol.for('yaks.outlived')
 let failed = recovering(
   () =>

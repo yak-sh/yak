@@ -256,6 +256,16 @@ equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
   one store folded into another, what a listing answers, the advice a refused
   query carries, and the person a queued write is kept for
 
+- `friends-at`: the signed-in person's yaks.app friends at an app and inviting
+  one (`friendsAt`, `friendsOver`, `ranked`), which the client offers app pages
+  as `friends`
+- `app-letters-handed`: the sender, texter, chatters and notice links an app's
+  `letters` worker is lent, served by the process that holds the keys
+- `fencing`: which directory writes raise the serving fence
+- `route-memory`, `erasure`, `local-worker-type`: route answers held until a
+  write could change them, what stays of a thing erased for good, and what a
+  local host runs an app's Worker as
+
 ## Tools that work on whole stores
 
 A tool that works on a whole store takes a `Reach`

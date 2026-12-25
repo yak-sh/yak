@@ -1,4 +1,4 @@
-// Where each person is, roughly (@yaks/platform/located), kept in the
+// Where each person is, roughly (@yaks/member/person-location), kept in the
 // directory as `located` rows: what each source last said of one of their
 // places. The inputs say it here as they arrive: their own words through
 // their Operator's place_set (operator.ts), the billing address of a
@@ -16,7 +16,7 @@ import {
   note,
   noteConnection,
 } from '@yaks/friends/located'
-import { BROWSER_ZONE } from '@yaks/platform/local-time'
+import { BROWSER_ZONE } from '@yaks/dashboard/local-time'
 import type { Env } from './env.ts'
 import { kept } from './whereabouts.ts'
 

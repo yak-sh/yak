@@ -25,7 +25,7 @@
  */
 
 import { said } from '@yaks/ui/relative'
-import type { Seen as FriendSeen } from '@yaks/platform/account-rows'
+import type { Seen as FriendSeen } from '@yaks/dashboard/account-rows'
 
 /** Where one friend is, as a reader may see it. */
 export type Seen = Partial<Pick<FriendSeen, 'activity' | 'state' | 'last'>>

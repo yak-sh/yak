@@ -12,7 +12,7 @@ import type { VocabDoc } from '@yaks/vocab'
 import type { Hashed } from '@yaks/esbuild/hashed'
 import type { Assets, Packing } from '@yaks/platform/fingerprint'
 import type { Kept } from '@yaks/esbuild/file'
-import type { LocalWorker } from '@yaks/platform/local-worker-type'
+import type { LocalWorker } from './local-worker-type.ts'
 import type { AppModels } from '@yaks/session/model-effects'
 import type { Asked as ModelRequest } from '@yaks/model/model-routes'
 

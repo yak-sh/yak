@@ -9,7 +9,7 @@ import {
   TRANSLATED,
   WAITED,
   WOKE,
-} from '@yaks/platform/stages'
+} from '@yaks/release/stages'
 
 export type Turn = Pick<TurnPart, 'turn' | 'space' | 'session'>
 export type Part = Omit<TurnPart, keyof Turn | 'at' | 'commit' | 'budget'> & {

@@ -15,7 +15,7 @@ import {
   paid,
   planName,
 } from '@yaks/platform/plans'
-import { WOKE } from '@yaks/platform/stages'
+import { WOKE } from '@yaks/release/stages'
 import { workbenches } from '@yaks/sandbox/workbench'
 import * as dir from './directory.ts'
 import { bound, type Env } from './env.ts'

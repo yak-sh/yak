@@ -73,7 +73,9 @@
     "./vocab/needs.vocab.json": "./vocab/needs.vocab.json",
     "./calls": "./calls.ts",
     "./machine": "./machine.ts",
-    "./connection-links": "./connection-links.ts"
+    "./connection-links": "./connection-links.ts",
+    "./leave": "./leave.ts",
+    "./vocab/leave.vocab.json": "./vocab/leave.vocab.json"
   },
   "runs": {
     "./answers": [
@@ -148,17 +150,17 @@
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
+    "@std/testing": "npm:@jsr/std__testing@^1.0.0",
     "@yaks/doc": "0.2.43",
+    "@yaks/domains": "0.2.43",
+    "@yaks/friends": "0.2.43",
     "@yaks/kernel": "0.2.43",
     "@yaks/provenance": "0.2.43",
     "@yaks/ram": "0.2.43",
+    "@yaks/react": "0.2.43",
     "@yaks/testing": "0.2.43",
     "linkedom": "^0.18.12",
     "react": "19.3.0",
-    "@yaks/react": "0.2.43",
-    "@std/testing": "npm:@jsr/std__testing@^1.0.0",
-    "@yaks/domains": "0.2.43",
-    "@yaks/friends": "0.2.43",
     "react-dom": "19.3.0"
   },
   "peerDependencies": {

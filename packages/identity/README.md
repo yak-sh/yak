@@ -56,6 +56,8 @@ Each name is `@yaks/identity/<name>`.
 - A browser: `attribution`, `attribution-effects`, `signed-in` and `place` (a
   signed-in browser in a person's words), and `site-data` (whose storage a
   hostname holds).
+- Directory rows and words: `browser-session-rows`, which hold or cancel a
+  person's browser sessions, and `consent`, the words of the consent box.
 - Account and profile pages: `account-view`, `account-browser`, `customer-view`,
   `profile-view`, `profile-browser`, `skins` and `skin-assets`. Their rows are
-  `@yaks/platform/account-rows`.
+  `@yaks/dashboard/account-rows`.

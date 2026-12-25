@@ -46,7 +46,7 @@ import {
 import { chatCard } from '@yaks/operator/operator-settings-view'
 import { chatRows } from './connections.ts'
 import { personRows } from './side.ts'
-import { CHAT_LINKS, chatLinksOf } from '@yaks/platform/account-rows'
+import { CHAT_LINKS, chatLinksOf } from '@yaks/dashboard/account-rows'
 import { peopleIn, toMention } from './operator-rooms.ts'
 import { operatorMemory } from './operator-testing.ts'
 import { builderOf, SPACE as SPACE_HEADER } from './build-door.ts'

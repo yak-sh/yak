@@ -2,7 +2,7 @@ import { createElement as h, Fragment } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
 import { appRows } from '@yaks/dashboard/side-rows'
-import { type Counted, countRows } from '@yaks/platform/visit-counts'
+import { type Counted, countRows } from '@yaks/dashboard/visit-counts'
 import {
   botTabs,
   visitsSearch,

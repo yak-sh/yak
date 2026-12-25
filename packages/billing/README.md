@@ -5,7 +5,7 @@ where it stands against its plan, its trial, comps and subscription. The plans
 themselves, their prices and ceilings, are
 [@yaks/platform](../platform/README.md)'s `plans`; this package imports
 @yaks/platform, which never imports it. What it reads of a host it takes as an
-option: a directory, a ledger, a payment provider.
+option: a directory (`billing-host`), a ledger, a payment provider.
 
 ## Terms
 

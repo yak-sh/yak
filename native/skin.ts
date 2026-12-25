@@ -1,11 +1,14 @@
 // The shell keeps one person's selected skin, both appearances together,
 // so relaunch and changes to the system appearance work offline.
 import type { Colors, Native } from '@yaks/ui'
-import { ACCOUNT, accountOf } from '@yaks/platform/account-rows'
+import { ACCOUNT, accountOf } from '@yaks/dashboard/account-rows'
 import { REACH } from '@yaks/platform/names'
-import { nativeSkin } from '@yaks/platform/skins'
+import { nativeSkin } from '@yaks/identity/skins'
 
-export type Skin = Record<'light' | 'dark', { colors: Colors; classes: Native }>
+export type Skin = Record<
+  'light' | 'dark',
+  { colors: Colors; classes: Native }
+>
 
 let KEY = 'yaks:skin'
 let parse = (text: string): Skin => {

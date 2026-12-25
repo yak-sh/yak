@@ -1,6 +1,6 @@
 /**
  * The Profile page (Your account), drawn from the person's rows
- * (./account-rows.ts, ./side-rows.ts): their name, their email, their skin, "Show when
+ * (@yaks/dashboard/account-rows, ./side-rows.ts): their name, their email, their skin, "Show when
  * I'm online" and the space `/manage` opens first, saved through the page's
  * Save bar; the passkeys they sign in with, each removed on its own, and a
  * button that adds one (./passkeys.ts); the chat platforms they linked their
@@ -26,7 +26,7 @@ import type {
   ChatLink,
   OwnPasskey,
   SignedIn,
-} from '@yaks/platform/account-rows'
+} from '@yaks/dashboard/account-rows'
 import { showing } from '@yaks/dashboard/person-presence-view'
 import {
   fieldsOf,

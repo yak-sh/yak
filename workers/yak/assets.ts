@@ -416,7 +416,7 @@ export let ASSETS: Asset[] = [
   { name: 'away.js', bundle: of('@yaks/web/away'), named: true },
   {
     name: '_interaction.js',
-    bundle: of('@yaks/platform/interaction-browser'),
+    bundle: of('@yaks/serving/interaction-browser'),
     named: true,
   },
   classic('_install.js', of('@yaks/serving/install-browser')),

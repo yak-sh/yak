@@ -1,5 +1,5 @@
 import { esc } from '@yaks/html/escape'
-import { decoded, page } from './file-rules.ts'
+import { decoded, page } from '@yaks/platform/file-rules'
 
 export type AgentFormat = 'markdown' | 'json'
 

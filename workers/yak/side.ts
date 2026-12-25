@@ -3,7 +3,7 @@ import type { Recall } from '@yaks/api/recall'
 import { caught } from '@yaks/workerd/defects'
 // What the person's own pages draw, read from the directory: the sidebar's
 // spaces and apps (@yaks/dashboard/side-rows), their account, browsers and
-// friends (@yaks/platform/account-rows), the apps a space's Apps page lists
+// friends (@yaks/dashboard/account-rows), the apps a space's Apps page lists
 // (@yaks/dashboard/space-apps), a space's month against its allowances
 // (@yaks/selling/payment-rows), and what an owner must set up in a space
 // before something works (@yaks/connections/blockers). A page asks it as it is
@@ -66,7 +66,7 @@ import {
   sharedRows,
   SIGNED_IN,
   signedInRows,
-} from '@yaks/platform/account-rows'
+} from '@yaks/dashboard/account-rows'
 import { skin } from '@yaks/identity/skins'
 import { invitation } from './referral.ts'
 import { passkeysOf } from '@yaks/identity/passkeys'
@@ -112,7 +112,7 @@ import { gauges } from '@yaks/billing/standing'
 import { budget, monthOf, spent } from '@yaks/billing/meter'
 import { split } from '@yaks/billing/budget'
 import type { Who } from './session.ts'
-import { grantRows, GRANTS } from '@yaks/platform/agents'
+import { grantRows, GRANTS } from '@yaks/dashboard/agents'
 import {
   blockerRows,
   blockersRead,
@@ -385,7 +385,7 @@ export let personRows = async (
 
 /** What the Visits page of the space `eid` is drawn from: its apps as the
  * side lists them to `person`, and their views from Cloudflare's analytics
- * (@yaks/platform/visit-counts), which no store holds, people's or every
+ * (@yaks/dashboard/visit-counts), which no store holds, people's or every
  * visit (`bots`). None for a space they hold no seat in that lets them change
  * it. */
 export let visitsRows = async (
@@ -406,7 +406,7 @@ export let visitsRows = async (
 }
 
 /** The last day's visits to the apps of the space `eid` that `person` may
- * open, as rows (@yaks/platform/visit-counts `dayVisits`). */
+ * open, as rows (@yaks/dashboard/visit-counts `dayVisits`). */
 export let visitDay = async (
   env: Env,
   dir: Directory,
@@ -587,7 +587,9 @@ let sideRows = async (
   line: string,
   env: Env,
 ): Promise<Bundle[]> => {
-  if (line == SIDE_SPACES) return spaceRows(person, await pickable(dir, person))
+  if (line == SIDE_SPACES) {
+    return spaceRows(person, await pickable(dir, person))
+  }
   let drafted = draftedApp(line)
   if (drafted) return await draftedRows(dir, person, drafted)
   let moved = movedSpace(line)

@@ -7,6 +7,10 @@ and the cache; yaks.app is one host, and `yak release serve` another. The words,
 names and addresses it reads are [@yaks/platform](../platform/README.md)'s,
 which does not import it.
 
+It also answers a file kept in a space's bucket (`space-file`) and an app's page
+as an agent asked for it (`agent-page`), and names yaks.app's pages and controls
+in the timings it takes (`interaction`, `interaction-browser`).
+
 ## Which file answers
 
 - `ladder`: what an address under a space answers, decided rung by rung, the

@@ -23,9 +23,9 @@ import {
 } from './visits-view.ts'
 import { counted, type Place, type PlatformVisits } from './admin-visits.ts'
 import { all } from './visitor.ts'
-import type { Split } from '@yaks/platform/visit-counts'
-import { NOT_ON } from '@yaks/platform/visit-counts'
-import type { Day } from '@yaks/platform/visit-counts'
+import type { Split } from '@yaks/dashboard/visit-counts'
+import { NOT_ON } from '@yaks/dashboard/visit-counts'
+import type { Day } from '@yaks/dashboard/visit-counts'
 
 let sum = (days: Day[]) => days.reduce((n, d) => n + d.views, 0)
 

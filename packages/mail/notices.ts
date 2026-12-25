@@ -4,10 +4,23 @@ import { type Bundle, type Graph, mint } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
 import { Stale } from '@yaks/graph/errors'
-import { parts } from '@yaks/mail'
-import { opened, seal } from './seal.ts'
-import { noticeEnabled } from '@yaks/mail/notices-vocab'
+import { parts } from './mod.ts'
+import { noticeEnabled } from './notices-vocab.ts'
 import { privateLetter, type Subscription } from './notice-post.ts'
+
+/** A subscription link's ticket. */
+export type Ticket = {
+  app: string
+  subscription: string
+  ticket: string
+  action: string
+}
+
+/** What seals an app's subscription links, and reads one back. */
+export type Sealer = {
+  seal: (ticket: Ticket) => Promise<string>
+  opened: (raw: string) => Promise<Ticket | null>
+}
 
 /** What a host lends the store that sends an app's notices. */
 export type Noticing = {
@@ -16,15 +29,9 @@ export type Noticing = {
   /** the address a letter leaves the store under, asked at send time */
   mail: () => string | null
   /** what subscription links are sealed with */
-  secret?: string
+  seals?: Sealer
 }
 
-type Ticket = {
-  app: string
-  subscription: string
-  ticket: string
-  action: string
-}
 let HOUR = 60 * 60 * 1000
 let LIFE = 48 * HOUR
 export let reply = (message: string, status = 200): Response =>
@@ -36,14 +43,14 @@ export let reply = (message: string, status = 200): Response =>
     },
   })
 let ticket = (at: Sealing, row: Subscription, action: string) =>
-  seal('notice', {
-    app: at.app,
+  at.seals!.seal({
+    app: at.app!,
     subscription: row.entity.eid,
     ticket: row.notice_subscription.ticket,
     action,
-  }, at.secret!)
+  })
 /** What a subscription link is sealed with, and for which app. */
-export type Sealing = Pick<Noticing, 'app' | 'secret'>
+export type Sealing = Pick<Noticing, 'app' | 'seals'>
 
 /** The link that confirms or ends a subscription. */
 export let link = async (
@@ -135,7 +142,7 @@ let subscribe = async (at: Noticing, email: unknown, root: string) => {
 }
 
 let accept = async (at: Noticing, action: string, raw: string) => {
-  let t = await opened<Ticket>('notice', raw, at.secret!)
+  let t = await at.seals!.opened(raw)
   if (
     !t || t.app != at.app || t.action != action ||
     typeof t.subscription != 'string'
@@ -184,7 +191,7 @@ export let subscription = async (
   req: Request,
   at: Noticing,
 ): Promise<Response> => {
-  if (!at.app || !at.secret || !at.mail()) {
+  if (!at.app || !at.seals || !at.mail()) {
     return reply('Notices are unavailable.', 503)
   }
   let u = new URL(req.url), action = u.searchParams.get('action')

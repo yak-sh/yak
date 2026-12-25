@@ -11,7 +11,7 @@ import {
   regionalOf,
   servingDirectory,
 } from '@yaks/directory/directory-copy'
-import { pageLine, routePage } from '@yaks/platform/directory-route'
+import { pageLine, routePage } from '@yaks/directory/directory-route'
 import { doorOf, resending } from '@yaks/durable-object/door'
 import { KERNEL } from '@yaks/directory/store-wake'
 import { childrenOf } from '../machine.ts'
@@ -82,7 +82,9 @@ type Bindings =
     }
   }
 
-type ServingEnv = Bindings & Pick<Env, 'RELEASE_VIEWS' | 'FILE_CACHE' | 'CLOCK'>
+type ServingEnv =
+  & Bindings
+  & Pick<Env, 'RELEASE_VIEWS' | 'FILE_CACHE' | 'CLOCK'>
 
 type ServingDir = ReturnType<Serving['directory']>
 let openFiles = () => caches.open('Files')

@@ -50,6 +50,6 @@ export { operatorStop } from './operator-stop.ts'
 export { heed, rereading } from './operator-talk.ts'
 
 export { takeTurn, turnClock } from './operator-timing-browser.ts'
-export { keepTurn } from '@yaks/platform/turn-carry'
+export { keepTurn } from '@yaks/dashboard/turn-carry'
 
 export { pageGo } from './operator-go-browser.ts'

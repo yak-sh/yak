@@ -1,3 +1,4 @@
+import { type Built, joined, line } from '@yaks/query'
 // Read a directory space, including the rows it shares with an app.
 import { calledOf } from './names.ts'
 import { caught } from '@yaks/workerd/defects'
@@ -162,3 +163,45 @@ export let mailOf = (r: Row): MailDomain | null =>
   r.mail_domain?.name
     ? { name: r.mail_domain.name, via: r.mail_domain.via }
     : null
+
+// And what every read of a space asks for, for the same reason.
+export let SPACE_PARTS: string[] = [
+  'doc',
+  'plan',
+  'domain_choice',
+  'domain_credit_used',
+  'overage',
+  'meter',
+  'notified',
+  'trashed',
+  'seller',
+  'fee',
+  'budget',
+  'starter',
+  'visitor_share',
+  'files_extra',
+  'compute_allowance',
+  'limits_told',
+  'former',
+  'tunnel',
+  'tunnel_trashed',
+  'operator',
+  'sender',
+  'phone',
+  'comped',
+  'plan_trial',
+  'comp',
+  'space_logo',
+  'preview',
+  'featured',
+  'byline',
+  'space_name_public',
+  'badge_hidden',
+  'face_recognition',
+  'mail_domain',
+  'platform_news',
+]
+export let SPACE_ABOUT: Built = joined(
+  SPACE_PARTS.map((part) => line`?${part}`),
+  '&',
+)

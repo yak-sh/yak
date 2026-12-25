@@ -2,7 +2,7 @@
 import { edits, floor, GOVERNED, type Level, stands } from '@yaks/member'
 import { schemaOf, templateComponents, type Tools } from '@yaks/tools/declared'
 import type { PropSchema, VocabDoc } from '@yaks/vocab'
-import type { AgentFormat } from '@yaks/platform/agent-page'
+import type { AgentFormat } from '@yaks/serving/agent-page'
 import { appReads, floorsOf } from '@yaks/member/app-authority'
 import { admits } from './app-command.ts'
 import { generated, kindsOf } from './app-commands.ts'

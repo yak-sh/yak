@@ -1,8 +1,8 @@
 // The addresses yaks.app's letters lead to (@yaks/mail/member-letters): a
 // member's invite link and its QR code, and the link that unsubscribes them.
 import { UNSUBSCRIBE } from '@yaks/mail/member-letters'
-import { type Host, site, url } from './host.ts'
-import { opened, seal } from './seal.ts'
+import { type Host, site, url } from '@yaks/platform/host'
+import { opened, seal } from '@yaks/platform/seal'
 
 let QR_AT = /^\/i\/([a-z0-9]{4,12})\/qr\.png$/i
 
@@ -13,7 +13,7 @@ let QR_AT = /^\/i\/([a-z0-9]{4,12})\/qr\.png$/i
  * `qrPng`, which draws it (@yaks/dashboard/qr).
  *
  * ```ts
- * import { inviteQrDoor } from '@yaks/platform/letter-links'
+ * import { inviteQrDoor } from './letter-links.ts'
  * import { equal } from '@yaks/testing'
  * // a host lends @yaks/dashboard/qr's `qrPng`
  * let qrPng = (_text: string) => Promise.resolve(new Uint8Array([1]))

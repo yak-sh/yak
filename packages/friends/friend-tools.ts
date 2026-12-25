@@ -5,7 +5,7 @@ import type { Runs } from '@yaks/graph/tools'
 import { flag, refuse, text } from '@yaks/tools/arguments'
 import { saying } from '@yaks/tools/value'
 import { caught } from '@yaks/workerd/defects'
-import type { Invitation } from '@yaks/platform/account-rows'
+import type { Invitation } from '@yaks/dashboard/account-rows'
 import type { Who } from '@yaks/platform/caller'
 import {
   answer,
@@ -17,7 +17,7 @@ import {
   sent,
 } from './friend-acts.ts'
 import { friendsOf } from './friend-reads.ts'
-import type { Verdict } from '@yaks/platform/friends'
+import type { Verdict } from '@yaks/directory/friend-relationship'
 import { codeIn } from '@yaks/member/referral'
 
 /** What a host lends these tools, as their `reach` option. */

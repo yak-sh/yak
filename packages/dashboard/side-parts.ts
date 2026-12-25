@@ -33,7 +33,7 @@ import {
 } from '@yaks/platform/routes'
 import type { Picked } from './side-rows.ts'
 import { spaceTile } from '@yaks/ui/space-pick'
-import { aboutPath, switchPage } from '@yaks/platform/space-switch'
+import { aboutPath, switchPage } from './space-switch.ts'
 import { appActions, appMenuId } from './app-actions.ts'
 import { acrossBadge, countOf, type Counts, type Section } from './places.ts'
 import type { Actions } from '@yaks/ux/context-menu'

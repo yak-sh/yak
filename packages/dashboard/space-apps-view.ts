@@ -28,7 +28,7 @@ import {
   state,
 } from './page-parts.ts'
 import { managePath } from '@yaks/platform/routes'
-import { aboutPath } from '@yaks/platform/space-switch'
+import { aboutPath } from './space-switch.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { CHAT, type Listed, type ListedApp, writersOf } from './space-apps.ts'
 import type { El } from '@yaks/ui/parts'

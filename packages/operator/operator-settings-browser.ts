@@ -33,8 +33,8 @@ import {
   Unallowed,
 } from '@yaks/push/browser'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
-import { ACCOUNT, accountOf, accountWords } from '@yaks/platform/account-rows'
-import { actionFailure, tell } from '@yaks/platform/page-feedback'
+import { ACCOUNT, accountOf, accountWords } from '@yaks/dashboard/account-rows'
+import { actionFailure, tell } from '@yaks/dashboard/page-feedback'
 import { pageGraph } from '@yaks/dashboard/page-graph'
 import { SAVE_THROUGH, type SavingForm } from '@yaks/dashboard/page-parts'
 import {

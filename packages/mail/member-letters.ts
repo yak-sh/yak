@@ -15,7 +15,7 @@
  * and a line holding only `{invite}` is their invite to yaks.app, drawn as a
  * card in the HTML, their QR code itself beside their link, and as two links
  * in the plain text. The QR code is a PNG yaks.app draws at
- * `/i/<code>/qr.png` (@yaks/platform/letter-links), since mail clients draw neither
+ * `/i/<code>/qr.png` (@yaks/directory/letter-links), since mail clients draw neither
  * SVG nor a data URI. Every copy carries a
  * one-click unsubscribe link, in its footer and as its `List-Unsubscribe`
  * header (@yaks/mail `mail.unsubscribe`), whose press marks the person

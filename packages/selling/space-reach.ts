@@ -1,13 +1,13 @@
 // The host capabilities lent to the space tools.
 import type { Comp } from '@yaks/graph'
 import type { Payments } from '@yaks/host/payments'
-import type { Who } from './caller.ts'
+import type { Who } from '@yaks/platform/caller'
 import type { Letter } from '@yaks/mail/directory-letter'
-import type { Directory } from './directory-client.ts'
-import type { Space } from './directory-types.ts'
-import type { Host } from './host.ts'
+import type { Directory } from '@yaks/platform/directory-client'
+import type { Space } from '@yaks/platform/directory-types'
+import type { Host } from '@yaks/platform/host'
 import type { LogoInput } from '@yaks/blob/space-logo'
-import type { Reach } from './tool-reach.ts'
+import type { Reach } from '@yaks/platform/tool-reach'
 
 type Seat = { space: Space; who: Who }
 

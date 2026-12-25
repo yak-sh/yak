@@ -12,7 +12,7 @@ import { holdsAttachment } from '@yaks/operator/operator-attachments'
 import { storeQuery } from './build-door.ts'
 import type { Who } from './session.ts'
 
-import { attachmentPrefix } from '@yaks/platform/space-file'
+import { attachmentPrefix } from '@yaks/serving/space-file'
 
 /** The space's Operator attachments, a @yaks/blob store under their prefix,
  * counted as every trip to the bucket is (@yaks/platform/bucket). */

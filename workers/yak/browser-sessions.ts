@@ -4,14 +4,14 @@ import {
   ending,
   prior,
   sessionRow,
-} from '@yaks/platform/browser-session-rows'
+} from '@yaks/identity/browser-session-rows'
 export {
   type BrowserSession,
   ended,
   prior,
   sessionRow,
   type SessionSeed,
-} from '@yaks/platform/browser-session-rows'
+} from '@yaks/identity/browser-session-rows'
 
 import { placeOf, type Whereabouts } from '@yaks/identity/place'
 import { type Directory, directoryAt } from './directory.ts'

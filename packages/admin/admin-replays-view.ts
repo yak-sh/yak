@@ -24,7 +24,7 @@ import {
 import { Button, Group, Rows } from '@yaks/ui/parts'
 import { day } from '@yaks/ui/relative'
 import { rowsSearch } from './admin-directory-view.ts'
-import { type AdminView, adminView } from '@yaks/platform/admin-nav'
+import { type AdminView, adminView } from '@yaks/dashboard/admin-nav'
 import { empty, facts, linkedRow, listCard } from '@yaks/dashboard/page-parts'
 import { ADMIN } from '@yaks/platform/routes'
 

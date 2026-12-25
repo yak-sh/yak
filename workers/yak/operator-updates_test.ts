@@ -44,7 +44,7 @@ import {
 import { chatAt } from '@yaks/dashboard/update-cards'
 import { shownAnswer, updatesDesk } from './updates.ts'
 import { clock } from '@yaks/workerd/timing'
-import { attachmentKey } from '@yaks/platform/space-file'
+import { attachmentKey } from '@yaks/serving/space-file'
 import { chatPath, spaced, talkPath } from '@yaks/platform/routes'
 import { present } from './whereabouts.ts'
 import { CONTENT_CHAT } from '@yaks/operator/operator-panel'
@@ -751,7 +751,10 @@ test('search finds older notices in either list beyond the inbox’s display lim
     trusted: true,
   })
   await updating(store, as(bo), { dismiss: put.entity.eid })
-  await store.g.apply(newer, { now: '2025-01-02T00:00:00.000Z', trusted: true })
+  await store.g.apply(newer, {
+    now: '2025-01-02T00:00:00.000Z',
+    trusted: true,
+  })
   assertEquals(
     (await read(bo)).updates.some((u) => u.eid == old.entity.eid),
     false,
@@ -1141,7 +1144,10 @@ test('Updates shown in place are read, as opening their page reads them', async 
     undefined,
     clock(),
   )
-  assertEquals(await seen.json(), [{ entity, inboxReceipt: { label: 'Read' } }])
+  assertEquals(await seen.json(), [{
+    entity,
+    inboxReceipt: { label: 'Read' },
+  }])
   assertEquals(await unread(), 0)
 })
 

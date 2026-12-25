@@ -41,7 +41,7 @@ import { blobPrefix, receiptPrefix, uploadPrefix } from './blob-key.ts'
 import { type Bundle, dead, minted } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
-import { erasure } from '@yaks/platform/erasure'
+import { erasure } from '@yaks/store/erasure'
 import { due, goes, goesOn } from '@yaks/store/trash-expiry'
 import { declarationOf, keepDeclaration, releasedDoc } from './declaration.ts'
 import { sandboxed } from '@yaks/platform/installs'
@@ -955,7 +955,13 @@ let piece: Record<TrashPiece['kind'], Doing> = {
     if (!at || !gone || !due(gone, now.getTime()) || platformSpace(at.space)) {
       return false
     }
-    await erased(env, dir, at.space, at.app, await ownerOf(dir, at.space, gone))
+    await erased(
+      env,
+      dir,
+      at.space,
+      at.app,
+      await ownerOf(dir, at.space, gone),
+    )
     return true
   },
   idle: async (env, dir, eid, now) => {

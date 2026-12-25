@@ -11,7 +11,7 @@ import {
   type Invitation,
   INVITE_PAGE,
   inviteRow,
-} from '@yaks/platform/account-rows'
+} from '@yaks/dashboard/account-rows'
 import { openInvite } from '@yaks/dashboard/open-invite'
 import { graph } from '../dashboard/page-graph_fixture_test.ts'
 import { qr } from '@yaks/dashboard/qr'
@@ -162,7 +162,9 @@ test('a member gets a friend request from the Invite composer', async () => {
   p.toggle()
   equal(focused, [{ preventScroll: true }])
   await p.ask(' bo@example.com ')
-  equal(p.g.wrote.flat().map((b) => b.friendAsk), [{ email: 'bo@example.com' }])
+  equal(p.g.wrote.flat().map((b) => b.friendAsk), [{
+    email: 'bo@example.com',
+  }])
   equal(
     p.form.querySelector('[role=status]')?.textContent,
     'Sent a friend request to bo@example.com.',

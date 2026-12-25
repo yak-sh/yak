@@ -12,8 +12,7 @@ import type { Who } from './caller.ts'
 import type { UploadTicket } from '@yaks/blob/connector-upload'
 import type { App, Space } from './directory-types.ts'
 import type { Meta } from './directory-types.ts'
-import type { Stars } from './uptake-words.ts'
-import type { Stats, Step } from './visit-counts.ts'
+import type { Stars, Stats, Step } from './visit-types.ts'
 
 /** An app a call named, once its caller was admitted. */
 export type AppAt = {

@@ -2,8 +2,8 @@
 // installed it and how they rate it. The gallery's cards and pages and the
 // tools that credit a maker all say it this way.
 
-/** The mean of each counting space's latest stars, and how many spaces. */
-export type Stars = { stars: number; count: number }
+import type { Stars } from '@yaks/platform/visit-types'
+export type { Stars }
 
 /** How many other spaces installed a copy of something shared, said as a
  * line: what its maker is credited with (T-131912). */

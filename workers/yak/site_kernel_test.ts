@@ -10,7 +10,7 @@ import { connector, kernel, meta, seed, unique } from './probe.ts'
 import { ADDRESSES } from './seo.ts'
 import type { Env } from './env.ts'
 import * as site from './site.ts'
-import { OPERATOR } from '@yaks/platform/variant'
+import { OPERATOR } from '@yaks/visits/variant'
 import { UI_GUIDE } from '@yaks/serving/kept-page'
 import { SHEETS } from './ui-guide.ts'
 import { publicPage, type Site } from '@yaks/serving/public-site'
@@ -147,7 +147,9 @@ test('a page written by hand keeps its own styles as written, and its guide wear
   assertEquals(line.status, 200)
   assertEquals(line.headers.get('access-control-allow-origin'), '*')
   assertEquals(await line.json(), { number: null, campaign: null })
-  let post = await k.at(host, preview.pathname + 'api/line', { method: 'POST' })
+  let post = await k.at(host, preview.pathname + 'api/line', {
+    method: 'POST',
+  })
   assertEquals(post.status, 405)
   await post.body?.cancel()
 
@@ -384,7 +386,11 @@ test('the apex answers the crawler and the model', async () => {
       let moved = await k.at('yaks.app', was, { redirect: 'manual' })
       await moved.body?.cancel()
       assertEquals(moved.status, 301, was)
-      assertEquals(moved.headers.get('location'), `https://yaks.app${now}`, was)
+      assertEquals(
+        moved.headers.get('location'),
+        `https://yaks.app${now}`,
+        was,
+      )
     }
 
     // A space with no app of that name has nothing to serve there, and the
@@ -488,7 +494,10 @@ let validationRequest = (etag = '') =>
   new Request('https://site.invalid/yaks.app/', {
     headers: { 'if-none-match': etag },
   })
-let validationPages = Array.from({ length: 5 }, () => new Response('same site'))
+let validationPages = Array.from(
+  { length: 5 },
+  () => new Response('same site'),
+)
 
 test('a site validator changes with the deployment even when its page is unchanged', async () => {
   let first = await site.validated(

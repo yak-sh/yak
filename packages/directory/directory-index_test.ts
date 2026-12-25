@@ -9,7 +9,7 @@ import { directoryIndex } from './directory-index.ts'
 import { directoryHoldsMove } from './directory-index-move.ts'
 import { directoryDoc, referralDoc } from './directory-vocab.ts'
 import { platformDoc } from '@yaks/platform/vocab'
-import { pageLine } from '@yaks/platform/directory-route'
+import { pageLine } from './directory-route.ts'
 import { ADMIN, DEMO, NUMBERS } from '@yaks/platform/bots'
 
 let words = loadVocab([

@@ -19,7 +19,7 @@ import {
   ownerOf,
   WRITE_OWNER,
 } from './write-owner.ts'
-import { friendsOver } from '@yaks/platform/app-friends-api'
+import { friendsOver } from './friends-at.ts'
 import { lineOf } from './page-query.ts'
 import { wordsOf } from './client-words.ts'
 import {

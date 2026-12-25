@@ -38,7 +38,7 @@ import {
   linked,
   type Upstream,
   upstreamOf,
-} from '@yaks/platform/upstream'
+} from '@yaks/directory/upstream'
 import { type Host, replyTo } from '@yaks/platform/host'
 import {
   ask,

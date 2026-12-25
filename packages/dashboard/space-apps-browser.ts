@@ -19,7 +19,7 @@ import type { Client, Watch } from '@yaks/client'
 import { copying, shown } from '@yaks/ui/copy-browser'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { drawn, pageGraph } from './page-graph.ts'
-import { AGENTS, agentsOf, agentsWords } from '@yaks/platform/agents'
+import { AGENTS, agentsOf, agentsWords } from './agents.ts'
 import {
   appRepairs,
   listedOf,

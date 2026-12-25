@@ -5,7 +5,7 @@ import {
   type Stand,
   standings,
 } from './friend-relationship.ts'
-import type { Directory } from './directory-client.ts'
+import type { Directory } from '@yaks/platform/directory-client'
 import type { Bundle } from '@yaks/graph'
 
 // Every friend side `person` is at either end of, and the people at their

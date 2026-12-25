@@ -51,7 +51,8 @@
     "./site-preview": "./site-preview.ts",
     "./written": "./written.ts",
     "./compiler": "./compiler.ts",
-    "./stale": "./stale.ts"
+    "./stale": "./stale.ts",
+    "./stages": "./stages.ts"
   },
   "runs": {
     "./vocab": [
@@ -117,11 +118,11 @@
     "react-dom": "19.3.0"
   },
   "devDependencies": {
-    "@yaks/testing": "0.2.43",
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "react": "19.3.0",
+    "@yaks/ram": "0.2.43",
+    "@yaks/testing": "0.2.43",
     "linkedom": "^0.18.12",
-    "@yaks/ram": "0.2.43"
+    "react": "19.3.0"
   },
   "peerDependencies": {
     "react": "^18.3.0 || ^19.0.0"

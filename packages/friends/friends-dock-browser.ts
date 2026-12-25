@@ -13,7 +13,7 @@ import { overlays } from '@yaks/ui/overlays'
  *
  * Opening a friend draws their conversation from the messages the tab holds,
  * in the same frame, and marks theirs read. A message is written through the
- * graph as the message it will be (./account-rows.ts `friendMessage`), so it
+ * graph as the message it will be (@yaks/dashboard/account-rows `friendMessage`), so it
  * shows at once and the directory's answer is the same row; a refusal puts
  * the words back. What is typed is a draft (@yaks/draft), one a friend, kept
  * across pages, tabs and devices. A message that comes while its
@@ -45,8 +45,8 @@ import {
   FRIENDS,
   friendsOf,
   messagesOf,
-} from '@yaks/platform/account-rows'
-import { refusal, tell } from '@yaks/platform/page-feedback'
+} from '@yaks/dashboard/account-rows'
+import { refusal, tell } from '@yaks/dashboard/page-feedback'
 import {
   DOCK,
   type DockAt,

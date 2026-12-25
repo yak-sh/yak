@@ -108,15 +108,10 @@ export { directorySeed, SEED_DIRECTORY } from './directory-seed.ts'
 export { appUrl as url } from '@yaks/platform/host'
 import type { SidecarFold } from '@yaks/ux/sidecar-fold'
 import { roleLevel } from '@yaks/member'
-import {
-  ABOUT,
-  LIVE,
-  pageLine,
-  type Roster,
-  SPACE_ABOUT,
-  SPACE_PARTS,
-} from '@yaks/platform/directory-route'
-export { APP_PARTS, SPACE_PARTS } from '@yaks/platform/directory-route'
+import { ABOUT, LIVE, pageLine, type Roster } from './directory-route.ts'
+import { SPACE_ABOUT, SPACE_PARTS } from '@yaks/platform/directory-space'
+export { APP_PARTS } from './directory-route.ts'
+export { SPACE_PARTS } from '@yaks/platform/directory-space'
 import type {
   Access,
   App,
@@ -129,7 +124,7 @@ import type {
   Space,
 } from '@yaks/platform/directory-types'
 import { MODES } from '@yaks/member'
-import { ownerFriend } from '@yaks/platform/friend-relationship'
+import { ownerFriend } from './friend-relationship.ts'
 import { appStanding } from '@yaks/member/app-authority'
 import { offerBlock } from '@yaks/selling/offer'
 import {
@@ -140,7 +135,7 @@ import {
   type Paging,
 } from './directory-pages.ts'
 import { RECENT } from '@yaks/platform/versions'
-import { onFail } from '@yaks/platform/app-test-setting'
+import { onFail } from './app-test-setting.ts'
 import type { CensusFields, CensusKind } from '@yaks/platform/directory-types'
 import type { Written } from '@yaks/platform/directory-types'
 import { CLEAR_FACE_TEMPLATES } from '@yaks/dashboard/space-pages'
@@ -156,7 +151,7 @@ import {
 import { system } from '@yaks/fp'
 import { DRAFT, refAt } from '@yaks/git'
 import type { GitLoan } from '@yaks/git/app-source'
-import { changingRoutes, routesOf } from '@yaks/platform/route-memory'
+import { changingRoutes, routesOf } from '@yaks/store/route-memory'
 import {
   PAGE_ROUTE,
   type Region,
@@ -200,7 +195,7 @@ import { priceOf } from '@yaks/selling/price'
 import { token } from '@yaks/graph/sha256'
 import type { Release, Uses } from '@yaks/dashboard/dashboard'
 import type { Host as HostEnv } from '@yaks/platform/host'
-import { upstreamOf } from '@yaks/platform/upstream'
+import { upstreamOf } from './upstream.ts'
 import type { Bundle } from '@yaks/graph'
 import { integrationEid } from '@yaks/connections/identity'
 import { identityEid, minted } from '@yaks/graph/identity'
@@ -238,7 +233,7 @@ import { agentName, instrumentEid } from '@yaks/platform/instrument'
 import { type Id, idOf, unnamed } from '@yaks/platform/listing'
 import type { Payment } from '@yaks/billing/plan-payment'
 import { type AppDraft, withLegacy } from '@yaks/platform/draft-row'
-import type { BrowserSession } from '@yaks/platform/browser-session-rows'
+import type { BrowserSession } from '@yaks/identity/browser-session-rows'
 
 import type { InviteLink } from '@yaks/platform/directory-types'
 export type { InviteLink } from '@yaks/platform/directory-types'

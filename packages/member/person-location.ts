@@ -12,7 +12,7 @@
  * country, time zone and area code are kept: never a street or coordinates.
  *
  * ```ts
- * import { near, placed } from '@yaks/platform/person-location'
+ * import { near, placed } from './person-location.ts'
  * import { equal } from '@yaks/testing'
  *
  * let now = Date.parse('2026-11-23T12:00:00Z')
@@ -36,7 +36,7 @@ import type { Near } from '@yaks/phone'
 import { dialing } from '@yaks/phone/mobile'
 import { line } from '@yaks/query'
 import type { Tool } from '@yaks/session'
-import { clockItem, timeZone } from './local-time.ts'
+import { clockItem, timeZone } from '@yaks/dashboard/local-time'
 
 /** What put a person somewhere, strongest first. */
 export let SOURCES = ['said', 'billing', 'phone', 'network'] as const
@@ -177,7 +177,7 @@ let SAID: Record<Source, string> = {
  * with its parts and where each came from, and how long ago.
  *
  * ```ts
- * import { placesLine } from '@yaks/platform/person-location'
+ * import { placesLine } from './person-location.ts'
  * import { equal } from '@yaks/testing'
  *
  * let now = Date.parse('2026-11-23T12:00:00Z')
@@ -478,6 +478,7 @@ export let placeSet = (
       }
       await note(dir, person, { kind, source: 'said', ...area })
     }
-    return placesLine(await placesOf(dir, person)) || 'Nothing places them now.'
+    return placesLine(await placesOf(dir, person)) ||
+      'Nothing places them now.'
   },
 })

@@ -3,7 +3,7 @@ import type { Bundle } from '@yaks/graph'
 import { WriteRefused } from '@yaks/client'
 import { contentsHidden } from '@yaks/ui/container'
 import { bindAgents } from './agents-browser.ts'
-import { type Agent, AGENTS } from '@yaks/platform/agents'
+import { type Agent, AGENTS } from '@yaks/dashboard/agents'
 import type { AgentsView } from './agents-view.ts'
 import { graph } from '../dashboard/page-graph_fixture_test.ts'
 import {

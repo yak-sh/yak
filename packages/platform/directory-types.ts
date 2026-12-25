@@ -686,7 +686,9 @@ export let byEid = <R extends { entity: { eid: string } }>(
   ...all: R[][]
 ): Map<string, R> => {
   let out = new Map<string, R>()
-  for (let r of all.flat()) if (!out.has(r.entity.eid)) out.set(r.entity.eid, r)
+  for (let r of all.flat()) {
+    if (!out.has(r.entity.eid)) out.set(r.entity.eid, r)
+  }
   return out
 }
 
@@ -870,3 +872,30 @@ export type Uses = {
 
 /** When something was written, and the actor who wrote it, where known. */
 export type Stamp = { at: string; by: string | null }
+
+/** Where something shared came from when someone outside the platform wrote
+ * it, as `upstream{…}` holds it. */
+export type Upstream = {
+  source: string
+  author?: string
+  commit?: string
+  licence?: string
+  notice?: string
+}
+
+export type BrowserSession = {
+  eid: string
+  person: string
+  via: string
+  until: string
+  agent: string
+  /** Where its network placed it, when it said. */
+  place?: string
+  /** When it signed in. */
+  at?: string
+}
+
+/** Which of a space's apps a page reads beside its own: every one, those out
+ * of the trash (`live`), or none but the app at the address and the front
+ * page. */
+export type Roster = boolean | 'live'

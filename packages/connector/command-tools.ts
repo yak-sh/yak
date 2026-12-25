@@ -15,7 +15,7 @@ import {
   runCommand,
 } from './command-pool.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { CARRIER, PLATFORM, toolAt } from '@yaks/platform/tool-by-name'
+import { CARRIER, PLATFORM, toolAt } from './tool-by-name.ts'
 
 /** The command pool and the host's account of a named app. */
 export type ReachingCommands<A extends { space: Space; app: App }> = {

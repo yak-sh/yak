@@ -1,7 +1,7 @@
 import { equal, ok, test } from '@yaks/testing'
 import type { Bundle, Comp } from '@yaks/graph'
 import { ram } from '@yaks/ram'
-import * as names from '@yaks/platform/interaction'
+import * as names from '@yaks/serving/interaction'
 import { reportInteractions } from '@yaks/tracker/interaction-report'
 import { interactionSummary, phases } from '@yaks/timing/interaction'
 import { options, platform, store, vocab } from './core.ts'
@@ -98,7 +98,10 @@ test('the platform digest includes interactions from its tracker store', async (
 
 test('unrecognized coordinates cannot put someone’s contents in the tracker', async () => {
   equal(await send([point('my-password', 700)]), [])
-  equal(await send([{ ...point('submit', 700), page: 'private-app-name' }]), [])
+  equal(
+    await send([{ ...point('submit', 700), page: 'private-app-name' }]),
+    [],
+  )
 })
 
 test('a reload is counted by its cause and files no bug, however long the page stood blank', async () => {

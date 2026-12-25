@@ -9,7 +9,7 @@
  * - `appRepair{space, app, says}` holds the Operator's status for a problem
  *   this person encountered. It carries no diagnostic details.
  *
- * Whether an agent is connected is the person's agents' row (@yaks/platform/agents).
+ * Whether an agent is connected is the person's agents' row (@yaks/dashboard/agents).
  *
  * A row's eid is derived from the person and the app it shows, so two
  * people's rows never meet.

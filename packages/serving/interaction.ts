@@ -7,8 +7,8 @@ import {
   SPACE_VIEWS,
   spaced,
   type SpaceView,
-} from './routes.ts'
-import { INVITE, INVITED } from './names.ts'
+} from '@yaks/platform/routes'
+import { INVITE, INVITED } from '@yaks/platform/names'
 import { SLOW } from '@yaks/timing/interaction'
 
 let SECTIONS: string[] = Object.values(ANCHORS)
@@ -269,7 +269,8 @@ export let targetKind = (
 ): string => {
   let control = at.closest(CONTROL) ?? at
   let named = control.closest(CONTROLS)
-  let kind = named && actions.find(([selector]) => named.matches(selector))?.[1]
+  let kind = named &&
+    actions.find(([selector]) => named.matches(selector))?.[1]
   if (kind && (event != 'submit' || kind != 'disclosure')) return kind
   let href = control.getAttribute('href')
   let home = here.pathname == '/'

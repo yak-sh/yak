@@ -32,7 +32,7 @@ import { type Snooze, snoozeUntil } from '@yaks/wake/snooze'
 import { background, caught } from '@yaks/workerd/defects'
 import type { Role, Space } from '@yaks/platform/directory-types'
 import type { Host } from '@yaks/platform/host'
-import { timeZone } from '@yaks/platform/local-time'
+import { timeZone } from './local-time.ts'
 import { drawnRows } from './page-graph.ts'
 import {
   backTo,

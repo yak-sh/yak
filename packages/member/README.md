@@ -847,6 +847,12 @@ declared by `./app-role-vocab`) take `reach.roles` (`RoleReach` of
 `./pass-links` is a [pass](#passes) as a link: the address that hands it out,
 the cookie a browser keeps it in and the passes a request holds.
 
+## Who a person is to the directory
+
+`./person-naming` is the name on a person's row and how it was learned.
+`./person-location` is where a person is, roughly, each place read from several
+sources, strongest first.
+
 ## Sign-up referrals
 
 `@yaks/member/referral` issues personal invite and public share codes and

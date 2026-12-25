@@ -21,7 +21,7 @@ import {
   FRIENDS,
   messageRows,
   messagesOf,
-} from '@yaks/platform/account-rows'
+} from '@yaks/dashboard/account-rows'
 
 let ME = 'person-ada'
 let online = {

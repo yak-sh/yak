@@ -1,7 +1,7 @@
 // What sends an app store's letters and texts, in another process than the one
 // that composes them: the first holds the keys, the space's meter and the seal
 // of a notice's links, and serves `handing`; the second is lent `handed` for the
-// store that rang it (./app-letters.ts `AppAbout`).
+// store that rang it (@yaks/platform/app-letters `AppAbout`).
 import { handed as mailed, handing as mailing } from '@yaks/mail/handed'
 import type { Handed, Handing as Mail } from '@yaks/mail/handed'
 import { handed as texted, handing as texting } from '@yaks/phone/handed'
@@ -13,8 +13,8 @@ import { signed } from '@yaks/graph'
 import type { Chat, Chatter, Message, Sender, Texter } from '@yaks/host/senders'
 import { emailOf } from '@yaks/people/row'
 import type { Lent } from '@yaks/host/hired'
-import { type AppAbout, copied, siteOf } from './app-letters.ts'
-import type { Posting, Subscription } from './notice-post.ts'
+import { type AppAbout, copied, siteOf } from '@yaks/platform/app-letters'
+import type { Posting, Subscription } from '@yaks/mail/notice-post'
 
 type Text = Parameters<Texts['send']>[0]
 

@@ -10,7 +10,7 @@ import {
   accountWords,
   friendRows,
   messageRows,
-} from '@yaks/platform/account-rows'
+} from '@yaks/dashboard/account-rows'
 import { bindDock } from '@yaks/friends/friends-dock-browser'
 import { DOCK } from '@yaks/friends/friends-dock-view'
 import { FRIENDS_MESSAGE } from '@yaks/friends/friends-pane'

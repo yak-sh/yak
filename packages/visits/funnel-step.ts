@@ -18,7 +18,7 @@ import { CTAS, type Step } from './funnel.ts'
 import { fromOurs, type Host } from '@yaks/platform/host'
 import { arrival, cameFrom, checked } from './platform-arrival.ts'
 import { PAGE } from '@yaks/platform/routes'
-import { VARIANTS } from '@yaks/platform/variant'
+import { VARIANTS } from './variant.ts'
 import { stepOf, type Taker, type Visited } from './view-point.ts'
 import { isPerson } from './visitor.ts'
 

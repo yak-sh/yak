@@ -2,7 +2,7 @@ import { assert, assertEquals } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { test } from '@yaks/testing'
 import { kernel, reach, signIn, wrote } from './probe.ts'
-import { SIGNED_IN, signedInOf } from '@yaks/platform/account-rows'
+import { SIGNED_IN, signedInOf } from '@yaks/dashboard/account-rows'
 import { managePath } from '@yaks/platform/routes'
 import { headings } from '@yaks/ui/contents'
 

@@ -1,6 +1,6 @@
 import { equal, ok, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
-import type { Dir } from '@yaks/platform/person-location'
+import type { Dir } from '@yaks/member/person-location'
 import { nameItem, nameSet, unnamed } from './named.ts'
 
 // A directory holding one person's row.

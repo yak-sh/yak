@@ -82,7 +82,7 @@ list of networks, and `./meta-ads` is Meta's.
 
 ## Visit counts
 
-The counts' row shapes and query lines are `@yaks/platform/visit-counts`. This
+The counts' row shapes and query lines are `@yaks/dashboard/visit-counts`. This
 package draws them and answers for them:
 
 - `visits-view` and `visits-browser`: a space's Visits page, drawn by the server
@@ -93,5 +93,8 @@ package draws them and answers for them:
 - `vocab` and `tools`: the `app_stats` tool, who visited an app. A stack lists
   `@yaks/visits` to offer it, and lends it the caller's reach
   (`@yaks/platform/tool-reach`)
+
+`variant` says which home page a visitor is shown, and `uptake-words` says how
+far something shared has spread.
 
 `facebook` (`syncPosts`) reconciles a Facebook Page's news feed into a graph.

@@ -5,7 +5,7 @@ import type { Told, Tool, ToolContext } from '@yaks/session'
 import { refuse } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
 import { type File } from './operator-files.ts'
-import { attachmentId } from '@yaks/platform/space-file'
+import { attachmentId } from '@yaks/serving/space-file'
 
 type Pictures = {
   choices: { provider: string; models: string[] }[]

@@ -41,7 +41,7 @@ import { pageOf } from '@yaks/connections/connections-page'
 import { markup, raw } from './html.ts'
 import { drawnRows } from '@yaks/dashboard/page-graph'
 import { listedOf } from '@yaks/dashboard/space-apps'
-import { agentsOf } from '@yaks/platform/agents'
+import { agentsOf } from '@yaks/dashboard/agents'
 import {
   agentsSearch,
   type AgentsView,
@@ -59,7 +59,7 @@ import {
   type VisitsView,
   visitsView,
 } from '@yaks/visits/visits-view'
-import { countsOf } from '@yaks/platform/visit-counts'
+import { countsOf } from '@yaks/dashboard/visit-counts'
 import { addressBox, fieldsOf, saving } from '@yaks/dashboard/page-parts'
 import {
   heldRows,
@@ -90,7 +90,7 @@ import {
   type Shared,
   sharedOf,
   signedInOf,
-} from '@yaks/platform/account-rows'
+} from '@yaks/dashboard/account-rows'
 import {
   sharedSearch,
   type SharedView,
@@ -568,7 +568,7 @@ export let desk = (
     accountFrame,
   ]
   // The space pickers open this page in another owned space
-  // (@yaks/platform/space-switch `switchPage`). Show loading immediately,
+  // (@yaks/dashboard/space-switch `switchPage`). Show loading immediately,
   // without showing the old space's rows under the new URL.
   let other = space && !inspection ? view == 'new' ? 'apps' : view : null
   if (other) {

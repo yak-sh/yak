@@ -34,7 +34,9 @@
     "./outreach-vocab": "./outreach-vocab.ts",
     "./outreach": "./outreach.ts",
     "./owner-news": "./owner-news.ts",
-    "./platform-news": "./platform-news.ts"
+    "./platform-news": "./platform-news.ts",
+    "./notices": "./notices.ts",
+    "./notice-post": "./notice-post.ts"
   },
   "runs": {
     ".": [

@@ -33,7 +33,7 @@ import {
 import { alreadyShown, type Go, goUrl, nextOffer } from './operator-go.ts'
 import { layer } from '@yaks/ux/keys'
 import { focusFirstField } from '@yaks/ux/sidecar'
-import { BROWSER_ZONE } from '@yaks/platform/local-time'
+import { BROWSER_ZONE } from '@yaks/dashboard/local-time'
 import { pageDrafts } from './operator-drafts-browser.ts'
 import type { ChatMark } from './operator-replies.ts'
 import { pageTalk } from './operator-talk-browser.ts'
@@ -514,7 +514,9 @@ export let mountPanel = (
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(bundles),
       })
-      if (!response.ok) throw new Error(`The store answered ${response.status}`)
+      if (!response.ok) {
+        throw new Error(`The store answered ${response.status}`)
+      }
       readAgain()
     },
     failure: (say) => (error) => {

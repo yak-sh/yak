@@ -10,7 +10,7 @@ import {
   titled,
 } from '@yaks/connector/address-arguments'
 import { access, taking, told } from '@yaks/directory/app-address'
-import { ON_FAIL, onFail, testsSaid } from '@yaks/platform/app-test-setting'
+import { ON_FAIL, onFail, testsSaid } from '@yaks/directory/app-test-setting'
 import type { Answer } from '@yaks/platform/app-answer'
 import type { Directory } from '@yaks/directory/directory'
 import type { Host } from '@yaks/platform/host'
@@ -49,7 +49,10 @@ type SettingsWork = {
     over: boolean,
   ) => Promise<{ space: Space; app?: App; who: Who }>
   showcase: {
-    skipping: (reach: Pick<Reach, 'admin'>, args: Comp) => Promise<Actor | null>
+    skipping: (
+      reach: Pick<Reach, 'admin'>,
+      args: Comp,
+    ) => Promise<Actor | null>
     ask: (space: Space, app: App, skip: Actor | null) => Promise<string>
     withdraw: (app: App) => Promise<string | null>
   }

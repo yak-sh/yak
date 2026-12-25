@@ -29,7 +29,9 @@
     "./visitor": "./visitor.ts",
     "./visits-browser": "./visits-browser.ts",
     "./visits-view": "./visits-view.ts",
-    "./visits": "./visits.ts"
+    "./visits": "./visits.ts",
+    "./uptake-words": "./uptake-words.ts",
+    "./variant": "./variant.ts"
   },
   "runs": {
     "./vocab": [
@@ -65,7 +67,6 @@
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
     "@yaks/ram": "0.2.43",
     "@yaks/testing": "0.2.43",
-    "@yaks/tracker": "0.2.43",
     "linkedom": "^0.18.12",
     "react": "19.3.0",
     "react-dom": "19.3.0"

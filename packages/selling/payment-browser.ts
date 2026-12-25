@@ -23,7 +23,7 @@ import { mint } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
 import { showError } from '@yaks/ui/ErrorNotice'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
-import { actionFailure, tell } from '@yaks/platform/page-feedback'
+import { actionFailure, tell } from '@yaks/dashboard/page-feedback'
 import { pageGraph } from '@yaks/dashboard/page-graph'
 import { SAVE_THROUGH, type SavingForm } from '@yaks/dashboard/page-parts'
 import {
@@ -33,7 +33,7 @@ import {
   planLine,
   sellingLine,
 } from './payment-rows.ts'
-import { leaveTo, leaveWords } from '@yaks/platform/leave'
+import { leaveTo, leaveWords } from '@yaks/connections/leave'
 import {
   FUNDS_FROM,
   paymentOf,
@@ -220,7 +220,9 @@ export let bindPayment = (
     if (door) return await leave(door)
     let off = target.closest<HTMLButtonElement>('[data-sell-stop]')
     if (off) return await change(off, { sellStop: { space } })
-    let withdraw = target.closest<HTMLButtonElement>('[data-donation-withdraw]')
+    let withdraw = target.closest<HTMLButtonElement>(
+      '[data-donation-withdraw]',
+    )
     if (withdraw) {
       return await change(withdraw, {
         donationLoan: {

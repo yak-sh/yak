@@ -5,7 +5,7 @@ import { parseHTML } from 'linkedom'
 import { graph } from '../dashboard/page-graph_fixture_test.ts'
 import { bindFriends } from '@yaks/friends/friends-browser'
 import { type FriendsView, friendsView } from '@yaks/friends/friends-view'
-import { ACCOUNT, accountRow } from '@yaks/platform/account-rows'
+import { ACCOUNT, accountRow } from '@yaks/dashboard/account-rows'
 
 let ADA = 'person-ada'
 let view: FriendsView = { person: ADA }

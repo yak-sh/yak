@@ -1,5 +1,8 @@
 // What a response says of itself, to a cache and to a reader of it.
-import { YEAR } from './space-file.ts'
+
+// A release source never changes. A new release gets a new key, so old
+// entries can expire on their own without a purge.
+export let YEAR = 31536000
 
 /** What Files says of bytes that cannot change under their key: source-named
  * files and content-addressed blobs. Metadata and access are decided by the

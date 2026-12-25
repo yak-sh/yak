@@ -2,7 +2,7 @@ import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { bindApps } from './space-apps-browser.ts'
 import { appRepairs, type Listed, repairRows } from './space-apps.ts'
-import { AGENTS } from '@yaks/platform/agents'
+import { AGENTS } from './agents.ts'
 import { graph } from './page-graph_fixture_test.ts'
 import {
   apps,

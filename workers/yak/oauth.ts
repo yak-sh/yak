@@ -6,7 +6,7 @@ import {
 import { grantEid } from '@yaks/cloudflare/grant-rows'
 import { type Host, url } from '@yaks/platform/host'
 import { OAUTH } from '@yaks/platform/routes'
-import { agentCalled } from '@yaks/platform/agents'
+import { agentCalled } from '@yaks/platform/instrument'
 import type { Env } from './env.ts'
 import type { Directory } from './directory.ts'
 
@@ -19,7 +19,7 @@ export let unwrapped = (env: Env, token: string, door?: string | true) =>
 /**
  * Whether a token's grant still stands, as the directory says (T-1353), and
  * if so, the agent holding it by the name the person's connections call it
- * (@yaks/platform/agents `agentCalled`), or `{}` where its row names none. The
+ * (@yaks/dashboard/agents `agentCalled`), or `{}` where its row names none. The
  * provider reads the token from KV, which a location that read it before a
  * revocation keeps answering for a minute or more. A grant the provider
  * deleted has its row cancelled, so its tokens are refused at once. A grant

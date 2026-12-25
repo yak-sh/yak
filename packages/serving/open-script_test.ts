@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import { openHeadStart, openScript, settleProgram } from './open-script.ts'
-import * as names from '@yaks/platform/interaction'
+import * as names from './interaction.ts'
 import { reportInteractions } from '@yaks/tracker/interaction-report'
 import type { Batch } from '@yaks/timing/interaction'
 import type { TimingRow } from '@yaks/timing'
@@ -304,7 +304,10 @@ test('a cold open whose network alone spent the budget before the first byte is 
   }
   equal(await graded(timing(20)), [])
   equal(await graded(timing(30, 'gateway')), [])
-  equal(await graded([...timing(20), ...timing(4600, 'gateway')]), [5724, 7624])
+  equal(await graded([...timing(20), ...timing(4600, 'gateway')]), [
+    5724,
+    7624,
+  ])
   equal(await graded(timing(4600)), [5724, 7624])
 })
 
@@ -743,8 +746,14 @@ test('a shell paints on the picture budget and is usable on the cold one', async
   b.run()
   b.entries.set('yak-usable', { startTime: 2400 })
   b.parsed(2500)
-  equal(b.sent.map((p) => [p.open?.source, p.open?.picture]), [['shell', true]])
-  let rows = await reported(b, { page: 'updates', person: crypto.randomUUID() })
+  equal(b.sent.map((p) => [p.open?.source, p.open?.picture]), [[
+    'shell',
+    true,
+  ]])
+  let rows = await reported(b, {
+    page: 'updates',
+    person: crypto.randomUUID(),
+  })
   let timings = rows.filter((row) => row.timing) as TimingRow[]
   equal(
     timings.map((row) => [row.timing.total, row.timing.counts.overBudget]),
@@ -775,7 +784,11 @@ test('a picture left before its page is usable says how far its bootstrap came',
     person: crypto.randomUUID(),
   })
   let timings = rows.filter((row) => row.timing) as TimingRow[]
-  equal(timings.map((row) => row.timing.counts.left), [undefined, 1, undefined])
+  equal(timings.map((row) => row.timing.counts.left), [
+    undefined,
+    1,
+    undefined,
+  ])
   let [tags] = rows.flatMap((row) =>
     row.error ? [(row.error as { tags: Record<string, unknown> }).tags] : []
   )

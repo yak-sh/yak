@@ -79,7 +79,12 @@ export type SignedIn = { agent: string; place?: string; at?: string }
 export type OwnPasskey = { agent: string; used?: string }
 
 /** An app someone let the reader into, in the space it lives in. */
-export type Shared = { eid: string; slug: string; title: string; space: string }
+export type Shared = {
+  eid: string
+  slug: string
+  title: string
+  space: string
+}
 
 /** A person's referral details: the words carrying their code, the
  * link a friend opens on the web, the links that open the words as a text

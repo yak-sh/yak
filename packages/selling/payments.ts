@@ -9,7 +9,7 @@
 import type { Payments, PaymentSession, Sale, Shops } from '@yaks/host/payments'
 import { CallError } from '@yaks/tools/errors'
 import { caught } from '@yaks/workerd/defects'
-import type { SpaceDomain } from '@yaks/platform/billing-host'
+import type { SpaceDomain } from '@yaks/billing/billing-host'
 import type { Space } from '@yaks/platform/directory-types'
 import {
   borrowedDonation,

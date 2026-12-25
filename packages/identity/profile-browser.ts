@@ -32,9 +32,9 @@ import {
   PASSKEYS,
   SIGNED_IN,
   signedInOf,
-} from '@yaks/platform/account-rows'
+} from '@yaks/dashboard/account-rows'
 import { savesAccount } from './account-browser.ts'
-import { refusal, tell } from '@yaks/platform/page-feedback'
+import { refusal, tell } from '@yaks/dashboard/page-feedback'
 import { pageGraph } from '@yaks/dashboard/page-graph'
 import { type ProfileView, profileView } from './profile-view.ts'
 import { pickedOf, SIDE_SPACES, sideWords } from '@yaks/dashboard/side-rows'

@@ -14,7 +14,7 @@ import { platformPost } from '../post.ts'
 import { PILOT } from '../app-texts.ts'
 import { appLetters } from '../metered.ts'
 import { connector, fresh, letters, seed, signIn } from '../probe.ts'
-import type { Handing as Apps } from '@yaks/platform/app-letters-handed'
+import type { Handing as Apps } from '@yaks/store/app-letters-handed'
 import worker from './index.ts'
 
 let rig = async () => {

@@ -5,8 +5,8 @@
 import type { Comp } from '@yaks/graph'
 import type { Handlers } from '@yaks/effects'
 import { noticeEnabled } from '@yaks/mail/notices-vocab'
-import type { Noticing } from './notices.ts'
-import type { Subscription } from './notice-post.ts'
+import type { Noticing } from '@yaks/mail/notices'
+import type { Subscription } from '@yaks/mail/notice-post'
 import type { Mailroom } from '@yaks/mail/member-letters'
 import type { Trials } from '@yaks/mail/outreach-trial'
 
@@ -29,8 +29,8 @@ export let effects = (
     ? {
       notice_post: async (...args) => {
         let [{ noticePost }, { link }] = await Promise.all([
-          import('./notice-post.ts'),
-          import('./notices.ts'),
+          import('@yaks/mail/notice-post'),
+          import('@yaks/mail/notices'),
         ])
         let unsubscribes = (rows: Subscription[]) =>
           Promise.all(rows.map((row) => link(noticing, row, 'unsubscribe')))

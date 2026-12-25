@@ -32,7 +32,7 @@ let platform = (at: Stored): Platform => ({
     unsubscribe: async (person) => {
       let secret = at.env.SESSION_SECRET
       if (!secret) throw new Error('member letters need SESSION_SECRET')
-      let { unsubscribeLink } = await import('@yaks/platform/letter-links')
+      let { unsubscribeLink } = await import('@yaks/directory/letter-links')
       return await unsubscribeLink(at.env, secret, person)
     },
   },

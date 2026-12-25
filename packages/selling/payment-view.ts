@@ -75,7 +75,7 @@ import {
 } from '@yaks/dashboard/page-parts'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import type { Allowances, Selling } from './payment-rows.ts'
-import type { Door } from '@yaks/platform/leave'
+import type { Door } from '@yaks/connections/leave'
 import type { Payer, PlanCard, Want } from '@yaks/billing/billing'
 import { managePath } from '@yaks/platform/routes'
 import type { Bundle } from '@yaks/graph'

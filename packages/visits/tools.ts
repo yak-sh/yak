@@ -6,8 +6,13 @@ import type { Runs } from '@yaks/graph/tools'
 import { refuse } from '@yaks/tools/arguments'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { type Reach, type Reaching, saying } from '@yaks/platform/tool-reach'
-import { installedBy, ratedAs } from '@yaks/platform/uptake-words'
-import { ago, type Line, NOT_ON, type Stats } from '@yaks/platform/visit-counts'
+import { installedBy, ratedAs } from './uptake-words.ts'
+import {
+  ago,
+  type Line,
+  NOT_ON,
+  type Stats,
+} from '@yaks/dashboard/visit-counts'
 import { says } from './visits-view.ts'
 
 type Window = { days?: number; bots: boolean }

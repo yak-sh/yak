@@ -86,7 +86,7 @@ import {
   wanted,
 } from './billing.ts'
 import type { Billing } from './billing-host.ts'
-import type { BillingDirectory as Dir } from '@yaks/platform/billing-host'
+import type { BillingDirectory as Dir } from './billing-host.ts'
 import type { Plan, Space } from '@yaks/platform/directory-types'
 import { paid, planName, STORES_MORE } from '@yaks/platform/plans'
 import { apex, type Host } from '@yaks/platform/host'
@@ -386,7 +386,9 @@ export let bill = async (
     try {
       let payer = (await dir.at(space.eid))?.plan?.customer
       if (!payer) {
-        throw new Error(`${space.slug} owes use past its plan and has no payer`)
+        throw new Error(
+          `${space.slug} owes use past its plan and has no payer`,
+        )
       }
       await lent.usage({
         payer,

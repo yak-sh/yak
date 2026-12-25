@@ -45,7 +45,11 @@
     "./woven": "./woven.ts",
     "./app-outbound": "./app-outbound.ts",
     "./machine-link": "./machine-link.ts",
-    "./outbound": "./outbound.ts"
+    "./outbound": "./outbound.ts",
+    "./space-file": "./space-file.ts",
+    "./agent-page": "./agent-page.ts",
+    "./interaction": "./interaction.ts",
+    "./interaction-browser": "./interaction-browser.ts"
   },
   "runs": {
     "./framed-draft": [
@@ -79,6 +83,7 @@
     "@yaks/platform": "0.2.43",
     "@yaks/query": "0.2.43",
     "@yaks/sandbox": "0.2.43",
+    "@yaks/session": "0.2.43",
     "@yaks/store": "0.2.43",
     "@yaks/timing": "0.2.43",
     "@yaks/tools": "0.2.43",

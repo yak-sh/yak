@@ -3,7 +3,7 @@
 // the caller's reach it reads.
 import { identityEid, minted as isEid } from '@yaks/graph/identity'
 import type { Rpc } from '@yaks/mcp'
-import { agentCalled } from '@yaks/platform/agents'
+import { agentCalled } from '@yaks/platform/instrument'
 import { instrumentEid, UNNAMED } from '@yaks/platform/instrument'
 import { scope as queryScope } from '@yaks/store/query-line'
 import { opened as unseal, seal } from '@yaks/platform/seal'

@@ -8,12 +8,16 @@
 // The release before this one read both words and wrote only the new, and its
 // rehearsal found no old row in production's directory; so the old word is
 // retired here, declared only for this rule's reads (`source`).
+import type { PropSchema, VocabDoc } from '@yaks/vocab'
 import { line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
-import type { VocabDoc } from '@yaks/vocab'
-import { bool, owned, text } from '@yaks/platform/schema'
 import type { Rule } from './mover.ts'
+
+// The scalar shapes the retired declaration is written with.
+let bool: PropSchema = { type: 'boolean' }
+let owned = (s: PropSchema): PropSchema => ({ ...s, stamped: true })
+let text: PropSchema = { type: 'string' }
 
 let OLD = ['account', 'charges_enabled', 'details_submitted']
 

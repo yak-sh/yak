@@ -25,7 +25,7 @@ import type { Comp } from '@yaks/graph'
 import type { Answer as Said } from '@yaks/platform/app-answer'
 import { EID, flag, refuse } from '@yaks/tools/arguments'
 import type { Update } from '@yaks/dashboard/offer-rows'
-import { recipientOf } from '@yaks/platform/friend-recipient'
+import { recipientOf } from './friend-recipient.ts'
 
 let apply = (
   dir: Directory,

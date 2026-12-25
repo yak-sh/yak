@@ -45,7 +45,7 @@ import { ours } from '@yaks/identity/authorization'
 import { chatPath, dashboardPath, managePath } from '@yaks/platform/routes'
 import { REACH, TAB_PERSON } from '@yaks/dashboard/page-graph'
 import { settingsEid as spaceEid } from '@yaks/dashboard/space-pages'
-import { type Agent, AGENTS, agentsOf } from '@yaks/platform/agents'
+import { type Agent, AGENTS, agentsOf } from '@yaks/dashboard/agents'
 import { meta as directoryMeta } from './speaks.ts'
 import { line } from '@yaks/query'
 
@@ -148,7 +148,9 @@ let referrerOnly = await signup.proof('yak-referrer@example.com', false, false)
 let returningSource = await signup.proof('yak-referrer@example.com', true)
 
 test('the typed code and link keep the source of the verified yak.sh letter', () => {
-  equal([typedSource, linkSource], [{ source: 'yak.sh' }, { source: 'yak.sh' }])
+  equal([typedSource, linkSource], [{ source: 'yak.sh' }, {
+    source: 'yak.sh',
+  }])
 })
 
 test('a referrer and form field cannot set the signup source, and a returning sign-in cannot add it', () => {
@@ -1625,7 +1627,10 @@ test('a code lands somebody on their own space in one trip', async () => {
       inn.headers.get('server-timing')!.match(/\bhops;dur=(\d+)/)?.[1],
     ]
   }
-  equal(await code(), [`https://yaks.app${chatPath(email.split('@')[0])}`, '1'])
+  equal(await code(), [
+    `https://yaks.app${chatPath(email.split('@')[0])}`,
+    '1',
+  ])
   let [them] = await meta(k).query(`.person&.email.address=${email}`)
   let [space] = await k.dir.spaces(them.entity.eid)
   let renamed = unique('renamed')

@@ -78,6 +78,9 @@ equal(Object.keys(commandsOf(source, doc, 'recipes', [])), [
 ])
 ```
 
+`tool-by-name` calls a tool by its name through `command`, for a client whose
+kept tool list lacks it.
+
 ## Connected activity
 
 `connected-activity` is the private feed of what a person's agents are doing:

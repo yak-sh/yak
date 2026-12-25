@@ -2,7 +2,7 @@
 // and seeing who is about, and what waits on them in their Updates. What a
 // friendship is, and who may write which side of it, is ./friends.ts.
 import type { Bundle } from '@yaks/graph'
-import type { Befriended, Seen, Shared } from '@yaks/platform/account-rows'
+import type { Befriended, Seen, Shared } from '@yaks/dashboard/account-rows'
 import { appReads, appStanding } from '@yaks/member/app-authority'
 import { derivedEid } from '@yaks/graph/identity'
 import { updateSearch } from '@yaks/dashboard/update-rows'
@@ -10,7 +10,7 @@ import {
   type Request as FriendRequest,
   side,
   type Verdict,
-} from '@yaks/platform/friends'
+} from '@yaks/directory/friend-relationship'
 import { sendable } from '@yaks/mail'
 import {
   lastSeen,
@@ -173,7 +173,7 @@ let atHome = async (dir: Directory, space: Space, who: Who) =>
   !!who.person && who.role == 'owner' &&
   isOwn(await dir.seats(who.person, 'owner'), space)
 
-export { friendEmail, recipientOf } from '@yaks/platform/friend-recipient'
+export { friendEmail, recipientOf } from '@yaks/directory/friend-recipient'
 
 /** A person's answer, and, for a yes, the platform's owners told who asked
  * whom to be friends, or who accepted (./owner-news.ts). */

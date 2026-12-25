@@ -4,7 +4,7 @@ import { cloneElement, createElement as h } from 'react'
 import { parseHTML } from 'linkedom'
 import { drawnRows } from './page-graph.ts'
 import { appsSearch, type AppsView, appsView } from './space-apps-view.ts'
-import { AGENTS, agentsOf, agentsRow } from '@yaks/platform/agents'
+import { AGENTS, agentsOf, agentsRow } from './agents.ts'
 import {
   appRepairs,
   type Listed,

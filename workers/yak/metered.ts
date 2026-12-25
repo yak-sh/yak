@@ -8,7 +8,7 @@ import { type Directory, directoryOf, stamp } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { heldBy, mailedTo } from '@yaks/mail/mailboxes'
-import type { Handing } from '@yaks/platform/app-letters-handed'
+import type { Handing } from '@yaks/store/app-letters-handed'
 import { mailTags, outgoing } from './post.ts'
 import { customFrom } from './mail-sender.ts'
 import { defect } from '@yaks/workerd/defects'
@@ -172,13 +172,15 @@ export let appSender = (
  * app's own addresses, counted against its space, as the store itself would
  * (graph.ts `lending`). */
 export let appLetters = async (env: Env): Promise<Handing> => {
-  let [{ handing }, { appTexter }, { appChatters }, { link }] = await Promise
-    .all([
-      import('@yaks/platform/app-letters-handed'),
-      import('./app-texts.ts'),
-      import('./chat.ts'),
-      import('@yaks/platform/notices'),
-    ])
+  let [{ handing }, { appTexter }, { appChatters }, { link }, { noticeSeals }] =
+    await Promise
+      .all([
+        import('@yaks/store/app-letters-handed'),
+        import('./app-texts.ts'),
+        import('./chat.ts'),
+        import('@yaks/mail/notices'),
+        import('@yaks/platform/seal'),
+      ])
   return handing({
     sender: (of) => appSender(env, of),
     texter: (of) =>
@@ -187,7 +189,11 @@ export let appLetters = async (env: Env): Promise<Handing> => {
     unsubscribes: ({ app }, rows) =>
       Promise.all(
         rows.map((row) =>
-          link({ app, secret: env.SESSION_SECRET }, row, 'unsubscribe')
+          link(
+            { app, seals: noticeSeals(env.SESSION_SECRET!) },
+            row,
+            'unsubscribe',
+          )
         ),
       ),
   })

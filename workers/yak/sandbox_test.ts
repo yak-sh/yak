@@ -48,7 +48,7 @@ import { doomed, erase, trashSpace } from './erase.ts'
 import { meta } from './speaks.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 import { SECONDS } from '@yaks/platform/plans'
-import { attachmentKey } from '@yaks/platform/space-file'
+import { attachmentKey } from '@yaks/serving/space-file'
 import { digest } from '@yaks/graph/sha256'
 import {
   operatorMemory,
@@ -296,7 +296,10 @@ let mixedBox = sandboxes((cmd) =>
     : {}
 )
 let mixedKernel = await fresh({ WORKBENCH: mixedBox.WORKBENCH })
-let mixedOwner = await seed(mixedKernel, [{ slug: 'shipping', apps: ['site'] }])
+let mixedOwner = await seed(mixedKernel, [{
+  slug: 'shipping',
+  apps: ['site'],
+}])
 let mixedAgent = connector(mixedKernel, mixedOwner.cookie)
 
 test('a mixed sandbox ship serves large files as blobs and stages draft files', async () => {
@@ -706,7 +709,10 @@ test('the deploy names the container, and the image is the SDK version', () => {
     name: string
   }
 
-  assertEquals(conf.containers.map((c) => c.class_name), ['Workbench', 'Coder'])
+  assertEquals(conf.containers.map((c) => c.class_name), [
+    'Workbench',
+    'Coder',
+  ])
   let [box] = conf.containers
   assert(box.image.startsWith('registry.cloudflare.com/'))
   // rustc on a sixteenth of a core would spend the whole budget on one crate,

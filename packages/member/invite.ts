@@ -51,7 +51,7 @@ import * as news from '@yaks/mail/owner-news'
 import { remembered } from './referral-link.ts'
 import { credit, joinLink, mintJoin, numberOf } from './referral.ts'
 import { cookieValue } from '@yaks/platform/cookie'
-import { suppliedName } from '@yaks/platform/person-naming'
+import { suppliedName } from './person-naming.ts'
 import type { Happened } from '@yaks/platform/directory-types'
 import type { InviteLink } from '@yaks/platform/directory-types'
 

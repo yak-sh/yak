@@ -7,7 +7,7 @@ import { Refused } from '@yaks/graph/errors'
 import { type Level, type Mode, mode } from '@yaks/member'
 import { EPOCH, FENCE_WAIT } from '@yaks/directory/directory-copy'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import { ROUTE_MEMORY } from '@yaks/platform/route-memory'
+import { ROUTE_MEMORY } from '@yaks/store/route-memory'
 import { APP_ROLES, FRIEND_READER, PASSES } from '@yaks/platform/names'
 import {
   appStanding,
