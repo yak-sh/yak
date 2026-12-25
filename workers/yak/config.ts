@@ -674,7 +674,7 @@ export let domains = beside({
     effects: './facets/directory-effects.ts',
   },
   '@yaks/domains': {
-    effects: './facets/domains-effects.ts',
+    effects: '@yaks/directory/domains-effects',
   },
   '@yaks/identity': { effects: './facets/attribution-effects.ts' },
 })

@@ -280,7 +280,7 @@ export type Env = AdSettings & AiBindings & {
   // records a space's subdomain takes mail by are written with (mail-domains.ts
   // `spaceMail`). Unset, no subdomain takes mail and nothing says it failed.
   CF_DNS_TOKEN?: string
-  // A token for the domains people buy (@yaks/domains, facets/domains-effects.ts):
+  // A token for the domains people buy (@yaks/domains, domain-work.ts):
   // Cloudflare Registrar on CF_ACCOUNT, and Zone → Zone and Zone → DNS edit
   // on every zone of the account, since each bought name is a zone of its
   // own there. Unset, domain_search and buying a domain refuse saying so,

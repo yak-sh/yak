@@ -9,6 +9,7 @@ import { gitRuns } from '@yaks/release/git-runs'
 import type { Stored } from './graph.ts'
 import { lentStore } from './machine.ts'
 import { meta } from './speaks.ts'
+import { domainWork } from './domain-work.ts'
 import { kills, pages, seats, trash, upkeep } from './upkeep.ts'
 import { type Env, hasStore } from './env.ts'
 
@@ -91,6 +92,8 @@ let git = ({ env }: Stored): Git => {
 }
 
 let loans: Record<string, (at: Stored) => object> = {
+  '@yaks/domains': ({ env }) =>
+    hasStore(env) ? { domains: domainWork(env as Env) } : {},
   '@yaks/billing': ({ env }) =>
     hasStore(env) ? { upkeep: upkeep(env as Env) } : {},
   '@yaks/directory': ({ env }) => ({

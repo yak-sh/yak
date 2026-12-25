@@ -73,7 +73,7 @@ the kernel's `Mail` or `Texts` entrypoint, so it holds no key. Without the
 binding the directory sends them itself, so removing the binding is the way
 back: what is still owed is rows, and the Store's own pool takes them.
 
-Three more Workers do what the directory owes and nobody waits on. Its Store
+Four more Workers do what the directory owes and nobody waits on. Its Store
 rings each as a service, and each claims its runs through the Store's door and
 works in rooms, Durable Objects of its own
 ([Workers beside an object](../../packages/durable-object/README.md#workers-beside-an-object)),
@@ -90,15 +90,18 @@ the kernel does what needs one.
   meter, trials and numbers (@yaks/billing/effects), the trash and the kill
   sweep, and what a directory write owes the edge and its seats
   (@yaks/directory/effects), through the kernel's `Upkeep`.
+- `yak-account` (`account/`) is deployed and not yet bound, so the directory
+  still does its work itself: registering, renewing and looking after domains
+  (@yaks/directory/domains-effects), through the kernel's `Account`.
 
 A schedule is a `wake` row, and firing it is a write that owes its runs. A
 Worker must be live before a binding names it, since the Store deploys first. An
 effect new to a Worker waits, owed, until that Worker's own deploy.
 
-`yak-query`, `yak-letters`, `yak-git`, `yak-build` and `yak-upkeep` deploy after
-the kernel and `yak-front` deploys last. The pinned Wrangler bundles once,
-including node compatibility code and source maps; the upload reads those
-generated modules without bundling again.
+`yak-query`, `yak-letters`, `yak-git`, `yak-build`, `yak-upkeep` and
+`yak-account` deploy after the kernel and `yak-front` deploys last. The pinned
+Wrangler bundles once, including node compatibility code and source maps; the
+upload reads those generated modules without bundling again.
 
 The front can route a canary host to `yak-site` through `PUBLIC_SITE_HOST`. To
 route traffic back to the kernel, remove `PUBLIC_SITE` from the front and

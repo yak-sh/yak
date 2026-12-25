@@ -1,10 +1,11 @@
-// The directory's ports for the domains people buy (@yaks/domains): its
-// registry is Cloudflare Registrar on the platform's account, its graph is
-// the directory's own, a bought name is attached the way domain_attach
-// attaches one (a hostname row and its custom hostname, mail beside it), and
-// the records that takes are written into the name's own zone, which is
-// ours, so the person adds none. A domain connected by its nameservers
-// (@yaks/domains/zone, ../domain-zone.ts) is kept by an hourly sweep here.
+// The work @yaks/directory/domains-effects asks of this Worker for the domains
+// people buy (@yaks/domains), whose keys stay here: its registry is Cloudflare
+// Registrar on the platform's account, its graph is the directory's through
+// its door, a bought name is attached the way domain_attach attaches one (a
+// hostname row and its custom hostname, mail beside it), and the records that
+// takes are written into the name's own zone, which is ours, so the person adds
+// none. A domain connected by its nameservers
+// (@yaks/domains/zone, ./domain-zone.ts) is kept by an hourly sweep here.
 // Ownership needs no TXT lookup: we hold the name, and the row is marked
 // verified as it is attached. Every other attached domain is looked at daily
 // until it is live and weekly after (@yaks/domains/sweep).
@@ -14,8 +15,8 @@
 // refunded through the payments provider (payments.ts), keyed by its
 // checkout so it is refunded once; one Cloudflare refused after a live
 // payment is also reported, since nothing should have let it be sold.
-import type { Bundle } from '@yaks/graph'
-import type { Handlers } from '@yaks/effects'
+import { ended } from '@yaks/workerd/ended'
+import type { DomainEffect, Domains } from '@yaks/directory/domains-effects'
 import { line } from '@yaks/query'
 import {
   fulfil,
@@ -34,19 +35,18 @@ import {
   renewalFailed,
   renewalRecovered,
 } from '@yaks/platform/domain-renewal'
-import { inStore } from './directory-work.ts'
-import type { Directory, Host } from '../directory.ts'
-import type { Options } from './store.ts'
-import type { Env } from '../env.ts'
-import { look, registrationOf, registryOf, renewingAt } from '../domains.ts'
-import { attachOwned, zonePorts } from '../domain-zone.ts'
+import { type Directory, directory, fetch, type Host } from './directory.ts'
+import { waits } from './wake.ts'
+import type { Env } from './env.ts'
+import { look, registrationOf, registryOf, renewingAt } from './domains.ts'
+import { attachOwned, graphOf, zonePorts } from './domain-zone.ts'
 import { sweeping, type Swept } from '@yaks/domains/sweep'
 import { kept } from '@yaks/domains/zone'
-import { owe } from '../mail.ts'
+import { owe } from './mail.ts'
 import { isFleetAddress, isTestAddress } from '@yaks/platform/bots'
 import { written } from '@yaks/cloudflare/zones'
 import { caught, defect } from '@yaks/workerd/defects'
-import { creditingAt, plans } from '../payments.ts'
+import { creditingAt, plans } from './payments.ts'
 
 type Graph = Ports['graph']
 
@@ -76,9 +76,8 @@ let paying =
     )
   }
 
-/** The ports @yaks/domains reaches the platform through, from inside the
- * directory. */
-export let ports = (env: Env, graph: Graph, dir: Directory): Ports => ({
+// The ports @yaks/domains reaches the platform through.
+let ports = (env: Env, graph: Graph, dir: Directory): Ports => ({
   registry: registryOf(env),
   graph,
   paying: paying(env, dir),
@@ -104,15 +103,11 @@ let again = (error: unknown) =>
     error instanceof Waiting ? {} : { retry: { after: 60_000 } },
   )
 
-export let effects = (_host: unknown, options: Options): Handlers => {
-  let at = options.store
-  let env = at.env as Env
-  if (!at.meta) return {}
-  let graph: Graph = {
-    read: async (q) => await at.graph.read(q) as Bundle[],
-    apply: async (bundles) => await at.graph.apply(bundles, { trusted: true }),
-  }
-  let dir = inStore(at)
+type Work = Partial<Record<DomainEffect, (eid: string) => Promise<unknown>>>
+
+let working = (env: Env): Work => {
+  let graph = graphOf(env)
+  let dir = directory({ fetch: (req) => fetch(req, env) })
   let p = ports(env, graph, dir)
   // Every domain is prepared, whichever of them throws; the registrar is told
   // once all are. Each domain's failure is noted for its owners.
@@ -177,15 +172,11 @@ export let effects = (_host: unknown, options: Options): Handlers => {
     failed: (error, hostname) =>
       caught(error, { request: 'sweep domains', hostname }),
   })
-  let change = async (
-    space: string,
-    attempt: { progressed: () => Promise<void> } | undefined,
-  ) => {
+  let change = async (space: string) => {
     try {
       await reconcile(space)
     } catch (error) {
       caught(error, { request: 'renew_domains', space })
-      await attempt?.progressed()
       throw again(error)
     }
   }
@@ -196,25 +187,24 @@ export let effects = (_host: unknown, options: Options): Handlers => {
   }
   return {
     ...sweeps,
-    place_domains: async (_event, _tx, _write, attempt) => {
+    place_domains: async () => {
       try {
         await settle()
       } catch (error) {
         caught(error, { request: 'place_domains' })
-        await attempt?.progressed()
         throw again(error)
       }
     },
-    register_domain: async (event, _tx, _write, attempt) => {
+    register_domain: async (eid) => {
       try {
-        let done = await fulfil(p, event.entity.eid)
+        let done = await fulfil(p, eid)
         if (done.done == 'refunded' && done.order.live) {
           defect(
             new Error(
               `${done.order.name} was paid for and could not be registered ` +
                 `(${done.why}); its ${done.order.cents} cents were refunded`,
             ),
-            { request: 'register_domain', order: event.entity.eid },
+            { request: 'register_domain', order: eid },
           )
         }
       } catch (error) {
@@ -224,15 +214,14 @@ export let effects = (_host: unknown, options: Options): Handlers => {
           !(error instanceof Waiting) ||
           error.registration.state == 'action_required'
         ) {
-          caught(error, { request: 'register_domain', order: event.entity.eid })
+          caught(error, { request: 'register_domain', order: eid })
         }
-        await attempt?.progressed()
         throw again(error)
       }
     },
-    renew_transferred_domain: async (event, _tx, _write, attempt) => {
+    renew_transferred_domain: async (eid) => {
       let [row] = await graph.read(
-        line`.entity.eid=${event.entity.eid}&.domain_transfer`,
+        line`.entity.eid=${eid}&.domain_transfer`,
       )
       let transfer = row?.domain_transfer as
         | { from: string; to: string }
@@ -240,19 +229,18 @@ export let effects = (_host: unknown, options: Options): Handlers => {
       if (!transfer) return
       // Switch the receiving space off its former choice before enabling the
       // source's new choice, so a transferred name never counts twice.
-      await change(transfer.to, attempt)
-      await change(transfer.from, attempt)
+      await change(transfer.to)
+      await change(transfer.from)
     },
-    renew_domain_order: async (event, _tx, _write, attempt) => {
+    renew_domain_order: async (eid) => {
       let [row] = await graph.read(
-        line`.entity.eid=${event.entity.eid}&.domain_order`,
+        line`.entity.eid=${eid}&.domain_order`,
       )
       if (row?.domain_order) {
-        await change((row.domain_order as Placed).space, attempt)
+        await change((row.domain_order as Placed).space)
       }
     },
-    renew_domains: async (event, _tx, _write, attempt) =>
-      await change(event.entity.eid, attempt),
+    renew_domains: async (eid) => await change(eid),
     // Each connected domain, hourly: its site put on its zone once the
     // nameservers have changed, and a zone left pending 25 days put away
     // with the hostnames its setup wrote, its space's owners told.
@@ -315,3 +303,13 @@ export let effects = (_host: unknown, options: Options): Handlers => {
     },
   }
 }
+
+/** The directory's domains, kept by this Worker (@yaks/directory/domains-effects
+ * `Domains`). A sweep of names the platform has no custom hostnames for does
+ * nothing. */
+export let domainWork = (env: Env): Domains => ({
+  domain: (effect, eid) =>
+    ended(async () => {
+      await working(env)[effect]?.(eid)
+    }, waits),
+})

@@ -5,10 +5,16 @@ import { evicted } from '@yaks/durable-object/resets'
 import { Unsent } from '@yaks/host/senders'
 
 /** How the work ended: with what it came to, or with the failure that ended
- * it. */
+ * it and when it asks to be tried again. */
 export type Ended<T = unknown> = {
   value?: T
-  error?: { name: string; message: string; stack?: string }
+  error?: {
+    name: string
+    message: string
+    stack?: string
+    /** when it asks to be tried again (@yaks/effects `Failure`) */
+    retry?: { after?: number; defer?: boolean }
+  }
 }
 
 /** Do the work for a caller in another Worker, its failure answered. One that
@@ -21,7 +27,15 @@ export let ended = async <T>(
     return { value: await work() }
   } catch (e) {
     let { name, message, stack } = e instanceof Error ? e : Error(String(e))
-    return { error: { name: waits(e) ? 'Unsent' : name, message, stack } }
+    let { retry } = Object(e) as NonNullable<Ended['error']>
+    return {
+      error: {
+        name: waits(e) ? 'Unsent' : name,
+        message,
+        stack,
+        ...retry ? { retry } : {},
+      },
+    }
   }
 }
 

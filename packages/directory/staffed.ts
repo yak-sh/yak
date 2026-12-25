@@ -5,12 +5,14 @@ import { workers as letters } from './letters.ts'
 import { workers as git } from './git-worker.ts'
 import { workers as build } from './build.ts'
 import { workers as upkeep } from './upkeep-worker.ts'
+import { workers as account } from './account-worker.ts'
 
 let all: NonNullable<Config['workers']> = {
   ...letters,
   ...git,
   ...build,
   ...upkeep,
+  ...account,
 }
 
 /** A directory's config with the work of the workers `names` left to them. */

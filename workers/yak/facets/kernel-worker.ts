@@ -254,6 +254,13 @@ export let classes: Record<string, Deferred> = {
       }
     },
   ),
+  // What yak-account (account/) asks for: the registrar, the zones and the
+  // payments provider stay in this Worker.
+  Account: entered(
+    WorkerEntrypoint,
+    ['domain'],
+    async (_ctx, env) => (await import('../domain-work.ts')).domainWork(env),
+  ),
   GitPacks: entered(WorkerEntrypoint, ['refresh'], async (_ctx, env) => {
     let { refreshSpacePack } = await import('@yaks/git/app-source')
     let { held, gitLoan } = await import('@yaks/directory/directory-git')
