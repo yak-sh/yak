@@ -18,6 +18,10 @@ let bin = (app: object) => {
       return Promise.resolve({ ...at.app, trashed: undefined })
     },
     sharedWords: () => Promise.resolve({}),
+    requestErasure: () => {
+      did.push('ask')
+      return Promise.resolve('nothing has happened yet')
+    },
   } as unknown as Trash
   let tools = runs({ site: {}, trash }, (out) => (said.push(out.text), []))
   let call = async (name: string) => {
@@ -47,4 +51,12 @@ test('the platform directory cannot be deleted', async () => {
   let held = bin({ store: 'yak/platform' })
   await throws(() => held.call('app_delete'), 'cannot be deleted')
   equal(held.did, [])
+})
+
+test('app_erase only asks, and only of an app already in the trash', async () => {
+  let live = bin({})
+  await throws(() => live.call('app_erase'), 'is not in the trash')
+  let gone = bin({ trashed: { at: '2000-01-01T00:00:00.000Z' } })
+  match(await gone.call('app_erase'), /nothing has happened yet/)
+  equal([live.did, gone.did], [[], ['ask']])
 })

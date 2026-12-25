@@ -290,6 +290,7 @@ import {
 import { browserOf } from '@yaks/identity/browser-cookie'
 import { domainOf } from '@yaks/platform/routes'
 import type { SessionSeed } from './browser-sessions.ts'
+import { confirmDoor } from '@yaks/dashboard/confirm-kind'
 import { DASHBOARD, PENCIL } from '@yaks/dashboard/site-nav'
 import { versionOf } from '@yaks/directory/running'
 import {
@@ -700,10 +701,7 @@ let KINDS = Object.fromEntries(
 )
 
 // `/space/<slug>/confirm/<kind>/<target>`, the only door an act that cannot
-// be undone is done at (confirm.ts). The same rules as `closing`: signed in
-// on the web as the space's owner, the GET only draws, and the POST acts,
-// with the letter's ticket or the target's name typed back. Anyone else is
-// answered as if there were no such space.
+// be undone is done at (@yaks/dashboard/confirm-kind `confirmDoor`).
 let confirming = async (
   req: Request,
   env: Env,
@@ -714,61 +712,33 @@ let confirming = async (
 ) => {
   let url = new URL(req.url)
   let person = await browser(env, req)
-  if (!person) {
+  let k = Object.hasOwn(KINDS, kind) ? KINDS[kind] : null
+  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
+  let door = await confirmDoor({
+    kind: k,
+    env,
+    dir,
+    person,
+    slug,
+    target,
+    method: req.method,
+    token: req.method == 'POST' ? form.token : url.searchParams.get('t') ?? '',
+    confirm: form.confirm,
+    open: (token) => confirmed(token, secret(env)),
+  })
+  if (door.to == 'sign_in') {
     return redirect(
       `/login?return=${encodeURIComponent(url.pathname + url.search)}`,
     )
   }
-  let k = Object.hasOwn(KINDS, kind) ? KINDS[kind] : null
-  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
-  let space = await dir.space(slug)
-  if (!k || !space || (await dir.role(space, person)) != 'owner') {
-    return lost(env)
-  }
-  let t = await k.find(dir, space, target, env, person)
-  if (!t) return lost(env)
-  let held = req.method == 'POST' ? form.token : url.searchParams.get('t') ?? ''
-  let ok = held ? await confirmed(held, secret(env)) : null
-  let mine = !!ok && ok.kind == kind && ok.space == space.eid &&
-    ok.target == target && ok.person == person
-  let at = {
-    action: `/space/${slug}/confirm/${kind}/${target}`,
-    title: k.title(t),
-    reversible: k.reversible,
-    until: k.until(t),
-    typed: k.typed(t),
-    press: k.press(t),
-    lines: k.lines(space, t, env),
-  }
-  let stop = k.stop?.(t)
-  if (stop) return askConfirm({ ...at, stop, status: 409 }, env)
-  if (req.method != 'POST') {
-    return askConfirm({
-      ...at,
-      token: mine ? held : null,
-      why: held && !mine
-        ? 'That link has expired or was for something else. You can still ' +
-          `do this by typing ${at.typed}.`
-        : undefined,
-    }, env)
-  }
-  if (!mine && form.confirm.trim() != at.typed) {
-    return askConfirm({
-      ...at,
-      why: `Type ${at.typed} exactly, and it is done.`,
-      status: 400,
-    }, env)
-  }
+  if (door.to == 'lost') return lost(env)
+  if (door.to == 'ask') return askConfirm(door.page, env)
   try {
-    let who = { person, role: 'owner' as const }
-    return acted(await k.act(env, dir, space, t, who), env)
+    let who = { person: person!, role: 'owner' as const }
+    return acted(await k!.act(env, dir, door.space, door.target, who), env)
   } catch (e) {
     caught(e, { request: `POST /space/confirm/${kind}`, space: slug })
-    return askConfirm({
-      ...at,
-      why: unfinished(e),
-      status: 502,
-    }, env)
+    return askConfirm({ ...door.page, why: unfinished(e), status: 502 }, env)
   }
 }
 
