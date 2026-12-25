@@ -188,7 +188,7 @@ equal(url({ APEX: 'example.com' }, '/docs'), 'https://example.com/docs')
 equal(cookieValue('a=1; b=2', 'b'), '2')
 ```
 
-### Versions, previews and installs
+### Versions and installs
 
 - `versions`: an app's kept versions: `Version`, a `deploy` row, and `Switch`, a
   `switched` one; `Files`, a version's paths to the shas of their bytes, pinned
@@ -198,16 +198,6 @@ equal(cookieValue('a=1; b=2', 'b'), '2')
   `whatChanged` and `same`, one version against another; `deployedOver` and
   `backTo`, what a rollback puts back; `noted`, `recent`, `releases`, `crossed`
   and `indented`, the messages an agent reads (`KEEP`, `RECENT`)
-- `preview`: a draft's private preview link at `/<app>/~<code>/`: `codeOf`,
-  `linkMount` and `aimed`, its address, and `within`, a page under it; `Ticket`,
-  `admits`, `reading` and `viewer`, whom it still opens for and as whom; `shows`
-  and `linkFor`, the draft and link it shows; `door` (`DOORS`), where a request
-  inside it goes; `PRIVATE`, the headers it wears; `stateOf`, `scriptOf` and
-  `RECORD`, where a state of the draft is kept and runs; `starting`, `resets`,
-  `seeding` and `outside`, what building a state carries over, sets up again or
-  refuses; `SETTLE`, how long a write's build waits for the next write; `undone`
-  and `entered`, the states a draft passed through and the page entries a file
-  is in
 - `installs`: what every door knows of an installed copy: whether anyone may
   have a published app's release files (`offered`), where a copy lands
   (`landing`), the sandbox it can be put in (`sandboxed`, `sandboxing`), its
@@ -344,5 +334,4 @@ compositions above are the bulk. The rest:
 This package is yaks.app's platform code, not a deployment server or a billing
 system for another host. `@yaks/platform/vocab` is a JSON document with no
 runtime calls. The routes and graph facets act through what a host lends them,
-and the Store's kernel side is [@yaks/store](../store/README.md)'s. `released`
-and `cli` read a directory on this machine.
+and the Store's kernel side is [@yaks/store](../store/README.md)'s.
