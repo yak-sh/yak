@@ -96,6 +96,24 @@ let cwdOf = (call: Bundle, verb: string): string => {
   return String(cwd)
 }
 
+// Paths supplied to edit list are rooted at the repository, not at the
+// caller's checkout directory. Refuse paths that Git would resolve outside
+// that root as input errors, before asking Git to inspect other checkouts.
+let inRepository = (path: string): boolean => {
+  if (
+    path.includes('\0') || path.startsWith('/') || path.startsWith('\\') ||
+    /^[A-Za-z]:[\\/]/.test(path)
+  ) return false
+  let depth = 0
+  for (let part of path.split('/')) {
+    if (part == '..') {
+      if (!depth) return false
+      depth--
+    } else if (part && part != '.') depth++
+  }
+  return true
+}
+
 // The checkout holding `cwd`, at its top, and the repository it is a checkout
 // of on this computer's filesystem. Nothing when `cwd` is in no checkout.
 let checkoutOf = async (
@@ -381,6 +399,12 @@ export let runs = (host?: { report?: LandOps['report'] }): Runs => ({
   edit_list: async (call, graph): Promise<Bundle[]> => {
     let paths = [argsOf(call).paths ?? []].flat().map(str).filter(Boolean)
     if (!paths.length) throw new CallError('paths', 'Name a file or directory.')
+    if (paths.some((path) => !inRepository(path))) {
+      throw new CallError(
+        'paths',
+        'Name paths relative to the repository root that stay inside it.',
+      )
+    }
     let cwd = cwdOf(call, 'edit list')
     if (!await locate(cwd)) {
       throw new CallError('cwd', `${cwd} is in no checkout`)

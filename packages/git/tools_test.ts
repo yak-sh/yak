@@ -62,6 +62,17 @@ let asked = (
 
 let body = (answer: Bundle[]) => String((answer[0].content as Bundle).body)
 
+test('edit list refuses a path outside the repository as caller input', async () => {
+  await assertRejects(
+    async () =>
+      await tools.edit_list!(
+        ...asked({ paths: ['../browser'] }, [], '/not-a-checkout'),
+      ),
+    Error,
+    'relative to the repository root',
+  )
+})
+
 let doc = (eid: string, num: number): Bundle => ({
   entity: { eid, num },
   doc: { title: 'a document' },
