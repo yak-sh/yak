@@ -255,14 +255,21 @@ export let recoverSettled = (g: Graph, report?: Report) => {
       if (owed.length) {
         let heard = steered(await reach(g, session, { call: true }), undefined)
         if (await currentStatus(g, session) != 'settled') return true
-        await g.apply(
+        let applied = await g.apply(
           owed.flatMap(([task, eid]) => [
             guard(g, session, task),
             reminder(g, session, task, eid, heard),
           ]),
-          { trusted: true },
+          {
+            trusted: true,
+            // A stop or new input arriving during these reads must not be
+            // overtaken by a recovery input, which would resume the session.
+            when: (tx) => after(tailOf(tx, session), (last) => last == tail),
+          },
         )
-        return true
+        return applied.length > 0 ||
+          await currentStatus(g, session) != 'settled' ||
+          await recover(session)
       }
       for (let task of used) {
         await handBack(g, report, session, task, reply, tail)

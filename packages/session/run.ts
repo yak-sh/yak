@@ -68,7 +68,7 @@ import { cleanEnd, requested, rouse, unlinked, waits, wake } from './wake.ts'
 import { type Telling, watch } from './watch.ts'
 import { text } from './texted.ts'
 import { failedBrief, knock } from './woken.ts'
-import { checkSpend } from './spend-check.ts'
+import { checkSpend, claimedWork, stopAtSpendLimit } from './spend-check.ts'
 import { help } from './help.ts'
 import { HELPING } from './routine.ts'
 import { completeCompact } from './compact_ask.ts'
@@ -195,7 +195,19 @@ let ended = async (g: Graph, session: Eid, r: Runner) => {
   if (status == 'settled' && task == briefTask(session)) {
     await finished(g, session)
   }
-  if (status == 'settled' && await r.recoverSettled?.(session)) return
+  if (status == 'settled' && r.recoverSettled) {
+    if (g.vocab.comp('spend_alert') && await claimedWork(g, session)) {
+      await stopAtSpendLimit(g, session)
+      status = await currentStatus(g, session)
+      if (!ENDED.includes(status)) return
+    }
+    if (status == 'settled' && await r.recoverSettled(session)) {
+      // A stop that overtook recovery still needs terminal delivery: its
+      // wake may have joined this pass rather than starting another one.
+      status = await currentStatus(g, session)
+      if (status != 'stopped' && status != 'failed') return
+    }
+  }
   await r.ended?.(session)
   await occurred(g, session, status)
   // A native helper's ending is what a managed one's exit is to it.

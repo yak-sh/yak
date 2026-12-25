@@ -3,6 +3,7 @@ import { edgeDoc, edgeKeywords, link } from '@yaks/edge'
 import { effectDoc, effects } from '@yaks/effects'
 import { kernel, kernelDoc, kernelKeywords } from '@yaks/kernel'
 import { modelDoc } from '@yaks/model'
+import { notifyDoc } from '@yaks/notify/vocab'
 import { processDoc } from '@yaks/process'
 import { projectDoc } from '@yaks/project/vocab'
 import { ram } from '@yaks/ram'
@@ -33,6 +34,7 @@ let vocab = loadVocab([
   sessionDoc,
   toolsDoc,
   modelDoc,
+  notifyDoc,
   processDoc,
   projectDoc,
   effectDoc,
@@ -81,6 +83,12 @@ let fixture = async (mode: string) => {
       using: { provider, model },
     },
   ]
+  if (mode == 'hard-limit') {
+    writes.push({
+      entity: { eid: 'limit' },
+      spend_alert: { session, dollars: 1, stop: true },
+    })
+  }
   if (mode.startsWith('comment')) {
     writes.push({
       entity: { eid: 'question' },
@@ -138,11 +146,26 @@ let fixture = async (mode: string) => {
     )
   }
   await g.apply(writes, { trusted: true })
+  let recoveryGraph = mode == 'stop-during-recovery'
+    ? {
+      ...g,
+      apply: async (rows: Bundle[], opts: Parameters<typeof g.apply>[1]) => {
+        if (rows.some((row) => row.system)) {
+          await g.apply([{
+            entity: { eid: 'limit-stop' },
+            entry: { session },
+            stop: { graceful: true },
+          }], { trusted: true })
+        }
+        return g.apply(rows, opts)
+      },
+    }
+    : g
   let runner = {
     holder: 'runner',
     tools: [],
     recoverSettled: recoverSettled(
-      g,
+      recoveryGraph,
       (error) => void reports.push(String(error)),
     ),
     model: async () => {
@@ -193,6 +216,7 @@ let fixture = async (mode: string) => {
       return {
         id: `reply-${asks}`,
         model: 'scripted',
+        ...mode == 'hard-limit' ? { cost: 1 } : {},
         items: [
           { kind: 'assistant' as const, text: latest },
           ...pickedUp || asks == 2 && mode.startsWith('resumed') ||
@@ -208,7 +232,11 @@ let fixture = async (mode: string) => {
       }
     },
   }
-  fx.handle(running(g, runner))
+  fx.handle({
+    ...running(g, runner),
+    // Force the runner to reach settlement before the asynchronous spend check.
+    ...mode == 'hard-limit' ? { spend_check: () => {} } : {},
+  })
   return {
     run: async () => {
       await answer(g, session, runner)
@@ -220,7 +248,12 @@ let fixture = async (mode: string) => {
       let comments = await g.read(
         '.comment.target=work&.entity.eid!=question&.fields=doc.body',
       )
-      equal(await currentStatus(g, session), 'settled')
+      equal(
+        await currentStatus(g, session),
+        ['hard-limit', 'stop-during-recovery'].includes(mode)
+          ? 'stopped'
+          : 'settled',
+      )
       return { work, root, comments, reports, asks }
     },
   }
@@ -340,3 +373,19 @@ for (let answered of [false, true]) {
     },
   )
 }
+
+let limited = await fixture('hard-limit')
+test('a reply that reaches its hard limit does not start a recovery turn', async () => {
+  let { work, reports, asks } = await limited.run()
+  equal(asks, 1)
+  equal(work.claim, undefined)
+  equal(reports, [])
+})
+
+let stopped = await fixture('stop-during-recovery')
+test('a stop arriving before a recovery reminder commits is not overtaken', async () => {
+  let { work, reports, asks } = await stopped.run()
+  equal(asks, 1)
+  equal(work.claim, undefined)
+  equal(reports, [])
+})

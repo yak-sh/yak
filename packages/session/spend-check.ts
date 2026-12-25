@@ -51,17 +51,49 @@ export let checkSpend = async (
   let [b] = await g.get([eid], ['entry', 'spend_alert'])
   let session = comp(b, 'spend_alert')?.session ?? comp(b, 'entry')?.session
   if (typeof session != 'string') return
-  let { path } = await lineageOf(g, session)
-  let alerts = await g.read(line`.spend_alert.session=${path} *`)
   let waits: number[] = []
-  for (let alert of alerts) waits.push(await weigh(g, alert, o))
+  for (let alert of await alertsOf(g, session)) {
+    waits.push(await weigh(g, alert, o))
+  }
   let soonest = Math.min(...waits.filter((ms) => ms > 0))
   if (Number.isFinite(soonest)) await o.later?.(soonest)
 }
 
+let alertsOf = async (g: Graph, session: Eid, hardOnly = false) => {
+  if (!g.vocab.comp('spend_alert')) return []
+  let { path } = await lineageOf(g, session)
+  return g.read(
+    hardOnly
+      ? line`.spend_alert.session=${path}&.spend_alert.stop=true *`
+      : line`.spend_alert.session=${path} *`,
+  )
+}
+
+// A settled native reply with an open claim may still be followed by a
+// recovery turn. It is not idle for the purposes of a hard limit.
+export let claimedWork = async (g: Graph, session: Eid): Promise<boolean> =>
+  !!g.vocab.comp('task') && !!g.vocab.comp('claim') &&
+  (await g.read(
+      line`.task&.claim.session=${session}&!completed&!cancelled&.limit=1&.fields=entity.eid`,
+    )).length > 0
+
+// Reconcile stops before settling a claimed reply: the effect owed by the
+// priced request might not have run yet. That effect still owns the knock
+// and can wait for other sessions' in-flight steps, unlike this runner.
+export let stopAtSpendLimit = async (g: Graph, session: Eid): Promise<void> => {
+  for (let alert of await alertsOf(g, session, true)) {
+    await weigh(g, alert, {}, true)
+  }
+}
+
 // Answers 0 once there is nothing more to say of this alert for now, else how
 // long to give a step still finishing before asking again (ms).
-let weigh = async (g: Graph, alert: Bundle, o: Checking): Promise<number> => {
+let weigh = async (
+  g: Graph,
+  alert: Bundle,
+  o: Checking,
+  stopOnly = false,
+): Promise<number> => {
   let set = comp(alert, 'spend_alert')!
   let root = String(set.session)
   let unit: 'points' | 'dollars' = set.points != null ? 'points' : 'dollars'
@@ -82,7 +114,13 @@ let weigh = async (g: Graph, alert: Bundle, o: Checking): Promise<number> => {
         spend_reached: { at: null },
       },
     }], { trusted: true })
-    if (!marked) return 0
+    if (!marked) {
+      let [latest] = await g.get([alert.entity.eid])
+      return latest?.spend_alert &&
+          (!stopOnly || comp(latest, 'spend_alert')?.stop)
+        ? weigh(g, latest, o, stopOnly)
+        : 0
+    }
   }
   let [held] = await g.get([alert.entity.eid], ['created'])
   let by = comp(held, 'created')
@@ -92,6 +130,7 @@ let weigh = async (g: Graph, alert: Bundle, o: Checking): Promise<number> => {
     let marker = (s: Eid) =>
       derivedEid(`spend stop ${alert.entity.eid} ${at} ${s}`)
     beyond = await stop(g, spent.sessions, marker, setter)
+    if (stopOnly) return 0
     let rows = await g.get(spent.sessions.flatMap((s) => [marker(s), s]))
     let found = new Map(rows.filter(Boolean).map((b) => [b.entity.eid, b]))
     stopped = spent.sessions.filter((s) =>
@@ -183,7 +222,8 @@ let stop = async (
       continue
     }
     let working = status == 'pending' || status == 'running' ||
-      status == 'queued' || waits.has(s)
+      status == 'queued' || waits.has(s) ||
+      status == 'settled' && !!b.native && await claimedWork(g, s)
     if (!working && !await workingChildren(g, s) && !await parked(g, s)) {
       continue
     }

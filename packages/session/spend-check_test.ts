@@ -6,6 +6,7 @@ import { assertEquals, assertStringIncludes } from '@std/assert'
 import { type Bundle, type Comp, graph, identityEid } from '@yaks/graph'
 import { storage } from '@yaks/sqlite'
 import { mem } from '../sqlite/testing.ts'
+import { edgeDoc, edgeKeywords } from '@yaks/edge'
 import { effectDoc, effects } from '@yaks/effects'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { signed } from '@yaks/graph/provenance'
@@ -15,6 +16,7 @@ import { provenanceDoc } from '@yaks/provenance'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel/vocab'
 import { processDoc } from '@yaks/process'
 import { type Model, modelDoc } from '@yaks/model'
+import { taskDoc } from '@yaks/task/vocab'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { line } from '@yaks/query'
 import { test, until } from '@yaks/testing'
@@ -38,7 +40,7 @@ let stand: VocabDoc = {
     session_spawn: { tool: true },
   },
 }
-let vocab = loadVocab([
+let docs = [
   {
     $defs: {
       interrupted: kernelDoc.$defs!.interrupted,
@@ -54,12 +56,26 @@ let vocab = loadVocab([
   notifyDoc,
   docDoc,
   stand,
-], [kernelKeywords])
+]
+let vocab = loadVocab(docs, [kernelKeywords])
+let withTasks = loadVocab([
+  ...docs,
+  taskDoc,
+  edgeDoc,
+  {
+    $defs: {
+      completed: kernelDoc.$defs!.completed,
+      cancelled: kernelDoc.$defs!.cancelled,
+      decided: kernelDoc.$defs!.decided,
+    },
+  },
+], [kernelKeywords, edgeKeywords])
 
 let P = identityEid('provider', ['fake'])
 let M = identityEid('model', ['fake-1'])
 
-let world = async (model: Model) => {
+let world = async (model: Model, schema = vocab) => {
+  let vocab = schema
   let s = storage(mem(), vocab, { derived: sessionDerived(vocab) })
   s.install()
   let fx = effects(vocab, {
@@ -195,6 +211,35 @@ test('a hard limit lets the step in flight finish, then stops the tree', async (
     (await transcript(w.g, 'kid')).some((b) => !!b.interrupted),
     false,
   )
+})
+
+test('a hard limit stops a settled native helper that still holds work', async () => {
+  let w = await world(quiet, withTasks)
+  await alerting(w)({ limit: '$2' })
+  await w.g.apply([
+    { entity: { eid: 'kid' }, native: {} },
+    { entity: { eid: 'work' }, task: {}, claim: { session: 'kid' } },
+    cost('last-ask', 'kid', 3),
+    {
+      entity: { eid: 'last-reply' },
+      entry: { session: 'kid' },
+      output: { source: 'last-ask' },
+      content: { body: 'The work remains open.' },
+    },
+  ], { trusted: true })
+  let status = async (s: string) =>
+    ((await w.g.get([s], ['session']))[0].session as Comp).status
+  assertEquals(await status('kid'), 'settled')
+  await checkSpend(w.g, 'last-ask')
+  await w.fx.work(w.g)
+  await w.fx.idle()
+  assertEquals(await w.g.read('.effect.error'), [])
+  assertEquals(await status('kid'), 'stopped')
+  assertEquals((await w.g.get(['work'], ['claim']))[0].claim, undefined)
+  let [[to, body]] = await knocks(w)
+  assertEquals(to, 'boss')
+  assertStringIncludes(body, 'last said “The work remains open.”')
+  assertEquals((await w.g.read('.stop')).length, 1)
 })
 
 test('session alert through the runner reads back what a tree has spent', async () => {
