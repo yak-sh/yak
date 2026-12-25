@@ -1773,8 +1773,32 @@ export class Store extends Durable {
         )
         .catch((e) => defect(e, { request: 'owed alarm', store: this.#name() }))
       this.#ctx.waitUntil?.(owed)
+      if (this.kind == 'app') {
+        this.#ctx.waitUntil?.(
+          owed.then(() => apart(() => this.#reclaim())).catch((e) =>
+            defect(e, { request: 'call recovery', store: this.#name() })
+          ),
+        )
+      }
       // A lexicon not yet read is the alarm's to read, never this request's.
       if (this.#lexicon?.unread()) await this.#arm(this.#soon(), 'lexicon')
+    }
+  }
+
+  // A call an earlier incarnation claimed and never answered owes no effect
+  // any more: its run was spent when the incarnation died. Each is owed one
+  // again as this one starts, so none is left `running`. It looks first among
+  // the calls still open (@yaks/tools `OPEN`), never the ones that ended: a
+  // store whose schedule fires every minute holds 100,000 of those
+  // (bug 8c264d7a).
+  async #reclaim() {
+    let g = this.#kernelGraph(this.#graph)
+    let held = await g.read(
+      line`${sub(OPEN)}&.execution.state=running&.limit=1`,
+    )
+    if (!held.length) return
+    for (let eid of await this.#host.runner.abandoned()) {
+      await enqueue(g, 'call_ready', eid)
     }
   }
 
@@ -2930,25 +2954,6 @@ export class Store extends Durable {
     observed.effects(fx.slots())
     this.#effectsReady = true
     this.#effects = fx
-    // Calls an earlier incarnation left claimed are taken up by the alarm
-    // (`#works.calls`), which nothing else may have armed. Only a store
-    // holding one arms it: an idle store still sleeps. It looks among the
-    // calls still open (@yaks/tools `OPEN`), never the ones that ended: a
-    // store whose schedule fires every minute holds 100,000 of those
-    // (bug 8c264d7a).
-    if (!this.#recovered && this.kind == 'app') {
-      this.#ctx.waitUntil?.(
-        Promise.resolve(
-          g.read(line`${sub(OPEN)}&.execution.state=running&.limit=1`),
-        )
-          .then((held) =>
-            held.length ? this.#arm(this.#soon(), 'calls') : undefined
-          )
-          .catch((e) =>
-            defect(e, { request: 'call recovery arm', store: name })
-          ),
-      )
-    }
     this.#vocab = vocab
     this.#personal = personalsIn(vocab)
     shareChannel(g, this)
@@ -4833,9 +4838,6 @@ export class Store extends Durable {
   #born: number
   // Whom this incarnation's tool claims name (`execution.by`).
   #incarnation = mint()
-  // Whether this incarnation has taken up the calls earlier ones left
-  // claimed and unanswered.
-  #recovered = false
 
   // What makes this object (@yaks/durable-object `Durable`): the runtime's
   // clock going off is one slice of each of `#works`, which answer when they
@@ -5121,30 +5123,6 @@ export class Store extends Durable {
       }
       this.#workingEffects()
       return now + Store.RETRY
-    }),
-    // A call an earlier incarnation claimed and never answered owes no effect
-    // any more: its run was spent when the incarnation died. Once per
-    // incarnation, every such call is run again (@yaks/tools `drive`), or owed
-    // to the worker this store leaves its calls to, so none is left `running`.
-    calls: this.#own(() => {
-      if (this.#recovered || this.kind != 'app') {
-        return null
-      }
-      this.#recovered = true
-      let own = this.#effects.slots().some((s) => s.id == 'call_ready' && s.run)
-      let work = apart(async () => {
-        let { runner } = this.#host
-        if (own) return void await runner.drive()
-        let g = this.#kernelGraph(this.#graph)
-        for (let eid of await runner.abandoned()) {
-          await enqueue(g, 'call_ready', eid)
-        }
-      })
-        .catch((e) =>
-          defect(e, { request: 'call recovery', store: this.#name() })
-        )
-      this.#ctx.waitUntil?.(work)
-      return null
     }),
     direct: this.#own(
       () => expireDirect(this.#graph, this.#now()),
