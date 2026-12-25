@@ -8,6 +8,7 @@
   "$defs": {
     "help": {
       "tool": true,
+      "surfaces": ["mcp"],
       "description": "List tools, or show one tool’s arguments.",
       "readOnly": true,
       "input": {
@@ -28,6 +29,7 @@
     },
     "restart": {
       "tool": true,
+      "surfaces": ["mcp"],
       "description": "Hand this box’s processes to ready replacements of the checkout’s code, queued in the background.",
       "input": {
         "replace": {
@@ -41,6 +43,7 @@
     },
     "restarted": {
       "tool": true,
+      "title": "Whether a restart since a time has finished",
       "readOnly": true,
       "description": "Whether a whole restart that began after a time has finished: every unit then runs the checkout's code as it stood when that restart began.",
       "required": ["since"],

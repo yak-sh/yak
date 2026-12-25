@@ -13,6 +13,7 @@ import { chosen, facetsOf } from '@yaks/host/config'
 import { understood } from '@yaks/host/keywords'
 import { type Taken, wordsOf } from '@yaks/host/words'
 import { filePrint } from '@yaks/sqlite/follow'
+import cliDoc from './vocab.json' with { type: 'json' }
 
 export let derive = async (
   config: Config,
@@ -119,8 +120,11 @@ export let derive = async (
       ...declared({ keywords: vocab.keywords, search: !!fields(vocab).length }),
       ...vocabs.flatMap(({ value }, i) =>
         allows(i, 'tools') ? toolsIn(documents(value, i)) : []
-      ).map((d) => ({ ...d, name: d.name ?? toolName(d) })),
-    ].filter(offered('cli')),
+      ),
+      // The host's own, which no plugin declares (./operations.ts).
+      ...toolsIn([cliDoc]),
+    ].map((d) => ({ ...d, name: d.name ?? toolName(d) }))
+      .filter(offered('cli')),
     owners: Object.fromEntries(
       vocabs.flatMap(({ plugin, value }, i) =>
         (allows(i, 'tools') ? toolsIn(documents(value, i)) : []).map((d) => [

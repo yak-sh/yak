@@ -79,6 +79,8 @@ A composed CLI host also offers `help`, `restart` and `feedback` through MCP.
 `help` with `{ "words": ["task", "update"] }` returns that tool's arguments; no
 words lists names. `restart` with `{}` uses the same ready-first systemd
 handover as `yak restart`, with the host's configured processes.
+`yak restarted --since <time>`, and the `restarted` tool, say whether a whole
+restart that began after that time has finished.
 
 An MCP client reaches them like any other tool. This one calls the host's
 handler directly, with no listener:

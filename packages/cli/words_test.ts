@@ -32,6 +32,13 @@ test('command discovery and graph declarations offer only chosen plugin tools', 
   equal(discovered.owners.task_update, undefined)
 })
 
+test("command discovery offers the host's own tools beside its plugins'", () => {
+  let named = (name: string) => discovered.tools.filter((t) => t.name == name)
+  equal(named('restarted').length, 1)
+  // The terminal has its own `help` and `restart` (./main.ts).
+  equal([...named('help'), ...named('restart')], [])
+})
+
 test('an empty selection takes no plugin words and does not affect whole-facet consumers', () => {
   equal(empty.vocab.comp('task'), undefined)
   equal(selected.vocab.comp('blocked'), undefined)
