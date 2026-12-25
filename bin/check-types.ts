@@ -1309,6 +1309,7 @@ export let types = async (
   left = new Set<string>(),
   wide = false,
 ) => {
+  if (!changed.length) return true
   let on = await hosts()
   let entry = (p: string) => on.some((h) => h.entries.includes(p))
   if (
