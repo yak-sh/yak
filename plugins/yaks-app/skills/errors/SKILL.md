@@ -78,15 +78,21 @@ The codes an endpoint returns, and what each means:
   send it again yourself.
 
 A refusal is a deliberate answer, so **no refusal is filed as an error**, with
-two exceptions for a page's own code: a query that the store refuses after
-parsing it, and a write the app's own `vocab.json` does not allow (a component
-or property it does not declare, a string where it declares a number, a
-server-owned stamp written back). The page still receives those as `refused` at
-400, and each is also filed as an error in `app_errors`, once for every place
-and message. Filing requires the release header that `client.js` adds to page
-requests. A missing query or malformed query syntax returns 400 without filing
-an app error, even if the request carries that header. Other 4xx responses are
-deliberate refusals. A 5xx or a thrown exception is an error.
+three exceptions for a page's own code. The first two are a query that the store
+refuses after parsing it, and a write the app's own `vocab.json` does not allow
+(a component or property it does not declare, a string where it declares a
+number, a server-owned stamp written back). The page still receives those as
+`refused` at 400, and each is also filed as an error in `app_errors`, once for
+every place and message. Filing requires the release header that `client.js`
+adds to page requests. A missing query or malformed query syntax returns 400
+without filing an app error, even if the request carries that header.
+
+The third is a request to one of the platform's endpoints that the page's code
+got wrong: `not_found`, `method_not_allowed`, `expected_websocket` or
+`bad_request`, or a 4xx whose body is empty or a missing-page HTML answer. The
+error reporter files it when a page's `fetch` receives one. Any 4xx your own
+worker returns, and any 4xx another service returns through `./api/fetch`, is a
+deliberate refusal and is not filed. A 5xx or a thrown exception is an error.
 
 ## Showing a refusal on the page
 
@@ -192,7 +198,8 @@ page loaded no such script, that message came from a browser extension or the
 browser itself, and is ignored.
 
 It sends the response's status and body with each refusal, and the platform
-applies the rule above: a 4xx is a deliberate refusal and is not filed.
+applies the rule above: a deliberate refusal is not filed, and a 4xx that says
+the page's code asked wrongly is.
 
 When an error leaves the page blank, the page shows a full-page "Something went
 wrong. Try reloading the page." message in the platform's own colors. It does so
