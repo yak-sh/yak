@@ -23,6 +23,7 @@ import { ANSWERED, REFUSED } from './identity.ts'
 
 let SECRET = 'secret'
 import type { Integration } from './integrations.ts'
+import { fieldsOf, namesOf } from './field.ts'
 
 /** How a connection stands with its service, and the service's reason where
  * it refused it. */
@@ -35,6 +36,16 @@ export type Standing = {
  * one with no token endpoint and no broker to sign in through. */
 export let keyed = (i: Pick<Integration, 'token' | 'broker'>): boolean =>
   !i.token && !i.broker
+
+/** Every name a link's `binding` gives its app through an integration: the
+ * binding, or one for each field of a key of several. */
+export let boundNames = (binding: string, i?: Integration): string[] =>
+  Object.values(
+    namesOf(
+      binding,
+      fieldsOf(i && keyed(i) ? i : undefined).map((f) => f.name),
+    ),
+  )
 
 let comp = (b: Bundle | undefined, name: string): Comp =>
   (b?.[name] ?? {}) as Comp

@@ -1,17 +1,7 @@
 // What an app gets from the connections it uses: the bindings its worker reads,
 // the asks a copy of it carries to another space, and whether it may hear and
 // speak through one.
-import {
-  carry,
-  CONNECTION,
-  type Ctx,
-  envOf,
-  fieldsOf,
-  keyed,
-  known,
-  namesOf,
-  USES,
-} from './mod.ts'
+import { carry, CONNECTION, type Ctx, envOf, known, USES } from './mod.ts'
 import { type AppAccount, hasAppAccount } from '@yaks/cloudflare/app-scripts'
 import type { Bundle } from '@yaks/graph'
 import { line } from '@yaks/query'
@@ -23,6 +13,7 @@ import {
   integrationOf,
   pageOf,
 } from './connection-reads.ts'
+import { boundNames } from './answers.ts'
 import { scriptOf } from '@yaks/platform/platform-helpers'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { apex } from '@yaks/platform/host'
@@ -106,10 +97,7 @@ export let connectionApps = <E extends ConnectionEnv & AppAccount>(
     let names = async (l: Bundle) => {
       let b = held.find((b) => b.entity.eid == comp(l, 'edge').to)
       let i = b && await known(read, integrationOf(b))
-      let fields = i && keyed(i) ? fieldsOf(i) : fieldsOf()
-      return Object.values(
-        namesOf(String(comp(l, USES).binding), fields.map((f) => f.name)),
-      )
+      return boundNames(String(comp(l, USES).binding), i)
     }
     let owned = [...(await Promise.all(links.map(names))).flat(), ...gone]
     for (let [name, value] of Object.entries(want)) {

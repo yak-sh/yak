@@ -13,15 +13,19 @@ import {
   type Bundle,
   type Comp,
   dead,
+  doomed,
   type Eid,
+  type Graph,
   mint,
   type Plugin,
   TOMBSTONE,
+  type Tx,
 } from '@yaks/graph'
 import { hook } from '@yaks/graph/plugin'
 import { after } from '@yaks/fp'
 import type { Reply } from '@yaks/tools'
-import type { Read } from './integrations.ts'
+import type { Integration, Read } from './integrations.ts'
+import { boundNames } from './answers.ts'
 import { CONNECTION, INTEGRATION, integrationEid, USES } from './identity.ts'
 
 /** What this needs of the host: a read of its graph. */
@@ -73,48 +77,86 @@ export let updateBindings = (eid: Eid, gone?: string[]): Bundle => ({
   },
 })
 
-/** A detached key's name disappears with its link. Carry it into the app's
- * pending update in the same transaction, even when another key is removed
- * before the previous delivery finishes. */
+// The names each link gave its app, read while the link, its connection and
+// their integration still stand.
+let namesGiven = (
+  tx: Tx,
+  links: Bundle[],
+): Map<Eid, string[]> | Promise<Map<Eid, string[]>> => {
+  let to = (l: Bundle) => String((l.edge as Comp).to)
+  return after(tx.get(links.map(to), [CONNECTION]), (connections) => {
+    let through = new Map(
+      connections.filter((b) => b[CONNECTION]).map((b) => [
+        b.entity.eid,
+        integrationEid(String((b[CONNECTION] as Comp).integration)),
+      ]),
+    )
+    return after(
+      through.size ? tx.get([...new Set(through.values())], [INTEGRATION]) : [],
+      (integrations) => {
+        let known = new Map(
+          integrations.map((b) => [
+            b.entity.eid,
+            b[INTEGRATION] as Integration | undefined,
+          ]),
+        )
+        let out = new Map<Eid, string[]>()
+        for (let l of links) {
+          let app = String((l.edge as Comp).from)
+          let binding = String((l[USES] as Comp).binding)
+          let i = known.get(through.get(to(l)) ?? '')
+          out.set(app, [...out.get(app) ?? [], ...boundNames(binding, i)])
+        }
+        return out
+      },
+    )
+  })
+}
+
+/** A detached key's name disappears with its link, whether the write names the
+ * link or deletes what it hangs from: its connection, or the space owning
+ * that. Carry it into the app's pending update in the same transaction, even
+ * when another key is removed before the previous delivery finishes. */
 export let detachedBindings = (): Plugin => ({
   name: 'connections/detach',
   admission: () => true,
   hooks: {
-    rules: hook([TOMBSTONE, '$delete', USES], (bundles, tx) => {
-      let killed = new Set(bundles.filter(dead).map((b) => b.entity.eid))
-      let changed = bundles.filter((b) => dead(b) || b[USES] === null).map(
-        (b) => b.entity.eid,
-      )
-      if (!changed.length) return bundles
-      return after(tx.get(changed, ['edge', USES]), (links) => {
-        let removed = new Map<string, string[]>()
-        for (let link of links) {
-          let app = (link.edge as Comp | undefined)?.from
-          let use = link[USES] as Comp | undefined
-          if (
-            typeof app != 'string' || killed.has(app) || use?.each ||
-            typeof use?.binding != 'string'
-          ) continue
-          removed.set(app, [...removed.get(app) ?? [], use.binding])
-        }
-        if (!removed.size) return bundles
-        return after(
-          tx.get([...removed.keys()], ['app', 'connection_binding']),
-          (apps) => [
-            ...bundles,
-            ...apps.flatMap(({ entity, app, connection_binding }) => {
-              let prior =
-                (connection_binding as { gone?: string[] } | undefined)?.gone
-              return app
-                ? [
-                  updateBindings(entity.eid, [
-                    ...new Set([...prior ?? [], ...removed.get(entity.eid)!]),
-                  ]),
-                ]
-                : []
-            }),
-          ],
-        )
+    rules: hook([TOMBSTONE, '$delete', USES], (bundles, tx, _err, context) => {
+      let killed = bundles.filter(dead).map((b) => b.entity.eid)
+      let cleared = bundles.filter((b) => b[USES] === null)
+        .map((b) => b.entity.eid)
+      if (!killed.length && !cleared.length) return bundles
+      let { vocab } = context!.graph as Graph
+      return after(killed.length ? doomed(tx, vocab, killed) : [], (dying) => {
+        let gone = new Set(dying)
+        let changed = [...new Set([...dying, ...cleared])]
+        return after(tx.get(changed, ['edge', USES]), (rows) => {
+          let links = rows.filter((l) => {
+            let app = (l.edge as Comp | undefined)?.from
+            let use = l[USES] as Comp | undefined
+            return typeof app == 'string' && !gone.has(app) && !use?.each &&
+              typeof use?.binding == 'string'
+          })
+          if (!links.length) return bundles
+          return after(namesGiven(tx, links), (removed) =>
+            after(
+              tx.get([...removed.keys()], ['app', 'connection_binding']),
+              (apps) => [
+                ...bundles,
+                ...apps.filter((b) => b.app).map((b) => {
+                  let prior =
+                    (b.connection_binding as { gone?: string[] } | undefined)
+                      ?.gone
+                  return updateBindings(b.entity.eid, [
+                    ...new Set([
+                      ...prior ?? [],
+                      ...removed.get(b.entity.eid)!,
+                    ]),
+                  ])
+                }),
+              ],
+            ))
+        })
       })
     }),
   },

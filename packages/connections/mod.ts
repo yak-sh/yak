@@ -92,6 +92,7 @@ export {
   visitorsAllowed,
   withheldFor,
 } from './integrations.ts'
+export { namesOf } from './field.ts'
 export {
   ANSWERED,
   CONNECTION,
@@ -196,7 +197,6 @@ export {
   lend,
   list,
   loginCredential,
-  namesOf,
   type Need,
   need,
   type NewSignIn,

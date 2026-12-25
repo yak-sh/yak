@@ -119,7 +119,7 @@ import { among, outside, permitted, waits, WITHHELD } from './mint.ts'
 import { callsOf, reachOf, recordGiven, renewsAt } from './limits.ts'
 import { pasted } from './paste.ts'
 import { type Why, whyOf } from './why.ts'
-import { loginFields } from './field.ts'
+import { loginFields, namesOf } from './field.ts'
 import { clientOf } from './clients.ts'
 import { type Broker, BrokerError, brokerOf, type Grant } from './brokers.ts'
 import { mcpAlternative, useIntegration } from './mcp-signin.ts'
@@ -411,17 +411,6 @@ let fielded = (fields: Field[]): Field[] => {
 
 // A binding is a name in the app's own code, so it must be one.
 let NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/
-
-/** The names an app's code reads a connection by, by field name: its
- * binding, for one key or a sign-in, or for several fields the binding and
- * each field's name in capitals, `S3_ACCESS_KEY_ID`. */
-export let namesOf = (
-  binding: string,
-  fields: string[],
-): Record<string, string> =>
-  fields.length == 1 ? { [fields[0]]: binding } : Object.fromEntries(
-    fields.map((f) => [f, `${binding}_${f.toUpperCase()}`]),
-  )
 
 /** The name an app reads an integration's connection by when it names none:
  * `google-calendar` is `GOOGLE_CALENDAR`. */

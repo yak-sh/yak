@@ -31,3 +31,14 @@ export let fieldsOf = (
     ...i?.secret_label ? { label: i.secret_label } : {},
     ...i?.example ? { example: i.example } : {},
   }]
+
+/** The names an app's code reads a connection by, by field name: its
+ * binding, for one key or a sign-in, or for several fields the binding and
+ * each field's name in capitals, `S3_ACCESS_KEY_ID`. */
+export let namesOf = (
+  binding: string,
+  fields: string[],
+): Record<string, string> =>
+  fields.length == 1 ? { [fields[0]]: binding } : Object.fromEntries(
+    fields.map((f) => [f, `${binding}_${f.toUpperCase()}`]),
+  )

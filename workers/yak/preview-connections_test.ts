@@ -117,6 +117,9 @@ try {
   await look()
   await act({ do: 'disconnect', connection: hub })
   await look()
+  await c.graph.apply([{ entity: { eid: mail }, tombstone: {} }])
+  await p.settled()
+  await look()
 } finally {
   globalThis.fetch = was
 }
@@ -135,4 +138,8 @@ test("a connection given later reaches the draft's running worker", () => {
 
 test("an ended connection's binding leaves the draft's worker", () => {
   equal(Object.keys(steps[2]), ['POST'])
+})
+
+test("a connection deleted without disconnecting leaves the draft's worker too", () => {
+  equal(steps[3], {})
 })
