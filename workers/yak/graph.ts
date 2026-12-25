@@ -2450,6 +2450,7 @@ export class Store extends Durable {
                 about: (): AppAbout => ({
                   store: name,
                   app: this.#get('app'),
+                  preview: this.#expires?.context ? name : null,
                   space: this.#get('space'),
                   mail: this.#get('mail'),
                   phone: this.#get('phone'),

@@ -39,19 +39,22 @@ export let workers: Config['workers'] = { upkeep: { plugins } }
  * `door`. A store that holds no app owes nobody. */
 export let lent = (
   door: AppUpkeep,
-  { app }: Pick<AppAbout, 'app'>,
+  { app, preview }: Pick<AppAbout, 'app' | 'preview'>,
 ): Record<string, object> => {
   let on = (work: (app: Eid) => Promise<Ended>) =>
     app ? asked(() => work(app)) : Promise.resolve()
+  // A preview holds its live app's id, and speaks for none of its rows.
+  let live = (work: (app: Eid) => Promise<Ended>) =>
+    preview ? Promise.resolve() : on(work)
   return {
-    '@yaks/forms': { held: () => on((app) => door.formed(app)) },
+    '@yaks/forms': { held: () => live((app) => door.formed(app)) },
     '@yaks/rtc': { close: (row: Bundle) => asked(() => door.closed(row)) },
     '@yaks/identity': {
       register: (via: string) => on((app) => door.registered(app, via)),
     },
     '@yaks/platform': {
-      mourn: (died: Eid[]) => on((app) => door.mourned(app, died)),
-      withdraw: () => on((app) => door.withdrew(app)),
+      mourn: (died: Eid[]) => live((app) => door.mourned(app, died)),
+      withdraw: () => live((app) => door.withdrew(app)),
     },
   }
 }
