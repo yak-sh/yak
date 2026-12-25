@@ -75,6 +75,22 @@ test('the kernel writes as the store itself, and reads what it deleted', async (
   equal(!!(await read('&graves=1'))[0].tombstone, true)
 })
 
+test('a write is recorded as whom the kernel names, not as its rows say', async () => {
+  let eid = crypto.randomUUID()
+  let answer = await go('/apply', {
+    method: 'POST',
+    headers: { 'x-yak-person': ada },
+    body: JSON.stringify([{
+      entity: { eid },
+      doc: { title: 'Hers' },
+      $actor: { by: ben },
+    }]),
+  })
+  equal(answer.status, 200)
+  let [row] = await store.g.get([eid])
+  equal((row.created as { by?: string }).by, ada)
+})
+
 test('a write the store refuses is answered as its refusal', async () => {
   let answer = await go('/apply', { method: 'POST', body: '{}' })
   equal(answer.status, 400)

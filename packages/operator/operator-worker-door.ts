@@ -7,6 +7,7 @@ import { applier } from '@yaks/api'
 import { doors } from '@yaks/effects'
 import { graphDoor } from '@yaks/effects/remote-graph'
 import type { Graph } from '@yaks/graph'
+import { writer } from '@yaks/member/app-authority'
 import { saying } from '@yaks/tools/call-door'
 import { whole } from '@yaks/query'
 import { stringify } from '@yaks/vocab/wire'
@@ -62,8 +63,11 @@ export let workerDoor = async (
       ...g,
       apply: (bundles, opts) => g.apply(bundles, { ...opts, trusted: true }),
     }
-    return await applier({ graph: g, trust: () => ({ graph, actor: null }) })
-      .apply(request)
+    // Written as whom the kernel's headers name, never as a row says.
+    return await applier({
+      graph: g,
+      trust: (request) => ({ graph, actor: writer(request) }),
+    }).apply(request)
   }
   if (url.pathname == MARKS) return await marksDoor({ g, marks }, request)
   if (url.pathname == MEANING) {
