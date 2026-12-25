@@ -50,3 +50,33 @@ test("a member's read over the door leaves out another member's memory", async (
   }
   equal(eids(await door.tx.read('.memory')).sort(), both.sort())
 })
+
+test('the kernel writes as the store itself, and reads what it deleted', async () => {
+  let eid = crypto.randomUUID()
+  let apply = (bundles: unknown[]) =>
+    go('/apply', { method: 'POST', body: JSON.stringify(bundles) })
+  let at = '2026-01-02T03:04:05.000Z'
+  // `delivered` is the store's own to write.
+  let sent = await apply([{
+    entity: { eid },
+    doc: { title: 'Sent' },
+    delivered: { at },
+  }])
+  equal(sent.status, 200)
+  equal((await sent.json())[0].entity.eid, eid)
+  let read = async (more = '') =>
+    await (await go(
+      `/query?q=${encodeURIComponent(`.entity.eid=${eid}`)}${more}`,
+    ))
+      .json()
+  equal((await store.g.get([eid]))[0].delivered, { at })
+  equal((await apply([{ entity: { eid }, $delete: true }])).status, 200)
+  equal(await read(), [])
+  equal(!!(await read('&graves=1'))[0].tombstone, true)
+})
+
+test('a write the store refuses is answered as its refusal', async () => {
+  let answer = await go('/apply', { method: 'POST', body: '{}' })
+  equal(answer.status, 400)
+  equal(typeof (await answer.json()).message, 'string')
+})

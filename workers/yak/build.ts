@@ -333,8 +333,21 @@ export class Builder extends Durable {
           return Response.json([])
         }
         let { store } = await this.#stored()
-        return await workerDoor(store, request, this.#live(store)) ??
-          no(404, 'no route')
+        if (url.pathname != '/apply') {
+          return await workerDoor(store, request, this.#live(store)) ??
+            no(404, 'no route')
+        }
+        // What a write owes before anyone talks with the Operator is paid for
+        // from the space it names (operator-root.ts `spacedAt`), and its alarm
+        // is kept before it is answered.
+        let named = request.headers.get(SPACE)
+        if (named) {
+          let { spacedAt } = await import('@yaks/operator/operator-root')
+          spacedAt(store, named)
+        }
+        let applied = await workerDoor(store, request)
+        await this.#arming
+        return applied ?? no(404, 'no route')
       } catch (error) {
         if (stopped(error)) throw error
         return refuse(error, request)
