@@ -84,7 +84,7 @@ import { pagesPacked } from '@yaks/serving/page-packs'
 import { configured, sourceOf } from '@yaks/store/app-worker-config'
 import { baseOf } from '@yaks/serving/woven'
 import { pageMove, sitemapPath, sitemapResponse } from '@yaks/serving/files'
-import { page as pagePath } from '@yaks/platform/file-rules'
+import { page as pagePath, seedy } from '@yaks/platform/file-rules'
 import { assetAtPage, moduleAt } from '@yaks/serving/kept'
 import { moduleNamed, moduleServed } from '@yaks/serving/app-file'
 import { CLEAN_PAGE, door as filesDoor, fileBytes, prefixOf } from './files.ts'
@@ -594,16 +594,30 @@ let standing = async (
   if (resets(files, prev)) {
     await branchWords(env, space, app, store, who, Object.keys(files), read)
   }
-  let seeds = app.seeded ? [] : seeding(files, prev)
+  // A store not yet seeded takes the seed files that moved, whole. One seeded
+  // before takes its draft's whole seed, merged as the next release would
+  // merge it (graph.ts `#branchSeed`).
+  let seeds = seeding(files, prev)
   if (seeds.length) {
+    let paths = app.seeded ? Object.keys(files).filter(seedy) : seeds
     let seed = loaded(
-      await Promise.all(seeds.map(async (path) => ({
+      await Promise.all(paths.map(async (path) => ({
         path,
         text: decode(await read(path)) ?? '',
       }))),
     )
     if (seed.length) {
-      await post(store, '/apply', seeds.join(', '), pinned(seed, link), who)
+      let door = '/apply'
+      let bundles = pinned(seed, link)
+      if (app.seeded) {
+        let moved = seeding(files, await served(raw, app)).length > 0
+        door = '/seed?' +
+          new URLSearchParams({ from: app.eid, ...moved ? { moved: '1' } : {} })
+        // A release merges by fixed eid and never writes a `$alias` row
+        // again, so those keep their aliases.
+        bundles = seed.map((s) => s.bundle)
+      }
+      await post(store, door, paths.join(', '), bundles, who)
     }
   }
   await raw.put(readyAt(source, branch), encode('1'))

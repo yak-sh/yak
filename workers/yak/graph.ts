@@ -5563,6 +5563,12 @@ export class Store extends Durable {
     ) {
       return await this.#form(request, on.graph, id)
     }
+    if (
+      path == '/seed' && request.method == 'POST' &&
+      request.headers.get('x-yak-kernel') == '1'
+    ) {
+      return await branchRun(() => this.#branchSeed(request, on.graph, id))
+    }
     if (path == '/face/matches' && request.method == 'GET') {
       return await this.#faceMatches(request, on.graph)
     }
@@ -5589,6 +5595,37 @@ export class Store extends Durable {
       return await branchRun(() => on.route(new Request(request, { headers })))
     }
     return missing()
+  }
+
+  // A seeded store's draft seed on its branch, merged as the release that
+  // takes it would merge it (`selectDeclaration`): against the seed the branch
+  // last took, else the one the store holds. A release plants nothing where
+  // the seed has not moved since the live one, so nor does a branch that never
+  // took another.
+  async #branchSeed(
+    request: Request,
+    g: Graph,
+    id: number,
+  ): Promise<Response> {
+    try {
+      let params = new URL(request.url).searchParams
+      let key = `seed@${id}` as Word
+      let took = this.#get(key)
+      if (!took && !params.has('moved')) return Response.json({ ok: true })
+      let bundles = JSON.parse(await readBody(request)) as Bundle[]
+      let previous = took
+        ? JSON.parse(took) as Bundle[]
+        : priorSeed((word) => this.#get(word as Word), params.get('from'))
+          .previous ?? []
+      await this.#asIs(
+        signed(sowing(g, bundles, previous).bundles, writer(request)),
+        { branch: id },
+      )
+      this.#put(key, JSON.stringify(bundles))
+      return Response.json({ ok: true })
+    } catch (e) {
+      return refuse(e, request)
+    }
   }
 
   // A branch's pages (`#pages`), composed the first time one asks: its

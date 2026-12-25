@@ -52,3 +52,52 @@ test('a first deploy after a preview seeds a fixed-eid seed row into the live ro
     'sown',
   ])
 })
+
+// A store seeded before takes a draft's seed on the preview's branch as the
+// next release would: new fixed-eid rows, and changes to rows nobody touched.
+test('a later draft’s new and changed seed rows reach its preview', async () => {
+  let added = crypto.randomUUID(), form = crypto.randomUUID()
+  let link: URL
+  let get = (path: string) =>
+    k.at(link.host, `${link.pathname}api/${path}`, {
+      headers: { cookie: owner.cookie },
+    })
+  let draft = async (rows: [string, string][]) => {
+    await agent.tool('app_files', {
+      space,
+      app,
+      files: [{
+        path: 'seed.json',
+        content: JSON.stringify([
+          ...rows.map(([eid, text]) => ({ entity: { eid }, [word]: { text } })),
+          { entity: { eid: form }, form: {}, doc: { title: 'Contact' } },
+        ]),
+      }],
+    })
+    link = new URL(String(
+      (await agent.answer('app_preview', { space, app, screenshot: false }))
+        .value!.url,
+    ))
+    let shown = await get(`query?q=.${word}`)
+    return Object.fromEntries(
+      (await shown.json() as Record<string, unknown>[]).map((r) => [
+        (r.entity as { eid: string }).eid,
+        (r[word] as { text: string }).text,
+      ]),
+    )
+  }
+  equal(await draft([[eid, 'changed'], [added, 'new']]), {
+    [eid]: 'changed',
+    [added]: 'new',
+  })
+  equal((await get(`form/${form}`)).status, 200)
+  equal(await draft([[eid, 'resown'], [added, 'newer']]), {
+    [eid]: 'resown',
+    [added]: 'newer',
+  })
+  equal(await draft([[eid, 'sown'], [added, 'newer']]), {
+    [eid]: 'sown',
+    [added]: 'newer',
+  })
+  equal((await client(k, host, app, owner.cookie).get(`.${word}`)).length, 1)
+})

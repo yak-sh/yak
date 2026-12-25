@@ -216,7 +216,9 @@ were asked is asked about again rather than written over. Once merged, the
 branch is dropped. Discarding an unreleased draft drops its branch and what its
 pages wrote. A draft that changes a word in a way `app_deploy` would refuse is
 refused in its preview the same way. An app no release has seeded yet takes its
-draft's seed files on the branch, as its first release would. A draft whose
+draft's seed files on the branch, as its first release would, and a seeded app
+takes a changed seed there as its next release would: new fixed-eid rows, and
+new values where nobody has changed the row since. A draft whose
 `wrangler.jsonc` binds `d1_databases`, `r2_buckets`, `vectorize`,
 `durable_objects` or `migrations` is refused a preview, since those run only in
 a release: release it with `app_deploy` and preview with `released: true`.
