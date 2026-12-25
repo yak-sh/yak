@@ -1,7 +1,7 @@
 // The connector's doors reach the functions behind them, one case each. What
 // those functions decide is tested in their packages. One kernel serves them
 // all.
-import { test } from '@yaks/testing'
+import { cleanup, test, until } from '@yaks/testing'
 import {
   assert,
   assertEquals,
@@ -13,7 +13,29 @@ import { draftEid } from '@yaks/draft'
 import { sign } from '@yaks/identity/token'
 import { chatPath, dashboardPath } from '@yaks/platform/routes'
 import { placeOf } from '@yaks/serving/edit-mode'
-import { connector, kernel, meta, seed, signIn, unique } from './probe.ts'
+import {
+  connector,
+  kernel,
+  letters,
+  meta,
+  seed,
+  signIn,
+  unique,
+} from './probe.ts'
+import { exports as loopback } from 'cloudflare:workers'
+import type { Bundle } from '@yaks/graph'
+import { seal } from '@yaks/platform/seal'
+import { line } from '@yaks/query'
+import { evaluate } from '../../packages/code-mode/testing.ts'
+import { compiler } from '../../packages/esbuild/testing.ts'
+import { Builder } from './build.ts'
+import type { Env } from './env.ts'
+import { SpaceSteps } from './index.ts'
+import { GRAPH } from './operator-graph.ts'
+import { letterRows } from './operator-channels.ts'
+import type { spaceDoor } from './relay-door.ts'
+import { roomsOf } from './staff-probe.ts'
+import { ai, state } from './testing.ts'
 
 let k = await kernel()
 let space = unique('door'), other = unique('other')
@@ -295,4 +317,183 @@ test('a look\u2019s request is held to the look at the gateway', async () => {
   let wrote = await at({ method: 'POST', body: 'x=1' })
   await wrote.body?.cancel()
   assertEquals(wrote.status, 403)
+})
+
+// A space's Operator's store, asked as the kernel asks it.
+let operator = (
+  object: { fetch: (request: Request) => Promise<Response> },
+  eid: string,
+) =>
+async (asked: unknown) => {
+  let r = await object.fetch(
+    new Request(`https://builder${GRAPH}`, {
+      method: 'POST',
+      headers: { 'x-yak-kernel': '1', 'x-space-eid': eid },
+      body: JSON.stringify(asked),
+    }),
+  )
+  let said = await r.text()
+  assertEquals(r.status, 200, said)
+  return JSON.parse(said) as Bundle[]
+}
+
+test("an Operator's letter is sent by yak-letters from its space, once", async () => {
+  let at = (await k.dir.space(space))!
+  let { BUILDER, LETTERS } = k.env
+  let rings = 0
+  k.env.LETTERS = {
+    fetch: (request: Request) => (rings++, LETTERS!.fetch(request)),
+  } as unknown as Env['LETTERS']
+  cleanup(() => void (k.env.LETTERS = LETTERS))
+  let graph = operator(BUILDER!.get(BUILDER!.idFromName(at.eid)), at.eid)
+  let eid = crypto.randomUUID(), to = `${unique('bea')}@example.com`
+  await graph({
+    by: them.person,
+    bundles: await letterRows(k.env, at, {
+      eid,
+      to,
+      title: 'Potluck',
+      body: 'Friday at six.',
+    }),
+  })
+  let row: Bundle | undefined
+  await until(async () => {
+    ;[row] = await graph({ q: line`.entity.eid=${eid}&*` })
+    return row?.delivered || row?.bounced
+  }, { label: 'the letter settled' })
+  await k.settled()
+  assertEquals(row?.bounced, undefined)
+  assertEquals([letters(k, to).length, rings > 0], [1, true])
+})
+
+test("a call's stream reaches its call with no seat in the space", async () => {
+  let ticket = {
+    space: them.eids[space],
+    person: crypto.randomUUID(),
+    call: 'v3:c',
+    from: '+15550100',
+    to: '+15550199',
+    via: 'telnyx',
+    at: Date.now(),
+  }
+  let sealed = await seal('call', ticket, k.env.SESSION_SECRET!)
+  let answer = await k.at(
+    k.host,
+    `/telnyx/stream?call=${encodeURIComponent(sealed)}`,
+    { headers: { upgrade: 'websocket' } },
+  )
+  await answer.body?.cancel()
+  // No speech is bound here, so the call itself refuses the stream.
+  assertEquals(answer.status, 404)
+  await k.settled()
+  await k.flushReports()
+  assertStringIncludes(JSON.stringify(k.reported), 'speech is off')
+})
+
+// The space is switched between two incarnations of its object, as a deploy
+// switches it. The object is this case's own, over the kernel's bindings.
+test('a conversation begun in the object goes on in yak-model once its space is switched', async () => {
+  let eid = them.eids[other]
+  let env: Env = {
+    ...k.env,
+    AI: ai([
+      { text: 'One.' },
+      { calls: [{ name: 'code_mode', arguments: { script: 'return 6 * 7' } }] },
+      { text: 'Two.' },
+    ]) as Env['AI'],
+    ESBUILD: compiler(),
+    // The kernel's own bindings run a script: its loader, and the entrypoints a
+    // script's Worker is lent.
+    LOADER: {
+      load: ({ modules }) => ({
+        getDurableObjectClass: () => undefined,
+        getEntrypoint: () => ({
+          run: (bridge) =>
+            Object.assign(
+              evaluate(
+                modules,
+                bridge as Parameters<typeof evaluate>[1],
+                new AbortController().signal,
+              ),
+              { [Symbol.dispose]: () => {} },
+            ),
+        }),
+      }),
+    },
+  }
+  Object.assign(loopback, {
+    ScriptOutbound: () => ({}),
+    ScriptTail: () => ({}),
+  })
+  let ctx = Object.assign(state(), { id: { name: eid } })
+  let object = new Builder(ctx, env)
+  env.BUILDER = {
+    idFromName: (name) => name,
+    get: () => ({ fetch: (req: Request) => object.fetch(req) }),
+  }
+  let relay = new SpaceSteps(
+    {} as never,
+    env as never,
+  ) as unknown as ReturnType<typeof spaceDoor>
+  let relayed: string[] = []
+  let bound = {
+    STORE: env.STORE,
+    BUILDER: env.BUILDER,
+    ERRORS: env.ERRORS,
+    STEPS: {
+      effectFor: (...said: Parameters<typeof relay.effectFor>) => {
+        relayed.push(said[1])
+        return relay.effectFor(...said)
+      },
+    },
+  } as unknown as Parameters<typeof modelWorker.fetch>[1]
+  let { ROOMS, worked } = roomsOf((room) => new ModelRoom(room, bound))
+  Object.assign(bound, { ROOMS })
+  env.SPACE_STEPS = {
+    fetch: (request: Request) =>
+      modelWorker.fetch(request, bound, { waitUntil: () => {} }),
+  } as unknown as Env['SPACE_STEPS']
+  let read = (q: string) =>
+    operator({ fetch: (r) => object.fetch(r) }, eid)({ q })
+  let replies = () => read('.output&.content&.entry&*&.order=entry.seq')
+  let say = async (words: string, count: number) => {
+    let r = await object.fetch(
+      new Request('https://builder/operator/receive', {
+        method: 'POST',
+        headers: { 'x-space-eid': eid, 'x-yak-person': them.person },
+        body: JSON.stringify({ say: words, request: { channel: 'web' } }),
+      }),
+    )
+    await r.body?.cancel()
+    assertEquals(r.status, 202)
+    await object.alarm()
+    do while (ctx.pending.size) await Promise.all(ctx.pending)
+    while (await worked())
+    assertEquals((await replies()).length, count)
+  }
+  await say('first words', 1)
+  assertEquals(relayed, [])
+  env.OPERATOR_STEPS_SPACES = eid
+  object = new Builder(ctx, env)
+  await say('second words', 2)
+  let said = await replies()
+  assertEquals(
+    said.map((b) => (b.content as { body: string }).body),
+    ['One.', 'Two.'],
+  )
+  let sessions = said.map((b) => (b.entry as { session: string }).session)
+  assertEquals(new Set(sessions).size, 1)
+  assert(relayed.includes('operator_arrive'), relayed.join())
+  assert(relayed.includes('session_run'), relayed.join())
+  let ran = await read('.result&*')
+  assertEquals(
+    ran.map((b) => {
+      let { value } = b.result as {
+        value: { structuredContent: { value: unknown; error?: string } }
+      }
+      let { value: answer, error } = value.structuredContent
+      return error ?? answer
+    }),
+    [42],
+  )
 })

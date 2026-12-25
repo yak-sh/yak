@@ -1,6 +1,5 @@
-// session_send (@yaks/operator/operator-session-send): one tool, a session id and a note. The
-// owner-change case in a room, a thread waking another that tells its person
-// there, is build_test.ts's.
+// session_send (@yaks/operator/operator-session-send): one tool, a session id
+// and a note.
 import { acrossSpaces } from './operator-handoff.ts'
 import { PLATFORMS } from './chat.ts'
 import { assertEquals, assertRejects } from '@std/assert'
