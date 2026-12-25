@@ -77,7 +77,7 @@ import {
 } from '@yaks/visits/view-point'
 import { all, isPerson, kindOf, split } from '@yaks/visits/visitor'
 import type { Tallied } from '@yaks/visits/admin-visits'
-import { appTag, type Seen } from '@yaks/serving/kept'
+import { appTag } from '@yaks/serving/kept'
 import {
   countRows,
   type Day,
@@ -89,28 +89,10 @@ import {
   type Step,
 } from '@yaks/dashboard/visit-counts'
 import type { Bundle } from '@yaks/graph'
-import { storeName } from './directory.ts'
-import type { Space } from '@yaks/platform/directory-types'
 import { arrivalOf, heard, told } from '@yaks/visits/arrival'
 import { ADDRESS } from '@yaks/platform/routes'
 import { SEEN } from '@yaks/serving/ladder'
-import { browserOf } from './session.ts'
-
-/** One page view's identity: which app it was a page of, and the address it
- * was served under. The eid is the data point's one index, so every query
- * groups by the app and a rename never loses a day of history. Beside it the
- * app's store, which a page's scripts ask next (@yaks/store/starting `wake`); a
- * data point never carries it. */
-export let seen = (
-  space: Pick<Space, 'slug' | 'store'>,
-  app: { eid: string; slug: string; store?: string | null },
-): Seen => ({
-  app: app.eid,
-  space: space.slug,
-  handle: space.store,
-  slug: app.slug,
-  store: storeName(space, app),
-})
+import { browserOf } from '@yaks/identity/browser-cookie'
 
 /**
  * Count one page view, if it is one. Called with whatever the door is about to

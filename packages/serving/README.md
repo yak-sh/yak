@@ -53,6 +53,8 @@ in the timings it takes (`interaction`, `interaction-browser`).
 - `app-uploads`: an app's uploads kept and answered, `./api/blob` included, over
   @yaks/blob's write half; its host lends what a release declares and what room
   the space has
+- `page-token`: the token a sandboxed app's page asks with in place of a cookie
+- `app-warm`: an app's store and worker started before a person opens it
 - `upload-permission`: whether an app's rows still name an upload's bytes, asked
   of its store through the children loan, and `fetch`, the files door whole
 - `release-reads`: what an isolate keeps of the releases it served
@@ -120,6 +122,9 @@ equal(await resolve('/docs', load), { to: 'docs/' })
   `stranger`, `FRESH`)
 - `kept-page`: asking Site for a kept page or listing, and turning what its
   cache holds into a visitor's answer
+- `page-cache`: the gateway's half of a kept page: asking Site first, counting
+  the view and use it owes, and saying what is never kept; its host lends the
+  count
 - `site-validation`: what a cache revalidates a page by (`validateListing`,
   `etagged`, `pictured`), and an answer it may not keep (`unshared`)
 - `regional-route`: the directory's route, read near the visitor

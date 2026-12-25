@@ -13,7 +13,7 @@ import {
 } from './probe.ts'
 import { COOKIE } from '@yaks/platform/cookie'
 import { sign, verify } from '@yaks/identity/token'
-import { browserOf, SESSION } from './session.ts'
+import { browserOf, SESSION } from '@yaks/identity/browser-cookie'
 
 type Row = Record<string, Record<string, unknown> | undefined>
 

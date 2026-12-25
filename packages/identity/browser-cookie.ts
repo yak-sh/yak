@@ -2,6 +2,8 @@ import { COOKIE, cookieValue, HOST_COOKIE } from '@yaks/platform/cookie'
 import { apex, type Host } from '@yaks/platform/host'
 import { hostOf } from '@yaks/platform/routes'
 import { opened } from '@yaks/platform/seal'
+import { instrumentEid } from '@yaks/platform/instrument'
+import { sha256 } from '@yaks/graph/sha256'
 import { cookie, verify } from './token.ts'
 
 /** What reading a browser's session takes of its host: the apex it answers
@@ -101,4 +103,64 @@ export let protectedCookie = async (
     statusText: res.statusText,
     headers,
   })
+}
+
+// Ninety days of inactivity; activity keeps a session alive without limit.
+// The cookie is minted for this long and re-minted past half its life
+// (`slid`), so a browser or a CLI that keeps asking never signs out and one
+// that goes quiet for ninety days does. The cookie is the browser's; an
+// agent's token has the provider's own, shorter life.
+export let SESSION: number = 90 * 24 * 60 * 60
+
+/** The browser a cookie names. */
+export type Browser = {
+  via: string
+  exp: number
+  /** The verified outside id whose stored receipts still use their old eid. */
+  source?: string
+}
+
+let browserIdentity = (source: string, exp: number): Browser => {
+  let via = instrumentEid(source)
+  return { via, exp, ...source != via ? { source } : {} }
+}
+
+/** The browser's instrument off its cookie, whether signed in or out. A
+ * browser seal authenticates no person and never opens as a session. */
+export let browserOf = async (
+  req: Request,
+  secret: string | undefined,
+  env: Host = {},
+): Promise<Browser | null> => {
+  let token = sessionCookie(req, env)
+  if (!token || !secret) return null
+  let claims = await verifiedSession(req, token, secret)
+  if (claims) {
+    return browserIdentity(
+      claims.via ?? `session:${sha256(token)}`,
+      claims.exp,
+    )
+  }
+  let browser = await opened<Browser>('browser', token, secret)
+  return browser && typeof browser.via == 'string' && browser.via &&
+      typeof browser.exp == 'number' && browser.exp * 1000 > Date.now()
+    ? browserIdentity(browser.via, browser.exp)
+    : null
+}
+
+// This only excludes a possible identity; it grants no standing. A browser
+// seal has no person. Signature verification still happens at the ordinary
+// session door; malformed/unknown cookies conservatively take that door.
+export let possiblePerson = (req: Request): boolean => {
+  let header = req.headers.get('cookie')
+  if (!header) return false
+  let token = cookieValue(header, HOST_COOKIE) ?? cookieValue(header)
+  if (!token) return false
+  try {
+    let part = token.split('.')[0]
+    let value = JSON.parse(atob(part.replaceAll('-', '+').replaceAll('_', '/')))
+    return typeof value != 'object' || value == null || 'person' in value
+  } catch {
+    return true
+  }
 }

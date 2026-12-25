@@ -21,7 +21,7 @@ import { domainOf } from '@yaks/platform/routes'
 // mint one (identity.ts) and the router the renewal hangs off (index.ts) are
 // elsewhere; what a session is belongs beside who is asking.
 import { COOKIE, HOST_COOKIE } from '@yaks/platform/cookie'
-import { opened, seal } from '@yaks/platform/seal'
+import { seal } from '@yaks/platform/seal'
 import { cookie, sign } from '@yaks/identity/token'
 import type { Directory } from './directory.ts'
 import type { Role } from '@yaks/platform/directory-types'
@@ -33,7 +33,13 @@ import { sha256 } from '@yaks/graph/sha256'
 import type { Withholds } from '@yaks/model'
 import type { Claims } from '@yaks/identity/token'
 import * as browsers from './browser-sessions.ts'
-import { sessionCookie, verifiedSession } from '@yaks/identity/browser-cookie'
+import {
+  type Browser,
+  browserOf,
+  SESSION,
+  sessionCookie,
+  verifiedSession,
+} from '@yaks/identity/browser-cookie'
 
 import { nobody, type Who } from '@yaks/platform/caller'
 export type { Who } from '@yaks/platform/caller'
@@ -195,48 +201,6 @@ export let titling = async (
 }
 
 // ── The cookie's life ──────────────────────────────────────────────────────
-
-// Ninety days of inactivity; activity keeps a session alive without limit.
-// The cookie is minted for this long and re-minted past half its life
-// (`slid`), so a browser or a CLI that keeps asking never signs out and one
-// that goes quiet for ninety days does. The cookie is the browser's; an
-// agent's token has the provider's own, shorter life.
-export let SESSION = 90 * 24 * 60 * 60
-
-type Browser = {
-  via: string
-  exp: number
-  /** The verified outside id whose stored receipts still use their old eid. */
-  source?: string
-}
-
-let browserIdentity = (source: string, exp: number): Browser => {
-  let via = instrumentEid(source)
-  return { via, exp, ...source != via ? { source } : {} }
-}
-
-/** The browser's instrument off its cookie, whether signed in or out. A
- * browser seal authenticates no person and never opens as a session. */
-export let browserOf = async (
-  req: Request,
-  secret: string | undefined,
-  env: Host = {},
-): Promise<Browser | null> => {
-  let token = sessionCookie(req, env)
-  if (!token || !secret) return null
-  let claims = await verifiedSession(req, token, secret)
-  if (claims) {
-    return browserIdentity(
-      claims.via ?? `session:${sha256(token)}`,
-      claims.exp,
-    )
-  }
-  let browser = await opened<Browser>('browser', token, secret)
-  return browser && typeof browser.via == 'string' && browser.via &&
-      typeof browser.exp == 'number' && browser.exp * 1000 > Date.now()
-    ? browserIdentity(browser.via, browser.exp)
-    : null
-}
 
 // What this platform needs to keep a session: the secret it signs with, and
 // the apex the cookie is shared across.

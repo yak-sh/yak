@@ -16,7 +16,7 @@ import {
 import { COOKIE } from '@yaks/platform/cookie'
 import { seal } from '@yaks/platform/seal'
 import { sign } from '@yaks/identity/token'
-import { browserOf, SESSION } from './session.ts'
+import { browserOf, SESSION } from '@yaks/identity/browser-cookie'
 import { GRANT } from '@yaks/platform/routes'
 import { granting } from '@yaks/release/app-worker-grant'
 import { link } from '@yaks/edge'

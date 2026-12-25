@@ -1,7 +1,7 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertMatch } from '@std/assert'
 import { bearerFor, connector, kernel, meta, signIn } from './probe.ts'
-import { browserOf } from './session.ts'
+import { browserOf } from '@yaks/identity/browser-cookie'
 import { HELLO } from './mcp-probe.ts'
 import { granting } from '@yaks/release/app-worker-grant'
 

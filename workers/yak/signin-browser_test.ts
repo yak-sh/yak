@@ -10,7 +10,7 @@ import {
   signIn,
   unique,
 } from './probe.ts'
-import { browserOf } from './session.ts'
+import { browserOf } from '@yaks/identity/browser-cookie'
 import {
   mac,
   mint,

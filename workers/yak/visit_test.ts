@@ -34,7 +34,7 @@ import { collected } from './erase-testing.ts'
 import { BOT } from '@yaks/platform/bots'
 import { mint } from '@yaks/graph/mint'
 import { Stale } from '@yaks/graph/errors'
-import { browserOf } from './session.ts'
+import { browserOf } from '@yaks/identity/browser-cookie'
 import { call } from './tools.ts'
 
 let env!: Env

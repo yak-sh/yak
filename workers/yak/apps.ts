@@ -47,7 +47,6 @@ import {
   anonymousPage,
   anonymousRead,
   copyOf,
-  possiblePerson,
   regionalOf,
 } from '@yaks/directory/directory-copy'
 import type { Region } from '@yaks/serving/regional-route'
@@ -171,7 +170,8 @@ import {
   type Visitor,
 } from '@yaks/release/app-worker-grant'
 import { bound, type Env } from './env.ts'
-import { warmable, warmApp } from './app-warm.ts'
+import { warmApp } from './app-warm.ts'
+import { warmable } from '@yaks/serving/app-warm'
 import { pilled, standing } from './gallery-row.ts'
 import {
   addressed,
@@ -230,13 +230,13 @@ import { covered } from '@yaks/serving/home-router'
 import {
   browsing,
   newcomer,
-  SESSION,
   sessionPerson,
   sessionReading,
   titling,
   type Who,
   whoIs,
 } from './session.ts'
+import { possiblePerson, SESSION } from '@yaks/identity/browser-cookie'
 import { nobody, vouched } from '@yaks/platform/caller'
 import { asking } from './asking.ts'
 import { held as sessionHeld } from './browser-sessions.ts'
@@ -278,14 +278,8 @@ import { mistaken } from '@yaks/tracker/mistake'
 import { edits, mode, reads, writes } from '@yaks/member'
 import { ACROSS } from '@yaks/store/door'
 import { type Clock, clock, timed } from '@yaks/workerd/timing'
-import {
-  asked,
-  data as edgeData,
-  keep,
-  shown,
-  told,
-  unkept,
-} from './page-cache.ts'
+import { asked, data as edgeData, shown } from './page-cache.ts'
+import { keep, told, unkept } from '@yaks/serving/page-cache'
 import { SITE_CHECKED } from '@yaks/serving/kept-page'
 import {
   type Alone,
@@ -358,7 +352,7 @@ import { SOCKET_ATTEMPT, socketAttempt } from '@yaks/trace/browser'
 import { full, fullFiles } from './usage.ts'
 import { scheduleBy } from '@yaks/directory/used'
 import { wake } from '@yaks/store/starting'
-import { seen } from './views.ts'
+import { seen } from '@yaks/serving/page-cache'
 import { refuse } from '@yaks/tools/arguments'
 import type { PoolCtx } from './declared.ts'
 import { CallError } from '@yaks/tools/errors'
@@ -374,7 +368,8 @@ import {
   tokenOf,
   walled,
 } from '@yaks/platform/installs'
-import { lasting, paged, paging, type Reaches } from './page-token.ts'
+import { paged } from './page-token.ts'
+import { lasting, paging, type Reaches } from '@yaks/serving/page-token'
 import { opens, reaching } from '@yaks/store/attached'
 
 let senders = { classed, own: bearing, check: CHECK }

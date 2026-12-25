@@ -280,7 +280,6 @@ import { system } from '@yaks/fp'
 import { textable } from './phones.ts'
 import { place, RETRY, source, within } from '@yaks/workerd/rate'
 import {
-  browserOf,
   browsing,
   type Caller,
   minted,
@@ -288,6 +287,7 @@ import {
   sessionStart,
   signedOut,
 } from './session.ts'
+import { browserOf } from '@yaks/identity/browser-cookie'
 import { domainOf } from '@yaks/platform/routes'
 import type { SessionSeed } from './browser-sessions.ts'
 import { DASHBOARD, PENCIL } from '@yaks/dashboard/site-nav'

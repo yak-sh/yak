@@ -15,7 +15,7 @@ import { CUT, sealedOld } from '@yaks/platform/seal'
 import { verify } from '@yaks/identity/token'
 import { allowed, authorizing, type Kernel, kernel, signIn } from './probe.ts'
 import { granting } from '@yaks/release/app-worker-grant'
-import { SESSION } from './session.ts'
+import { SESSION } from '@yaks/identity/browser-cookie'
 
 let DAY = 86_400
 

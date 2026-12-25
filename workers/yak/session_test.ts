@@ -22,18 +22,18 @@ import { GRANT as VISIT } from '@yaks/platform/routes'
 import { granted, granting } from '@yaks/release/app-worker-grant'
 import { GRANT, tokenOf } from '@yaks/identity/grants'
 import {
-  browserOf,
   browsing,
   minted,
-  SESSION,
   sessionAt,
   signedOut,
   slid,
   whoIs,
 } from './session.ts'
+import { browserOf, SESSION } from '@yaks/identity/browser-cookie'
 import { domainOf } from '@yaks/platform/routes'
 import { vouched } from '@yaks/platform/caller'
-import { paged, paging } from './page-token.ts'
+import { paged } from './page-token.ts'
+import { paging } from '@yaks/serving/page-token'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'

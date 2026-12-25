@@ -24,7 +24,7 @@ import { background, defect, invocationKey } from '@yaks/workerd/defects'
 import { apart, elapsed, spanned } from '@yaks/workerd/hops'
 import { waiting } from '@yaks/workerd/waits'
 import { setImmediate } from 'node:timers'
-import { cookieValue, HOST_COOKIE } from '@yaks/platform/cookie'
+import { possiblePerson } from '@yaks/identity/browser-cookie'
 import type { Region, RegionalDoor } from '@yaks/serving/regional-route'
 
 export {
@@ -81,23 +81,6 @@ export let servingDirectory: (
   via: Fetcher,
   options?: ServingDirectoryOptions,
 ) => ReturnType<DirectoryReads['servingDirectory']> = reads.servingDirectory
-
-// This only excludes a possible identity; it grants no standing. A browser
-// seal has no person. Signature verification still happens at the ordinary
-// session door; malformed/unknown cookies conservatively take that door.
-export let possiblePerson = (req: Request): boolean => {
-  let header = req.headers.get('cookie')
-  if (!header) return false
-  let token = cookieValue(header, HOST_COOKIE) ?? cookieValue(header)
-  if (!token) return false
-  try {
-    let part = token.split('.')[0]
-    let value = JSON.parse(atob(part.replaceAll('-', '+').replaceAll('_', '/')))
-    return typeof value != 'object' || value == null || 'person' in value
-  } catch {
-    return true
-  }
-}
 
 /** Public-only rendering, never a cookie's standing. */
 export let anonymousRead = (req: Request): boolean =>

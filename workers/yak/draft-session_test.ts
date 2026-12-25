@@ -15,7 +15,7 @@ import vocab from '../../apps/printbound/vocab.json' with { type: 'json' }
 let printboundPackage = Deno.readTextFileSync(
   new URL('../../apps/printbound/package.json', import.meta.url),
 )
-import { browserOf } from './session.ts'
+import { browserOf } from '@yaks/identity/browser-cookie'
 import type { Env } from './env.ts'
 let idOf = (value: unknown) =>
   typeof value === 'string' ? value : (value as { eid?: string } | null)?.eid

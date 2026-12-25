@@ -103,7 +103,7 @@ export {
 import { drawn, head } from './shell.ts'
 import { type Host, hosted, replyTo, url as siteUrl } from '@yaks/platform/host'
 import { sheeted } from './sheets.ts'
-import { browserOf } from './session.ts'
+import { browserOf } from '@yaks/identity/browser-cookie'
 import { caught } from '@yaks/workerd/defects'
 import { DEMO } from './gallery-demo.ts'
 import { DEMOS } from '@yaks/site/examples'
