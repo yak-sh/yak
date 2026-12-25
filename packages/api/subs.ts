@@ -771,6 +771,45 @@ export let subscriptions = (graph: Graph, opts: {
       return [...targets.flatMap((peer) => answers.get(peer) ?? []), ...held]
     })
   }
+  // Whether what is pushed to this reader is screened here: their visibility
+  // has a part no plugin's answer hook applies.
+  let screens = (readOpts: ReadOpts = {}) =>
+    (!!readOpts.visibility ||
+      graph.plugins.some((p) => p.scope && !p.answer)) &&
+    !!graph.scope(readOpts).visibility?.entity
+  // Rows a commit or a peer moved, as this reader may see them. They were read
+  // whole, so what the reader's visibility hides is taken out here; a plugin
+  // that scopes and answers screens its own (@yaks/graph `Plugin.answer`). An
+  // entity storage holds no row of (deleted, or only relayed) has nothing to
+  // judge it by, and is left to the answer hooks. `screened` rows were read
+  // under the visibility already.
+  let screen = (
+    rows: Bundle[],
+    readOpts: ReadOpts = {},
+    screened = false,
+  ): Bundle[] | Promise<Bundle[]> => {
+    if (screened || !rows.length || !screens(readOpts)) {
+      return graph.answer(rows, readOpts, screened)
+    }
+    let ids = [...new Set(rows.map((b) => b.entity.eid))]
+    return after(
+      graph.get(ids, [], { native: true }),
+      (stored) =>
+        after(
+          graph.get(ids, [], { ...readOpts, patch: undefined, native: true }),
+          (seen) => {
+            let shown = new Set(seen.map((b) => b.entity.eid))
+            let hidden = new Set(
+              stored.map((b) => b.entity.eid).filter((id) => !shown.has(id)),
+            )
+            return graph.answer(
+              rows.filter((b) => !hidden.has(b.entity.eid)),
+              readOpts,
+            )
+          },
+        ),
+    )
+  }
   let scopedNets = new Map<string, ReturnType<typeof net<Sub>>>()
   let network = (sub: Sub) => {
     if (sub.network) return sub.network
@@ -1182,7 +1221,7 @@ export let subscriptions = (graph: Graph, opts: {
       }
       return sink(out)
     }
-    if (!graph.rewrites(readOpts)) return sendPublished
+    if (!graph.rewrites(readOpts) && !screens(readOpts)) return sendPublished
     let seen: ReadonlySet<Eid> = new Set()
     let riders: Set<Eid> | undefined
     let patchOpts = { ...readOpts, patch: true }
@@ -1201,7 +1240,7 @@ export let subscriptions = (graph: Graph, opts: {
           let bundles = frame[key]
           if (!bundles) return
           return after(
-            graph.answer(
+            screen(
               published(graph.vocab, bundles),
               key == 'relay' || raw && key == 'bundles' ? patchOpts : readOpts,
               screened(key),
@@ -1246,7 +1285,7 @@ export let subscriptions = (graph: Graph, opts: {
                   },
                 )
                 return after(
-                  graph.answer(
+                  screen(
                     published(graph.vocab, rows),
                     readOpts,
                     key == 'coverage' && screened('bundles'),
@@ -1314,7 +1353,7 @@ export let subscriptions = (graph: Graph, opts: {
                 entity: { eid: f.entity },
                 [f.component]: { [f.property]: null },
               }))
-              return after(graph.answer(rows, patchOpts), (visible) => {
+              return after(screen(rows, patchOpts), (visible) => {
                 rewritten.transient = frame.transient!.filter((f) =>
                   visible.some((b) =>
                     b.entity.eid == f.entity && b[f.component] &&
@@ -2211,7 +2250,7 @@ export let subscriptions = (graph: Graph, opts: {
                         // one entity can belong to it. Otherwise the Store
                         // must put affected and unchanged rows in query order.
                         return after(
-                          graph.answer(
+                          screen(
                             now.filter((b) => local.has(b.entity.eid)),
                             { ...s.opts, native: true },
                           ),
@@ -2330,7 +2369,7 @@ export let subscriptions = (graph: Graph, opts: {
     return after(
       over([...groups], ([routing, readOpts]) =>
         after(
-          graph.answer(found, { ...readOpts, native: true }),
+          screen(found, { ...readOpts, native: true }),
           (visible) => {
             for (
               let [sub, moved] of route(visible, touched, routing, joinsOnly)
@@ -2587,7 +2626,7 @@ export let subscriptions = (graph: Graph, opts: {
   ) =>
     after(
       gathered(sub, scope, scoped),
-      (rows) => graph.answer(rows, { ...reading(sub), native: true }),
+      (rows) => screen(rows, { ...reading(sub), native: true }),
     )
   let read = (
     sub: Sub,
@@ -2605,7 +2644,7 @@ export let subscriptions = (graph: Graph, opts: {
     return after(
       after(
         prepared ?? gathered(sub, scope),
-        (rows) => graph.answer(rows, { ...reading(sub), native: true }),
+        (rows) => screen(rows, { ...reading(sub), native: true }),
       ),
       (bundles) => {
         let chosen = matcher(queryOf(sub), graph.vocab, sub.opts)(bundles)
