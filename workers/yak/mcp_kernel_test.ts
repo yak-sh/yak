@@ -180,3 +180,17 @@ test('a domain with nothing ready gets the setup page, not the apex', async () =
   assertStringIncludes(body, 'nothing-here-yet.com')
   assertStringIncludes(body, 'Domain setup in progress')
 })
+
+test('/api/app resolves an app for its owner and challenges anyone else', async () => {
+  let ask = (headers: Record<string, string> = {}) =>
+    k.at(k.host, '/api/app?app=notes', { headers })
+  let found = await ask({ cookie: them.cookie })
+  assertEquals((await found.json()).url, `https://${space}.${k.host}/notes/api`)
+  let denied = await ask()
+  await denied.body?.cancel()
+  assertEquals(denied.status, 401)
+  assertStringIncludes(
+    denied.headers.get('www-authenticate')!,
+    'oauth-protected-resource',
+  )
+})
