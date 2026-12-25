@@ -29,6 +29,7 @@
     "./app-worker-deploy": "./app-worker-deploy.ts",
     "./app-worker-grant": "./app-worker-grant.ts",
     "./app-worker-modules": "./app-worker-modules.ts",
+    "./app-worker-answer": "./app-worker-answer.ts",
     "./app-worker-run": "./app-worker-run.ts",
     "./app-worker-shim": "./app-worker-shim.ts",
     "./app-worker-upload": "./app-worker-upload.ts",

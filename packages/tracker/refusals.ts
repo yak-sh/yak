@@ -281,3 +281,69 @@ export let forgotten = async (
   )
   return rows.length
 }
+
+/** What a host lends to keep the refusals its tools give, over its
+ * environment `E`. */
+export type Keeping<E> = {
+  /** write rows to the platform store as the host itself */
+  apply: (env: E, rows: Bundle[]) => Promise<unknown>
+  now: (env: E) => number
+  /** the deploy answering */
+  release: (env: E) => string | undefined
+  /** the code running, where no deploy is known */
+  version: string
+  /** work behind the answer, never holding it up or failing it */
+  behind: (work: Promise<unknown>, tool: string) => void
+}
+
+/** Keep each refusal as it is heard, from what a host lends. */
+export let keeping = <E>(host: Keeping<E>): {
+  /** What hears a boundary's refusals: each one but an app's own error.
+   * `where` is asked of each call as it is heard, since a call admits its
+   * space as it runs. */
+  hearing: (
+    env: E,
+    where?: (call: Bundle) => Where | Promise<Where>,
+  ) => Refused
+  /** A model call refused because the space's plan doesn't pay for the model,
+   * kept as the tool `model`'s refusal. Its cause names the model, which is
+   * the catalogue's word and no value a caller sent. */
+  unpaid: (
+    env: E,
+    said: { call: string; space: string; model: string; plan: string },
+  ) => void
+} => {
+  let stamped = (env: E) => new Date(host.now(env)).toISOString()
+  let keep = (env: E, tool: string, row: () => Row | Promise<Row>) =>
+    host.behind((async () => host.apply(env, [await row()]))(), tool)
+  return {
+    hearing: (env, where = () => ({})) => (refusal, call, tool) => {
+      if (refusal.code == 'app') return
+      let now = stamped(env)
+      keep(env, tool ?? '', async () =>
+        occurrence(
+          refusal,
+          call,
+          tool,
+          {
+            release: host.release(env),
+            ...await where(call),
+          },
+          now,
+          host.version,
+        ))
+    },
+    unpaid: (env, { call, space, model, plan }) => {
+      let said = `${model} is not a model ${plan} pays for`
+      let row = occurrence(
+        { code: 'limit', said },
+        { entity: { eid: call } },
+        'model',
+        { space, release: host.release(env) },
+        stamped(env),
+        host.version,
+      )
+      keep(env, 'model', () => ({ ...row, content: { body: said } }))
+    },
+  }
+}

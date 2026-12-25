@@ -162,6 +162,10 @@ provides the scoped `STORE`, `FILES`, and `APP` bindings.
 `@yaks/release/app-worker-grant` issues and verifies the one-minute grants that
 scope those bindings to one app store.
 
+`@yaks/release/app-worker-answer` reads what a worker answered a page: its 404
+is a pass, another 4xx its own no, and a 5xx or a throw a break, recorded
+through the host and answered with its page.
+
 `@yaks/release/app-worker-run` prepares page and command requests, then invokes
 the runner supplied by the host. It applies the app-worker deadlines and sends
 scoped grants without forwarding the visitor's platform credentials.
