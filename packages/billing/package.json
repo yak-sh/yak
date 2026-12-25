@@ -10,6 +10,7 @@
     "./ceiling-line": "./ceiling-line.ts",
     "./counted-spend": "./counted-spend.ts",
     "./domain-billing": "./domain-billing.ts",
+    "./effects": "./effects.ts",
     "./graph": "./graph.ts",
     "./limit-notices": "./limit-notices.ts",
     "./meter": "./meter.ts",

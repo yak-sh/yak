@@ -29,7 +29,8 @@ import { meta } from './speaks.ts'
 import { recompileRelease } from '@yaks/release/app-rerelease'
 import { releaseHost } from './release-host.ts'
 import { drawn } from '@yaks/release/release-record'
-import type { Ended, Remake } from '@yaks/release/effects'
+import type { Remake } from '@yaks/release/effects'
+import { type Ended, ended } from '@yaks/workerd/ended'
 import { waits } from './wake.ts'
 
 export type { Remake }
@@ -106,12 +107,5 @@ export let remade = async (env: Env, job: Remake) => {
 }
 
 /** {@link remade} for a caller in another Worker, its failure answered. */
-export let answering = async (env: Env, job: Remake): Promise<Ended> => {
-  try {
-    await remade(env, job)
-    return {}
-  } catch (e) {
-    let { name, message, stack } = e instanceof Error ? e : Error(String(e))
-    return { error: { name: waits(e) ? 'Unsent' : name, message, stack } }
-  }
-}
+export let answering = (env: Env, job: Remake): Promise<Ended> =>
+  ended(() => remade(env, job), waits)

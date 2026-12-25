@@ -9,16 +9,11 @@ import { type Tier, TIERS } from '@yaks/platform/plans'
 
 export let plugins = (
   _host: unknown,
-  { store, paidStatus }: Options & { paidStatus: string },
+  { paidStatus }: Options & { paidStatus: string },
 ): Plugin[] => [{
   name: '@yaks/billing/plan-trial',
   admission: () => true,
   rules: [{
-    name: 'plan_trial',
-    phase: 'effect',
-    match: '.wake, *fired, .sweep, sweep.kind=plan_trial, #Now',
-    run: (row) => store.job?.('plan_trial', row),
-  }, {
     name: 'end_trial_comp',
     phase: 'rules',
     match:

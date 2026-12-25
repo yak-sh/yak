@@ -48,22 +48,6 @@ let jobs: Record<string, Job> = {
       let { forgotten } = await import('@yaks/visits/arrivals')
       await forgotten(ledgerOf(env), now)
     }),
-  phone_release: async (env, row) => {
-    let { finishRelease } = await import('./number-release.ts')
-    await finishRelease(env, row.entity.eid, new Date(row.Now.at))
-  },
-  // A held number's month (number-upkeep.ts `month`).
-  lines: async (env, row) => {
-    let { month } = await import('./number-upkeep.ts')
-    await month(env, row.entity.eid, new Date(row.Now.at))
-  },
-  // The trial sweep (trial.ts): trials begun and kept, and their notes sent.
-  plan_trial: (env, row) =>
-    reporting(env, row, async () => {
-      let { trials } = await import('./trial.ts')
-      let n = await trials(env, new Date(row.Now.at))
-      if (n) console.log(`yak-trial: ${n} spaces`)
-    }),
 }
 
 /** Run a platform job by name, marked in the logs with its row: a reset isolate

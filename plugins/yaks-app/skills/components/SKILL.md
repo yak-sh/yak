@@ -931,16 +931,16 @@ The complete list of reserved names:
     build_slot builder builder_answer builder_dep builder_edit
     builder_model_answer builder_open builder_ring builder_shell_cut built
     byline call call_ready call_woken called calls cancel cancelled
-    chat_account chat_hears chat_message chat_post chat_private chat_room
-    chat_serves checkout chosen cites clear_face_templates cli_grant
-    code_review comment commit comp compat completed compute_allowance
-    connection connection_binding connection_given connection_gone
-    connection_hold_lapse connection_holds connection_limited
-    connection_linked connection_owner_gone connection_sealed contains
-    content conversation cost counted created credential_purge
-    credential_purged decided decision decision_ask delegates
-    delete_retired_files delete_upload deliver delivered demo deploy
-    desk_aside desk_sidebar desk_sidecar desk_skin directions
+    charge_number_month chat_account chat_hears chat_message chat_post
+    chat_private chat_room chat_serves checkout chosen cites
+    clear_face_templates cli_grant code_review comment commit comp compat
+    completed compute_allowance connection connection_binding
+    connection_given connection_gone connection_hold_lapse connection_holds
+    connection_limited connection_linked connection_owner_gone
+    connection_sealed contains content conversation cost counted created
+    credential_purge credential_purged decided decision decision_ask
+    delegates delete_retired_files delete_upload deliver delivered demo
+    deploy desk_aside desk_sidebar desk_sidecar desk_skin directions
     directory_indexed directory_order dismissed_suggestions dispatch doc
     document_extract document_page document_text domain_choice
     domain_courtesy domain_credit_used domain_order domain_refunded
@@ -955,32 +955,33 @@ The complete list of reserved names:
     face_name_request face_name_suggestion face_note face_recognition
     face_rejection face_review face_scan_request face_scan_work
     faces_set_aside failed favorite featured fee feed feedback feedback_page
-    fetch file file_retirement filed files_extra finding fired
-    forget_replays form form_guest form_held form_mail form_phone form_post
-    former forms free_ai_budget free_spaces friend_invite fund fund_receipt
-    fundraiser_confirmed fundraiser_offer fundraiser_page
-    fundraiser_published fundraiser_purchase fundraiser_released
-    fundraiser_revision gallery geocode gift git_retirement gitobj
-    gmail_cursor gmail_mailbox gmail_outbox gmail_poll grant grants_listed
-    handoff_spent heard heard_turn hearing held history_pruned holds home
-    hook hostname identified image inference install installed integration
-    integration_install interrupted invite invite_link invite_used inviting
-    invoice_attempt issue_plan_invoice keep_domain_zones keep_toolkit key
-    keyword_replies knock last_deploy lease lent lent_turn limited
-    limits_told lines located machine_link made mail mail_answered mail_copy
-    mail_dismissed mail_domain mail_post mail_task mcp_list mcp_server
-    member member_letter member_letter_proof member_letter_prove
-    member_letter_send member_letter_sent memory mentions metadata
-    metadata_extract meter minted minting miss model model_estimate
-    model_reservation model_result need newcomer newcomer_builds notice
-    notice_confirmed notice_letter notice_posted notice_subscription
-    notified notify_deaths notify_trash oauth_grant occupancy occurrence
-    offer openai opened openrouter operator operator_alerts operator_funds
-    operator_reach order output output_of outreach_batch outreach_letter
-    outreach_read outreach_trial outreach_write outreach_written overage
-    own_number owner_network page_purge parent pass passkey pending
-    pending_upload pending_upload_failed person person_name persona phone
-    phone_line phone_login phone_release phone_slow photo_copy photo_indexed
+    fetch file file_retirement filed files_extra finding
+    finish_phone_release fired forget_replays form form_guest form_held
+    form_mail form_phone form_post former forms free_ai_budget free_spaces
+    friend_invite fund fund_receipt fundraiser_confirmed fundraiser_offer
+    fundraiser_page fundraiser_published fundraiser_purchase
+    fundraiser_released fundraiser_revision gallery geocode gift
+    git_retirement gitobj gmail_cursor gmail_mailbox gmail_outbox gmail_poll
+    grant grants_listed handoff_spent heard heard_turn hearing held
+    history_pruned holds home hook hostname identified image inference
+    install installed integration integration_install interrupted invite
+    invite_link invite_used inviting invoice_attempt issue_plan_invoice
+    keep_domain_zones keep_toolkit keep_trials key keyword_replies knock
+    last_deploy lease lent lent_turn limited limits_told lines located
+    machine_link made mail mail_answered mail_copy mail_dismissed
+    mail_domain mail_post mail_task mcp_list mcp_server member member_letter
+    member_letter_proof member_letter_prove member_letter_send
+    member_letter_sent memory mentions metadata metadata_extract meter
+    minted minting miss model model_estimate model_reservation model_result
+    need newcomer newcomer_builds notice notice_confirmed notice_letter
+    notice_posted notice_subscription notified notify_deaths notify_trash
+    oauth_grant occupancy occurrence offer openai opened openrouter operator
+    operator_alerts operator_funds operator_reach order output output_of
+    outreach_batch outreach_letter outreach_read outreach_trial
+    outreach_write outreach_written overage own_number owner_network
+    page_purge parent pass passkey pending pending_upload
+    pending_upload_failed person person_name persona phone phone_line
+    phone_login phone_release phone_slow photo_copy photo_indexed
     photo_scanned photo_signature place_domains plan plan_invoice
     plan_payment platform_news play_invite pool_pair portrait preview price
     pro_grant process product project proposed provider provisional

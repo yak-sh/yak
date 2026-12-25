@@ -1,6 +1,40 @@
 {
   "$id": "urn:uuid:4e9078b6-3d40-400d-845f-0de5d376e139",
   "$defs": {
+    "charge_number_month": {
+      "effect": true,
+      "created": [
+        "fired"
+      ],
+      "changed": [
+        "fired.at"
+      ],
+      "target": ".wake&.phone_line",
+      "description": "Each month after the first that a space holds a number, spend its monthly price from the space's budget, once for each firing of its wake."
+    },
+    "finish_phone_release": {
+      "effect": true,
+      "created": [
+        "fired"
+      ],
+      "changed": [
+        "fired.at"
+      ],
+      "target": ".wake&.phone_release",
+      "fifo": true,
+      "description": "Go on releasing a phone number each minute until the phone company has let it go."
+    },
+    "keep_trials": {
+      "effect": true,
+      "created": [
+        "fired"
+      ],
+      "changed": [
+        "fired.at"
+      ],
+      "target": ".wake&.sweep.kind=plan_trial",
+      "description": "Each hour, begin the Plus plan trials spaces are owed, and pause, resume and write about the ones under way."
+    },
     "model_reservation": {
       "$id": "urn:uuid:ba7b5cb8-7262-4c9e-9d74-089104eb70b8",
       "component": true,

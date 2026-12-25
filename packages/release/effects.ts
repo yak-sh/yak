@@ -9,20 +9,13 @@ import {
 } from '@yaks/effects'
 import { unheard } from '@yaks/graph/errors'
 import { Unavailable } from '@yaks/cloudflare/api'
-import { evicted } from '@yaks/durable-object/resets'
-import { Unsent } from '@yaks/host/senders'
+import { asked, type Ended } from '@yaks/workerd/ended'
 import type { AppAccount } from '@yaks/cloudflare/app-scripts'
 import type { Env as Compiling } from '@yaks/esbuild/app-compiler'
 
 /** A release to make again (`release_remake`): an app, the release it serves,
  * and the fence the last run took. */
 export type Remake = { app: string; source: string; fence?: string | null }
-
-/** How a remake ended: with nothing, or with what stopped it, as data, since
- * an error crossing an RPC loses its name. */
-export type Ended = {
-  error?: { name: string; message: string; stack?: string }
-}
 
 /** What a host lends @yaks/release's effects. */
 export type Lent = {
@@ -66,12 +59,7 @@ let remaking = (remakes: NonNullable<Lent['remakes']>) =>
     let job = row?.release_remake as Remake | undefined
     if (!job) return
     let { app, source, fence } = job
-    let { error } = await remakes.remake({ app, source, fence })
-      .catch((e) => {
-        if (!evicted(e)) throw e
-        throw new Unsent(`the remake was cut off: ${e}`)
-      })
-    if (error) throw Object.assign(new Error(error.message), error)
+    await asked(() => remakes.remake({ app, source, fence }))
     await write([{ entity, $delete: true }])
   }, silent))
 
