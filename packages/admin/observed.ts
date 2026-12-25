@@ -201,7 +201,8 @@ export let eventLine = (e: Event): string => {
     text(status),
     text(ms) && `${text(ms)}ms`,
     text(cpu) && `cpu ${text(cpu)}ms`,
-    shown(m.message),
+    // A console line is what its code chose to say, its timings last: whole.
+    shown(m.message, kind == 'log' ? 16_000 : 400),
     url && url != m.message ? shown(url) : '',
     error,
     ...kind == 'log' ? logged(s) : [],

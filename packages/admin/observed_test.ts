@@ -185,6 +185,22 @@ test('a long statement in a logged list hides neither the next nor what each rea
   ok(said.includes('…","read":7},{"shape":"select \\"call\\"","read":5}]'))
 })
 
+test('a console line keeps what it says last', () => {
+  let [, said] = logLines(
+    [{
+      timestamp: 0,
+      $metadata: {
+        type: 'cf-worker',
+        service: 'yak',
+        message: 'timed ' + 'x'.repeat(2_000) + ' at_submit',
+      },
+    }],
+    1,
+    { since: 0, until: 1 },
+  )
+  ok(said.includes('at_submit'))
+})
+
 // Workers Logs that saw nothing, beside a zone's analytics answering these
 // rows, keeping the filter each dataset was asked for.
 let edged = (requests: unknown[], firewall: unknown[] = []) => {
