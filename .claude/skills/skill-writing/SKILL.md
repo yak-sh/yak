@@ -226,6 +226,7 @@ it. The yaks.app connector's app-building skills are separate work (T-61610).
 A skill is both a graph entity and its file, and the box keeps the two in step:
 an edit to the entity is committed and landed on main, and an edit to the file
 in the primary checkout is read into the graph (packages/persona/README.md).
+An export that could not land is kept on a `skills-kept-<tree>` branch.
 
 ## The closing line
 
