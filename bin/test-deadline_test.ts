@@ -30,6 +30,8 @@ let run = async (fakeRun: string, fakeSetup = '') => {
     await Deno.writeTextFile(`${dir}/deno`, fake)
     await Deno.chmod(`${dir}/deno`, 0o755)
     let r = await new Deno.Command(wrapper, {
+      // A directory with no install, so the wrapper runs its setup.
+      cwd: dir,
       env: {
         PATH: `${dir}:${Deno.env.get('PATH') ?? ''}`,
         TASKS_TEST_DEADLINE: '1',

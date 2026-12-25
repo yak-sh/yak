@@ -8,6 +8,18 @@ export type Unavailable = {
   chain: string[]
 }
 
+// A graph's modules by name, made once: each of a host's boundaries asks of
+// the same graph.
+let indexed = new WeakMap<Info, Map<string, Info['modules'][number]>>()
+let index = (info: Info) => {
+  let modules = indexed.get(info)
+  if (!modules) {
+    modules = new Map(info.modules.map((m) => [m.specifier, m]))
+    indexed.set(info, modules)
+  }
+  return modules
+}
+
 /** Imports the host cannot load, with one shortest entry-to-import chain.
  * A runtime walk checks direct type imports too, without walking code reached
  * only for its types. Browsers need the complete type graph. */
@@ -19,8 +31,9 @@ export let unavailable = (
   hostOnly = new Set<string>(),
   runtime = false,
 ): Unavailable[] => {
+  if (!roots.length) return []
   let at = (s: string) => info.redirects[s] ?? s
-  let modules = new Map(info.modules.map((m) => [m.specifier, m]))
+  let modules = index(info)
   let parents = new Map(roots.map((r) => [at(new URL(r, base).href), '']))
   let found: Unavailable[] = []
   let chain = (

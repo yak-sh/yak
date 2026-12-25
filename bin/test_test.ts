@@ -1,4 +1,4 @@
-import { equal, test, throws } from '@yaks/testing'
+import { equal, test, throws, tick } from '@yaks/testing'
 import { affected } from '@yaks/testing/choose'
 import { survey } from '@yaks/testing/deps'
 import { changes } from './test-changes.ts'
@@ -271,6 +271,42 @@ test('a run with nothing changed does not survey every source', async () => {
     },
   )
   equal(resolved, 0)
+})
+
+test("the survey and the type check wait for the Worker's modules", async () => {
+  let did: string[] = []
+  await prepare(['a_test.ts'], '/sqlite.so', {
+    made: async () => {
+      await tick()
+      did.push('made')
+    },
+    edits: () => Promise.resolve({}),
+    changes: () => Promise.resolve(['a.ts']),
+    format: (paths) => Promise.resolve(paths),
+    find: () => Promise.resolve({ tests: ['a_test.ts'], pages: [] }),
+    chosen: async (files, _all, _also, _changed, _sources, inspect) => {
+      await inspect!([])
+      return {
+        keys: new Map(),
+        run: files,
+        affected: files,
+        sources: [],
+        own: [],
+        beyond: 0,
+        cases: new Map(),
+        reaches: () => false,
+        read: () => undefined,
+      }
+    },
+    check: () => {
+      did.push('check')
+      return Promise.resolve(true)
+    },
+  }, () => {
+    did.push('survey')
+    return Promise.resolve(undefined)
+  })
+  equal([did[0], did.slice(1).sort()], ['made', ['check', 'survey']])
 })
 
 test('source planning and selection consume one command snapshot', async () => {

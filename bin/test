@@ -10,7 +10,10 @@
 set -eu
 
 limit=${TASKS_TEST_DEADLINE:-9}
-setup='deno run -A bin/workspace-dependencies.ts || exit $?'
+# An install newer than the lockfile is current, as `check:types` reads it. The
+# modules the Worker imports are written by bin/test.ts, beside its own work.
+setup='[ node_modules/.pnpm/lock.yaml -nt pnpm-lock.yaml ] ||
+  deno run -A bin/workspace-dependencies.ts --installed || exit $?'
 mark=': > "$TASKS_TEST_READY"'
 suite='DB_PATH=:memory: TASKS_SYNC=off TASKS_EMBED=0 TASKS_BACKOFF="" \
   exec deno run -A bin/scratch.ts deno run -A --node-modules-dir=manual bin/test.ts "$@"'

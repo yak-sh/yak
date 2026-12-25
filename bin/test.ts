@@ -726,6 +726,8 @@ export let prepare = async (
     format: typeof format
     find: (paths: string[]) => ReturnType<typeof discover>
     chosen: typeof chosen
+    /** The modules the Worker imports, written (./workspace-dependencies.ts). */
+    made?: () => Promise<unknown>
     check: (
       changed: string[],
       snapshot?: Promise<Survey | undefined>,
@@ -741,6 +743,12 @@ export let prepare = async (
     format,
     find: (paths: string[]) => discover(paths, PAGES),
     chosen,
+    made: async () => {
+      let { generate } = await import('./workspace-dependencies.ts')
+      if (await generate()) {
+        throw new Error('workers/yak/gen.ts --modules failed')
+      }
+    },
     check: (
       changed: string[],
       snapshot?: Promise<Survey | undefined>,
@@ -792,11 +800,16 @@ export let prepare = async (
     ? undefined
     : effects.edits({ ...comparison, paths: changedPaths })
   void edited?.catch(() => {})
+  // Written while the change is read and its tests found, for the survey and
+  // the type check that follow them.
+  let made = Promise.resolve(effects.made?.())
+  void made.catch(() => {})
   let snapshot = Promise.withResolvers<Survey | undefined>()
   void snapshot.promise.catch(() => {})
   let inspected = false
-  let inspect = (paths: string[]) => {
+  let inspect = async (paths: string[]) => {
     inspected = true
+    await made
     // The type check shares a survey of every source; with nothing changed it
     // checks none, so only the files being chosen among are surveyed.
     let work = all || !changedFiles.length
@@ -811,7 +824,7 @@ export let prepare = async (
   let cut = new Set<string>()
   let ok = all
     ? Promise.resolve(true)
-    : Promise.resolve(edited).then((compared) =>
+    : Promise.all([edited, made]).then(([compared]) =>
       effects.check(
         changedFiles,
         snapshot.promise,
@@ -882,6 +895,7 @@ export let prepare = async (
       ownOnly,
     )
     if (!inspected) snapshot.resolve(undefined)
+    await made
     return {
       flags,
       paths,
