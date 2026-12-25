@@ -79,7 +79,7 @@ export let presenceWatches = (
 // drawn: a commit's own deletions arrive as they stood (@yaks/api/reached
 // `computed`), and only a cascade's arrive bare. One that says is judged by
 // the components it took, as a write is by those it wrote, so a spent job's
-// wake row (wake.ts `reporting`) moves no line.
+// wake row moves no line.
 let blind = (b: Bundle) =>
   '$delete' in b &&
   Object.keys(b).every((key) => key == 'entity' || key.startsWith('$'))

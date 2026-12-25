@@ -348,7 +348,7 @@ test('a token that may not read analytics is a throw, not a zero', () => {
 // 2026-11-05T00:01Z: the meter's sweep asked Cloudflare's GraphQL and it
 // answered 200 with `errors: [{ message: "Internal server error" }]`.
 // Cloudflare failed on its own side, so the sweep is `Unavailable`, an outage
-// the next run reads past (wake.ts `reporting`); a token it refuses is ours.
+// the next run reads past (@yaks/effects `patient`); a token it refuses is ours.
 test("a 200 whose errors are Cloudflare's own failure is Unavailable, a refusal an Error", async () => {
   let { env } = platform('meter-down', { CF_ANALYTICS_TOKEN: 'read-only' })
   let was = globalThis.fetch

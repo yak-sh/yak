@@ -136,7 +136,7 @@ test('confirmed jobs name their kill and unobserved kills still reach the tracke
 
 // 2026-10-28T17:48Z: Cloudflare answered the sweep's query 500, "Internal
 // authentication error: internal server error". Sent again, it answers; one
-// it fails through every resend is `Unavailable` (wake.ts `reporting`), and a
+// it fails through every resend is `Unavailable` (@yaks/effects `patient`), and a
 // token it refuses is a failure of ours.
 let SAID = JSON.stringify({
   success: false,

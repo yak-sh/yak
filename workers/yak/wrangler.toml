@@ -741,7 +741,7 @@ database_id = "88b2e161-99bf-4777-ab6d-b18fcf66ca95"
 # and Analytics Engine page visits. Unset, neither reader runs.
 # CF_ALARM_LOGS_TOKEN is a Workers Observability Read token for naming the
 # active jobs in an alarm killed by the runtime, and for finding objects that
-# ran out of memory, which analytics does not count as kills (kills.ts).
+# ran out of memory, which analytics does not count as kills (@yaks/directory/kills).
 # CF_WORKERS_TOKEN is the one an app's own worker.js is uploaded to the
 # dispatch namespace with (Workers Scripts Edit, T-32781); unset, an app's
 # files deploy and its worker does not.

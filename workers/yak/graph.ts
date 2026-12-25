@@ -4853,7 +4853,7 @@ export class Store extends Durable {
   // the works after it still run. A run the runtime cut off is retried, on
   // whatever instance holds the object then; one it killed for its limits
   // ran none of our code and is reported from Cloudflare's own record of it
-  // (kills.ts).
+  // (@yaks/directory/kills).
   protected override specify = (): Spec => ({
     socketOpenings: 1,
     open: () =>

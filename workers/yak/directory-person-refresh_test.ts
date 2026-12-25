@@ -189,7 +189,7 @@ test('a burst of directory writes asks a person’s Updates again twice at most'
   }))
 
 // A deletion is judged by what it took (@yaks/api/reached `computed`): a
-// spent job's wake row (wake.ts `reporting`), which no line draws, asks none
+// spent job's wake row, which no line draws, asks none
 // again, and a seat taken away still does.
 test('a deleted wake row asks no person’s line again, and a deleted seat does', () =>
   directory(seats, async (at) => {

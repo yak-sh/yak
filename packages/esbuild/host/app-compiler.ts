@@ -162,7 +162,7 @@ let MODULE = `${BUILT}.worker.js`
 // that is not the toolkit it was asked for came from the other kernel of a
 // deploy rolling out, and is kept by nobody: the compiler is `Unsent` for
 // now, as when a deploy replaces it mid-answer (`asked`), so a job's alarm
-// tries again (wake.ts `reporting`) and a deploy is answered, not reported.
+// tries again (@yaks/effects `patient`) and a deploy is answered, not reported.
 //
 // Only the parsed catalog is kept, and one of them: a compile shares its
 // isolate's 128 MB with every other request there. Its text beside it was at
@@ -384,7 +384,7 @@ export let job = async (
 }
 
 /** The compiler, over the binding. An interrupted or unreachable compiler
- * is `Unsent`, so a remake's alarm tries again (wake.ts `reporting`). The
+ * is `Unsent`, so a remake's run tries again (@yaks/effects `patient`). The
  * compiler answers whole JSON (@yaks/esbuild/compile `serving`), so an
  * answer that will not parse or read was cut off on its way back, as when a
  * deploy replaces the compiler mid-answer, and is `Unsent` too.

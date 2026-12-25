@@ -1,7 +1,7 @@
 // The directory's own schedules, seeded by one start-up run a release: each
 // domain's calendar job, tagged with the sweep that does it (sweep-vocab.ts),
 // the wrap pass brought forward to the release's moment, since a release
-// owes every app worker its wrapper (rewrap.ts), and the toolkit pass, since
+// owes every app worker its wrapper (@yaks/release/rewrap), and the toolkit pass, since
 // a release that changed a toolkit package owes apps its compile (@yaks/release/effects
 // `keep_toolkit`). One run and one write for all
 // of them, where a run each would cost the release its pool bookkeeping five
