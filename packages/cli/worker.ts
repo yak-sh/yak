@@ -54,7 +54,8 @@ export let worker = async (
   let { config } = await stacked(path)
   let version = await revision()
   let report = reporter(config, { via: selfEid() }, version, { worker: name })
-  let secret = lookup(vaultOf(dbOf(config)))
+  let vault = vaultOf(dbOf(config))
+  let secret = lookup(vault)
   let stop = new AbortController()
   // Asked to end, it finishes the runs it holds: the store keeps its door open
   // for their answers. The process exits once this settles, so it covers the
@@ -77,6 +78,7 @@ export let worker = async (
         report: (error, context) => report(error, context),
         secret,
         stopping: stop.signal,
+        vault,
       },
       options: (_, said) => revealed(said, { secret }) as Options,
       version,
