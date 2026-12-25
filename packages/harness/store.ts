@@ -5,6 +5,7 @@
 // a graph it runs over is the same graph with the same rules whichever process
 // opened it.
 
+import { shown } from '@yaks/tools/readable'
 import { type Blobs } from '@yaks/blob'
 import type { Effects } from '@yaks/effects'
 import type { Eid, Graph, NamedTool, Storage } from '@yaks/graph'
@@ -45,6 +46,10 @@ export type Harness = {
    * as the host's own runner adds it (@yaks/cli `Host.reply`): the entities
    * near one it just created, among them */
   reply?: Reply
+  /** a tool's answer with the eids in its prose drawn as ids, as the host
+   * draws one for any caller (@yaks/host `Host.readable`): a large one on its
+   * reader, off this thread */
+  readable?: Host['readable']
   /** The host's catch boundary, delivering original failures to its tracker. */
   report?: Host['report']
   /** every tool the host runs, its plugins' own among them (`memory_around`),
@@ -77,6 +82,9 @@ export let hosted = (
     resolveHome: host.resolveHome,
     workspaces: host.workspaces,
     reply: host.reply,
+    // Asked at each call: a host is given its way to draw once composed, after
+    // its effects have opened the harness.
+    readable: (answer) => (host.readable ?? shown(host.graph))(answer),
     report: host.report,
     hostTools: () => host.tools,
     migrations: host.storage.migrations,

@@ -84,6 +84,25 @@ test('a graph tool reads stored prose without whole eids', () => {
   assert(read.includes(`after ${short(named)}`), read)
 })
 
+// The same read through a host that draws answers itself.
+let lentRead = await (async () => {
+  let h = await harness()
+  await h.g.apply([{ entity: { eid: 't1' }, doc: { body: 'as stored' } }])
+  let show = graphTools(h.g, {
+    readable: (answer) =>
+      Promise.resolve(
+        answer.map((b) => b.doc ? { ...b, doc: { body: 'as drawn' } } : b),
+      ),
+  }).find((t) => t.name == 'graph_show')!
+  let read = wordsOf(await show.run({ id: 't1' }))
+  h.close()
+  return read
+})()
+
+test("a graph tool's answer is drawn by the host that lends a way to", () => {
+  assert(lentRead.includes('as drawn'), lentRead)
+})
+
 // A session's call through a graph tool, and the stamp it left.
 let signedBy = await (async () => {
   let h = await harness()

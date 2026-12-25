@@ -185,8 +185,9 @@ export let here = async (
           workspaces: opts.workspaces ?? h.workspaces,
           artifacts: h.artifacts,
           reply: h.reply,
+          readable: h.readable,
         }),
-        ...skillTools(h.g, h.reply),
+        ...skillTools(h.g, h.reply, h.readable),
       ],
     remote: mcp.snapshot,
     // The host's other tools, its plugins' own among them, adapted the first
@@ -194,7 +195,11 @@ export let here = async (
     // contains task_new and search carries those and nothing else, as a
     // builder's offered memory_around and memory_save does.
     named: () =>
-      named ??= graphTools(h.g, { tools: h.hostTools?.(), reply: h.reply }),
+      named ??= graphTools(h.g, {
+        tools: h.hostTools?.(),
+        reply: h.reply,
+        readable: h.readable,
+      }),
     streaming: streamingEnabled(opts, env),
     // A session here may run for weeks, so no ask is told a snapshot from the
     // day it opened: each says the persona it wears and the topic it is

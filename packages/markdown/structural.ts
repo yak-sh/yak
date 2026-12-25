@@ -90,6 +90,9 @@ let next = (src: string): number | undefined => {
 // rule, with each line's run of characters taken whole. Marked reads the run a
 // character at a time, which a paragraph of megabytes runs out of stack on (a
 // 12 MB JSON dump threw); a line at a time, 33 MB reads in a tenth of a second.
+// The underline is looked for within SPAN: in a list item marked asks again at
+// every line, so 400 KB of JSON indented under one took 6 seconds. A longer
+// run of lines is a paragraph, whatever is under it.
 let setext = Lexer.rules.block.gfm.lheading
 let SETEXT = new RegExp(
   setext.source.replace(
@@ -192,7 +195,11 @@ let lexer = new Marked({
       )
     },
     lheading(src) {
-      let m = SETEXT.exec(src)
+      // Cut at a line's end: a `-` the cut left last would read as an underline.
+      let near = src.length > SPAN
+        ? src.slice(0, src.lastIndexOf('\n', SPAN) + 1)
+        : src
+      let m = SETEXT.exec(near)
       if (!m) return undefined
       let text = m[1].trim()
       return {
@@ -286,7 +293,7 @@ let WHOLE = 64 * 1024
 let around = (source: string, holds: RegExp): Token[] => {
   let lex = new lexer.Lexer({ ...lexer.defaults, breaks: false })
   let every = new RegExp(holds.source, `${holds.flags.replace('g', '')}g`)
-  lex.blockTokens(source.replace(/\r\n|\r/g, '\n'), lex.tokens)
+  lex.blockTokens(source, lex.tokens)
   // Reading one block's inline markup queues no more.
   for (let { src, tokens } of lex.inlineQueue) {
     let spans: [number, number][] = []
@@ -325,14 +332,21 @@ let around = (source: string, holds: RegExp): Token[] => {
 // where the same letters stand inside another word earlier on
 // (`/tmp/T-12-proof … T-12`). A token whose raw the lexer reshaped (a list
 // item's indented lines) is not found, and its children are looked for in
-// what is left of its parent. `holds` finds what the caller may swap, so only
+// what is left of its parent. Siblings stand side by side, so a token is looked
+// for within SPAN of where it is due: a search of all the rest, at each of
+// thousands reshaped, is quadratic. An id or a link on one line is always there
+// as written, so it is looked for to the end. A reshaped text or code block is
+// passed over a line at a time. `holds` finds what the caller may swap, so only
 // the text around it is read for inline markup ({@link around}).
+// Marked reads every line break as `\n`, so the text is searched that way, and
+// each edit is put back where it stands in the text as given.
 let rewritten = (
-  source: string,
+  given: string,
   holds: RegExp,
   f: (id: string) => string | undefined,
   topic?: (name: string) => string | undefined,
 ): string => {
+  let source = given.replace(/\r\n|\r/g, '\n')
   let edits: [number, number, string][] = []
   let kids = (t: Token): Token[] =>
     t.type == 'list'
@@ -341,15 +355,32 @@ let rewritten = (
       ? [(t as Tokens.Table).header, ...(t as Tokens.Table).rows]
         .flatMap((row) => row.flatMap((cell) => cell.tokens))
       : (t as { tokens?: Token[] }).tokens ?? []
+  let find = (raw: string, at: number, to: number): number => {
+    let i = source.slice(at, to).indexOf(raw)
+    return i < 0 ? i : at + i
+  }
+  let due = (raw: string, at: number, to: number): number =>
+    find(raw, at, Math.min(to, at + raw.length + SPAN))
+  let past = (raw: string, at: number, to: number): number => {
+    for (let line of raw.split('\n')) {
+      let words = line.trim()
+      let i = words ? due(words, at, to) : -1
+      if (i >= 0) at = i + words.length
+    }
+    return at
+  }
   let walk = (tokens: Token[], from: number, to: number): number => {
     let at = from
     for (let t of tokens) {
-      let i = source.slice(at, to).indexOf(t.raw)
+      let lines = t.raw.includes('\n')
+      let whole = !lines && ['ref', 'wiki', 'link'].includes(t.type)
+      let i = (whole ? find : due)(t.raw, at, to)
       if (i < 0) {
-        if (t.type != 'ref' && t.type != 'wiki') at = walk(kids(t), at, to)
+        let inner = kids(t)
+        if (inner.length) at = walk(inner, at, to)
+        else if (lines) at = past(t.raw, at, to)
         continue
       }
-      i += at
       let end = i + t.raw.length
       if (t.type == 'wiki') {
         let word = topic?.(String((t as Tokens.Generic).name))
@@ -375,11 +406,20 @@ let rewritten = (
   walk(around(source, holds), 0, source.length)
   let out: string[] = []
   let at = 0
+  // How far the text as given runs ahead: one for each `\r\n` passed.
+  let ahead = 0
+  let pairs = source.length < given.length
+    ? given.matchAll(/\r\n/g)
+    : [].values()
+  let pair = pairs.next()
   for (let [from, to, word] of edits.sort((a, b) => a[0] - b[0])) {
-    out.push(source.slice(at, from), word)
-    at = to
+    for (; !pair.done && pair.value.index < from + ahead; pair = pairs.next()) {
+      ahead++
+    }
+    out.push(given.slice(at, from + ahead), word)
+    at = to + ahead
   }
-  out.push(source.slice(at))
+  out.push(given.slice(at))
   return out.join('')
 }
 

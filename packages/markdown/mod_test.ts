@@ -331,6 +331,23 @@ test('a paragraph of more tokens than a call takes arguments is read', () => {
   assertEquals(held(source), [eid])
 })
 
+test('ids in text with Windows line breaks are swapped where they stand', () => {
+  // The id inside a word was swapped, and the one on the next line left.
+  assertEquals(
+    drawn(`x${PROJECT}\r\n${PROJECT} b\r\n\r\n- ${PROJECT}\r\n`, ids),
+    `x${PROJECT}\r\nP-1 b\r\n\r\n- P-1\r\n`,
+  )
+})
+
+// JSON indented under a list item: marked drops the indent and reads a line at
+// a time, and the rest of the text was searched again at each: 400 KB took 18 s.
+let indented = (id: string) =>
+  `- x\n${`  {\n    "eid": "${id}",\n    "a": [1, 2]\n  },\n`.repeat(1000)}`
+
+test('ids in a long text indented under a list item are swapped', () => {
+  assertEquals(drawn(indented(PROJECT), ids), indented('P-1'))
+})
+
 test('a link by reference to an id keeps the text around it', () => {
   // Its own text holds no id, and the swap was written over what stood beside.
   assertEquals(

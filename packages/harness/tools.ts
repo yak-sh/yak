@@ -9,6 +9,7 @@ import { artifactTools } from './artifact_tools.ts'
 import { skillRead } from './skills.ts'
 
 import type { Blobs } from '@yaks/blob'
+import type { Host } from '@yaks/host'
 import { valueReaders } from './results.ts'
 // What the agent can do here: run a program, and read and write its own graph.
 //
@@ -80,6 +81,8 @@ export let graphTools = (
   opts: {
     actor?: Entity | null
     reply?: Reply
+    /** how the host draws an answer's prose; absent, it is drawn here */
+    readable?: Host['readable']
     tools?: GraphTool[]
   } = {},
 ): Tool[] => {
@@ -97,7 +100,7 @@ export let graphTools = (
   })
   // Prose is stored naming entities by eid (@yaks/graph `Prose`), and the
   // model reads each as the entity's id.
-  let draw = shown(g)
+  let draw = opts.readable ?? shown(g)
   let said = async (answer: Bundle[]) => worded(await draw(answer), Infinity)
   return r.registry.list().map((t) => ({
     name: toolName(t),
@@ -145,8 +148,11 @@ export let graphTools = (
 
 /** The skill loader (./skills.ts `skillRead`) through the graph runner, so
  * each load is attributed to the session that asked. */
-export let skillTools = (g: Graph, reply?: Reply): Tool[] =>
-  graphTools(g, { reply, tools: [skillRead] })
+export let skillTools = (
+  g: Graph,
+  reply?: Reply,
+  readable?: Host['readable'],
+): Tool[] => graphTools(g, { reply, readable, tools: [skillRead] })
 
 let workspaceAnswer = (answer: Bundle): string => {
   if (answer.refusal || answer.exception) throw failure(answer)
@@ -226,6 +232,8 @@ export let harnessTools = (
       /** what a direct graph tool call is owed beside its answer (the
        * harness's `reply`) */
       reply?: Reply
+      /** how a graph tool's answer is drawn (the harness's `readable`) */
+      readable?: Host['readable']
     }
     & ChildLimits = {},
 ): Tool[] => {
@@ -340,9 +348,9 @@ export let harnessTools = (
       },
     },
     ...artifactTools(g, opts),
-    ...graphTools(g, { reply: opts.reply }).filter((t) =>
-      t.name != 'session_home'
-    ),
+    ...graphTools(g, { reply: opts.reply, readable: opts.readable }).filter((
+      t,
+    ) => t.name != 'session_home'),
     ...valueReaders(g),
   ]
 }
