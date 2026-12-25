@@ -93,7 +93,7 @@ import { reachOf } from '@yaks/operator/operator-beyond'
 import { friendsOf as standingWith } from '@yaks/friends/friend-reads'
 import { json } from '@yaks/tracker/refused'
 import { moved } from '@yaks/serving/answers'
-import { shelf } from './apps.ts'
+import { shelf } from '@yaks/serving/app-serving'
 import { redirect } from '@yaks/serving/api-answers'
 import {
   appsFor,

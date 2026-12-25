@@ -6589,6 +6589,7 @@
             "npm:@yaks/esbuild@0.2.43",
             "npm:@yaks/extension@0.2.43",
             "npm:@yaks/feedback@0.2.43",
+            "npm:@yaks/forms@0.2.33",
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/host@0.2.43",

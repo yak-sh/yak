@@ -1,4 +1,5 @@
-import { query, queryPass } from '../apps.ts'
+import { query } from '../apps.ts'
+import { queryPass } from '@yaks/serving/app-serving'
 import type { Env } from '../env.ts'
 import { gateOf } from '../gate.ts'
 import { gateway } from '@yaks/serving/gateway'

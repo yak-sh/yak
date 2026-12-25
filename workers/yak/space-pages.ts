@@ -30,7 +30,7 @@ import {
 import type { Held, SpacePage } from '@yaks/dashboard/space-pages-view'
 import { sideApps } from '@yaks/dashboard/side-rows'
 import { CallError } from '@yaks/tools/errors'
-import { shelf } from './apps.ts'
+import { shelf } from '@yaks/serving/app-serving'
 import { offerDomain } from '@yaks/directory/app-transfer-tool'
 import { caught } from '@yaks/workerd/defects'
 import { type Directory, type Host, walkTo } from './directory.ts'

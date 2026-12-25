@@ -58,7 +58,9 @@ type PageHost = Host & {
 
 export let MAPPED_PAGE_BYTES: number = 256 * 1024
 
-let local = (app: PageApp) => app.scope == 'store' || sandboxed(app)
+/** Whether an app's pages load their files from its own mount. */
+export let local = (app: PageApp): boolean =>
+  app.scope == 'store' || sandboxed(app)
 
 // The runtime's streaming HTML rewriter, the slice this file asks for, so
 // `deno check` reads the Worker without @cloudflare/workers-types (env.ts).

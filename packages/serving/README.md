@@ -65,6 +65,8 @@ in the timings it takes (`interaction`, `interaction-browser`).
   icon and manifest, and what a page wears for the person it is served to.
 - `app-access`: which app an address opens and who may open it, over a host that
   lends its directory, its sessions and the grants its workers and agents hold.
+- `app-serving`: an app served at its address, over a host that lends its own
+  pages, its apps' workers and the doors under `/api/`.
 - `api-answers`: what the doors under an app's `/api/` are asked, and their
   refusals.
 - `store-api`: an app's rows read and written, who is asking, its page reports
