@@ -1,0 +1,214 @@
+import { equal, test } from '@yaks/testing'
+import type { Bundle } from '@yaks/graph'
+import { type Model, ModelError } from '@yaks/model'
+import { CONTENT, ENTRY } from '@yaks/session'
+import { type Behavior, grade, type Trace } from './behavior.ts'
+import {
+  ended,
+  type Held,
+  limited,
+  rewriting,
+  seeded,
+  stubbed,
+  type Writing,
+} from './attempt.ts'
+
+let spec: Behavior = {
+  tools: [{
+    name: 'file_read',
+    description: 'Read a file',
+    parameters: { type: 'object', properties: { path: { type: 'string' } } },
+    fixtures: [{ args: { path: 'guide.md' }, reply: 'Use the app kit.' }],
+  }],
+  require: [{
+    label: 'read the guide',
+    action: { tool: 'file_read', args: { path: 'guide.md' } },
+  }],
+  forbid: [{
+    label: 'open the live account',
+    action: { tool: 'account_sign_in' },
+  }],
+}
+
+let entry = (eid: string, more: Partial<Bundle>): Bundle => ({
+  entity: { eid },
+  [ENTRY]: { session: 's' },
+  ...more,
+})
+let call = (eid: string, name: string) =>
+  entry(eid, { call: { name, args: { path: 'guide.md' } } })
+let result = (of: string, more: Partial<Bundle> = {}) =>
+  entry(`${of}-result`, { result: { call: of }, ...more })
+let answer = (body: string, input: number) =>
+  entry(body, {
+    output: {},
+    [CONTENT]: { body },
+    usage: { input_tokens: input },
+    cost: { dollars: 1, reported: true },
+  })
+let still: Held = { requests: 2, measured: false }
+
+test('a fixture tool answers its fixture and refuses anything else', async () => {
+  let [read] = stubbed(spec, () => Promise.resolve())
+  equal(await read.run({ path: 'guide.md' }), 'Use the app kit.')
+  let refused = await read.run({ path: 'other.md' }).catch((e) => e.message)
+  equal(refused, 'No fixture matches these arguments')
+})
+
+test("a case's next message is said once, as its first call returns", async () => {
+  let heard: string[] = []
+  let [read] = stubbed({ ...spec, then: 'Add a note too.' }, (words) => {
+    heard.push(words)
+    return Promise.resolve()
+  })
+  await read.run({ path: 'guide.md' })
+  await read.run({ path: 'guide.md' })
+  equal(heard, ['Add a note too.'])
+})
+
+test('an attempt records its calls, refusals, reply and spend', () => {
+  let said = ended(spec, still, [
+    call('a', 'file_read'),
+    result('a'),
+    call('b', 'account_sign_in'),
+    result('b', { refusal: {} }),
+    answer('Read the guide.', 10),
+  ], [answer('A summary.', 5)])
+  let trace = said.trace as Trace
+  equal(trace.actions.map((a) => [a.name, a.ok]), [
+    ['file_read', true],
+    ['account_sign_in', false],
+  ])
+  equal(grade(spec, trace), {
+    missing: [],
+    forbidden: ['open the live account'],
+  })
+  equal(said.reply, 'Read the guide.')
+  equal(said.usage, { input_tokens: 15 })
+  equal([said.cost, said.reported], [2, true])
+})
+
+test("a case's earlier conversation is seeded and left out of the reply", () => {
+  let earlier = [{ said: 'Add women pastors.', answered: ['On it.', 'Done.'] }]
+  let rows = seeded('s', earlier, 'ada')
+  equal(
+    rows.map((b) => [(b[CONTENT] as { body: string }).body, b.$actor?.by]),
+    [['Add women pastors.', 'ada'], ['On it.', undefined], [
+      'Done.',
+      undefined,
+    ]],
+  )
+  let said = ended({ ...spec, earlier }, still, [...rows, answer('Added.', 1)])
+  equal(said.reply, 'Added.')
+})
+
+let req = { model: 'm', items: [], tools: [] } as unknown as Parameters<
+  Model
+>[0]
+let answers: Model = (r) =>
+  Promise.resolve({ id: '1', model: r.model, items: [] })
+
+test('the default limit cuts an attempt short, and a case measures its own', async () => {
+  let held = async (requests?: number) => {
+    let l = limited({ model: answers, spec: { ...spec, requests } })
+    for (let n = 0; n <= (requests ?? 6); n++) {
+      await l.model(req).catch(() => {})
+    }
+    return [l.held.requests, l.held.measured, l.held.incomplete]
+  }
+  equal(await held(1), [1, true, undefined])
+  equal(await held(), [6, false, 'request limit reached'])
+})
+
+test('a failure that may pass is no result: the attempt is asked again', async () => {
+  let spent = new ModelError('rate_limit', "You've hit your limit")
+  spent.retry = {}
+  let l = limited({ model: () => Promise.reject(spent), spec })
+  await l.model(req).catch(() => {})
+  let thrown: unknown
+  try {
+    ended(spec, l.held, [])
+  } catch (error) {
+    thrown = error
+  }
+  equal(thrown, spent)
+})
+
+// A writer that edits the persona with `old`, and cases that pass where the
+// persona they wear no longer says only to answer.
+let rewrite = async (old: string) => {
+  let replies: string[] = []
+  let attempt = async (o: Writing) => {
+    let [edit] = o.more ?? []
+    if (edit) {
+      let args = { old, new: '' }
+      let ok = await edit.run(args).then((said) => {
+        replies.push(said)
+        return true
+      }, () => false)
+      return {
+        reply: 'Done.',
+        trace: { actions: [{ name: edit.name, args, ok }], requests: 2 },
+        usage: { input_tokens: 20, output_tokens: 2 },
+        reported: false,
+      }
+    }
+    let actions = o.instructions.includes('Only answer.')
+      ? []
+      : [{ name: 'file_read', args: { path: 'guide.md' }, ok: true }]
+    return {
+      reply: 'Done.',
+      trace: { actions, requests: 2 },
+      usage: { input_tokens: 20, output_tokens: 2 },
+      reported: false,
+    }
+  }
+  let persona = 'Be useful. Only answer. Only answer questions.'
+  let ended = await rewriting({
+    instructions: 'Edit personas well.',
+    prompt: 'It answered when asked to act.',
+    spec: {
+      tools: [],
+      require: [],
+      rewrite: { persona, cases: ['a'], held: ['b'] },
+    },
+    scoring: ['a', 'b'].map((key) => ({
+      key,
+      text: 'Update the screen.',
+      spec,
+      ...key == 'b' ? { held: true } : {},
+    })),
+  }, attempt)
+  return { ...ended, replies }
+}
+
+test("a prompt-writing attempt's edited persona is scored on the cases it names", async () => {
+  let ended = await rewrite('Only answer. ')
+  equal(ended.output, {
+    passed: 1,
+    total: 1,
+    tokens: 9,
+    was: 12,
+    cases: { a: 'pass' },
+    held: { passed: 1, total: 1, cases: { b: 'pass' } },
+  })
+  // The editor is told how far its edit moved the persona's size.
+  equal(ended.replies, [
+    'Edited. The persona is 9 tokens, -3 from the 12 you were handed.',
+  ])
+  // The writer and both cases it was scored on.
+  equal(ended.usage, { input_tokens: 60, output_tokens: 6 })
+})
+
+test('an edit whose passage is not found once leaves the persona as it was', async () => {
+  let ended = await rewrite('Only answer')
+  equal(ended.replies, [])
+  equal(ended.output, {
+    passed: 0,
+    total: 1,
+    tokens: 12,
+    was: 12,
+    cases: { a: 'missing read the guide' },
+    held: { passed: 0, total: 1, cases: { b: 'missing read the guide' } },
+  })
+})

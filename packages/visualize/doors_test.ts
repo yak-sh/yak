@@ -1,5 +1,3 @@
-import { accountHost, closeAccounts, personal, personalPath } from '@yaks/cli'
-import { connect, integrationEid, need } from '@yaks/connections'
 // The agent and terminal doors at their in-memory seams: one host's helpers
 // and the serving process's HTTP replies, never a second composed graph.
 
@@ -213,42 +211,9 @@ let empty = (): Capture => ({
   gap: 0,
   coverage: 'process-local',
 })
-// A personal account state holding a connection for each of these hosts, made
-// once by the CLI's own auth path and shared by every call a test makes.
-let accounts = async (tokens: Record<string, string>): Promise<string> => {
-  let state = await Deno.makeTempDir()
-  let h = await accountHost(await personal(state))
-  try {
-    for (let [host, key] of Object.entries(tokens)) {
-      let origin =
-        new URL(/^https?:/.test(host) ? host : `https://${host}`).origin
-      let name = `${origin}/mcp`
-      if (
-        (await h.graph.read('.connection')).some((b) =>
-          (b.connection as Record<string, unknown>)?.integration == name
-        )
-      ) continue
-      await h.graph.apply([{
-        entity: { eid: integrationEid(name) },
-        integration: { name, hosts: [new URL(origin).hostname] },
-      }])
-      let [b] = await h.graph.apply(
-        await need(h.graph.read, {
-          owner: h.config.person!,
-          integration: name,
-        }),
-      )
-      await connect({ graph: h.graph, vault: h.vault }, b.entity.eid, { key })
-    }
-  } finally {
-    await closeAccounts()
-  }
-  return state
-}
 // Network delivery and environment are inputs. No test reads credentials
-// or starts a server, and the command composes no host. Without
-// `state` there is no personal account at all, so the call finds no
-// credential.
+// or starts a server, and the command composes no host. The credential is
+// asked of `keys` by the key the origin is known by.
 let terminal = async (
   args: Record<string, unknown>,
   value: unknown,
@@ -257,17 +222,15 @@ let terminal = async (
     host?: string
     via?: string
     config?: CliHost['config']
-    state?: string
-    token?: string
+    keys?: Record<string, string>
     status?: number
   } = {},
 ) => {
   let sent: Request[] = []
   let out: string[] = []
   let notes: string[] = []
-  let state = opts.state ?? await Deno.makeTempDir()
   let cli = command({
-    env: (name) => name == 'YAKS_TOKEN' ? opts.token : undefined,
+    env: () => undefined,
     fetch: ((input: string | URL | Request, init?: RequestInit) => {
       sent.push(new Request(input, init))
       return Promise.resolve(
@@ -278,9 +241,8 @@ let terminal = async (
   let context = {
     host: opts.host ?? 'localhost:8787',
     json: opts.json ?? false,
-    state,
-    config: personalPath(state),
     via: opts.via,
+    credential: (key: string) => Promise.resolve(opts.keys?.[key]),
     out: (s: string) => out.push(s),
     note: (s: string) => notes.push(s),
   }
@@ -290,13 +252,8 @@ let terminal = async (
       throw new Error('the CLI must not read a newly composed graph')
     },
   }
-  try {
-    let code = await cli.run(args, host, context)
-    return { code, sent, out, notes }
-  } finally {
-    await closeAccounts()
-    if (!opts.state) await Deno.remove(state, { recursive: true })
-  }
+  let code = await cli.run(args, host, context)
+  return { code, sent, out, notes }
 }
 
 test('CLI reads served anatomy filters and prints the exact JSON DTO', async () => {
@@ -347,20 +304,19 @@ test('CLI uses native serving config and context JSON for activity', async () =>
   equal(fallback.sent[0].url, 'http://127.0.0.1:8787/visualize/anatomy')
 })
 
-let credentialState = await accounts({
+let keys = {
   'https://selected.test': 'matching-key',
   'selected.test': 'selected-host-key',
   'default.test': 'unrelated-key',
-})
+}
 
 test('CLI selects credentials only for the requested origin and carries provenance', async () => {
-  let state = credentialState
   let matching = await terminal(
     { url: 'https://selected.test', json: true },
     {},
     {
       host: 'https://selected.test',
-      state,
+      keys,
       via: 'session:local',
     },
   )
@@ -372,40 +328,27 @@ test('CLI selects credentials only for the requested origin and carries provenan
     {},
     {
       host: 'default.test',
-      state,
+      keys,
     },
   )
   equal(
     selected.sent[0].headers.get('authorization'),
-    'Bearer matching-key',
+    'Bearer selected-host-key',
   )
   let absent = await terminal({ url: 'https://unknown.test', json: true }, {}, {
     host: 'default.test',
-    state,
+    keys,
   })
   equal(absent.sent[0].headers.get('authorization'), null)
-  let explicit = await terminal(
-    { url: 'https://selected.test', json: true },
-    {},
-    {
-      token: 'explicit-env-token',
-      state,
-    },
-  )
-  equal(
-    explicit.sent[0].headers.get('authorization'),
-    'Bearer explicit-env-token',
-  )
-  await Deno.remove(state, { recursive: true })
 })
 
 test('concurrent CLI commands keep their credentials and requests separate', async () => {
   let [left, right] = await Promise.all([
     terminal({ url: 'https://left.test', json: true }, { side: 'left' }, {
-      token: 'left-fixture',
+      keys: { 'left.test': 'left-fixture' },
     }),
     terminal({ url: 'https://right.test', json: true }, { side: 'right' }, {
-      token: 'right-fixture',
+      keys: { 'right.test': 'right-fixture' },
     }),
   ])
   equal([left.code, right.code], [0, 0])
@@ -449,7 +392,7 @@ test('CLI refuses unsafe destinations and incompatible modes before fetching', a
   }
 })
 
-test('CLI overview distinguishes state, unobserved categories and zero duration', async () => {
+test('CLI overview distinguishes keys, unobserved categories and zero duration', async () => {
   let overview = await terminal({}, select(snapshot({ anatomy: parts })))
   equal(overview.code, 0)
   ok(overview.out[0].includes('tools: 2; declared 2, loaded 2, bound 0'))
