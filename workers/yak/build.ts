@@ -1199,15 +1199,12 @@ export class Builder extends Durable {
         // How its older words came, as an item says it. The passes that read
         // the files an older request lists go first.
         try {
-          let [{ requestBackfill }, { ATTACHMENTS }, { FILES }] = await Promise
-            .all([
-              import('@yaks/operator/operator-request-move'),
-              import('./attachment-move.ts'),
-              import('@yaks/operator/operator-file-marks'),
-            ])
+          let [{ requestBackfill }, { ATTACHMENTS }] = await Promise.all([
+            import('@yaks/operator/operator-request-move'),
+            import('./attachment-move.ts'),
+          ])
           while (
-            store.marks?.get(ATTACHMENTS) == 'done' &&
-            store.marks.get(FILES) == 'done' && !store.waiting?.() &&
+            store.marks?.get(ATTACHMENTS) == 'done' && !store.waiting?.() &&
             await requestBackfill(store)
           );
         } catch (e) {
@@ -1472,10 +1469,6 @@ export class Builder extends Durable {
             return null
           },
           sockets: async () => (await this.#stored()).door.renew(),
-          contacts: async () => {
-            let { contactBackfill } = await import('./contact-move.ts')
-            return backfill(contactBackfill(store, this.#env))
-          },
           attachments: async () => {
             let { attachmentBackfill } = await import('./attachment-move.ts')
             return backfill(attachmentBackfill(store, this.#env))
@@ -1527,12 +1520,6 @@ export class Builder extends Durable {
               '@yaks/operator/operator-memory'
             )
             return backfill(memoryOwnerBackfill(store))
-          },
-          // The files a tool made since the attachment pass, attached
-          // beside the call that made them (output-move.ts).
-          outputs: async () => {
-            let { outputBackfill } = await import('./output-move.ts')
-            return backfill(outputBackfill(store))
           },
           // The words outside agents said through the connector, as their
           // own rather than the person's (speaker-move.ts).
@@ -1586,17 +1573,13 @@ export class Builder extends Durable {
           // (operator-request-move.ts), after the passes that read the files
           // an older request lists.
           requests: async () => {
-            let [{ requestBackfill, REQUESTS }, { ATTACHMENTS }, { FILES }] =
-              await Promise.all([
+            let [{ requestBackfill, REQUESTS }, { ATTACHMENTS }] = await Promise
+              .all([
                 import('@yaks/operator/operator-request-move'),
                 import('./attachment-move.ts'),
-                import('@yaks/operator/operator-file-marks'),
               ])
             if (store.marks?.get(REQUESTS) == 'done') return null
-            if (
-              store.marks?.get(ATTACHMENTS) != 'done' ||
-              store.marks.get(FILES) != 'done'
-            ) return waiting()
+            if (store.marks?.get(ATTACHMENTS) != 'done') return waiting()
             return backfill(requestBackfill(store))
           },
           // What a conversation raised, in @yaks/session's `escalation`
@@ -1629,31 +1612,9 @@ export class Builder extends Durable {
               return bytes ? new TextDecoder().decode(bytes) : undefined
             }))
           },
-          // Each line's files found among the attachments, and the words
-          // read from them on theirs (files-move.ts).
-          files: async () => {
-            let { filesBackfill } = await import('./files-move.ts')
-            return backfill(filesBackfill(store))
-          },
-          // An input's item where 1ad52d4f7 wrote it, in @yaks/session's
-          // word (files-move.ts).
-          intake: async () => {
-            let { intakeBackfill } = await import('./files-move.ts')
-            return backfill(intakeBackfill(store))
-          },
-          lines: async () => {
-            let { lineBackfill } = await import('./line-move.ts')
-            return backfill(lineBackfill(store, this.#env))
-          },
           numbers: async () => {
             let { numberBackfill } = await import('./number-move.ts')
             return backfill(numberBackfill(store))
-          },
-          // A person's wakes and subscriptions in @yaks/wake's words, before
-          // `drain` fires any (wake-move.ts).
-          wakes: async () => {
-            let { wakeBackfill } = await import('./wake-move.ts')
-            return backfill(wakeBackfill(store))
           },
           // Each wake set before a steered turn's wakes kept its mark,
           // judged by the turn that set it, before `drain` fires any

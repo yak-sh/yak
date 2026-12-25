@@ -21,8 +21,7 @@ import { handleChannels, letterFor } from './operator-channels.ts'
 import { operatorPost } from './metered.ts'
 import { consentEid } from '@yaks/phone'
 import { meta } from './speaks.ts'
-import { mac, mint, spend } from '@yaks/identity/signin'
-import { contactBackfill } from './contact-move.ts'
+import { spend } from '@yaks/identity/signin'
 import { seenBy } from '@yaks/operator/operator-access'
 
 let setup = async (name: string, email?: string, time?: Clock) => {
@@ -591,60 +590,6 @@ test('an email contact proof opens only its person and space, is consumed, and n
   assertEquals(isolated, [null, null, null])
   assertEquals(replayed, [null, null])
   assertEquals(afterProofs, [])
-})
-
-let legacy = await setup('legacy-code')
-let legacyAddress = 'legacy-contact@example.org'
-let legacySource = await legacy.entry(`Email me at ${legacyAddress}.`)
-let legacyCode = await mint(
-  meta(legacy.env),
-  legacy.env.SESSION_SECRET!,
-  legacyAddress,
-)
-let legacyContact = crypto.randomUUID()
-await legacy.store.g.apply([{
-  entity: { eid: legacyContact },
-  operator_contact: {
-    person: legacy.person,
-    address: legacyAddress,
-    session: legacy.session,
-    source: legacySource,
-    request: legacySource,
-    code: await mac(legacyAddress, legacyCode!, legacy.env.SESSION_SECRET!),
-    expires: new Date(Date.now() + 600000).toISOString(),
-    tries: 2,
-  },
-}], { trusted: true })
-let [firstMove] = await Promise.all([
-  contactBackfill(legacy.store, legacy.env),
-  contactBackfill(legacy.store, legacy.env),
-])
-let secondMove = await contactBackfill(legacy.store, legacy.env)
-let [movedProof] = await meta(legacy.env).query('.signin')
-let [movedContact] = await legacy.store.g.get([legacyContact])
-let legacyLogin = await spend(
-  meta(legacy.env),
-  legacy.env.SESSION_SECRET!,
-  legacyAddress,
-  legacyCode!,
-)
-let legacyInput = await legacy.entry(legacyCode!)
-await legacy.invoke({
-  address: legacyAddress,
-  code: legacyCode,
-  source: legacyInput,
-})
-
-test('older pending contact codes move to one scoped proof without losing the request or digits', async () => {
-  assertEquals([firstMove, secondMove], [false, false])
-  let moved = movedContact.operator_contact as Comp
-  assertEquals(moved.code, undefined)
-  assertEquals(moved.tries, undefined)
-  assertEquals(moved.request, legacySource)
-  assertEquals((movedProof.signin as Comp).tries, 2)
-  assertEquals(legacyLogin, null)
-  assertEquals(await legacy.dir.emailAt(legacy.person), legacyAddress)
-  assertEquals(await meta(legacy.env).query('.signin'), [])
 })
 
 let privacy = await setup('privacy')

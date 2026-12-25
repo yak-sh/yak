@@ -168,7 +168,7 @@
     "./operator-remove": "./operator-remove.ts",
     "./operator-settle": "./operator-settle.ts",
     "./operator-files": "./operator-files.ts",
-    "./operator-file-marks": "./operator-file-marks.ts",
+    "./operator-heard-wakes": "./operator-heard-wakes.ts",
     "./operator-sent": "./operator-sent.ts",
     "./operator-store": "./operator-store.ts",
     "./phone-move": "./phone-move.ts",

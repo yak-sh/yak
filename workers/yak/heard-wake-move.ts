@@ -17,7 +17,7 @@ import { askedFor, given } from '@yaks/session'
 import { toolEid } from '@yaks/tools'
 import { ESCALATING, steering } from './operator-approvals.ts'
 import { RELAYED, SMS } from '@yaks/operator/operator-trust'
-import { HEARD_WAKES, wakesJudged } from './wake-move.ts'
+import { HEARD_WAKES, wakesJudged } from '@yaks/operator/operator-heard-wakes'
 
 /** Wakes set from this instant on were marked as they were set: the fix was
  * promoted to every request at 14:06:51Z (kernel #7910a58903), and a few

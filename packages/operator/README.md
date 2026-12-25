@@ -81,7 +81,7 @@ Each name below is an export of `@yaks/operator`.
   `operator-route`, `operator-rooms`, `operator-escalate`, `operator-sent`,
   `operator-settle`, `operator-wait`, `operator-watches`, `operator-given`,
   `operator-tasks`, `operator-work`, `operator-holding`, `operator-outdated`,
-  `operator-update-title`, `operator-file-marks`, `operator-machine`,
+  `operator-update-title`, `operator-heard-wakes`, `operator-machine`,
   `operator-machine-helper`, `operator-answering`, `operator-listening`,
   `operator-models`, `operator-offering`, `operator-reads`, `operator-telling`,
   `operator-receive`, `operator-trust`, `operator-acting`, `operator-chat-fork`,

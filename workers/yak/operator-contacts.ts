@@ -1,7 +1,6 @@
 // Contact changes start in the conversation. Email ownership codes and the
 // person's optional SMS consent put contacts on the directory person.
 import { line } from '@yaks/query'
-import { moveContact } from './contact-move.ts'
 import type { Bundle, Comp } from '@yaks/graph'
 import { kindOf, type Tool } from '@yaks/session'
 import { mobile } from '@yaks/phone/mobile'
@@ -258,7 +257,6 @@ export let contactAdd = (
     // proves it (`confirmed`), so the ask reads the same either way.
     let address = addressOf(given)
     let row = await pending(store, ctx.person, session, address)
-    if (row) await moveContact(store, env, row)
     if (args.code) {
       if (!row || row.verified || row.cancelled) {
         throw refuse('missing', 'Ask for a contact verification code first.')

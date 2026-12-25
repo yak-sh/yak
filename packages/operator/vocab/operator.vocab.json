@@ -249,7 +249,7 @@
         "code": {
           "$id": "urn:uuid:37900604-6e26-4679-a8c5-7f2b4b4cbcd6",
           "type": "string",
-          "description": "Retired duplicate digest; contact-move scopes its directory proof and clears it."
+          "description": "Retired duplicate digest, read and written by nothing."
         },
         "expires": {
           "$id": "urn:uuid:e2826f97-105b-4fc8-bca5-cc9bbf27670c",
@@ -259,7 +259,7 @@
         "tries": {
           "$id": "urn:uuid:ff6279ed-2b73-4852-848e-2eab5c87a469",
           "type": "number",
-          "description": "Retired duplicate guess count, cleared by contact-move."
+          "description": "Retired duplicate guess count, read and written by nothing."
         },
         "consent": {
           "$id": "urn:uuid:9f5ddaed-59d7-4c69-a1fa-a7d0f807584c",
@@ -1110,7 +1110,7 @@
     "operator_files": {
       "$id": "urn:uuid:f288012c-67ba-449c-a761-d55f3eec8b42",
       "component": true,
-      "description": "The files an input came with, or a result brought back, as lines kept before they were found among the attachments (@yaks/blob `attachment{message}`) say them, until their store's pass moves them there (files-move.ts).",
+      "description": "The files an input came with, or a result brought back, as lines kept before they were found among the attachments (@yaks/blob `attachment{message}`) said them. Retired: only yaks.app's attachment-move.ts reads it.",
       "properties": {
         "request": {
           "$id": "urn:uuid:047392ba-8776-42ac-b2c4-ce94d480cb44",
@@ -1130,7 +1130,7 @@
     "taken": {
       "$id": "urn:uuid:f1b0a4fe-5253-4d9a-bc01-8341db7fbdd6",
       "component": true,
-      "description": "The item an input's words came in, as 1ad52d4f7 wrote it for a few minutes before @yaks/session named it `intake{item}`; moved there by its store's pass (files-move.ts `intakeBackfill`).",
+      "description": "The item an input's words came in, as 1ad52d4f7 wrote it for a few minutes before @yaks/session named it `intake{item}`. Retired: nothing reads or writes it.",
       "properties": {
         "item": {
           "$id": "urn:uuid:193bdde5-63a7-46fe-aa30-dc8050f24474",
@@ -1522,7 +1522,7 @@
           "type": "string"
         }
       },
-      "$comment": "Retired, kept until contraction: a person's wake-ups, subscriptions and their runs are @yaks/wake's `wake{for, note, brief}`, `watch{query, local, seen}` and `occurrence{wake, at, call, error}` (operator-schedules.ts). A store's rows keep these beside the new words the pass wrote (wake-move.ts), so a rollback still reads every schedule; nothing else reads or writes them."
+      "$comment": "Retired, kept until contraction: a person's wake-ups, subscriptions and their runs are @yaks/wake's `wake{for, note, brief}`, `watch{query, local, seen}` and `occurrence{wake, at, call, error}` (operator-schedules.ts). A few stores' rows keep these beside the new words; nothing writes them."
     },
     "operator_work": {
       "$id": "urn:uuid:cb614b1f-2c1d-480c-a030-d3eb6e17c2c5",

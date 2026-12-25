@@ -10,7 +10,7 @@ import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { heardWakes } from './heard-wake-move.ts'
-import { HEARD_WAKES } from './wake-move.ts'
+import { HEARD_WAKES } from '@yaks/operator/operator-heard-wakes'
 
 // Wakes kept before a steered turn's wakes carried its mark (T-3472): each
 // whose call is a privileged act is judged by the turn that set it.

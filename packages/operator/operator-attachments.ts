@@ -121,7 +121,6 @@ export let attachmentAt = async (
       ...panel ? [] : [mine(person)],
       want('operator_request'),
       want('operator_arrival'),
-      want('operator_files'),
       want('intake'),
     ),
     and(eq('entity.eid', attachmentOf(message, at)), present('attachment')),
@@ -136,7 +135,6 @@ export let attachmentAt = async (
       address: String(file.artifact),
     }
   }
-  let old = (comp(row, 'operator_files') ?? comp(row, 'operator_request'))
-    ?.files as File[] | undefined
+  let old = comp(row, 'operator_request')?.files as File[] | undefined
   return old?.[at] && attachedOf(old[at])
 }

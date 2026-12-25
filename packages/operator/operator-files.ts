@@ -2,11 +2,8 @@
 // brought back: the attachments (@yaks/blob/attachment) beside the item a
 // person's words came in (@yaks/session `intake{item}`), beside the line
 // itself where no item brought them, or beside the call a result answers
-// (yaks.app's operator-channels.ts `madeFiles`). A line kept before its store's pass
-// (yaks.app's files-move.ts) names its files on itself, as `operator_files{request,
-// files}`, and is read so until the pass says it is done.
+// (yaks.app's operator-channels.ts `madeFiles`).
 import type { Bundle, Comp } from '@yaks/graph'
-import type { Meta } from '@yaks/sqlite'
 import { type Attached, attachedTo, attachmentOf } from '@yaks/blob/attachment'
 import { and, eq, fields, list } from '@yaks/query/core'
 import type { Graph } from '@yaks/graph'
@@ -14,7 +11,6 @@ import { calledFrom, given, reach, type ToolContext } from '@yaks/session'
 import { attachmentId, type KeptFile as File } from '@yaks/serving/space-file'
 import { attachmentKey } from '@yaks/serving/space-file'
 export type { KeptFile as File } from '@yaks/serving/space-file'
-import { FILES } from './operator-file-marks.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Kept, Read } from './operator-draw.ts'
 export type { Read }
@@ -53,16 +49,11 @@ export let attachedOf = (file: File): Attached => ({
   ...file.captured == null ? {} : { captured: file.captured },
 })
 
-/** Whether a store's lines all find their files among its attachments. A
- * store kept nowhere was made in memory with the words that put them there. */
-export let moved = (store: { marks?: Pick<Meta, 'get'> }): boolean =>
-  !store.marks || store.marks.get(FILES) == 'done'
-
 /** Each line's files as the conversation draws them (operator-draw.ts
  * `Kept`): their names and kinds, and the message their links name; and for
  * a step's result, the files the step read. */
 export let drawnFiles = async (
-  store: { g: Pick<Graph, 'read' | 'get'>; marks?: Pick<Meta, 'get'> },
+  store: { g: Pick<Graph, 'read' | 'get'> },
   lines: Bundle[],
 ): Promise<Record<string, Kept>> => {
   let [made, read] = await Promise.all([
@@ -183,20 +174,13 @@ export let readOf = async (
 /** The files of each of these lines that has any: words given with what
  * came with them, a step's result with what it made. */
 export let filesOf = async (
-  store: { g: Pick<Graph, 'read' | 'get'>; marks?: Pick<Meta, 'get'> },
+  store: { g: Pick<Graph, 'read' | 'get'> },
   lines: Bundle[],
 ): Promise<Files> => {
   let out: Files = new Map()
   let asked = new Map<string, string[]>()
-  let old = !moved(store)
   for (let b of lines) {
-    let kept = comp(b, 'operator_files')
-    if (old && Array.isArray(kept?.files)) {
-      out.set(b.entity.eid, {
-        message: str(kept.request) || b.entity.eid,
-        files: (kept.files as File[]).map(attachedOf),
-      })
-    } else if (b.result || (b.content && !b.output && !b.prompt)) {
+    if (b.result || (b.content && !b.output && !b.prompt)) {
       asked.set(
         b.entity.eid,
         [
@@ -220,7 +204,7 @@ export let filesOf = async (
  * it took from its parent, even if a later request was in the same prefix.
  * A message with no files can refer to the preceding file-bearing message. */
 export let filesForCall = async (
-  store: { g: Graph; marks?: Pick<Meta, 'get'> },
+  store: { g: Graph },
   context: ToolContext,
   request?: string,
 ): Promise<Attached[]> => {
@@ -252,7 +236,6 @@ export let filesForCall = async (
         'prompt',
         'system',
         'delivery',
-        'operator_files',
       ])
     candidates.push(...parent.filter(input).reverse())
   }

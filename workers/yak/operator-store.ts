@@ -25,7 +25,6 @@ import { channeled, CHANNELS } from '@yaks/operator/channel-move'
 import { ESCALATIONS } from '@yaks/operator/operator-escalation-move'
 import { CLOSED } from '@yaks/operator/operator-chat-move'
 import { SUMMARIES } from '@yaks/operator/operator-summary-move'
-import { FILES, INTAKE } from '@yaks/operator/operator-file-marks'
 import { operatorDoc } from '@yaks/operator/vocab'
 import { watchRecords } from '@yaks/operator/operator-watches'
 import { ORACLES, PROJECTS } from '@yaks/operator/oracle-move'
@@ -33,10 +32,9 @@ import { HUNG_OWNERS, OWNERS } from '@yaks/operator/operator-owner'
 import { HUNG_REPAIR } from './owner-move.ts'
 import { MEMORY_OWNERS } from '@yaks/operator/operator-memory'
 import { due, lapsed, soonest, tick, type Watching } from '@yaks/wake'
-import { HEARD_WAKES, WAKES, wakesJudged, wakesMoved } from './wake-move.ts'
+import { HEARD_WAKES, wakesJudged } from '@yaks/operator/operator-heard-wakes'
 import { TOLD } from './instructions-move.ts'
 import { MADE_DOCS } from '@yaks/operator/operator-docs'
-import { LINES } from './line-move.ts'
 import { caught } from '@yaks/workerd/defects'
 import { RETRY, SLICE, tick as pause } from '@yaks/durable-object/alarm'
 import { adopt, indexed, schema as ftsSchema, search } from '@yaks/fts'
@@ -78,10 +76,6 @@ export let NUMBERS = prefixes(operatorVocab)
 /** Where the file says every entity it kept before it numbered them has
  * its number (number-move.ts). */
 export let NUMBERED = 'operator:numbered'
-
-/** Where the file says every file its tools made has its attachment rows
- * (output-move.ts): the pass's cursor while it goes on, `done` once it has. */
-export let OUTPUTS = 'operator:outputs'
 
 /** Where the file says the words outside agents said through the connector
  * are their own (speaker-move.ts): the pass's cursor while it goes on, `done`
@@ -261,19 +255,14 @@ export let operatorStore = async (
           [MEMORY_OWNERS]: 'done',
           [ORACLES]: 'done',
           [PROJECTS]: 'done',
-          [WAKES]: 'done',
           [HEARD_WAKES]: 'done',
           [NUMBERED]: 'done',
-          [LINES]: 'done',
-          [OUTPUTS]: 'done',
           [CHANNELS]: 'done',
           [ESCALATIONS]: 'done',
           [SUMMARIES]: 'done',
           [CLOSED]: 'done',
           [SESSIONS]: 'done',
           [REQUESTS]: 'done',
-          [FILES]: 'done',
-          [INTAKE]: 'done',
           [TOLD]: 'done',
           [MADE_DOCS]: 'done',
           [SPEAKERS]: 'done',
@@ -399,12 +388,10 @@ export let drain = async (
   await around('phone texts', () => phoneTexts(g))
   await around('channels', () => channeled(g, marks))
   // A firing is the store's own write, as every other write the Operator
-  // keeps of itself is. None fires until the store's wakes are in their
-  // package's words (wake-move.ts), so none fires in words nothing runs,
-  // nor until each set before steered turns marked theirs is judged
-  // (heard-wake-move.ts), so none a stranger set runs unasked.
-  let moved = wakesMoved(marks) && wakesJudged(marks)
-  let { refused } = moved
+  // keeps of itself is. None fires until each set before steered turns marked
+  // theirs is judged (heard-wake-move.ts), so none a stranger set runs
+  // unasked.
+  let { refused } = wakesJudged(marks)
     ? await around('wakes', () =>
       tick(
         {
@@ -438,7 +425,7 @@ export let drain = async (
     'next wake',
     async () =>
       (await due(g, now)).length || (await lapsed(g, now)).length
-        ? now + (refused.length || !moved ? RETRY : 1000)
+        ? now + (refused.length || !wakesJudged(marks) ? RETRY : 1000)
         : await soonest(g, now),
   )
   let next = run == null ? wake : wake == null ? run : Math.min(run, wake)

@@ -13,12 +13,7 @@ import { owns } from '@yaks/operator/operator-access'
 import { attachmentKey } from '@yaks/serving/space-file'
 import { asIs, fileText, type Shown } from './operator-channels.ts'
 import { sharing, SHOWN, shownCost } from '@yaks/session/shown'
-import {
-  type File,
-  filesOf,
-  keptOf,
-  moved,
-} from '@yaks/operator/operator-files'
+import { type File, filesOf, keptOf } from '@yaks/operator/operator-files'
 import { attachmentId } from '@yaks/serving/space-file'
 import { refuse } from '@yaks/tools/arguments'
 
@@ -173,21 +168,6 @@ export let fileContext = (
     held.catch(() => texts.delete(key))
     return held
   }
-  // The words read from a request's files, as a store its pass has yet to
-  // move keeps them, on the request (files-move.ts).
-  let cached = async (request: string) => {
-    let [row] = moved(store)
-      ? []
-      : await store.g.get([request], ['content', 'operator_request'])
-    return row?.operator_request && comp(row, 'content')?.body
-      ? JSON.parse(String(comp(row, 'content')!.body)) as {
-        attachment: string
-        name: string
-        mime?: string
-        text: string
-      }[]
-      : []
-  }
   return async (
     window: Bundle[],
     _entries: Bundle[],
@@ -233,9 +213,6 @@ export let fileContext = (
       }))
       let read = await Promise.all(
         planned.map(async ({ line, message, files }) => {
-          let extracted = files.some((f) => f.as == 'text' && !f.file.text)
-            ? cached(message)
-            : undefined
           let items = await Promise.all(
             files.map(async ({ file, as }): Promise<Item> => {
               if (as == 'unshown') {
@@ -247,14 +224,9 @@ export let fileContext = (
                 }
               }
               if (as == 'bytes') return native(file, await bytesOf(file))
-              let held = (await extracted ?? []).find((text) =>
-                text.attachment == attachmentId(file) &&
-                text.name == file.name &&
-                (text.mime == null || text.mime == file.mime)
-              )
               return prose(
                 file,
-                file.text ?? held?.text ?? await textOf(file, at, message),
+                file.text ?? await textOf(file, at, message),
               )
             }),
           )

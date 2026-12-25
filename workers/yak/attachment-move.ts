@@ -77,7 +77,7 @@ export let attachmentBackfill = async (
       ) {
         continue
       }
-      // A tool's files are attached beside its call (output-move.ts).
+      // A tool's files are attached beside its call.
       if (row.result) continue
       // A line's words are its own, never a file it came with.
       let files = await Promise.all(
