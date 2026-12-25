@@ -4,7 +4,14 @@ import type { Bundle } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
 import type { Graph } from '@yaks/graph'
 import type { Runs } from '@yaks/graph/tools'
-import { type Named, noteOf, type Row, seat, seatRuns } from './seats.ts'
+import {
+  invitedWords,
+  type Named,
+  noteOf,
+  type Row,
+  seat,
+  seatRuns,
+} from './seats.ts'
 
 test('a seat and a note are read as an owner gives them', () => {
   assertEquals(seat('viewer'), 'viewer')
@@ -161,4 +168,16 @@ test('an unused invite link is withdrawn by its id', async () => {
   let none = tools()
   await none.remove({ invite: 'other' })
   assertEquals(none.wrote, [])
+})
+
+test('a guest of one app is told apart from a member of the space', () => {
+  let of = (app: { slug: string } | null) =>
+    invitedWords({
+      email: 'cy@x.com',
+      role: 'editor',
+      place: { space: { slug: 'ada' }, app },
+      standing: false,
+    })
+  assert(of({ slug: 'menu' }).includes('ada/menu and nothing else in ada'))
+  assert(!of(null).includes('nothing else'))
 })
