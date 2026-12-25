@@ -100,6 +100,20 @@ export let compactPoint = (
     o.share == null ? fits(window, o.output) : limit(window, o.share),
   )
 
+/** The least share of a request a drop must free to be made while the cache is
+ * warm. Every line kept is written to the cache again, at about 40 times what
+ * reading it costs, so a drop that frees little is paid for many times over
+ * before it saves anything. */
+export let SHED = 1 / 3
+
+/** Whether dropping lines of `freed` tokens from a request of `weight` is
+ * worth its cache write; past what the window can hold (`hard`), always. */
+/// sheds(40_000, 540_000, 868_000) -> false
+/// sheds(200_000, 540_000, 868_000) -> true
+/// sheds(40_000, 870_000, 868_000) -> true
+export let sheds = (freed: number, weight: number, hard: number): boolean =>
+  weight > hard || freed >= weight * SHED
+
 /** Asks a transcript takes after a checkpoint before another may be written,
  * whatever it weighs, except a length refusal that needs an immediate cut. */
 export let GAP = 4

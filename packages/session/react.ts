@@ -1,6 +1,6 @@
 import { taskContext } from './task-session.ts'
 import { compactAsk, summarizing } from './compact_ask.ts'
-import { drop } from './dropping.ts'
+import { archive, drop, leaving } from './dropping.ts'
 import { catalog, loading, schemas, steady } from './deferred.ts'
 import {
   checkpointOf,
@@ -151,6 +151,7 @@ import {
   prefix,
   recent,
   requestTokens,
+  sheds,
   tooLong,
 } from './compact.ts'
 export { lines, recent } from './compact.ts'
@@ -1091,7 +1092,12 @@ let compaction = async (o: {
   inputText?: (entry: Bundle) => InputText
   force?: boolean
 }): Promise<
-  { chunk: Bundle[]; results?: Map<Eid, string> } | undefined
+  {
+    chunk: Bundle[]
+    results?: Map<Eid, string>
+    /** whether leaving these lines out now is worth its cache write */
+    worth: (gone: Eid[]) => boolean
+  } | undefined
 > => {
   let hard = fits(o.window, o.output)
   let most = compactPoint(o.window, o)
@@ -1161,7 +1167,12 @@ let compaction = async (o: {
     most: Math.max(room, least),
     least,
   })
-  return { chunk, results }
+  let worth = (gone: Eid[]) => {
+    let out = new Set(gone)
+    let freed = sum(o.said.map((b, i) => out.has(b.entity.eid) ? sizes[i] : 0))
+    return sheds(freed * scale, weight, hard)
+  }
+  return { chunk, results, worth }
 }
 
 // A task's current specification is graph data, never a summary of what a
@@ -2988,12 +2999,20 @@ export let react = async (
     : undefined
   // With no summarizer, the limit is a drop point all the same: what the
   // session marked leaves (its own drops and summaries), and nothing is
-  // summarized for it.
+  // summarized for it. The rest is written to the cache again, so it leaves
+  // once it frees enough to pay for that, or the window can hold no more.
   if (summarizing && !summarizer) {
-    if (
-      !dropped && await drop(g, session, replied(entries, session), deps.drops)
-    ) {
-      return react(g, session, deps, undefined, true)
+    if (!dropped) {
+      let gone = await leaving(
+        g,
+        session,
+        replied(entries, session),
+        deps.drops,
+      )
+      if (
+        gone.length && summarizing.worth(gone) &&
+        await archive(g, session, gone)
+      ) return react(g, session, deps, undefined, true)
     }
     summarizing = undefined
   }

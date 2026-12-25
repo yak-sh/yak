@@ -469,6 +469,12 @@ const CAP = 0.5
 // at its limit; short of it, the week is its pace's to weigh.
 const FULL = 90
 
+// Work already running on an account goes on there to this share of its five
+// hours: another account holds none of its prompt cache, so a move writes the
+// whole conversation again. The rest allows for a reading that runs behind. A
+// `paced` account's last tenth stays the operator's.
+const LAST = 98
+
 // Allow for work already assigned since the meter last reported. Short-window
 // headroom weighs twice as much as the same difference in weekly pace.
 const RUN = 20
@@ -503,9 +509,9 @@ let windowsOf = (readings: Reading[], account: Eid) => {
 // Whether a reading is of a window its account has spent: its five hours
 // nearly used, or its week used up, however far under pace a Fable reset
 // would put it.
-let spends = (r: Reading, now: number) =>
+let spends = (r: Reading, now: number, staying = false) =>
   !(r.resets && Date.parse(r.resets) <= now) &&
-  r.used >= (r.window == HOURS ? FULL : 100)
+  r.used >= (r.window != HOURS ? 100 : staying ? LAST : FULL)
 
 /** Use an account is about to lose: the points `unused`, when they are lost,
  * and whether that is a held `reset` expiring rather than its week ending.
@@ -651,12 +657,25 @@ let capacity = (
   route: SubscriptionOffer,
   own: Reading[],
   now: number,
+  staying = false,
 ) => {
-  let week = newestOf(own, a.account, WEEK)
+  let read = newestOf(own, a.account, WEEK)
+  // Work staying on an account whose week has just reset runs in the new one,
+  // unused until its next request reports it.
+  let ended = Date.parse(read?.resets ?? '')
+  let week = staying && read && ended <= now &&
+      now - Date.parse(read.at ?? '') < HOURS * 60_000
+    ? {
+      ...read,
+      used: 0,
+      at: new Date(now).toISOString(),
+      resets: new Date(ended + WEEK * 60_000).toISOString(),
+    }
+    : read
   let windows = windowsOf(own, a.account).filter((r) =>
     !(Date.parse(r.resets ?? '') <= now)
   )
-  let spent = windows.find((r) => spends(r, now))
+  let spent = windows.find((r) => spends(r, now, staying && !a.paced))
   if (spent) {
     return `${Math.round(spent.used)}% of its ${
       span(spent.window)
@@ -673,7 +692,7 @@ let capacity = (
   if (route.runner == 'codex') return week
   let [overage] = own.filter((r) =>
     !r.model && r.window == WEEK &&
-    fresh(Date.parse(r.overage_at ?? ''), starts(week), now)
+    fresh(Date.parse(r.overage_at ?? ''), starts(read), now)
   ).sort((a, b) => (b.overage_at ?? '').localeCompare(a.overage_at ?? ''))
   return overage?.overage === false
     ? week
@@ -696,7 +715,8 @@ let capacity = (
  * but only verified room in its included windows counts. Pace only
  * decides where work starts: a request `continuing` on the model and account
  * an earlier step was `held` on may tip a few points over pace to finish
- * there, never on a `paced` account. New work on a held session (a fork, a
+ * there, never on a `paced` account, and goes on nearly to the end of its
+ * five hours and across its week's reset. New work on a held session (a fork, a
  * resume) stays only where its account is under pace and not `last`;
  * otherwise it is routed as a new start: to an account under pace, or it
  * waits. A reset an account holds is room too ({@link weeks}), on a `paced`
@@ -738,6 +758,20 @@ let capacity = (
  * // and a `last` one while another is under pace.
  * equal(ask(20, 30, 'a', false), 'b')
  * equal(ask(20, 30, 'b', false), 'b')
+ * // It stays past where new work stops in the five hours, and across its
+ * // week's reset, before a request has reported the new week.
+ * let going = (hours: number, resets: string, continuing: boolean) =>
+ *   subscriptionRoute({
+ *     offers, accounts, grade: 'strong', work: 'code', now,
+ *     readings: [
+ *       week('a', 20), { ...week('b', 30), resets },
+ *       { ...week('b', hours), window: 300, resets: '2026-11-14T02:00:00Z' },
+ *     ],
+ *     held: { model: 'opus', account: 'b' }, continuing,
+ *   })?.account
+ * let later = '2026-11-18T00:00:00Z', just = '2026-11-14T00:00:00Z'
+ * equal([going(92, later, true), going(92, later, false), going(98, later, true)], ['b', 'a', 'a'])
+ * equal([going(59, just, true), going(59, just, false)], ['b', 'a'])
  * // A held reset is a week of room, on the operator's account too, up to the
  * // operator's reserve.
  * let holding = (used: number) =>
@@ -845,7 +879,9 @@ export let subscriptionDecision = ({
         let own = readings.filter((r) =>
           r.provider == a.plan && r.account == a.account
         )
-        let week = capacity(a, route, own, now)
+        let staying = continuing && held?.account == a.account &&
+          held.model == route.model
+        let week = capacity(a, route, own, now, staying)
         if (typeof week == 'string') return skip(a, week, capped)
         let claude = route.runner == 'claude'
         let cap = claude
@@ -1194,7 +1230,9 @@ export let freest = (
       running,
       score: (pull(pace.under - pace.more, left) + pace.more) / 2 - used -
         running * RUN,
-      spent: windowsOf(readings, a.account).find((r) => spends(r, now)),
+      spent: windowsOf(readings, a.account).find((r) =>
+        spends(r, now, asked.continuing && !a.paced)
+      ),
       weekUsed: week?.used,
       reserve: !!week && current(week) && inReserve(a, week.used, now),
       over: pace.under < (asked.continuing && !a.paced ? -TIP : 0) &&

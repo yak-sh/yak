@@ -742,8 +742,10 @@ moments:
 2. The next request would pass the limit while the cache is warm. The drop is
    done first and costs one cache write; where a summarizer is set, the summary
    follows only if what is left still passes the limit. A session with no
-   summarizer (@yaks/harness `compact: false`) is never summarized, but its
-   marks still leave here.
+   summarizer (@yaks/harness `compact: false`) is never summarized. Its marks
+   leave here once they free a third of the request (`SHED`), or the model's
+   window can hold no more: a cache write costs about 40 times a read, so a
+   smaller drop costs more than it saves.
 
 Any session also says for itself what it no longer needs, with the `drop` tool
 (`sessionTools()`, ./drop.ts): a finished call, named by the id it carries, with

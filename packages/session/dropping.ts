@@ -50,12 +50,21 @@ export let dropping = async (g: Graph, session: Eid): Promise<boolean> => {
  * fork's inherited lines are its parent's to drop. Answers how many it
  * marked. */
 export let drop = async (
+  ...asked: Parameters<typeof leaving>
+): Promise<number> => {
+  let [g, session] = asked
+  return await archive(g, session, await leaving(...asked))
+}
+
+/** The lines a {@link drop} would leave out now, none of them marked yet: a
+ * caller weighs what they free against the cache write leaving them costs. */
+export let leaving = async (
   g: Graph,
   session: Eid,
   before: number | undefined,
   drops: (session: Eid) => boolean | Promise<boolean> = (s) => dropping(g, s),
-): Promise<number> => {
-  if (!g.vocab.comp('archived')) return 0
+): Promise<Eid[]> => {
+  if (!g.vocab.comp('archived')) return []
   let own = eq(`${ENTRY}.session`, session)
   let marked = g.vocab.comp('droppable')
     ? await g.read(and(own, present('droppable'), absent('archived')))
@@ -64,7 +73,16 @@ export let drop = async (
   let past = before != null && await drops(session)
     ? answered(await g.read(and(own, absent('archived'), or(...kinds))), before)
     : []
-  let gone = [...new Set([...marked, ...past].map((b) => b.entity.eid))]
+  return [...new Set([...marked, ...past].map((b) => b.entity.eid))]
+}
+
+/** Mark the lines {@link leaving} named `archived{}`, as the session's own
+ * act. Answers how many. */
+export let archive = async (
+  g: Graph,
+  session: Eid,
+  gone: Eid[],
+): Promise<number> => {
   if (gone.length) {
     let $actor = await speaking(g, { entity: { eid: session } })
     await g.apply(

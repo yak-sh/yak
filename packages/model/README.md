@@ -430,7 +430,8 @@ after every account with room, however near its reset or far under pace a Fable
 reset would put it. Over its weekly pace an account has no room for anything
 automatic; only `realtime` work (a person waiting on it) may start over pace,
 and never on a `paced` account. Work `continuing` on its account may tip a few
-points over pace to finish, never on a `paced` one. A `last` account goes after
+points over pace to finish, and goes on to 98% of its five hours, never on a
+`paced` one: a move leaves its prompt cache behind. A `last` account goes after
 every other with room. The caller marks the operator's account, the one a
 person's live session runs on, `paced` and `last` (@yaks/session/accounts
 `reserved`). It answers `{account, why, under}`, `under` the chosen account's

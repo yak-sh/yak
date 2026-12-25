@@ -197,7 +197,8 @@ let echo = {
 
 // A session whose first turn echoes, then drops the echo and replies; then a
 // second input, on a provider whose cache expires at `expires`. `context`
-// shrinks the window before the second turn, so a summary falls due.
+// shrinks the window before the second turn, so a summary falls due; `limit`
+// sets where it compacts instead, the window left wide.
 let turns = async (
   expires: string,
   context?: number,
@@ -206,6 +207,7 @@ let turns = async (
     args: '{"ids":["c1"]}',
   },
   summarizes = true,
+  { limit, again = 'and once more' }: { limit?: number; again?: string } = {},
 ) => {
   let g = world()
   let summaries = 0
@@ -268,10 +270,13 @@ let turns = async (
     })
   await run()
   if (context) await g.apply([{ entity: { eid: m }, model: { context } }])
+  if (limit) {
+    await g.apply([{ entity: { eid: m }, model: { compact_at: limit } }])
+  }
   await g.apply([{
     entity: { eid: 'again' },
     entry: { session: 's' },
-    content: { body: 'and once more' },
+    content: { body: again },
   }])
   await run()
   let sent = asked.map((r) => JSON.stringify(r.items).includes('echo: hi'))
@@ -301,6 +306,18 @@ test('where a summary falls due while warm, the marked lines leave first and no 
   let { sent, archived, summaries } = await turns(WARM, 3000)
   equal([sent.at(-1), summaries], [false, 0])
   equal(archived, ['call', 'result'])
+})
+
+test('with no summarizer, marked lines leave a warm request at the limit only once they free enough to pay for the cache write', async () => {
+  let at = async (again?: string) => {
+    let { sent, archived } = await turns(WARM, undefined, undefined, false, {
+      limit: 3000,
+      again,
+    })
+    return [sent.at(-1), archived]
+  }
+  equal(await at(), [false, ['call', 'result']])
+  equal(await at('and more '.repeat(8000)), [true, []])
 })
 
 let summarizing = async (args: Record<string, unknown>) => {

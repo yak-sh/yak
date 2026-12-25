@@ -85,6 +85,25 @@ test('a native step keeps the offered account its session already has while it h
     using: { provider: claude, account: teams },
     home: '/u/.claude-teams',
   })
+  // Running work goes on there past where new work stops, its cache with it.
+  await g.apply([{
+    entity: { eid: mint() },
+    rate_limit: { ...week(teams, 92).rate_limit, window: 300 },
+  }])
+  let on = { provider: claude, account: teams }
+  equal(
+    (await accountUsing(g, on, NOW, undefined, undefined, true)).home,
+    '/u/.claude-teams',
+  )
+  equal((await accountUsing(g, on, NOW)).spent?.startsWith('No eligible'), true)
+  await g.apply([{
+    entity: { eid: mint() },
+    rate_limit: {
+      ...week(teams, 5).rate_limit,
+      window: 300,
+      at: '2026-11-13T23:59:00Z',
+    },
+  }])
   // One no longer offered, or another provider's, is chosen again.
   equal(
     (await sign({ provider: claude, account: 'gone' })).home,
