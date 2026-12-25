@@ -91,6 +91,9 @@ export type Options = {
 export type Clock = {
   /** Ring at `at` (ms since the epoch), unless the alarm is set sooner. */
   arm(at: number): Promise<void>
+  /** Delete the alarm, for an object put to sleep: a ring already under way
+   * sets none when it ends. One armed after stands. */
+  clear(): Promise<void>
   /** The runtime's `alarm()`: one slice of every work, then the alarm set
    * for the soonest owed. */
   ring(): Promise<void>
@@ -130,6 +133,10 @@ export let clock = (
   let standing: number | null = null
   let asked = Infinity
   let going: Promise<void> | undefined
+  // How often the alarm was cleared: a ring from before the latest clear
+  // answers for an object that has since gone to sleep. A ring that found
+  // such a slice still going is `turned` away, and owed one of its own.
+  let cleared = 0, turned = 0
   // The runtime gives an object one alarm, and two handlers' read, compare
   // and write would race, so every change to it waits on the one before.
   let serial: Promise<unknown> = Promise.resolve()
@@ -147,7 +154,18 @@ export let clock = (
       if (held == null || at < held) await storage.setAlarm(at)
     })
 
-  let work = async () => {
+  let clear = () => {
+    cleared++
+    let next = serial.then(async () => {
+      standing = null
+      asked = Infinity
+      await storage.deleteAlarm?.()
+    })
+    serial = next.catch(() => {})
+    return next
+  }
+
+  let work = async (since: number) => {
     let until = now() + slice, next = Infinity
     let named = typeof works == 'function' ? works() : works
     let first = true
@@ -174,6 +192,10 @@ export let clock = (
       }
     }
     await change(async (held) => {
+      if (since != cleared) {
+        if (turned == cleared) await storage.setAlarm(now())
+        return
+      }
       let mine = standing
       next = Math.min(next, asked)
       standing = null
@@ -189,18 +211,18 @@ export let clock = (
   let ring = async () => {
     let wait = opts.wait?.() ?? 0
     if (wait) return arm(now() + wait)
-    let mine = now() + backstop, was = standing
+    let mine = now() + backstop, was = standing, since = cleared
     await change(async (held) => {
       if (opts.keep && (held == null || held == was || mine < held)) {
         await storage.setAlarm(held = mine)
       }
       standing = held
     })
-    if (going) return
-    let run = going = work().finally(() => going = undefined)
+    if (going) return void (turned = since)
+    let run = going = work(since).finally(() => going = undefined)
     if (opts.keep) opts.keep(run.catch((e) => report(e, 'alarm')))
     else await run
   }
 
-  return { arm, ring }
+  return { arm, clear, ring }
 }

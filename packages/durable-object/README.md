@@ -460,7 +460,8 @@ is next owed; the alarm is set for the soonest. While a slice runs the alarm
 stands at `BACKSTOP`, so an instance cut off mid-slice is rung again. A work
 that fails is reported and tried again `RETRY` (a minute) on; one the ceiling
 stopped waits for its window. A write that owes work calls `clock.arm(at)`,
-which keeps an alarm already set sooner.
+which keeps an alarm already set sooner. An object put to sleep calls
+`clock.clear()`, and a ring already under way arms nothing when it ends.
 
 The runtime makes an object's calls at the depth of the newest event it took. A
 step that calls out beside a request the last step sent back in goes one round

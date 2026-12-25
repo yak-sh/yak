@@ -2,15 +2,19 @@
 // the same persisted marks before stopping or restarting its runtime duties.
 type Storage = {
   put?(key: string, value: unknown): Promise<void>
-  deleteAlarm?(): Promise<void>
 }
 type Page = { close?(code: number, reason: string): void }
 
-/** Stop ordinary wakes and close the pages; keep every saved row. */
-export let suspendStore = async (storage: Storage, pages: Iterable<Page>) => {
+/** Stop ordinary wakes and close the pages; keep every saved row. The alarm is
+ * cleared through its clock, so a ring under way arms no other. */
+export let suspendStore = async (
+  storage: Storage,
+  clock: { clear: () => Promise<void> },
+  pages: Iterable<Page>,
+) => {
   await storage.put?.('moving', false)
   await storage.put?.('dormant', true)
-  await storage.deleteAlarm?.()
+  await clock.clear()
   for (let page of pages) {
     try {
       page.close?.(1000, 'trashed')

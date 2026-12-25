@@ -1737,6 +1737,7 @@ export class Store extends Durable {
     this.#moveOnly = false
     await suspendStore(
       this.#ctx.storage,
+      this.clock,
       this.#ctx.getWebSockets() as Closable[],
     )
   }

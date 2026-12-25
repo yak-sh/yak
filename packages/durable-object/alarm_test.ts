@@ -12,6 +12,7 @@ import {
   clock,
   RETRY,
   SLICE,
+  tick,
   type Work,
 } from './alarm.ts'
 import { Stopped } from './ceiling.ts'
@@ -129,6 +130,31 @@ test('a stopped object works nothing and rings when its window ends', async () =
   let { storage, given, time } = loop({ a: () => 2000 }, { wait: () => 7000 })
   await time.ring()
   assertEquals([given, await storage.getAlarm()], [[], 8000])
+})
+
+test('a ring under way when the alarm is cleared arms nothing, and a later arm stands', async () => {
+  let held = Promise.withResolvers<void>()
+  let t = loop({ wake: () => held.promise.then(() => 5000) })
+  let ring = t.time.ring()
+  await tick()
+  await t.time.clear()
+  held.resolve()
+  await ring
+  assertEquals(await t.storage.getAlarm(), null)
+  await t.time.arm(9000)
+  assertEquals(await t.storage.getAlarm(), 9000)
+})
+
+test('a ring turned away by a slice from before a clear is rung again', async () => {
+  let held = Promise.withResolvers<void>()
+  let t = loop({ wake: () => held.promise.then(() => null) })
+  let first = t.time.ring()
+  await tick()
+  await t.time.clear()
+  await t.time.ring()
+  held.resolve()
+  await first
+  assertEquals(await t.storage.getAlarm(), 1000)
 })
 
 test('a ring during a slice starts no second slice', async () => {
