@@ -500,14 +500,12 @@ export type Env = AdSettings & AiBindings & {
   // yak-steps (steps/), rung for what each app's store owes
   // (@yaks/platform/app-steps). Absent, a store runs its own.
   STEPS?: Fetcher
-  // yak-model (model/), rung for what a space's Operator owes
-  // (@yaks/platform/space-steps), in the spaces OPERATOR_STEPS_SPACES names by
-  // eid, split by commas. Any other Operator runs its own.
+  // yak-model (model/), rung for what a space's Operator owes that nobody
+  // waits on (@yaks/platform/space-steps `quiet`), and for its conversations'
+  // steps too in the spaces OPERATOR_STEPS_SPACES names by eid, split by
+  // commas. Absent, an Operator runs its own.
   SPACE_STEPS?: Fetcher
   OPERATOR_STEPS_SPACES?: string
-  // The spaces whose Operator leaves yak-model only what nobody waits on
-  // (@yaks/platform/space-steps `quiet`), named the same way.
-  OPERATOR_QUIET_SPACES?: string
   // Voice (rtc.ts): the platform's one Cloudflare Realtime SFU app, its id and
   // its secret, and one TURN key and its token. All four are secrets, kept in
   // 1Password beside each other. REALTIME_API is a probe's door to somewhere

@@ -1051,9 +1051,8 @@ export class Builder extends Durable {
         let chat = once(async () =>
           (await import('./chat.ts')).chatters(this.#env, 'operator')
         )
-        let listed = (spaces?: string) =>
-          !!spaces?.split(',').some((s) => s.trim() == this.ctx.id?.name)
-        let steps = listed(this.#env.OPERATOR_STEPS_SPACES)
+        let steps = !!this.#env.OPERATOR_STEPS_SPACES?.split(',')
+          .some((space) => space.trim() == this.ctx.id?.name)
         let store: OperatorStore = await elapsed(
           'operator_open_wait',
           () =>
@@ -1073,8 +1072,7 @@ export class Builder extends Durable {
                 space: this.ctx.id?.name,
                 bells: {
                   ...this.#env.LETTERS ? { letters: this.#env.LETTERS } : {},
-                  ...this.#env.SPACE_STEPS &&
-                      (steps || listed(this.#env.OPERATOR_QUIET_SPACES))
+                  ...this.#env.SPACE_STEPS
                     ? { model: this.#env.SPACE_STEPS }
                     : {},
                 },

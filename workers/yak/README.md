@@ -125,10 +125,9 @@ them relayed.
 space's Operator (@yaks/platform/space-steps), relayed through the kernel's
 `SpaceSteps` (`space-relay.ts`): each run gets the Operator's store over its
 object's door (@yaks/operator/operator-remote). It is rung through
-`SPACE_STEPS`, for the spaces `OPERATOR_STEPS_SPACES` names. A space that
-`OPERATOR_QUIET_SPACES` names leaves it only the effects nobody waits on
-(`quiet`), such as the day's spend tally, and keeps its conversations' steps.
-Any other Operator runs its own.
+`SPACE_STEPS`. An Operator leaves it only the effects nobody waits on (`quiet`),
+such as the day's spend tally, and keeps its conversations' steps, except in the
+spaces `OPERATOR_STEPS_SPACES` names, which leave it those too.
 
 A relayed effect is claimed by its Worker and run by the kernel
 (`directory-relay.ts`, and `app-relay.ts` for an app's Store), whose writes land

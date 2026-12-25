@@ -60,7 +60,8 @@ export let relayed: Record<string, string[]> = {
 export let once = ['operator_alert', 'operator_deliver']
 
 /** Those nobody waits on, by the plugin that declares them: a store may leave
- * it these and keep its conversations' steps. */
+ * it these and keep its conversations' steps. `round_run` is not among them: cut
+ * off, it pays again for the calls it had going. */
 export let unwaited: Record<string, string[]> = {
   '@yaks/operator': [
     'operator_alert_answered',
@@ -69,7 +70,6 @@ export let unwaited: Record<string, string[]> = {
     'operator_named',
   ],
   '@yaks/session': ['session_brief_failed'],
-  '@yaks/trial': ['round_run'],
   '@yaks/spend': ['tally_days'],
 }
 
