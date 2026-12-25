@@ -259,3 +259,15 @@ test('a body made ahead is found under its key, and only there', async () => {
     await Deno.remove(new URL('../', dir), { recursive: true })
   }
 })
+
+test('a written entry keeps the module it stands at when it imports it', async () => {
+  let dir = await Deno.makeTempDir()
+  try {
+    let at = new URL(`file://${dir}/main.ts`)
+    await Deno.writeTextFile(at, `globalThis.document.title = 'mounted'\n`)
+    let code = await bundle({ code: `import ${JSON.stringify(at.href)}`, at })
+    assertMatch(code, /mounted/)
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})

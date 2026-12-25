@@ -61,9 +61,10 @@ export let bundle = async (
   let build = await context({
     absWorkingDir: fileURLToPath(dir),
     ...entry instanceof URL ? { entryPoints: [fileURLToPath(entry)] } : {
+      // Unnamed: under `at`'s own path, esbuild takes an import of `at` for the
+      // entry importing itself, and drops it.
       stdin: {
         contents: entry.code,
-        sourcefile: fileURLToPath(at),
         resolveDir: fileURLToPath(new URL('./', at)),
         loader: 'ts',
       },
