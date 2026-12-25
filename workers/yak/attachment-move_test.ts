@@ -3,7 +3,7 @@ import { platform } from './directory-rows-probe.ts'
 import { asking, operatorMemory } from './operator-testing.ts'
 import { operatorVocab } from './operator-store.ts'
 import { ram } from '@yaks/ram'
-import { attachmentBackfill, ATTACHMENTS } from './attachment-move.ts'
+import { attachmentBackfill, ATTACHMENTS } from '@yaks/operator/attachment-move'
 import { attachmentsOf } from '@yaks/operator/operator-attachments'
 import { sourceReference } from '@yaks/operator/operator-source'
 
@@ -14,6 +14,7 @@ let spaceId = await p.dir.mint(person, 'attachment-check', 'Attachment check', {
   'x-yak-role': 'owner',
 })
 let space = (await p.dir.at(spaceId))!
+let lent = { objects: p.env.BLOBS, at: (eid: string) => p.dir.at(eid) }
 let transcriptReads = 0
 let store = operatorMemory(ram(operatorVocab, {
   computed: {
@@ -80,7 +81,7 @@ p.env.BLOBS.list = async (opts) => {
 }
 let before = transcriptReads
 let batches = 0
-while (await attachmentBackfill(marked, p.env)) batches++
+while (await attachmentBackfill(marked, lent)) batches++
 let uses = await attachmentsOf(
   asking(store, { space: space.eid, person }),
   person,
@@ -89,7 +90,7 @@ let uses = await attachmentsOf(
 )
 let artifacts = await store.g.read('.artifact&*')
 let reads = pages.length
-let repeated = await attachmentBackfill(marked, p.env)
+let repeated = await attachmentBackfill(marked, lent)
 
 test("legacy attachments backfill across bounded pages and share their immutable bytes, and a line's own words are no attachment", () => {
   equal(uses.length, 51)

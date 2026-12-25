@@ -175,7 +175,7 @@ alarm once it serves, fifty rows to a transaction. workers/yak/README.md,
   wrong.
 - A space's Operator store stands in its Builder object, which the mover doesn't
   reach. Its passes run from the Builder's alarm in bounded batches beside one
-  another (workers/yak/attachment-move.ts, @yaks/operator/operator-owner-move), each with a mark in
+  another (@yaks/operator/attachment-move, @yaks/operator/operator-owner-move), each with a mark in
   the store's meta, and a reader that needs the moved shape checks that mark.
   `admin_copy` copies every space's Operator
   store (or one) to `.scratch/operators/<slug>.db`, the copies to rehearse a

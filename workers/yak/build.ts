@@ -16,6 +16,7 @@ import { recordTurn } from './operator-timing.ts'
 import { chatApp, threadChat } from '@yaks/operator/operator-replies'
 import type { Live } from '@yaks/operator/operator-live-door'
 import type { OperatorStore } from '@yaks/operator/operator-store'
+import type { Lent as Upkeep } from '@yaks/operator/operator-upkeep'
 import {
   CLAIM,
   workerAsked,
@@ -35,7 +36,6 @@ import { once } from '@yaks/fp'
 import { type Level, writes } from '@yaks/member'
 import { onceRead, restart, type Restartable } from '@yaks/directory/running'
 import * as dirPart from './directory.ts'
-import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { caught, refusing, stopped } from '@yaks/workerd/defects'
 import { constrained } from '@yaks/api/log'
@@ -132,6 +132,7 @@ let storeParts = () =>
     import('@yaks/operator/operator-api'),
     import('@yaks/operator/operator-watches'),
     import('@yaks/operator/operator-tasks'),
+    import('@yaks/operator/operator-upkeep'),
   ])
 
 // The rows an alarm work reads that are logged however briefly it ran: what
@@ -771,6 +772,7 @@ export class Builder extends Durable {
           { operatorApi },
           { ownCommits },
           { tasksChanged },
+          { opening },
         ] = await elapsed('operator_modules_wait', storeParts)
         let drive = () => {
           if (!store.fx.running().length && Date.now() >= this.#until) {
@@ -857,46 +859,7 @@ export class Builder extends Durable {
             },
           },
         ))
-        // Whose each summary is, named before anyone reads the store: until
-        // then a member is shown nothing without an owner
-        // (@yaks/operator/operator-summary-move). What the store's windows or
-        // a failure leave goes on from its alarm.
-        try {
-          let { summaryBackfill } = await import(
-            '@yaks/operator/operator-summary-move'
-          )
-          while (!store.waiting?.() && await summaryBackfill(store));
-        } catch (e) {
-          caught(e, { request: 'operator summaries' })
-        }
-        // What its sessions work with, in the words any session shares. The
-        // attachment pass reads the files old rows list, so it goes first.
-        try {
-          let [{ sessionBackfill }, { ATTACHMENTS }] = await Promise.all([
-            import('@yaks/operator/operator-session-move'),
-            import('./attachment-move.ts'),
-          ])
-          while (
-            store.marks?.get(ATTACHMENTS) == 'done' && !store.waiting?.() &&
-            await sessionBackfill(store)
-          );
-        } catch (e) {
-          caught(e, { request: 'operator sessions' })
-        }
-        // How its older words came, as an item says it. The passes that read
-        // the files an older request lists go first.
-        try {
-          let [{ requestBackfill }, { ATTACHMENTS }] = await Promise.all([
-            import('@yaks/operator/operator-request-move'),
-            import('./attachment-move.ts'),
-          ])
-          while (
-            store.marks?.get(ATTACHMENTS) == 'done' && !store.waiting?.() &&
-            await requestBackfill(store)
-          );
-        } catch (e) {
-          caught(e, { request: 'operator requests' })
-        }
+        await opening(store)
         // A commit here wakes those waiting on this store's commits, and
         // stirs the subscriptions over it, one stir at a time: one under way
         // already looks after the commit.
@@ -1116,6 +1079,25 @@ export class Builder extends Durable {
     })
   }
 
+  // What this Worker lends the store's own passes
+  // (@yaks/operator/operator-upkeep).
+  #kept(operator: import('./operator-lent.ts').Operator): Upkeep {
+    let env = this.#env
+    let dir = () => dirPart.directoryOf(env.STORE)
+    return {
+      at: (eid) => dir().at(eid),
+      owner: (eid) => dir().asked({ eid }),
+      personAt: (email) => dir().personAt(email),
+      directory: async () => (await import('./speaks.ts')).meta(env),
+      give: async () =>
+        (await import('./operator-channels.ts')).giving(operator, env),
+      objects: env.BLOBS,
+      attached: async (space, sha) =>
+        (await import('./attachments.ts')).attached(env, space, sha),
+      bookmark: () => (this.#ctx.storage as Bookmarked).getCurrentBookmark!(),
+    }
+  }
+
   // What the package's object opens: the Operator, and what its alarm works
   // (@yaks/durable-object `clock`). The alarm answers once its slice is
   // under way, held by the object (`waitUntil`): one still open when its
@@ -1126,9 +1108,7 @@ export class Builder extends Durable {
     open: async () => {
       let operator = await this.#work()
       let { store } = operator
-      let waiting = () => Date.now() + (store.waiting?.() ?? 0)
-      let backfill = async (more: Promise<boolean>) =>
-        await more ? waiting() : null
+      let { upkeep } = await import('@yaks/operator/operator-upkeep')
       return {
         serve: (request) => this.fetch(request),
         works: {
@@ -1141,219 +1121,7 @@ export class Builder extends Durable {
           // The runs its workers have not come for, rung for again.
           workers: () => store.fx.ring(),
           sockets: async () => (await this.#stored()).door.renew(),
-          attachments: async () => {
-            let { attachmentBackfill } = await import('./attachment-move.ts')
-            return backfill(attachmentBackfill(store, this.#env))
-          },
-          oracles: async () => {
-            let { oracleBackfill } = await import('@yaks/operator/oracle-move')
-            return backfill(oracleBackfill(store))
-          },
-          // The projects the oracle pass hid before it knew a project from
-          // an oracle (oracle-move.ts).
-          projects: async () => {
-            let { projectRepair } = await import('@yaks/operator/oracle-move')
-            return backfill(projectRepair(store))
-          },
-          owners: async () => {
-            let { ownerBackfill } = await import(
-              '@yaks/operator/operator-owner-move'
-            )
-            return backfill(ownerBackfill(store))
-          },
-          items: async () => {
-            let { itemBackfill } = await import(
-              '@yaks/operator/operator-item-move'
-            )
-            return backfill(
-              itemBackfill(
-                store,
-                (email) => dirPart.directoryOf(this.#env.STORE).personAt(email),
-              ),
-            )
-          },
-          tasks: async () => {
-            let [{ reviewTasks }, { giving }] = await Promise.all([
-              import('@yaks/operator/operator-tasks'),
-              import('./operator-channels.ts'),
-            ])
-            return reviewTasks(
-              store,
-              (eid) => dirPart.directoryOf(this.#env.STORE).asked({ eid }),
-              giving(operator, this.#env),
-            )
-          },
-          // Each person's share of what the Operator spent before spends
-          // named a person (operator-spend-move.ts).
-          spentPeople: async () => {
-            let { spendBackfill } = await import(
-              '@yaks/operator/operator-spend-move'
-            )
-            let { meta } = await import('./speaks.ts')
-            return backfill(spendBackfill(store, meta(this.#env)))
-          },
-          memoryOwners: async () => {
-            let { memoryOwnerBackfill } = await import(
-              '@yaks/operator/operator-memory'
-            )
-            return backfill(memoryOwnerBackfill(store))
-          },
-          // The words outside agents said through the connector, as their
-          // own rather than the person's (operator-speaker-move.ts).
-          speakers: async () => {
-            let { speakerBackfill } = await import(
-              '@yaks/operator/operator-speaker-move'
-            )
-            return backfill(speakerBackfill(store))
-          },
-          scheduledInputs: async () => {
-            let { scheduleBackfill } = await import(
-              '@yaks/operator/operator-schedule-move'
-            )
-            return backfill(scheduleBackfill(store))
-          },
-          // How each line's words came, in @yaks/session's `channel`
-          // (channel-move.ts).
-          channels: async () => {
-            let { channelBackfill } = await import(
-              '@yaks/operator/channel-move'
-            )
-            return backfill(channelBackfill(store))
-          },
-          // Whose each conversation's summaries are
-          // (operator-summary-move.ts).
-          summaries: async () => {
-            let { summaryBackfill } = await import(
-              '@yaks/operator/operator-summary-move'
-            )
-            return backfill(summaryBackfill(store))
-          },
-          // The task of each chat that closed before closing settled it
-          // (operator-chat-move.ts).
-          closedChats: async () => {
-            let { closedBackfill } = await import(
-              '@yaks/operator/operator-chat-move'
-            )
-            return backfill(closedBackfill(store))
-          },
-          // What its sessions work with, in the words any session shares
-          // (operator-session-move.ts), after the attachment pass.
-          sessions: async () => {
-            let [{ sessionBackfill, SESSIONS }, { ATTACHMENTS }] = await Promise
-              .all([
-                import('@yaks/operator/operator-session-move'),
-                import('./attachment-move.ts'),
-              ])
-            if (store.marks?.get(SESSIONS) == 'done') return null
-            if (store.marks?.get(ATTACHMENTS) != 'done') return waiting()
-            return backfill(sessionBackfill(store))
-          },
-          // How its older words came, as an item says it
-          // (operator-request-move.ts), after the passes that read the files
-          // an older request lists.
-          requests: async () => {
-            let [{ requestBackfill, REQUESTS }, { ATTACHMENTS }] = await Promise
-              .all([
-                import('@yaks/operator/operator-request-move'),
-                import('./attachment-move.ts'),
-              ])
-            if (store.marks?.get(REQUESTS) == 'done') return null
-            if (store.marks?.get(ATTACHMENTS) != 'done') return waiting()
-            return backfill(requestBackfill(store))
-          },
-          // What a conversation raised, in @yaks/session's `escalation`
-          // (operator-escalation-move.ts).
-          escalations: async () => {
-            let { escalationBackfill } = await import(
-              '@yaks/operator/operator-escalation-move'
-            )
-            return backfill(escalationBackfill(store))
-          },
-          words: async () => {
-            let { wordsBackfill } = await import(
-              '@yaks/operator/operator-words'
-            )
-            let { CHANNELED } = await import('@yaks/operator/channel-move')
-            if (!store.marks?.get(CHANNELED)) return waiting()
-            let backup = () =>
-              (this.#ctx.storage as Bookmarked).getCurrentBookmark!()
-            let place: Promise<Space | null> | undefined
-            let space = () =>
-              place ??= import('@yaks/operator/operator-root')
-                .then(({ spaceOf }) => spaceOf(store))
-                .then((eid) =>
-                  eid ? dirPart.directoryOf(this.#env.STORE).at(eid) : null
-                )
-            let { attached } = await import('./attachments.ts')
-            return backfill(wordsBackfill(store, backup, async (sha) => {
-              let at = await space()
-              let bytes = at && await attached(this.#env, at, sha)
-              return bytes ? new TextDecoder().decode(bytes) : undefined
-            }))
-          },
-          numbers: async () => {
-            let { numberBackfill } = await import(
-              '@yaks/operator/operator-number-move'
-            )
-            let { NUMBERS, operatorVocab } = await import('./operator-store.ts')
-            return backfill(numberBackfill(store, operatorVocab, NUMBERS))
-          },
-          // Each wake set before a steered turn's wakes kept its mark,
-          // judged by the turn that set it, before `drain` fires any
-          // (operator-heard-wake-move.ts).
-          heardWakes: async () => {
-            let { heardWakes } = await import(
-              '@yaks/operator/operator-heard-wake-move'
-            )
-            let { ESCALATING } = await import('./operator-approvals.ts')
-            let judged = await heardWakes(store, Object.keys(ESCALATING))
-            if (judged) {
-              let { spaceOf } = await import('@yaks/operator/operator-root')
-              console.info('yak operator heard wakes', {
-                space: await spaceOf(store),
-                ...judged,
-              })
-            }
-            return null
-          },
-          // Subscriptions kept before they were live, given up their
-          // cadence and read once, so each app they read tells them of its
-          // commits from then on (@yaks/operator/operator-schedules).
-          subscriptions: async () => {
-            let { uncadenced } = await import(
-              '@yaks/operator/operator-schedules'
-            )
-            return backfill(uncadenced(store))
-          },
-          // Each ask's instructions kept once per text
-          // (operator-told-move.ts).
-          instructions: async () => {
-            let { toldBackfill } = await import(
-              '@yaks/operator/operator-told-move'
-            )
-            return backfill(toldBackfill(store))
-          },
-          // Recall and decision notes kept before they were turn notes,
-          // made turn notes (@yaks/operator/operator-notes).
-          notes: async () => {
-            let { noteBackfill } = await import(
-              '@yaks/operator/operator-notes'
-            )
-            return backfill(noteBackfill(store))
-          },
-          // A call's notes kept only as an Update's words, each moved into a
-          // doc of its own that the Update points to
-          // (@yaks/operator/operator-docs).
-          made: async () => {
-            let { madeBackfill } = await import('@yaks/operator/operator-docs')
-            let { rootAt } = await import('@yaks/operator/operator-root')
-            return backfill(
-              madeBackfill(
-                store,
-                (space, person) => rootAt(store, space, person),
-              ),
-            )
-          },
+          ...upkeep(store, this.#kept(operator)),
           // The vectors its recall ranks by meaning, drained behind the
           // object's own work (@yaks/embedding `sleeper`).
           vectors: () => {
