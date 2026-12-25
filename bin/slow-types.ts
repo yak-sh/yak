@@ -27,25 +27,61 @@ export let scripted = (exports?: string | Record<string, unknown>): boolean =>
   Object.values(typeof exports == 'string' ? { '.': exports } : exports ?? {})
     .some((file) => /\.[cm]?js$/.test(String(file)))
 
-/// starred(['./mod.ts'], (f) => f == 'mod.ts' ? "export * from './a.ts'" : '')
-///   -> ['mod.ts', 'a.ts']
-/** These files of a package and every one they pass on whole (`export *`).
- * Deno's linter reports a slow type only in a file the config names, and all
- * such a file exports is public. One passed on by name is left to CI, since
- * the rest of what its file exports may not be public. */
-export let starred = (
+/// reached(['./mod.ts'], (f) => f == 'mod.ts' ? "export * from './a.ts'" : '')
+///   -> new Map([['mod.ts', true], ['a.ts', true]])
+/// reached(['./mod.ts'], (f) => f == 'mod.ts' ? "export { b as c } from './a.ts'" : '')
+///   -> new Map([['mod.ts', true], ['a.ts', new Set(['b'])]])
+/** These files of a package and every one they pass on, each with the names of
+ * it that are public, or true where all it exports is. Deno's linter reports a
+ * slow type only in a file the config names, so a file passed on is named too. */
+export let reached = (
   files: string[],
   source: (file: string) => string,
-): string[] => {
-  let found = new Set(files.map((file) => join(file)))
-  for (let file of found) {
-    let stars = source(file).matchAll(
-      /^export \* (?:as \w+ )?from '(\.[^']+\.ts)'/gm,
+): Map<string, true | Set<string>> => {
+  let found = new Map<string, true | Set<string>>()
+  let visit = (file: string, names: true | Set<string>) => {
+    let had = found.get(file)
+    if (had === true) return
+    if (names !== true && had) {
+      if ([...names].every((name) => had.has(name))) return
+      names = new Set([...had, ...names])
+    }
+    found.set(file, names)
+    let passed = source(file).matchAll(
+      /^export (?:\*( as \w+)?|\{([^}]*)\}) from '(\.[^']+\.ts)'/gm,
     )
-    for (let [, to] of stars) found.add(join(dirname(file), to))
+    for (let [, as, list, to] of passed) {
+      let next = join(dirname(file), to)
+      if (list == undefined) {
+        visit(next, as ? true : names)
+        continue
+      }
+      let wanted = list.replace(/\/\/.*$/gm, '').split(',').flatMap((item) => {
+        let [name, out = name] = item.trim().replace(/^type /, '')
+          .split(/\s+as\s+/)
+        return name && (names === true || names.has(out)) ? [name] : []
+      })
+      if (wanted.length) visit(next, new Set(wanted))
+    }
   }
-  return [...found]
+  for (let file of files) visit(join(file), true)
+  return found
 }
+
+type Diagnostic = {
+  filename: string
+  range: { start: { line: number; col: number } }
+  message: string
+  hint?: string
+}
+
+/// named({ line: 2, col: 11 }, 'let a = 1\nexport let b = () => 1') -> 'b'
+/** The word a diagnostic points at. */
+export let named = (
+  { line, col }: { line: number; col: number },
+  text: string,
+): string | undefined =>
+  text.split('\n')[line - 1]?.slice(col).match(/^[\w$]+/)?.[0]
 
 /// lintConfig({ name: '@yaks/a', version: '1.0.0', exports: { '.': './mod.ts' } }, '../../packages/a')
 ///   -> { name: '@yaks/a', version: '1.0.0', exports: { '.': './../../packages/a/mod.ts' }, lint: { rules: { tags: [], include: ['no-slow-types'] } } }
@@ -81,14 +117,14 @@ if (import.meta.main) {
       if (!pkg?.name || !own || own.publish === false) return undefined
       let config = jsr(pkg, own)
       if (scripted(config.exports)) return undefined
-      let named = typeof config.exports == 'string'
+      let entries = typeof config.exports == 'string'
         ? [config.exports]
         : Object.values(config.exports ?? {}).map(String)
+      let source = (file: string) =>
+        Deno.readTextFileSync(`${root}${member}/${file}`)
+      let files = reached(entries, source)
       let exports = Object.fromEntries(
-        starred(
-          named,
-          (file) => Deno.readTextFileSync(`${root}${member}/${file}`),
-        ).map((file) => [`./${file}`, `./${file}`]),
+        [...files.keys()].map((file) => [`./${file}`, `./${file}`]),
       )
       let file = `${dir}/${i}.json`
       await Deno.writeTextFile(
@@ -97,17 +133,38 @@ if (import.meta.main) {
           lintConfig({ ...config, exports }, relative(dir, `${root}${member}`)),
         ),
       )
-      return await new Deno.Command(Deno.execPath(), {
-        args: ['lint', '--config', file, `${root}${member}`],
+      let run = await new Deno.Command(Deno.execPath(), {
+        args: ['lint', '--json', '--config', file, `${root}${member}`],
         cwd: root,
         stdout: 'piped',
         stderr: 'piped',
       }).output()
+      if (run.success) return []
+      let out = new TextDecoder().decode(run.stdout)
+      if (!out.trim()) return [new TextDecoder().decode(run.stderr)]
+      let { diagnostics, errors } = JSON.parse(out) as {
+        diagnostics: Diagnostic[]
+        errors: unknown[]
+      }
+      return [
+        ...errors.map((error) => JSON.stringify(error)),
+        ...diagnostics.flatMap(
+          ({ filename, range: { start }, message, hint }) => {
+            let path = relative(`${root}${member}`, new URL(filename).pathname)
+            let names = files.get(path)
+            let name = named(start, source(path))
+            if (names instanceof Set && !names.has(name ?? '')) return []
+            return [
+              `${member}/${path}:${start.line}:${start.col + 1} ${
+                name ?? ''
+              }: ${message}${hint ? `; ${hint}` : ''}`,
+            ]
+          },
+        ),
+      ]
     }))
-    for (let run of runs) {
-      if (!run || run.success) continue
-      await Deno.stdout.write(run.stdout)
-      await Deno.stderr.write(run.stderr)
+    for (let line of runs.flatMap((lines) => lines ?? [])) {
+      console.error(line)
       Deno.exitCode = 1
     }
   } finally {

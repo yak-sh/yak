@@ -4,9 +4,9 @@ import { artifactDoc, blobKeywords } from '@yaks/blob/vocab'
 import { contextDoc } from '@yaks/context/vocab'
 import { docDoc } from '@yaks/doc'
 import { edgeDoc, edgeKeywords } from '@yaks/edge/vocab'
-import { effectDoc, effects } from '@yaks/effects'
+import { effectDoc, type Effects, effects } from '@yaks/effects'
 import { fileDoc } from '@yaks/file/vocab'
-import { type Graph, graph, identityEid } from '@yaks/graph'
+import { type Eid, type Graph, graph, identityEid } from '@yaks/graph'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel/vocab'
 import { machineDoc } from '@yaks/machine/vocab'
 import { modelDoc } from '@yaks/model/vocab'
@@ -16,7 +16,7 @@ import { personaDoc } from '@yaks/persona/vocab'
 import { processDoc } from '@yaks/process/vocab'
 import { projectDoc } from '@yaks/project/vocab'
 import { provenanceDoc } from '@yaks/provenance'
-import { ram } from '@yaks/ram'
+import { ram, type Store } from '@yaks/ram'
 import { attemptComputed, sessions } from '@yaks/session'
 import { HARNESS } from '@yaks/session/default'
 import { statusComputed } from '@yaks/session/state'
@@ -25,10 +25,10 @@ import { taskDoc } from '@yaks/task/vocab'
 import { executionComputed } from '@yaks/tools'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { topicDoc } from '@yaks/topic/vocab'
-import { loadVocab } from '@yaks/vocab'
+import { loadVocab, type Vocab } from '@yaks/vocab'
 import { docs as harnessDocs } from './vocab.ts'
 
-export let vocab = loadVocab([
+export let vocab: Vocab = loadVocab([
   kernelDoc,
   provenanceDoc,
   docDoc,
@@ -52,7 +52,14 @@ export let vocab = loadVocab([
 ], [kernelKeywords, edgeKeywords, blobKeywords])
 
 /** A new host, as `agent()` takes one. */
-export let memory = () => {
+export let memory = (): {
+  g: Graph
+  fx: Effects
+  vocab: Vocab
+  me: Eid
+  store: Store
+  close: () => void
+} => {
   let storage = ram(vocab, {
     computed: {
       ...attemptComputed,
