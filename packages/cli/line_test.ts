@@ -151,6 +151,20 @@ test('a connection lost before the line is read leaves it, and after is an error
   ok((await ask(wire(), db, said))?.said.length)
 })
 
+test('a line whose client left before it was read is refused, not a failure', async () => {
+  let answer = await host.handler!(
+    new Request('http://localhost/command', {
+      method: 'POST',
+      headers: { 'x-yak-db': db },
+      body: new ReadableStream({
+        start: (c) => c.error(new DOMException('gone', 'BadResource')),
+      }),
+    }),
+  )
+  equal(answer.status, 400)
+  equal(answer.headers.get('x-request-id'), null)
+})
+
 test('a server that never starts reading is left, and sent no line', async () => {
   let sent = ''
   let hung: Wire = {

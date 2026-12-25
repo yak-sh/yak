@@ -14,7 +14,7 @@
 // the grammar refuses, since the server may be older than the checkout.
 
 import type { Handler, Route } from '@yaks/api'
-import { within } from '@yaks/api'
+import { readBody, within } from '@yaks/api'
 import { DB } from '@yaks/api/address'
 import { resolve } from 'node:path'
 import { type Line, PATH, type Said } from './line.ts'
@@ -120,7 +120,9 @@ export let routes = (host: Hosting, { config }: Options = {}): Route[] => {
       let none = () => new Response(null, { status: 204 })
       // The header is one no page of another origin can send unasked.
       if (request.headers.get(DB) != db) return none()
-      let line = await request.json() as Line
+      // A client leaves a server that is slow to start reading (./line.ts
+      // WAIT), so its body may be gone: a refusal, with nothing run.
+      let line = JSON.parse(await readBody(request)) as Line
       let fetch = async (call: Request) => {
         // What the request arrived with goes on to the call, so a filter or a
         // link that marked it (@yaks/tunnel) knows the call as well.
