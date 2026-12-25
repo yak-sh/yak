@@ -597,7 +597,15 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
     return json(404, 'no_store', `no store is named ${name || '(nothing)'}`)
   }
   let rehearse = url.searchParams.get('rehearse') == '1'
-  await audit(stamping(env), who, { operation: 'move', store: name, rehearse })
+  let past = url.searchParams.get('past')
+  // A walk is recorded once, at its first page.
+  if (!past) {
+    await audit(stamping(env), who, {
+      operation: 'move',
+      store: name,
+      rehearse,
+    })
+  }
   if (
     rehearse && name == GIT_STORE &&
     url.searchParams.get('rule') == GIT_COLLECT
@@ -607,6 +615,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
     ? await rehearsal(
       (path) => store(path, { method: 'POST' }, KERNEL),
       url.searchParams.get('rule'),
+      past,
     )
     : await store('/move', { method: 'POST' }, KERNEL)
 }

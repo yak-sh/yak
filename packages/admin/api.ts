@@ -863,6 +863,7 @@ export let moveIn = (
   store: string,
   rehearse: boolean,
   rule?: string,
+  past?: string,
 ): Promise<Asked> =>
   said(sent(
     apex(
@@ -870,6 +871,7 @@ export let moveIn = (
         store,
         ...rehearse ? { rehearse: '1' } : {},
         ...rule ? { rule } : {},
+        ...past ? { past } : {},
       })}`,
     ),
     session,

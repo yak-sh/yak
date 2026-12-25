@@ -457,8 +457,11 @@ export let rehearse = (
     }
     let back = Symbol('rehearsal')
     try {
-      let [counted] = sync(m.rows(joined(rule.find, ql`.count`)))
-      r.rows = Number(counted?.n ?? 0)
+      // A walk's rows are counted at its first page.
+      if (!past) {
+        let [counted] = sync(m.rows(joined(rule.find, ql`.count`)))
+        r.rows = Number(counted?.n ?? 0)
+      }
       m.tx(() => {
         let s: Stamp | null = past && rule.work
           ? { moved: 0, at: '', past }

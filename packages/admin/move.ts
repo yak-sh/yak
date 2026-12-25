@@ -47,7 +47,9 @@ let rehearsed = (r: Rehearsal) =>
     ? `failed: ${r.failed}`
     : r.unspoken
     ? `speaks no .${r.unspoken}`
-    : `${r.rows} rows, ${r.moved} moved in ${r.batches} batches`
+    : `${r.rows} rows, ${r.moved} moved in ${r.batches} batches${
+      r.past ? ', more to go' : ''
+    }`
 
 let standing = (s: Standing) =>
   !s.live
@@ -78,7 +80,8 @@ let lines = (at: string, a: Asked, took: number) =>
     )
     : [`${at}  no rules  (${ms(took)})${held(a)}`]
 
-let wait = (ms: number, stopping: AbortSignal) =>
+/** A pause that ends early where `stopping` does. */
+export let wait = (ms: number, stopping: AbortSignal): Promise<void> =>
   new Promise<void>((go) => {
     if (stopping.aborted) return go()
     let t = setTimeout(go, ms)

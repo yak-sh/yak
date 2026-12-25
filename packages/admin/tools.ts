@@ -123,7 +123,8 @@ import { gateway } from './gateway.ts'
 import { sleep } from '@yaks/fp'
 import { objectScript } from '@yaks/directory/object-hosts'
 import { erase } from './erase.ts'
-import { marked, select, sweep } from './move.ts'
+import { marked, select, sweep, wait } from './move.ts'
+import { walked } from './mover.ts'
 import { relocate } from './relocate.ts'
 import {
   homeOf,
@@ -1544,7 +1545,13 @@ export let runs = (
       let each = kept()
       let summary = await sweep({
         stores,
-        ask: (store) => moveIn(at.bearer, store, rehearse, rule),
+        ask: (store) =>
+          rehearse && rule
+            ? walked(
+              (past) => moveIn(at.bearer, store, rehearse, rule, past),
+              () => wait(1_000, host.stopping),
+            )
+            : moveIn(at.bearer, store, rehearse, rule),
         pace,
         rule,
         out: each.out,

@@ -28,7 +28,7 @@ import { IDEMPOTENCY } from '@yaks/durable-object/door'
 import type { Checkpoint } from '../../packages/durable-object/testing.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { PAGE_PRESENCE } from '@yaks/directory/person-lines'
-import { type Rehearsal, rehearsal } from '@yaks/admin/mover'
+import { type Rehearsal, rehearsal, walked } from '@yaks/admin/mover'
 import { installPair } from '../../packages/workerd/testing.ts'
 import {
   COPY,
@@ -1925,7 +1925,13 @@ await proof(
   async () => {
     let { f, own, was } = await journaling(journalRule)
     let tables = f.rows('sqlite_master')
-    let said = await (await rehearsal((path) => f.ask(path))).json()
+    let pauses = 0
+    let said = await walked(
+      async (past) =>
+        await (await rehearsal((path) => f.ask(path), journalRule.mark, past))
+          .json() as { rules: Rehearsal[] },
+      () => Promise.resolve(void pauses++),
+    )
     let now = await audited(f, own)
     return () => {
       let [r] = said.rules as Rehearsal[]
