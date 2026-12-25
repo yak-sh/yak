@@ -5,6 +5,7 @@ import type { Claim } from '@yaks/effects'
 import { remoteGraph } from '@yaks/effects/remote-graph'
 import type { Assembly } from '@yaks/host/assembly'
 import { type Ahead, aheadOver } from './operator-ahead-door.ts'
+import { meaningOver } from './operator-meaning-door.ts'
 import { marksOver } from './operator-marks-door.ts'
 import {
   type Bound,
@@ -44,6 +45,7 @@ export let operatorOver = async (
       ...lends,
     }),
     marks,
+    meaningFor: meaningOver(go),
     ahead,
   }
 }

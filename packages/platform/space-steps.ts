@@ -33,6 +33,7 @@ export let relayed: Record<string, string[]> = {
     'session_help',
     'session_input',
     'session_knock',
+    'session_recover',
     'session_release',
     'session_result',
     'session_resume',

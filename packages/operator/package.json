@@ -15,6 +15,7 @@
     "./operator-ahead-door": "./operator-ahead-door.ts",
     "./operator-live-door": "./operator-live-door.ts",
     "./operator-marks-door": "./operator-marks-door.ts",
+    "./operator-meaning-door": "./operator-meaning-door.ts",
     "./operator-model-worker": "./operator-model-worker.ts",
     "./operator-remote": "./operator-remote.ts",
     "./operator-worker-door": "./operator-worker-door.ts",
