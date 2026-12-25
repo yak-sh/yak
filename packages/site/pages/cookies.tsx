@@ -12,7 +12,7 @@ let privacy = () => (
 
 export let Cookies = () => (
   <Page copy='cookies' path='/cookies'>
-    <Top at='cookies.head' updated='2026-12-04T00:00:00Z' />
+    <Top at='cookies.head' updated='2026-12-25T00:00:00Z' />
     <Section
       at='cookies.session'
       says={{ use: { cookie: cookie('yak_session') }, clear: {} }}

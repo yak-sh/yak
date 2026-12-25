@@ -1,6 +1,6 @@
 ---
 name: stats
-description: "Visitor Analytics (yaks.app). Visitor analytics for an app: what counts as a visit (a page view), the six fields each one records (app, space and slug, path, country, referrer hostname, client label), the anonymous browser number and first arrival a page that ran adds, and what is never recorded (no IP address, no name or address, no user-agent string), how people are told from likely bots and verified bots (the page's own script says it ran), how an order or a form's registration keeps how its person first came (arrived{}), the app_stats tool and its days, bots and visitor options, the Visits page in the app manager and its People and With bots tabs, the ./api/stats endpoint a page reads its own counts from, and sampling."
+description: "Visitor Analytics (yaks.app). Visitor analytics for an app: what counts as a visit (a page view), the six fields each one records (app, space and slug, path, country, referrer hostname, client label), the browser ID and first arrival a page that ran adds, how the browser ID links visits to app activity, and which fields are not stored, how people are told from likely bots and verified bots (the page's own script says it ran), how an order or a form's registration keeps how its person first came (arrived{}), the app_stats tool and its days, bots and visitor options, the Visits page in the app manager and its People and With bots tabs, the ./api/stats endpoint a page reads its own counts from, and sampling."
 ---
 
 # Visitor Analytics
@@ -27,7 +27,7 @@ as one visit.
 
 ## Fields recorded with each visit
 
-Each visit records these six fields and nothing else:
+Each served page records these six fields, plus a timestamp:
 
 - the app the page belongs to
 - the space and the app's slug
@@ -45,9 +45,8 @@ When the page then runs in a browser, the platform's script woven into it
 records the visit once more with the label `person`, from the same six fields,
 and two more:
 
-- the **browser**: the anonymous number the platform's session cookie already
-  gives every browser, the same one its writes are stamped with (`created.via`).
-  It is a number and nothing else: no name, no address
+- the **browser ID**, when available from the session cookie. The platform
+  stamps records created by that browser with the same ID (`created.via`).
 - on that browser's first page of the app, **where it first came from**: the
   link's `utm_source`, else the ad network its click id names (`gclid`,
   `fbclid`), else the referring site, else `direct`
@@ -79,20 +78,18 @@ browser, whose pages `app_stats` lists with `visitor`. A person who first came
 on one device and paid on another is two browsers: the order says how the paying
 one came.
 
-## What is never recorded
+## What a browser ID can reveal
 
-- **no IP address**, in any form
-- **no name, email address or account** with a page: a browser is an anonymous
-  number
-- **no user-agent string** and no network: both are a fingerprint, so only the
-  client label above is derived from them and kept
-- nothing shared with another app or another company
+Page-view records do not have fields for IP addresses, raw user-agent strings,
+network identifiers, names, email addresses or account IDs. The browser ID is
+not a person's name, but it is not anonymous: an app member who knows the ID can
+request the recorded pages for that browser in that app. If an order or form
+registration identifies someone, an app member with access to the record can use
+its `created.via` to link those pages to that person. The ID identifies a
+browser session, not a person across devices. The tool returns only that app's
+pages; Cloudflare stores the page-view records on yaks.app's behalf.
 
-A browser's pages join up with what that browser wrote in the app, an order or a
-registration, and with nothing else. If the person asks "did Dana see it?", the
-counts cannot say unless Dana's browser wrote something in the app.
-
-Counts are kept for about three months and then deleted.
+Page-view records are kept for about three months.
 
 ## People and bots
 
@@ -133,8 +130,8 @@ With no `app`, it answers every app in the space instead: a total each, busiest
 first, as the Visits page shows them.
 
 With `visitor`, it lists that browser's pages of the app instead, oldest first,
-over the three months counts are kept, marking the first one with where it came
-from.
+up to 200 page views from the retention window, with timestamps, paths, and
+referring sites, countries and first-arrival sources when recorded.
 
 For a published app it also says how many other spaces installed a copy
 (**Installed by 2 other spaces**). A space counts once, however many copies it
