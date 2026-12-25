@@ -24,6 +24,7 @@
 // live tables are never a mode's to write.
 
 import {
+  as,
   type Cte,
   type Derived,
   type Driver,
@@ -38,6 +39,7 @@ import { labelStored, type Vocab } from '@yaks/vocab'
 import { pastShapes } from './history-shapes.ts'
 import { docDdl, indexed } from './ddl.ts'
 import {
+  beside,
   covered,
   type History,
   keep,
@@ -45,6 +47,8 @@ import {
   kind,
   type Mode,
   seen,
+  standsIn,
+  stored,
 } from './history.ts'
 import { turned } from './memo.ts'
 import { bindStorage } from './shape.ts'
@@ -56,11 +60,25 @@ import { type Opts, storage, type Store } from './mod.ts'
 // statement naming it, so the view is given as its own. The archetypes are
 // the store's own, and a mode reads none of them: their table's columns, and
 // no row.
-let relations = (vocab: Vocab, derived: Derived, mode: Mode): Cte[] => [
+// A component without the table its mode reads it from has never been written
+// (./raise.ts), and reads as worn by nobody.
+let relations = (
+  vocab: Vocab,
+  derived: Derived,
+  mode: Mode,
+  stands: (name: string) => boolean,
+): Cte[] => [
   ...[...covered(vocab)].map((comp): Cte => ({
     name: comp,
     materialized: false,
-    q: comp == 'archetype'
+    q: !stands(
+        kind(mode) == 'at' && !keeps(vocab, comp) ? comp : beside(comp),
+      )
+      ? select({
+        cols: ['entity', ...stored(vocab, comp)].map((c) => as(lit(null), c)),
+        where: lit(false),
+      })
+      : comp == 'archetype'
       ? select({
         cols: [star()],
         from: { t: 'table', name: comp, schema: 'main' },
@@ -134,7 +152,7 @@ let dressed = (s: Stmt, all: Cte[]): Stmt => {
 // store.
 type Dialed = {
   vocab: Vocab
-  all: Cte[]
+  all: () => Cte[]
   opts: Opts & { mode: Mode }
   store: Store
 }
@@ -153,8 +171,8 @@ let through = (driver: Driver, on: () => Dialed): Driver => {
   return {
     ...rest,
     views: true,
-    query: (s) => query(dressed(s, on().all)),
-    ...run ? { run: (s: Stmt) => run(dressed(s, on().all)) } : {},
+    query: (s) => query(dressed(s, on().all())),
+    ...run ? { run: (s: Stmt) => run(dressed(s, on().all())) } : {},
     ...driver.tx ? { tx: driver.tx.bind(driver) } : {},
   }
 }
@@ -184,7 +202,17 @@ export let moded = (
 ): Store => {
   vocab = bindStorage(driver, vocab)
   let derived = base.derived ?? {}
-  let all = relations(vocab, derived, mode)
+  // A first write on any connection raises tables (./raise.ts), so what the
+  // mode reads is worked out again where the schema has moved.
+  let at: number | undefined, known: Cte[] = []
+  let all = (): Cte[] => {
+    let now = revision(driver, 'schema')
+    if (at !== now) {
+      known = relations(vocab, derived, mode, standsIn(driver, vocab))
+      at = now
+    }
+    return known
+  }
   let made = modes.get(driver)
   if (made) {
     let { on } = made

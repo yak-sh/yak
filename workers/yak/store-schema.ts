@@ -35,6 +35,7 @@ import {
   statements,
   storage,
   unseat,
+  VERSIONED,
 } from '@yaks/sqlite'
 import { keyed } from '@yaks/sqlite/beside'
 import type { Vocab } from '@yaks/vocab'
@@ -187,7 +188,7 @@ export let shapeOf = (
     get print() {
       return print ??= printOf(
         `${INSTALL}:${printFor(shape.vocab, shape.derived)}${
-          history ? ';history' : ''
+          history ? `;${VERSIONED}` : ''
         }`,
         shape.beside,
       )
@@ -208,7 +209,7 @@ export let shapeOf = (
         [
           FIT,
           INSTALL,
-          ...history ? ['history'] : [],
+          ...history ? [VERSIONED] : [],
           ...shape.ddl.map((s) => render(s).sql),
         ].join('\n'),
       )

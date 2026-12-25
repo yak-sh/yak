@@ -39,7 +39,7 @@ export let journalPage = (
       rows: (s) => driver.query(s),
       vocab,
       derived,
-      versions: versions(driver, bound, () => ({ derived }), history),
+      versions: versions(driver, bound, () => ({ derived })),
       write: (eid, past) =>
         chronicle(
           driver,

@@ -33,6 +33,9 @@ import { tablesOf } from '@yaks/archetype/sets'
 
 export let FROM = '$from', TO = '$to', BRANCH = '$branch', BESIDE = '$versions'
 export let beside = (comp: string): string => `${comp}${BESIDE}`
+/** The component a table of versions is beside; undefined for any other. */
+export let besideOf = (table: string): string | undefined =>
+  table.endsWith(BESIDE) ? table.slice(0, -BESIDE.length) : undefined
 export let SHAPES = '$archetype$versions'
 let columns = ['entity', 'component', BRANCH, FROM, TO]
 

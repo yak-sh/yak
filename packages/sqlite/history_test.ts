@@ -20,7 +20,14 @@ import { purgeEntities } from '@yaks/graph/trash'
 import { open } from './db.ts'
 import { render } from '@yaks/sql'
 import { meta, SCHEMA } from './meta.ts'
-import { branch, branchOf, type Mode, moded, storage } from './mod.ts'
+import {
+  branch,
+  branchOf,
+  historySchema,
+  type Mode,
+  moded,
+  storage,
+} from './mod.ts'
 
 let vocab = loadVocab([{
   $defs: {
@@ -532,4 +539,82 @@ test('a rejected asynchronous write leaves no live row or version', async () => 
   )
   equal(rolledBack.get(eids), [])
   equal(rolledBack.statements.versions!.of({ eids, comps: ['page'] }), [])
+})
+
+// A store in memory keeping history, whose first write names one word.
+let tablesOf = (driver: ReturnType<typeof open>) =>
+  driver.query(select({
+    cols: [col('name')],
+    from: table('sqlite_schema'),
+    where: eq(col('type'), val('table')),
+  })).map((r) => String(r.name)).filter((n) =>
+    /^(page|pinned|lease)\$versions$/.test(n)
+  ).sort()
+let sparse = open(':memory:')
+sparse.query(CLOCK)
+let sparseStore = storage(sparse, vocab, { history })
+sparseStore.install()
+let sparseGraph = graph({ storage: sparseStore, vocab })
+let unwritten = tablesOf(sparse)
+await sparseGraph.apply([{ entity: { eid: 'one' }, page: { title: 'main' } }])
+let written = tablesOf(sparse)
+let spur = branchOf(sparse, (await sparseStore.branches!.make()).id)!
+let forkGraph = graph({
+  storage: moded(sparse, vocab, { history }, spur),
+  vocab,
+})
+let bare = await forkGraph.read('.pinned')
+
+test('a component’s table of versions is made by its first write', () => {
+  equal(unwritten, [])
+  equal(written, ['page$versions'])
+})
+
+test('a branch reads a word nobody wrote as empty, and keeps its first write', async () => {
+  equal(bare, [])
+  await forkGraph.apply([
+    { entity: { eid: 'one' }, pinned: {}, lease: { holder: 'branch' } },
+  ])
+  equal(tablesOf(sparse), [
+    'lease$versions',
+    'page$versions',
+    'pinned$versions',
+  ])
+  equal(eids(await forkGraph.read('.pinned')), ['one'])
+  equal(await sparseGraph.read('.pinned'), [])
+  equal(
+    (await sparseStore.branches!.changes(
+      'branch' in spur ? spur.branch : 0,
+    )).map((c) => c.comp),
+    ['pinned'],
+  )
+})
+
+test('an install drops an empty table of versions no live table stands beside, and keeps one with rows', async () => {
+  let d = open(':memory:')
+  d.query(CLOCK)
+  let store = storage(d, vocab, { history })
+  store.install()
+  let g = graph({ storage: store, vocab })
+  await g.apply([{ entity: { eid: 'one' }, page: { title: 'kept' } }])
+  // As a store that made one for every word its vocabulary declares.
+  for (let s of historySchema(vocab)) d.query(s)
+  d.query({
+    t: 'insert',
+    into: 'lease$versions',
+    cols: ['entity', '$branch', '$from', '$to'],
+    q: select({
+      cols: [col('id'), lit(1), lit(1), lit(0)],
+      from: table('entity'),
+      where: eq(col('eid'), val('one')),
+    }),
+  })
+  meta(d).del(SCHEMA)
+  equal(store.install(), [])
+  equal(tablesOf(d), ['lease$versions', 'page$versions'])
+  await g.apply([{ entity: { eid: 'one' }, pinned: {} }])
+  equal(
+    store.statements.versions!.of({ eids: ['one'] }).map((v) => v.comp).sort(),
+    ['page', 'pinned'],
+  )
 })

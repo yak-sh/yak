@@ -1,8 +1,9 @@
 // Versions: a store with history keeps every version of every component row
 // (D-130964). The live tables stay exactly the tables a store without history
-// has. Beside each one, `<comp>$versions` holds its versions, each the span of
-// transactions it was true for, `[$from, $to)`: the open one, `$to = 0`, is a
-// copy of the live row, and a write closes it and opens the next. Current
+// has. Beside each one, and made with it, `<comp>$versions` holds its versions,
+// each the span of transactions it was true for, `[$from, $to)`: the open one,
+// `$to = 0`, is a copy of the live row, and a write closes it and opens the
+// next. Current
 // reads, their plans and every trigger on a live table (text and vector
 // indexes, archetypes, numbering) are untouched; a write pays for its versions,
 // and a read as of a transaction or on a branch reads them alone.
@@ -66,7 +67,9 @@ import {
 } from '@yaks/sql'
 import type { Vocab } from '@yaks/vocab'
 import { type Bundle, comps, TOMBSTONE } from '@yaks/graph/bundle'
-import { stood } from './raise.ts'
+import { lazy, stood } from './raise.ts'
+import { holds as rowed } from './owe.ts'
+import { storedTables } from './physical.ts'
 import { tables } from './layout.ts'
 import { indexed } from './ddl.ts'
 import { branched } from './history-branch.ts'
@@ -165,10 +168,10 @@ export let besideDdl = (
   vocab: Vocab,
   typed: Typed = () => undefined,
   live: LiveColumns = () => [],
-  history?: Pick<History, 'branches'>,
+  comps: Iterable<string> = covered(vocab),
 ): Stmt[] => {
   let indexes = indexed(vocab)
-  return versioned(vocab, history).flatMap((comp): Stmt[] => {
+  return [...comps].flatMap((comp): Stmt[] => {
     let name = beside(comp)
     let physical = storageName(vocab, name)
     let declared = stored(vocab, comp)
@@ -238,16 +241,68 @@ export let besideDdl = (
   })
 }
 
+/** The revision of which tables of versions stand, part of the print of every
+ * store with history: code that made one for every word finds a store this
+ * code made as one it never installed, and makes them. */
+export let VERSIONED = 'history 2'
+
+/** Whether this file holds a table, named as `vocab` lays it out, whatever
+ * words the connection is bound to. */
+export let standsIn = (
+  driver: Driver,
+  vocab: Vocab,
+): (name: string) => boolean => {
+  let names = new Set(storedTables(driver))
+  return (name) => names.has(storageName(vocab, name))
+}
+
+/** The components whose table of versions this file holds. */
+export let versionedIn = (driver: Driver, vocab: Vocab): string[] => {
+  let stands = standsIn(driver, vocab)
+  return [...covered(vocab)].filter((comp) => stands(beside(comp)))
+}
+
+/** The components whose table of versions an install makes or grows: each
+ * whose live table stands, and each whose versions outlived it. The rest wait
+ * for the write that raises the live table (./raise.ts). */
+export let besides = (
+  driver: Driver,
+  vocab: Vocab,
+  history?: Pick<History, 'branches'>,
+): string[] => {
+  let stands = standsIn(driver, vocab)
+  return versioned(vocab, history).filter((comp) =>
+    !lazy(vocab, comp) || stands(comp) || stands(beside(comp))
+  )
+}
+
+/** Drop each empty table of versions whose live table does not stand: a store
+ * once made one for every word its vocabulary declares. A file other
+ * processes write keeps them, since one still running that code writes to
+ * them as it raises a live table. */
+export let emptied = (driver: Driver, vocab: Vocab): void => {
+  if (driver.file) return
+  let stands = standsIn(driver, vocab)
+  for (let comp of versionedIn(driver, vocab)) {
+    if (!lazy(vocab, comp) || stands(comp)) continue
+    let name = beside(comp)
+    if (!rowed(driver, name, 1)) {
+      driver.query({ t: 'drop', kind: 'table', name })
+    }
+  }
+}
+
 /** Everything a store with history needs beside its own schema: the tables of
- * versions, typed as `typed` says the live ones stand, and the branch table.
- * The live tables are not restated: history changes none of them. */
+ * versions of `comps`, typed as `typed` says the live ones stand, and the
+ * branch table. The live tables are not restated: history changes none of
+ * them. */
 export let historySchema = (
   vocab: Vocab,
   typed?: Typed,
   live?: LiveColumns,
-  history?: Pick<History, 'branches'>,
+  comps?: Iterable<string>,
 ): Stmt[] => [
-  ...besideDdl(vocab, typed, live, history),
+  ...besideDdl(vocab, typed, live, comps),
   ...shapeDdl,
   BRANCH_DDL,
   {
@@ -261,15 +316,42 @@ export let historySchema = (
   },
 ]
 
+// A store that makes branches, and one that makes none.
+let units = new WeakMap<Vocab, Stmt[]>(), alone = new WeakMap<Vocab, Stmt[]>()
+
+/** Every statement of {@link historySchema} for each word a store of
+ * `vocab` keeps versions of ({@link versioned}), the same list each time: what a component's first write makes its own of
+ * (./raise.ts). */
+export let historyUnits = (
+  vocab: Vocab,
+  history?: Pick<History, 'branches'>,
+): Stmt[] => {
+  let by = history?.branches === false ? alone : units
+  let made = by.get(vocab)
+  if (!made) {
+    by.set(
+      vocab,
+      made = historySchema(
+        vocab,
+        undefined,
+        undefined,
+        versioned(vocab, history),
+      ),
+    )
+  }
+  return made
+}
+
 /** The versions of what main holds as history begins: each live row of every
- * component that keeps versions, whose table of versions `made` says was just
- * made, as its open version from no transaction. */
+ * one of `comps` that keeps versions, whose table of versions `made` says was
+ * just made, as its open version from no transaction. `comps` are those whose
+ * table of versions stands ({@link versionedIn}). */
 export let seeds = (
   vocab: Vocab,
+  comps: string[],
   made: (table: string) => boolean,
-  history?: Pick<History, 'branches'>,
 ): Stmt[] => [
-  ...[...covered(vocab)]
+  ...comps
     .filter((comp) => keeps(vocab, comp) && made(beside(comp)))
     .map((comp): Stmt => {
       let cols = stored(vocab, comp)
@@ -289,7 +371,7 @@ export let seeds = (
         }),
       }
     }),
-  ...shapeSeeds(versioned(vocab, history), made),
+  ...shapeSeeds(comps, made),
 ]
 
 /** The key of what a store whose history began paced (`Opts.paced`) still
@@ -300,27 +382,22 @@ export let SEEDING = 'history:seeding'
 /** What a paced beginning owes ({@link SEEDING}). */
 export type Seeding = { comps: string[]; after: number }
 
-/** The components of `seeds` whose first versions are owed a page at a
+/** Those of `comps` whose first versions are owed a page at a
  * time: each that keeps versions, whose table of versions `made` says was
  * just made. */
 export let unseeded = (
   vocab: Vocab,
+  comps: string[],
   made: (table: string) => boolean,
-): string[] =>
-  [...covered(vocab)].filter((comp) => keeps(vocab, comp) && made(beside(comp)))
+): string[] => comps.filter((comp) => keeps(vocab, comp) && made(beside(comp)))
 
 /** The memberships a store repairs at once where its table of them was
  * made beside tables of versions that stood: what {@link seeds} copies of
  * them, less the components a paced beginning seeds itself. */
 export let reshapes = (
-  vocab: Vocab,
+  comps: string[],
   made: (table: string) => boolean,
-  history?: Pick<History, 'branches'>,
-): Stmt[] =>
-  shapeSeeds(
-    versioned(vocab, history).filter((comp) => !made(beside(comp))),
-    made,
-  )
+): Stmt[] => shapeSeeds(comps.filter((comp) => !made(beside(comp))), made)
 
 /**
  * One page of a paced beginning's first versions: the live rows of `comp`

@@ -15,7 +15,8 @@
 // last of them, before that write's rows, so its triggers see them. An object
 // that rests on none but is kept over a component's table (a substring index's
 // list of pieces) is made with the first raised statement that names it,
-// where no install made it.
+// where no install made it. A component's table of versions (./history.ts)
+// rests on the component, so it stands wherever the live table does.
 //
 // A read of a component with no table answers as one worn by no entity
 // (@yaks/sql `absentDialect`, `absentDerived`).
@@ -33,6 +34,7 @@ import type { Vocab } from '@yaks/vocab'
 import { tables } from './layout.ts'
 import { componentTables, requiring } from './physical.ts'
 import { meta, TABLES, tablesAt } from './meta.ts'
+import { besideOf } from './history-shapes.ts'
 
 /** The revision of when a component's objects are made: part of every
  * store's print (./plan.ts), so code that made them all at install finds a
@@ -106,10 +108,18 @@ export let units = (
     ...indexed(vocab),
   ]
   if (!over.length) return own
-  let beside = joined.get(own) ?? new WeakMap<readonly Stmt[], Stmt[]>()
-  joined.set(own, beside)
-  let all = beside.get(over)
-  if (!all) beside.set(over, all = [...own, ...over])
+  return joining(own, over)
+}
+
+/** `first` and then `then`, the same list for the same two. */
+export let joining = (
+  first: readonly Stmt[],
+  then: readonly Stmt[],
+): Stmt[] => {
+  let by = joined.get(first) ?? new WeakMap<readonly Stmt[], Stmt[]>()
+  joined.set(first, by)
+  let all = by.get(then)
+  if (!all) by.set(then, all = [...first, ...then])
   return all
 }
 
@@ -135,10 +145,14 @@ export let rests = (vocab: Vocab, stmts: readonly Stmt[]): string[][] => {
     memo.set(i, found)
     let s = stmts[i]
     let made = s.t.startsWith('create ') && 'name' in s ? s.name : null
-    // A component's own table rests on itself.
-    if (made != null && lazy(vocab, made)) found.add(made)
+    // A component's own table rests on itself, and its versions on it.
+    let rest = (name: string) => {
+      let comp = besideOf(name) ?? name
+      if (lazy(vocab, comp)) found.add(comp)
+    }
+    if (made != null) rest(made)
     for (let n of mentions(s)) {
-      if (lazy(vocab, n)) found.add(n)
+      rest(n)
       let maker = makers.get(n)
       if (n != made && maker != null) { for (let c of of(maker)) found.add(c) }
     }

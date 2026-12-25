@@ -106,7 +106,7 @@ let turn = (db: ReturnType<typeof mem>, after = 0, limit = 3) => {
         rows: (s) => db.query(s),
         vocab,
         derived,
-        versions: versions(db, vocab, () => ({ derived }), kept),
+        versions: versions(db, vocab, () => ({ derived })),
         write: (eid, past) =>
           chronicle(
             db,
@@ -196,11 +196,29 @@ test('a page whose versions would tell otherwise is refused', () => {
         rows: (s) => f.db.query(s),
         vocab,
         derived,
-        versions: versions(f.db, vocab, () => ({ derived }), kept),
+        versions: versions(f.db, vocab, () => ({ derived })),
         write: () => {},
       },
       0,
       100,
     )
   )
+})
+
+test('a component first written after versions began keeps its whole past', () => {
+  let db = mem()
+  let f = open(db, valued)
+  actors(graph({ storage: f.store, vocab }))
+  beginVersions(db, vocab, kept)
+  f.page('p1', { title: 'One' })
+  f.page('p1', { title: 'Two' })
+  let was = f.told()
+  turn(db)
+  let now = open(db, versioned)
+  first(now)
+  equal(now.told().changes, was.changes)
+  equal(now.told().changes.map((c) => c.value), [
+    { title: 'One' },
+    { title: 'Two' },
+  ])
 })

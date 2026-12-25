@@ -1456,17 +1456,19 @@ every version of every component row. Its live tables are exactly the ones a
 store without history has. Beside each one, `<comp>$versions` holds its
 versions, each the span of transactions it was true for, `[$from, $to)`: the
 open one (`$to = 0`) is a copy of the live row, and a write closes it and opens
-the next. The table beside keeps the live table's column types and its
-vocabulary indexes, none of them unique. Current reads, their plans and every
-trigger on a live table are unchanged. A component declared `journal: false`
-keeps no versions on main, and the tombstones always do. A store that begins to
-keep history takes its live rows as their first versions, open from no
-transaction: in its install, or, opened `paced`, a page of entities at a time
-through `maintain()`, for a host whose writes are bounded by the minute (a
-Durable Object). History is kept from the beginning on, so a row a write changed
-before its page was taken keeps only what that write made. Until the last page
-the store makes no branch (`Unseeded`; `seeding(driver)` says whether pages are
-owed).
+the next. It is made with the live table, by the first write that names the
+component, so a word nobody has written has neither; an install drops an empty
+one standing beside no live table, except in a file other processes write. The
+table beside keeps the live table's column types and its vocabulary indexes,
+none of them unique. Current reads, their plans and every trigger on a live
+table are unchanged. A component declared `journal: false` keeps no versions on
+main, and the tombstones always do. A store that begins to keep history takes
+its live rows as their first versions, open from no transaction: in its install,
+or, opened `paced`, a page of entities at a time through `maintain()`, for a
+host whose writes are bounded by the minute (a Durable Object). History is kept
+from the beginning on, so a row a write changed before its page was taken keeps
+only what that write made. Until the last page the store makes no branch
+(`Unseeded`; `seeding(driver)` says whether pages are owed).
 
 A store whose past was recorded another way writes it as versions before it
 opens with `history`: `beginVersions` makes the tables, and `chronicle` replaces

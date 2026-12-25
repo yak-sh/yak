@@ -13,7 +13,7 @@ import {
 import { edgeKeywords } from '@yaks/edge'
 import { type Bundle, type Comp, graph, Stale } from '@yaks/graph'
 import type { Visibility } from '@yaks/graph/storage'
-import { col, select, table, tally } from '@yaks/sql'
+import { col, eq, select, table, tally, val } from '@yaks/sql'
 import { whole } from '@yaks/query'
 import { loadVocab } from '@yaks/vocab'
 import { mem } from '../sqlite/testing.ts'
@@ -260,4 +260,31 @@ test('an exempt patch on a branch is still written to the branch alone', async (
     branch: { title: 'draft' },
     main: { title: 'main' },
   }])
+})
+
+test('a scope naming a word nobody wrote still judges the deleted by what they held', () => {
+  let f = build()
+  f.apply(f.page('p1', { title: 'Gone' }))
+  f.apply({ entity: { eid: 'p1' }, $delete: true })
+  let seen = (entity: string) => {
+    let g = graph({
+      storage: f.store,
+      vocab: journaled,
+      plugins: [{ name: 'scope', scope: () => ({ entity }) }],
+    })
+    return [
+      sync(g.get(['p1'])).length,
+      sync(g.read('.entity.eid=p1', { graves: true })).length,
+    ]
+  }
+  equal(
+    f.db.query(select({
+      from: table('sqlite_schema'),
+      where: eq(col('name'), val('note$versions')),
+    })),
+    [],
+  )
+  equal(seen('!note'), [1, 1])
+  equal(seen('.note'), [0, 0])
+  equal(seen('.note.text=secret|.page.title=Gone'), [1, 1])
 })

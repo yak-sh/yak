@@ -37,13 +37,13 @@ import {
   BRANCH,
   BRANCH_TRASH,
   BRANCHES,
-  covered,
   FROM,
   type History,
   keeps,
   type Mode,
   SEEDING,
   TO,
+  versionedIn,
 } from './history.ts'
 import { described } from './archetype.ts'
 import { rowsOf } from './read.ts'
@@ -129,7 +129,7 @@ export let changes = (
 ): Change[] => {
   let absent = new Set(unraised(driver, vocab))
   let out: Change[] = []
-  for (let comp of covered(vocab)) {
+  for (let comp of versionedIn(driver, vocab)) {
     if (comp == 'archetype' || !keeps(vocab, comp)) continue
     let to = beside(comp)
     let ids = driver.query(select({

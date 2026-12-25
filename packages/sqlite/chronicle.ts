@@ -24,8 +24,9 @@ import {
 import type { Vocab } from '@yaks/vocab'
 import type { Comp } from '@yaks/graph'
 import { TOMBSTONE } from '@yaks/graph/bundle'
-import { covered, keeps, stored } from './history.ts'
+import { covered, keeps, standsIn, stored } from './history.ts'
 import { beside, BRANCH, FROM, SHAPES, TO } from './history-shapes.ts'
+import { versionTables } from './version-tables.ts'
 import { unraised } from './raise.ts'
 import { upsertSql } from './write.ts'
 
@@ -66,6 +67,7 @@ export let chronicle = (
   let mine = and(eq(col('entity'), val(id)), eq(col(BRANCH), lit(0)))
   let open = and(mine, eq(col(TO), lit(0)))
   let shapes: Stmt[] = []
+  let stands = standsIn(driver, vocab)
   // Only the components this entity holds, held or is told to have held: one
   // read each for what stands, rather than several of every component kept.
   let comps = [...covered(vocab)].filter((comp) => keeps(vocab, comp))
@@ -97,6 +99,12 @@ export let chronicle = (
     let own = spans.filter((s) => s.comp == comp)
     let live = !!holding[comp]
     if (!own.length && !live && !worn.has(comp)) continue
+    // A component with no live table, or one raised since versions began, has
+    // no table of versions until its past needs one.
+    if (!stands(to)) {
+      let left = versionTables(driver, vocab, [comp])
+      if (left.length) throw new AggregateError(left, `versions of ${comp}`)
+    }
     if (worn.has(comp)) driver.query({ t: 'delete', from: to, where: mine })
     for (let s of own) driver.query(spanSql(vocab, id, eid, s))
     let now = (c: string): Expr =>

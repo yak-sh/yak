@@ -30,7 +30,7 @@ import {
 } from '@yaks/sql'
 import type { Vocab } from '@yaks/vocab'
 import { TOMBSTONE } from '@yaks/graph/bundle'
-import { type History, versioned } from './history.ts'
+import { versionedIn } from './history.ts'
 import { beside, BRANCH, FROM, SHAPES, TO } from './history-shapes.ts'
 import { versionsIn } from './read.ts'
 
@@ -50,7 +50,6 @@ export let versions = (
   driver: Driver,
   vocab: Vocab,
   opts: () => BindOpts = () => ({}),
-  history?: Pick<History, 'branches'>,
 ): Versions => ({
   of: ({ eids, comps, since, until, text }: VersionsAsked) => {
     let named = (where: Expr) =>
@@ -62,11 +61,11 @@ export let versions = (
     let names = new Map(eids ? named(among(col('eid'), array(eids))) : [])
     if (eids && !names.size) return []
     let ids = eids && [...names.keys()]
-    let tabled = versioned(vocab, history)
-    let asked = comps ?? (ids ? worn(driver, ids) : tabled)
+    let stand = versionedIn(driver, vocab)
+    let asked = comps ?? (ids ? worn(driver, ids) : stand)
     // A component no longer kept (`journal: false`) has what was kept before;
-    // one never kept has none.
-    let found = asked.filter((c) => c != 'archetype' && tabled.includes(c))
+    // one never kept has none, nor one nobody has written.
+    let found = asked.filter((c) => c != 'archetype' && stand.includes(c))
       .flatMap((comp) => {
         let own = (name: string) => col(name, comp)
         return versionsIn(

@@ -163,13 +163,23 @@ export { bindStorage, identified, layoutOf, wordColumns } from './shape.ts'
 import { newest, watch } from './watch.ts'
 import { gotten, metered, named } from './budget.ts'
 import { comps, dead } from '@yaks/graph/bundle'
-import { holds, raise, raisedIn, recorded, units, unraised } from './raise.ts'
+import {
+  holds,
+  joining,
+  raise,
+  raisedIn,
+  recorded,
+  units,
+  unraised,
+} from './raise.ts'
 import { tables } from './layout.ts'
 import { raisedSurvey, surveyed } from './survey.ts'
 import { Refused } from '@yaks/graph/errors'
 import {
+  besides as versionable,
+  emptied as unheld,
   type History,
-  historySchema,
+  historyUnits,
   keep,
   type Mode,
   reshapes,
@@ -177,11 +187,12 @@ import {
   type Seeding,
   seeds,
   ticked,
-  type Typed,
   unseeded,
+  VERSIONED,
+  versionedIn,
   within,
 } from './history.ts'
-import { add } from './follow.ts'
+import { versionTables } from './version-tables.ts'
 import { sha256 } from '@yaks/graph/sha256'
 export {
   beside,
@@ -195,6 +206,7 @@ export {
   SEEDING,
   ticked,
   TO,
+  VERSIONED,
 } from './history.ts'
 
 export {
@@ -618,36 +630,24 @@ let keyed = (value: unknown): string | undefined => {
 }
 
 // The tables of versions a store with history keeps (./history.ts), made where
-// missing and typed as the live tables stand now, and each one just made
-// given the live rows as the versions they are so far: here, or, `paced`, a
-// page at a time through maintain() (./maintenance.ts).
+// a live table lacks its own, each empty one beside no live table dropped, and
+// each one just made given the live rows as the versions they are so far:
+// here, or, `paced`, a page at a time through maintain() (./maintenance.ts).
 let versioned = (
   driver: Driver,
   vocab: Vocab,
   paced: boolean,
   history?: Pick<History, 'branches'>,
 ): Error[] => {
+  unheld(driver, vocab)
   let had = new Set(objects(driver, { type: 'table' }).map((o) => o.name))
-  let stood = standing(driver, vocab)
-  let typed: Typed = (comp, c) => {
-    let found = stood[comp]?.cols.find((r) => r.name == c)
-    return found ? String(found.type ?? '') : undefined
-  }
-  let left = add(
-    driver,
-    historySchema(vocab, typed, (comp) =>
-      stood[comp]?.cols.map((r) => ({
-        name: String(r.name),
-        type: String(r.type ?? ''),
-      })) ?? [], history),
-  )
+  let left = versionTables(driver, vocab, versionable(driver, vocab, history))
   let made = (name: string) => !had.has(name)
-  let seed = paced
-    ? reshapes(vocab, made, history)
-    : seeds(vocab, made, history)
-  for (let s of holds(driver, vocab, seed)) driver.query(s)
-  // Only a live table that stands holds rows to take.
-  let comps = paced ? unseeded(vocab, made).filter((c) => had.has(c)) : []
+  let stand = versionedIn(driver, vocab)
+  for (let s of paced ? reshapes(stand, made) : seeds(vocab, stand, made)) {
+    driver.query(s)
+  }
+  let comps = paced ? unseeded(vocab, stand, made) : []
   if (comps.length) {
     // An install while pages are still owed adds its tables behind them.
     let owed = meta(driver).get(SEEDING)
@@ -662,8 +662,8 @@ let versioned = (
 
 /** Make a store's tables of versions ahead of opening it with `history`, and owe
  * its live rows as their first versions to maintain(), a page at a time: for a
- * store whose past is written beside them first (./chronicle.ts). Tables that
- * stand are left as they are. */
+ * store whose past is written beside them first (./chronicle.ts). A table a
+ * later write raises gets its versions from the past, or from the install. */
 export let beginVersions = (
   driver: Driver,
   vocab: Vocab,
@@ -731,7 +731,7 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
   if (base.history) {
     base = {
       ...base,
-      versions: versions(driver, vocab, () => opts(), base.history),
+      versions: versions(driver, vocab, () => opts()),
       ...base.backed ? { backed: lasting(base.backed) } : {},
     }
   }
@@ -739,15 +739,13 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
   if (base.history) keep(driver, vocab, base.history, base.mode)
   // What a store with history adds beside its own schema, run and printed
   // with it.
-  let besides = base.history
-    ? historySchema(vocab, undefined, undefined, base.history)
-    : []
+  let besides = base.history ? historyUnits(vocab, base.history) : []
   let besideTables = besides.flatMap((s) =>
     s.t == 'create table' ? [s.name] : []
   )
   let printed = () => {
     let own = printedOf(vocab, base.derived, !!driver.file)
-    return besides.length ? sha256(`${own};history`) : own
+    return besides.length ? sha256(`${own};${VERSIONED}`) : own
   }
   // Whether this store keeps each entity's archetype pointer in step with
   // its rows: every store does, whatever its vocabulary declares, since every
@@ -820,9 +818,12 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
       .join(' ')
   }
   // Everything a component's first write may make (./raise.ts): the store's
-  // own schema, and what its host keeps beside it over component tables.
-  let makes = () =>
-    units(vocab, base.derived, !!driver.file, base.over?.(vocab))
+  // own schema, what its host keeps beside it over component tables, and,
+  // with history, the component's table of versions.
+  let makes = () => {
+    let own = units(vocab, base.derived, !!driver.file, base.over?.(vocab))
+    return besides.length ? joining(own, besides) : own
+  }
   // Raise the tables of `given` the file lacks, keeping the survey and an
   // install receipt that stood before standing after.
   let raising = (given: Iterable<string>): string[] => {
