@@ -457,3 +457,11 @@ with `--name`. `yak vault check vault.age` opens the copy
 - A VPC Service here carries HTTP to one host and port of one machine.
 - The package holds no token. `connect` and `rotate` return it, and the caller
   keeps it.
+
+## A space's tunnel on a hosted platform
+
+`@yaks/tunnel/space-tunnel` keeps one tunnel per space: `spaceTunnels(host)`
+serves its door, passes an app's or the owner's calls to the machine, hands what
+the machine says to the space's Operator, and purges a trashed tunnel once its
+owner confirms. The host lends its directory, its app runner, its letters and
+its Operators.

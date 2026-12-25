@@ -61,7 +61,7 @@ import type { TrashPiece } from '@yaks/directory/effects'
 import { type Given, VISITS, visits } from '@yaks/visits/visits'
 import { ledgerOf } from './visit.ts'
 import type { Kind } from './confirm.ts'
-import { purgeTunnel } from './tunnel-trash.ts'
+import { purgeTunnel } from './tunnel.ts'
 import { wiped } from './build-door.ts'
 import { reachChanged, toolsOf, viewsMoved } from './declared.ts'
 import {

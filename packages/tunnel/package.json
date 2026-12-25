@@ -9,7 +9,8 @@
     "./hosted": "./hosted.ts",
     "./service": "./service.ts",
     "./effects": "./effects.ts",
-    "./cli": "./cli.ts"
+    "./cli": "./cli.ts",
+    "./space-tunnel": "./space-tunnel.ts"
   },
   "license": "Apache-2.0",
   "description": "Reaches a machine from a hosted space through a Cloudflare Tunnel and a Workers VPC Service: the account calls that make one, the hosting platform's door onto them and the requests it passes through one, the connector that runs it on the machine, the machine's word on what comes through: the paths it opened, the tools it offers and who a caller writes as, and what the machine tells the platform back.",
@@ -27,7 +28,12 @@
     "@yaks/sandbox": "0.2.43",
     "@yaks/secrets": "0.2.43",
     "@yaks/session": "0.2.43",
-    "@yaks/vocab": "0.2.43"
+    "@yaks/vocab": "0.2.43",
+    "@yaks/cloudflare": "0.2.43",
+    "@yaks/connector": "0.2.43",
+    "@yaks/dashboard": "0.2.43",
+    "@yaks/platform": "0.2.43",
+    "@yaks/workerd": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
