@@ -1114,6 +1114,7 @@ let routes = new Set([
   '/call',
   '/recover',
   ...TRASH_DOORS,
+  '/book',
   '/ws',
   '/person/ws',
   '/apply',
@@ -7841,6 +7842,18 @@ export class Store extends Durable {
           })
         },
       )
+    }
+    // The directory's bookkeeping, written from the kernel (@yaks/graph `book`).
+    if (
+      path == '/book' && request.method == 'POST' && kernel &&
+      this.kind == 'directory'
+    ) {
+      try {
+        let rows = JSON.parse(await readBody(request)) as Bundle[]
+        return json(await this.#kernelGraph(this.#graph).book(rows))
+      } catch (e) {
+        return refuse(e, request)
+      }
     }
     if (path == '/signup' && kernel) {
       let { signupIn } = await import('./signup.ts')

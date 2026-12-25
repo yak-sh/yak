@@ -11,7 +11,6 @@ import {
   owing,
   purgedPrefix,
   reclaimed,
-  retired,
   retiring,
   retiringPrefix,
 } from '@yaks/blob/retirement'
@@ -48,18 +47,6 @@ test('successive sweeps keep the first orphan observation', () => {
   equal(first.file_retirement, { keys: [key], at: new Date(now).toISOString() })
 })
 
-test('a newly orphaned blob stays in trash without scheduling a purge', async () => {
-  let waits: number[] = []
-  await retired(g, dir, blobs, first.entity.eid, {
-    defer: (delay: number) => {
-      waits.push(delay)
-      return Promise.resolve()
-    },
-  }, now + WINDOW - 1)
-  equal(waits, [])
-  equal(await blobs.has(key), true)
-})
-
 test('a default sweep never deletes orphaned bytes', async () => {
   await pruned(dir, blobs, [], now + WINDOW * 2, () => Promise.resolve())
   equal(await blobs.has(key), true)
@@ -87,12 +74,6 @@ test('reference cancellation includes the replaced file and full release manifes
     }),
     ['sha/a', 'sha/b', 'sha/c'],
   )
-})
-
-test('an orphan remains recoverable after its restore window', async () => {
-  await retired(g, dir, blobs, first.entity.eid, undefined, now + WINDOW)
-  equal(await blobs.has(key), true)
-  equal((await g.read('.file_retirement')).length, 1)
 })
 
 // Cancellation runs inside the referrer's write, before any effect can run.
@@ -135,119 +116,7 @@ test('reference and removal cancel old retirement in their own commits', () => {
   equal(afterRemoval, [])
 })
 
-let erased = ledger(), erasedBlobs = bucketObjects(memoryBucket().bucket)
-let owner = crypto.randomUUID(), photo = 'ada/.apps/old/blobs/photo'
-await erased.apply([{ entity: { eid: owner }, app: { name: 'old app' } }], {
-  trusted: true,
-})
-await erasedBlobs.put(photo, bytes)
-await retiringPrefix(erased, erasedBlobs, 'ada/.apps/old/', owner)
-let [owned] = await erased.read('.file_retirement')
-let waits: number[] = []
-let defer = {
-  defer: (delay: number) => {
-    waits.push(delay)
-    return Promise.resolve()
-  },
-}
-await retired(erased, dir, erasedBlobs, owned.entity.eid, defer, now)
-let whileNamed = await erasedBlobs.has(photo)
-await erased.apply([{ entity: { eid: owner }, app: null }], { trusted: true })
-await retired(erased, dir, erasedBlobs, owned.entity.eid, defer, now + 1)
-await retired(erased, dir, erasedBlobs, owned.entity.eid, defer, now + WINDOW)
-let beforeWindow = await erasedBlobs.has(photo)
-await retired(
-  erased,
-  dir,
-  erasedBlobs,
-  owned.entity.eid,
-  defer,
-  now + WINDOW + 1,
-)
-let afterWindow = await erasedBlobs.has(photo)
-let eraseWaits = [...waits]
-
-test('retirement preserves prefix bytes indefinitely after the owner disappears', () => {
-  equal(whileNamed, true)
-  equal(beforeWindow, true)
-  equal(afterWindow, true)
-  equal(eraseWaits, [])
-})
-
-let restored = ledger(), restoredBlobs = bucketObjects(memoryBucket().bucket)
-await restoredBlobs.put(photo, bytes)
-await retiringPrefix(restored, restoredBlobs, 'ada/.apps/old/', owner)
-let [restoreRun] = await restored.read('.file_retirement')
-await retired(restored, dir, restoredBlobs, restoreRun.entity.eid, defer, now)
-await restored.apply([{
-  entity: { eid: owner },
-  app: { name: 'restored app' },
-}], { trusted: true })
-await retired(
-  restored,
-  dir,
-  restoredBlobs,
-  restoreRun.entity.eid,
-  defer,
-  now + WINDOW,
-)
-
-test('a restored app keeps its queued prefix bytes', async () => {
-  equal(await restoredBlobs.has(photo), true)
-})
-
-let reused = ledger(), reusedBlobs = bucketObjects(memoryBucket().bucket)
-await reusedBlobs.put(photo, bytes)
-await retiringPrefix(reused, reusedBlobs, 'ada/.apps/old/', owner)
-let [reuseRun] = await reused.read('.file_retirement')
-await retired(reused, dir, reusedBlobs, reuseRun.entity.eid, defer, now)
-let reuseDir = {
-  all: () => Promise.resolve([{ store: 'ada' }]),
-  apps: () =>
-    Promise.resolve([{ eid: crypto.randomUUID(), files: 'ada/.apps/old' }]),
-} as unknown as Directory
-await retired(
-  reused,
-  reuseDir,
-  reusedBlobs,
-  reuseRun.entity.eid,
-  defer,
-  now + WINDOW,
-)
-
-test('a new app reusing a legacy prefix keeps its files from the former owner retirement', async () => {
-  equal(await reusedBlobs.has(photo), true)
-})
-
-let racing = ledger(), raceBlobs = bucketObjects(memoryBucket().bucket)
-await raceBlobs.put(photo, bytes)
-await retiringPrefix(racing, raceBlobs, 'ada/.apps/old/', owner)
-let [raceRun] = await racing.read('.file_retirement')
-await retired(racing, dir, raceBlobs, raceRun.entity.eid, defer, now)
-let raceDir = {
-  all: async () => {
-    // A restore and another erase reset the clock while the census yields.
-    await racing.apply([{
-      entity: raceRun.entity,
-      file_retirement: { at: null },
-    }], { trusted: true })
-    return []
-  },
-} as unknown as Directory
-let raceWaits: number[] = []
-await retired(racing, raceDir, raceBlobs, raceRun.entity.eid, {
-  defer: (delay: number) => {
-    raceWaits.push(delay)
-    return Promise.resolve()
-  },
-}, now + WINDOW)
-
-test('a queued retirement cannot delete bytes or schedule its own purge', async () => {
-  equal(await raceBlobs.has(photo), true)
-  equal(raceWaits, [])
-  equal((await racing.read('.file_retirement')).length, 1)
-})
-
+let photo = 'ada/.apps/old/blobs/photo'
 let clockOwner = crypto.randomUUID()
 await atomic.apply(
   [{ entity: { eid: clockOwner }, app: { name: 'restored' } }],

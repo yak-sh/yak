@@ -5,6 +5,7 @@ import { upkeepWorker } from '@yaks/directory/upkeep-worker'
 import type { Upkeep } from '@yaks/billing/effects'
 import type { Kills, Trash } from '@yaks/directory/effects'
 import type { Pages } from '@yaks/directory/pages-effects'
+import type { Relay } from '@yaks/directory/relay'
 import type { Seats } from '@yaks/directory/seats-effects'
 import type { Namespace } from '@yaks/durable-object/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
@@ -15,7 +16,7 @@ import { childrenOf } from '../machine.ts'
 type Env = Bindings & {
   STORE: Namespace
   ROOMS: Namespace
-  UPKEEP: Upkeep & Trash & Kills & Pages & Seats
+  UPKEEP: Upkeep & Trash & Kills & Pages & Seats & Relay
   CF_VERSION_METADATA?: { id: string }
 }
 
@@ -32,6 +33,7 @@ let worker = upkeepWorker<Env>((env) => ({
     pages: env.UPKEEP,
     seats: env.UPKEEP,
   },
+  relay: env.UPKEEP,
   report: (error, request) => caught(error, { request }),
 }))
 

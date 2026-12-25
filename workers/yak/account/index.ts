@@ -3,6 +3,7 @@
 // key: the kernel's `Account` entrypoint does what needs one.
 import { accountWorker } from '@yaks/directory/account-worker'
 import type { Connections } from '@yaks/directory/connections-effects'
+import type { Relay } from '@yaks/directory/relay'
 import type { Domains } from '@yaks/directory/domains-effects'
 import type { Namespace } from '@yaks/durable-object/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
@@ -13,7 +14,7 @@ import { childrenOf } from '../machine.ts'
 type Env = Bindings & {
   STORE: Namespace
   ROOMS: Namespace
-  ACCOUNT: Domains & Connections
+  ACCOUNT: Domains & Connections & Relay
   CF_VERSION_METADATA?: { id: string }
 }
 
@@ -25,6 +26,7 @@ let worker = accountWorker<Env>((env) => ({
   rooms: env.ROOMS,
   domains: env.ACCOUNT,
   connections: env.ACCOUNT,
+  relay: env.ACCOUNT,
   report: (error, request) => caught(error, { request }),
 }))
 

@@ -627,6 +627,9 @@ export type Meta = {
   ) => Promise<Restored>
   purgeTrash?: (id: string, eids: string[]) => Promise<void>
   purgeTrashEntities?: (eids: string[]) => Promise<void>
+  /** Write rows that are their writer's own bookkeeping (@yaks/graph `book`):
+   * what one clears leaves no recoverable copy. */
+  book?: (bundles: Bundle[]) => Promise<void>
   /** A filter line → the entities it selects, with canonical reference ids.
    * Public page adapters request names explicitly. A listing asks the Store
    * to screen platform bookkeeping using its authoritative vocabulary. */

@@ -121,10 +121,12 @@
     },
     "outreach_write": {
       "effect": true,
+      "idempotent": false,
+      "tries": 1,
       "created": [
         "outreach_trial"
       ],
-      "description": "send a new trial's batch: one request per space, each the space's own apps and use after a prefix every request shares"
+      "description": "send a new trial's batch: one request per space, each the space's own apps and use after a prefix every request shares. Tried once, since a batch sent twice is paid for twice: a trial that failed is started again as a new one"
     },
     "outreach_read": {
       "effect": true,

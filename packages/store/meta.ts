@@ -195,6 +195,13 @@ export let metaOf = (
         { method: 'POST', body: JSON.stringify({ eids }) },
         { ...base, ...KERNEL },
       ),
+    book: (bundles) =>
+      store.consume(
+        '/book',
+        async (r) => void await written(r),
+        { method: 'POST', body: JSON.stringify(bundles) },
+        { ...base, ...KERNEL },
+      ),
     query: (line, opts) => read<Bundle[]>(line, opts),
     tally: async (line) =>
       (await read<{ tally: Record<string, number> }>(line)).tally,

@@ -249,15 +249,21 @@ export let classes: Record<string, Deferred> = {
       'purge',
       'reseated',
       'ownersLeft',
+      'effect',
     ],
     async (_ctx, env) => {
-      let { kills, pages, seats, trash, upkeep } = await import('../upkeep.ts')
+      let [{ kills, pages, seats, trash, upkeep }, { relayDoor }] =
+        await Promise.all([
+          import('../upkeep.ts'),
+          import('../relay-door.ts'),
+        ])
       return {
         ...upkeep(env),
         ...trash(env),
         ...kills(env),
         ...pages(env),
         ...seats(env),
+        ...relayDoor(env),
       }
     },
   ),
@@ -265,13 +271,19 @@ export let classes: Record<string, Deferred> = {
   // payments provider and the vault stay in this Worker.
   Account: entered(
     WorkerEntrypoint,
-    ['domain', 'connection', 'bind'],
+    ['domain', 'connection', 'bind', 'effect'],
     async (_ctx, env) => {
-      let [{ domainWork }, { connectionWork }] = await Promise.all([
-        import('../domain-work.ts'),
-        import('../connection-work.ts'),
-      ])
-      return { ...domainWork(env), ...connectionWork(env) }
+      let [{ domainWork }, { connectionWork }, { relayDoor }] = await Promise
+        .all([
+          import('../domain-work.ts'),
+          import('../connection-work.ts'),
+          import('../relay-door.ts'),
+        ])
+      return {
+        ...domainWork(env),
+        ...connectionWork(env),
+        ...relayDoor(env),
+      }
     },
   ),
   GitPacks: entered(WorkerEntrypoint, ['refresh'], async (_ctx, env) => {

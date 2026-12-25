@@ -83,6 +83,7 @@ export * from './write.ts'
 export * from './registry.ts'
 export * from './pool.ts'
 export type { Action, Backoff, Failure, Outcome, Perform } from './perform.ts'
+export { perform } from './perform.ts'
 export {
   type Answer,
   type Ask,

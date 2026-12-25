@@ -950,12 +950,12 @@ The complete list of reserved names:
     connection_limited connection_linked connection_owner_gone
     connection_sealed contains content conversation cost counted created
     credential_purge credential_purged decided decision decision_ask
-    delegates delete_retired_files delete_upload deliver delivered demo
-    deploy desk_aside desk_sidebar desk_sidecar desk_skin directions
-    directory_indexed directory_order dismissed_suggestions dispatch doc
-    document_extract document_page document_text domain_choice
-    domain_courtesy domain_credit_used domain_order domain_refunded
-    domain_refused domain_registered domain_renewal domain_renewal_failing
+    delegates delete_upload deliver delivered demo deploy desk_aside
+    desk_sidebar desk_sidecar desk_skin directions directory_indexed
+    directory_order dismissed_suggestions dispatch doc document_extract
+    document_page document_text domain_choice domain_courtesy
+    domain_credit_used domain_order domain_refunded domain_refused
+    domain_registered domain_renewal domain_renewal_failing
     domain_renewal_paid domain_renewal_refused domain_renewals_due
     domain_transfer domain_transfer_answer domain_unplaced domain_zone
     donation_loan done draft draft_rows draft_writer drops

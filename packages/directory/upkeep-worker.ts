@@ -1,37 +1,97 @@
 // The directory's upkeep and the worker that does it (@yaks/host `workers`):
 // what its schedules owe the meters, plans and numbers its spaces hold
 // (@yaks/billing/effects), its trash and its kill sweep, and what its writes owe
-// the edge and its seats (./effects.ts). A slow phone company or a long sweep
+// the edge and its seats (./effects.ts); and, done by its host (./relay.ts),
+// yaks.app's letters and reports, its samples, icons and splashes. A slow phone company or a long sweep
 // holds up nothing else the directory owes.
 import type { Load } from '@yaks/host'
 import type { Config, Plug } from '@yaks/host/config'
 import type { Lent as Billing } from '@yaks/billing/effects'
 import type { Lent as Directory } from './effects.ts'
+import { type Relay, relayed } from './relay.ts'
 import { type Rung, rung, type Working } from '@yaks/durable-object/rung'
 
 let billing: Plug = { use: '@yaks/billing', facets: ['vocab', 'effects'] }
+let OWN = [
+  'collect_trash',
+  'report_kills',
+  'purge_pages',
+  'tell_seats',
+  'revoke_softphones',
+]
+// What each plugin declares that the host does.
+let RELAYED: Record<string, string[]> = {
+  '@yaks/directory': [
+    'notify_trash',
+    'make_sample',
+    'clear_sample',
+    'clear_face_templates',
+    'sweep_install',
+    'app_icon_draw',
+    'app_splash_draw',
+  ],
+  '@yaks/platform': [
+    'member_letter_prove',
+    'member_letter_send',
+    'outreach_write',
+    'outreach_read',
+    'report_refusals',
+  ],
+  '@yaks/push': ['push_receipts'],
+  '@yaks/replay': ['forget_replays'],
+}
+// A batch sent twice is paid for twice.
+let ONCE = ['outreach_write']
+let relays = (plugin: string) => ({
+  effects: (_host: unknown, { relay }: { relay: Relay }) =>
+    relayed(relay, RELAYED[plugin], ONCE),
+})
 let directory: Plug = {
   use: '@yaks/directory',
   facets: ['vocab', 'effects'],
-  words: [
-    'collect_trash',
-    'report_kills',
-    'purge_pages',
-    'tell_seats',
-    'revoke_softphones',
-  ],
+  words: [...OWN, ...RELAYED['@yaks/directory']],
+}
+let others: Plug[] = ['@yaks/platform', '@yaks/push', '@yaks/replay'].map(
+  (use) => ({ use, facets: ['vocab', 'effects'], words: RELAYED[use] }),
+)
+
+/** What the directory leaves to it (./staffed.ts). */
+export let workers: Config['workers'] = {
+  upkeep: { plugins: ['@yaks/billing', { ...directory, words: OWN }] },
 }
 
-/** The worker that does it (./staffed.ts). */
-export let workers: Config['workers'] = {
-  upkeep: { plugins: ['@yaks/billing', directory] },
+// What it has the code of. The directory deploys first, so an effect is here,
+// live, before the directory leaves it to this worker.
+let able: Config['workers'] = {
+  upkeep: { plugins: ['@yaks/billing', directory, ...others] },
 }
 
 let facets: Record<string, () => Promise<unknown>> = {
   '@yaks/billing/vocab': () => import('@yaks/billing/vocab'),
   '@yaks/billing/effects': () => import('@yaks/billing/effects'),
   '@yaks/directory/vocab': () => import('./vocab.ts'),
-  '@yaks/directory/effects': () => import('./effects.ts'),
+  '@yaks/directory/effects': async () => {
+    let { effects } = await import('./effects.ts')
+    return {
+      effects: (host: unknown, lent: Directory & { relay: Relay }) => ({
+        ...effects(host, lent),
+        ...relays('@yaks/directory').effects(host, lent),
+      }),
+    }
+  },
+  // Only the directory's words of it.
+  '@yaks/platform/vocab': async () => ({
+    docs: (await Promise.all([
+      import('@yaks/platform/letters-vocab'),
+      import('@yaks/platform/outreach-vocab'),
+      import('@yaks/platform/refusals-vocab'),
+    ])).flatMap(({ docs }) => docs),
+  }),
+  '@yaks/platform/effects': () => Promise.resolve(relays('@yaks/platform')),
+  '@yaks/push/vocab': () => import('@yaks/push/vocab'),
+  '@yaks/push/effects': () => Promise.resolve(relays('@yaks/push')),
+  '@yaks/replay/vocab': () => import('@yaks/replay/vocab'),
+  '@yaks/replay/effects': () => Promise.resolve(relays('@yaks/replay')),
 }
 let load: Load =
   (async (plugin: string, facet: string) =>
@@ -42,21 +102,29 @@ export let upkeepWorker = <Env extends object>(
   given: (env: Env) => Omit<Rung, 'options'> & {
     billing: Billing
     directory: Pick<Directory, 'trash' | 'kills' | 'pages' | 'seats'>
+    relay: Relay
   },
 ): Working<Env> =>
   rung(
     'upkeep',
-    { stacks: { directory: { plugins: [billing, directory], workers } } },
+    {
+      stacks: {
+        directory: {
+          plugins: [billing, directory, ...others],
+          workers: able,
+        },
+      },
+    },
     load,
     (env) => {
-      let { billing, directory, ...rest } = given(env)
+      let { billing, directory, relay, ...rest } = given(env)
       let lent: Record<string, object> = {
         '@yaks/billing': billing,
         '@yaks/directory': directory,
       }
       return {
         ...rest,
-        options: (plugin, said) => ({ ...said, ...lent[plugin] }),
+        options: (plugin, said) => ({ ...said, ...lent[plugin], relay }),
       }
     },
   )

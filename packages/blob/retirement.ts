@@ -142,10 +142,6 @@ export let retiringPrefix = async (
   return keys
 }
 
-/** Complete old queued retirement runs without destroying retained bytes.
- * Retirement has no timer; only a person's explicit purge removes keys. */
-export let retired = (..._legacy: unknown[]): Promise<void> => Promise.resolve()
-
 /** Purge owner-private keys after a person confirms permanent erasure.
  * Shared content addresses outlive every owner and are never a prefix purge. */
 export let purgedPrefix = async (

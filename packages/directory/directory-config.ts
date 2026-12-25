@@ -168,6 +168,8 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     },
     {
       use: '@yaks/tools',
+      // Not `call_ready` or `call_woken`: a call here is claimed by the
+      // request that writes it, and none is scheduled.
       words: [
         'content',
         'call',
@@ -177,8 +179,6 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
         'execution',
         'returned',
         'tool',
-        'call_ready',
-        'call_woken',
         'exception',
       ],
     },

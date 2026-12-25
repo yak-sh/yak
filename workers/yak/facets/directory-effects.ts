@@ -25,7 +25,6 @@ export let working = (env: Options['store']['env']): string[] => [
       ...VAULT_EFFECTS,
     ]
     : [],
-  'delete_retired_files',
   'sweep_install',
   'push_receipts',
   ...env.BUILDER && env.WIRE

@@ -30,7 +30,6 @@ import { issuingInvoices } from '@yaks/billing/plan-invoice'
 import { plans } from '../payments.ts'
 import { carry, toOperator } from '../support-reply.ts'
 import type { Env } from '../env.ts'
-import { retired } from '@yaks/blob/retirement'
 import { drawingIcons } from './app-icons.ts'
 import { drawingSplashes } from './app-splash.ts'
 import { declared } from '@yaks/directory/connections-effects'
@@ -268,7 +267,6 @@ export let owned = (at: Options['store']): Handlers => {
         },
       } satisfies Handlers
       : {},
-    delete_retired_files: retired,
     sweep_install: async () => {
       let now = Date.now()
       await seeded(at.graph, schedules, now)

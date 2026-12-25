@@ -1074,7 +1074,7 @@ let queueDirect = async (env: Env, p: Platform, said: Said) => {
  * message idempotently. The directory drops the words once they're taken. */
 export let carryDirect = async (
   env: Env,
-  graph: Graph,
+  graph: Pick<Graph, 'book'>,
   eid: string,
   replay = false,
 ) => {
@@ -1168,7 +1168,11 @@ let dmAnswer = (
  * as theirs (operator-escalate.ts `linkedTo`), so a request made before
  * linking goes on without waiting for anyone its role does not need.
  */
-export let linkedNow = async (env: Env, graph: Graph, connection: string) => {
+export let linkedNow = async (
+  env: Env,
+  graph: Pick<Graph, 'book'>,
+  connection: string,
+) => {
   let [row] = await read(env, line`.entity.eid=${connection}&*`)
   let c = comp(row ?? undefined, CONNECTION)
   let platform = [...PLATFORMS.values()].find((p) =>
