@@ -73,9 +73,13 @@ test('the digest names new, fixed and open bugs, whom they reached and who is on
 
 test('the chart counts openings, fixes and warnings on their days, and its address carries them', () => {
   let warned = ['2026-11-20T10:00:00Z', '2026-11-20T11:00:00Z', '2026-10-01']
-  let drawn = series(rows, now, warned.map(Date.parse))
+  let drawn = series(
+    rows,
+    now,
+    warned.map((at) => ({ at: Date.parse(at), hits: 3 })),
+  )
   equal(drawn.length, 14)
-  equal(drawn.at(-1), { day: '2026-11-20', opened: 1, fixed: 0, warned: 2 })
+  equal(drawn.at(-1), { day: '2026-11-20', opened: 1, fixed: 0, warned: 6 })
   equal(drawn.at(-2), {
     day: '2026-11-19',
     opened: 1,

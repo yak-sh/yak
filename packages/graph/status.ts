@@ -58,6 +58,9 @@ export let STATUS: Record<string, number> = {
   // nameservers do not answer. Not a fault of ours: a warning, never a bug.
   ServFail: 503,
   Busy: 503,
+  // @yaks/outside's: an outside service did not answer, and its observer has
+  // counted that (`CallFailed`).
+  Unanswered: 503,
 }
 
 /** The HTTP status an error answers with (default 500). Below 500 is the

@@ -1,6 +1,12 @@
 import { equal, ok } from '@yaks/testing'
 import { clock } from '@yaks/testing'
-import { call, CallFailed, NotAccepted, type Operation } from './mod.ts'
+import {
+  AttemptFailure,
+  call,
+  CallFailed,
+  NotAccepted,
+  type Operation,
+} from './mod.ts'
 
 let operation = (over: Partial<Operation> = {}): Operation => ({
   service: 'test',
@@ -32,8 +38,62 @@ Deno.test('outside retries transient reads and reports recovery', async () => {
   equal(count, 2)
   equal((seen as { kind: string }[]).map((x) => x.kind), [
     'attempt-failed',
-    'upstream-recovered',
+    'answered',
   ])
+})
+
+Deno.test('outside tells an answer in a call of its own, with the operation it is of', async () => {
+  let seen: unknown[] = [], time = clock()
+  let answers = [() => Promise.reject('temporary'), () => Promise.resolve('ok')]
+  for (let answer of answers) {
+    await call(
+      operation({ replay: { kind: 'never' }, scope: 'account' }),
+      answer,
+      { clock: time, observe: (event) => void seen.push(event) },
+    ).catch((error) => ok(error.counted))
+  }
+  let named = {
+    service: 'test',
+    operation: 'read',
+    scope: 'account',
+    reportAfter: 20,
+    at: time.now(),
+  }
+  equal(seen, [
+    { kind: 'attempt-failed', ...named, attempt: 1, transient: true },
+    { kind: 'answered', ...named },
+  ])
+})
+
+Deno.test('outside answers whatever its observer does', async () => {
+  for (
+    let observe of [
+      () => {
+        throw Error('observer')
+      },
+      () => Promise.reject(Error('observer')),
+      () => new Promise<void>(() => {}),
+    ]
+  ) {
+    equal(
+      await call(operation(), () => Promise.resolve('ok'), { observe }),
+      'ok',
+    )
+  }
+})
+
+Deno.test('outside sets no timer for a call with no timeout', async () => {
+  let time = clock(), timers = 0
+  let counting = {
+    now: time.now,
+    after: (...args: Parameters<typeof time.after>) => {
+      timers++
+      return time.after(...args)
+    },
+  }
+  let open = operation({ attemptTimeout: undefined, totalTimeout: undefined })
+  await call(open, () => Promise.resolve('ok'), { clock: counting })
+  equal(timers, 0)
 })
 
 Deno.test('outside never retries unsafe calls or streams', async () => {
@@ -112,7 +172,11 @@ Deno.test('outside respects Retry-After via classified delay', async () => {
   let pending = call(
     operation({ retryDelay: (failure) => failure.retryAfter ?? 10 }),
     () => {
-      if (++count == 1) return Promise.reject({ retryAfter: 25 })
+      if (++count == 1) {
+        return Promise.reject(
+          new AttemptFailure({ error: 'temporary', retryAfter: 25 }),
+        )
+      }
       return Promise.resolve('ok')
     },
     { clock: time },

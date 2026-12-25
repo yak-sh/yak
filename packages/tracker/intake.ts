@@ -4,6 +4,7 @@
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { PROVENANCE } from '@yaks/graph/provenance'
+import { hear } from './upstream.ts'
 
 // Only app occurrences belong to an app's Operator. The platform copy and
 // companion rows travel the same queue.
@@ -31,7 +32,14 @@ export let ingest = async (
   g: Graph,
   rows: Bundle[],
 ): Promise<void> => {
-  let unique = [...new Map(rows.map((row) => [row.entity.eid, row])).values()]
+  // A service's last answer first: it decides what its failures here mean.
+  await hear(g, rows.filter((row) => row.outside))
+  let unique = [
+    ...new Map(
+      rows.filter((row) => !row.outside).map((row) => [row.entity.eid, row]),
+    ).values(),
+  ]
+  if (!unique.length) return
   // References can mint bare entity spines before a queued record arrives.
   // A redelivery must preserve grouping's receipt, including one in trash.
   let held = new Map(

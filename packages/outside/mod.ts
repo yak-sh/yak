@@ -7,6 +7,8 @@ export type Replay = { kind: 'never' } | { kind: 'read' } | {
   key: string
   supported: true
 }
+/** How long an operation that names no `reportAfter` may keep failing. */
+export let REPORT_AFTER: number = 15 * 60_000
 /** Data describing a stable operation and its retry/reporting policy. */
 export type Operation = {
   service: string
@@ -17,7 +19,12 @@ export type Operation = {
   attemptTimeout?: number
   totalTimeout?: number
   retryDelay?: (failure: Failure, retry: number) => number
+  /** how long it may keep failing, with no answer between, before the failure
+   * is a bug: {@link REPORT_AFTER} by default */
   reportAfter?: number
+  /** which of several independent upstreams it asks, such as an account: an
+   * opaque name, stable between calls, that holds no value of a request */
+  scope?: string
   stream?: boolean
 }
 /** Raw response/error evidence; it is not wrapped or serialized. */
@@ -27,25 +34,23 @@ export type Failure = {
   retryAfter?: number
   cancel?: () => void | Promise<void>
 }
-/** Value-free outage and upstream recovery evidence. */
+/** Value-free evidence of an upstream's health: an attempt that failed, or a
+ * call it answered. Every answered call says so, since the failure it ends may
+ * have been met by another call, in another process. */
 export type Observation =
-  | {
-    kind: 'attempt-failed'
+  & {
     service: string
     operation: string
+    scope?: string
     at: number
-    attempt: number
-    transient: boolean
+    reportAfter: number
   }
-  | {
-    kind: 'upstream-recovered'
-    service: string
-    operation: string
-    at: number
-    failedAttempts: number
-    outageMs: number
-  }
-/** Receives health evidence, never request values or response bodies. */
+  & (
+    | { kind: 'attempt-failed'; attempt: number; transient: boolean }
+    | { kind: 'answered' }
+  )
+/** Receives health evidence, never request values or response bodies. A call
+ * neither waits for it nor fails by it. */
 export type Observe = (event: Observation) => void | Promise<void>
 /** Caller cancellation, time and observations for a call. */
 export type Options = { signal?: AbortSignal; clock?: Clock; observe?: Observe }
@@ -62,11 +67,23 @@ export class NotAccepted extends Error {
 export class CallFailed extends Error {
   raw: unknown
   cancel?: () => void | Promise<void>
-  constructor(raw: unknown, cancel?: () => void | Promise<void>) {
-    super('outside call failed')
-    this.name = 'CallFailed'
+  /** its attempts were transient and an observer was told of each, so a
+   * reporter that meets this error has nothing to add. It is then named
+   * `Unanswered`, which a door answers 503 (@yaks/graph `status`). */
+  counted: boolean
+  constructor(
+    raw: unknown,
+    { cancel, counted = false, message = 'outside call failed' }: {
+      cancel?: () => void | Promise<void>
+      counted?: boolean
+      message?: string
+    } = {},
+  ) {
+    super(message, { cause: raw })
+    this.name = counted ? 'Unanswered' : 'CallFailed'
     this.raw = raw
     this.cancel = cancel
+    this.counted = counted
   }
 }
 /** A failed attempt with structured raw response and optional body cancellation. */
@@ -124,7 +141,26 @@ export let call = async <T>(
   let callerAbort = () => controller.abort(options.signal?.reason)
   if (options.signal?.aborted) callerAbort()
   else options.signal?.addEventListener('abort', callerAbort, { once: true })
-  let failures = 0, failedAt: number | undefined, last: unknown
+  let last: Failure = {}, transient = false
+  let ended = () =>
+    new CallFailed(last.error ?? last.response, {
+      cancel: last.cancel,
+      counted: transient && !!options.observe,
+      message: `${operation.service} failed ${operation.name}`,
+    })
+  let named = {
+    service: operation.service,
+    operation: operation.name,
+    ...operation.scope == null ? {} : { scope: operation.scope },
+    reportAfter: operation.reportAfter ?? REPORT_AFTER,
+  }
+  // The observer answers for its own failures: a call reports none of them,
+  // since the reporter may be what is failing.
+  let tell = (event: Observation) => {
+    try {
+      void Promise.resolve(options.observe?.(event)).catch(() => {})
+    } catch { /* as above */ }
+  }
   let replay = operation.replay ?? { kind: 'never' as const }
   let max = replay.kind == 'never' || operation.stream
     ? 1
@@ -134,12 +170,13 @@ export let call = async <T>(
       if (controller.signal.aborted) throw controller.signal.reason
       let remaining = (operation.totalTimeout ?? Infinity) -
         (clock.now() - started)
-      if (remaining <= 0) throw new CallFailed(last)
+      if (remaining <= 0) throw ended()
       let scoped = new AbortController(),
         abort = () => scoped.abort(controller.signal.reason)
       controller.signal.addEventListener('abort', abort, { once: true })
-      let timer = clock.after(
-        Math.min(operation.attemptTimeout ?? Infinity, remaining),
+      let limit = Math.min(operation.attemptTimeout ?? Infinity, remaining)
+      let timer = limit == Infinity ? undefined : clock.after(
+        limit,
         () =>
           scoped.abort(
             new DOMException('outside attempt timed out', 'TimeoutError'),
@@ -147,19 +184,10 @@ export let call = async <T>(
       )
       try {
         let result = await settledByAbort(
-          Promise.resolve().then(() => attempt(scoped.signal, number)),
+          new Promise<T>((done) => done(attempt(scoped.signal, number))),
           scoped.signal,
         )
-        if (failures && options.observe) {
-          await options.observe({
-            kind: 'upstream-recovered',
-            service: operation.service,
-            operation: operation.name,
-            at: clock.now(),
-            failedAttempts: failures,
-            outageMs: clock.now() - (failedAt ?? clock.now()),
-          })
-        }
+        tell({ kind: 'answered', ...named, at: clock.now() })
         return result
       } catch (error) {
         if (controller.signal.aborted) throw controller.signal.reason
@@ -167,26 +195,19 @@ export let call = async <T>(
         let failure: Failure = error instanceof AttemptFailure
           ? error.failure
           : { error: error instanceof CallFailed ? error.raw : error }
-        last = failure.error ?? failure.response
-        let transient = operation.transient?.(failure) ?? false
-        if (transient) {
-          failedAt ??= clock.now()
-          failures++
-        }
-        if (options.observe) {
-          await options.observe({
-            kind: 'attempt-failed',
-            service: operation.service,
-            operation: operation.name,
-            at: clock.now(),
-            attempt: number,
-            transient,
-          })
-        }
+        last = failure
+        transient = operation.transient?.(failure) ?? false
+        tell({
+          kind: 'attempt-failed',
+          ...named,
+          at: clock.now(),
+          attempt: number,
+          transient,
+        })
         let replayable = replay.kind == 'read' ||
           (replay.kind == 'idempotency' && replay.supported && !!replay.key)
         if (!transient || !replayable || number >= max) {
-          throw new CallFailed(last)
+          throw ended()
         }
         try {
           await failure.cancel?.()
@@ -194,14 +215,14 @@ export let call = async <T>(
         let delay = Math.max(0, operation.retryDelay?.(failure, number) ?? 0)
         if (
           clock.now() - started + delay >= (operation.totalTimeout ?? Infinity)
-        ) throw new CallFailed(last)
+        ) throw ended()
         await pause(clock, delay, controller.signal)
       } finally {
-        timer()
+        timer?.()
         controller.signal.removeEventListener('abort', abort)
       }
     }
-    throw new CallFailed(last)
+    throw ended()
   } finally {
     options.signal?.removeEventListener('abort', callerAbort)
     controller.abort()

@@ -77,6 +77,8 @@ async (request: Request): Promise<Response> => {
         'breadcrumbs',
         'reached',
         'request',
+        'unanswered',
+        'outside',
       ]
       if (
         capture.scope != platform ||

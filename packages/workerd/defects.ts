@@ -11,6 +11,7 @@ import {
   capture,
   coalesce,
   type Coalesced,
+  counted,
   type Crumb,
   disconnected,
   normalize,
@@ -21,6 +22,8 @@ import {
   trail,
   type WindowClock,
 } from '@yaks/tracker/report'
+import { health } from '@yaks/tracker/outside'
+import type { Observation } from '@yaks/outside'
 import { Pending } from '@yaks/api/log'
 import { fenced, killed, moved } from '@yaks/durable-object/resets'
 import { QUEUE_WAITS } from '@yaks/durable-object/binding-waits'
@@ -57,9 +60,12 @@ type Invocation = {
   running?: () => string | undefined
   // Where a host with no tracker binding hears a failure: its own reporter.
   report?: (error: unknown, tags: Tags) => unknown
+  // Where that host hears how the services it calls fare.
+  observe?: (event: Observation) => unknown
 }
 let context = new AsyncLocalStorage<Invocation>()
 let reporters = new WeakMap<object, Coalesced>()
+let services = new WeakMap<object, ReturnType<typeof health>>()
 
 // When this isolate took its first entry, and how many it has taken since.
 let isolate = { at: undefined as number | undefined, entries: 0 }
@@ -192,6 +198,8 @@ export let within = <T>(
     running?: () => string | undefined
     /** a server's own reporter, told each failure in place of the queue */
     report?: (error: unknown, tags: Tags) => unknown
+    /** that host's own observer, told what {@link observed} hears */
+    observe?: (event: Observation) => unknown
   } = {},
 ): T => {
   let parent = context.getStore()
@@ -206,6 +214,7 @@ export let within = <T>(
     replaced: options.replaced ?? parent?.replaced,
     running: options.running ?? parent?.running,
     report: options.report ?? parent?.report,
+    observe: options.observe ?? parent?.observe,
   }
   return context.run(invocation, () => {
     let failed = (error: unknown): never => {
@@ -543,6 +552,7 @@ export let filed = (
   tags: Tags,
   details: Details = {},
 ): Bundle | undefined => {
+  if (!details.level && counted(error)) return void reported(error)
   let invocation = context.getStore()
   if (invocation?.report) {
     if (error && typeof error == 'object') {
@@ -568,6 +578,32 @@ export let filed = (
   let rows = captured(invocation, error, tags, details, sink)
   sent(invocation, rows, sink)
   return rows.find((row) => row.error)
+}
+
+/** An outside call's observer (@yaks/outside `Options.observe`): each transient
+ * failure is counted by the tracker, which opens a bug once the service has
+ * failed past its operation's `reportAfter` with no answer. What it sends goes
+ * behind the answer and never holds it: no entry awaits it as it does a
+ * report. A send that fails is said on the console, not observed. */
+export let observed = (event: Observation): void => {
+  let invocation = context.getStore()
+  if (invocation?.observe) return void invocation.observe(event)
+  let env = invocation?.env
+  if (!invocation || !env?.ERRORS) return
+  let watch = services.get(env.ERRORS)
+  if (!watch) services.set(env.ERRORS, watch = health())
+  let rows = watch(event, {
+    commit: env.CF_VERSION_METADATA?.id,
+    environment: env.ENVIRONMENT == 'staging' ? 'staging' : 'production',
+    tags: Object.fromEntries(
+      Object.entries({ ...invocation.origin?.tags, ...invocation.tags })
+        .filter(([, value]) => value != null),
+    ),
+  })
+  if (rows.length) {
+    let sending = Promise.resolve(sinkOf(invocation)(rows))
+    invocation.retain?.(sending)
+  }
 }
 
 /** Sends a page's trail (@yaks/tracker/report `trail`) to the occurrence

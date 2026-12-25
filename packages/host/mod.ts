@@ -36,6 +36,7 @@ import type { Effects } from '@yaks/effects'
 import type { Sources, Vault } from '@yaks/secrets'
 import type { Finding, Registry, Reply, Runner } from '@yaks/tools'
 import type { Context } from './report.ts'
+import type { Observe } from '@yaks/outside'
 import type { Config, Options, Plug } from './config.ts'
 import type { Matching, Meaning } from './facets.ts'
 import type { Chatter, Sender, Texter } from './senders.ts'
@@ -431,6 +432,9 @@ export interface Host {
   /** Report a failure through this host's telemetry, outside the graph.
    * Context identifies the failing work; the host owns its sinks and lifetime. */
   report?: (error: unknown, context?: Partial<Context>) => void | Promise<void>
+  /** Hears how the outside services this host calls fare: what a plugin passes
+   * @yaks/outside's `call` as its `observe`. */
+  observed?: Observe
   stopping: AbortSignal
   /** how long a session step in flight may go on once `stopping` aborts (ms);
    * the session runner's own default where absent (@yaks/session `Runner`) */

@@ -3,7 +3,7 @@ import { freshFetch } from '@yaks/process/http'
 // Local admission and remote delivery share a durable outbox, not a clock.
 // Only admission plus successful forwarding may acknowledge an error record.
 
-import type { Graph } from '@yaks/graph'
+import type { Bundle, Graph } from '@yaks/graph'
 import { each, intake, type Record, type Source } from './intake.ts'
 export { intake, type Record, type Source } from './intake.ts'
 import { sleep } from '@yaks/effects'
@@ -38,7 +38,9 @@ export type Options = {
 }
 
 let errors = (record: Record) =>
-  record.rows.filter((row) => row.error || row.request)
+  record.rows.filter((row) => row.error || row.request || row.outside)
+// Whether a record is the platform tracker's too.
+let owed = (rows: Bundle[]) => rows.some((row) => row.error || row.outside)
 
 export let service = async (
   host: {
@@ -60,7 +62,7 @@ export let service = async (
   let local = async function* () {
     for await (let record of source()) {
       if (stop?.aborted) return
-      if (send && errors(record).some((row) => row.error)) {
+      if (send && owed(record.rows)) {
         if (record.admitted) continue
         yield { ...record, ack: record.admit ?? (() => {}) }
       } else if (record.admitted) await record.ack()
@@ -94,7 +96,7 @@ export let service = async (
     await each(source, signal, async (record) => {
       if (unanswered) return
       let rows = errors(record)
-      if (!rows.some((row) => row.error)) return
+      if (!owed(rows)) return
       let admitted = record.admitted ?? (record.admit ? false : undefined)
       if (admitted === undefined) {
         let known = new Set(

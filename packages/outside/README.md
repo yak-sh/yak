@@ -15,11 +15,19 @@ only with a provider-supported stable key.
 never retried. Other failures are ambiguous. `CallFailed.raw` is the last
 original error or response. Throw `AttemptFailure` with `{ error }` or
 `{ response }` when a response itself indicates failure; include `cancel` to
-release a discarded response body before replay. Each failed attempt emits an
-`attempt-failed` observation; a subsequent success emits `upstream-recovered`.
-Events contain no request or response values. `reportAfter` is operation data
-for the observation owner to aggregate; this package does not store outage state
-or create timers/probes.
+release a discarded response body before replay.
+
+`observe` hears an `attempt-failed` event for each failed attempt and an
+`answered` event for each call that succeeded, since the failure an answer ends
+may have been met by another call in another process. Each event names its
+service, operation, `scope` and `reportAfter`, and no request or response value.
+`scope` is a stable, opaque name for one of several independent upstreams, such
+as an account. `reportAfter` (fifteen minutes by default) is how long the
+operation may keep failing before that is a bug. A call neither waits for its
+observer nor fails by it, and this package stores no outage state and creates no
+probes: [@yaks/tracker](../tracker/README.md#outside-services) counts the
+failures and opens the bug. A `CallFailed` whose attempts were transient and
+observed is `counted`, so a reporter that catches it does not count it again.
 
 ```ts ignore
 import { call, type Operation } from '@yaks/outside'

@@ -90,6 +90,7 @@
     "@yaks/host": "0.2.43",
     "@yaks/id": "0.2.43",
     "@yaks/machine": "0.2.43",
+    "@yaks/outside": "0.2.43",
     "@yaks/process": "0.2.43",
     "@yaks/query": "0.2.43",
     "@yaks/reach": "0.2.43",

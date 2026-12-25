@@ -67,13 +67,16 @@ let person = (b: Bundle) => comp(b, 'bug').account == 'person'
 let openings = (b: Bundle) =>
   [at(b, 'bug', 'first'), at(b, 'regressed')].filter(Number.isFinite)
 
+/** A warning's time, and how many it stands for. */
+export type Warned = { at: number; hits: number }
+
 /** The chart's days: the `n` days up to and including `now`'s, each with the
- * bugs that opened and were fixed on it, the warnings caught on it (from
- * their times), and the median time to fix. */
+ * bugs that opened and were fixed on it, the warnings caught on it (each
+ * sample counted for its hits), and the median time to fix. */
 export let series = (
   bugs: Bundle[],
   now: number,
-  warnings: number[] = [],
+  warnings: Warned[] = [],
   n = SPAN,
 ): Day[] => {
   let keys = Array.from({ length: n }, (_, i) => day(now - (n - 1 - i) * DAY))
@@ -89,9 +92,9 @@ export let series = (
     let ms = fixtime(b), d = on(at(b, 'resolved'))
     if (d && ms != undefined) d.fixes.push(ms)
   }
-  for (let t of warnings) {
-    let d = on(t)
-    if (d) d.warned++
+  for (let { at, hits } of warnings) {
+    let d = on(at)
+    if (d) d.warned += hits
   }
   return keys.map((k) => {
     let { opened, warned, fixes } = days.get(k)!
@@ -175,8 +178,8 @@ let when = (t: number) =>
   }).format(t)
 
 /** What the digest is written from besides the bugs: the day's interactions
- * on the platform, and the times of the chart's warnings. */
-export type Seen = { timing?: InteractionSummary; warnings?: number[] }
+ * on the platform, and the chart's warnings. */
+export type Seen = { timing?: InteractionSummary; warnings?: Warned[] }
 
 /**
  * The digest of `bugs` at `now`: what opened and was fixed in the day before
@@ -378,14 +381,17 @@ export let send = async (
   let warnings = await g.read(and(
     eq('error.level', 'warning'),
     ge('error.at', since),
-    fields('error.at'),
+    fields('error.at', 'error.hits'),
   ))
   let { title, body } = digest([...found.values()], now, {
     bug: (bug) => link(remoteBug('yaks.app', bug, { scope: store })),
     ...chart ? { chart } : {},
   }, {
     timing: timings,
-    warnings: warnings.map((b) => Date.parse(str(comp(b, 'error').at))),
+    warnings: warnings.map((b) => ({
+      at: Date.parse(str(comp(b, 'error').at)),
+      hits: Number(comp(b, 'error').hits ?? 1),
+    })),
   })
   let extra = more
     ? await more(now).catch((e) => {

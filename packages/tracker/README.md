@@ -157,6 +157,7 @@ equal((await bugs('open')).length, 1)
 | `./met`        | What one person met: the occurrences that reached them, with the trail before each                           |
 | `./everywhere` | One read of every tracker on yaks.app: the platform's and each space's it lists                              |
 | `./graph`      | The precondition refusing an unexplained resolution                                                          |
+| `./outside`    | What a reporter sends of an outside service's health (`health`)                                              |
 | `./intake`     | `ingest`, `intake` and the bounded trace admission                                                           |
 | `./transport`  | Which failed fetches are a dropped connection                                                                |
 | `./script`     | The source of `./page`, for a server to weave into a page                                                    |
@@ -510,6 +511,34 @@ and in the fifteen before those. A brief 503 stays a warning. Later warnings
 join that bug while the fault keeps arriving, and after the bug is resolved they
 reopen it by the same rule as any occurrence. `ServFail` (a customer's own DNS)
 and `Busy` (a call still running) never open one.
+
+### Outside services
+
+A call made through [@yaks/outside](../outside/README.md) tells an observer each
+attempt that failed and each call that was answered. `health()` (`./outside`)
+turns those into rows for a sink, one instance for each process. A transient
+failure is a warning with `unanswered{outside}`. A Worker folds repeats within
+ten seconds into one row's `error.hits`, and the digest counts every hit. An
+answer is a row with these properties:
+
+```
+outside{service, operation, scope, report_after, answered}
+```
+
+It is sent at most once in a tenth of `report_after`, or sooner after a failure,
+so a call to a healthy service usually costs a map lookup.
+
+Intake keeps the latest `answered`, whatever order the rows arrive in. An outage
+is the failures since then, so nothing held in a process decides it and a
+restart loses nothing. A failure opens the bug when it finds the outage has
+lasted `report_after`; later failures join the bug until the service answers.
+Since a kept answer can be two beats old, an outage that follows one counts from
+no sooner than two tenths of `report_after` after it. An answer ends the outage
+and leaves its bug open. A service nobody calls opens nothing.
+
+A Worker passes `observed` (`@yaks/workerd/defects`) as the call's `observe`,
+and a yak.sh plugin passes `host.observed`. The `Unsent` rule above serves
+callers not yet on @yaks/outside.
 
 `retained(rows, count)` is that choice on its own, and `trim(graph, bug, count)`
 applies it:

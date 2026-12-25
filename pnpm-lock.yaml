@@ -1431,6 +1431,9 @@ importers:
       '@yaks/machine':
         specifier: 0.2.43
         version: link:../machine
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/process':
         specifier: 0.2.43
         version: link:../process
@@ -4180,6 +4183,9 @@ importers:
       '@yaks/names':
         specifier: 0.2.43
         version: link:../names
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/secrets':
         specifier: 0.2.43
         version: link:../secrets
@@ -8926,6 +8932,9 @@ importers:
       '@yaks/match':
         specifier: 0.2.43
         version: link:../match
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/process':
         specifier: 0.2.43
         version: link:../process
@@ -9777,6 +9786,9 @@ importers:
       '@yaks/host':
         specifier: 0.2.43
         version: link:../host
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools

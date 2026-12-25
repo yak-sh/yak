@@ -25,6 +25,7 @@ import { enrichFrames } from './frames.ts'
 import { comp, type Desk, type Frame, str, title } from './model.ts'
 import { SPAN } from './digest.ts'
 import { minuteHit, minutes } from './activity.ts'
+import { persisting } from './upstream.ts'
 
 export type Enrich = (row: Bundle) => Bundle | Promise<Bundle>
 export let release = (row: Bundle): string => {
@@ -238,7 +239,15 @@ export let grouped = (
 // carries; of its bug, the counters it moves and when it was resolved, and
 // its marks whole only for an imported sample.
 let MARKS = ['archived', 'notified', 'resolved']
-let ITS = ['error', 'exception', 'during', 'refusal', 'probe', ...MARKS]
+let ITS = [
+  'error',
+  'exception',
+  'during',
+  'refusal',
+  'probe',
+  'unanswered',
+  ...MARKS,
+]
 let COUNTED = fields(
   'bug.hits',
   'bug.days',
@@ -328,12 +337,14 @@ let spent = (g: Desk): Bundle[] | Promise<Bundle[]> =>
 
 /** Whether an occurrence is a warning: a failure near its line, such as a
  * press a little past its budget. It files under no bug unless it is a
- * service's silence that {@link lasts}, and the digest's chart counts it on
+ * service's silence that {@link lasts} or an outage (./upstream.ts
+ * `persisting`), and the digest's chart counts it on
  * its day (./digest.ts `series`). */
 let warning = (row: Bundle | undefined): boolean =>
   comp(row, 'error').level == 'warning'
 
-/** How long a service may keep not answering before its warnings open a bug. */
+/** How long a service may keep not answering before its warnings open a bug,
+ * for a caller that does not call it through @yaks/outside. */
 export let LASTING: number = 15 * 60_000
 // The most warnings one look back reads.
 let LOOK = 100
@@ -489,7 +500,7 @@ let together = (row: Bundle): string =>
  * process-local locks. Contention rebases here, without spending the effect's
  * failure attempts: a batch that lost reads its receipts again and counts only
  * what is still ungrouped. A warning joins none, unless it tells of a silence
- * that {@link lasts}. `place` moves each bug to where its latest occurrence
+ * that {@link lasts} or an outage. `place` moves each bug to where its latest occurrence
  * broke, for a host that will not reframe them. Answers the bugs this call's
  * occurrences joined. */
 export let groupAll = async (
@@ -530,7 +541,11 @@ export let groupAll = async (
     }
     let lasting: Bundle[] = []
     for (let batch of groupBy(warnings, faultOf).values()) {
-      if (await lasts(g, batch)) lasting.push(...batch)
+      if (batch[0].unanswered) {
+        lasting.push(
+          ...await landing(batch, () => persisting(g, batch)) ?? [],
+        )
+      } else if (await lasts(g, batch)) lasting.push(...batch)
     }
     let full = await Promise.all(
       rows.filter((row) => !warning(row) || lasting.includes(row))

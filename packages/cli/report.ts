@@ -6,6 +6,8 @@ import { command as launchCommand } from '@yaks/process/command'
 import type { Actor, Comp } from '@yaks/graph'
 import { caught, type Context, spool } from '@yaks/tracker/report'
 import { files } from '@yaks/tracker/file'
+import { health } from '@yaks/tracker/outside'
+import type { Observation } from '@yaks/outside'
 import type { Config } from './config.ts'
 import { blame } from './lock_holder.ts'
 import { runtimeRoot, runtimeSource, runtimeStack } from './runtime.ts'
@@ -89,12 +91,33 @@ export let reporter = (
   tags: Context['tags'] = {},
 ): {
   (error: unknown, context?: Told): Promise<void>
+  /** an outside call's observer (@yaks/outside), spooled as a report is */
+  observe: (event: Observation) => void
   close: () => Promise<void>
 } => {
   let file = config.tracker && !experiment(system.mainModule, ROOT)
     ? spool(files(config.tracker.spool).append)
     : undefined
   let pending = new Set<Promise<void>>()
+  let watch = health()
+  let observe = async (event: Observation) => {
+    let rows = file
+      ? watch(event, {
+        environment: 'production',
+        tags: { source: 'box', ...tags },
+      })
+      : []
+    try {
+      if (rows.length) await file!(rows)
+    } catch (error) {
+      console.error('box health report lost —', error)
+    }
+  }
+  let keep = (delivery: Promise<void>) => {
+    pending.add(delivery)
+    void delivery.then(() => pending.delete(delivery))
+    return delivery
+  }
   let report = async (error: unknown, told: Told = {}) => {
     // First, while whoever held the lock probably still does.
     if (file) await blame(error, config.db ?? system.env.get('DB_PATH'))
@@ -131,14 +154,13 @@ export let reporter = (
         })),
     })
   }
-  return Object.assign((error: unknown, context?: Told) => {
-    let delivery = report(error, context)
-    pending.add(delivery)
-    void delivery.then(() => pending.delete(delivery))
-    return delivery
-  }, {
-    close: async () => {
-      while (pending.size) await Promise.all(pending)
+  return Object.assign(
+    (error: unknown, context?: Told) => keep(report(error, context)),
+    {
+      observe: (event: Observation) => void keep(observe(event)),
+      close: async () => {
+        while (pending.size) await Promise.all(pending)
+      },
     },
-  })
+  )
 }

@@ -102,6 +102,15 @@ export let refused = (error: unknown): boolean => {
     disconnected(error)
 }
 
+/** Whether a failure's attempts were counted as they failed (@yaks/outside
+ * `CallFailed`), so reporting it would count them again: that error, or a
+ * service's silence ({@link unheard}) it caused. */
+export let counted = (error: unknown): boolean =>
+  error instanceof Error && (
+    'counted' in error && error.counted === true ||
+    unheard(error) && counted(error.cause)
+  )
+
 // The credentials an address carries, each with what stands in its place: a
 // page token or a link's code in a `~` segment, a sealed ticket after
 // `_preview/` (@yaks/platform/routes `paged`), the user and password before
@@ -383,7 +392,8 @@ export let caught = (error: unknown, context: Context): Promise<void> => {
     let stray = context.mechanism == 'onerror' ||
       context.mechanism == 'onunhandledrejection'
     // A service that did not answer for now is reported too, as a warning.
-    return !stray && refused(error) && !unheard(error)
+    return !stray && (refused(error) && !unheard(error) ||
+        !context.level && counted(error))
       ? Promise.resolve()
       : report(error, context)
   } catch {

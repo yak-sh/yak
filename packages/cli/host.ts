@@ -883,6 +883,7 @@ let composed = async (
             ...context,
             during: { process: selfEid(), ...context.during },
           }),
+        observed: told.observe,
         duties: (signal, only) => {
           if (!doing) throw new Error('the duties are not built yet')
           return doing(signal, only)

@@ -47,7 +47,7 @@
           "$id": "urn:uuid:421cd90d-8d82-401a-b6d1-d6b4b7d2bfd8",
           "type": "string",
           "stamped": true,
-          "description": "What it cost the caller. A warning is a failure near its line, such as a press a little past its budget: the daily digest's chart counts it, and it opens no bug unless it is a service that has not answered for fifteen minutes or more.",
+          "description": "What it cost the caller. A warning is a failure near its line, such as a press a little past its budget: the daily digest's chart counts it, and it opens no bug unless it is a service that keeps not answering.",
           "enum": [
             "fatal",
             "error",
@@ -305,6 +305,72 @@
           "stamped": true,
           "description": "When grouping reached it: the receipt its sender reads.",
           "format": "date-time"
+        }
+      }
+    },
+    "unanswered": {
+      "$id": "urn:uuid:fe75be0a-155d-4674-88a3-8b387564babc",
+      "component": true,
+      "journal": false,
+      "type": "object",
+      "description": "A transient failure of a call to an outside service. It opens a bug once the service has kept failing, with no answer between, for the time its operation allows.",
+      "properties": {
+        "outside": {
+          "$id": "urn:uuid:37a95b03-e224-4b45-928d-877a546522a1",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "index": true,
+          "stamped": true,
+          "description": "The operation that failed: the entity with its `outside`."
+        }
+      }
+    },
+    "outside": {
+      "$id": "urn:uuid:3aba4df6-6d5d-45a3-a10c-a44ed589b6a2",
+      "component": true,
+      "journal": false,
+      "type": "object",
+      "description": "One operation of an outside service, and when it last answered. Its outage is its failures since then.",
+      "properties": {
+        "service": {
+          "$id": "urn:uuid:29f6acb6-23ec-49cf-b84d-f963fb4d09cd",
+          "type": "string",
+          "stamped": true,
+          "description": "The service, such as cloudflare."
+        },
+        "operation": {
+          "$id": "urn:uuid:50c4ba54-3d56-4553-a7ea-7b15955b21bc",
+          "type": "string",
+          "stamped": true,
+          "description": "What is asked of it."
+        },
+        "scope": {
+          "$id": "urn:uuid:5d053a1f-8e0d-4411-a079-7633da370fe5",
+          "type": "string",
+          "stamped": true,
+          "description": "Which of several independent upstreams, such as an account; absent when there is one."
+        },
+        "report_after": {
+          "$id": "urn:uuid:a526494e-2fa2-43ee-b07a-deec79e704d1",
+          "type": "integer",
+          "minimum": 0,
+          "stamped": true,
+          "description": "How long the operation may keep failing before that is a bug, in milliseconds."
+        },
+        "answered": {
+          "$id": "urn:uuid:334172a0-2ce7-4162-95bb-1ebfd6050924",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "When it last answered, to within a fifth of `report_after`."
+        },
+        "since": {
+          "$id": "urn:uuid:4765046e-629c-4767-9052-9503b77e10f2",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "When its latest outage long enough to be a bug began. The outage is over once `answered` is later."
         }
       }
     },

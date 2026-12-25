@@ -41,6 +41,7 @@
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/host": "0.2.43",
+    "@yaks/outside": "0.2.43",
     "@yaks/tools": "0.2.43",
     "@yaks/tracker": "0.2.43"
   },

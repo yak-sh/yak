@@ -726,6 +726,10 @@ await Promise.all(pending)
 equal(queued.some((row) => !!row.error), true)
 ```
 
+`observed` is the `observe` of a call through [@yaks/outside](../outside). It
+sends what the tracker needs to count an outside service's failures, behind the
+answer, and an error those failures end in is not reported again.
+
 ## Compatibility
 
 The WebSocket integration requires Cloudflare Workers APIs. Other interfaces are

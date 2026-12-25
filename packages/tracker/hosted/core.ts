@@ -101,8 +101,8 @@ let TAG = 'bugs-tag', MOVED = 'bugs-moved', MOVES = 1000
 let only = (names: string[]) =>
   names.length > 0 && names.every((k) => BOOKKEEPING.has(k))
 // A trace is read through its own doors (`traces`, `trace`), never the bugs',
-// and a probe through the canary's.
-let APART = ['trace', 'span', 'probe', 'timing', 'turn_part']
+// and a probe through the canary's. That a service answered moves no bug.
+let APART = ['trace', 'span', 'probe', 'timing', 'turn_part', 'outside']
 let news = (b: Bundle) =>
   b.$delete
     ? !only(Object.keys(b.$was ?? {}))

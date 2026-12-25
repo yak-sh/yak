@@ -15,6 +15,7 @@
 //
 // yaks.app serves its own addresses for these (@yaks/connections/connection-signin
 // and connection-doors), for many people and spaces.
+import type { Host } from '@yaks/host'
 import { readBody } from '@yaks/api/body'
 import type { Handler, Route } from '@yaks/api/routed'
 import { person } from '@yaks/cli/config'
@@ -44,6 +45,7 @@ export type Hosting = {
   /** aborts as the host closes, forgetting the sign-ins under way */
   stopping?: AbortSignal
   report?: (error: unknown) => unknown
+  observed?: Host['observed']
   /** the transport a sign-in's tokens are exchanged over */
   fetch?: typeof fetch
 }
@@ -115,6 +117,7 @@ export let routes = (host: Hosting): Route[] => {
     let report = (error: unknown) => host.report?.(error)
     return within({}, { request: 'connections' }, run, undefined, {
       report,
+      observe: host.observed,
       retain: (work) => void work.catch(report),
     })
   }

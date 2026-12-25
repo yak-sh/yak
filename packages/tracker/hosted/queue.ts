@@ -5,6 +5,7 @@ import type { Bundle } from '@yaks/graph'
 import { minted } from '@yaks/graph/identity'
 import { platform } from './core.ts'
 import { traceBatch } from '../intake.ts'
+import { newer } from '../upstream.ts'
 import { stopped } from '@yaks/durable-object/ceiling'
 import { waits } from '@yaks/api'
 import { INTERACTION, OPEN } from '@yaks/timing/interaction'
@@ -98,12 +99,13 @@ export let batch = (body: unknown): { scope: string; rows: Bundle[] } => {
     } else if (row.error) {
       scopes.add(typeof space == 'string' ? space : platform)
     } else if (
-      timing == INTERACTION || timing == OPEN || row.turn_part || trailing(row)
+      timing == INTERACTION || timing == OPEN || row.turn_part ||
+      row.outside || trailing(row)
     ) {
       scopes.add(platform)
     } else if (!errors) {
       throw Error(
-        'tracker batch expects errors, trace entities or browser timings',
+        'tracker batch expects errors, trace entities, browser timings or answers',
       )
     }
     // Error companions may omit context, but may not smuggle a second scope.
@@ -194,7 +196,10 @@ export let consume = async (
         let unique = new Map(item.rows.map((row) => [row.entity.eid, row]))
         for (let [eid, row] of unique) {
           let held = rows.get(eid)
-          rows.set(eid, held ? { ...row, ...held } : row)
+          rows.set(
+            eid,
+            !held ? row : row.outside ? newer(held, row) : { ...row, ...held },
+          )
         }
       }
       await destination(scope).ingest([...rows.values()])

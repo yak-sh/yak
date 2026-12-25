@@ -49,6 +49,7 @@
     "@yaks/id": "0.2.43",
     "@yaks/machine": "0.2.43",
     "@yaks/names": "0.2.43",
+    "@yaks/outside": "0.2.43",
     "@yaks/secrets": "0.2.43",
     "@yaks/sql": "0.2.43",
     "@yaks/tools": "0.2.43",
