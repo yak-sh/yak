@@ -665,6 +665,60 @@ test('a reply a reset cut off keeps the words it showed, and its turn is taken u
   assertEquals(resumed.at(-1), 'The icon is set.')
 })
 
+// Two Operators at work over one store, as where workers run its steps: the
+// second is told the first still stands, so it waits rather than asking again.
+let answering = Promise.withResolvers<void>()
+let requests: string[] = [], judged: string[] = []
+let [firstHolder, secondHolder] = [crypto.randomUUID(), crypto.randomUUID()]
+let sharing = (me: string) => ({
+  ...operatorModel(async (req) => {
+    requests.push(me)
+    await answering.promise
+    return {
+      id: crypto.randomUUID(),
+      model: req.model,
+      items: [{ kind: 'assistant', text: 'The page is up.' }],
+      cost: 0.001,
+    }
+  }),
+  holding: {
+    me,
+    gone: (holder: string) => {
+      judged.push(holder)
+      return false
+    },
+  },
+})
+let working = operatorMemory()
+let shared = await askOperator(
+  operate(working, roundsPlatform, sharing(firstHolder)),
+  roundsHeld,
+  roundsSpace,
+  { say: 'Put the page up.' },
+)
+let firstDrain = drain(working)
+await until(() => requests.length)
+let beside = operatorMemory(working.storage)
+spacedAt(beside, roundsSpace.eid)
+operate(beside, roundsPlatform, sharing(secondHolder))
+let secondDrain = drain(beside)
+await until(() => judged.length || requests.length > 1)
+answering.resolve()
+await Promise.all([firstDrain, secondDrain])
+let sharedLines = await beside.g.read(ql`.entry.session=${shared.session}&*`, {
+  durable: true,
+})
+test('an Operator leaves alone the request another one still at work has in flight', () => {
+  assertEquals(judged.includes(firstHolder), true)
+  assertEquals(requests, [firstHolder])
+  assertEquals(sharedLines.filter((b) => b.interrupted).length, 0)
+  assertEquals(
+    sharedLines.map((b) => comp(b, 'content')?.body)
+      .filter((body) => body == 'The page is up.').length,
+    1,
+  )
+})
+
 let acknowledged = operatorMemory()
 let generation = Promise.withResolvers<string>()
 let purchases: string[] = []

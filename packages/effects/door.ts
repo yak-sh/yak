@@ -21,7 +21,7 @@ import type {
 import { backoff, groupBy, system } from '@yaks/fp'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { token as tokenOf } from '@yaks/graph/sha256'
-import { limit as window } from '@yaks/query'
+import { limit as window, line } from '@yaks/query'
 import { decode, stringify } from '@yaks/vocab/wire'
 import { type Failure, retryOf } from './perform.ts'
 import { capacity } from './capacity.ts'
@@ -541,6 +541,17 @@ let booked = async (request: Request, graph: Access) => {
   let { bundles } = await request.json() as { bundles: Bundle[] }
   return told(await graph.book(decode(graph.vocab, bundles)))
 }
+
+/** Whether `token` is a claim that still stands at `now`: the holder of what a
+ * worker took under its run's token (a lease, a call) is over once it is not. */
+export let claimed = async (
+  g: Pick<Access, 'read'>,
+  token: string,
+  now: number,
+): Promise<boolean> =>
+  (await g.read(line`.effect.lease_token=${token}&?effect`)).some((b) =>
+    Date.parse(String((b.effect as Comp).lease_expiry)) > now
+  )
 
 /** The door's paths, for a host to serve to requests it trusts and to nobody
  * else (@yaks/api `Options.trusted`): an answer's writes are the store's own.

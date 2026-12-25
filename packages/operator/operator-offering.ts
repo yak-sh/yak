@@ -53,7 +53,7 @@ export type Lent = {
   listens: Pick<Listens, 'conversing' | 'readying' | 'started'>
   /** who claims the calls it runs, and whether another claimant is gone */
   me: string
-  gone: (holder: string) => boolean
+  gone: (holder: string) => boolean | Promise<boolean>
   /** a session moved */
   tell?: (session: string) => void
 }

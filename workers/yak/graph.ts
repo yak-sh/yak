@@ -300,7 +300,7 @@ import {
   type Spec,
   type State as Held,
 } from '@yaks/durable-object/object'
-import { doors, type Effects, effects } from '@yaks/effects'
+import { claimed, doors, type Effects, effects } from '@yaks/effects'
 import { settling } from '@yaks/effects/tools'
 import { standDoor } from '@yaks/builders/stand'
 import { enqueue, onceOwed } from '@yaks/effects'
@@ -4518,16 +4518,9 @@ export class Store extends Durable {
       let { person, level } = await this.#appCaller(app, actor)
       return { person, level }
     },
-    live: async (holder) => {
-      if (holder == this.#incarnation) return true
-      let now = this.#now()
-      let runs = await this.#kernelGraph(this.#graph).read(
-        line`.effect.lease_token=${holder}&?effect`,
-      )
-      return runs.some((b) =>
-        Date.parse(String((b.effect as Comp).lease_expiry)) > now
-      )
-    },
+    live: async (holder) =>
+      holder == this.#incarnation ||
+      await claimed(this.#kernelGraph(this.#graph), holder, this.#now()),
   }
 
   // ---- the clock (D-37562) -------------------------------------------------

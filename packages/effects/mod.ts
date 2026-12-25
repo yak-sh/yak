@@ -88,6 +88,7 @@ export {
   type Answer,
   type Ask,
   type Claimed,
+  claimed,
   type Door,
   doors,
   type Ended,

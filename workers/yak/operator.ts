@@ -327,6 +327,19 @@ export type Options = {
   // How it reads a chat room back through the bot that heard it, where not
   // through the platform's API (operator-rooms.ts `readerOf`).
   reader?: RoomReader
+  // Who holds the leases and calls it takes, and whether another holder is
+  // known to be over. By default it is a new holder and every other is over, as
+  // where one object runs them all. A host that runs several Operators over one
+  // store at once names each by its run's claim, and asks the store whether
+  // another's still stands (@yaks/effects `claimed`).
+  holding?: {
+    me: string
+    gone: (holder: string) => boolean | Promise<boolean>
+  }
+}
+let alone = (): NonNullable<Options['holding']> => {
+  let me = mint()
+  return { me, gone: (holder) => holder != me }
 }
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
@@ -2666,8 +2679,7 @@ export let operating = (
   // Object has one instance at a time, so a call or lease held by any other
   // was held by an instance a reset or a kill ended, and is taken up now
   // (@yaks/tools `whose`), rather than left `running` with nobody to finish it.
-  let me = mint()
-  let gone = (holder: string) => holder != me
+  let { me, gone } = options.holding ?? alone()
   // The platform's own words for a person, given their conversation.
   let give: ReturnType<typeof giving> = (...said) =>
     giving({ store, listening }, env)(...said)

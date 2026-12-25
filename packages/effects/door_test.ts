@@ -10,7 +10,7 @@ import { open } from '@yaks/sqlite/db'
 import { clock, equal, ok, test } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import { stringify } from '@yaks/vocab/wire'
-import { type Claimed, doors } from './door.ts'
+import { type Claimed, claimed, doors } from './door.ts'
 import { effects, type Handlers, type Opts } from './registry.ts'
 import { pooledBlog } from './testing.ts'
 import { remote, worker, type WorkerOpts } from './work.ts'
@@ -106,6 +106,18 @@ for (let [kind, kept] of Object.entries(stores)) {
     await g.apply([post])
     equal((await runs('post_note')).length, 1)
     equal(await store.claim(ask('a')), [])
+  })
+
+  test(`a claim stands until it lapses or its run is answered (${kind})`, async () => {
+    let { g, store, time } = made()
+    await g.apply([post])
+    let { run, token, hold } = one(await store.claim(ask('a')))
+    let now = time.now()
+    equal(await claimed(g, token, now), true)
+    equal(await claimed(g, token, now + hold + 1), false)
+    equal(await claimed(g, crypto.randomUUID(), now), false)
+    await store.answer(run, token, {})
+    equal(await claimed(g, token, now), false)
   })
 
   test(`a worker's matches answer as the store's own do (${kind})`, async () => {
