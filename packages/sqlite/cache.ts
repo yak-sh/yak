@@ -13,7 +13,12 @@ import { unit } from './unit.ts'
 
 /** A rebuildable database's byte budget and its tables' file-URL columns.
  * Tables not named here, such as cache version metadata, are kept. */
-export type Cache = { most: number; tables: Record<string, string> }
+export type Cache = {
+  most: number
+  tables: Record<string, string>
+  /** How long a trim waits on another connection, in milliseconds (1000). */
+  wait?: number
+}
 
 /** The bytes a cache and its SQLite WAL occupy, without the shared-memory
  * index, whose size is unrelated to the bytes stored. */
@@ -89,7 +94,7 @@ let compact = (db: Driver): boolean => {
 let shrink = async (path: string, cache: Cache) => {
   let db = builtin(path)
   try {
-    db.query({ t: 'pragma', name: 'busy_timeout', value: 1000 })
+    db.query({ t: 'pragma', name: 'busy_timeout', value: cache.wait ?? 1000 })
     prune(db, cache.tables)
     if (!compact(db) || await held(path) <= cache.most) return
     unit(db, () => {

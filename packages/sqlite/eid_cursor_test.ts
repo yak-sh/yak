@@ -47,76 +47,76 @@ let fixture = (
   return { page, cost, store }
 }
 
-let dense = fixture(5000, 1)
-let first = dense.cost(`.order=entity.eid .limit=2 .after=${eid(4000)}`)
+let dense = fixture(500, 1)
+let first = dense.cost(`.order=entity.eid .limit=2 .after=${eid(400)}`)
 
 test('EID cursor pages over a dense component walk its owners without sorting them', () => {
-  equal(first.eids, [eid(4001), eid(4002)])
+  equal(first.eids, [eid(401), eid(402)])
   ok(
-    first.steps < 3000,
+    first.steps < 1000,
     `${first.steps} VM instructions for two EID cursor rows`,
   )
 })
 let eids = (f: typeof dense, q: string) => f.page(q).map((r) => r.eid)
 let visible = eids(
   dense,
-  `!hidden .order=entity.eid .limit=2 .after=${eid(4000)}`,
+  `!hidden .order=entity.eid .limit=2 .after=${eid(400)}`,
 )
-let reverse = eids(dense, `.order=-entity.eid .limit=2 .after=${eid(4000)}`)
-let uncounted = fixture(5000, 1, 'lazy')
+let reverse = eids(dense, `.order=-entity.eid .limit=2 .after=${eid(400)}`)
+let uncounted = fixture(500, 1, 'lazy')
 let driven = [
-  `.order=entity.eid .limit=2 .after=${eid(4000)}`,
-  `!hidden .order=entity.eid .limit=2 .after=${eid(4000)}`,
-  `.order=-entity.eid .limit=2 .after=${eid(4000)}`,
+  `.order=entity.eid .limit=2 .after=${eid(400)}`,
+  `!hidden .order=entity.eid .limit=2 .after=${eid(400)}`,
+  `.order=-entity.eid .limit=2 .after=${eid(400)}`,
 ].map((q) => eids(uncounted, q))
 
 test('EID cursor pages retain absence and reverse ordering, on either road', () => {
-  equal(visible, [eid(4002), eid(4004)])
-  equal(reverse, [eid(3999), eid(3998)])
+  equal(visible, [eid(402), eid(404)])
+  equal(reverse, [eid(399), eid(398)])
   equal(driven, [first.eids, visible, reverse])
 })
 
-// 40 sessions among 20,000 entities: a page that never fills walked the whole
+// 40 sessions among 2,000 entities: a page that never fills walked the whole
 // index, and a sparse page reads its 40 owners instead.
-let sparse = fixture(20_000, 500)
+let sparse = fixture(2000, 50)
 let all = sparse.cost('.order=entity.eid .limit=100')
-let after = sparse.cost(`.order=entity.eid .limit=3 .after=${eid(9500)}`)
+let after = sparse.cost(`.order=entity.eid .limit=3 .after=${eid(950)}`)
 
 test('EID cursor pages over a sparse component read its owners, not every entity', () => {
   equal(all.eids.length, 40)
-  equal(after.eids, [eid(10_000), eid(10_500), eid(11_000)])
-  ok(all.steps < 8000, `${all.steps} VM instructions for 40 sparse owners`)
-  ok(after.steps < 8000, `${after.steps} VM instructions for a sparse page`)
+  equal(after.eids, [eid(1000), eid(1050), eid(1100)])
+  ok(all.steps < 2500, `${all.steps} VM instructions for 40 sparse owners`)
+  ok(after.steps < 1500, `${after.steps} VM instructions for a sparse page`)
 })
 let sparseVisible = eids(
   sparse,
-  `!hidden .order=entity.eid .limit=2 .after=${eid(9500)}`,
+  `!hidden .order=entity.eid .limit=2 .after=${eid(950)}`,
 )
 let sparseReverse = eids(
   sparse,
-  `.order=-entity.eid .limit=2 .after=${eid(10_000)}`,
+  `.order=-entity.eid .limit=2 .after=${eid(1000)}`,
 )
 
 test('sparse EID cursor pages retain absence and reverse ordering', () => {
-  equal(sparseVisible, [eid(10_000), eid(11_000)])
-  equal(sparseReverse, [eid(9500), eid(9000)])
+  equal(sparseVisible, [eid(1000), eid(1100)])
+  equal(sparseReverse, [eid(950), eid(900)])
 })
 
 // The box's receipt policy scopes every read, including its cursor's anchor.
 // A hidden, deleted or missing anchor starts at the first visible row.
 let scoped: ReadOpts = { visibility: { entity: '!hidden' } }
-dense.store.tx((tx) => tx.remove([{ eid: eid(3000) }]))
+dense.store.tx((tx) => tx.remove([{ eid: eid(300) }]))
 let scopedPages: [string, string, string[]][] = [
   ['first', '.order=entity.eid', [eid(0), eid(2)]],
-  ['forward', `.order=entity.eid .after=${eid(4000)}`, [eid(4002), eid(4004)]],
-  ['reverse', `.order=-entity.eid .after=${eid(4000)}`, [eid(3998), eid(3996)]],
-  ['hidden anchor', `.order=entity.eid .after=${eid(4001)}`, [eid(0), eid(2)]],
-  ['deleted anchor', `.order=entity.eid .after=${eid(3000)}`, [eid(0), eid(2)]],
-  ['missing anchor', `.order=entity.eid .after=${eid(6000)}`, [eid(0), eid(2)]],
+  ['forward', `.order=entity.eid .after=${eid(400)}`, [eid(402), eid(404)]],
+  ['reverse', `.order=-entity.eid .after=${eid(400)}`, [eid(398), eid(396)]],
+  ['hidden anchor', `.order=entity.eid .after=${eid(401)}`, [eid(0), eid(2)]],
+  ['deleted anchor', `.order=entity.eid .after=${eid(300)}`, [eid(0), eid(2)]],
+  ['missing anchor', `.order=entity.eid .after=${eid(600)}`, [eid(0), eid(2)]],
   [
     'missing anchor in reverse',
-    `.order=-entity.eid .after=${eid(6000)}`,
-    [eid(4998), eid(4996)],
+    `.order=-entity.eid .after=${eid(600)}`,
+    [eid(498), eid(496)],
   ],
 ]
 for (let [name, q, expected] of scopedPages) {

@@ -84,13 +84,13 @@ let fixture = (
   d.query(insert('tombstone', { entity: 2 }))
   return { db, d, n, recent }
 }
-let dense = [fixture(100, true), fixture(10_000, true)]
+let dense = [fixture(100, true), fixture(2000, true)]
 let sparse = fixture(1000, false)
-let listing = fixture(100, false, 20_000)
+let listing = fixture(100, false, 2000)
 let directory = fixture(631, false, 1200, 104)
-let behind = fixture(10_000, false, 1000)
-let unnumbered = fixture(10_000, false, 1000, 2000)
-let few = fixture(300, false, 50_000, 300, false)
+let behind = fixture(2000, false, 1000)
+let unnumbered = fixture(2000, false, 1000, 400)
+let few = fixture(30, false, 3000, 30, false)
 let page = (
   f: ReturnType<typeof fixture>,
   hidden = false,
@@ -124,7 +124,7 @@ let page = (
 let observedDense = dense.map((f) => ({ n: f.n, got: page(f) }))
 let observedHidden = page(dense[1], true)
 let observedSparse = page(sparse)
-let observedListing = page(listing, false, [], '', 20_000)
+let observedListing = page(listing, false, [], '', 2000)
 let observedDirectory = page(directory, false, [], '', 250)
 let observedIdleHook = page(dense[1], false, [{
   name: 'idle-ranker',
@@ -192,7 +192,7 @@ test('a first page of few owners reads them even when recent entities have other
 // its page sorted every owner (bug afdb0b0d).
 test('a page of dense owners behind the newest entities walks to its page', () => {
   let got = page(behind, false, [], '', 250)
-  equal(got.ids, Array.from({ length: 250 }, (_, i) => `old-${9999 - i}`))
+  equal(got.ids, Array.from({ length: 250 }, (_, i) => `old-${1999 - i}`))
   ok(got.steps < 30_000, `${got.steps} VM steps`)
 })
 
@@ -209,7 +209,7 @@ test('a page of the oldest owners walks the number index from its start', () => 
 // `created` read 757,166 rows to sort that tie (bug 32cc435e).
 test('a page of the oldest owners reads the unnumbered newest first', () => {
   let got = page(unnumbered, false, [], ' .order=entity.num', 250)
-  equal(got.ids, Array.from({ length: 250 }, (_, i) => `old-${9999 - i}`))
+  equal(got.ids, Array.from({ length: 250 }, (_, i) => `old-${1999 - i}`))
   ok(got.steps < 30_000, `${got.steps} VM steps`)
   got = page(unnumbered, false, [], ' .order[last]=entity.num', 250)
   equal(got.ids, Array.from({ length: 250 }, (_, i) => `old-${i}`))

@@ -12,9 +12,12 @@ import { compile } from '@yaks/sql'
 import { parse } from '@yaks/query'
 import { driver } from '../sqlite/ffi/driver.ts'
 import { storage } from '../sqlite/mod.ts'
-import { adopt, FEW_TEXTS, indexed, search } from './mod.ts'
+import { adopt, indexed, search } from './mod.ts'
 
 let body = { type: 'string', search: true, contains: true } as const
+
+// Few enough texts that a dozen rows are common.
+let FEW = 10
 
 // More docs and contents saying "effort" than its substring index calls few,
 // one of each also saying "max", beside `others` more searched components, one
@@ -50,7 +53,7 @@ let world = (others: number, maxes = 0) => {
       doc: { body: `the max ${i}` },
     })),
   ]
-  for (let i = 0; i < FEW_TEXTS + 500; i++) {
+  for (let i = 0; i < FEW + 5; i++) {
     bundles.push(
       { entity: { eid: `doc-${i}` }, doc: { body: `an effort ${i}` } },
       { entity: { eid: `content-${i}` }, content: { body: `an effort ${i}` } },
@@ -66,7 +69,9 @@ let world = (others: number, maxes = 0) => {
   return (q: string) => {
     tested = 0
     let rows = db.query(
-      compile(parse(q), vocab, { extend: [search(fields, db)] }),
+      compile(parse(q), vocab, {
+        extend: [search(fields, db, undefined, FEW)],
+      }),
     )
     return { eids: rows.map((r) => String(r.eid)).sort(), tested }
   }
@@ -77,23 +82,23 @@ test('a disjunction of common text is read once, however many indexes rank', () 
   let one = world(1)(q), many = world(9)(q)
   equal([one.eids, many.eids], [['content', 'doc'], ['content', 'doc']])
   ok(
-    many.tested < one.tested + 100,
+    many.tested < one.tested + 5,
     `${one.tested} texts tested with one more index, ${many.tested} with nine`,
   )
 })
 
 test('a ranked word reads only the texts the substring index finds', () => {
-  let { eids, tested } = world(1, 1000)('.doc.body~=effort max .limit=1')
+  let { eids, tested } = world(1, 100)('.doc.body~=effort max .limit=1')
   equal(eids, ['doc'])
-  ok(tested < 100, `${tested} texts tested among 1,000 saying the word alone`)
+  ok(tested < 30, `${tested} texts tested among 100 saying the word alone`)
 })
 
 // The ranking tests each text its words find once. The page it fills is read by
 // its owners, where it once tested every text holding the word again.
 test('a page of words inside a disjunction tests each text once', () => {
   let q = '(.doc.body~=the max|.content.body~=effort max) .limit=5'
-  let few = world(1, 100)(q), many = world(1, 1000)(q)
+  let few = world(1, 10)(q), many = world(1, 40)(q)
   equal([few.eids.length, many.eids.length], [5, 5])
   let more = many.tested - few.tested
-  ok(more < 1000, `${more} more texts tested for 900 more saying the word`)
+  ok(more < 40, `${more} more texts tested for 30 more saying the word`)
 })

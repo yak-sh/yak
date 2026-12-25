@@ -147,11 +147,13 @@ let candidates = (db: Driver, screen: Selection): number[] | undefined => {
 // words rather than assuming an index exists. It also answers which owners a
 // `~=` test of a substring-indexed property can hold (`contains`), sized
 // through `db`; `fill` says which index is still being filled, and holds only
-// the rows its cursor has passed until it is, so it answers nothing.
+// the rows its cursor has passed until it is, so it answers nothing. `few` is
+// how many rows an index may find and still drive the read (FEW_TEXTS).
 export let search = (
   fields: Field[],
   db?: Driver,
   fill?: Pick<Filler, 'pending'>,
+  few: number = FEW_TEXTS,
 ): Extension => {
   // Whether the file holds a substring index, asked once a read.
   let standing = new Map<string, boolean>()
@@ -526,21 +528,21 @@ export let search = (
       // Only a caller's read begins, so a compile that never does (a rule's
       // patterns) keeps no more than a few.
       if (found.size >= 64) found.clear()
-      let few = (q: Select | Compound) =>
+      let rare = (q: Select | Compound) =>
         Number(
           db.query(select({
             cols: [as(count(), 'n')],
-            from: from({ ...q, limit: lit(FEW_TEXTS + 1) }, 'r'),
+            from: from({ ...q, limit: lit(few + 1) }, 'r'),
           }))[0].n,
-        ) <= FEW_TEXTS
+        ) <= few
       let said = words && select({
         cols: [col('rowid')],
         from: table(tableOf(words)),
         where: match(tableOf(words), phrase!),
       })
-      let answer = few(owners)
+      let answer = rare(owners)
         ? { owners, few: true }
-        : said && few(said)
+        : said && rare(said)
         ? { owners: said, few: true }
         : { owners, few: false }
       found.set(key, answer)

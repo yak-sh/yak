@@ -141,7 +141,7 @@ test('a trim waits for its lock on its own thread while the caller runs', async 
 
 test('a cache another connection is reading waits for the next pass', async () => {
   let { path, db, close } = read
-  let cache = { most: 64 * 1024, tables }
+  let cache = { most: 64 * 1024, tables, wait: 0 }
   try {
     db.query({ t: 'begin' })
     equal(rows(db).length, 1)

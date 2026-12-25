@@ -14,7 +14,6 @@ import { parse } from '@yaks/query'
 import { driver } from '../sqlite/ffi/driver.ts'
 import { storage } from '../sqlite/mod.ts'
 import { adopt, indexed, search } from './mod.ts'
-import { FEW_TEXTS } from './compile.ts'
 
 let vocab = loadVocab({
   $defs: {
@@ -29,6 +28,9 @@ let vocab = loadVocab({
   },
 })
 let fields = indexed(vocab)
+
+// Few enough texts that a few dozen rows are common.
+let FEW = 10
 
 // `n` docs, each holding both needles. Returns a reader of a query: how many
 // rows it answers and the VM steps it took.
@@ -49,14 +51,16 @@ let world = (n: number) => {
   return (q: string) => {
     let before = steps()
     let rows = db.query(
-      compile(parse(q), vocab, { extend: [search(fields, db)] }),
+      compile(parse(q), vocab, {
+        extend: [search(fields, db, undefined, FEW)],
+      }),
     )
     return { n: rows.length, cost: steps() - before }
   }
 }
 
 test('a page of broad substring alternatives grows no faster than one', () => {
-  let small = world(FEW_TEXTS + 500), large = world(2 * (FEW_TEXTS + 500))
+  let small = world(30), large = world(300)
   let growth = (q: string) => {
     let a = small(q), b = large(q)
     equal([a.n, b.n], [20, 20], q)
@@ -113,12 +117,14 @@ let numbered = (n: number) => {
   return (q: string) => {
     tested = 0
     let rows = db.query(
-      compile(parse(q), vocab, { extend: [search(fields, db)] }),
+      compile(parse(q), vocab, {
+        extend: [search(fields, db, undefined, FEW)],
+      }),
     )
     return { eids: rows.map((r) => String(r.eid)), tested }
   }
 }
-let page = numbered(FEW_TEXTS * 2 + 1000)
+let page = numbered(500)
 
 test('a page of broad substring alternatives tests about a page of texts', () => {
   let one = page('.doc.body~=graph&.limit=20')
@@ -151,7 +157,7 @@ let entries = (n: number) => {
   let store = storage(db, vocab)
   store.install()
   graph({ storage: store, vocab }).apply([
-    ...Array.from({ length: FEW_TEXTS + 500 }, (_, i) => ({
+    ...Array.from({ length: FEW + 5 }, (_, i) => ({
       entity: { eid: `doc-${i}` },
       doc: { body: `the yak and the graph ${i}` },
     })),
@@ -172,12 +178,14 @@ let entries = (n: number) => {
   return (q: string) => {
     let before = steps()
     let rows = db.query(
-      compile(parse(q), vocab, { extend: [search(fields, db)] }),
+      compile(parse(q), vocab, {
+        extend: [search(fields, db, undefined, FEW)],
+      }),
     )
     return { eids: rows.map((r) => String(r.eid)), cost: steps() - before }
   }
 }
-let few = entries(5_000), many = entries(10_000)
+let few = entries(50), many = entries(500)
 
 test('a word beside broad substring alternatives ranks only the owners an index can hold', () => {
   let q = '(.doc.body~=yak|.doc.body~=graph) memory&.limit=1'

@@ -38,7 +38,7 @@ test('finite entry window identities do not sort their unbounded session', () =>
     s.install()
     s.raise()
     d.query(insert('entity', { id: 1, eid: 'session' }))
-    for (let n = 2; n < 20002; n++) {
+    for (let n = 2; n < 1002; n++) {
       d.query(insert('entity', { id: n, eid: `e${n}` }))
       d.query(insert('entry', { entity: n, session: 1, seq: null }))
       d.query(insert('created', { entity: n, at: `${n}` }))

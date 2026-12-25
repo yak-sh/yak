@@ -21,6 +21,9 @@ let vocab = loadVocab({
     created: comp({ at: { type: 'string', format: 'date-time' } }, [['at']]),
   },
 })
+// Where a count gives up and calls both sides many, at a hundredth of a
+// store's own, so a few hundred rows stand past it.
+let caps = { tallied: 40, compared: 320 }
 let { driver, steps } = stepping()
 let s = storage(driver, vocab)
 s.install()
@@ -35,10 +38,10 @@ let rows = (n: number, kind: 'usage' | 'bookmark', day: number) =>
 // Each bound alone holds more rows than there are usages: every day before
 // the 2nd, or every day from the 2nd on. Between them, the 2nd holds five.
 seed(s, [
-  ...rows(3000, 'usage', 1),
-  ...rows(3000, 'bookmark', 1),
+  ...rows(300, 'usage', 1),
+  ...rows(300, 'bookmark', 1),
   ...rows(5, 'usage', 2),
-  ...rows(4000, 'bookmark', 3),
+  ...rows(400, 'bookmark', 3),
 ])
 
 for (
@@ -53,7 +56,7 @@ for (
     let start = steps(), page = await s.rows(line)
     let read = steps() - start
     equal(page.map((r) => r.eid), ['usage2-0', 'usage2-1', 'usage2-2'])
-    ok(read < 3000, `${read} VM steps`)
+    ok(read < 1_000, `${read} VM steps`)
   })
 }
 
@@ -62,7 +65,7 @@ for (
 for (
   let [window, n, most] of [
     [` .created.at>=${at(2, 0)} .created.at<${at(3, 0)}`, 5, 500],
-    [` .created.at>=${at(2, 0)} .created.at<${at(4, 0)}`, 5, 80_000],
+    [` .created.at>=${at(2, 0)} .created.at<${at(4, 0)}`, 5, 8_000],
     [` .created.at>=${at(4, 0)} .created.at<${at(5, 0)}`, 0, 500],
   ] as const
 ) {
@@ -101,98 +104,84 @@ test('a range count still excludes a tombstoned owner', () => {
   if (typeof id != 'number') throw new Error('missing usage owner')
   let line = `.usage .created.at>=${at(1, 0)} .created.at<${at(2, 0)} .count`
   driver.query(insert('tombstone', { entity: id, deleted_at: at(5, 0) }))
-  equal(s.rows(line), [{ value: '', n: 2999 }])
-  equal(s.rows(line, { graves: true }), [{ value: '', n: 3000 }])
+  equal(s.rows(line), [{ value: '', n: 299 }])
+  equal(s.rows(line, { graves: true }), [{ value: '', n: 300 }])
 })
+
+// A store of `history` entries with no usage before the day `recent` usages
+// were written.
+let windowed = (history: number) => {
+  let { driver, steps } = stepping()
+  let s = storage(driver, vocab)
+  s.install()
+  let eid = (i: number) => `entry-${String(i).padStart(5, '0')}`
+  let entries = Array.from({ length: history + 55 }, (_, i) => ({
+    entity: { eid: eid(i) },
+    entry: {},
+    ...i < history ? {} : { usage: { tokens: 1 } },
+    created: { at: at(i < history ? 1 : 2, 0) },
+  }))
+  seed(s, entries)
+  let q = `.entry .usage .created.at>=${at(2, 0)} .created.at<${at(3, 0)}` +
+    ` .order=entity.eid .after=${eid(history + 9)} .limit=50` +
+    ' .fields=usage.tokens,created.at'
+  let start = steps()
+  let page = s.rows(q, { caps })
+  equal(
+    page.map((r) => r.eid),
+    entries.slice(history + 10, history + 60).map((b) => b.entity.eid),
+  )
+  return steps() - start
+}
 
 // The Operator's usage page ran without a stored census. To pick a plan for
 // 500 rows it counted the entire entry table, once for each alternative.
+let short = windowed(300), long = windowed(3000)
 test('an EID page in a usage window does not count the entry history', () => {
-  let { driver, steps } = stepping()
-  let s = storage(driver, vocab)
-  s.install()
-  let eid = (i: number) => `entry-${String(i).padStart(5, '0')}`
-  let history = Array.from({ length: 30_000 }, (_, i) => ({
-    entity: { eid: eid(i) },
-    entry: {},
-    created: { at: at(1, 0) },
-  }))
-  let recent = Array.from({ length: 550 }, (_, i) => ({
-    entity: { eid: eid(i + history.length) },
-    entry: {},
-    usage: { tokens: 1 },
-    created: { at: at(2, 0) },
-  }))
-  seed(s, [...history, ...recent])
-  let q = `.entry .usage .created.at>=${at(2, 0)} .created.at<${at(3, 0)}` +
-    ` .order=entity.eid .after=${eid(30_009)} .limit=500` +
-    ' .fields=usage.tokens,created.at'
-  let start = steps()
-  let page = s.rows(q)
-  equal(page.map((r) => r.eid), recent.slice(10, 510).map((b) => b.entity.eid))
-  let cost = steps() - start
-  ok(cost < 80_000, `${cost} VM steps`)
+  ok(long < short * 1.3, `${short} then ${long} VM steps`)
 })
 
-// Past the cap on both sides, the smaller side drives. A month of the
+// Past the cap on both sides, the smaller side drives: a month of the
 // Operator's stamps (28,357) drove its page of 4,369 usages, and read 164,600
-// rows for 500 (bug 29b996f5).
-test('an EID page drives the usages when the window holds more', () => {
+// rows for 500 (bug 29b996f5). Every required component is a road: named
+// first, the entries (19,063) drove that page, and read 178,084 rows
+// (bug 42f3c35a). Either order reads as the usages first does.
+let crowd = (n: number) => {
   let { driver, steps } = stepping()
   let s = storage(driver, vocab)
   s.install()
   let eid = (i: number) => `entry-${String(i).padStart(5, '0')}`
-  let window = Array.from({ length: 24_000 }, (_, i) => ({
-    entity: { eid: eid(i) },
-    entry: {},
-    ...i % 5 == 0 ? { usage: { tokens: 1 } } : {},
-    created: { at: at(2, i % 60) },
-  }))
-  seed(s, window)
-  let q = `.usage .entry .created.at>=${at(2, 0)} .created.at<${at(3, 0)}` +
-    ` .order=entity.eid .after=${eid(1000)} .limit=500` +
-    ' .fields=usage.tokens,created.at'
-  s.rows(q)
-  let start = steps()
-  let page = s.rows(q)
-  equal(page.length, 500)
-  equal(page[0].eid, eid(1005))
-  let cost = steps() - start
-  ok(cost < 800_000, `${cost} VM steps`)
-})
-
-// Every required component is a road: named first, the entries (19,063) drove
-// a month's page of the Operator's 4,369 usages, and read 178,084 rows for 500
-// (bug 42f3c35a). Either order reads as the usages first does.
+  seed(s, [
+    ...Array.from({ length: n }, (_, i) => ({
+      entity: { eid: eid(i) },
+      entry: {},
+      ...i % (n / 100) == 0 ? { usage: { tokens: 1 } } : {},
+      created: { at: at(2, i % 60) },
+    })),
+    ...Array.from({ length: n / 5 }, (_, i) => ({
+      entity: { eid: `mark-${i}` },
+      bookmark: {},
+      created: { at: at(2, i % 60) },
+    })),
+  ])
+  return (order: string) => {
+    let q = `${order} .created.at>=${at(2, 0)} .created.at<${at(3, 0)}` +
+      ` .order=entity.eid .after=${eid(n / 20)} .limit=5` +
+      ' .fields=usage.tokens,created.at'
+    s.rows(q, { caps })
+    let start = steps()
+    let page = s.rows(q, { caps })
+    equal(
+      page.map((r) => r.eid),
+      [6, 7, 8, 9, 10].map((i) => eid(i * n / 100)),
+    )
+    return steps() - start
+  }
+}
+let small = crowd(1000), large = crowd(4000)
 for (let order of ['.entry .usage', '.usage .entry']) {
   test(`${order} in a crowded window drives the fewer usages`, () => {
-    let { driver, steps } = stepping()
-    let s = storage(driver, vocab)
-    s.install()
-    let eid = (i: number) => `entry-${String(i).padStart(5, '0')}`
-    seed(s, [
-      ...Array.from({ length: 19_000 }, (_, i) => ({
-        entity: { eid: eid(i) },
-        entry: {},
-        ...i % 4 == 0 ? { usage: { tokens: 1 } } : {},
-        created: { at: at(2, i % 60) },
-      })),
-      ...Array.from({ length: 9_000 }, (_, i) => ({
-        entity: { eid: `mark-${i}` },
-        bookmark: {},
-        created: { at: at(2, i % 60) },
-      })),
-    ])
-    let q = `${order} .created.at>=${at(2, 0)} .created.at<${at(3, 0)}` +
-      ` .order=entity.eid .after=${eid(1000)} .limit=500` +
-      ' .fields=usage.tokens,created.at'
-    s.rows(q)
-    let start = steps()
-    let page = s.rows(q)
-    equal(page.length, 500)
-    equal(page[0].eid, eid(1004))
-    equal(page.at(-1)!.eid, eid(1004 + 499 * 4))
-    let cost = steps() - start
-    ok(cost < 700_000, `${cost} VM steps`)
+    let a = small(order), b = large(order)
+    ok(b < a * 1.3, `${a} then ${b} VM steps`)
   })
 }

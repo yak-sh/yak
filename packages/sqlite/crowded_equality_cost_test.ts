@@ -42,9 +42,10 @@ let graph = ([n, m]: readonly [number, number], q: string) => {
       ...made('elsewhere', m, 'agent', 'web'),
     ])
   )
-  s.rows(q)
+  let caps = { tallied: 40, compared: 320 }
+  s.rows(q, { caps })
   let before = steps()
-  let count = s.rows(q).length
+  let count = s.rows(q, { caps }).length
   return { count, steps: steps() - before }
 }
 
@@ -53,11 +54,11 @@ let q = '.created.via=cli .created.by.acts_for.person=ada .limit=1'
 // What grows, and the counts on either side of it: [person's, agent's].
 for (
   let [grows, small, large] of [
-    ['everything the CLI wrote', [200, 20], [8000, 20]],
-    ['everything the agent wrote', [20, 200], [20, 8000]],
-    ['the CLI past its tally, beside many by the agent', [5000, 100], [
-      10000,
-      100,
+    ['everything the CLI wrote', [20, 2], [800, 2]],
+    ['everything the agent wrote', [2, 20], [2, 800]],
+    ['the CLI past its tally, beside many by the agent', [50, 1], [
+      500,
+      1,
     ]],
   ] as const
 ) {

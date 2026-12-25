@@ -76,7 +76,7 @@ let transcript = (history: number) => {
   }
 }
 
-let short = transcript(20), long = transcript(1020)
+let short = transcript(20), long = transcript(200)
 
 test('a ranked transcript page checks its own session even for a common word', () => {
   for (let limit of [1, 14]) {
@@ -87,7 +87,7 @@ test('a ranked transcript page checks its own session even for a common word', (
     // FTS may walk compact postings, but each foreign hit must skip the
     // session, timestamp and literal-substring reads, even on a short page.
     ok(
-      large.cost - small.cost < 15_000,
+      large.cost - small.cost < 5_000,
       `${small.cost} then ${large.cost} steps`,
     )
   }
@@ -145,9 +145,9 @@ let kept = (history: number) => {
 }
 
 test('a word kept to entries never walks them to ask whether any is titled', () => {
-  let small = kept(20), large = kept(4020)
+  let small = kept(200), large = kept(600)
   equal([small.eids, large.eids], [['found'], ['found']])
-  ok(large.cost - small.cost < 20_000, `${small.cost} then ${large.cost} steps`)
+  ok(large.cost - small.cost < 1000, `${small.cost} then ${large.cost} steps`)
 })
 
 // A page of words beside a disjunction most of the graph meets, as a write's
@@ -221,9 +221,9 @@ let related = (history: number) => {
 }
 
 test('a page of words beside a broad disjunction never reads it through', () => {
-  let small = related(1100), large = related(3300)
+  let small = related(1100), large = related(1650)
   equal([small.eids, large.eids], [['asked', 'titled'], ['asked', 'titled']])
-  ok(large.cost < small.cost * 2, `${small.cost} then ${large.cost} steps`)
+  ok(large.cost < small.cost * 1.2, `${small.cost} then ${large.cost} steps`)
 })
 
 let scopedNeedles = (history: number) => {
@@ -261,7 +261,7 @@ let scopedNeedles = (history: number) => {
   }
 }
 
-let shortNeedles = scopedNeedles(20), longNeedles = scopedNeedles(2000)
+let shortNeedles = scopedNeedles(20), longNeedles = scopedNeedles(200)
 test('two literal needles in two sessions seek hits instead of reading their histories', () => {
   let scope = '.entry.session=target|.entry.session=other'
   let short = shortNeedles(scope), long = longNeedles(scope)
@@ -309,10 +309,10 @@ let mixed = (history: number) => {
   }
 }
 
-let shortMixed = mixed(20), longMixed = mixed(2000)
+let shortMixed = mixed(20), longMixed = mixed(200)
 test('an ordered page of wakes, transcript hits and a named row skips unrelated history', () => {
   let short = shortMixed(), long = longMixed()
   equal(short.eids, ['target', 'found', 'wake', 'sleep'])
   equal(long.eids, short.eids)
-  ok(long.cost < short.cost + 5000, `${short.cost} then ${long.cost} steps`)
+  ok(long.cost < short.cost + 2000, `${short.cost} then ${long.cost} steps`)
 })

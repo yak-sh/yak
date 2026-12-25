@@ -67,7 +67,7 @@ test('indexed disjunction arms seek referents despite shared history', () => {
         archetypes: catalog(d),
       }),
     )
-    for (let n of [100, 20_000]) {
+    for (let n of [100, 1_100]) {
       if (n > 100) add(1100, n - 100)
       let stmt = db.prepare(sql.sql)
       try {

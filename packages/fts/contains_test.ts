@@ -54,6 +54,8 @@ let vocab = loadVocab([{
 // N notes, each about a dragon, every third numbered. Notes 7 and 2,000 are
 // about a wyrmling too, and a tenth of them about a hoard.
 let N = 3_000
+// Few enough texts that a couple of dozen are common.
+let FEW = 20
 let text = (i: number) =>
   `Dragon ${i}${i == 7 || i == 2_000 ? ' and a Wyrmling' : ''}${
     i % 10 ? '' : ' on its hoard'
@@ -134,7 +136,7 @@ test('a common needle, a short one, and an index still filling answer as a read 
 
 test('a needle more texts hold the trigrams of tests only those texts', () => {
   // Each decoy holds every trigram of "on the hoard" but not the phrase.
-  let decoys = FEW_TEXTS + 100, plain = 6_000
+  let decoys = FEW + 5, plain = 100
   let db = new Database(':memory:'), d = driver(db)
   let store = storage(d, vocab)
   store.install()
@@ -160,7 +162,7 @@ test('a needle more texts hold the trigrams of tests only those texts', () => {
     tested = 0
     let ext = search(fields, d, {
       pending: () => filling ? {} as never : undefined,
-    })
+    }, FEW)
     let q = parse('.note.text~="on the hoard" .limit=5')
     let s = render(compile(q, vocab, { extend: [ext] }))
     let eids = db.prepare(s.sql).all(...s.params).map((r) => String(r.eid))
@@ -313,7 +315,7 @@ test('an indexed property still finds Unicode matches the tokenizer can miss', (
 
 // Entries whose notes are found by their words (`search`) and their
 // substrings: two that hold "sat on the hoard", the second on no entry, and
-// more than FEW_TEXTS decoy entries, each `decoy(i)`. What a read finds, and
+// more than FEW decoy entries, each `decoy(i)`. What a read finds, and
 // how many texts it tested.
 let hoards = (decoy: (i: number) => string) => {
   let vocab = loadVocab([{
@@ -330,7 +332,7 @@ let hoards = (decoy: (i: number) => string) => {
   let texts = [
     'a wyrm sat on the hoard',
     'a drake sat on the hoard',
-    ...Array.from({ length: FEW_TEXTS + 100 }, (_, i) => decoy(i)),
+    ...Array.from({ length: FEW + 5 }, (_, i) => decoy(i)),
   ]
   let db = new Database(':memory:'), d = driver(db)
   let store = storage(d, vocab)
@@ -355,7 +357,9 @@ let hoards = (decoy: (i: number) => string) => {
   return (q: string) => {
     tested = 0
     let s = render(
-      compile(parse(q), vocab, { extend: [search(fields, d)] }),
+      compile(parse(q), vocab, {
+        extend: [search(fields, d, undefined, FEW)],
+      }),
     )
     let eids = db.prepare(s.sql).all(...s.params).map((r) => String(r.eid))
     return { eids, tested }
@@ -365,7 +369,7 @@ let hoards = (decoy: (i: number) => string) => {
 test('a needle whose trigrams more texts hold reads the texts its words are in, in order', () => {
   // Each decoy holds every trigram of "sat on the hoard" and its words, but
   // never "on" and "the" one after the other.
-  let decoys = FEW_TEXTS + 100
+  let decoys = FEW + 5
   let read = hoards((i) => `${i}: sat on a hoard, then the hoard on it`)
   // Only entries are in the word index, so only a read of entries asks it.
   equal(read('.entry & .note.text~="sat on the hoard"'), {
@@ -403,7 +407,7 @@ test('words beside a rare needle rank only the texts holding it', () => {
   let texts = [
     'a wyrm past its limit',
     'a wyrm at rest',
-    ...Array.from({ length: 5_000 }, (_, i) => `${i}: the limit of a drake`),
+    ...Array.from({ length: 500 }, (_, i) => `${i}: the limit of a drake`),
   ]
   let db = new Database(':memory:'), plain = driver(db)
   let store = storage(plain, vocab)
@@ -441,5 +445,5 @@ test('words beside a rare needle rank only the texts holding it', () => {
     }),
   )
   equal(run(s.sql, s.params).map((r) => String(r.eid)), ['n1'])
-  ok(steps < 5_000, `${steps} VM instructions`)
+  ok(steps < 2_000, `${steps} VM instructions`)
 })

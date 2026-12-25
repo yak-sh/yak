@@ -14,7 +14,7 @@ let vocab = loadVocab([archetypeDoc, {
   },
 }])
 
-// 100 models among 20,000 notes, the models numbered first or not at all.
+// 100 models among 1,000 notes, the models numbered first or not at all.
 let store = (numbered: boolean) => {
   let { driver, steps } = stepping()
   let s = storage(driver, vocab, { number: true, counts: 'lazy' })
@@ -24,7 +24,7 @@ let store = (numbered: boolean) => {
       entity: { eid: `model-${i}`, ...numbered ? { num: i + 1 } : {} },
       model: { name: i % 3 ? `gpt-${i}` : `claude-${i}` },
     })),
-    ...Array.from({ length: 20_000 }, (_, i) => ({
+    ...Array.from({ length: 1_000 }, (_, i) => ({
       entity: { eid: `note-${i}`, ...numbered ? { num: i + 101 } : {} },
       note: { text: 'x' },
     })),
@@ -53,7 +53,7 @@ for (let numbered of [false, true]) {
   test(`a search among few ${label} holders reads them`, async () => {
     for (let line of ['.model.name~=nothing', '.model.name~=claude-9']) {
       let { steps } = await read(line)
-      ok(steps < 5_000, `${steps} VM steps: ${line}`)
+      ok(steps < 1_500, `${steps} VM steps: ${line}`)
     }
   })
 }

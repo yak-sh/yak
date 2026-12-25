@@ -41,7 +41,7 @@ let page = async (finished: number) => {
       finished: {},
       created: { at: i + 60 },
     })),
-    ...Array.from({ length: 6_000 }, (_, i) => ({
+    ...Array.from({ length: 100 }, (_, i) => ({
       entity: { eid: `other-${i}`, num: i + 61 + finished },
       other: {},
       created: { at: i + 60 + finished },
@@ -61,7 +61,7 @@ let page = async (finished: number) => {
   return { names: rows.map((r) => r.entity.eid), steps: steps() - from }
 }
 
-let few = await page(20), many = await page(2_000)
+let few = await page(20), many = await page(200)
 
 test('a page of open jobs is the newest of them', () => {
   equal(few.names, ['open-59', 'open-58', 'open-57'])

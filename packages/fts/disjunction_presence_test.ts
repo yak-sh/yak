@@ -12,7 +12,6 @@ import { loadVocab } from '@yaks/vocab'
 import { storage } from '../sqlite/mod.ts'
 import { rows } from '../sqlite/read.ts'
 import { adopt, indexed, search } from './mod.ts'
-import { FEW_TEXTS } from './compile.ts'
 
 let vocab = loadVocab([archetypeDoc, {
   $defs: {
@@ -54,7 +53,8 @@ let world = (n: number) => {
   }
   graph({ storage: store, vocab, plugins: [archetypes()] }).apply(bundles)
   adopt(db, fields)
-  let read = (q: string) => rows(db, vocab, q, { extend: [search(fields, db)] })
+  let read = (q: string) =>
+    rows(db, vocab, q, { extend: [search(fields, db, undefined, 10)] })
   return (q: string) => {
     // The first read asks the indexes and the census what the second knows.
     read(q)
@@ -65,8 +65,8 @@ let world = (n: number) => {
 }
 
 test('presence alternatives bound the texts broad substring alternatives read', () => {
-  let n = FEW_TEXTS + 500
-  let small = world(n), large = world(2 * n)
+  let n = 20
+  let small = world(n), large = world(10 * n)
   let q = '(.memory|.skill)&(.doc.body~=yak|.content.body~=yak)' +
     '&(.doc.body~=graph|.content.body~=graph)&.limit=50'
   let a = small(q), b = large(q)
@@ -74,6 +74,6 @@ test('presence alternatives bound the texts broad substring alternatives read', 
   equal(b.eids, ['memory', 'skill'])
   // Listing each needle's owners costs a few steps apiece. Reading their
   // texts as well costs over 80 for each one added.
-  let each = (b.cost - a.cost) / (2 * n)
+  let each = (b.cost - a.cost) / (18 * n)
   ok(each < 25, `${each} VM steps for each text outside the presences`)
 })

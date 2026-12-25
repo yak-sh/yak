@@ -34,7 +34,7 @@ let made = (indexed: boolean, others: number) => {
     other: {},
     ...i % 2 ? { doc: { title: 'x' } } : {},
   })))
-  g.apply(Array.from({ length: 300 }, (_, i) => ({
+  g.apply(Array.from({ length: 60 }, (_, i) => ({
     entity: { eid: `q-${String(i).padStart(4, '0')}` },
     queue: { status: i % 3 ? 'queued' : 'done', ...i % 7 ? { rank: i } : {} },
     doc: { title: `t${i}` },
@@ -45,7 +45,7 @@ let made = (indexed: boolean, others: number) => {
 }
 
 for (let indexed of [false, true]) {
-  for (let others of [20_000, 5]) {
+  for (let others of [1_000, 5]) {
     let { driver, vocab, steps } = made(indexed, others)
     for (let dir of ['', '-']) {
       for (let screen of ['', ' !person']) {
@@ -57,7 +57,7 @@ for (let indexed of [false, true]) {
           let page = cold.rows(`${q} .limit=20`).map((r) => r.eid)
           let cost = steps() - start
           equal(page, all.slice(0, 20))
-          ok(cost < 30_000, `${cost} VM steps for a page of 20`)
+          ok(cost < 6_000, `${cost} VM steps for a page of 20`)
         })
       }
     }

@@ -207,6 +207,10 @@ export type BindOpts = {
   compounds?: readonly string[]
   /** Canonical root candidates; references and operands remain unrestricted. */
   eids?: readonly string[]
+  /** How many rows a count reads before it stops and calls both sides many
+   * (TALLIED), and how far a range's components are counted past that
+   * (COMPARED). */
+  caps?: { tallied: number; compared: number }
   /** Permission gates compare canonical eids without human-id addressing. */
   exactIds?: boolean
   /** Reference operands resolved and admitted against this read's snapshot. */
@@ -619,6 +623,8 @@ type Ctx = {
   sorts?: Sorts
   /** whether more than so many rows of a component are stored (`crowded`) */
   crowded?: Crowded
+  tallied: number
+  compared: number
   /** whether any entity holding a component has a number (`Census`) */
   numbered?: Numbered
   /** which of several components the fewest entities hold (`rarest`) */
@@ -4770,11 +4776,11 @@ let rangeFirst = (
       stored.map((src, i): [Cond, Cond] => [not(holds(src, n)), lit(i + 1)]),
       then,
     )
-  let [spanCte, span] = counted(range, TALLIED, '__road_span_')
+  let [spanCte, span] = counted(range, ctx.tallied, '__road_span_')
   let held = stored.map((src) =>
     counted(
       select({ cols: [lit(1)], from: raw(src) }),
-      COMPARED,
+      ctx.compared,
       '__road_held_',
     )
   )
@@ -4792,13 +4798,13 @@ let rangeFirst = (
       [[
         // An empty required table answers no rows on either road, so probing
         // its first row when the window is empty is enough.
-        lt(span, lit(TALLIED)),
+        lt(span, lit(ctx.tallied)),
         fewest(fn('max', lit(0), op('-', span, lit(1))), lit(0)),
       ]],
       fewest(
-        lit(TALLIED - 1),
+        lit(ctx.tallied - 1),
         when([
-          [not(lt(least, lit(COMPARED))), lit(0)],
+          [not(lt(least, lit(ctx.compared))), lit(0)],
           [not(exists({ ...range, limit: lit(1), offset: least })), lit(0)],
         ], smallest),
       ),
@@ -5584,7 +5590,7 @@ let indexedRelation = (
       [not(exists({ ...held, limit: lit(1) })), lit(null)],
       [lt(tally(held, few), lit(few)), beyond(reach, tally(held, few))],
       [lt(tally(reach, few), lit(few)), lit(0)],
-    ], beyond(reach, tally(held, TALLIED)))
+    ], beyond(reach, tally(held, ctx.tallied)))
     return roads(ctx, s, from, root.comp, page, [
       [indexed, fewer],
       [rival, not(fewer)],
@@ -5633,8 +5639,8 @@ let indexedRelation = (
     let narrower = when([
       [lt(tally(span, few), lit(few)), lit(1)],
       [lt(tally(held, few), lit(few)), lit(0)],
-      [not(lt(tally(span, TALLIED), lit(TALLIED))), lit(0)],
-    ], exists({ ...held, limit: lit(1), offset: tally(span, TALLIED) }))
+      [not(lt(tally(span, ctx.tallied), lit(ctx.tallied))), lit(0)],
+    ], exists({ ...held, limit: lit(1), offset: tally(span, ctx.tallied) }))
     return roads(ctx, s, from, root.comp, page, [
       [windowed, narrower],
       [indexed, not(narrower)],
@@ -5967,6 +5973,8 @@ export let prepared = (
     now: opts.now ?? Date.now(),
     storageOrder: opts.storageOrder,
     unordered: opts.unordered,
+    tallied: opts.caps?.tallied ?? TALLIED,
+    compared: opts.caps?.compared ?? COMPARED,
     tables: new Set(),
     shared: new Map(),
     identities: new WeakMap(),
@@ -6545,7 +6553,7 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
       cols: [lit(1)],
       from: raw(`(${reached.sql}) as "__reached"`, reached.params),
       limit: lit(1),
-      offset: lit(TALLIED),
+      offset: lit(ctx.tallied),
     }))
     return render(
       select({
