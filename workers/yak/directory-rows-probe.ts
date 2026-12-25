@@ -62,6 +62,7 @@ import {
   EIDS_INLINE,
   filterReply,
 } from '@yaks/directory/directory-eid-filter'
+import { ALARM_AT, takeAlarm } from '@yaks/directory/store-alarm'
 
 let vocab = platformVocab()
 
@@ -175,6 +176,14 @@ export let rows = (
         assertEquals(req.method, 'POST')
         assertEquals(req.headers.get('x-yak-kernel'), '1')
         return taking(req, {
+          read: (q) => g.read(q),
+          write: (rows) => g.apply(rows, { trusted: true, stamp: false }),
+        })
+      }
+      if (url.pathname == ALARM_AT) {
+        assertEquals(req.method, 'POST')
+        assertEquals(req.headers.get('x-yak-kernel'), '1')
+        return takeAlarm(req, {
           read: (q) => g.read(q),
           write: (rows) => g.apply(rows, { trusted: true, stamp: false }),
         })
