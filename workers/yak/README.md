@@ -423,6 +423,9 @@ A deploy also keeps each Worker's source maps in the `yak-blobs` bucket, under
 longer serves. The `source-map-retention` lifecycle rule expires them after 30
 days.
 
+Cloudflare refuses an upload whose maps pass 15 MiB gzipped, so `bundle.ts`
+leaves the sources' text out of them; Git holds it at the commit.
+
 The sandbox tools use the Cloudflare provider in
 [@yaks/sandbox](../../packages/sandbox/README.md#cloudflare-containers).
 `sandbox.ts` checks allowances, supplies the caller's scoped grant, and counts

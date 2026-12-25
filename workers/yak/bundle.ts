@@ -155,6 +155,9 @@ export let options = (
   minify: true,
   keepNames: true,
   sourcemap: true,
+  // Cloudflare takes at most 15 MiB of gzipped maps with an upload. A stack
+  // needs only their names and places; Git holds the text at the commit.
+  sourcesContent: false,
   metafile: true,
   define: {
     'process.env.NODE_ENV': '"production"',
@@ -301,6 +304,7 @@ export let bundle = async (
         dir: output,
         format: 'es',
         sourcemap: true,
+        sourcemapExcludeSources: true,
         compact: true,
         footer: '\n',
         chunkFileNames: '[name]-[hash].js',
