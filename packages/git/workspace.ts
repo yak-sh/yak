@@ -368,11 +368,14 @@ let eids = (rows: Bundle[]) => rows.map((b) => b.entity.eid)
 let holding = async (g: Graph, sessions: string[]): Promise<boolean> => {
   if (!sessions.length) return false
   let comps = ['session', 'process', 'exit'].filter((c) => g.vocab.comp(c))
-  return (await g.get([...new Set(sessions)], comps)).some((b) =>
-    !['settled', 'stopped', 'failed'].includes(
-      String((b.session as Comp | undefined)?.status),
-    ) || Boolean(b.process && !b.exit)
-  )
+  return (await g.get([...new Set(sessions)], comps)).some((b) => {
+    let session = b.session as Comp | undefined
+    // `ended` says a session is over whatever its transcript reads: one that
+    // never wrote an entry stays `empty` (T-10236).
+    let over = session?.ended ||
+      ['settled', 'stopped', 'failed'].includes(String(session?.status))
+    return !over || Boolean(b.process && !b.exit)
+  })
 }
 
 /// named('/home/me/worktrees/t1') -> '/worktrees/t1'
@@ -403,7 +406,7 @@ let working = async (g: Graph, root: string): Promise<string[]> => {
 }
 
 /** Graph references that keep a checkout: a process that has not exited, or a
- * session that has not settled and has its home there or ran a command naming
+ * session that is not over and has its home there or ran a command naming
  * it. A running process uses its launch workspace even after a session
  * switches its default. Missing placement is not evidence that it runs
  * elsewhere. */

@@ -126,7 +126,7 @@ let homes = fixture({
       session: {
         component: true,
         type: 'object',
-        properties: { status: { type: 'string' } },
+        properties: { status: { type: 'string' }, ended: { type: 'boolean' } },
       },
       home: {
         component: true,
@@ -143,22 +143,34 @@ await homes.apply([
 ])
 // Whether a session of this status, at home in the checkout by its workspace
 // or by its cwd, keeps it.
-let homed = async (status: string, home: Comp) => {
-  await homes.apply([{ entity: { eid: 's' }, session: { status }, home }])
+let homed = async (status: string, ended: boolean, home: Comp) => {
+  await homes.apply([{
+    entity: { eid: 's' },
+    session: { status, ended },
+    home,
+  }])
   return retained(homes, 'tree')
 }
 for (
-  let [status, keeps] of [
-    ['running', true],
-    ['queued', true],
-    ['settled', false],
-    ['stopped', false],
-    ['failed', false],
+  let [status, ended, keeps] of [
+    ['running', false, true],
+    ['queued', false, true],
+    ['empty', false, true],
+    ['empty', true, false],
+    ['settled', false, false],
+    ['stopped', false, false],
+    ['failed', false, false],
   ] as const
 ) {
-  test(`a ${status} session's home ${keeps ? 'keeps' : 'no longer keeps'} its checkout`, async () => {
-    equal(await homed(status, { workspace: 'tree', cwd: '/repo' }), keeps)
-    equal(await homed(status, { workspace: 'root', cwd: '/repo/src' }), keeps)
+  test(`a ${status}${ended ? ', ended' : ''} session's home ${keeps ? 'keeps' : 'no longer keeps'} its checkout`, async () => {
+    equal(
+      await homed(status, ended, { workspace: 'tree', cwd: '/repo' }),
+      keeps,
+    )
+    equal(
+      await homed(status, ended, { workspace: 'root', cwd: '/repo/src' }),
+      keeps,
+    )
   })
 }
 

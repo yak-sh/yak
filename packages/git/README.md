@@ -1134,21 +1134,21 @@ primary checkout. A relative root is resolved there. Other unmanaged
 observations, foreign filesystem contexts and unknown placement never authorize
 removal. It checks idle time, dirty files, unlanded commits, session homes,
 launch workspaces and local process paths. A session's home keeps its checkout
-until the session settles, stops or fails, and so does a command the session ran
-that names the checkout: one cut by hand with `git worktree add` is no session's
-home. A checkout kept this way keeps its `.scratch/` and `node_modules/` too. A
-home change alone does not remove files. A worktree that still holds work
-(uncommitted files or unlanded commits) once Git has left it alone for `stale`
-(three days) is shelved by `shelve`: its uncommitted files are committed onto
-its branch, a detached HEAD gets a `shelf/<name>` branch, and the checkout is
-removed while the branch stays. One holding an untracked file of a megabyte or
-more is kept. Managed observations remain available to `restore`, which cuts a
-shelved checkout again from its branch. The CLI host calls it when a session's
-command or file call next enters a collected checkout, so a session that settled
-and works on finds its home where it was. The `idle`, `stale` and `every`
-options set the idle threshold, the shelving threshold and the pass interval.
-Each pass starts at a random checkout, so passes a restart cuts short still
-reach every checkout over time.
+until the session settles, stops, fails or is marked `ended`, and so does a
+command the session ran that names the checkout: one cut by hand with
+`git worktree add` is no session's home. A checkout kept this way keeps its
+`.scratch/` and `node_modules/` too. A home change alone does not remove files.
+A worktree that still holds work (uncommitted files or unlanded commits) once
+Git has left it alone for `stale` (three days) is shelved by `shelve`: its
+uncommitted files are committed onto its branch, a detached HEAD gets a
+`shelf/<name>` branch, and the checkout is removed while the branch stays. One
+holding an untracked file of a megabyte or more is kept. Managed observations
+remain available to `restore`, which cuts a shelved checkout again from its
+branch. The CLI host calls it when a session's command or file call next enters
+a collected checkout, so a session that settled and works on finds its home
+where it was. The `idle`, `stale` and `every` options set the idle threshold,
+the shelving threshold and the pass interval. Each pass starts at a random
+checkout, so passes a restart cuts short still reach every checkout over time.
 
 `locate(cwd)` reads the canonical checkout root, common Git directory and
 worktree Git directory without writing to the graph. It returns no observation
