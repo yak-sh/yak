@@ -1,5 +1,4 @@
-import { addressed } from '@yaks/blob'
-import type { App, Space } from './directory-types.ts'
+import { addressed } from './mod.ts'
 
 /// shaOf('/cookbook/api/blob/' + 'a'.repeat(64) + '/' + 'b'.repeat(64)) -> 'a'.repeat(64)
 /// shaOf('./api/blob/' + 'c'.repeat(64)) -> 'c'.repeat(64)
@@ -25,6 +24,10 @@ export let shotFrom = (app: string): string =>
 
 // What app_set says when its screenshot names no image among the app's
 // uploads.
-export let unshot = (v: string, space: Space, app: App): string =>
+export let unshot = (
+  v: string,
+  space: { slug: string },
+  app: { slug: string },
+): string =>
   `no image ${v} among ${space.slug}/${app.slug}'s uploads: screenshot is ` +
   shotFrom(app.slug)

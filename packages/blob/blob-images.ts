@@ -1,7 +1,7 @@
-import type { Options } from '@yaks/blob/routes'
-import type { Opened } from '@yaks/blob'
-import type { Objects } from '@yaks/blob/object'
-import { holding } from '@yaks/blob/stream'
+import type { Options } from './routes.ts'
+import type { Opened } from './mod.ts'
+import type { Objects } from './object.ts'
+import { holding } from './stream.ts'
 import {
   FORMAT as format,
   IMAGE_INPUT_LIMIT,
@@ -9,12 +9,11 @@ import {
   QUALITY as quality,
   transformImage,
   type Trim,
-} from '@yaks/blob/transform'
+} from './transform.ts'
 import { decode } from 'fast-png'
-import { json } from './refused.ts'
-import { matches } from '@yaks/blob/serve'
-import { opened, signed } from '@yaks/secrets/signed'
-import { overloaded } from '@yaks/durable-object/resets'
+import { json } from './answer.ts'
+import { matches } from './serve.ts'
+import type { Signer } from './signer.ts'
 import type { Poster } from './blob-posters.ts'
 import { UploadReadTimeout } from './uploads.ts'
 
@@ -39,23 +38,22 @@ export let sourceToken = (
   app: string,
   sha: string,
   mime: string,
-  secret: string,
+  signer: Signer,
   now: number = Date.now(),
 ): Promise<string> =>
-  signed(
+  signer.signed(
     label,
     { app, sha, mime, until: (Math.floor(now / hour) + 2) * hour },
-    secret,
   )
 
 export let sourceMime = async (
   token: string,
   app: string,
   sha: string,
-  secret: string,
+  signer: Signer,
   now: number = Date.now(),
 ): Promise<string | null> => {
-  let data = await opened<Source>(label, token, secret)
+  let data = await signer.opened<Source>(label, token)
   return data?.app == app && data.sha == sha && data.until > now &&
       isImageSource(data.mime)
     ? data.mime
@@ -148,11 +146,10 @@ export let imagePlaceholder = (
 
 /** Image elements can display a temporary placeholder while permissions
  * recover. Other clients receive the retryable error with the same bound. */
-export let busyImage: NonNullable<Options['unavailable']> = (
-  request,
-  error,
-  answer,
-) => {
+export let busyImage = (
+  overloaded: (error: unknown) => boolean,
+): NonNullable<Options['unavailable']> =>
+(request, error, answer) => {
   if (!(error instanceof UploadReadTimeout) && !overloaded(error)) return answer
   let reply = imagePlaceholder(request, 'image/svg+xml') ?? answer
   reply.headers.set('cache-control', 'private, no-store')
@@ -318,9 +315,9 @@ export let signedBlobImage = async (
   app: string,
   sha: string,
   mime: string,
-  secret: string,
+  signer: Signer,
 ): Promise<URL> => {
-  url.searchParams.set(sourceParam, await sourceToken(app, sha, mime, secret))
+  url.searchParams.set(sourceParam, await sourceToken(app, sha, mime, signer))
   return url
 }
 
@@ -329,12 +326,12 @@ export let remoteBlobImage = async (
   app: string,
   sha: string,
   mime: string,
-  secret: string,
+  signer: Signer,
   width: number,
   send?: ImageFetch,
 ): Promise<Response> => {
   return await remoteImage(
-    await signedBlobImage(url, app, sha, mime, secret),
+    await signedBlobImage(url, app, sha, mime, signer),
     width,
     send,
   )
@@ -378,13 +375,15 @@ export let imageSource = async (
   path: string,
   token: string,
   app: string,
-  secret: string | undefined,
+  signer: Signer | undefined,
   read: (sha: string) => Promise<Response>,
 ): Promise<Response> => {
   let sha = /^\/blob\/([0-9a-f]{64})$/.exec(path)?.[1]
-  let mime = request.method == 'GET' && sha && secret &&
-    await sourceMime(token, app, sha, secret)
-  if (!sha || !mime) return json(404, 'no_such_file')
+  let mime = request.method == 'GET' && sha && signer &&
+    await sourceMime(token, app, sha, signer)
+  if (!sha || !mime) {
+    return json(404, 'no_such_file', 'no file at that address in this app')
+  }
   let result = await read(sha)
   let headers = new Headers({
     'cache-control': 'private, no-store',
@@ -405,7 +404,7 @@ export let imageVariant = (
   app: string,
   at: string,
   images: Images | undefined,
-  secret: string | undefined,
+  signer: Signer | undefined,
   send?: ImageFetch,
   poster?: Poster,
   sizes?: { store: ImageStore; prefix: string },
@@ -436,9 +435,9 @@ async (request, sha, meta, read) => {
     let source = await read(new Request(request.url))
     if (!source) throw new Error(`Missing image ${sha}`)
     return await resizeImage(source, width, images, async () => {
-      if (!secret) throw new Error('No signing key for image transformations')
+      if (!signer) throw new Error('No signing key for image transformations')
       let url = new URL(at + sha, request.url)
-      return await remoteBlobImage(url, app, sha, mime, secret, width, send)
+      return await remoteBlobImage(url, app, sha, mime, signer, width, send)
     }, crop)
   }
   try {

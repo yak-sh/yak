@@ -9,8 +9,8 @@
 // The release's own files answer at its addresses through the `yak/files`
 // routes facet (./files-routes.ts), read from the directory as it stands; the
 // forms its pages link at `./api/form/<name>` through @yaks/forms/routes; the
-// files its pages upload at `./api/blob` through `yak/blob`
-// (./blob-routes.ts); and
+// files its pages upload at `./api/blob` through @yaks/blob's app door
+// (@yaks/blob/routes); and
 // the client its pages import at `./api/client.js` through @yaks/store
 // (./client-routes.ts), which answers its doors in the page's wire, with the
 // store's own beside them under `/api`, and
@@ -134,7 +134,7 @@ export let releaseConfig = (
   plugins: [
     ...appConfig.plugins!.map(doors),
     worker ? 'yak/worker' : 'yak/files',
-    'yak/blob',
+    { use: '@yaks/blob', facets: ['routes'], with: { app: true } },
     { use: '@yaks/store', facets: ['routes'] },
     // A page's client finds its store's doors beside itself, at `./api/`.
     // The store's own plugins already bring its graph facet.

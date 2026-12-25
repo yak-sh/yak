@@ -837,6 +837,9 @@ importers:
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab
+      fast-png:
+        specifier: 8.0.0
+        version: 8.0.0
       file-type:
         specifier: 21.3.4
         version: 21.3.4(supports-color@10.2.2)
@@ -6122,9 +6125,6 @@ importers:
       es-module-lexer:
         specifier: 2.3.2
         version: 2.3.2
-      fast-png:
-        specifier: 8.0.0
-        version: 8.0.0
       idiomorph:
         specifier: 0.8.0
         version: 0.8.0

@@ -20,6 +20,7 @@ import type { Withholds } from '@yaks/model'
  *
  * @module
  */
+import type { LogoSize } from '@yaks/blob/space-logo'
 import { live } from '@yaks/domains/sweep'
 import { knocks } from '@yaks/git/address'
 import { type Level, writes } from '@yaks/member/words'
@@ -1859,13 +1860,6 @@ export let draftPreview = (
     ...at.space ? { space: at.space } : {},
     ...at.path ? { path: at.path } : {},
   })}`
-
-export let logoSizes = {
-  avatar: { width: 128, format: 'image/webp', suffix: '.avatar.webp' },
-  icon: { width: 512, format: 'image/png', suffix: '.icon.png' },
-} as const
-
-export type LogoSize = keyof typeof logoSizes
 
 /** What a directory's rules leave out of the connector at its address. */
 export type Listing = {

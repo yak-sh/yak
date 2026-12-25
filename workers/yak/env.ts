@@ -1,8 +1,8 @@
 import type { AiBindings } from '@yaks/workers-ai/bindings'
 import type { CodeEvaluate, Loader, Repls } from '@yaks/code-mode/worker-loader'
 import type { ScriptBill } from './script-spend.ts'
-import type { PosterJobs, Stream } from '@yaks/platform/stream-posters'
-import type { Media } from '@yaks/platform/blob-posters'
+import type { PosterJobs, Stream } from '@yaks/blob/stream-posters'
+import type { Media } from '@yaks/blob/blob-posters'
 import type { ServingCopies } from '@yaks/directory/directory-copy'
 // The kernel's bindings (wrangler.toml), typed structurally — the slice each
 // binding is asked for, mirroring @cloudflare/workers-types — so `deno check`

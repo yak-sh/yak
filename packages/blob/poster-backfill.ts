@@ -1,5 +1,5 @@
-import { contentType } from '@yaks/blob/identify'
-import { type Bucket, patient } from '@yaks/blob/object'
+import { contentType } from './identify.ts'
+import { type Bucket, patient } from './object.ts'
 import {
   hasPosterFrame,
   type PosterStore,

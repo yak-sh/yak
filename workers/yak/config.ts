@@ -568,7 +568,11 @@ export let connector: Config = {
     'yak/commands',
     'yak/app-tools',
     'yak/gallery',
-    'yak/upload',
+    {
+      use: '@yaks/blob',
+      facets: ['vocab', 'tools'],
+      words: ['app_upload', 'app_upload_link'],
+    },
     '@yaks/maps',
     'yak/connections',
     'yak/mcp-servers',

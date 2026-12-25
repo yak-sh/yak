@@ -13,7 +13,7 @@ import { parseHTML } from 'linkedom'
 import { connector, fresh, kernel, meta, signIn, spaceAct } from './probe.ts'
 import { logoUpload, managePath } from '@yaks/platform/routes'
 import { digest } from '@yaks/graph/sha256'
-import { logoAt } from '@yaks/platform/space-logo'
+import { logoAt } from '@yaks/blob/space-logo'
 import type { Images } from './env.ts'
 import { bodyOf, gathered, hashing } from '@yaks/blob'
 

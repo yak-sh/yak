@@ -1,5 +1,5 @@
 import { EDIT_CLIENT } from './edit-client-path.ts'
-import { UPLOAD_CLIENT } from '@yaks/platform/upload-client-path'
+import { UPLOAD_CLIENT } from '@yaks/blob/upload-client-path'
 
 // Optional modules resolve beside the app client, including named clients and
 // previews. In a checkout the same addresses point to the source modules.

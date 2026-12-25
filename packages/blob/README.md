@@ -1009,3 +1009,33 @@ transaction as a changed file reference.
   its releases and declarations sit under
 - `./reference-read`: where a reference photo's bytes are kept, and reading them
 - `./transform`: a smaller copy of a picture, made by the codec a host binds
+
+## An app's uploads
+
+An app keeps the files its people upload under its own bucket prefix
+(`./blob-prefix`). What a host knows of a space or an app, it lends: these
+modules import nothing that holds the directory.
+
+- `{ "app": true }` on `./routes`: an app's file door at `./api/blob/` beside
+  its pages, in the app's words and held to what its vocab.json takes
+- `./uploads`: those words. A queued file's row becomes its attachment in the
+  write that stores it, the upload is refused to anyone but who queued it, and
+  whether an upload is served is read for many at once
+- `./upload-vocab`: `pending_upload`, which every app's store declares, and the
+  declarations of the two tools
+- `./tools`: `app_upload` and `app_upload_link`, taken by name with a `reach`
+  option, the way to the app a call names (`Reach`)
+- `./upload-door`: where a link `app_upload_link` signed is redeemed, and
+  `./connector-upload`: the ticket it carries
+- `./upload-address`: the upload an address names
+- `./upload-client-path`: the module and headers a page's client uploads with
+- `./upload-erase`: erasing uploads for good, with their sizes and posters
+- `./blob-images`: a picture's sizes and crops, made once and kept
+- `./blob-posters`, `./stream-posters`, `./poster-backfill`: a video's preview
+  picture, framed on request or queued, and the sweep that queues those without
+- `./face-input`: the private source a remote inference reads a photo from
+- `./space-logo`: a space's logo, kept at each size it is shown at
+
+A link that works for whoever holds it (a picture's source for a remote resize,
+a video's for a transcoder, an upload) is signed by the `Signer` a host lends
+(`./signer`, made by `@yaks/secrets/signed`'s `signer`).

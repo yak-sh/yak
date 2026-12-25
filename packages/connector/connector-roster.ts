@@ -12,7 +12,7 @@ import { argsOf } from '@yaks/graph/call'
 import { sha256 } from '@yaks/graph/sha256'
 import type { Runs } from '@yaks/graph/tools'
 import type { Host } from '@yaks/host'
-import { facetsOf, given, used } from '@yaks/host/config'
+import { chosen, facetsOf, given, used } from '@yaks/host/config'
 import { refuse } from '@yaks/tools/arguments'
 import type { Image } from '@yaks/tools/value'
 import type { VocabDoc } from '@yaks/vocab'
@@ -64,7 +64,9 @@ type Reported = (space?: Space) => void
 /** What a host lends the roster. */
 export type ConnectorHost<C> = {
   plugins: Parameters<typeof used>[0][]
-  docs: (plugin: string) => VocabDoc[]
+  /** the documents of a plugin's vocabulary its entry takes, by the words it
+   * names */
+  docs: (plugin: string, words?: string[]) => VocabDoc[]
   /** what fills the holes in a plugin's descriptions, where it has any */
   slots: Record<string, Record<string, string>>
   tools: (plugin: string) => Promise<
@@ -266,7 +268,9 @@ export let connectorOf = <C extends Rostering>(
   let declarations: Declared[] = host.plugins.flatMap((p) => {
     let plugin = used(p), facets = facetsOf(p), slots = host.slots[plugin]
     if (facets && !facets.includes('tools')) return []
-    return toolsSaid(host.docs(plugin).map(aimed)).map((definition) => ({
+    return toolsSaid(host.docs(plugin, chosen(p)).map(aimed)).map((
+      definition,
+    ) => ({
       plugin,
       options: given(p),
       definition: slots ? slotted(definition, slots) : definition,

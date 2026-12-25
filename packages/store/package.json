@@ -57,7 +57,8 @@
     "./edit-client-path": "./edit-client-path.ts",
     "./_client-replica": "./_client-replica.js",
     "./app-client": "./app-client.ts",
-    "./store-waking": "./store-waking.ts"
+    "./store-waking": "./store-waking.ts",
+    "./app-storage": "./app-storage.ts"
   },
   "runs": {
     ".": [

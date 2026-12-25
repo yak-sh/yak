@@ -4,29 +4,16 @@
 // never learns how the host finds a store, keeps bytes or checks a seat.
 import type { Comp, Graph } from '@yaks/graph'
 import type { Door } from '@yaks/durable-object/door'
-import type { Objects, Put } from '@yaks/blob'
-import type { File, Upload, UploadName } from '@yaks/blob/upload'
+import type { Objects } from '@yaks/blob'
+import type { Keep } from '@yaks/blob/tools'
 import { refuse } from '@yaks/tools/arguments'
 import type { CallError } from '@yaks/tools/errors'
 import type { Who } from './caller.ts'
-import type { UploadTicket } from './connector-upload.ts'
+import type { UploadTicket } from '@yaks/blob/connector-upload'
 import type { App, Space } from './directory-types.ts'
 import type { Meta } from './directory-types.ts'
 import type { Stars } from './uptake-words.ts'
 import type { Stats, Step } from './visit-counts.ts'
-
-/** Keep one file among an app's uploads, as the caller: the bytes, and the
- * rows naming them. `source` is the web address it came from, and `limits`
- * the size it may have and the file it must be. */
-export type Keep = (
-  bytes: Put,
-  o: {
-    mime: string
-    name: UploadName
-    source?: string
-    limits?: Pick<Upload, 'limit' | 'expected'>
-  },
-) => Promise<File & { url: string }>
 
 /** An app a call named, once its caller was admitted. */
 export type AppAt = {

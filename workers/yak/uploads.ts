@@ -1,6 +1,6 @@
 // An app's uploads on yaks.app: @yaks/blob's write half (@yaks/blob/upload)
 // and its door (@yaks/blob/routes), in the app's words
-// (@yaks/platform/uploads), over what only the Worker knows. That is where in
+// (@yaks/blob/uploads), over what only the Worker knows. That is where in
 // the bucket the app keeps its bytes, the room its space has, what the
 // release serving the app takes, whom its rows are written as, and Files'
 // cache of what it serves. Bytes arrive by many doors (`blobDoor`, a page's
@@ -18,6 +18,9 @@ import {
   type Upload,
   type UploadName,
 } from '@yaks/blob/upload'
+import { signer } from '@yaks/secrets/signed'
+import type { Signer } from '@yaks/blob/signer'
+import { overloaded } from '@yaks/durable-object/resets'
 import { routes } from '@yaks/blob/routes'
 import { FILED, type Refusal } from '@yaks/api/refuse'
 import { routed } from '@yaks/api/routed'
@@ -31,15 +34,15 @@ import {
   portraitSlice,
   readUpload,
   uploads,
-} from '@yaks/platform/uploads'
+} from '@yaks/blob/uploads'
 import {
   busyImage,
   imagePlaceholder,
   imageSource,
   imageVariant,
-} from '@yaks/platform/blob-images'
-import { queuePoster } from '@yaks/platform/stream-posters'
-import { videoPoster } from '@yaks/platform/blob-posters'
+} from '@yaks/blob/blob-images'
+import { queuePoster } from '@yaks/blob/stream-posters'
+import { videoPoster } from '@yaks/blob/blob-posters'
 import { blobPrefix, uploadPrefix } from './blob-key.ts'
 import { declarationOf } from './declaration.ts'
 import { storeAt } from './directory.ts'
@@ -275,9 +278,13 @@ export let blobImageSource = (
     path,
     token,
     app.eid,
-    env.SESSION_SECRET,
+    signing(env),
     (sha) => files.blobBytes(env, app, blobPrefix(space, app), sha),
   )
+
+/** What this deploy's picture links are signed with, or none without a key. */
+export let signing = (env: Env): Signer | undefined =>
+  env.SESSION_SECRET ? signer(env.SESSION_SECRET) : undefined
 
 // An upload's use row, naming the pass it came with (@yaks/platform/passes).
 let passed = (bundles: Bundle[], pass: string) =>
@@ -362,7 +369,7 @@ export let blobDoor = async (
       app.eid,
       at,
       env.IMAGES,
-      env.SESSION_SECRET,
+      signing(env),
       undefined,
       videoPoster(
         objects,
@@ -373,7 +380,7 @@ export let blobDoor = async (
       ),
       { store: objects, prefix },
     ),
-    unavailable: busyImage,
+    unavailable: busyImage(overloaded),
     missing: (request, error, answer) => {
       let tags = { space: space.slug, app: app.slug, request: '/api/blob/*' }
       let filed = reportFault(error, tags, {

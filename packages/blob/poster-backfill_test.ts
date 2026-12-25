@@ -9,9 +9,19 @@ import {
   streamPoster,
   workPoster,
 } from './stream-posters.ts'
+import type { Signer } from './signer.ts'
 
 let mp4 = new Uint8Array([0, 0, 0, 24, ...new TextEncoder().encode('ftypmp42')])
 let png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+// Stands in for a host's signer: a token says its label and value in the open.
+let signer: Signer = {
+  signed: (label, value) => Promise.resolve(JSON.stringify([label, value])),
+  opened: <T>(label: string, token: string) => {
+    let [made, value] = JSON.parse(token)
+    return Promise.resolve(made == label ? value as T : null)
+  },
+}
+
 let key = (name: string) => `cinema/blobs/${sha256(name)}`
 let frame = (name: string) =>
   `cinema/blobs/.posters/v1/${sha256(name)}/frame.jpg`
@@ -148,7 +158,8 @@ let work = async (media: Media) => {
     stream,
     storeOf(files),
     { key: key('clip'), mime: 'video/mp4' },
-    'secret',
+    signer,
+    'yaks.app',
   ).catch((e: Error) => e.message)
   return [files.has(frame('clip')), streamed.length, error ?? null]
 }
@@ -226,8 +237,8 @@ test('a Stream ingest that stops moving is deleted and started again, then fails
     stuck,
     storeOf(new Map()),
     { key: key('big'), mime: 'video/mp4' },
-    'secret',
-    undefined,
+    signer,
+    'yaks.app',
     (_, id) => Promise.resolve(void reported.push(id)),
   ).catch((e: Error) => e.message)
   equal(uploads, 3)

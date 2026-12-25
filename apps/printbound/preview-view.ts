@@ -6,7 +6,7 @@ import { Proof } from './site/parts.ts'
 
 type Leaf = Parameters<typeof seen>[0] & { width?: number; height?: number }
 
-// The sizes the platform resizes a picture to (@yaks/platform/blob-images);
+// The sizes the platform resizes a picture to (@yaks/blob/blob-images);
 // the largest is what a page opens at, to be zoomed.
 let WIDTHS = [360, 480, 640, 960, 1280, 1600, 2048]
 let FULL = WIDTHS.at(-1)!

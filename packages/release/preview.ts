@@ -36,7 +36,7 @@
 import { CLIENT_MODULES } from '@yaks/store/client-modules'
 import { FEEDBACK_MODULES, NAMED_CLIENT } from '@yaks/serving/kept'
 import { EDIT_CLIENT } from '@yaks/store/edit-client-path'
-import { UPLOAD_CLIENT } from '@yaks/platform/upload-client-path'
+import { UPLOAD_CLIENT } from '@yaks/blob/upload-client-path'
 import { DOORS as STORE } from '@yaks/api'
 import { type Level, writes } from '@yaks/member'
 import { derivedEid } from '@yaks/graph/identity'

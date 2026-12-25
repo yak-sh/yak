@@ -1,4 +1,5 @@
 import { isImageSource, signedBlobImage } from './blob-images.ts'
+import type { Signer } from './signer.ts'
 
 /** Lend the inference Worker the private source for a remote transformation. */
 export let faceInput = async (
@@ -7,8 +8,8 @@ export let faceInput = async (
   sha: string,
   size: number,
   mime: string | undefined,
-  secret: string | undefined,
+  signer: Signer | undefined,
 ): Promise<URL | undefined> => {
-  if (!secret || !mime || !isImageSource(mime) || size > 100_000_000) return
-  return await signedBlobImage(url, app, sha, mime, secret)
+  if (!signer || !mime || !isImageSource(mime) || size > 100_000_000) return
+  return await signedBlobImage(url, app, sha, mime, signer)
 }

@@ -6,7 +6,7 @@ import type { Letter } from './directory-letter.ts'
 import type { Directory } from './directory-client.ts'
 import type { Space } from './directory-types.ts'
 import type { Host } from './host.ts'
-import type { LogoInput } from './space-logo.ts'
+import type { LogoInput } from '@yaks/blob/space-logo'
 import type { Reach } from './tool-reach.ts'
 
 type Seat = { space: Space; who: Who }

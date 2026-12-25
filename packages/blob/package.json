@@ -33,7 +33,23 @@
     "./browser": "./browser.ts",
     "./file-root": "./file-root.ts",
     "./reference-read": "./reference-read.ts",
-    "./transform": "./transform.ts"
+    "./transform": "./transform.ts",
+    "./upload-address": "./upload-address.ts",
+    "./upload-vocab": "./upload-vocab.ts",
+    "./tools": "./upload-tools.ts",
+    "./upload-door": "./upload-door.ts",
+    "./space-logo": "./space-logo.ts",
+    "./blob-prefix": "./blob-prefix.ts",
+    "./blob-images": "./blob-images.ts",
+    "./blob-posters": "./blob-posters.ts",
+    "./poster-backfill": "./poster-backfill.ts",
+    "./stream-posters": "./stream-posters.ts",
+    "./face-input": "./face-input.ts",
+    "./upload-erase": "./upload-erase.ts",
+    "./uploads": "./uploads.ts",
+    "./connector-upload": "./connector-upload.ts",
+    "./upload-client-path": "./upload-client-path.ts",
+    "./signer": "./signer.ts"
   },
   "runs": {
     "./object": [
@@ -58,6 +74,7 @@
     "@yaks/sql": "0.2.43",
     "@yaks/tools": "0.2.43",
     "@yaks/vocab": "0.2.43",
+    "fast-png": "8.0.0",
     "file-type": "21.3.4"
   },
   "devDependencies": {

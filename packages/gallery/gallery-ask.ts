@@ -14,7 +14,7 @@ import {
 } from './gallery-review.ts'
 import { decider, type Gallery } from './gallery-tools.ts'
 import type { Host } from '@yaks/platform/host'
-import { shotFrom } from '@yaks/platform/upload-address'
+import { shotFrom } from '@yaks/blob/upload-address'
 import type { Reach } from '@yaks/platform/tool-reach'
 
 /** What asking for the gallery works over. */

@@ -1,6 +1,6 @@
 import { sha256 } from '@yaks/graph/sha256'
-export { shaOf } from '@yaks/platform/upload-address'
-export { blobPrefix, receiptPrefix } from '@yaks/platform/blob-prefix'
+export { shaOf } from '@yaks/blob/upload-address'
+export { blobPrefix, receiptPrefix } from '@yaks/blob/blob-prefix'
 
 /** Each immutable blob prefix owns its multipart ledger. A visitor's store
  * has a prefix of its own even while it is served under the source app's eid;

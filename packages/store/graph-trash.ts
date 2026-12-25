@@ -90,7 +90,7 @@ export let trashDoor = async (
     if (!graph.storage.purgeTrash) {
       throw new Refused('this store cannot erase')
     }
-    let { erase } = await import('@yaks/platform/upload-erase')
+    let { erase } = await import('@yaks/blob/upload-erase')
     return json(await erase(graph, eidsOf(eids), as, drop))
   }
   if (url.pathname == '/trash/purge-entities') {

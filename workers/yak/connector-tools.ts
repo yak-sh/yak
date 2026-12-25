@@ -20,6 +20,8 @@ import { invitation } from './referral.ts'
 import { RAN } from '@yaks/operator/operator-timing'
 import { bench } from './sandbox.ts'
 import { onHold } from './model-spend.ts'
+import { signer } from '@yaks/secrets/signed'
+import { entered } from '@yaks/host/documents'
 import { within as observing } from '@yaks/workerd/defects'
 import { released, versionSource } from '@yaks/release/app-release'
 import { gitLoan, held } from '@yaks/directory/directory-git'
@@ -52,7 +54,7 @@ import {
   signUpload,
   UPLOAD_LIFETIME,
   UPLOAD_PATH,
-} from '@yaks/platform/connector-upload'
+} from '@yaks/blob/connector-upload'
 import { apex, url as hostUrl } from '@yaks/platform/host'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import { vaulted } from '@yaks/connections/vault'
@@ -208,7 +210,7 @@ let linking =
       (ctx.env.CLOCK ?? system).now() + UPLOAD_LIFETIME,
       (ctx.who?.until ?? Infinity) * 1000,
     )
-    let token = await signUpload(secret, {
+    let token = await signUpload(signer(secret), {
       ...ticket,
       person: ctx.person,
       until,
@@ -585,7 +587,7 @@ let appWork = (
 export let { bound: connectorTools, tools: TOOLS, rows: connectorRows } =
   connectorOf<Ctx>({
     plugins: connector.plugins ?? [],
-    docs: (plugin) => vocabFacets[plugin]?.docs ?? [],
+    docs: (plugin, words) => entered(vocabFacets[plugin], words, plugin),
     slots: { 'yak/guide': guideSlots },
     tools: (plugin) => load(plugin, 'tools'),
     lent: (plugin, ctx, reported) => ({

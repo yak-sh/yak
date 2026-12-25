@@ -8,10 +8,19 @@ import {
   sourceMime,
   sourceParam,
 } from './blob-images.ts'
+import type { Signer } from './signer.ts'
+
+// Stands in for a host's signer: a token says its label and value in the open.
+let signer: Signer = {
+  signed: (label, value) => Promise.resolve(JSON.stringify([label, value])),
+  opened: <T>(label: string, token: string) => {
+    let [made, value] = JSON.parse(token)
+    return Promise.resolve(made == label ? value as T : null)
+  },
+}
 
 let app = mint()
 let sha = sha256('photo')
-let secret = 'test secret'
 let at = '/album/api/blob/'
 let request = (query: string, init?: RequestInit) =>
   new Request(
@@ -59,7 +68,7 @@ test('small images stream through the binding and can be revalidated', async () 
         }
       },
     }),
-  }, secret)
+  }, signer)
   let read = () => {
     calls++
     return Promise.resolve(photo('original', 8))
@@ -97,7 +106,7 @@ test('a size is made once and kept beside the uploads', async () => {
         }),
       }),
     },
-    secret,
+    signer,
     undefined,
     undefined,
     { store: shelf(files), prefix: 'album/blobs/' },
@@ -138,7 +147,7 @@ test('a crop is measured, cut before the resize and kept apart from the whole', 
         }),
       }),
     },
-    secret,
+    signer,
     undefined,
     undefined,
     { store: shelf(files), prefix: 'album/blobs/' },
@@ -170,7 +179,7 @@ test('an oversized image uses a signed, app-scoped Cloudflare source', async () 
     app,
     at,
     undefined,
-    secret,
+    signer,
     async (url, { cf }) => {
       equal([url.pathname, cf.image.width], [at + sha, 640])
       let token = url.searchParams.get(sourceParam)!
@@ -179,12 +188,12 @@ test('an oversized image uses a signed, app-scoped Cloudflare source', async () 
         '/blob/' + sha,
         token,
         mint(),
-        secret,
+        signer,
         read,
       )
       equal(outsider.status, 404)
       equal(
-        await sourceMime(token, app, sha, secret, Date.now() + 7_200_000),
+        await sourceMime(token, app, sha, signer, Date.now() + 7_200_000),
         null,
       )
       let source = await imageSource(
@@ -192,7 +201,7 @@ test('an oversized image uses a signed, app-scoped Cloudflare source', async () 
         '/blob/' + sha,
         token,
         app,
-        secret,
+        signer,
         read,
       )
       equal([source.headers.get('cache-control'), await source.text()], [
@@ -256,7 +265,7 @@ test('video widths reuse a stored frame and keep playback and downloads untouche
       }),
     },
   )
-  let variant = imageVariant(app, at, undefined, secret, undefined, poster)
+  let variant = imageVariant(app, at, undefined, signer, undefined, poster)
   let video = { mime: 'video/mp4' }
   let read = () => Promise.resolve(photo('video', 5))
   let narrow = (await variant(request('?width=360'), sha, video, read))!

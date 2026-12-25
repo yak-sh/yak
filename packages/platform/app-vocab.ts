@@ -7,10 +7,10 @@ import appFriendsJson from './vocab/app-friend-access.vocab.json' with {
   type: 'json',
 }
 export let appFriendsWords: VocabDoc = appFriendsJson as VocabDoc
+import { pendingDoc } from '@yaks/blob/upload-vocab'
 import exceptionJson from './vocab/exception.vocab.json' with { type: 'json' }
 import referencedJson from './vocab/referenced.vocab.json' with { type: 'json' }
 import kernelJson from './vocab/kernel.vocab.json' with { type: 'json' }
-import uploadJson from './vocab/upload.vocab.json' with { type: 'json' }
 import appsJson from './vocab/apps.vocab.json' with { type: 'json' }
 let referencedDoc: VocabDoc = referencedJson as VocabDoc
 
@@ -33,7 +33,7 @@ export let docs: VocabDoc[] = [
   referencedDoc,
   exceptionDoc,
   kernelDoc,
-  uploadJson as VocabDoc,
+  pendingDoc,
   appsDoc,
   classificationDoc,
 ]

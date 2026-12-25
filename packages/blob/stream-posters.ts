@@ -1,6 +1,6 @@
-import { servedOpen } from '@yaks/blob/serve'
+import { servedOpen } from './serve.ts'
 import { sha256 } from '@yaks/graph/sha256'
-import { opened, signed } from '@yaks/secrets/signed'
+import type { Signer } from './signer.ts'
 import {
   beyondMedia,
   keepPosterFrame,
@@ -10,7 +10,6 @@ import {
   type PosterStore,
   uploadKey,
 } from './blob-posters.ts'
-import { PLATFORM } from './names.ts'
 
 export const POSTER_SOURCE = '/api/video-poster-source'
 export type PosterInput = { key: string; mime: string }
@@ -37,11 +36,11 @@ let label = 'video-poster-source'
 
 let sourceUrl = async (
   input: PosterInput,
-  secret: string,
+  signer: Signer,
   apex: string,
 ) => {
   let until = Date.now() + 60 * 60_000
-  let ticket = await signed(label, { ...input, until }, secret)
+  let ticket = await signer.signed(label, { ...input, until })
   let at = new URL(POSTER_SOURCE, `https://${apex}`)
   at.searchParams.set('ticket', ticket)
   return at.href
@@ -50,11 +49,11 @@ let sourceUrl = async (
 export let posterSource = async (
   request: Request,
   store: PosterStore,
-  secret: string | undefined,
+  signer: Signer | undefined,
 ): Promise<Response> => {
   let ticket = new URL(request.url).searchParams.get('ticket')
-  let claim = ticket && secret &&
-    await opened<PosterInput & { until: number }>(label, ticket, secret)
+  let claim = ticket && signer &&
+    await signer.opened<PosterInput & { until: number }>(label, ticket)
   if (
     !claim || claim.until <= Date.now() || !uploadKey.test(claim.key) ||
     !claim.mime.startsWith('video/') ||
@@ -194,8 +193,8 @@ export let streamPoster = async (
   stream: Stream,
   store: PosterStore,
   input: PosterInput,
-  secret: string,
-  apex: string = PLATFORM,
+  signer: Signer,
+  apex: string,
   failed?: (error: Error, id: string) => Promise<void>,
 ) => {
   for (let attempt = 1; attempt <= INGEST_ATTEMPTS; attempt++) {
@@ -203,7 +202,7 @@ export let streamPoster = async (
       `Ingest private video ${attempt}`,
       retry(2, 5_000),
       async () => {
-        let url = await sourceUrl(input, secret, apex)
+        let url = await sourceUrl(input, signer, apex)
         let video = await stream.upload(url, {
           requireSignedURLs: true,
           scheduledDeletion: new Date(Date.now() + 31 * 86400_000)
@@ -277,8 +276,8 @@ export let workPoster = async (
   stream: Stream,
   store: PosterStore,
   input: PosterInput,
-  secret: string,
-  apex: string = PLATFORM,
+  signer: Signer,
+  apex: string,
   failed?: (error: Error, id: string) => Promise<void>,
 ): Promise<void> => {
   let framed = await step.do('Frame with Media', retry(2, 5_000), async () => {
@@ -294,6 +293,6 @@ export let workPoster = async (
     throw error
   })
   if (!framed) {
-    await streamPoster(step, stream, store, input, secret, apex, failed)
+    await streamPoster(step, stream, store, input, signer, apex, failed)
   }
 }

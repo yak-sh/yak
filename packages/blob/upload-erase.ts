@@ -7,7 +7,7 @@
 // asks.
 import { type Bundle, dead, type Graph } from '@yaks/graph'
 import { purgeEntities } from '@yaks/graph/trash'
-import type { Objects } from '@yaks/blob'
+import type { Objects } from './mod.ts'
 import { line } from '@yaks/query'
 import { posterKey } from './blob-posters.ts'
 import { sizesPrefix } from './blob-images.ts'

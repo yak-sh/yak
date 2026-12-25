@@ -3,7 +3,7 @@ import type { Bucket } from '@yaks/blob'
 import { admitted, photoRequests, resized } from '@yaks/face/admit'
 import type { Fetch } from '@yaks/face/client'
 import { PHOTO_SIDE } from '@yaks/face/protocol'
-import { remoteImage } from '@yaks/platform/blob-images'
+import { remoteImage } from '@yaks/blob/blob-images'
 import {
   IMAGE_INPUT_LIMIT,
   type Images,

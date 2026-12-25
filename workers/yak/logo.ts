@@ -7,7 +7,7 @@ import {
   logoSizes,
   openLogo,
   type ResizeLogo,
-} from '@yaks/platform/space-logo'
+} from '@yaks/blob/space-logo'
 import { caught } from '@yaks/workerd/defects'
 import type { directory } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
@@ -17,7 +17,7 @@ import { r2RawObjects } from '@yaks/platform/bucket'
 import { refuse } from '@yaks/tools/arguments'
 import { fullFiles } from './usage.ts'
 
-export { LOGO_TYPES } from '@yaks/platform/space-logo'
+export { LOGO_TYPES } from '@yaks/blob/space-logo'
 
 // The Images binding accepts at most 20 MB. This is a limit on the display
 // conversion only. Originals are still kept and can be opened at full size.

@@ -138,6 +138,25 @@ export let opened = async <T>(
   secret: string,
 ): Promise<T | null> => openedWith<T>(await labelKey(secret, label), token)
 
+/** One secret's `signed` and `opened`, for a host to lend code that signs
+ * without holding the secret.
+ *
+ * ```ts
+ * import { signer } from '@yaks/secrets/signed'
+ * import { equal } from '@yaks/testing'
+ * let key = signer('secret')
+ * equal(await key.opened('a', await key.signed('a', 1)), 1)
+ * equal(await key.opened('b', await key.signed('a', 1)), null)
+ * ```
+ */
+export let signer = (secret: string): {
+  signed: (label: string, value: unknown) => Promise<string>
+  opened: <T>(label: string, token: string) => Promise<T | null>
+} => ({
+  signed: (label, value) => signed(label, value, secret),
+  opened: <T>(label: string, token: string) => opened<T>(label, token, secret),
+})
+
 /** What a token says it carries, read without the secret and so unverified:
  * for a client to say whose token it holds and when it dies, never to trust. */
 export let claimed = (token: string): unknown => {

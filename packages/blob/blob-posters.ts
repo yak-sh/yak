@@ -1,9 +1,9 @@
-import type { Opened } from '@yaks/blob/object'
+import type { Opened } from './object.ts'
 import { sha256 } from '@yaks/graph/sha256'
 import { imageReply, type ImageStore, kept } from './blob-images.ts'
-import { type Images, transformImage } from '@yaks/blob/transform'
+import { type Images, transformImage } from './transform.ts'
 import type { PosterInput } from './stream-posters.ts'
-import { json } from './refused.ts'
+import { json } from './answer.ts'
 
 export const MEDIA_INPUT_LIMIT = 100_000_000
 

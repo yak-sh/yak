@@ -48,6 +48,9 @@ import {
 import { Pending } from '@yaks/api/log'
 import type { Bundle, Taken } from '@yaks/graph'
 import { Stale, status } from '@yaks/graph/errors'
+import type { VocabDoc } from '@yaks/vocab'
+import type { Accepts } from './accepts.ts'
+import { finishUpload, UPLOADS, uploads } from './uploads.ts'
 import { contentType } from './identify.ts'
 import { archive } from './archive.ts'
 import { found, MissingBlob, type Slice } from './found.ts'
@@ -162,11 +165,38 @@ let no = (
 let missing = () =>
   no('NotFound', 'no object at that address', 404, 'no_such_file')
 
+// An app's file door at `./api/blob/` beside its pages, in the app's words
+// (./uploads.ts) and held to what its vocab.json takes (`"blob"`): what
+// yaks.app's own door answers (workers/yak uploads.ts).
+let appDoor = (
+  host: Parameters<typeof doors>[0],
+  manifest: VocabDoc,
+): Options => ({
+  at: UPLOADS,
+  naming: uploads,
+  finish: async (request, file) =>
+    await finishUpload(
+      (query) => host.graph.read(query),
+      (await host.who?.(request))?.by ?? null,
+    )(request, file),
+  accepts: manifest.blob as Accepts | undefined,
+})
+
+/** The routes facet: the doors a config's options ask for, or with
+ * `{"app": true}` an app's file door, held to the `store`'s manifest. */
+export let routes = (
+  host: Parameters<typeof doors>[0],
+  { app, store, ...options }: Options & {
+    app?: boolean
+    store?: { manifest: () => VocabDoc }
+  } = {},
+): Route[] => doors(host, app ? appDoor(host, store!.manifest()) : options)
+
 /** The doors, answering under `options.at` (default {@link PREFIX}), over
  * the host's artifact store, else its blob store. Building a store a
  * configuration names is the host's (./backend.ts), so a host without files,
  * a Worker, never loads the filesystem (./file.ts). */
-export let routes = (
+export let doors = (
   host: { blobs?: Blobs; graph: Rows; who?: Authenticate; artifacts?: Blobs },
   options: Options = {},
 ): Route[] => {

@@ -26,7 +26,7 @@ import {
   UPLOAD_CLIENT,
   UPLOAD_OWNER,
   UPLOAD_ROW,
-} from '@yaks/platform/upload-client-path'
+} from '@yaks/blob/upload-client-path'
 import { morph as lay } from '@yaks/ui/navigate'
 export { draftEid }
 export { mint }

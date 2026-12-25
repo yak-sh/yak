@@ -18,7 +18,6 @@ export let facets: Record<string, Specifiers> = {
   },
   'yak/files': { routes: '@yaks/serving/files-routes' },
   'yak/worker': { routes: '@yaks/serving/worker-routes' },
-  'yak/blob': { routes: at('blob-routes') },
   // The platform admin's tools are @yaks/admin's.
   'yak/admin': {
     vocab: '@yaks/admin/admin-vocab',
@@ -78,10 +77,6 @@ export let facets: Record<string, Specifiers> = {
   },
   // Publishing an app for other spaces, and the gallery, are @yaks/gallery's.
   'yak/gallery': { vocab: '@yaks/gallery/vocab', tools: '@yaks/gallery/tools' },
-  'yak/upload': {
-    vocab: at('upload-tools-vocab'),
-    tools: at('upload-tools'),
-  },
   'yak/commands': {
     vocab: '@yaks/connector/command-tools-vocab',
     tools: '@yaks/connector/command-tools',

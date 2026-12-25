@@ -56,7 +56,7 @@ import {
 import { plainRead, storeListing } from '@yaks/store/store-listing'
 import { type Kernel, type Lend, lends, type Lent } from '@yaks/store/lent'
 import { shellLend } from '@yaks/sandbox/shell'
-import { eraseStore } from '@yaks/platform/app-storage'
+import { eraseStore } from '@yaks/store/app-storage'
 import { weighing } from '@yaks/directory/weigh'
 import { reviveStore, suspendStore } from './app-dormancy.ts'
 import {
@@ -246,7 +246,7 @@ import type { Access as FaceAccess } from '@yaks/face/tools'
 import { roomFor, Untaken } from '@yaks/blob/upload'
 import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { ModelError } from '@yaks/model'
-import { blobKey, filed as fileUpload, keptAt } from './uploads.ts'
+import { blobKey, filed as fileUpload, keptAt, signing } from './uploads.ts'
 import { tabbed } from './model-spend.ts'
 import {
   type Driver,
@@ -640,8 +640,8 @@ import { decoded, INTENT, logged, rekey, replayed, writes } from '@yaks/api/log'
 import { type Door, door } from '@yaks/api/receipts'
 import { keyed } from './writes.ts'
 import { apex, mailNaming } from '@yaks/platform/host'
-import { faceInput } from '@yaks/platform/face-input'
-import { photoThumbnail } from '@yaks/platform/blob-images'
+import { faceInput } from '@yaks/blob/face-input'
+import { photoThumbnail } from '@yaks/blob/blob-images'
 import { IMAGE_INPUT_LIMIT } from '@yaks/blob/transform'
 import { appWordAdvice, inAppWords } from '@yaks/store/app-words'
 
@@ -3840,7 +3840,7 @@ export class Store extends Durable {
     let held = await this.#directory().appAt(app)
     if (!held) throw new Refused('The app is unavailable.')
     let [{ dropUploads }, { r2Objects }, { blobPrefix }] = await Promise.all([
-      import('@yaks/platform/upload-erase'),
+      import('@yaks/blob/upload-erase'),
       import('@yaks/platform/bucket'),
       import('./blob-key.ts'),
     ])
@@ -4368,7 +4368,7 @@ export class Store extends Durable {
           sha,
           size,
           typeof type == 'string' ? type : undefined,
-          env.SESSION_SECRET,
+          signing(env),
         )
       },
       keep: async (address, bytes) => {
@@ -7723,11 +7723,11 @@ export class Store extends Durable {
 
   #uploadReads?: {
     app: string
-    read: ReturnType<typeof import('@yaks/platform/uploads').uploadReads>
+    read: ReturnType<typeof import('@yaks/blob/uploads').uploadReads>
   }
   async #uploadServable(request: Request): Promise<Response> {
     let { servableUploads, uploadReads, uploadAddress, UPLOAD_BATCH } =
-      await import('@yaks/platform/uploads')
+      await import('@yaks/blob/uploads')
     let app = this.#get('app')
     let batch = request.method == 'POST'
     let query = new URL(request.url).searchParams

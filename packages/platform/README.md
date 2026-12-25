@@ -379,7 +379,8 @@ its callers use. Three documents only point at another package's words:
 - `app-authority`: `Vouch` and `vouchOf`, who the kernel vouches a request for;
   `authenticating`; `FLOORS` and `floorsOf`, the level each write needs;
   `appGuard`; and `grantEid`, one mirrored grant for each app and person
-- `app-storage`: `eraseStore`, an app's storage cleared and planted again
+- `@yaks/store/app-storage`: `eraseStore`, an app's storage cleared and planted
+  again
 - `listing`: what a listing carries: `STAMPS`, `KERNEL`, `PLATFORM`, `asking`,
   `listed`, `named`, `listing`; `Id` and `idOf`, a reference as a read hands it
   back and the eid it holds
@@ -415,8 +416,7 @@ that draws them and a `-browser` module that runs it in the browser.
   `space-apps-view`, `space-apps-browser`, `people-rows`, `people-view`,
   `people-browser`, `visit-counts`, `confirm-kind`, `space-file`, `space-pages`,
   `space-pages-view`, `space-pages-browser`, `domain-pages`, `domain-settings`,
-  `domain-transfer`, `space-logo`, `space-pick`, `space-switch`, `app-made`,
-  `version-view`.
+  `domain-transfer`, `space-pick`, `space-switch`, `app-made`, `version-view`.
 - Billing: `billing`, `billing-host`, `plan-billing`, `domain-billing`,
   `domain-renewal`, `plan-details`, `plan-invoice`, `plan-given`,
   `plan-payment`, `trial`, `comp`, `leave`.
@@ -448,9 +448,10 @@ that draws them and a `-browser` module that runs it in the browser.
   `release-reads`, `asset-bytes`, `fingerprint`, `draft-choice`, `app-release`,
   `draft-files`, `draft-merge`, `copy-files`, `draft-frame`, `directory-copy`,
   `route-memory`, `object-hosts`, `directory-route`.
-- Files and media: `blob-routes`, `blob-images`, `blob-posters`,
-  `poster-backfill`, `stream-posters`, `face-input`, `uploads`, `upload-erase`,
-  `connector-upload`. Document OCR is in `@yaks/documents/document-ocr`.
+- Files and media: `bucket`, the platform's bucket with its trips counted, and
+  `asset-bytes`. An app's uploads, pictures and posters are
+  [@yaks/blob's](../blob/README.md#an-apps-uploads). Document OCR is in
+  `@yaks/documents/document-ocr`.
 - Apps and agents: `agent-page`, `app-patch`, `app-roles`, `app-role-tools`,
   `app-role-vocab`, `app-proposal`, `app-recovery`, `app-referral`,
   `app-transfer`, `app-tile`, `app-link`, `app-starter`, `passes`,

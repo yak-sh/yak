@@ -158,9 +158,9 @@ import { KERNEL, metaOf } from '@yaks/store/meta'
 import { Pending } from '@yaks/api/log'
 import { FILED, IDEMPOTENCY, REFUSED } from '@yaks/api/headers'
 import { belowFloor, blobDoor, blobImageSource } from './uploads.ts'
-import { sourceParam } from '@yaks/platform/blob-images'
+import { sourceParam } from '@yaks/blob/blob-images'
 import { OWNED, writeOwnerRefusal } from '@yaks/store/write-owner'
-import { uploadRefusal } from '@yaks/platform/uploads'
+import { uploadRefusal } from '@yaks/blob/uploads'
 import {
   passCookie,
   passesAfter,

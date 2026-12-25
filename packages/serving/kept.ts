@@ -60,7 +60,7 @@
 import { FEEDBACK_PILL, sidecarScript, SKINS } from '@yaks/identity/skins'
 import { CLIENT_MODULES } from '@yaks/store/client-modules'
 import { EDIT_CLIENT } from '@yaks/store/edit-client-path'
-import { UPLOAD_CLIENT } from '@yaks/platform/upload-client-path'
+import { UPLOAD_CLIENT } from '@yaks/blob/upload-client-path'
 import { matches } from '@yaks/blob/serve'
 import { addressed } from '@yaks/blob'
 import { sha256 } from '@yaks/graph/sha256'

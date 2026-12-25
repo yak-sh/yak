@@ -18,7 +18,7 @@ import { mailFrom, spaceHost, subdomainMail } from '@yaks/platform/host'
 import { VISITOR_CALLS, VISITORS } from '@yaks/billing/meter'
 import { paid as paying } from '@yaks/platform/plans'
 import { extraSaid, tooManySpaces } from '@yaks/billing/standing'
-import { logoAt, logoBase64 } from '@yaks/platform/space-logo'
+import { logoAt, logoBase64 } from '@yaks/blob/space-logo'
 
 let roomFor = async (reach: SpaceReach) => {
   let { held, allowed, canCreate } = await reach.dir.spaceRoom(reach.person)

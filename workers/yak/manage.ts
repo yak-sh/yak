@@ -44,7 +44,7 @@ import { appWindow } from '@yaks/platform/app-window-view'
 import { askOf } from '@yaks/connections/connections-page'
 import { logoed, logoImage, logoPosted } from './logo.ts'
 import { monogram } from '@yaks/platform/monogram'
-import type { LogoSize } from '@yaks/platform/space-logo'
+import type { LogoSize } from '@yaks/blob/space-logo'
 import {
   peopleAct,
   peopleFields,

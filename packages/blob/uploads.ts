@@ -1,14 +1,14 @@
 // An app's uploads in its own words, on yaks.app and on a box alike: the
 // content, `blob{bytes}` at the bytes' address with what a picture measures
 // as `image{w, h}`, and the use of it, `attachment{blob, mime, name}`
-// (./app-vocab.ts). Its pages read both (files.md), so these are the words
+// (@yaks/platform/app-vocab). Its pages read both (files.md), so these are the words
 // every host's file door writes for an app (@yaks/blob/routes `naming`). A
 // model's media is an `artifact` (@yaks/blob), which an attachment may name
 // instead.
 import { type Bundle, type Comp, minted } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import { line, sub } from '@yaks/query'
-import type { Representation } from '@yaks/blob'
+import type { Representation } from './mod.ts'
 import { type Clock, resolvers, system, within } from '@yaks/fp'
 import {
   arrived,
@@ -17,9 +17,9 @@ import {
   type Read,
   servedRepresentation,
   Untaken,
-} from '@yaks/blob/upload'
-import type { Slice } from '@yaks/blob/routes'
-import { json } from './refused.ts'
+} from './upload.ts'
+import type { Slice } from './routes.ts'
+import { json } from './answer.ts'
 import { UPLOAD_OWNER, UPLOAD_ROW } from './upload-client-path.ts'
 
 /** Where an app's file door answers, beside its pages. */

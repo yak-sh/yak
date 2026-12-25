@@ -11,7 +11,7 @@ import { appUrl } from '@yaks/platform/host'
 import { appFolder, landed, listing, sandboxPath } from '@yaks/sandbox/ship'
 import type { AppAt, Reach } from '@yaks/platform/tool-reach'
 import type { Opened } from '@yaks/sandbox/workbench'
-import { refusal } from '@yaks/platform/upload-tools'
+import { refusal } from '@yaks/blob/tools'
 import { anew, type Change, draftsOf, shipping } from './written.ts'
 
 /** The space's sandbox, as a host lends it to a tool that copies out of it. */

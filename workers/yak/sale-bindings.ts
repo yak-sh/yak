@@ -1,6 +1,6 @@
 // The app host lends its stores, blob bindings, and page renderer to selling.
 import * as sale from '@yaks/selling/sale-routes'
-import { imageVariant } from '@yaks/platform/blob-images'
+import { imageVariant } from '@yaks/blob/blob-images'
 import type { Answer, Asked } from './apps.ts'
 import { blobPrefix } from './blob-key.ts'
 import type { Env } from './env.ts'
@@ -11,7 +11,7 @@ import { keyed } from './platform-keys.ts'
 import { privateImagesReady } from './private-images.ts'
 import { sellingAt, storeOfSale } from './sell.ts'
 import { asset } from './sheets.ts'
-import { uploaded } from './uploads.ts'
+import { signing, uploaded } from './uploads.ts'
 
 let uploadAt =
   (env: Env): sale.SaleHost['upload'] => (space, app, bytes, file) =>
@@ -27,7 +27,7 @@ let bound = (env: Env): sale.SaleHost => ({
       app.eid,
       base,
       env.IMAGES,
-      env.SESSION_SECRET,
+      signing(env),
       undefined,
       undefined,
       { store: r2Objects(env.BLOBS), prefix: blobPrefix(space, app) },

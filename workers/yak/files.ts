@@ -29,7 +29,7 @@ import {
   uploadAddress,
   uploadPermissions,
   uploads,
-} from '@yaks/platform/uploads'
+} from '@yaks/blob/uploads'
 import { servedAt } from '@yaks/serving/files'
 import { inside, rootOf } from '@yaks/platform/file-rules'
 import {

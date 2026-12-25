@@ -30,7 +30,7 @@ import { joinErrors } from '@yaks/store/manifest'
 import { HELD } from './site-preview.ts'
 import { chatAccess } from '@yaks/platform/space-apps'
 import type { Reach } from '@yaks/platform/tool-reach'
-import { shaOf, unshot } from '@yaks/platform/upload-address'
+import { shaOf, unshot } from '@yaks/blob/upload-address'
 
 type SettingsWork = {
   directory: Pick<

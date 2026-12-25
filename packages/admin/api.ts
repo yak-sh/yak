@@ -44,7 +44,7 @@ import type { Asked } from './move.ts'
 import { COOKIE } from '@yaks/platform/cookie'
 import { WORKER_VERSION } from '@yaks/platform/worker-version'
 import { BROWSE, SPEECH_SETUP } from '@yaks/platform/routes'
-import { type PosterPage, VIDEO_POSTERS } from '@yaks/platform/poster-backfill'
+import { type PosterPage, VIDEO_POSTERS } from '@yaks/blob/poster-backfill'
 import { type IconPage, ICONS } from '@yaks/model/app-icon'
 import { forwarded } from './forward.ts'
 import {

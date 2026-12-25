@@ -1,10 +1,9 @@
 import { type Bundle, graph } from '@yaks/graph'
 import { loadVocab, metaDoc } from '@yaks/vocab'
 import { ram } from '@yaks/ram'
-import { bucketObjects } from '@yaks/blob'
-import { memoryBucket } from '@yaks/blob/memory'
+import { bucketObjects } from './mod.ts'
+import { memoryBucket } from './memory.ts'
 import { equal, test } from '@yaks/testing'
-import { kernelDoc } from './app-vocab.ts'
 import { dropUploads, erase } from './upload-erase.ts'
 import { sizeKey } from './blob-images.ts'
 import { posterKey } from './blob-posters.ts'
@@ -16,11 +15,36 @@ let upload = (sha: string, use: string): Bundle[] => [
   { entity: { eid: use }, attachment: { blob: sha, mime: 'image/png' } },
 ]
 
+// The two rows an app's upload makes, as far as erasing reads them.
+let uploaded = {
+  $defs: {
+    entity: {
+      component: true,
+      type: 'object',
+      wire: false,
+      properties: { eid: { type: 'string' } },
+    },
+    blob: {
+      component: true,
+      type: 'object',
+      properties: { bytes: { type: 'number' } },
+    },
+    attachment: {
+      component: true,
+      type: 'object',
+      properties: {
+        blob: { type: 'string', ref: 'entity', death: 'cascade' },
+        mime: { type: 'string' },
+      },
+    },
+  },
+}
+
 // An app's store with two photos, `A` used twice and `B` once, and a row of
 // the app's own that stays.
 let album = async () => {
   let note = { component: true, type: 'object', properties: {} }
-  let vocab = loadVocab([metaDoc, kernelDoc, { $defs: { note } }])
+  let vocab = loadVocab([metaDoc, uploaded, { $defs: { note } }])
   let g = graph({ storage: ram(vocab), vocab })
   await g.apply([
     ...upload(A, 'use-a'),

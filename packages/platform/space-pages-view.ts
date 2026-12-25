@@ -41,7 +41,7 @@ import {
 } from './page-parts.ts'
 import { logoUpload, managePath, type MarkedApp } from './routes.ts'
 import { type SpaceChoice, spaceTile } from './space-pick.ts'
-import { LOGO_TYPES } from './space-logo.ts'
+import { LOGO_TYPES } from '@yaks/blob/space-logo'
 import {
   type Binned,
   binnedOf,

@@ -18,7 +18,7 @@ import { visitorKey } from '@yaks/workerd/rate'
 import { edits, mode, writes } from '@yaks/member'
 import { audienceOf } from '@yaks/platform/app-session-access'
 import { whoseOf } from '@yaks/platform/app-whose'
-import { blobPrefix, receiptPrefix } from '@yaks/platform/blob-prefix'
+import { blobPrefix, receiptPrefix } from '@yaks/blob/blob-prefix'
 import type { AppModels } from '@yaks/session/model-effects'
 import { chatTools } from '@yaks/operator/visitor-chat'
 import {

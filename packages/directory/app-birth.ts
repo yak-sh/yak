@@ -1,5 +1,5 @@
 // An app as it is made, and whether its space may make one.
-import { blobPrefix } from '@yaks/platform/blob-prefix'
+import { blobPrefix } from '@yaks/blob/blob-prefix'
 import { handle } from '@yaks/platform/directory-names'
 import {
   type Access,

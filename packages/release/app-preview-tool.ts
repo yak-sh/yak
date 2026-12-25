@@ -41,7 +41,7 @@ import { apart } from '@yaks/workerd/hops'
 import type { Comp } from '@yaks/graph'
 import type { Answer, AppWork } from './app-tools.ts'
 import type { Releasing } from './app-release.ts'
-import { blobPrefix } from '@yaks/platform/blob-prefix'
+import { blobPrefix } from '@yaks/blob/blob-prefix'
 import type { render as renders } from '@yaks/browser/render'
 import type { Directory } from '@yaks/directory/directory'
 

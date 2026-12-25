@@ -3,7 +3,9 @@
 // facets), and the classes wrangler.toml binds, spelled once because its
 // migrations fix their names.
 import { WorkflowEntrypoint } from 'cloudflare:workers'
-import type { PosterInput, PosterStep } from '@yaks/platform/stream-posters'
+import { signer } from '@yaks/secrets/signed'
+import { PLATFORM } from '@yaks/platform/names'
+import type { PosterInput, PosterStep } from '@yaks/blob/stream-posters'
 import type { Env } from './env.ts'
 import { compose } from '@yaks/workerd/compose'
 import { headed } from '@yaks/workerd/upgrade'
@@ -73,7 +75,7 @@ let PosterWorkflow = WorkflowEntrypoint as unknown as new (
 
 export class VideoPoster extends PosterWorkflow {
   override async run({ payload }: { payload: PosterInput }, step: PosterStep) {
-    let { workPoster } = await import('@yaks/platform/stream-posters')
+    let { workPoster } = await import('@yaks/blob/stream-posters')
     let { r2RawObjects } = await import('@yaks/platform/bucket')
     let { caught, within } = await import('@yaks/workerd/defects')
     let env = this.env
@@ -90,8 +92,8 @@ export class VideoPoster extends PosterWorkflow {
           env.STREAM,
           r2RawObjects(env.BLOBS),
           payload,
-          env.SESSION_SECRET,
-          env.APEX,
+          signer(env.SESSION_SECRET),
+          env.APEX ?? PLATFORM,
           (error, video) =>
             within(env, { video }, () => {
               caught(error, {})

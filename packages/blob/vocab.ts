@@ -13,6 +13,7 @@ import type { Derived } from '@yaks/sql'
 import { artifactDoc } from './artifact.ts'
 import { blobKeywords } from './keywords.ts'
 import { blobRead } from './sqlite.ts'
+import { uploadToolsDoc } from './upload-vocab.ts'
 import manifest from './package.json' with { type: 'json' }
 
 export { artifactDoc, blobKeywords, blobRead }
@@ -23,6 +24,10 @@ export let description: string = manifest.description
 
 /** Every document this plugin declares. */
 export let docs: VocabDoc[] = [artifactDoc]
+
+/** The tools an app's uploads are kept by (./upload-tools.ts), taken by name:
+ * their code asks for the reach a host lends across a person's spaces. */
+export let named: VocabDoc[] = [uploadToolsDoc]
 
 /** The JSON Schema keywords those documents use. */
 export let keywords: Keywords[] = [blobKeywords]

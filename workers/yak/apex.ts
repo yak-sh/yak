@@ -6,7 +6,9 @@ import { AGENT_APPROVAL } from '@yaks/connector/agent-token'
 import { toolsOf } from './declaration.ts'
 import { CONTRACTS } from '@yaks/selling/support-contract'
 import { system } from '@yaks/fp'
-import { UPLOAD_PATH } from '@yaks/platform/connector-upload'
+import { signer } from '@yaks/secrets/signed'
+import { refusing } from '@yaks/workerd/defects'
+import { UPLOAD_PATH } from '@yaks/blob/connector-upload'
 import { NEWS, newsDoor } from '@yaks/platform/platform-news'
 import {
   inviteQrDoor,
@@ -70,7 +72,7 @@ import { paymentDoor } from './payment-doors.ts'
 import * as sell from './sell.ts'
 import * as support from './support-door.ts'
 import * as supportPage from './support-page.ts'
-import { POSTER_SOURCE, posterSource } from '@yaks/platform/stream-posters'
+import { POSTER_SOURCE, posterSource } from '@yaks/blob/stream-posters'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { MODULES_AT } from '@yaks/esbuild/file'
 import * as sweep from './sweep.ts'
@@ -247,12 +249,13 @@ export let answer = async (req: Request, env: Env, path: string) => {
     let c = clock()
     return c.counting(async () => {
       let [{ receiveUpload }, { reachOf }] = await Promise.all([
-        import('@yaks/platform/upload-door'),
+        import('@yaks/blob/upload-door'),
         import('./connector-tools.ts'),
       ])
       let answer = await receiveUpload(req, {
-        secret: env.SESSION_SECRET,
+        signer: env.SESSION_SECRET ? signer(env.SESSION_SECRET) : undefined,
         now: () => (env.CLOCK ?? system).now(),
+        refusing: (error) => refusing(error, { request: `PUT ${UPLOAD_PATH}` }),
         reach: ({ person, actor, instrument }) =>
           reachOf({
             env,
@@ -427,7 +430,11 @@ export let answer = async (req: Request, env: Env, path: string) => {
     return (await import('./machine-link.ts')).fetch(req, env)
   }
   if (path == POSTER_SOURCE) {
-    return posterSource(req, r2RawObjects(env.BLOBS), env.SESSION_SECRET)
+    return posterSource(
+      req,
+      r2RawObjects(env.BLOBS),
+      env.SESSION_SECRET ? signer(env.SESSION_SECRET) : undefined,
+    )
   }
   // The store mover's sweep (sweep.ts, D-45640): the owner's door onto every
   // store's rehearsal and wake, before the connector for the same reason.
