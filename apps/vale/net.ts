@@ -27,6 +27,7 @@ import { beside, loadVocab, type VocabDoc } from '@yaks/vocab'
 import { areaOf, looksOf, placeOf, REACH } from './area.ts'
 import { writer } from './chat.ts'
 import { watchDesigns } from './design-watch.ts'
+import { useNames } from './names.ts'
 import { SPAWN_FAILURES, SPAWN_KINDS, useSpawnKinds } from './spawn.ts'
 import { groupOf } from './party-state.ts'
 import type { Tools } from './slash.ts'
@@ -565,6 +566,11 @@ export let connect = (
       return Promise.all([ready(watch), ready(spawnFailures)]).then(() => {})
     },
     designs,
+    /** Hold the store's alias rows, which names.ts looks up in this graph. */
+    names: () => {
+      useNames(c.graph)
+      return ready(c.watch('.alias ?key'))
+    },
     me: net.me,
     heroes: net.heroes,
     world: () => {

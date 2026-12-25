@@ -1,5 +1,6 @@
 // Tests install the same rows a new app store receives from its seed.
 import { useBeasts, useDens } from './beasts.ts'
+import { namesOf } from './name-rows.ts'
 import { useNames } from './names.ts'
 import deep from './seed/beasts/deep.json' with { type: 'json' }
 import fire from './seed/beasts/fire.json' with { type: 'json' }
@@ -40,10 +41,10 @@ export let keysOf = (rows: Bundle[]): Bundle[] =>
 // read off the index (homes.ts, danger.ts, stock.ts).
 let beasts = rows.filter((r) => r.beast_design)
 let dens = rows.filter((r) => r.den)
-let keys = keysOf(rows)
+let names = namesOf(rows.filter((r) => r.alias))
 
 export let seedBeasts = () => {
   useBeasts(beasts)
   useDens(dens)
-  useNames(keys)
+  useNames(names)
 }

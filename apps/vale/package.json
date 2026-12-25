@@ -1,10 +1,13 @@
 {
   "dependencies": {
+    "@yaks/alias": "platform",
     "@yaks/cli": "platform",
     "@yaks/client": "platform",
     "@yaks/draft": "platform",
     "@yaks/fp": "platform",
+    "@yaks/key": "platform",
     "@yaks/markdown": "platform",
+    "@yaks/ram": "platform",
     "@yaks/rtc": "platform",
     "@yaks/tools": "platform",
     "@yaks/ux": "platform",

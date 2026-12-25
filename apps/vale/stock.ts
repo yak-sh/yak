@@ -18,7 +18,7 @@
 // in the order the store took them, so every page reaches the same answer.
 import { tierOf } from './arms.ts'
 import { BEASTS } from './beasts.ts'
-import { aliasOf } from './names.ts'
+import { named } from './names.ts'
 import { foeOf, landLevel } from './danger.ts'
 import { isA } from './features.ts'
 import { LODES, yieldKinds } from './gather.ts'
@@ -51,25 +51,31 @@ export let BAND = 1.5
  * by its eid (beasts.ts). */
 export type Goods = { kind: string; n: number }[]
 
-// Every word a kind goes by: its own (an item's kind, a creature's alias),
-// and its name.
+// Every word a kind goes by, but for a creature's alias: an item's kind, and
+// the name of either.
 let names = () =>
   new Map<string, string>([
     ...Object.entries(ITEMS).flatMap(([kind, t]): [string, string][] => [
       [kind, kind],
       [t.name.toLowerCase(), kind],
     ]),
-    ...Object.values(BEASTS).flatMap((b): [string, string][] => [
-      ...aliasOf(b.eid) ? [[aliasOf(b.eid)!, b.eid] as [string, string]] : [],
-      [b.name.toLowerCase(), b.eid],
+    ...Object.values(BEASTS).map((b): [string, string] => [
+      b.name.toLowerCase(),
+      b.eid,
     ]),
   ])
 
 // All parts of one goods expression share its name lookup.
 let kindOf = (word: string, known: Map<string, string>): string | null => {
-  return known.get(word) ?? known.get(word.replace(/s$/, '')) ??
-    known.get(word.replace(/es$/, '')) ??
-    known.get(word.replace(/ies$/, 'y')) ?? null
+  let find = (word: string) => {
+    let kind = known.get(word)
+    if (kind) return kind
+    let eid = named(word)
+    return eid && BEASTS[eid] ? eid : undefined
+  }
+  return find(word) ?? find(word.replace(/s$/, '')) ??
+    find(word.replace(/es$/, '')) ??
+    find(word.replace(/ies$/, 'y')) ?? null
 }
 
 /**

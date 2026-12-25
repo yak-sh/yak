@@ -26,7 +26,6 @@ import { effect } from './ability-effects.ts'
 import { bar } from './bar.ts'
 import { board } from './board.ts'
 import { useBeasts, useDens } from './beasts.ts'
-import { useNames } from './names.ts'
 import { figureOf, FIGURES, sizeOf } from './figure.ts'
 import { pendingSpawns } from './spawn.ts'
 import { aim, bearing, type Cam, depth, moveLook, steer } from '@yaks/stage/cam'
@@ -184,7 +183,7 @@ await Promise.all([
   opening.designs(['ability_design'], useAbilities),
   opening.designs(['beast_design'], useBeasts, ['combat', 'loot', 'sounds']),
   opening.designs(['den'], useDens),
-  opening.designs(['alias'], useNames, ['key']),
+  opening.names(),
   opening.figures(),
   opening.spawnKinds(),
   itemReady,

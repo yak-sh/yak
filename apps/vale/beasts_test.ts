@@ -36,8 +36,8 @@ let store = async () => {
   let read = async () => {
     useBeasts(await g.read('.beast_design ?combat ?loot ?sounds'))
     useDens(await g.read('.den'))
-    useNames(await g.read('.alias ?key'))
   }
+  useNames(g)
   await read()
   return { g, read }
 }

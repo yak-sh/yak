@@ -10,6 +10,7 @@ import { creatureNamed, frontOf, heroLevel, spawnedAt } from './spawn.ts'
 import { useBeasts, useDens } from './beasts.ts'
 import { useItems } from './items.ts'
 import { useNames } from './names.ts'
+import { namesOf } from './name-rows.ts'
 import { landOf, whyNot } from './deal-rows.ts'
 import { resolveHero, resolveTarget } from './target.ts'
 import { GIVERS } from './quests.ts'
@@ -440,7 +441,7 @@ let dealCheck = async (req, env) => {
   // without what they leave.
   useBeasts(beasts)
   useDens(dens)
-  useNames(names)
+  useNames(namesOf(names))
   useItems(items)
   let by = req.headers.get('x-yak-person') ?? ''
   let why = whyNot(asked, rows.flat(), heroes, by, Date.now())
