@@ -1,7 +1,7 @@
 import { assertEquals } from '@std/assert'
 import { HANGUP, packet, PCM, TALK_ID } from './audio-socket.ts'
-import type { talk } from './mod.ts'
-import { call } from './service.ts'
+import type { Fired, talk } from './mod.ts'
+import { call, opening } from './service.ts'
 
 Deno.test('a phone call bridges PCM and G.711 using only its approved voice setup', async () => {
   let input = new Uint8Array(320)
@@ -63,4 +63,20 @@ Deno.test('a phone call bridges PCM and G.711 using only its approved voice setu
   encoded[0] = 0x80
   assertEquals(toVoice, [encoded])
   assertEquals([closed, stopped], [1, 1])
+})
+
+Deno.test('a model socket answered in place of opening says its HTTP status', () => {
+  let made: unknown[] = [], heard: Fired[] = []
+  let fire: (event: unknown) => void = () => {}
+  let socket = opening((url, headers) => {
+    made.push([url, headers])
+    return {
+      addEventListener: (_: string, f: typeof fire) => void (fire = f),
+    } as unknown as ReturnType<NonNullable<Parameters<typeof opening>[0]>>
+  })('wss://voice.invalid', { authorization: 'Bearer k', protocols: [] })
+  socket.addEventListener('error', (event) => void heard.push(event))
+  fire({ message: 'Unexpected server response: 401' })
+  fire({ message: 'read ECONNRESET' })
+  assertEquals(made, [['wss://voice.invalid', { authorization: 'Bearer k' }]])
+  assertEquals([heard[0].status, heard[1].status], [401, undefined])
 })

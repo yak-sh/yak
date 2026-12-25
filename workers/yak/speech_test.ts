@@ -3,13 +3,15 @@
 // space's model budget, and refused once the pilot has spent its share or the
 // space its budget; an Operator's setup on a call, and what its settings page
 // offers for it.
-import { equal, test } from '@yaks/testing'
+import { clock, equal, test, tick, until } from '@yaks/testing'
 import { assertThrows } from '@std/assert'
 import { platform } from './directory-rows-probe.ts'
 import { stamp } from './directory.ts'
 import { endpoints } from './endpoints.ts'
 import { budget } from '@yaks/billing/meter'
-import { ELEVENLABS } from '@yaks/speech'
+import type { Bundle } from '@yaks/graph'
+import { DEEPGRAM, ELEVENLABS, Lost, turns } from '@yaks/speech'
+import { caught, observer, within } from '@yaks/workerd/defects'
 import {
   CALL_MODELS,
   calls,
@@ -19,6 +21,7 @@ import {
   setupOf,
   speechDoor,
   unread,
+  upgrading,
 } from './speech.ts'
 import type { Asked } from './apps.ts'
 import { connect, grant, integrationEid, need } from '@yaks/connections'
@@ -880,4 +883,48 @@ test('without a connection the app uses, ElevenLabs is refused, and the platform
     [403, 'speech_own'],
   )
   equal(voices, [])
+})
+
+test('a stream refused before it opens is asked for once, and is a bug only when asking again would not help', async () => {
+  let cases: [number, string][] = [[503, 'warning'], [401, 'error']]
+  for (let [status, level] of cases) {
+    let asked = 0, lost: Lost[] = [], rows: Bundle[] = []
+    let refusing = endpoints(globalThis).open(() => {
+      asked++
+      return new Response('no', { status })
+    })
+    let env = {
+      ERRORS: {
+        send: (sent: Bundle[]) => Promise.resolve(void rows.push(...sent)),
+      },
+    }
+    within(env, {}, () =>
+      turns({
+        provider: {
+          ...DEEPGRAM,
+          live: refusing.url.replace('https:', 'wss:'),
+        },
+        key: 'k',
+        format: { encoding: 'mulaw', rate: 8000 },
+        open: upgrading({ request: 'a stream' }),
+        observe: observer(),
+        told: {
+          end: () => {},
+          lost: (why) => {
+            lost.push(why)
+            caught(new Lost(`A stream was lost: ${why.message}`, why), {})
+          },
+        },
+      }), clock())
+    await until(() => lost.length)
+    await tick()
+    await refusing.stop()
+    equal([asked, lost.length], [1, 1])
+    equal(
+      rows.flatMap((row) =>
+        row.error ? [(row.error as { level: string }).level] : []
+      ),
+      [level],
+    )
+  }
 })

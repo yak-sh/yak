@@ -12,7 +12,8 @@ import {
   pcm,
   TALK_ID,
 } from './audio-socket.ts'
-import { OPENAI, type Socket as ModelSocket, type Talk, talk } from './mod.ts'
+import type { Observe } from '@yaks/outside'
+import { type Fired, Lost, type Open, OPENAI, type Talk, talk } from './mod.ts'
 
 export type Options = {
   audioSocket?: {
@@ -25,11 +26,37 @@ export type Options = {
   }
 }
 
-type Host = { report?: (error: unknown) => unknown }
+type Host = { report?: (error: unknown) => unknown; observed?: Observe }
 type Line = NonNullable<Options['audioSocket']>
 type Heard = (who: 'caller' | 'agent', text: string) => void
 type Socket = Pick<Deno.Conn, 'readable' | 'write' | 'close'>
 let FRAME = 160
+
+/** The model's socket, its key in a header. A provider that answers in place
+ * of opening it says so with its HTTP status, which `ws` tells in words. */
+export let opening = (
+  make: (url: string, headers: Record<string, string>) => WebSocket = (
+    url,
+    headers,
+  ) => new WebSocket(url, { headers }),
+): Open =>
+(url, { authorization }) => {
+  let socket = make(url, { authorization })
+  return {
+    send: (data) => socket.send(data),
+    close: (code, reason) => socket.close(code, reason),
+    addEventListener: (type, f) =>
+      socket.addEventListener(type as 'message', (event) => {
+        let { message = '' } = event as { message?: string }
+        let status = /^Unexpected server response: (\d+)$/.exec(message)?.[1]
+        f(
+          status
+            ? { status: Number(status), reason: `it answered ${status}` }
+            : event as Fired,
+        )
+      }),
+  }
+}
 
 /** One call's speech stream, clocked in 20 ms frames for the phone system. */
 export let call = async (
@@ -38,6 +65,7 @@ export let call = async (
   signal: AbortSignal,
   heard?: Heard,
   speak = talk,
+  observe?: Observe,
 ): Promise<void> => {
   let model: Talk | undefined
   let ended = false
@@ -90,10 +118,8 @@ export let call = async (
           model: line.model ?? 'gpt-live-1.2',
           voice: line.voice,
           fallback: false,
-          open: (url, { authorization }) =>
-            new WebSocket(url, {
-              headers: { authorization },
-            }) as unknown as ModelSocket,
+          open: opening(),
+          observe,
           format: { encoding: 'mulaw', rate: 8000 },
           instructions: line.instructions,
           opens: line.greeting,
@@ -119,7 +145,8 @@ export let call = async (
               ),
             heard: heard && ((words) => heard('caller', words)),
             said: heard && ((words) => heard('agent', words)),
-            lost: (reason) => fail(new Error(`Phone voice lost: ${reason}`)),
+            lost: (why) =>
+              fail(new Lost(`Phone voice lost: ${why.message}`, why)),
             refused: (reason) =>
               fail(new Error(`Phone voice refused: ${reason}`)),
           },
@@ -159,10 +186,11 @@ export let service = async (
   signal.addEventListener('abort', stop, { once: true })
   try {
     for await (let socket of listener) {
-      void call(socket, line, signal).catch((error) => {
-        if (host.report) host.report(error)
-        else console.error(error)
-      })
+      void call(socket, line, signal, undefined, talk, host.observed)
+        .catch((error) => {
+          if (host.report) host.report(error)
+          else console.error(error)
+        })
     }
   } finally {
     signal.removeEventListener('abort', stop)

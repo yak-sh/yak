@@ -34,6 +34,7 @@ import {
   DEEPGRAM,
   design,
   ELEVENLABS,
+  type Fired,
   type Format,
   GOOGLE,
   hear,
@@ -1047,9 +1048,6 @@ export let tied = (socket: Socket, tags: Tags): Socket => ({
   addEventListener: (type, f) => socket.addEventListener(type, bound(f, tags)),
 })
 
-// What one of an upgraded stream's events carries.
-type Fired = { data?: unknown; reason?: string }
-
 /**
  * A provider's stream as Workers open one: a fetch with `Upgrade`, which also
  * carries the key as the request's Authorization rather than subprotocols,
@@ -1071,6 +1069,7 @@ export let upgrading =
       if (!socket) {
         let said = await res.text().catch(() => '')
         return fire('error', {
+          status: res.status,
           reason: `it answered ${res.status} ${said.slice(0, 300)}`.trim(),
         })
       }
@@ -1080,7 +1079,7 @@ export let upgrading =
       for (let type of ['message', 'close', 'error'] as const) {
         socket.addEventListener(
           type,
-          (event) => fire(type, event as { data?: unknown }),
+          (event) => fire(type, event as Fired),
         )
       }
       fire('open')

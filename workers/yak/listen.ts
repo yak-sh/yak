@@ -17,6 +17,7 @@ import { ModelError } from '@yaks/model'
 import {
   DEEPGRAM,
   heard,
+  Lost,
   type Open,
   type Raw,
   type Socket,
@@ -295,8 +296,8 @@ export let listen = async (
           to: ms(resume),
         })
       },
-      lost: (reason) => {
-        report(new Error(`A listening stream was lost: ${reason}`))
+      lost: (why) => {
+        report(new Lost(`A listening stream was lost: ${why.message}`, why))
         failed('speech_failed', 'the stream was lost: open it again at `at`')
       },
     },

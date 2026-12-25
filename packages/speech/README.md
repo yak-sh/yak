@@ -145,12 +145,12 @@ of `provider.turns` (`streamOf(provider, model)`, the first by default: Flux on
 Deepgram, the quickest to tell a call's turn has ended; Nova-3 there tells
 speakers apart). `send` takes raw samples; `told.start()` fires when the speaker
 starts a turn (stop whatever is playing to them), `told.end(turn)` when they
-finish one, and `told.lost(reason)` when the stream drops. `spent()` answers the
-seconds heard so far and their cost, `close()` ends the stream at once answering
-the same, and `end()` answers it once the provider has told the turns it was
-still hearing and closed. Each entry's `reader()` makes what reads one stream's
-messages, so Nova-3 keeps a turn's words until a pause or another speaker ends
-it.
+finish one, and `told.lost(why)` when the stream drops, `why` a `Lost`.
+`spent()` answers the seconds heard so far and their cost, `close()` ends the
+stream at once answering the same, and `end()` answers it once the provider has
+told the turns it was still hearing and closed. Each entry's `reader()` makes
+what reads one stream's messages, so Nova-3 keeps a turn's words until a pause
+or another speaker ends it.
 
 ```ts
 import { DEEPGRAM, type Turn, turns } from '@yaks/speech'
@@ -393,11 +393,11 @@ model set up as `talk` sets one up, and `reject` and `hangup` end it.
 `send` and no `told.audio`; the caller talking over the model stops what plays
 on the line, `told.plays()` says the model's audio began playing, and
 `told.ended()` that the call ended (its stream closed cleanly). OpenAI may close
-it another way as the caller hangs up, which is `told.lost(reason, code)`:
-`hangup` then answers false, since the call was no longer held. Its audio never
-heard here, a turn ends only when the model hears it end, and what the model
-says plays before the turn's words are heard. OpenAI's realtime models take
-calls this way.
+it another way as the caller hangs up, which is `told.lost(why)` with the `code`
+it closed with: `hangup` then answers false, since the call was no longer held.
+Its audio never heard here, a turn ends only when the model hears it end, and
+what the model says plays before the turn's words are heard. OpenAI's realtime
+models take calls this way.
 
 ```ts
 import { accept, OPENAI } from '@yaks/speech'
@@ -433,6 +433,13 @@ equal(asked, 'https://api.openai.com/v1/realtime/calls/rtc_1/accept')
   default the platform's `WebSocket`, offering the key as the provider's
   subprotocols; a host whose sockets take headers sends `authorization`.
   Google's streams take the key in no other way.
+- Opening a stream is one call to an outside service
+  ([@yaks/outside](../outside/README.md)), told to `observe`. It is tried once,
+  and a stream that opened never starts again by itself. One that never opened
+  is told as a `Lost` whose `counted` says an observer heard of it, so a
+  reporter adds nothing; a refusal by HTTP status (a 4xx but 429) is not
+  counted, and neither is a stream lost after it opened. Report either in your
+  own words with `new Lost(words, why)`, which keeps `code` and `counted`.
 - A stream that carries audio of its own (`wire`: Google's hear 16 kHz PCM and
   speak 24 kHz) has the caller's turned into it and its own turned back into the
   call's format (`recoded(from, to)`, μ-law or 16-bit PCM at any rate).

@@ -14,6 +14,7 @@ import { line } from '@yaks/telnyx'
 import { line as roomLine } from '@yaks/discord'
 import { consentEid, type Line } from '@yaks/phone'
 import {
+  Lost,
   OPENAI,
   type Socket,
   talk,
@@ -887,7 +888,7 @@ test('a call whose hearing stream is refused once the call is answered reports t
     calling(undefined, {
       report: undefined,
       listen: (told) => ({
-        send: () => told.lost!('Turn detection is not supported'),
+        send: () => told.lost!(new Lost('Turn detection is not supported')),
         spent: () => ({ seconds: 0, dollars: 0 }),
         close: () => ({ seconds: 0, dollars: 0 }),
       }),

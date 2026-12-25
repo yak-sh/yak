@@ -1,6 +1,7 @@
 // The door a host's owner checks a speech session's setup by, with the key
 // its calls use (yaks.app's `yak admin speech-setup` posts here). Whoever
 // routes it lets only that owner through.
+import type { Observe } from '@yaks/outside'
 import { checkSetup, type Open, type Provider, SpeechError } from './mod.ts'
 
 /** `POST` (`provider`, `model`) opens that model's stream, sends what a call
@@ -23,7 +24,9 @@ import { checkSetup, type Open, type Provider, SpeechError } from './mod.ts'
 export let speechSetup = async (
   req: Request,
   { on, open, words }: {
-    on: (name: string) => Promise<{ provider: Provider; key: string } | null>
+    on: (name: string) => Promise<
+      { provider: Provider; key: string; observe?: Observe } | null
+    >
     open?: Open
     /** what each hearing is told to expect */
     words?: Parameters<typeof checkSetup>[0]['words']

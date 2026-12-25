@@ -651,8 +651,8 @@ export class SpeechError extends Error {
   readonly counted: boolean
   constructor(message: string, status = 0, options?: ErrorOptions) {
     super(message, options)
-    let { cause } = options ?? {}
-    this.counted = cause instanceof CallFailed && cause.counted
+    let cause = options?.cause as { counted?: unknown } | undefined
+    this.counted = cause?.counted === true
     this.name = 'SpeechError'
     this.status = status
     this.retry = status == 0 || status == 429 || status >= 500
@@ -891,8 +891,14 @@ let streamed = (
           resolve(body)
         }
       },
-      (reason) =>
-        fail(new SpeechError(`${o.provider.name} could not speak: ${reason}`)),
+      (why) =>
+        fail(
+          new SpeechError(
+            `${o.provider.name} could not speak: ${why.message}`,
+            0,
+            { cause: why },
+          ),
+        ),
     )
     o.signal?.addEventListener('abort', () => fail(o.signal!.reason))
   })
@@ -1067,10 +1073,36 @@ export type Socket = {
   close: (code?: number, reason?: string) => void
   addEventListener: (
     type: 'open' | 'message' | 'close' | 'error',
-    listener: (
-      event: { data?: unknown; code?: number; reason?: string },
-    ) => void,
+    listener: (event: Fired) => void,
   ) => void
+}
+
+/** What a socket's event carries: a message's `data`, or the `code` and
+ * `reason` it closed or failed with. `status` is the HTTP status a provider
+ * answered in place of opening, where the platform's sockets say it. */
+export type Fired = {
+  data?: unknown
+  code?: number
+  reason?: string
+  status?: number
+}
+
+/** How a stream was lost: its message ends with the code and words the other
+ * side gave, if any, and `code` is the one it closed with, none where it
+ * failed. `counted` says it never opened and an observer was told so
+ * (@yaks/outside), so a reporter that meets it adds nothing. Whoever reports
+ * it in words of its own makes another from it, `new Lost(words, why)`. */
+export class Lost extends Error {
+  readonly code?: number
+  readonly counted: boolean
+  constructor(
+    message: string,
+    { code, counted = false }: { code?: number; counted?: boolean } = {},
+  ) {
+    super(message)
+    this.code = code
+    this.counted = counted
+  }
 }
 
 /** How a stream's key is offered: as a header where the platform's sockets
@@ -1087,42 +1119,77 @@ let browser: Open = (url, { protocols }) =>
 // first, and says once if it fails or closes before `close` or `end` is
 // asked. `end` sends `last` and waits for the other side to close, its
 // messages heard until then.
+//
+// Opening is one call to an outside service (@yaks/outside): opening answers
+// it, and failing before then fails it. It goes once, and a stream that
+// opened never starts again by itself.
 let stream = (
-  o: { provider: Provider; key: string; open?: Open },
+  o: { provider: Provider; key: string; open?: Open; observe?: Observe },
   url: string,
   opening: string[],
   heard: (data: unknown) => void,
-  /** `reason` ends with the code and words the other side gave, if any;
-   * `code` is the one it closed with, none where it failed */
-  lost: (reason: string, code?: number) => void,
+  lost: (why: Lost) => void,
 ) => {
   let socket = (o.open ?? browser)(url, {
     authorization: o.provider.authorization(o.key),
     protocols: o.provider.protocols(o.key),
   })
-  let ready = false, closing = false
+  let ready = false, closing = false, down = false
+  let took: () => void, missed: (why: Lost) => void
+  let opened = new Promise<void>((yes, no) => {
+    took = yes
+    missed = no
+  })
+  let quit = new AbortController()
+  // Refused before it opened, by its HTTP status: a key or a request the
+  // provider will not take is no passing trouble.
+  let status: number | undefined
   let waiting: (string | Uint8Array)[] = [...opening]
+  // It was asked to end before it failed to open: nobody is told.
+  let untold = false
   let shut: () => void
   let gone = new Promise<void>((resolve) => shut = resolve)
   socket.addEventListener('open', () => {
     ready = true
     for (let part of waiting.splice(0)) socket.send(part)
+    took()
   })
   socket.addEventListener('message', (event) => heard(event.data))
-  let dropped =
-    (reason: string) => (event?: { code?: number; reason?: string }) => {
-      let { code, reason: why } = event ?? {}
-      let gave = [code, why].filter(Boolean).join(' ')
-      if (!closing) {
-        lost(gave ? `${reason}: ${gave}` : reason, code)
-      }
-      closing = true
-      shut()
-    }
+  let dropped = (reason: string) => (event?: Fired) => {
+    if (down) return
+    down = true
+    let { code, reason: said } = event ?? {}
+    let gave = [code, said].filter(Boolean).join(' ')
+    let why = new Lost(gave ? `${reason}: ${gave}` : reason, { code })
+    let asked = closing
+    closing = true
+    if (!ready) {
+      status = event?.status
+      untold = asked
+      missed(why)
+    } else if (!asked) lost(why)
+    shut()
+  }
   socket.addEventListener('close', dropped('the stream closed'))
   socket.addEventListener('error', dropped('the stream failed'))
+  call(
+    {
+      service: o.provider.name,
+      name: 'open stream',
+      replay: { kind: 'never' },
+      stream: true,
+      transient: () => status == null || status == 429 || status >= 500,
+    },
+    () => opened,
+    { signal: quit.signal, observe: o.observe },
+  ).catch((error) => {
+    if (quit.signal.aborted || untold) return
+    if (!(error instanceof CallFailed)) throw error
+    let { message, code } = error.raw as Lost
+    lost(new Lost(message, { code, counted: error.counted }))
+  })
   let close = (last?: string) => {
-    if (closing) return
+    if (closing) return void (untold = true)
     closing = true
     try {
       if (ready && last) socket.send(last)
@@ -1130,6 +1197,7 @@ let stream = (
     } catch {
       // A socket already gone has nothing more to close.
     }
+    if (!ready) quit.abort()
     shut()
   }
   return {
@@ -1159,7 +1227,7 @@ export type Told = {
   /** they finished a turn: what they said, who said it and when */
   end: (turn: Turn) => void
   /** the stream failed or closed before `close` was asked */
-  lost?: (reason: string) => void
+  lost?: (why: Lost) => void
 }
 
 /**
@@ -1180,6 +1248,7 @@ export let turns = (
     model?: string
     words?: readonly string[]
     open?: Open
+    observe?: Observe
   },
 ): Turns => {
   let t = streamOf(o.provider, o.model)
@@ -1205,9 +1274,9 @@ export let turns = (
         if (turn.text) o.told.end(turn)
         else o.told.hearing?.('', turn.key)
       }
-      if (cue.error) o.told.lost?.(cue.error)
+      if (cue.error) o.told.lost?.(new Lost(cue.error))
     },
-    (reason) => o.told.lost?.(reason),
+    (why) => o.told.lost?.(why),
   )
   let spent = () => {
     let seconds = bytes / perSecond(o.format)!
@@ -1273,11 +1342,10 @@ export type Talked = {
   plays?: () => void
   /** the call a joined stream steers ended: its stream closed cleanly */
   ended?: () => void
-  /** the stream failed or closed before `close` was asked: `code` is the one
-   * a turned model's stream closed with, none where it failed. A joined
+  /** the stream failed or closed before `close` was asked. A joined
    * stream may close so as its caller hangs up; `hangup` says whether the
    * call was still held. */
-  lost?: (reason: string, code?: number) => void
+  lost?: (why: Lost) => void
   /** a duplex model refused something it was sent, its stream still open */
   refused?: (reason: string) => void
 }
@@ -1651,6 +1719,7 @@ export let talk = (
     session?: string
     told: Talked
     open?: Open
+    observe?: Observe
     time?: Clock
   },
 ): Talk => {
@@ -1883,7 +1952,7 @@ let turned = (o: Talks, t: Talker & Turned): Talk => {
           opens?.done()
           next()
         }
-        if (said.error) o.told.lost?.(said.error)
+        if (said.error) o.told.lost?.(new Lost(said.error))
         let call = said.call
         if (call?.name == LISTEN.name) {
           called = listening() && answering
@@ -1937,10 +2006,10 @@ let turned = (o: Talks, t: Talker & Turned): Talk => {
         }
       }
     },
-    (reason, code) =>
-      joined && (code == 1000 || code == 1001)
+    (why) =>
+      joined && (why.code == 1000 || why.code == 1001)
         ? o.told.ended?.()
-        : o.told.lost?.(reason, code),
+        : o.told.lost?.(why),
   )
   if (o.opens) script(o.opens)
   return {
@@ -2079,11 +2148,11 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
         (attached ? t.webrtc!.attach(attached) : t.path(set.model)),
       attached ? [] : t.opening(set),
       (data) => s == me && reading(data),
-      (reason) => {
+      (why) => {
         if (s != me) return
         heard()
         said()
-        o.told.lost?.(reason)
+        o.told.lost?.(why)
       },
     )
     return me
@@ -2335,6 +2404,7 @@ export let checkSetup = (
     /** names its hearing should expect, as a call's */
     words?: string[]
     open?: Open
+    observe?: Observe
     time?: Clock
   },
 ): Promise<Checked> => {
@@ -2380,13 +2450,13 @@ export let checkSetup = (
     let ready: true | undefined, refused: string | undefined
     let cancel: (() => void) | undefined
     let deadline: (() => void) | undefined
-    let done = (lost?: string) => {
+    let done = (lost?: Lost) => {
       if (over) return
       over = true
       cancel?.()
       deadline?.()
       s.close()
-      let error = refused ?? lost
+      let error = refused ?? lost?.message
       resolve({
         model,
         path,
@@ -2399,7 +2469,10 @@ export let checkSetup = (
     }
     let wait = () => {
       cancel?.()
-      cancel = time.after(ready || refused ? SETTLED : ANSWER_WAIT, done)
+      cancel = time.after(
+        ready || refused ? SETTLED : ANSWER_WAIT,
+        () => done(),
+      )
     }
     let open: Open = (url, keyed) => {
       let socket = (o.open ?? browser)(url, keyed)
@@ -2410,7 +2483,7 @@ export let checkSetup = (
       return socket
     }
     let s = stream(
-      { provider, key, open },
+      { provider, key, open, observe: o.observe },
       provider.live + path,
       sent,
       (data) => {
@@ -2427,6 +2500,6 @@ export let checkSetup = (
       },
       done,
     )
-    deadline = time.after(CHECK_WAIT, done)
+    deadline = time.after(CHECK_WAIT, () => done())
   })
 }

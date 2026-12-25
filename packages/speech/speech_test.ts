@@ -1,4 +1,5 @@
-import { clock, equal, test, until } from '@yaks/testing'
+import { clock, equal, test, tick, until } from '@yaks/testing'
+import type { Observation } from '@yaks/outside'
 import { assertRejects, assertThrows } from '@std/assert'
 import {
   accept,
@@ -8,10 +9,12 @@ import {
   connect,
   DEEPGRAM,
   ELEVENLABS,
+  type Fired,
   type Format,
   hangup,
   hear,
   type Keyed,
+  type Lost,
   OPENAI,
   type Provider,
   type Socket,
@@ -172,8 +175,7 @@ test('a recording of two voices is heard as turns, each with its speaker', async
 
 // A socket that keeps what it was sent and lets a test say what it hears.
 let socket = () => {
-  let on: Record<string, ((e: { data?: unknown; code?: number }) => void)[]> =
-    {}
+  let on: Record<string, ((e: Fired) => void)[]> = {}
   let sent: (string | Uint8Array)[] = []
   let opened: { url: string; protocols: string[] }[] = []
   let json = () => sent.map((m) => JSON.parse(String(m)))
@@ -184,11 +186,13 @@ let socket = () => {
   }
   let fire = (type: string, data?: unknown, code?: number) =>
     on[type]?.forEach((f) => f({ data, code }))
+  let say = (type: string, event: Fired) => on[type]?.forEach((f) => f(event))
   return {
     sent,
     json,
     opened,
     fire,
+    say,
     open: (url: string, { protocols }: Keyed) => {
       opened.push({ url, protocols })
       return s
@@ -207,7 +211,7 @@ test('a stream sends what it heard once open, tells turns, and prices its second
     told: {
       start: () => told.push('start'),
       end: (turn) => told.push(turn),
-      lost: (why) => told.push('lost: ' + why),
+      lost: (why) => told.push('lost: ' + why.message),
     },
   })
   equal(s.opened, [{
@@ -351,7 +355,7 @@ test('a meeting’s stream tells its speakers apart, and the turns it still hear
   ])
 })
 
-test('a stream that drops says so once', () => {
+test('a stream that drops says so once', async () => {
   let s = socket()
   let told: string[] = []
   turns({
@@ -359,11 +363,92 @@ test('a stream that drops says so once', () => {
     key: 'k1',
     format: { encoding: 'mulaw', rate: 8000 },
     open: s.open,
-    told: { end: () => {}, lost: (why) => told.push(why) },
+    told: { end: () => {}, lost: (why) => told.push(why.message) },
   })
   s.fire('error')
   s.fire('close')
+  await tick()
   equal(told, ['the stream failed'])
+})
+
+// A stream whose opening is observed, on a socket a test speaks for.
+let observing = () => {
+  let s = socket()
+  let lost: Lost[] = [], seen: Observation[] = []
+  let stream = turns({
+    provider: DEEPGRAM,
+    key: 'k1',
+    format: { encoding: 'mulaw', rate: 8000 },
+    open: s.open,
+    observe: (event) => void seen.push(event),
+    told: { end: () => {}, lost: (why) => lost.push(why) },
+  })
+  let health = () => seen.map((e) => e.kind == 'answered' || e.transient)
+  return { ...s, stream, lost, seen, health }
+}
+
+test('a stream that never opens is counted once and tried once', async () => {
+  let s = observing()
+  s.fire('error')
+  s.fire('close', undefined, 1006)
+  await tick()
+  equal(s.opened.length, 1)
+  equal(s.seen.map((e) => [e.service, e.operation, e.kind]), [
+    [DEEPGRAM.name, 'open stream', 'attempt-failed'],
+  ])
+  equal(s.health(), [true])
+  equal(s.lost.map((e) => [e.message, e.counted]), [
+    ['the stream failed', true],
+  ])
+})
+
+test('a stream lost once open is not counted, nor opened again', async () => {
+  let s = observing()
+  s.fire('open')
+  await tick()
+  s.fire('close', undefined, 1006)
+  await tick()
+  equal(s.opened.length, 1)
+  equal(s.seen.map((e) => e.kind), ['answered'])
+  equal(s.lost.map((e) => [e.message, e.code, e.counted]), [
+    ['the stream closed: 1006', 1006, false],
+  ])
+})
+
+test('a stream refused by status is reported unless it is a 429 or 5xx', async () => {
+  let cases: [number, boolean][] = [[401, false], [429, true], [503, true]]
+  for (let [status, counted] of cases) {
+    let s = observing()
+    s.say('error', { status, reason: `it answered ${status}` })
+    await tick()
+    equal(s.opened.length, 1)
+    equal(s.health(), [counted])
+    equal(s.lost.map((e) => [e.message, e.counted]), [
+      [`the stream failed: it answered ${status}`, counted],
+    ])
+  }
+})
+
+test('a stream closed before it opens is no failure', async () => {
+  let s = observing()
+  s.stream.close()
+  s.fire('close', undefined, 1006)
+  await tick()
+  equal([s.seen, s.lost], [[], []])
+})
+
+test('a line whose stream never opens rejects counted', async () => {
+  let s = socket(), seen: string[] = []
+  let saying = speak({
+    provider: OPENAI,
+    key: 'k1',
+    text: 'Hi',
+    open: s.open,
+    observe: (event) => void seen.push(event.kind),
+  })
+  s.fire('error')
+  let error = await assertRejects(() => saying, SpeechError, 'stream failed')
+  equal([error.counted, seen, s.opened.length], [true, ['attempt-failed'], 1])
 })
 
 // OpenAI speaking a line on a realtime stream: what it is asked, and its
@@ -518,7 +603,7 @@ let talking = (
       said: (text) => told.push({ said: text }),
       call: calls,
       done: () => told.push('done'),
-      lost: (why) => told.push('lost: ' + why),
+      lost: (why) => told.push('lost: ' + why.message),
     },
   })
   let event = (e: object) => s.fire('message', JSON.stringify(e))
@@ -1127,7 +1212,7 @@ test('a call the provider’s own line carries is accepted with the session, the
       over: () => told.push('over'),
       plays: () => told.push('plays'),
       ended: () => told.push('ended'),
-      lost: (why) => told.push('lost: ' + why),
+      lost: (why) => told.push('lost: ' + why.message),
       call: () => Promise.resolve(''),
     },
   })
@@ -1161,7 +1246,7 @@ test('hanging up says whether the provider still held the call, and any other re
   await assertRejects(() => answering(500), SpeechError, 'answered 500')
 })
 
-test('a joined call’s stream that drops is lost, not ended', () => {
+test('a joined call’s stream that drops is lost, not ended', async () => {
   let s = socket()
   let told: unknown[] = []
   talk({
@@ -1173,11 +1258,12 @@ test('a joined call’s stream that drops is lost, not ended', () => {
     told: {
       audio: () => {},
       ended: () => told.push('ended'),
-      lost: (why) => told.push(why),
+      lost: (why) => told.push(why.message),
       call: () => Promise.resolve(''),
     },
   })
   s.fire('close', undefined, 1006)
+  await tick()
   equal(told, ['the stream closed: 1006'])
 })
 
@@ -1314,7 +1400,7 @@ test('GPT-Live refused before its session started opens again on the next model,
     told: {
       audio: () => {},
       refused: (why) => void told.push(`refused: ${why}`),
-      lost: (why) => void told.push(`lost: ${why}`),
+      lost: (why) => void told.push(`lost: ${why.message}`),
       call: () => Promise.resolve(''),
     },
   })

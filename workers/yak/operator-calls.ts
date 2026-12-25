@@ -69,6 +69,7 @@ import {
   first,
   type Fragment,
   heardAs,
+  Lost,
   perSecond,
   type Provider,
   type Setup,
@@ -881,7 +882,9 @@ export let converse = (o: Talk): Call => {
       })
     },
     lost: (why) => {
-      c.report(new Error(`A call's speech stream was lost: ${why}`))
+      c.report(
+        new Lost(`A call's speech stream was lost: ${why.message}`, why),
+      )
       c.finish()
     },
   })
@@ -1296,10 +1299,10 @@ export let talking = (o: Talking): Call => {
         text: await ask(request),
         from: 'the Operator',
       }), speaking),
-    lost: (why, code) => {
-      let error = new Error(`A call's talk stream was lost: ${why}`)
-      if (!o.stream && code != undefined) {
-        return c.finish(`close ${code}`, error)
+    lost: (why) => {
+      let error = new Lost(`A call's talk stream was lost: ${why.message}`, why)
+      if (!o.stream && why.code != undefined) {
+        return c.finish(`close ${why.code}`, error)
       }
       c.report(error)
       try {
