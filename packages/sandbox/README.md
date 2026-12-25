@@ -332,10 +332,12 @@ another command does not grant another quota. CPU quota must be finite and at
 least 1; memory must be an integer of at least 16 MiB; tasks must be an integer
 of at least 16. The host chooses workable limits for its workload. A command
 that runs out of memory is killed alone (exit 137); the supervisor and the other
-commands keep running. If the supervisor itself dies, `connect` replaces it with
-the host's current runner, keeps the workspace and marks unfinished receipts
-with an unknown exit code. Connecting with different limits or network policy is
-refused rather than silently changing a running sandbox.
+commands keep running. While the sandbox's commands hold all its tasks, a new
+command or file operation is refused (`full`), saying so, and nothing starts. If
+the supervisor itself dies, `connect` replaces it with the host's current
+runner, keeps the workspace and marks unfinished receipts with an unknown exit
+code. Connecting with different limits or network policy is refused rather than
+silently changing a running sandbox.
 
 This example is marked `ts ignore` because it starts real namespaces in a
 systemd scope, which needs the Linux configuration above:

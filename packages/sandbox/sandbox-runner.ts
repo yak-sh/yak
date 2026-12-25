@@ -11,7 +11,7 @@ export let fileOps = ['read', 'export', 'stat', 'write']
 export let FILE_SECONDS = 60
 
 export let sandboxRunner = String.raw`
-import base64, json, os, queue, signal, socket, subprocess, sys, tempfile, threading, time
+import base64, errno, json, os, queue, signal, socket, subprocess, sys, tempfile, threading, time
 
 root = sys.argv[1]
 with open(root + '/config.json') as f:
@@ -110,6 +110,41 @@ threading.Thread(target=reap, daemon=True).start()
 class PathFault(Exception):
     pass
 
+# The sandbox runs as many processes and threads as its limit lets it.
+class Full(Exception):
+    pass
+
+def pids(name):
+    with open(cgroup + '/pids.' + name) as f:
+        return f.read().strip()
+
+# How often this scope's own limit refused a fork. An older kernel has no
+# .local file, and counts the scope's own refusals in the other.
+def refusals():
+    try:
+        said = pids('events.local')
+    except FileNotFoundError:
+        said = pids('events')
+    return int(dict(line.split() for line in said.splitlines())['max'])
+
+def full():
+    return Full('the sandbox is full: its commands hold ' + pids('current') + ' of ' + tasks +
+                ' processes and threads, so this was not done. Wait for a running command to'
+                ' end or stop one, then try again, with fewer at once.')
+
+# Every guest starts here. A fork the scope's limit refused is the sandbox's own
+# commands' doing, and its caller can wait or stop one; any other refused fork is
+# the host's, and says what the scope held.
+def launch(args, **how):
+    before = refusals()
+    try:
+        return subprocess.Popen(args, **how)
+    except BlockingIOError as e:
+        if refusals() > before:
+            raise full() from None
+        raise RuntimeError(str(e) + ', refused outside the sandbox, which holds ' +
+                           pids('current') + ' of ' + tasks + ' processes and threads') from None
+
 # A file operation, run in the guest on its path p. Python starts bare
 # (-I -S) and a failure says the last line of its traceback alone: printing
 # the whole one loads more of Python than the operation does. A path fault
@@ -119,18 +154,26 @@ def run_file(code, path, data=None):
               '\nexcept Exception as e:\n    print(f"{type(e).__name__}: {e}", file=sys.stderr)'
               '\n    sys.exit(3 if getattr(e, "errno", None) in (errno.ENOENT, errno.EACCES,'
               ' errno.ENOTDIR, errno.EISDIR, errno.EROFS) else 1)')
-    try:
-        result = subprocess.run(argv(['/usr/bin/python3', '-I', '-S', '-c', script, path]),
-                                input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                timeout=${FILE_SECONDS})
-    except subprocess.TimeoutExpired:
-        raise RuntimeError('file operation still running after ${FILE_SECONDS} s: ' + path) from None
-    said = result.stderr.decode(errors='replace').strip()
-    if result.returncode == 3:
+    before = refusals()
+    with launch(argv(['/usr/bin/python3', '-I', '-S', '-c', script, path]),
+                stdin=subprocess.DEVNULL if data is None else subprocess.PIPE,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE) as child:
+        try:
+            out, err = child.communicate(data, timeout=${FILE_SECONDS})
+        except subprocess.TimeoutExpired:
+            raise RuntimeError('file operation still running after ${FILE_SECONDS} s: ' + path) from None
+        finally:
+            if child.poll() is None:
+                child.kill()
+    said = err.decode(errors='replace').strip()
+    if child.returncode == 3:
         raise PathFault(said)
-    if result.returncode:
+    if child.returncode:
+        # bwrap started, and the limit refused the fork it makes itself.
+        if os.strerror(errno.EAGAIN) in said and refusals() > before:
+            raise full()
         raise RuntimeError(said)
-    return result.stdout
+    return out
 
 # What each path in the JSON list p names, its links followed: the kind and,
 # where it names something, its canonical path. An unreachable path is
@@ -170,7 +213,7 @@ def handle(request):
             save(path_for(id) + '.json', value)
             try:
                 with open(path_for(id) + '.out', 'ab') as output:
-                    child = subprocess.Popen(argv(['/bin/bash', '-c', request['command']],
+                    child = launch(argv(['/bin/bash', '-c', request['command']],
                         request['cwd'], request['env']), stdin=subprocess.DEVNULL,
                         stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
                 value['pid'] = child.pid
@@ -237,6 +280,8 @@ def answer(conn, request):
         response = {'value': handle(request)}
     except PathFault as e:
         response = {'error': str(e), 'refused': 'path'}
+    except Full as e:
+        response = {'error': str(e), 'refused': 'full'}
     except Exception as e:
         response = {'error': str(e)}
     with conn:
