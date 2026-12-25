@@ -13,12 +13,7 @@ import { askedOf } from './operator-arrival.ts'
 
 /** What these read of an Operator's store: its graph and the marks its file
  * keeps. */
-export type Store = {
-  g: Graph
-  marks?: Pick<Meta, 'get' | 'set'>
-  /** settles once every write made so far is durable, where its host can say */
-  durable?: () => Promise<void>
-}
+export type Store = { g: Graph; marks?: Pick<Meta, 'get' | 'set'> }
 
 /** The one conversation a person has with a space's Operator: every message
  * they send it, by chat, email or text, is the next input of this session,

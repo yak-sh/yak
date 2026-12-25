@@ -303,7 +303,6 @@ export let operatorStore = async (
     }),
     marks,
     upkeep: store.upkeep,
-    ...durable.sync ? { durable: () => durable.sync!() } : {},
     lettered: () => !sole(sql),
     waiting: () => bounded(durable).under(0.5),
   }

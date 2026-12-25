@@ -109,8 +109,6 @@ export type DurableStorage = {
   sql: DurableSql
   /** run a body as one all-or-nothing unit of work */
   transactionSync<T>(body: () => T): T
-  /** settles once every write made so far is durable */
-  sync?(): Promise<void>
 }
 
 // A value as the engine takes it. `undefined` and `null` are the same absence;

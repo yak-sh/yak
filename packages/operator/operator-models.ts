@@ -26,7 +26,7 @@ import type { Reads } from '@yaks/persona'
 import { line } from '@yaks/query'
 import { type Deps, type Titles, usingOf } from '@yaks/session'
 import { caught } from '@yaks/workerd/defects'
-import { reached, recall as recallHop, spanned } from '@yaks/workerd/hops'
+import { reached, recall as recallHop } from '@yaks/workerd/hops'
 import type { Role, Space } from '@yaks/platform/directory-types'
 import {
   accounted,
@@ -365,15 +365,6 @@ export let modelsOf = <Directory>({
           from,
           modelResults(g),
         )
-        // The ask's own row was just written, and a Durable Object may keep an
-        // outgoing call back until its writes are durable. Traced beside the
-        // budget hold, never waited on, so a slow hold says whether it was
-        // that.
-        if (store.durable) {
-          spanned('durable', store.durable).catch((error) =>
-            caught(error, { request: 'operator durability' })
-          )
-        }
         let reply = await charged({
           ...req,
           ...fast && from == 'openai' &&
