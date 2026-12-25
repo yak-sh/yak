@@ -2,7 +2,7 @@ import { equal, test } from '@yaks/testing'
 import { monthOf } from '@yaks/billing/meter'
 import type { Listing } from '@yaks/platform/directory-client'
 import type { Host } from '@yaks/platform/host'
-import { list } from './app-list-tool.ts'
+import { list, machine } from './app-list-tool.ts'
 
 let MB = 1024 ** 2
 let meter = {
@@ -133,5 +133,19 @@ test('an installed app says which published version it was taken at', async () =
     said.text?.includes('installed from a published app at its version 1'),
     true,
     said.text,
+  )
+})
+
+test('a listing names the machine only to the admin, in a space they sit in', () => {
+  let space = { tunnel: {} } as Parameters<typeof machine>[0]['space']
+  let owner = { space, role: 'owner' as const }
+  equal(
+    [
+      machine(owner, true),
+      machine(owner, false),
+      machine({ ...owner, administrative: true }, true),
+      machine({ ...owner, role: 'editor' as const }, true),
+    ],
+    [true, false, false, false],
   )
 })

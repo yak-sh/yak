@@ -219,18 +219,7 @@ let tunneled = (s: Pick<Seat, 'space' | 'role'>) =>
   s.role == 'owner' && !!s.space.tunnel && !s.space.tunnelTrashed
 
 /** Whether a listing says the person's own machine answers this space: only
- * to the platform admin, about a space they hold a seat in.
- *
- * ```ts
- * import { equal } from '@yaks/testing'
- * let space = { tunnel: {} } as Parameters<typeof machine>[0]['space']
- * let owner = { space, role: 'owner' as const }
- * equal(machine(owner, true), true)
- * equal(machine(owner, false), false)
- * equal(machine({ ...owner, administrative: true }, true), false)
- * equal(machine({ ...owner, role: 'editor' as const }, true), false)
- * ```
- */
+ * to the platform admin, about a space they hold a seat in. */
 export let machine = (
   seat: Pick<Seat, 'space' | 'role'> & { administrative?: true },
   admin: boolean,
