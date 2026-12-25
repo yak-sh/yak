@@ -50,7 +50,10 @@ let HOLDS = 256 * 1024
  * other key back to SQLite. */
 export let meta = (driver: Driver): Meta & {
   setAll: (values: Record<string, string>) => void
+  /** Each key and value under a prefix, in key order. */
+  under: (prefix: string) => [string, string][]
 } => ({
+  under: (prefix) => rows(driver).under(prefix),
   get: (k) => {
     let { values } = holding(driver)
     let found = values.get(k)

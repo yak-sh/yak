@@ -53,7 +53,7 @@ export type Graphed = {
  * once (channel-move.ts `channeled`), which a store in memory has nowhere
  * to keep. */
 export type OperatorStore = Graphed & {
-  marks?: Meta
+  marks?: Meta & { under?: (prefix: string) => [string, string][] }
   upkeep?: () => number | null
   /** Whether its spine holds a number in each series, not one across them
    * all (@yaks/sqlite `sole`), which a stated pair needs. */

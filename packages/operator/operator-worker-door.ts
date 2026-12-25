@@ -1,12 +1,13 @@
 // What a space's Operator's store serves the workers that run its effects
-// (@yaks/host `workers`): the effects door, its graph, and its committed rows
-// whole. Its
-// host answers these paths to requests it trusts and to nobody else.
+// (@yaks/host `workers`): the effects door, its graph, its marks, and its
+// committed rows whole. Its host answers these paths to requests it trusts and
+// to nobody else.
 import { doors } from '@yaks/effects'
 import { graphDoor } from '@yaks/effects/remote-graph'
 import { saying } from '@yaks/tools/call-door'
 import { whole } from '@yaks/query'
 import { stringify } from '@yaks/vocab/wire'
+import { MARKS, marksDoor } from './operator-marks-door.ts'
 import type { OperatorStore } from './operator-store.ts'
 
 /** The path a worker claims runs at. */
@@ -17,11 +18,11 @@ export let CLAIM = '/effects/claim'
 /// workerPath('/query') -> true
 /// workerPath('/api/query') -> false
 export let workerPath = (path: string): boolean =>
-  path == '/query' || path.startsWith('/effects/')
+  path == '/query' || path == MARKS || path.startsWith('/effects/')
 
 /** A worker's request, answered over `store`; none where no door is. */
 export let workerDoor = async (
-  { g, fx }: Pick<OperatorStore, 'g' | 'fx'>,
+  { g, fx, marks }: Pick<OperatorStore, 'g' | 'fx' | 'marks'>,
   request: Request,
 ): Promise<Response | undefined> => {
   let url = new URL(request.url)
@@ -32,6 +33,7 @@ export let workerDoor = async (
     })
   }
   if (request.method != 'POST') return
+  if (url.pathname == MARKS) return await marksDoor(marks, request)
   let served = { ...doors(() => fx, saying), ...graphDoor }
   return await served[url.pathname]?.(request, g)
 }
