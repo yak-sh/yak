@@ -87,7 +87,7 @@ import {
   stood,
 } from './physical.ts'
 import { unit } from './unit.ts'
-import { BESIDE, mirrored } from './history-shapes.ts'
+import { besideOf, mirrored } from './history-shapes.ts'
 import { TRASH } from './trash.ts'
 import { clocked, versioned } from './versions.ts'
 
@@ -605,12 +605,13 @@ export let retired = (driver: Driver, vocab: Vocab): Stmt[] => {
     let table = String(row.tbl_name), name = String(row.name)
     // A table of versions, and each index mirrored onto it, is named for the
     // live one it stands beside.
-    let past = table.endsWith(BESIDE) && name.endsWith(BESIDE)
-    let live = past ? table.slice(0, -BESIDE.length) : table
+    let of = besideOf(table), mirror = besideOf(name)
+    let [live, plain] = of != null && mirror != null
+      ? [of, mirror]
+      : [table, name]
     if (!(live == 'entity' || vocab.comp(live))) return []
     let now = wanted.get(name)
     if (now?.on == table && row.sql == made(now, vocab)) return []
-    let plain = past ? name.slice(0, -BESIDE.length) : name
     if (!managed(driver, vocab, live, name, plain)) return []
     if (now?.on == table) {
       let held = listed.get(table)
