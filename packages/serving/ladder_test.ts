@@ -140,6 +140,10 @@ test('rung: a renamed app is sent to its slug, path and query', async () => {
     'sent',
     { href: '/menu/', status: 301 },
   ])
+  assertEquals(
+    await stop('/old/api/apply', { former: 'menu' }, { method: 'POST' }),
+    ['sent', { href: '/menu/api/apply', status: 308 }],
+  )
 })
 
 test('rung: a socket at a renamed app’s old slug is the app’s', async () => {

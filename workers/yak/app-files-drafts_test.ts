@@ -3,10 +3,12 @@
 // draft held.
 import { equal, ok, test, throws } from '@yaks/testing'
 import { commandRef } from '@yaks/tools/errors'
-import { suggested } from './probe.ts'
+import './html-rewriter.ts'
+import { suggested, txt, vocabFile } from './probe.ts'
 import { ADA, ADA_OWNS, SECRET, seeded } from './serving-data-probe.ts'
 import { platform } from './directory-probe.ts'
-import { type Ctx, TOOLS } from './tools.ts'
+import { call, type Ctx, TOOLS } from './tools.ts'
+import { appStore } from './directory.ts'
 import type { Listed } from '@yaks/directory/app-list-tool'
 import { digest } from '@yaks/graph/sha256'
 import { short } from '@yaks/id'
@@ -900,4 +902,146 @@ test('a missing style guide source points to the generated page in the same tree
     }), 'no file style-guide.html in live v1') as Error
   let preview = await run('app_preview', recovery(message, 'app_preview'))
   ok(preview.text.includes(`/${crowded}/style-guide/`), preview.text)
+})
+
+let version = async (app: string) => (await dir.app(space, app))!.version
+let rowsOf = async (app: string, path: string, init?: RequestInit) => {
+  let at = (await dir.app(space, app))!
+  let answer = await appStore(env.STORE, space, at)(path, init, ADA_OWNS)
+  return await answer.text()
+}
+let apply = (app: string, row: Record<string, unknown>) =>
+  rowsOf(app, '/apply', {
+    method: 'POST',
+    body: JSON.stringify([{ entity: { eid: crypto.randomUUID() }, ...row }]),
+  })
+
+test('a delete says how to bring the file back, a second says it was done, and restore does it', async () => {
+  let app = await made('delete-restore')
+  await run('app_files', { app, files: sent({ 'old.js': 'kept' }) })
+  await run('app_deploy', { app })
+  let path = 'old.js'
+  let gone = await run('app_files', { app, op: 'delete', path })
+  ok(gone.text.startsWith('deleted old.js — app_files'), gone.text)
+  ok(gone.text.includes("op: 'restore', path: 'old.js') brings it back"))
+  let again = await run('app_files', { app, op: 'delete', path })
+  ok(again.text.startsWith('already deleted old.js'), again.text)
+  await run('app_files', { app, op: 'restore', path })
+  let read = await run('app_files', { app, op: 'read', path })
+  equal(read.value?.content, 'kept')
+})
+
+test('a deploy whose page loads a file it lacks is refused, and the live release stays', async () => {
+  let app = await made('lacks-file')
+  await run('app_files', { app, files: sent({ 'index.html': 'live' }) })
+  await run('app_deploy', { app })
+  await run('app_files', {
+    app,
+    files: sent({
+      'index.html': '<script type="module" src="admin.js"></script>',
+      'admin.js': "import './queue.js'",
+    }),
+  })
+  await throws(() => run('app_deploy', { app }), 'there is no queue.js')
+  equal(await version(app), 1)
+})
+
+test('a borrower release that fails leaves the home’s words as they were', async () => {
+  let home = await made('book-home'), borrower = await made('book-borrower')
+  let put = (app: string, content: string) =>
+    run('app_files', { app, files: sent({ 'vocab.json': content }) })
+  for (let app of [home, borrower]) {
+    await put(app, vocabFile({ book: { title: txt } }))
+    await run('app_deploy', { app })
+  }
+  await put(
+    borrower,
+    vocabFile({ book: { title: txt, isbn: txt } }, {
+      shelf: { description: 'Shelf', query: '.book', view: 'gone.html' },
+    }),
+  )
+  await throws(() => run('app_deploy', { app: borrower }), 'gone.html')
+  let refused = await apply(home, { book: { isbn: '978' } })
+  ok(refused.includes('unknown property: book.isbn'), refused)
+})
+
+test('a trashed app offers no command until it is restored', async () => {
+  let app = await made('binned-commands')
+  await run('app_files', {
+    app,
+    files: sent({
+      'vocab.json': vocabFile({ jotting: { at: txt } }, {
+        jot_it: {
+          description: 'Write a jotting',
+          input: { at: txt },
+          required: ['at'],
+          apply: { jotting: { at: '$at' } },
+        },
+      }),
+    }),
+  })
+  await run('app_deploy', { app })
+  let offered = async () => (await run('commands', {})).text.includes('jot_it')
+  equal(await offered(), true)
+  await run('app_delete', { app })
+  equal(await offered(), false)
+  await run('app_restore', { space: space.slug, app })
+  equal(await offered(), true)
+})
+
+test('a vocabulary repair and a link cleanup keep the draft, the other files and the rows', async () => {
+  let ROOT = crypto.randomUUID()
+  await dir.apply({
+    entities: [{ entity: { eid: ROOT }, person: {} }, {
+      entity: { eid: '$root' },
+      member: {
+        space: (await dir.platform())!.eid,
+        person: ROOT,
+        role: 'owner',
+      },
+    }],
+  }, { 'x-yak-person': ROOT, 'x-yak-role': 'owner' })
+  let app = await made('kept-through-repair')
+  await run('app_files', {
+    app,
+    files: sent({
+      'nav.js': "a.href = 'news.html'",
+      'news.html': '<h1>News</h1>',
+    }),
+  })
+  await run('app_deploy', { app })
+  await apply(app, { doc: { title: 'Keep this' } })
+  let rows = () => rowsOf(app, '/query?q=.doc')
+  let kept = await rows()
+  ok(kept.includes('Keep this'), kept)
+  let draft = (await run('app_files', {
+    app,
+    path: 'index.html',
+    content: 'private',
+  })).value!.draft
+  let identity = async () => (await dir.app(space, app))!
+  let live = async () =>
+    (await dir.deployAt(await identity(), (await version(app))!))!.files
+  let before = await live()
+  let platform = (args: Record<string, unknown>) =>
+    call({ env, dir, person: ROOT }, 'app_deploy', {
+      space: space.slug,
+      app,
+      message: 'Tidy the live release for this check.',
+      ...args,
+    })
+  await platform({ clean_page_links: 'release', base: 1 })
+  let cleaned = await live()
+  ok(cleaned['nav.js'] != before['nav.js'])
+  equal(cleaned['news.html'], before['news.html'])
+  await platform({
+    repair_vocab:
+      '{"$defs":{"bread":{"properties":{"name":{"type":"string"}}}}}',
+    base: 2,
+  })
+  let { ['vocab.json']: words, ...rest } = await live()
+  ok(words)
+  equal(rest, cleaned)
+  equal((await dir.drafts(await identity())).map((d) => d.eid), [draft])
+  equal(await rows(), kept)
 })

@@ -74,7 +74,13 @@ test('a rule is read as declared, without the markers of a component', () => {
 test('a repair takes component declarations and nothing else', () => {
   let words = { $defs: { bread: { properties: { name: { type: 'string' } } } } }
   assertEquals(JSON.parse(repairManifest(JSON.stringify(words))), words)
-  for (let source of ['{', '{}', JSON.stringify({ ...words, kinds: {} })]) {
-    assertThrows(() => repairManifest(source))
-  }
+  let tool = { $defs: { bread: { ...words.$defs.bread, tool: true } } }
+  for (
+    let source of [
+      '{',
+      '{}',
+      JSON.stringify({ ...words, kinds: {} }),
+      JSON.stringify(tool),
+    ]
+  ) assertThrows(() => repairManifest(source))
 })

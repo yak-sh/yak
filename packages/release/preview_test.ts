@@ -6,6 +6,7 @@ import {
   admits,
   door,
   type Holding,
+  seeding,
   shows,
   type Ticket,
   viewer,
@@ -93,4 +94,12 @@ test('a ticket shows the draft it names, none once that draft is closed', () => 
   let drafts = [{ eid: 'd1', by: 'ada' }, { eid: 'd0', by: null }]
   assertEquals(shows(ticket, drafts)?.eid, 'd1')
   assertEquals(shows({ ...ticket, of: 'gone' }, drafts), null)
+})
+
+test('a release seeds from the files that moved since the last one', () => {
+  let files = { 'seed.json': 'a2', 'seed/more.json': 'b', 'page.js': 'c2' }
+  let before = { 'seed.json': 'a', 'seed/more.json': 'b', 'page.js': 'c' }
+  assertEquals(seeding(files, before), ['seed.json'])
+  assertEquals(seeding(files, files), [])
+  assertEquals(seeding(files, null), ['seed.json', 'seed/more.json'])
 })

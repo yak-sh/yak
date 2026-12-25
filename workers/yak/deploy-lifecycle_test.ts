@@ -715,6 +715,9 @@ test('a broken release stays live until someone rolls it back, rollback selects 
   await call(f.ctx, 'app_deploy', f.args)
   assertEquals((await f.history()).map((v) => v.version), [3, 2, 1])
   assertEquals((await f.history()).slice(1), before)
+  // Releasing again does not close what broke: someone has to say it is fixed.
+  let open = (await call(f.ctx, 'app_errors', f.args)).text
+  assertEquals(open.includes('failed to load script'), true, open)
   // The preceding live version was v1, even though v2 is the prior deploy.
   await call(f.ctx, 'app_rollback', f.args)
   assertEquals(await live(), 1)

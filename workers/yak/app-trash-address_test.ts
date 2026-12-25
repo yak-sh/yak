@@ -2,9 +2,15 @@
 // Address and dormancy decisions use independent rows and marks in memory.
 // Each case is a space of its own.
 import { test } from '@yaks/testing'
-import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+} from '@std/assert'
 import { call, type Ctx } from './tools.ts'
 import { appStore, storeName } from './directory.ts'
+import type { App } from '@yaks/platform/directory-types'
 import { declared } from './directory-fixture.ts'
 import { platform } from './directory-probe.ts'
 import { operators } from './operator-service-probe.ts'
@@ -127,6 +133,9 @@ let chosen = await fixture('chosen')
 let renamed = await fixture('renamed')
 let held = await fixture('held', { reuse: true })
 
+let fronted = await fixture('fronted')
+let binned = await fixture('binned')
+
 let text = async (blobs: ReturnType<typeof r2Objects>, key: string) =>
   new TextDecoder().decode((await blobs.get(key))!)
 
@@ -180,6 +189,7 @@ test('restore chooses a numbered address and leaves the replacement independent'
   let totals = holding(space, [kept, replacement], sizes)
   assertEquals(totals.apps.get(kept.eid)?.files, 4)
   assertEquals(totals.apps.get(replacement.eid)?.files, 7)
+  assert(storeName(space, replacement) != storeName(space, kept))
   let restored = await call(ctx, 'app_restore', { space: slug, app: app.eid })
   assertStringIncludes(restored.text, '/notes-2/')
   assertStringIncludes(
@@ -202,12 +212,76 @@ test('restore accepts a chosen address', async () => {
 test('a rename and a new app can take released and former addresses', async () => {
   let { dir, ctx, slug, space } = renamed
   await call(ctx, 'app_new', { space: slug, slug: 'draft', title: 'Draft' })
+  // What an app serves from: its store and the prefixes its bytes are under.
+  let at = (of: typeof space, app: App) => [
+    storeName(of, app),
+    app.files,
+    app.blobs,
+  ]
+  let held = at(space, (await dir.app(space, 'draft'))!)
   await call(ctx, 'app_set', { space: slug, app: 'draft', slug: 'notes' })
   let moved = (await dir.app(space, 'notes'))!
   assertEquals((await dir.former(space, 'draft'))!.eid, moved.eid)
   await call(ctx, 'app_new', { space: slug, slug: 'draft', title: 'Again' })
   assertEquals(await dir.former(space, 'draft'), null)
+  // The name a rename freed is claimed by an app with storage of its own.
+  let claimed = (await dir.app(space, 'draft'))!
+  assert(storeName(space, claimed) != storeName(space, moved))
   assertEquals((await dir.app(space, 'notes'))!.eid, moved.eid)
+  await call(ctx, 'space_set', { space: slug, slug: 'renamed-space' })
+  let after = (await dir.space('renamed-space'))!
+  let kept = (await dir.app(after, 'notes'))!
+  assertEquals([at(space, moved), at(after, kept)], [held, held])
+})
+
+test('a trashed app leaves the front page', async () => {
+  let { dir, ctx, slug, space, app } = fronted
+  await call(ctx, 'app_restore', { space: slug, app: app.eid })
+  await call(ctx, 'app_set', { space: slug, app: 'notes', home: true })
+  assertEquals((await dir.routing(space)).home?.eid, app.eid)
+  await call(ctx, 'app_delete', { space: slug, app: 'notes' })
+  assertEquals((await dir.routing(space)).home, null)
+})
+
+test('seats survive a space going to the trash and back', async () => {
+  let { dir, ctx, slug, space, by } = binned
+  let owner = by['x-yak-person'], editor = crypto.randomUUID()
+  await dir.apply({
+    entities: [{ entity: { eid: editor }, person: {} }, {
+      entity: { eid: '$seat' },
+      member: { space: space.eid, person: editor, role: 'editor' },
+    }],
+  }, by)
+  await dir.apply({
+    entities: [{ entity: { eid: space.eid }, trashed: {} }],
+  }, by)
+  await call(ctx, 'space_restore', { space: slug })
+  let back = (await dir.space(slug))!
+  assertEquals(back.trashed, null)
+  assertEquals(
+    [await dir.role(back, owner), await dir.role(back, editor)],
+    ['owner', 'editor'],
+  )
+})
+
+test('the platform space is still the platform’s after a rename', async () => {
+  let { dir } = addresses
+  let person = crypto.randomUUID()
+  let by = { 'x-yak-person': person, 'x-yak-role': 'owner' }
+  let was = (await dir.platform())!
+  await dir.apply({
+    entities: [{ entity: { eid: person }, person: {} }, {
+      entity: { eid: '$seat' },
+      member: { space: was.eid, person, role: 'owner' },
+    }],
+  }, by)
+  await call({ env: addresses.env, dir, person }, 'space_set', {
+    space: was.slug,
+    slug: 'moved-platform',
+  })
+  let after = (await dir.platform())!
+  assertEquals([after.eid, after.slug], [was.eid, 'moved-platform'])
+  assertEquals(await dir.role(after, person), 'owner')
 })
 
 test('a new app at a trashed address names the app it last served', () => {

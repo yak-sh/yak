@@ -53,7 +53,7 @@ let asking = (role: string | null, space: object = {}) => {
     },
   } as unknown as Admitting
 }
-let { spaceBin } = admissionOf<Admitting>({} as never)
+let { spaceBin, inApp, inAppFiles } = admissionOf<Admitting>({} as never)
 
 test('the admin standing never reaches space deletion', async () => {
   await assertRejects(
@@ -77,6 +77,25 @@ test('a space in the trash says who can bring it back', async () => {
       said,
     )
   }
+})
+
+test('an app in the trash takes no call, and is told how to come back', async () => {
+  let gone = { eid: 'a1', space: 's1', slug: 'notes', slugs: [], trashed: {} }
+  let ctx = asking('owner')
+  ctx.dir.page = () =>
+    Promise.resolve({
+      space: { eid: 's1', slug: 'ada' },
+      role: 'owner',
+      app: gone,
+      roster: [gone],
+    }) as never
+  let args = { space: 'ada', app: 'notes' }
+  for (
+    let door of [
+      () => inApp(ctx, args),
+      () => inAppFiles(ctx, args, true, false),
+    ]
+  ) await assertRejects(door, Error, 'ada/notes is in the trash')
 })
 
 let help = { eid: mint(), slug: 'help' }
