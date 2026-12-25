@@ -650,7 +650,9 @@ key-value store that holds which archive is current, and the bucket. It answers:
 - `save()`: archive the changed files, unless they are as the current archive
   holds them. An archive this one replaces is deleted `KEEP_DAYS` (30) later, by
   a following save.
-- `idle(busy, stop)`: save and stop a container with no calls running.
+- `idle(busy, stop)`: save and stop a container with no calls running. A
+  workspace call arriving during the save can run once the archive is packed,
+  without waiting for its upload. The container stays up in that case.
 - `stop(act)`: save, then run `act`, which stops the container.
 - `purge(stop)`: stop, then delete every archive. A host calls it only for a
   deletion its person confirmed.

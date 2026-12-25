@@ -25,7 +25,8 @@ let fixture = () => {
   let reads = 0
   let restores = 0
   let aborted = 0
-  let saving = () => {}
+  let saving: () => void | Promise<void> = () => {}
+  let uploading: () => void | Promise<void> = () => {}
   let now = 0
   // The files as the current archive holds them.
   let kept = ''
@@ -57,24 +58,24 @@ let fixture = () => {
       files = new Map(JSON.parse(new TextDecoder().decode(content)))
       return Promise.resolve('')
     },
-    run: (mode: string, only?: string) => {
+    run: async (mode: string, only?: string) => {
       awake = true
       if (mode == 'fresh' || mode == 'existing') {
         baseline = true
-        return Promise.resolve(ready ? 'existing' : 'fresh')
+        return ready ? 'existing' : 'fresh'
       }
       if (mode == 'ready') ready = true
       if (mode == 'saved') kept = new TextDecoder().decode(archive)
       if (mode == 'save') {
-        saving()
+        await saving()
         let holds = JSON.stringify([...files])
         if (only == 'changed' && holds == kept) {
-          return Promise.resolve('unchanged')
+          return 'unchanged'
         }
         archive = new TextEncoder().encode(holds)
-        return Promise.resolve(String(archive.length))
+        return String(archive.length)
       }
-      return Promise.resolve('')
+      return ''
     },
   }
   let held = recovery(
@@ -98,11 +99,12 @@ let fixture = () => {
         let parts: Uint8Array[] = []
         return Promise.resolve({
           uploadId: key,
-          uploadPart: (partNumber, bytes) => {
+          uploadPart: async (partNumber, bytes) => {
+            await uploading()
             let error = fault('uploadPart')
-            if (error) return Promise.reject(error)
+            if (error) throw error
             parts.push(bytes)
-            return Promise.resolve({ partNumber, etag: String(partNumber) })
+            return { partNumber, etag: String(partNumber) }
           },
           complete: () => {
             let error = fault('complete')
@@ -156,8 +158,11 @@ let fixture = () => {
     failReady: (fail: boolean) => {
       readyFailure = fail
     },
-    during: (save: () => void) => {
+    during: (save: () => void | Promise<void>) => {
       saving = save
+    },
+    uploading: (upload: () => void | Promise<void>) => {
+      uploading = upload
     },
     days: (n: number) => void (now += n * 86_400_000),
     get awake() {
@@ -332,6 +337,80 @@ test('a call arriving during an idle snapshot finds the container awake', async 
   bench.during(() => {})
   await idle(bench)
   equal(bench.awake, false)
+})
+
+test('workspace calls wait for packing but not for the idle upload', async () => {
+  let bench = fixture()
+  await bench.prepare()
+  bench.files.set('/workspace/report', 'before upload')
+  let packing = Promise.withResolvers<void>()
+  let packed = Promise.withResolvers<void>()
+  let uploading = Promise.withResolvers<void>()
+  let uploaded = Promise.withResolvers<void>()
+  bench.during(() => {
+    packing.resolve()
+    return packed.promise
+  })
+  bench.uploading(() => {
+    uploading.resolve()
+    return uploaded.promise
+  })
+  let saving = idle(bench)
+  await packing.promise
+  let called = false
+  let first = bench.use(() => {
+    called = true
+    equal(bench.files.get('/workspace/report'), 'before upload')
+    bench.files.set('/workspace/report', 'during upload')
+    return Promise.resolve()
+  })
+  await Promise.resolve()
+  equal(called, false)
+  packed.resolve()
+  await uploading.promise
+  await first
+  // A second idle alarm must not put calls back behind the same upload.
+  await idle(bench)
+  equal(
+    await bench.use(() =>
+      Promise.resolve(bench.files.get('/workspace/report'))
+    ),
+    'during upload',
+  )
+  equal(bench.state.size, 0)
+  uploaded.resolve()
+  await saving
+  equal(bench.awake, true)
+  await idle(bench)
+  equal(bench.awake, false)
+  await bench.prepare()
+  equal(bench.files.get('/workspace/report'), 'during upload')
+})
+
+test('a later stop cannot replace an idle archive that is uploading', async () => {
+  let bench = fixture()
+  await bench.prepare()
+  bench.files.set('/workspace/report', 'first')
+  let uploading = Promise.withResolvers<void>()
+  let uploaded = Promise.withResolvers<void>()
+  bench.uploading(() => {
+    uploading.resolve()
+    return uploaded.promise
+  })
+  let saving = idle(bench)
+  await uploading.promise
+  await bench.use(() => {
+    bench.files.set('/workspace/report', 'last')
+    return Promise.resolve()
+  })
+  let stopping = bench.shutdown(bench.stop)
+  await Promise.resolve()
+  equal([bench.reads, bench.awake], [1, true])
+  uploaded.resolve()
+  await Promise.all([saving, stopping])
+  equal([bench.reads, bench.awake], [2, false])
+  await bench.prepare()
+  equal(bench.files.get('/workspace/report'), 'last')
 })
 
 test('idle shutdown retries an unspecified R2 part error in the same upload', async () => {

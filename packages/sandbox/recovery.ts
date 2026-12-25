@@ -1,5 +1,5 @@
 import { bucketCode, BucketUnavailable, patient } from '@yaks/blob'
-import { sleep } from '@yaks/fp'
+import { resolvers, sleep } from '@yaks/fp'
 import { script } from './recovery-script.ts'
 
 type Head = { key: string; size: number; at: string }
@@ -211,13 +211,17 @@ export let recovery = (
   let prepared: Promise<void> | undefined
   let checkpoint: Promise<void> | undefined
   let fence = Promise.resolve()
+  let access = fence
+  let wanted: (() => void) | undefined
   let active = new Set<Promise<unknown>>()
   let activity = 0
-  // Restore is shared by workspace calls. Snapshot and shutdown wait for
-  // those calls, and later calls wait for the snapshot and shutdown.
+  // Maintenance always waits for earlier maintenance and workspace calls.
+  // Workspace calls may pass an idle save once its archive is immutable.
   let locked = <T>(act: () => Promise<T>) => {
-    let result = Promise.allSettled([fence, ...active]).then(act)
+    let result = Promise.allSettled([fence, ...active]).then(() => act())
     fence = result.then(() => {}, () => {})
+    access = fence
+    wanted = undefined
     return result
   }
   let restored = async (woke: number) => {
@@ -272,7 +276,7 @@ export let recovery = (
     )
     await state.put(REPLACED, list.filter(({ key }) => !going.includes(key)))
   }
-  let save = () =>
+  let save = (packed?: () => void) =>
     checkpoint ??= (async () => {
       if (!await box.live()) return
       await prepare()
@@ -283,6 +287,7 @@ export let recovery = (
       if (!Number.isSafeInteger(size) || size <= 0) {
         throw new Error('workbench snapshot size is invalid')
       }
+      packed?.()
       // The tar file can be read afresh. Each attempt owns a separate upload,
       // so a lost completion response cannot make a retry overwrite an archive.
       let head = await patient(
@@ -314,7 +319,8 @@ export let recovery = (
     prepare,
     save: () => locked(save),
     use: <T>(act: () => Promise<T>) => {
-      let result = fence.then(async () => {
+      wanted?.()
+      let result = access.then(async () => {
         try {
           await prepare()
           return await act()
@@ -328,16 +334,32 @@ export let recovery = (
       return result
     },
     idle: (busy, shutdown) => {
-      if (active.size) return Promise.resolve()
+      if (active.size || wanted) return Promise.resolve()
       let seen = activity
-      return locked(async () => {
+      let open = resolvers<void>()
+      let arrived = false
+      let letIn: (() => void) | undefined
+      let saving = locked(async () => {
         if (seen != activity || !await box.live() || await busy()) return
-        await save()
-        // A call that arrived during the snapshot waits for it, and finds the
-        // container still awake rather than a fresh one restoring the files.
-        if (active.size) return
+        await save(() => {
+          letIn = open.resolve
+          if (arrived) letIn()
+        })
+        // A call that arrived during the save may have already run and
+        // finished. Let the next idle alarm save any edits it made.
+        if (arrived || active.size) return
+        letIn = undefined
         await shutdown()
         prepared = undefined
+      })
+      access = Promise.race([fence, open.promise])
+      let arriving = () => {
+        arrived = true
+        letIn?.()
+      }
+      wanted = arriving
+      return saving.finally(() => {
+        if (wanted == arriving) wanted = undefined
       })
     },
     stop: (act) => locked(() => stop(act)),

@@ -193,7 +193,7 @@ export let workbenchObject = (
     }
     static {
       // Prototype methods remain RPC methods. Workspace operations share
-      // preparation and wait for a snapshot or shutdown already underway.
+      // preparation and wait for packing or shutdown, not an idle upload.
       for (
         let method of [
           'getProcess',
