@@ -15,9 +15,9 @@
 // The answer is the generic tier's shape: whole bundles, under the generic
 // bundle output schema (@yaks/mcp `answerSchema`), so a letter reads back the
 // way every other row does.
-import { type Built, line, sub } from '@yaks/query'
 import type { Bundle, Tool } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
+import { listing } from '@yaks/mail/listing'
 import { mailbox } from './directory.ts'
 import { read } from './reach.ts'
 import { apex, type Host } from '@yaks/platform/host'
@@ -39,43 +39,13 @@ export let scope = (env: Host = {}) =>
 
 export let SCOPE = scope()
 
-// The components a letter is made of, asked for by name: a row carries only
-// what its filter names (listing.ts), and what a reader wants off a letter is
-// the words, the envelope, who it was for, and what became of it.
-let LETTER = line`.mail&?doc&?deliver&?delivered&?bounced`
-
-// Which side of the mailbox, given the app's own address.
-//
-// Sent is the ask to send, which is what makes a letter outbound (@yaks/mail
-// `sending`). Received is neither that nor written here: the `from` on a
-// letter of the app's own is stamped with its address whether or not it ever
-// asked to go (graph.ts `#posting`), so a letter from anywhere else is one
-// that arrived — and a draft, which is both kept and unsent, is in
-// neither side.
-let side = (said: string, mine: string): Built | null =>
-  said == 'all'
-    ? line``
-    : said == 'sent'
-    ? line`&.deliver`
-    : said == 'received'
-    ? line`&!deliver.to&.mail.from!=${mine}`
-    : null
-
 let num = (v: unknown): number | undefined =>
   typeof v == 'number' && Number.isFinite(v) ? v : undefined
-
-// Newest first, by the moment the row was written: an arrival is stamped when
-// it arrived and a letter of the app's own when it was written, so one key
-// orders both directions without either pretending to know the other's clock.
-// The store sorts it, because the store is where the window is cut — sorting
-// the page after it came back would only order whichever letters the limit
-// happened to leave.
-let NEWEST = line`&.order=-created.at`
 
 let address = (env: Host) =>
   `the app slug; its email address is <space>.<app>@${apex(env)}`
 
-let listing = (ctx: Ctx): Tool => ({
+let mailList = (ctx: Ctx): Tool => ({
   name: 'mail_list',
   readOnly: true,
   title: "List an app's email",
@@ -111,17 +81,11 @@ let listing = (ctx: Ctx): Tool => ({
     let args = argsOf(call)
     let { space, app, who } = await inApp(ctx, args)
     let said = args.direction == null ? 'all' : String(args.direction)
-    let which = side(said, mailbox(space, app, ctx.env))
+    let which = listing(said, mailbox(space, app, ctx.env), num(args.limit))
     if (which == null) {
       throw refuse('arguments', 'direction: received, sent or all')
     }
-    let rows = await read(
-      ctx.env,
-      [{ space, app, who }],
-      line`${sub(LETTER)}${sub(which)}${sub(NEWEST)}&.limit=${
-        num(args.limit) ?? 20
-      }`,
-    )
+    let rows = await read(ctx.env, [{ space, app, who }], which)
     return Array.isArray(rows) ? rows as Bundle[] : []
   },
 })
@@ -131,4 +95,4 @@ let listing = (ctx: Ctx): Tool => ({
  * (agent.ts) and the app_* family, since a mailbox is a fact about an app,
  * and it answers bundles where the rest of that family answers words.
  */
-export let letters = (ctx: Ctx): Tool[] => [listing(ctx)]
+export let letters = (ctx: Ctx): Tool[] => [mailList(ctx)]
