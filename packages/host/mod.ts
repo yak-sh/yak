@@ -68,7 +68,13 @@ export type Embedding = (
   model: string
   embed: (text: string) => Float32Array | Promise<Float32Array>
 } | null
-export type Feed = (each: (news: News) => void | Promise<void>) => () => void
+export type Feed = (
+  each: (news: News) => void | Promise<void>,
+  /** the place to hear from (`News.seq`), rather than from now on; commits
+   * after it that the store no longer keeps are told as `missed`. The first
+   * news then comes even when it is empty: the consumer has caught up */
+  from?: number,
+) => () => void
 /** Cooperative storage-change observation. The adapter owns any migration. */
 export type MigrationMonitor = {
   read: () => {

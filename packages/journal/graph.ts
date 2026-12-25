@@ -41,8 +41,8 @@ import {
   feedOf,
   filled,
   follow,
+  type Heard,
   type Read,
-  type Wrote,
 } from './feed.ts'
 
 let logs = new WeakMap<object, Log>()
@@ -224,7 +224,9 @@ export let TRIES = 5
  * The commits other hosts made to this store, handed to `each` as bundles of
  * what each wrote, its values read from the graph as they stand (./feed.ts
  * `filled`), oldest first, from the moment `each` is given until the
- * returned function is called or the host stops. What a subscription registry
+ * returned function is called or the host stops; or from the place `from`, a
+ * `News.seq` an earlier host was handed, so it takes up where that one left.
+ * What a subscription registry
  * or a cache is fed so it also sees writes its own graph did not make: a `yak`
  * command's beside `yak serve`, or a worker's serving the effects role.
  * Whatever goes wrong on the way is the host's to report.
@@ -248,86 +250,100 @@ export let feed = (
     defer?: (release: () => void | Promise<void>) => void
   },
   options: { every?: number; timer?: Timer; feed?: boolean } = {},
-): ((each: Each) => () => void) | undefined =>
-  options.feed === false ? undefined : (each: Each): () => void => {
-    let every = options.every ?? EVERY
-    let timer = options.timer ?? later
-    let told = (error: unknown) =>
-      host.report
-        ? void host.report(error)
-        : console.error('@yaks/journal feed —', error)
-    let missed = false
-    let next = follow(feedFor(host), {
-      missed: (n) => {
-        missed = true
-        told(new Error(`the feed pruned ${n} commits before they were read`))
-      },
-    })
-    let heard: Wrote[][] = []
-    let tries = 0
-    let taking: Promise<void> | undefined
-    let cancel = () => {}
-    let stopped = false
-    // One call at a time, so the consumer is never handed a transaction out of
-    // order. News it fails on (a store busy for a moment) is offered again at
-    // the next look, ahead of everything heard after it.
-    let take = async () => {
-      while ((heard.length || missed) && !stopped) {
-        let [said, was] = [heard, missed]
-        heard = []
-        missed = false
-        try {
-          let applied = await filled(
-            said,
-            (e, c) =>
-              host.reader?.storage
-                ? host.reader.storage.get(e, c)
-                : host.storage.get(e, c),
-          )
-          await each({ applied, missed: was })
-          tries = 0
-        } catch (err) {
-          if (++tries < TRIES) {
-            heard = [...said, ...heard]
-            missed ||= was
-            break
-          }
-          tries = 0
+): ((each: Each, from?: number) => () => void) | undefined =>
+  options.feed === false
+    ? undefined
+    : (each: Each, from?: number): () => void => {
+      let every = options.every ?? EVERY
+      let timer = options.timer ?? later
+      let told = (error: unknown) =>
+        host.report
+          ? void host.report(error)
+          : console.error('@yaks/journal feed —', error)
+      let missed = false
+      // Taking up another host's place: a gap there is no fault of this one,
+      // and the consumer is told once it has caught up, even with nothing.
+      let resuming = from != null
+      let caught = false
+      let next = follow(feedFor(host), {
+        from,
+        missed: (n) => {
           missed = true
-          told(new Error('the feed passed over what it heard', { cause: err }))
+          if (resuming) return
+          told(new Error(`the feed pruned ${n} commits before they were read`))
+        },
+      })
+      let heard: Heard[] = []
+      let tries = 0
+      let taking: Promise<void> | undefined
+      let cancel = () => {}
+      let stopped = false
+      // One call at a time, so the consumer is never handed a transaction out of
+      // order. News it fails on (a store busy for a moment) is offered again at
+      // the next look, ahead of everything heard after it.
+      let take = async () => {
+        while ((heard.length || missed || caught) && !stopped) {
+          let [said, was, first] = [heard, missed, caught]
+          heard = []
+          missed = false
+          caught = false
+          try {
+            let applied = await filled(
+              said.map((h) => h.wrote),
+              (e, c) =>
+                host.reader?.storage
+                  ? host.reader.storage.get(e, c)
+                  : host.storage.get(e, c),
+            )
+            await each({ applied, missed: was, seq: said.at(-1)?.seq })
+            tries = 0
+          } catch (err) {
+            if (++tries < TRIES) {
+              heard = [...said, ...heard]
+              missed ||= was
+              caught ||= first
+              break
+            }
+            tries = 0
+            missed = true
+            told(
+              new Error('the feed passed over what it heard', { cause: err }),
+            )
+          }
         }
       }
-    }
-    // A read that fails is tried again at the next look, since the cursor moves
-    // only past what was read.
-    let looking: Promise<unknown> | undefined
-    let look = () => looking = looked()
-    let looked = async () => {
-      try {
-        heard.push(...(await next()).map((h) => h.wrote))
-      } catch (err) {
-        told(err)
+      // A read that fails is tried again at the next look, since the cursor moves
+      // only past what was read.
+      let looking: Promise<unknown> | undefined
+      let look = () => looking = looked()
+      let looked = async () => {
+        try {
+          heard.push(...await next())
+          if (resuming) caught = true
+          resuming = false
+        } catch (err) {
+          told(err)
+        }
+        let started = !taking && (heard.length || missed || caught)
+          ? taking = take().finally(() => taking = undefined)
+          : undefined
+        if (!stopped) cancel = timer(look, every)
+        return started
       }
-      let started = !taking && (heard.length || missed)
-        ? taking = take().finally(() => taking = undefined)
-        : undefined
-      if (!stopped) cancel = timer(look, every)
-      return started
+      let stop = () => {
+        stopped = true
+        cancel()
+      }
+      host.defer?.(async () => {
+        stop()
+        await looking
+        await taking
+      })
+      if (host.stopping.aborted) return stop
+      host.stopping.addEventListener('abort', stop, { once: true })
+      cancel = timer(look, every)
+      return stop
     }
-    let stop = () => {
-      stopped = true
-      cancel()
-    }
-    host.defer?.(async () => {
-      stop()
-      await looking
-      await taking
-    })
-    if (host.stopping.aborted) return stop
-    host.stopping.addEventListener('abort', stop, { once: true })
-    cancel = timer(look, every)
-    return stop
-  }
 
 /** What a feed schedules its next look with, and how it cancels it. */
 export type Timer = (

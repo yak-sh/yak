@@ -180,8 +180,11 @@ through the host's `feed`. It reads a slice again when a commit touched one of
 its requests, when a model it weighed has another price, or when a request bills
 another account. The tasks a session worked on and the pieces of its fixed part
 are read for each tally and shared over the sums last, so a task claimed late
-recounts nothing. A restart, or a feed that missed commits, counts every slice
-again. `yak spend tally` always counts whole days.
+recounts nothing. The slices are kept as `spend_slice` rows and the feed's place
+they are true to as `spend_heard`, so a restarted worker takes them up and hears
+what was committed since. A feed that no longer reaches back that far, or a new
+`VERSION` of the counting code, counts every slice again. `yak spend tally`
+always counts whole days.
 
 `@yaks/spend/graph` is what marks a day `untallied`: a request written after its
 day ended, as every request of a transcript read in after the fact is, marks its

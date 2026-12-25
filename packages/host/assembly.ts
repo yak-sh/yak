@@ -545,8 +545,8 @@ export let assemble = (
             r.feed?.(host, options) ?? []
           )
           return feeds.length
-            ? (each) => {
-              let stops = feeds.map((feed) => feed(each))
+            ? (each, from) => {
+              let stops = feeds.map((feed) => feed(each, from))
               return () => stops.forEach((stop) => stop())
             }
             : undefined

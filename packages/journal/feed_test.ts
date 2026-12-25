@@ -345,6 +345,7 @@ test('a host follows and fills through its reader from the first read', async ()
   assertEquals(threaded.news, [{
     applied: [[{ entity: { eid: 'remote' }, page: { title: 'remote' } }]],
     missed: false,
+    seq: 1,
   }])
 })
 
@@ -400,4 +401,46 @@ test('a host closing waits out the look under way, and looks no more', async () 
   closing.write('p2')
   await closing.look()
   assertEquals(closing.told, [])
+})
+
+// A store three commits were made to, the first since pruned, and what a host
+// that starts at `from` is handed of them.
+let resumed = async (from: number) => {
+  let db = mem()
+  for (let s of feedDdl()) db.query(s)
+  let now = 0
+  let theirs = feedOf({ rows: (s) => db.query(s), keep: 10, now: () => now })
+  for (let [at, eid] of [[0, 'p1'], [20, 'p2'], [21, 'p3']] as const) {
+    now = at
+    theirs.write(wrote([page('p')(eid)]))
+  }
+  let time = clock()
+  let news: News[] = [], told: unknown[] = []
+  let host = {
+    storage: { statements: statements(db), get: () => [] },
+    vocab: wiki,
+    stopping: new AbortController().signal,
+    report: (e: unknown) => void told.push(e),
+  }
+  feed(host, { every: 1, timer: (fn, ms) => time.after(ms, fn) })!(
+    (n) => void news.push(n),
+    from,
+  )
+  await time.advance(1)
+  assertEquals(told, [])
+  return news.map((n) => [firsts(n), n.missed, n.seq])
+}
+let [after3, after2, after0] = [
+  await resumed(3),
+  await resumed(2),
+  await resumed(0),
+]
+test('a host that takes up the feed at its tip is told it has caught up', () => {
+  assertEquals(after3, [[[], false, undefined]])
+})
+test('a host takes up the feed at the place an earlier one left it', () => {
+  assertEquals(after2, [[['p3'], false, 3]])
+})
+test('a host that takes up the feed before what it keeps is told it missed some', () => {
+  assertEquals(after0, [[['p2', 'p3'], true, 3]])
 })

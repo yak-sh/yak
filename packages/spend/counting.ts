@@ -7,13 +7,21 @@
  * both end in the same numbers. Each slice is its own read, so a whole day
  * leaves the thread free between them.
  *
+ * The slices are kept as `spend_slice` rows, and how far into the store's feed
+ * they are true as `spend_heard`, so a counter in a later process takes them up
+ * and hears what was committed since. Slices are written before the place
+ * moves: a process that ends between leaves slices newer than their place,
+ * which costs a slice counted twice and never a wrong one.
+ *
  * What a session carried and worked on is read for each tally and shared over
  * the sums last, so a task claimed late moves a day's split and recounts
  * nothing.
  *
  * @module
  */
-import type { Bundle, Eid, Graph } from '@yaks/graph'
+import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
+import { Stale, token } from '@yaks/graph'
+import { identityEid } from '@yaks/graph/identity'
 import type { Price } from '@yaks/model'
 import { sleep } from '@yaks/fp'
 import {
@@ -41,6 +49,16 @@ import { dayEid, dayOf, midnight } from './window.ts'
 export let SLICE = 10 * 60 * 1000
 
 let SLICES = 864e5 / SLICE
+
+/** The version of what a slice holds: raise it when a request is added up
+ * another way (./tally.ts `gathered`), so kept slices are counted again. */
+export let VERSION = 1
+
+let KEPT = 'spend_slice'
+let HEARD = 'spend_heard'
+let HEARD_EID = identityEid(HEARD, ['tally'])
+// How many slices one read or write carries, each up to about 30 KB.
+let BATCH = 4
 let GET = 500
 
 // What a commit writes that can make a request, or change what one cost.
@@ -60,6 +78,8 @@ type Slice = {
   prices: Map<Eid, string>
   /** the requests that do not say who paid, and who was found to */
   payers: [Bundle, Eid | undefined][]
+  /** the requests it counts */
+  requests: Eid[]
 }
 
 type Day = {
@@ -78,6 +98,11 @@ export type Counter = {
   forget: (before: string) => void
   /** whether a day counted before has changed since */
   owes: (day: string) => Promise<boolean>
+  /** take up the slices an earlier process kept: the feed's place to hear
+   * from, or none where there is nothing to take up */
+  load: () => Promise<number | undefined>
+  /** keep what is counted, true up to this place in the feed */
+  save: (seq: number, signal?: AbortSignal) => Promise<void>
   /** a day's tally, kept on its row */
   tally: (day: string) => Promise<Spend>
 }
@@ -108,6 +133,9 @@ let said = (price?: Price) => JSON.stringify(price ?? null)
 export let counter = (g: Graph): Counter => {
   let days = new Map<string, Day>()
   let heard = new Set<Eid>()
+  // What each kept row holds, and whether the place has a row.
+  let saved = new Map<Eid, Slice | undefined>()
+  let placed = false
 
   // Drop each slice a heard commit touched: the one that counted the row, and
   // the one its date puts it in now. What is heard from here on waits for the
@@ -180,18 +208,115 @@ export let counter = (g: Graph): Counter => {
         payers: paid.filter(([b]) => !signedFor(b)).map((
           [{ entity, using, lines, entry }, p],
         ) => [{ entity, using, lines, entry } as Bundle, p]),
+        requests: rows.map((b) => b.entity.eid),
       }
       for (let b of rows) places.set(b.entity.eid, i)
     }
   }
 
+  let dayAt = (day: string): Day => {
+    let at = days.get(day)
+    if (!at) {
+      at = { slices: Array(SLICES).fill(undefined), places: new Map() }
+      days.set(day, at)
+    }
+    return at
+  }
+
+  // Learn which rows stand, holding what is not yet known.
+  let standing = async () => {
+    let rows = await g.read('.spend_slice .fields=spend_slice.n')
+    saved = new Map(rows.map((b) => [b.entity.eid, undefined]))
+    let [row] = await g.get([HEARD_EID], [HEARD])
+    let at = row?.[HEARD] as { seq: number; version: number } | undefined
+    placed = !!at
+    return at
+  }
+
+  let load = async (): Promise<number | undefined> => {
+    if (!g.vocab.comp(HEARD)) return
+    let at = await standing()
+    let eids = [...saved.keys()]
+    if (at?.version != VERSION) {
+      // The place goes first: without it no slice is taken for a true one.
+      if (at) await g.book([{ entity: { eid: HEARD_EID }, $delete: true }])
+      placed = false
+      return
+    }
+    for (let i = 0; i < eids.length; i += BATCH) {
+      for (let b of await g.get(eids.slice(i, i + BATCH), [KEPT])) {
+        let k = b[KEPT] as Comp & { day: string; n: number }
+        let s: Slice = {
+          sum: k.sum as Sum,
+          prices: new Map(Object.entries(k.prices as Record<Eid, string>)),
+          payers: k.payers as Slice['payers'],
+          requests: k.requests as Eid[],
+        }
+        let { slices, places } = dayAt(k.day)
+        slices[k.n] = s
+        for (let eid of s.requests) places.set(eid, k.n)
+        saved.set(b.entity.eid, s)
+      }
+      await sleep(0)
+    }
+    return at.seq
+  }
+
+  let save = async (seq: number, signal?: AbortSignal) => {
+    if (!g.vocab.comp(HEARD)) return
+    try {
+      await write(seq, signal)
+    } catch (e) {
+      // Another process wrote a row this one never read: the next save
+      // writes over what stands.
+      if (e instanceof Stale) await standing()
+      throw e
+    }
+  }
+
+  let write = async (seq: number, signal?: AbortSignal) => {
+    await look()
+    let now = new Map<Eid, [string, number, Slice]>()
+    for (let [day, { slices }] of days) {
+      slices.forEach((s, n) =>
+        s && now.set(identityEid(KEPT, [day, String(n)]), [day, n, s])
+      )
+    }
+    let fresh = { $was: { entity: { eid: token(null) } } }
+    let writes: Bundle[] = [
+      ...[...saved.keys()].filter((eid) => !now.has(eid))
+        .map((eid) => ({ entity: { eid }, $delete: true as const })),
+      ...[...now].filter(([eid, [, , s]]) => saved.get(eid) != s)
+        .map(([eid, [day, n, s]]) => ({
+          entity: { eid },
+          [KEPT]: { day, n, ...s, prices: Object.fromEntries(s.prices) },
+          ...saved.has(eid) ? {} : fresh,
+        })),
+    ]
+    for (let i = 0; i < writes.length; i += BATCH) {
+      // A process told to stop may have a successor writing these already.
+      if (signal?.aborted) return
+      let some = writes.slice(i, i + BATCH)
+      await g.book(some)
+      for (let { entity: { eid } } of some) {
+        let s = now.get(eid)?.[2]
+        if (s) saved.set(eid, s)
+        else saved.delete(eid)
+      }
+      await sleep(0)
+    }
+    if (signal?.aborted) return
+    await g.book([{
+      entity: { eid: HEARD_EID },
+      [HEARD]: { by: 'tally', seq, version: VERSION },
+      ...placed ? {} : fresh,
+    }])
+    placed = true
+  }
+
   let tally = async (day: string): Promise<Spend> => {
     await look()
-    let kept = days.get(day)
-    if (!kept) {
-      kept = { slices: Array(SLICES).fill(undefined), places: new Map() }
-      days.set(day, kept)
-    }
+    let kept = dayAt(day)
     await count(day, kept)
     // A model met with no price takes its list price, and the slices that met
     // it are counted again, so only a model the table lacks is left unpriced.
@@ -226,6 +351,8 @@ export let counter = (g: Graph): Counter => {
       await look()
       return !!days.get(day)?.slices.some((s) => !s)
     },
+    load,
+    save,
     tally,
   }
 }

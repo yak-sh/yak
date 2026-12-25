@@ -250,8 +250,9 @@ export type ReadTx = Pick<
  * first, each as bundles of what it wrote, holding the values the store holds
  * now; and `missed` when some before them
  * never reached this consumer, so what it holds from before is read again
- * rather than patched. */
-export type News = { applied: Bundle[][]; missed: boolean }
+ * rather than patched. `seq` is the feed's place of the last of them: a
+ * consumer that keeps it can be handed what came after it by a later host. */
+export type News = { applied: Bundle[][]; missed: boolean; seq?: number }
 
 /** A branch of a store's graph (D-395): its id, local to the store, the
  * transaction of main it forked at, and when it was made. */

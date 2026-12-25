@@ -125,13 +125,19 @@ export let owed = async (
 }
 
 /** A counter that hears every commit: this graph's own through its `effect`
- * phase, and every other process's through the host's feed. */
-let hearing = (
-  { graph, feed }: { graph: Graph; feed?: Feed },
+ * phase, and every other process's through the host's feed, from where the
+ * process before it stopped. `heard` is the feed's place it has heard up to. */
+export let hearing = async (
+  { graph, feed, report = console.error }: Pick<
+    Serving,
+    'graph' | 'feed' | 'report'
+  >,
   signal: AbortSignal,
-): Counter => {
+): Promise<{ counts: Counter; heard: () => number | undefined }> => {
   let counts = counter(graph)
-  if (!feed || signal.aborted) return counts
+  let seq: number | undefined
+  let heard = () => seq
+  if (!feed || signal.aborted) return { counts, heard }
   graph.use({
     name: '@yaks/spend/counting',
     hooks: {
@@ -141,48 +147,72 @@ let hearing = (
       },
     },
   })
-  let deaf = feed(({ applied, missed }) => {
-    if (missed) counts.miss()
-    counts.hear(applied.flat())
-  })
-  signal.addEventListener('abort', deaf, { once: true })
-  return counts
+  try {
+    seq = await counts.load()
+  } catch (e) {
+    // What was kept can't be read: count from nothing.
+    counts.miss()
+    report(e, { tags: { step: 'spend slices' } })
+  }
+  if (signal.aborted) return { counts, heard }
+  let caught = Promise.withResolvers<void>()
+  if (seq == null) caught.resolve()
+  let deaf = feed((news) => {
+    if (news.missed) counts.miss()
+    counts.hear(news.applied.flat())
+    seq = news.seq ?? seq
+    caught.resolve()
+  }, seq)
+  signal.addEventListener('abort', () => {
+    deaf()
+    caught.resolve()
+  }, { once: true })
+  await caught.promise
+  return { counts, heard }
 }
 
 /** The commits other processes make to the same store, as a host hears them
  * (@yaks/host `Host.feed`). */
-export type Feed = (each: (news: News) => void) => () => void
+export type Feed = (
+  each: (news: News) => void,
+  from?: number,
+) => () => void
+
+/** What the duty is handed of its host. */
+export type Serving = {
+  graph: Graph
+  /** without one, other processes' commits go unheard, so every pass counts
+   * its days whole */
+  feed?: Feed
+  /** where the accounts' long-lived sign-ins are kept (`account.token`) */
+  vault?: Vault
+  report?: (
+    error: unknown,
+    context?: { tags?: Record<string, string> },
+  ) => unknown
+}
 
 /** Tally, then again every `every`, and the owed days every `LOOK`, until the signal aborts. An already
  * aborted signal is one pass. */
 export let service = async (
-  host: {
-    graph: Graph
-    /** without one, other processes' commits go unheard, so every pass counts
-     * its days whole */
-    feed?: Feed
-    /** where the accounts' long-lived sign-ins are kept (`account.token`) */
-    vault?: Vault
-    report?: (
-      error: unknown,
-      context?: { tags?: Record<string, string> },
-    ) => unknown
-  },
+  host: Serving,
   options: Options = {},
   signal: AbortSignal = AbortSignal.abort(),
 ): Promise<void> => {
   let told = new Set<Eid>()
   let every = options.every ?? EVERY
   let due = 0
-  let counts = hearing(host, signal)
+  let { counts, heard } = await hearing(host, signal)
   for (;;) {
     try {
       if (!host.feed) counts.miss()
+      let reached = heard()
       let whole = Date.now() >= due
       if (whole) due = Date.now() + every
       let unpriced = whole
         ? await pass(host.graph, Date.now(), options, counts)
         : await owed(host.graph, Date.now(), counts)
+      if (reached != null) await counts.save(reached, signal)
       if (whole) {
         let vault = host.vault
         let token = async (connection: Eid) =>

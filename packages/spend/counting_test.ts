@@ -1,7 +1,8 @@
 // A day counted from what changed ends in the numbers a whole recount gives.
-import { equal, test } from '@yaks/testing'
+import { equal, test, throws } from '@yaks/testing'
 import { compose } from '@yaks/cli/host'
 import { counter, recompute } from './counting.ts'
+import { type Feed, hearing } from './service.ts'
 
 let day = '2026-10-20'
 
@@ -65,7 +66,7 @@ let box = async () => {
   return { graph, model, ask, counts, same }
 }
 
-let boxes = await Promise.all(Array.from({ length: 7 }, box))
+let boxes = await Promise.all(Array.from({ length: 13 }, box))
 
 test('a new request is added', async () => {
   let { ask, same } = boxes[0]
@@ -125,4 +126,82 @@ test('commits that went unheard are counted once it is told of them', async () =
   equal((await counts.tally(day)).dollars, 12)
   counts.miss()
   equal((await counts.tally(day)).dollars, 16)
+})
+
+test('a later counter takes up the slices kept, and hears only what came since', async () => {
+  let { graph, counts } = boxes[7]
+  await counts.save(5)
+  let next = counter(graph)
+  equal(await next.load(), 5)
+  // Unheard, a correction shows that the kept slices are what it adds up.
+  await graph.apply([doubled], { trusted: true })
+  equal((await next.tally(day)).dollars, 12)
+  next.hear([doubled])
+  equal(await next.tally(day), await recompute(graph, day))
+})
+
+test('a slice that changed since is not kept, so a later counter owes its day', async () => {
+  let { graph, counts } = boxes[8]
+  await counts.save(5)
+  await graph.apply([doubled], { trusted: true })
+  await counts.save(6)
+  let next = counter(graph)
+  equal([await next.load(), await next.owes(day)], [6, true])
+  equal((await next.tally(day)).dollars, 16)
+  await next.save(7)
+  let last = counter(graph)
+  equal([await last.load(), await last.owes(day)], [7, false])
+})
+
+test('slices another version of the code kept are counted again', async () => {
+  let { graph, counts } = boxes[9]
+  await counts.save(5)
+  let [{ entity }] = await graph.read('.spend_heard')
+  await graph.book([{ entity, spend_heard: { version: 0 } }])
+  let next = counter(graph)
+  equal(await next.load(), undefined)
+  equal(await graph.read('.spend_heard'), [])
+  await next.tally(day)
+  await next.save(6)
+  equal(await counter(graph).load(), 6)
+})
+
+test('a save that meets rows another counter wrote writes over them the next time', async () => {
+  let { graph, ask, counts } = boxes[10]
+  let other = counter(graph)
+  await other.tally(day)
+  await other.save(5)
+  await ask('d', '12:01')
+  await counts.tally(day)
+  await throws(() => counts.save(6))
+  await counts.save(7)
+  let next = counter(graph)
+  equal([await next.load(), await next.owes(day)], [7, false])
+  equal((await next.tally(day)).dollars, 16)
+})
+
+// What a process that starts on slices kept up to 5 counts, handed this news.
+let resumed = async (i: number, missed: boolean) => {
+  let { graph, counts } = boxes[i]
+  await counts.save(5)
+  await graph.apply([doubled], { trusted: true })
+  let from: number | undefined
+  let feed: Feed = (each, at) => {
+    from = at
+    each({ applied: missed ? [] : [[doubled]], missed, seq: 9 })
+    return () => {}
+  }
+  let { counts: next, heard } = await hearing(
+    { graph, feed },
+    new AbortController().signal,
+  )
+  return [from, heard(), (await next.tally(day)).dollars]
+}
+
+test('a restarted duty hears from where the one before it stopped', async () => {
+  equal(await resumed(11, false), [5, 9, 16])
+})
+
+test('a restarted duty the feed no longer reaches counts the day whole', async () => {
+  equal(await resumed(12, true), [5, 9, 16])
 })

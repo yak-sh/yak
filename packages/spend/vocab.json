@@ -185,6 +185,92 @@
         }
       }
     },
+    "spend_slice": {
+      "$id": "urn:uuid:23f31d96-0727-4fc7-adf4-65b979f552d1",
+      "component": true,
+      "journal": false,
+      "wire": false,
+      "embed": false,
+      "type": "object",
+      "identity": [
+        "day",
+        "n"
+      ],
+      "description": "the requests of ten minutes of a UTC day, added up: what the spend duty keeps so that a worker started later counts only what changed. Written and erased by the duty alone, and kept for today and yesterday",
+      "properties": {
+        "day": {
+          "$id": "urn:uuid:71b28888-fc93-4889-959f-89fed855dc17",
+          "type": "string",
+          "stamped": true,
+          "description": "the UTC day, `2026-10-20`"
+        },
+        "n": {
+          "$id": "urn:uuid:67347790-6a55-4455-914e-94b649351295",
+          "type": "integer",
+          "stamped": true,
+          "description": "which ten minutes of the day, from 0"
+        },
+        "sum": {
+          "$id": "urn:uuid:342b1c0f-287b-40ad-abd5-e1f3b2fad6d5",
+          "type": "object",
+          "stamped": true,
+          "description": "its requests added up, unrounded, before their sessions' tasks and fixed parts are shared out"
+        },
+        "prices": {
+          "$id": "urn:uuid:a2111214-435d-49c9-8f06-fae732d88f62",
+          "type": "object",
+          "stamped": true,
+          "description": "by model eid: the price its requests were weighed at, as JSON text"
+        },
+        "payers": {
+          "$id": "urn:uuid:6bc6fb16-1aaa-43a5-9c45-6218872f1edf",
+          "type": "array",
+          "stamped": true,
+          "description": "each request that does not say who paid for it, with the account found to have"
+        },
+        "requests": {
+          "$id": "urn:uuid:629ecfeb-019f-4a97-9ea3-8e01e2564667",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "stamped": true,
+          "description": "the eids of the requests it counts"
+        }
+      }
+    },
+    "spend_heard": {
+      "$id": "urn:uuid:c2842937-8736-4d48-9129-79e0670d0391",
+      "component": true,
+      "journal": false,
+      "wire": false,
+      "embed": false,
+      "type": "object",
+      "identity": [
+        "by"
+      ],
+      "description": "how far into the store's commit feed the kept `spend_slice` rows are true: a worker that takes them up hears every commit after it",
+      "properties": {
+        "by": {
+          "$id": "urn:uuid:5fa1bc6a-5297-4b81-87e9-f096933897fd",
+          "type": "string",
+          "stamped": true,
+          "description": "the duty that keeps it, `tally`"
+        },
+        "seq": {
+          "$id": "urn:uuid:200bd191-0bff-4202-bee7-6cd6153092dd",
+          "type": "integer",
+          "stamped": true,
+          "description": "the last commit heard, as the feed numbers them"
+        },
+        "version": {
+          "$id": "urn:uuid:dd8e2c34-e3c3-46da-b0d9-cb52fd4724b2",
+          "type": "integer",
+          "stamped": true,
+          "description": "the version of the counting code that made the slices; another version counts them again"
+        }
+      }
+    },
     "spend_show": {
       "tool": true,
       "noun": "spend",
