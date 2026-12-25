@@ -32,6 +32,7 @@ import { HARNESS } from '@yaks/session/default'
 import { sessionDoc } from '@yaks/session/vocab'
 import { loadVocab } from '@yaks/vocab'
 import { at, harness, working } from './testing.ts'
+import { memory } from './memory_testing.ts'
 import { counting } from '../session/testing.ts'
 
 let reads = { file: () => '', stdin: () => '' }
@@ -118,7 +119,7 @@ test('connection authorization is a CLI command without a stored call', async ()
 })
 
 test('session new opens an empty TUI session and requires input otherwise', async () => {
-  let h = await harness()
+  let h = memory()
   let start = sessionRuns({ vocab: h.g.vocab }).session_new!
   let call = (args: Record<string, unknown>): Bundle => ({
     entity: { eid: crypto.randomUUID() },
@@ -345,7 +346,7 @@ test('no runner here answers a session a command line runs, whatever model it na
 })
 
 test('session new keeps an agent instrument when its caller speaks for a person', async () => {
-  let h = await harness()
+  let h = memory()
   try {
     await h.g.apply([
       { entity: { eid: 'typist' }, doc: {} },
@@ -486,7 +487,7 @@ test('JSON Schema tool uses identical metadata and constraints through MCP and p
       output: { source: call.entity.eid },
     }],
   }
-  const h = await harness()
+  const h = memory()
   const c = await connect({ graph: h.g, tools: [tool] })
   try {
     const listed = (await c.listTools()).tools.find((
@@ -534,7 +535,7 @@ test('session new through the runner answers the session it opened', () => {
 })
 
 test('words sent to a failed transcript tell the sender it failed, and why', async () => {
-  let h = await harness()
+  let h = memory()
   let s = mint()
   try {
     await h.g.apply([
