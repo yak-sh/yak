@@ -1,4 +1,4 @@
-import { type Line } from '@yaks/query'
+import { type Line, line } from '@yaks/query'
 import { derivedEid } from '@yaks/graph/identity'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { type Comp, identityEid } from '@yaks/graph'
@@ -45,7 +45,9 @@ test('the seed is the same rows however many times it is applied', async () => {
       trusted: true,
     })
     let rows = await Promise.all(
-      ['.provider&*', '.serves&*', '.model&*'].map((q) => h.g.read(q)),
+      [line`.provider&*`, line`.serves&*`, line`.model&*`].map((q) =>
+        h.g.read(q)
+      ),
     )
     return rows.map((found) => found.map((b) => b.entity.eid))
   }
