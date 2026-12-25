@@ -1,4 +1,4 @@
-// What a call's voice knows of the Operator (operator-glance.ts), read from
+// What a call's voice knows of the Operator (@yaks/operator/operator-glance), read from
 // an Operator's store holding a conversation, its work and Updates.
 import { equal, test } from '@yaks/testing'
 import { toolEid } from '@yaks/tools/result'
@@ -11,7 +11,7 @@ import {
   recentOf,
   recentText,
   updatesList,
-} from './operator-glance.ts'
+} from '@yaks/operator/operator-glance'
 
 let space = crypto.randomUUID(), person = crypto.randomUUID()
 let root = rootOf(space, person)

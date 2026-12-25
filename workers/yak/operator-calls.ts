@@ -111,7 +111,7 @@ import {
 import type { Operator } from './operator-lent.ts'
 import { ownerOf } from '@yaks/operator/operator-access'
 import { NOTES, requestId } from './operator-channels.ts'
-import { type Look, looks, recentText } from './operator-glance.ts'
+import { type Look, looks, recentText } from '@yaks/operator/operator-glance'
 import { settingsAt, SPACE } from './build-door.ts'
 import { bases, settled } from './operator-persona.ts'
 import { keyed } from './platform-keys.ts'

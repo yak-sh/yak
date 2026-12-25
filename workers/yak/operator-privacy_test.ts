@@ -4,7 +4,7 @@ import {
   operatorInspect,
 } from '@yaks/operator/operator-inspect'
 import { historyIn, inspectIn } from './operator-host.ts'
-import { calledIn } from './operator-called.ts'
+import { calledIn } from '@yaks/operator/operator-called'
 import { whole } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'

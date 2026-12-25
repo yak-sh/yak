@@ -1,3 +1,4 @@
+import { acrossSpaces } from './operator-handoff.ts'
 import { askOperator } from './operator-testing.ts'
 import { assertEquals, assertMatch } from '@std/assert'
 import { test } from '@yaks/testing'
@@ -11,7 +12,10 @@ import { line } from '@yaks/query'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { handleChannels } from './operator-channels.ts'
-import { acceptHandoff, acceptHandoffReport } from './operator-handoff.ts'
+import {
+  acceptHandoff,
+  acceptHandoffReport,
+} from '@yaks/operator/operator-handoff-door'
 import { rootAt } from '@yaks/operator/operator-root'
 import { drain } from './operator-store.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
@@ -45,10 +49,10 @@ env.BUILDER = {
       if (kind == 'request') {
         sent.push(message)
         assertEquals(space, away)
-        await acceptHandoff(env, target, away, message)
+        await acceptHandoff(acrossSpaces(env), target, away, message)
       } else {
         assertEquals(space, home)
-        await acceptHandoffReport(env, source, home, message)
+        await acceptHandoffReport(acrossSpaces(env), source, home, message)
       }
       return Response.json({ ok: true })
     },

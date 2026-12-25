@@ -18,22 +18,21 @@
 // A stranger's turn wakes only the other threads of the rooms it was
 // addressed in, the ones it is told of.
 import type { Bundle } from '@yaks/graph'
-import { noteToRoot } from '@yaks/operator/operator-replies'
+import { noteToRoot } from './operator-replies.ts'
 import { argsOf } from '@yaks/graph/call'
 import { derivedEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
 import { topOf } from '@yaks/session'
 import type { Note, Reach as Reaching, Reached } from '@yaks/session/send'
-import { directoryOf } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
-import type { Env } from './env.ts'
-import { ownerOf } from '@yaks/operator/operator-access'
-import { withholdsIn } from '@yaks/operator/operator-root'
-import { type giving } from './operator-channels.ts'
-import { THREAD } from '@yaks/operator/operator-trust'
-import { handOff } from './operator-handoff.ts'
+import { ownerOf } from './operator-access.ts'
+import { withholdsIn } from './operator-root.ts'
+import type { Give } from './operator-given.ts'
+import { THREAD } from './operator-trust.ts'
+import { type Across, handOff } from './operator-handoff-door.ts'
+import type { Vias } from './operator-rooms.ts'
 import { threadsOf } from './operator-threads.ts'
-import type { OperatorStore } from '@yaks/operator/operator-store'
+import type { OperatorStore } from './operator-store.ts'
 import { refuse } from '@yaks/tools/arguments'
 
 /** What a session_send may reach beyond the person's own sessions. */
@@ -83,22 +82,23 @@ let toOwn = async (
 // A note to another person's conversation `top`, waking it on the `thread`
 // channel as the words of `person`'s thread.
 let toThread = async (
-  env: Env,
+  across: Across,
+  vias: Vias,
   store: OperatorStore,
   space: Space,
   person: string,
   note: Sent,
   to: { session: string; person: string },
-  give: ReturnType<typeof giving>,
+  give: Give,
 ) => {
-  let dir = directoryOf(env.STORE)
+  let dir = across.dir()
   let own = await topOf(store.g, note.from)
   // Named as the directory knows them, else as their thread goes by in a
   // room the two share.
   let [known, role, rooms] = await Promise.all([
     dir.known(person),
     dir.role(space, person),
-    threadsOf(store, to.session, false),
+    threadsOf(store, vias, to.session, false),
   ])
   let named = rooms.flatMap((r) => r.threads).find((t) => t.session == own)
   let given = await give(
@@ -133,7 +133,11 @@ export let reaches = ({ handoff }: Reach): string =>
 
 /** The arguments this turn's `session_send` takes beside its own: the space a
  * new conversation starts in, where it may hand work off. */
-export let offers = ({ handoff }: Reach) =>
+export let offers = (
+  { handoff }: Reach,
+):
+  | { space: { type: string; description: string } }
+  | { space?: undefined } =>
   handoff
     ? {
       space: {
@@ -146,19 +150,20 @@ export let offers = ({ handoff }: Reach) =>
 
 /** Whom a turn for `person` may wake, and how its words get there. */
 export let sendReach = (
-  env: Env,
+  across: Across,
+  vias: Vias,
   store: OperatorStore,
   space: Space,
   person: string,
   reach: Reach,
-  give: ReturnType<typeof giving>,
+  give: Give,
 ): Reaching =>
 async (note) => {
   let { from, session: said, text } = note
   if (!from) throw refuse('access', 'Send it from a conversation.')
   let sent: Sent = { ...note, from }
   let handing = async (to: { space?: string; sent?: Bundle }) => ({
-    receipt: await handOff(env, store, space, person, {
+    receipt: await handOff(across, store, space, person, {
       session: from,
       call: note.call,
     }, { ...to, say: text }),
@@ -185,14 +190,14 @@ async (note) => {
       topOf(store.g, id),
     ])
     let theirs = reach.member ||
-      (await threadsOf(store, from, false)).some((r) =>
+      (await threadsOf(store, vias, from, false)).some((r) =>
         r.threads.some((t) => t.session == top)
       )
     if (!theirs || top == own) {
       throw refuse('access', `No session ${said} you may wake.`)
     }
     return {
-      receipt: await toThread(env, store, space, person, sent, {
+      receipt: await toThread(across, vias, store, space, person, sent, {
         session: top,
         person: owner.person,
       }, give),

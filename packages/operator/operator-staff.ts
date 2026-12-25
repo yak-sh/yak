@@ -4,18 +4,16 @@
 // Operator is doing for them: the newest of its conversation with them, the
 // work it has going, what waits on them in its Updates, the handoffs it is
 // waiting on, and what it spent. Each space answers from its own store at the
-// handoff door (operator-handoff.ts `door`), as the same person there, so what
+// handoff door (operator-handoff-door.ts `Across`), as the same person there, so what
 // they said to that Operator directly is seen here too. Handing work to one
-// and following it up is session_send (operator-send.ts); each space's Operator still answers
+// and following it up is session_send (operator-session-send.ts); each space's Operator still answers
 // its own people directly.
 import { line } from '@yaks/query'
 import type { Tool } from '@yaks/session'
-import { directoryOf } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
-import type { Env } from './env.ts'
 import { recentOf, updatesText, workingOf } from './operator-glance.ts'
-import { door, waiting } from './operator-handoff.ts'
-import type { OperatorStore } from '@yaks/operator/operator-store'
+import { type Across, waiting } from './operator-handoff-door.ts'
+import type { OperatorStore } from './operator-store.ts'
 import type { Reach } from '@yaks/platform/directory-types'
 import { refuse } from '@yaks/tools/arguments'
 
@@ -35,12 +33,12 @@ let DAYS = 30
 
 /** What this space's Operator is doing for `person`, read from its store. */
 export let overviewOf = async (
-  env: Env,
+  across: Across,
   store: OperatorStore,
   space: string,
   person: string,
 ): Promise<Omit<Overview, 'space'>> => {
-  let g = { store, space, person, dir: directoryOf(env.STORE) }
+  let g = { store, space, person, dir: across.dir() }
   let since = new Date(Date.now() - DAYS * 86_400_000).toISOString()
   let [said, work, updates, handoffs, asks] = await Promise.all([
     recentOf(g, 4),
@@ -65,23 +63,23 @@ export let overviewOf = async (
 /** A space answers for a person who owns it, asked from another space they
  * write in. */
 export let acceptOverview = async (
-  env: Env,
+  across: Across,
   store: OperatorStore,
   space: string,
   asked: { person: string; from: string },
-) => {
-  let dir = directoryOf(env.STORE)
+): Promise<Omit<Overview, 'space'>> => {
+  let dir = across.dir()
   let [from, to] = await Promise.all([dir.at(asked.from), dir.at(space)])
   if (
     !from || from.trashed || !to || to.trashed || from.eid == to.eid ||
     await dir.role(to, asked.person) != 'owner' ||
     await dir.role(from, asked.person) != 'owner'
   ) throw refuse('access', 'This overview requires owning both spaces.')
-  return overviewOf(env, store, space, asked.person)
+  return overviewOf(across, store, space, asked.person)
 }
 
 export let spacesTool = (
-  env: Env,
+  across: Across,
   from: Space,
   person: string,
   beyond: Reach[],
@@ -117,7 +115,7 @@ export let spacesTool = (
     }
     let looked = await Promise.all(owned.map(async ({ space }) => {
       try {
-        let told = await door(env, space.eid, 'overview', {
+        let told = await across.ask(space.eid, 'overview', {
           person,
           from: from.eid,
         }) as Omit<Overview, 'space'>

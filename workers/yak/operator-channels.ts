@@ -2462,8 +2462,11 @@ export let handleChannels = (
     operator_handoff_send: async (event) => {
       let [row] = await g.get([event.entity.eid])
       if (!row?.operator_handoff || row.completed) return
-      let { sendHandoff } = await import('./operator-handoff.ts')
-      await sendHandoff(env, operator.store, row)
+      let [{ sendHandoff }, { acrossSpaces }] = await Promise.all([
+        import('@yaks/operator/operator-handoff-door'),
+        import('./operator-handoff.ts'),
+      ])
+      await sendHandoff(acrossSpaces(env), operator.store, row)
     },
     operator_handoff_reply: async (event) => {
       let [row] = await g.get([event.entity.eid])
@@ -2475,8 +2478,11 @@ export let handleChannels = (
       if (!space) throw new Error('This Operator store holds no space')
       request = { ...request, space }
       let silent = passes(answer.text)
-      let { sendHandoffReport } = await import('./operator-handoff.ts')
-      await sendHandoffReport(env, request, {
+      let [{ sendHandoffReport }, { acrossSpaces }] = await Promise.all([
+        import('@yaks/operator/operator-handoff-door'),
+        import('./operator-handoff.ts'),
+      ])
+      await sendHandoffReport(acrossSpaces(env), request, {
         id: row.entity.eid,
         request: answer.request!,
         text: silent ? 'The Operator gave no reply.' : answer.text,

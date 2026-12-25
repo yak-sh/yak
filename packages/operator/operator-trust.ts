@@ -16,7 +16,7 @@ export type Came = {
 export type Rooms = { has: (via: string) => boolean }
 
 /** The channel another person's conversation is woken on by a note one of
- * the Operator's sessions sent it (operator-send.ts). */
+ * the Operator's sessions sent it (operator-session-send.ts). */
 export let THREAD: string = 'thread'
 
 /** The channel an app page's code sends words on for its signed-in reader
@@ -69,7 +69,7 @@ export let UNTOLD: Set<string> = new Set([
  * because someone outside it can choose them: the rows a subscription saw
  * change (what visitors wrote) and a break (whose message a visitor's request
  * or an app's code can shape), a note another person's thread sent
- * (operator-send.ts), which is not this person's, and what an app's page
+ * (operator-session-send.ts), which is not this person's, and what an app's page
  * sent for its reader (`PAGE`), which its code chose: the rule an app's
  * worker's words (`app`) and a tool's answer (operator.ts `OWN_WORDS`) keep,
  * heard unless they are the platform's own. The turn they start holds what cannot take the

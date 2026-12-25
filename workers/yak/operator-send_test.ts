@@ -1,6 +1,8 @@
-// session_send (operator-send.ts): one tool, a session id and a note. The
+// session_send (@yaks/operator/operator-session-send): one tool, a session id and a note. The
 // owner-change case in a room, a thread waking another that tells its person
 // there, is build_test.ts's.
+import { acrossSpaces } from './operator-handoff.ts'
+import { PLATFORMS } from './chat.ts'
 import { assertEquals, assertRejects } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
 import { line } from '@yaks/query'
@@ -9,7 +11,12 @@ import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { seenBy } from '@yaks/operator/operator-access'
 import { sending } from '@yaks/operator/operator-own'
-import { offers, type Reach, reaches, sendReach } from './operator-send.ts'
+import {
+  offers,
+  type Reach,
+  reaches,
+  sendReach,
+} from '@yaks/operator/operator-session-send'
 import { operatorMemory, wakeCall } from './operator-testing.ts'
 
 let { env } = platform('operator-send')
@@ -73,10 +80,18 @@ let send = (
 ) =>
   Promise.resolve(
     sending(store, { person, member: reach.member }, {
-      reach: sendReach(env, store, space, person, reach, (telling) => {
-        given.push(telling)
-        return Promise.resolve(true)
-      }),
+      reach: sendReach(
+        acrossSpaces(env),
+        PLATFORMS,
+        store,
+        space,
+        person,
+        reach,
+        (telling) => {
+          given.push(telling)
+          return Promise.resolve(true)
+        },
+      ),
       by: space.eid,
       also: reaches(reach),
       offers: offers(reach),

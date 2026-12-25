@@ -71,13 +71,10 @@ import {
   TAKING,
   tellAnswer,
 } from './operator-channels.ts'
-import { handoffsTool } from './operator-handoff.ts'
-import { offers, reaches, sendReach } from './operator-send.ts'
-import { spacesTool } from './operator-staff.ts'
+import { acrossSpaces } from './operator-handoff.ts'
 import { reviewerTools, reviewInstructions } from './operator-proposal.ts'
 import { operatorTexts, textPerson, textSend } from './operator-texts.ts'
 import { kept as kernelDir, whereaboutsShow } from './whereabouts.ts'
-import { updatesList } from './operator-glance.ts'
 import {
   acquainted,
   agreed,
@@ -202,11 +199,7 @@ let hosted = (): Hosted =>
     speakersOf,
     TAKING,
     tellAnswer,
-    handoffsTool,
-    offers,
-    reaches,
-    sendReach,
-    spacesTool,
+    acrossSpaces,
     reviewerTools,
     reviewInstructions,
     operatorTexts,
@@ -214,7 +207,6 @@ let hosted = (): Hosted =>
     textSend,
     kernelDir,
     whereaboutsShow,
-    updatesList,
     acquainted,
     agreed,
     approvals,
@@ -268,7 +260,6 @@ let hosted = (): Hosted =>
     tunnel: () => import('./tunnel.ts'),
     voice: () => import('./chat-voice.ts'),
     whereabouts: () => import('./whereabouts.ts'),
-    threads: () => import('./operator-threads.ts'),
   })
 
 export let memberList: Hosted['memberList'] = (...args) =>

@@ -569,28 +569,33 @@ export class Builder extends Durable {
             )
           }
           if (url.pathname == '/operator/handoff') {
-            let { acceptHandoff, acceptHandoffReport } = await import(
-              './operator-handoff.ts'
-            )
+            let [{ acceptHandoff, acceptHandoffReport }, { acrossSpaces }] =
+              await Promise.all([
+                import('@yaks/operator/operator-handoff-door'),
+                import('./operator-handoff.ts'),
+              ])
+            let across = acrossSpaces(this.#env)
             let { store } = await this.#stored()
             let { kind, ...message } = await request.json() as Handoff & {
               kind: string
             }
             if (kind == 'request') {
-              let id = await acceptHandoff(this.#env, store, space, message)
+              let id = await acceptHandoff(across, store, space, message)
               await this.#arming
               return Response.json({ request: id }, { status: 202 })
             }
             if (kind == 'report') {
-              await acceptHandoffReport(this.#env, store, space, message)
+              await acceptHandoffReport(across, store, space, message)
               await this.#arming
               return Response.json({ ok: true })
             }
             if (kind == 'overview') {
-              let { acceptOverview } = await import('./operator-staff.ts')
+              let { acceptOverview } = await import(
+                '@yaks/operator/operator-staff'
+              )
               return Response.json(
                 await acceptOverview(
-                  this.#env,
+                  across,
                   store,
                   space,
                   message as unknown as { person: string; from: string },
@@ -913,7 +918,7 @@ export class Builder extends Durable {
             kept: true,
             call: async (calling: Calling) => {
               let [{ calledIn }, { chat, settled }] = await Promise.all([
-                import('./operator-called.ts'),
+                import('@yaks/operator/operator-called'),
                 import('@yaks/operator/operator-conversations'),
               ])
               // A chat's words are worked by the store's own alarm, and its

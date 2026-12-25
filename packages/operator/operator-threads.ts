@@ -13,15 +13,20 @@
 // reading, the words of the wake-ups and subscriptions set while answering
 // it. Nothing a thread said elsewhere is read, so no thread leaks to anyone
 // in the room what they could not see (D-440). Each line names its thread's
-// session, which session_send wakes with a note (operator-send.ts).
+// session, which session_send wakes with a note (operator-session-send.ts).
 import { line } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { topOf } from '@yaks/session'
-import { briefly } from '@yaks/operator/operator-root'
-import { roomsOf } from '@yaks/operator/operator-rooms'
-import { PLATFORMS } from './chat.ts'
-import { namesOf, SAID, takenBy } from './operator-rooms.ts'
-import type { OperatorStore } from '@yaks/operator/operator-store'
+import { briefly } from './operator-root.ts'
+import {
+  type Heard,
+  namesOf,
+  roomsOf,
+  SAID,
+  takenBy,
+  type Vias,
+} from './operator-rooms.ts'
+import type { OperatorStore } from './operator-store.ts'
 
 type Store = Pick<OperatorStore, 'g'>
 
@@ -29,7 +34,7 @@ let comp = (b: Bundle | null | undefined, name: string) =>
   (b?.[name] ?? {}) as Comp
 
 /** How long a thread with nothing open stays one a turn is told of. */
-export let OPEN = 24 * 60 * 60_000
+export let OPEN: number = 24 * 60 * 60_000
 
 // How many rooms, and threads in each, a turn is told of at most.
 let ROOMS = 2, THREADS = 5
@@ -148,7 +153,7 @@ export let threadsIn = async (
  * )
  * ```
  */
-export let threadLine = (t: Thread) =>
+export let threadLine = (t: Thread): string =>
   [
     `- ${t.name}'s thread (session ${t.session}): last said ${
       t.at.slice(0, 16).replace('T', ' ')
@@ -163,12 +168,13 @@ export let threadLine = (t: Thread) =>
  */
 export let threadsOf = async (
   store: Store,
+  vias: Vias,
   session: string,
   member: boolean,
-  now = Date.now(),
-) => {
+  now: number = Date.now(),
+): Promise<{ room: Heard; threads: Thread[] }[]> => {
   let own = await topOf(store.g, session)
-  let rooms = (await roomsOf(store, PLATFORMS, own)).slice(0, ROOMS)
+  let rooms = (await roomsOf(store, vias, own)).slice(0, ROOMS)
   return await Promise.all(rooms.map(async (r) => ({
     room: r,
     threads: await threadsIn(store, {
@@ -187,11 +193,12 @@ export let threadsOf = async (
  */
 export let threadsItem = async (
   store: Store,
+  vias: Vias,
   session: string,
   member: boolean,
-  now = Date.now(),
+  now: number = Date.now(),
 ): Promise<string | undefined> => {
-  let said = (await threadsOf(store, session, member, now))
+  let said = (await threadsOf(store, vias, session, member, now))
     .filter((r) => r.threads.length)
     .map(({ room, threads }) =>
       `In room ${room.room} on ${room.via}:\n${

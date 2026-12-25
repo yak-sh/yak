@@ -7,18 +7,18 @@
 // which the voice asks (operator-calls.ts `ASK`).
 import { line } from '@yaks/query'
 import { clockItem } from '@yaks/dashboard/local-time'
-import type { Directory } from './directory.ts'
+import type { Directory } from '@yaks/directory/directory'
 import { pretty } from '@yaks/ui/relative'
-import { rootAt } from '@yaks/operator/operator-root'
+import { rootAt } from './operator-root.ts'
 import { type Helping, helpingOf } from './operator-host.ts'
-import { word } from '@yaks/operator/work-standing'
-import type { OperatorStore } from '@yaks/operator/operator-store'
-import { updatesOf } from '@yaks/operator/operator-updates'
+import { word } from './work-standing.ts'
+import type { OperatorStore } from './operator-store.ts'
+import { updatesOf } from './operator-updates.ts'
 import { message } from '@yaks/model'
 import { kindOf, ordered, source, textOf } from '@yaks/session'
 import type { Comp } from '@yaks/graph'
 import type { Tool } from '@yaks/session'
-import { inputSource } from '@yaks/operator/operator-source'
+import { inputSource } from './operator-source.ts'
 
 type Store = OperatorStore
 
@@ -51,7 +51,10 @@ let cut = (text: string, most = LONGEST) => {
 
 /** The newest `most` lines of the person's conversation, oldest first, or
  * nothing when they have said nothing yet. */
-export let recentOf = async (g: Glance, most = RECENT) => {
+export let recentOf = async (
+  g: Glance,
+  most: number = RECENT,
+): Promise<string> => {
   // Most entries are steps and tool calls, not words.
   let entries = await g.store.g.read(
     line`.entry.session=${await rootAt(
@@ -87,7 +90,7 @@ let workLine = (w: Helping) =>
 
 /** The work the Operator set going for them, newest first: what is under way,
  * and what it finished lately. */
-export let workingOf = async (g: Glance, most = 6) => {
+export let workingOf = async (g: Glance, most = 6): Promise<string> => {
   let work = await helpingOf(g.store, g.space, g.person, most)
   return work.length
     ? work.map(workLine).join('\n')
@@ -96,7 +99,11 @@ export let workingOf = async (g: Glance, most = 6) => {
 
 /** What waits on them in their Updates (a question only they can answer,
  * with its choices), then the newest of what they were told. */
-export let updatesText = async (g: Glance, most = 8, ids = false) => {
+export let updatesText = async (
+  g: Glance,
+  most = 8,
+  ids = false,
+): Promise<string> => {
   let { updates } = await updatesOf(g.store, g.person, g.space, most)
   return updates.length
     ? updates.map((u) =>
@@ -114,7 +121,7 @@ export let updatesText = async (g: Glance, most = 8, ids = false) => {
 /** The questions they answered in their Updates lately, newest first, each
  * with the choice they pressed; an answer leaves their Updates. Words they
  * wrote about an update came to the conversation as their own. */
-export let answeredText = async (g: Glance, most = 8) => {
+export let answeredText = async (g: Glance, most = 8): Promise<string> => {
   let rows = await g.store.g.read(
     line`.decision&.decided.by=${g.person}&.order=-decided.at&.limit=${most}&.fields=decision.question,decided.choice,decided.at`,
   )
@@ -153,7 +160,7 @@ export let updatesList = (g: Glance): Tool => ({
 })
 
 /** Their apps, in every space they are in, as space/app and its title. */
-export let appsText = async (g: Glance) => {
+export let appsText = async (g: Glance): Promise<string> => {
   let apps = await g.dir.reachable(g.person)
   return apps.length
     ? apps.map(({ space, app }) =>
@@ -164,7 +171,7 @@ export let appsText = async (g: Glance) => {
 
 /** What the voice is told as the call starts: the time and the newest of
  * the conversation. */
-export let recentText = async (g: Glance) => {
+export let recentText = async (g: Glance): Promise<string> => {
   let [said, zone] = await Promise.all([recentOf(g), g.zone?.()])
   return [
     clockItem(zone, g.now?.()),

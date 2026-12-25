@@ -1,4 +1,9 @@
 import { steering } from './operator-steering.ts'
+import { handoffsTool } from './operator-handoff-door.ts'
+import { offers, reaches, sendReach } from './operator-session-send.ts'
+import { spacesTool } from './operator-staff.ts'
+import { updatesList } from './operator-glance.ts'
+import { threadsItem } from './operator-threads.ts'
 import { consultingOf } from './operator-helpers.ts'
 import { offeringOf, recorded } from './operator-offering.ts'
 import { tellingOf } from './operator-telling.ts'
@@ -342,11 +347,7 @@ export let runtime = <
     speakersOf,
     TAKING,
     tellAnswer,
-    handoffsTool,
-    offers,
-    reaches,
-    sendReach,
-    spacesTool,
+    acrossSpaces,
     reviewerTools,
     reviewInstructions,
     operatorTexts,
@@ -354,7 +355,6 @@ export let runtime = <
     textSend,
     kernelDir,
     whereaboutsShow,
-    updatesList,
     acquainted,
     agreed,
     approvals,
@@ -407,7 +407,6 @@ export let runtime = <
     tunnel,
     voice,
     whereabouts,
-    threads,
   } = host
   let alone = (): NonNullable<Options<Ctx>['holding']> => {
     let me = mint()
@@ -2697,12 +2696,20 @@ export let runtime = <
         ...texter ? signupTools(env, space, ctx.person, texter) : [],
         ...member ? [...mine(), ...google] : [],
         // One tool speaks to any other session: a thread, a helper, or, from a
-        // member's proven turn, another space's Operator (operator-send.ts).
+        // member's proven turn, another space's Operator (operator-session-send.ts).
         sending(store, { person: ctx.person!, member }, {
-          reach: sendReach(env, store, space, ctx.person!, {
-            handoff: handing,
-            member,
-          }, give),
+          reach: sendReach(
+            acrossSpaces(env),
+            PLATFORMS,
+            store,
+            space,
+            ctx.person!,
+            {
+              handoff: handing,
+              member,
+            },
+            give,
+          ),
           by: space.eid,
           also: reaches({ handoff: handing, member }),
           offers: offers({ handoff: handing, member }),
@@ -2711,7 +2718,9 @@ export let runtime = <
         ...handing
           ? [
             handoffsTool(store, ctx.person),
-            ...ctx.pa ? [spacesTool(env, space, ctx.person, ctx.beyond)] : [],
+            ...ctx.pa
+              ? [spacesTool(acrossSpaces(env), space, ctx.person, ctx.beyond)]
+              : [],
           ]
           : [],
         // Whoever may change nothing here (a guest, a viewer) raises what needs
@@ -2808,9 +2817,8 @@ export let runtime = <
       whereaboutsOf: async (person, space) =>
         await (await whereabouts())
           .whereaboutsItem(env, person, space),
-      threadsOf: async (session, member) =>
-        await (await threads())
-          .threadsItem(store, session, member),
+      threadsOf: (session, member) =>
+        threadsItem(store, PLATFORMS, session, member),
     })
     let {
       requestItems,

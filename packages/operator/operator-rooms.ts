@@ -4,6 +4,8 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { topOf } from '@yaks/session'
 import { refuse } from '@yaks/tools/arguments'
+import { inputOf } from '@yaks/session/intake'
+import { workingFrom, WORKS } from './operator-working.ts'
 import type { OperatorStore } from './operator-store.ts'
 
 type Store = Pick<OperatorStore, 'g'>
@@ -134,5 +136,61 @@ export let roomAt = <R extends { eid: string; room: string }>(
         rooms.map((r) => `${r.room} (${r.eid})`).join(', ')
       }.`
       : `Nobody addressed you in a chat room ${place}.`,
+  )
+}
+
+/** How many of a room's newest messages its line holds, at most. */
+export let SAID = 100
+
+// Which conversation took each of `eids`, chat messages: the session of the
+// input each became (@yaks/session/intake `inputOf`), and its person.
+export let takenBy = async (
+  g: Graph,
+  eids: string[],
+): Promise<Map<string, { session: string; person: string }>> => {
+  let inputs = await rowsAt(g, eids.map(inputOf), ['entry'])
+  let sessions = [
+    ...new Set(
+      inputs.flatMap((b) => {
+        let s = comp(b ?? undefined, 'entry').session
+        return s ? [String(s)] : []
+      }),
+    ),
+  ]
+  let rows = await rowsAt(g, sessions, WORKS)
+  let person = new Map(
+    sessions.map((
+      s,
+      i,
+    ) => [
+      s,
+      workingFrom(rows[i])?.person ?? '',
+    ]),
+  )
+  return new Map(eids.flatMap((eid, i) => {
+    let session = comp(inputs[i], 'entry').session
+    return session
+      ? [[eid, {
+        session: String(session),
+        person: person.get(String(session))!,
+      }]]
+      : []
+  }))
+}
+
+// The name each of `accounts` goes by on its platform.
+export let namesOf = async (
+  g: Graph,
+  accounts: string[],
+): Promise<Map<string, string>> => {
+  let rows = await rowsAt(g, accounts, ['chat_account'])
+  return new Map(
+    accounts.map((
+      a,
+      i,
+    ) => [
+      a,
+      String(comp(rows[i], 'chat_account').name ?? 'someone'),
+    ]),
   )
 }

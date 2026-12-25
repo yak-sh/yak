@@ -3,6 +3,8 @@
 // on the brief as the Operator in the person's conversation, the machine's
 // word about that run's task is the helper's report in its chat, and
 // operator_stop on the helper stops the run there.
+import { acrossSpaces } from './operator-handoff.ts'
+import { PLATFORMS } from './chat.ts'
 import { workingFrom } from '@yaks/operator/operator-working'
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
@@ -17,7 +19,7 @@ import type { Env } from './env.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { rootAt } from '@yaks/operator/operator-root'
 import { sending } from '@yaks/operator/operator-own'
-import { reaches, sendReach } from './operator-send.ts'
+import { reaches, sendReach } from '@yaks/operator/operator-session-send'
 import { call, type Ctx } from './tools.ts'
 import { builderOf, SPACE } from './build-door.ts'
 
@@ -156,7 +158,8 @@ let at = (await dir.at(eid))!
 let reach = { handoff: false, member: true }
 await sending(service.store, { person: jeff, member: true }, {
   reach: sendReach(
-    env,
+    acrossSpaces(env),
+    PLATFORMS,
     service.store,
     at,
     jeff,

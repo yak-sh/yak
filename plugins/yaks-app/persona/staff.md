@@ -1,6 +1,6 @@
 ---
 # The personal Operator as chief of staff over the person's other spaces'
-# Operators (workers/yak/operator-staff.ts), a Read so only a turn about their
+# Operators (packages/operator/operator-staff.ts), a Read so only a turn about their
 # other spaces carries it.
 doc:
   title: 'Chief of staff: open when, in their own space, the person talks about their other spaces, what is going on across them, or work that spans them'

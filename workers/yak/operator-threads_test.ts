@@ -1,3 +1,4 @@
+import { PLATFORMS } from './chat.ts'
 import { test } from '@yaks/testing'
 import { act } from '@yaks/react/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
@@ -21,7 +22,7 @@ import type { Paint } from '@yaks/operator/operator-picture'
 import { operatorRender, paintWith } from '@yaks/operator/operator-render'
 import { operatorVocab } from './operator-store.ts'
 import { pageDocs } from './operator-words.ts'
-import { threadsItem } from './operator-threads.ts'
+import { threadsItem } from '@yaks/operator/operator-threads'
 import { kept, messageEid, roomEid, type Said } from '@yaks/chat'
 import { intake } from '@yaks/session/intake'
 
@@ -454,7 +455,7 @@ await heardIn(
 )
 await heardIn(kits, 'loft', '3', 'Kit', 'hello?', '2026-11-21T18:12:00Z')
 let told = (session: string, member: boolean) =>
-  threadsItem(rooms, session, member, NOW)
+  threadsItem(rooms, PLATFORMS, session, member, NOW)
 
 test('a turn in a room is told each other thread there that is open, its newest answer, and to a member what it promised', async () => {
   let ada = await told(adas, true)

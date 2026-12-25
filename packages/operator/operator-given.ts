@@ -7,14 +7,10 @@ import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
 import { inputOf } from '@yaks/session/intake'
+import type { Request } from './operator-receive.ts'
 
 /** The platform's own words for a person, and how they came. */
-export type Telling = {
-  person: string
-  channel: string
-  about?: string
-  resume?: string
-}
+export type Telling = Omit<Request, 'space'>
 
 /** Gives a person's conversation words as its next input, named by `item`,
  * with the rows `beside` in the same commit. Answers false when they are no

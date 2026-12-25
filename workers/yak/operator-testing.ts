@@ -327,7 +327,9 @@ export let operatorService = (
             ? {
               kept: true,
               call: async (calling: Calling) => {
-                let { calledIn } = await import('./operator-called.ts')
+                let { calledIn } = await import(
+                  '@yaks/operator/operator-called'
+                )
                 let asker = { ...held, ...askedBy(req.headers, held.person) }
                 let { space } = seatOf(req.headers)!
                 return calledIn(

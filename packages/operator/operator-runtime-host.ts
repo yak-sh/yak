@@ -514,25 +514,7 @@ export type Host<
   speakersOf: (env: Env, space: Space) => Speakers
   TAKING: Set<string>
   tellAnswer: (give: Give, row: Bundle) => Promise<void>
-  handoffsTool: (store: OperatorStore, person: string) => Tool
-  offers: (
-    { handoff }: SendReach,
-  ) => { space: { type: string; description: string } } | { space?: undefined }
-  reaches: ({ handoff }: SendReach) => string
-  sendReach: (
-    env: Env,
-    store: OperatorStore,
-    space: Space,
-    person: string,
-    reach: SendReach,
-    give: Give,
-  ) => import('@yaks/session/send').Reach
-  spacesTool: (
-    env: Env,
-    from: Space,
-    person: string,
-    beyond: import('@yaks/platform/directory-types').Reach[],
-  ) => Tool
+  acrossSpaces: (env: Env) => import('./operator-handoff-door.ts').Across
   reviewerTools: (
     ctx: Ctx,
     scope: NonNullable<Ctx['proposalReview']>,
@@ -559,7 +541,6 @@ export type Host<
     space: string,
     dir: () => Pick<Directory, 'at' | 'appAt'>,
   ) => Tool
-  updatesList: (g: Glance) => Tool
   acquainted: (store: OperatorStore, members: () => Promise<string[]>) => Known
   agreed: (t: Tool & Spending) => Tool
   approvals: (
@@ -792,15 +773,6 @@ export type Host<
         env: Env,
         person: string,
         space: string,
-      ) => Promise<string | undefined>
-    }
-  >
-  threads: () => Promise<
-    {
-      threadsItem: (
-        store: OperatorStore,
-        session: string,
-        member: boolean,
       ) => Promise<string | undefined>
     }
   >

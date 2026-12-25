@@ -8,8 +8,7 @@
 // is theirs. A room the space hears in full (`chat_hears`) needs neither:
 // all of it is already in its conversation.
 
-import { workingFrom, WORKS } from '@yaks/operator/operator-working'
-import type { Bundle, Comp, Graph } from '@yaks/graph'
+import type { Bundle, Comp } from '@yaks/graph'
 import { line } from '@yaks/query'
 import {
   type Basics,
@@ -27,10 +26,13 @@ import {
   since,
 } from '@yaks/chat'
 import {
+  namesOf,
   roomAt,
   roomsOf,
   rowsAt,
+  SAID,
   spaceRooms,
+  takenBy,
   type Where,
 } from '@yaks/operator/operator-rooms'
 import type { Tool } from '@yaks/session'
@@ -56,7 +58,6 @@ import type { OperatorStore } from '@yaks/operator/operator-store'
 import { refuse } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { whoseOf } from '@yaks/operator/operator-root'
-import { inputOf } from '@yaks/session/intake'
 
 /** How many of a room's messages lead up to words said to the Operator
  * there, at most: those since its last answer. */
@@ -142,53 +143,6 @@ type Heard = Omit<Where, 'room' | 'server'> & {
   read: Reader
   speakers?: Speakers
   person?: string
-}
-
-// Which conversation took each of `eids`, chat messages: the session of the
-// input each became (@yaks/session/intake `inputOf`), and its person.
-export let takenBy = async (g: Graph, eids: string[]) => {
-  let inputs = await rowsAt(g, eids.map(inputOf), ['entry'])
-  let sessions = [
-    ...new Set(
-      inputs.flatMap((b) => {
-        let s = comp(b ?? undefined, 'entry').session
-        return s ? [String(s)] : []
-      }),
-    ),
-  ]
-  let rows = await rowsAt(g, sessions, WORKS)
-  let person = new Map(
-    sessions.map((
-      s,
-      i,
-    ) => [
-      s,
-      workingFrom(rows[i])?.person ?? '',
-    ]),
-  )
-  return new Map(eids.flatMap((eid, i) => {
-    let session = comp(inputs[i], 'entry').session
-    return session
-      ? [[eid, {
-        session: String(session),
-        person: person.get(String(session))!,
-      }]]
-      : []
-  }))
-}
-
-// The name each of `accounts` goes by on its platform.
-export let namesOf = async (g: Graph, accounts: string[]) => {
-  let rows = await rowsAt(g, accounts, ['chat_account'])
-  return new Map(
-    accounts.map((
-      a,
-      i,
-    ) => [
-      a,
-      String(comp(rows[i], 'chat_account').name ?? 'someone'),
-    ]),
-  )
 }
 
 /**
@@ -424,9 +378,6 @@ export let named = async (
   })
   return name ? { ...room, chat_room: { ...c, name } } : room
 }
-
-/** How many of a room's newest messages its line holds, at most. */
-export let SAID = 100
 
 /**
  * The room name for each entry's channel mark, and the room's conversation

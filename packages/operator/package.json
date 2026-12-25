@@ -213,7 +213,13 @@
     "./operator-inputs": "./operator-inputs.ts",
     "./operator-schedules": "./operator-schedules.ts",
     "./operator-conversations": "./operator-conversations.ts",
-    "./operator-measure": "./operator-measure.ts"
+    "./operator-measure": "./operator-measure.ts",
+    "./operator-threads": "./operator-threads.ts",
+    "./operator-handoff-door": "./operator-handoff-door.ts",
+    "./operator-session-send": "./operator-session-send.ts",
+    "./operator-glance": "./operator-glance.ts",
+    "./operator-staff": "./operator-staff.ts",
+    "./operator-called": "./operator-called.ts"
   },
   "runs": {
     "./operator-chat": [

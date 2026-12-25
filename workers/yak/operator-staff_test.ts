@@ -1,11 +1,12 @@
 // The person's own Operator sees what their other spaces' Operators are doing
-// (operator-staff.ts): each space it asks answers from its own store, for a
+// (@yaks/operator/operator-staff): each space it asks answers from its own store, for a
 // person who owns both, and refuses anyone else.
+import { acrossSpaces } from './operator-handoff.ts'
 import { assertEquals, assertMatch, assertRejects } from '@std/assert'
 import { test } from '@yaks/testing'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
-import { acceptOverview, spacesTool } from './operator-staff.ts'
+import { acceptOverview, spacesTool } from '@yaks/operator/operator-staff'
 import { operatorMemory } from './operator-testing.ts'
 
 let { env } = platform('operator-staff')
@@ -45,14 +46,16 @@ env.BUILDER = {
         from: string
       }
       assertEquals([space, kind], [away, 'overview'])
-      return Response.json(await acceptOverview(env, target, away, asked))
+      return Response.json(
+        await acceptOverview(acrossSpaces(env), target, away, asked),
+      )
     },
   }),
 }
 let [from, to] = await Promise.all([dir.at(home), dir.at(away)])
 let look = async (spaces?: string[]) =>
   JSON.parse(
-    await spacesTool(env, from!, person, [
+    await spacesTool(acrossSpaces(env), from!, person, [
       { eid: crypto.randomUUID(), space: to!, role: 'owner' },
     ]).run({ spaces }, undefined as never) as string,
   )
@@ -74,7 +77,11 @@ test('only the spaces named are asked, and an unknown name is refused', async ()
 
 test('a space answers no one who does not own it', async () => {
   await assertRejects(
-    () => acceptOverview(env, target, away, { person: stranger, from: home }),
+    () =>
+      acceptOverview(acrossSpaces(env), target, away, {
+        person: stranger,
+        from: home,
+      }),
     Error,
     'owning both spaces',
   )
