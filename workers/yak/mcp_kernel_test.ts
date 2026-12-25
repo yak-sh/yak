@@ -16,6 +16,7 @@ import { chatPath, dashboardPath, managePath } from '@yaks/platform/routes'
 import { placeOf } from '@yaks/serving/edit-mode'
 import {
   bearerFor,
+  client,
   connector,
   kernel,
   letters,
@@ -28,6 +29,10 @@ import {
 } from './probe.ts'
 import { hearing, HELLO, minted } from './mcp-probe.ts'
 import { PLATFORM_OBJECT } from './machine.ts'
+import { storeName } from './directory.ts'
+import { mint } from '@yaks/graph'
+import { GRANT } from '@yaks/platform/routes'
+import { owning } from '@yaks/release/app-worker-grant'
 import { exports as loopback } from 'cloudflare:workers'
 import type { Bundle } from '@yaks/graph'
 import { parseHTML } from 'linkedom'
@@ -930,4 +935,18 @@ test('discovery asks no app store, and a named write asks only its own', async (
   } finally {
     k.env.STORE = real
   }
+})
+
+test("an app's own worker reads its people's private rows", async () => {
+  let at = (await k.dir.space(space))!
+  let app = (await k.dir.app(at, 'notes'))!
+  let host = `${space}.${k.host}`
+  await client(k, host, 'notes', them.cookie).applied([
+    { entity: { eid: mint() }, draft: { text: 'mine alone' } },
+  ])
+  let read = await k.at(host, '/notes/api/query?.draft', {
+    headers: { [GRANT]: await owning(k.secret, storeName(at, app), app) },
+  })
+  let rows = await read.json() as { draft: { text: string } }[]
+  assert(rows.some((r) => r.draft.text == 'mine alone'))
 })

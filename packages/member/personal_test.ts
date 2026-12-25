@@ -8,6 +8,7 @@ import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
 import { loadVocab } from '@yaks/vocab'
 import { equal, test } from '@yaks/testing'
+import { callerRead } from './app-authority.ts'
 import { assertThrows } from '@std/assert'
 import { personal } from './personal.ts'
 import { memberKeywords } from './keywords.ts'
@@ -204,6 +205,16 @@ test('creation binds an omitted owner to the authenticated person', () => {
     }),
   )
   equal(sync(creating.get(['new']))[0].draft, { by: 'bob', text: 'mine' })
+})
+test("the app's own worker reads private rows, a person only their own", () => {
+  let rows = (person: string) =>
+    sync(
+      read.read(
+        '.draft',
+        callerRead({ person, via: null, level: null }, { app: 'the-app' }),
+      ),
+    ).length
+  equal([rows('the-app'), rows('app-owner')], [1, 0])
 })
 test('administrative reads are explicit and ordinary ownership still applies', () => {
   equal(

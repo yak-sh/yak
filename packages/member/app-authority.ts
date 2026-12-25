@@ -136,6 +136,22 @@ export let appReader = (
   ...(passes?.length && { passes }),
 })
 
+/** A caller's read of a store. The app's own worker, vouched as the app
+ * itself (`app`, a store's own app), is the app's server code: it reads its
+ * people's private rows to serve them, as a person's read never does, the
+ * app's owner included. A person's eid is never an app's. */
+export let callerRead = (
+  vouch: Parameters<typeof appReader>[0],
+  { administrative, app }: {
+    administrative?: boolean
+    app?: string | null
+  },
+): ReadOpts => ({
+  ...appReader(vouch),
+  administrative: !!administrative ||
+    (!!vouch.person && vouch.person == app),
+})
+
 /**
  * The seam: the vouch as @yaks/api's `Authenticate`, which @yaks/mcp's mount
  * takes too. Nobody at all is `null` — an anonymous visitor, which an `open`
