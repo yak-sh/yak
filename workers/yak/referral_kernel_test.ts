@@ -2,7 +2,7 @@
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { dashboardPath, managePath } from '@yaks/platform/routes'
-import { INVITE_PANE, INVITE_TAB } from '@yaks/platform/site-nav'
+import { INVITE_PANE, INVITE_TAB } from '@yaks/dashboard/site-nav'
 import { paneAddress } from '@yaks/friends/friends-pane'
 import { INVITE_PAGE, inviteOf } from '@yaks/platform/account-rows'
 import { kernel, signIn } from './probe.ts'

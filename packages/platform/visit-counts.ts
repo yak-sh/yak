@@ -1,6 +1,6 @@
 /**
  * What a space's Visits page (@yaks/visits/visits-view) is drawn from beside the
- * space's apps (./side-rows.ts `sideApps`), as the tab's page graph holds it
+ * space's apps (@yaks/dashboard/side-rows `sideApps`), as the tab's page graph holds it
  * (D-475 step 5): each app's page views from Cloudflare's analytics, which no
  * store holds. The page graph's door answers `visitCounts(space)` with a read
  * of them (yaks.app's views.ts `statsFor`), read again whenever the space's
@@ -12,7 +12,7 @@
  * (@yaks/visits/visitor).
  *
  * The visits of the last day alone, which a space's Updates say at their head
- * (./updates-day.ts), are the line `dayVisits(space)`, answered the same way
+ * (@yaks/dashboard/updates-day), are the line `dayVisits(space)`, answered the same way
  * as `visitDay{space, app, views}` an app, or one `visitDay{space, off}`.
  *
  * @module

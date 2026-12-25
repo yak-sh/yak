@@ -22,7 +22,7 @@ import {
 } from '@std/assert'
 import { stub } from '@std/testing/mock'
 import { managePath } from '@yaks/platform/routes'
-import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
+import { REACH, TAB_PERSON } from '@yaks/dashboard/page-graph'
 import {
   apexPost,
   client,

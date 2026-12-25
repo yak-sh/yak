@@ -18,25 +18,25 @@
  */
 import { type Bundle, dead, type ReadOpts, type ReadTx } from '@yaks/graph'
 import { after } from '@yaks/fp'
-import { appsSpace, sideLine } from '@yaks/platform/side-rows'
+import { appsSpace, sideLine } from '@yaks/dashboard/side-rows'
 import {
   ACCOUNT,
   accountLine,
   CHAT_LINKS,
   FRIENDS,
 } from '@yaks/platform/account-rows'
-import { UPDATE_WAITING } from '@yaks/platform/update-waiting'
-import { offersSpace } from '@yaks/platform/update-rows'
+import { UPDATE_WAITING } from '@yaks/dashboard/update-waiting'
+import { offersSpace } from '@yaks/dashboard/offer-rows'
 import { reachedLine } from '@yaks/platform/names'
-import { listedSpace } from '@yaks/platform/space-apps'
+import { listedSpace } from '@yaks/dashboard/space-apps'
 import { peopleLine } from '@yaks/member/people-rows'
 import { paymentLine, paymentPart } from '@yaks/selling/payment-rows'
-import { spaceLine } from '@yaks/platform/space-pages'
+import { spaceLine } from '@yaks/dashboard/space-pages'
 import { draftedApp } from '@yaks/platform/names'
 import { GRANTS } from '@yaks/platform/agents'
 import { movedSpace } from '@yaks/connections/connections-page'
 import { confirmedFriends } from '@yaks/platform/friend-relationship'
-import { suggestedSpace, workSpace } from '@yaks/platform/dashboard'
+import { suggestedSpace, workSpace } from '@yaks/dashboard/dashboard'
 import { blockersSpace } from '@yaks/connections/blockers'
 
 /** A directory socket following the lifetime of a signed-in page. */

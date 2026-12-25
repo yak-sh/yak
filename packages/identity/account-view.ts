@@ -12,10 +12,10 @@ import { Icon } from '@yaks/ui/Icon'
 import { Rows } from '@yaks/ui/Rows'
 import { NAMES } from '@yaks/ui/navigate'
 import { type Host, url } from '@yaks/platform/host'
-import { icons } from '@yaks/platform/icons'
-import { INVITE_PANE } from '@yaks/platform/site-nav'
+import { icons } from '@yaks/dashboard/icons'
+import { INVITE_PANE } from '@yaks/dashboard/site-nav'
 import { LOGOUT, managePath, viewTitles } from '@yaks/platform/routes'
-import { helpAt } from '@yaks/platform/side-tree'
+import { helpAt } from '@yaks/dashboard/side-tree'
 
 let pages = [
   ['profile', icons.user, 'Name, passkeys and browsers'],

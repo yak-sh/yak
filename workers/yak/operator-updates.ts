@@ -8,7 +8,7 @@ import { snooze, unsnooze } from '@yaks/wake/snooze'
 import { answerAs } from '@yaks/task'
 import { refuse } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
-import type { Acted, Acting } from '@yaks/platform/updates-act'
+import type { Acted, Acting } from '@yaks/dashboard/updates-act'
 import type { Role } from '@yaks/platform/directory-types'
 import { rootAt } from '@yaks/operator/operator-root'
 import type { OperatorStore as Store } from '@yaks/operator/operator-store'
@@ -53,7 +53,7 @@ export let shownFile = async (
   return file
 }
 
-/** An act on an update (@yaks/platform/updates-act), done as theirs, and what
+/** An act on an update (@yaks/dashboard/updates-act), done as theirs, and what
  * came of it. */
 export let acting = async (
   store: Store,

@@ -38,11 +38,11 @@ import {
 } from '@yaks/speech/voices'
 import { CONSENT } from '@yaks/platform/consent'
 import { chatPath, enabling } from '@yaks/platform/routes'
-import { labeled, said } from '@yaks/platform/page-parts'
+import { labeled, said } from '@yaks/dashboard/page-parts'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Loading } from '@yaks/ui/Loading'
 import type { Alerting, ReadSettings, Texting } from './operator-settings.ts'
-import { operatorSections } from '@yaks/platform/page-parts'
+import { operatorSections } from '@yaks/dashboard/page-parts'
 
 /** A space the Operator also works in, and the role it has there. */
 export type Elsewhere = { slug: string; title: string; role: string }

@@ -27,7 +27,7 @@ import type {
   OwnPasskey,
   SignedIn,
 } from '@yaks/platform/account-rows'
-import { showing } from '@yaks/platform/person-presence-view'
+import { showing } from '@yaks/dashboard/person-presence-view'
 import {
   fieldsOf,
   heading,
@@ -38,7 +38,7 @@ import {
   said,
   saving,
   send,
-} from '@yaks/platform/page-parts'
+} from '@yaks/dashboard/page-parts'
 import {
   MANAGE,
   managePath,
@@ -46,7 +46,7 @@ import {
   PASSKEY_ADD_OPTIONS,
   PASSKEY_REMOVE,
 } from '@yaks/platform/routes'
-import type { Picked } from '@yaks/platform/side-rows'
+import type { Picked } from '@yaks/dashboard/side-rows'
 import { browserName } from './signed-in.ts'
 import { skin, SKINS } from './skins.ts'
 

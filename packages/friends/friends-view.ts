@@ -13,11 +13,11 @@ import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
 import { Form } from '@yaks/ui/Form'
 import type { Account } from '@yaks/platform/account-rows'
-import { fieldsOf, saving } from '@yaks/platform/page-parts'
+import { fieldsOf, saving } from '@yaks/dashboard/page-parts'
 import { managePath } from '@yaks/platform/routes'
 
-import { showing } from '@yaks/platform/person-presence-view'
-export { presenceSection, showing } from '@yaks/platform/person-presence-view'
+import { showing } from '@yaks/dashboard/person-presence-view'
+export { presenceSection, showing } from '@yaks/dashboard/person-presence-view'
 
 /** What the Friends page says about itself beside the rows: whose it is. */
 export type FriendsView = { person: string }

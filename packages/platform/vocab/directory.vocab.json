@@ -1291,7 +1291,7 @@
           }
         }
       },
-      "$comment": "@yaks/platform/dashboard"
+      "$comment": "@yaks/dashboard/dashboard"
     },
     "mcp_list": {
       "$id": "urn:uuid:efa91fd0-5143-499c-9d8b-d4973166f643",

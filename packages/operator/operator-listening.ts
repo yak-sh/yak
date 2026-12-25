@@ -66,7 +66,7 @@ import { CALLED, channelOf, HEARD, NOTED } from './operator-view.ts'
 import { BROWSER_VOICE } from './operator-voice.ts'
 import { type Asker, workingRow } from './operator-working.ts'
 import { chatPath, YAK_SH } from '@yaks/platform/routes'
-import { writerName } from '@yaks/platform/stamps'
+import { writerName } from '@yaks/dashboard/stamps'
 import { conversationTask } from './task-rows.ts'
 
 /** Where words for a person go ({@link Listens.listening}). */

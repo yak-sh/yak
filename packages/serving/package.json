@@ -62,6 +62,7 @@
     "@yaks/client": "0.2.43",
     "@yaks/connections": "0.2.43",
     "@yaks/copy": "0.2.43",
+    "@yaks/dashboard": "0.2.43",
     "@yaks/durable-object": "0.2.43",
     "@yaks/effects": "0.2.43",
     "@yaks/egress": "0.2.43",
@@ -71,6 +72,7 @@
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/host": "0.2.43",
+    "@yaks/html": "0.2.43",
     "@yaks/identity": "0.2.43",
     "@yaks/member": "0.2.43",
     "@yaks/model": "0.2.43",
@@ -91,8 +93,7 @@
     "entities": "6.0.1",
     "es-module-lexer": "2.3.2",
     "idiomorph": "0.8.0",
-    "react-dom": "19.3.0",
-    "@yaks/html": "0.2.43"
+    "react-dom": "19.3.0"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

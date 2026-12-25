@@ -841,3 +841,32 @@ export type Holder = {
 /** The People page draws all of a guest's app roles in one row. */
 export let memberId = (p: Pick<Holder, 'on' | 'person' | 'held'>): string =>
   `member-${p.on}-${p.held}-${p.person}`
+
+/** A release an agent put out: of which app and its version, when, by whom
+ * (`by`, the actor's eid) and what they are called, and whether that was the
+ * space's Operator. */
+export type Release = {
+  app: string
+  version?: number
+  at: string
+  by: string
+  name: string
+  operator?: boolean
+}
+
+/** What a space already uses, as its rows say. */
+export type Uses = {
+  /** a hostname of its own on one of its apps */
+  domain: boolean
+  /** a member beside its owner */
+  people: boolean
+  /** a seller account, taking payments */
+  selling: boolean
+  /** an app with a phone number of its own */
+  texts: boolean
+  /** the person reaches its Operator by text */
+  phoned: boolean
+}
+
+/** When something was written, and the actor who wrote it, where known. */
+export type Stamp = { at: string; by: string | null }

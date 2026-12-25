@@ -68,7 +68,7 @@ import {
   pickedOf,
   SIDE_SPACES,
   sideApps,
-} from '@yaks/platform/side-rows'
+} from '@yaks/dashboard/side-rows'
 import {
   dialog,
   heading,
@@ -78,7 +78,7 @@ import {
   option,
   said,
   send,
-} from '@yaks/platform/page-parts'
+} from '@yaks/dashboard/page-parts'
 import { managePath } from '@yaks/platform/routes'
 
 /** What the page says about itself beside the rows: whose it is, and which

@@ -31,11 +31,9 @@ import type {
   Written,
 } from './directory-types.ts'
 import type { Allowance } from './plans.ts'
-import type { Release, Uses } from './dashboard.ts'
 import type { Upstream } from './upstream.ts'
-import type { Stamp } from './stamps.ts'
 import type { BrowserSession } from './browser-session-rows.ts'
-import type { Gallery, Offer } from './directory-types.ts'
+import type { Gallery, Offer, Release, Stamp, Uses } from './directory-types.ts'
 import type { Walk } from './platform-helpers.ts'
 import type {
   InviteLink,

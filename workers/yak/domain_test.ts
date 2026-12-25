@@ -22,7 +22,7 @@ import { pendingRecords } from '@yaks/platform/domain-settings'
 import { MAIL_TOO } from '@yaks/domains/setup'
 import { blockersSteps } from '@yaks/connections/blockers-view'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { domainsOf, spaceDomains } from '@yaks/platform/space-pages'
+import { domainsOf, spaceDomains } from '@yaks/dashboard/space-pages'
 import {
   attach,
   attached,

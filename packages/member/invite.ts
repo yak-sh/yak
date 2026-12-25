@@ -46,7 +46,7 @@ import {
 } from '@yaks/platform/host'
 import { invitation } from '@yaks/mail/letters'
 import { INVITE } from '@yaks/platform/names'
-import { sentence } from '@yaks/platform/page-parts'
+import { sentence } from '@yaks/dashboard/page-parts'
 import * as news from '@yaks/mail/owner-news'
 import { remembered } from './referral-link.ts'
 import { credit, joinLink, mintJoin, numberOf } from './referral.ts'

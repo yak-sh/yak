@@ -2,7 +2,7 @@
 // page's code sends words into its signed-in reader's own conversation as the
 // app's, and the corner's note, yaks.app's own page, sends theirs as them.
 import { receive } from '@yaks/operator/operator-receive'
-import { updatesFound, updatesRead } from '@yaks/platform/updates-read'
+import { updatesFound, updatesRead } from '@yaks/dashboard/updates-read'
 import { present } from './whereabouts.ts'
 import { draftEid } from '@yaks/draft'
 import { draftRows } from '@yaks/operator/operator-drafts'

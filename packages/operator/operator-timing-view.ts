@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { createElement as h } from 'react'
 import type { TurnPart } from '@yaks/timing/operator'
-import { linkedRow, listCard } from '@yaks/platform/page-parts'
+import { linkedRow, listCard } from '@yaks/dashboard/page-parts'
 
 let ms = (value: number | undefined) =>
   value == null ? '—' : `${Math.round(value).toLocaleString('en-US')} ms`

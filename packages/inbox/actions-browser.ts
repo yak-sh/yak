@@ -46,7 +46,7 @@ let paint = (card: HTMLElement, page: Client, eid: string) => {
 }
 
 // One fewer waits on the installed page's icon. The side's Updates badges
-// count again from the page graph (@yaks/platform/side-browser).
+// count again from the page graph (@yaks/dashboard/side-browser).
 let answered = (root: HTMLElement, slug: string) => {
   let doc = root.ownerDocument
   if (root.dataset.inboxHome != slug) return

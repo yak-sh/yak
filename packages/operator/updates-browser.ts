@@ -1,6 +1,6 @@
 // yaks.app's card actions (@yaks/dashboard/updates-browser) in the tab's page
-// graph (@yaks/platform/page-graph), with the sidebar drawn from the same graph
-// (@yaks/platform/side-browser).
+// graph (@yaks/dashboard/page-graph), with the sidebar drawn from the same graph
+// (@yaks/dashboard/side-browser).
 import { bindHighlights } from '@yaks/ux/highlight'
 import { handoffScreen } from './screen-browser.ts'
 import { bindSidebar, sidebar } from '@yaks/ux/sidebar-browser'
@@ -8,11 +8,11 @@ import { uxDoc } from '@yaks/ux/vocab'
 import { inPage } from '@yaks/ui/in-page'
 import { actionWords } from '@yaks/inbox/actions-browser'
 import { bindCardActions } from '@yaks/dashboard/updates-browser'
-import { pageGraph } from '@yaks/platform/page-graph'
-import { waitingWords } from '@yaks/platform/update-waiting'
-import { sideWords } from '@yaks/platform/side-rows'
-import { spacePagesWords } from '@yaks/platform/space-pages'
-import { bindSide } from '@yaks/platform/side-browser'
+import { pageGraph } from '@yaks/dashboard/page-graph'
+import { waitingWords } from '@yaks/dashboard/update-waiting'
+import { sideWords } from '@yaks/dashboard/side-rows'
+import { spacePagesWords } from '@yaks/dashboard/space-pages'
+import { bindSide } from '@yaks/dashboard/side-browser'
 import { askEntity } from './ask-entity-browser.ts'
 
 const BOUND = Symbol.for('@yaks/operator/updates-browser')

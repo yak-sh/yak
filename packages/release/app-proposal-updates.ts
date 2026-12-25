@@ -1,6 +1,6 @@
 import type { Space } from '@yaks/platform/directory-types'
 import type { InboxReceipt } from '@yaks/inbox/actions'
-import type { Update } from '@yaks/platform/update-rows'
+import type { Update } from '@yaks/dashboard/offer-rows'
 import { refuse } from '@yaks/tools/arguments'
 import {
   proposalRows,

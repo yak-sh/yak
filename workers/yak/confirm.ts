@@ -24,11 +24,11 @@ import { opened, seal } from '@yaks/platform/seal'
 import { mail } from './mail.ts'
 import { refuse } from '@yaks/tools/arguments'
 
-import type { Kind as Confirmed } from '@yaks/platform/confirm-kind'
+import type { Kind as Confirmed } from '@yaks/dashboard/confirm-kind'
 import { LIFE } from '@yaks/directory/erase'
 export { LIFE }
 
-/** One act a person confirms here (@yaks/platform/confirm-kind). */
+/** One act a person confirms here (@yaks/dashboard/confirm-kind). */
 export type Kind<T> = Confirmed<T, Env>
 
 /** What the letter carries: which act, on what, in which space, for whom,

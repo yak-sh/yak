@@ -1,5 +1,5 @@
 import { ok, test } from '@yaks/testing'
-import { pageDestinations } from '@yaks/platform/jump-pages'
+import { pageDestinations } from '@yaks/dashboard/jump-pages'
 import { parseHTML } from 'linkedom'
 import { page } from './connections_fixture_test.ts'
 

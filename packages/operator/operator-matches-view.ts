@@ -18,7 +18,7 @@ import type { ReactNode } from 'react'
  */
 import { Search } from '@yaks/ui/Search'
 import { createElement as h } from 'react'
-import { linkedRow, said } from '@yaks/platform/page-parts'
+import { linkedRow, said } from '@yaks/dashboard/page-parts'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
 import { Empty } from '@yaks/ui/Empty'
@@ -30,7 +30,7 @@ import { Stack } from '@yaks/ui/Stack'
 import { markdown } from '@yaks/ui/prose'
 import { talkPath } from '@yaks/platform/routes'
 import { bySha } from '@yaks/dashboard/updates-view'
-import { draftAt } from '@yaks/platform/update-cards'
+import { draftAt } from '@yaks/dashboard/update-cards'
 import type { Matches, Tapped, Tapping } from './operator-matches.ts'
 
 /** What the page says beside its row: whose it is, the space and what its

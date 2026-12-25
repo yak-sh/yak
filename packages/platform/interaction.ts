@@ -168,7 +168,7 @@ let HOME_TARGETS = [
  * back from signing in elsewhere (@yaks/web/away), a TV moving to what it
  * shows (workers/yak/pages.ts), recovery after a release module has expired
  * (@yaks/web/release-recovery), or a page graph that outlived its deploy
- * moving onto the new one (./page-graph.ts). */
+ * moving onto the new one (@yaks/dashboard/page-graph). */
 export let RELOAD_CAUSES = [
   'draft',
   'release',

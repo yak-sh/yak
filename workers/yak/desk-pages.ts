@@ -13,10 +13,10 @@ import {
 import type { SidecarFold } from '@yaks/ux/sidecar-fold'
 // The dashboard's pages, apart from pages.ts so a page that only serves a
 // space never compiles them. Its sidebar is the one every
-// signed-in page has (@yaks/platform/side-tree).
-import { SearchButton } from '@yaks/platform/site-header'
+// signed-in page has (@yaks/dashboard/side-tree).
+import { SearchButton } from '@yaks/dashboard/site-header'
 import { Sidebar } from '@yaks/dashboard/Sidebar'
-import { sideTree } from '@yaks/platform/side-tree'
+import { sideTree } from '@yaks/dashboard/side-tree'
 import { accountPage, accountTools } from '@yaks/identity/account-view'
 import { startBuilding, usedApps } from '@yaks/identity/customer-view'
 import {
@@ -28,7 +28,7 @@ import {
   pageParts,
 } from './frame.ts'
 import { AGENT } from '../../plugins/yaks-app/docs.ts'
-import { icons } from '@yaks/platform/icons'
+import { icons } from '@yaks/dashboard/icons'
 import { createElement as h } from 'react'
 import { NAMES } from '@yaks/ui/navigate'
 import { LONGEST } from '@yaks/persona/name'
@@ -39,8 +39,8 @@ import {
 } from '@yaks/connections/connections-view'
 import { pageOf } from '@yaks/connections/connections-page'
 import { markup, raw } from './html.ts'
-import { drawnRows } from '@yaks/platform/page-graph'
-import { listedOf } from '@yaks/platform/space-apps'
+import { drawnRows } from '@yaks/dashboard/page-graph'
+import { listedOf } from '@yaks/dashboard/space-apps'
 import { agentsOf } from '@yaks/platform/agents'
 import {
   agentsSearch,
@@ -51,7 +51,7 @@ import {
   appsSearch,
   type AppsView,
   appsView,
-} from '@yaks/platform/space-apps-view'
+} from '@yaks/dashboard/space-apps-view'
 import { type FriendsView, friendsView } from '@yaks/friends/friends-view'
 import {
   botTabs,
@@ -60,12 +60,12 @@ import {
   visitsView,
 } from '@yaks/visits/visits-view'
 import { countsOf } from '@yaks/platform/visit-counts'
-import { addressBox, fieldsOf, saving } from '@yaks/platform/page-parts'
+import { addressBox, fieldsOf, saving } from '@yaks/dashboard/page-parts'
 import {
   heldRows,
   spacePageView,
   spaceSearch,
-} from '@yaks/platform/space-pages-view'
+} from '@yaks/dashboard/space-pages-view'
 import {
   peopleContent,
   peopleRows,
@@ -96,7 +96,7 @@ import {
   type SharedView,
   sharedView,
 } from '@yaks/member/shared-view'
-import { appsOf, pickedOf } from '@yaks/platform/side-rows'
+import { appsOf, pickedOf } from '@yaks/dashboard/side-rows'
 import { domainRenewals } from '@yaks/platform/domain-pages'
 import {
   donationFunds,
@@ -238,7 +238,7 @@ let sharedPage = (at: DeskPage, env: Host) => {
 }
 
 // Apps, drawn from the space's rows as the browser draws it again
-// (@yaks/platform/space-apps-view), which the page carries for its first
+// (@yaks/dashboard/space-apps-view), which the page carries for its first
 // paint (`data-view`).
 export let library = (at: DeskPage, env: Host) => {
   let view: AppsView = {
@@ -351,7 +351,7 @@ export let customerPage = (
   )
 
 // The rows the page was drawn from, carried for its first paint
-// (@yaks/platform/page-graph `drawnRows`).
+// (@yaks/dashboard/page-graph `drawnRows`).
 let drawing = (at: DeskPage) =>
   at.drawn && at.person
     ? h('script', {
@@ -470,7 +470,7 @@ let newSpace = (at: DeskPage, env: Host) =>
   )
 
 // A space's Settings, Domains and Trash, drawn from its rows as the browser
-// draws them again (@yaks/platform/space-pages-view), which the page carries
+// draws them again (@yaks/dashboard/space-pages-view), which the page carries
 // for its first paint (`data-view`).
 let spacePage = (at: DeskPage) => {
   let view = at.spaceView!

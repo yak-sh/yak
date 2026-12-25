@@ -2,7 +2,6 @@
 // member's invite link and its QR code, and the link that unsubscribes them.
 import { UNSUBSCRIBE } from '@yaks/mail/member-letters'
 import { type Host, site, url } from './host.ts'
-import { qrPng } from './qr.ts'
 import { opened, seal } from './seal.ts'
 
 let QR_AT = /^\/i\/([a-z0-9]{4,12})\/qr\.png$/i
@@ -10,19 +9,23 @@ let QR_AT = /^\/i\/([a-z0-9]{4,12})\/qr\.png$/i
 /**
  * `/i/<code>/qr.png`: the QR code for the invite link a path's code makes, or
  * null for any other path. It reads nothing, since the code is in the link, so
- * it is the same for everyone and is cached a long time.
+ * it is the same for everyone and is cached a long time. The host lends
+ * `qrPng`, which draws it (@yaks/dashboard/qr).
  *
  * ```ts
  * import { inviteQrDoor } from '@yaks/platform/letter-links'
  * import { equal } from '@yaks/testing'
- * let res = await inviteQrDoor(new Request('https://yaks.app/i/k7q2m/qr.png'), { APEX: 'yaks.app' })
+ * // a host lends @yaks/dashboard/qr's `qrPng`
+ * let qrPng = (_text: string) => Promise.resolve(new Uint8Array([1]))
+ * let res = await inviteQrDoor(new Request('https://yaks.app/i/k7q2m/qr.png'), { APEX: 'yaks.app' }, qrPng)
  * equal(res?.headers.get('content-type'), 'image/png')
- * equal(await inviteQrDoor(new Request('https://yaks.app/i/k7q2m'), { APEX: 'yaks.app' }), null)
+ * equal(await inviteQrDoor(new Request('https://yaks.app/i/k7q2m'), { APEX: 'yaks.app' }, qrPng), null)
  * ```
  */
 export let inviteQrDoor = async (
   req: Request,
   env: Host,
+  qrPng: (text: string) => Promise<Uint8Array<ArrayBuffer>>,
 ): Promise<Response | null> => {
   let code = QR_AT.exec(new URL(req.url).pathname)?.[1]?.toLowerCase()
   if (!code || (req.method != 'GET' && req.method != 'HEAD')) return null

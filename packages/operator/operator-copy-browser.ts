@@ -1,7 +1,7 @@
 /** The last transcript this browser drew, in the person's page graph. */
 import { RETENTION_ROWS, wireIdb } from '@yaks/client'
 import { derivedEid } from '@yaks/graph/identity'
-import { PAGE_EPOCH, pageDatabase, pageGraph } from '@yaks/platform/page-graph'
+import { PAGE_EPOCH, pageDatabase, pageGraph } from '@yaks/dashboard/page-graph'
 
 let address = (space: string, person: string) =>
   derivedEid(`operator-copy|${space}|${person}`)

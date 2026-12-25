@@ -1,7 +1,8 @@
 # @yaks/dashboard
 
 The signed-in app around a person's work: the places an app offers in its
-sidebar, and the Updates that wait on them.
+sidebar, the Updates that wait on them, and yaks.app's
+[signed-in pages](#the-signed-in-pages).
 
 ## Terms
 
@@ -81,6 +82,91 @@ let drawn = renderToStaticMarkup(card({
 equal(drawn.includes('Like the sign.'), true)
 ```
 
+## The signed-in pages
+
+The pages yaks.app draws around a person's work. Each name is
+`@yaks/dashboard/<name>`. A page is split by what runs where: a module for the
+rows it is drawn from, a `-view` module that draws them and a `-browser` module
+that runs it in the browser.
+
+- Space pages: `dashboard` (with `-view` and `-browser`), `space-apps` (the
+  same), `space-pages` (the same, for Settings, Domains and Trash),
+  `confirm-kind`, `version-view`.
+- Updates: `update-cards` (yaks.app's own cards and where cards lead, over
+  `./updates-view`), `offer-rows` (the offers the directory holds for a person),
+  `updates-across` (a person's Updates read and answered across their spaces,
+  through a `Desk` the host hands in), `updates-read`, `updates-act`,
+  `updates-day` (with `-browser`), `update-waiting`.
+- Sidebar and the panes beside an app: `side-rows`, `side-parts`, `side-tree`,
+  `side-browser`, `app-window-view`.
+- Site search: `jump`, `jump-browser`, `jump-docs`, `jump-listings`,
+  `jump-pages`, `jump-updates`, `directory-jump`.
+- Page frame and parts: `site-header`, `site-nav`, `page-parts`, `page-graph`,
+  `page-presentation`, `person-presence-view`, `open-invite`, `app-tile`,
+  `app-link`, `app-actions`, `icons`, `monogram`, `opening`, `dates`,
+  `dates-browser`, `stamps`, `pages.css`.
+- QR codes: `qr` (`qr(text, label)` draws inline SVG, which the store's client
+  re-exports for app pages; `qrPng` draws the PNG a letter shows).
+
+### Space pages
+
+A space page watches a query line, and its host answers with rows built from
+what it read. `space-apps` does this for the Apps page and
+[@yaks/platform](../platform/README.md)'s `visit-counts` for Visits:
+
+```ts
+import { listedOf, listedRows, spaceApps } from '@yaks/dashboard/space-apps'
+import { countRows, countsOf, visitCounts } from '@yaks/platform/visit-counts'
+import { equal } from '@yaks/testing'
+
+equal(spaceApps('s1'), '.spaceApp.space=s1')
+let apps = [{ eid: 'a1', slug: 'recipes', title: 'Recipes', source: null }]
+let rows = listedRows('p1', 's1', apps)
+equal(listedOf(rows, 's1'), apps)
+
+equal(visitCounts('s1'), '.visitCount.space=s1&.visitCount.bots=false')
+// null: the platform cannot count this space's visits
+equal(countsOf(countRows('s1', null), 's1'), null)
+```
+
+### Site search
+
+`jump-pages` lists the pages a person can jump to, from the spaces their sidebar
+offers. `jump` (`searchResponse`) answers a search request with those pages and
+with what its host reads from the directory, listings, connections, Operators
+and updates.
+
+```ts
+import { pageDestinations } from '@yaks/dashboard/jump-pages'
+import { searchResponse } from '@yaks/dashboard/jump'
+import { equal, ok } from '@yaks/testing'
+
+let ada = {
+  slug: 'ada',
+  title: 'Garden',
+  owner: true,
+  own: true,
+  operator: 'Ash',
+}
+let pages = () =>
+  pageDestinations({
+    signedIn: true,
+    admin: false,
+    shops: false,
+    spaces: [ada],
+  })
+equal(pages().find((p) => p.title == 'Ash')?.href, '/ada/operator')
+
+// a signed-out visitor: no reader, so only what the host names
+let answer = await searchResponse(new URLSearchParams({ source: 'pages' }), {
+  pages: () => [{ title: 'Docs', href: '/docs', group: 'Page' }],
+  listings: () => Promise.resolve([]),
+  report: () => {},
+})
+ok(answer.ok)
+equal((await answer.json())[0].href, '/docs')
+```
+
 ## Exports
 
 | subpath                  | what it exports                                                                                                                                                                                    |
@@ -96,10 +182,16 @@ equal(drawn.includes('Like the sign.'), true)
 | `./update-rows`          | `Update`, `Place`, `Shown`, `UpdateFilter`; `updateRows`, `updatesIn`, `rowsOf`, `updateCards`, `cardsSpace`, `updateFilter`, `updateSearch`, `updateAnchor`, `newsOrder`                          |
 | `./vocab`                | `updateWords`, `docs`, `description`: `updateCard{space, rank, update}`                                                                                                                            |
 
-It draws with [@yaks/ui](../ui) parts and [@yaks/ux](../ux) menus, and a card's
-forms are taken by [@yaks/inbox](../inbox)'s actions. It makes no request and
-knows no host. A card offers to snooze or dismiss unless its host says nothing
-takes that (`aside`). The host says what the places are, hands `Sidebar` its
-brand and where folding posts, says where a card leads, and hands the browser
-modules the page graph (@yaks/client) that keeps the cards current. A host with
-cascade layers puts `Sidebar.css` above its kit's parts.
+The signed-in pages take their names, addresses and directory row types from
+[@yaks/platform](../platform/README.md), which does not import this package.
+They import none of the packages above it: what a page reads of a space, an app
+or the directory, its host lends it.
+
+The sidebar and Updates modules below draw with [@yaks/ui](../ui) parts and
+[@yaks/ux](../ux) menus, and a card's forms are taken by
+[@yaks/inbox](../inbox)'s actions. It makes no request and knows no host. A card
+offers to snooze or dismiss unless its host says nothing takes that (`aside`).
+The host says what the places are, hands `Sidebar` its brand and where folding
+posts, says where a card leads, and hands the browser modules the page graph
+(@yaks/client) that keeps the cards current. A host with cascade layers puts
+`Sidebar.css` above its kit's parts.

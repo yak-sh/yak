@@ -39,7 +39,7 @@ import {
   type Acted,
   actedRow,
   type Acting,
-} from '@yaks/platform/updates-act'
+} from '@yaks/dashboard/updates-act'
 import {
   joinAsked,
   type Joined,
@@ -57,7 +57,7 @@ import {
 } from '@yaks/operator/operator-tasks-page'
 import type { TaskDetail } from '@yaks/task/page'
 import type { Destination } from '@yaks/ux/jump'
-import { UPDATE_WAITING, waitingBundle } from '@yaks/platform/update-waiting'
+import { UPDATE_WAITING, waitingBundle } from '@yaks/dashboard/update-waiting'
 import { cardsSpace, updateRows } from '@yaks/dashboard/update-rows'
 import {
   draftRows,
@@ -95,7 +95,7 @@ import { stopped } from '@yaks/operator/operator-stopped'
 import { talkAsked } from '@yaks/operator/operator-talk'
 import { sendAsked, type Sending } from '@yaks/operator/operator-send'
 import { matchesAsked, pickOf } from '@yaks/operator/operator-matches'
-import { repairsSpace } from '@yaks/platform/space-apps'
+import { repairsSpace } from '@yaks/dashboard/space-apps'
 import {
   type Kept,
   keptRow,
@@ -109,13 +109,13 @@ import {
   type Inspecting,
   inspectRow,
 } from '@yaks/operator/operator-inspect'
-import { fixesSpace, fixRows } from '@yaks/platform/dashboard'
+import { fixesSpace, fixRows } from '@yaks/dashboard/dashboard'
 import {
   type UpdatesAsked,
   updatesAsked,
   type UpdatesFound,
   updatesRow,
-} from '@yaks/platform/updates-read'
+} from '@yaks/dashboard/updates-read'
 import { trialDoc } from '@yaks/trial/vocab'
 import { line } from '@yaks/query'
 import type { Bundle, ReadOpts } from '@yaks/graph'

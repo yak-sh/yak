@@ -19,10 +19,10 @@ import {
   type Slot,
   Unread,
 } from './operator-lists-view.ts'
-import { pageGraph } from '@yaks/platform/page-graph'
+import { pageGraph } from '@yaks/dashboard/page-graph'
 
 // `waiting` more rows need the person: on each Updates badge, beside its own
-// count (@yaks/platform/side-browser `countAcross`), and on the installed page's icon.
+// count (@yaks/dashboard/side-browser `countAcross`), and on the installed page's icon.
 let count = (doc: Document, waiting: number) => {
   for (let badge of doc.querySelectorAll<HTMLElement>('[data-plus]')) {
     let plus = Number(badge.dataset.plus) + waiting

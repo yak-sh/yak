@@ -1,6 +1,6 @@
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
-import { pageDestinations } from '@yaks/platform/jump-pages'
+import { pageDestinations } from '@yaks/dashboard/jump-pages'
 import { page, viewAt } from './agents_fixture_test.ts'
 
 let spaces = [{ slug: 'ada', title: 'Garden', owner: true, own: true }]

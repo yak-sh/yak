@@ -6,7 +6,7 @@
 // is erased. The
 // provider is Telnyx in memory: what is on offer, what is held, and every
 // call, so nothing is bought.
-import { updatesFound, updatesRead } from '@yaks/platform/updates-read'
+import { updatesFound, updatesRead } from '@yaks/dashboard/updates-read'
 import { line as q } from '@yaks/query'
 import { test, until } from '@yaks/testing'
 import {

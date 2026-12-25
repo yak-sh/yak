@@ -18,9 +18,9 @@ import {
   updatesFound,
   updatesRead,
   updatesRow,
-} from '@yaks/platform/updates-read'
-import { UPDATE_WAITING, waitingFrom } from '@yaks/platform/update-waiting'
-import { actedOf, type Acting, updateAct } from '@yaks/platform/updates-act'
+} from '@yaks/dashboard/updates-read'
+import { UPDATE_WAITING, waitingFrom } from '@yaks/dashboard/update-waiting'
+import { actedOf, type Acting, updateAct } from '@yaks/dashboard/updates-act'
 import { storeApply } from './build-door.ts'
 import {
   asking,
@@ -32,7 +32,7 @@ import {
 import { rootOf } from '@yaks/operator/operator-root'
 import { line } from '@yaks/query'
 import { entryAt, notification } from '@yaks/operator/operator-updates'
-import { type Update } from '@yaks/platform/update-rows'
+import { type Update } from '@yaks/dashboard/offer-rows'
 import { updating } from './operator-updates.ts'
 import { parseHTML } from 'linkedom'
 import { allUpdatesPage, chatPage, updatesPage } from './operator-page.ts'
@@ -40,8 +40,8 @@ import {
   ARCHIVE_WAIT,
   updatesAnswer,
   updatesApply,
-} from '@yaks/platform/updates-across'
-import { chatAt } from '@yaks/platform/update-cards'
+} from '@yaks/dashboard/updates-across'
+import { chatAt } from '@yaks/dashboard/update-cards'
 import { shownAnswer, updatesDesk } from './updates.ts'
 import { clock } from '@yaks/workerd/timing'
 import { attachmentKey } from '@yaks/platform/space-file'
@@ -329,7 +329,7 @@ test('the Updates page shows what needs the person, counts it in the side, and a
   // A chat counts what needs them in the side, and answers it in Updates.
   assertEquals(buttons(fresh), [])
   // The side's Updates wears the space's one unread mark, counted in the
-  // browser from the page graph (@yaks/platform/side-browser).
+  // browser from the page graph (@yaks/dashboard/side-browser).
   let mark = (d: Document) =>
     d.querySelector('.Sidebar_Count')?.getAttribute('data-across')
   assertEquals(mark(fresh), space.slug)

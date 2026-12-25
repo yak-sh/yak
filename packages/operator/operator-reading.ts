@@ -15,7 +15,7 @@ import type { Activity } from './operator-activity.ts'
 import type { Aside } from './operator-aside.ts'
 import type { TalkRead } from './operator-conversation.ts'
 import type { Lines } from './operator-draw.ts'
-import type { UpdateCounts } from '@yaks/platform/update-rows'
+import type { UpdateCounts } from '@yaks/dashboard/offer-rows'
 
 /** What a read asks. */
 export type Reading = {

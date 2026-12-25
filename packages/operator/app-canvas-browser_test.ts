@@ -3,7 +3,7 @@
 // is reached, and a rename made elsewhere.
 import { equal, test } from '@yaks/testing'
 import { bindCanvas } from './app-canvas-browser.ts'
-import { graph } from '../platform/page-graph_fixture_test.ts'
+import { graph } from '../dashboard/page-graph_fixture_test.ts'
 import {
   lines,
   made,
@@ -14,10 +14,10 @@ import {
   view,
 } from './app-canvas_fixture_test.ts'
 import { appMaking, type Making, makingRow } from './app-canvas.ts'
-import { appRows, sideApps } from '@yaks/platform/side-rows'
+import { appRows, sideApps } from '@yaks/dashboard/side-rows'
 import type { MarkedApp } from '@yaks/platform/routes'
-import { settingsRow, spaceSettings } from '@yaks/platform/space-pages'
-import { settings } from '../platform/space-pages_fixture_test.ts'
+import { settingsRow, spaceSettings } from '@yaks/dashboard/space-pages'
+import { settings } from '../dashboard/space-pages_fixture_test.ts'
 
 let bound = (app: MarkedApp = RECIPES, making?: Making) => {
   let root = page(view(app))

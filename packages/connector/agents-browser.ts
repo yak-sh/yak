@@ -23,8 +23,8 @@ import { leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { refusal } from '@yaks/platform/page-feedback'
 import { AGENTS, agentsOf, agentsWords } from '@yaks/platform/agents'
 import { type AgentsView, agentsView, type Pressed } from './agents-view.ts'
-import { pageGraph } from '@yaks/platform/page-graph'
-import { nameFrom } from '@yaks/platform/page-parts'
+import { pageGraph } from '@yaks/dashboard/page-graph'
+import { nameFrom } from '@yaks/dashboard/page-parts'
 
 /** The Agents and New app view. */
 export let VIEW = '[data-view="agents"]'

@@ -1,8 +1,8 @@
 import { equal, test } from '@yaks/testing'
-import { sideApps } from '@yaks/platform/side-rows'
+import { sideApps } from '@yaks/dashboard/side-rows'
 import { visitCounts } from '@yaks/platform/visit-counts'
 import { bindVisits } from './visits-browser.ts'
-import { graph } from '../platform/page-graph_fixture_test.ts'
+import { graph } from '../dashboard/page-graph_fixture_test.ts'
 import {
   NINE,
   NONE,

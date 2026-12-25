@@ -25,8 +25,8 @@ import type { Listed } from '@yaks/directory/app-list-tool'
 import { renamed } from './space_rename_fixture.ts'
 import { stamp } from './directory.ts'
 
-import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
-import { settingsEid } from '@yaks/platform/space-pages'
+import { REACH, TAB_PERSON } from '@yaks/dashboard/page-graph'
+import { settingsEid } from '@yaks/dashboard/space-pages'
 
 test('the platform space can be renamed in Settings and keeps its admin seat and directory', async () => {
   let k = await fresh()

@@ -27,7 +27,7 @@ export { long, showing } from './operator-aside.ts'
 export { mountAside } from './operator-aside-browser.ts'
 
 // Its times said in the reader's clock and zone (dates.ts).
-export { dates } from '@yaks/platform/dates'
+export { dates } from '@yaks/dashboard/dates'
 
 export { menus, tips } from '@yaks/ui/parts'
 export { afterPaint, leaving } from '@yaks/ui/navigate'
@@ -44,7 +44,7 @@ export { readConversation } from './operator-read-browser.ts'
 export { operatorReading, readingOf } from './operator-reading.ts'
 export { approvalPress, pressedOf } from './operator-press.ts'
 export { confirmedOf, contactConfirm } from './operator-consent.ts'
-export { actedOf, updateAct } from '@yaks/platform/updates-act'
+export { actedOf, updateAct } from '@yaks/dashboard/updates-act'
 export { operatorRetry } from './operator-retry.ts'
 export { operatorStop } from './operator-stop.ts'
 export { heed, rereading } from './operator-talk.ts'

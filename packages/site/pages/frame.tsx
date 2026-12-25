@@ -12,7 +12,7 @@
 // idling (mascot.ts `Idle`, idle.js); the home page's hero is its own.
 import type { ReactElement, ReactNode } from 'react'
 import type { CopyJSON } from '@yaks/serving/page-copy'
-import { SiteHeader } from '@yaks/platform/site-header'
+import { SiteHeader } from '@yaks/dashboard/site-header'
 import { Address } from '@yaks/ui'
 import { url } from '@yaks/platform/host'
 import {

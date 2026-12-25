@@ -143,7 +143,7 @@ import { RECENT } from '@yaks/platform/versions'
 import { onFail } from '@yaks/platform/app-test-setting'
 import type { CensusFields, CensusKind } from '@yaks/platform/directory-types'
 import type { Written } from '@yaks/platform/directory-types'
-import { CLEAR_FACE_TEMPLATES } from '@yaks/platform/space-pages'
+import { CLEAR_FACE_TEMPLATES } from '@yaks/dashboard/space-pages'
 import {
   type Built,
   joined,
@@ -198,7 +198,7 @@ import {
 import { inTrial } from '@yaks/billing/trial'
 import { priceOf } from '@yaks/selling/price'
 import { token } from '@yaks/graph/sha256'
-import type { Release, Uses } from '@yaks/platform/dashboard'
+import type { Release, Uses } from '@yaks/dashboard/dashboard'
 import type { Host as HostEnv } from '@yaks/platform/host'
 import { upstreamOf } from '@yaks/platform/upstream'
 import type { Bundle } from '@yaks/graph'
@@ -228,7 +228,12 @@ import { nameOf } from './named.ts'
 import type { Texting } from '@yaks/platform/directory-types'
 import type { Alerting } from '@yaks/notify/alerts'
 import type { Gone, Target } from '@yaks/push'
-import { principals, type Stamp, stampOf, writers } from '@yaks/platform/stamps'
+import {
+  principals,
+  type Stamp,
+  stampOf,
+  writers,
+} from '@yaks/dashboard/stamps'
 import { agentName, instrumentEid } from '@yaks/platform/instrument'
 import { type Id, idOf, unnamed } from '@yaks/platform/listing'
 import type { Payment } from '@yaks/billing/plan-payment'

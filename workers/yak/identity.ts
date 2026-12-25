@@ -289,7 +289,7 @@ import {
 } from './session.ts'
 import { domainOf } from '@yaks/platform/routes'
 import type { SessionSeed } from './browser-sessions.ts'
-import { DASHBOARD, PENCIL } from '@yaks/platform/site-nav'
+import { DASHBOARD, PENCIL } from '@yaks/dashboard/site-nav'
 import { versionOf } from '@yaks/directory/running'
 import {
   background,
@@ -312,7 +312,7 @@ import { welcomed } from '@yaks/visits/arrivals'
 import { Blocked, consentEid, shown } from '@yaks/phone'
 import { sendable, Undeliverable } from '@yaks/mail'
 import { codeIn, codeOf, credit, linkOf } from '@yaks/member/referral'
-import { qr } from '@yaks/platform/qr'
+import { qr } from '@yaks/dashboard/qr'
 import { asking, unauthorized, withAuth } from './asking.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 import * as oidc from './oidc.ts'
@@ -2261,7 +2261,7 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
       })
     },
     // The person's own invite as a QR code a friend scans, which the home
-    // page shows a person signed in (@yaks/platform/site-nav `INVITE_CODE`):
+    // page shows a person signed in (@yaks/dashboard/site-nav `INVITE_CODE`):
     // it opens their invite link, which works for anyone, anywhere, so it
     // needs none of the fine print a code that opens a text does.
     inviteCode: async () => {

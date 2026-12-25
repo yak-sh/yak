@@ -38,7 +38,7 @@ let blobs = (
 )
 export let digest = /** @param {Blob} file */ async (file) =>
   (await blobs()).digest(file)
-export { qr } from '@yaks/platform/qr'
+export { qr } from '@yaks/dashboard/qr'
 
 // A refusal, as one Error. The kernel and the store both answer a sentence —
 // `{error: {code, message}}` from the kernel, `{error, message}` from a

@@ -27,7 +27,7 @@ import type { Client } from '@yaks/client'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { copying, shown as copiable } from '@yaks/ui/copy-browser'
 import { type Change, sidecar } from '@yaks/ux/sidecar'
-import { pageGraph } from '@yaks/platform/page-graph'
+import { pageGraph } from '@yaks/dashboard/page-graph'
 import { actionFailure } from '@yaks/platform/page-feedback'
 import {
   type Blocker,

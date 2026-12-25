@@ -78,7 +78,7 @@ import { esc, type Picked, run, script, shell } from './pages.ts'
 import { asset, chatPreloads, preloads } from './sheets.ts'
 import { aboutPath, talkSide } from './talk-sidebar.ts'
 import { countOf, type Counts } from '@yaks/dashboard/places'
-import { choice } from '@yaks/platform/side-parts'
+import { choice } from '@yaks/dashboard/side-parts'
 import { type Ways, Ways as Reaching } from './operator-ways.ts'
 import {
   accountFrame,
@@ -145,13 +145,13 @@ import {
   daySlot,
   friendsLine,
   type Said,
-} from '@yaks/platform/updates-day'
-import { cards } from '@yaks/platform/update-cards'
+} from '@yaks/dashboard/updates-day'
+import { cards } from '@yaks/dashboard/update-cards'
 import { dayOf } from '@yaks/platform/visit-counts'
 import { within } from '@yaks/fp'
 import { visitDayRows } from './views.ts'
-import { drawnRows } from '@yaks/platform/page-graph'
-import { keepCard } from '@yaks/platform/page-parts'
+import { drawnRows } from '@yaks/dashboard/page-graph'
+import { keepCard } from '@yaks/dashboard/page-parts'
 import {
   matchesOf,
   matchesPage as matchesLine,
@@ -167,7 +167,7 @@ import {
   versionTitle,
   type VersionView,
   versionView,
-} from '@yaks/platform/version-view'
+} from '@yaks/dashboard/version-view'
 import { personRows } from './side.ts'
 import { choicesFor } from './operator-settings.ts'
 import { vapidOf } from './operator-alerts.ts'
@@ -197,7 +197,7 @@ import {
 import { PICTURES, reply, textual, trouble } from '@yaks/session/conversation'
 import { DOCUMENTS } from '@yaks/documents/documents'
 import { phoneAddress } from './phones.ts'
-import { icons } from '@yaks/platform/icons'
+import { icons } from '@yaks/dashboard/icons'
 import { updatesDesk } from './updates.ts'
 import {
   ALL,
@@ -206,7 +206,7 @@ import {
   updatesAcross,
   updatesDrawn,
   updatesOf,
-} from '@yaks/platform/updates-across'
+} from '@yaks/dashboard/updates-across'
 import {
   CONVERSATION,
   PART,
@@ -217,7 +217,7 @@ import { answered, listingOf, mentionsOf } from './operator-lists.ts'
 import { type Listed, waitsOf } from '@yaks/operator/operator-lists'
 import { listsOf, ListsSlot } from '@yaks/operator/operator-lists-view'
 import { handledIn } from '@yaks/operator/operator-updates'
-import { type UpdateCounts } from '@yaks/platform/update-rows'
+import { type UpdateCounts } from '@yaks/dashboard/offer-rows'
 import { talkBeside } from './talk-beside.ts'
 import { ActivityLists } from '@yaks/operator/operator-activity-view'
 import { ConnectedAgents } from '@yaks/connector/connected-activity-view'
@@ -231,8 +231,12 @@ import {
   showing,
   SLOT,
 } from '@yaks/operator/app-canvas-view'
-import { appRows } from '@yaks/platform/side-rows'
-import { agentWork, operatorFixes, suggestions } from '@yaks/platform/dashboard'
+import { appRows } from '@yaks/dashboard/side-rows'
+import {
+  agentWork,
+  operatorFixes,
+  suggestions,
+} from '@yaks/dashboard/dashboard'
 import {
   dashboardActivity,
   dashboardOf,
@@ -244,8 +248,8 @@ import {
   dashboardView,
   DEFERRED as DASHBOARD_DEFERRED,
   VIEW_ATTR as DASHBOARD,
-} from '@yaks/platform/dashboard-view'
-import { offerRows } from '@yaks/platform/update-rows'
+} from '@yaks/dashboard/dashboard-view'
+import { offerRows } from '@yaks/dashboard/offer-rows'
 import { type UpdateFilter, updateRows } from '@yaks/dashboard/update-rows'
 import { type Apps, spotOf, updatesAt } from '@yaks/dashboard/updates-view'
 import {
@@ -1832,7 +1836,7 @@ let reading = (env: Env, space: Space, who: Who) => {
  * about an app asks what should change in it, and the words sent say which
  * page and app are open (operator-view.ts `onPage`). With `from`, it draws
  * its entries past that seq too, so a link to an old entry (`#row-<entry>`,
- * @yaks/platform/update-cards `chatAt`) finds it on the page.
+ * @yaks/dashboard/update-cards `chatAt`) finds it on the page.
  */
 export let chatPage = async (
   env: Env,
@@ -2621,7 +2625,7 @@ let updatesBeside = (
   }
 }
 
-// The day's lines of a space's Updates (@yaks/platform/updates-day), read
+// The day's lines of a space's Updates (@yaks/dashboard/updates-day), read
 // from the rows the page graph answers them from (side.ts `personRows`), so
 // the page draws them and the browser's read says them the same: the last
 // day's visits to the apps beside it and, in the person's own space, their
@@ -2846,7 +2850,7 @@ let dashboardOn = (
   ),
 })
 
-/** A space's Dashboard (@yaks/platform/dashboard-view), at its own address,
+/** A space's Dashboard (@yaks/dashboard/dashboard-view), at its own address,
  * beside the chat app's side: its apps to open, what it could use next, what
  * its agents did and its Updates, drawn from the rows the page carries for
  * the browser to draw again as they move. A part that could not be read is
@@ -3035,7 +3039,7 @@ export let matchesPage = async (
   })
 }
 
-/** A version of one of the space's apps (@yaks/platform/version-view),
+/** A version of one of the space's apps (@yaks/dashboard/version-view),
  * beside the chat app's side: who put it out and when, what its release says
  * it changed, the live app, and a link of the person's own to the version as
  * it shipped (preview.ts `issued`) where it is no longer live. Null where the

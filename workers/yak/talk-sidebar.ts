@@ -1,11 +1,11 @@
 // The side of the Operator's pages, from what their door read (manage.ts
-// `beside`). What it holds is @yaks/platform/side-tree's, as on the settings
+// `beside`). What it holds is @yaks/dashboard/side-tree's, as on the settings
 // pages (desk-pages.ts), and @yaks/dashboard/Sidebar draws it.
 import { createElement as h } from 'react'
 import { Sidebar } from '@yaks/dashboard/Sidebar'
 import { brand } from '@yaks/site/mascot'
-import { aboutPath } from '@yaks/platform/side-parts'
-import { sideTree } from '@yaks/platform/side-tree'
+import { aboutPath } from '@yaks/dashboard/side-parts'
+import { sideTree } from '@yaks/dashboard/side-tree'
 import type { Env } from './env.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Who } from './session.ts'

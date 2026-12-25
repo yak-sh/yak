@@ -11,8 +11,8 @@ import { Card } from '@yaks/ui/Card'
 import { Form } from '@yaks/ui/Form'
 import { Rows } from '@yaks/ui/Rows'
 import type { Shared } from '@yaks/platform/account-rows'
-import { appTile } from '@yaks/platform/app-tile'
-import { empty, send } from '@yaks/platform/page-parts'
+import { appTile } from '@yaks/dashboard/app-tile'
+import { empty, send } from '@yaks/dashboard/page-parts'
 import { managePath } from '@yaks/platform/routes'
 
 /** The field the start button posts to the account page. */

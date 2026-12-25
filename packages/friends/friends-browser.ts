@@ -16,7 +16,7 @@ import { leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { ACCOUNT, accountOf, accountWords } from '@yaks/platform/account-rows'
 import { savesAccount } from '@yaks/identity/account-browser'
 import { type FriendsView, friendsView } from './friends-view.ts'
-import { pageGraph } from '@yaks/platform/page-graph'
+import { pageGraph } from '@yaks/dashboard/page-graph'
 
 /** The Friends view. */
 export let VIEW = '[data-view="friends"]'

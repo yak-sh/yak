@@ -9,7 +9,7 @@ import { Button, Card, Field, Form, Loading, Rows } from '@yaks/ui/parts'
 import { SENT } from '@yaks/ux/sending'
 import { createElement as h, Fragment } from 'react'
 import type { Face } from '@yaks/connections/connections-page'
-import { appTile as tile } from '@yaks/platform/app-tile'
+import { appTile as tile } from '@yaks/dashboard/app-tile'
 import { shown } from '@yaks/phone'
 import type { Failed } from './signin-page.ts'
 import { CODE_NOTE } from './signin-copy.ts'
@@ -36,8 +36,8 @@ import {
   run,
   type Said,
   said,
-} from '@yaks/platform/page-presentation'
-import { held, send, status } from '@yaks/platform/page-parts'
+} from '@yaks/dashboard/page-presentation'
+import { held, send, status } from '@yaks/dashboard/page-parts'
 import { howTo, keyBox, logo, signingIn } from '@yaks/connections/connect-parts'
 import { credentialLabel } from '@yaks/connections/connect-parts'
 

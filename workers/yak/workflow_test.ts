@@ -5,8 +5,8 @@
 // tool runner writes each answer as a request of its own (@yaks/tools
 // runner.ts), at generation zero, so each step starts the count again. Steps
 // that require none of each other run at once.
-import { updatesFound, updatesRead } from '@yaks/platform/updates-read'
-import { actedOf, updateAct } from '@yaks/platform/updates-act'
+import { updatesFound, updatesRead } from '@yaks/dashboard/updates-read'
+import { actedOf, updateAct } from '@yaks/dashboard/updates-act'
 import { cleanup, test, until } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { toolEid } from '@yaks/tools'

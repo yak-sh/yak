@@ -1,13 +1,13 @@
 /**
  * The agents a person connected, as the tab's page graph holds them (D-475
  * step 5), which the Agents and New app pages (@yaks/connector/agents-view) and the Apps
- * page's connect card (./space-apps-view.ts) are drawn from:
+ * page's connect card (@yaks/dashboard/space-apps-view) are drawn from:
  *
  * - `agentsConnected{agents}`: the person's one row, each agent connected
  *   `{id, name, brand}`, in the order listed. No store holds it: the page
  *   graph's door reads it from the person's OAuth grants (yaks.app's
  *   connected.ts `agentsOf`), and again each time their grants move. Until it
- *   is in, what depends on it stays unsettled (./page-parts.ts `state`).
+ *   is in, what depends on it stays unsettled (@yaks/dashboard/page-parts `state`).
  * - `disconnectAgent{agent, said}`: a press of Disconnect, which the door
  *   does as the person, revoking every grant the agent `agent` stands for,
  *   and answers with what it came to and the row read again.

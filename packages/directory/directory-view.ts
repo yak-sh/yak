@@ -20,7 +20,7 @@ import {
   stamped as saying,
   stampOf,
   type Writers,
-} from '@yaks/platform/stamps'
+} from '@yaks/dashboard/stamps'
 import { size } from '@yaks/fp'
 import { count, dollars } from '@yaks/text/money'
 

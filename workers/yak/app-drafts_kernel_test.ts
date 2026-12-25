@@ -3,7 +3,7 @@ import type { Bundle } from '@yaks/graph'
 import { parseHTML } from 'linkedom'
 import { appMaking, type DraftAction } from '@yaks/operator/app-canvas'
 import { drawCanvas } from '@yaks/operator/app-canvas-browser'
-import { DRAWN, REACH } from '@yaks/platform/page-graph'
+import { DRAWN, REACH } from '@yaks/dashboard/page-graph'
 import { chatPath } from '@yaks/platform/routes'
 import { connector, kernel, seed, signIn, unique } from './probe.ts'
 

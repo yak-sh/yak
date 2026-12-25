@@ -1,5 +1,5 @@
 // What a space's Settings, Domains and Trash pages draw and write
-// (@yaks/platform/space-pages), behind the page graph's door: each line read
+// (@yaks/dashboard/space-pages), behind the page graph's door: each line read
 // for the space's owner, as the directory answers it live (graph.ts
 // `/person/ws`) and the server draws the page's first paint from (manage.ts
 // `desk`), and each write done as them, answered with what it came to. A
@@ -26,9 +26,9 @@ import {
   spaceSettings,
   spaceTrash,
   suggestionRows,
-} from '@yaks/platform/space-pages'
-import type { Held, SpacePage } from '@yaks/platform/space-pages-view'
-import { sideApps } from '@yaks/platform/side-rows'
+} from '@yaks/dashboard/space-pages'
+import type { Held, SpacePage } from '@yaks/dashboard/space-pages-view'
+import { sideApps } from '@yaks/dashboard/side-rows'
 import { CallError } from '@yaks/tools/errors'
 import { shelf } from './apps.ts'
 import { offerDomain } from '@yaks/directory/app-transfer-tool'
@@ -508,7 +508,7 @@ export let spaceApply = async (
       )
     } else if (b.checkDomain) {
       // A tab drawn before the sweep did the checking sends this on a timer
-      // (@yaks/platform/space-pages): answered with nothing, and no lookup.
+      // (@yaks/dashboard/space-pages): answered with nothing, and no lookup.
       continue
     } else if (b.chooseDomain) {
       let { name } = b.chooseDomain as { name: string }

@@ -5,7 +5,7 @@
 // other page in it (@yaks/platform/routes `framed`), or the site's opening
 // shell where neither comes in time. Signing out (`LOGOUT`),
 // and the sign-in page, forget every kept page and each person's page graph
-// (@yaks/platform/page-graph `pageDatabase`, said here as the name it is,
+// (@yaks/dashboard/page-graph `pageDatabase`, said here as the name it is,
 // since importing it would bring all it imports into the worker). An open it
 // cannot get from the network is answered with yaks.app's page saying why
 // (@yaks/web/opening), unless the server's own error page says so. Browsers
@@ -16,7 +16,7 @@ import { keeping, type Scope } from '@yaks/web/worker'
 import { sidebarScript } from '@yaks/ux/sidebar'
 import { sidecarFoldScript } from '@yaks/ux/sidecar-fold'
 import { failurePage, OPENING, openingShell } from '@yaks/web/opening'
-import { opening } from '@yaks/platform/opening'
+import { opening } from '@yaks/dashboard/opening'
 import { OPEN_PATH } from '@yaks/timing/interaction'
 import { openScript, plainAddress } from '@yaks/serving/open-script'
 import { keptDraftScript } from '@yaks/operator/operator-early-draft'

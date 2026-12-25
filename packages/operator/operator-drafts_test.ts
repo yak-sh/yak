@@ -7,7 +7,7 @@ import {
   operatorDrafts,
   operatorWrite,
 } from './operator-drafts.ts'
-import { graph } from '../platform/page-graph_fixture_test.ts'
+import { graph } from '../dashboard/page-graph_fixture_test.ts'
 
 let ADA = 'person-ada'
 let SPACE = 'space-home'

@@ -3,7 +3,7 @@ import { equal, test } from '@yaks/testing'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
 import { bindInvitePane, type Sharer } from './invite-binding.ts'
-import { INVITE_PANE, INVITE_TAB } from '@yaks/platform/site-nav'
+import { INVITE_PANE, INVITE_TAB } from '@yaks/dashboard/site-nav'
 import { sidecarView } from '@yaks/friends/sidecar-view'
 import { SIDECAR } from '@yaks/platform/names'
 import { sidecar } from '@yaks/ux/sidecar'
@@ -12,9 +12,9 @@ import {
   INVITE_PAGE,
   inviteRow,
 } from '@yaks/platform/account-rows'
-import { openInvite } from '@yaks/platform/open-invite'
-import { graph } from '../platform/page-graph_fixture_test.ts'
-import { qr } from '@yaks/platform/qr'
+import { openInvite } from '@yaks/dashboard/open-invite'
+import { graph } from '../dashboard/page-graph_fixture_test.ts'
+import { qr } from '@yaks/dashboard/qr'
 
 let ADA = 'person-ada'
 let LINK = 'https://yaks.app/i/k7q2m'

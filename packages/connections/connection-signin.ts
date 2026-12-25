@@ -56,7 +56,7 @@ import type { ConnectionReads } from './connection-reads.ts'
 import type { Settling, SettlingEnv } from './connection-settling.ts'
 import type { Attempts } from './attempts.ts'
 import type { GmailMailbox } from './gmail-mailbox.ts'
-import type { Kids, Said as PageSaid } from '@yaks/platform/page-presentation'
+import type { Kids, Said as PageSaid } from '@yaks/dashboard/page-presentation'
 
 /** The testing integrations a page was opened for: `?enable=<name>`, several
  * by repeating it or with commas. */

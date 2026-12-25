@@ -2,7 +2,7 @@ import { searchLists } from '@yaks/ux/search'
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { WriteRefused } from '@yaks/client'
-import { graph } from '../platform/page-graph_fixture_test.ts'
+import { graph } from '../dashboard/page-graph_fixture_test.ts'
 import { bindPeople } from './people-browser.ts'
 import { managePath } from '@yaks/platform/routes'
 import {

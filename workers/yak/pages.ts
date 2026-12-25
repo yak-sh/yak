@@ -3,7 +3,7 @@ import {
   type Kids,
   run,
   type Said,
-} from '@yaks/platform/page-presentation'
+} from '@yaks/dashboard/page-presentation'
 export {
   about,
   home,
@@ -12,9 +12,9 @@ export {
   run,
   type Said,
   said,
-} from '@yaks/platform/page-presentation'
+} from '@yaks/dashboard/page-presentation'
 import { openHeadStart } from '@yaks/serving/open-script'
-import type { Picked } from '@yaks/platform/side-rows'
+import type { Picked } from '@yaks/dashboard/side-rows'
 import type { Bundle } from '@yaks/graph'
 import {
   copyable,
@@ -25,7 +25,7 @@ import {
   send,
   state,
   status,
-} from '@yaks/platform/page-parts'
+} from '@yaks/dashboard/page-parts'
 import { howTo, keyBox, logo, signingIn } from '@yaks/connections/connect-parts'
 export {
   copyable,
@@ -79,7 +79,7 @@ import { unesc } from '@yaks/html/escape'
 
 import type { Panes, Role } from '@yaks/platform/directory-types'
 
-import { qr } from '@yaks/platform/qr'
+import { qr } from '@yaks/dashboard/qr'
 
 export { esc } from './html.ts'
 
@@ -111,7 +111,7 @@ import type { VocabDoc } from '@yaks/vocab'
 import { kinds } from '@yaks/data-editor'
 
 import type { Domain } from '@yaks/platform/domain-pages'
-import type { Held, SpaceView } from '@yaks/platform/space-pages-view'
+import type { Held, SpaceView } from '@yaks/dashboard/space-pages-view'
 import { importMap } from './page-imports.ts'
 import { staged, type Staging } from '@yaks/web/stage'
 import { BUILD, BUILD_HEADER, SCROLL, SCROLLING } from '@yaks/web/picture'
@@ -707,7 +707,7 @@ type Listed = MarkedApp & {
 
 export type { Picked }
 
-import type { SideFacts } from '@yaks/platform/side-tree'
+import type { SideFacts } from '@yaks/dashboard/side-tree'
 
 export type DeskPage = {
   /** the space the page is in, or on a page of the person's own, the one the
@@ -716,10 +716,10 @@ export type DeskPage = {
   /** the signed-in person whose settings drafts this page keeps */
   person?: string
   /** the space's apps, as the pages other than Apps list them; Apps is drawn
-   * from `drawn` (@yaks/platform/space-apps) */
+   * from `drawn` (@yaks/dashboard/space-apps) */
   apps: Listed[]
   /** what the apps page was asked to find and how to order it
-   * (@yaks/platform/space-apps-view `sifted`) */
+   * (@yaks/dashboard/space-apps-view `sifted`) */
   sift?: { q: string; sort: string }
   /** Whether Visits counts bots' visits beside people's (`?bots`) */
   bots?: boolean
@@ -756,11 +756,11 @@ export type DeskPage = {
    * which the page asks them for with a field */
   peopleAsk?: string
   /** the rows a page drawn from the page graph's reads was drawn from, which
-   * it carries for its first paint (@yaks/platform/page-graph `drawnRows`) */
+   * it carries for its first paint (@yaks/dashboard/page-graph `drawnRows`) */
   drawn?: Bundle[]
   /** a space's Settings, Domains or Trash page: what it says beside its
    * rows, and the rows each of its lines held
-   * (@yaks/platform/space-pages-view) */
+   * (@yaks/dashboard/space-pages-view) */
   spaceView?: SpaceView
   held?: Held
   /** how many apps and phone numbers the space's trash holds, which the
@@ -771,7 +771,7 @@ export type DeskPage = {
   /** the Operator page's content (operator-page.ts `operatorBody`) */
   operator?: string
   /** what the side says of the person and the space it is in, beside what
-   * the page holds (@yaks/platform/side-tree) */
+   * the page holds (@yaks/dashboard/side-tree) */
   side?: Pick<SideFacts, 'apps' | 'name' | 'admin'> & { eid?: string }
   /** a member of the space who does not own it: of its pages they may open
    * only the Operator, so the side links only that */

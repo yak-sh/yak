@@ -411,7 +411,9 @@ grouped approximately by function, **not** by dependency order.
   keeping renewal beside the space's plan. A registry is a port;
   @yaks/cloudflare/registrar is one.
 - **[@yaks/dashboard](./dashboard)** — the signed-in app around a person's work:
-  the places an app offers in its sidebar, and the Updates that wait on them.
+  the places an app offers in its sidebar, the Updates that wait on them, and
+  yaks.app's signed-in pages: a space's Dashboard, Apps, Settings and Trash, the
+  sidebar, site search and page parts.
 - **[@yaks/operator](./operator)** — a space's Operator, the agent that answers
   its people: its channels, authority, tools, settings and chat beside an app.
 - **[@yaks/documents](./documents)** — an upload read as cited pages:

@@ -35,7 +35,7 @@ import {
   empty,
   linkedRow,
   listCard,
-} from '@yaks/platform/page-parts'
+} from '@yaks/dashboard/page-parts'
 import { funnelSearch, funnelView } from '@yaks/visits/admin-funnel-view'
 // The platform admin's directory (T-124291): every person, space and app on
 // yaks.app and what each uses, at /admin on the apex. A person's row says
@@ -112,7 +112,7 @@ import {
   uses,
 } from '@yaks/admin/census'
 import { appSpace } from '@yaks/platform/directory-types'
-import { personName, writers } from '@yaks/platform/stamps'
+import { personName, writers } from '@yaks/dashboard/stamps'
 import {
   createElement as h,
   Fragment,
@@ -125,7 +125,7 @@ import { lost, oops, shell } from './pages.ts'
 import { deskFrame } from './desk-pages.ts'
 import { adminFrame, FRAMED } from './frame.ts'
 import { LIVE } from '@yaks/web/picture'
-import { icons } from '@yaks/platform/icons'
+import { icons } from '@yaks/dashboard/icons'
 import {
   type AdminPage,
   adminPages,

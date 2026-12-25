@@ -35,10 +35,10 @@ import {
   newSections,
   pasteLink,
   state,
-} from '@yaks/platform/page-parts'
+} from '@yaks/dashboard/page-parts'
 import type { Note } from '@yaks/platform/domain-pages'
 import { managePath } from '@yaks/platform/routes'
-import { connectCard } from '@yaks/platform/space-apps-view'
+import { connectCard } from '@yaks/dashboard/space-apps-view'
 
 /** What the page says beside the row: whose it is, which page, the
  * platform's apex (`env`), the link a person pastes into their agent, and on

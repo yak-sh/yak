@@ -351,7 +351,7 @@ let noticeFor = async (
 }
 
 // Where a reply opens: the conversation at the words it answers, drawn
-// from just before them (@yaks/platform/update-cards `chatAt`); none for another row.
+// from just before them (@yaks/dashboard/update-cards `chatAt`); none for another row.
 let replyAt = async (
   env: Env,
   store: Store,
@@ -362,7 +362,7 @@ let replyAt = async (
   let to = part(row, 'reply')?.to
   if (!to) return undefined
   let { placed } = await import('@yaks/operator/operator-updates')
-  let { chatAt } = await import('@yaks/platform/update-cards')
+  let { chatAt } = await import('@yaks/dashboard/update-cards')
   let [words] = await store.g.get([String(to)])
   let from = await placed(store, words)
   if (!from) return

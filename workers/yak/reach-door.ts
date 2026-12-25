@@ -9,9 +9,9 @@
 // kernel holds it only while the runtime cannot reach that object, or runs it
 // on an older deploy's code (`socketHeld`).
 //
-// The person's side (@yaks/platform/side-rows) and their Updates badges are
+// The person's side (@yaks/dashboard/side-rows) and their Updates badges are
 // reads of the person the directory answers, live on its `/person/ws`; their
-// Updates cards and drafts in a space (@yaks/platform/update-rows,
+// Updates cards and drafts in a space (@yaks/dashboard/offer-rows,
 // operator-drafts) are the space's Operator store's, live on its
 // `/api/waiting/ws`, and a write of drafts goes to that store. Their
 // conversation with that Operator (@yaks/operator/operator-talk) is its
@@ -25,7 +25,7 @@
 // from their grants, and again each time the directory says those moved
 // (@yaks/platform/agents `GRANTS`).
 //
-// A space's Settings, Domains and Trash pages (@yaks/platform/space-pages)
+// A space's Settings, Domains and Trash pages (@yaks/dashboard/space-pages)
 // are reads of its owner the directory answers too.
 //
 // A space's plan card, where it stands with selling and whom it is billed to
@@ -38,7 +38,7 @@
 // store's: it is read here (canvas-read.ts), and read again as the rows it is
 // read from move.
 //
-// Some writes are not rows: an Updates card's action (@yaks/platform/updates-across `acting`),
+// Some writes are not rows: an Updates card's action (@yaks/dashboard/updates-across `acting`),
 // the person's own account, messages and friend asks (account-writes.ts),
 // who is in a space they own (people-writes.ts), and what they change of a
 // space they own (space-pages.ts), are done here and answered with what they
@@ -55,7 +55,7 @@ import {
   UPDATE_WAITING,
   waitingFrom,
   watchWaiting,
-} from '@yaks/platform/update-waiting'
+} from '@yaks/dashboard/update-waiting'
 import { PAGE_PRESENCE, personLine } from '@yaks/directory/person-lines'
 import { FRIENDS } from '@yaks/platform/account-rows'
 import { cardsSpace } from '@yaks/dashboard/update-rows'
@@ -76,8 +76,8 @@ import {
   settingsWrite,
 } from '@yaks/operator/operator-settings'
 import { matchesAsked, pickOf } from '@yaks/operator/operator-matches'
-import { dismissing, fixesSpace } from '@yaks/platform/dashboard'
-import { repairRows, repairsSpace } from '@yaks/platform/space-apps'
+import { dismissing, fixesSpace } from '@yaks/dashboard/dashboard'
+import { repairRows, repairsSpace } from '@yaks/dashboard/space-apps'
 import { repairStatus } from './app-errors.ts'
 import { AGENTS, disconnecting, GRANTS } from '@yaks/platform/agents'
 import { agentsIn, disconnected } from './agent-rows.ts'
@@ -98,13 +98,13 @@ import {
 import { writes } from '@yaks/member'
 import { personRows, visitDay, visitsRows } from './side.ts'
 import { countsSpace, daySpace } from '@yaks/platform/visit-counts'
-import { sideApps } from '@yaks/platform/side-rows'
+import { sideApps } from '@yaks/dashboard/side-rows'
 import {
   offersQuery,
   spaceLine,
   spaceWrite,
   suggestedSpace,
-} from '@yaks/platform/space-pages'
+} from '@yaks/dashboard/space-pages'
 import {
   offersFor,
   spaceApply,
@@ -112,7 +112,7 @@ import {
   suggestedRows,
 } from './space-pages.ts'
 import { listRows, listsSpace } from '@yaks/operator/operator-lists'
-import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
+import { REACH, TAB_PERSON } from '@yaks/dashboard/page-graph'
 import { whole } from '@yaks/query'
 import { CallError, refused as toolRefused } from '@yaks/tools/errors'
 import { workerUpgrade } from '@yaks/workerd'
@@ -160,7 +160,7 @@ import {
   acting,
   updatesApply,
   waitingRows,
-} from '@yaks/platform/updates-across'
+} from '@yaks/dashboard/updates-across'
 import { accountApply, accountWrites } from './account-writes.ts'
 import { reachedApply } from './reached-writes.ts'
 import { peopleWrites } from '@yaks/member/people-rows'

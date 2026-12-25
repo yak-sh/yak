@@ -9,13 +9,13 @@ import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { spaceIndex } from './pages.ts'
 import { desk } from './desk-pages.ts'
-import { binnedRows, settingsRow } from '@yaks/platform/space-pages'
+import { binnedRows, settingsRow } from '@yaks/dashboard/space-pages'
 import { chatPath, managePath } from '@yaks/platform/routes'
-import { INVITE_PANE } from '@yaks/platform/site-nav'
+import { INVITE_PANE } from '@yaks/dashboard/site-nav'
 import { accountRow } from '@yaks/platform/account-rows'
-import { appRows, spaceRows } from '@yaks/platform/side-rows'
+import { appRows, spaceRows } from '@yaks/dashboard/side-rows'
 import { countRows } from '@yaks/platform/visit-counts'
-import { listedRows } from '@yaks/platform/space-apps'
+import { listedRows } from '@yaks/dashboard/space-apps'
 import { type Agent, agentsRow } from '@yaks/platform/agents'
 
 // The dashboard itself, drawn straight (pages.ts `desk` is pure): the order
@@ -24,7 +24,7 @@ import { type Agent, agentsRow } from '@yaks/platform/agents'
 // something built — where reaching each through the kernel is a sign-in, an
 // OAuth grant and an app apiece (identity_test.ts holds those ends).
 // The Apps, New app and Agents pages are drawn from rows
-// (@yaks/platform/space-apps, agents): the apps, and the agents connected
+// (@yaks/dashboard/space-apps, agents): the apps, and the agents connected
 // where they are known.
 let block = (
   at: Partial<Parameters<typeof desk>[0]> & { agents?: Agent[] } = {},

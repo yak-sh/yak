@@ -28,7 +28,7 @@ import {
 } from './operator-host.ts'
 import { seenBy } from '@yaks/operator/operator-access'
 import { chatPage, operatorAnswer } from './operator-page.ts'
-import { fixesOf, operatorFixes } from '@yaks/platform/dashboard'
+import { fixesOf, operatorFixes } from '@yaks/dashboard/dashboard'
 import { stopped } from '@yaks/operator/operator-stopped'
 import { operatorRepairs, underwayOf } from '@yaks/operator/operator-repairs'
 import { activeRepairs } from '@yaks/operator/operator-wait'

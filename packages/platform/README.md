@@ -313,8 +313,6 @@ its callers use. Three documents only point at another package's words:
   loader resolving them through it
 - `schema`: the scalar and ownership property shapes a retired declaration is
   written with (workers/yak seller-move.ts)
-- `qr`: `qr(text, label)`: a QR code as inline SVG, which the client re-exports
-  for app pages
 - `friends-at`: the signed-in person's yaks.app friends at an app and inviting
   one (`friendsAt`, `friendsOver`, `ranked`), which the client offers app pages
   as `friends`
@@ -351,37 +349,29 @@ in [@yaks/operator](../operator/README.md). A page is split by what runs where:
 a module for the rows it is drawn from (such as `people-rows`), a `-view` module
 that draws them and a `-browser` module that runs it in the browser.
 
-- Space pages: `dashboard`, `dashboard-view`, `dashboard-browser`, `space-apps`,
-  `space-apps-view`, `space-apps-browser`, `visit-counts`, `confirm-kind`,
-  `space-file`, `space-pages`, `space-pages-view`, `space-pages-browser`,
-  `domain-pages`, `domain-settings`, `domain-transfer`, `space-pick`,
-  `space-switch`, `app-made`, `version-view`.
+- Space pages: `visit-counts`, `space-file`, `domain-pages`, `domain-settings`,
+  `domain-transfer`, `space-pick`, `space-switch`, and `page-section`, the
+  addressable section and copy button a domain's pages share with
+  [@yaks/dashboard's](../dashboard/README.md#the-signed-in-pages) signed-in
+  pages.
 - Billing: `billing`, `billing-host`, `plan-billing`, `domain-billing`,
   `domain-renewal`, `plan-details`, `plan-invoice`, `plan-given`,
   `plan-payment`, `trial`, `comp`, `leave`.
 - Account pages: `account-rows`, `page-feedback`, `person-lines`, `agents`,
-  `open-invite`, `consent`. The account and profile pages themselves are
+  `consent`. The account and profile pages themselves are
   [@yaks/identity's](../identity/README.md), a space's Connections page is
   [@yaks/connections'](../connections/README.md#a-spaces-connections-page), and
   invitations, a space's People page and the Shared with you page are
   [@yaks/member's](../member/README.md#invitations-and-the-people-page).
 - Administration: `admin-nav` (the admin's page addresses and what a page is
-  drawn as), `directory-row`, `directory-view`, `stamps`. The directory census,
-  spending, letters and replays pages are
+  drawn as), `directory-row`, `directory-view`. The directory census, spending,
+  letters and replays pages are
   [@yaks/admin's](../admin/README.md#the-platform-admins-reads).
-- Updates and tasks: `update-cards` (yaks.app's own cards and where cards lead,
-  over `@yaks/dashboard/updates-view`), `updates-across` (a person's Updates
-  read and answered across their spaces, through a `Desk` the host hands in),
-  `updates-day`, `update-rows`, `update-waiting`.
-- Sidebar and the panes beside an app: `side-rows`, `side-parts`, `side-tree`,
-  `side-browser`, `app-window-view`. The friends dock and sidecar are in
-  [@yaks/friends](../friends/README.md).
-- Site search: `jump`, `jump-browser`, `jump-docs`, `jump-listings`,
-  `jump-pages`, `jump-updates`, `directory-jump`.
-- Public site and page frame: `link-preview`, `site-assets`, `site-header`,
-  `site-nav`, `ui`, `icons`, `monogram`, `opening`, `dates`, `dates-browser`,
-  `page-parts`, `page-graph`. The public pages themselves and the brand they
-  share are [@yaks/site](../site/README.md), which this package does not import.
+- Public site: `link-preview`, `site-assets`. The signed-in pages (Updates, the
+  sidebar, site search and the page frame) are
+  [@yaks/dashboard's](../dashboard/README.md#the-signed-in-pages), and the
+  public pages and the brand they share are [@yaks/site's](../site/README.md);
+  this package imports neither.
 - Releases, drafts and routing: `bucket`, `release-files`, `release-record`,
   `written`, `app-bindings`, `app-birth`, `ship`, `release-index`,
   `release-reads`, `asset-bytes`, `fingerprint`, `draft-choice`, `app-release`,
@@ -392,8 +382,8 @@ that draws them and a `-browser` module that runs it in the browser.
   [@yaks/blob's](../blob/README.md#an-apps-uploads). Document OCR is in
   `@yaks/documents/document-ocr`.
 - Apps and agents: `agent-page`, `app-patch`, `app-proposal`, `app-transfer`,
-  `app-tile`, `app-link`, `app-starter`, `provider-credits`. An app's roles and
-  passes are [@yaks/member's](../member/README.md#app-roles-and-authority).
+  `app-starter`, `provider-credits`. An app's roles and passes are
+  [@yaks/member's](../member/README.md#app-roles-and-authority).
 - Requests and visitors: `bots`, `local-time`, `located`, `eid-keeper`, and
   `interaction` and `interaction-browser`, the names yaks.app gives its pages
   and controls in the timings it takes. What broke in a space's apps is
@@ -406,71 +396,12 @@ that draws them and a `-browser` module that runs it in the browser.
   `ticketed` (`letter-links`), what its links open. The letters themselves are
   [@yaks/mail](../mail/README.md#yaksapps-letters)'s.
 
-### Space pages
-
-A space page watches a query line, and its host answers with rows built from
-what it read. `space-apps` does this for the Apps page and `visit-counts` for
-Visits:
-
-```ts
-import { listedOf, listedRows, spaceApps } from '@yaks/platform/space-apps'
-import { countRows, countsOf, visitCounts } from '@yaks/platform/visit-counts'
-import { equal } from '@yaks/testing'
-
-equal(spaceApps('s1'), '.spaceApp.space=s1')
-let apps = [{ eid: 'a1', slug: 'recipes', title: 'Recipes', source: null }]
-let rows = listedRows('p1', 's1', apps)
-equal(listedOf(rows, 's1'), apps)
-
-equal(visitCounts('s1'), '.visitCount.space=s1&.visitCount.bots=false')
-// null: the platform cannot count this space's visits
-equal(countsOf(countRows('s1', null), 's1'), null)
-```
-
 ### Selling
 
 Selling, giving and the sale routes are [@yaks/selling's](../selling/README.md),
 which this package does not import. What the two share is here: `leave`, the
 button that leaves for the payment provider's page. Where a reference photo's
 bytes are kept is [@yaks/blob's](../blob/README.md) `reference-read`.
-
-### Site search
-
-`jump-pages` lists the pages a person can jump to, from the spaces their sidebar
-offers. `jump` (`searchResponse`) answers a search request with those pages and
-with what its host reads from the directory, listings, connections, Operators
-and updates.
-
-```ts
-import { pageDestinations } from '@yaks/platform/jump-pages'
-import { searchResponse } from '@yaks/platform/jump'
-import { equal, ok } from '@yaks/testing'
-
-let ada = {
-  slug: 'ada',
-  title: 'Garden',
-  owner: true,
-  own: true,
-  operator: 'Ash',
-}
-let pages = () =>
-  pageDestinations({
-    signedIn: true,
-    admin: false,
-    shops: false,
-    spaces: [ada],
-  })
-equal(pages().find((p) => p.title == 'Ash')?.href, '/ada/operator')
-
-// a signed-out visitor: no reader, so only what the host names
-let answer = await searchResponse(new URLSearchParams({ source: 'pages' }), {
-  pages: () => [{ title: 'Docs', href: '/docs', group: 'Page' }],
-  listings: () => Promise.resolve([]),
-  report: () => {},
-})
-ok(answer.ok)
-equal((await answer.json())[0].href, '/docs')
-```
 
 ## Limits
 

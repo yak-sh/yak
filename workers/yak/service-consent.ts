@@ -1,5 +1,5 @@
 import { Form, Rows } from '@yaks/ui/parts'
-import { detailRow, listCard } from '@yaks/platform/page-parts'
+import { detailRow, listCard } from '@yaks/dashboard/page-parts'
 // A page requests service access; only the platform's consent form grants it.
 import { createElement as h } from 'react'
 import { CallError, refused } from '@yaks/tools/errors'

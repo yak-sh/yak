@@ -29,7 +29,7 @@ import {
   type WorkSpend,
 } from '@yaks/billing/meter'
 import { PLATFORM_SPACE, platformSpace } from '@yaks/platform/names'
-import { personName, stampOf } from '@yaks/platform/stamps'
+import { personName, stampOf } from '@yaks/dashboard/stamps'
 
 /** How many days a row's charts of spending and requests cover. */
 let DAYS = 30

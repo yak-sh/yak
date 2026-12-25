@@ -18,7 +18,7 @@
 // stranger must not learn that a private app exists by reading its name, so
 // anonymous, member and owner are each asked separately.
 
-import { UPDATE_WAITING } from '@yaks/platform/update-waiting'
+import { UPDATE_WAITING } from '@yaks/dashboard/update-waiting'
 import { FRESH } from '@yaks/web/picture'
 import { test } from '@yaks/testing'
 import {

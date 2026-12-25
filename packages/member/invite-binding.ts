@@ -16,7 +16,7 @@ import type { Change } from '@yaks/ux/sidecar'
 import { actionFailure, tell } from '@yaks/platform/page-feedback'
 import { INVITE_PAGE, inviteOf } from '@yaks/platform/account-rows'
 import { INVITE_BODY, inviteView } from './invite-view.ts'
-import { INVITE_TAB } from '@yaks/platform/site-nav'
+import { INVITE_TAB } from '@yaks/dashboard/site-nav'
 import { mailed, numberOf, texted } from './referral.ts'
 import { message, type Sharer, shares } from './sharing.ts'
 

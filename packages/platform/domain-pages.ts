@@ -14,7 +14,7 @@ import {
 } from '@yaks/ui/parts'
 import { Answer } from '@yaks/ux'
 import { foundWords, MAIL_TOO } from '@yaks/domains/setup'
-import { copyable, type PageSection, section } from './page-parts.ts'
+import { copyable, type PageSection, section } from './page-section.ts'
 import { DOMAIN_RENEWAL } from './plans.ts'
 import { amount } from '@yaks/text/money'
 import { chatPath, managePath } from './routes.ts'
@@ -454,7 +454,7 @@ export type DomainPage = {
 
 // A domain bought elsewhere: its name begins the person's conversation with
 // the space's Operator, which connects it. The form is sent to the door the
-// dashboard's ask box uses (./dashboard-view.ts), and that
+// dashboard's ask box uses (@yaks/dashboard/dashboard-view), and that
 // door makes the name a request (./domain-settings.ts `connectAsk`).
 let attachCard = (space: string, page: DomainPage) =>
   h(

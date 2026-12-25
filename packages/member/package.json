@@ -56,6 +56,7 @@
     "@yaks/api": "0.2.43",
     "@yaks/archetype": "0.2.43",
     "@yaks/client": "0.2.43",
+    "@yaks/dashboard": "0.2.43",
     "@yaks/draft": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",

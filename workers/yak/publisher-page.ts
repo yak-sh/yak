@@ -27,7 +27,7 @@ import {
 import { type Reputation, reputation, reputationOf } from './gallery-row.ts'
 import { INTEGRATIONS, type Rated, rating } from './integrations.ts'
 import { integrationDirectory } from '@yaks/connections/connection-catalog'
-import { listingResults, publishedPages } from '@yaks/platform/jump-listings'
+import { listingResults, publishedPages } from '@yaks/dashboard/jump-listings'
 import { paged } from './skill-page.ts'
 import { createElement as h, type ReactNode } from 'react'
 import { Card, Logo, Rows } from '@yaks/ui/parts'

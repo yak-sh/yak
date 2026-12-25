@@ -16,7 +16,7 @@ import {
   operatorLists,
   waitsOf,
 } from '@yaks/operator/operator-lists'
-import { REACH } from '@yaks/platform/page-graph'
+import { REACH } from '@yaks/dashboard/page-graph'
 import { clock } from '@yaks/workerd/timing'
 import { reachDoor } from './reach-door.ts'
 import { listOf } from '@yaks/operator/operator-lists-view'

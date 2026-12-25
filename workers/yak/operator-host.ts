@@ -139,7 +139,7 @@ import {
   NOT_INPUT,
 } from '@yaks/session/conversation'
 
-import { type Fix, summary } from '@yaks/platform/dashboard'
+import { type Fix, summary } from '@yaks/dashboard/dashboard'
 
 type Store = OperatorStore
 let roomsBy = async (store: Store, entries: Bundle[]) => {

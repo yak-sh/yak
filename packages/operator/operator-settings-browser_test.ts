@@ -5,7 +5,7 @@ import { subscriptionEid } from '@yaks/push'
 import type { Device } from '@yaks/push/browser'
 import { bindSave } from '@yaks/ux/save'
 import { bindSettings } from './operator-settings-browser.ts'
-import { SAVE_THROUGH, type SavingForm } from '@yaks/platform/page-parts'
+import { SAVE_THROUGH, type SavingForm } from '@yaks/dashboard/page-parts'
 import {
   alertingEid,
   alertingRow,
@@ -14,7 +14,7 @@ import {
   settingsRow,
 } from './operator-settings.ts'
 import { ALERTING } from '@yaks/platform/names'
-import { graph } from '../platform/page-graph_fixture_test.ts'
+import { graph } from '../dashboard/page-graph_fixture_test.ts'
 import {
   ADA,
   lines,

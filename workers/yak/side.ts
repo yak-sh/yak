@@ -2,9 +2,9 @@ import { joinLink } from '@yaks/member/referral'
 import type { Recall } from '@yaks/api/recall'
 import { caught } from '@yaks/workerd/defects'
 // What the person's own pages draw, read from the directory: the sidebar's
-// spaces and apps (@yaks/platform/side-rows), their account, browsers and
+// spaces and apps (@yaks/dashboard/side-rows), their account, browsers and
 // friends (@yaks/platform/account-rows), the apps a space's Apps page lists
-// (@yaks/platform/space-apps), a space's month against its allowances
+// (@yaks/dashboard/space-apps), a space's month against its allowances
 // (@yaks/selling/payment-rows), and what an owner must set up in a space
 // before something works (@yaks/connections/blockers). A page asks it as it is
 // drawn (manage.ts `beside`), and the directory answers the same as a live
@@ -30,19 +30,23 @@ import {
   SIDE_SPACES,
   sideApps as appsLine,
   spaceRows,
-} from '@yaks/platform/side-rows'
+} from '@yaks/dashboard/side-rows'
 import type { Env } from './env.ts'
 import { visitDayRows, visitRows } from './views.ts'
 import { appRoleRows, type Directory, type Seat, walkTo } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { type Listed, listedRows, listedSpace } from '@yaks/platform/space-apps'
+import {
+  type Listed,
+  listedRows,
+  listedSpace,
+} from '@yaks/dashboard/space-apps'
 import {
   suggested,
   suggestedSpace,
   suggestionRows,
   workRows,
   workSpace,
-} from '@yaks/platform/dashboard'
+} from '@yaks/dashboard/dashboard'
 import { pilled, standing } from './gallery-row.ts'
 import {
   ACCOUNT,
@@ -81,9 +85,9 @@ import {
   invitableSpace,
 } from '@yaks/member/people-rows'
 import { ranked } from '@yaks/member/space-people'
-import { offerRows, offersSpace } from '@yaks/platform/update-rows'
+import { offerRows, offersSpace } from '@yaks/dashboard/offer-rows'
 import { updatesDesk } from './updates.ts'
-import { offersIn } from '@yaks/platform/updates-across'
+import { offersIn } from '@yaks/dashboard/updates-across'
 import { shelf } from './apps.ts'
 import { kernels } from '@yaks/serving/ladder'
 import { part as readPart } from '@yaks/effects/progress'
@@ -103,7 +107,7 @@ import {
   pageOf,
 } from '@yaks/connections/connections-page'
 import { connectionLinks } from '@yaks/connections/connection-links'
-import { directoryLinks } from '@yaks/platform/directory-jump'
+import { directoryLinks } from '@yaks/dashboard/directory-jump'
 import { gauges } from '@yaks/billing/standing'
 import { budget, monthOf, spent } from '@yaks/billing/meter'
 import { split } from '@yaks/billing/budget'
@@ -464,7 +468,7 @@ export let listedApps = async (
 }
 
 /** What the Dashboard of `space` suggests to `who`
- * (@yaks/platform/dashboard `suggested`): by its facts, about its apps most
+ * (@yaks/dashboard/dashboard `suggested`): by its facts, about its apps most
  * opened first, but what they dismissed. */
 let suggestionsFor = async (dir: Directory, space: Space, who: Who) => {
   let apps = (await appsFor(dir, space, who))

@@ -6,7 +6,7 @@ import { assert, assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
 import type { Item } from '@yaks/dashboard/places'
 import { Sidebar } from '@yaks/dashboard/Sidebar'
-import { icons } from '@yaks/platform/icons'
+import { icons } from '@yaks/dashboard/icons'
 import { brand } from '@yaks/site/mascot'
 
 let items: Item[] = [

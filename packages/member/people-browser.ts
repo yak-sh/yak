@@ -20,7 +20,7 @@ import { showError } from '@yaks/ui/ErrorNotice'
 import { copying } from '@yaks/ui/copy-browser'
 import { share, type Sharer } from './invite-binding.ts'
 import { actionFailure, tell } from '@yaks/platform/page-feedback'
-import { drawn, pageGraph } from '@yaks/platform/page-graph'
+import { drawn, pageGraph } from '@yaks/dashboard/page-graph'
 import {
   PEOPLE_ACTS,
   type PeopleAct,
@@ -38,7 +38,7 @@ import {
   type SendInvites,
   type Watched,
 } from './people-view.ts'
-import { sideWords } from '@yaks/platform/side-rows'
+import { sideWords } from '@yaks/dashboard/side-rows'
 
 /** The People view. */
 export let VIEW = '[data-view="people"]'

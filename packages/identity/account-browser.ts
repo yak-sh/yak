@@ -16,7 +16,7 @@ import {
   accountOf,
   type AccountWrite,
 } from '@yaks/platform/account-rows'
-import { SAVE_THROUGH, type SavingForm } from '@yaks/platform/page-parts'
+import { SAVE_THROUGH, type SavingForm } from '@yaks/dashboard/page-parts'
 
 /** What a settings form holding `body` makes of `account`; a blank name
  * leaves the saved one. */

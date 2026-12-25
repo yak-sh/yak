@@ -19,7 +19,7 @@
 import type { Drawn } from '@yaks/platform/directory-types'
 import { esc } from '@yaks/html/escape'
 import { declarationsPrefix } from '@yaks/blob/file-root'
-import { MARK } from '@yaks/platform/opening'
+import { MARK } from '@yaks/dashboard/opening'
 
 /** A screen as CSS reads it: its width and height in portrait, in points,
  * and how many pixels a point is. */

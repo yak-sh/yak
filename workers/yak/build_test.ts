@@ -9,7 +9,7 @@ import { operatorHistory } from '@yaks/operator/operator-history'
 import { operatorSettle } from '@yaks/operator/operator-open'
 import { operatorRemove } from '@yaks/operator/operator-removing'
 import { requestAsk } from '@yaks/selling/support-contract'
-import { updatesFound, updatesRead } from '@yaks/platform/updates-read'
+import { updatesFound, updatesRead } from '@yaks/dashboard/updates-read'
 import { operatorInspect } from '@yaks/operator/operator-inspect'
 import { confirmedOf, contactConfirm } from '@yaks/operator/operator-consent'
 import {

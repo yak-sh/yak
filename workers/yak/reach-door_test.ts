@@ -8,21 +8,21 @@ import type { Frame } from '@yaks/api'
 import type { Bundle } from '@yaks/graph'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { pendingRecords } from '@yaks/platform/domain-settings'
-import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
+import { REACH, TAB_PERSON } from '@yaks/dashboard/page-graph'
 import {
   UPDATE_WAITING,
   waitingCounts,
   waitingWords,
-} from '@yaks/platform/update-waiting'
-import { bindSide } from '@yaks/platform/side-browser'
+} from '@yaks/dashboard/update-waiting'
+import { bindSide } from '@yaks/dashboard/side-browser'
 import { section } from '@yaks/dashboard/places'
-import { sideParts, type SideView } from '@yaks/platform/side-parts'
+import { sideParts, type SideView } from '@yaks/dashboard/side-parts'
 import {
   pickedOf,
   SIDE_SPACES,
   sideApps,
   sideWords,
-} from '@yaks/platform/side-rows'
+} from '@yaks/dashboard/side-rows'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { friendSide } from '@yaks/friends/friends'
@@ -43,7 +43,7 @@ import {
   signedInOf,
 } from '@yaks/platform/account-rows'
 import { updateCards } from '@yaks/dashboard/update-rows'
-import { spaceUpdates, updateOffers } from '@yaks/platform/update-rows'
+import { spaceUpdates, updateOffers } from '@yaks/dashboard/offer-rows'
 import type { UpdatesView } from '@yaks/dashboard/updates-view'
 import { draftRows } from '@yaks/operator/operator-drafts'
 import {
@@ -65,7 +65,7 @@ import {
   visitCounts,
   visitWords,
 } from '@yaks/platform/visit-counts'
-import { listedOf, spaceApps } from '@yaks/platform/space-apps'
+import { listedOf, spaceApps } from '@yaks/dashboard/space-apps'
 import { AGENTS, agentsOf, agentsWords } from '@yaks/platform/agents'
 import {
   allowancesLine,
@@ -73,7 +73,7 @@ import {
   planLine,
   planOf,
 } from '@yaks/selling/payment-rows'
-import type { AppsView } from '@yaks/platform/space-apps-view'
+import type { AppsView } from '@yaks/dashboard/space-apps-view'
 import { chatPath, managePath, talkPath } from '@yaks/platform/routes'
 import { paneUrl } from '@yaks/friends/friends-pane'
 import { pageSheet, sidecarScript } from '@yaks/identity/skins'
@@ -89,7 +89,7 @@ import {
   spaceSettings,
   spaceTrash,
   suggestionsOf,
-} from '@yaks/platform/space-pages'
+} from '@yaks/dashboard/space-pages'
 import {
   actedOf,
   connectionsPage,
@@ -101,7 +101,7 @@ import {
   matchesPage,
   matchesRow,
 } from '@yaks/operator/operator-matches'
-import { ALL } from '@yaks/platform/updates-across'
+import { ALL } from '@yaks/dashboard/updates-across'
 import { sessionRow } from './browser-sessions.ts'
 import { referralEid } from '@yaks/member/referral'
 import { client } from '@yaks/client'

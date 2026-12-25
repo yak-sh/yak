@@ -11,7 +11,7 @@ import {
   Rows,
 } from '@yaks/ui/parts'
 import { type Choice, type Fund, money, type Rates, totalOf } from './giving.ts'
-import { labeled, said } from '@yaks/platform/page-parts'
+import { labeled, said } from '@yaks/dashboard/page-parts'
 import { perUnit } from '@yaks/text/money'
 import type { PaymentSession } from '@yaks/host/payments'
 

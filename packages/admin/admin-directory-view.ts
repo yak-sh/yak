@@ -34,9 +34,9 @@ import { type Host, spaceHost } from '@yaks/platform/host'
 import { idOf } from '@yaks/platform/listing'
 import { budget, starterOf } from '@yaks/billing/meter'
 import { DAILY, PER_BUILD, PER_SOURCE } from '@yaks/billing/newcomer-builds'
-import { empty, facts, listCard } from '@yaks/platform/page-parts'
+import { empty, facts, listCard } from '@yaks/dashboard/page-parts'
 import { ADMIN } from '@yaks/platform/routes'
-import { personName, type Writers } from '@yaks/platform/stamps'
+import { personName, type Writers } from '@yaks/dashboard/stamps'
 
 /** One page's reading of the directory: the rows it draws and those their
  * figures are counted from (`gather`), what each row uses, the names a row

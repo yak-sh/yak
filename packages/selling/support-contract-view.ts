@@ -18,7 +18,7 @@ import {
   type TimeEntry,
 } from './support-contract.ts'
 import { nextRenewal, type Setup } from './support-contract-service.ts'
-import { listCard } from '@yaks/platform/page-parts'
+import { listCard } from '@yaks/dashboard/page-parts'
 
 export type Usage = { used: number; left: number; entries: TimeEntry[] }
 

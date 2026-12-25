@@ -18,6 +18,7 @@
   "dependencies": {
     "@yaks/billing": "0.2.43",
     "@yaks/copy": "0.2.43",
+    "@yaks/dashboard": "0.2.43",
     "@yaks/html": "0.2.43",
     "@yaks/platform": "0.2.43",
     "@yaks/selling": "0.2.43",

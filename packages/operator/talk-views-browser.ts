@@ -35,8 +35,8 @@ import {
 import { chooseSideLink } from '@yaks/ux/sidebar-browser'
 import { actionWords } from '@yaks/inbox/actions-browser'
 import type { UpdatesView } from '@yaks/dashboard/updates-view'
-import { pageGraph } from '@yaks/platform/page-graph'
-import { SIDE } from '@yaks/platform/side-browser'
+import { pageGraph } from '@yaks/dashboard/page-graph'
+import { SIDE } from '@yaks/dashboard/side-browser'
 import { canvasAt, canvases, chooseCanvas } from './app-canvas-browser.ts'
 import {
   type CanvasRoot,

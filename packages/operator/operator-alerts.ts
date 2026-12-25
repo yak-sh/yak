@@ -3,7 +3,7 @@
 // `delivered`), and its `updates_dismiss`, which archives Updates for them. Keeping the notification and saying how it reaches them is
 // the host's (`Notifying`), so nothing here names a store.
 import { mentions, parse } from '@yaks/markdown/structural'
-import { appLink } from '@yaks/platform/app-link'
+import { appLink } from '@yaks/dashboard/app-link'
 import type { Tool } from '@yaks/session'
 import { CallError } from '@yaks/tools/errors'
 

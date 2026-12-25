@@ -2,7 +2,7 @@
  * What the app open beside the chat (./app-canvas-view.ts) is drawn from, as
  * the tab's page graph holds it (D-475 step 5):
  *
- * - the app's `sideApp` row (@yaks/platform/side-rows), which the side already watches:
+ * - the app's `sideApp` row (@yaks/dashboard/side-rows), which the side already watches:
  *   its name, its icon, and whether it is live, so the app's head and its
  *   live preview draw at once;
  * - `appMaking{app, made, pages, steps, draft, edited}`: what it is made of,

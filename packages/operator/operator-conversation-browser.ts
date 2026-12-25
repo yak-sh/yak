@@ -14,7 +14,7 @@ import type { MarkedApp } from '@yaks/platform/routes'
 import { hydrate, render } from '@yaks/react/draw'
 import { Host } from '@yaks/markdown'
 import { searchConversation } from './operator-search-browser.ts'
-import { pageGraph } from '@yaks/platform/page-graph'
+import { pageGraph } from '@yaks/dashboard/page-graph'
 import type { Bundle } from '@yaks/graph'
 import { isPromise } from '@yaks/fp'
 import { replicate } from '@yaks/sync'
@@ -129,7 +129,7 @@ export type Talking = ReturnType<typeof mountTalk>
 
 /**
  * The conversation mounted over what the server drew in `box`, in the tab's
- * page graph (@yaks/platform/page-graph), drawn for `person` and grown with
+ * page graph (@yaks/dashboard/page-graph), drawn for `person` and grown with
  * the store's `words` (`_words.js`, yaks.app's assets.ts): a step's frame (`heard`), a
  * reply's words as written so far (`typed`), a whole read (`read`, the
  * `operatorReading` answer) and

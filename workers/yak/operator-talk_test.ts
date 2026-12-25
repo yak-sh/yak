@@ -26,7 +26,7 @@ import {
   type Talking,
 } from '@yaks/operator/operator-conversation-browser'
 import type { TalkRead } from '@yaks/operator/operator-conversation'
-import { pageGraph } from '@yaks/platform/page-graph'
+import { pageGraph } from '@yaks/dashboard/page-graph'
 import { operatorVocab } from './operator-store.ts'
 import { pageDocs } from './operator-words.ts'
 import type { Lines, OpenedFold } from '@yaks/operator/operator-draw'

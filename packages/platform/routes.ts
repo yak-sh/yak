@@ -459,7 +459,7 @@ export let appMark = (at: string, app: MarkedApp): string => {
 }
 
 /** An app list's image and the mark it can paint before the image arrives:
- * the app's monogram (@yaks/platform/monogram), drawn by the stylesheet from
+ * the app's monogram (@yaks/dashboard/monogram), drawn by the stylesheet from
  * its letter and colour, so a list of many apps carries a few bytes for each
  * rather than a picture. An image a list shows on its first screen is
  * `eager`: one the browser holds paints with the page, where a lazy one waits
@@ -467,8 +467,7 @@ export let appMark = (at: string, app: MarkedApp): string => {
  * lazy.
  *
  * ```ts
- * import { appMarkImage } from '@yaks/platform/routes'
- * import { fill } from '@yaks/platform/monogram'
+ * import { appMarkImage, fill } from '@yaks/platform/routes'
  * import { assertEquals } from '@std/assert'
  * let { backdrop } = appMarkImage('https://ada.yaks.app/box', {
  *   eid: 'e1',

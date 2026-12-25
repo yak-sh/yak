@@ -72,7 +72,7 @@ import {
 } from '@yaks/serving/install-icons'
 import { installOut, installVersion } from './installed-icons.ts'
 import { splashAsked, splashPrefix } from '@yaks/serving/splash'
-import { monogram } from '@yaks/platform/monogram'
+import { monogram } from '@yaks/dashboard/monogram'
 import { reportAudience } from '@yaks/tracker/report-audience'
 import { CHECK } from '@yaks/browser/checking'
 import { forwarded, NOBODY, NOT_A_WRITER } from './build-door.ts'

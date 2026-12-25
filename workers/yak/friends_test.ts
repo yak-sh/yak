@@ -26,9 +26,9 @@ import {
   wrote,
 } from './probe.ts'
 import { managePath, talkPath } from '@yaks/platform/routes'
-import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
+import { REACH, TAB_PERSON } from '@yaks/dashboard/page-graph'
 import { APP_FRIEND, APP_FRIENDS } from '@yaks/friends/app-friends'
-import { DAY, type Day } from '@yaks/platform/updates-day'
+import { DAY, type Day } from '@yaks/dashboard/updates-day'
 import { paneUrl } from '@yaks/friends/friends-pane'
 
 let k = await kernel()

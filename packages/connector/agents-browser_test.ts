@@ -5,7 +5,7 @@ import { contentsHidden } from '@yaks/ui/container'
 import { bindAgents } from './agents-browser.ts'
 import { type Agent, AGENTS } from '@yaks/platform/agents'
 import type { AgentsView } from './agents-view.ts'
-import { graph } from '../platform/page-graph_fixture_test.ts'
+import { graph } from '../dashboard/page-graph_fixture_test.ts'
 import {
   CLAUDE,
   CODE,

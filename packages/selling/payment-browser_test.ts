@@ -5,7 +5,7 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
 import { bindPayment, fill } from './payment-browser.ts'
-import { SAVE_THROUGH, type SavingForm } from '@yaks/platform/page-parts'
+import { SAVE_THROUGH, type SavingForm } from '@yaks/dashboard/page-parts'
 import {
   allowancesLine,
   missingRow,
@@ -19,7 +19,7 @@ import {
   type PaymentRows,
   type PaymentView,
 } from './payment-view.ts'
-import { graph } from '../platform/page-graph_fixture_test.ts'
+import { graph } from '../dashboard/page-graph_fixture_test.ts'
 import {
   lines,
   page,

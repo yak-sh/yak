@@ -7,4 +7,4 @@ export let day = (iso: string): string => date(iso, 'UTC')
 export let moment = (iso: string): string =>
   pretty(iso, 'UTC') ? `${pretty(iso, 'UTC')} UTC` : ''
 
-export { sentence } from '@yaks/platform/page-parts'
+export { sentence } from '@yaks/dashboard/page-parts'

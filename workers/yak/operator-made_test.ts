@@ -17,7 +17,7 @@ import { TOOLS } from './tools.ts'
 import { chatPage } from './operator-page.ts'
 import { making } from './canvas-read.ts'
 import { drawCanvas } from '@yaks/operator/app-canvas-browser'
-import { DRAWN } from '@yaks/platform/page-graph'
+import { DRAWN } from '@yaks/dashboard/page-graph'
 
 let p = platform('operator-made')
 let person = crypto.randomUUID(), eid = crypto.randomUUID()

@@ -33,7 +33,7 @@ import {
 import { builderOf, SPACE } from './build-door.ts'
 import { createElement as h, type ReactNode } from 'react'
 import { Card, More, Rows } from '@yaks/ui/parts'
-import { detailRow } from '@yaks/platform/page-parts'
+import { detailRow } from '@yaks/dashboard/page-parts'
 import { type Host, spaceHost } from '@yaks/platform/host'
 import { lost } from './pages.ts'
 import { drawn, head } from './shell.ts'

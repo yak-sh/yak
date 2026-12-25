@@ -19,7 +19,7 @@ import {
   SHARED_APPS,
   sharedOf,
 } from '@yaks/platform/account-rows'
-import { pageGraph } from '@yaks/platform/page-graph'
+import { pageGraph } from '@yaks/dashboard/page-graph'
 import { type SharedView, sharedView } from './shared-view.ts'
 
 /** The Shared with you view. */

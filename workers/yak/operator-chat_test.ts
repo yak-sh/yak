@@ -31,7 +31,7 @@ import { inputBody } from '@yaks/operator/operator-source'
 import { personalMarks } from '@yaks/operator/operator-replies'
 import { CONVERSATION } from '@yaks/operator/talk-views'
 import { mountAside } from '@yaks/operator/operator-aside-browser'
-import { countAcross } from '@yaks/platform/side-browser'
+import { countAcross } from '@yaks/dashboard/side-browser'
 import { contentsHidden, withinHiddenContents } from '@yaks/ui/container'
 import { vapidKey } from '@yaks/push'
 import { toolEid } from '@yaks/tools/result'
@@ -58,7 +58,7 @@ import {
   spaced,
   talkPath,
 } from '@yaks/platform/routes'
-import { listedRows } from '@yaks/platform/space-apps'
+import { listedRows } from '@yaks/dashboard/space-apps'
 import { draftEid } from '@yaks/draft'
 import { line } from '@yaks/query'
 
@@ -1342,7 +1342,7 @@ test('what needs the person is counted once, in the side the settings pages shar
     assertEquals(document.querySelector('.Talk_Lists'), null)
     assertEquals(document.querySelector(`#u-${needs.eid}`), null)
     // one bell: the side's, and Menu wearing its count on a phone, each
-    // counted from the page graph's read (@yaks/platform/side-browser)
+    // counted from the page graph's read (@yaks/dashboard/side-browser)
     countAcross(document, new Map([[space.slug, 2]]))
     assertEquals(
       [...document.querySelectorAll('.Badge:not([hidden], .Badge-quiet)')].map((

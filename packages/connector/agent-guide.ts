@@ -13,7 +13,7 @@ import { More } from '@yaks/ui/More'
 import { TabSet } from '@yaks/ui/Tabs'
 import { apex, type Host, url } from '@yaks/platform/host'
 import { PITCH, PLATFORM, REPO as PUBLIC } from '@yaks/platform/names'
-import { copyable, firstAsk } from '@yaks/platform/page-parts'
+import { copyable, firstAsk } from '@yaks/dashboard/page-parts'
 import { OAUTH } from '@yaks/platform/routes'
 
 /** The connector's face, as each form that adds it asks: its name and its

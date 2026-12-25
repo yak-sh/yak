@@ -14,7 +14,7 @@ import {
   friendPermission,
   friendsStatus,
 } from '@yaks/friends/app-friends'
-import { appLink } from '@yaks/platform/app-link'
+import { appLink } from '@yaks/dashboard/app-link'
 import { appStore, type Directory, url } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { ACROSS } from '@yaks/store/door'

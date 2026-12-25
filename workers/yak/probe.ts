@@ -3,7 +3,7 @@
 import { childrenOf, PLATFORM_OBJECT } from './machine.ts'
 import { markOf } from '@yaks/mail/sent'
 import './runtime-resolve.ts'
-import { settingsEid as spaceEid } from '@yaks/platform/space-pages'
+import { settingsEid as spaceEid } from '@yaks/dashboard/space-pages'
 import { apex } from '@yaks/platform/host'
 import { routesOf } from '@yaks/platform/route-memory'
 import { challenge } from '@yaks/oauth'
@@ -20,7 +20,7 @@ import {
   accountEid,
   type AccountWrite,
 } from '@yaks/platform/account-rows'
-import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
+import { REACH, TAB_PERSON } from '@yaks/dashboard/page-graph'
 import { AGENTS, agentsOf } from '@yaks/platform/agents'
 import type { PeopleAct } from '@yaks/member/people-rows'
 import type { Load } from '@yaks/host'
@@ -117,7 +117,7 @@ export type Person = {
   name: string
 }
 
-/** `p`'s tab asking its page graph's door (@yaks/platform/page-graph). */
+/** `p`'s tab asking its page graph's door (@yaks/dashboard/page-graph). */
 export let reach = (
   k: Pick<Kernel, 'at' | 'host'>,
   p: Pick<Person, 'person' | 'cookie'>,
@@ -201,7 +201,7 @@ export let saveAccount = async (
 }
 
 /** `p` doing `act` to the space `space` through their page graph, as its
- * Settings, Domains or Trash page does (@yaks/platform/space-pages): its
+ * Settings, Domains or Trash page does (@yaks/dashboard/space-pages): its
  * `spaceSettings`, as Settings' Save bar writes them, or one of its acts. */
 export let spaceAct = (
   k: Pick<Kernel, 'at' | 'host'>,

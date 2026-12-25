@@ -251,7 +251,7 @@ export let KEEP =
 
 /** A tool that reaches past building, refused until the newcomer gives their
  * email: the Operator reads its message, and a page asks the person for the
- * address with a field and Send (@yaks/platform/page-parts `keepCard`). */
+ * address with a field and Send (@yaks/dashboard/page-parts `keepCard`). */
 export let unkeptTool = (name: string) =>
   Object.assign(refuse('access', `${name} needs their email first. ${KEEP}`), {
     ask: 'email',

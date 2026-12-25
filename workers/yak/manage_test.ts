@@ -38,7 +38,7 @@ import {
   windowPath,
 } from '@yaks/platform/routes'
 import { WAKE } from '@yaks/store/door'
-import { DASHBOARD, WHO } from '@yaks/platform/site-nav'
+import { DASHBOARD, WHO } from '@yaks/dashboard/site-nav'
 import { ACCOUNT_SIDECAR_FOLD, APP_SIDECAR_FOLD } from '@yaks/platform/names'
 import { type CanvasSlot, SLOT } from '@yaks/operator/app-canvas-view'
 import { AHEAD, FRAME, NAVIGATE } from '@yaks/ui/navigate'

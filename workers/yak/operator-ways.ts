@@ -6,7 +6,7 @@
 import { createElement as h } from 'react'
 import { Button, Card, Form, Icon, Logo, Toolbar } from '@yaks/ui/parts'
 import { copyable, copying } from './pages.ts'
-import { type IconName, icons } from '@yaks/platform/icons'
+import { type IconName, icons } from '@yaks/dashboard/icons'
 import type { Env } from './env.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import { enabling, managePath } from '@yaks/platform/routes'

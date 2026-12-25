@@ -14,7 +14,6 @@ import {
 import { kits as dashboard } from '@yaks/dashboard/ui'
 import { kits as friends } from '@yaks/friends/ui'
 import { kits as member } from '@yaks/member/ui'
-import { kits as platform } from '@yaks/platform/ui'
 import { dressed } from '@yaks/ui/routes'
 import {
   APP_GUIDE_CSS,
@@ -119,7 +118,6 @@ export let WORN = [
 export let worn: Composition = {
   kits: {
     base: Object.fromEntries(WORN.map((name) => [name, parts[name]])),
-    ...platform,
     ...member,
     ...friends,
     ...dashboard,

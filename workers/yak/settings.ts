@@ -1,14 +1,14 @@
 // The hosted settings door: fields use the kit's Save behavior, and write
 // through the same forms as the settings pages and their existing tools, or
 // through the page graph where the page drawn from it says so
-// (@yaks/platform/page-parts `SAVE_THROUGH`).
+// (@yaks/dashboard/page-parts `SAVE_THROUGH`).
 import { inPage } from '@yaks/ui/in-page'
 import { bindSave, type SaveBinding } from '@yaks/ux/save'
 import { tips } from '@yaks/ui/parts'
 import { CallError } from '@yaks/tools/errors'
 import { settingsDrafts } from '@yaks/connections/settings-drafts-browser'
 import { LEAVE, PAGE } from '@yaks/ui/navigate'
-import { SAVE_THROUGH, type SavingForm } from '@yaks/platform/page-parts'
+import { SAVE_THROUGH, type SavingForm } from '@yaks/dashboard/page-parts'
 
 let report = (error: unknown) =>
   queueMicrotask(() => {

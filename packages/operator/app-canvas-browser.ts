@@ -24,8 +24,8 @@ import { mint } from '@yaks/graph'
 import { afterPaint, leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { sidecar } from '@yaks/ux/sidecar'
 import { SIDECAR } from '@yaks/platform/names'
-import { pageGraph } from '@yaks/platform/page-graph'
-import { appsOf, sideApps, sideWords } from '@yaks/platform/side-rows'
+import { pageGraph } from '@yaks/dashboard/page-graph'
+import { appsOf, sideApps, sideWords } from '@yaks/dashboard/side-rows'
 import {
   appCanvasWords,
   appMaking,
@@ -44,7 +44,7 @@ import {
   showing,
   VIEW,
 } from './app-canvas-view.ts'
-import type { SideView } from '@yaks/platform/side-parts'
+import type { SideView } from '@yaks/dashboard/side-parts'
 import { refusal } from '@yaks/platform/page-feedback'
 
 // The rows the page carried for its first paint stay as they are.

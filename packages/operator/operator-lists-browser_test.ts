@@ -6,7 +6,7 @@ import type { Bundle } from '@yaks/graph'
 import { bindLists } from './operator-lists-browser.ts'
 import { type Listed, listRows, operatorLists } from './operator-lists.ts'
 import { ListsSlot, SLOT } from './operator-lists-view.ts'
-import { graph } from '../platform/page-graph_fixture_test.ts'
+import { graph } from '../dashboard/page-graph_fixture_test.ts'
 
 let slot = { person: 'ada', space: 'club', action: '/a', back: '/here' }
 let page = () => {

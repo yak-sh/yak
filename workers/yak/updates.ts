@@ -1,6 +1,6 @@
 import { friendHost } from './friends.ts'
 // How the Worker reaches what Updates are read from and answered in
-// (@yaks/platform/updates-across `Desk`): the Operator's store in its builder
+// (@yaks/dashboard/updates-across `Desk`): the Operator's store in its builder
 // object, the directory's offers, requests and messages, and a space's files
 // and drafts, which a choice on a card shows.
 import {
@@ -21,16 +21,16 @@ import {
 import { bound, type Env } from './env.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Who } from './session.ts'
-import type { Desk } from '@yaks/platform/updates-across'
+import type { Desk } from '@yaks/dashboard/updates-across'
 import type { Bundle } from '@yaks/graph'
-import { UPDATE_WAITING, waitingFrom } from '@yaks/platform/update-waiting'
+import { UPDATE_WAITING, waitingFrom } from '@yaks/dashboard/update-waiting'
 import {
   type UpdatesAsked,
   updatesFound,
   updatesRead,
-} from '@yaks/platform/updates-read'
+} from '@yaks/dashboard/updates-read'
 import { storeApply, storeQuery } from './build-door.ts'
-import { actedOf, updateAct } from '@yaks/platform/updates-act'
+import { actedOf, updateAct } from '@yaks/dashboard/updates-act'
 import { fileAnswer } from '@yaks/platform/space-file'
 import { type Directory, directory, directoryOf, fetch } from './directory.ts'
 import { inApp } from './tool.ts'

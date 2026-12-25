@@ -27,7 +27,7 @@ import type { Drafts } from '@yaks/ux'
 import { Conversation } from '@yaks/ux/conversation'
 import { Attachments, Composer, Drop, Form, Icon, Pills } from '@yaks/ui/parts'
 import { Idle } from '@yaks/site/mascot'
-import { icons } from '@yaks/platform/icons'
+import { icons } from '@yaks/dashboard/icons'
 import { Filed } from '@yaks/session/conversation'
 
 /** What the page's box is, as the server says it, the same on the page. */

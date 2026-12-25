@@ -42,9 +42,9 @@ import { showError } from '@yaks/ui/ErrorNotice'
 import { DRAW, type Drawing, leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { actionFailure, tell } from '@yaks/platform/page-feedback'
 import { bindConnectionIcon } from './connection-icon-browser.ts'
-import { drawn, pageGraph } from '@yaks/platform/page-graph'
+import { drawn, pageGraph } from '@yaks/dashboard/page-graph'
 import { leaveTo, leaveWords } from '@yaks/platform/leave'
-import { SAVE_THROUGH, type SavingForm } from '@yaks/platform/page-parts'
+import { SAVE_THROUGH, type SavingForm } from '@yaks/dashboard/page-parts'
 import {
   actedOf,
   askOf,

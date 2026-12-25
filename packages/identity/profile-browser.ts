@@ -35,9 +35,9 @@ import {
 } from '@yaks/platform/account-rows'
 import { savesAccount } from './account-browser.ts'
 import { refusal, tell } from '@yaks/platform/page-feedback'
-import { pageGraph } from '@yaks/platform/page-graph'
+import { pageGraph } from '@yaks/dashboard/page-graph'
 import { type ProfileView, profileView } from './profile-view.ts'
-import { pickedOf, SIDE_SPACES, sideWords } from '@yaks/platform/side-rows'
+import { pickedOf, SIDE_SPACES, sideWords } from '@yaks/dashboard/side-rows'
 import { skin } from './skins.ts'
 
 /** The Profile view. */

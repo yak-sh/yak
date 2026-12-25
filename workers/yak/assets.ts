@@ -129,7 +129,7 @@ export let ASSETS: Asset[] = [
   { name: 'data.js', bundle: of('@yaks/data-editor/editor') },
   {
     name: '_dates.js',
-    bundle: of('@yaks/platform/dates-browser'),
+    bundle: of('@yaks/dashboard/dates-browser'),
     named: true,
   },
   {
@@ -280,10 +280,10 @@ export let ASSETS: Asset[] = [
     ...paged,
     named: true,
   },
-  // A space's Apps page kept current (@yaks/platform/space-apps-browser).
+  // A space's Apps page kept current (@yaks/dashboard/space-apps-browser).
   {
     name: '_apps.js',
-    bundle: of('@yaks/platform/space-apps-browser'),
+    bundle: of('@yaks/dashboard/space-apps-browser'),
     ...paged,
     named: true,
   },
@@ -353,10 +353,10 @@ export let ASSETS: Asset[] = [
     named: true,
   },
   // A space's Settings, Domains and Trash kept current
-  // (@yaks/platform/space-pages-browser).
+  // (@yaks/dashboard/space-pages-browser).
   {
     name: '_space-pages.js',
-    bundle: of('@yaks/platform/space-pages-browser'),
+    bundle: of('@yaks/dashboard/space-pages-browser'),
     ...paged,
     named: true,
   },
@@ -368,10 +368,10 @@ export let ASSETS: Asset[] = [
     ...operator,
     named: true,
   },
-  // A space's Dashboard kept current (@yaks/platform/dashboard-browser).
+  // A space's Dashboard kept current (@yaks/dashboard/dashboard-browser).
   {
     name: '_dashboard.js',
-    bundle: of('@yaks/platform/dashboard-browser'),
+    bundle: of('@yaks/dashboard/dashboard-browser'),
     ...operator,
     named: true,
   },
@@ -392,7 +392,7 @@ export let ASSETS: Asset[] = [
   { name: '_sending.js', bundle: of('@yaks/ux/sending'), named: true },
   {
     name: '_jump.js',
-    bundle: of('@yaks/platform/jump-browser'),
+    bundle: of('@yaks/dashboard/jump-browser'),
     named: true,
     ...paged,
   },
@@ -454,7 +454,7 @@ export let ASSETS: Asset[] = [
   { name: 'style.css', named: true },
   {
     name: '_pages-layout.css',
-    file: here('../../packages/platform/pages.css'),
+    file: here('../../packages/dashboard/pages.css'),
   },
   ...SKINS.map(({ name }) => ({
     name: pageSheet(name),

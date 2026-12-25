@@ -2,7 +2,7 @@ import { PLATFORM_SPACE } from '@yaks/platform/names'
 import { equal, test } from '@yaks/testing'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
-import { graph as fixture } from '../platform/page-graph_fixture_test.ts'
+import { graph as fixture } from '../dashboard/page-graph_fixture_test.ts'
 import {
   type Asked,
   type Blocker,

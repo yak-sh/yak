@@ -10,7 +10,7 @@ import type { Store } from '@yaks/draft/browser'
  */
 import { draftDoc } from '@yaks/draft/vocab'
 import { type Clock, system } from '@yaks/fp'
-import { pageGraph } from '@yaks/platform/page-graph'
+import { pageGraph } from '@yaks/dashboard/page-graph'
 import {
   draftStore,
   operatorDrafts,

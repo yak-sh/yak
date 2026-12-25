@@ -3,11 +3,11 @@
 // what is theirs or nobody's, and writes only their drafts and the archive
 // marks on their own lines. A socket stands by the seat its handshake read, and the
 // directory saying a seat moved is what reads it again.
-import { spaceUpdates } from '@yaks/platform/update-rows'
+import { spaceUpdates } from '@yaks/dashboard/offer-rows'
 import { clock, equal, test, until } from '@yaks/testing'
 import { updateCards } from '@yaks/dashboard/update-rows'
 import { operatorDrafts } from '@yaks/operator/operator-drafts'
-import { appRepairs } from '@yaks/platform/space-apps'
+import { appRepairs } from '@yaks/dashboard/space-apps'
 import { operatorSettings } from '@yaks/operator/operator-settings'
 import { operatorTalk, stand, type Told } from '@yaks/operator/operator-talk'
 import { toolEid } from '@yaks/tools/result'

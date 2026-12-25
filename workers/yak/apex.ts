@@ -11,6 +11,7 @@ import { refusing } from '@yaks/workerd/defects'
 import { UPLOAD_PATH } from '@yaks/blob/connector-upload'
 import { NEWS, newsDoor } from '@yaks/mail/platform-news'
 import { UNSUBSCRIBE, unsubscribeDoor } from '@yaks/mail/member-letters'
+import { qrPng } from '@yaks/dashboard/qr'
 import { inviteQrDoor, ticketed } from '@yaks/platform/letter-links'
 // The apex's own pages and doors (kernel.ts routes here): the home page and
 // the listings Site caches, sign-in, the dashboard, the admin's directory,
@@ -36,7 +37,7 @@ import * as install from './install.ts'
 import * as appPage from './app-page.ts'
 import * as publisherPage from './publisher-page.ts'
 import { isListing, UI_GUIDE } from '@yaks/serving/kept-page'
-import { sprite } from '@yaks/platform/icons'
+import { sprite } from '@yaks/dashboard/icons'
 import { copying, lost, page } from './pages.ts'
 import { sessionPerson, sessionReading } from './session.ts'
 import { callback } from './connections.ts'
@@ -194,7 +195,7 @@ export let answer = async (req: Request, env: Env, path: string) => {
     return (await import('./screen.ts')).fetch(req, env)
   }
   // An invite's QR code as a PNG, which a member letter shows, signed out.
-  let code = await inviteQrDoor(req, env)
+  let code = await inviteQrDoor(req, env, qrPng)
   if (code) return code
   // A member's one-click unsubscribe from yaks.app's letters to its members
   // (@yaks/mail/member-letters), signed out.

@@ -33,7 +33,7 @@ import type { Space } from '@yaks/platform/directory-types'
 import { vouched, type Who } from '@yaks/platform/caller'
 import { EID, refuse, text } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
-import type { Update } from '@yaks/platform/update-rows'
+import type { Update } from '@yaks/dashboard/offer-rows'
 import {
   accepted,
   called,

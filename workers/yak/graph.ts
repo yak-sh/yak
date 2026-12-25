@@ -240,7 +240,7 @@ import {
   recognition,
 } from '@yaks/face/host'
 import { FACE_MODEL } from '@yaks/face/protocol'
-import { RECOGNITION_TERMS } from '@yaks/platform/space-pages'
+import { RECOGNITION_TERMS } from '@yaks/dashboard/space-pages'
 import type { Access as FaceAccess } from '@yaks/face/tools'
 import { roomFor, Untaken } from '@yaks/blob/upload'
 import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
@@ -590,7 +590,7 @@ import {
   regionalPageRows,
   url as appUrl,
 } from './directory.ts'
-import { UPDATE_WAITING } from '@yaks/platform/update-waiting'
+import { UPDATE_WAITING } from '@yaks/dashboard/update-waiting'
 import {
   PAGE_PRESENCE,
   personChanges,
@@ -611,7 +611,7 @@ import {
   raisedAt,
   unconfirmed,
 } from '@yaks/directory/fence'
-import { spaceLine } from '@yaks/platform/space-pages'
+import { spaceLine } from '@yaks/dashboard/space-pages'
 import {
   isRetired,
   returned,
@@ -3278,7 +3278,9 @@ export class Store extends Durable {
               )
             }
             let { updatesDesk } = await import('./updates.ts')
-            let { waitingSeats } = await import('@yaks/platform/updates-across')
+            let { waitingSeats } = await import(
+              '@yaks/dashboard/updates-across'
+            )
             return (await waitingSeats(
               updatesDesk(this.#bind as Env, dir),
               read.person,

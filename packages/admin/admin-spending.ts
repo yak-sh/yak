@@ -35,7 +35,7 @@ import {
   subscriptionCredits,
 } from '@yaks/billing/provider-credits'
 import { ADMIN } from '@yaks/platform/routes'
-import { personName } from '@yaks/platform/stamps'
+import { personName } from '@yaks/dashboard/stamps'
 
 // The days the page covers.
 let DAYS = 30

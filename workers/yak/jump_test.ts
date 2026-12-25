@@ -1,7 +1,7 @@
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { mint } from '@yaks/graph'
 import { managePath, taskEntityPath } from '@yaks/platform/routes'
-import { SEARCH } from '@yaks/platform/site-nav'
+import { SEARCH } from '@yaks/dashboard/site-nav'
 import { test } from '@yaks/testing'
 import type { Choice, Destination } from '@yaks/ux/jump'
 import { parseHTML } from 'linkedom'

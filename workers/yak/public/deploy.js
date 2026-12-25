@@ -16,7 +16,7 @@
 //
 // Whether a newer deploy answers is also the page's to ask
 // (`Symbol.for('yaks.outlived')`): a view that fails to draw what the newer
-// deploy answered moves onto it at once (@yaks/platform/page-graph).
+// deploy answered moves onto it at once (@yaks/dashboard/page-graph).
 {
   let script = document.currentScript
   let mine = script?.dataset.deploy

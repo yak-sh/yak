@@ -13,7 +13,7 @@ import { PART, type TalkView } from './talk-views.ts'
 import { VIEW, VIEWED } from '@yaks/platform/names'
 import { type Heard, pageTalk } from './operator-talk-browser.ts'
 import { operatorTalk } from './operator-talk.ts'
-import { graph } from '../platform/page-graph_fixture_test.ts'
+import { graph } from '../dashboard/page-graph_fixture_test.ts'
 import { CANVAS_CHANGED, type CanvasChoice, SLOT } from './app-canvas-view.ts'
 import {
   page as openedCanvas,

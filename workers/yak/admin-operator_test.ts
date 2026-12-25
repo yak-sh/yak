@@ -18,7 +18,7 @@ import { platform } from './testing.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { rootOf } from '@yaks/operator/operator-root'
 import { conversationOf, historyIn } from './operator-host.ts'
-import { dates } from '@yaks/platform/dates'
+import { dates } from '@yaks/dashboard/dates'
 import { COOKIE } from '@yaks/platform/cookie'
 import { sign } from '@yaks/identity/token'
 

@@ -21,7 +21,7 @@ import {
   ConnectedCall,
   ConnectedConversation,
 } from './connected-activity-view.ts'
-import { pageGraph, REACH } from '@yaks/platform/page-graph'
+import { pageGraph, REACH } from '@yaks/dashboard/page-graph'
 
 /** Mount a live browser in the initiating call's slot. The disposer stops
  * streaming when the fold closes, the page hides, or the run ends. */

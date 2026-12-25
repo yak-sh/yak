@@ -1,7 +1,7 @@
 /**
  * What can be done with an item, and the menu that offers it. An item's
  * actions are declared once, beside what draws that kind of item (an app's
- * beside its tile, @yaks/platform/app-tile `appActions`), as data: a label
+ * beside its tile, @yaks/dashboard/app-tile `appActions`), as data: a label
  * and what a press does. The item's menu (`ActionMenu`) and its own buttons
  * (`actionProps`) are drawn from the same declaration, so they cannot drift.
  *

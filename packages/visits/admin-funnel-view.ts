@@ -13,7 +13,7 @@ import { Search } from '@yaks/ui/Search'
 import { Stack } from '@yaks/ui/Stack'
 import { NAMES } from '@yaks/ui/navigate'
 import { day } from '@yaks/ui/relative'
-import { empty, facts } from '@yaks/platform/page-parts'
+import { empty, facts } from '@yaks/dashboard/page-parts'
 import {
   badgeReferralSays,
   followedSays,

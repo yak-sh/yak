@@ -40,10 +40,10 @@ import { invoiceProgress, paymentRead } from './payment-reads.ts'
 import { allowancesLine, type Part } from '@yaks/selling/payment-rows'
 import { monthOf } from '@yaks/billing/meter'
 import { type DeskPage, nothingHere, page, sentence } from './pages.ts'
-import { appWindow } from '@yaks/platform/app-window-view'
+import { appWindow } from '@yaks/dashboard/app-window-view'
 import { askOf } from '@yaks/connections/connections-page'
 import { logoed, logoImage, logoPosted } from './logo.ts'
-import { monogram } from '@yaks/platform/monogram'
+import { monogram } from '@yaks/dashboard/monogram'
 import type { LogoSize } from '@yaks/blob/space-logo'
 import { peopleAct, peopleFields, peopleWrite } from '@yaks/member/people-rows'
 import { peopleLines } from '@yaks/member/people-view'
@@ -74,7 +74,7 @@ import {
 } from '@yaks/platform/routes'
 import { type UpdateFilter, updateFilter } from '@yaks/dashboard/update-rows'
 import type { Roster } from '@yaks/platform/directory-route'
-import { REACH } from '@yaks/platform/page-graph'
+import { REACH } from '@yaks/dashboard/page-graph'
 import { ACCOUNT_SIDECAR_FOLD, SLUG } from '@yaks/platform/names'
 import { type Who, whoIs } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
@@ -109,10 +109,10 @@ import { FILED } from '@yaks/api/refuse'
 import { codeAhead } from '@yaks/member/referral'
 import { within } from '@yaks/fp'
 import { browserLanguages } from '@yaks/copy'
-import { waitingCounts } from '@yaks/platform/update-waiting'
+import { waitingCounts } from '@yaks/dashboard/update-waiting'
 import { updatesDesk } from './updates.ts'
-import { updatesAnswer, waitingRows } from '@yaks/platform/updates-across'
-import { listedRows } from '@yaks/platform/space-apps'
+import { updatesAnswer, waitingRows } from '@yaks/dashboard/updates-across'
+import { listedRows } from '@yaks/dashboard/space-apps'
 import { agentsIn } from './agent-rows.ts'
 import {
   ACCOUNT,
@@ -122,9 +122,9 @@ import {
   SHARED_APPS,
   SIGNED_IN,
 } from '@yaks/platform/account-rows'
-import { SIDE_SPACES } from '@yaks/platform/side-rows'
+import { SIDE_SPACES } from '@yaks/dashboard/side-rows'
 import { billedDomains } from './domains.ts'
-import type { SpacePage } from '@yaks/platform/space-pages-view'
+import type { SpacePage } from '@yaks/dashboard/space-pages-view'
 import { aboutPath, SWITCH_FROM, switchPage } from '@yaks/platform/space-switch'
 import { attributionTag } from '@yaks/visits/platform-arrival'
 
@@ -228,7 +228,7 @@ let rosterOf = (at: SpaceAt): Roster =>
 // Only the isolate that loaded the renderer for this deployment can say so.
 let dashboardWarm: { version: string; at: number; ray?: string } | undefined
 
-// An app alone in the window (@yaks/platform/app-window-view): the page is
+// An app alone in the window (@yaks/dashboard/app-window-view): the page is
 // only its frame, so it reads nothing; the app answers for who may see it.
 let windowed = (
   env: Env,
@@ -475,7 +475,7 @@ export let manage = async (
       at.account == 'invite' && (req.method == 'GET' || req.method == 'HEAD')
     ) {
       let [{ INVITE_TAB }, { paneAddress }, own] = await Promise.all([
-        import('@yaks/platform/site-nav'),
+        import('@yaks/dashboard/site-nav'),
         import('@yaks/friends/friends-pane'),
         opens(dir, person),
       ])
@@ -1279,7 +1279,7 @@ let sideReads = (
 
 /** How long a page waits on the person's Updates counts beyond its other
  * reads before it is drawn with its badges hidden, for the page graph to
- * say them (@yaks/platform/side-browser). */
+ * say them (@yaks/dashboard/side-browser). */
 export let WAITING_WAIT = 500
 
 // Whether `req` loads a document, whose side draws the Updates badges from
@@ -1293,7 +1293,7 @@ let loading = (req: Request) =>
   (req.headers.get('sec-fetch-mode') == 'navigate' || req.headers.has(FRESH))
 
 // The person's Updates counts by space, as the page graph says them
-// (@yaks/platform/updates-across `waitingRows`), or none when they are not in within
+// (@yaks/dashboard/updates-across `waitingRows`), or none when they are not in within
 // `WAITING_WAIT`.
 let waitingIn = async (
   env: Env,
@@ -1416,7 +1416,7 @@ let desk = async (
   // not yet in the directory has them read from the provider's KV, which
   // takes longer than the rest of the page (T-149703, grant-rows.ts); the
   // page graph asks for the row when it is not (agent-rows.ts), and what
-  // depends on it waits unsettled (@yaks/platform/page-parts `state`).
+  // depends on it waits unsettled (@yaks/dashboard/page-parts `state`).
   let agentsRow = view == 'apps' || view == 'new'
     ? agentsIn(env, dir, owner)
     : undefined
@@ -1483,7 +1483,7 @@ let desk = async (
     dir.lines(walkTo(space.slug, space.eid)),
     dir.hosts(walkTo(space.slug, space.eid)),
     // The rows a page drawn from the page graph's reads is drawn from
-    // (@yaks/platform/space-pages-view), carried for its first paint.
+    // (@yaks/dashboard/space-pages-view), carried for its first paint.
     view == 'settings' || view == 'domains' || view == 'trash'
       ? import('./space-pages.ts').then(({ spaceHeld }) =>
         spaceHeld(env, dir, owner, space.eid, view, q.get('q') ?? '')

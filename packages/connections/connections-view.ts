@@ -69,8 +69,8 @@ import {
   type Tier,
 } from '@yaks/platform/plans'
 import { planPrice } from '@yaks/platform/plans'
-import { choice } from '@yaks/platform/side-parts'
-import type { Picked } from '@yaks/platform/side-rows'
+import { choice } from '@yaks/dashboard/side-parts'
+import type { Picked } from '@yaks/dashboard/side-rows'
 import {
   availableSection,
   fieldsOf,
@@ -79,7 +79,7 @@ import {
   said as told,
   sentence,
   status,
-} from '@yaks/platform/page-parts'
+} from '@yaks/dashboard/page-parts'
 import {
   credentialHelp,
   credentialLabel,

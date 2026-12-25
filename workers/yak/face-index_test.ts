@@ -10,7 +10,7 @@ import { KERNEL } from '@yaks/store/meta'
 import { ADA, ADA_OWNS, as, platform, seeded } from './serving-probe.ts'
 import { visit } from './serving-data-probe.ts'
 import { spaceApply } from './space-pages.ts'
-import { settingsRow } from '@yaks/platform/space-pages'
+import { settingsRow } from '@yaks/dashboard/space-pages'
 
 test('photo indexing and a busy face embed use durable jobs', async () => {
   let time = clock(Date.now())

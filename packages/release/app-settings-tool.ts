@@ -28,7 +28,7 @@ import { appUrl, spaceHost } from '@yaks/platform/host'
 import { sandboxing } from '@yaks/platform/installs'
 import { joinErrors } from '@yaks/store/manifest'
 import { HELD } from './site-preview.ts'
-import { chatAccess } from '@yaks/platform/space-apps'
+import { chatAccess } from '@yaks/dashboard/space-apps'
 import type { Reach } from '@yaks/platform/tool-reach'
 import { shaOf, unshot } from '@yaks/blob/upload-address'
 

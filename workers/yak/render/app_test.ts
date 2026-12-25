@@ -10,9 +10,9 @@ import { resolve } from '@yaks/render'
 import { mount } from '../../../packages/react/test-dom.ts'
 import { markup } from '../html.ts'
 import { desk } from '../desk-pages.ts'
-import { app } from '@yaks/platform/app-tile'
+import { app } from '@yaks/dashboard/app-tile'
 import { registry, tile, vocab } from './mod.ts'
-import { listedRows } from '@yaks/platform/space-apps'
+import { listedRows } from '@yaks/dashboard/space-apps'
 import { appMark } from '@yaks/platform/routes'
 
 type Listed = Parameters<typeof tile>[0]

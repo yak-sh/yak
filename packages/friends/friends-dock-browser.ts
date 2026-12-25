@@ -60,11 +60,11 @@ import {
   unread,
 } from './friends-dock-view.ts'
 import { PANE, paneValue } from './friends-pane.ts'
-import { INVITE_PANE } from '@yaks/platform/site-nav'
-import { openInvite } from '@yaks/platform/open-invite'
+import { INVITE_PANE } from '@yaks/dashboard/site-nav'
+import { openInvite } from '@yaks/dashboard/open-invite'
 import { managePath } from '@yaks/platform/routes'
 import { bindInvitePane } from '@yaks/member/invite-binding'
-import { pageGraph } from '@yaks/platform/page-graph'
+import { pageGraph } from '@yaks/dashboard/page-graph'
 import { settingsDrafts } from '@yaks/connections/settings-drafts-browser'
 
 /** How long a toast stays. */

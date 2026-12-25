@@ -35,7 +35,7 @@ import {
 import type { Sending } from '@yaks/operator/operator-send'
 import type { Inspecting } from '@yaks/operator/operator-inspect'
 import { activeRepairs } from '@yaks/operator/operator-wait'
-import type { Acting } from '@yaks/platform/updates-act'
+import type { Acting } from '@yaks/dashboard/updates-act'
 import { pageTasks } from '@yaks/operator/operator-tasks'
 import { acting as updateActing } from './operator-updates.ts'
 import { type Asker, operatorApi } from './operator-api.ts'

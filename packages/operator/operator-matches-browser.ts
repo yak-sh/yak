@@ -21,7 +21,7 @@ import type { Client } from '@yaks/client'
 import { mint } from '@yaks/graph/identity'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { actionFailure, tell } from '@yaks/platform/page-feedback'
-import { pageGraph } from '@yaks/platform/page-graph'
+import { pageGraph } from '@yaks/dashboard/page-graph'
 import {
   type Matches,
   matchesOf,

@@ -14,7 +14,7 @@ import {
   type Told,
   warmTalk,
 } from './operator-talk.ts'
-import { graph } from '../platform/page-graph_fixture_test.ts'
+import { graph } from '../dashboard/page-graph_fixture_test.ts'
 import { type Hearing, pageTalk } from './operator-talk-browser.ts'
 
 test('a conversation’s line says its space and the conversation shown, and parses as a query', () => {

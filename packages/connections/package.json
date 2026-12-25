@@ -108,6 +108,7 @@
     "@yaks/client": "0.2.43",
     "@yaks/cloudflare": "0.2.43",
     "@yaks/d1": "0.2.43",
+    "@yaks/dashboard": "0.2.43",
     "@yaks/draft": "0.2.43",
     "@yaks/durable-object": "0.2.43",
     "@yaks/edge": "0.2.43",

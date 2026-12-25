@@ -11,7 +11,7 @@
  * confirmed friend, `friendMessage{from, to, words, at, read, operator}`, the
  * newest {@link HELD_MESSAGES}. The directory answers each as a read
  * of the person (graph.ts `/person/ws`), and the tab's page graph watches them through
- * its door (reach-door.ts), as it does the side's (./side-rows.ts).
+ * its door (reach-door.ts), as it does the side's (@yaks/dashboard/side-rows).
  *
  * The person changes them through the page graph: an `account` row written
  * with a new name, `skin`, `hidden` or `first` (the slug of a space they own, which

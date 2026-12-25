@@ -22,7 +22,7 @@ import { amount } from '@yaks/text/money'
 import { type Interval } from '@yaks/selling/price'
 import { planAmount, planPrice, planSaving } from '@yaks/platform/plans'
 import { GET_PLAN, managePath } from '@yaks/platform/routes'
-import { INVITE_CODE } from '@yaks/platform/site-nav'
+import { INVITE_CODE } from '@yaks/dashboard/site-nav'
 import { CLUB_DEMOS, CLUB_FEATURES, CLUB_SCENES } from './clubs.ts'
 import { DEMOS, SCENES, TURNS } from './demos.ts'
 import { GAME_DEMOS, GAME_FEATURES, GAME_SCENES } from './games.ts'
@@ -147,7 +147,7 @@ let YakRun = ({ copy }: { copy: Copy }): ReactElement => (
 /** What a person signed in finds under the hero's box in place of Sign up:
  * their own invite code, large enough for a friend to scan off their
  * screen, and what each friend who builds earns them. Its image is filled
- * in once the page knows they are signed in (@yaks/platform/site-nav `island`). */
+ * in once the page knows they are signed in (@yaks/dashboard/site-nav `island`). */
 let Invite = ({ copy }: { copy: Copy }): ReactElement => (
   <Card className='Hello_Invite'>
     <a className='Hello_InviteCode' href={managePath('invite')}>

@@ -6,10 +6,10 @@ import { friendSide } from '@yaks/platform/friend-relationship'
 import { allowancesLine, planLine } from '@yaks/selling/payment-rows'
 import { personChanges, presenceWatches } from './person-lines.ts'
 import { blockers } from '@yaks/connections/blockers'
-import { SIDE_SPACES, sideApps } from '@yaks/platform/side-rows'
-import { spaceApps } from '@yaks/platform/space-apps'
-import { spaceSettings } from '@yaks/platform/space-pages'
-import { UPDATE_WAITING } from '@yaks/platform/update-waiting'
+import { SIDE_SPACES, sideApps } from '@yaks/dashboard/side-rows'
+import { spaceApps } from '@yaks/dashboard/space-apps'
+import { spaceSettings } from '@yaks/dashboard/space-pages'
+import { UPDATE_WAITING } from '@yaks/dashboard/update-waiting'
 
 let lines = [
   ACCOUNT,

@@ -22,9 +22,9 @@ import { item, Sidecar } from '@yaks/ui/Sidecar'
 // @ts-types="@yaks/ui/lucide"
 import gift from 'lucide/dist/esm/icons/gift.mjs'
 import { STARTER } from '@yaks/platform/plans'
-import { qr } from '@yaks/platform/qr'
+import { qr } from '@yaks/dashboard/qr'
 import type { El } from '@yaks/ui/parts'
-import { INVITE_PANE, INVITE_TAB } from '@yaks/platform/site-nav'
+import { INVITE_PANE, INVITE_TAB } from '@yaks/dashboard/site-nav'
 
 type Link = { link: string; share?: boolean }
 

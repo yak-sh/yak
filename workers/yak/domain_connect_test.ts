@@ -5,7 +5,7 @@
 import { assertRejects } from '@std/assert'
 import { equal, ok, test } from '@yaks/testing'
 import { blockers, blockersHeld } from '@yaks/connections/blockers'
-import { domainsOf, spaceDomains } from '@yaks/platform/space-pages'
+import { domainsOf, spaceDomains } from '@yaks/dashboard/space-pages'
 import {
   attached,
   connector,

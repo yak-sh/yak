@@ -3,7 +3,7 @@ import type { Bundle } from '@yaks/graph'
 import { WriteRefused } from '@yaks/client'
 import { bindMatches } from './operator-matches-browser.ts'
 import { type Matches, matchesPage, matchesRow } from './operator-matches.ts'
-import { graph } from '../platform/page-graph_fixture_test.ts'
+import { graph } from '../dashboard/page-graph_fixture_test.ts'
 import {
   AT,
   matchesViewOf,

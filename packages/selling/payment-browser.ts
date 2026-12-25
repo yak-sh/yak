@@ -24,8 +24,8 @@ import { CallError } from '@yaks/tools/errors'
 import { showError } from '@yaks/ui/ErrorNotice'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { actionFailure, tell } from '@yaks/platform/page-feedback'
-import { pageGraph } from '@yaks/platform/page-graph'
-import { SAVE_THROUGH, type SavingForm } from '@yaks/platform/page-parts'
+import { pageGraph } from '@yaks/dashboard/page-graph'
+import { SAVE_THROUGH, type SavingForm } from '@yaks/dashboard/page-parts'
 import {
   allowancesLine,
   billedLine,

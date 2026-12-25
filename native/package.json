@@ -10,6 +10,7 @@
     "@expo-google-fonts/nunito": "^0.4.2",
     "@preact/signals": "2.9.4",
     "@react-native-community/netinfo": "12.0.1",
+    "@yaks/dashboard": "0.2.43",
     "expo": "~58.0.23",
     "expo-constants": "~58.0.15",
     "expo-crypto": "~58.0.9",

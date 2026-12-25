@@ -15,7 +15,7 @@
  * @module
  */
 import type { Client, Watch } from '@yaks/client'
-import { pageGraph } from '@yaks/platform/page-graph'
+import { pageGraph } from '@yaks/dashboard/page-graph'
 import {
   type Hearing as Caption,
   operatorTalk,

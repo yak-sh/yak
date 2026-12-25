@@ -19,8 +19,8 @@ import {
   type PeopleView,
   type Watched,
 } from './people-view.ts'
-import { drawnRows } from '@yaks/platform/page-graph'
-import { appRows, spaceRows } from '@yaks/platform/side-rows'
+import { drawnRows } from '@yaks/dashboard/page-graph'
+import { appRows, spaceRows } from '@yaks/dashboard/side-rows'
 
 export let ADA = 'person-ada'
 export let SPACE = { eid: 'space-gift', slug: 'gift', title: 'Gift shop' }

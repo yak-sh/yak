@@ -85,7 +85,7 @@ let declares = (page: string, tag: string, attr: string, value: string) =>
 export {
   PLATFORM_BACKGROUND,
   PLATFORM_DARK_BACKGROUND,
-} from '@yaks/platform/opening'
+} from '@yaks/dashboard/opening'
 
 /** An app's own colours, both CSS, either half null where its owner set
  * none. */

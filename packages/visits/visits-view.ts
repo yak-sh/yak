@@ -19,7 +19,7 @@ import { columns } from '@yaks/ui/chart'
 import { day } from '@yaks/ui/relative'
 import type { MarkedApp } from '@yaks/platform/routes'
 import { count } from '@yaks/text/money'
-import { empty } from '@yaks/platform/page-parts'
+import { empty } from '@yaks/dashboard/page-parts'
 import {
   type Counted,
   type Line,

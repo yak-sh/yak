@@ -72,7 +72,7 @@ import {
   sellingSections,
   status,
   withFeedback,
-} from '@yaks/platform/page-parts'
+} from '@yaks/dashboard/page-parts'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import type { Allowances, Selling } from './payment-rows.ts'
 import type { Door } from '@yaks/platform/leave'

@@ -37,7 +37,7 @@ import {
   updateSearch,
 } from '@yaks/dashboard/update-rows'
 import { SHOWN } from '@yaks/dashboard/update-rows'
-import type { Update } from '@yaks/platform/update-rows'
+import type { Update } from '@yaks/dashboard/offer-rows'
 
 export type { Place, Shown, Update }
 import { refuse } from '@yaks/tools/arguments'
@@ -48,7 +48,7 @@ import type { Ask } from './operator-attachments.ts'
 import { rootAt } from './operator-root.ts'
 import { replyPreview } from './operator-replies.ts'
 import { ASKED, askedOf } from './operator-arrival.ts'
-import { type UpdateCounts } from '@yaks/platform/update-rows'
+import { type UpdateCounts } from '@yaks/dashboard/offer-rows'
 import { type Telling } from '@yaks/platform/directory-types'
 
 type Store = Pick<OperatorStore, 'g' | 'vocab' | 'marks'>

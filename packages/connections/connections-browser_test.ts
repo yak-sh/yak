@@ -1,4 +1,4 @@
-import { drawnRows } from '@yaks/platform/page-graph'
+import { drawnRows } from '@yaks/dashboard/page-graph'
 import { DRAW, type Drawing } from '@yaks/ui/navigate'
 import { clock, equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
@@ -14,8 +14,8 @@ import {
   connectionsPage,
   pageRow,
 } from './connections-page.ts'
-import { graph } from '../platform/page-graph_fixture_test.ts'
-import { SAVE_THROUGH, type SavingForm } from '@yaks/platform/page-parts'
+import { graph } from '../dashboard/page-graph_fixture_test.ts'
+import { SAVE_THROUGH, type SavingForm } from '@yaks/dashboard/page-parts'
 import {
   connections,
   connectionsViewOf,

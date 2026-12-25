@@ -5,7 +5,7 @@ import { registerHooks } from 'node:module'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { durable } from '../packages/durable-object/testing.ts'
-import { updatesFound, updatesRead } from '@yaks/platform/updates-read'
+import { updatesFound, updatesRead } from '@yaks/dashboard/updates-read'
 
 type Chunk = { file: string; bytes: number }
 
