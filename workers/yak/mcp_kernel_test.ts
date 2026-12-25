@@ -714,3 +714,51 @@ test('the invite address opens the gift pane, with one invite link', async () =>
   assert(first?.startsWith('https://yaks.app/i/'))
   assertEquals(await link(), first)
 })
+
+// Which request is refused and which goes as nobody is `admitted`'s
+// (@yaks/platform/routes): here the gateway asks it, before the address moves.
+test('a page at another address writes nothing and reads as nobody', async () => {
+  let host = `${space}.yaks.app`
+  let from = (origin: string, path: string, init: RequestInit = {}) =>
+    k.at(host, path, { ...init, headers: { cookie: them.cookie, origin } })
+  let forged = await from('https://evil.yaks.app', '/notes/api/apply', {
+    method: 'POST',
+    body: JSON.stringify([{ doc: { title: 'Forged' } }]),
+  })
+  assertEquals(forged.status, 403)
+  assertEquals((await forged.json()).error.code, 'foreign_origin')
+  let read = await from(`https://${host}`, '/notes/api/query?.doc')
+  assert(!(await read.text()).includes('Forged'))
+  let open = await from('https://elsewhere.example', '/notes/api/query?.doc')
+  await open.body?.cancel()
+  assertEquals(open.status, 200)
+  assertEquals(open.headers.get('access-control-allow-origin'), '*')
+  assertEquals(open.headers.get('access-control-allow-credentials'), null)
+  // A custom domain's own page is judged by the address the browser asked,
+  // before the router rewrites it to the space's.
+  let domain = `${unique('hers')}.com`
+  await meta(k).apply([{
+    hostname: {
+      name: domain,
+      serves: them.eids[`${space}/notes`],
+      stage: 'active',
+    },
+  }])
+  let hers = await k.at(domain, '/api/apply', {
+    method: 'POST',
+    headers: { cookie: them.cookie, origin: `https://${domain}` },
+    body: JSON.stringify([{ doc: { title: 'A cake' } }]),
+  })
+  assertEquals(hers.status, 200, await hers.text())
+  // The owner's own cookie opens a private app to no other page.
+  await agent.tool('app_new', {
+    space,
+    slug: 'diary',
+    title: 'Diary',
+    access: 'private',
+    blank: true,
+  })
+  let away = await from('https://elsewhere.example', '/diary/api/query?.doc')
+  assertEquals(away.status, 401)
+  assertEquals((await away.json()).error.code, 'not_a_reader')
+})

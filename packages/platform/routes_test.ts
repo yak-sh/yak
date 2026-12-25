@@ -592,3 +592,51 @@ test("a mark kept from the apex's read tells no other page it may read it", () =
     [null, null, 'origin'],
   )
 })
+
+// What the two answers above come to for one request (routes.ts `admitted`).
+test('admitted: a page elsewhere is refused, or reads with its credentials off', async () => {
+  let asked = async (url: string, from: string, method = 'GET') => {
+    let got = admitted(
+      new Request(url, {
+        method,
+        headers: { origin: from, cookie: 'yak=s', authorization: 'Bearer t' },
+      }),
+      new URL(url).hostname,
+    )
+    if ('answer' in got) {
+      return [got.answer.status, (await got.answer.json()).error.code]
+    }
+    let { headers } = got.req
+    return [headers.get('cookie'), headers.get('authorization'), got.anyone]
+  }
+  let app = 'https://ada.yaks.app/notes'
+  let away = 'https://evil.yaks.app'
+  let refused = [403, 'foreign_origin']
+  let kept = ['yak=s', 'Bearer t', false]
+  assertEquals(
+    await Promise.all([
+      asked(`${app}/api/apply`, away, 'POST'),
+      asked(`${app}/api/graph`, away),
+      asked(`${app}/api/blob`, away, 'POST'),
+      asked(`${app}/api/files/index.html`, away, 'PUT'),
+      asked(`${app}/api/save`, away, 'POST'),
+      asked('https://yaks.app/mcp', 'https://evil.example', 'POST'),
+      asked('https://herbusiness.com/api/apply', away, 'POST'),
+    ]),
+    Array(7).fill(refused),
+  )
+  assertEquals(await asked(`${app}/api/query`, away), [null, null, true])
+  assertEquals(
+    await Promise.all([
+      asked(`${app}/api/apply`, 'https://ada.yaks.app', 'POST'),
+      asked('https://yaks.app/mcp', 'https://yaks.app', 'POST'),
+      asked(
+        'https://herbusiness.com/api/apply',
+        'https://herbusiness.com',
+        'POST',
+      ),
+      asked(`${app}/`, away),
+    ]),
+    Array(4).fill(kept),
+  )
+})
