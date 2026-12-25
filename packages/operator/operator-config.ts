@@ -17,7 +17,11 @@ import { words } from './vocab.ts'
  * can compose. */
 export let operatorConfig = (lent: Plug[] = []): Config => ({
   plugins: [
-    '@yaks/api',
+    // Its plugins' routes, asked by its kernel alone (./routes.ts). The graph
+    // itself is asked through ./operator-api.ts, which screens what each person
+    // reads, so this package's own doors stay shut. A plugin whose routes are
+    // a box's names its facets without them.
+    { use: '@yaks/api', with: { doors: false } },
     '@yaks/kernel',
     '@yaks/provenance',
     '@yaks/doc',
@@ -32,7 +36,7 @@ export let operatorConfig = (lent: Plug[] = []): Config => ({
     { use: '@yaks/persona', facets: ['vocab', 'tools'] },
     // Of its tools a turn holds the general ones, and `session_send` lent whom
     // it may reach (@yaks/operator/operator-own).
-    '@yaks/session',
+    { use: '@yaks/session', facets: ['vocab', 'graph', 'tools'] },
     // The sessions a developer's own machine takes and runs for the space
     // (@yaks/spawn/machines): the machine, and each run's process and how it
     // ended.
@@ -42,7 +46,11 @@ export let operatorConfig = (lent: Plug[] = []): Config => ({
     // connector (@yaks/operator/operator-work). A person's own machine takes and
     // runs them, so the store starts none, and a Worker answers at once: a spawn
     // asked to wait says where the run is.
-    { use: '@yaks/spawn', with: { holds: false, starts: false } },
+    {
+      use: '@yaks/spawn',
+      facets: ['vocab', 'tools', 'effects'],
+      with: { holds: false, starts: false },
+    },
     // Its model calls, and the replies of the providers that answer them
     // (`operatorProviders`); a model an input names is a row from then on
     // (`requesting`).
@@ -51,7 +59,7 @@ export let operatorConfig = (lent: Plug[] = []): Config => ({
     '@yaks/speech',
     '@yaks/anthropic',
     '@yaks/openai',
-    '@yaks/tools',
+    { use: '@yaks/tools', facets: ['vocab'] },
     // Where each day's requests went, tallied by an effect since no duty stands
     // here. It names every person's conversations, so it is nobody's to read
     // (@yaks/operator/operator-owner) but the admin's, whose inspector draws it.
@@ -85,7 +93,7 @@ export let operatorConfig = (lent: Plug[] = []): Config => ({
     // The rounds a skill is compared and improved in (@yaks/operator/operator-trials),
     // which its public page shows (skill-page.ts), and the names a round's
     // file finds its rows again by.
-    '@yaks/trial',
+    { use: '@yaks/trial', facets: ['vocab', 'tools', 'effects'] },
     // The texts it sends and receives for a person (operator-texts.ts).
     '@yaks/phone',
     // What it hears and answers on a chat platform a space connected
@@ -123,7 +131,7 @@ export let operatorConfig = (lent: Plug[] = []): Config => ({
     },
     ...lent,
     // Bodies kept once by their address, in the store's own file.
-    '@yaks/blob',
+    { use: '@yaks/blob', facets: ['vocab', 'graph', 'tools'] },
     // What was said, embedded and ranked by meaning. Its readers see different
     // rows, so a write is not answered with neighbours.
     { use: '@yaks/embedding', with: { reply: false } },

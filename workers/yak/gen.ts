@@ -60,9 +60,11 @@ import {
   loader,
   type Manifest,
   named,
+  STORE,
   words,
   written,
 } from '@yaks/workerd/gen'
+import type { FacetName } from '@yaks/host'
 import { vocabs } from './load-gen.ts'
 import { operatorConfig as stack } from '@yaks/operator/operator-config'
 import * as toolkit from '@yaks/esbuild/toolkit'
@@ -459,12 +461,14 @@ await put(
     ...imports(transport, manifests, ['graph']),
   ], local),
 )
+// A space's store answers its plugins' routes too.
+let ROUTED: FacetName[] = [...STORE, 'routes']
 // The Operator's store loads only its own config's facets (operator-store.ts),
 // not load.ts's every vocabulary: a chat page's first visit wakes it.
-await put(OPERATED, loader(imports([space], manifests), local))
+await put(OPERATED, loader(imports([space], manifests, ROUTED), local))
 // The Operator's fixture loads the same from its own config alone, what the
 // Worker lends left out (@yaks/operator/testing).
-await put(FIXTURE, loader(imports([stack()], manifests)))
+await put(FIXTURE, loader(imports([stack()], manifests, ROUTED)))
 await put(
   WORKER,
   written(

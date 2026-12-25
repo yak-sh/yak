@@ -6,12 +6,14 @@
 // names itself, and a write that did not fit the vocabulary says
 // `misfit: true` (@yaks/graph `Misfit`).
 //
-// The HTTP status is derived from the error's `name` alone, by @yaks/graph's
-// `status`: the one table every door reads to tell a caller's refusal from a
-// defect, which any package's error joins by setting its own `name`.
+// The HTTP status is @yaks/tools' `statusOf`: a `CallError`'s by its code, and
+// any other error's by its `name`, in @yaks/graph's `status`, the one table
+// every door reads to tell a caller's refusal from a defect, which any
+// package's error joins by setting its own `name`.
 
 import { stringify } from '@yaks/vocab/wire'
-import { type Stale, STATUS, status } from '@yaks/graph/errors'
+import { type Stale, STATUS } from '@yaks/graph/errors'
+import { statusOf } from '@yaks/tools/errors'
 import { FILED } from './headers.ts'
 
 /** A refusal, as a client reads it: the error's name, its message, and any
@@ -114,7 +116,7 @@ export let reporting = (): boolean => reporters.length > 0
  * names. */
 export let fault = (err: unknown, where: string, tags: Tags = {}): void => {
   if (!(err instanceof Error)) err = errorOf(err)
-  if (status(err) < 500) return
+  if (statusOf(err) < 500) return
   let report = reporters.at(-1) ?? said
   try {
     report(err, where, tags)
@@ -159,7 +161,7 @@ export let refuse = (
   request?: Request,
   tags?: Tags,
 ): Response => {
-  let code = status(err)
+  let code = statusOf(err)
   let answer = json(refusal(err), code)
   let wait = waits(err)
   if (wait != null) answer.headers.set('retry-after', String(wait))

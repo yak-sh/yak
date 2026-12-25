@@ -47,6 +47,8 @@ export type Graphed = {
   /** its composed tools, made over one reader's sight of it (@yaks/host
    * `over`, @yaks/operator/operator-own) */
   over: Host['over']
+  /** its plugins' routes, for its kernel (./routes.ts) */
+  handler?: Host['handler']
 }
 
 /** The Operator's work graph, and where its file keeps what was done to it
@@ -176,6 +178,7 @@ export let operatorGraph = (plan: Assembly, bound: Bound): Graphed => {
     // A tool's answer as its reader reads it (@yaks/tools `drawing`).
     readable: drawing(host.vocab, known),
     over: host.over,
+    handler: host.handler,
   }
 }
 

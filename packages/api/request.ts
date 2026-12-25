@@ -14,7 +14,7 @@
 // every other failure here goes (./refuse.ts `fault`).
 
 import type { Bundle } from '@yaks/graph'
-import { status } from '@yaks/graph/errors'
+import { statusOf } from '@yaks/tools/errors'
 import { during, link, parent, peek, unlink } from '@yaks/trace'
 import {
   cause,
@@ -200,7 +200,7 @@ export let served =
         answer = await receive(request, () => handle(request))
       } catch (e) {
         err = e
-        answer = json(refusal(e), status(e))
+        answer = json(refusal(e), statusOf(e))
       }
       span?.end({
         outcome: answer.status >= 500

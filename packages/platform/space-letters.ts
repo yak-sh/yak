@@ -6,6 +6,7 @@ import type { Config, Plug } from '@yaks/host/config'
 /** @yaks/mail as an Operator's store composes it. */
 export let mail: Plug = {
   use: '@yaks/mail',
+  facets: ['vocab', 'graph', 'tools', 'effects'],
   with: { sender: { via: 'operator' } },
 }
 

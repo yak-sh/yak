@@ -2093,6 +2093,9 @@ importers:
       '@gabrielbryk/jq-ts':
         specifier: 1.8.0
         version: 1.8.0(patch_hash=6e8f259e9846ceb94ce05cc7e991882e559d4415900e5e17726d3383a1716396)
+      '@yaks/api':
+        specifier: 0.2.43
+        version: link:../api
       '@yaks/file':
         specifier: 0.2.43
         version: link:../file

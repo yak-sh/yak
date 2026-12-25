@@ -19,10 +19,10 @@ export let wordsFor = (
 ): Words =>
   wordsOf(vocabsOf(config, vocabFacets), undefined, { implicit: false })
 
-// What the store serves: its graph, and the effects of the packages whose
+// What the store serves: its graph, its plugins' routes, and the effects of the packages whose
 // config names that facet, but those it leaves to its workers. The rest are
 // the Operator's own code's to handle.
-let ROLES = ['graph', 'effects'] as const
+let ROLES = ['graph', 'effects', 'web'] as const
 
 /** `config`'s plan speaking `words`, made once it is first asked for. */
 export let planFor =

@@ -9,6 +9,7 @@
     "./result": "./result.ts",
     "./result-query": "./result-query.ts",
     "./result-tools-vocab": "./result-tools-vocab.ts",
+    "./routes": "./routes.ts",
     "./tools": "./tools.ts",
     "./vocab": "./vocab.ts"
   },
@@ -24,6 +25,7 @@
   "description": "Constructs instruction snapshots and prompt entries for graph transcripts, leaving admission, storage, and execution to the caller.",
   "dependencies": {
     "@gabrielbryk/jq-ts": "1.8.0",
+    "@yaks/api": "0.2.43",
     "@yaks/file": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/id": "0.2.43",

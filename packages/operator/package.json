@@ -6,6 +6,7 @@
     "./operator-kernel-marks": "./operator-kernel-marks.ts",
     "./operator-handover": "./operator-handover.ts",
     "./operator-api": "./operator-api.ts",
+    "./routes": "./routes.ts",
     "./tools": "./tools.ts",
     "./app-working": "./app-working.ts",
     "./app-operator": "./app-operator.ts",

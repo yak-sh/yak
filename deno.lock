@@ -4363,6 +4363,7 @@
           "dependencies": [
             "npm:@gabrielbryk/jq-ts@1.8.0",
             "npm:@jsr/std__assert@1",
+            "npm:@yaks/api@0.2.43",
             "npm:@yaks/file@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/id@0.2.43",
