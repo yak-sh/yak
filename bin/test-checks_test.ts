@@ -9,12 +9,7 @@ test('source checks format, lint and byte-check the change', () => {
   equal(planned, [
     {
       name: 'format',
-      args: [
-        ...formatting([], config),
-        'a.ts',
-        'doc.md',
-        'data.json',
-      ],
+      args: formatting(['a.ts', 'doc.md', 'data.json'], config),
     },
     {
       name: 'lint',
