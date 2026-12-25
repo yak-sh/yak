@@ -15,7 +15,7 @@ let vocab = loadVocab([processDoc])
 let owner = (
   { stillborn = false, ...more }:
     & { stillborn?: boolean }
-    & Pick<Parent, 'room' | 'realtime' | 'report'> = {},
+    & Pick<Parent, 'room' | 'report'> = {},
 ) => {
   let time = clock(Date.parse('2027-01-01T00:00:00Z'))
   let g = graph({ storage: ram(vocab), vocab, plugins: [processes()] })
@@ -169,27 +169,15 @@ test('the first process is rung first once it has room again', async () => {
 
 let space = false
 let packed = owner({ room: () => Promise.resolve(space) })
-test('a full machine starts nothing, and a later ring asks again', async () => {
+test('a full machine runs one process of a worker, and a later ring asks for more', async () => {
+  await packed.ring('git')
+  packed.fill(1)
   await packed.ring('git')
   let before = packed.launched.length
   space = true
   await packed.time.advance(1000)
   await packed.ring('git')
-  space = false
-  packed.fill(1)
-  await packed.ring('git')
-  equal([before, packed.launched.length], [0, 1])
-})
-
-let waited = owner({
-  room: () => Promise.resolve(false),
-  realtime: (worker) => worker == 'letters',
-})
-test('a realtime worker has its one process on a full machine', async () => {
-  await waited.ring('letters')
-  waited.fill(1)
-  await waited.ring('letters')
-  equal(waited.launched, ['letters'])
+  equal([before, packed.launched.length], [1, 2])
 })
 
 let unread: unknown[] = []

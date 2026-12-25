@@ -9,7 +9,7 @@
 // costs a wait: the store rings again for a run nobody took.
 //
 // A worker that holds all it can says so to a ring, and another process of it
-// is started beside it where the machine has room. Where there is none its runs
+// is started beside it where the machine has room. Where there is none those runs
 // stay rows, and the store's next ring asks again.
 //
 // Every start is an entity of its own, `service` beside `process`, so the exit
@@ -39,12 +39,11 @@ export type Parent = {
    * `beside` is one started because the others are full: it ends once idle,
    * whatever its worker does */
   works: (worker: string, socket: string, beside: boolean) => Promise<Spec>
-  /** Whether the machine has room for one more process, which it then holds
-   * for it. Unset, each worker has one process and no more. */
+  /** Whether the machine has room for one more process beside a worker's
+   * first, which it then holds for it. The first starts on a full machine too,
+   * or its runs would wait for as long as the machine is busy. Unset, each
+   * worker has one process and no more. */
   room?: () => Promise<boolean>
-  /** whether a person waits on this worker: its first process starts on a full
-   * machine too */
-  realtime?: (worker: string) => boolean
   /** hears that the machine's room could not be read */
   report?: (error: unknown) => void
 }
@@ -77,7 +76,7 @@ export let workers = (parent: Parent, options: Options = {}): Working => {
   let all = new Set<Eid>()
   let starting = new Map<string, Promise<Eid | undefined>>()
   let closed = false
-  let unfit: { at: number; unread: boolean } | undefined
+  let unfit: number | undefined
 
   let alive = async (eid: Eid): Promise<boolean> => {
     let [row] = await graph.get([eid])
@@ -85,27 +84,23 @@ export let workers = (parent: Parent, options: Options = {}): Working => {
     return !!pid && await on.alive(eid, pid)
   }
 
-  // A room nobody can read holds back no worker's first process, or its runs
-  // would wait for ever.
-  let fits = async (worker: string, first: boolean): Promise<boolean> => {
-    if (first && parent.realtime?.(worker)) return true
-    if (!parent.room) return first
-    if (!unfit || clock.now() - unfit.at >= BREATH) {
-      unfit = undefined
-      try {
-        if (await parent.room()) return true
-        unfit = { at: clock.now(), unread: false }
-      } catch (error) {
-        parent.report?.(error)
-        unfit = { at: clock.now(), unread: true }
-      }
+  // Whether another process fits beside those a worker has.
+  let fits = async (): Promise<boolean> => {
+    if (!parent.room) return false
+    if (unfit != null && clock.now() - unfit < BREATH) return false
+    unfit = undefined
+    try {
+      if (await parent.room()) return true
+    } catch (error) {
+      parent.report?.(error)
     }
-    return unfit.unread && first
+    unfit = clock.now()
+    return false
   }
 
   let start = async (worker: string): Promise<Eid | undefined> => {
     let first = !up.get(worker)?.length
-    if (!await fits(worker, first) || closed) return
+    if (!first && !await fits() || closed) return
     let eid = crypto.randomUUID() as Eid
     let spec = await parent.works(worker, await on.socket(eid), !first)
     if (closed) return

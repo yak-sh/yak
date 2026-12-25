@@ -258,10 +258,11 @@ a ring with that, and the host starts another process of it beside the first,
 where the machine has room. One that fills up as it claims tells its host, which
 looks for runs it left and rings again at once. Room is `Host.room`, which `yak`
 reads as [@yaks/machine](../machine/README.md#room) does for a spawned agent. No
-count is configured. Without room nothing starts: the runs stay owed, and the
-store's next ring, at most a minute later, asks again. A `realtime` worker's
-first process starts on a full machine too, and the ones beside it end once
-idle.
+count is configured. A worker's first process starts on a full machine too, so
+its runs never wait for the machine to be quiet. Without room none starts beside
+it: the runs it left stay owed, and the store's next ring, at most a minute
+later, asks again. The processes beside the first end once idle, `realtime` or
+not.
 
 A worker belongs to the host that started it and runs that host's code. A host
 that stops starts no more, tells its workers to finish the runs they hold, and

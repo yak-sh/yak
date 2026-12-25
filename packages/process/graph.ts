@@ -35,7 +35,7 @@ export let children = (
 
 /** What lending the workers' bell needs of its host. */
 export type Hiring = Pick<Owner, 'graph' | 'room' | 'report'> & {
-  config: { workers?: Readonly<Record<string, { realtime?: boolean }>> }
+  config: { workers?: Readonly<Record<string, unknown>> }
   roles: readonly string[]
   works?: Owner['works']
   stopping: AbortSignal
@@ -60,7 +60,6 @@ export let workers = (
         graph: host.graph,
         works,
         room: host.room,
-        realtime: (worker) => !!host.config.workers?.[worker]?.realtime,
         report: (error) => host.report?.(error),
       }, options)
     )
