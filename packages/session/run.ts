@@ -105,6 +105,10 @@ export type Runner = Deps & ChildLimits & {
   /** who a failed turn's words name, where its answer is kept on a task
    * (./finished.ts `answered`) */
   naming?: Naming
+  /** say in each report the model that did the work and what it cost at list
+   * price (./cost-line.ts). Off unless asked: a report is also what a hosted
+   * conversation shows its person, who does not pay by the request. */
+  costs?: boolean
   /** a reply said while newer words wait, so the turn carries on to them:
    * what the reply answers goes back now, read as `ended`'s is (./answer.ts
    * `answerOf`), and the newer words are the next reply's */
@@ -195,7 +199,7 @@ let ended = async (g: Graph, session: Eid, r: Runner) => {
   // A task made from a caller's words is done with its helper's report, before
   // a host asks after work left open: nobody told the helper to close it.
   if (status == 'settled' && task == briefTask(session)) {
-    await finished(g, session)
+    await finished(g, session, r.costs)
   }
   if (status == 'settled' && r.recoverSettled) {
     if (g.vocab.comp('spend_alert') && await claimedWork(g, session)) {
@@ -221,7 +225,7 @@ let ended = async (g: Graph, session: Eid, r: Runner) => {
   // A native run a spawn started tells whoever started it, as an outside
   // run's exit does (./finished.ts).
   if (task && tail) await closeTask(g, session, task, tail)
-  await finished(g, session)
+  await finished(g, session, r.costs)
   await answered(g, session, r.naming)
   if (g.vocab.comp('provisional')) {
     let owed = await g.read(
@@ -241,7 +245,7 @@ let ended = async (g: Graph, session: Eid, r: Runner) => {
   let d = comp(self, 'dispatch')
   if (self?.[WAITS]) await leave(g, session)
   let parent = comp(self, 'spawned')?.parent as Eid | undefined
-  if (parent) await deliverChild(g, session)
+  if (parent) await deliverChild(g, session, undefined, r.costs)
   if (!d || dispatchStatus(self) == 'settled') return
   let recheck = parent && g.vocab.comp('effect') && await assignment(g, parent)
     ? [effectInvocation('session_run', parent)]
@@ -250,7 +254,7 @@ let ended = async (g: Graph, session: Eid, r: Runner) => {
   // A parent that settled while this child worked held its own report.
   if (parent) {
     if ((await one(g, parent, ['spawned']))?.spawned) {
-      await deliverChild(g, parent)
+      await deliverChild(g, parent, undefined, r.costs)
     }
   }
   await admitNext(g, r)

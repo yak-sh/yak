@@ -116,8 +116,13 @@ let tellAsks = async (g: Graph, row: Bundle): Promise<void> => {
 /** Publish one completion per ended run. A parked run still owes work and
  * keeps its claim; its eventual final run publishes the receipt, and until
  * then its starter hears only what it waits on that a person must answer
- * ({@link tellAsks}). */
-export let complete = async (g: Graph, session: string): Promise<void> => {
+ * ({@link tellAsks}). `costs` adds the run's model and cost, which this
+ * computer's own runs say and a hosted store's do not. */
+export let complete = async (
+  g: Graph,
+  session: string,
+  costs = false,
+): Promise<void> => {
   let [row] = await g.get([session], [
     'session',
     'process',
@@ -191,6 +196,7 @@ export let complete = async (g: Graph, session: string): Promise<void> => {
   ].filter(Boolean).join('\n\n')
   await publish(g, row, {
     end: end.entity.eid,
+    costs,
     title,
     body,
     outcome: (task) =>

@@ -15,6 +15,7 @@ import { equal, test } from '@yaks/testing'
 import { sessionDoc } from './comp.ts'
 import { statusComputed } from './state.ts'
 import { sessions } from './plugin.ts'
+import { deliverChild } from './children.ts'
 import { costLine, taskCost } from './cost-line.ts'
 import { PATH, routes } from './routes.ts'
 import { sessionEid } from './who.ts'
@@ -65,6 +66,11 @@ await g.apply([
   ask('apart', 2),
   ask('boss', 90),
   ask(agent, 0.03),
+  ...['helper', 'apart'].map((s) => ({
+    entity: { eid: `stop-${s}` },
+    entry: { session: s },
+    stop: {},
+  })),
 ], { trusted: true })
 // The operator held the task a while, and `first` worked another too.
 await g.apply([{ entity: { eid: 'gate' }, claim: { session: 'boss' } }], {
@@ -72,6 +78,17 @@ await g.apply([{ entity: { eid: 'gate' }, claim: { session: 'boss' } }], {
 })
 await g.apply([{ entity: { eid: 'other' }, claim: { session: 'first' } }], {
   trusted: true,
+})
+
+await deliverChild(g, 'helper', undefined, true)
+await deliverChild(g, 'apart')
+
+test("a helper's report says its cost only where its host asks", async () => {
+  let told = await g.read('.delivery *')
+  let costly = (child: string) =>
+    told.filter((b) => (b.delivery as { child: string }).child == child)
+      .map((b) => (b.content as { body: string }).body.includes('Haiku 5.5'))
+  equal([costly('helper'), costly('apart')], [[true], [false]])
 })
 
 let hook = async (event: object): Promise<string> => {

@@ -66,6 +66,7 @@ export let childNotice = async (
   link: Comp,
   now: number,
   working: () => Promise<boolean>,
+  costs = false,
 ): Promise<number | undefined> => {
   let [last] = await g.read(
     line`.entry.session=${child}&.order=-entry.seq&.limit=1&.fields=entity.eid`,
@@ -126,7 +127,7 @@ export let childNotice = async (
       ? []
       : [`Open: the chat ${status}; work may remain.`],
     // A chat is a person's conversation; a helper's work has a price to say.
-    ...link.quiet == null
+    ...costs && link.quiet == null
       ? [await costLine(g, child, { status })].filter(Boolean)
       : [],
   ].join('\n\n')

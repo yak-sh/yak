@@ -1294,13 +1294,13 @@ let [request] = await g.get(['request'])
 equal(request.cost, { dollars: 3, reported: false })
 ```
 
-A session's report says its model and cost, wherever its end is told: "Finished
-on Haiku 5.5 for 3¢." It adds what the session cost with those it started and,
-where several sessions worked its task, the task's total (`costLine`,
-`taskCost`). A session that worked several tasks counts an equal share toward
-each, and an operator's session counts toward none. Claude Code's own subagents
-report through the hook door, which adds the line to the context of the session
-that started them.
+Where a host's runner asks for it (`Runner.costs`), a session's report says its
+model and cost, wherever its end is told: "Finished on Haiku 5.5 for 3¢." It
+adds what the session cost with those it started and, where several sessions
+worked its task, the task's total (`costLine`, `taskCost`). A session that
+worked several tasks counts an equal share toward each, and an operator's
+session counts toward none. Claude Code's own subagents report through the hook
+door, which adds the line to the context of the session that started them.
 
 ## Spend alerts and limits
 

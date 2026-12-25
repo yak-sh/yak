@@ -275,6 +275,8 @@ export let effects = (
           if (session) await opening(session)
           return true
         },
+        // Reports here are read by the fleet and whoever pays for it.
+        costs: true,
         stopping: host.stopping,
         grace: host.grace,
         over: async (session) => {

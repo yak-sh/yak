@@ -201,7 +201,7 @@ export let spawning =
       spawn_complete: async (e) => {
         let entry = await one(host.graph, e.entity.eid)
         let session = comp(entry, 'entry')?.session
-        if (session) await complete(host.graph, String(session))
+        if (session) await complete(host.graph, String(session), true)
       },
       // The request. A `using` recorded on an `ask` row says what was
       // served, not what is wanted. A session whose run is going is told when

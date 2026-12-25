@@ -880,17 +880,26 @@ export let sessionTools = (g: Graph, limits: ChildLimits = {}): Tool[] => {
 }
 
 /** Build one idempotent completion receipt, while holding the parent's queue.
- * The final-entry-derived id also allows a child to be sent another turn. */
+ * The final-entry-derived id also allows a child to be sent another turn.
+ * `costs` adds its model and cost (./run.ts `Runner.costs`). */
 export let deliverChild = async (
   g: Graph,
   child: Eid,
   now: number = Date.now(),
+  costs = false,
 ): Promise<number | undefined> => {
   let self = await row(g, child)
   let link = comp(self, 'spawned')
   if (!link?.parent || !await row(g, String(link.parent))) return
   if (link.notice && link.report == null) {
-    return childNotice(g, child, link, now, () => workingChildren(g, child))
+    return childNotice(
+      g,
+      child,
+      link,
+      now,
+      () => workingChildren(g, child),
+      costs,
+    )
   }
   // A settled child's receipt usually already exists. Inspect its local tail
   // before materializing the inherited prefix (which can be very large).
@@ -952,7 +961,8 @@ export let deliverChild = async (
     String(comp(self, 'session')?.task ?? ''),
     ...task ? [task.entity.eid] : [],
   ])
-  let cost = await costLine(g, child, { task: task?.entity.eid, status })
+  let cost = costs &&
+    await costLine(g, child, { task: task?.entity.eid, status })
   let parent = String(link.parent)
   let [parentRow] = await g.rows(
     line`.entity.eid=${parent}&.fields=session.ended,session.task`,

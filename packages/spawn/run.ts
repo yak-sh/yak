@@ -409,7 +409,7 @@ let outOfPlan = async (
       output: { source: session },
     },
   ], { trusted: true })
-  await complete(g, session)
+  await complete(g, session, true)
 }
 
 // What a run its plan's limit ended is told as it carries on elsewhere.
@@ -1250,7 +1250,7 @@ export let finish = async (
     if (next == 'retry') return await retry(g, session), true
     let well = cleanEnd(await ran(g, session))
     if (well) await rouse(g, session)
-    await complete(g, session)
+    await complete(g, session, true)
     return well
   } catch (e) {
     told(o)(e)

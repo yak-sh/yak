@@ -45,13 +45,15 @@ export type Ending = {
   title: string
   body: string
   outcome: (task: Bundle | undefined) => string
+  /** say its model and cost (./run.ts `Runner.costs`) */
+  costs?: boolean
 }
 
 /**
  * Publish a run's end: a comment on each task it worked, which is also the
  * knock to whoever started it, or the knock alone where it worked none. Once
  * per end, so telling it again writes nothing. The body ends with the run's
- * model and cost (./cost-line.ts) and what else it closed (./closings.ts).
+ * model and cost where asked (./cost-line.ts) and what else it closed (./closings.ts).
  *
  * ```ts
  * import { publish } from '@yaks/session'
@@ -62,7 +64,7 @@ export type Ending = {
 export let publish = async (
   g: Graph,
   row: Bundle,
-  { end, title, body, outcome }: Ending,
+  { end, title, body, outcome, costs }: Ending,
 ): Promise<void> => {
   let session = row.entity.eid
   let { tasks, to } = await reported(g, session)
@@ -75,7 +77,8 @@ export let publish = async (
     if ((await g.get([eid], ['doc']))[0]?.doc) continue
     let [task] = target ? await g.get([target]) : []
     let how = outcome(task)
-    let cost = await costLine(g, session, { task: target, status: how })
+    let cost = costs &&
+      await costLine(g, session, { task: target, status: how })
     let text = [body, cost, closed].filter(Boolean).join('\n\n')
     try {
       await g.apply(
@@ -112,7 +115,11 @@ let ENDS = ['settled', 'failed', 'stopped']
  * graph knocks, the comment names that parent as told already and a watcher
  * rings it no second time (./watch.ts `told`). A task made from the words a
  * caller sent is done once its helper is; any other is its holder's to close. */
-export let kept = async (g: Graph, row: Bundle): Promise<void> => {
+export let kept = async (
+  g: Graph,
+  row: Bundle,
+  costs = false,
+): Promise<void> => {
   let session = row.entity.eid
   let target = str(comp(row, 'session')?.task)
   if (!target || row.fork || !g.vocab.comp('comment')) return
@@ -133,7 +140,7 @@ export let kept = async (g: Graph, row: Bundle): Promise<void> => {
   let body = [
     why,
     await reportOf(g, row),
-    await costLine(g, session, { task: target, status }),
+    costs && await costLine(g, session, { task: target, status }),
     await closings(g, session, [target]),
   ].filter(Boolean).join('\n\n')
   let parent = str(comp(row, 'spawned')?.parent)
@@ -215,10 +222,14 @@ export let answered = async (
  * // await finished(graph, session)
  * ```
  */
-export let finished = async (g: Graph, session: Eid): Promise<void> => {
+export let finished = async (
+  g: Graph,
+  session: Eid,
+  costs = false,
+): Promise<void> => {
   let [row] = await g.get([session])
   if (!row?.native || row.helping || row.fixer) return
-  if (row.spawned) return await kept(g, row)
+  if (row.spawned) return await kept(g, row, costs)
   let source = str(comp(row, 'session')?.source)
   let [call] = source ? await g.get([source], ['call']) : []
   if (!call?.call) return
@@ -238,6 +249,7 @@ export let finished = async (g: Graph, session: Eid): Promise<void> => {
   let report = await reportOf(g, row)
   await publish(g, row, {
     end: last.entity.eid,
+    costs,
     title: `${human(g.vocab)(row)} — ${status}`,
     body: [
       `${human(g.vocab)(row)} — ${status}`,
