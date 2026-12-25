@@ -72,17 +72,17 @@ answer wrong; where SQL can't be avoided, `reclassify(driver, eids)` inside its
 transaction sets them right (packages/sqlite/README.md).
 
 Prove it on a copy first, made by `bin/copy-db .scratch/copy.db` run in the
-background (about 5 minutes for 10 GB), never by `cp`, a bare `sqlite3 .backup`
+background, never by `cp`, a bare `sqlite3 .backup`
 or `VACUUM INTO`. Point a scratch config's `db` at the copy, run the script over
 it in one process (no server; `end-to-end-checks` has the doors), compare counts
 before and after, and run it again to show the second run changes nothing. A
 script that parses sqlite3's output names its mode (`-list`, `-json`): a
 ~/.sqliterc can set `.mode box`, and its borders then read as data, eids
-included. A copy is as big as the live file (`ls -lLh ~/.yak/yak.db`), and
-`bin/copy-db` stops before it starts where the disk has too little room. Then
-name a path on a disk that has it (`df -h`). Copies left behind have filled that
-disk: one in the checkout's `.scratch/` goes with the checkout once its session
-ends, and one anywhere else is removed once the proof is done.
+included. The copy lives on `/mnt/yak-copies`, a disk of its own, and the path
+you name is a link to it, made from a baseline up to a day old (`--fresh` makes
+a new one). Remove the link once the proof is done: the next run then removes the
+copy. A link in the checkout's `.scratch/` goes with the checkout. Never put a
+copy beside the live graph, whose disk copies have filled (T-11358).
 
 `bin/backup` puts a snapshot of yak.sh's databases in R2 every night and keeps
 the newest seven; `bin/backup restore <new dir>` brings the newest back (the

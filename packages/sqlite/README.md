@@ -607,20 +607,20 @@ that writer between tries, the same minute, with the thread free. Closing a
 connection cancels its queued checkpoints immediately and waits only for a
 checkpoint already running to close its own handle. Close starts no checkpoint,
 so the next command appends to the log it left. A copy of the file takes its
-`-wal` beside it, or is a `.backup` inside one read transaction (`bin/copy-db`):
-a bare `.backup` starts over whenever another connection commits, and on a busy
-file never ends. A new file starts in incremental auto-vacuum mode, so the pages
-a delete frees can be given back (`reclaim`, under Owed work). A file made
-before keeps its mode until a `VACUUM`. `./db` takes its SQLite from the
-platform, through `#platform`: `bun:sqlite` in [@yaks/bun](../bun/README.md) and
-`node:sqlite` in [@yaks/node](../node/README.md), each an `Engine`
-(@yaks/sql/engine). Deno's own `node:sqlite` cuts text at a NUL, so under Deno
-the engine is the FFI driver in `./ffi`, which opens `DENO_SQLITE_PATH` when
-set, then the checkout pin in `YAK_SQLITE_PATH`, then the system library; it
-goes when Deno stops running yak.sh. No engine has a WAL hook: SQLite's
-automatic checkpoint is off, and a commit that leaves the `-wal` file at its
-mark posts to the checkpoint thread. The root adapter can instead receive any
-synchronous SQLite driver.
+`-wal` beside it, or reads its pages inside one read transaction
+(`bin/copy-db`): a bare `.backup` starts over whenever another connection
+commits, and on a busy file never ends. A new file starts in incremental
+auto-vacuum mode, so the pages a delete frees can be given back (`reclaim`,
+under Owed work). A file made before keeps its mode until a `VACUUM`. `./db`
+takes its SQLite from the platform, through `#platform`: `bun:sqlite` in
+[@yaks/bun](../bun/README.md) and `node:sqlite` in
+[@yaks/node](../node/README.md), each an `Engine` (@yaks/sql/engine). Deno's own
+`node:sqlite` cuts text at a NUL, so under Deno the engine is the FFI driver in
+`./ffi`, which opens `DENO_SQLITE_PATH` when set, then the checkout pin in
+`YAK_SQLITE_PATH`, then the system library; it goes when Deno stops running
+yak.sh. No engine has a WAL hook: SQLite's automatic checkpoint is off, and a
+commit that leaves the `-wal` file at its mark posts to the checkpoint thread.
+The root adapter can instead receive any synchronous SQLite driver.
 
 A file driver also has `watch`: every 5 ms it reads the file's `data_version`,
 which moves when another connection commits, and calls back when it moved. A

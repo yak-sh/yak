@@ -69,11 +69,11 @@ in your process.
 - **Data shaped like the owner's.** Read entities from the live graph
   (`graph_show`, `graph_query`) and apply them to your in-memory graph. When the
   behavior depends on the whole graph, run `bin/copy-db .scratch/copy.db` in the
-  background, or name a path on a disk with room when it says the checkout's has
-  too little, and remove that copy when you are done. Copies share the SATA
-  budget, and each live copy holds a read transaction while new writes
-  accumulate in the WAL. Reuse the same baseline for comparisons on identical
-  data. Name the working copy as a scratch config's `db`. The first writer that
+  background, and remove that path when you are done. It is a link to a copy on
+  `/mnt/yak-copies`, made from a shared baseline up to a day old, so copies
+  made from one baseline hold identical data. `--fresh` makes the baseline again
+  for rows written since; that takes about 20 minutes and holds a read
+  transaction while new writes accumulate in the WAL. Name the working copy as a scratch config's `db`. The first writer that
   opens it applies the schema your code expects. `cp` can capture inconsistent
   pages of a live file, and a bare `sqlite3 .backup` restarts when another
   connection commits.

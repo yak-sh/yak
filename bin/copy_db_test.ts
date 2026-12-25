@@ -34,20 +34,28 @@ let fixture = async () => {
   let to = `${root}/out/copy.db`
   return {
     to,
+    root,
+    live,
     // `blocks` caps each file the copy may write, in KiB: a disk that fills.
-    run: async (free: number, blocks = 'unlimited') => {
+    run: async (
+      free: number,
+      blocks = 'unlimited',
+      env: Record<string, string> = {},
+      args = [to, `${root}/live.db`],
+    ) => {
       let out = await new Deno.Command('bash', {
         args: [
           '-c',
           `trap '' XFSZ; ulimit -f ${blocks}; exec "$@"`,
           'bash',
           script,
-          to,
-          `${root}/live.db`,
+          ...args,
         ],
         env: {
           PATH: `${tools}:${Deno.env.get('PATH')}`,
           FIXTURE_FREE: String(free),
+          YAK_COPIES: `${root}/none`,
+          ...env,
         },
       }).output()
       return { ok: out.success, err: new TextDecoder().decode(out.stderr) }
@@ -108,3 +116,48 @@ test('a copy that fails gives its space back', async () => {
     await f.close()
   }
 }, { skip: !supported })
+
+test(
+  'copies share a baseline on their own disk, and go with their links',
+  async () => {
+    let f = await fixture()
+    try {
+      let copies = `${f.root}/copies`
+      await Deno.mkdir(copies)
+      await Deno.mkdir(`${f.root}/data`)
+      await Deno.symlink(`${f.root}/live.db`, `${f.root}/data/yak.db`)
+      let env = { YAK_COPIES: copies, YAK_DATA: `${f.root}/data` }
+      let copy = async (...args: string[]) => {
+        let out = await f.run(6 * GiB, 'unlimited', env, args)
+        assert(out.ok, out.err)
+      }
+      let rows = (path: string) => {
+        // Deno's node:sqlite opens no database through a link.
+        let db = new DatabaseSync(Deno.realPathSync(path), { readOnly: true })
+        let n = db.prepare('select count(*) n from entity').get()!.n
+        db.close()
+        return n
+      }
+      let homes = async () =>
+        (await Array.fromAsync(Deno.readDir(copies)))
+          .filter((e) => e.isDirectory).length
+      let first = `${f.root}/out/first.db`, second = `${f.root}/out/second.db`
+      await copy(first)
+      assertEquals(rows(first), 2)
+      assert(
+        (await Deno.realPath(first)).startsWith(await Deno.realPath(copies)),
+      )
+      f.live.exec("INSERT INTO entity VALUES ('later')")
+      await copy(second)
+      assertEquals(rows(second), 2)
+      assertEquals(await homes(), 2)
+      await Deno.remove(first)
+      await copy('--fresh', second)
+      assertEquals(rows(second), 3)
+      assertEquals(await homes(), 1)
+    } finally {
+      await f.close()
+    }
+  },
+  { skip: !supported },
+)

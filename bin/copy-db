@@ -1,65 +1,157 @@
 #!/bin/sh
 # Copy a live SQLite database to a scratch file for a rehearsal:
 #
-#   bin/copy-db .scratch/copy.db [database, default ~/.yak/yak.db]
+#   bin/copy-db [--fresh] .scratch/copy.db [database, default ~/.yak/yak.db]
 #
-# Use a graph read and an in-memory fixture for work on selected rows. For
-# repeated whole-graph rehearsals, keep one baseline and start each run from it.
-# A copy is as big as the live file. In the checkout's `.scratch/`
-# (ignored), it goes with the checkout: the worktree collector
-# (packages/git/service.ts) takes the checkout back once its session has ended.
-# In /tmp it stays ten days, and two copies there took / below its floor
-# (T-147847).
+# Use a graph read and an in-memory fixture for work on selected rows. Run
+# whole copies in the background.
 #
-# The pages as one read transaction saw them. Without the BEGIN, `.backup`
-# starts over each time another process commits, which on the box is several
-# times a second.
+# Where a copy lives. The box keeps copies on a dataset of their own,
+# /mnt/yak-copies (YAK_COPIES names another), so copies that fill it stop a
+# rehearsal and never the graph: seven of them beside yak.db once used up its
+# quota, and every write on the box failed for 25 s (T-11358). The path asked
+# for becomes a link to the copy, and SQLite keeps the copy's WAL beside the
+# file the link names. The link owns the copy: once it is gone, removed by hand
+# or with its checkout (the worktree collector, packages/git/service.ts), the
+# next run removes the copy. So remove a link you are done with, and never
+# rename one. A path already under YAK_COPIES is written as named and is
+# yours to remove. A machine without that directory gets the copy at the path.
 #
-# Each copy has a memory cap (bin/capped). Copies share the app-copy.slice disk
-# budget set by bin/limits. Run whole copies in the background.
+# The baseline. Every copy of the live graph is made from one shared copy,
+# baseline.db, made again once it is a day old. --fresh makes it again now, for
+# a rehearsal that needs rows written since. Runs take turns, so one that finds
+# a baseline being made waits for it. Work that only reads can open
+# /mnt/yak-copies/baseline.db itself and needs no copy.
 #
-# The copy starts only where it fits with 5 GiB to spare, the room bin/backup
-# keeps too: one of 31.5 GB on a disk with 28 GB free filled it, and every
-# write on the box failed until it ended (T-9443). It is written beside its
-# name as `.partial` and takes the name once whole, so a copy that fails gives
-# its space back and nothing opens part of a graph.
+# How the pages get there. As one read transaction saw them, through
+# bin/paced.ts at the backup's rate: ZFS writes in its own kernel threads, out
+# of reach of the disk caps in bin/limits, and unpaced copies held the servers'
+# commits (bace8585). 36 GB takes about 20 minutes. Not a block clone
+# (`cp --reflink`), though one takes seconds: the copies share the live graph's
+# pool, and pool syncs of 55 to 126 s followed clones, whole or in paced pieces.
+# The clones are not proven to be the cause.
 #
-# Not a block clone (`cp --reflink`) on the graph's ZFS pool, though one takes
-# seconds. On 2026-12-25 two clones of the 36 GB graph were followed at once by
-# pool syncs of 126 and 101 s, the longest seen that day, and the servers'
-# writes wait on a sync (bace8585). `df` also showed a clone's space only later,
-# so the check below could pass on room already taken.
+# A copy starts only where it fits with 5 GiB to spare, the room bin/backup
+# keeps too (T-9443). It is written beside its name as `.partial` and takes the
+# name once whole, so a copy that fails gives its space back and nothing opens
+# part of a graph. Each has a memory cap (bin/capped).
 set -eu
-[ $# -ge 1 ] || { echo "usage: bin/copy-db .scratch/copy.db [database]" >&2; exit 2; }
+fresh=""
+if [ "${1:-}" = --fresh ]; then fresh=1; shift; fi
+[ $# -ge 1 ] || { echo "usage: bin/copy-db [--fresh] .scratch/copy.db [database]" >&2; exit 2; }
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+config="${here%/*}/deno.json"
 # sqlite3 reads a database path that starts with a dot as a command.
 full() { case $1 in /*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }
-to=$(full "$1")
-from=$(full "${2:-$HOME/.yak/yak.db}")
-dir=$(dirname -- "$to")
+asked=$(full "$1")
+live="${YAK_DATA:-$HOME/.yak}/yak.db"
+from=$(full "${2:-$live}")
+copies=${YAK_COPIES:-/mnt/yak-copies}
+pace=${YAK_COPY_PACE:-$((30 << 20))}
 reserve=5242880
-mkdir -p -- "$dir"
 
-drop() { rm -f -- "$to.partial" "$to.partial-journal"; }
-drop
-bytes=$(sqlite3 -batch -init /dev/null -noheader -list -readonly "$from" \
-  'select page_count * page_size from pragma_page_count, pragma_page_size')
-need=$((bytes / 1024))
-free=$(df -Pk -- "$dir" | { read -r _; read -r _ _ _ kib _; echo "$kib"; })
-if [ $((need + reserve)) -gt "$free" ]; then
-  echo "copy-db: $from is $((need / 1024)) MiB, and $dir has $((free / 1024)) MiB free," \
-    "$((reserve / 1024)) of them kept clear; name a path on a disk with room (df -h)" >&2
-  exit 1
+# The page stream reads sqlite_dbpage, which some builds of the shell leave
+# out; the repository's own has it.
+if ! sqlite3 -batch -init /dev/null :memory: \
+  'select count(*) from sqlite_dbpage' >/dev/null 2>&1; then
+  sqlite=$(deno run -q -A --config "$config" "$here/sqlite.ts" shell)
+  PATH="${sqlite%/*}:$PATH"
 fi
 
-# In the background, so a signal to this script ends the copy at once.
+part="" running="" made=""
+drop() {
+  [ -z "$part" ] || rm -f -- "$part" "$part.bytes"
+  # A copy that failed leaves no empty directory; one that holds a copy stays.
+  [ -z "$made" ] || rmdir -- "$made" 2>/dev/null || :
+}
+stop() {
+  # The last command of the pipe; what feeds it ends at its next write.
+  [ -z "$running" ] || { kill "$running" 2>/dev/null || :; wait "$running" || :; }
+  exit 143
+}
+
+# Copy database $1 to the file $2.
+copy() {
+  dir=$(dirname -- "$2")
+  part="$2.partial"
+  rm -f -- "$part" "$part.bytes"
+  bytes=$(sqlite3 -batch -init /dev/null -noheader -list -readonly "$1" \
+    'select page_count * page_size from pragma_page_count, pragma_page_size')
+  need=$((bytes / 1024))
+  free=$(df -Pk -- "$dir" | { read -r _; read -r _ _ _ kib _; echo "$kib"; })
+  if [ $((need + reserve)) -gt "$free" ]; then
+    echo "copy-db: $1 is $((need / 1024)) MiB, and $dir has $((free / 1024)) MiB free," \
+      "$((reserve / 1024)) of them kept clear; remove a copy, or name a path on a disk with room (df -h)" >&2
+    exit 1
+  fi
+  "$here/capped" --slice=app-copy.slice \
+    sqlite3 -batch -bail -init /dev/null -readonly -cmd '.timeout 60000' \
+    -noheader -list "$1" BEGIN \
+    ".once \"$part.bytes\"" \
+    'select page_count * page_size from pragma_page_count, pragma_page_size' \
+    '.output /dev/null' \
+    "select writefile('/dev/stdout', data) from (
+      select data from sqlite_dbpage('main') order by pgno limit -1
+    )" COMMIT |
+    deno run -q -A --config "$config" "$here/paced.ts" "$pace" >"$part" &
+  running=$!
+  wait "$running" || :
+  running=
+  # sqlite3 does not fail when a command it runs does, nor the pipe when what
+  # feeds it does. The pages the transaction counted say whether all arrived.
+  [ ! -f "$part.bytes" ] || bytes=$(cat "$part.bytes")
+  if [ ! -f "$part" ] || [ "$(wc -c <"$part")" -ne "$bytes" ]; then
+    echo "copy-db: the copy of $1 failed; df -h $dir says whether its disk is full" >&2
+    exit 1
+  fi
+  # An earlier copy's log would be replayed into this one.
+  rm -f -- "$2-wal" "$2-shm" "$2-journal" "$part.bytes"
+  chmod 600 "$part"
+  mv -f -- "$part" "$2"
+  part=
+}
+
 trap drop EXIT
-"$(dirname -- "$0")/capped" --slice=app-copy.slice \
-  sqlite3 -batch -bail -init /dev/null -readonly "$from" \
-  BEGIN ".output /dev/null" "select count(*) from sqlite_schema" \
-  ".backup \"$to.partial\"" COMMIT &
-copy=$!
-trap 'kill "$copy" 2>/dev/null || :; wait "$copy" || :; exit 143' HUP INT TERM
-wait "$copy"
-# An earlier copy's log would be replayed into this one.
-rm -f -- "$to-wal" "$to-shm" "$to-journal"
-mv -f -- "$to.partial" "$to"
+trap stop HUP INT TERM
+
+if [ ! -d "$copies" ]; then
+  mkdir -p -- "$(dirname -- "$asked")"
+  copy "$from" "$asked"
+  exit
+fi
+
+exec 9>"$copies/.lock"
+flock -n 9 || { echo "copy-db: waiting for another copy to finish" >&2; flock 9; }
+
+# Copies whose links are gone. Only a directory this script made has `link`.
+for owned in "$copies"/*/link; do
+  [ -f "$owned" ] || continue
+  home=${owned%/link}
+  case $(readlink -- "$(cat "$owned")" || :) in "$home"/*) ;; *) rm -rf -- "$home" ;; esac
+done
+
+if [ "$(readlink -f -- "$from")" = "$(readlink -f -- "$live")" ]; then
+  base="$copies/baseline.db"
+  if [ -n "$fresh" ] || [ -z "$(find "$base" -mmin -1440 2>/dev/null)" ]; then
+    copy "$from" "$base"
+  fi
+  from=$base
+  echo "copy-db: from the baseline of $(date -r "$base" '+%F %T %Z')" >&2
+fi
+
+case $asked in
+"$copies"/*)
+  mkdir -p -- "$(dirname -- "$asked")"
+  copy "$from" "$asked"
+  ;;
+*)
+  home="$copies/$(printf %s "$asked" | sha256sum | cut -c1-16)"
+  mkdir -p -- "$home" "$(dirname -- "$asked")"
+  made=$home
+  to="$home/$(basename -- "$asked")"
+  copy "$from" "$to"
+  printf %s "$asked" >"$home/link"
+  rm -f -- "$asked-wal" "$asked-shm" "$asked-journal"
+  ln -sfn -- "$to" "$asked"
+  ;;
+esac
