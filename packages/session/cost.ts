@@ -12,9 +12,12 @@
 // record no cost has none, not zero.
 
 import type { Bundle, Comp, Hook } from '@yaks/graph'
+import { identityEid } from '@yaks/graph/identity'
 import { after } from '@yaks/fp'
+import type { Reply } from '@yaks/model'
 import {
   COST,
+  MODEL,
   PRICE,
   type Price,
   USAGE,
@@ -32,6 +35,25 @@ let served = (b: Bundle | undefined): string[] => {
   let ask = b?.[ASK] as Comp | undefined
   let to = ask?.to ?? (b?.[USING] as Comp | undefined)?.model
   return [ask?.served, to].filter((m) => m != null).map(String)
+}
+
+/**
+ * What a reply says of the model that answered `ask`, where it names another
+ * than the one asked: an alias is answered by a release, and the release is
+ * what has a price. `ask` is the component to write on the request, and `rows`
+ * names the release's row, which @yaks/model `requesting` prices. Every path
+ * that completes a request writes both, or the request goes unweighed.
+ */
+export let answeredBy = (
+  ask: Bundle,
+  reply: Pick<Reply, 'model'>,
+): { ask: { [ASK]?: Comp }; rows: Bundle[] } => {
+  let was = ask[ASK] as Comp | undefined
+  let eid = reply.model ? identityEid(MODEL, [reply.model]) : undefined
+  return !eid || eid == was?.to ? { ask: {}, rows: [] } : {
+    ask: { [ASK]: { ...was, served: eid } },
+    rows: [{ entity: { eid }, [MODEL]: { name: reply.model } }],
+  }
 }
 
 /**

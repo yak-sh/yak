@@ -95,6 +95,7 @@ let passiveRace = await fixture(true)
 let unknown = await fixture()
 let omitted = await fixture()
 let refused = await fixture()
+let aliased = await fixture()
 
 // A successful provider returns, but the final transcript transaction fails.
 let cut = (f: Awaited<ReturnType<typeof fixture>>) => ({
@@ -502,4 +503,26 @@ test('a summary whose provider fails leaves no call open', async () => {
   )
   assertEquals((await f.g.read('.call')).length, 1)
   assertEquals(await f.g.read(OPEN), [])
+})
+
+test('a summary an alias asked for is weighed at the price of the release that answered', async () => {
+  let f = aliased
+  let release = identityEid('model', ['release'])
+  await f.g.apply([{
+    entity: { eid: release },
+    model: { name: 'release' },
+    price: { input: 1e5, output: 2e5 },
+  }])
+  let { cost: _, costReported: __, ...reply } = answer.reply
+  await compactAsk(f.g, f.session, f.input, {
+    model: () => Promise.resolve({ ...reply, model: 'release' }),
+    name: 'result-model',
+    provider,
+  }, { model: 'result-model', items: [], tools: [] })
+  let [ask] = await f.g.read('.ask&*')
+  assertEquals([(ask.ask as Comp).to, (ask.ask as Comp).served], [
+    model,
+    release,
+  ])
+  assertEquals(ask.cost, { dollars: 2, reported: false })
 })

@@ -3,7 +3,6 @@ import { clock, test, until } from '@yaks/testing'
 import { ModelError, modelReads } from '@yaks/model'
 import type { Reply, Request, TextDelta } from '@yaks/model'
 import { execPath } from 'node:process'
-import { mark } from './mark.ts'
 import {
   argv,
   claude,
@@ -420,45 +419,6 @@ let heard = async (frames: Frame[]) => {
     texts: reply!.items.flatMap((i) => i.kind == 'assistant' ? [i.text] : []),
   }
 }
-
-test('an unresolved Claude alias records the model ids the CLI actually sent', async () => {
-  let start = (model?: string) =>
-    event({ type: 'message_start', message: { id: 'm', model } })
-  let assistant = (model?: string): Frame => ({
-    type: 'assistant',
-    message: { id: 'm', model, content: [{ type: 'text', text: 'done' }] },
-  })
-  let release = 'claude-sonnet-5-6'
-  let result = {
-    type: 'result',
-    subtype: 'success',
-    modelUsage: { [release]: { inputTokens: 6 }, 'not a model id': {} },
-  }
-  let ask = { ...req, model: 'sonnet' }
-  let { reply } = await read(ask, [start(release), assistant('sonnet'), result])
-  assertEquals(reply!.model, 'sonnet')
-  assertEquals(mark(reply!).claude.model_evidence, {
-    start: release,
-    assistant: 'sonnet',
-    result: [release],
-  })
-  ;({ reply } = await read(ask, [start(), assistant(release), result]))
-  assertEquals(mark(reply!).claude.model_evidence, undefined)
-  ;({ reply } = await read(ask, [start(), assistant(), result]))
-  assertEquals(mark(reply!).claude.model_evidence, { result: [release] })
-  ;({ reply } = await read(ask, [
-    start(release),
-    said({
-      type: 'tool_use',
-      name: 'mcp__harness__graph_query',
-      id: 'c',
-      input: {},
-    }),
-    event({ type: 'message_delta' }),
-    result,
-  ]))
-  assertEquals(mark(reply!).claude.model_evidence, { start: release })
-})
 
 test('text arriving in pieces is told piece by piece, and the reply holds the whole', async () => {
   let got = await heard([

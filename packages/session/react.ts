@@ -1,5 +1,6 @@
 import { taskContext } from './task-session.ts'
 import { compactAsk, summarizing } from './compact_ask.ts'
+import { answeredBy } from './cost.ts'
 import { archive, drop, leaving } from './dropping.ts'
 import { catalog, loading, schemas, steady } from './deferred.ts'
 import {
@@ -1676,18 +1677,10 @@ export let react = async (
     saved?: ModelResult,
     streamedCalls?: ReadonlySet<string>,
   ): Promise<Step> => {
-    // The model that answered, where the reply names another than the one
-    // asked: an alias is answered by a release, and the release is what has a
-    // price. Its row is named here, and @yaks/model `requesting` prices it.
-    let answered = reply.model ? identityEid(MODEL, [reply.model]) : undefined
-    let served = answered && answered != comp(ask, ASK)?.to
-      ? [{ entity: { eid: answered }, [MODEL]: { name: reply.model } }]
-      : []
+    let served = answeredBy(ask, reply)
     const finalAsk: Bundle = {
       ...ask,
-      ...served.length
-        ? { [ASK]: { ...comp(ask, ASK), served: answered } }
-        : {},
+      ...served.ask,
       ...(saved ? saved.mark : providerModel.mark?.(
         reply,
         requestedAt == null ? undefined : { requestedAt },
@@ -1717,7 +1710,7 @@ export let react = async (
     // are kept.
     let added: Bundle[] = [
       finalAsk,
-      ...served,
+      ...served.rows,
       ...await carried(g, session, sent),
       ...saved ? [] : await readings(g, finalAsk, reply.limits),
     ]

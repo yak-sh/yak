@@ -5,6 +5,7 @@ import { derivedEid, identityEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { attemptState } from './attempt.ts'
+import { answeredBy } from './cost.ts'
 import { toldRow } from './told.ts'
 import type { ModelResult } from '@yaks/model'
 import {
@@ -57,10 +58,13 @@ export let completeCompact = async (
     ? new ModelError('compaction', 'Empty summary')
     : undefined
   let actor = { by: String((ask.ask as Comp).to), via: session }
+  let served = answeredBy(ask, reply)
   try {
     await g.apply([
+      ...served.rows.map((b) => ({ ...b, $actor: actor })),
       {
         entity: ask.entity,
+        ...served.ask,
         $actor: actor,
         $was: { attempt: { by: token((ask.attempt as Comp).by) } },
         attempt: { by: null },
