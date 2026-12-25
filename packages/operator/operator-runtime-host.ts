@@ -519,7 +519,6 @@ export type Host<
     ctx: Ctx,
     scope: NonNullable<Ctx['proposalReview']>,
   ) => Promise<Tool[]>
-  reviewInstructions: string
   operatorTexts: (
     env: Env,
     store: OperatorStore,
@@ -705,8 +704,6 @@ export type Host<
     },
   ) => Promise<string>
   oracleTopic: (ctx: Ctx, g: Graph, said: string) => Promise<string>
-  TOPIC: { type: string; description: string }
-  topicOf: (b: Bundle | undefined) => string | undefined
   appConnections: (
     ctx: Ctx,
   ) => Required<Pick<ApprovalTurn, 'ours' | 'named' | 'connections'>>

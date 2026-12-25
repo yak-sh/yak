@@ -17,7 +17,7 @@ import {
   projectRepair,
   PROJECTS,
 } from '@yaks/operator/oracle-move'
-import { oracleOf } from './operator-oracles.ts'
+import { oracleOf } from '@yaks/operator/operator-oracles'
 import { state } from './testing.ts'
 
 let id = () => crypto.randomUUID()

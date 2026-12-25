@@ -1,7 +1,7 @@
 // Where each person is, roughly (@yaks/member/person-location), kept in the
 // directory as `located` rows: what each source last said of one of their
 // places. The inputs say it here as they arrive: their own words through
-// their Operator's place_set (operator.ts), the billing address of a
+// their Operator's place_set (@yaks/operator/operator-runtime), the billing address of a
 // checkout they paid (billing.ts), and their connection when they sign in
 // (browser-sessions.ts) and each time they write to their Operator from its
 // page (operator-page.ts). Their browser's clock is kept on the person

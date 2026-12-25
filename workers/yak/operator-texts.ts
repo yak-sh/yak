@@ -344,7 +344,7 @@ export let arrived = async (
  *
  * A `guest`'s, someone who does not write in the space (a viewer, a
  * stranger), are a `texted` request in their own conversation, with only
- * their permissions: the space's guest helper answers them (operator.ts
+ * their permissions: the space's guest helper answers them (@yaks/operator/operator-runtime
  * `outside`). The kernel brings those and a group's (`/operator/guest`),
  * since neither speaker holds a writer's seat to ask with.
  */

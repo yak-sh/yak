@@ -1,5 +1,5 @@
 // The Operator's own memory tools, as each member's conversation holds them
-// (operator.ts `memories`): a save is its person's unless shared, a memory
+// (operator-runtime.ts `memories`): a save is its person's unless shared, a memory
 // moves between them and the space only when shared is given, and a member
 // forgets any memory they can recall, never another member's private one.
 import { equal, test } from '@yaks/testing'

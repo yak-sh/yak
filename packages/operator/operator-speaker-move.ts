@@ -1,5 +1,5 @@
 // The words outside agents said to an Operator through the connector before
-// they were their own (M-31958, operator.ts `chats`): each was stamped as the
+// they were their own (M-31958, operator-runtime.ts `chats`): each was stamped as the
 // person the agent asked for, so recall (@yaks/memory/earlier) quoted an
 // agent's brief as the person's earlier words. Each becomes the words of an
 // agent writing for that person (@yaks/platform/instrument `agentEid`), with

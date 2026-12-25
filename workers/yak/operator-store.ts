@@ -310,7 +310,7 @@ export let operatorStore = async (
  */
 export let owing = (fx: Effects, made: () => Promise<unknown>) => {
   // A trial round's run is the Operator's too (@yaks/operator/operator-trials), and so
-  // is what a wake set for a person asks (operator-schedules.ts), and taking
+  // is what a wake set for a person asks (@yaks/operator/operator-schedules), and taking
   // up a comment or telling of a task (@yaks/session `handling`), which
   // reach a store asleep.
   let own = [
@@ -355,7 +355,7 @@ export let drain = async (
   // `[limits]`, five minutes): a store whose sessions keep owing steps
   // (forks forking) is worked a slice an alarm.
   until = Date.now() + SLICE,
-  // How a subscription's query is read as its person (operator.ts
+  // How a subscription's query is read as its person (@yaks/operator/operator-runtime
   // `watching`); over this store where none is given.
   watching?: Watching,
   // Each phase run inside what measures it: a pass of the jeff Builder's

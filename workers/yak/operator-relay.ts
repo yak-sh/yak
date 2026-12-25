@@ -262,7 +262,7 @@ export let relayTools = (
 
 /**
  * The decisions waiting on the person, as a note beside their words: each
- * one their Operator asked them (operator.ts `ASKING`), and each one the
+ * one their Operator asked them (@yaks/operator/operator-runtime `ASKING`), and each one the
  * lists their machine offers hold (operator-lists.ts), so a message of theirs
  * that answers one is read as its answer (`decisionRelay`, or the machine's
  * `message_relay`). None where nothing waits.

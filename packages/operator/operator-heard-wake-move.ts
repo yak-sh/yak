@@ -29,7 +29,7 @@ let comp = (b: Bundle | undefined, name: string) =>
 
 /** Whether a turn read back from its transcript, `entries` through the
  * `wake_set` `call` in order, was steered, its words having come by
- * `channel`: as `steering` decides it when the turn runs (operator.ts
+ * `channel`: as `steering` decides it when the turn runs (operator-runtime.ts
  * `came`), for whom the call's turn worked (@yaks/session `askedFor`). Its
  * words don't keep whether a call was in a room, so a turn by voice counts
  * as a phone call's, which a number alone could start. */

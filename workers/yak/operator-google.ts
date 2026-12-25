@@ -193,7 +193,7 @@ let titled = (i: Integration) => i.title || i.name
 // connection through it: read once for a step's tools and its instructions,
 // all at once (lib/hops.ts `recall`).
 // A person's Google accounts, read once a step whoever asks: the step asks
-// as it starts, knowing only its space's eid (operator.ts `working`).
+// as it starts, knowing only its space's eid (@yaks/operator/operator-runtime `working`).
 export let googleAccounts = (
   env: Env,
   ctx: Pick<Ctx, 'person' | 'dir'>,
@@ -541,7 +541,7 @@ let gmailRead = (env: Env, connection: Bundle): Tool => ({
     },
   },
   // What it reads is its writers' words, so its answer is `heard`
-  // (operator.ts `roster`).
+  // (@yaks/operator/operator-runtime `roster`).
   run: async (args) => ({
     text: await gmailOf(env, connection, args),
     with: { heard: {} },

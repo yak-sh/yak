@@ -108,7 +108,7 @@ export let operatorConfig = (lent: Plug[] = []): Config => ({
     // The wake-ups and subscriptions set for the people it works for. The
     // store lends it `run`, since it runs their firings (`wake_run`,
     // operator-schedules.ts), and each turn lends its tools whose they are
-    // and what they may call (operator.ts `Wakes`).
+    // and what they may call (operator-runtime.ts `Wakes`).
     '@yaks/wake',
     '@yaks/topic',
     // What the platform's admin reads of every tracker's bugs, offered only to

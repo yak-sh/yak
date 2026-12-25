@@ -93,7 +93,9 @@ export let operatorReply = async (
   sender: string | null,
   work: () => Promise<Pick<Operator, 'store' | 'listening' | 'conversing'>>,
 ): Promise<Response> => {
-  let { proposalIntake } = await import('./operator-proposal.ts')
+  let { proposalIntake } = await import(
+    '@yaks/operator/operator-proposal'
+  )
   let proposal = await proposalIntake(operator, space, path, args, armed)
   if (proposal) return proposal
   let { operatorReply } = await import('@yaks/operator/operator-reply-door')

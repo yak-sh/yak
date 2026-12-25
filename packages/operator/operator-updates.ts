@@ -9,7 +9,7 @@ import type { Eid, Entity, Was } from '@yaks/graph/bundle'
  * subject and words in `doc{title, body}`, for whoever `to` names: the
  * person, or the space for everyone in it (`notification`), a task someone
  * else assigned them among it (@yaks/session `notices`); and what the
- * Operator asks them, a @yaks/task decision assigned to them (yaks.app's operator.ts
+ * Operator asks them, a @yaks/task decision assigned to them (operator-runtime.ts
  * gives every session `decision_new`). How a task stands and what a run
  * reported stay in the chat it was done in, which each Update links to: the
  * conversation it came from, its `created.via`. An answer continues that

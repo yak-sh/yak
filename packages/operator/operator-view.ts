@@ -170,7 +170,7 @@ export let NEW_APP =
 // knows what "here" is, is the base persona's plugins/yaks-app/persona/page.md.
 
 /** How the caller's words on a call its talking model hears reach the
- * Operator (yaks.app's operator.ts `note`). The model's own words need no framing: the
+ * Operator (operator-runtime.ts `note`). The model's own words need no framing: the
  * Operator reads them as its own. */
 export let HEARD = 'By phone: '
 

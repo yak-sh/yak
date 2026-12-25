@@ -208,7 +208,7 @@ test('one canonical space commit can release two app subtrees', async () => {
   }
 })
 
-// A release the Operator put out is written as the space (operator.ts
+// A release the Operator put out is written as the space (@yaks/operator/operator-runtime
 // `opened`), and its commit is authored by the Operator's name, as every page
 // says it (stamps.ts `writerName`), never the space's title, which a
 // personal space takes from its person.

@@ -126,7 +126,7 @@ has a door in the package:
   page's parts @yaks/ux's and each owner's `./ui`.
 
 When what you are extending exists only in workers/yak (a `Store` hook in
-graph.ts, a tool in tools.ts, the Operator's turn in operator.ts, a part of
+graph.ts, a tool in tools.ts, the Operator's calls in operator-calls.ts, a part of
 operator-page.ts), move that part into the package first, or give the package
 the door it lacks (M-39503), then build there. T-163653 lists the moves and the
 package each area goes to; the move for your area is the one to do or to follow.

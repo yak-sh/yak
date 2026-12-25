@@ -2,7 +2,7 @@
 // panel (@yaks/operator/operator-browser), as this Worker keeps what it says:
 // the page's words are the call's result, and a screenshot an Operator file
 // the result carries, so the model is shown it beside the call that took it
-// (operator.ts `shown`).
+// (@yaks/operator/operator-runtime `shown`).
 import {
   type BrowsersLent,
   browserTools as lentTools,

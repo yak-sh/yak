@@ -2,7 +2,7 @@
  * An Operator conversation a yaks.app bug stopped, taken up again once the
  * bug is fixed, so the person's work recovers without their asking.
  *
- * Its report names its space as whose stopped work it is (operator.ts
+ * Its report names its space as whose stopped work it is (operator-runtime.ts
  * `unfinished`, the tag `rerun`), and the conversation keeps the fault the
  * report was filed under as `stalled{fault}`. The platform tracker's
  * resolution of the bug hands the space the faults its occurrences were
@@ -13,7 +13,7 @@
  * `fixed`, whose turn tells the person how it ended (operator-channels.ts
  * `FIXED`).
  * The original approval requirements still apply. A conversation keeps its
- * channel and confirmation number (operator.ts `carrying`). When someone
+ * channel and confirmation number (operator-runtime.ts `carrying`). When someone
  * else's words steered the stopped turn, the rerun is marked `heard` too
  * (operator-approvals.ts `steering`).
  */

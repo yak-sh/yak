@@ -16,7 +16,7 @@
 // telling the Operator of theirs (graph.ts `#herald`, build.ts `HEARD`) and
 // this store hearing its own (`ownCommits`), so it looks a beat later and
 // rests until the next. The tools that set, list
-// and cancel them are @yaks/wake's, lent what is the turn's (operator.ts
+// and cancel them are @yaks/wake's, lent what is the turn's (operator-runtime.ts
 // `Wakes`).
 import { workingFrom, workingRow } from './operator-working.ts'
 import { spaceOf } from './operator-root.ts'

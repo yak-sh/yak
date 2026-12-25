@@ -881,7 +881,7 @@ export let operatorAnswer = async (
     // Words for the agent on the person's own machine (provider `machine`,
     // each turn handed to it whole), with the files kept for them: the first
     // begins their conversation, and the rest carry it on
-    // (operator-conversations.ts `converse`).
+    // (@yaks/operator/operator-conversations `converse`).
     if (form.get('to') == 'machine') {
       let session = String(form.get('session') ?? '')
       let say = String(form.get('say') ?? '')
@@ -1736,7 +1736,7 @@ let starts = (operator: string, apps: Beside['apps'] = []) =>
 // title after the pip saying how it stands; the rest of its row (when it
 // began or ended, what it came to, its model) is its aside's
 // (operator-aside.ts `Self`). The box's Stop stops it while it works, which
-// that conversation hears as the person's own (operator.ts `stop`).
+// that conversation hears as the person's own (@yaks/operator/operator-runtime `stop`).
 let backOut = (parent: HelperPage['parent']) => {
   let label = `Back to ${parentName(parent)}`
   return h(IconButton, {

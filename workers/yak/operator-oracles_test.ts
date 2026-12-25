@@ -13,12 +13,8 @@ import { directoryOf, stamp } from './directory.ts'
 import { operatorMemory, operatorModel, promptOf } from './operator-testing.ts'
 import { operating, operatorContext } from './operator-lent.ts'
 import { drain } from './operator-store.ts'
-import {
-  oracleContext,
-  oracleMap,
-  oracleOf,
-  oracleTopic,
-} from './operator-oracles.ts'
+import { oracleOf } from '@yaks/operator/operator-oracles'
+import { oracleContext, oracleMap, oracleTopic } from './operator-oracles.ts'
 import { NOTES } from '@yaks/serving/files'
 import { staged } from '@yaks/release/release-files'
 import { r2RawObjects } from '@yaks/platform/bucket'

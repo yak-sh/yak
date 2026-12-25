@@ -1619,7 +1619,7 @@ export let channels = (env: Env, g: Source): Record<string, Channel> => {
     // itself, when it is worth it (notification_send).
     machine: () => Promise.resolve({}),
     // What an app told is a line in each owner's conversation
-    // (app-operator.ts).
+    // (@yaks/operator/app-operator).
     app: () => Promise.resolve({}),
     // And so is a conversation a fixed yaks.app bug had stopped, taken up
     // again (operator-rerun.ts).
@@ -2071,7 +2071,7 @@ export let handleChannels = (
         if (wait != null) return await attempt.defer(wait)
       }
       intake.push(`at_build_slot;dur=${Date.now() - began}`)
-      // What the model reads as it is goes to it as it is (operator.ts
+      // What the model reads as it is goes to it as it is (@yaks/operator/operator-runtime
       // `shown`); the rest goes with the words read from it, kept on its
       // attachment beside the words (@yaks/session `take`).
       let attachments = async (request: Request) => {
@@ -2357,7 +2357,7 @@ export let handleChannels = (
       await answered(operator.store, operator.approve, event.entity.eid)
     },
     // An app's question answered: written on the app's row as theirs
-    // (app-decisions.ts).
+    // (@yaks/operator/app-decisions).
     app_decision_answer: async (event) => {
       let { decisionAnswered } = await import('./app-operator-host.ts')
       await decisionAnswered(env, g, event.entity.eid)
@@ -2370,7 +2370,7 @@ export let handleChannels = (
       await settled(merges(env), g, event.entity.eid)
     },
     // A wake set for a person that fired: what it asks, once per firing
-    // (operator-schedules.ts `fired`).
+    // (@yaks/operator/operator-schedules `fired`).
     wake_run: async (event) => {
       let [row] = await g.get([event.entity.eid])
       let at = part<{ at?: string } | undefined>(row, 'fired')?.at

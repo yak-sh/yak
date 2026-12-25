@@ -227,7 +227,7 @@ export type Reader = {
  * there is out of sight, wherever a read reaches it from. For a member, the
  * memories, tasks and persona nobody owns stay in view, the space's work; for
  * anyone else only what is theirs does, as the space's own tools are none of
- * theirs (operator.ts `operatorRoster`). A store whose owners are not all
+ * theirs (operator-runtime.ts `operatorRoster`). A store whose owners are not all
  * written yet is read by the paths they are named on. */
 export let sight = (
   store: { g: Graph; marks?: Pick<Meta, 'get'> },
@@ -441,7 +441,7 @@ export let conversant = (
   held: Pick<Held, 'person' | 'space' | 'administrative'>,
 ): Pick<Conversing, 'owner' | 'theirs' | 'project' | 'reads'> => ({
   owner: () => Promise.resolve(held.person),
-  // Whose a conversation is, as its session keeps it (operator.ts
+  // Whose a conversation is, as its session keeps it (operator-runtime.ts
   // `carrying`): an outside agent's words in it are the agent's own.
   theirs: (person) =>
     line`(.works_for.person=${person}|.operator_session.person=${person})`,

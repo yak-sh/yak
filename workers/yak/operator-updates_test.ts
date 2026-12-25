@@ -617,7 +617,7 @@ test("an old app's word, which names no run, opens the person's conversation at 
   )
   let seq = Number((last.entry as { seq: number }).seq) + 1
   let words = 'The app club says: dues are due.'
-  // As app-operator.ts once wrote one: the notice and its line in one write.
+  // As @yaks/operator/app-operator once wrote one: the notice and its line in one write.
   await store.g.apply([
     notification({ to: ada, words, by: eid, id: crypto.randomUUID() }),
     {

@@ -1,4 +1,6 @@
 import { named } from './operator-named.ts'
+import { TOPIC, topicOf } from './operator-oracles.ts'
+import { reviewInstructions } from './operator-proposal.ts'
 import { steering } from './operator-steering.ts'
 import { handoffsTool } from './operator-handoff-door.ts'
 import { offers, reaches, sendReach } from './operator-session-send.ts'
@@ -350,7 +352,6 @@ export let runtime = <
     tellAnswer,
     acrossSpaces,
     reviewerTools,
-    reviewInstructions,
     operatorTexts,
     textPerson,
     textSend,
@@ -399,8 +400,6 @@ export let runtime = <
     oracleContext,
     oracleMap,
     oracleTopic,
-    TOPIC,
-    topicOf,
     appConnections,
     phones,
     connections,

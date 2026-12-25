@@ -1521,7 +1521,7 @@ test('Pinnacle webhooks reach one Operator conversation and its replies and STOP
 
 // A call's turn, as operator-calls.ts `asking` gives it: answered by the
 // model the Operator's calls are set to answer with, one its provider serves
-// (this Operator's `test-model` is OpenAI's by its name, operator.ts `usingOf`).
+// (this Operator's `test-model` is OpenAI's by its name, @yaks/operator/operator-runtime `usingOf`).
 let voiceAsks = asks.length
 let spoken = await receive(f.store, {
   space: f.space.eid,

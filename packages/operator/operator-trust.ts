@@ -39,7 +39,7 @@ export let SUPPORT_CHANNEL: string = 'support'
  * them, which it names (`about`), or written to the space's own address or
  * number (inbox.ts `guestMail`, operator-signup.ts `textRoute`); a sign-up by
  * text; and a group text, whose conversation is the guest's who stands for
- * the group. Their conversation has only their permissions (operator.ts
+ * the group. Their conversation has only their permissions (operator-runtime.ts
  * `roster`), and the space's guest helper answers it (./operator-telling.ts `outside`). */
 export let ANSWERING: Set<string> = new Set([
   'letter',
@@ -50,7 +50,7 @@ export let ANSWERING: Set<string> = new Set([
 
 /** The channels whose turn's answer alerts nobody: what it tells its person
  * it sends with notification_send, so it holds that tool from its first ask
- * (operator.ts `roster`), as a scheduled helper does. */
+ * (operator-runtime.ts `roster`), as a scheduled helper does. */
 export let UNTOLD: Set<string> = new Set([
   COMMENT,
   'decision',
@@ -71,9 +71,9 @@ export let UNTOLD: Set<string> = new Set([
  * or an app's code can shape), a note another person's thread sent
  * (operator-session-send.ts), which is not this person's, and what an app's page
  * sent for its reader (`PAGE`), which its code chose: the rule an app's
- * worker's words (`app`) and a tool's answer (operator.ts `OWN_WORDS`) keep,
+ * worker's words (`app`) and a tool's answer (operator-runtime.ts `OWN_WORDS`) keep,
  * heard unless they are the platform's own. The turn they start holds what cannot take the
- * space's data past the person it works for (operator.ts `roster`): its
+ * space's data past the person it works for (operator-runtime.ts `roster`): its
  * reads, telling that person, and for a break changing and releasing the app
  * that broke. The person's own words next give the turn after them all of
  * their tools again, as they do after a tool's answer that was `heard`. What

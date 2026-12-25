@@ -264,7 +264,7 @@ export let controlText = async (
  * told to the space's owners (`told`). Anyone else, a viewer or a stranger,
  * is answered by the space's guest helper in their own conversation, with
  * only their permissions (`guest`, @yaks/operator/operator-telling `outside`), the sign-up tools
- * beside it where the space holds a form (operator.ts `roster`).
+ * beside it where the space holds a form (@yaks/operator/operator-runtime `roster`).
  */
 export let textRoute = (
   word: string | null,

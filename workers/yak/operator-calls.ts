@@ -15,7 +15,7 @@
 // itself (`talking`), the call's audio goes to that model, which answers
 // small talk itself and asks the Operator, through the same conversation,
 // for anything it does or knows. Every line said on it is kept in that
-// conversation too, starting no turn (operator.ts `note`): the caller's as
+// conversation too, starting no turn (@yaks/operator/operator-runtime `note`): the caller's as
 // theirs, and the model's as the Operator's own words.
 //
 // A call has one greeting (`greeting`), said as it is answered, and the

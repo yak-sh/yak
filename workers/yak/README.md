@@ -1974,9 +1974,9 @@ do words that name their own model, as a call's do. `operator_chat` takes
 answers only the conversation itself: what it starts (a `fork`, a `spawn`, a
 `session_spawn` naming no `machine`) runs on the hosted model as every
 Operator's helpers do, the stronger one where it asked the machine for its
-stronger one (operator.ts `children`, @yaks/session `ChildLimits.using`), and
-the space pays for it. A helper runs on the machine only where `session_spawn`
-names it.
+stronger one (@yaks/operator/operator-runtime `children`, @yaks/session
+`ChildLimits.using`), and the space pays for it. A helper runs on the machine
+only where `session_spawn` names it.
 
 A step the machine fails before its first output (the tunnel or the machine does
 not answer, a provider's allowance is spent, a provider takes no such input) is
@@ -2010,8 +2010,8 @@ cached. The turn before it, the same prompt uncached and answered in one word,
 took 6.1 s from the ask to its reply.
 
 Where such a step's time goes, measured the same day from the Worker's "yak
-operator ask" log lines (operator.ts `asked`) and on the machine. These are six
-one-word `sonnet` turns of about 71,000 input tokens:
+operator ask" log lines (@yaks/operator/operator-runtime `asked`) and on the
+machine. These are six one-word `sonnet` turns of about 71,000 input tokens:
 
 1. The Worker before it sends the step (`at_submit`): 0.8–1.3 s, spread over
    about six stages of store and directory reads, the largest 0.4 s.
@@ -2040,18 +2040,19 @@ spaces that let the Operator in and the admin check first; then the person's
 Google connections, their MCP servers and the home space's page, which waited
 for the step's context.
 
-Those now go in the first batch too (operator.ts `working`). The step's early
-context needs only the person and the space's eid, its narrowed directory waits
-for the reach only to look past the space (@yaks/identity/grants `narrowed`),
-and an administrative step reads its own space's role and apps from the person's
-seats and reach instead of the space's page. Measured on six warm turns in the
-same conversation, `at_submit` came 145 ms after the first batch's last answer,
-and now comes 40–65 ms after it, once the vault has answered the Google sign-in
-client. The batch's own last answer came later, though: 0.35–0.72 s for its 14
-directory requests, where the first 6 had taken 0.27–0.58 s. Its first answer
-still comes at 0.11–0.39 s, which suggests the directory answers the batch's
-requests one after another; that is not yet read from its own side. Time to
-`at_submit` is about what it was: 0.40–0.77 s, against 0.36–0.93 s the same day.
+Those now go in the first batch too (@yaks/operator/operator-runtime `working`).
+The step's early context needs only the person and the space's eid, its narrowed
+directory waits for the reach only to look past the space (@yaks/identity/grants
+`narrowed`), and an administrative step reads its own space's role and apps from
+the person's seats and reach instead of the space's page. Measured on six warm
+turns in the same conversation, `at_submit` came 145 ms after the first batch's
+last answer, and now comes 40–65 ms after it, once the vault has answered the
+Google sign-in client. The batch's own last answer came later, though: 0.35–0.72
+s for its 14 directory requests, where the first 6 had taken 0.27–0.58 s. Its
+first answer still comes at 0.11–0.39 s, which suggests the directory answers
+the batch's requests one after another; that is not yet read from its own side.
+Time to `at_submit` is about what it was: 0.40–0.77 s, against 0.36–0.93 s the
+same day.
 
 The machine's own checks (`machineFor`) are answered from the first batch, so
 `at_request` to `at_submit` is nothing.

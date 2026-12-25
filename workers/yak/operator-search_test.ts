@@ -1,4 +1,4 @@
-// A person's search of the Operator's store (operator.ts `textSearch(self)`)
+// A person's search of the Operator's store (@yaks/operator/operator-runtime `textSearch(self)`)
 // under workerd's limits, once the store holds every component that says
 // whose a thing is: each index's arm reads the person's whole scope.
 import { equal, test } from '@yaks/testing'

@@ -10,7 +10,7 @@ import type { Confirming } from '@yaks/operator/operator-consent'
 import { recordTurn } from './operator-timing.ts'
 // A space's Operator's object: one Durable Object per space, named by its
 // eid, holding the Operator's store (operator-store.ts) and running its work
-// (operator.ts), with the pages watching it on WebSockets. The class keeps
+// (@yaks/operator/operator-runtime), with the pages watching it on WebSockets. The class keeps
 // its first name, Builder, which the Worker's binding and every object
 // already made are known by.
 import { chatApp, threadChat } from '@yaks/operator/operator-replies'
@@ -164,7 +164,7 @@ export class Builder extends Durable {
   #frames?: ReturnType<typeof import('./operator-host.ts').operatorFrames>
   #arming?: Promise<void>
   // Those waiting in this object on its store's commits, each told as one
-  // lands (operator-conversations.ts `settled`).
+  // lands (@yaks/operator/operator-conversations `settled`).
   #heard = new Set<() => void>()
   #revivals = 0
   // When the Operator's work stops starting runs. While a run is going, a
@@ -698,7 +698,7 @@ export class Builder extends Durable {
             await store.g.apply(asked(await request.json()), { trusted: true })
             return Response.json({ ok: true })
           }
-          // An app's question for a person's Updates (app-decisions.ts).
+          // An app's question for a person's Updates (@yaks/operator/app-decisions).
           if (url.pathname == '/operator/app-decision') {
             let { askAppDecision } = await import(
               '@yaks/operator/app-decision'
@@ -1226,7 +1226,7 @@ export class Builder extends Durable {
               .finally(() => stirring = false),
           )
         }))
-        // What a person is called, as the Operator asks it (operator.ts
+        // What a person is called, as the Operator asks it (@yaks/operator/operator-runtime
         // `named`).
         let named = (person: string) =>
           dirPart.directoryOf(this.#env.STORE).nameAt(person)
@@ -1629,7 +1629,7 @@ export class Builder extends Durable {
           },
           // Subscriptions kept before they were live, given up their
           // cadence and read once, so each app they read tells them of its
-          // commits from then on (operator-schedules.ts).
+          // commits from then on (@yaks/operator/operator-schedules).
           subscriptions: async () => {
             let { uncadenced } = await import(
               '@yaks/operator/operator-schedules'

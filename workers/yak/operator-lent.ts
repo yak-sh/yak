@@ -72,7 +72,7 @@ import {
   tellAnswer,
 } from './operator-channels.ts'
 import { acrossSpaces } from './operator-handoff.ts'
-import { reviewerTools, reviewInstructions } from './operator-proposal.ts'
+import { reviewerTools } from './operator-proposal.ts'
 import { operatorTexts, textPerson, textSend } from './operator-texts.ts'
 import { kept as kernelDir, whereaboutsShow } from './whereabouts.ts'
 import {
@@ -108,13 +108,7 @@ import {
 } from '@yaks/operator/operator-schedules'
 import { browserTools, PICTURE } from './operator-browser.ts'
 import { based, bases, heldBases, spaced } from './operator-persona.ts'
-import {
-  oracleContext,
-  oracleMap,
-  oracleTopic,
-  TOPIC,
-  topicOf,
-} from './operator-oracles.ts'
+import { oracleContext, oracleMap, oracleTopic } from './operator-oracles.ts'
 import { appConnections } from './connection-tools.ts'
 
 export type { Operator, Wakes } from '@yaks/operator/operator-runtime'
@@ -201,7 +195,6 @@ let hosted = (): Hosted =>
     tellAnswer,
     acrossSpaces,
     reviewerTools,
-    reviewInstructions,
     operatorTexts,
     textPerson,
     textSend,
@@ -251,8 +244,6 @@ let hosted = (): Hosted =>
     oracleContext,
     oracleMap,
     oracleTopic,
-    TOPIC,
-    topicOf,
     appConnections,
     phones: () => import('./phones.ts'),
     connections: () => import('./connections.ts'),

@@ -15,7 +15,7 @@
 // once, including when a build takes place across two months.
 //
 // So a day spends at most DAILY × PER_BUILD dollars, on the Operator's own
-// models (operator.ts `operatorChoice`). Until they give an address a
+// models (@yaks/operator/operator-runtime `operatorChoice`). Until they give an address a
 // newcomer may only build: every tool outside BUILDING asks for one first
 // (agent.ts `platform`), since mail, texts, numbers, members, domains and
 // publishing reach people who never asked to hear from a stranger.
