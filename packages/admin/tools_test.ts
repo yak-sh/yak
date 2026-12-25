@@ -905,6 +905,27 @@ test('a gallery decision goes to the hosted tool as the caller, or whoever it na
   )
 })
 
+test("an Operator store's count is answered as it came", async () => {
+  let { host, kept, ask } = await box()
+  try {
+    await kept(ADMIN)
+    let count = { count: 255 }
+    await answering(
+      () => Response.json(count),
+      async () => {
+        let answer = await ask('admin_query', {
+          where: 'jeff',
+          operator: true,
+          filters: ['.entry&.count'],
+        })
+        ok(worded(readable(host.vocab)(answer)).includes('255'))
+      },
+    )
+  } finally {
+    await host.close()
+  }
+})
+
 test("a store's rows are answered as data, their eids whole wherever the answer is read", async () => {
   let { host, kept, ask } = await box()
   try {
