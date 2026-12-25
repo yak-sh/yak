@@ -6,6 +6,7 @@
     ".": "./mod.ts",
     "./events": "./events.ts",
     "./vocab": "./vocab.ts",
+    "./client": "./client.ts",
     "./socket": "./socket.ts",
     "./effects": "./effects.ts",
     "./handed": "./handed.ts",
@@ -23,6 +24,7 @@
     "@yaks/host": "0.2.43",
     "@yaks/hook": "0.2.43",
     "@yaks/mail": "0.2.43",
+    "@yaks/outside": "0.2.43",
     "@yaks/phone": "0.2.43"
   },
   "devDependencies": {

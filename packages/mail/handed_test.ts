@@ -47,6 +47,15 @@ test('any other failure is neither, so the letter bounces', async () => {
   ])
 })
 
+test('a failure an observer counted is still counted on the other side', async () => {
+  let cause = Object.assign(new Error('503'), { counted: true })
+  let busy = new Unsent('busy', 5, undefined, { cause })
+  equal((await across(busy)).counted, true)
+  equal((await across(new Unsent('busy'))).counted, undefined)
+  let once = Object.assign(new Error('may have gone'), { counted: true })
+  equal((await across(once)).counted, true)
+})
+
 test('a call cut off is unsure whether the letter left', async () => {
   let door = {
     send: () => Promise.reject(new Error('Network connection lost.')),

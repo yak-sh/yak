@@ -9,6 +9,7 @@ import type {
   Answer,
   Api,
   Basics,
+  Calling,
   Control,
   Linker,
   Media,
@@ -28,10 +29,12 @@ import type {
   Voice,
 } from '@yaks/chat'
 import { Unreachable } from '@yaks/chat'
+import { type Act, client, type Got, parsed, READ } from '@yaks/chat/client'
 import type { Line } from '@yaks/phone'
-import { Unsent } from '@yaks/host/senders'
 
 let API = 'https://discord.com/api/v10'
+let SCHEME = 'Bot'
+let { ask } = client({ service: 'discord', base: API, scheme: SCHEME })
 let GATEWAY = 'wss://gateway.discord.gg'
 let QUERY = '/?v=10&encoding=json'
 
@@ -416,38 +419,74 @@ let afresh = (s: Session): Session => ({
   ...s.intents ? { intents: s.intents } : {},
 })
 
-// What Discord answered a call with, read: a 429 or a 5xx never took it, so
-// it is {@link Unsent}, tried again after what Discord says; a 403 where
-// `said.closed` names who was not reached is {@link Unreachable}; any other
-// refusal is thrown with Discord's own words.
-let answer = async <T>(
-  res: Response,
-  said: { unsent: string; refused: string; closed?: string },
-): Promise<T> => {
-  let body = await res.json().catch(() => ({})) as T & {
-    message?: string
-    retry_after?: number
-  }
-  if (res.status == 429 || res.status >= 500) {
-    throw new Unsent(
-      `${said.unsent}: ${res.status}`,
-      Math.ceil((body.retry_after ?? 1) * 1000),
-    )
-  }
-  if (res.status == 403 && said.closed) {
+// What is written to Discord, and what may be sent again. A message carries a
+// nonce Discord checks for the next few minutes, answering a repeat with the
+// message it already posted. A press is taken once.
+let OPEN: Act = {
+  name: 'direct room',
+  method: 'POST',
+  replay: { kind: 'idempotent' },
+}
+let NAME: Act = {
+  name: 'nickname',
+  method: 'PATCH',
+  replay: { kind: 'idempotent' },
+}
+let HOLD: Act = { name: 'press', method: 'POST' }
+let ANSWER: Act = {
+  name: 'press answer',
+  method: 'PATCH',
+  replay: { kind: 'idempotent' },
+}
+// Shown again at the next beat, so never within one.
+let TYPING: Act = {
+  name: 'typing',
+  method: 'POST',
+  replay: { kind: 'idempotent' },
+  attempts: 1,
+}
+
+// Post `message` in `room` under the nonce `key` makes, at most the 25
+// characters Discord takes.
+let post = (
+  token: string,
+  room: string,
+  message: Record<string, unknown>,
+  unsent: string,
+  at?: Calling,
+  key: string = crypto.randomUUID(),
+) => {
+  let nonce = key.replaceAll('-', '').slice(0, 25)
+  return ask(
+    token,
+    {
+      name: 'message',
+      method: 'POST',
+      replay: { kind: 'idempotency', key: nonce, supported: true },
+      attempts: 5,
+    },
+    `/channels/${room}/messages`,
+    unsent,
+    at,
+    { ...message, nonce, enforce_nonce: true },
+  )
+}
+
+// What Discord answered a call with, read: a 403 where `closed` names who was
+// not reached is {@link Unreachable}; any other refusal is thrown with
+// Discord's own words.
+let answer = <T>(got: Got, refused: string, closed?: string): T => {
+  let body = parsed<T & { message?: string }>(got.body)
+  if (got.status == 403 && closed) {
     throw new Unreachable(
-      `${said.closed}: ${body.message ?? 'Discord refused'}`.trim(),
+      `${closed}: ${body.message ?? 'Discord refused'}`.trim(),
     )
   }
-  if (!res.ok) {
-    throw new Error(
-      `${said.refused}: ${res.status} ${body.message ?? ''}`.trim(),
-    )
+  if (got.status < 200 || got.status > 299) {
+    throw new Error(`${refused}: ${got.status} ${body.message ?? ''}`.trim())
   }
   return body
 }
-
-let bot = (token: string) => ({ authorization: `Bot ${token}` })
 
 // Buttons as Discord posts them: up to five to a row (components/reference,
 // "Action Row"), each a secondary button (style 2) whose `custom_id` is the
@@ -496,67 +535,65 @@ let body = (m: Omit<Reply, 'room'>) => {
  * ephemeral answer (callback type 5 with flag 64, EPHEMERAL), which shows
  * them alone that the bot is thinking; then that answer is written in its
  * place (PATCH `/webhooks/{app}/{token}/messages/@original`), within the
- * fifteen minutes its token lasts. A 429 or a 5xx is {@link Unsent}. */
+ * fifteen minutes its token lasts. */
 export let presses: Presses = {
-  hold: async (token, press, fetcher = fetch) => {
-    await answer(
-      await fetcher(`${API}/interactions/${press.id}/${press.token}/callback`, {
-        method: 'POST',
-        headers: { ...bot(token), 'content-type': 'application/json' },
-        body: JSON.stringify({ type: 5, data: { flags: 64 } }),
-      }),
-      {
-        unsent: 'Discord did not take the press',
-        refused: 'Discord refused to hold the press',
-      },
+  hold: async (token, press, at) => {
+    answer(
+      await ask(
+        token,
+        HOLD,
+        `/interactions/${press.id}/${press.token}/callback`,
+        'Discord did not take the press',
+        at,
+        { type: 5, data: { flags: 64 } },
+      ),
+      'Discord refused to hold the press',
     )
   },
-  answer: async (token, press, said: Answer, fetcher = fetch) => {
+  answer: async (token, press, said: Answer, at) => {
     let text = said.text.length > 2000
       ? said.text.slice(0, 1999) + '…'
       : said.text
-    await answer(
-      await fetcher(
-        `${API}/webhooks/${press.app}/${press.token}/messages/@original`,
-        {
-          method: 'PATCH',
-          headers: { ...bot(token), 'content-type': 'application/json' },
-          body: JSON.stringify(body({ ...said, text })),
-        },
+    answer(
+      await ask(
+        token,
+        ANSWER,
+        `/webhooks/${press.app}/${press.token}/messages/@original`,
+        'Discord did not take the answer to the press',
+        at,
+        body({ ...said, text }),
       ),
-      {
-        unsent: 'Discord did not take the answer to the press',
-        refused: 'Discord refused the answer to the press',
-      },
+      'Discord refused the answer to the press',
     )
   },
 }
 
 /** Post `reply` as the bot with `token`, answering the message it names
  * when there still is one, pinging only the account it names (`ping`), with
- * its buttons (`controls`). A 429 or a 5xx never took it,
- * so it is {@link Unsent} and tried again; any other refusal is thrown with
- * what Discord said. */
-export let send: Platform['send'] = async (token, reply, fetcher = fetch) => {
-  let res = await fetcher(`${API}/channels/${reply.room}/messages`, {
-    method: 'POST',
-    headers: { ...bot(token), 'content-type': 'application/json' },
-    body: JSON.stringify({
-      ...body(reply),
-      ...reply.reply_to
-        ? {
-          message_reference: {
-            message_id: reply.reply_to,
-            fail_if_not_exists: false,
-          },
-        }
-        : {},
-    }),
-  })
-  let { id } = await answer<{ id?: string }>(res, {
-    unsent: 'Discord did not take the reply',
-    refused: 'Discord refused the reply',
-  })
+ * its buttons (`controls`). One Discord was too busy to take (a 429) is
+ * `Unsent`; any other refusal is thrown with what Discord said. */
+export let send: Platform['send'] = async (token, reply, at) => {
+  let { id } = answer<{ id?: string }>(
+    await post(
+      token,
+      reply.room,
+      {
+        ...body(reply),
+        ...reply.reply_to
+          ? {
+            message_reference: {
+              message_id: reply.reply_to,
+              fail_if_not_exists: false,
+            },
+          }
+          : {},
+      },
+      'Discord did not take the reply',
+      at,
+      reply.key,
+    ),
+    'Discord refused the reply',
+  )
   return { id }
 }
 
@@ -564,85 +601,86 @@ export let send: Platform['send'] = async (token, reply, fetcher = fetch) => {
  * `token`, pinging nobody: their direct room is opened
  * (POST /users/@me/channels) and posted to. Discord refuses one who shares
  * no server with the bot or takes no direct messages from it (403, 50007),
- * which is {@link Unreachable}; a 429 or a 5xx is {@link Unsent}. */
+ * which is {@link Unreachable}. */
 export let direct = async (
   token: string,
   user: string,
   text: string,
-  fetcher: typeof fetch = fetch,
+  at?: Calling,
 ): Promise<Posted> => {
-  let headers = { ...bot(token), 'content-type': 'application/json' }
   let closed = `Discord will not let the bot write to ${user} directly`
-  let room = await answer<{ id: string }>(
-    await fetcher(`${API}/users/@me/channels`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ recipient_id: user }),
-    }),
-    {
-      unsent: 'Discord did not open the direct room',
-      refused: `Discord refused to open a direct room with ${user}`,
-      closed,
-    },
+  let room = answer<{ id: string }>(
+    await ask(
+      token,
+      OPEN,
+      '/users/@me/channels',
+      'Discord did not open the direct room',
+      at,
+      { recipient_id: user },
+    ),
+    `Discord refused to open a direct room with ${user}`,
+    closed,
   )
-  let { id } = await answer<{ id?: string }>(
-    await fetcher(`${API}/channels/${room.id}/messages`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ content: text, allowed_mentions: { parse: [] } }),
-    }),
-    {
-      unsent: 'Discord did not take the direct message',
-      refused: 'Discord refused the direct message',
-      closed,
-    },
+  let { id } = answer<{ id?: string }>(
+    await post(
+      token,
+      room.id,
+      { content: text, allowed_mentions: { parse: [] } },
+      'Discord did not take the direct message',
+      at,
+    ),
+    'Discord refused the direct message',
+    closed,
   )
   return { id }
 }
 
 /** Show the room `room` that the bot with `token` is typing, which Discord
  * shows for ten seconds or until the bot's next message there
- * (POST /channels/{id}/typing). A 429 or a 5xx is {@link Unsent}, shown
+ * (POST /channels/{id}/typing). One Discord did not take is `Unsent`, shown
  * again at the next beat. */
 export let typing = async (
   token: string,
   room: string,
-  fetcher: typeof fetch = fetch,
+  at?: Calling,
 ): Promise<void> => {
-  await answer(
-    await fetcher(`${API}/channels/${room}/typing`, {
-      method: 'POST',
-      headers: bot(token),
-    }),
-    {
-      unsent: 'Discord did not show typing',
-      refused: 'Discord refused to show typing',
-    },
+  answer(
+    await ask(
+      token,
+      TYPING,
+      `/channels/${room}/typing`,
+      'Discord did not show typing',
+      at,
+    ),
+    'Discord refused to show typing',
   )
 }
 
 /** Give the bot with `token` the nickname `name` in the server `server`,
  * cut to the 32 characters Discord allows
- * (PATCH /guilds/{id}/members/@me, which needs Change Nickname). A 429 or a
- * 5xx is {@link Unsent}; any other refusal is thrown with what Discord said. */
+ * (PATCH /guilds/{id}/members/@me, which needs Change Nickname). A refusal is
+ * thrown with what Discord said. */
 export let named = async (
   token: string,
   server: string,
   name: string,
-  fetcher: typeof fetch = fetch,
+  at?: Calling,
 ): Promise<void> => {
-  await answer(
-    await fetcher(`${API}/guilds/${server}/members/@me`, {
-      method: 'PATCH',
-      headers: { ...bot(token), 'content-type': 'application/json' },
-      body: JSON.stringify({ nick: [...name].slice(0, 32).join('') }),
-    }),
-    {
-      unsent: `Discord did not rename the bot in ${server}`,
-      refused: `Discord refused to rename the bot in ${server}`,
-    },
+  answer(
+    await ask(
+      token,
+      NAME,
+      `/guilds/${server}/members/@me`,
+      `Discord did not rename the bot in ${server}`,
+      at,
+      { nick: [...name].slice(0, 32).join('') },
+    ),
+    `Discord refused to rename the bot in ${server}`,
   )
 }
+
+// Whether Discord says the bot is not there, or no longer.
+let absent = ({ status }: Got) => status == 403 || status == 404
 
 /** The kinds of channel people write messages in: text and announcement
  * (channel, "Channel Types"). */
@@ -655,24 +693,19 @@ let WRITTEN = new Set([0, 5])
 export let rooms = async (
   token: string,
   server: string,
-  fetcher: typeof fetch = fetch,
+  at?: Calling,
 ): Promise<Room[] | null> => {
-  let res = await fetcher(`${API}/guilds/${server}/channels`, {
-    headers: bot(token),
-  })
-  if (res.status == 403 || res.status == 404) {
-    await res.body?.cancel()
-    return null
-  }
-  let channels = await answer<
-    { id: string; name: string; type: number; position?: number }[]
-  >(
-    res,
-    {
-      unsent: 'Discord did not list the channels',
-      refused: 'Discord refused to list the channels',
-    },
+  let got = await ask(
+    token,
+    READ,
+    `/guilds/${server}/channels`,
+    'Discord did not list the channels',
+    at,
   )
+  if (absent(got)) return null
+  let channels = answer<
+    { id: string; name: string; type: number; position?: number }[]
+  >(got, 'Discord refused to list the channels')
   return channels.filter((c) => WRITTEN.has(c.type))
     .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
     .map(({ id, name }) => ({ id, name }))
@@ -684,21 +717,19 @@ export let rooms = async (
 export let guild = async (
   token: string,
   server: string,
-  fetcher: typeof fetch = fetch,
+  at?: Calling,
 ): Promise<Server | null> => {
-  let res = await fetcher(`${API}/guilds/${server}`, { headers: bot(token) })
-  if (res.status == 403 || res.status == 404) {
-    await res.body?.cancel()
-    return null
-  }
-  let { name, icon: hash } = await answer<
-    { name: string; icon?: string | null }
-  >(
-    res,
-    {
-      unsent: `Discord did not name server ${server}`,
-      refused: `Discord refused to name server ${server}`,
-    },
+  let got = await ask(
+    token,
+    READ,
+    `/guilds/${server}`,
+    `Discord did not name server ${server}`,
+    at,
+  )
+  if (absent(got)) return null
+  let { name, icon: hash } = answer<{ name: string; icon?: string | null }>(
+    got,
+    `Discord refused to name server ${server}`,
   )
   return {
     name,
@@ -712,20 +743,22 @@ export let link = (server: string, room?: string) =>
   `https://discord.com/channels/${server}${room ? `/${room}` : ''}`
 
 /** The server (guild) the room `room` belongs to, as the bot with `token`
- * sees it (GET /channels/{id}), none for a direct one. A 429 or a 5xx is
- * {@link Unsent}; a room the bot cannot see is refused with what Discord
- * said. */
+ * sees it (GET /channels/{id}), none for a direct one. A room the bot cannot
+ * see is refused with what Discord said. */
 export let server = async (
   token: string,
   room: string,
-  fetcher: typeof fetch = fetch,
+  at?: Calling,
 ): Promise<string | undefined> => {
-  let { guild_id } = await answer<{ guild_id?: string }>(
-    await fetcher(`${API}/channels/${room}`, { headers: bot(token) }),
-    {
-      unsent: `Discord did not say where ${room} is`,
-      refused: `Discord refused to show room ${room}`,
-    },
+  let { guild_id } = answer<{ guild_id?: string }>(
+    await ask(
+      token,
+      READ,
+      `/channels/${room}`,
+      `Discord did not say where ${room} is`,
+      at,
+    ),
+    `Discord refused to show room ${room}`,
   )
   return guild_id
 }
@@ -733,47 +766,49 @@ export let server = async (
 /** The `page.limit` messages of `room` said before `page.before`, oldest
  * first, bots' included, as the bot with `token` reads them
  * (GET /channels/{id}/messages, at most 100). A room the bot cannot see is
- * refused with what Discord said; a 429 or a 5xx is {@link Unsent}. */
+ * refused with what Discord said. */
 export let recent = async (
   token: string,
   room: string,
   page: Page,
-  fetcher: typeof fetch = fetch,
+  at?: Calling,
 ): Promise<Said[]> => {
   let q = new URLSearchParams({
     before: page.before,
     limit: String(Math.min(100, Math.max(1, page.limit))),
   })
-  let messages = await answer<Message[]>(
-    await fetcher(`${API}/channels/${room}/messages?${q}`, {
-      headers: bot(token),
-    }),
-    {
-      unsent: `Discord did not read room ${room}`,
-      refused: `Discord refused to read room ${room}`,
-    },
+  let messages = answer<Message[]>(
+    await ask(
+      token,
+      READ,
+      `/channels/${room}/messages?${q}`,
+      `Discord did not read room ${room}`,
+      at,
+    ),
+    `Discord refused to read room ${room}`,
   )
   return messages.map(read).reverse()
 }
 
 /** The message `id` of `room`, as the bot with `token` reads it
  * (GET /channels/{id}/messages/{id}). One the bot cannot see is refused with
- * what Discord said; a 429 or a 5xx is {@link Unsent}. */
+ * what Discord said. */
 export let message = async (
   token: string,
   room: string,
   id: string,
-  fetcher: typeof fetch = fetch,
+  at?: Calling,
 ): Promise<Said> =>
   read(
-    await answer<Message>(
-      await fetcher(`${API}/channels/${room}/messages/${id}`, {
-        headers: bot(token),
-      }),
-      {
-        unsent: `Discord did not read message ${id}`,
-        refused: `Discord refused to read message ${id}`,
-      },
+    answer<Message>(
+      await ask(
+        token,
+        READ,
+        `/channels/${room}/messages/${id}`,
+        `Discord did not read message ${id}`,
+        at,
+      ),
+      `Discord refused to read message ${id}`,
     ),
   )
 
@@ -782,12 +817,12 @@ export let message = async (
 let get = async <T>(
   token: string,
   path: string,
-  fetcher: typeof fetch,
+  at?: Calling,
 ): Promise<T> =>
-  answer<T>(await fetcher(`${API}${path}`, { headers: bot(token) }), {
-    unsent: `Discord did not answer ${path}`,
-    refused: `Discord refused ${path}`,
-  })
+  answer<T>(
+    await ask(token, READ, path, `Discord did not answer ${path}`, at),
+    `Discord refused ${path}`,
+  )
 
 /** What a bot reads of Discord's API for people in a server: what any
  * member there could see (resources/guild, channel, message, user, emoji,
@@ -795,7 +830,7 @@ let get = async <T>(
  * which are other people's, nor what only moderators see. */
 export let api: Api = {
   base: API,
-  scheme: 'Bot',
+  scheme: SCHEME,
   reads: [
     '/guilds/{server}',
     '/guilds/{server}/preview',
@@ -866,17 +901,17 @@ export let everyone = (guild: Guild, channel: Channel): boolean => {
 export let open = async (
   token: string,
   room: string,
-  fetcher: typeof fetch = fetch,
+  at?: Calling,
 ): Promise<boolean> => {
-  let c = await get<Channel>(token, `/channels/${room}`, fetcher)
+  let c = await get<Channel>(token, `/channels/${room}`, at)
   if (!c.guild_id || c.type == 12) return false
-  let [guild, at] = await Promise.all([
-    get<Guild>(token, `/guilds/${c.guild_id}`, fetcher),
+  let [guild, seen] = await Promise.all([
+    get<Guild>(token, `/guilds/${c.guild_id}`, at),
     THREADS.has(c.type) && c.parent_id
-      ? get<Channel>(token, `/channels/${c.parent_id}`, fetcher)
+      ? get<Channel>(token, `/channels/${c.parent_id}`, at)
       : c,
   ])
-  return everyone(guild, at)
+  return everyone(guild, seen)
 }
 
 /** Where a server's icon is served, animated ones (`a_`) as GIF
@@ -894,9 +929,9 @@ export let basics = async (
   token: string,
   room: string,
   people: string[],
-  fetcher: typeof fetch = fetch,
+  at?: Calling,
 ): Promise<Basics> => {
-  let c = await get<Channel>(token, `/channels/${room}`, fetcher)
+  let c = await get<Channel>(token, `/channels/${room}`, at)
   let here = {
     id: room,
     ...c.name ? { name: c.name } : {},
@@ -905,7 +940,7 @@ export let basics = async (
   if (!c.guild_id) return { room: here, people: [] }
   let server = c.guild_id
   let [guild, members] = await Promise.all([
-    get<Guild>(token, `/guilds/${server}`, fetcher),
+    get<Guild>(token, `/guilds/${server}`, at),
     Promise.all(
       [...new Set(people)].map((id) =>
         get<
@@ -914,9 +949,7 @@ export let basics = async (
             nick?: string | null
             roles: string[]
           }
-        >(token, `/guilds/${server}/members/${id}`, fetcher).catch(() =>
-          undefined
-        )
+        >(token, `/guilds/${server}/members/${id}`, at).catch(() => undefined)
       ),
     ),
   ])

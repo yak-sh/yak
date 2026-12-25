@@ -4067,6 +4067,7 @@
             "npm:@yaks/hook@0.2.43",
             "npm:@yaks/host@0.2.43",
             "npm:@yaks/mail@0.2.43",
+            "npm:@yaks/outside@0.2.43",
             "npm:@yaks/phone@0.2.43",
             "npm:@yaks/query@0.2.43",
             "npm:@yaks/ram@0.2.43",
@@ -6768,8 +6769,7 @@
       "packages/slack": {
         "packageJson": {
           "dependencies": [
-            "npm:@yaks/chat@0.2.0",
-            "npm:@yaks/host@0.2.43"
+            "npm:@yaks/chat@0.2.0"
           ]
         }
       },

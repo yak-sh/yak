@@ -1,8 +1,14 @@
 /** Slack's Events API and Web API as a chat platform. @module */
-import type { Event, Platform, Posted, Reply } from '@yaks/chat'
-import { Unsent } from '@yaks/host/senders'
+import type { Calling, Event, Platform, Posted, Reply } from '@yaks/chat'
+import { type Act, client, parsed, READ } from '@yaks/chat/client'
 
-let API = 'https://slack.com/api'
+let { ask } = client({
+  service: 'slack',
+  base: 'https://slack.com/api',
+  scheme: 'Bearer',
+})
+// Slack takes no key that would tell a repeated message, so one is posted once.
+let POST: Act = { name: 'message', method: 'POST' }
 
 let record = (value: unknown): Record<string, unknown> =>
   value && typeof value == 'object' ? value as Record<string, unknown> : {}
@@ -68,40 +74,31 @@ let event = (body: unknown): Event | undefined => {
 }
 
 let call = async (
-  fetcher: typeof fetch,
   credential: string,
+  act: Act,
   method: string,
+  at?: Calling,
   data?: Record<string, unknown>,
 ): Promise<Record<string, unknown>> => {
-  let res = await fetcher(`${API}/${method}`, {
-    method: data ? 'POST' : 'GET',
-    redirect: 'manual',
-    signal: AbortSignal.timeout(10_000),
-    headers: {
-      authorization: `Bearer ${credential}`,
-      ...data ? { 'content-type': 'application/json' } : {},
-    },
-    body: data && JSON.stringify(data),
-  })
-  if (res.status == 429) {
-    let after = Number(res.headers.get('retry-after')) * 1000
-    await res.body?.cancel()
-    throw new Unsent(
-      `Slack rate limited ${method.split('?')[0]}`,
-      after || undefined,
-    )
+  let name = method.split('?')[0]
+  let { status, body } = await ask(
+    credential,
+    act,
+    `/${method}`,
+    `Slack did not take ${name}`,
+    at,
+    data,
+  )
+  if (status < 200 || status > 299) {
+    throw new Error(`Slack ${name} returned HTTP ${status}`)
   }
-  if (!res.ok) {
-    await res.body?.cancel()
-    throw new Error(`Slack ${method.split('?')[0]} returned HTTP ${res.status}`)
-  }
-  return record(await res.json())
+  return record(parsed(body))
 }
 
 let send = async (
   credential: string,
   reply: Reply,
-  fetcher: typeof fetch = fetch,
+  at?: Calling,
 ): Promise<Posted> => {
   let parent = reply.thread ?? reply.reply_to
   let thread = timestamp(reply.room, parent)
@@ -111,7 +108,7 @@ let send = async (
   let ping = id(reply.ping)
   let text = (ping ? `${mention(ping)} ` : '') +
     reply.text.replaceAll('<!', '&lt;!')
-  let answer = await call(fetcher, credential, 'chat.postMessage', {
+  let answer = await call(credential, POST, 'chat.postMessage', at, {
     channel: reply.room,
     text,
     ...thread ? { thread_ts: thread } : {},
@@ -132,10 +129,15 @@ let send = async (
 let server = async (
   credential: string,
   room: string,
-  fetcher: typeof fetch = fetch,
+  at?: Calling,
 ): Promise<string | undefined> => {
   let query = new URLSearchParams({ channel: room })
-  let answer = await call(fetcher, credential, `conversations.info?${query}`)
+  let answer = await call(
+    credential,
+    READ,
+    `conversations.info?${query}`,
+    at,
+  )
   let channel = record(answer.channel)
   if (
     answer.ok !== true || channel.is_im || channel.is_mpim || !channel.is_member
@@ -147,9 +149,9 @@ let server = async (
  * as Slack's `auth.test` says it: `acme.slack.com`. */
 export let domain = async (
   credential: string,
-  fetcher: typeof fetch = fetch,
+  at?: Calling,
 ): Promise<string | undefined> => {
-  let answer = await call(fetcher, credential, 'auth.test')
+  let answer = await call(credential, READ, 'auth.test', at)
   if (answer.ok === true) return URL.parse(String(answer.url))?.hostname
 }
 

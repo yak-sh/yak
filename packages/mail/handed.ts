@@ -31,13 +31,13 @@ export type Handed = { receipt: Receipt } | { refused: Refused }
 export let refusedBy = (error: unknown): Refused => {
   let e = error instanceof Error ? error : new Error(String(error))
   let { retry, detail } = e as Partial<Unsent>
-  let told = [e, e.cause].some((x) => Object(x).counted === true)
+  let told = (x: unknown) => Object(x).counted === true
   return {
     name: e.name,
     message: e.message,
     ...retry ? { after: retry.after } : {},
     ...detail ? { detail } : {},
-    ...retry && told ? { counted: true } : {},
+    ...told(e) || retry && told(e.cause) ? { counted: true } : {},
   }
 }
 

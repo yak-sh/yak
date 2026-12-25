@@ -88,19 +88,22 @@ type Platform = {
   title: string
   limit: number // the most characters one message carries
   socket?: (credential: string) => Socket<unknown>
-  send: (credential: string, reply: Reply, fetch?) => Promise<Posted>
+  send: (credential: string, reply: Reply, at?: Calling) => Promise<Posted>
   server?: (
     credential: string,
     room: string,
-    fetch?,
+    at?: Calling,
   ) => Promise<string | undefined>
-  rooms?: (credential: string, server: string, fetch?) => Promise<Room[]>
-  recent?: (credential, room, page: Page, fetch?) => Promise<Said[]>
-  named?: (credential, server, name: string, fetch?) => Promise<void>
+  rooms?: (credential: string, server: string, at?: Calling) => Promise<Room[]>
+  recent?: (credential, room, page: Page, at?: Calling) => Promise<Said[]>
+  named?: (credential, server, name: string, at?: Calling) => Promise<void>
   api?: { base: string; scheme: string; reads: string[] }
-  open?: (credential, room, fetch?) => Promise<boolean>
-  basics?: (credential, room, people: string[], fetch?) => Promise<Basics>
-  working?: { every: number; show: (credential, room, fetch?) => Promise<void> }
+  open?: (credential, room, at?: Calling) => Promise<boolean>
+  basics?: (credential, room, people: string[], at?: Calling) => Promise<Basics>
+  working?: {
+    every: number
+    show: (credential, room, at?: Calling) => Promise<void>
+  }
 }
 ```
 
@@ -130,7 +133,16 @@ platform that posts to a webhook instead gives that the way @yaks/phone's
 providers do; none does yet.
 
 `send` posts a reply with a bot's credential. A refusal that never took it (a
-rate limit, a 5xx) is @yaks/host's `Unsent`, so it is tried again.
+rate limit) is @yaks/host's `Unsent`, so it is tried again. One whose answer was
+lost may have been posted, so it is not. Each call takes a `Calling`: the
+`observe` told how the platform fares, and the `clock` and `fetch` to use.
+
+`client({service, base, scheme})` (`@yaks/chat/client`) is how a platform calls
+its web API, through [@yaks/outside](../outside/README.md). Each call names an
+`Act`: its method and whether it may be sent again, which it may not unless it
+says so. `ask` answers the status and body, a refusal included, and throws when
+the platform did not answer: `Unsent` where asking later can do nothing twice,
+and `CallFailed` where it may have been done.
 
 `server` says which server a room belongs to, as the bot sees it, none for a
 direct room. `confined(chatter, {serves, server})` is a chatter that posts only
@@ -262,7 +274,9 @@ calls it every `WATCH` (a minute), so a socket dropped by a deploy is open again
 within one. It beats when due, connects again when told or dropped, and stops
 only on a close the platform says is final (`ended`), until `close()` forgets
 the session, as when the credential changes. `send(frame)` sends a frame of the
-host's own on the open socket, false while none is.
+host's own on the open socket, false while none is. Each socket that opened or
+did not is told to `observe`, and the tracker opens a bug once they have failed
+for two minutes.
 
 ```ts
 import type { Platform, Said } from '@yaks/chat'
@@ -565,6 +579,7 @@ equal(reading({ reads: ['rooms/{room}'] }, 'rooms/42'), { room: '42' })
 | `@yaks/chat/vocab`   | the components above                                               |
 | `@yaks/chat/effects` | the `chat_post` effect                                             |
 | `@yaks/chat/handed`  | chatters whose credentials are in another process                  |
+| `@yaks/chat/client`  | `client`, `READ`, `parsed`                                         |
 | `@yaks/chat/socket`  | `holder`                                                           |
 | `@yaks/chat/listen`  | `listener`                                                         |
 | `@yaks/chat/voice`   | `voiceRooms`                                                       |

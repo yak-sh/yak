@@ -74,9 +74,11 @@ let posted: { content: string }[] = []
 let reply = await send(
   'token',
   { room: 'kitchen', text: 'Soup', ping: 'ann', reply_to: 'm1' },
-  (_url, init) => {
-    posted.push(JSON.parse(String(init?.body)))
-    return Promise.resolve(Response.json({ id: 'm2' }))
+  {
+    fetch: (_url, init) => {
+      posted.push(JSON.parse(String(init?.body)))
+      return Promise.resolve(Response.json({ id: 'm2' }))
+    },
   },
 )
 equal(reply, { id: 'm2' })
@@ -104,8 +106,12 @@ equal(posted[0].content, '<@ann> Soup')
   bot.
 - **A reply** answers the message it names, when there still is one, and pings
   nobody but the one account it names (`ping`), with its buttons (`controls`) as
-  secondary buttons, five to an action row. A 429 or 5xx is `Unsent`, tried
-  again after what Discord says.
+  secondary buttons, five to an action row. It carries a nonce, so one whose
+  answer was lost is sent again and posted once. One Discord was too busy to
+  take (a 429) is `Unsent`, for its caller to try again after what Discord says.
+- **Every call** goes through `@yaks/chat/client`: reads and writes that leave
+  the same state are sent again after a hiccup, a press is held once, and typing
+  waits for its next beat.
 
 ```ts
 import { presents, said } from '@yaks/discord'
@@ -167,10 +173,12 @@ let press = pressed({
   user: { id: 'ann', username: 'ann_k' },
 })!
 equal([press.control, press.author.name], ['show', 'ann_k'])
-await presses.hold('token', press, ok)
-await presses.answer('token', press, { text: 'Only you see this' }, ok)
-await typing('token', 'kitchen', ok)
-await named('token', 'barn', 'Cook', ok)
+await presses.hold('token', press, { fetch: ok })
+await presses.answer('token', press, { text: 'Only you see this' }, {
+  fetch: ok,
+})
+await typing('token', 'kitchen', { fetch: ok })
+await named('token', 'barn', 'Cook', { fetch: ok })
 equal(asked, [
   'POST /api/v10/interactions/i1/t/callback',
   'PATCH /api/v10/webhooks/app/t/messages/@original',
@@ -182,7 +190,9 @@ let closed: typeof fetch = () =>
   Promise.resolve(
     Response.json({ message: 'Cannot send' }, { status: 403 }),
   )
-let error = await throws(() => direct('token', 'ann', 'Supper', closed))
+let error = await throws(() =>
+  direct('token', 'ann', 'Supper', { fetch: closed })
+)
 equal(error instanceof Unreachable, true)
 ```
 
@@ -264,15 +274,23 @@ let discord: typeof fetch = (url) => {
   return Promise.resolve(Response.json(answers[path]))
 }
 
-equal(await server('t', 'kitchen', discord), 'barn')
-equal(await rooms('t', 'barn', discord), [{ id: 'kitchen', name: 'kitchen' }])
-let said = await recent('t', 'kitchen', { before: 'm9', limit: 2 }, discord)
+equal(await server('t', 'kitchen', { fetch: discord }), 'barn')
+equal(await rooms('t', 'barn', { fetch: discord }), [{
+  id: 'kitchen',
+  name: 'kitchen',
+}])
+let said = await recent('t', 'kitchen', { before: 'm9', limit: 2 }, {
+  fetch: discord,
+})
 equal(said.map((s) => s.text), ['one', 'two']) // oldest first
-equal((await message('t', 'kitchen', 'one', discord)).text, 'one')
-equal(await open('t', 'kitchen', discord), true)
+equal((await message('t', 'kitchen', 'one', { fetch: discord })).text, 'one')
+equal(await open('t', 'kitchen', { fetch: discord }), true)
 equal(everyone(barn, kitchen), true)
-equal(await guild('t', 'barn', discord), { name: 'Barn' })
-equal((await basics('t', 'kitchen', [], discord)).room.name, 'kitchen')
+equal(await guild('t', 'barn', { fetch: discord }), { name: 'Barn' })
+equal(
+  (await basics('t', 'kitchen', [], { fetch: discord })).room.name,
+  'kitchen',
+)
 equal(link('barn', 'kitchen'), 'https://discord.com/channels/barn/kitchen')
 equal(icon('barn', 'a_1').endsWith('/barn/a_1.gif?size=512'), true)
 equal(api.scheme, 'Bot')

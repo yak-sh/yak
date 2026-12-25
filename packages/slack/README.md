@@ -55,7 +55,7 @@ let reply = {
   text: 'Friday',
   thread: 'C1:1700000000.000100',
 }
-equal(await slack.send('a-bot-token', reply, fetcher), {
+equal(await slack.send('a-bot-token', reply, { fetch: fetcher }), {
   id: 'C1:1700000001.000200',
 })
 equal(body, {
@@ -70,7 +70,7 @@ let tested: typeof fetch = () =>
   Promise.resolve(
     Response.json({ ok: true, url: 'https://acme.slack.com/' }),
   )
-equal(await domain('a-bot-token', tested), 'acme.slack.com')
+equal(await domain('a-bot-token', { fetch: tested }), 'acme.slack.com')
 ```
 
 ## Register the yaks.app Slack app

@@ -1,9 +1,17 @@
 // Discord's Gateway and replies, against frames as Discord sends them and a
 // scripted REST endpoint, through @yaks/chat's generic holder.
 
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
-import type { Media, Present, Press, Said, Seated, Voice } from '@yaks/chat'
+import type {
+  Calling,
+  Media,
+  Present,
+  Press,
+  Said,
+  Seated,
+  Voice,
+} from '@yaks/chat'
 import { holder, type Wire } from '@yaks/chat/socket'
 import { Unsent } from '@yaks/host/senders'
 import { linked, Unreachable } from '@yaks/chat'
@@ -309,22 +317,29 @@ test('refused its privileged intents, the bot identifies afresh with the needed 
   )
 })
 
+// What a host lends a call: a platform that answers from `f`, and a clock that
+// passes a retry's wait at once.
+let lent = (f: unknown): Calling => ({
+  fetch: f as typeof fetch,
+  clock: { ...clock(), pause: () => Promise.resolve() },
+})
+
 let rest = (status: number, body: unknown) => {
   let seen: { url: string; init: RequestInit }[] = []
   let f = (url: string, init: RequestInit) => {
     seen.push({ url, init })
     return Promise.resolve(new Response(JSON.stringify(body), { status }))
   }
-  return { f: f as unknown as typeof fetch, seen }
+  return { at: lent(f), seen }
 }
 
 test('send posts the reply as the bot, answering the message, pinging nobody', async () => {
-  let { f, seen } = rest(200, { id: 'r1' })
+  let { at, seen } = rest(200, { id: 'r1' })
   assertEquals(
     await discord.send(
       'T0K',
-      { room: 'room', text: 'Done.', reply_to: 'm2' },
-      f,
+      { room: 'room', text: 'Done.', reply_to: 'm2', key: 'answer-m2' },
+      at,
     ),
     { id: 'r1' },
   )
@@ -340,6 +355,8 @@ test('send posts the reply as the bot, answering the message, pinging nobody', a
     content: 'Done.',
     allowed_mentions: { parse: [] },
     message_reference: { message_id: 'm2', fail_if_not_exists: false },
+    nonce: 'answerm2',
+    enforce_nonce: true,
   })
 })
 
@@ -380,11 +397,11 @@ test('a button pressed is a press, by its member, on its message; any other inte
 // Only the people a message mentions are notified: never everyone, here
 // or a role, whatever its words say (T-2379).
 test('a message notifies the people it mentions alone', async () => {
-  let { f, seen } = rest(200, { id: 'r1' })
+  let { at, seen } = rest(200, { id: 'r1' })
   await discord.send('T0K', {
     room: 'room',
     text: '<@7>, <@!8> and <@7>: @everyone @here <@&99>',
-  }, f)
+  }, at)
   assertEquals(
     JSON.parse(String(seen[0].init.body)).allowed_mentions,
     { parse: [], users: ['7', '8'] },
@@ -392,14 +409,17 @@ test('a message notifies the people it mentions alone', async () => {
 })
 
 test('a private notice names and pings its one reader alone, with its buttons', async () => {
-  let { f, seen } = rest(200, { id: 'r1' })
+  let { at, seen } = rest(200, { id: 'r1' })
   await discord.send('T0K', {
     room: 'room',
     text: 'For you alone.',
     ping: 'ann',
     controls: [{ id: 'private:row', label: 'Show me' }],
-  }, f)
-  assertEquals(JSON.parse(String(seen[0].init.body)), {
+  }, at)
+  let { nonce: _, enforce_nonce: __, ...posted } = JSON.parse(
+    String(seen[0].init.body),
+  )
+  assertEquals(posted, {
     content: '<@ann> For you alone.',
     allowed_mentions: { parse: [], users: ['ann'] },
     components: [{
@@ -415,7 +435,7 @@ test('a private notice names and pings its one reader alone, with its buttons', 
 })
 
 test('a press is held as an ephemeral answer at once, then answered in its place', async () => {
-  let { f, seen } = rest(200, {})
+  let { at, seen } = rest(200, {})
   let press = {
     id: 'i2',
     token: 'tok',
@@ -424,11 +444,11 @@ test('a press is held as an ephemeral answer at once, then answered in its place
     room: 'room',
     author: { id: 'ann', name: 'Ann' },
   }
-  await discord.presses!.hold('T0K', press, f)
+  await discord.presses!.hold('T0K', press, at)
   await discord.presses!.answer('T0K', press, {
     text: 'Add bo?',
     controls: [{ id: 'approve:a', label: 'Approve' }],
-  }, f)
+  }, at)
   assertEquals(seen.map((s) => [s.init.method, s.url]), [
     ['POST', 'https://discord.com/api/v10/interactions/i2/tok/callback'],
     [
@@ -452,7 +472,7 @@ test('a rate limit is tried again after what Discord says; a refusal is thrown',
       discord.send(
         'T',
         { room: 'r', text: 'x' },
-        rest(429, { retry_after: 2.5 }).f,
+        rest(429, { retry_after: 2.5 }).at,
       ),
     Unsent,
   )
@@ -462,7 +482,7 @@ test('a rate limit is tried again after what Discord says; a refusal is thrown',
       discord.send(
         'T',
         { room: 'r', text: 'x' },
-        rest(403, { message: 'Missing Access' }).f,
+        rest(403, { message: 'Missing Access' }).at,
       ),
     Error,
     'Discord refused the reply: 403 Missing Access',
@@ -471,12 +491,13 @@ test('a rate limit is tried again after what Discord says; a refusal is thrown',
 
 test("direct opens the person's direct room and posts there, pinging nobody", async () => {
   let seen: { url: string; body: unknown }[] = []
-  let f = ((url: string, init: RequestInit) => {
-    seen.push({ url, body: JSON.parse(String(init.body)) })
-    let body = url.endsWith('/users/@me/channels') ? { id: 'dm' } : { id: 'm' }
-    return Promise.resolve(new Response(JSON.stringify(body)))
-  }) as unknown as typeof fetch
-  assertEquals(await discord.direct!('T', 'u1', 'Hi.', f), { id: 'm' })
+  let at = lent((url: string, init: RequestInit) => {
+    let { nonce: _, ...body } = JSON.parse(String(init.body))
+    seen.push({ url, body })
+    let id = url.endsWith('/users/@me/channels') ? 'dm' : 'm'
+    return Promise.resolve(Response.json({ id }))
+  })
+  assertEquals(await discord.direct!('T', 'u1', 'Hi.', at), { id: 'm' })
   assertEquals(seen, [
     {
       url: 'https://discord.com/api/v10/users/@me/channels',
@@ -484,7 +505,11 @@ test("direct opens the person's direct room and posts there, pinging nobody", as
     },
     {
       url: 'https://discord.com/api/v10/channels/dm/messages',
-      body: { content: 'Hi.', allowed_mentions: { parse: [] } },
+      body: {
+        content: 'Hi.',
+        allowed_mentions: { parse: [] },
+        enforce_nonce: true,
+      },
     },
   ])
 })
@@ -492,19 +517,19 @@ test("direct opens the person's direct room and posts there, pinging nobody", as
 test('a person the bot may not write to directly is unreachable', async () => {
   let refusing = rest(403, { message: 'Cannot send messages to this user' })
   await assertRejects(
-    () => discord.direct!('T', 'u1', 'Hi.', refusing.f),
+    () => discord.direct!('T', 'u1', 'Hi.', refusing.at),
     Unreachable,
     'Cannot send messages to this user',
   )
   await assertRejects(
-    () => discord.direct!('T', 'u1', 'Hi.', rest(503, {}).f),
+    () => discord.direct!('T', 'u1', 'Hi.', rest(503, {}).at),
     Unsent,
   )
 })
 
 test('typing shows the room the bot is working; a rate limit waits, a refusal is thrown', async () => {
-  let { f, seen } = rest(200, {})
-  await discord.working!.show('T0K', 'room', f)
+  let { at, seen } = rest(200, {})
+  await discord.working!.show('T0K', 'room', at)
   assertEquals(seen[0].url, 'https://discord.com/api/v10/channels/room/typing')
   assertEquals(seen[0].init.method, 'POST')
   assertEquals(
@@ -512,7 +537,7 @@ test('typing shows the room the bot is working; a rate limit waits, a refusal is
     'Bot T0K',
   )
   await assertRejects(
-    () => discord.working!.show('T', 'r', rest(429, {}).f),
+    () => discord.working!.show('T', 'r', rest(429, {}).at),
     Unsent,
   )
   await assertRejects(
@@ -520,7 +545,7 @@ test('typing shows the room the bot is working; a rate limit waits, a refusal is
       discord.working!.show(
         'T',
         'r',
-        rest(403, { message: 'Missing Access' }).f,
+        rest(403, { message: 'Missing Access' }).at,
       ),
     Error,
     'Discord refused to show typing: 403 Missing Access',
@@ -528,9 +553,9 @@ test('typing shows the room the bot is working; a rate limit waits, a refusal is
 })
 
 test('the bot is named in a server as its nickname there, cut to 32 characters; a missing permission is refused', async () => {
-  let { f, seen } = rest(200, { nick: 'Pip' })
-  await discord.named!('T0K', 'barn', 'Pip', f)
-  await discord.named!('T0K', 'barn', 'P'.repeat(40), f)
+  let { at, seen } = rest(200, { nick: 'Pip' })
+  await discord.named!('T0K', 'barn', 'Pip', at)
+  await discord.named!('T0K', 'barn', 'P'.repeat(40), at)
   assertEquals(
     seen.map((s) => [s.url, s.init.method, JSON.parse(String(s.init.body))]),
     [
@@ -548,7 +573,7 @@ test('the bot is named in a server as its nickname there, cut to 32 characters; 
         'T',
         'barn',
         'Pip',
-        rest(403, { message: 'Missing Permissions' }).f,
+        rest(403, { message: 'Missing Permissions' }).at,
       ),
     Error,
     'Discord refused to rename the bot in barn: 403 Missing Permissions',
@@ -556,34 +581,34 @@ test('the bot is named in a server as its nickname there, cut to 32 characters; 
 })
 
 test('a room is known by its server, none for a direct one; one the bot cannot see is refused', async () => {
-  let { f, seen } = rest(200, { id: 'room', guild_id: 'barn' })
-  assertEquals(await discord.server!('T0K', 'room', f), 'barn')
+  let { at, seen } = rest(200, { id: 'room', guild_id: 'barn' })
+  assertEquals(await discord.server!('T0K', 'room', at), 'barn')
   assertEquals(seen[0].url, 'https://discord.com/api/v10/channels/room')
   assertEquals(
     (seen[0].init.headers as Record<string, string>).authorization,
     'Bot T0K',
   )
   assertEquals(
-    await discord.server!('T', 'dm', rest(200, { id: 'dm' }).f),
+    await discord.server!('T', 'dm', rest(200, { id: 'dm' }).at),
     undefined,
   )
-  await assertRejects(() => discord.server!('T', 'r', rest(502, {}).f), Unsent)
+  await assertRejects(() => discord.server!('T', 'r', rest(502, {}).at), Unsent)
   await assertRejects(
     () =>
-      discord.server!('T', 'r', rest(404, { message: 'Unknown Channel' }).f),
+      discord.server!('T', 'r', rest(404, { message: 'Unknown Channel' }).at),
     Error,
     'Discord refused to show room r: 404 Unknown Channel',
   )
 })
 
 test("rooms lists a server's text channels in Discord's order, as the bot", async () => {
-  let { f, seen } = rest(200, [
+  let { at, seen } = rest(200, [
     { id: 'c2', name: 'news', type: 5, position: 2 },
     { id: 'v', name: 'Lounge', type: 2, position: 0 },
     { id: 'c1', name: 'general', type: 0, position: 1 },
     { id: 'k', name: 'Text Channels', type: 4, position: 0 },
   ])
-  assertEquals(await discord.rooms!('T0K', 'g1', f), [
+  assertEquals(await discord.rooms!('T0K', 'g1', at), [
     { id: 'c1', name: 'general' },
     { id: 'c2', name: 'news' },
   ])
@@ -599,30 +624,30 @@ test('rooms is null for a server the bot is not in, or no longer', async () => {
     let [status, message] of [[403, 'Missing Access'], [404, 'Unknown Guild']]
   ) {
     assertEquals(
-      await discord.rooms!('T', 'g1', rest(+status, { message }).f),
+      await discord.rooms!('T', 'g1', rest(+status, { message }).at),
       null,
     )
   }
-  await assertRejects(() => discord.rooms!('T', 'g1', rest(502, {}).f), Unsent)
+  await assertRejects(() => discord.rooms!('T', 'g1', rest(502, {}).at), Unsent)
 })
 
 test('about reads what a server is called and where its icon is, null where the bot is not in it', async () => {
-  let { f, seen } = rest(200, { id: 'g1', name: 'Barn', icon: 'abc' })
-  assertEquals(await discord.about!('T0K', 'g1', f), {
+  let { at, seen } = rest(200, { id: 'g1', name: 'Barn', icon: 'abc' })
+  assertEquals(await discord.about!('T0K', 'g1', at), {
     name: 'Barn',
     icon: 'https://cdn.discordapp.com/icons/g1/abc.png?size=512',
   })
   assertEquals(
-    await discord.about!('T', 'g1', rest(200, { name: 'Bare', icon: null }).f),
+    await discord.about!('T', 'g1', rest(200, { name: 'Bare', icon: null }).at),
     { name: 'Bare' },
   )
   assertEquals(seen[0].url, 'https://discord.com/api/v10/guilds/g1')
   assertEquals(
-    await discord.about!('T', 'g1', rest(403, { message: 'x' }).f),
+    await discord.about!('T', 'g1', rest(403, { message: 'x' }).at),
     null,
   )
   await assertRejects(
-    () => discord.about!('T', 'g1', rest(502, {}).f),
+    () => discord.about!('T', 'g1', rest(502, {}).at),
     Unsent,
   )
 })
@@ -641,11 +666,11 @@ test("recent reads a room back oldest first, bots' own included, none addressed"
     timestamp: `2026-11-20T05:4${id}:00.000Z`,
     mentions: [{ id: 'me' }],
   })
-  let { f, seen } = rest(200, [
+  let { at, seen } = rest(200, [
     message('2', { id: 'me', username: 'kit', bot: true }),
     message('1', { id: 'u1', username: 'ann', global_name: 'Ann' }),
   ])
-  let read = await discord.recent!('T0K', 'c1', { before: '9', limit: 500 }, f)
+  let read = await discord.recent!('T0K', 'c1', { before: '9', limit: 500 }, at)
   assertEquals(read.map((s) => [s.id, s.author.name, s.addressed]), [
     ['1', 'Ann', undefined],
     ['2', 'kit', undefined],
@@ -665,7 +690,7 @@ test("recent reads a room back oldest first, bots' own included, none addressed"
         'T',
         'c1',
         { before: '9', limit: 5 },
-        rest(403, { message: 'Missing Access' }).f,
+        rest(403, { message: 'Missing Access' }).at,
       ),
     Error,
     'Discord refused to read room c1: 403 Missing Access',
@@ -684,7 +709,7 @@ let routes = (answers: Record<string, unknown>) => {
         : Response.json({ message: 'Unknown' }, { status: 404 }),
     )
   }
-  return { f: f as unknown as typeof fetch, seen }
+  return { at: lent(f), seen }
 }
 
 let VIEW = String(1 << 10)
@@ -716,7 +741,7 @@ test('everyone: the @everyone role sees a channel unless its overwrite denies it
 })
 
 test('open: a channel as everyone sees it, a thread as its channel, never a private thread or a direct room', async () => {
-  let { f } = routes({
+  let { at } = routes({
     '/guilds/g1': guild(VIEW),
     '/channels/hall': { id: 'hall', type: 0, guild_id: 'g1' },
     '/channels/mods': {
@@ -729,7 +754,7 @@ test('open: a channel as everyone sees it, a thread as its channel, never a priv
     '/channels/t2': { id: 't2', type: 12, guild_id: 'g1', parent_id: 'hall' },
     '/channels/dm': { id: 'dm', type: 1 },
   })
-  let open = (room: string) => discord.open!('T', room, f)
+  let open = (room: string) => discord.open!('T', room, at)
   assertEquals(
     await Promise.all(['hall', 'mods', 't1', 't2', 'dm'].map(open)),
     [true, false, false, false, false],
@@ -737,7 +762,7 @@ test('open: a channel as everyone sees it, a thread as its channel, never a priv
 })
 
 test('basics: the server and its icon, the room and its topic, and who is talking with their roles', async () => {
-  let { f } = routes({
+  let { at } = routes({
     '/channels/hall': {
       id: 'hall',
       type: 0,
@@ -753,7 +778,7 @@ test('basics: the server and its icon, the room and its topic, and who is talkin
     },
     '/guilds/g1/members/bo': { user: { id: 'bo', username: 'bo' }, roles: [] },
   })
-  assertEquals(await discord.basics!('T', 'hall', ['ann', 'bo', 'gone'], f), {
+  assertEquals(await discord.basics!('T', 'hall', ['ann', 'bo', 'gone'], at), {
     server: {
       id: 'g1',
       name: 'Barn',
@@ -770,7 +795,7 @@ test('basics: the server and its icon, the room and its topic, and who is talkin
       'T',
       'dm',
       ['ann'],
-      routes({ '/channels/dm': { id: 'dm', type: 1 } }).f,
+      routes({ '/channels/dm': { id: 'dm', type: 1 } }).at,
     ),
     { room: { id: 'dm' }, people: [] },
   )
@@ -814,4 +839,33 @@ test('a reply’s links reach Discord as one masked link each, never empty', () 
       ],
     ]
   ) assertEquals(linked(text, links), want, text)
+})
+
+test('a lost message is sent again under the nonce it had, a lost press or typing never', async () => {
+  let sent: { nonce?: string }[] = []
+  let at = lent((_: string, init: RequestInit) => {
+    sent.push(JSON.parse(String(init.body ?? '{}')))
+    return Promise.reject(new TypeError('connection reset'))
+  })
+  let times = async (act: () => Promise<unknown>) => {
+    sent.length = 0
+    await assertRejects(act)
+    return sent.length
+  }
+  let send = () => discord.send('T', { room: 'r', text: 'x' }, at)
+  assertEquals([await times(send), new Set(sent.map((b) => b.nonce)).size], [
+    5,
+    1,
+  ])
+  let press = {
+    id: 'i',
+    token: 't',
+    app: 'a',
+    control: 'x',
+    room: 'r',
+    author: { id: 'ann', name: 'Ann' },
+  }
+  assertEquals(await times(() => discord.presses!.hold('T', press, at)), 1)
+  assertEquals(await times(() => discord.working!.show('T', 'r', at)), 1)
+  assertEquals(await times(() => discord.server!('T', 'r', at)), 3)
 })

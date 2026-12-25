@@ -5,6 +5,7 @@ import {
   connectionInstall,
 } from '@yaks/connections/connection-install'
 import { domain } from '@yaks/slack'
+import { observer } from '@yaks/workerd/defects'
 import { finish, hold, waiting } from './attempts.ts'
 import { ctxOf, dirOf, finishConnection } from './connections.ts'
 import type { Env } from './env.ts'
@@ -21,7 +22,7 @@ export let { choose, outside }: ConnectionInstall<Env> = connectionInstall<Env>(
     directory: (env) => dirOf(env),
     account: (req, env, dir) =>
       whoIs(req, env, () => Promise.resolve(null), null, dir),
-    workspace: (token) => domain(token),
+    workspace: (token) => domain(token, { observe: observer() }),
     page,
   },
 )

@@ -9,6 +9,7 @@
 // starts afresh with it, and none closes the socket.
 
 import { backoff, type Clock, system } from '@yaks/fp'
+import { call, CallFailed, type Observe } from '@yaks/outside'
 import type {
   Media,
   Platform,
@@ -34,9 +35,11 @@ export type Socket = Wire & {
 export let upgraded = async (
   url: string,
   fetcher: typeof fetch = fetch,
+  signal?: AbortSignal,
 ): Promise<Socket> => {
   let res = await fetcher(url.replace(/^wss:/, 'https:'), {
     headers: { upgrade: 'websocket' },
+    signal,
   })
   let ws = (res as Response & { webSocket?: Socket & { accept(): void } })
     .webSocket
@@ -53,8 +56,8 @@ export type Hosting = {
   platform: Platform
   /** the bot's credential now; none while it is not kept */
   credential: () => Promise<string | undefined>
-  /** open a socket at a `wss://` address */
-  open: (url: string) => Promise<Socket>
+  /** open a socket at a `wss://` address, given up once `signal` aborts */
+  open: (url: string, signal: AbortSignal) => Promise<Socket>
   /** messages heard, to route */
   heard: (said: Said[]) => Promise<void>
   /** what the platform says of the servers the bot is in, to keep */
@@ -68,6 +71,9 @@ export type Hosting = {
   voices?: (voices: Voice[]) => Promise<void>
   /** where the platform says the bot's own voice audio goes */
   media?: (media: Media) => Promise<void>
+  /** hears each socket that opened or did not, and says when an outage has
+   * lasted (@yaks/outside); without it each failure to open is reported */
+  observe?: Observe
   /** a failure no one asked about, for the host's tracker */
   report: (error: unknown) => void
   /** the host's timers, for a test to drive */
@@ -78,7 +84,9 @@ export type Hosting = {
 
 /** How often the host's alarm should look that the socket is open. */
 export let WATCH = 60_000
+// How long a platform's sockets may refuse to open before that is a bug.
 let OUTAGE = 120_000
+let OPENING = 10_000
 
 export type Status =
   | { open: true }
@@ -114,7 +122,8 @@ export let listener = (host: Hosting): Listener => {
   let status: Status = { open: false }
   let opening: Promise<Status> | undefined
   let retry: { at: number; cancel?: () => void } | undefined
-  let outage: { since: number; attempts: number; reported: boolean } | undefined
+  // how many times in a row the socket did not open
+  let failures = 0
   // how many times it was closed: a socket or a reconnect begun before the
   // last close is not its any more
   let era = 0
@@ -155,19 +164,8 @@ export let listener = (host: Hosting): Listener => {
     else retry.cancel = clock.after(ms, resume)
   }
   let failed = (error: unknown) => {
-    let now = clock.now()
-    let down = outage ??= { since: now, attempts: 0, reported: false }
-    down.attempts++
-    again(Math.min(WATCH, backoff(down.attempts)))
-    if (down.reported || now - down.since < OUTAGE) return
-    down.reported = true
-    let why = error instanceof Error ? error.message : String(error)
-    host.report(
-      new Error(
-        `${host.platform.title} could not open its socket after ${down.attempts} attempts: ${why}`,
-        { cause: error },
-      ),
-    )
+    again(Math.min(WATCH, backoff(++failures)))
+    if (!(error instanceof CallFailed && error.counted)) host.report(error)
   }
   // An alarm joins an opening or leaves a pending retry alone until it is due.
   let open = (): Promise<Status> => {
@@ -201,7 +199,18 @@ export let listener = (host: Hosting): Listener => {
       let url = held.url()
       let s: Socket
       try {
-        s = await host.open(url)
+        s = await call(
+          {
+            service: host.platform.name,
+            name: 'socket',
+            stream: true,
+            transient: () => true,
+            attemptTimeout: OPENING,
+            reportAfter: OUTAGE,
+          },
+          (signal) => host.open(url, signal),
+          { observe: host.observe, clock },
+        )
       } catch (error) {
         if (at == era) failed(error)
         return status
@@ -211,7 +220,7 @@ export let listener = (host: Hosting): Listener => {
         return status
       }
       socket = s
-      outage = undefined
+      failures = 0
       status = { open: true }
       s.addEventListener('message', (event) => {
         if (socket != s) return
@@ -246,7 +255,7 @@ export let listener = (host: Hosting): Listener => {
     era++
     opening = undefined
     cancelRetry()
-    outage = undefined
+    failures = 0
     drop()
     held = undefined
   }

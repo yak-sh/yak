@@ -14,6 +14,7 @@ import {
 } from '@yaks/host/senders'
 import type { Line } from '@yaks/phone'
 import type { Scheme } from '@yaks/hook'
+import type { Options } from '@yaks/outside'
 
 export type { Control }
 export { carryDirect, type DirectMessage } from './direct.ts'
@@ -64,6 +65,16 @@ export type Addressed = 'mention' | 'reply' | 'direct'
  * buttons where it has `controls`. */
 export type Reply = Omit<Chat, 'connection'> & {
   appearance?: { name: string; icon: string }
+  /** the same each time this reply is handed over, so a platform that can
+   * tell a repeat posts it once */
+  key?: string
+}
+
+/** What a host lends a call to a platform's web API (./client.ts): who hears
+ * how the platform fares (@yaks/outside `Observe`), and the clock and fetch
+ * it uses, the runtime's by default. */
+export type Calling = Pick<Options, 'observe' | 'clock'> & {
+  fetch?: typeof globalThis.fetch
 }
 
 /** A control (a button) someone pressed on a bot's message, as its platform
@@ -96,13 +107,13 @@ export type Presses = {
   hold: (
     credential: string,
     press: Press,
-    fetch?: typeof globalThis.fetch,
+    at?: Calling,
   ) => Promise<void>
   answer: (
     credential: string,
     press: Press,
     answer: Answer,
-    fetch?: typeof globalThis.fetch,
+    at?: Calling,
   ) => Promise<void>
 }
 
@@ -276,7 +287,7 @@ export type Platform = {
   send: (
     credential: string,
     reply: Reply,
-    fetch?: typeof globalThis.fetch,
+    at?: Calling,
   ) => Promise<Posted>
   /** say `text` to the person whose id there is `user` alone, from the bot
    * with `credential`, where the platform lets a bot write to someone
@@ -286,7 +297,7 @@ export type Platform = {
     credential: string,
     user: string,
     text: string,
-    fetch?: typeof globalThis.fetch,
+    at?: Calling,
   ) => Promise<Posted>
   /** the platform's id for the server a room belongs to, as the bot with
    * `credential` sees it; none for a direct room. What a chatter
@@ -294,7 +305,7 @@ export type Platform = {
   server?: (
     credential: string,
     room: string,
-    fetch?: typeof globalThis.fetch,
+    at?: Calling,
   ) => Promise<string | undefined>
   /** the rooms of `server` that people write in, as the bot with
    * `credential` reads them, where the platform lists them: what a space
@@ -303,7 +314,7 @@ export type Platform = {
   rooms?: (
     credential: string,
     server: string,
-    fetch?: typeof globalThis.fetch,
+    at?: Calling,
   ) => Promise<Room[] | null>
   /** the messages of `room` said before `page.before`, oldest first, as the
    * bot with `credential` reads them, where the platform keeps them: none is
@@ -313,7 +324,7 @@ export type Platform = {
     credential: string,
     room: string,
     page: Page,
-    fetch?: typeof globalThis.fetch,
+    at?: Calling,
   ) => Promise<Said[]>
   /** the message `id` of `room`, as the bot with `credential` reads it,
    * where the platform reads one alone: what a reply's {@link chain} is
@@ -322,7 +333,7 @@ export type Platform = {
     credential: string,
     room: string,
     id: string,
-    fetch?: typeof globalThis.fetch,
+    at?: Calling,
   ) => Promise<Said>
   /** the address that opens `server` in the platform's app or site, or its
    * room `room` there: how a page links to where its Operator is reached */
@@ -334,7 +345,7 @@ export type Platform = {
   about?: (
     credential: string,
     server: string,
-    fetch?: typeof globalThis.fetch,
+    at?: Calling,
   ) => Promise<Server | null>
   /** give the bot with `credential` the name `name` in `server`, where the
    * platform lets a bot go by its own name in each server: how it goes by
@@ -343,7 +354,7 @@ export type Platform = {
     credential: string,
     server: string,
     name: string,
-    fetch?: typeof globalThis.fetch,
+    at?: Calling,
   ) => Promise<void>
   /** what its bot may read of its API for people there ({@link Api}) */
   api?: Api
@@ -353,7 +364,7 @@ export type Platform = {
   open?: (
     credential: string,
     room: string,
-    fetch?: typeof globalThis.fetch,
+    at?: Calling,
   ) => Promise<boolean>
   /** what a person in `room` sees without asking ({@link Basics}), as the
    * bot with `credential` reads it, the `people` by their ids there */
@@ -361,7 +372,7 @@ export type Platform = {
     credential: string,
     room: string,
     people: string[],
-    fetch?: typeof globalThis.fetch,
+    at?: Calling,
   ) => Promise<Basics>
   /** how a press of a control on the bot's message is answered for its
    * presser alone, where the platform can ({@link Presses}) */
@@ -380,7 +391,7 @@ export type Platform = {
     (
       credential: string,
       room: string,
-      fetch?: typeof globalThis.fetch,
+      at?: Calling,
     ) => Promise<void>
   >
 }

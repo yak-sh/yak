@@ -1333,6 +1333,9 @@ importers:
       '@yaks/mail':
         specifier: 0.2.43
         version: link:../mail
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/phone':
         specifier: 0.2.43
         version: link:../phone
@@ -2526,9 +2529,6 @@ importers:
       '@yaks/chat':
         specifier: 0.2.0
         version: link:../chat
-      '@yaks/host':
-        specifier: 0.2.43
-        version: link:../host
       '@yaks/phone':
         specifier: 0.2.43
         version: link:../phone
@@ -2536,6 +2536,9 @@ importers:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0
         version: '@jsr/std__assert@1.0.19'
+      '@yaks/host':
+        specifier: 0.2.43
+        version: link:../host
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
@@ -7817,9 +7820,6 @@ importers:
       '@yaks/chat':
         specifier: 0.2.0
         version: link:../chat
-      '@yaks/host':
-        specifier: 0.2.43
-        version: link:../host
 
   packages/spawn:
     dependencies:

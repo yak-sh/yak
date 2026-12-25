@@ -30,10 +30,12 @@ import { derivedEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
 import { line } from '@yaks/query'
 import { type Clock, system } from '@yaks/fp'
+import { observed, observer } from '@yaks/workerd/defects'
 import { recall } from '@yaks/workerd/hops'
 import {
   type Answer,
   type Basics,
+  type Calling,
   carryDirect as carry,
   confined,
   directDeadline,
@@ -56,13 +58,14 @@ import {
   within,
 } from '@yaks/chat'
 import {
+  type Hosting,
   type Listener,
   listener,
-  type Socket,
   upgraded,
   WATCH,
 } from '@yaks/chat/listen'
 import { type Act, asksIn, voiceRooms } from '@yaks/chat/voice'
+import { client } from '@yaks/chat/client'
 import { receive } from '@yaks/chat/events'
 import { discord } from '@yaks/discord'
 import { slack } from '@yaks/slack'
@@ -137,6 +140,12 @@ export let listening = (chats: Chats, bot: Bot) =>
     bot.connection ? `connection:${bot.connection}` : `platform:${bot.via}`,
   ))
 
+// What a call to a platform is lent: the invocation's observer, and its clock.
+let calling = (env: Env): Calling => ({
+  observe: observer(),
+  clock: env.CLOCK,
+})
+
 // The credential of the bot that speaks on `p` for `connection`
 // (@yaks/connections `botOf`).
 let speaker = async (env: Env, p: Platform, connection?: string) => {
@@ -181,14 +190,18 @@ export let chatters = (
                 chat.connection
               ? await operatorAppearance(env, chat.connection)
               : undefined
-            return p.send(token, { ...chat, appearance })
+            return p.send(token, { ...chat, appearance }, calling(env))
           },
           ...working
             ? {
               working: {
                 every: working.every,
                 show: async (at) =>
-                  working.show(await speaker(env, p, at.connection), at.room),
+                  working.show(
+                    await speaker(env, p, at.connection),
+                    at.room,
+                    calling(env),
+                  ),
               },
             }
             : {},
@@ -224,7 +237,7 @@ export let appChatters = (
           return i?.chat == p.name ? serves(b) : []
         },
         server: async ({ connection, room }) =>
-          p.server!(await speaker(env, p, connection), room),
+          p.server!(await speaker(env, p, connection), room, calling(env)),
       }),
     ]),
   )
@@ -244,7 +257,10 @@ export let recent = async (
   let p = PLATFORMS.get(via)
   if (!p?.recent) return []
   let { token, server } = await roomSpeaker(env, p, at)
-  return (await p.recent(token, at.room, page)).map((s) => ({ ...s, server }))
+  return (await p.recent(token, at.room, page, calling(env))).map((s) => ({
+    ...s,
+    server,
+  }))
 }
 
 /** The message `id` of `at.room`, as {@link recent} reads it. */
@@ -257,7 +273,7 @@ export let message = async (
   let p = PLATFORMS.get(via)
   if (!p?.message) return
   let { token, server } = await roomSpeaker(env, p, at)
-  return { ...await p.message(token, at.room, id), server }
+  return { ...await p.message(token, at.room, id, calling(env)), server }
 }
 
 /**
@@ -274,7 +290,9 @@ export let roomName = async (
   let p = PLATFORMS.get(via)
   if (!p?.rooms) return
   let { token, server } = await heldBy(env, p, at)
-  return (await p.rooms(token, server))?.find((r) => r.id == at.room)?.name
+  return (await p.rooms(token, server, calling(env)))?.find((r) =>
+    r.id == at.room
+  )?.name
 }
 
 /** What a person in `at.room` sees without asking, as its connection's
@@ -290,7 +308,7 @@ export let basicsOf = async (
   let p = PLATFORMS.get(via)
   if (!p?.basics) return
   let { token } = await heldBy(env, p, at)
-  return await p.basics(token, at.room, people)
+  return await p.basics(token, at.room, people, calling(env))
 }
 
 /** What a read through a platform's API answered: its status and body. */
@@ -355,7 +373,10 @@ export let apiRead = async (
     await within(
       { connection: at.connection, room },
       held,
-      () => p.server ? p.server(token, room) : Promise.resolve(undefined),
+      () =>
+        p.server
+          ? p.server(token, room, calling(env))
+          : Promise.resolve(undefined),
     ).catch(
       () => {
         throw new CallError(
@@ -364,17 +385,18 @@ export let apiRead = async (
         )
       },
     )
-    if (!at.rooms.includes(room) && !await p.open?.(token, room)) {
+    if (
+      !at.rooms.includes(room) && !await p.open?.(token, room, calling(env))
+    ) {
       throw new CallError(
         'access',
         `Room ${room} is one only some members see, and nobody talking to you was in it.`,
       )
     }
   }
-  let res = await fetch(url, {
-    headers: { authorization: `${api.scheme} ${token}` },
-  })
-  return { status: res.status, body: await res.text() }
+  let { base: root, scheme } = api
+  return await client({ service: p.name, base: root, scheme })
+    .read(token, rest + url.search, calling(env))
 }
 
 // The bot speaking in a room the Operator was addressed in.
@@ -406,7 +428,7 @@ let heldBy = async (
   let server = await within(
     at,
     held,
-    async () => at.server ?? await p.server?.(token, at.room),
+    async () => at.server ?? await p.server?.(token, at.room, calling(env)),
   )
   return { token, server }
 }
@@ -592,7 +614,7 @@ let naming = async (env: Env, c: Bundle | undefined, servers = serves(c)) => {
   if (!token) return
   await Promise.all(
     servers.map((server) =>
-      p.named!(token, server, space.operator)
+      p.named!(token, server, space.operator, calling(env))
         .catch((e) => caught(e, { ...tags, server }))
     ),
   )
@@ -770,7 +792,12 @@ export let sayDirect = async (env: Env, to: Direct, text: string) => {
   let p = PLATFORMS.get(to.via)
   if (!p?.direct) throw new Error(`${to.via} writes to no one directly`)
   let said = text.length > p.limit ? text.slice(0, p.limit - 1) + '…' : text
-  return p.direct(await speaker(env, p, to.connection), to.account, said)
+  return p.direct(
+    await speaker(env, p, to.connection),
+    to.account,
+    said,
+    calling(env),
+  )
 }
 
 /** Who a platform says is about, kept as the whereabouts of each linked to a
@@ -1036,7 +1063,9 @@ let heard = async (env: Env, via: string, connection: string, room: string) => {
   let at = await heldBy(env, p, { connection, room })
     .then(async ({ token, server }) => ({
       server,
-      name: (await p.rooms?.(token, server))?.find((r) => r.id == room)?.name,
+      name: (await p.rooms?.(token, server, calling(env)))?.find((r) =>
+        r.id == room
+      )?.name,
     }))
     .catch(async (e) => {
       ;(await need()).caught(e, { request: `${via} room`, connection })
@@ -1124,7 +1153,8 @@ export let carryDirect = async (
         room: said.room,
         reply_to: said.id,
         text: dmAnswer(env, p, why),
-      })
+        key: derivedEid(`chat-answer|${eid}|${why}`),
+      }, calling(env))
     },
     done: async () => {
       if (!live()) return
@@ -1432,7 +1462,7 @@ export let pressedOn = async (
 ) => {
   let { presses } = platform
   if (!presses) return
-  await presses.hold(credential, press)
+  await presses.hold(credential, press, calling(env))
   let answer: Answer
   try {
     answer = await answerOf(env, platform, press, bot)
@@ -1444,7 +1474,7 @@ export let pressedOn = async (
     })
     answer = { text: 'That did not go through. Try again in a moment.' }
   }
-  await presses.answer(credential, press, answer)
+  await presses.answer(credential, press, answer, calling(env))
 }
 
 // What the Operator of the space `press` was in answers it: the space of
@@ -1540,7 +1570,7 @@ type State = {
 export class Listening {
   #state: State
   #env: Env
-  #open: (url: string) => Promise<Socket>
+  #open: Hosting['open']
   #clock: Clock
   #held?: Promise<Listener>
   // The voice rooms its bot is in, as its socket says (@yaks/chat/voice),
@@ -1552,7 +1582,12 @@ export class Listening {
     string,
     { message: string; room: string; said: Promise<string> }
   >()
-  constructor(state: State, env: Env, open = upgraded, clock = system) {
+  constructor(
+    state: State,
+    env: Env,
+    open: Hosting['open'] = (url, signal) => upgraded(url, fetch, signal),
+    clock = system,
+  ) {
     this.#state = state
     this.#env = env
     this.#open = open
@@ -1648,6 +1683,7 @@ export class Listening {
           caught(e, { request: `${via} voice`, ...tags })
         )
       ),
+      observe: observer() && bound(observed),
       report: bound((e: unknown) =>
         caught(e, { request: `${via} socket`, ...tags })
       ),

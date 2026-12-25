@@ -124,7 +124,7 @@ let setup = async (refused?: (url: string) => number | undefined) => {
   }
   // A call into an object, as the runtime enters one
   // (facets/kernel-worker.ts `Chats`).
-  let call = <T>(run: () => Promise<T>) => within(p.env, {}, run)
+  let call = <T>(run: () => Promise<T>) => within(p.env, {}, run, time)
   p.env.CHATS = {
     idFromName: (name) => name,
     get: (name) => {
@@ -184,6 +184,15 @@ let setup = async (refused?: (url: string) => number | undefined) => {
   }
 }
 
+// The failures the tracker was told of, and those of a service that did not
+// answer. The rest of what it is told is when each service last answered.
+type Failure = { level?: string; hits?: number }
+let failures = (told: string[]) =>
+  told.flatMap((t) => JSON.parse(t) as Bundle[]).filter((row) => row.error)
+let unanswered = (told: string[]) =>
+  failures(told).filter((row) => row.unanswered)
+    .map((row) => row.error as Failure)
+
 test('the Chats alarm retries a Gateway 503 and delivers the message replayed on resume', async () => {
   let down = false
   let s = await setup(() => down ? 503 : undefined)
@@ -205,7 +214,7 @@ test('the Chats alarm retries a Gateway 503 and delivers the message replayed on
     s.wires[0].fire.close({ code: 1006 })
     await s.time.advance(1000)
     assertEquals(s.attempts.length, 2)
-    assertEquals(s.told, [])
+    assertEquals(unanswered(s.told).length, 1)
 
     down = false
     await alarm()
@@ -241,27 +250,29 @@ test('the Chats alarm retries a Gateway 503 and delivers the message replayed on
         'said during the gap',
       ],
     )
-    assertEquals(s.told, [])
+    assertEquals(unanswered(s.told).length, 1)
   } finally {
     await s.call(() => s.held.object.stop())
   }
 })
 
-test('the Chats alarm reports a sustained Gateway outage once and keeps trying', async () => {
+test('each socket a Gateway outage refuses is counted for the tracker, and it keeps trying', async () => {
   let down = true
   let s = await setup(() => down ? 503 : undefined)
   try {
     await s.call(() => s.held.object.alarm())
-    await s.time.advance(120_000)
-    assertEquals(s.told, [])
-    await s.time.advance(60_000)
-    assertEquals(s.told.length, 1)
-    assert(s.told[0].includes(`after ${s.attempts.length} attempts`), s.told[0])
-    assert(s.told[0].includes('503'), s.told[0])
-    let attempts = s.attempts.length
     await s.time.advance(180_000)
-    assert(s.attempts.length > attempts)
-    assertEquals(s.told.length, 1)
+    assert(s.attempts.length > 2)
+    // Repeats within a few seconds are sent as one, with how many they were.
+    // The tracker opens the bug once these have lasted `report_after`.
+    let counted = unanswered(s.told)
+    assertEquals(
+      counted.reduce((n, e) => n + (e.hits ?? 1), 0),
+      s.attempts.length,
+    )
+    assert(counted.every((e) => e.level == 'warning'), s.told.join('\n'))
+    assertEquals(failures(s.told).length, counted.length)
+    assert(s.told[0].includes('"report_after":120000'), s.told[0])
 
     down = false
     await s.time.advance(60_000)
@@ -339,7 +350,9 @@ test('a final close reaches the tracker in Discord’s words, and pasting the ke
   s.wires[0].fire.close({ code: 4014 })
   await s.time.advance(1000)
   s.wires[1].fire.close({ code: 4014 })
-  await until(() => s.told.length > 0, { label: 'the tracker report' })
+  await until(() => s.told.some((t) => t.includes('Message Content')), {
+    label: 'the tracker report',
+  })
   assert(
     s.told.some((t) => t.includes('Turn on Message Content Intent')),
     s.told.join('\n'),
@@ -602,7 +615,7 @@ test('the bot joins the voice room someone is in, the relay is handed its sessio
       },
       { path: '/leave', auth: 'Bearer relay-key', body: { server: 'mill' } },
     ])
-    assertEquals(s.told, [])
+    assertEquals(failures(s.told), [])
   } finally {
     globalThis.fetch = was
     await s.call(() => s.held.object.stop())
@@ -712,7 +725,7 @@ test('a message asking only to join voice joins at once, and the turn that answe
     assertEquals([joins(), relayed], [1, ['/join']])
     // Every message still reached the Operator.
     assertEquals(s.asked.length, 3)
-    assertEquals(s.told, [])
+    assertEquals(failures(s.told), [])
   } finally {
     globalThis.fetch = was
     await s.call(() => o.stop())
