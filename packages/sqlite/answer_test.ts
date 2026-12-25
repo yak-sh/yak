@@ -29,3 +29,15 @@ let changed = copied(deep)
 ;(changed[0].value as { items: number[] }).items.push(5)
 test('ordinary cached answers keep nested and binary values isolated', () =>
   equal(copied(deep), nested))
+let tags = ['a', 'b']
+let shared = [{ one: { tags }, two: { tags }, at: new Date(0) }]
+let plainRows = [{ entity: { eid: 'a' }, doc: { title: 'T', n: null, tags } }]
+test('a kept answer copies plain rows and rows only structuredClone can', () => {
+  for (let rows of [plainRows, shared]) {
+    let kept = packed(rows)!
+    let first = copied(kept)
+    equal(first, rows)
+    ;(Object.values(first[0])[1] as { tags: string[] }).tags.push('c')
+    equal(copied(kept), rows)
+  }
+})

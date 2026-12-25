@@ -2,9 +2,11 @@
 // sixteen content bytes, so a repeated projection fits the same byte bound as
 // a small object answer without widening the cache.
 import type { Row } from '@yaks/sql/core'
+import { cloned, dup, OTHER } from './clone.ts'
 
 export type Answer =
-  | { bytes: number; rows: Row[] }
+  /** `tree`: the rows are JSON throughout and share no object. */
+  | { bytes: number; rows: Row[]; tree: boolean }
   | {
     bytes: number
     cols: string[]
@@ -29,10 +31,13 @@ export let packed = (rows: Row[], limit = 16 << 10): Answer | undefined => {
     rows,
     (_key, v) => typeof v == 'bigint' ? String(v) : v,
   )
-  let plain = () =>
-    text.length * 2 <= limit
-      ? { bytes: text.length * 2, rows: structuredClone(rows) }
-      : undefined
+  let plain = () => {
+    if (text.length * 2 > limit) return undefined
+    let tree = cloned(rows, new Set())
+    return tree === OTHER
+      ? { bytes: text.length * 2, rows: structuredClone(rows), tree: false }
+      : { bytes: text.length * 2, rows: tree as Row[], tree: true }
+  }
   if (text.length * 2 <= limit) return plain()
   let cols = Object.keys(rows[0])
   if (rows.length * cols.length * 2 > limit) return plain()
@@ -103,7 +108,11 @@ export let packed = (rows: Row[], limit = 16 << 10): Answer | undefined => {
 
 /** A fresh answer: neither a row nor a nested value aliases the kept one. */
 export let copied = (answer: Answer): Row[] => {
-  if ('rows' in answer) return structuredClone(answer.rows)
+  if ('rows' in answer) {
+    return answer.tree
+      ? dup(answer.rows) as Row[]
+      : structuredClone(answer.rows)
+  }
   let { cols, values, names, data, eids } = answer
   let named = Array.from(
     { length: names.length / 16 },
