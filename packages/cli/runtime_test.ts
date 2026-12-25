@@ -20,6 +20,9 @@ test('a runtime remaps source paths without moving neighboring checkouts or data
   equal(path('@yaks/task'), '@yaks/task')
   equal(path('/src/node_modules/a/b.node'), '/private/node_modules/a/b.node')
   equal(path('/data/yak.db'), '/data/yak.db')
+  // A path already in a private tree inside the checkout stays where it is.
+  let inside = 'file:///src/.cache/0/a.ts'
+  equal(runtimePath(inside, 'file:///src', 'file:///src/.cache/0'), inside)
   equal(
     runtimeStack(
       'Error\n at file:///private/pkg/a.ts:3:1\n at file:///other/a.ts:2:1',

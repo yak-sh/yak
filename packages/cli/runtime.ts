@@ -314,7 +314,13 @@ let build = async ({ root, commit, patch, files, target, hash, run }: {
     await tree('--reset', '-u', commit)
   }
   if (patch.length) {
-    await run('git', ['apply', '--binary', '-'], { cwd: target, input: patch })
+    // Inside a repository, `git apply` skips every path and succeeds: the
+    // ceiling keeps it from finding one above the slot.
+    await run('git', ['apply', '--binary', '-'], {
+      cwd: target,
+      env: { GIT_CEILING_DIRECTORIES: disk.resolve(disk.dirname(target)) },
+      input: patch,
+    })
   }
   for (let { name, bytes, mode } of files) {
     let to = `${target}/${name}`
@@ -342,7 +348,8 @@ export let runtimePath = (
     let moved = runtimePath(url, from, to)
     return moved == url ? spec : fileURLToPath(moved)
   }
-  return from && to && spec.startsWith(from + '/')
+  // A cache inside the checkout puts the private tree under `from` too.
+  return from && to && spec.startsWith(from + '/') && !spec.startsWith(to + '/')
     ? to + spec.slice(from.length)
     : spec
 }
