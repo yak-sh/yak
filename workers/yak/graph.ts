@@ -516,12 +516,7 @@ import { UNREAD as UNREAD_ROWS } from '@yaks/api/headers'
 import { readDeletions } from '@yaks/graph/trash'
 import { type Who } from './session.ts'
 import { vouched, vouchedAs } from '@yaks/platform/caller'
-import {
-  mailbox,
-  SEED_DIRECTORY,
-  stamp,
-  whereaboutsAsked,
-} from './directory.ts'
+import { mailbox, stamp, whereaboutsAsked } from './directory.ts'
 import type { Role } from '@yaks/platform/directory-types'
 import { monthOf, rowDollars } from '@yaks/billing/meter'
 import type { Payer } from '@yaks/durable-object/ceiling'
@@ -1170,8 +1165,18 @@ installContext({
 // confirms the commit it opened, the fence's `begin` included (workerd
 // `transactionSync` notes a write before its savepoint). `$own` mints a
 // person's space and seat (@yaks/directory/directory-graph) whenever it is asked,
-// so it fences from the start.
-let DECIDED = ['$own', '$appTransfer', '$domainTransfer', SEED_DIRECTORY]
+// so it fences from the start. The directory's seed, which every caller's
+// write asks for first (@yaks/directory/directory-door `seeding`), is foreseen:
+// its rows have stood since the platform's first day, and a fence for each
+// asking doubled the queue behind a burst of writes.
+//
+// A write that says only what is stored commits nothing (@yaks/graph
+// `unchanged`), so it raises no fence either: it is foreseen the same way, and
+// its transaction finds out if a write since has made it a change. Live, 123
+// token refreshes at once each wrote their grant's row as it stood, and with
+// their seeds took some 240 turns: the last waited 9.7 s (bug 73244693,
+// 2026-12-25 00:58 UTC).
+let DECIDED = ['$own', '$appTransfer', '$domainTransfer']
 let CORE = new Set(REQUESTS)
 let deciding = (bundles: Bundle[]) =>
   bundles.some((b) => Object.keys(b).some((k) => k[0] == '$' && !CORE.has(k)))
@@ -2899,10 +2904,30 @@ export class Store extends Durable {
             )
           // A write that commits more than it names may withdraw access.
           let strict = () => raise(false)
-          let fence = async () =>
+          let raised = async () =>
             !decided(bundles) && fencing.keeps(bundles)
               ? await refenced(() => raise(true), strict)
               : await strict()
+          // Whether the write says only what is stored, as foreseen. What
+          // cannot be foreseen is taken for a change. Answered at once where
+          // storage is, so writes take their turns in the order they came.
+          let still = () => {
+            if (decided(bundles)) return false
+            try {
+              let out = after(
+                foreseen(g, bundles, opts?.trusted),
+                (b) => !b.length,
+              )
+              return isPromise(out) ? out.catch(() => false) : out
+            } catch {
+              return false
+            }
+          }
+          let fence = () =>
+            after(
+              still(),
+              (same) => same ? refenced(() => under(UNREAD), raised) : raised(),
+            )
           // A write no authorization reads raises no fence (`unfenced`), and
           // one decided inside raises it as foreseen (`deciding`). Either
           // raises it once it turns out to.

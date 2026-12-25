@@ -910,6 +910,87 @@ await proof(
   },
 )
 
+// A token refresh writes its grant's row as it stands (@yaks/cloudflare
+// grant-rows), and each caller's first write asks for the directory's seed. Neither
+// changes anything, so a burst of them queues for no fence; one that does
+// change a row still raises its own (bug 73244693, 2026-12-25 00:58 UTC).
+await proof(
+  'a burst of writes that say what is stored raises no fence',
+  async () => {
+    let f = await fixture()
+    let grant = (name: string) => [{
+      entity: { eid: 'grant' },
+      oauth_grant: {
+        person: 'ada',
+        id: 'g1',
+        client: 'c',
+        created: 1,
+        name,
+        until: null,
+      },
+    }]
+    await f.at.apply([{ entity: { eid: 'ada' }, person: {} }], KERNEL)
+    await seeding(f.at)
+    await f.at.apply(grant('Agent'), KERNEL)
+    await f.settle()
+    let from = f.begins.length, epoch = f.committed().epoch
+    let relay = over(f.at)
+    let refresh = async () => {
+      let r = await relay(
+        new Request('http://directory/apply', {
+          method: 'POST',
+          headers: { [IDEMPOTENCY]: crypto.randomUUID(), ...KERNEL },
+          body: JSON.stringify({ entities: grant('Agent') }),
+        }),
+      )
+      await r.body?.cancel()
+      return r.status
+    }
+    let statuses = await Promise.all(Array.from({ length: 5 }, refresh))
+    await seeding(metaOf(doorOf(f.fetch, PLATFORM_STORE)))
+    let same = { fences: f.begins.length - from, epoch: f.committed().epoch }
+    await f.at.apply(grant('Renamed'), KERNEL)
+    let changed = f.begins.length - from
+    let [row] = await f.at.query('.entity.eid=grant&.oauth_grant')
+    return () => {
+      equal(statuses, [200, 200, 200, 200, 200])
+      equal(same, { fences: 0, epoch })
+      equal(changed, 1)
+      equal((row.oauth_grant as Comp).name, 'Renamed')
+    }
+  },
+)
+
+// Foreseen as what is stored, a write another changes under it is a change
+// after all: it commits under a fence, never without one.
+await proof(
+  'a write foreseen to change nothing fences once it does',
+  async () => {
+    let f = await fixture()
+    let g = await f.graph()
+    // A foresight asks only the plugins a request names, so this is unforeseen.
+    g.use({
+      name: 'test/moved-since',
+      authorize: (rows) =>
+        rows.some((b) => b.app)
+          ? [...rows, { entity: { eid: 'app' }, app: { access: 'private' } }]
+          : rows,
+    })
+    await f.at.apply(
+      [{ entity: { eid: 'app' }, app: { access: 'public' } }],
+      KERNEL,
+    )
+    return () => {
+      equal(f.begins.length, 1)
+      equal(f.committed(), {
+        access: 'private',
+        epoch: String(f.initial + 1),
+      })
+      equal(f.fence().blocked, false)
+    }
+  },
+)
+
 // The copy answers fences in any order, newest first here: writes asking at
 // once still commit in turn, and none loses its fence (T-165084).
 await proof(

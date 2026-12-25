@@ -93,17 +93,19 @@ export let receipts = (log: WriteLog): Plugin => {
       if (!marked) return bundles
       let key = marked[requestKey]
       let held = typeof key == 'string' ? pending.get(key) : undefined
-      if (!held || !context?.transaction) {
-        throw new Refused('invalid API receipt capability')
+      if (!held) throw new Refused('invalid API receipt capability')
+      // A foresight (@yaks/graph `foreseen`) opens no transaction and keeps no
+      // receipt: it is told the batch without its mark.
+      if (context?.transaction) {
+        let name = held.receipt.headers.get(IDEMPOTENCY)!
+        // Its body bound: another body under the same key is refused here.
+        let was = first(log, name, held.receipt)
+        if (was?.state == 'applied') {
+          let vocab = (context.graph as Graph).vocab
+          throw new Replay(decode(vocab, JSON.parse(was.answer)))
+        }
+        writes.set(context.transaction, held)
       }
-      let name = held.receipt.headers.get(IDEMPOTENCY)!
-      // Its body bound: another body under the same key is refused here.
-      let was = first(log, name, held.receipt)
-      if (was?.state == 'applied') {
-        let vocab = (context.graph as Graph).vocab
-        throw new Replay(decode(vocab, JSON.parse(was.answer)))
-      }
-      writes.set(context.transaction, held)
       return bundles.flatMap((b) => {
         if (!(requestKey in b)) return [b]
         let { [requestKey]: _key, ...rest } = b
@@ -243,18 +245,19 @@ export let landing = (host: Beside): Landing => {
       if (!marked) return bundles
       let key = marked[receipt]
       let held = typeof key == 'string' ? pending.get(key) : undefined
-      if (!held || !context?.transaction) {
-        throw new Refused('invalid API receipt capability')
-      }
-      if (typeof held.mark != 'number') {
-        let { request } = held.mark
-        let key = request.headers.get(IDEMPOTENCY)
-        let was = key && first(host.log, key, request)
-        if (was && was.state == 'applied') {
-          throw new Replay(decode(host.vocab, JSON.parse(was.answer)))
+      if (!held) throw new Refused('invalid API receipt capability')
+      // A foresight lands nothing, as in `receipts`.
+      if (context?.transaction) {
+        if (typeof held.mark != 'number') {
+          let { request } = held.mark
+          let key = request.headers.get(IDEMPOTENCY)
+          let was = key && first(host.log, key, request)
+          if (was && was.state == 'applied') {
+            throw new Replay(decode(host.vocab, JSON.parse(was.answer)))
+          }
         }
+        writes.set(context.transaction, held.mark)
       }
-      writes.set(context.transaction, held.mark)
       let { [receipt]: _key, ...row } = marked
       return bundles.flatMap((b) =>
         b !== marked ? [b] : held.empty ? [] : [row as Bundle]
