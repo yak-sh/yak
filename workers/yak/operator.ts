@@ -691,7 +691,6 @@ let OWN_WORDS = new Set([
   'voice_design',
   'voice_add',
   'wake_new',
-  'wake_set',
   'wake_list',
   'wake_cancel',
   'design_model_set',
@@ -921,8 +920,6 @@ export type Wakes = Pick<WakeOptions, 'tool' | 'watching' | 'only'> & {
   carries?: (context?: ToolContext) => Promise<Omit<Bundle, 'entity'>>
 }
 
-const WAKES = ['@yaks/wake', 'yak/wake']
-
 // Discovery is refreshed before every ask: a deploy may add words and tools.
 export let operatorRoster = async (
   ctx: Ctx,
@@ -993,7 +990,7 @@ export let operatorRoster = async (
   let kept = ownOf(work, { person: ctx.person, member }, {
     with: {
       '@yaks/trial': { ...trials, picker: ctx.person ?? undefined },
-      ...Object.fromEntries(WAKES.map((name) => [name, waking])),
+      '@yaks/wake': waking,
     },
   })
   let self = kept.graph
@@ -1411,7 +1408,7 @@ export let operatorRoster = async (
         }
         // What a wake leaves behind keeps what this turn's asker withholds,
         // and that someone else's words may be steering it.
-        if (carries && !t.readOnly && WAKES.includes(kept.from(t.name) ?? '')) {
+        if (carries && !t.readOnly && kept.from(t.name) == '@yaks/wake') {
           return {
             ...tool,
             run: async (args, context) => {

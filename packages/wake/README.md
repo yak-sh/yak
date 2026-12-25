@@ -72,7 +72,6 @@ deno add jsr:@yaks/wake
 | `@yaks/wake/vocab`         | the vocabulary document without scheduler behavior                           |
 | `@yaks/wake/run`           | [running a wake's tool call](#running-a-tool-call-at-each-firing)            |
 | `@yaks/wake/tools`         | the `wake_*` and `subscription_*` tools, and the `Options` a host lends them |
-| `@yaks/wake/listed-tools`  | `wake_set`, an older name of `wake_new`; `./listed-vocab` declares it        |
 | `@yaks/wake/snooze`        | [snooze](#snoozing) times and patches                                        |
 | `@yaks/wake/SnoozeControl` | the menu that offers them                                                    |
 

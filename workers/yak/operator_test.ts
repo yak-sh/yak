@@ -1009,7 +1009,7 @@ test('another model working for a person is offered the tools their conversation
   let op = operate(store, f, operatorModel(() => Promise.reject('no model')))
   let { tools, run } = await op.tools(f.held, f.space)
   let names = tools.map((t) => t.name)
-  for (let name of ['graph_query', 'graph_apply', 'wake_set', 'text_send']) {
+  for (let name of ['graph_query', 'graph_apply', 'wake_new', 'text_send']) {
     assertEquals(names.includes(name), true, name)
   }
   // Starting a helper is the conversation's own.

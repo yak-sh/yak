@@ -4,9 +4,8 @@ import { equal, test, throws } from '@yaks/testing'
 import { type Bundle, type Comp, graph } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { ram } from '@yaks/ram'
-import { toolEid, toolsDoc } from '@yaks/tools'
+import { toolsDoc } from '@yaks/tools'
 import { wakeDoc } from './comp.ts'
-import { runs as older } from './listed-tools.ts'
 import { wakes } from './plugin.ts'
 import { type Options, runs } from './tools.ts'
 
@@ -58,7 +57,7 @@ let use = async (
   args: Comp,
   o: Options = lent('ada'),
   more: Comp = {},
-) => await ({ ...runs({}, o), ...older({}, o) })[name]!(asked(args, more), g)
+) => await runs({}, o)[name]!(asked(args, more), g)
 let wakeIn = (made: Bundle[]) => made.find((b) => b.wake)!
 
 test('a wake is set for the person its host names, waking what the host says', async () => {
@@ -68,33 +67,6 @@ test('a wake is set for the person its host names, waking what the host says', a
     at: '2026-11-07T10:17:00.000Z',
     note: 'Look',
   })
-})
-
-test('wake_set answers as wake_new does, with its older words', async () => {
-  let title = 'Your plants', at = '1h', tool = 'water', args = { cups: 2 }
-  let now = await use('wake_new', {
-    title,
-    at,
-    tool,
-    args,
-    note: 'Look',
-    brief: 'Check it',
-  })
-  equal(
-    await use('wake_set', {
-      title,
-      at,
-      tool,
-      args,
-      say: 'Look',
-      helper: 'Check it',
-    }),
-    now,
-  )
-  let set = wakeIn(now)
-  equal(set.call, { to: toolEid('water'), args })
-  equal(set.doc, { title })
-  equal((set.wake as Comp).brief, 'Check it')
 })
 
 test("a wake keeps that someone else's words may have asked for it", async () => {

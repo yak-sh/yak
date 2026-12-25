@@ -1401,7 +1401,7 @@ test("a talking model's backend calls the Operator's own tools: their refusal is
       tools: [],
       run: (name, args) => {
         ran.push([name, args])
-        if (name == 'wake_set') {
+        if (name == 'wake_new') {
           return Promise.reject(new CallError('arguments', 'Say when.'))
         }
         if (name == 'text_send') {
@@ -1413,12 +1413,12 @@ test("a talking model's backend calls the Operator's own tools: their refusal is
     report: (e) => void failures.push(e),
   })
   equal(await c.told().call('graph_apply', '{"app":"list"}'), 'Written.')
-  equal(await c.told().call('wake_set', '{}'), 'Say when.')
+  equal(await c.told().call('wake_new', '{}'), 'Say when.')
   equal(
     replyText(await c.told().call('text_send', '{}')).startsWith('That failed'),
     true,
   )
-  equal(ran, [['graph_apply', { app: 'list' }], ['wake_set', {}], [
+  equal(ran, [['graph_apply', { app: 'list' }], ['wake_new', {}], [
     'text_send',
     {},
   ]])

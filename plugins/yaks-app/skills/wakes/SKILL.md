@@ -296,8 +296,7 @@ turn:
 With `brief` alone, each occurrence starts a fresh helper with its assignment
 and the scheduled time. If you also specify a tool, the helper receives the
 call's outcome. Use `note` to wake the conversation, optionally with the result
-of a tool call. `wake_set` is an older name of `wake_new`, which calls the note
-`say` and the brief `helper`; it keeps answering.
+of a tool call.
 
 `wake_list` includes the latest ten runs of each active schedule. Each run keeps
 its transcript. The Operator uses `notification_send` for results that need your

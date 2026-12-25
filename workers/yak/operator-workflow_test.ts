@@ -180,11 +180,11 @@ let plan: [string, object][] = [
     message: 'Release the requested church changes.',
   }],
   ['connection_need', { app: 'church', integration: integration.name }],
-  ['wake_set', {
+  ['wake_new', {
     every: '0 9 * * 6 America/Detroit',
     tool: 'code_mode',
     args: { script },
-    helper,
+    brief: helper,
   }],
 ]
 let call = (name: string, args: object): Item[] => [{

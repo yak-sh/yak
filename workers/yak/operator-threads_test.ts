@@ -418,8 +418,8 @@ await wakeCall(
   rooms,
   (mattsRow.operator_session as { person: string }).person,
   matts,
-  'wake_set',
-  { say: "Tell Matt when the explainer's owner changes.", at: '1h' },
+  'wake_new',
+  { note: "Tell Matt when the explainer's owner changes.", at: '1h' },
 )
 await answered(
   'r1',

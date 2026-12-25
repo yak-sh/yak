@@ -58,7 +58,7 @@ await store.g.apply([{
   operator_session: { space: eid, person },
 }], { trusted: true })
 let setting = async (args: Comp) => {
-  let made = await wakeCall(store, person, session, 'wake_set', {
+  let made = await wakeCall(store, person, session, 'wake_new', {
     every: '0 18 * * 6 America/Detroit',
     ...args,
   })
@@ -114,13 +114,13 @@ await store.g.apply([
   },
 ], { trusted: true })
 
-let helper = await setting({ helper: 'Check the weekly records.' })
+let helper = await setting({ brief: 'Check the weekly records.' })
 let helperRun = await ring(helper)
 let [assignment] = await store.g.get([helperInput(helperRun.entity.eid)])
 let checked = await setting({
   tool: 'code_mode',
   args: { script: 'return {upserted: 3}' },
-  helper: 'Verify this import.',
+  brief: 'Verify this import.',
 })
 let checkedRun = await ring(checked)
 let checkInput = await store.g.read(
@@ -130,7 +130,7 @@ let checkInput = await store.g.read(
 let broken = await setting({
   tool: 'code_mode',
   args: { script: 'throw new Error("weekly import broke")' },
-  helper: 'Inspect the failure.',
+  brief: 'Inspect the failure.',
 })
 let brokenRun = await ring(broken)
 let recoveries = await store.g.read(

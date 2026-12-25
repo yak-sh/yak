@@ -31,8 +31,8 @@ let service = operatorService(p.env, { person, space: eid, role: 'owner' }, {
       ? [{
         kind: 'call',
         id: mint(),
-        name: 'wake_set',
-        args: JSON.stringify({ say: 'Draw the yak.', at: '10m' }),
+        name: 'wake_new',
+        args: JSON.stringify({ note: 'Draw the yak.', at: '10m' }),
       }]
       : [{ kind: 'assistant', text: 'Done.' }]
     return Promise.resolve({ id: mint(), model: req.model, items, cost: 0 })

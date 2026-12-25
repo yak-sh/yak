@@ -33,11 +33,6 @@ export let facets: Record<string, Specifiers> = {
     vocab: '@yaks/mail/listed-vocab',
     tools: '@yaks/mail/listed-tools',
   },
-  // `wake_set`, the Operator's older name for @yaks/wake's `wake_new`.
-  'yak/wake': {
-    vocab: '@yaks/wake/listed-vocab',
-    tools: '@yaks/wake/listed-tools',
-  },
 }
 
 /** `facets` with a host's own beside them, plugin by plugin. */

@@ -2,7 +2,7 @@ import { receive } from '@yaks/operator/operator-receive'
 import { line } from '@yaks/query'
 import { short } from '@yaks/id'
 import { toolEid } from '@yaks/tools'
-import type { Bundle } from '@yaks/graph'
+import type { Bundle, Comp } from '@yaks/graph'
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import type { Item } from '@yaks/model'
@@ -37,7 +37,7 @@ let service = operatorService(
     let said = req.items.findLast((i) => i.kind == 'user')
     let words = said?.kind == 'user' ? said.text : ''
     let who = words.match(/add (\w+)/)?.[1]
-    let args = words.includes('say') ? { say: `Add ${who}`, at: '10m' } : {
+    let args = words.includes('say') ? { note: `Add ${who}`, at: '10m' } : {
       tool: 'member_add',
       args: { email: `${who}@x.example`, role: 'owner' },
       at: '10m',
@@ -47,7 +47,7 @@ let service = operatorService(
       : [{
         kind: 'call',
         id: crypto.randomUUID(),
-        name: 'wake_set',
+        name: 'wake_new',
         args: JSON.stringify(args),
       }]
     return Promise.resolve({
@@ -70,13 +70,18 @@ let set = async (channel: string, say: string) => {
   await service.drain()
   let [wake] = (await store.g.read(line`.wake.for=${person}&*`))
     .filter((b: Bundle) => !before.has(b.entity.eid))
-  // Its answer named the wake by its short id then.
-  let calls = (await store.g.read('.call.name=wake_set&.fields=entity.eid'))
+  // The tool was `wake_set` then, and its answer named the wake by its short
+  // id.
+  let calls = (await store.g.read('.call.name=wake_new&.fields=entity.eid'))
     .map((b) => b.entity.eid)
   let answers = await store.g.read(line`.result.call=${calls}&*`)
   let answer = answers.find((b) => JSON.stringify(b).includes(wake.entity.eid))!
   await store.g.apply([
     { entity: wake.entity, heard: null },
+    {
+      entity: { eid: String((answer.result as Comp).call) },
+      call: { name: 'wake_set' },
+    },
     {
       entity: answer.entity,
       content: { body: JSON.stringify({ wake: short(wake.entity.eid) }) },

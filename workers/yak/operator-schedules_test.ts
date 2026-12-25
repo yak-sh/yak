@@ -43,12 +43,12 @@ let asked: Request[] = []
 let results: string[] = []
 // The person's words name the tool call the model makes for them.
 let script: Record<string, [string, unknown]> = {
-  'Remind me in ten minutes to call Mom': ['wake_set', {
-    say: 'Remind them to call Mom.',
+  'Remind me in ten minutes to call Mom': ['wake_new', {
+    note: 'Remind them to call Mom.',
     at: '10m',
   }],
-  'Check my mail every morning': ['wake_set', {
-    say: 'Read their mail and tell them what needs them.',
+  'Check my mail every morning': ['wake_new', {
+    note: 'Read their mail and tell them what needs them.',
     every: '0 9 * * * America/Detroit',
   }],
   'What wake-ups do I have?': ['wake_list', {}],
@@ -129,7 +129,7 @@ let [daily] = await store.g.read(line`.wake.for=${person} .wake.every`)
 await ask(`Cancel ${short(daily.entity.eid)}`)
 let gone = await store.g.get([daily.entity.eid])
 
-test('wake_set keeps a one-shot in ten minutes, as the person, and the alarm comes back for it', () => {
+test('wake_new keeps a one-shot in ten minutes, as the person, and the alarm comes back for it', () => {
   assertEquals(Math.abs(inTen - 10 * 60_000) < 5000, true)
   assertEquals(set.wake, {
     at: wake.at,

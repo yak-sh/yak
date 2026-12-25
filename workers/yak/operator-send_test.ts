@@ -158,8 +158,8 @@ test("a stranger wakes no thread but the room's it was addressed in, and nobody 
 })
 
 test('a wake-up set in a helper wakes the conversation it works for', async () => {
-  await wakeCall(store, ada, helper, 'wake_set', {
-    say: 'Look again.',
+  await wakeCall(store, ada, helper, 'wake_new', {
+    note: 'Look again.',
     at: '1h',
   })
   let [row] = await store.g.read(line`.wake.note=${'Look again.'}&*`)

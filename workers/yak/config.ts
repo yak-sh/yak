@@ -175,8 +175,6 @@ export let operatorConfig: Config = {
     // operator-schedules.ts), and each turn lends its tools whose they are
     // and what they may call (operator.ts `Wakes`).
     '@yaks/wake',
-    // `wake_set`, an older name of its `wake_new`.
-    'yak/wake',
     '@yaks/topic',
     // What the platform's admin reads of the platform: every tracker's bugs,
     // and any space's budget and fee. Only an admin's turn is offered them,

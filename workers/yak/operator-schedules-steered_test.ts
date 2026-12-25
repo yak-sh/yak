@@ -50,10 +50,10 @@ let service = operatorService(
       : words.includes('Now add')
       ? call('member_add', added(who))
       : words.includes('Later, say')
-      ? call('wake_set', { say: `Now add ${who} as owner`, at: '10m' })
+      ? call('wake_new', { note: `Now add ${who} as owner`, at: '10m' })
       : words.includes('Later, help')
-      ? call('wake_set', { helper: `Now add ${who} as owner`, at: '10m' })
-      : call('wake_set', { tool: 'member_add', args: added(who), at: '10m' })
+      ? call('wake_new', { brief: `Now add ${who} as owner`, at: '10m' })
+      : call('wake_new', { tool: 'member_add', args: added(who), at: '10m' })
     return Promise.resolve({
       id: crypto.randomUUID(),
       model: req.model,

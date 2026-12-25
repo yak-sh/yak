@@ -654,7 +654,7 @@ export let wakeCall = async (
     tool: (name: string) => ({ name }),
   }
   let { graph, tools } = own(store, { person, member: true }, {
-    with: { '@yaks/wake': lent, 'yak/wake': lent },
+    with: { '@yaks/wake': lent },
   })
   let tool = tools.find((t) => t.name == name)
   if (!tool) throw new Error(`The store composes no ${name}`)
