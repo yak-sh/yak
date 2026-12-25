@@ -12,6 +12,9 @@ import type { HookContext } from '@yaks/graph/plugin'
 import { Refused } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { effectsIn } from '@yaks/vocab'
+import { after } from '@yaks/fp'
+import { standing } from './invocation.ts'
+import { line } from '@yaks/query'
 
 /** Owe one fresh invocation independently of a component transition. */
 export let enqueue = (
@@ -101,3 +104,54 @@ export let owe = (
     at ? { ...run, effect: { ...run.effect as Comp, at } } : run,
   ])
 }
+
+/** The run `handler` is owed for work it reads from a queue of the store's
+ * own, or undefined while one still to start will read what is owed now. One
+ * under way may have read the queue already. The run stands on one lasting
+ * entity, its own target, so owing it again adds no entity; while that run is
+ * under way or failed, the next is a fresh one. */
+export let onceOwed = (
+  tx: Pick<Tx, 'read' | 'get'>,
+  handler: string,
+): Bundle | undefined | Promise<Bundle | undefined> => {
+  let eid = standing(handler)
+  return after(
+    tx.read(line`.effect.handler=${handler}&.effect.state=pending`, {
+      unordered: true,
+    }, ['effect']),
+    (runs) => {
+      let waits = runs.some(({ effect }) => {
+        let run = effect as Comp
+        return !run.lease_owner && (!run.attempts || !!run.next)
+      })
+      if (waits) return
+      return after(tx.get([eid], ['effect']), ([held]) => {
+        let run = effectInvocation(handler, eid)
+        if (!held?.effect) {
+          return {
+            ...run,
+            entity: { eid },
+            $was: { effect: { handler: token(null) } },
+          }
+        }
+        return run
+      })
+    },
+  )
+}
+
+/** Owe {@link onceOwed} from a hook inside a write's own transaction. */
+export let oweOnce = (
+  tx: Tx,
+  context: HookContext | undefined,
+  handler: string,
+): Entity[] | Promise<Entity[]> =>
+  after(onceOwed(tx, handler), (run) => {
+    if (!run) return []
+    if (context?.transaction) owing.add(context.transaction)
+    let { $was: _, ...row } = run
+    let at = context?.now?.()
+    return tx.patch([
+      at ? { ...row, effect: { ...row.effect as Comp, at } } : row,
+    ])
+  })

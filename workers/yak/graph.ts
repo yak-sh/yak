@@ -298,7 +298,7 @@ import {
 import { crew, doors, type Effects, effects } from '@yaks/effects'
 import { settling } from '@yaks/effects/tools'
 import { standDoor } from '@yaks/builders/stand'
-import { enqueue } from '@yaks/effects'
+import { enqueue, onceOwed } from '@yaks/effects'
 import { turnDoor, type Turns } from '@yaks/session/turn-door'
 import {
   fields,
@@ -317,10 +317,8 @@ import {
   type ImageIndex,
   imageIndex,
   type Outage,
+  owing,
   queueOf,
-  remodel,
-  type Sleeper,
-  sleeper,
   texts,
 } from '@yaks/embedding'
 import {
@@ -418,6 +416,8 @@ import { answerOf, toolEid } from '@yaks/tools/result'
 import { OPEN, runner } from '@yaks/tools'
 import { callDoor, type Calls } from '@yaks/tools/call-door'
 import { queueDoor } from '@yaks/embedding/door'
+import type { Lent as Embeds } from '@yaks/embedding/effects'
+import { lexiconDoor } from '@yaks/directory/lexicon'
 import { commands, type ToolDef, type Tools } from '@yaks/tools/declared'
 import { readTools } from '@yaks/connector/app-commands'
 import { rousing, soonest, tick, type Ticked } from '@yaks/wake'
@@ -1018,7 +1018,7 @@ type Word =
   | typeof CREDENTIAL_DRAFT_MOVE
   // The bytes it last told the directory it holds (`#weigh`).
   | 'weighed'
-  // The embedding outage its drains are riding out (`#vectors`).
+  // The embedding outage its runs are riding out (`#embeds`).
   | 'embedding-outage'
   // The searchable fields its whole lexicon was last read under (`#lexicon`).
   | 'lexicon'
@@ -1355,7 +1355,7 @@ export class Store extends Durable {
   #crew = crew()
   // The text this object embeds, over the storage it was built on, how the
   // store narrows a search by a filter line, and the drains of its queue
-  // (`#vectors`).
+  // (`#embeds`).
   #texts!: {
     statements: Statements
     fields: Text[]
@@ -1777,15 +1777,34 @@ export class Store extends Durable {
         )
         .catch((e) => defect(e, { request: 'owed alarm', store: this.#name() }))
       this.#ctx.waitUntil?.(owed)
-      if (this.kind == 'app') {
-        this.#ctx.waitUntil?.(
-          owed.then(() => apart(() => this.#reclaim())).catch((e) =>
-            defect(e, { request: 'call recovery', store: this.#name() })
-          ),
-        )
-      }
-      // A lexicon not yet read is the alarm's to read, never this request's.
-      if (this.#lexicon?.unread()) await this.#arm(this.#soon(), 'lexicon')
+      this.#ctx.waitUntil?.(
+        owed.then(() => apart(() => this.#resume())).catch((e) =>
+          defect(e, { request: 'owed runs', store: this.#name() })
+        ),
+      )
+    }
+  }
+
+  // What this store owes and has no run for: calls left claimed, texts queued
+  // with no vector, a lexicon never told whole. Each is looked for by one row.
+  async #resume() {
+    if (this.kind == 'app') await this.#reclaim()
+    let texts = this.#bind.AI && this.#embeds.texts()
+    if (texts && owing(texts.statements)) await this.#owe('embed_texts')
+    if (this.#lexicon?.unread()) await this.#owe('tell_lexicon')
+  }
+
+  // Owe a run of `handler` unless one is still to start.
+  async #owe(handler: 'embed_texts' | 'tell_lexicon') {
+    let g = this.#kernelGraph(this.#graph)
+    if (this.#dormant) return
+    let run = await onceOwed(g, handler)
+    if (!run) return
+    try {
+      await g.apply([run], { trusted: true })
+    } catch (e) {
+      // A write owed it first.
+      if (!(e instanceof Stale)) throw e
     }
   }
 
@@ -2060,19 +2079,11 @@ export class Store extends Durable {
           get: () => this.#get('lexicon'),
           put: (fields) => this.#put('lexicon', fields),
         },
-        owe: () =>
-          this.#arm(this.#soon(), 'lexicon').then(() => {}, (e) =>
-            defect(e, { request: 'lexicon arm', store: this.#name() })),
-        wait: (work) =>
-          this.#ctx.waitUntil?.(work),
+        owe: () => apart(() => this.#owe('tell_lexicon')),
+        wait: (work) => this.#ctx.waitUntil?.(work),
         asleep: () => !!this.#dormant,
-        // A call refused as too deep beside a request (`looped`) is made
-        // again from the next alarm, at the store's own depth.
         failed: (e, request) => {
-          if (request == 'lexicon read' && stopped(e)) throw e
-          if (looped(e)) return true
-          defect(e, { request, store: this.#name() })
-          return false
+          if (!looped(e)) defect(e, { request, store: this.#name() })
         },
         before: this.#lexicon,
       })
@@ -2129,78 +2140,83 @@ export class Store extends Durable {
     // the tracker rather than to the console the packages default to. Not noted in
     // this store as `#broke` does: the note is a write, and a hook that fails
     // on every write would answer it with another break, forever.
-    let fx = effects(vocab, {
-      write: (b) => this.#asIs(b),
-      clock: clockOf(this.#time),
-      singleOwner: true,
-      crew: this.#crew,
-      // App effects can hold R2 ranges, parsed documents and model replies
-      // across I/O. Bound them across alarm passes, including bulk imports.
-      max: name && this.kind == 'app' ? 4 : undefined,
-      startup: 'manual',
-      // How a run ended is written while this object is stopped too, so a
-      // run that finished never runs again (`#ceiling`).
-      free: (write) => this.ceiling.free(write),
-      // A write owes its runs and the alarm starts them (`#owedEffects`):
-      // none starts in the request that wrote it.
-      defer: true,
-      // A run cut off by a deploy runs again free; one this version's store
-      // crashed under spends an attempt.
-      version: this.#version() ?? undefined,
-      // A builder output (2) starts a downstream builder call (3). The
-      // registered tool then opens its ordinary session through the runner.
-      // Keep the chain bounded, but let that owed call run. A chain of
-      // builders is not: the runner writes each answer at generation zero,
-      // so every step starts the count again (workflow_test.ts).
-      depth: 3,
-      // How many runs go at once is the pool's to judge by how promptly its
-      // thread comes back (@yaks/effects pool.ts): steps of a workflow that
-      // require none of each other run together (workflow_test.ts).
-      nudge: () => this.#owedEffects(),
-      keep: (work) => this.#ctx.waitUntil?.(work),
-      // No request waits on the pool, so none counts its trips (hops.ts).
-      apart,
-      report: (error, { handler }) =>
-        defect(error, { request: `effect ${handler}`, store: name }),
-    })
-    let handle = fx.handle.bind(fx)
-    fx.handle = (handlers) =>
-      handle(Object.fromEntries(
-        Object.entries(handlers).map(([name, run]) => [
-          name,
-          // Each run is its own among what this object ran lately, apart
-          // from the alarm or request that set it off.
-          Object.assign((...args: Parameters<typeof run>) =>
-            this.#ran(`effect ${name}`, async () => {
-              await this.#holding()
-              try {
-                if ('maintenance' in run && run.maintenance === true) {
-                  return await this.#maintenance(() => run(...args))
+    let pooling = (disabled: string[]): Effects => {
+      let fx = effects(vocab, {
+        disabled,
+        write: (b) => this.#asIs(b),
+        clock: clockOf(this.#time),
+        singleOwner: true,
+        crew: this.#crew,
+        // App effects can hold R2 ranges, parsed documents and model replies
+        // across I/O. Bound them across alarm passes, including bulk imports.
+        max: name && this.kind == 'app' ? 4 : undefined,
+        startup: 'manual',
+        // How a run ended is written while this object is stopped too, so a
+        // run that finished never runs again (`#ceiling`).
+        free: (write) => this.ceiling.free(write),
+        // A write owes its runs and the alarm starts them (`#owedEffects`):
+        // none starts in the request that wrote it.
+        defer: true,
+        // A run cut off by a deploy runs again free; one this version's store
+        // crashed under spends an attempt.
+        version: this.#version() ?? undefined,
+        // A builder output (2) starts a downstream builder call (3). The
+        // registered tool then opens its ordinary session through the runner.
+        // Keep the chain bounded, but let that owed call run. A chain of
+        // builders is not: the runner writes each answer at generation zero,
+        // so every step starts the count again (workflow_test.ts).
+        depth: 3,
+        // How many runs go at once is the pool's to judge by how promptly its
+        // thread comes back (@yaks/effects pool.ts): steps of a workflow that
+        // require none of each other run together (workflow_test.ts).
+        nudge: () => this.#owedEffects(),
+        keep: (work) => this.#ctx.waitUntil?.(work),
+        // No request waits on the pool, so none counts its trips (hops.ts).
+        apart,
+        report: (error, { handler }) =>
+          defect(error, { request: `effect ${handler}`, store: name }),
+      })
+      let handle = fx.handle.bind(fx)
+      fx.handle = (handlers) =>
+        handle(Object.fromEntries(
+          Object.entries(handlers).map(([name, run]) => [
+            name,
+            // Each run is its own among what this object ran lately, apart
+            // from the alarm or request that set it off.
+            Object.assign((...args: Parameters<typeof run>) =>
+              this.#ran(`effect ${name}`, async () => {
+                await this.#holding()
+                try {
+                  if ('maintenance' in run && run.maintenance === true) {
+                    return await this.#maintenance(() => run(...args))
+                  }
+                  let result = await run(...args)
+                  this.#used(true)
+                  return result
+                } catch (e) {
+                  // The runtime's own internal error is outside this handler, so
+                  // the pool tries it again and reports it only if it persists:
+                  // a minute apart, so its tries outlast a deploy moving the
+                  // objects it calls, which can refuse them for minutes. A call
+                  // refused as too deep took the depth of a request in flight
+                  // beside it (`looped`), and the next alarm makes it at the
+                  // store's own.
+                  if (opaque(e)) {
+                    throw Object.assign(e, { retry: { after: Store.RETRY } })
+                  }
+                  if (looped(e)) {
+                    throw Object.assign(e as Error, {
+                      retry: { after: LOOPED_WAIT },
+                    })
+                  }
+                  throw e
                 }
-                let result = await run(...args)
-                this.#used(true)
-                return result
-              } catch (e) {
-                // The runtime's own internal error is outside this handler, so
-                // the pool tries it again and reports it only if it persists:
-                // a minute apart, so its tries outlast a deploy moving the
-                // objects it calls, which can refuse them for minutes. A call
-                // refused as too deep took the depth of a request in flight
-                // beside it (`looped`), and the next alarm makes it at the
-                // store's own.
-                if (opaque(e)) {
-                  throw Object.assign(e, { retry: { after: Store.RETRY } })
-                }
-                if (looped(e)) {
-                  throw Object.assign(e as Error, {
-                    retry: { after: LOOPED_WAIT },
-                  })
-                }
-                throw e
-              }
-            }), run),
-        ]),
-      ))
+              }), run),
+          ]),
+        ))
+      return fx
+    }
+    let fx!: Effects
     // Where the directory keeps a connection's credential (vault.ts). A key
     // comes out of a write before anything else reads it, and is sealed once
     // the write commits, by the same plugin; an app's store keeps none.
@@ -2284,7 +2300,7 @@ export class Store extends Durable {
     // for some what only this Worker has.
     let optionsOf = (
       stored: Stored,
-      vectors: Pick<Embedding, 'embedder' | 'sleeper'> = {},
+      vectors: Pick<Embedding, 'embedder' | 'owes'> & Embeds = {},
     ): Lend => {
       let lend = lends(stored)
       return (plugin, configured) => {
@@ -2333,7 +2349,22 @@ export class Store extends Durable {
           return {
             ...options,
             ...vectors,
+            // No model, no runs.
+            pooled: !!this.#bind.AI,
             image: () => this.#faceReads.getStore(),
+          }
+        }
+        // Only a store whose words are searched from outside owes their telling.
+        if (plugin == '@yaks/platform') {
+          return { ...options, searched: !!this.#lexicon }
+        }
+        if (plugin == '@yaks/directory' && this.#lexicon) {
+          return {
+            ...options,
+            lexicon: {
+              words: this.#lexicon,
+              keeper: () => lexiconOf(this.#bind.LEXICON!),
+            },
           }
         }
         if (plugin == '@yaks/forms') return { ...options, ...formsOptions(at) }
@@ -2537,7 +2568,12 @@ export class Store extends Durable {
       observed: observed.composition,
       options: optionsOf(at, {
         embedder: EMBEDDER,
-        sleeper: this.#vectors,
+        owes: () => this.#bind.AI ? this.#embeds.texts()?.fields ?? null : null,
+        queue: this.#owedTexts,
+        model: () => this.#embedder(),
+        report: (error, context) =>
+          defect(error, { request: 'embedding', store: name, ...context }),
+        clock: clockOf(this.#time),
       }),
       host: lending,
       storage: (_host, extend, _words, history) => {
@@ -2566,7 +2602,7 @@ export class Store extends Durable {
       extend: () => [
         search(searchable, drive),
       ],
-      effects: () => fx,
+      effects: (_host, disabled) => fx = pooling(disabled),
       operations: (made) => {
         if (!app || !env.STORE || this.kind != 'app') return {}
         return operationsOf({
@@ -3246,6 +3282,7 @@ export class Store extends Durable {
             ...faceDoor(() => this.#faceWork),
             ...callDoor(() => this.#callWork),
             ...queueDoor(() => this.#owedTexts),
+            ...lexiconDoor(() => this.#lexicon),
           },
         }
         : {},
@@ -5135,21 +5172,12 @@ export class Store extends Durable {
       () => expireDirect(this.#graph, this.#now()),
       () => this.kind == 'directory' && !this.#dormant && !this.#refused,
     ),
-    // An alarm sooner than a failed drain's retry leaves it armed.
-    vectors: this.#own(() => {
-      this.#vectors.run()
-      return this.#vectors.retry()
-    }),
     eidFilter: this.#own(
       () => this.#eids.work(),
       () => this.#keepsEids() && !this.#refused,
     ),
     moves: this.#own(() => this.#moving(), () => true),
     credentialDrafts: this.#own(this.#migrateCredentialDrafts),
-    lexicon: this.#own(async () => {
-      if (!this.#refused) await this.#lexicon?.read()
-      return null
-    }),
     statistics: this.#own(() => this.#analyzing()),
     versions: this.#own(() => this.#seeding()),
   }
@@ -5166,7 +5194,7 @@ export class Store extends Durable {
   // try again, still asleep.
   async #expiring(expires: Expiry) {
     await this.#sleep()
-    await Promise.all([...this.#effectWork, this.#vectors.work()])
+    await Promise.all([...this.#effectWork])
     let leave = await this.#enter(true)
     try {
       await expired(this.#ctx.storage, expires)
@@ -5225,7 +5253,6 @@ export class Store extends Durable {
     await this.#maintenance(() => this.#installDeployment(startup))
     if (this.#owing().length) await this.#arm(this.#soon(), 'mover')
     if (this.#credentialDraftsOwed()) await this.#arm(this.#soon())
-    if (this.#lexicon?.unread()) await this.#arm(this.#soon(), 'lexicon')
     if (this.#analyze(0)) await this.#arm(this.#soon(), 'statistics')
   }
 
@@ -5265,12 +5292,6 @@ export class Store extends Durable {
     // The binding has already fitted the schema and its embedding triggers.
     // The deployment pass supplies the rows and queues work over that schema.
     this.#unanalyzed = null
-    // A deploy is where the model can change: where a stored vector was made
-    // by another, every text owes its vector again (`#vectors` below).
-    let model = this.#embedder()
-    if (model) {
-      await remodel(this.#texts.statements, this.#texts.fields, model.model)
-    }
     // The pass's own rows are the release's (`#releasing`); the startup work
     // it queues below writes the app's data, and is charged.
     if (this.kind == 'app') {
@@ -5291,7 +5312,6 @@ export class Store extends Durable {
     }
     this.#effectsReady = true
     await this.#armPending()
-    this.#vectors.run()
     this.#put(
       'deployed',
       (this.kind != 'app' ? this.#version() : null) ??
@@ -6162,10 +6182,10 @@ export class Store extends Durable {
   // embedding.ts names and kept in this object's own SQLite, and held in its
   // memory once a search asks, which is what `.near` ranks; each drain folds
   // what it wrote into that copy. Triggers queue a text in the write's own
-  // statement; @yaks/embedding `sleeper` drains the queue once a write has
-  // committed, started by the package's own hook, and from the alarm. An
-  // object whose schema is not standing yet, or that sleeps for good, drains
-  // nothing.
+  // statement, and the write owes an `embed_texts` run, which embeds what is
+  // queued from yak-steps (yak-upkeep for the directory) or this store's own
+  // pool. An object whose schema is not standing yet, or that sleeps for good,
+  // hands out nothing.
   #embeds = {
     texts: () =>
       this.#texts && this.#get('schema') && !this.#refused && !this.#dormant
@@ -6181,26 +6201,6 @@ export class Store extends Durable {
 
   // The queue as a worker is served it, over the door.
   #owedTexts = queueOf(this.#embeds)
-
-  #vectors: Sleeper = sleeper({
-    ...this.#embeds,
-    model: () => this.#embedder(),
-    arm: (at, why) => this.#arm(at, why),
-    hold: (work) =>
-      this.#ctx.waitUntil?.(
-        Promise.resolve(this.#alarmJob('vectors', () => work)),
-      ),
-    report: (error, context) =>
-      defect(error, { request: 'embedding', store: this.#name(), ...context }),
-    log: (line, ...detail) =>
-      console.warn(`yak store ${line}`, this.#name(), ...detail),
-    clock: {
-      now: () => this.#now(),
-      after: (ms, fn) => clockOf(this.#time).after(ms, fn),
-    },
-    retry: (error) => resting(error, Store.RETRY),
-    soon: () => this.#soon(),
-  })
 
   // ---- what it tells its kernel (@yaks/store/lent `Kernel`) -------------
   //

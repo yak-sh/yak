@@ -402,6 +402,13 @@
       "target": ".hearing",
       "description": "Hear an upload whole once asked, writing each turn and charging its minutes."
     },
+    "tell_lexicon": {
+      "effect": true,
+      "start": true,
+      "option": "searched",
+      "resource": { "key": "lexicon", "slots": 1 },
+      "description": "tell whoever searches across stores every word this one holds, where the whole is owed: never told, told under other fields, or lost"
+    },
     "delete_upload": {
       "effect": true,
       "removed": [

@@ -75,12 +75,7 @@ let embedding: Plug = {
 
 /** The worker that does it (./staffed.ts). */
 export let workers: Config['workers'] = {
-  upkeep: { plugins: ['@yaks/billing', directory, ...others] },
-}
-// What it has the code of. The directory deploys first, so an effect is here,
-// live, before the directory leaves it to this worker.
-let able: Config['workers'] = {
-  upkeep: { plugins: [...workers.upkeep.plugins, embedding] },
+  upkeep: { plugins: ['@yaks/billing', directory, ...others, embedding] },
 }
 
 let facets: Record<string, () => Promise<unknown>> = {
@@ -157,7 +152,7 @@ export let upkeepWorker = <Env extends object>(
       stacks: {
         directory: {
           plugins: [billing, directory, ...others, embedding],
-          workers: able,
+          workers,
         },
         app: { plugins: app.plugins, workers: app.workers },
       },

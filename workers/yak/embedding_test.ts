@@ -40,12 +40,12 @@ let NOTES = '.entity.eid=hobbit,flight,kitchen'
 // A store over an object's state, and its door.
 let open = (st: ReturnType<typeof state>) => {
   let store = new Store(st, { AI })
-  return metaOf(doorOf((r) => store.fetch(r), 'ada/notes'))
+  return { store, door: metaOf(doorOf((r) => store.fetch(r), 'ada/notes')) }
 }
 
-// An app's store holding three notes, embedded once their write committed.
+// An app's store holding three notes, embedded from its alarm.
 let notes = async (st = state()) => {
-  let door = open(st)
+  let { store, door } = open(st)
   await door.apply([
     { entity: { eid: 'hobbit' }, doc: { title: 'a burglar meets a dragon' } },
     { entity: { eid: 'flight' }, doc: { title: 'a dragon meets a burglar' } },
@@ -55,7 +55,10 @@ let notes = async (st = state()) => {
     door.query(whole(`${NOTES}&${q}`)).then((rows) =>
       rows.map((b) => b.entity.eid)
     )
-  await until(() => near('.near=hobbit').then((eids) => eids.length == 2))
+  await until(async () => {
+    await store.alarm()
+    return (await near('.near=hobbit')).length == 2
+  })
   return { door, near }
 }
 
@@ -89,12 +92,15 @@ test('deployment of vectors in another space re-embeds them all', async () => {
       body: '{}',
     }),
   )
-  let door = open(st)
+  let { store, door } = open(st)
   let near = (q: string) =>
     door.query(whole(`${NOTES}&${q}`)).then((rows) =>
       rows.map((b) => b.entity.eid)
     )
-  await until(() => near('.near=hobbit').then((eids) => eids.length))
+  await until(async () => {
+    await store.alarm()
+    return (await near('.near=hobbit')).length
+  })
   assertEquals(await near('.near=hobbit&.order=similar'), [
     'flight',
     'kitchen',
@@ -107,7 +113,10 @@ test('deployment of vectors in another space re-embeds them all', async () => {
     }))
   // The notes becoming searchable does not mean the rest of the store's
   // migration has finished: schema documentation runs in the same sweep.
-  await until(() => spaces().every((r) => r.model == SPACE))
+  await until(async () => {
+    await store.alarm()
+    return spaces().every((r) => r.model == SPACE)
+  })
   assertEquals(spaces(), [{ model: SPACE }])
 })
 

@@ -27,6 +27,8 @@ import { effects as workflow } from '@yaks/workflow/effects'
 import { loansOf } from './app-loans.ts'
 import { appStore, directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
+import { lexiconOf } from './lexicon.ts'
+import { lexiconOver, telling } from '@yaks/directory/lexicon'
 import type { Stored } from './graph.ts'
 import { declares, graphOver, reaching } from './relay-graph.ts'
 import { appVocab } from './vocab.ts'
@@ -161,6 +163,11 @@ export let appRelay = (env: Env): Relays<AppAbout> => ({
         go: reaching(door),
         space,
         store: of.store,
+      })
+      : effect == 'tell_lexicon'
+      ? telling({
+        words: lexiconOver(reaching(door)),
+        keeper: env.LEXICON ? () => lexiconOf(env.LEXICON!) : null,
       })
       : OPERATIONS.has(effect)
       ? await operating(env, of, { space, app, door, graph: at.graph })

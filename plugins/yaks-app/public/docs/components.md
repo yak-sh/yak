@@ -959,40 +959,40 @@ The complete list of reserved names:
     domain_renewal_paid domain_renewal_refused domain_renewals_due
     domain_transfer domain_transfer_answer domain_unplaced domain_zone
     donation_loan done draft draft_rows draft_writer drops
-    durable_retirement edge effect effect_hour email entity entry erasure
-    error event exception execution exit face face_copy face_embed_request
-    face_embed_work face_embedded face_group face_import face_index_batch
-    face_index_expand face_index_request face_index_work face_merged
-    face_name_request face_name_suggestion face_note face_recognition
-    face_rejection face_review face_scan_request face_scan_work
-    faces_set_aside failed favorite featured fee feed feedback feedback_page
-    fetch file file_retirement filed files_extra finding
-    finish_phone_release fired forget_replays form form_guest form_held
-    form_mail form_phone form_post former forms free_ai_budget free_spaces
-    friend_invite fund fund_receipt fundraiser_confirmed fundraiser_offer
-    fundraiser_page fundraiser_published fundraiser_purchase
-    fundraiser_released fundraiser_revision gallery geocode gift
-    git_retirement gitobj gmail_cursor gmail_mailbox gmail_outbox gmail_poll
-    grant grants_listed handoff_spent heard heard_turn hearing held
-    history_pruned holds home hook hostname identified image inference
-    install installed integration integration_install interrupted invite
-    invite_link invite_used inviting invoice_attempt issue_plan_invoice
-    keep_domain_zones keep_toolkit keep_trials key keyword_replies knock
-    last_deploy lease lent lent_turn limited limits_told lines located
-    machine_link made mail mail_answered mail_copy mail_dismissed
-    mail_domain mail_post mail_task mcp_list mcp_server member member_letter
-    member_letter_proof member_letter_prove member_letter_send
-    member_letter_sent memory mentions metadata metadata_extract meter
-    minted minting miss model model_estimate model_reservation model_result
-    need newcomer newcomer_builds notice notice_confirmed notice_letter
-    notice_posted notice_subscription notified notify_deaths notify_trash
-    oauth_grant occupancy occurrence offer openai opened openrouter operator
-    operator_alerts operator_funds operator_reach order output output_of
-    outreach_batch outreach_letter outreach_read outreach_trial
-    outreach_write outreach_written overage own_number owner_network
-    page_purge parent pass passkey pending pending_upload
-    pending_upload_failed person person_name persona phone phone_line
-    phone_login phone_release phone_slow photo_copy photo_indexed
+    durable_retirement edge effect effect_hour email embed_texts entity
+    entry erasure error event exception execution exit face face_copy
+    face_embed_request face_embed_work face_embedded face_group face_import
+    face_index_batch face_index_expand face_index_request face_index_work
+    face_merged face_name_request face_name_suggestion face_note
+    face_recognition face_rejection face_review face_scan_request
+    face_scan_work faces_set_aside failed favorite featured fee feed
+    feedback feedback_page fetch file file_retirement filed files_extra
+    finding finish_phone_release fired forget_replays form form_guest
+    form_held form_mail form_phone form_post former forms free_ai_budget
+    free_spaces friend_invite fund fund_receipt fundraiser_confirmed
+    fundraiser_offer fundraiser_page fundraiser_published
+    fundraiser_purchase fundraiser_released fundraiser_revision gallery
+    geocode gift git_retirement gitobj gmail_cursor gmail_mailbox
+    gmail_outbox gmail_poll grant grants_listed handoff_spent heard
+    heard_turn hearing held history_pruned holds home hook hostname
+    identified image inference install installed integration
+    integration_install interrupted invite invite_link invite_used inviting
+    invoice_attempt issue_plan_invoice keep_domain_zones keep_toolkit
+    keep_trials key keyword_replies knock last_deploy lease lent lent_turn
+    limited limits_told lines located machine_link made mail mail_answered
+    mail_copy mail_dismissed mail_domain mail_post mail_task mcp_list
+    mcp_server member member_letter member_letter_proof member_letter_prove
+    member_letter_send member_letter_sent memory mentions metadata
+    metadata_extract meter minted minting miss model model_estimate
+    model_reservation model_result need newcomer newcomer_builds notice
+    notice_confirmed notice_letter notice_posted notice_subscription
+    notified notify_deaths notify_trash oauth_grant occupancy occurrence
+    offer openai opened openrouter operator operator_alerts operator_funds
+    operator_reach order output output_of outreach_batch outreach_letter
+    outreach_read outreach_trial outreach_write outreach_written overage
+    own_number owner_network page_purge parent pass passkey pending
+    pending_upload pending_upload_failed person person_name persona phone
+    phone_line phone_login phone_release phone_slow photo_copy photo_indexed
     photo_scanned photo_signature place_domains plan plan_invoice
     plan_payment platform_news play_invite pool_pair portrait preview price
     pro_grant process product project proposed provider provisional
@@ -1016,14 +1016,14 @@ The complete list of reserved names:
     starter step step_due step_fire step_run stop stream_item submitted
     subscribed subscription supersedes supervises support support_contract
     support_contract_billing support_contract_pending support_contract_time
-    sweep sweep_live_domains sweep_waiting_domains switched task tell_seats
-    tend_numbers test text text_post theme told tool tool_refusal topic
-    trashed tree_entry trend tunnel tunnel_trashed typed unchecked unreached
-    unsubscribed untrashed updated upstream usage uses using verified visit
-    visitor_build visitor_calls visitor_share volume wait waitlisted wake
-    wake_brief wake_run wants watch web whereabouts why withdrawn withholds
-    work_review_send work_spend worked workflow workflow_case workspace
-    worktree wrap_scripts write written yaks_account
+    sweep sweep_live_domains sweep_waiting_domains switched task
+    tell_lexicon tell_seats tend_numbers test text text_post theme told tool
+    tool_refusal topic trashed tree_entry trend tunnel tunnel_trashed typed
+    unchecked unreached unsubscribed untrashed updated upstream usage uses
+    using verified visit visitor_build visitor_calls visitor_share volume
+    wait waitlisted wake wake_brief wake_run wants watch web whereabouts why
+    withdrawn withholds work_review_send work_spend worked workflow
+    workflow_case workspace worktree wrap_scripts write written yaks_account
 
 A reserved name listed under Platform components above is in your store already,
 and the refusal names its properties: when it means what you meant, such as

@@ -31,6 +31,7 @@ export let relayed: string[] = [
   'speech_hear',
   'document_extract',
   'metadata_extract',
+  'tell_lexicon',
 ]
 
 /** The plugins whose effects it runs, as an app's store composes them. */

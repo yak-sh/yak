@@ -8,6 +8,7 @@
 // it and the workers share a store by having no handler in common: that pool
 // skips the runs it has no code for. A resource's slots are counted from the
 // rows too, so its handlers belong all to workers or all to such a pool.
+import { ending } from './cleanup.ts'
 import type { Access, Below, Bundle, Comp, Eid, ReadTx } from '@yaks/graph'
 import { backoff, groupBy, system } from '@yaks/fp'
 import { Refused, Stale } from '@yaks/graph/errors'
@@ -283,7 +284,7 @@ export let door = (g: Access, opts: Opts): Door => {
         ? opts.slots().find((x) => x.id == s?.id && x.declaration == match)
         : s
       if (!chosen || chosen.eligible && !await chosen.eligible(eid, tx)) {
-        await swap(run, { lease_token: token }, { $delete: true })
+        await swap(run, { lease_token: token }, ending(run, row))
         return
       }
       let [target] = await tx.get([eid])
@@ -408,7 +409,7 @@ export let door = (g: Access, opts: Opts): Door => {
             })
             return 'pending'
           }
-          await settle(run, token, row, bundles, { $delete: true })
+          await settle(run, token, row, bundles, ending(run, row))
           return 'done'
         } catch (err) {
           if (lapsed(err, run) || !bundles.length) throw err

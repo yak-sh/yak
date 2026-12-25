@@ -1,7 +1,7 @@
 // A store's side of its lexicon (./lexicons.ts): it tells the keeper the whole
 // of it once for the fields it indexes, then the words each write brings that
-// it has not told already. The host says when the whole is read (`read`), since
-// that reads every indexed text; what fails is owed again.
+// it has not told already. The whole reads every indexed text, so it is owed and
+// told by an effect (@yaks/directory/lexicon); what fails is owed again.
 import type { Bundle } from '@yaks/graph'
 import type { Field } from './fields.ts'
 import { lexemes } from './lexicon.ts'
@@ -17,14 +17,14 @@ export type Teller = {
   texts: () => Iterable<string[]>
   /** the fields the whole was last told under, kept beside the graph */
   mark: { get: () => string | null; put: (fields: string) => void }
-  /** have {@link Telling.read} called soon */
+  /** have {@link Telling.whole} told soon (@yaks/directory/lexicon) */
   owe: () => Promise<void>
   /** keep the store up for work behind a write's answer */
   wait: (work: Promise<void>) => void
   /** whether the store tells nothing now */
   asleep?: () => boolean
-  /** hear a failure; true when it only asks to be tried again soon */
-  failed: (error: unknown, request: string) => boolean
+  /** hear a failure */
+  failed: (error: unknown, request: string) => void
   /** the telling this one replaces, whose words stand under the same fields */
   before?: Telling | null
 }
@@ -38,8 +38,10 @@ export type Telling = {
   unread: () => boolean
   /** tell the words a committed write brought */
   wrote: (bundles: Bundle[]) => void
-  /** tell the whole, where it is owed */
-  read: () => Promise<void>
+  /** the whole, where it is owed */
+  whole: () => { store: string; fields: string; words: string[] } | null
+  /** the keeper holds the whole told under these fields */
+  settled: (fields: string) => void
 }
 
 /**
@@ -63,9 +65,11 @@ export type Telling = {
  *   mark: { get: () => mark, put: (fields) => mark = fields },
  *   owe: () => Promise.resolve(),
  *   wait: () => {},
- *   failed: () => false,
+ *   failed: () => {},
  * })
- * await soups.read()
+ * let { store, fields, words } = soups.whole()!
+ * await kept.put(store, fields, words)
+ * soups.settled(fields)
  * equal(soups.unread(), false)
  * equal(await kept.admit([{ store: 'soups', fields: 'doc.title' }], 'bread'), [])
  * ```
@@ -74,7 +78,11 @@ export let telling = (o: Teller): Telling => {
   let fields = fieldsSaid(o.searchable)
   let told = o.before?.fields == fields ? o.before.told : new Set<string>()
   let unread = () => o.mark.get() != fields
+  // Whether the whole last read is still all the keeper needs: words that
+  // failed to reach it since are in none it was told.
+  let reading = false
   let reread = async () => {
+    reading = false
     o.mark.put('')
     await o.owe()
   }
@@ -111,22 +119,21 @@ export let telling = (o: Teller): Telling => {
       o.wait(grow([...words]))
     },
     // It stops once it holds more than the keeper keeps, which then admits
-    // every word. A failure is read again at the store's next wake, so a
-    // keeper that is down wakes no store that sleeps.
-    read: async () => {
-      if (o.asleep?.() || !unread()) return
-      try {
-        let words = new Set<string>()
-        for (let row of o.texts()) {
-          for (let v of row) for (let w of lexemes(v)) words.add(w)
-          if (words.size > LIMIT) break
-        }
-        await o.lexicon().put(o.store(), fields, [...words])
-        for (let w of words) told.add(w)
-        o.mark.put(fields)
-      } catch (error) {
-        if (o.failed(error, 'lexicon read')) await o.owe()
+    // every word.
+    whole: () => {
+      if (o.asleep?.() || !unread()) return null
+      let words = new Set<string>()
+      for (let row of o.texts()) {
+        for (let v of row) for (let w of lexemes(v)) words.add(w)
+        if (words.size > LIMIT) break
       }
+      for (let w of words) told.add(w)
+      reading = true
+      return { store: o.store(), fields, words: [...words] }
+    },
+    settled: (said) => {
+      if (reading && said == fields) o.mark.put(fields)
+      reading = false
     },
   }
 }

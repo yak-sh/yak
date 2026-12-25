@@ -18,8 +18,8 @@
 // here rather than by the store. The one thing `./vocab` does declare is the
 // index's check (./tools.ts), which is a tool and not a component.
 
-import type { Bundle, Comp, Graph, Hook, Plugin, Tx } from '@yaks/graph'
-import { owe } from '@yaks/effects'
+import type { Bundle, Graph, Hook, Plugin } from '@yaks/graph'
+import { oweOnce } from '@yaks/effects'
 import { after } from '@yaks/fp'
 import { queues } from './owed.ts'
 import type { Reply } from '@yaks/tools'
@@ -68,20 +68,6 @@ export let plugins = (_host?: unknown, options: Options = {}): Plugin[] => {
   ]
 }
 
-/** Whether a run of `embed_texts` is still to start, and so will read what is
- * queued now. One under way may have read the queue already. */
-export let awaited = (tx: Pick<Tx, 'read'>): boolean | Promise<boolean> =>
-  after(
-    tx.read('.effect.handler=embed_texts&.effect.state=pending', {
-      unordered: true,
-    }, ['effect']),
-    (runs) =>
-      runs.some(({ effect }) => {
-        let run = effect as Comp
-        return !run.lease_owner && (!run.attempts || !!run.next)
-      }),
-  )
-
 // A write that queues a text owes a run in its own transaction.
 let owing = (owes: NonNullable<Options['owes']>): Hook =>
 (
@@ -92,11 +78,7 @@ let owing = (owes: NonNullable<Options['owes']>): Hook =>
 ) => {
   let fields = owes()
   if (!fields || !queues(fields, bundles)) return bundles
-  return after(awaited(tx), (waits) =>
-    waits ? bundles : after(
-      owe(tx, context, 'embed_texts', bundles[0].entity.eid),
-      () => bundles,
-    ))
+  return after(oweOnce(tx, context, 'embed_texts'), () => bundles)
 }
 
 /** The `.near` and `.order=similar` compiler, over the vectors this server

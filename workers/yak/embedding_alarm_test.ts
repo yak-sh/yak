@@ -61,22 +61,33 @@ test('an embedding failure honors the store retry interval across reboot', async
       }),
     )
   assertEquals((await post('/vocab', {})).status, 200)
+  let began = time.now()
+  // The alarm the retry waits on. One already due is delivered first, as the
+  // runtime would.
+  let retryAt = () =>
+    until(async () => {
+      let at = await ctx.storage.getAlarm()
+      if (at != null && at >= began + Store.RETRY) return at
+      if (at != null && at <= time.now()) {
+        await ctx.storage.deleteAlarm()
+        await store.alarm()
+      }
+      return null
+    })
   // Schema setup, and the wake's work behind its answer (planner statistics
   // among it), can leave an earlier continuation alarm. Delivering that alarm
   // is outside this fixture: isolate the failed write's retry below.
   await ctx.settled()
   await ctx.storage.deleteAlarm()
-  let began = time.now()
+  began = time.now()
   // A text the model is owed: an app's store holds none until it writes one.
   let note = [{ entity: { eid: 'note' }, doc: { title: 'A note' } }]
   assertEquals((await post('/apply', note)).status, 200)
+  await store.alarm()
   await failFrom(0)
   // The provider rejects before the drain catches it and rearms the alarm.
   // Wait for that durable outcome, not just the attempted provider call.
-  let alarm = await until(async () => {
-    let at = await ctx.storage.getAlarm()
-    return at != null && at >= began + Store.RETRY ? at : null
-  })
+  let alarm = await retryAt()
   assert(alarm >= began + Store.RETRY, `${alarm - began}ms`)
   // The embedder asked again before it gave up, and gave up once: a write
   // before the retry is due queues its text and leaves the model alone.
@@ -87,19 +98,18 @@ test('an embedding failure honors the store retry interval across reboot', async
   await ctx.settled()
   assertEquals(failures, attempts)
   await ctx.storage.deleteAlarm()
+  await time.advance(Store.RETRY)
   began = time.now()
   let count = failures
   store = new Store(ctx, bind, [])
   await store.alarm()
   await failFrom(count)
-  alarm = await until(async () => {
-    let at = await ctx.storage.getAlarm()
-    return at != null && at >= began + Store.RETRY ? at : null
-  })
+  alarm = await retryAt()
   assert(alarm >= began + Store.RETRY, `${alarm - began}ms`)
   // However long it was down, the texts waited: the model answering again
   // embeds every one of them.
   up = true
+  await time.advance(Store.RETRY)
   await ctx.storage.deleteAlarm()
   store = new Store(ctx, bind, [])
   await store.alarm()

@@ -73,7 +73,12 @@ export let ahead: Plug[] = [
 // commit hooks (@yaks/api/graph).
 export let behind: Plug[] = [
   // Its readers see different rows, so a write is not answered with neighbours.
-  { use: '@yaks/embedding', facets: ['graph'], with: { reply: false } },
+  {
+    use: '@yaks/embedding',
+    facets: storeFacets,
+    words: ['embed_texts'],
+    with: { reply: false, pooled: true },
+  },
   { use: '@yaks/api', facets: ['graph'] },
 ]
 

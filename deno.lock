@@ -4488,6 +4488,7 @@
             "npm:@yaks/face@0.2.0",
             "npm:@yaks/forms@0.2.33",
             "npm:@yaks/fp@0.2.43",
+            "npm:@yaks/fts@0.2.43",
             "npm:@yaks/git@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/host@0.2.43",

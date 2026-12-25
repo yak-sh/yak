@@ -16,6 +16,7 @@ import { asked, type Ended } from '@yaks/workerd/ended'
 import { unheard } from '@yaks/graph/errors'
 import { Unavailable } from '@yaks/cloudflare/api'
 import type { Options } from '@yaks/store/lent'
+import { type Lexicons, telling } from './lexicon.ts'
 import { delivered } from './trash.ts'
 import { type Pages, purging } from './pages-effects.ts'
 import { seating, type Seats } from './seats-effects.ts'
@@ -34,6 +35,8 @@ export type Lent = {
   pages?: Pages
   /** what a seat moving asks for */
   seats?: Seats
+  /** the store's words and who keeps them */
+  lexicon?: Lexicons
 }
 
 /** One piece of the trash pass: an expired thing to erase, an abandoned
@@ -74,7 +77,7 @@ let told = (run: (eid: Eid) => Promise<unknown>, after: number) =>
 /** Each effect whose loan the host gives. */
 export let effects = (
   _host: unknown,
-  { store, mourn, withdraw, kills, trash, pages, seats }:
+  { store, mourn, withdraw, kills, trash, pages, seats, lexicon }:
     & Partial<Options>
     & Lent = {},
 ): Handlers => ({
@@ -83,6 +86,7 @@ export let effects = (
   ...seats ? seating(seats, silent) : {},
   ...kills ? { report_kills: killing(kills) } : {},
   ...trash ? { collect_trash: collecting(trash) } : {},
+  ...lexicon ? telling(lexicon) : {},
   // A death is the whole space's. Retried until every sibling takes it: a
   // sibling still on older code answers it missing for a while.
   ...mourn ? { notify_deaths: told((eid) => mourn([eid]), 60_000) } : {},

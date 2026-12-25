@@ -1,11 +1,17 @@
 // One owner-invoked cleanup for legacy successful runs. Failed/pending work,
 // other components on a run, and its target's human-readable data stay intact.
 import { line } from '@yaks/query'
-import type { Access, Bundle, Comp } from '@yaks/graph'
+import type { Access, Bundle, Comp, Eid } from '@yaks/graph'
 import { comps } from '@yaks/graph/bundle'
 import { PROVENANCE } from '@yaks/graph/provenance'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
+import { standing } from './invocation.ts'
+
+/** What a finished run's row is written as: erased, or, for a run on its
+ * handler's lasting entity (./invocation.ts `standing`), cleared so the entity stays. */
+export let ending = (run: Eid, effect: Comp): Partial<Bundle> =>
+  run == standing(String(effect.handler)) ? { effect: null } : { $delete: true }
 
 /** Guarded successful settlement, preserving any other data on the run. */
 export let finishedRun = (row: Bundle): Bundle[] => {
@@ -24,7 +30,7 @@ export let finishedRun = (row: Bundle): Bundle[] => {
   )
   return [{
     entity: row.entity,
-    ...(other ? { effect: null } : { $delete: true }),
+    ...(other ? { effect: null } : ending(row.entity.eid, effect)),
     $was: { effect: guards },
   }]
 }

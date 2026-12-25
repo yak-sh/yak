@@ -24,6 +24,11 @@ export let effectEid: (name: string) => Eid = labelled(derivedEid).effect
 /** The effect run owned by this call. */
 export let callRun = (call: Eid): Eid => derivedEid('effect call|' + call)
 
+/** The lasting entity a store's `onceOwed` runs of `handler` stand on
+ * (./enqueue.ts). */
+export let standing = (handler: string): Eid =>
+  derivedEid('effect standing|' + handler)
+
 /** The answer kept for this invocation. */
 export let effectResult = (id: Eid): Eid => derivedEid('effect result|' + id)
 

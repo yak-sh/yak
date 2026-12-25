@@ -153,7 +153,7 @@ import { asked, type Perform, perform, retryOf } from './perform.ts'
 import { eventOf, final, FREED, judged, missed, said, stamp } from './run.ts'
 import { callRun } from './invocation.ts'
 import { capacity } from './capacity.ts'
-import { finishedRun } from './cleanup.ts'
+import { ending, finishedRun } from './cleanup.ts'
 import { available, except, firstPending, ready } from './ready.ts'
 import { late, times } from './times.ts'
 import { lagging, SAY, seconds, SHOWN, WORKER } from './worker.ts'
@@ -666,10 +666,11 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         eid,
       )
     )
-  // A finished run's row leaves under the same guard, erased.
-  let drop = (g: Access, eid: Eid, was: Comp) =>
+  // A finished run's row leaves under the same guard.
+  let drop = (g: Access, eid: Eid, was: Comp, row: Comp) =>
     landed(async () =>
-      (await g.book([{ ...guarded(eid, was), $delete: true }])).includes(eid)
+      (await g.book([{ ...guarded(eid, was), ...ending(eid, row) }]))
+        .includes(eid)
     )
 
   // One claimed run: the event rebuilt from what the target holds now, the
@@ -852,7 +853,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
               ...free,
             })
         } else if (kept) {
-          ended = () => drop(g, eid, claimNow())
+          ended = () => drop(g, eid, claimNow(), row)
         }
       } catch (err) {
         if (peek(g) && span?.active) {
@@ -1404,7 +1405,8 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     let rows: Bundle[] = []
     let first = leading()
     for (let s of ctx.slots()) {
-      if (s.kind != 'started' || !s.run && !ctx.theirs(s.id)) continue
+      if (s.kind != 'started' || disabled.has(s.id)) continue
+      if (!s.run && !ctx.theirs(s.id)) continue
       let ours = immediate && !!s.run && priority(s) == first &&
         !s.effect?.resource &&
         !disabled.has(s.id) &&

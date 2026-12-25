@@ -100,17 +100,20 @@ the kernel does what needs one.
   writes or a withdrawn upload told to the directory, a death told to the
   space's other apps, and a lapsed call closed at Realtime. The kernel runs for
   it, over that Store's door (`app-relay.ts`), its refunds, its decisions asked
-  in Updates, its recordings heard and its uploads read.
+  in Updates, its recordings heard, its uploads read and its whole lexicon told
+  to the `Lexicon` (@yaks/directory/lexicon). The directory's own owed texts are
+  embedded the same way (`embedding-work.ts`).
 - `yak-account` (`account/`, bound as `ACCOUNT`) registers, renews and looks
   after domains (@yaks/directory/domains-effects) and keeps connections
   (@yaks/directory/connections-effects), through the kernel's `Account`. It also
   relays what signing up, paying by invoice, referrals, support and chat owe.
 
 `yak-steps` (`steps/`, rung through `STEPS`) runs the builders, stored steps,
-model turns, face work, recorded calls and operations (`fetch`, `shell` and the
-rest) of each app's Store (@yaks/platform/app-steps), all of them relayed.
-Without the binding each Store runs its own. With every Worker's binding, an
-app's Store runs none of its declared effects (`app-staffed_test.ts`).
+model turns, face work, recorded calls, operations (`fetch`, `shell` and the
+rest) and owed embeddings of each app's Store (@yaks/platform/app-steps), all of
+them relayed. Without the binding each Store runs its own. With every Worker's
+binding, an app's Store runs none of its declared effects
+(`app-staffed_test.ts`).
 
 A relayed effect is claimed by its Worker and run by the kernel
 (`directory-relay.ts`, and `app-relay.ts` for an app's Store), whose writes land
@@ -1158,11 +1161,11 @@ window that is paid for files no bug. What a stopped object answers:
   in order. A page's outbox sends again no sooner than `retry-after` (@yaks/sync
   `outbox`). Past its written rows only, a store still reads.
 - Its alarm and `tick` do nothing but come back when the window ends; replays,
-  wakes, effects, embedding, moves, the lexicon and planner statistics wait and
-  are marked neither failed nor stuck. An effect stopped mid-run is due again
-  after the wait as the same attempt, and one that ended while stopped is not
-  run again: the pool writes down how it ended inside the ceiling's `free`
-  (@yaks/effects `PoolOpts.free`), so an eviction can't lose the word.
+  wakes, effects, moves and planner statistics wait and are marked neither
+  failed nor stuck. An effect stopped mid-run is due again after the wait as the
+  same attempt, and one that ended while stopped is not run again: the pool
+  writes down how it ended inside the ceiling's `free` (@yaks/effects
+  `PoolOpts.free`), so an eviction can't lose the word.
 - A Builder answers each door 429 the same way; its alarm comes back then. A
   chat line said to it meanwhile is kept in its own write log (build.ts
   `#hold`), told back as said with when it will be answered, and taken up as its

@@ -133,17 +133,19 @@ these are the words for it:
   `RESCORE` (100) by their float rows: the scan alone finds ~99.4% of the exact
   top 8, the re-scored answer all of them. Copies share `HELD` (48 MB) per
   isolate; past it a store reads every row.
-- The store drains its sweep after each commit and from its alarm, behind its
-  own traffic. Workers AI out past the embedder's retries is an outage the
-  drains ride out, logged, with the texts still owed; only texts waiting past
+- A write that queues a text owes an `embed_texts` run
+  (packages/embedding/effects.ts), unless one is still to start. yak-steps claims
+  an app store's and yak-upkeep the directory's; the kernel asks Workers AI for a
+  batch over the store's door (workers/yak/embedding-work.ts), and the store keeps
+  the vectors. Workers AI out past the embedder's retries is an outage the runs
+  ride out, logged, with the texts still owed; only texts waiting past
   `OVERDUE` (15 minutes) report, once (packages/embedding/outage.ts). The
   store itself is `yaks-app`'s.
-- A sleeping host's drains are @yaks/embedding `sleeper` (sleeper.ts): an
-  app's store (graph.ts `#vectors`) and the Operator's own store
-  (operator-store.ts `Vectors`, lent by operator-vectors.ts) run the same one.
-  Each composes @yaks/embedding's graph facet, as the box does, and lends it
-  the `sleeper` and an embedder by name; the facet hooks the commit and offers
-  `host.meaning`. Both set `reply: false`, since neighbours are read with no
+- The Operator's own store (operator-store.ts `Vectors`, lent by
+  operator-vectors.ts) still drains its queue itself, after each commit and from
+  its alarm, with @yaks/embedding `sleeper` (sleeper.ts). Both kinds of store
+  compose @yaks/embedding's graph facet, as the box does, and lend it an embedder
+  by name; the facet hooks the commit and offers `host.meaning`. Both set `reply: false`, since neighbours are read with no
   reader's scope. The Operator's recall before each turn passes it to
   @yaks/session `recall`, as the box does, with the floors workers/yak/embedding.json gives Qwen3 (memories .60, words .50,
   where @yaks/memory's own `FLOOR` .75 and `QUOTED` .65 are granite's).

@@ -374,8 +374,10 @@ declared `journal: false` ([@yaks/vocab](../vocab/README.md#the-format)): a
 owes it to its deletion once done. Every write to a run under its claim goes
 through the graph's `book`, straight through storage: nothing refers to it and
 nothing derives from it, so none of `apply()`'s phases has anything to do, and
-nothing stamps it. A finished run is erased, leaving no tombstone. A run costs a
-store its insert, one row for its claim and two for its erasure.
+nothing stamps it. A finished run is erased, leaving no tombstone, unless it
+stands on its handler's lasting entity (`standing`), which only loses its
+`effect`. A run costs a store its insert, one row for its claim and two for its
+erasure.
 
 A **claim** assigns a run to one worker until an expiry, using the run's
 `lease_owner`, `lease_token`, and `lease_expiry` properties. Claims use graph
@@ -1252,3 +1254,11 @@ wakes this process's worker as its commit lands, since a store's `watch` hears
 only other processes. `owe(tx, context, handler, target, next?)` owes one from a
 hook inside a write's own transaction (a `commit` hook), so the run stands or
 falls with the write, due at `next` or at once, and wakes the pool the same way.
+
+A handler that drains a queue of the store's own needs one run however many
+writes add to the queue. `oweOnce(tx, context, handler)` owes it from a hook,
+and `onceOwed(graph, handler)` answers the run to write anywhere else, or
+nothing while one is still to start. These runs share one lasting entity,
+`standing(handler)`, so owing the next adds no entity to the store. One owed
+while another is under way is a fresh run, since the first may have read the
+queue already.

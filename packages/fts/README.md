@@ -509,11 +509,12 @@ runs on is `@yaks/sql`'s.
 A **lexicon** is the first four letters of each word a store's text holds,
 enough to say that a store cannot match some words without asking it.
 `lexicon(storage)` from `@yaks/fts/lexicons` keeps the lexicons of many stores,
-and `telling` from `@yaks/fts/telling` tells it one store's. The
-`@yaks/fts/graph` facet tells it the words of each committed write, in a stack
-whose host lends a `kernel` with `words`. `prepare(query)` from
-`@yaks/fts/terms` ranks text already in memory: 0 for the phrase, 1 for every
-word, 2 for some and 3 for none.
+and `telling` from `@yaks/fts/telling` tells it one store's. While the whole is
+owed (`unread`), `whole()` reads it for whoever reaches the keeper, and
+`settled(fields)` says the keeper holds it. The `@yaks/fts/graph` facet tells it
+the words of each committed write, in a stack whose host lends a `kernel` with
+`words`. `prepare(query)` from `@yaks/fts/terms` ranks text already in memory: 0
+for the phrase, 1 for every word, 2 for some and 3 for none.
 
 ```ts
 import { admits, joined, lexemes } from '@yaks/fts/lexicon'

@@ -102,6 +102,14 @@ export * from './expire.ts'
 export * from './backfill.ts'
 export * from './bulk.ts'
 
-export { effectInvocation, effectRetry, enqueue, owe } from './enqueue.ts'
+export {
+  effectInvocation,
+  effectRetry,
+  enqueue,
+  onceOwed,
+  owe,
+  oweOnce,
+} from './enqueue.ts'
+export { standing } from './invocation.ts'
 export { OUTAGE, patient } from './patient.ts'
 export { firstPending } from './ready.ts'
