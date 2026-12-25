@@ -2,14 +2,13 @@
 // however many finished before them.
 import { ok, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
-import { seenBy } from '@yaks/operator/operator-access'
-import { standingBrief } from '@yaks/operator/operator-brief'
+import { seenBy } from './operator-access.ts'
+import { standingBrief } from './operator-brief.ts'
 import { extend } from '@yaks/project/graph'
 import { sessionDerived } from '@yaks/session/status'
 import { storage } from '@yaks/sqlite'
-import { stepping } from '../../packages/sqlite/testing.ts'
-import { NUMBERS, operatorVocab } from './operator-store.ts'
-import { operatorMemory } from './operator-testing.ts'
+import { stepping } from '../sqlite/testing.ts'
+import { NUMBERS, operatorMemory, operatorVocab } from './testing.ts'
 
 let id = () => crypto.randomUUID()
 let { driver, steps } = stepping()

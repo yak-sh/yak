@@ -6,7 +6,7 @@ import { assertEquals } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import type { Bundle } from '@yaks/graph'
 import { attachmentRows } from '@yaks/blob/attachment'
-import { operatorMemory } from './operator-testing.ts'
+import { operatorMemory } from './testing.ts'
 import { conversationOf } from './operator-host.ts'
 
 let store = operatorMemory()

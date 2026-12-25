@@ -1,9 +1,9 @@
 // Who made what a problem is about: the yak.sh session behind a yak CLI call.
-import { working } from '@yaks/operator/operator-work'
-import { makerOf } from '@yaks/operator/operator-maker'
+import { working } from './operator-work.ts'
+import { makerOf } from './operator-maker.ts'
 import { equal, test } from '@yaks/testing'
 import { type Bundle, mint } from '@yaks/graph'
-import { operatorMemory } from './operator-testing.ts'
+import { operatorMemory } from './testing.ts'
 
 let NOW = Date.parse('2026-12-24T12:00:00Z')
 let store = operatorMemory()

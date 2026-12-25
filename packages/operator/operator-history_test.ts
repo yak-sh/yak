@@ -1,11 +1,11 @@
 // A conversation's files stay with their messages as its history is windowed.
 import { equal, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
-import { operatorMemory } from './operator-testing.ts'
+import { operatorMemory } from './testing.ts'
 import { conversationOf, type Reading } from './operator-host.ts'
 import { TAKE } from '@yaks/ux/conversation'
 import { attachmentRows } from '@yaks/blob/attachment'
-import { attachedOf } from '@yaks/operator/operator-files'
+import { attachedOf } from './operator-files.ts'
 import { inputOf } from '@yaks/session/intake'
 
 let store = operatorMemory()

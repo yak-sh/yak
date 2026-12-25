@@ -62,8 +62,9 @@ host lends.
   composed from it with a host's loader (`planFor`, `wordsFor`), and as it
   composes over memory (`inMemory`); and stores made over rows in memory with a
   scripted model (`operatorMemories`, `operatorModel`)
-- `testing`: `operatorMemory`, the Operator's own plan over memory, for a test
-  that needs the graph and nothing a host lends
+- `testing`: `operatorMemory`, the Operator's own plan over memory, with its
+  words (`operatorVocab`) and number series (`NUMBERS`), for a test that needs
+  the graph and nothing a host lends
 - `effects`: `decision_ask`, an app's decision asked in its person's Updates and
   closed once answered (`app-decision-ask`), where the host lends the way there
   (`updates`)

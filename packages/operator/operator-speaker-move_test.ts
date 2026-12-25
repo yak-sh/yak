@@ -2,13 +2,9 @@ import { equal, test } from '@yaks/testing'
 import { type Bundle, mint } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { agentEid, UNNAMED } from '@yaks/platform/instrument'
-import { conversationTask } from '@yaks/operator/task-rows'
-import { operatorMemory } from './operator-testing.ts'
-import {
-  BATCH,
-  speakerBackfill,
-  SPEAKERS,
-} from '@yaks/operator/operator-speaker-move'
+import { conversationTask } from './task-rows.ts'
+import { operatorMemory } from './testing.ts'
+import { BATCH, speakerBackfill, SPEAKERS } from './operator-speaker-move.ts'
 
 // Conversations outside agents began for a person before their words were
 // their own, one more than a batch, beside the person's own words in their

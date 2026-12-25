@@ -3,9 +3,9 @@ import { assertEquals } from '@std/assert'
 import { addressed, type Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { short } from '@yaks/id'
-import { operatorMemory } from './operator-testing.ts'
-import { owns } from '@yaks/operator/operator-access'
-import { remove } from '@yaks/operator/operator-remove'
+import { operatorMemory } from './testing.ts'
+import { owns } from './operator-access.ts'
+import { remove } from './operator-remove.ts'
 
 let store = operatorMemory()
 let id = () => crypto.randomUUID()

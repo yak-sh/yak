@@ -6,19 +6,14 @@ import {
   taken,
   workingOn,
 } from '@yaks/session/changes'
-import {
-  type AppWorking,
-  type Talk,
-  worked,
-  workerOf,
-} from '@yaks/operator/app-working'
-import { working } from '@yaks/operator/operator-work'
-import { seenBy } from '@yaks/operator/operator-access'
-import { readyTasks } from '@yaks/operator/operator-tasks'
+import { type AppWorking, type Talk, worked, workerOf } from './app-working.ts'
+import { working } from './operator-work.ts'
+import { seenBy } from './operator-access.ts'
+import { readyTasks } from './operator-tasks.ts'
 import { equal, test } from '@yaks/testing'
 import { mint } from '@yaks/graph'
 import { line } from '@yaks/query'
-import { operatorMemory } from './operator-testing.ts'
+import { operatorMemory } from './testing.ts'
 
 let NOW = Date.parse('2026-12-24T12:00:00Z')
 

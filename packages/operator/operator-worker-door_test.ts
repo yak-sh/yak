@@ -3,10 +3,10 @@
 import { remoteGraph } from '@yaks/effects/remote-graph'
 import { remote } from '@yaks/effects/work'
 import type { Bundle } from '@yaks/graph'
-import { seenBy, sight } from '@yaks/operator/operator-access'
-import { workerDoor } from '@yaks/operator/operator-worker-door'
+import { seenBy, sight } from './operator-access.ts'
+import { workerDoor } from './operator-worker-door.ts'
 import { equal, test } from '@yaks/testing'
-import { operatorMemory } from './operator-testing.ts'
+import { operatorMemory } from './testing.ts'
 
 let store = operatorMemory()
 let [ada, ben] = [crypto.randomUUID(), crypto.randomUUID()]

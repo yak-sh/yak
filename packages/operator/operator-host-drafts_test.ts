@@ -1,9 +1,9 @@
 import type { Bundle } from '@yaks/graph'
 import { equal, test } from '@yaks/testing'
 import { toolEid } from '@yaks/tools/result'
-import { goSteps } from '@yaks/operator/operator-go-step'
+import { goSteps } from './operator-go-step.ts'
 import { withDrafts } from './operator-host.ts'
-import { operatorMemory } from './operator-testing.ts'
+import { operatorMemory } from './testing.ts'
 
 // A turn as the checks space's Operator kept it (T-8008, round 3): asked on
 // the live page to change a heading in a draft, it read the app through

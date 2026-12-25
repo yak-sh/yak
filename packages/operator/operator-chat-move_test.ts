@@ -3,9 +3,9 @@ import { mint } from '@yaks/graph'
 import { equal, test } from '@yaks/testing'
 import type { Bundle, Comp } from '@yaks/graph'
 import { noticeEid } from '@yaks/session'
-import { CLOSED, closedBackfill } from '@yaks/operator/operator-chat-move'
-import { conversationTask } from '@yaks/operator/task-rows'
-import { operatorMemory } from './operator-testing.ts'
+import { CLOSED, closedBackfill } from './operator-chat-move.ts'
+import { conversationTask } from './task-rows.ts'
+import { operatorMemory } from './testing.ts'
 
 let store = operatorMemory()
 let { g } = store

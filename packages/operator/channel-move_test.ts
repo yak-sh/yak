@@ -1,12 +1,8 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import type { Bundle, Comp } from '@yaks/graph'
-import {
-  channelBackfill,
-  channeled,
-  CHANNELS,
-} from '@yaks/operator/channel-move'
-import { operatorMemory } from './operator-testing.ts'
+import { channelBackfill, channeled, CHANNELS } from './channel-move.ts'
+import { operatorMemory } from './testing.ts'
 
 let session = crypto.randomUUID()
 let ids = [1, 2, 3, 4, 5].map(() => crypto.randomUUID())

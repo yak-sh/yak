@@ -1,9 +1,8 @@
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { human } from '@yaks/id'
-import { operatorMemory } from './operator-testing.ts'
-import { NUMBERS, operatorVocab } from './operator-store.ts'
-import { numberBackfill, NUMBERED } from '@yaks/operator/operator-number-move'
+import { NUMBERS, operatorMemory, operatorVocab } from './testing.ts'
+import { numberBackfill, NUMBERED } from './operator-number-move.ts'
 
 let id = human(operatorVocab)
 let receipts = new Map<string, string>()

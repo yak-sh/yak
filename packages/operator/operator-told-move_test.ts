@@ -3,8 +3,8 @@ import { assertEquals } from '@std/assert'
 import type { Comp } from '@yaks/graph'
 import { sha256 } from '@yaks/graph/sha256'
 import { instructionsOf } from '@yaks/session/told'
-import { BATCH, TOLD, toldBackfill } from '@yaks/operator/operator-told-move'
-import { operatorMemory } from './operator-testing.ts'
+import { BATCH, TOLD, toldBackfill } from './operator-told-move.ts'
+import { operatorMemory } from './testing.ts'
 
 // An ask kept holding its instructions' text names them by the told row that
 // keeps each text once, a batch an alarm, and reads the same text after.
