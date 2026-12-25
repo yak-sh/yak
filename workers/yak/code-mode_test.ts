@@ -148,7 +148,7 @@ test('an execution says where its time went: its stages, and each nested call', 
     'reach',
     'ready',
     'calls',
-    'prepare',
+    'script_prepare',
     'settle',
     'read',
     'command',
@@ -1091,7 +1091,7 @@ test("a nested call's standing up and recorded effects are its ready stage, not 
   equal(stages.command, 0)
 })
 
-test("the host's work before its script runs is a prepare stage, not the script's command", async () => {
+test("the host's work before its script runs is its script_prepare stage, not the script's command", async () => {
   let at = 0
   let stages: Record<string, number> = {}
   let out = await execute(
@@ -1110,7 +1110,7 @@ test("the host's work before its script runs is a prepare stage, not the script'
     },
   )
   equal(out.error, undefined)
-  equal(stages.prepare, 400)
+  equal(stages.script_prepare, 400)
   equal(stages.command, 0)
 })
 
@@ -1147,7 +1147,7 @@ test("a code_mode execution's stages add up to its own time: a prepare, the scri
   // One nested call, so reach and ready are the span its bridge held and
   // calls is the time its run took; the sequential stages sum to the clock.
   equal(
-    stages.compile + stages.reach + stages.ready + stages.prepare +
+    stages.compile + stages.reach + stages.ready + stages.script_prepare +
       stages.command + stages.settle,
     at,
   )

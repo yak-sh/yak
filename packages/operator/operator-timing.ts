@@ -121,30 +121,38 @@ let stageOf = (stages = '', name: string): number =>
       .reduce((n, e) => n + Number(/;dur=([\d.]+)/.exec(e)?.[1] ?? 0), 0),
   )
 
-// `open` and `run` wrap the stages inside them (agent-code.ts): counting them
-// as well as what they hold would count that time twice, so the time they
-// wrap that no inner stage names stays unnamed. `dispatch`, `queue` and
-// `prepare` are measured up to the tool's start by the Operator (operator.ts
-// observe), so they are not in its ms. Counts and positions are no time at all.
-let OUTSIDE_OR_WRAPPING = new Set([
+// The stages a code_mode call goes through one after another, which between
+// them cover its time (agent-code.ts, code-mode mod.ts). Every other stage is
+// left out: `run` wraps these, a wait such as `store_wait` passes inside one of
+// them, and the Operator measures `dispatch`, `queue` and `prepare` before the
+// call starts. Counting a wait beside the stage that holds it would hide as
+// much unnamed time.
+let IN_TURN = new Set([
+  'begun',
   'open',
-  'run',
-  'dispatch',
-  'queue',
-  'prepare',
+  READ,
+  'script_prepare',
+  'reach',
+  'ready',
+  CALLED,
+  'hear',
+  'read',
+  RAN,
+  BROWSED,
+  WAITED,
+  'settle',
+  'repl',
 ])
-let NOT_TIME = /^(at_|hops$|stmts$|r2$)|_(from|to|rows|heaviest)$/
 
-/** The part of a call's time that no stage names: its ms less the time its
- * stages name. Stages that ran at once overlap, so their sum is a floor, not
- * a negative. */
+/** The part of a code_mode call's time that no stage names: its ms less the
+ * stages it went through in turn. Nested calls made at once can overlap, so
+ * this is at least 0. */
 export let unnamedOf = (ms: number, stages = ''): number => {
   let named = entriesOf(stages).reduce((sum, entry) => {
-    let name = entry.split(';')[0]
     let dur = /;dur=([\d.]+)/.exec(entry)?.[1]
-    return dur == null || OUTSIDE_OR_WRAPPING.has(name) || NOT_TIME.test(name)
-      ? sum
-      : sum + Number(dur)
+    return dur != null && IN_TURN.has(entry.split(';')[0])
+      ? sum + Number(dur)
+      : sum
   }, 0)
   return Math.max(0, Math.round(ms - named))
 }

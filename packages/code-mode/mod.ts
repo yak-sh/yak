@@ -528,7 +528,7 @@ export let execute = async (
     opts.timed?.stage('ready', readying.total())
     opts.timed?.stage('calls', running.total())
     if (opts.hears) opts.timed?.stage('hear', hearing.total())
-    opts.timed?.stage('prepare', preparing.total())
+    opts.timed?.stage('script_prepare', preparing.total())
     opts.timed?.stage('settle', settling.total())
     opts.timed?.stage('read', reading.total())
     if (evaluating != null) {
