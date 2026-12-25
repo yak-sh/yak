@@ -6,7 +6,6 @@
   "description": "The directory store for spaces, apps and their shared state: storage configuration, reads, writes and tools.",
   "exports": {
     "./build": "./build.ts",
-    "./sweeps-graph": "./sweeps-graph.ts",
     "./kills": "./kills.ts",
     "./publishing-graph": "./publishing-graph.ts",
     "./pages-effects": "./pages-effects.ts",

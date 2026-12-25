@@ -79,6 +79,11 @@ service = "yak"
 entrypoint = "AppDispatch"
 
 [[services]]
+binding = "REMAKES"
+service = "yak"
+entrypoint = "Remakes"
+
+[[services]]
 binding = "ESBUILD"
 service = "yak-esbuild"
 
@@ -141,6 +146,11 @@ entrypoint = "ObjectAssets"
 binding = "APP_DISPATCH"
 service = "yak-staging"
 entrypoint = "AppDispatch"
+
+[[env.staging.services]]
+binding = "REMAKES"
+service = "yak-staging"
+entrypoint = "Remakes"
 
 [[env.staging.services]]
 binding = "ESBUILD"

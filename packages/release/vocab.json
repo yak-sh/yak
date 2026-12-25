@@ -16,6 +16,21 @@
       },
       "description": "At each release, compile and keep the toolkit packages a new app names, and theirs, before an app's deploy waits on them."
     },
+    "remake_release": {
+      "effect": true,
+      "created": [
+        "fired"
+      ],
+      "changed": [
+        "fired.at"
+      ],
+      "target": ".wake&.sweep.kind=remake&.release_remake",
+      "resource": {
+        "key": "compiler",
+        "slots": 2
+      },
+      "description": "Make a release again as itself with the toolkit serving it now, when the row a page asked with fires, and delete that row once it is done."
+    },
     "wrap_scripts": {
       "effect": true,
       "created": [

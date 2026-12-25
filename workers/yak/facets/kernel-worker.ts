@@ -27,7 +27,6 @@ import type { EntryCache } from '@yaks/workerd/cache'
 import type { Assets } from '@yaks/platform/fingerprint'
 import type { Conversion } from '@yaks/visits/platform-arrival'
 import type { builds } from '../builds.ts'
-import type { KernelJob } from '../jobs.ts'
 import type { Remake } from '../remake.ts'
 import type { Bundle } from '@yaks/graph'
 import type { Explanation } from '@yaks/tracker/resolution'
@@ -220,6 +219,12 @@ export let classes: Record<string, Deferred> = {
         await (await phone()).went?.(text, since) ?? null,
     })
   }),
+  // What yak-build (build/) asks to make a release again: the keys a release
+  // needs stay in this Worker.
+  Remakes: entered(WorkerEntrypoint, ['remake'], (_ctx, env) => ({
+    remake: async (job: Remake) =>
+      (await import('../remake.ts')).answering(env, job),
+  })),
   GitPacks: entered(WorkerEntrypoint, ['refresh'], async (_ctx, env) => {
     let { refreshSpacePack } = await import('@yaks/git/app-source')
     let { held, gitLoan } = await import('@yaks/directory/directory-git')
@@ -384,10 +389,6 @@ export let classes: Record<string, Deferred> = {
           roots,
           assets,
         ),
-      // A heavy platform job, asked by the directory's alarm, whose
-      // isolate every directory request shares.
-      job: async (name: KernelJob, asked?: Remake) =>
-        (await import('../jobs.ts')).worked(env, name, asked),
     }),
   ),
   // The use receipt for a page yak-front answered from the edge. The wake

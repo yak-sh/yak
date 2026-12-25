@@ -4,82 +4,14 @@ import { ledgerOf } from './visit.ts'
 // for one by name (@yaks/platform/lent `job`), and the directory's Store lends
 // them with its bindings (graph.ts `Stored`). Each job is imported when it
 // first runs, so composing a store never loads one.
-//
-// A heavy job runs in the kernel (`kernelJobs`), asked over the SITE binding.
-// A compile holds the compiler's whole catalog and a release's files, and in
-// the directory's own isolate that ran it out of memory, resetting every
-// request the directory was answering (bug 5151ee22). The directory
-// keeps the job's row, its retries and its report, and holds the call open
-// beside its alarm (graph.ts `#workingWakes`), so a slow job holds up no other
-// work.
 import type { Bound } from '@yaks/graph'
 import { marked } from '@yaks/cloudflare/alarm-logs'
-import { evicted } from '@yaks/durable-object/resets'
-import { Unsent } from '@yaks/host/senders'
 import type { Env } from './env.ts'
-import { reporting, waits } from './wake.ts'
-import type { Remake } from './remake.ts'
+import { reporting } from './wake.ts'
 
 /** A platform job: the row whose rule asked for it, run with the directory's
  * bindings. */
 export type Job = (env: Env, row: Bound) => Promise<undefined>
-
-let props = (c: unknown): Record<string, unknown> =>
-  c && typeof c == 'object' ? Object.fromEntries(Object.entries(c)) : {}
-
-// The jobs the kernel runs, by name, each given what its row asks for.
-let kernelJobs = {
-  remake: async (env: Env, asked?: Remake) => {
-    let { remade } = await import('./remake.ts')
-    await remade(env, asked!)
-  },
-}
-
-/** The name of a job the kernel runs. */
-export type KernelJob = keyof typeof kernelJobs
-
-/** How a job the kernel ran ended: with nothing, or with the failure that
- * ended it. An error crossing an RPC loses its name, which says whether the
- * job is tried again (wake.ts `waits`), so it is answered as data. */
-export type Ended = {
-  error?: { name: string; message: string; stack?: string }
-}
-
-/** Run one of those jobs here, in the kernel, for the directory that asked. Its
- * failure is the directory's to report, so it is answered and not thrown. */
-export let worked = async (
-  env: Env,
-  name: KernelJob,
-  asked?: Remake,
-): Promise<Ended> => {
-  try {
-    await kernelJobs[name](env, asked)
-    return {}
-  } catch (e) {
-    let { name, message, stack } = e instanceof Error ? e : Error(String(e))
-    return { error: { name: waits(e) ? 'Unsent' : name, message, stack } }
-  }
-}
-
-// Ask the kernel for one of its jobs, or run it here where no kernel is bound
-// (a test). A deploy that replaces the kernel cuts the call off, and a kernel
-// from before this door has no such method, since the Store's Worker goes live
-// first: both are `Unsent`, and the job's next run asks again.
-let inKernel = async (env: Env, name: KernelJob, asked?: Remake) => {
-  if (!env.SITE?.job) return await kernelJobs[name](env, asked)
-  let ended: Ended
-  try {
-    ended = await env.SITE.job(name, asked)
-  } catch (e) {
-    if (evicted(e) || /does not implement the method/.test(String(e))) {
-      throw new Unsent(`the kernel did not run ${name}: ${e}`)
-    }
-    throw e
-  }
-  if (ended.error) {
-    throw Object.assign(new Error(ended.error.message), ended.error)
-  }
-}
 
 let jobs: Record<string, Job> = {
   // The trash sweep: abandonments with no person and unreferenced file pins.
@@ -132,23 +64,13 @@ let jobs: Record<string, Job> = {
       let n = await trials(env, new Date(row.Now.at))
       if (n) console.log(`yak-trial: ${n} spaces`)
     }),
-  // The remake sweep, fired by a release's remake row (remake.ts).
-  remake: (env, row) =>
-    reporting(env, row, () => {
-      let { app, source, fence } = row.release_remake as Remake
-      return inKernel(env, 'remake', { app, source, fence })
-    }),
 }
 
-/** Run a platform job by name, marked in the logs with its row and, for a
- * remake, its app: a reset isolate leaves the start mark, which says what was
- * running. */
+/** Run a platform job by name, marked in the logs with its row: a reset isolate
+ * leaves the start mark, which says what was running. */
 export let job = (env: Env, name: string, row: Bound): Promise<undefined> => {
   let run = () => jobs[name](env, row)
-  if (!env.CF_ALARM_LOGS_TOKEN) return run()
-  let { app } = props(row.release_remake)
-  return marked(name, run, console.log, {
-    row: row.entity.eid,
-    ...app ? { app: String(app) } : {},
-  })
+  return env.CF_ALARM_LOGS_TOKEN
+    ? marked(name, run, console.log, { row: row.entity.eid })
+    : run()
 }

@@ -10,7 +10,6 @@ import { plugins as deciding } from './directory-graph.ts'
 import { plugins as trash } from './trash-graph.ts'
 import { plugins as publishing } from './publishing-graph.ts'
 import { plugins as pages } from './pages-graph.ts'
-import { plugins as sweeps } from './sweeps-graph.ts'
 import { touched, weighing } from './weigh.ts'
 
 /** The directory's plugins or the child's report, whichever this stack has. */
@@ -21,7 +20,7 @@ export let plugins = (
   let { kernel } = options.store
   if (!kernel) {
     return host.vocab.comp('trashed')
-      ? [deciding, trash, publishing, pages, sweeps]
+      ? [deciding, trash, publishing, pages]
         .flatMap((part) => part(host, options))
       : []
   }

@@ -1001,8 +1001,8 @@ The complete list of reserved names:
     referenced refund_failed refund_request refund_retry refund_sale
     refund_sent refusal refusal_report refused register_domain
     register_writes registration relationship release_remake release_view
-    renew_domain_order renew_domains renew_transferred_domain replay
-    replay_click report report_kills report_refusals repository
+    remake_release renew_domain_order renew_domains renew_transferred_domain
+    replay replay_click report report_kills report_refusals repository
     representation requires restored result resurfaced retired returned
     revision role_free_spaces rtc rtc_lapse runtime sale_access
     sale_artifact satisfies screen screenshot search_choices secret seeded

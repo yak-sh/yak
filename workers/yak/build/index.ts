@@ -1,7 +1,8 @@
 // yak-build: the directory's `build` worker (@yaks/release/build-worker). It
-// compiles the toolkit and puts each release's wrapper on app workers, in
-// objects of its own (@yaks/durable-object/rung `Room`). It holds no key: the
-// kernel's `AppDispatch` entrypoint calls the app account for it.
+// compiles the toolkit, has releases made again and puts each release's wrapper
+// on app workers, in objects of its own (@yaks/durable-object/rung `Room`). It
+// holds no key: the kernel's `AppDispatch` entrypoint calls the app account for
+// it, and its `Remakes` makes a release.
 import { buildWorker } from '@yaks/release/build-worker'
 import type { Lent } from '@yaks/release/effects'
 import type { Namespace } from '@yaks/durable-object/door'
@@ -17,6 +18,7 @@ type Env =
   & {
     STORE: Namespace
     ROOMS: Namespace
+    REMAKES: NonNullable<Lent['remakes']>
     CF_VERSION_METADATA?: { id: string }
   }
 
@@ -29,7 +31,7 @@ let worker = buildWorker<Env>((env) => ({
   // What one isolate holds: the toolkit's catalog, or a script's modules on
   // their way back.
   max: 2,
-  release: { scripts: env, compiler: env },
+  release: { scripts: env, compiler: env, remakes: env.REMAKES },
   report: (error, request) => caught(error, { request }),
 }))
 

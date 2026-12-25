@@ -1,26 +1,22 @@
-// A release made again as itself by the toolkit serving it now (@yaks/esbuild/compiler-toolkit),
-// in the kernel, asked by the directory's alarm (jobs.ts `inKernel`), which
-// holds the call for the time a compile and a release take. A page's own
-// request ends some 30 s after it is answered, which they outlast, leaving the
-// release's fence behind. So a page served from a release whose toolkit has
-// moved on asks for its remake (apps.ts `refresh`): a wake row of the
-// directory's, one per release, named for it, which the remake sweep does when
-// its alarm fires it (jobs.ts `remake`).
+// A release made again as itself by the toolkit serving it now
+// (@yaks/esbuild/compiler-toolkit). A page served from a release whose toolkit
+// has moved on asks for its remake (apps.ts `refresh`): a wake row of the
+// directory's, one per release, named for it. yak-build takes the run it owes
+// (@yaks/release/effects `remake_release`) and asks this kernel to make the
+// release (facets/kernel-worker.ts `Remakes`), which holds the keys one needs.
 //
 // Its compile is yaks.app's to pay for, never the space's (@yaks/esbuild/app-compiler
 // `Payer`): the person did not ask for it and gains only our fix. A deploy
 // getting there first is the remake not needed, and a deploy under way (the
 // app's fence held, before the remake starts or while it waits on it) leaves
 // the release to it; if that release still serves, its next page asks again.
-// Anything else is a failure of ours, which the sweep reports (wake.ts
-// `reporting`).
+// Anything else is a failure of ours, which the run reports.
 //
-// A deploy restarts the directory or the kernel, and the remake under way dies
-// holding the release's fence, which would hold the person's edits and the
-// remake's own next run until it is five minutes old (versions.ts `waiting`).
-// So a run draws its fence and keeps it on the row before taking it, and the
-// next run (wake.ts `resumed`, `reporting`) lifts exactly that one. A run
-// still going after its caller died commits nothing: its fence is gone.
+// A deploy can cut a remake off holding the release's fence, which would hold
+// the person's edits and the remake's own next run until it is five minutes
+// old (versions.ts `waiting`). So a run draws its fence and keeps it on the row
+// before taking it, and the next run lifts exactly that one. A run still going
+// after its caller died commits nothing: its fence is gone.
 import { line } from '@yaks/query'
 import { derivedEid } from '@yaks/graph/identity'
 import { CallError } from '@yaks/tools/errors'
@@ -33,27 +29,30 @@ import { meta } from './speaks.ts'
 import { recompileRelease } from '@yaks/release/app-rerelease'
 import { releaseHost } from './release-host.ts'
 import { drawn } from '@yaks/release/release-record'
+import type { Ended, Remake } from '@yaks/release/effects'
+import { waits } from './wake.ts'
 
-/** What a remake remakes: an app, and the release of it to make again; and
- * the fence its last run took. */
-export type Remake = { app: string; source: string; fence?: string | null }
+export type { Remake }
 
 let rowOf = (job: Remake) => derivedEid(`remake ${job.source}`)
+
+let owed = (eid: string) =>
+  line`.effect.handler=remake_release&.effect.state=pending&.effect.target=${eid}&.limit=1`
 
 let EXPECTED = ['stale', 'conflict']
 
 /** Ask for the release at `source` to be made again. The row is named for the
- * release: one waiting or under way is left as it stands, and one that fired
+ * release: one waiting or owed a run is left as it stands, and one that fired
  * and left the release serving (a deploy held its fence, or the remake
  * failed) is woken again. */
 export let ask = async (env: Env, job: Remake) => {
   let eid = rowOf(job)
   let graph = meta(env)
-  let [held] = await graph.query(line`.entity.eid=${eid}&?wake&?sweep`) as {
+  let [held] = await graph.query(line`.entity.eid=${eid}&?wake`) as {
     wake?: { at?: string | null }
-    sweep?: { began?: string | null }
   }[]
-  if (held?.wake?.at || held?.sweep?.began) return
+  if (held?.wake?.at) return
+  if (held && (await graph.query(owed(eid))).length) return
   await graph.apply([{
     entity: { eid },
     wake: {
@@ -103,5 +102,16 @@ export let remade = async (env: Env, job: Remake) => {
     // The fence wait's refusal (versions.ts `waiting`): a deploy took it.
     if (e instanceof CallError && theirs(await dir.appAt(job.app))) return
     throw e
+  }
+}
+
+/** {@link remade} for a caller in another Worker, its failure answered. */
+export let answering = async (env: Env, job: Remake): Promise<Ended> => {
+  try {
+    await remade(env, job)
+    return {}
+  } catch (e) {
+    let { name, message, stack } = e instanceof Error ? e : Error(String(e))
+    return { error: { name: waits(e) ? 'Unsent' : name, message, stack } }
   }
 }

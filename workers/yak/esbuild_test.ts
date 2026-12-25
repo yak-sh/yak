@@ -28,6 +28,7 @@ import {
   Unexported,
 } from '@yaks/esbuild/file'
 import type { Bundle, Comp } from '@yaks/graph'
+import { line } from '@yaks/query'
 import { unheard } from '@yaks/graph/errors'
 import { within } from '@yaks/workerd/defects'
 import * as ui from '@yaks/ui/ui'
@@ -66,9 +67,9 @@ import { call, type Ctx } from './tools.ts'
 import { handler } from './kernel.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
-import { ask, remade, type Remake } from './remake.ts'
-import { backoff, reporting } from './wake.ts'
-import { job as platformJob, worked } from './jobs.ts'
+import { answering, ask, remade, type Remake } from './remake.ts'
+import { effects as releasing, type Ended } from '@yaks/release/effects'
+import { effectInvocation } from '@yaks/effects'
 import { drawn, fenced, unfenced } from '@yaks/release/release-record'
 import { addressed, SHA } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
@@ -573,6 +574,34 @@ test('a lazy image from an open page loads after another toolkit remake', () => 
   assertEquals(remadeAssets.body, remadeAssets.image)
 })
 
+// One run of the remake a page asked for, as yak-build makes it: the kernel
+// answers over an RPC, and what it says to wait for is the run's to retry.
+let remakeRun = async (
+  env: Env,
+  remake = async (job: Remake): Promise<Ended> =>
+    structuredClone(await answering(env, structuredClone(job))),
+) => {
+  let graph = meta(env)
+  let [row] = await graph.query('.release_remake')
+  let event = { at: new Date().toISOString(), entity: row.entity }
+  let tx = {
+    get: (eids: string[]) =>
+      graph.query(line`.entity.eid=${eids}&?release_remake`),
+  }
+  try {
+    await releasing(null, { remakes: { remake } }).remake_release(
+      event as never,
+      tx as never,
+      ((bundles: Bundle[]) => graph.apply(bundles, KERNEL)) as never,
+    )
+  } catch (e) {
+    let { retry } = e as { retry?: { defer?: boolean } }
+    if (!retry?.defer) throw e
+    return 'waits'
+  }
+  return 'done'
+}
+
 test('a stopped compiler leaves the remake queued with the live release and draft intact', async () => {
   let fail = false
   await using s = await scenario((ask) =>
@@ -599,23 +628,15 @@ test('a stopped compiler leaves the remake queued with the live release and draf
   let restore = later(s)
   try {
     await ask(s.env, job)
-    let [row] = await rows()
     fail = true
-    let now = Date.now()
-    await reporting(s.env, row, () => remade(s.env, job), () => now)
-    let [queued] = await rows()
-    let { at } = queued.wake as { at: string }
-    assertEquals(at, new Date(now + backoff(0)).toISOString())
+    assertEquals(await remakeRun(s.env), 'waits')
+    assertEquals((await rows()).length, 1)
     assertEquals(await s.release(), live)
     assertEquals((await s.dir.app(space, 'cookbook'))!.fence, null)
 
     fail = false
-    await reporting(
-      s.env,
-      queued,
-      () => remade(s.env, job),
-      () => now + backoff(0),
-    )
+    assertEquals(await remakeRun(s.env), 'done')
+    assertEquals(await rows(), [])
     assert(await s.release() != live)
     assertEquals((await s.dir.app(space, 'cookbook'))!.version, app.version)
     assertEquals(await s.seconds(), paid)
@@ -633,64 +654,20 @@ test('a stopped compiler leaves the remake queued with the live release and draf
   }
 })
 
-// The directory's isolate serves every directory request, so its remake
-// compiles in the kernel, whose failures come back to the row's retries.
-test('the directory asks the kernel for a remake, and again when it could not answer', async () => {
-  let stopped = false
-  await using s = await scenario((ask) =>
-    stopped ? new Response('stopped', { status: 503 }) : compiles(ask)
+// A deploy that replaces the kernel cuts off a remake it was making.
+test('a remake the kernel was replaced under waits, and any other failure is thrown', async () => {
+  await using s = await scenario(compiles)
+  await ask(s.env, { app: 'an app', source: 'a release' })
+  let failing = (error: Error) =>
+    remakeRun(s.env, () => Promise.reject(error)).catch((e) => e.message)
+  assertEquals(
+    await failing(
+      Object.assign(new Error('cut off'), { retryable: true }),
+    ),
+    'waits',
   )
-  await s.write({
-    'index.html': PAGE,
-    'main.ts': 'let n: number = 1',
-    'package.json': '{"dependencies":{"@yaks/client":"platform"}}',
-  })
-  await s.tool('app_deploy')
-  let live = await s.release()
-  let space = (await s.dir.space('ada'))!
-  let app = (await s.dir.app(space, 'cookbook'))!
-  let graph = meta(s.env)
-  let rows = () => graph.query('.release_remake&?wake&?sweep')
-  type Site = NonNullable<Env['SITE']>
-  // The directory's own bindings, which reach no compiler.
-  let run = async (job: Site['job']) => {
-    let [row] = await rows()
-    await platformJob(
-      {
-        ...s.env,
-        ESBUILD: undefined,
-        SITE: { fetch: () => Promise.reject(Error('unused')), job },
-      },
-      'remake',
-      row as Parameters<typeof platformJob>[2],
-    )
-  }
-  let kernel: Site['job'] = async (name, asked) =>
-    structuredClone(await worked(s.env, name, structuredClone(asked)))
-  let waiting = async () => {
-    let [row] = await rows()
-    assert((row.wake as { at?: string }).at)
-    assertEquals(await s.release(), live)
-  }
-  let back = later(s)
-  try {
-    await ask(s.env, { app: app.eid, source: app.source! })
-    await run(() =>
-      Promise.reject(
-        TypeError('The RPC receiver does not implement the method "job".'),
-      )
-    )
-    await waiting()
-    stopped = true
-    await run(kernel)
-    await waiting()
-    stopped = false
-    await run(kernel)
-    assert(await s.release() != live)
-    assertEquals(await rows(), [])
-  } finally {
-    back()
-  }
+  assertEquals(await failing(new Error('broken')), 'broken')
+  assertEquals((await meta(s.env).query('.release_remake')).length, 1)
 })
 
 // A page served by a kernel whose toolkit moved on asks for a remake, and the
@@ -830,11 +807,10 @@ let asksAgain = await (async () => {
   await ask(s.env, job)
   let at = async () => ((await rows())[0].wake as { at?: string }).at
   let woken = await at()
-  await graph.apply([{
-    entity: row.entity,
-    wake: { at: null },
-    sweep: { began: woken },
-  }], KERNEL)
+  await graph.apply([
+    { entity: row.entity, wake: { at: null } },
+    effectInvocation('remake_release', row.entity.eid),
+  ], KERNEL)
   await ask(s.env, job)
   return { refused, asked: !!row, woken, running: await at() }
 })()
