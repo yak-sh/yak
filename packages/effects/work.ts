@@ -187,6 +187,7 @@ export let worker = (
       return applied
     }
     let attempt: Attempt = {
+      claim: { run: c.run, token: c.token },
       leaving,
       last: () => tries >= c.tries,
       land,

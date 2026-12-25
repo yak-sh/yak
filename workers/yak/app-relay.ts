@@ -36,7 +36,7 @@ let handlersOf = (at: Stored): Handlers => {
 /** An app store's relayed effects, done by this Worker. A store that holds no
  * app owes nobody. */
 export let appRelay = (env: Env): Relays<AppAbout> => ({
-  effectFor: async (of, effect, event, last) => {
+  effectFor: async (of, effect, event, last, claim) => {
     let found = of.app ? await directoryOf(env.STORE).appAt(of.app) : null
     if (!found) return {}
     let { space } = found
@@ -62,10 +62,11 @@ export let appRelay = (env: Env): Relays<AppAbout> => ({
       handlers,
       tx: graph as unknown as ReadTx,
       write: graph.apply,
+      land: graph.land,
       waits,
       report: (error, effect) =>
         caught(error, { request: `effect ${effect}`, store: of.store }),
       clock: env.CLOCK,
-    }).effect(effect, event, last)
+    }).effect(effect, event, last, claim)
   },
 })

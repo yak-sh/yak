@@ -50,6 +50,7 @@ export let directoryRelay = (env: Env): Relay => {
     handlers: handlersOf(at),
     tx: graph as unknown as ReadTx,
     write: graph.apply,
+    land: graph.land,
     waits,
     report: (error, effect) => caught(error, { request: `effect ${effect}` }),
     clock: env.CLOCK,

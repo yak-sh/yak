@@ -8,6 +8,7 @@ import { KERNEL, metaOf } from '@yaks/store/meta'
 import type { Env } from '../env.ts'
 import { fresh, letters, recording, seed, signIn } from '../probe.ts'
 import { relayDoor } from '../relay-door.ts'
+import { graphOver } from '../relay-graph.ts'
 import { meta } from '../speaks.ts'
 import { appUpkeep, kills, pages, seats, trash, upkeep } from '../upkeep.ts'
 import worker, { Room } from './index.ts'
@@ -386,4 +387,85 @@ test('yak-upkeep has the kernel refund a sale, once', async () => {
     fields: ['pi_1', '500', request],
   }])
   equal(did.filter((d) => d[0] == 'refund_sale').length, 2)
+})
+
+test("a relayed write keeps its signer and its depths, under its run's claim", async () => {
+  let slug = `claim${crypto.randomUUID().slice(0, 6)}`
+  let them = await seed(k, [{ slug, apps: ['club'] }])
+  let eid = them.eids[`${slug}/club`]
+  let space = (await k.dir.at(them.eids[slug]))!
+  let app = (await k.dir.app(space, 'club'))!
+  let club = metaOf(appStore(env.STORE, space, app, env), KERNEL)
+  let { land } = graphOver(club)
+  // A run as a worker holds it, `generation` effect writes deep.
+  let held = async (generation: number) => {
+    let run = crypto.randomUUID(), token = crypto.randomUUID()
+    let target = crypto.randomUUID()
+    await club.apply([
+      { entity: { eid: target }, doc: { title: 'Target' } },
+      {
+        entity: { eid: run },
+        effect: {
+          handler: 'form_held',
+          kind: 'created',
+          comp: 'form',
+          target,
+          state: 'pending',
+          at: new Date().toISOString(),
+          attempts: 1,
+          generation,
+          lease_owner: crypto.randomUUID(),
+          lease_token: token,
+          lease_expiry: new Date(Date.now() + 60_000).toISOString(),
+        },
+      },
+    ])
+    return { run, token }
+  }
+  let form = (title: string) => ({
+    entity: { eid: crypto.randomUUID() },
+    form: {},
+    doc: { title },
+    $actor: { by: ada.person },
+  })
+  let told = () => did.filter((d) => d[0] == 'formed' && d[1] == eid).length
+
+  // Past the store's depth, a write sets off nothing more.
+  let deep = form('Deep')
+  await land!(await held(3), [deep])
+  await k.settled()
+  equal(told(), 0)
+  let [row] = await club.query(line`.entity.eid=${deep.entity.eid}&*`, {
+    trusted: true,
+    live: true,
+  })
+  equal((row.created as { by?: string }).by, ada.person)
+  await land!(await held(0), [form('Shallow')])
+  await until(told, { label: 'the form told of', timeout: 5_000 })
+
+  // A chain of steps is counted through the door.
+  await club.apply([{
+    entity: { eid: crypto.randomUUID() },
+    step: {
+      match: '$o .doc.title=Again',
+      write: [{ entity: { eid: '$n' }, doc: { title: 'Next' } }],
+      when: 'commit',
+    },
+  }])
+  let refused = async (work: Promise<unknown>) =>
+    await work.then(() => '', (e: Error) => `${e.name}: ${e.message}`)
+  let looped = await refused(land!(await held(0), [{
+    entity: { eid: crypto.randomUUID() },
+    doc: { title: 'Again' },
+    $step: '32',
+  }]))
+  equal(/in a chain after a commit/.test(looped), true, looped)
+
+  let lost = { ...await held(0), token: crypto.randomUUID() }
+  let late = await refused(land!(lost, [form('Late')]))
+  equal(late.startsWith('Stale'), true, late)
+  equal(
+    await club.query('.form&.doc.title=Late', { trusted: true, live: true }),
+    [],
+  )
 })

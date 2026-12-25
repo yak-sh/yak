@@ -2,9 +2,12 @@
 // holds (keys, the Operators, the bucket), so the worker keeps the claim, the
 // waits and the tries, and the host runs the handler over the store's door.
 // What the handler writes lands as it is written, not with the run's answer,
-// so each handler here is safe to run again.
+// so each handler here is safe to run again. Where the host can, it lands under
+// the run's claim: signed as the handler signed it, counted a generation deeper
+// than the run, and refused once the claim is lost.
 import {
   type Attempt,
+  type Claim,
   type Event,
   type Handler,
   type Handlers,
@@ -24,9 +27,15 @@ export type Answer = Ended & {
   defer?: { ms: number; reason?: string }
 }
 
-/** The host's half: run `effect` for `event`. `last` says no try follows. */
+/** The host's half: run `effect` for `event`. `last` says no try follows, and
+ * `claim` is the worker's on the run. */
 export type Relay = {
-  effect(effect: string, event: Event, last: boolean): Promise<Answer>
+  effect(
+    effect: string,
+    event: Event,
+    last: boolean,
+    claim?: Claim,
+  ): Promise<Answer>
 }
 
 /** The host's half for many stores: run `effect` for the one `of` tells of. */
@@ -36,12 +45,14 @@ export type Relays<Of> = {
     effect: string,
     event: Event,
     last: boolean,
+    claim?: Claim,
   ): Promise<Answer>
 }
 
 /** {@link Relays} for the one store. */
 export let relayFor = <Of>(at: Relays<Of>, of: Of): Relay => ({
-  effect: (effect, event, last) => at.effectFor(of, effect, event, last),
+  effect: (effect, event, last, claim) =>
+    at.effectFor(of, effect, event, last, claim),
 })
 
 let asking = (at: Relay, effect: string): Handler =>
@@ -54,7 +65,12 @@ async (
   let answer: Answer | undefined
   try {
     await asked(async () =>
-      answer = await at.effect(effect, event, attempt?.last() ?? true)
+      answer = await at.effect(
+        effect,
+        event,
+        attempt?.last() ?? true,
+        attempt?.claim,
+      )
     )
   } finally {
     if (answer?.progressed) await attempt?.progressed()
@@ -83,6 +99,8 @@ export type Host = {
   handlers: Handlers
   tx: ReadTx
   write: (bundles: Bundle[]) => Promise<Bundle[]>
+  /** writes under a run's claim, instead of `write` for a run that has one */
+  land?: (claim: Claim, bundles: Bundle[]) => Promise<Bundle[]>
   /** whether a failure is a service not answering for now */
   waits?: (error: unknown) => boolean
   /** hears a failure the handler recorded rather than threw */
@@ -92,12 +110,16 @@ export type Host = {
 
 /** The host's half, over its own handlers. */
 export let relaying = (host: Host): Relay => ({
-  effect: async (effect, event, last) => {
+  effect: async (effect, event, last, claim) => {
     let clock = host.clock ?? system
+    let { land } = host
+    let write = claim && land
+      ? (rows: Bundle[]) => land(claim, rows)
+      : host.write
     let answer: Answer = {}
     let attempt: Attempt = {
       last: () => last,
-      land: host.write,
+      land: write,
       progressed: () => {
         answer.progressed = true
         return Promise.resolve()
@@ -114,14 +136,14 @@ export let relaying = (host: Host): Relay => ({
         defer: (until) =>
           answer.defer = { ms: Math.max(1, until - clock.now()) },
         save: async (patch) => {
-          await host.write([{ ...patch, entity: event.entity }])
+          await write([{ ...patch, entity: event.entity }])
         },
       }),
     }
     let how = await ended(async () => {
       let run = host.handlers[effect]
       if (!run) throw new Error(`this host has no code for ${effect}`)
-      await run(event, host.tx, (rows) => host.write(rows), attempt)
+      await run(event, host.tx, (rows) => write(rows), attempt)
     }, host.waits)
     return { ...how, ...answer }
   },

@@ -212,8 +212,14 @@ export let TRIES = 3
 export { backoff } from '@yaks/fp'
 import { backoff } from '@yaks/fp'
 
+/** What names a claimed run to its store's door (./door.ts `land`). */
+export type Claim = { run: Eid; token: string }
+
 /** A run the pool started, as its handler sees it. */
 export type Attempt = {
+  /** The claim a worker (./work.ts) holds on its run, for a host that writes
+   * under it through the store's door. */
+  claim?: Claim
   /** Perform a cancellable operation with its own policy, recording its
    * outcome on the target under this claim. */
   perform?: Perform

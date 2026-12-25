@@ -100,3 +100,32 @@ test('an operation a relayed handler performs records its retry and waits', asyn
   equal(heard.length, 1)
   equal(threw, undefined)
 })
+
+test("a relayed handler writes under the worker's claim", async () => {
+  let claim = { run: 'r1', token: 't1' }
+  let row = { entity: { eid: 'e1' }, $actor: { by: 'ada' } }
+  let landed: unknown[] = []
+  let host = relaying({
+    handlers: {
+      work: async (_event, _tx, write, attempt) => {
+        await attempt!.land!([row])
+        await write([row])
+      },
+    },
+    tx: {} as ReadTx,
+    write: () => {
+      throw new Error('written outside its claim')
+    },
+    land: (held, rows) => {
+      landed.push([held, rows])
+      return Promise.resolve(rows)
+    },
+    report: () => {},
+  })
+  await relayed(host, ['work']).work(event, {} as ReadTx, () => [], {
+    claim,
+    last: () => false,
+    progressed: () => Promise.resolve(),
+  })
+  equal(landed, [[claim, [row]], [claim, [row]]])
+})
