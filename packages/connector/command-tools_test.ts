@@ -13,7 +13,7 @@ let tools = [{
 
 platformListing(tools, 'app_transfer')
 
-test("commands lists the platform's tools and says what one takes", () => {
+test("commands lists the platform's tools and says what one takes", async () => {
   equal(
     platformListing(tools, '').text?.includes('app_transfer: Move an app'),
     true,
@@ -23,5 +23,8 @@ test("commands lists the platform's tools and says what one takes", () => {
     true,
     true,
   ])
-  throws(() => platformListing(tools, 'no_such_tool'), 'no tool no_such_tool')
+  await throws(
+    () => platformListing(tools, 'no_such_tool'),
+    'no tool no_such_tool',
+  )
 })

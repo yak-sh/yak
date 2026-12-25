@@ -63,7 +63,8 @@ test('a reviewer space waits on its letter', async () => {
   for (let forever of [false, true]) {
     match(
       await reviewed.call('space_delete', { forever }),
-      /^nothing is deleted/,
+      // Nothing live is mailed a link that erases it.
+      /^nothing is deleted.*What it would stop/s,
     )
   }
   equal(reviewed.did, ['mail', 'mail'])

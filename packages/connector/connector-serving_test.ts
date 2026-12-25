@@ -34,7 +34,9 @@ let { extend } = servingOf<Served, E>({
   PROMPTS: [{
     ...prompt,
     say: (args, made) =>
-      `fix ${args.app ?? 'my apps'}; made ${made?.map((m) => m.url)}`,
+      `fix ${Object.values(args).join() || 'my apps'}; made ${
+        made?.map((m) => m.url)
+      }`,
   }],
   WORK: {
     ...prompt,
