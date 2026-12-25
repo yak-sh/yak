@@ -17,6 +17,9 @@
     ],
     "./vocab": [
       "browser"
+    ],
+    "./graph": [
+      "browser"
     ]
   },
   "license": "Apache-2.0",
