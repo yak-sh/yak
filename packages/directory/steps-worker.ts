@@ -29,6 +29,8 @@ let facets: Record<string, () => Promise<unknown>> = {
   '@yaks/tools/effects': () => relays('@yaks/tools'),
   '@yaks/machine/vocab': () => import('@yaks/machine/vocab'),
   '@yaks/machine/effects': () => relays('@yaks/machine'),
+  '@yaks/embedding/vocab': () => import('@yaks/embedding/vocab'),
+  '@yaks/embedding/effects': () => relays('@yaks/embedding'),
   '@yaks/egress/vocab': () => import('@yaks/egress/vocab'),
   '@yaks/egress/effects': () => relays('@yaks/egress'),
 }

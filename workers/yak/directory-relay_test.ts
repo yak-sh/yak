@@ -47,6 +47,7 @@ test('the kernel has the code of each effect the workers relay', async () => {
       'report_refusals',
       'push_receipts',
       'forget_replays',
+      'embed_texts',
     ]
   ) {
     let { error } = await relay.effect(name, at(mint()), false)

@@ -32,6 +32,7 @@ export let relayed: Record<string, string[]> = {
   '@yaks/tools': ['call_ready', 'call_woken'],
   '@yaks/machine': ['shell', 'wait', 'stop', 'read', 'write'],
   '@yaks/egress': ['fetch'],
+  '@yaks/embedding': ['embed_texts'],
 }
 
 /** The plugins whose effects it runs, as an app's store composes them. */
@@ -46,4 +47,11 @@ export let plugins: Plug[] = Object.entries(relayed).map(([use, words]) => ({
 export let able: Config['workers'] = { steps: { plugins } }
 
 /** The worker that does it. */
-export let workers: Config['workers'] = able
+export let workers: Config['workers'] = {
+  steps: {
+    // An app's store embeds its own texts until this worker is live with them.
+    plugins: plugins.filter((p) =>
+      typeof p == 'string' || !('use' in p) || p.use != '@yaks/embedding'
+    ),
+  },
+}

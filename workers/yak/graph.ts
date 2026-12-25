@@ -316,6 +316,8 @@ import {
   hasImages,
   type ImageIndex,
   imageIndex,
+  type Outage,
+  queueOf,
   remodel,
   type Sleeper,
   sleeper,
@@ -415,6 +417,7 @@ import { workerAnatomy } from './anatomy.ts'
 import { answerOf, toolEid } from '@yaks/tools/result'
 import { OPEN, runner } from '@yaks/tools'
 import { callDoor, type Calls } from '@yaks/tools/call-door'
+import { queueDoor } from '@yaks/embedding/door'
 import { commands, type ToolDef, type Tools } from '@yaks/tools/declared'
 import { readTools } from '@yaks/connector/app-commands'
 import { rousing, soonest, tick, type Ticked } from '@yaks/wake'
@@ -3239,6 +3242,7 @@ export class Store extends Durable {
             ...turnDoor(() => this.#modelTurns),
             ...faceDoor(() => this.#faceWork),
             ...callDoor(() => this.#callWork),
+            ...queueDoor(() => this.#owedTexts),
           },
         }
         : {},
@@ -6159,21 +6163,30 @@ export class Store extends Durable {
   // committed, started by the package's own hook, and from the alarm. An
   // object whose schema is not standing yet, or that sleeps for good, drains
   // nothing.
-  #vectors: Sleeper = sleeper({
+  #embeds = {
     texts: () =>
       this.#texts && this.#get('schema') && !this.#refused && !this.#dormant
         ? this.#texts
         : null,
+    outage: {
+      get: (): Outage | null =>
+        JSON.parse(this.#get('embedding-outage') ?? 'null'),
+      set: (o: Outage | null) =>
+        this.#put('embedding-outage', JSON.stringify(o)),
+    },
+  }
+
+  // The queue as a worker is served it, over the door.
+  #owedTexts = queueOf(this.#embeds)
+
+  #vectors: Sleeper = sleeper({
+    ...this.#embeds,
     model: () => this.#embedder(),
     arm: (at, why) => this.#arm(at, why),
     hold: (work) =>
       this.#ctx.waitUntil?.(
         Promise.resolve(this.#alarmJob('vectors', () => work)),
       ),
-    outage: {
-      get: () => JSON.parse(this.#get('embedding-outage') ?? 'null'),
-      set: (o) => this.#put('embedding-outage', JSON.stringify(o)),
-    },
     report: (error, context) =>
       defect(error, { request: 'embedding', store: this.#name(), ...context }),
     log: (line, ...detail) =>

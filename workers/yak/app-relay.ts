@@ -156,6 +156,12 @@ export let appRelay = (env: Env): Relays<AppAbout> => ({
         graph: at.graph,
         claim,
       })
+      : effect == 'embed_texts'
+      ? (await import('./embedding-work.ts')).embedding(env, {
+        go: reaching(door),
+        space,
+        store: of.store,
+      })
       : OPERATIONS.has(effect)
       ? await operating(env, of, { space, app, door, graph: at.graph })
       : handlersOf(at, stand)

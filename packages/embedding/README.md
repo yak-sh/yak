@@ -488,6 +488,16 @@ a host passes it to the plugin as the `sleeper` option, and
 embedder it lends by name; a lender that answers null has none yet and is asked
 again.
 
+A host whose effects are run by workers sets `pooled` instead, and lends `owes`,
+the fields whose write owes a run. The write that queues a text then owes one
+`embed_texts` run, unless one is still to start, and a deploy owes one too. The
+run (`@yaks/embedding/effects`) takes a batch from the store's `Queue`
+(`queueOf`), asks the model for it and gives the vectors back, until nothing is
+owed. `queueDoor` and `queueOver` (`@yaks/embedding/door`) carry the queue over
+a store's door, so the model is asked where its key is. A model that does not
+answer, or whose budget is spent, puts the run off without spending a try. A run
+cut off before its vectors are kept asks for that batch again.
+
 `sources()`, `put()`, `watch()`, `moves()`, `owe()`, `due()` and `paid()` expose
 the individual operations. Embedding can run asynchronously; source reads,
 vector writes and query ranking use the synchronous database driver. A sweep is

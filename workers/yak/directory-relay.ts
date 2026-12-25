@@ -14,8 +14,9 @@ import type { Env } from './env.ts'
 import { effects as attribution } from './facets/attribution-effects.ts'
 import { effects as directory } from './facets/directory-effects.ts'
 import type { Stored } from './graph.ts'
-import { graphOver } from './relay-graph.ts'
-import { meta } from './speaks.ts'
+import { embedding } from './embedding-work.ts'
+import { graphOver, reaching } from './relay-graph.ts'
+import { directoryStore, meta } from './speaks.ts'
 import { waits } from './wake.ts'
 
 // The directory's graph, and the writes its handlers book.
@@ -47,7 +48,14 @@ export let directoryRelay = (env: Env): Relay => {
     now: () => env.CLOCK?.now() ?? Date.now(),
   } as unknown as Stored
   return relaying({
-    handlers: handlersOf(at),
+    handlers: {
+      ...handlersOf(at),
+      ...embedding(env, {
+        go: reaching(directoryStore(env)),
+        space: null,
+        store: PLATFORM_STORE,
+      }),
+    },
     tx: graph.tx as unknown as ReadTx,
     write: graph.apply,
     land: graph.land,

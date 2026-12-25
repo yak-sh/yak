@@ -42,6 +42,7 @@ let RELAYED: Record<string, string[]> = {
   ],
   '@yaks/push': ['push_receipts'],
   '@yaks/replay': ['forget_replays'],
+  '@yaks/embedding': ['embed_texts'],
 }
 // A batch sent twice is paid for twice.
 let ONCE = ['outreach_write']
@@ -66,10 +67,20 @@ let directory: Plug = {
 let others: Plug[] = ['@yaks/platform', '@yaks/push', '@yaks/replay'].map(
   (use) => ({ use, facets: ['vocab', 'effects'], words: RELAYED[use] }),
 )
+let embedding: Plug = {
+  use: '@yaks/embedding',
+  facets: ['vocab', 'effects'],
+  words: RELAYED['@yaks/embedding'],
+}
 
 /** The worker that does it (./staffed.ts). */
 export let workers: Config['workers'] = {
   upkeep: { plugins: ['@yaks/billing', directory, ...others] },
+}
+// What it has the code of. The directory deploys first, so an effect is here,
+// live, before the directory leaves it to this worker.
+let able: Config['workers'] = {
+  upkeep: { plugins: [...workers.upkeep.plugins, embedding] },
 }
 
 let facets: Record<string, () => Promise<unknown>> = {
@@ -111,6 +122,8 @@ let facets: Record<string, () => Promise<unknown>> = {
   '@yaks/push/effects': () => Promise.resolve(relays('@yaks/push')),
   '@yaks/replay/vocab': () => import('@yaks/replay/vocab'),
   '@yaks/replay/effects': () => Promise.resolve(relays('@yaks/replay')),
+  '@yaks/embedding/vocab': () => import('@yaks/embedding/vocab'),
+  '@yaks/embedding/effects': () => Promise.resolve(relays('@yaks/embedding')),
   '@yaks/forms/vocab': () => import('@yaks/forms/vocab'),
   '@yaks/forms/effects': () => import('@yaks/forms/effects'),
   '@yaks/rtc/vocab': () => import('@yaks/rtc/vocab'),
@@ -143,8 +156,8 @@ export let upkeepWorker = <Env extends object>(
     {
       stacks: {
         directory: {
-          plugins: [billing, directory, ...others],
-          workers,
+          plugins: [billing, directory, ...others, embedding],
+          workers: able,
         },
         app: { plugins: app.plugins, workers: app.workers },
       },
