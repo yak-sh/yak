@@ -81,6 +81,7 @@
     "@yaks/domains": "0.2.43",
     "@yaks/durable-object": "0.2.43",
     "@yaks/effects": "0.2.43",
+    "@yaks/face": "0.2.0",
     "@yaks/forms": "0.2.33",
     "@yaks/fp": "0.2.43",
     "@yaks/git": "0.2.43",

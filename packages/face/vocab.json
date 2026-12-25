@@ -185,6 +185,7 @@
     },
     "face_scan_work": {
       "effect": true,
+      "resource": { "key": "face_inference", "slots": 1 },
       "created": ["face_scan_request"],
       "description": "Scan one photo when inference has capacity."
     },
@@ -333,6 +334,7 @@
     },
     "face_index_work": {
       "effect": true,
+      "resource": { "key": "face_inference", "slots": 1 },
       "created": [
         "face_index_request"
       ],
@@ -556,6 +558,7 @@
     },
     "face_embed_work": {
       "effect": true,
+      "resource": { "key": "face_inference", "slots": 1 },
       "created": ["face_embed_request"],
       "description": "Compute a selected face’s recognition vector when inference has capacity."
     },

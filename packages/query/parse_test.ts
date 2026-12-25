@@ -175,6 +175,9 @@ let cases: [string, ReturnType<typeof and>][] = [
   // a human id is the same number wearing its display prefix
   ['.after=T-13882', and(after(13882))],
   ['.after=child:abc', and(after('child:abc'))],
+  // a content address is an eid, even one written in decimal digits alone
+  [`.after=${'20'.padStart(64, '0')}`, and(after('20'.padStart(64, '0')))],
+  [`.after=${'7'.repeat(40)}`, and(after('7'.repeat(40)))],
   // the walk: a path, its optional cap, an arrow, one entity
   ['.requires->T-42', and(walk('requires', '->', 'T-42'))],
   ['.requires<-T-42', and(walk('requires', '<-', 'T-42'))],

@@ -27,6 +27,7 @@ import { declares, graphOver } from './relay-graph.ts'
 import { appVocab } from './vocab.ts'
 import { waits } from './wake.ts'
 
+let FACES = new Set(relayed['@yaks/face'])
 let TURNS = new Set([...relayed['@yaks/session'], ...relayed['yak/models']])
 
 let handlersOf = (
@@ -90,6 +91,15 @@ export let appRelay = (env: Env): Relays<AppAbout> => ({
       )
     let handlers = turn
       ? turn.turning(at, { env, space, app, door, ...turn.said })
+      : FACES.has(effect)
+      ? (await import('./app-faces.ts')).facing({
+        env,
+        store: of.store,
+        space,
+        app,
+        door,
+        graph: at.graph,
+      })
       : handlersOf(at, stand)
     // An app that declares a `metadata` of its own has none read for it.
     if (effect == 'metadata_extract' && !handlers[effect]) return {}

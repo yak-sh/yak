@@ -4464,6 +4464,7 @@
             "npm:@yaks/domains@0.2.43",
             "npm:@yaks/durable-object@0.2.43",
             "npm:@yaks/effects@0.2.43",
+            "npm:@yaks/face@0.2.0",
             "npm:@yaks/forms@0.2.33",
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/git@0.2.43",

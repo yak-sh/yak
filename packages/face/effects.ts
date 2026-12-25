@@ -41,22 +41,37 @@ let reported = (run: Handler): Handler => async (event, tx, write, attempt) => {
   }
 }
 
+/** Whose turn it is at the inference service, and when it is next free. */
+export type Pace = {
+  take: ReturnType<typeof turns>
+  ready: number
+}
+
+/** A pace of its own, for a host that makes these handlers once a run to keep
+ * between runs. */
+export let pacing = (clock: Clock = system): Pace => ({
+  // These jobs can run in distinct alarm events. Each waits on its own
+  // timer. A photo's bounded inference rounds can together take over 60 s.
+  take: turns(clock, 1000, 8 * 60_000),
+  ready: 0,
+})
+
 /** Run face inference from the store's durable effects queue. */
 export let effects = (
   { graph }: { graph: Graph },
-  { access, clock = system }: { access?: Access; clock?: Clock } = {},
+  { access, clock = system, pace = pacing(clock) }: {
+    access?: Access
+    clock?: Clock
+    pace?: Pace
+  } = {},
 ): Handlers => {
   if (!access) return {}
-  // These jobs can run in distinct alarm events. Each waits on its own
-  // timer. A photo's bounded inference rounds can together take over 60 s.
-  let take = turns(clock, 1000, 8 * 60_000)
-  let ready = 0
   let paced = (run: Handler): Handler =>
     reported(async (event, tx, write, attempt) => {
-      let turn = take()
+      let turn = pace.take()
       try {
         await turn.ready
-        let wait = ready - clock.now()
+        let wait = pace.ready - clock.now()
         if (attempt?.defer && wait > 0) {
           await attempt.defer(wait)
           return
@@ -64,7 +79,7 @@ export let effects = (
         await run(event, tx, write, attempt)
       } catch (error) {
         if (!(error instanceof Busy) || !attempt?.defer) throw error
-        ready = clock.now() + error.after
+        pace.ready = clock.now() + error.after
         await attempt.defer(error.after)
       } finally {
         turn.end()

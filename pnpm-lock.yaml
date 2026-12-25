@@ -2299,6 +2299,9 @@ importers:
       '@yaks/effects':
         specifier: 0.2.43
         version: link:../effects
+      '@yaks/face':
+        specifier: 0.2.0
+        version: link:../face
       '@yaks/forms':
         specifier: 0.2.33
         version: link:../forms

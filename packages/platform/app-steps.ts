@@ -1,6 +1,7 @@
-// The builders, stored steps and model turns of an app's store, and the worker
-// that runs them (@yaks/host `workers`). Their code reads the app's own words,
-// so the worker's host runs each over the store's door (@yaks/directory/relay).
+// The builders, stored steps, model turns and face work of an app's store, and
+// the worker that runs them (@yaks/host `workers`). Their code reads the app's
+// own words, so the worker's host runs each over the store's door
+// (@yaks/directory/relay).
 import type { Config, Plug } from '@yaks/host/config'
 
 /** The effects it has run, by the plugin that declares them. */
@@ -22,6 +23,12 @@ export let relayed: Record<string, string[]> = {
     'session_result',
   ],
   'yak/models': ['models_install'],
+  '@yaks/face': [
+    'face_scan_work',
+    'face_embed_work',
+    'face_index_work',
+    'face_index_expand',
+  ],
 }
 
 /** The plugins whose effects it runs, as an app's store composes them. */
@@ -31,5 +38,15 @@ export let plugins: Plug[] = Object.entries(relayed).map(([use, words]) => ({
   words,
 }))
 
-/** The worker that does it. */
-export let workers: Config['workers'] = { steps: { plugins } }
+/** What it has the code of. A store deploys first, so an effect is here, live,
+ * before a store leaves it to this worker. */
+export let able: Config['workers'] = { steps: { plugins } }
+
+/** The worker that does it: a store still does its own face work. */
+export let workers: Config['workers'] = {
+  steps: {
+    plugins: plugins.filter((p) =>
+      typeof p != 'string' && p.use != '@yaks/face'
+    ),
+  },
+}

@@ -452,8 +452,11 @@ let ABSENCE: Record<string, Clause> = {
 // number with a display prefix); `undefined` for anything else, so a caller
 // refuses a cursor it cannot read rather than silently restarting from the
 // front. `.after=` and an HTTP endpoint's own `after=` parameter are read by
-// this one function.
-export let cursor = (val: string): number | undefined => parseId(val)?.num
+// this one function. A full SHA is an eid, even one whose digits are all
+// decimal.
+export let cursor = (val: string): number | undefined =>
+  SHA.test(val) ? undefined : parseId(val)?.num
+let SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i
 
 // A component name with a prefix character, or null when the token has none.
 // `!comp` and `.comp` are ordinary predicates — absence and presence are
