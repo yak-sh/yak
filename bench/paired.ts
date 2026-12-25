@@ -40,9 +40,13 @@ import { standalone } from './standalone.ts'
 import {
   boundaries,
   CARRIED,
+  carriedScopes,
   carry,
   configured,
   exported,
+  type Manifest,
+  scoped,
+  type Scopes,
   support,
   unasked,
 } from './driver.ts'
@@ -503,6 +507,8 @@ type Driver = {
   files: string[]
   /** The driver's modules an older revision may lack, with their files. */
   boundaries: Record<string, string[]>
+  /** What the `#` names of the driver's packages are. */
+  scopes: Scopes
   identity: string
 }
 
@@ -585,8 +591,11 @@ export let linkModules = async (root: string, target: string) => {
   }
 }
 
-let manifests = async (root: string): Promise<Record<string, string>> => {
+let manifests = async (
+  root: string,
+): Promise<{ exports: Record<string, string>; scopes: Scopes }> => {
   let exports: Record<string, string> = {}
+  let found: [string, Manifest][] = []
   for (let parent of ['packages', 'workers']) {
     let dirs: string[] = []
     try {
@@ -603,14 +612,20 @@ let manifests = async (root: string): Promise<Record<string, string>> => {
             await Deno.readTextFile(`${root}/${dir}/${name}`),
           )
           exports = { ...exported(dir, manifest), ...exports }
+          found.push([dir, manifest])
         } catch (error) {
           if (!(error instanceof Deno.errors.NotFound)) throw error
         }
       }
     }
   }
-  return exports
+  let scopes: Scopes = Object.assign(
+    {},
+    ...found.map(([dir, manifest]) => scoped(dir, manifest, exports)),
+  )
+  return { exports, scopes }
 }
+
 let captureDriver = async (root: string): Promise<Driver> => {
   let target = await Deno.makeTempDir({ prefix: 'bench-driver-' })
   try {
@@ -643,7 +658,8 @@ let captureDriver = async (root: string): Promise<Driver> => {
       }
     }
     let sources = (await walked(target)).map((file) => read(file) ?? '')
-    let carried = boundaries(sources, await manifests(root), read)
+    let { exports, scopes } = await manifests(root)
+    let carried = boundaries(sources, exports, read, scopes)
     let travelling = [...new Set(Object.values(carried).flat())]
     for (let file of travelling) {
       await copy(`${root}/${file}`, `${target}/${file}`)
@@ -652,6 +668,7 @@ let captureDriver = async (root: string): Promise<Driver> => {
       root: target,
       files,
       boundaries: carried,
+      scopes,
       identity: await driverIdentity(root, target, travelling),
     }
   } catch (error) {
@@ -771,7 +788,7 @@ let collectAt = async (
       let driverConfig = JSON.parse(
         await Deno.readTextFile(`${driver.root}/deno.json`),
       )
-      let modules = await manifests(target)
+      let { exports: modules } = await manifests(target)
       let carried = carry(
         driver.boundaries,
         new Set([
@@ -779,14 +796,21 @@ let collectAt = async (
           ...Object.keys(modules),
         ]),
       )
-      for (let specifier of Object.keys(carried)) {
-        for (let file of driver.boundaries[specifier]) {
-          await copy(`${driver.root}/${file}`, `${target}/${CARRIED}/${file}`)
-        }
+      let travelled = [
+        ...new Set(Object.keys(carried).flatMap((s) => driver.boundaries[s])),
+      ]
+      for (let file of travelled) {
+        await copy(`${driver.root}/${file}`, `${target}/${CARRIED}/${file}`)
       }
       await Deno.writeTextFile(
         `${target}/deno.json`,
-        JSON.stringify(configured(config, driverConfig, modules, carried)),
+        JSON.stringify(configured(
+          config,
+          driverConfig,
+          modules,
+          carried,
+          carriedScopes(driver.scopes, travelled),
+        )),
       )
       await linkModules(root, target)
       await linkDependencies(root, target)

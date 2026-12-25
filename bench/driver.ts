@@ -1,4 +1,5 @@
 import { posix } from 'node:path'
+import { internal } from '../packages/testing/resolves.ts'
 
 /** Test runtime and fixtures travel with the bench; product modules stay at
  * the revision being measured. These paths also identify the driver cache. */
@@ -23,6 +24,7 @@ export let support = (file: string) =>
 
 type Config = {
   imports?: Record<string, string>
+  scopes?: Record<string, Record<string, string>>
   workspace?: string[]
   [key: string]: unknown
 }
@@ -32,8 +34,12 @@ export let configured = (
   driver: Config,
   modules: Record<string, string> = {},
   carried: Record<string, string> = {},
+  scopes: Record<string, Record<string, string>> = {},
 ): Config => ({
   ...product,
+  ...Object.keys(scopes).length
+    ? { scopes: { ...product.scopes, ...scopes } }
+    : {},
   imports: {
     ...driver.imports,
     ...Object.fromEntries(
@@ -66,7 +72,33 @@ export let imported = (source: string): string[] =>
       .matchAll(/\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g),
   ].map((match) => match[1])
 
-type Manifest = { name?: string; exports?: string | Record<string, string> }
+export type Manifest = {
+  name?: string
+  exports?: string | Record<string, string>
+  imports?: Record<string, string | Record<string, string>>
+}
+
+/** What each package's own `#` names are: files by name, by the package's
+ * directory. */
+export type Scopes = Record<string, Record<string, string>>
+
+/** The file each `#` name of the package at `dir` is, where `exports` says
+ * what file another package's target is. */
+export let scoped = (
+  dir: string,
+  manifest: Manifest,
+  exports: Record<string, string>,
+): Scopes => {
+  let names = Object.entries(internal(manifest.imports)).flatMap(
+    ([name, target]) => {
+      let file = target.startsWith('.')
+        ? posix.join(dir, target)
+        : exports[target]
+      return file ? [[name, file]] : []
+    },
+  )
+  return names.length ? { [dir]: Object.fromEntries(names) } : {}
+}
 
 /** The file each export of the package at `dir` names, by its specifier:
  * `@yaks/file/io` → `packages/file/io.ts`. */
@@ -89,11 +121,14 @@ export let exported = (
  * module `sources` import whose files reach no other @yaks package, with
  * those files. Such a module is a boundary over the runtime, not product, so
  * a revision that lacks it runs the driver's copy and measures only its own
- * product. `read` answers undefined for a file the driver lacks. */
+ * product. A `#` name is the file its package's `scopes` give it, whichever
+ * package holds that: `#platform` is the runtime's side of the boundary, and
+ * travels with it. `read` answers undefined for a file the driver lacks. */
 export let boundaries = (
   sources: string[],
   exports: Record<string, string>,
   read: (file: string) => string | undefined,
+  scopes: Scopes = {},
 ): Record<string, string[]> => {
   let reach = (file: string): string[] | undefined => {
     let files = [file]
@@ -102,8 +137,13 @@ export let boundaries = (
       if (source == undefined) return
       for (let specifier of imported(source)) {
         if (specifier.startsWith('@yaks/')) return
-        if (!specifier.startsWith('.')) continue
-        let next = posix.join(posix.dirname(at), specifier)
+        let own = specifier.startsWith('#')
+        if (!own && !specifier.startsWith('.')) continue
+        let next = own
+          ? Object.entries(scopes).find(([dir]) => at.startsWith(dir + '/'))
+            ?.[1][specifier]
+          : posix.join(posix.dirname(at), specifier)
+        if (!next) return
         if (!files.includes(next)) files.push(next)
       }
     }
@@ -140,4 +180,20 @@ export let carry = (
     Object.entries(boundaries)
       .filter(([specifier]) => !exports.has(specifier))
       .map(([specifier, [file]]) => [specifier, `./${CARRIED}/${file}`]),
+  )
+
+/** The import map scopes that give the driver's copies under CARRIED their
+ * packages' `#` names, each at the copy beside them. */
+export let carriedScopes = (scopes: Scopes, files: string[]): Scopes =>
+  Object.fromEntries(
+    Object.entries(scopes)
+      .filter(([dir]) => files.some((file) => file.startsWith(dir + '/')))
+      .map(([dir, names]) => [
+        `./${CARRIED}/${dir}/`,
+        Object.fromEntries(
+          Object.entries(names)
+            .filter(([, file]) => files.includes(file))
+            .map(([name, file]) => [name, `./${CARRIED}/${file}`]),
+        ),
+      ]),
   )

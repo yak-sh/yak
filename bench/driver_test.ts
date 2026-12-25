@@ -1,5 +1,12 @@
 import { equal, test } from '@yaks/testing'
-import { boundaries, carry, configured, exported } from './driver.ts'
+import {
+  boundaries,
+  carriedScopes,
+  carry,
+  configured,
+  exported,
+  scoped,
+} from './driver.ts'
 
 test('a historical product keeps its dependencies while current fixtures gain theirs', () => {
   let old = {
@@ -68,4 +75,33 @@ test('npm workspace imports name the archived product before shared node_modules
     '@yaks/git/land': './packages/git/land.ts',
     '@yaks/io': './.carried/io.ts',
   })
+})
+
+test('a boundary module takes the runtime side its # name gives it along', () => {
+  let tree: Record<string, string> = {
+    'packages/file/io.ts': `import { fs } from '#platform'`,
+    'packages/node/file.ts': `export * as fs from 'node:fs'`,
+  }
+  let exports = {
+    '@yaks/file/io': 'packages/file/io.ts',
+    '@yaks/node/file': 'packages/node/file.ts',
+  }
+  let scopes = scoped('packages/file', {
+    imports: {
+      '#platform': { bun: '@yaks/bun/file', node: '@yaks/node/file' },
+    },
+  }, exports)
+  let sources = [`import * as io from '@yaks/file/io'`]
+  let read = (file: string) => tree[file]
+  let found = boundaries(sources, exports, read, scopes)
+  equal(found, { '@yaks/file/io': Object.keys(tree) })
+  let carried = carriedScopes(scopes, found['@yaks/file/io'])
+  equal(carried, {
+    './.carried/packages/file/': {
+      '#platform': './.carried/packages/node/file.ts',
+    },
+  })
+  equal(configured({}, {}, {}, {}, carried).scopes, carried)
+  // A name nothing resolves cannot travel, so nor can the module.
+  equal(boundaries(sources, exports, read), {})
 })
