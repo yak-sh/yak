@@ -8,12 +8,14 @@ import worker, { Room } from './index.ts'
 type Bound = Parameters<typeof worker.fetch>[1]
 
 /** Bind yak-steps in `env`, before a store there is composed. `heard` is told
- * of each effect the kernel is asked to run, and for which store. */
+ * of each effect the kernel is asked to run, and for which store. Answers a
+ * wait for its rooms: whether any had worked since the last. */
 export let bindSteps = (
   env: Env,
   heard: (effect: string, store: string) => void = () => {},
-): void => {
+): () => Promise<boolean> => {
   let rooms = new Map<string, Room>()
+  let going = new Set<Promise<void>>(), rung = 0, waited = 0
   let bound = {
     STORE: env.STORE,
     ERRORS: env.ERRORS,
@@ -36,7 +38,11 @@ export let bindSteps = (
             get: <T>(key: string) => Promise.resolve(kept.get(key) as T),
             put: (key, value) => Promise.resolve(void kept.set(key, value)),
             setAlarm: () => {
-              last = last.then(() => room.alarm())
+              rung++
+              let work = last = last.then(() => room.alarm())
+              going.add(work)
+              let over = () => void going.delete(work)
+              work.then(over, over)
               return Promise.resolve()
             },
           },
@@ -50,4 +56,10 @@ export let bindSteps = (
     fetch: (request: Request) =>
       worker.fetch(request, bound, { waitUntil: () => {} }),
   } as unknown as Env['STEPS']
+  return async () => {
+    while (going.size) await Promise.all(going)
+    let worked = rung != waited
+    waited = rung
+    return worked
+  }
 }

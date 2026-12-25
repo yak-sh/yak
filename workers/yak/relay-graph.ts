@@ -5,9 +5,27 @@ import { remote } from '@yaks/effects/work'
 import type { Bundle } from '@yaks/graph'
 import { line, stringify } from '@yaks/query'
 import { KERNEL, type Meta } from '@yaks/store/meta'
+import type { appStore } from './directory.ts'
 
 // How many eids one lookup names: a store is asked by a URL.
 let ASKED = 100
+
+/** What a store answers the kernel at `path`: `/vocab`, the words its app
+ * declares now, or `/tools`, its commands. */
+export let declares = (
+  door: ReturnType<typeof appStore>,
+  path: '/vocab' | '/tools',
+): Promise<string> =>
+  door.consume(
+    path,
+    async (r) => {
+      let body = await r.text()
+      if (!r.ok) throw new Error(`${path} answered ${r.status}: ${body}`)
+      return body
+    },
+    {},
+    KERNEL,
+  )
 
 export let graphOver = (store: Meta) => {
   let read = (q: unknown): Promise<Bundle[]> =>

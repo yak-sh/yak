@@ -1,6 +1,7 @@
 // An app and its platform in memory, with injected model provider responses.
 import type { Bundle } from '@yaks/graph'
 import type { Binding } from '@yaks/workers-ai'
+import { bindSteps } from './steps/testing.ts'
 import { parseTools } from '@yaks/tools/declared'
 import { assertEquals } from '@std/assert'
 import { until } from '@yaks/testing'
@@ -39,6 +40,8 @@ export let vale = async (
     env = {} as Partial<Env>,
     deploy = true,
     dormancy = false,
+    // told of each effect yak-steps has run, which it is bound for where given
+    steps = undefined as ((effect: string) => void) | undefined,
   } = {},
 ) => {
   let asked: Asked[] = []
@@ -58,6 +61,11 @@ export let vale = async (
       ...env,
     } as Partial<Env>,
   )
+  let rooms = steps && bindSteps(p.env, steps)
+  let settled = async () => {
+    do await p.settled()
+    while (await rooms?.())
+  }
   let dir = directoryOf(p.env.STORE)
   await dir.stamp({
     entities: [
@@ -139,7 +147,7 @@ export let vale = async (
       (await send('/tools', parseTools(manifest, words))).status,
       200,
     )
-    await p.settled()
+    await settled()
   }
   if (deploy) await deployed()
   // `./api/ai/run` at the app's own address, as a page posts it: signed in
@@ -179,7 +187,7 @@ export let vale = async (
     landed,
     deployed,
     spent: async () => (await dir.space('ada'))!,
-    settled: p.settled,
+    settled,
     close: p[Symbol.asyncDispose],
   }
 }

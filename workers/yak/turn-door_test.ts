@@ -3,6 +3,7 @@ import type { Bundle, Comp } from '@yaks/graph'
 import type { Caller } from '@yaks/connector/app-command'
 import { turnsOver } from '@yaks/session/turn-door'
 import type { Dispatch } from '@yaks/store/door'
+import { token } from '@yaks/graph/sha256'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import { equal, test } from '@yaks/testing'
 import { toolEid } from '@yaks/tools'
@@ -89,6 +90,24 @@ test('a relayed turn commands and writes only as its person may', async () => {
     (b.created as Comp).by,
   ])
   equal(kept, [['As Ada', ADA], ['Hers', ADA]])
+
+  // A turn's own rows keep the signer they name, and a lost race says so.
+  let line = crypto.randomUUID()
+  await turns.apply([{
+    entity: { eid: line },
+    doc: { title: 'Signed' },
+    $actor: { by: app.eid },
+  }])
+  let [signed] = await g.get([line])
+  equal((signed.created as Comp).by, app.eid)
+  equal(
+    await refused(turns.apply([{
+      entity: { eid: line },
+      doc: { title: 'Late' },
+      $was: { doc: { title: token('Something else') } },
+    }])),
+    'Stale',
+  )
 
   // Only the kernel has these paths.
   equal(await refused(over(ADA_OWNS).as(ADA, row('A page'))) != 'nothing', true)

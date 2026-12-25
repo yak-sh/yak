@@ -4666,7 +4666,9 @@ export class Store extends Durable {
 
   // What this store answers a kernel that runs its turns. A command that calls
   // the app's worker is only judged here, so this store waits on none.
-  #modelTurns: Turns<Caller> = {
+  #modelTurns: Omit<Turns<Caller>, 'address'> = {
+    apply: async (bundles) =>
+      await this.#stored(this.#graph).graph.apply(bundles, { trusted: true }),
     as: (who, bundles, via) => this.#stored(this.#graph).as(who, bundles, via),
     command: async (name, def, call, input) => {
       if (def.worker != null) {

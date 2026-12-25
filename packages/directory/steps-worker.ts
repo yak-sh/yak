@@ -1,8 +1,9 @@
 // The `steps` worker of every app's store (@yaks/platform/app-steps): it claims
-// what its builders and stored steps owe, and its host runs each (./relay.ts).
+// what its builders, stored steps and model turns owe, and its host runs each
+// (./relay.ts).
 import type { Load } from '@yaks/host'
 import { type Rung, rung, type Working } from '@yaks/durable-object/rung'
-import { plugins, relayed as RELAYED, workers } from '@yaks/platform/app-steps'
+import { able, plugins, relayed as RELAYED } from '@yaks/platform/app-steps'
 import { type Relay, relayed } from './relay.ts'
 
 let relays = (plugin: string) =>
@@ -15,6 +16,10 @@ let facets: Record<string, () => Promise<unknown>> = {
   '@yaks/builders/effects': () => relays('@yaks/builders'),
   '@yaks/workflow/vocab': () => import('@yaks/workflow/vocab'),
   '@yaks/workflow/effects': () => relays('@yaks/workflow'),
+  '@yaks/session/vocab': () => import('@yaks/session/vocab'),
+  '@yaks/session/effects': () => relays('@yaks/session'),
+  'yak/models/vocab': () => import('@yaks/model/models-vocab'),
+  'yak/models/effects': () => relays('yak/models'),
 }
 let load: Load =
   (async (plugin: string, facet: string) =>
@@ -25,4 +30,4 @@ let load: Load =
 export let stepsWorker = <Env extends object>(
   given: (env: Env) => Rung,
 ): Working<Env> =>
-  rung('steps', { stacks: { app: { plugins, workers } } }, load, given)
+  rung('steps', { stacks: { app: { plugins, workers: able } } }, load, given)

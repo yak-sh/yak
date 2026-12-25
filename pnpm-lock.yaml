@@ -2284,6 +2284,9 @@ importers:
       '@yaks/memory':
         specifier: 0.2.43
         version: link:../memory
+      '@yaks/model':
+        specifier: 0.2.43
+        version: link:../model
       '@yaks/notify':
         specifier: 0.2.43
         version: link:../notify
@@ -2320,6 +2323,9 @@ importers:
       '@yaks/serving':
         specifier: 0.2.43
         version: link:../serving
+      '@yaks/session':
+        specifier: 0.2.43
+        version: link:../session
       '@yaks/sql':
         specifier: 0.2.43
         version: link:../sql

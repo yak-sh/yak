@@ -11,6 +11,7 @@ import type { Graph, ReadTx } from '@yaks/graph'
 import type { Host } from '@yaks/host'
 import { effects as operator } from '@yaks/operator/effects'
 import type { AppAbout } from '@yaks/platform/app-letters'
+import { relayed } from '@yaks/platform/app-steps'
 import { SANDBOX_IMAGE } from '@yaks/platform/config'
 import { effects as selling } from '@yaks/selling/effects'
 import { effects as speech } from '@yaks/speech/effects'
@@ -18,14 +19,15 @@ import { KERNEL, metaOf } from '@yaks/store/meta'
 import { caught } from '@yaks/workerd/defects'
 import { effects as workflow } from '@yaks/workflow/effects'
 import { loansOf } from './app-loans.ts'
-import { declarationOf } from './declaration.ts'
 import { appStore, directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
 import { effects as documents } from './facets/documents-effects.ts'
 import type { Stored } from './graph.ts'
-import { graphOver } from './relay-graph.ts'
+import { declares, graphOver } from './relay-graph.ts'
 import { appVocab } from './vocab.ts'
 import { waits } from './wake.ts'
+
+let TURNS = new Set([...relayed['@yaks/session'], ...relayed['yak/models']])
 
 let handlersOf = (
   at: Stored,
@@ -52,9 +54,19 @@ export let appRelay = (env: Env): Relays<AppAbout> => ({
     // The store that rang, which a preview's is not its app's.
     let app = { ...found.app, store: of.store }
     let door = appStore(env.STORE, space, app, env)
+    // Its words are those the store that rang holds now, which a release's kept
+    // declaration may lack.
+    let turn = TURNS.has(effect)
+      ? await import('./app-turns.ts').then(async (turns) => ({
+        ...turns,
+        said: await turns.declared(door),
+      }))
+      : undefined
     let graph = {
       ...graphOver(metaOf(door, KERNEL)),
-      vocab: appVocab((await declarationOf(env, space, found.app)).vocab),
+      vocab: appVocab(
+        turn?.said.manifest ?? JSON.parse(await declares(door, '/vocab')),
+      ),
     }
     let at = {
       env,
@@ -76,7 +88,9 @@ export let appRelay = (env: Env): Relays<AppAbout> => ({
         { method: 'POST', body: JSON.stringify({ tool }) },
         KERNEL,
       )
-    let handlers = handlersOf(at, stand)
+    let handlers = turn
+      ? turn.turning(at, { env, space, app, door, ...turn.said })
+      : handlersOf(at, stand)
     // An app that declares a `metadata` of its own has none read for it.
     if (effect == 'metadata_extract' && !handlers[effect]) return {}
     return await relaying({
