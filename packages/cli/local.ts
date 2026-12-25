@@ -181,11 +181,12 @@ let open = async (
       warm,
     })
     cover = alone
-      ? async () => {
-        let { reconcile } = await import('@yaks/tools')
-        void reconcile(served.runner).catch((error) =>
-          served.report?.(error, { tags: { step: 'reconcile' } })
+      ? () => {
+        // What an earlier run of this child left claimed is ended.
+        void served.bury().catch((error) =>
+          served.report?.(error, { tags: { step: 'bury' } })
         )
+        return Promise.resolve()
       }
       : () => covered(served, path, config, roles)
     return served
@@ -378,7 +379,6 @@ export let work = async (
     }
   }
   await host.bury()
-  let { reconcile } = await import('@yaks/tools')
   let timer = setInterval(() => {
     void lives().then((live) => {
       if (!live) host.stop()
@@ -394,7 +394,7 @@ export let work = async (
       host.report?.(error, { tags: { step: 'bury' } })
     )
   }, HOUR)
-  let running = Promise.all([host.duties(), reconcile(host.runner)])
+  let running = host.duties()
   try {
     if (ready) {
       // Readiness names the process a caller owns and signals.

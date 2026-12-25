@@ -10,7 +10,7 @@ import { docDoc } from '@yaks/doc/vocab'
 import { edgeDoc, edgeKeywords } from '@yaks/edge'
 import { artifactDoc } from '@yaks/blob/vocab'
 import { effectDoc, effects } from '@yaks/effects'
-import { executionComputed, toolsDoc } from '@yaks/tools'
+import { executionComputed, OPEN, toolsDoc } from '@yaks/tools'
 import {
   type Model,
   modelDoc,
@@ -94,6 +94,7 @@ let passive = await fixture(true)
 let passiveRace = await fixture(true)
 let unknown = await fixture()
 let omitted = await fixture()
+let refused = await fixture()
 
 // A successful provider returns, but the final transcript transaction fails.
 let cut = (f: Awaited<ReturnType<typeof fixture>>) => ({
@@ -226,6 +227,7 @@ test('durable result work finishes a passive compaction exchange whose transcrip
   assertEquals((done.attempt as Comp).state, 'completed')
   assertEquals(done.usage, answer.reply.usage)
   assertEquals(done.cost, { dollars: 0.001, reported: false })
+  assertEquals(await f.g.read(OPEN), [])
   assertEquals((await outcomes(f)).map((b) => (b.content as Comp)?.body), [
     'Finished reply',
   ])
@@ -484,6 +486,20 @@ test('passive recovery winning inline completion preserves its saved provider ma
   }, { model: 'result-model', items: [], tools: [] })
   let [ask] = await f.g.read('.ask&*')
   assertEquals(ask.receipt_note, { id: 'saved-mark' })
+  assertEquals(await f.g.read(OPEN), [])
   assertEquals((await outcomes(f)).length, 1)
   assertEquals(purchases, 1)
+})
+
+test('a summary whose provider fails leaves no call open', async () => {
+  let f = refused
+  await assertRejects(() =>
+    compactAsk(f.g, f.session, f.input, {
+      model: () => Promise.reject(new Error('provider down')),
+      name: 'result-model',
+      provider,
+    }, { model: 'result-model', items: [], tools: [] })
+  )
+  assertEquals((await f.g.read('.call')).length, 1)
+  assertEquals(await f.g.read(OPEN), [])
 })

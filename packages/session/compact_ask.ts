@@ -38,6 +38,10 @@ let failureUsage = (error: unknown): Comp | undefined => {
   }
 }
 
+// The call a summary's exchange answers, named by its ask, so whichever process
+// ends the ask ends the call in the same commit.
+let callOf = (ask: Eid): Eid => derivedEid('compaction-call|' + ask)
+
 /** Deliver a saved passive exchange even though its transcript owes no model turn. */
 export let completeCompact = async (
   g: Graph,
@@ -69,6 +73,11 @@ export let completeCompact = async (
         ...reply.cost == null ? {} : {
           cost: { dollars: reply.cost, reported: reply.costReported ?? true },
         },
+      },
+      {
+        entity: { eid: callOf(ask.entity.eid) },
+        $actor: actor,
+        returned: {},
       },
       ...(empty ? [empty.message] : texts).map((body, index) => ({
         entity: {
@@ -108,9 +117,9 @@ export let compactAsk = async (
   let served = offered
   let conversation = summarizing(parent)
   let tool = identityEid('tool', ['session_compact'])
-  let call = crypto.randomUUID()
   let input = crypto.randomUUID()
   let ask = crypto.randomUUID()
+  let call = callOf(ask)
   let model = identityEid(MODEL, [served.name])
   let provider = served.provider
   let using = {
@@ -192,6 +201,7 @@ export let compactAsk = async (
           }
           : { failed: { reason: String(e) } },
       },
+      { entity: { eid: call }, returned: {} },
       {
         entity: { eid: crypto.randomUUID() },
         entry: { session: conversation },

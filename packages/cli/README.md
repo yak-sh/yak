@@ -939,10 +939,10 @@ is not a database or WAL row write.
 It returns a `Served` object: the `Host` fields — which include `roles`,
 `tools`, `routes`, `handler`, `runner`, and `duties` — plus `fx` and `close`.
 Nothing here binds a port. The `serve` tool does that, reading the handler off
-the host it was composed into, reconciling interrupted calls, and taking over
-the duties for as long as it listens. `words(config)` ([`words.ts`](./words.ts))
-reads the plugins' `./vocab` alone: the vocabulary and the tools it declares,
-with nothing opened and none of the code that opens a graph loaded.
+the host it was composed into, and taking over the duties for as long as it
+listens. `words(config)` ([`words.ts`](./words.ts)) reads the plugins' `./vocab`
+alone: the vocabulary and the tools it declares, with nothing opened and none of
+the code that opens a graph loaded.
 
 Selected file-backed facets are loaded together as one module graph, so the
 runtime traverses their shared dependencies once rather than once per dynamic

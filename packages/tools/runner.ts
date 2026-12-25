@@ -38,8 +38,8 @@
 // commit, another thread of the process, another process) finds the call held
 // from the moment it exists. A call left `running` by a process that died has
 // no result. Its recorded effect retries `due`; an explicitly requested
-// `reconcile()` also finds claimed calls, including ones written already
-// claimed that owed no effect. `by` records whose claim it is:
+// `drive({ redrive: true })` also finds claimed calls, including ones written
+// already claimed that owed no effect. `by` records whose claim it is:
 // a runner leaves a live process's claim alone, its own owner's included,
 // since a claim this runner is not running is running in another runner under
 // the same name. That is also what a transcript imported from another
@@ -415,8 +415,9 @@ export let keeps = (
  * Nothing polls the graph for calls. A server that wants the deferred ones too
  * handles the two effects ./vocab.json declares — `fx.handle({ [r.rule.name]:
  * (e) => run.due(e.entity.eid) })` for each of `run.rules`. A durable effect
- * pool recovers recorded runs after a crash; it needs no startup reconcile.
- * `reconcile()` is explicit recovery for calls without a recorded effect.
+ * pool recovers recorded runs after a crash; it needs no startup scan.
+ * `drive({ redrive: true })` is explicit recovery for calls without a recorded
+ * effect.
  */
 export let runner = (g: Graph, opts: Opts): Runner => {
   let made: Registry | undefined
@@ -915,11 +916,6 @@ export let runner = (g: Graph, opts: Opts): Runner => {
     interruptCall,
   }
 }
-
-/** Explicitly recover eligible calls and unanswered claims. A durable effect
- * host recovers its recorded runs instead; it needs no startup scan. */
-export let reconcile = (r: Runner): Promise<Bundle[]> =>
-  r.drive({ redrive: true })
 
 export {
   answerOf,

@@ -53,7 +53,6 @@ export {
   type Invocation,
   keeps,
   type Opts,
-  reconcile,
   type Refusal,
   type Refused,
   type Reply,
