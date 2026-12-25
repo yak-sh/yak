@@ -160,10 +160,13 @@ export let visibleOwner = (
       and(
         absent('artifact'),
         absent('owner'),
-        or(
-          and(or(...ASSIGNED.map(present)), eq('filed.assignee', person)),
-          ...shared ? [and(...ASSIGNED.map(absent))] : [],
-        ),
+        // An ask is read by whom it is assigned to, and the rest is shared. A
+        // member reads both, so only the rest need be told from an ask. Every
+        // table a read names repeats this test, and workerd takes 100 KB of
+        // SQL (@yaks/sql `LENGTH`): the shorter it is, the more a read can ask.
+        shared
+          ? or(eq('filed.assignee', person), and(...ASSIGNED.map(absent)))
+          : and(or(...ASSIGNED.map(present)), eq('filed.assignee', person)),
       ),
     )
   }
