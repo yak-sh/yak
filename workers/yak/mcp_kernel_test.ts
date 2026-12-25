@@ -8,7 +8,8 @@ import {
   assertRejects,
   assertStringIncludes,
 } from '@std/assert'
-import { connector, kernel, meta, seed, unique } from './probe.ts'
+import { cookieValue, HOST_COOKIE } from '@yaks/platform/cookie'
+import { connector, kernel, meta, seed, signIn, unique } from './probe.ts'
 
 let k = await kernel()
 let space = unique('door'), other = unique('other')
@@ -146,5 +147,27 @@ test('/repl is for the signed in, and no page may frame it', async () => {
   assertStringIncludes(
     shown.headers.get('content-security-policy')!,
     "frame-ancestors 'none'",
+  )
+})
+
+test('a planted shared cookie cannot change the account the connector and Profile see', async () => {
+  let planted = await signIn(k)
+  let mine = `${HOST_COOKIE}=${cookieValue(them.cookie)}`
+  let mixed = `${planted.cookie}; ${mine}; ${them.cookie}`
+  let about = await connector(k, mixed).tool('about')
+  assertStringIncludes(about, them.email)
+  assertEquals(about.includes(planted.email), false)
+  let profile = await k.at(k.host, '/manage/account/profile', {
+    headers: { cookie: mixed },
+  })
+  assertStringIncludes(await profile.text(), them.email)
+  let who = (cookie: string) =>
+    k.at(k.host, '/login/who', { headers: { cookie } })
+  let junk = await who(`${HOST_COOKIE}=junk; ${them.cookie}`)
+  assertEquals((await junk.json()).signedIn, false)
+  let shared = await who(them.cookie)
+  assert((await shared.json()).signedIn)
+  assert(
+    shared.headers.getSetCookie().some((s) => s.startsWith(`${HOST_COOKIE}=`)),
   )
 })

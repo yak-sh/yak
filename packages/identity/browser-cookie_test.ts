@@ -1,20 +1,18 @@
-import { assert, assertEquals, assertStringIncludes } from '@std/assert'
+import { assertEquals, assertStringIncludes } from '@std/assert'
 import { test } from '@yaks/testing'
+import { COOKIE, HOST_COOKIE } from '@yaks/platform/cookie'
 import {
   hostCookie,
   protectedCookie,
   sessionCookie,
   SHARED_UNTIL,
-} from '@yaks/identity/browser-cookie'
-import { COOKIE, cookieValue, HOST_COOKIE } from '@yaks/platform/cookie'
-import { sign } from '@yaks/identity/token'
-import { bindings } from './binding-probe.ts'
-import { connector, kernel, signIn } from './probe.ts'
+} from './browser-cookie.ts'
+import { sign } from './token.ts'
 
 let request = (host: string, cookie: string) =>
   new Request(`https://${host}/login`, { headers: { cookie } })
 let secret = 'host-cookie-test'
-let env = bindings(secret, { APEX: 'yaks.app' }).env
+let env = { APEX: 'yaks.app', SESSION_SECRET: secret }
 let token = await sign({
   person: crypto.randomUUID(),
   space: null,
@@ -73,30 +71,4 @@ test('sign-in and sign-out set both cookies only on the apex', async () => {
   )
   assertEquals(elsewhere.headers.getSetCookie(), [set])
   assertEquals(hostCookie('x', 60).includes('Domain='), false)
-})
-
-let k = await kernel(), victim = await signIn(k), planted = await signIn(k)
-let protectedValue = `${HOST_COOKIE}=${cookieValue(victim.cookie)}`
-test('a planted shared cookie cannot change the account the connector and Profile see', async () => {
-  let mixed = `${planted.cookie}; ${protectedValue}; ${victim.cookie}`
-  let about = await connector(k, mixed).tool('about')
-  assertStringIncludes(about, victim.email)
-  assertEquals(about.includes(planted.email), false)
-  let profile = await k.at(k.host, '/manage/account/profile', {
-    headers: { cookie: mixed },
-  })
-  assertStringIncludes(await profile.text(), victim.email)
-  let invalid = await k.at(k.host, '/login/who', {
-    headers: { cookie: `${HOST_COOKIE}=junk; ${victim.cookie}` },
-  })
-  assertEquals((await invalid.json()).signedIn, false)
-  let migration = await k.at(k.host, '/login/who', {
-    headers: { cookie: victim.cookie },
-  })
-  assert((await migration.json()).signedIn)
-  assert(
-    migration.headers.getSetCookie().some((s) =>
-      s.startsWith(`${HOST_COOKIE}=`)
-    ),
-  )
 })
