@@ -152,6 +152,29 @@ let said = (r: Ran, now: number) =>
   (r.end == null ? ' running' : '') +
   (r.shape ? `, ${r.most} in one: ${r.shape.slice(0, SHAPE)}` : '')
 
+/** The rows a millisecond of quiet takes to count as filled. Live, the meter's
+ * stalls read about 26 for each, and a read that left the directory idle 8. */
+let RATE = 15
+
+/**
+ * Whether one piece of work that read `rows` in a quiet of `ms` filled it, so
+ * a request that arrived late waited behind it. Rows are what compute costs
+ * when the clock cannot say, so a longer quiet takes more of them: a read
+ * that took a small part of the quiet left the object idle for the rest, and
+ * the request was late on its way.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * // The hourly meter's stalls (bug 73244693, 2026-12-07 02:00 and 12:00 UTC).
+ * assertEquals(filled(1405, 35869), true)
+ * assertEquals(filled(1311, 33703), true)
+ * // One `GET /reads` of 70 ms of CPU, before a request its caller sent late
+ * // (the same bug, 2026-12-25 12:47 UTC).
+ * assertEquals(filled(1402, 10775), false)
+ * ```
+ */
+export let filled = (ms: number, rows: number): boolean => rows >= ms * RATE
+
 /**
  * How late a request reached an object, and how much of that was before the
  * object's incarnation began (`unborn`): the runtime's, starting it after a

@@ -536,7 +536,7 @@ import {
 } from '@yaks/workerd/defects'
 import { stalled as fileStall } from '@yaks/workerd/stalls'
 import { standing, tagged, waiting as waitingOn } from '@yaks/workerd/waits'
-import { held, lateness, type Ran } from './lib/held.ts'
+import { filled, held, lateness, type Ran } from './lib/held.ts'
 import { mask } from '@yaks/query/core'
 import {
   ambient,
@@ -655,11 +655,9 @@ type Uses = Record<string, string>
 // A directory request held this long is a stall worth saying (`#slow`), and
 // one said stands for those behind it for as long again and more. One that
 // only arrived late is the directory's when the directory took nothing else
-// on for this long before it, and one piece of work read BUSY rows in that
-// quiet: otherwise the time was the caller's, or the network's. The
-// directory reads about 75 rows a millisecond (a page's 1,728 rows took 23 ms
-// from the gateway), so the light requests of an ordinary second sum to BUSY
-// and hold nobody for that second.
+// on for this long before it, and one piece of work read enough rows to fill
+// that quiet (lib/held.ts `filled`): otherwise the time was the caller's, or
+// the network's.
 let SLOW = 1_000
 let SLOW_TOLD = 5_000
 // The wait for the storage to confirm a directory write, which `#slow`
@@ -683,7 +681,6 @@ let REWIND_WAIT = 5_000
 //   again, and a call or request that was fails to its caller, who holds them;
 // - a hosted model call's frozen request is kept before its ask names it, and
 //   is put only where none is kept.
-let BUSY = 10_000
 
 let ACROSSED = ['/query', '/apply', '/vocab.json', '/api/vocab']
 
@@ -6522,9 +6519,12 @@ export class Store extends Durable {
   // work, which only the work itself can name, since the object's clock stands
   // still while it computes. It is this object's stall only when the object
   // took nothing else on for a second of that wait (`quiet`), as a busy
-  // object cannot, and one piece of work read BUSY rows in that quiet. An
-  // idle object takes nothing on either, and a piece of work that awaited
-  // across the quiet, like an alarm firing wakes, read its rows outside it.
+  // object cannot, and one piece of work read enough rows in that quiet to
+  // fill it (`filled`). An idle object takes nothing on either, and a piece of
+  // work that awaited across the quiet, like an alarm firing wakes, read its
+  // rows outside it. Live, a `GET /reads` of 10,775 rows took 70 ms of a quiet
+  // of 1,402, while the Builder whose request came late computed for 1,366
+  // (bug 73244693, 2026-12-25 12:47 UTC).
   // Otherwise the time was spent before the request reached this object: a
   // caller's clock stands still too, so its send stamp is as late as the
   // compute it did before sending. Live, stores' and Builders' requests
@@ -6592,7 +6592,7 @@ export class Store extends Durable {
       // writes were confirmed a second late while the directory was idle
       // (bug 73244693, 2026-12-08 02:15 UTC).
       let holding = held >= SLOW && (fence || ran.named.length > 0)
-      if (!holding && (quiet < SLOW || busy < BUSY)) return
+      if (!holding && (quiet < SLOW || !filled(quiet, busy))) return
       this.#slowSaid = now
       this.#slowFence = fence
       let blockers = waits?.longest()
