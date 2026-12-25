@@ -5,7 +5,13 @@ import { MAIN } from './http.ts'
 import { bin, concat, type Kind, oid } from './oid.ts'
 import { deflate, entry, head, type Obj } from './pack.ts'
 import { mark, pkt } from './pkt.ts'
-import { BadPush, receivePack, type Receiver, warm } from './push.ts'
+import {
+  BadPush,
+  pushChanges,
+  receivePack,
+  type Receiver,
+  warm,
+} from './push.ts'
 import { sha1 } from './sha1.ts'
 import { DIR, FILE, sorted, treeBody } from './tree.ts'
 import { unpack } from './unpack.ts'
@@ -433,4 +439,36 @@ test('a push reads none of the top trees the advertisement before it read', asyn
     `ok ${MAIN}`,
   )
   assertEquals(read, [])
+})
+
+test('a push that leaves out an empty app directory changes only the app it edited', async () => {
+  let was = await space('one')
+  let now = await space('two')
+  let empty = await treeObj([])
+  let apps = await treeObj([
+    { name: 'a', mode: DIR, oid: was.appA.oid },
+    { name: 'b', mode: DIR, oid: was.appB.oid },
+    { name: 'empty', mode: DIR, oid: empty.oid },
+  ])
+  let root = await treeObj([{ name: 'apps', mode: DIR, oid: apps.oid }])
+  let tip = await commitOf(root.oid, [])
+  let next = await commitOf(now.root.oid, [tip.oid])
+  let stored = new Map<string, Obj>([
+    ...[tip, next].map((c) =>
+      [c.oid, { type: 'commit', bytes: c.bytes }] as [string, Obj]
+    ),
+    ...[root, apps, now.root, now.apps].map((t) =>
+      [t.oid, { type: 'tree', bytes: t.bytes }] as [string, Obj]
+    ),
+  ])
+  let { changes } = await pushChanges(
+    tip.oid,
+    next.oid,
+    (id) => Promise.resolve(stored.get(id)),
+    'apps',
+  )
+  assertEquals(
+    [...changes].map(([slug, [{ tree }]]) => [slug, tree]),
+    [['a', now.appA.oid]],
+  )
 })

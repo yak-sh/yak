@@ -53,6 +53,12 @@ export let pushedCommits = async (
   throw new BadPush('non-fast-forward; pull before pushing again')
 }
 
+// Git's name for a tree with no entries.
+let EMPTY = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
+
+// The directories in one root directory. An empty one counts as absent: a Git
+// client checks none out, so its next commit leaves it out, which would read
+// as that directory being removed.
 let subtrees = async (id: string | null, read: ReadObject, folder: string) => {
   let children = async (oid: string) => {
     let object = await read(oid)
@@ -68,7 +74,7 @@ let subtrees = async (id: string | null, read: ReadObject, folder: string) => {
     if (child.mode != DIR) {
       throw new BadPush(`${folder}/${child.name} must be a directory`)
     }
-    dirs.set(child.name, child.oid)
+    if (child.oid != EMPTY) dirs.set(child.name, child.oid)
   }
   return dirs
 }
