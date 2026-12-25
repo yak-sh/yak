@@ -1,6 +1,6 @@
 /** The parts the platform's spending page is drawn with: a sortable table and
  * its rows, facts, notes and sections. @module */
-import { createElement as h, Fragment, type ReactNode } from 'react'
+import { createElement as h, type ReactNode } from 'react'
 import {
   Card,
   type Col,
@@ -53,9 +53,6 @@ export let row = (
     nums.map((n) => h(Table.Cell, { mod: 'num' }, n)),
   ),
 })
-export let indented = (said: ReactNode) =>
-  h(Fragment, null, h(Table.Indent, null), said)
-
 export let facts = (all: [string, string][]) =>
   h(
     Card,

@@ -17,7 +17,7 @@ import {
   table,
   total,
 } from './ui-parts.ts'
-import type { Asked, Attributed, Payer } from './ui.ts'
+import type { Attributed, Payer } from './ui.ts'
 
 // The first day any of these maps holds.
 let firstOf = (maps: (ByDay | undefined)[]) =>
@@ -98,7 +98,6 @@ let NOBODY = 'No person’s work'
 
 export let daily = (
   spaces: Payer[],
-  asked: Asked[],
   names: Record<string, string>,
   now: number,
 ) => {
@@ -116,15 +115,6 @@ export let daily = (
   let paid = Object.entries(summed(spaces.map((s) => s.trend?.paid)))
     .filter(([d]) => shown(d) && d >= ymd(now - (DAYS - 1) * DAY))
     .reduce((a, [, n]) => a + n, 0)
-  let models: Record<string, ByDay> = {}
-  for (let a of asked) {
-    if (a.spending instanceof Error) continue
-    for (let [d, by] of Object.entries(a.spending.days)) {
-      for (let [p, n] of Object.entries(by)) {
-        models[p] = summed([models[p], { [d]: n }])
-      }
-    }
-  }
   let heads = ['', '30 days', '7 days', 'Today', 'Each day']
   let cols: Col[] = ['name', 'num', 'num', 'num', null]
   return section(
@@ -175,13 +165,6 @@ export let daily = (
         }; before that each day's total alone was recorded.`
         : "Each day's dollars by source and by who covered them are recorded from this deploy on; before it only each day's total was.",
     ),
-    Object.keys(models).length
-      ? table(
-        cols,
-        ['Conversations’ model calls', ...heads.slice(1)],
-        bySeller(models, names, now),
-      )
-      : null,
   )
 }
 

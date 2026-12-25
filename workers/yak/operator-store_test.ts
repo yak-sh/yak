@@ -12,6 +12,7 @@ import { asked, durable } from '../../packages/durable-object/testing.ts'
 import { driver } from '@yaks/durable-object/sql'
 import { meta } from '@yaks/sqlite'
 import { operatorMemory } from './operator-testing.ts'
+import { seenBy } from '@yaks/operator/operator-access'
 
 // A store whose every step owes another (forks forking) is worked a slice per
 // alarm: past `until` nothing more starts, and drain answers now so the next
@@ -49,6 +50,23 @@ test('a drain hands the object back between its phases', async () => {
     return await run()
   })
   assertEquals(seen.slice(0, 3), ['phone texts', 'request', 'channels'])
+})
+
+// Its tally names every person's conversations, so no person reads it.
+let spending = operatorMemory()
+test("a drain tallies the day of the Operator's requests, and only the admin reads it", async () => {
+  let at = new Date(Date.now() - 2 * 3_600_000).toISOString()
+  await spending.g.apply([{
+    entity: { eid: crypto.randomUUID() },
+    ask: {},
+    usage: { input_tokens: 10, output_tokens: 1 },
+    cost: { dollars: 0.5 },
+  }], { trusted: true, now: at })
+  await drain(spending)
+  let [row] = await spending.g.read('.spend')
+  assertEquals((row.spend as { dollars: number }).dollars, 0.5)
+  let member = seenBy(spending, { person: crypto.randomUUID(), member: true })
+  assertEquals(await member.read('.spend'), [])
 })
 
 // A hook's call pairing can outlive a day before its result is reported.

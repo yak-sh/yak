@@ -1,8 +1,8 @@
 /**
  * What the platform's admin inspects of a space's Operator, asked of its
  * store's `/query` (yaks.app's operator-api.ts): `operatorInspect{space,
- * read}`, answered with one row holding every person's conversations and work,
- * or what they spent. It reads whoever's, so only the kernel may ask, for the
+ * read}`, answered with one row holding every person's conversations and work.
+ * It reads whoever's, so only the kernel may ask, for the
  * platform's admin.
  *
  * @module
@@ -10,20 +10,16 @@
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { and, eq, parse, stringify } from '@yaks/query/core'
-import type { Spending } from '@yaks/spend/ledger'
 import type { Worked } from './operator-view.ts'
 
-/** What is asked: the work listed, or the spending, with its receipts
- * (`details`) and from the one conversation `open`. */
+/** What is asked: the work listed. */
 export type Inspecting = {
   space: string
-  read: 'work' | 'spending'
-  details?: boolean
-  open?: string
+  read: 'work'
 }
 
 /** What it is answered with, by what was read. */
-export type Inspected = { work?: Worked[]; spending?: Spending }
+export type Inspected = { work?: Worked[] }
 
 const HEAD = '.operatorInspect.space='
 
@@ -33,20 +29,16 @@ const HEAD = '.operatorInspect.space='
  * import { equal } from '@yaks/testing'
  * let work = { space: 's1', read: 'work' as const }
  * equal(inspectAsked(operatorInspect(work)), work)
- * let spent = { space: 's1', read: 'spending' as const, details: true, open: 'c1' }
- * equal(inspectAsked(operatorInspect(spent)), spent)
  * equal(inspectAsked('.task'), undefined)
  * equal(inspectAsked('.operatorInspect.space=s1'), undefined)
  * ```
  */
 export let operatorInspect = (
-  { space, read, details, open }: Inspecting,
+  { space, read }: Inspecting,
 ): string =>
   stringify(and(
     eq('operatorInspect.space', space),
     eq('operatorInspect.read', read),
-    ...details ? [eq('operatorInspect.details', 'true')] : [],
-    ...open ? [eq('operatorInspect.open', open)] : [],
   ))
 
 /** What an `operatorInspect` line asks, or undefined for any other line. */
@@ -59,13 +51,11 @@ export let inspectAsked = (text: string): Inspecting | undefined => {
       return raw == null ? [] : [[c.path[1], raw]]
     }),
   )
-  let { space, read, details, open } = said
-  if (read != 'work' && read != 'spending') return undefined
+  let { space, read } = said
+  if (read != 'work') return undefined
   let asked: Inspecting = {
     space,
     read,
-    ...details ? { details: true } : {},
-    ...open ? { open } : {},
   }
   return operatorInspect(asked) == text ? asked : undefined
 }

@@ -205,6 +205,15 @@ equal(late([asked, made], '2026-10-25'), ['2026-10-20'])
 equal(late([asked, made], '2026-10-20'), [])
 ```
 
+A host that sleeps between requests, such as a Durable Object, keeps no duty. It
+lists the package with `{"pooled": true}`: a request's `usage` or `cost` marks
+its day `untallied`, today too, and the mark owes a `tally_days` run in the same
+transaction. The run (`@yaks/spend/effects`) tallies the marked day an hour
+after its first new request, so a busy day is counted at most once an hour and a
+store nobody uses does nothing. The mark comes off only once the tally is kept.
+Each tally also marks the last day before it that has requests and no tally, up
+to 30 days back, so a store that begins to tally fills in its past.
+
 - `yak spend show [since] [--until day] [--top n]` reports a span of days, by
   default the Claude plan's week. A day is written in the time grammar
   (@yaks/vocab `timeSpan`): `2026-10-13`, `yesterday`, `3 days ago`. Its
@@ -291,14 +300,10 @@ of in the span (`partQuery`, @yaks/session/parts).
 A platform that hosts spaces, each paying for its own model calls from a budget,
 draws where all their dollars went over thirty days with `SpendingPage` from
 `@yaks/spend/ui`: dollars a day by seller, by who covered them (a paying plan,
-or the platform) and by person, then the spaces and conversations that spent
-most. The host reads the rows and hands in its own words: each seller's name,
-each space's plan, and any credit a provider granted.
-
-`@yaks/spend/ledger` counts one space's conversations for it. `spent` rolls each
-conversation's helpers up into it and prices each piece its requests carried;
-`reconciled` adds the costs and holds the platform's own receipts know of for
-requests whose rows have no cost.
+or the platform) and by person, then the spaces that spent most, each linked to
+its own tally at `<base>/<space>/_web/spend`. The host reads the rows and hands
+in its own words: each seller's name, each space's plan, and any credit a
+provider granted.
 
 ## Exports
 
@@ -307,10 +312,10 @@ requests whose rows have no cost.
 | `@yaks/spend`         | `tally`, `merged`, `ranked`, `empty`, `breakdown`, the limit and pace functions, `dollars`, `tokens`, `percent`, `label` |
 | `@yaks/spend/graph`   | `plugins()`, `untallied`, `late`                                                                                         |
 | `@yaks/spend/service` | the duty                                                                                                                 |
+| `@yaks/spend/effects` | `tally_days`, the tally where no duty stands                                                                             |
 | `@yaks/spend/tools`   | `yak spend show`, `tally` and `backfill`, and `shared`                                                                   |
 | `@yaks/spend/routes`  | `GET /spend/now`: every account as it stands                                                                             |
 | `@yaks/spend/views`   | the `Spend` page                                                                                                         |
-| `@yaks/spend/ledger`  | `spent`, `reconciled`: what one store's conversations spent                                                              |
 | `@yaks/spend/ui`      | `SpendingPage`, `spendingSearch`: a platform's spending across its spaces                                                |
 | `@yaks/spend/vocab`   | the components it keeps and the tools' declarations                                                                      |
 

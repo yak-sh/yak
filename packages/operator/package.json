@@ -246,7 +246,6 @@
     "@yaks/site": "0.2.43",
     "@yaks/spawn": "0.2.43",
     "@yaks/speech": "0.2.43",
-    "@yaks/spend": "0.2.43",
     "@yaks/sql": "0.2.43",
     "@yaks/sqlite": "0.2.43",
     "@yaks/store": "0.2.43",

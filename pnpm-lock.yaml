@@ -5741,9 +5741,6 @@ importers:
       '@yaks/speech':
         specifier: 0.2.43
         version: link:../speech
-      '@yaks/spend':
-        specifier: 0.2.43
-        version: link:../spend
       '@yaks/sql':
         specifier: 0.2.43
         version: link:../sql
@@ -7813,6 +7810,9 @@ importers:
       '@yaks/api':
         specifier: 0.2.43
         version: link:../api
+      '@yaks/effects':
+        specifier: 0.2.43
+        version: link:../effects
       '@yaks/file':
         specifier: 0.2.43
         version: link:../file

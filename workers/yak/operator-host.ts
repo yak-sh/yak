@@ -44,7 +44,6 @@ import { elapsed } from '@yaks/workerd/hops'
 import {
   addressed,
   type Bundle,
-  type Comp,
   type Graph,
   type ReadOpts,
   type TransientFrame,
@@ -121,7 +120,6 @@ import {
 } from '@yaks/operator/operator-view'
 import { KEPT } from '@yaks/operator/operator-aside'
 import { going, type Standing } from '@yaks/operator/work-standing'
-import { type Spending, spent } from '@yaks/spend/ledger'
 import { TAKE } from '@yaks/ux/conversation'
 import {
   type Asked,
@@ -1129,129 +1127,6 @@ export let workOf = async (
     ...talking,
     ...[...waiting, ...work, ...drawn].sort((a, b) => b.at.localeCompare(a.at)),
   ]
-}
-
-// How far back the Spending page reads, the days a request's split is kept
-// (@yaks/session `context_parts`), and the most helpers it names.
-let SPENT_DAYS = 30
-let NAMED = 200
-
-// What an ask's row carries for spending: who it went to and what it cost.
-let ASKED =
-  q`ask.to,entry.session,using.provider,attempt.state,usage.input_tokens,usage.cached_tokens,usage.output_tokens,cost.dollars,context_parts.parts,created.at,updated.at`
-
-/**
- * What this space's Operator spent over the last thirty days, for the
- * platform's admin (`everyone`): every conversation and task with its helpers
- * rolled up into it, each day's dollars by provider, and what each piece of
- * its requests cost (@yaks/spend/ledger `spent`). It reads only the
- * properties it counts, never what a request was sent.
- */
-export let spendingOf = async (
-  store: Store,
-  space: string,
-  person: string,
-  everyone: Named,
-  now = Date.now(),
-  audit: { details?: boolean; open?: string } = {},
-): Promise<Spending> => {
-  let since = new Date(now - SPENT_DAYS * 86_400_000).toISOString()
-  let [asks, sessions, tasks, edges, prices, providers, conversations] =
-    await Promise.all([
-      store.g.read(
-        q`.ask .created.at>=${since} .fields=${sub(ASKED)}`,
-      ),
-      store.g.read(
-        '.session .fields=doc.title,spawned.parent,spawned.call,fixed.parts,session.status,session.source,created.at,updated.at',
-      ),
-      store.g.read('.task .fields=doc.title'),
-      store.g.read('.contains .fields=edge.from,edge.to'),
-      store.g.read(
-        '.price .fields=price.input,price.output,price.cached,price.cache_write',
-      ),
-      store.g.read('.provider .fields=provider.name'),
-      conversationsOf(store, space, person, everyone),
-    ])
-  let titled = new Map(
-    tasks.map((t) => [t.entity.eid, String(comp(t, 'doc')?.title ?? '')]),
-  )
-  let carried = new Map<string, string>()
-  let sourceCalls = await store.g.get(
-    sessions.flatMap((s) =>
-      comp(s, 'session')?.source ? [String(comp(s, 'session')!.source)] : []
-    ),
-    ['call'],
-  )
-  let sourceEntries = await store.g.get(
-    sourceCalls.flatMap((s) =>
-      comp(s, 'call')?.source ? [String(comp(s, 'call')!.source)] : []
-    ),
-    ['entry'],
-  )
-  for (let e of edges) {
-    let { from, to } = comp(e, 'edge') ?? {}
-    if (titled.has(String(from))) carried.set(String(to), String(from))
-  }
-  let spawned = new Set(
-    sessions.filter((s) => s.spawned).map((s) => s.entity.eid),
-  )
-  let helpers = [
-    ...new Set(
-      asks.map((a) => String(comp(a, 'entry')?.session ?? ''))
-        .filter((s) => spawned.has(s) && !carried.has(s)),
-    ),
-  ]
-  let calls = await store.g.get(
-    sessions.flatMap((s) =>
-      comp(s, 'spawned')?.call ? [String(comp(s, 'spawned')!.call)] : []
-    ),
-    ['call'],
-  )
-  let briefs = new Map(calls.map((c) => [
-    c.entity.eid,
-    String((comp(c, 'call')?.args as Comp | undefined)?.prompt ?? '').split(
-      '\n',
-    )[0].slice(0, 80),
-  ]))
-  let called = new Map(sessions.flatMap((s) => {
-    if (!s.spawned) return []
-    // Named by its task; one started before that, by the words it was sent.
-    let brief = String(comp(s, 'doc')?.title ?? '') ||
-      briefs.get(String(comp(s, 'spawned')?.call))
-    return brief ? [[s.entity.eid, brief] as const] : []
-  }))
-  let titles = new Map([
-    ...conversations.map(({ root, title }) => [root, title] as const),
-    ...titled,
-    ...await Promise.all(
-      helpers.filter((h) => !called.has(h)).slice(0, NAMED)
-        .map(async (h) =>
-          [
-            h,
-            await titleAt(
-              store,
-              (await store.g.get([h], ['session', 'spawned', 'doc']))[0],
-            ),
-          ] as const
-        ),
-    ),
-    ...called,
-  ])
-  return spent({
-    ...audit,
-    since,
-    sources: [...sourceCalls, ...sourceEntries],
-    asks,
-    sessions,
-    tasks: carried,
-    titles,
-    prices: new Map(
-      prices.map((p) => [p.entity.eid, comp(p, 'price') ?? {}]),
-    ),
-    providers: new Map(
-      providers.map((p) => [p.entity.eid, String(comp(p, 'provider')?.name)]),
-    ),
-  })
 }
 
 /**
@@ -2917,14 +2792,8 @@ export let sentIn = (
 export let inspectIn = async (
   { store, named }: Pick<Operator, 'store' | 'named'>,
   { person, space }: Pick<Held, 'person' | 'space'>,
-  { read, details, open }: Inspecting,
-): Promise<Inspected> =>
-  read == 'work' ? { work: await workOf(store, space, person, named) } : {
-    spending: await spendingOf(store, space, person, named, Date.now(), {
-      details,
-      open,
-    }),
-  }
+  _asked: Inspecting,
+): Promise<Inspected> => ({ work: await workOf(store, space, person, named) })
 
 /** Every row an older release wrote moved now, for a caller that needs them. */
 export let caughtUp = async (store: Store): Promise<void> => {

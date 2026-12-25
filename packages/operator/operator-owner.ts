@@ -70,6 +70,9 @@ export const OWNED: [string, string, string?][] = [
     name,
   ): [string, string, string] => [name, 'assignee', 'filed']),
 ]
+/** What is nobody's to read as a person: the store's own tally of what every
+ * person's conversations spent (@yaks/spend). */
+export const UNREAD = ['spend', 'untallied']
 /** What an entity hangs on, as a path to what names an owner there. */
 export const ON = [
   'spawned.parent.',
@@ -121,6 +124,7 @@ let paths = (person: string) => {
   return {
     claimed: and(
       or(absent('operator_memory.person'), memory),
+      ...UNREAD.map(absent),
       ...names.map((path) => path.claimed),
       or(
         and(...MADE.map(absent)),
@@ -187,6 +191,7 @@ let NAMING = [
   ...new Set([
     ...OWNED.flatMap(([name, , comp = name]) => [name, comp]),
     'operator_memory',
+    ...UNREAD,
   ]),
 ]
 // What an entity's owner is read from: what names one on it, what it hangs
@@ -217,6 +222,7 @@ let named = (b: Bundle | undefined): (string | null)[] => {
   let memory = ref(b, 'operator_memory', 'person')
   return [
     ...memory ? [minted(memory) ? memory : null] : [],
+    ...UNREAD.flatMap((name) => b[name] ? [null] : []),
     ...OWNED.flatMap(([name, by, comp = name]) => {
       if (!b[name]) return []
       let v = (b[comp] as Comp | undefined)?.[by]

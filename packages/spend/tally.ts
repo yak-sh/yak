@@ -267,7 +267,9 @@ let gather = ({ spend: out, fixed, billed }: Sum, b: Bundle, rates: Rates) => {
   let weighed = total(parts.map(([, p]) => weigh(p)))
   let cost = comp(b, 'cost')
   let reported = cost.reported && typeof cost.dollars == 'number'
-  let spent = reported ? cost.dollars as number : weighed
+  // Dollars weighed as the request was made stand where no price is held now.
+  let known = reported || !price && typeof cost.dollars == 'number'
+  let spent = known ? cost.dollars as number : weighed
   // Dollars per part: weighed, scaled to what was reported; where nothing
   // weighs (no price), by tokens.
   let tokens = total(parts.map(([, p]) => total(p)))
@@ -295,7 +297,7 @@ let gather = ({ spend: out, fixed, billed }: Sum, b: Bundle, rates: Rates) => {
     }
     p.forEach((n, i) => all[i] += n)
   }
-  let unpriced = !price && !reported && !!tokens
+  let unpriced = !price && !known && !!tokens
   if (unpriced) {
     out.unpriced = name(out.unpriced, model)
     if (plan) plan.unpriced = name(plan.unpriced, model)

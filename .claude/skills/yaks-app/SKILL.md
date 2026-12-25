@@ -271,7 +271,8 @@ package each area goes to; the move for your area is the one to do or to follow.
   spend names its source (a provider, `voice`, `texts`, `browser`;
   @yaks/platform/meter `SOURCES`), which the space's `trend` keeps by the day
   beside what a paying plan covered; /admin/spending (@yaks/spend/ui) reads
-  those and each Operator's ask rows (@yaks/spend/ledger). A new thing that
+  those. Each Operator's store tallies its own requests (@yaks/spend/effects),
+  drawn for the admin at `/admin/<space>/_web/spend`. A new thing that
   costs money names its source too. An app's builders are `builders-and-builds`.
 - **A person's machine**: a space's tunnel (`tunnel.ts`) reaches its owner's
   machine. @yaks/operator/operator-machine `machineFor` connects a platform

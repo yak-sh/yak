@@ -1,7 +1,6 @@
 // The admin's Spending page (@yaks/admin/admin-spending, @yaks/spend/ui):
 // each day's dollars by source and by who covered them, as the directory's
-// spend rule keeps them, and each conversation and piece of a request as the
-// space's Operator recorded them; for the admin alone.
+// spend rule keeps them; for the admin alone.
 
 import { receive } from '@yaks/operator/operator-receive'
 import { test } from '@yaks/testing'
@@ -14,11 +13,9 @@ import { answer } from './admin.ts'
 import { directoryOf, META } from './directory.ts'
 import { platform } from './testing.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
-import { rootOf } from '@yaks/operator/operator-root'
 import { COOKIE } from '@yaks/platform/cookie'
 import { sign } from '@yaks/identity/token'
 import { monthOf } from '@yaks/billing/meter'
-import { receiptEid } from './model-spend.ts'
 
 let p = platform('admin-spending', { SESSION_SECRET: 'secret' })
 let dir = directoryOf(p.env.STORE)
@@ -109,9 +106,7 @@ let tables = (d: ParentNode) =>
   )
 
 let page = await get('/admin/spending')
-let [sources, operator, people, spaces, top, runs, fixed] = tables(
-  page.document,
-)
+let [sources, people, spaces] = tables(page.document)
 
 test('the spending page says what each day spent, by source and by who covered it', () => {
   assertEquals(page.status, 200)
@@ -131,9 +126,6 @@ test('the spending page says what each day spent, by source and by who covered i
     ['Anthropic', '$0.50', '$0.50', '$0.50'],
     ['Voice', '$0.25', '$0.25', '$0.25'],
     ['Workers AI', '$0.0005', '$0.0005', '$0.0005'],
-  ])
-  assertEquals(operator.slice(1).map((r) => r.slice(0, 2)), [
-    ['Workers AI', '$0.0005'],
   ])
 })
 
@@ -169,187 +161,18 @@ test('the spending page says what each person’s own work spent', () => {
   assertEquals(jeffs?.getAttribute('href'), `/admin/${jeff}`)
 })
 
-test('the top spaces and conversations each open on their page', () => {
-  assertEquals(spaces.slice(1), [['clerk', 'Free', '$0.75', '$0.75']])
-  assertEquals(top.slice(1).map((r) => r.slice(0, 3)), [
-    ['Conversation with Jeff', 'clerk', '$0.0005'],
+test('the top spaces each open on their page and their own tally', () => {
+  assertEquals(spaces.slice(1), [
+    ['clerk', 'Free', '$0.75', '$0.75', 'Where they went'],
   ])
   let open = [...page.document.querySelectorAll('.Table a')]
-    .find((a) => a.textContent == 'Conversation with Jeff')!
-  assertEquals(
-    open.getAttribute('href'),
-    `/admin/${eid}/operator/${rootOf(eid, jeff)}`,
-  )
-})
-
-test('every conversation says its cost, requests and tokens, newest first', () => {
-  assertEquals(runs[0].slice(0, 8), [
-    'Conversation or helper',
-    'Space',
-    'Settled cost',
-    'Request attempts',
-    'Input',
-    'Cached',
-    'Output',
-    'Wall time',
-  ])
-  assertEquals(runs[1].slice(0, 7), [
-    'Conversation with Jeff',
-    'clerk',
-    '$0.0005',
-    '1',
-    '500',
-    '0',
-    '0',
-  ])
-})
-
-test('what each request carries is listed piece by piece', () => {
-  // The fixed part's tokens, shared among its pieces by their sizes: the
-  // tool list and the persona each a group, carried by the one request.
-  assertEquals(fixed[0][0], 'The fixed part')
-  for (let group of ['The tool list (', 'The persona (']) {
-    let line = fixed.find((r) => r[0]!.startsWith(group))
-    assertEquals(line?.[2], '1', group)
-  }
+    .find((a) => a.textContent == 'Where they went')!
+  assertEquals(open.getAttribute('href'), `/admin/${eid}/_web/spend`)
 })
 
 let theirs = await get('/admin/spending', jeff)
 test('nobody but the admin reads it', () => {
   assertEquals(theirs.status, 404)
-})
-
-// The page folds helpers after its first five into a remainder. An audit
-// retains each one, with its direct parent and its own recorded cost.
-let helpers = Array.from({ length: 6 }, () => crypto.randomUUID())
-let helperAsks = helpers.map(() => crypto.randomUUID())
-let helperCalls = helpers.map(() => crypto.randomUUID())
-let conversation = rootOf(eid, jeff)
-let model = crypto.randomUUID()
-await service.store.g.apply(
-  helperCalls.map((eid, i) => ({
-    entity: { eid },
-    entry: { session: conversation },
-    call: {
-      to: model,
-      args: { prompt: `Check helper ${i}\nReport what changed.` },
-    },
-  })),
-  { trusted: true },
-)
-await service.store.g.apply(
-  helpers.flatMap((session, i) => [
-    {
-      entity: { eid: session },
-      session: {},
-      spawned: {
-        parent: i ? helpers[i - 1] : conversation,
-        call: helperCalls[i],
-      },
-    },
-    {
-      entity: { eid: helperAsks[i] },
-      entry: { session },
-      ask: { to: model },
-      usage: { input_tokens: 10, output_tokens: 1 },
-      ...i ? { cost: { dollars: i } } : {},
-    },
-  ]),
-  { trusted: true },
-)
-let [compaction, source, summary, unrelated, queued] = helpers.slice(0, 5).map(
-  () => crypto.randomUUID(),
-)
-let uncertain = crypto.randomUUID()
-await service.store.g.apply([
-  {
-    entity: { eid: uncertain },
-    entry: { session: helpers[1] },
-    ask: { to: model },
-  },
-  { entity: { eid: queued }, session: {}, spawned: { parent: conversation } },
-  { entity: { eid: source }, call: { to: model, source: helperAsks[5] } },
-  { entity: { eid: compaction }, session: { source } },
-  {
-    entity: { eid: summary },
-    entry: { session: compaction },
-    ask: { to: model },
-    cost: { dollars: 0.25 },
-    usage: { input_tokens: 20, output_tokens: 2 },
-  },
-  { entity: { eid: unrelated }, session: {} },
-  {
-    entity: { eid: crypto.randomUUID() },
-    entry: { session: unrelated },
-    ask: { to: model },
-    cost: { dollars: 99 },
-  },
-], { trusted: true })
-await dir.apply({
-  entities: [
-    { entity: { eid: receiptEid(helperAsks[0]) }, cost: { dollars: 0.5 } },
-    {
-      entity: { eid: receiptEid(uncertain) },
-      model_reservation: { space: eid, month, what: 'models', dollars: 0.75 },
-    },
-  ],
-}, kernel)
-let audit = async (person: string) => {
-  let path = `/admin/${eid}/operator`
-  return (await answer(
-    new Request(
-      `https://yaks.app${path}?format=json&conversation=${conversation}`,
-      {
-        headers: { cookie: cookies[person] },
-      },
-    ),
-    p.env,
-    path,
-    dir,
-  ))!
-}
-let exported = await audit(root)
-let spending = await exported.json()
-let denied = await audit(jeff)
-let summaryPage = await get(`/admin/${eid}/operator/${compaction}`)
-test('the admin reads every helper’s cost, lineage and standing as structured spending', () => {
-  assertEquals(exported.status, 200)
-  assertEquals(denied.status, 404)
-  assertEquals(summaryPage.status, 200)
-  assertEquals(
-    summaryPage.document.querySelector('.Desk_Head h1')?.textContent,
-    'Context summary',
-  )
-  let [run] = spending.runs
-  assertEquals([run.turns, run.unpriced, run.helpers.length], [9, 2, 7])
-  assertEquals(run.cost.toFixed(4), '15.2505')
-  assertEquals(run.settled.toFixed(4), '15.7505')
-  assertEquals([run.held, run.unsettled], [0.75, 1])
-  assertEquals(spending.runs.length, 1)
-  assertEquals(spending.requests.length, 9)
-  assertEquals(
-    spending.requests.some((r: { entity: { eid: string } }) =>
-      r.entity.eid == summary
-    ),
-    true,
-  )
-  assertEquals(
-    spending.requests.every((r: Record<string, unknown>) => !r.context_parts),
-    true,
-  )
-  let bySession = new Map(
-    run.helpers.map((h: Record<string, unknown>) => [h.session, h]),
-  )
-  assertEquals((bySession.get(queued) as Record<string, unknown>).turns, 0)
-  for (let [i, session] of helpers.entries()) {
-    let helper = bySession.get(session) as Record<string, unknown>
-    assertEquals(helper.parent, i ? helpers[i - 1] : conversation)
-    assertEquals(helper.title, `Check helper ${i}`)
-    assertEquals(helper.cost, i == 5 ? 5.25 : i)
-    assertEquals(helper.turns, i == 5 || i == 1 ? 2 : 1)
-    assertEquals(helper.unpriced, i < 2 ? 1 : 0)
-    assertEquals(typeof helper.status, 'string')
-  }
 })
 
 await dir.apply({
@@ -456,7 +279,7 @@ test('the admin spending HTML sorts its recorded source costs through accessible
   assertEquals(costlyFirst, ['Anthropic', 'Voice', 'Workers AI'])
   assertEquals(direction, 'ascending')
   assertEquals(
-    page.document.querySelectorAll('.Table_Heading button').length > 20,
+    page.document.querySelectorAll('.Table_Heading button').length > 10,
     true,
   )
   assertEquals(

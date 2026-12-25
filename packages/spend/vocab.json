@@ -175,15 +175,28 @@
       "wire": false,
       "embed": false,
       "type": "object",
-      "description": "a past day some of whose requests were written after it ended, as when a transcript is read in after the fact: on its day's row until the duty tallies that day again",
+      "description": "a day with requests its tally has not counted: a past day some of whose requests were written after it ended, as when a transcript is read in after the fact, or, where `tally_days` tallies, any day with a new request. On its day's row until that day is tallied again",
       "properties": {
         "day": {
           "$id": "urn:uuid:056f6b4f-e394-4ee7-a216-a15b0b2d7368",
           "type": "string",
           "stamped": true,
           "description": "the UTC day, `2026-10-20`"
+        },
+        "at": {
+          "$id": "urn:uuid:05a3e909-60e0-4059-bdbb-3716dc5fd244",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when the first request not yet tallied was written, where `tally_days` tallies: the day is tallied once it is old enough. Empty when the day is owed a tally at once, and while one is being made"
         }
       }
+    },
+    "tally_days": {
+      "effect": true,
+      "option": "pooled",
+      "created": ["untallied"],
+      "description": "Tally a day marked `untallied`, for a host that keeps no service standing. A request's usage marks its day, and a busy day is tallied at most once an hour."
     },
     "spend_slice": {
       "$id": "urn:uuid:23f31d96-0727-4fc7-adf4-65b979f552d1",

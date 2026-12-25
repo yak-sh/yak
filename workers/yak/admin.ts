@@ -85,7 +85,6 @@ import {
   appAbout,
   type Directory,
   directory,
-  directoryOf,
   fetch as directoryFetch,
   idOf,
   spaceOf,
@@ -145,7 +144,7 @@ import {
 } from '@yaks/visits/admin-funnel'
 import { lettersAt } from '@yaks/admin/admin-letters-view'
 import { replayEvents, replaysAt } from '@yaks/admin/admin-replays-view'
-import { OPERATORS, receipted, spendingPage } from '@yaks/admin/admin-spending'
+import { spendingPage } from '@yaks/admin/admin-spending'
 import { visitsPage } from '@yaks/visits/admin-visits-page'
 import { GRAPH } from './operator-graph.ts'
 import { caught } from '@yaks/workerd/defects'
@@ -161,6 +160,7 @@ import {
   type MarkedApp,
 } from '@yaks/platform/routes'
 import { NAMES } from '@yaks/ui/navigate'
+import { SPACE_PARTS } from '@yaks/platform/directory-space'
 import { lookingAhead } from '@yaks/ui/ahead'
 import { keepingOf } from './replays.ts'
 import { admin } from './tool.ts'
@@ -181,10 +181,6 @@ export let staff = async (req: Request, env: Env, dir: Directory) => {
   if (!person) return null
   return await admin({ dir, person }) ? person : ''
 }
-
-// What every space is given free each month: the platform space's word.
-let freeOf = (d: Reading) =>
-  freeBudgetOf(d.census.spaces.find((r) => platformSpace(r.space)))
 
 export let read = (
   env: Host,
@@ -542,22 +538,6 @@ let asking = <K extends Inspecting['read']>(
   })
 let failed = (e: Error) => empty(`The Operator could not be read: ${e.message}`)
 
-let spendingRead = async (
-  env: Env,
-  space: Space,
-  person: string,
-  open?: string,
-) => {
-  let spending = await asking(env, space, person, {
-    read: 'spending',
-    details: true,
-    open,
-  })
-  if (spending instanceof Error) return spending
-  let dir = directoryOf(env.STORE)
-  return await receipted((q) => dir.read(q), spending)
-}
-
 // A space's Operator, inspected: every person's conversation with it and the
 // work each started, or, with `open`, one of them drawn as its chat app
 // draws it. Each is read when asked, so a reload shows what has happened.
@@ -666,6 +646,8 @@ let inspecting = async (
 
 // How many spaces the Sessions page asks, and how many sessions it shows.
 let SPACES = 30
+// What it reads of each: its space whole.
+let OPERATORS = ['space', ...SPACE_PARTS, 'trend']
 let SESSIONS = 100
 
 // Every person's sessions with the Operator in the most recently active
@@ -992,8 +974,6 @@ export let answer = async (
       await spendingPage({
         dir,
         ready,
-        free: freeOf(d),
-        spending: (space) => spendingRead(env, space, who),
         creditKey: async () => (await withPlatformKeys(env)).ELEVENLABS_API_KEY,
       }),
     )
@@ -1047,21 +1027,6 @@ export let answer = async (
       null,
       404,
     )
-  }
-  // The same bounded spending read as the page, with every helper retained
-  // for audits rather than the page's first few and a combined remainder.
-  if (
-    part == 'operator' && !open && asked.searchParams.get('format') == 'json'
-  ) {
-    let spending = await spendingRead(
-      env,
-      spaceOf(r),
-      who,
-      asked.searchParams.get('conversation') ?? undefined,
-    )
-    return spending instanceof Error
-      ? Response.json({ message: spending.message }, { status: 503 })
-      : Response.json(spending)
   }
   return part
     ? await operatorPage(d, env, r, who, open)

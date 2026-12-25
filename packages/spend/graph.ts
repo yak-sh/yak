@@ -5,9 +5,13 @@
  * that day again without being asked. Today needs no mark: every pass tallies
  * it.
  *
+ * Where no duty stands (the `pooled` option, as in a Durable Object), every
+ * day a request is written on is marked, today too, and the mark owes a
+ * `tally_days` run (./effects.ts) in the same transaction.
+ *
  * @module
  */
-import type { Bundle, Plugin } from '@yaks/graph'
+import type { Bundle, Comp, Plugin } from '@yaks/graph'
 import { hook } from '@yaks/graph/plugin'
 import { after } from '@yaks/fp'
 import { dayEid, dayOf } from './window.ts'
@@ -57,5 +61,57 @@ export let untallied = (now: () => number = Date.now): Plugin => ({
   },
 })
 
+let part = (b: Bundle | undefined, name: string) =>
+  b?.[name] as Comp | null | undefined
+
+/** Mark each day a batch's requests were asked on. The marks join the batch, so
+ * the pool, whose hook comes after, owes each its run. A request's usage can arrive in a later write than its ask, so both are
+ * read from the store. A day already waiting is left as it is, so a busy hour
+ * writes one mark. */
+export let owing = (now: () => number = Date.now): Plugin => ({
+  name: '@yaks/spend',
+  hooks: {
+    commit: hook(['usage', 'cost'], (bundles, tx, _error, context) => {
+      let eids = bundles.filter((b) => b.usage || b.cost)
+        .map((b) => b.entity.eid)
+      if (!eids.length) return bundles
+      return after(tx.get(eids, ['ask', 'created']), (rows) => {
+        let days = [
+          ...new Set(rows.flatMap((b) => {
+            let at = part(b, 'created')?.at
+            return b?.ask && typeof at == 'string' ? [dayOf(at)] : []
+          })),
+        ]
+        if (!days.length) return bundles
+        return after(tx.get(days.map(dayEid), ['untallied']), (marks) => {
+          let waiting = new Set(
+            marks.filter((b) => part(b, 'untallied')?.at)
+              .map((b) => b.entity.eid),
+          )
+          let fresh = days.filter((day) => !waiting.has(dayEid(day)))
+          if (!fresh.length) return bundles
+          let at = context?.now?.() ?? new Date(now()).toISOString()
+          let owed = fresh.map((day): Bundle => ({
+            entity: { eid: dayEid(day) },
+            untallied: { day, at },
+          }))
+          return after(
+            tx.patch(owed),
+            () => [...bundles, ...owed.map((b) => ({ ...b, $quiet: true }))],
+          )
+        })
+      })
+    }),
+  },
+})
+
+/** What a config can set. */
+export type Options = {
+  /** tally by effect rather than by the duty, for a host that sleeps */
+  pooled?: boolean
+}
+
 /** The plugins this package adds to a graph. */
-export let plugins = (): Plugin[] => [untallied()]
+export let plugins = (_host?: unknown, options: Options = {}): Plugin[] => [
+  options.pooled ? owing() : untallied(),
+]
