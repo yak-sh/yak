@@ -177,11 +177,14 @@ let childOf = (
  * ({@link childPath}). Paths inside it — the database, a relative plugin — are
  * resolved against the file itself.
  */
-export let read = (path: string): Config => {
+export let read = (
+  path: string,
+  text: (file: URL) => string = disk.readTextFileSync,
+): Config => {
   let base = new URL(path, `file://${system.cwd()}/`)
   let said: unknown
   try {
-    said = configFormat.read(JSON.parse(disk.readTextFileSync(base)))
+    said = configFormat.read(JSON.parse(text(base)))
   } catch (e) {
     throw new Error(`${path}: ${(e as Error).message}`)
   }

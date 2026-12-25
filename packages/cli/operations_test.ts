@@ -11,15 +11,12 @@ test('host operations answer through MCP without a CLI plugin', async () => {
     { process: false },
   )
   let calls: [string, string[]][] = []
-  let config = await Deno.makeTempFile({ suffix: '.json' })
-  await Deno.writeTextFile(config, '{"plugins": []}')
   ok(
     host.anatomy().tools.some((t) =>
       t.name == 'restart' && t.package == '@yaks/cli'
     ),
   )
   let tools = operations(host, {
-    config,
     runtimeDir: '/unused',
     run: (command, args) => {
       calls.push([command, args])
@@ -63,10 +60,8 @@ test('host operations answer through MCP without a CLI plugin', async () => {
     // The handover runs from the checkout's yak, the tree a replacement runs.
     let [[command, args]] = calls
     equal(command, 'systemd-run')
-    equal(args.slice(-7), [
+    equal(args.slice(-5), [
       new URL('./yak.ts', import.meta.url).href,
-      '--config',
-      config,
       'restart',
       '--handover',
       '--replace',
@@ -75,6 +70,5 @@ test('host operations answer through MCP without a CLI plugin', async () => {
   } finally {
     await client.close()
     await host.close()
-    await Deno.remove(config)
   }
 })

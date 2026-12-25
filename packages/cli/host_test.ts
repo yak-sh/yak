@@ -213,43 +213,33 @@ let serving = (host: { handler?: Handler }): Handler => {
 let compose = (config: Config, load?: Load, opts?: ComposeOpts) =>
   composing(config, every(config), load, opts)
 
-let write = (path: string, body: unknown) =>
-  Deno.writeTextFileSync(path, JSON.stringify(body))
+// A config file read from text in memory, under a name it resolves against.
+let readAs = (path: string, text: string) => read(path, () => text)
 
 test('a config resolves its database and its relative plugins against itself', () => {
-  let dir = Deno.makeTempDirSync()
-  try {
-    write(`${dir}/yak.json`, {
+  let config = readAs(
+    '/box/yak.json',
+    JSON.stringify({
       db: 'graph.db',
       plugins: ['./plugins/mail', '@yaks/session'],
       port: 9000,
-    })
-    let config = read(`${dir}/yak.json`)
-    assertEquals(config.db, `${dir}/graph.db`)
-    assertEquals(config.plugins, [
-      `file://${dir}/plugins/mail`,
-      '@yaks/session',
-    ])
-    assertEquals(config.port, 9000)
-  } finally {
-    Deno.removeSync(dir, { recursive: true })
-  }
+    }),
+  )
+  assertEquals(config.db, '/box/graph.db')
+  assertEquals(config.plugins, [
+    'file:///box/plugins/mail',
+    '@yaks/session',
+  ])
+  assertEquals(config.port, 9000)
 })
 
 test('a config that is not an object, or not JSON, says which file', () => {
-  let dir = Deno.makeTempDirSync()
-  try {
-    write(`${dir}/list.json`, [1, 2])
-    Deno.writeTextFileSync(`${dir}/bad.json`, '{')
-    assertThrows(
-      () => read(`${dir}/list.json`),
-      Error,
-      'a config is a JSON object',
-    )
-    assertThrows(() => read(`${dir}/bad.json`), Error, 'bad.json')
-  } finally {
-    Deno.removeSync(dir, { recursive: true })
-  }
+  assertThrows(
+    () => readAs('/box/list.json', '[1, 2]'),
+    Error,
+    'a config is a JSON object',
+  )
+  assertThrows(() => readAs('/box/bad.json', '{'), Error, 'bad.json')
 })
 
 test('a host without a database refuses rather than guessing one', () => {
@@ -310,10 +300,10 @@ test('compose takes each facet from its own subpath, and mounts the doors', asyn
 })
 
 test("a keyed write at a box's door keeps its receipt in the file's write log, and a resend after a reopen is told the same", async () => {
-  let dir = await Deno.makeTempDir()
-  let config = { db: `${dir}/box.db`, plugins: ['shop', ...HTTP] }
+  let db = open(':memory:')
+  let config = { db: ':memory:', plugins: ['shop', ...HTTP] }
   let send = async () => {
-    let host = await compose(config, only({ shop }))
+    let host = await compose(config, only({ shop }), { db })
     try {
       let r = await serving(host)(
         new Request('http://h/apply', {
@@ -330,33 +320,28 @@ test("a keyed write at a box's door keeps its receipt in the file's write log, a
   try {
     let first = await send()
     assertEquals(await send(), first)
-    let db = open(config.db)
     let kept = writes(writeLog(db), undefined, true).length
     let books = db.query(
       select({ cols: [col('entity')], from: table('book') }),
     )
-    db.close()
     assertEquals([first[0], kept, books.length], [200, 1, 1])
   } finally {
-    await Deno.remove(dir, { recursive: true })
+    db.close()
   }
 })
 
 // Each statement compiled is kept by the registry it was compiled through, so
 // a registry of its own would have every graph compile everything again.
-test('two files of one vocabulary share its read overrides', async () => {
-  let dir = await Deno.makeTempDir()
+test('two stores of one vocabulary share its read overrides', async () => {
   let load = only({ shop })
-  let at = (name: string) =>
-    compose({ db: `${dir}/${name}.db`, plugins: ['shop'] }, load)
-  let one = await at('one'), two = await at('two')
+  let at = () => compose({ db: ':memory:', plugins: ['shop'] }, load)
+  let one = await at(), two = await at()
   try {
     assert(one.vocab === two.vocab)
     assert(one.derived === two.derived)
   } finally {
     await one.close()
     await two.close()
-    await Deno.remove(dir, { recursive: true })
   }
 })
 
@@ -398,8 +383,8 @@ test('a numbered host reads an eid in prose as the id it holds', async () => {
 })
 
 test('a read-only host resolves prose ids without reading every series', async () => {
-  let dir = await Deno.makeTempDir()
-  let config = { db: `${dir}/box.db`, plugins: ['shop'], numbers: true }
+  let db = open(':memory:')
+  let config = { db: ':memory:', plugins: ['shop'], numbers: true }
   let load = only({
     shop: {
       graph: { plugins: (host) => [ids(host.vocab)] },
@@ -418,14 +403,17 @@ test('a read-only host resolves prose ids without reading every series', async (
     },
   })
   try {
-    let writer = await compose(config, load)
+    let writer = await compose(config, load, { db })
     let eid = mint()
     try {
       await writer.graph.apply([{ entity: { eid }, book: {} }])
     } finally {
       await writer.close()
     }
-    let reader = await composing(config, ['graph'], load, { readOnly: true })
+    let reader = await composing(config, ['graph'], load, {
+      db,
+      readOnly: true,
+    })
     let events: Event[] = []
     let stop = channel(reader.graph).subscribe((event) => events.push(event))
     try {
@@ -446,7 +434,7 @@ test('a read-only host resolves prose ids without reading every series', async (
       await reader.close()
     }
   } finally {
-    await Deno.remove(dir, { recursive: true })
+    db.close()
   }
 })
 
@@ -1668,18 +1656,19 @@ test('a facet hangs its timer off the host ending, and closing cancels it', asyn
   assertEquals(late, 0, 'a timer fired after the database was let go')
 })
 
-// Two independently composed hosts share a file-backed journal. Composition
+// Two independently composed hosts share a journal. Composition
 // installs their fixture; the case observes commits through their feed.
-let journalFile = `${Deno.makeTempDirSync()}/graph.db`
+let journalStore = open(':memory:')
 let journalConfig: Config = {
-  db: journalFile,
+  db: ':memory:',
   plugins: ['shop', { use: '@yaks/journal', with: { every: 5 } }],
 }
-let journalHere = await compose(journalConfig, only({ shop }))
-let journalThere = await compose(journalConfig, only({ shop }))
+let journal = () => compose(journalConfig, only({ shop }), { db: journalStore })
+let journalHere = await journal()
+let journalThere = await journal()
 
 test('a host hears what another host commits to the same store, and not what it commits itself', async () => {
-  let db = journalFile, here = journalHere, there = journalThere
+  let here = journalHere, there = journalThere
   try {
     let heard: Bundle[] = []
     let stop = here.feed?.(({ applied }) => void heard.push(...applied.flat()))
@@ -1694,7 +1683,7 @@ test('a host hears what another host commits to the same store, and not what it 
   } finally {
     await here.close()
     await there.close()
-    Deno.removeSync(db.slice(0, -'/graph.db'.length), { recursive: true })
+    journalStore.close()
   }
 })
 
@@ -2093,23 +2082,25 @@ test('compose refuses roles without a graph', async () => {
   )
 })
 
-test('an invalid plugin config creates no absent database', async () => {
-  let dir = Deno.makeTempDirSync()
-  let path = `${dir}/absent/graph.db`
-  try {
+test(
+  'an invalid plugin config is refused before any database is opened',
+  async () => {
+    // A directory nobody can make: opening it first would fail another way.
     await assertRejects(
       () =>
-        composing({ db: path, plugins: ['broken'] }, ['graph'], () => {
-          throw new Error('broken plugin import')
-        }),
+        composing(
+          { db: '/proc/absent/graph.db', plugins: ['broken'] },
+          ['graph'],
+          () => {
+            throw new Error('broken plugin import')
+          },
+        ),
       Error,
       'broken plugin import',
     )
-    assertThrows(() => Deno.statSync(`${dir}/absent`), Deno.errors.NotFound)
-  } finally {
-    Deno.removeSync(dir, { recursive: true })
-  }
-}, { tags: ['migration'] })
+  },
+  { tags: ['migration'] },
+)
 
 // Compose, stop and close a private host at file load. The timed check sees
 // frozen observations only; no database, service or asynchronous work survives.
@@ -2195,8 +2186,7 @@ test('a graph writer never starts, works or stops its inert effects pool', () =>
 // A store a writer opened with a plugin that requires itself, opened again by
 // configs without it: at file load, so the timed check sees outcomes only.
 let requirement = await (async () => {
-  let dir = Deno.makeTempDirSync()
-  let db = `${dir}/graph.db`
+  let db = open(':memory:')
   // One declaration, required only under the option that shapes the rows.
   let history: Plugged = {
     graph: { required: (options: Options) => options.versions === true },
@@ -2204,7 +2194,8 @@ let requirement = await (async () => {
   let load = only({ shop, kept: history, lent: history })
   let opening = async (plugins: Config['plugins']) => {
     try {
-      await (await composing({ db, plugins }, ['graph'], load)).close()
+      let config = { db: ':memory:', plugins }
+      await (await composing(config, ['graph'], load, { db })).close()
     } catch (error) {
       return error
     }
@@ -2216,12 +2207,10 @@ let requirement = await (async () => {
       { use: 'lent', with: { versions: false } },
     ])
     let refused = await opening(['shop'])
-    let sql = open(db)
-    meta(sql).del(`${REQUIRED}kept`)
-    sql.close()
+    meta(db).del(`${REQUIRED}kept`)
     return { refused, dropped: await opening(['shop']) }
   } finally {
-    Deno.removeSync(dir, { recursive: true })
+    db.close()
   }
 })()
 test('a store refuses a config without a plugin its data requires, naming it, until the requirement is dropped', () => {

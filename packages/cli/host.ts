@@ -324,6 +324,9 @@ export type ComposeOpts = {
    * reader never changes the schema; every other host brings the file to its
    * composed schema as it opens (@yaks/sqlite `follow`). */
   readOnly?: boolean
+  /** The database this host works in, already open, in place of opening the
+   * one `config.db` names. Whoever opened it closes it. */
+  db?: Opened
   /** the thread running the duties this host hands off */
   thread?: Thread
   /** The read door of a web or worker; this host closes an owned reader
@@ -534,7 +537,9 @@ let composed = async (
   // (`moded`), which the read-only door does not open, so a reader in a mode
   // takes the writer's connection.
   let open = async (): Promise<Opened> =>
-    opts.readOnly && !mode
+    opts.db
+      ? opts.db
+      : opts.readOnly && !mode
       ? (await import('@yaks/sqlite/read-db')).open(path)
       : (await import('@yaks/sqlite/db')).open(path)
   let recorded: Traces | undefined
@@ -579,8 +584,8 @@ let composed = async (
     // An existing graph can refuse before any plugin runtime is imported.
     // Keep its connection; absent graphs wait for a valid assembly before
     // creating a file or its directory.
-    let exists = false
-    if (path != ':memory:') {
+    let exists = !!opts.db
+    if (!exists && path != ':memory:') {
       try {
         disk.statSync(path)
         exists = true
@@ -1448,7 +1453,7 @@ let composed = async (
                 opts.reader?.close?.()))
             await wait('storage', () =>
               cleanup('close storage', () =>
-                sql.close()))
+                opts.db ? undefined : sql.close()))
             unfault()
             await wait('reports', () =>
               report.close())
@@ -1471,7 +1476,8 @@ let composed = async (
             return shut()
           }
           try {
-            await wait('process ending', () => finish(selfEid(), ended(code)))
+            await wait('process ending', () =>
+              finish(selfEid(), ended(code)))
           } catch (e) {
             await report(e, { tags: { step: 'close host' } })
           }
@@ -1501,7 +1507,10 @@ let composed = async (
       await report(error, { tags: { step: 'compose host' } })
       await cleanup('close capture', () => captureControl?.close())
       await cleanup('close traces', () => recorded?.close())
-      await cleanup('close storage', () => opened?.close())
+      await cleanup(
+        'close storage',
+        () => opts.db ? undefined : opened?.close(),
+      )
     } finally {
       unfault()
       await report.close()

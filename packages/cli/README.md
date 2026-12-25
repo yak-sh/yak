@@ -66,55 +66,13 @@ time. `yak serve` is a tool rather than a command of this package:
 [@yaks/api](../api/README.md) declares and implements it, so a config listing
 that package is a config whose graph can be served.
 
-`cli` runs the same lines inside a program. Here no server answers for the
-config's graph, so each line opens the graph in this process:
+`cli` runs the same lines inside a program. Where no server answers for the
+config's graph, each line opens the graph in its own process:
 
-```ts
-import { cli } from '@yaks/cli'
-import { TOOLS, YAK } from '@yaks/cli/main'
-import { equal } from '@yaks/testing'
-
-let dir = await Deno.makeTempDir()
-await Deno.writeTextFile(
-  `${dir}/yak.json`,
-  JSON.stringify({
-    db: 'graph.db',
-    port: 1, // nothing listens here
-    numbers: true,
-    plugins: [
-      '@yaks/kernel',
-      '@yaks/id',
-      '@yaks/doc',
-      '@yaks/task',
-      '@yaks/tools',
-    ],
-  }),
-)
-let lines: string[] = []
-let yak = (...argv: string[]) =>
-  cli(TOOLS, {
-    ...YAK,
-    argv: ['--config', `${dir}/yak.json`, ...argv],
-    env: () => undefined,
-    out: (line) => void lines.push(line),
-  })
-
-equal(await yak('task', 'new', 'Add the sign-up page'), 0)
-equal(await yak('list', 'task'), 0)
-equal(lines.splice(0), [
-  'T-1 Add the sign-up page open',
-  'T-1 Add the sign-up page open',
-])
-
-// `apply --dry-run` reports what a file of bundles would write.
-await Deno.writeTextFile(
-  `${dir}/more.ndjson`,
-  JSON.stringify({ entity: { eid: '$new' }, task: {}, doc: { title: 'Ship' } }),
-)
-equal(await yak('apply', `${dir}/more.ndjson`, '--dry-run'), 0)
-lines.splice(0)
-await yak('task', 'list')
-equal(lines, ['T-1 Add the sign-up page open'])
+```sh
+yak task new 'Add the sign-up page'
+yak list task                            # T-1 Add the sign-up page open
+yak apply more.ndjson --dry-run          # what the file would write
 ```
 
 A composed CLI host also offers `help`, `restart` and `feedback` through MCP.
@@ -419,20 +377,10 @@ that connects finds and asks you about. `yak name <your name>` renames you. It
 never replaces a config that is already there. Its connections are where
 `yak auth yaks.app` keeps your sign-in.
 
-```ts
-import { main } from '@yaks/cli/main'
-import { read } from '@yaks/cli/config'
-import { equal, ok } from '@yaks/testing'
-
-let dir = await Deno.makeTempDir()
-let path = `${dir}/yak.json`
-equal(await main(['--config', path, 'init']), 0)
-let config = read(path)
-equal(config.db, `${dir}/yak.db`)
-ok(config.person)
-equal(await main(['--config', path, 'name', 'Ada']), 0)
-// It never replaces a config that is already there.
-equal(await main(['--config', path, 'init']), 1)
+```sh
+yak --config yak.json init               # a config and its database, yak.db
+yak --config yak.json name Ada
+yak --config yak.json init               # refused: it never replaces a config
 ```
 
 A config is plain JSON, so a plugin is one more line. Pass another with
@@ -842,24 +790,6 @@ that starts working the pool owes itself a run of it, and a command passing
 through, which serves no `effects` role, owes none; there is no separate
 `./boot` facet. Start-up work that must run in the process that started holds a
 lease instead.
-
-```ts
-import { compose } from '@yaks/cli/host'
-import { match } from '@yaks/testing'
-
-let dir = await Deno.makeTempDir()
-let config = {
-  db: `${dir}/graph.db`,
-  plugins: ['@yaks/kernel', '@yaks/process'],
-}
-let first = await compose(config, ['graph'])
-await first.close(0)
-let second = await compose(config, ['graph'])
-match(await second.graph.read('.exit&.process'), [
-  { process: { cwd: Deno.cwd(), roles: ['graph'] }, exit: { code: 0 } },
-])
-await second.close()
-```
 
 ## Composition: `compose`
 

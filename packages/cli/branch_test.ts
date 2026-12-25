@@ -32,10 +32,11 @@ let load = <F extends keyof Facets>(spec: string, name: F) =>
       : null) as Facets[F] | null,
   )
 
-let dir = Deno.makeTempDirSync()
 let h = await compose(
   {
-    db: `${dir}/graph.db`,
+    // One database in memory that every connection to the name shares, so a
+    // branch's host opens what this one wrote.
+    db: 'file:/branches?vfs=memdb',
     plugins: [
       '@yaks/kernel',
       '@yaks/doc',
@@ -129,7 +130,6 @@ let seen = await (async () => {
     }
   } finally {
     await h.close()
-    Deno.removeSync(dir, { recursive: true })
   }
 })()
 
