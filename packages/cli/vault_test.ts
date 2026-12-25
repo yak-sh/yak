@@ -61,7 +61,7 @@ test('a graph keeps its secrets beside its database, or in memory', async () => 
 })
 
 // Removed and replaced values remain private and recoverable without being active.
-test('vault trash retains removed and rotated secrets', async () => {
+test('vault trash retains removed and rotated secrets', () => {
   let dir = memory()
   let vault = fileVault(`${dir}/secrets`)
   let eid = secretEid('A')
