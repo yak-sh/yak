@@ -6,7 +6,7 @@
 // back by it, is landed first (`Attempt.land`).
 import type { Access, Bundle, Eid, ReadTx } from '@yaks/graph'
 import { backoff, type Clock, system } from '@yaks/fp'
-import { Stale } from '@yaks/graph/errors'
+import { Refused, Stale } from '@yaks/graph/errors'
 import { and, eq, every, list, stringify as text, want } from '@yaks/query'
 import type { Vocab } from '@yaks/vocab'
 import { decode, stringify } from '@yaks/vocab/wire'
@@ -37,6 +37,13 @@ let answered = async (response: Response): Promise<unknown> => {
       String(rest.prop),
       rest.current,
     )
+  }
+  // A handler tells a refusal of its writes from a fault by its class.
+  if (error == 'Refused') {
+    let { summary: _, ...at } = rest
+    throw Object.assign(new Refused(String(message ?? body)), at, {
+      status: response.status,
+    })
   }
   throw Object.assign(new Error(String(message ?? body)), rest, {
     name: String(error ?? 'Error'),

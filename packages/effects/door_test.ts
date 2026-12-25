@@ -425,3 +425,21 @@ test('a remote lookup of an empty eid finds no row and asks for none', async () 
   })
   equal(await tx.get(['']), [])
 })
+
+test('a write its store refuses reaches the handler as a Refused, saying where', async () => {
+  let { land } = remote(() =>
+    Promise.resolve(Response.json({
+      error: 'Refused',
+      message: 'combat.hp: 0 is less than 1',
+      comp: 'combat',
+      prop: 'hp',
+    }, { status: 400 }))
+  )
+  let err = await land('r1', 'token', []).then(() => undefined, (e) => e)
+  ok(err instanceof Refused, `expected Refused, got ${err}`)
+  equal([err.message, err.comp, err.prop], [
+    'combat.hp: 0 is less than 1',
+    'combat',
+    'hp',
+  ])
+})
