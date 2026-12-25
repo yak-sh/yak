@@ -5,6 +5,7 @@ import { remote, worker } from '@yaks/effects/work'
 import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { clock, equal, test } from '@yaks/testing'
+import { Interrupted } from '@yaks/tools/errors'
 import { loadVocab } from '@yaks/vocab'
 import { effectDoc } from '@yaks/effects'
 import { doorOf, LOOK, ringing, rouse } from './hires.ts'
@@ -93,3 +94,30 @@ test('the store rings again when a run is due, and looks when none is', async ()
     1,
   ])
 })
+
+for (
+  let [stopBeforeReject, error, reported] of [
+    [true, new Interrupted('the reader closed', 'signal'), false],
+    [false, new Interrupted('the reader closed', 'signal'), true],
+    [true, new Error('read failed'), true],
+  ] as const
+) {
+  test(`worker ring ${error.name} ${stopBeforeReject ? 'during shutdown' : 'while running'}`, async () => {
+    let time = clock(0)
+    let stop = new AbortController()
+    let read = Promise.withResolvers<number | null>()
+    let errors: unknown[] = []
+    let going = ringing(
+      { ring: () => read.promise },
+      stop.signal,
+      (error) => void errors.push(error),
+      time,
+    )
+    if (stopBeforeReject) stop.abort()
+    read.reject(error)
+    await time.advance(0)
+    stop.abort()
+    await going
+    equal(errors.map((err) => err === error), reported ? [true] : [])
+  })
+}

@@ -9,6 +9,7 @@ import { type Clock, sleep, system } from '@yaks/fp'
 import type { Graph } from '@yaks/graph'
 import type { Config } from '@yaks/host'
 import { bell, type Workers } from '@yaks/host/workers'
+import { Interrupted } from '@yaks/tools/errors'
 import { resolve } from 'node:path'
 import { yak } from './serves.ts'
 
@@ -105,6 +106,12 @@ export let ringing = async (
     try {
       at = await fx.ring()
     } catch (error) {
+      // A closing host can cut off the read that was already in flight.
+      if (
+        signal.aborted &&
+        error instanceof Interrupted &&
+        error.code == 'signal'
+      ) return
       report(error)
     }
     let wait = at == null ? LOOK : Math.min(LOOK, at - clock.now())
