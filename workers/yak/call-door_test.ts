@@ -47,7 +47,7 @@ test('a call runs over the door once, and never while its holder is at work', as
     ...over,
     vocab: appVocab({}),
     apply: (rows: Bundle[], o?: { receipt?: unknown }) =>
-      calls.land(rows, !!o?.receipt),
+      calls.land(rows, { say: !!o?.receipt }),
   } as unknown as Graph
   let owner = crypto.randomUUID()
   let run = runner(graph, {
@@ -116,7 +116,7 @@ test('a call runs over the door once, and never while its holder is at work', as
       result: { call: third },
       content: { body: 'unworded' },
     },
-  ], true)
+  ], { say: true })
   let [worded] = await over.read(`.entity.eid=${ended}&*`)
   let body = String((worded.content as Comp).body)
   equal([body.includes('Answered'), body.includes('"created"')], [true, true])
@@ -132,6 +132,19 @@ test('a call runs over the door once, and never while its holder is at work', as
   equal(await calls.live(token), false)
   await run.due(second)
   equal((await notes('Second')).length, 1)
+
+  // A rehearsal is answered as a write would be, and keeps nothing.
+  let rehearsed = await calls.land([{
+    entity: { eid: crypto.randomUUID() },
+    doc: { title: 'Rehearsed' },
+  }], { check: true })
+  equal(rehearsed.some((b) => (b.doc as Comp)?.title == 'Rehearsed'), true)
+  equal(await notes('Rehearsed'), [])
+
+  let ada = ADA_OWNS['x-yak-person']
+  equal(await calls.caller({ by: ada }), { person: ada, level: 'owner' })
+  let stranger = crypto.randomUUID()
+  equal((await calls.caller({ by: stranger })).level, null)
 
   // Nobody but the kernel has these paths.
   let refused = await door('/calls/live', {

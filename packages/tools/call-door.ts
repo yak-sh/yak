@@ -3,7 +3,7 @@
 // call's record as it lands, and whether a claim's holder is still at work. The
 // host's runner (./runner.ts) keeps the claim and runs every tool that waits on
 // something outside, so the store waits on none.
-import type { Bundle, Comp, Eid, Graph, NamedTool } from '@yaks/graph'
+import type { Actor, Bundle, Comp, Eid, Graph, NamedTool } from '@yaks/graph'
 import { asking } from '@yaks/graph/asker'
 import { who } from '@yaks/graph/call'
 import { decode, stringify } from '@yaks/vocab/wire'
@@ -15,8 +15,16 @@ import { answerOf, worded } from './result.ts'
  * definition where it is one of the app's own. */
 export type Told = Omit<NamedTool, 'run'> & { command?: ToolDef }
 
+/** Who a call runs as in this app, and the level they hold there. */
+export type Standing = { person: string | null; level: string | null }
+
+/** How a batch lands: `say` words the answer written in it on its result,
+ * `check` rehearses it and keeps nothing, and `branch` writes it there. */
+export type Landing = { say?: boolean; check?: boolean; branch?: number }
+
 /** The store's half. */
 export type Calls = {
+  caller: (actor: Actor | undefined) => Promise<Standing>
   /** the tool a call's `to` names, if the store has it */
   tool: (to: string) => NamedTool | undefined
   command: (name: string) => ToolDef | undefined
@@ -32,8 +40,8 @@ export type Calls = {
 export type CallsOver = {
   tool: (to: string) => Promise<Told | null>
   run: (call: Bundle) => Promise<Bundle[]>
-  /** `say` words the answer written in the batch on its result */
-  land: (bundles: Bundle[], say?: boolean) => Promise<Bundle[]>
+  land: (bundles: Bundle[], how?: Landing) => Promise<Bundle[]>
+  caller: (actor: Actor | undefined) => Promise<Standing>
   live: (holder: Eid) => Promise<boolean>
 }
 
@@ -41,6 +49,7 @@ let TOOL = '/calls/tool'
 let RUN = '/calls/run'
 let LAND = '/calls/land'
 let LIVE = '/calls/live'
+let CALLER = '/calls/caller'
 
 let told = (value: unknown) =>
   new Response(stringify(value), {
@@ -86,15 +95,19 @@ export let callDoor = (
     )
   },
   [LAND]: async (request, graph) => {
-    let { bundles: said, say } = await request.json() as {
-      bundles: Bundle[]
-      say?: boolean
-    }
+    let { bundles: said, say, check, branch } = await request.json() as
+      & { bundles: Bundle[] }
+      & Landing
     let bundles = decode(graph.vocab, said)
+    // A branch's write is the tool's own, held to its caller as any is.
+    if (branch != null) {
+      return told(await calls().graph().apply(bundles, { branch, check }))
+    }
     let receipt = say ? saying(bundles) : undefined
     return told(
       await calls().records().apply(bundles, {
         trusted: true,
+        ...check ? { check } : {},
         ...receipt ? { receipt } : {},
       }),
     )
@@ -102,6 +115,10 @@ export let callDoor = (
   [LIVE]: async (request) => {
     let { holder } = await request.json() as { holder: Eid }
     return told(await calls().live(holder))
+  },
+  [CALLER]: async (request) => {
+    let { actor } = await request.json() as { actor?: Actor }
+    return told(await calls().caller(actor))
   },
 })
 
@@ -112,7 +129,8 @@ export let callsOver = (go: Go): CallsOver => {
   return {
     tool: (to) => post(TOOL, { to }),
     run: (call) => post(RUN, { call }),
-    land: (bundles, say) => post(LAND, { bundles, say }),
+    land: (bundles, how) => post(LAND, { bundles, ...how }),
+    caller: (actor) => post(CALLER, { actor }),
     live: (holder) => post(LIVE, { holder }),
   }
 }

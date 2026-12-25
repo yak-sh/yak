@@ -2248,22 +2248,8 @@ export class Store extends Durable {
       return declared
     }
     // Who an effect or a shell job runs for, and what they may do in the app.
-    let caller = async (app: string, actor: Actor | undefined) => {
-      let dir = this.#directory()
-      let held = await dir.appAt(app)
-      if (!held || held.app.trashed || held.space.trashed) {
-        throw new Refused('The app is unavailable.')
-      }
-      let authority = this.#authority(actor)
-      let person = runsAs(app, actor, authority?.person, false)
-      let level = person == app
-        ? 'editor' as const
-        : person && !authority?.visit
-        ? await dir.role(held.space, person) ??
-          (await dir.grant(held.app, person))?.access ?? null
-        : null
-      return { held, person, level }
-    }
+    let caller = (app: string, actor: Actor | undefined) =>
+      this.#appCaller(app, actor)
     // A wake with `while` that stopped is armed again by the write that makes
     // one of its conditions hold (@yaks/wake `rousing`): a player arriving is a
     // write, so arriving is what starts a sleeping world again, with no page
@@ -4372,6 +4358,24 @@ export class Store extends Durable {
     return { env, dir, app, space, consent: consenting(dir, space) }
   }
 
+  // Who an actor is in the app this store holds, and their level there.
+  async #appCaller(app: string, actor: Actor | undefined) {
+    let dir = this.#directory()
+    let held = await dir.appAt(app)
+    if (!held || held.app.trashed || held.space.trashed) {
+      throw new Refused('The app is unavailable.')
+    }
+    let authority = this.#authority(actor)
+    let person = runsAs(app, actor, authority?.person, false)
+    let level = person == app
+      ? 'editor' as const
+      : person && !authority?.visit
+      ? await dir.role(held.space, person) ??
+        (await dir.grant(held.app, person))?.access ?? null
+      : null
+    return { held, person, level }
+  }
+
   // Whom a face call runs as: an app editor, or the app itself.
   async #faceCaller(
     call: Bundle,
@@ -4689,6 +4693,12 @@ export class Store extends Durable {
     },
     graph: () => this.#host.graph,
     records: () => this.#records(this.#host.graph, this.#get('app')),
+    caller: async (actor) => {
+      let app = this.#get('app')
+      if (!app) throw new Refused('The app is unavailable.')
+      let { person, level } = await this.#appCaller(app, actor)
+      return { person, level }
+    },
     live: async (holder) => {
       if (holder == this.#incarnation) return true
       let now = this.#now()
