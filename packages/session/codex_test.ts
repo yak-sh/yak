@@ -1,5 +1,7 @@
 // Synthetic rollouts exercise the same bounded discovery and importer as the
 // duty. No provider process or private transcript is needed to read one.
+import * as io from '@yaks/file/io'
+import { memory } from '@yaks/file/memory'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
@@ -43,9 +45,9 @@ let metadata = (id: string, parent?: string) =>
       : 'cli',
   })
 let seen = (): Seen => ({ tails: new Map(), done: new Set() })
-let home = Deno.makeTempDirSync()
+let home = memory()
 let dir = `${home}/sessions`
-Deno.mkdirSync(`${dir}/2026/10/19`, { recursive: true })
+io.mkdirSync(`${dir}/2026/10/19`, { recursive: true })
 let path = (id: string) =>
   `${dir}/2026/10/19/rollout-2026-10-19T15-00-00-${id}.jsonl`
 // A look at the rollouts given all the time it needs: these cases check what a
@@ -75,7 +77,7 @@ await managedGraph.apply([
     content: { body: 'managed input' },
   },
 ])
-Deno.writeTextFileSync(
+io.writeTextFileSync(
   path(id),
   encode(
     metadata(id),
@@ -105,7 +107,7 @@ let body = (b: Bundle) => (b.content as Comp | undefined)?.body
 
 let execRun = await (async () => {
   let run = crypto.randomUUID(), graph = locked(store())
-  Deno.writeTextFileSync(
+  io.writeTextFileSync(
     path(run),
     encode(
       event('session_meta', { id: run, cwd: '/work', source: 'exec' }),
@@ -113,7 +115,7 @@ let execRun = await (async () => {
     ),
   )
   await read(graph, seen(), { person: ids.ada })
-  Deno.removeSync(path(run))
+  io.removeSync(path(run))
   let [session] = await graph.read(line`.session.id=${run} ?session`)
   let said = await graph.read(
     line`.entry.session=${session.entity.eid} .content *`,
@@ -134,12 +136,12 @@ let corrected = await (async () => {
     session: { id: run },
     updated,
   }], { trusted: true, stamp: false })
-  Deno.writeTextFileSync(
+  io.writeTextFileSync(
     path(run),
     encode(event('session_meta', { id: run, cwd: '/work', source: 'exec' })),
   )
   await read(graph, seen())
-  Deno.removeSync(path(run))
+  io.removeSync(path(run))
   let [session] = await graph.get([run])
   return { session, updated }
 })()
@@ -203,7 +205,7 @@ test('Codex rollout of a managed thread leaves its stdout transcript alone', () 
 })
 
 test('Codex account readings keep the newest explicit paid overage flag', async () => {
-  let dir = Deno.makeTempDirSync()
+  let dir = memory()
   let day = `${dir}/sessions/2026/10/19`
   let file = `${day}/rollout-2026-10-19T15-00-00-${id}.jsonl`
   let graph = locked(store())
@@ -211,7 +213,7 @@ test('Codex account readings keep the newest explicit paid overage flag', async 
   let eid = limitEid(provider, 10080, accountEid(dir))
   let report = async (minute: number, credits?: Comp, limitId = 'codex') => {
     let timestamp = `2026-10-19T15:0${minute}:00.000Z`
-    Deno.writeTextFileSync(
+    io.writeTextFileSync(
       file,
       encode({
         timestamp,
@@ -238,8 +240,8 @@ test('Codex account readings keep the newest explicit paid overage flag', async 
     return (await graph.get([eid], ['rate_limit']))[0]?.rate_limit as Comp
   }
   try {
-    Deno.mkdirSync(day, { recursive: true })
-    Deno.writeTextFileSync(file, encode(metadata(id)))
+    io.mkdirSync(day, { recursive: true })
+    io.writeTextFileSync(file, encode(metadata(id)))
     let paid = await report(1, { has_credits: true, unlimited: false })
     assertEquals(paid.overage, true)
     let included = await report(2, { has_credits: false, unlimited: false })
@@ -259,7 +261,7 @@ test('Codex account readings keep the newest explicit paid overage flag', async 
       [1, 2, 4],
     )
   } finally {
-    Deno.removeSync(dir, { recursive: true })
+    io.removeSync(dir, { recursive: true })
   }
 })
 
@@ -291,7 +293,7 @@ test('Codex tool inputs and outputs scrub credentials while custom tool text sur
 
 // Finish fixture consumers before removing their directory, independently of
 // test ordering (the runner can select individual cases).
-Deno.writeTextFileSync(
+io.writeTextFileSync(
   path(child),
   encode(
     metadata(child, id),
@@ -307,7 +309,7 @@ Deno.writeTextFileSync(
 )
 let childSeen = seen()
 await read(childGraph, childSeen, { person: ids.ada })
-Deno.writeTextFileSync(
+io.writeTextFileSync(
   path(child),
   encode(message('user', 'follow-up delegation', 'user.text')),
   { append: true },
@@ -320,7 +322,7 @@ let stamped = await stamps()
 await read(childGraph, seen(), { person: ids.ada })
 let restamped = await stamps()
 let childEntries = await childGraph.read(line`.entry.session=${child} *`)
-Deno.utimeSync(path(id), new Date(0), new Date(0))
+io.utimeSync(path(id), new Date(0), new Date(0))
 // A month on, both rollouts are old. A look reads one old rollout, whichever
 // the filesystem lists first (tmpfs lists the newest file first), so two
 // looks read both.
@@ -363,4 +365,4 @@ test('old Codex rollouts backfill prose through the existing bounded importer', 
   assertEquals(old.filter((b) => b.using).length, 2)
 })
 
-Deno.removeSync(home, { recursive: true })
+io.removeSync(home, { recursive: true })

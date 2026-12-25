@@ -2,6 +2,8 @@
 // on a Mac, found and read by the same duty that reads Claude Code's and
 // Codex's. The rows follow the shapes those CLIs were seen to write; no
 // provider process is run.
+import * as io from '@yaks/file/io'
+import { memory } from '@yaks/file/memory'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
@@ -10,13 +12,13 @@ import { homes } from './files.ts'
 import { look, type Seen } from './service.ts'
 import { ids, locked, store } from './testing.ts'
 
-let user = Deno.makeTempDirSync()
+let user = memory()
 let env = { get: (name: string) => name == 'HOME' ? user : undefined }
 let lines = (...rows: unknown[]) =>
   rows.map((r) => JSON.stringify(r)).join('\n') + '\n'
 let write = (path: string, text: string) => {
-  Deno.mkdirSync(path.slice(0, path.lastIndexOf('/')), { recursive: true })
-  Deno.writeTextFileSync(path, text)
+  io.mkdirSync(path.slice(0, path.lastIndexOf('/')), { recursive: true })
+  io.writeTextFileSync(path, text)
 }
 
 let grokId = '0f4a52e1-6c1e-4c55-9a1b-1e7f3c0f5b10'

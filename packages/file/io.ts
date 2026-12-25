@@ -2,8 +2,8 @@
 import {
   type Dirent,
   fileURLToPath,
-  fs,
-  fsp,
+  fs as hostFs,
+  fsp as hostFsp,
   homedir,
   path as paths,
   pathToFileURL,
@@ -24,6 +24,42 @@ export let relative: typeof paths.relative = paths.relative
 export let resolve: typeof paths.resolve = paths.resolve
 
 export type Path = string | URL
+
+/** A filesystem standing in for the host's where it says it does: node's `fs`
+ * calls (`fs`) and `fs/promises` calls (`fsp`) whose first argument, a path or
+ * a descriptor, it `holds`. */
+export type Disk = {
+  holds: (target: string | number) => boolean
+  fs: object
+  fsp: object
+}
+let disks: Disk[] = []
+/** Serve what a disk holds from it, through every call of this module
+ * (./memory.ts is one). */
+export let mount = (disk: Disk): void => {
+  disks.push(disk)
+}
+type Call = (...args: unknown[]) => unknown
+let routed = <T extends object>(host: T, side: 'fs' | 'fsp'): T =>
+  new Proxy({} as T, {
+    get: (_, name) => {
+      let value = Reflect.get(host, name)
+      if (typeof value != 'function') return value
+      return (first: unknown, ...rest: unknown[]) => {
+        let target = first instanceof URL ? fileURLToPath(first) : first
+        let disk = typeof target == 'string' || typeof target == 'number'
+          ? disks.find((d) => d.holds(target))
+          : undefined
+        return disk
+          ? (Reflect.get(disk[side], name) as Call)(target, ...rest)
+          : (value as Call)(first, ...rest)
+      }
+    },
+  })
+let fs: typeof hostFs = routed(hostFs, 'fs')
+let fsp: typeof hostFsp = routed(hostFsp, 'fsp')
+/** The host's `open` flags, for a disk that reads them. */
+export let constants = (): typeof hostFs.constants => hostFs.constants
 export type MkdirOptions = { recursive?: boolean; mode?: number }
 export type WriteFileOptions = {
   append?: boolean

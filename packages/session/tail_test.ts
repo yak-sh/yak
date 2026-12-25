@@ -1,3 +1,5 @@
+import * as io from '@yaks/file/io'
+import { memory } from '@yaks/file/memory'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
@@ -38,10 +40,10 @@ let answer = {
 
 // A transcript file and the graph that reads it; callers choose their graph seam.
 let fixture = (g: Graph = locked(store())) => {
-  let dir = Deno.makeTempDirSync()
+  let dir = memory()
   let path = `${dir}/one.jsonl`
   let log = (...lines: unknown[]) =>
-    Deno.writeTextFileSync(
+    io.writeTextFileSync(
       path,
       lines.map((l) => typeof l == 'string' ? l : JSON.stringify(l)).join(
         '\n',
@@ -52,7 +54,7 @@ let fixture = (g: Graph = locked(store())) => {
     g,
     log,
     path,
-    free: () => Deno.removeSync(dir, { recursive: true }),
+    free: () => io.removeSync(dir, { recursive: true }),
   }
 }
 let file = async (
@@ -93,7 +95,7 @@ let stoppedLine =
 let separate = await prepared(typed('one'), typed('two'))
 await pull(separate.g, separate.t, claude)
 let other = `${separate.path}.other`
-Deno.writeTextFileSync(other, JSON.stringify(typed('elsewhere')) + '\n')
+io.writeTextFileSync(other, JSON.stringify(typed('elsewhere')) + '\n')
 let otherTail = await tail(separate.g, other, { session: ids.run1 })
 
 // A session's transcript, in entry order, as the kinds each entry wears.
@@ -337,7 +339,7 @@ test('a resume starts where the log was read, whatever became of its entries', (
     assertEquals((await tail(g, path, { session: ids.run1 })).line, 3)
     // A log that says nothing at all is read once, into a session of its own.
     let quiet = `${path}.quiet`
-    Deno.writeTextFileSync(quiet, 'not json\n')
+    io.writeTextFileSync(quiet, 'not json\n')
     await pull(g, await tail(g, quiet, { id: 'quiet' }), claude)
     let [s] = await g.read('.session.id=quiet')
     assertEquals((await tail(g, quiet, { session: s.entity.eid })).line, 1)

@@ -10,6 +10,7 @@
     "./service": "./service.ts",
     "./views": "./views.ts",
     "./io": "./io.ts",
+    "./memory": "./memory.ts",
     "./blobs": "./blobs.ts"
   },
   "imports": {
@@ -39,6 +40,9 @@
       "browser"
     ],
     "./io": [
+      "node"
+    ],
+    "./memory": [
       "node"
     ],
     "./blobs": [

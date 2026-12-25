@@ -1,5 +1,7 @@
 // A session's process going is what ends it: `endGone` against a directory of
-// running-process files and logs on disk, read back through its status.
+// running-process files and logs held in memory, read back through its status.
+import * as io from '@yaks/file/io'
+import { memory } from '@yaks/file/memory'
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
@@ -27,19 +29,19 @@ import { sessions } from './plugin.ts'
 import { running as runner } from './run.ts'
 import { versionOf } from './files.ts'
 
-let root = Deno.makeTempDirSync()
+let root = memory()
 let projects = `${root}/projects`, running = `${root}/sessions`
-Deno.mkdirSync(projects)
-Deno.mkdirSync(running)
-Deno.writeTextFileSync(
+io.mkdirSync(projects)
+io.mkdirSync(running)
+io.writeTextFileSync(
   `${running}/1.json`,
   JSON.stringify({ pid: 1, sessionId: 'on' }),
 )
-Deno.writeTextFileSync(
+io.writeTextFileSync(
   `${running}/2.json`,
   JSON.stringify({ pid: 2, sessionId: 'crashed' }),
 )
-Deno.writeTextFileSync(`${running}/1.abc.key`, 'not a process')
+io.writeTextFileSync(`${running}/1.abc.key`, 'not a process')
 // Pid 4 is a program that is no session's.
 let up = [1, 4]
 
@@ -84,9 +86,9 @@ let logs = 0
 // A log last written `hours` ago, in Claude's directory or elsewhere.
 let log = (hours: number, text = '{}\n', dir = projects) => {
   let path = `${dir}/${++logs}.jsonl`
-  Deno.writeTextFileSync(path, text)
+  io.writeTextFileSync(path, text)
   let at = new Date(Date.now() - hours * HOUR)
-  Deno.utimeSync(path, at, at)
+  io.utimeSync(path, at, at)
   return path
 }
 
@@ -410,21 +412,21 @@ test('no running-process directory ends nothing', async () => {
 })
 
 test('a process file of another shape stops the pass rather than ending all', async () => {
-  let dir = Deno.makeTempDirSync()
-  Deno.writeTextFileSync(`${dir}/3.json`, '{"version":2}')
+  let dir = memory()
+  io.writeTextFileSync(`${dir}/3.json`, '{"version":2}')
   let refused = await runningSessions(dir, [3]).catch(() => 'refused')
   assertEquals(refused, 'refused')
 })
 
 test('a file whose process is over is never read', async () => {
-  let dir = Deno.makeTempDirSync()
-  Deno.writeTextFileSync(`${dir}/3.json`, 'cut short')
-  Deno.writeTextFileSync(`${dir}/4.json`, '{"pid":4,"sessionId":"on"}')
+  let dir = memory()
+  io.writeTextFileSync(`${dir}/3.json`, 'cut short')
+  io.writeTextFileSync(`${dir}/4.json`, '{"pid":4,"sessionId":"on"}')
   assertEquals(await runningSessions(dir, [4, 5]), new Set(['on']))
 })
 
 test('a log with no process to ask about ends quiet and fully read', async () => {
-  let other = Deno.makeTempDirSync()
+  let other = memory()
   let s = store(), g = locked(s)
   await session(s, g, 'quiet', 'x', log(3, '{}\n', other))
   await session(s, g, 'recent', 'y', log(1, '{}\n', other))
@@ -433,12 +435,12 @@ test('a log with no process to ask about ends quiet and fully read', async () =>
 })
 
 test('a compressed log ends once its importer reached the end of it', async () => {
-  let other = Deno.makeTempDirSync()
+  let other = memory()
   let zst = (name: string) => {
     let path = `${other}/${name}.jsonl.zst`
-    Deno.writeTextFileSync(path, 'compressed')
+    io.writeTextFileSync(path, 'compressed')
     let at = new Date(Date.now() - 3 * HOUR)
-    Deno.utimeSync(path, at, at)
+    io.utimeSync(path, at, at)
     return path
   }
   let s = store(), g = locked(s)
@@ -449,7 +451,7 @@ test('a compressed log ends once its importer reached the end of it', async () =
     if (name == 'read') {
       await seed(s, {
         entity: file.entity,
-        transcript: { finished: versionOf(Deno.statSync(path)) },
+        transcript: { finished: versionOf(io.statSync(path)) },
       })
     }
   }

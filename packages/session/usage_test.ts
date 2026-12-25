@@ -1,4 +1,6 @@
 // Each account's status-line reading is kept as its own plan's.
+import * as io from '@yaks/file/io'
+import { memory } from '@yaks/file/memory'
 import { equal, test } from '@yaks/testing'
 import { compose } from '@yaks/cli/host'
 import { link } from '@yaks/edge'
@@ -20,9 +22,9 @@ test("each account's newest status-line reading is kept as its own", async () =>
       '@yaks/provenance',
     ],
   }, ['graph'])
-  let dir = Deno.makeTempDirSync({ prefix: 'usage-' })
+  let dir = memory()
   let file = (name: string, used: number, at: number, of?: string) =>
-    Deno.writeTextFileSync(
+    io.writeTextFileSync(
       `${dir}/usage.${name}`,
       `SEVEN_DAY_PCT=${used}\nFIVE_HOUR_PCT=7\nUPDATED_AT=${at}\n` +
         (of ? `CLAUDE_CONFIG_DIR=${of}\n` : ''),
@@ -42,7 +44,7 @@ test("each account's newest status-line reading is kept as its own", async () =>
     file('a', 40, 1792531227)
     file('b.claude-teams', 5, 1792531230, '/u/.claude-teams')
     let plan = (home: string) =>
-      Deno.writeTextFileSync(
+      io.writeTextFileSync(
         `${dir}/plan.claude-teams`,
         `CLAUDE_CONFIG_DIR=${home}\n` +
           'SEVEN_DAY_PCT=100\nSEVEN_DAY_RESET=1793098800\nFIVE_HOUR_PCT=42\nFIVE_HOUR_RESET=1792534900\n' +
@@ -91,7 +93,7 @@ test("each account's newest status-line reading is kept as its own", async () =>
     equal(await points(), [5, 28, 100])
     equal(meters(limits(await graph.read('.rate_limit *'))).week?.used, 28)
   } finally {
-    Deno.removeSync(dir, { recursive: true })
+    io.removeSync(dir, { recursive: true })
   }
 })
 
@@ -101,7 +103,7 @@ test("each account's provider is asked for its meters without a session", async 
     person: 'owner',
     plugins: ['@yaks/kernel', '@yaks/id', '@yaks/session', '@yaks/model'],
   }, ['graph'])
-  let dir = Deno.makeTempDirSync({ prefix: 'meter-' })
+  let dir = memory()
   let now = Date.parse('2026-12-21T17:00:00Z')
   let codex = identityEid('provider', ['codex'])
   let claude = identityEid('provider', ['claude'])
@@ -110,13 +112,13 @@ test("each account's provider is asked for its meters without a session", async 
     claude: `${dir}/.claude`,
     gone: `${dir}/.gone`,
   }
-  Deno.mkdirSync(homes.codex)
-  Deno.mkdirSync(homes.claude)
-  Deno.writeTextFileSync(
+  io.mkdirSync(homes.codex)
+  io.mkdirSync(homes.claude)
+  io.writeTextFileSync(
     `${homes.codex}/auth.json`,
     '{"tokens":{"access_token":"t","account_id":"a"}}',
   )
-  Deno.writeTextFileSync(
+  io.writeTextFileSync(
     `${homes.claude}/.credentials.json`,
     `{"claudeAiOauth":{"accessToken":"t","expiresAt":${now - 1}}}`,
   )
@@ -211,6 +213,6 @@ test("each account's provider is asked for its meters without a session", async 
     equal(await why(failing), both)
     equal(await why(empty, token), both)
   } finally {
-    Deno.removeSync(dir, { recursive: true })
+    io.removeSync(dir, { recursive: true })
   }
 })

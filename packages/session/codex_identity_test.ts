@@ -2,6 +2,8 @@
 // and the importer meets its subagents' rollouts beside its own. Whatever
 // either writes is by the run's persona: through the `x-via` the run is
 // started with, and as a subagent spawned by the run.
+import * as io from '@yaks/file/io'
+import { memory } from '@yaks/file/memory'
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { type Actor, type Comp, graph, identityEid } from '@yaks/graph'
@@ -53,11 +55,11 @@ await g.apply([
   ...['by-header', 'by-fork'].map((eid) => ({ entity: { eid }, favorite: {} })),
 ], { trusted: true })
 
-let home = Deno.makeTempDirSync()
+let home = memory()
 let day = `${home}/sessions/2026/11/12`
-Deno.mkdirSync(day, { recursive: true })
+io.mkdirSync(day, { recursive: true })
 let rollout = (id: string, source: unknown) =>
-  Deno.writeTextFileSync(
+  io.writeTextFileSync(
     `${day}/rollout-2026-11-12T16-09-16-${id}.jsonl`,
     JSON.stringify({
       type: 'session_meta',
@@ -72,7 +74,7 @@ await look(g, [{ runner: 'codex', dir: home }], {
   tails: new Map(),
   done: new Set(),
 }, { slice: Infinity, budget: Infinity })
-Deno.removeSync(home, { recursive: true })
+io.removeSync(home, { recursive: true })
 
 let complete = async (eid: string, $actor: Actor | null) => {
   await g.apply([{

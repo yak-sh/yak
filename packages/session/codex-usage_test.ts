@@ -1,3 +1,5 @@
+import * as io from '@yaks/file/io'
+import { memory } from '@yaks/file/memory'
 import { assertEquals } from '@std/assert'
 import { identityEid } from '@yaks/graph'
 import { line } from '@yaks/query'
@@ -72,8 +74,8 @@ await g.apply([
     ask: { through: 'q' },
   },
 ])
-let path = Deno.makeTempFileSync({ suffix: '.jsonl' })
-Deno.writeTextFileSync(
+let path = `${memory()}/log.jsonl`
+io.writeTextFileSync(
   path,
   [
     record(1, 't1', 'first', 30),
@@ -104,6 +106,6 @@ test('read a resumed Codex attempt without rebilling earlier calls or hiding the
     )
     assertEquals((await receiptOf(g, 's', 'q'))?.entity.eid, 'end')
   } finally {
-    Deno.removeSync(path)
+    io.removeSync(path)
   }
 })

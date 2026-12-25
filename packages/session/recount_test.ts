@@ -1,3 +1,5 @@
+import * as io from '@yaks/file/io'
+import { memory } from '@yaks/file/memory'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
@@ -28,8 +30,8 @@ let used = async (g: Graph, session: string) =>
     .map((b) => (b.usage as { input_tokens: number }).input_tokens)
 
 let log = async (): Promise<string> => {
-  let path = await Deno.makeTempFile({ suffix: '.jsonl' })
-  await Deno.writeTextFile(
+  let path = `${memory()}/log.jsonl`
+  await io.writeTextFile(
     path,
     [reply('msg_1', 10), reply('msg_2', 20), { type: 'result' }]
       .map((e) => JSON.stringify(e)).join('\n') + '\n',
@@ -66,15 +68,15 @@ test('reading a log again counts each request once, with what it carried', async
     assertEquals(await recount(g, path, claude, { session: other }), 2)
     assertEquals(await used(g, other), [10, 20])
   } finally {
-    await Deno.remove(path)
-    await Deno.remove(copy)
+    await io.remove(path)
+    await io.remove(copy)
   }
 })
 
 test('a copy compressed after it was counted counts nothing twice', async () => {
   let g = locked(store())
   let path = await log(), copy = await log()
-  let text = await Deno.readTextFile(copy)
+  let text = await io.readTextFile(copy)
   let closed = 0
   let stream = () => {
     let source = {
@@ -90,7 +92,7 @@ test('a copy compressed after it was counted counts nothing twice', async () => 
   try {
     let session = await read(g, path, 'r')
     assertEquals(await recount(g, copy, claude, { session }), 2)
-    await Deno.rename(copy, `${copy}.zst`)
+    await io.rename(copy, `${copy}.zst`)
     let again = { session, stream: stream() }
     assertEquals(await recount(g, `${copy}.zst`, claude, again), 0)
     assertEquals(await used(g, session), [10, 20])
@@ -101,7 +103,7 @@ test('a copy compressed after it was counted counts nothing twice', async () => 
     assertEquals(await used(g, other), [10, 20])
     assertEquals(closed, 2)
   } finally {
-    await Deno.remove(path)
-    await Deno.remove(`${copy}.zst`)
+    await io.remove(path)
+    await io.remove(`${copy}.zst`)
   }
 })

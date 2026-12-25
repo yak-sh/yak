@@ -1,6 +1,8 @@
 // A Grok conversation opened in Claude Code: written where Claude Code keeps
 // its transcripts, under the session's own id, and what Claude Code adds
 // after it read back into the same session. No harness process is run.
+import * as io from '@yaks/file/io'
+import { memory } from '@yaks/file/memory'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals, assertMatch } from '@std/assert'
@@ -10,14 +12,14 @@ import { look, type Seen } from './service.ts'
 import { ids, locked, store } from './testing.ts'
 import { openInClaude, projectDir } from './resume.ts'
 
-let user = Deno.makeTempDirSync()
+let user = memory()
 let env = { get: (name: string) => name == 'HOME' ? user : undefined }
 let account = `${user}/.claude`
 let jsonl = (...rows: unknown[]) =>
   rows.map((r) => JSON.stringify(r)).join('\n') + '\n'
 let write = (path: string, text: string) => {
-  Deno.mkdirSync(path.slice(0, path.lastIndexOf('/')), { recursive: true })
-  Deno.writeTextFileSync(path, text)
+  io.mkdirSync(path.slice(0, path.lastIndexOf('/')), { recursive: true })
+  io.writeTextFileSync(path, text)
 }
 
 let grokId = '0f4a52e1-6c1e-4c55-9a1b-1e7f3c0f5b10'
@@ -38,7 +40,7 @@ write(
     { type: 'assistant', content: 'No build task is defined.' },
   ),
 )
-Deno.mkdirSync(`${account}/projects`, { recursive: true })
+io.mkdirSync(`${account}/projects`, { recursive: true })
 
 let g = locked(store())
 // Each look lists the transcripts afresh, as a later pass of the duty does.
@@ -63,7 +65,7 @@ let said = async () =>
 
 let first = await openInClaude(g, session, { account, cwd: '/w' })
 let path = `${projectDir(account, '/w')}/${session}.jsonl`
-let written = Deno.readTextFileSync(path).trim().split('\n')
+let written = io.readTextFileSync(path).trim().split('\n')
   .map((l) => JSON.parse(l))
 
 test('a Grok conversation is written as a Claude Code transcript under its own id', () => {
@@ -92,7 +94,7 @@ test('a Grok conversation is written as a Claude Code transcript under its own i
 
 // Claude Code resumes it and appends a turn of its own.
 let last = written.at(-1).uuid
-Deno.writeTextFileSync(
+io.writeTextFileSync(
   path,
   jsonl({
     type: 'user',
@@ -130,7 +132,7 @@ await g.apply([{
   output: { source: session },
 }])
 let back = await openInClaude(g, session, { account })
-let tail = Deno.readTextFileSync(path).trim().split('\n').slice(-2)
+let tail = io.readTextFileSync(path).trim().split('\n').slice(-2)
   .map((l) => JSON.parse(l))
 
 test('what another model said since is written after the last line, with the note', () => {
@@ -163,7 +165,7 @@ await g.apply([{ entity: { eid: codex }, provider: { name: 'codex' } }, {
   content: { body: 'Go on.' },
   using: { provider: codex },
 }])
-Deno.writeTextFileSync(ccPath, jsonl(typed('t2', 'Back here.')), {
+io.writeTextFileSync(ccPath, jsonl(typed('t2', 'Back here.')), {
   append: true,
 })
 await read()

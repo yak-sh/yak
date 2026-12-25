@@ -1,3 +1,5 @@
+import * as io from '@yaks/file/io'
+import { memory } from '@yaks/file/memory'
 import { header } from './files.ts'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
@@ -68,13 +70,13 @@ let side = (text: string) =>
 // or `<session>/subagents/agent-<id>`, each last written `ago` milliseconds
 // before now.
 let projectFiles = (files: Record<string, { text: string; ago?: number }>) => {
-  let dir = `${Deno.makeTempDirSync()}/projects`
+  let dir = `${memory()}/projects`
   for (let [name, f] of Object.entries(files)) {
     let path = `${dir}/-home-me-code/${name}.jsonl`
-    Deno.mkdirSync(path.slice(0, path.lastIndexOf('/')), { recursive: true })
-    Deno.writeTextFileSync(path, f.text)
+    io.mkdirSync(path.slice(0, path.lastIndexOf('/')), { recursive: true })
+    io.writeTextFileSync(path, f.text)
     let at = new Date(Date.now() - (f.ago ?? 0))
-    Deno.utimeSync(path, at, at)
+    io.utimeSync(path, at, at)
   }
   return dir
 }
@@ -87,7 +89,7 @@ let projects = async (
   try {
     await body(dir)
   } finally {
-    Deno.removeSync(dir.slice(0, -'/projects'.length), { recursive: true })
+    io.removeSync(dir.slice(0, -'/projects'.length), { recursive: true })
   }
 }
 
@@ -155,7 +157,7 @@ test('a recent transcript is followed in full; an old one is read in later, its 
     // One old transcript per look, and its prose alone.
     assertEquals(await told(g, 'old'), ['long ago', 'said 0'])
     // What a session says next is read on from where it stood.
-    Deno.writeTextFileSync(`${dir}/-home-me-code/one.jsonl`, lines('more'), {
+    io.writeTextFileSync(`${dir}/-home-me-code/one.jsonl`, lines('more'), {
       append: true,
     })
     await read(g, dir, seen)
@@ -175,7 +177,7 @@ test('the host keeps only a matching input by its configured person', () =>
     let seen: Seen = { tails: new Map(), done: new Set() }
     await read(g, dir, seen, { person: ids.ada })
     let [s] = await g.read(line`.session.id=one`)
-    Deno.writeTextFileSync(
+    io.writeTextFileSync(
       `${dir}/-home-me-code/one.jsonl`,
       lines('please keep these words'),
       { append: true },
@@ -229,8 +231,8 @@ test('between listings a look reads on what is live, and the next listing finds 
     let at = (now: number) => read(g, dir, seen, { now, scan: 60_000 })
     let now = Date.now()
     await at(now)
-    Deno.writeTextFileSync(`${dir}/-home-me-code/later.jsonl`, lines('new'))
-    Deno.writeTextFileSync(`${dir}/-home-me-code/live.jsonl`, lines('more'), {
+    io.writeTextFileSync(`${dir}/-home-me-code/later.jsonl`, lines('new'))
+    io.writeTextFileSync(`${dir}/-home-me-code/live.jsonl`, lines('more'), {
       append: true,
     })
     await at(now + 1000)
@@ -259,7 +261,7 @@ await projects({
     ['live', 'long', 'old'].map((id) => told(g, id)),
   )
   for (let i = 0; i < 18; i++) {
-    Deno.writeTextFileSync(`${dir}/-home-me-code/live.jsonl`, lines('more'), {
+    io.writeTextFileSync(`${dir}/-home-me-code/live.jsonl`, lines('more'), {
       append: true,
     })
     await once()
@@ -284,8 +286,8 @@ await projects({
   let g = locked(store()), seen: Seen = { tails: new Map(), done: new Set() }
   for (let i = 0; i < 4; i++) {
     let path = `${dir}/-home-me-code/old-${i}.jsonl`
-    Deno.writeTextFileSync(path, lines('old').split('\n')[0] + '\n')
-    Deno.utimeSync(path, new Date(0), new Date(0))
+    io.writeTextFileSync(path, lines('old').split('\n')[0] + '\n')
+    io.utimeSync(path, new Date(0), new Date(0))
     await look(g, claude(dir), seen, { slice: 0, budget: 0 })
   }
   waiting = await told(g, 'waiting')
@@ -303,7 +305,7 @@ await projects({
     ago: 1000,
   },
 }, async (dir) => {
-  Deno.writeTextFileSync(
+  io.writeTextFileSync(
     `${dir}/-home-me-code/parent/subagents/agent-child.meta.json`,
     JSON.stringify({ toolUseId: 't1' }),
   )
@@ -353,7 +355,7 @@ test("a subagent's transcript is a session of its own, started by its parent's c
     [agent]: { text: side(tool) },
   }, async (dir) => {
     let at = `${dir}/-home-me-code/${agent}`
-    Deno.writeTextFileSync(`${at}.meta.json`, '{"toolUseId":"toolu_a"}')
+    io.writeTextFileSync(`${at}.meta.json`, '{"toolUseId":"toolu_a"}')
     let g = locked(store())
     let seen: Seen = { tails: new Map(), done: new Set() }
     await read(g, dir, seen)
@@ -361,7 +363,7 @@ test("a subagent's transcript is a session of its own, started by its parent's c
     assertEquals(s.spawned, { parent, call: callOf(parent, 'toolu_a') })
     assertEquals(await told(g, 'a1'), ['(call)', 'a.txt'])
     // What it does next arrives as it is written.
-    Deno.writeTextFileSync(`${at}.jsonl`, side(JSON.stringify(done)), {
+    io.writeTextFileSync(`${at}.jsonl`, side(JSON.stringify(done)), {
       append: true,
     })
     await read(g, dir, seen)
@@ -389,7 +391,7 @@ await projects({
   },
   [`${hookParent}/subagents/agent-a1`]: { text: side(tool) },
 }, async (dir) => {
-  Deno.writeTextFileSync(
+  io.writeTextFileSync(
     `${dir}/-home-me-code/${hookParent}/subagents/agent-a1.meta.json`,
     '{"toolUseId":"toolu_a"}',
   )
@@ -425,7 +427,7 @@ test('a managed run is read from its own output, not its transcript file', async
     await read(managedGraph, managedDir, { tails: new Map(), done: new Set() })
     assertEquals(await told(managedGraph, 'one'), ['do it'])
   } finally {
-    Deno.removeSync(managedDir, { recursive: true })
+    io.removeSync(managedDir, { recursive: true })
   }
 })
 
@@ -565,7 +567,7 @@ await projects(
     for (let i = 0; i < 8; i++) await look(g, claude(dir), seen, { slice: 0 })
     resumed = await told(g, 'old')
     opened = reopened
-    Deno.writeTextFileSync(`${dir}/-home-me-code/old.jsonl`, lines('new'), {
+    io.writeTextFileSync(`${dir}/-home-me-code/old.jsonl`, lines('new'), {
       append: true,
     })
     // An old transcript written again is found by the next listing.
@@ -594,10 +596,10 @@ test('an old transcript speaking again is followed at full depth', () => {
 })
 
 test('a log compressed or removed since it was listed has an empty header', () => {
-  let dir = Deno.makeTempDirSync()
+  let dir = memory()
   try {
     assertEquals(header(`${dir}/gone.jsonl`), {})
   } finally {
-    Deno.removeSync(dir, { recursive: true })
+    io.removeSync(dir, { recursive: true })
   }
 })

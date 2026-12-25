@@ -225,6 +225,20 @@ takes the disk from `#platform`: [@yaks/node](../node/README.md), or
 [@yaks/bun](../bun/README.md) on Bun. In a Worker it loads and refuses each use
 of a file.
 
+A test fills `@yaks/file/memory` in place of writing temp files. `memory(files)`
+answers a fresh directory under a path of its own, and every `@yaks/file/io`
+call there reads and writes memory, so the code under test takes no reader as a
+parameter.
+
+```ts
+import { memory } from '@yaks/file/memory'
+import { readDirSync } from '@yaks/file/io'
+import { equal } from '@yaks/testing'
+
+let at = memory({ 'logs/one.jsonl': '{}' })
+equal([...readDirSync(`${at}/logs`)].map((e) => e.name), ['one.jsonl'])
+```
+
 ## License
 
 Apache-2.0

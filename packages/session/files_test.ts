@@ -1,12 +1,14 @@
 // Every account on a machine is found: the environment's, the ones listed,
 // and each `~/.claude*` and `~/.codex*` holding transcripts.
+import * as io from '@yaks/file/io'
+import { memory } from '@yaks/file/memory'
 import { equal, test } from '@yaks/testing'
 import { held, homes, moveThread } from './files.ts'
 import { accountEid } from '@yaks/model'
 
-let at = Deno.makeTempDirSync()
+let at = memory()
 let make = (...paths: string[]) => {
-  for (let p of paths) Deno.mkdirSync(`${at}/${p}`, { recursive: true })
+  for (let p of paths) io.mkdirSync(`${at}/${p}`, { recursive: true })
 }
 make(
   'h/.claude/projects/-p',
@@ -18,8 +20,8 @@ make(
   'elsewhere/claude/projects',
   'elsewhere/codex/sessions',
 )
-Deno.writeTextFileSync(`${at}/h/.claude-work/projects/-p/s1.jsonl`, '{}\n')
-Deno.writeTextFileSync(
+io.writeTextFileSync(`${at}/h/.claude-work/projects/-p/s1.jsonl`, '{}\n')
+io.writeTextFileSync(
   `${at}/h/.codex/sessions/2026/11/06/rollout-2026-11-06T10-00-00-0199a213-81c0-7800-8aa1-bbab2a035a53.jsonl`,
   '{}\n',
 )

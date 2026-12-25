@@ -1,4 +1,6 @@
 // The HTTP lifecycle door records through the same runner as the CLI.
+import * as io from '@yaks/file/io'
+import { memory } from '@yaks/file/memory'
 import { whole } from '@yaks/query'
 import type { Comp } from '@yaks/graph'
 import { equal, test } from '@yaks/testing'
@@ -81,8 +83,8 @@ let ended = (await host.graph.get([session], ['session']))[0]
 let held = (await host.graph.get([task], ['claim']))[0]
 let calls = await host.graph.read('.call *')
 let malformed = await run([])
-let transcript = await Deno.makeTempFile({ suffix: '.jsonl' })
-await Deno.writeTextFile(
+let transcript = `${memory()}/log.jsonl`
+await io.writeTextFile(
   transcript,
   JSON.stringify({
     type: 'user',
