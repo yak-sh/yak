@@ -335,10 +335,12 @@ let namesIn = (c: Clause): string[] => {
   return name ? [name] : []
 }
 
-let disjunction = (line: string) => {
-  if (!line.includes('|')) return
+// A line whose parts are not one per component it names: an OR, or a
+// backlink (`.refs=X`), which any member's reference may answer.
+let compound = (line: string) => {
+  if (!/\||refs/.test(line)) return
   let q = parse(bareLine(line))
-  if (q.clauses.some((c) => c.kind == 'or')) return q
+  if (q.clauses.some((c) => c.kind == 'or' || c.kind == 'refs')) return q
 }
 
 /** The words a line names that another member keeps (`uses`, word → its
@@ -359,7 +361,7 @@ export let borrowed = (
 ): string[] => {
   let q
   try {
-    q = disjunction(line)
+    q = compound(line)
   } catch {
     // Syntax refusals still come from the read door.
   }
@@ -600,9 +602,11 @@ type WriteOpts = {
 
 // Keep same-component predicates together for the store, but evaluate ORs
 // across homes on entity ids. Top-level text and spine filters ride every
-// part, just as in an ordinary spanning conjunction.
+// part, just as in an ordinary spanning conjunction. A backlink is a part of
+// its own (`refs`), asked of every member: a row's reference may live in
+// another member than the component beside it.
 type Selection =
-  | { kind: 'ask'; name?: string; line: string; no: Denial[] }
+  | { kind: 'ask'; name?: string; line: string; no: Denial[]; refs?: boolean }
   | { kind: 'and' | 'or'; parts: Selection[] }
   | { kind: 'but'; of: Selection; no: Denial[] }
 
@@ -673,8 +677,13 @@ let selectionOf = (
   let by = new Map<string, Clause[]>()
   let global = [...rides]
   let mixed: Clause[][] = []
+  let refs: Clause[] = []
   for (let c of clauses) {
     if (optional(c)) continue
+    if (c.kind == 'refs') {
+      refs.push(c)
+      continue
+    }
     let name = oneWord(c)
     if (name) by.set(name, [...by.get(name) ?? [], c])
     else if (c.kind == 'or') mixed.push(c.clauses)
@@ -685,19 +694,23 @@ let selectionOf = (
     return said ? [[name, said] as const] : []
   })
   // Nothing but denials: they are all there is to select by.
-  if (no.length == by.size && !mixed.length && !global.length) no = []
+  if (
+    no.length == by.size && !mixed.length && !refs.length && !global.length
+  ) no = []
   for (let [name] of no) by.delete(name)
   let left = no.flatMap(([, said]) => said)
   let all = [...riding, ...left]
-  let ask = (cs: Clause[], name?: string): Selection => ({
+  let ask = (cs: Clause[], name?: string, refs = false): Selection => ({
     kind: 'ask',
     name,
     line: stringify(and(...cs)),
     no: all,
+    refs,
   })
   let but = (of: Selection): Selection =>
     left.length ? { kind: 'but', of, no: left } : of
   let parts = [...by].map(([name, cs]) => ask([...cs, ...global], name))
+  for (let c of refs) parts.push(ask([c, ...global], undefined, true))
   for (let arms of mixed) {
     parts.push({
       kind: 'or',
@@ -744,25 +757,51 @@ let intersect = ([first, ...rest]: string[][]): string[] =>
     return kept.filter((e) => have.has(e))
   }, first ?? [])
 
+// Whether a selection finds only what points at the entities it names.
+let backlinks = (s: Selection): boolean =>
+  s.kind == 'ask'
+    ? !!s.refs
+    : s.kind == 'but'
+    ? backlinks(s.of)
+    : s.kind == 'or'
+    ? s.parts.every(backlinks)
+    : s.parts.some(backlinks)
+
+// The eids a selection finds, among `within` when it is given. A
+// conjunction's backlinks are read first and the rest asked only of what they
+// found, so `.task&.refs=X` never lists every task.
 let selected = async (
   selection: Selection,
   ask: (
     name: string | undefined,
     line: string,
     no: Denial[],
+    within?: string[],
   ) => Promise<string[]>,
   without: (eids: string[], no: Denial[]) => Promise<string[]>,
+  within?: string[],
 ): Promise<string[]> => {
   if (selection.kind == 'ask') {
-    return ask(selection.name, selection.line, selection.no)
+    return ask(selection.name, selection.line, selection.no, within)
   }
   if (selection.kind == 'but') {
-    return without(await selected(selection.of, ask, without), selection.no)
+    return without(
+      await selected(selection.of, ask, without, within),
+      selection.no,
+    )
   }
-  let sets = await Promise.all(
-    selection.parts.map((p) => selected(p, ask, without)),
-  )
-  return selection.kind == 'or' ? [...new Set(sets.flat())] : intersect(sets)
+  let each = (parts: Selection[]) =>
+    Promise.all(parts.map((p) => selected(p, ask, without, within)))
+  if (selection.kind == 'or') {
+    return [...new Set((await each(selection.parts)).flat())]
+  }
+  let first = selection.parts.filter(backlinks)
+  let rest = selection.parts.filter((p) => !backlinks(p))
+  if (first.length) {
+    within = intersect(await each(first))
+    if (!within.length || !rest.length) return within
+  }
+  return intersect(await each(rest))
 }
 
 /** A composition over a shared language: the operations every set of
@@ -1265,7 +1304,7 @@ export let reach = (words: Words): Reach => {
     narrowed = false,
   ): Promise<unknown> => {
     if (members.length == 1) return await members[0].read(line, { live })
-    let or = disjunction(line)
+    let or = compound(line)
     // A line that names its eids selects nothing from a member holding none
     // of them, so it is read from the members `homes` says hold them (asked
     // by eid, and noted for the next read) rather than from every member,
@@ -1303,11 +1342,13 @@ export let reach = (words: Words): Reach => {
     let p = planned(line, vocab)
     let speak = (name: string) => speakers(name, said, members)
     let { need, no } = selecting(parts, plain.some(filters))
-    let lines: [Member[], string][] = need.length
-      ? need.map((
-        [name, part],
-      ) => [speak(name), [...part.segs, ...plain].join('&')])
-      : [[members, plain.join('&')]]
+    // One line per part, for a line that is not `compound`.
+    let lines = (): [Member[], string][] =>
+      need.length
+        ? need.map((
+          [name, part],
+        ) => [speak(name), [...part.segs, ...plain].join('&')])
+        : [[members, plain.join('&')]]
     let ranks = new Map<string, unknown>()
     // The eids each member answered under a denial, by the denial: it holds
     // nothing the denial leaves them out for.
@@ -1370,13 +1411,15 @@ export let reach = (words: Words): Reach => {
       let out = new Set(heard.flat().flatMap((h) => h.bundles.map(eidOf)))
       return eids.filter((e) => !out.has(e))
     }
+    // A word no member declares is refused whatever the other parts find.
+    if (or) namesIn(or).forEach(speak)
     let eids = or
       ? await selected(
         selectors(or.clauses),
-        (name, query, no) =>
+        (name, query, no, within) =>
           matches(
             name ? speak(name) : members,
-            query,
+            within ? conjoin(query, `.entity.eid=${within.join(',')}`) : query,
             no,
             '&.fields=entity.eid',
           ),
@@ -1385,7 +1428,7 @@ export let reach = (words: Words): Reach => {
       : await without(
         intersect(
           await Promise.all(
-            lines.map(([who, query]) => matches(who, query, no)),
+            lines().map(([who, query]) => matches(who, query, no)),
           ),
         ),
         no,
@@ -1813,7 +1856,7 @@ export let reach = (words: Words): Reach => {
       (homes: (name: string) => Member[]) =>
       ({ name, has }: Denial): [Member, string][] =>
         homes(name).map((m) => [m, has])
-    let or = disjunction(line)
+    let or = compound(line)
     if (or) {
       let said = await spoken(live)
       let homes = (name?: string) => name ? speakers(name, said, live) : live

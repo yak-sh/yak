@@ -104,7 +104,9 @@ With one member, a read is that member's own answer. With several:
    on its own, since it selects nearly everything a member holds: it rides with
    the other parts, and the eids they find are then asked of the members that
    speak its word, so a piece held in another member leaves its entity out too.
-   A line of nothing but such parts is asked as it is.
+   A line of nothing but such parts is asked as it is. A backlink (`.refs=X`) is
+   asked of every member, since any of them may hold a reference to X, and the
+   other parts are asked only about the eids it finds.
 3. Each eid is gathered from every member and composed into one bundle. The
    first member in reach order to answer a component owns it, and the first to
    hold the entity gives its spine. `_stores` names each component's home when a

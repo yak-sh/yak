@@ -338,6 +338,12 @@ test('a read with no app composes every app the caller can reach', async () => {
     Error,
     'unknown prop',
   )
+  // A backlink is the grammar's, never a word an app must declare: the rows
+  // the person wrote come back with no app named.
+  let { eid: me } = (await rows(`id=${cake}&?created`))[0].created!
+    .by as unknown as { eid: string }
+  let mine = (await rows(`.recipe&.refs=${me}`)).map((r) => r.entity.eid)
+  assertEquals(mine.sort(), [cake, pancakes].sort())
   // A slip names the word it is closest to, and the app's own words say
   // what the app declares.
   let refused = (args: Record<string, unknown>) =>

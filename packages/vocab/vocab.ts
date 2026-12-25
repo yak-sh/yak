@@ -862,6 +862,8 @@ export let nearest = (
 let WRITTEN: Record<string, string> = {
   where:
     'a query is its own where: write each clause as .component.property=value, joined with & or |',
+  refs:
+    'refs is a filter of its own, not a component: .refs=<id> finds what points at that entity',
   $was:
     "$was guards a write with the hash of a value as it was read, and no row holds one; a query reads a row's history as .updated.at and .created.at",
   timing:
@@ -967,6 +969,7 @@ let example = (names: string[], props: (comp: string) => string[]) => {
  *   'unknown prop: .spend (closest declared: .trend.spend)',
  * )
  * assertStringIncludes(unknownName('$was', []), '.updated.at and .created.at')
+ * assertStringIncludes(unknownName('refs', []), '.refs=<id>')
  * assertStringIncludes(unknownName('timing', []), 'yak --timing')
  * assertStringIncludes(unknownName('journal', ['_change']), '._change.target=')
  * assertStringIncludes(unknownName('history', ['_change']), '._tx')

@@ -234,6 +234,84 @@ test('an exclusion narrows what the other parts select, in every member, and is 
   )
 })
 
+test('.refs= finds what points at an entity from every member', async () => {
+  let ref = { type: 'string', ref: 'entity' }
+  let jobs = member('me/jobs', {
+    $defs: { job: { component: true, properties: { parent: ref } } },
+  })
+  let notes = member('me/notes', {
+    $defs: { note: { component: true, properties: { about: ref } } },
+  })
+  let fan = reach({ core: loadVocab([core]) })
+  let both = [jobs, notes]
+  for (let m of both) {
+    await m.apply(
+      ['goal', 'other'].map((eid) => ({
+        entity: { eid },
+        doc: { title: eid },
+      })),
+      false,
+    )
+  }
+  await jobs.apply([
+    { entity: { eid: 'child' }, job: { parent: 'goal' } },
+    { entity: { eid: 'pair' }, job: { parent: 'other' } },
+    { entity: { eid: 'split' }, job: {} },
+    { entity: { eid: 'stray' }, job: { parent: 'other' } },
+  ], false)
+  // `split` and `pair` are jobs in one member whose reference to the goal is
+  // kept in the other.
+  await notes.apply(
+    ['said', 'split', 'pair'].map((eid) => ({
+      entity: { eid },
+      note: { about: 'goal' },
+    })),
+    false,
+  )
+  let cases: [string, string[]][] = [
+    ['.refs=goal', ['child', 'pair', 'said', 'split']],
+    ['refs=goal', ['child', 'pair', 'said', 'split']],
+    ['.job&.refs=goal', ['child', 'pair', 'split']],
+    ['.job.parent=other&.refs=goal', ['pair']],
+    ['.refs=goal&!note', ['child']],
+    ['.refs=goal&?job', ['child', 'pair', 'said', 'split']],
+    ['.refs=goal&.refs=other', ['pair']],
+    ['.refs=goal|.refs=other', ['child', 'pair', 'said', 'split', 'stray']],
+    ['(.job|.note)&.refs=goal', ['child', 'pair', 'said', 'split']],
+    ['(.job&.refs=goal)|.job.parent=other', [
+      'child',
+      'pair',
+      'split',
+      'stray',
+    ]],
+    ['.refs=goal&.fields=entity.eid', ['child', 'pair', 'said', 'split']],
+    ['.job&.refs=child', []],
+    ['(.job|.note)&.refs=child', []],
+  ]
+  for (let [line, want] of cases) {
+    assertEquals(eids(await fan.read(both, line)).sort(), want, line)
+  }
+  assertEquals(await fan.read(both, '.refs=goal&.count'), { count: 4 })
+  assertEquals(await fan.read(both, '.job&.refs=goal&.count'), { count: 3 })
+  await assertRejects(
+    () => fan.read(both, '.blocker&.refs=goal'),
+    Error,
+    'unknown prop: .blocker',
+  )
+  // A reference made in one member moves a watch of the other's word.
+  let watch = watching(fan, both, '.job&.refs=goal')
+  try {
+    await until(() => watch.now().length == 3)
+    await notes.apply([
+      { entity: { eid: 'stray' }, note: { about: 'goal' } },
+    ], false)
+    await until(() => watch.now().length == 4)
+    assertEquals(watch.now().sort(), ['child', 'pair', 'split', 'stray'])
+  } finally {
+    watch.stop()
+  }
+})
+
 test('a watch hears an exclusion come and go in another member', async () => {
   let { fan, both, loans } = await setup()
   let watch = watching(fan, both, '.book&!doc')
