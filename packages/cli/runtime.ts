@@ -37,44 +37,40 @@ let gitEnv = (over?: Record<string, string>) => ({
   ...over,
 })
 
-let run = async (
+/** How a snapshot asks another program for something (git, and `ps`): the
+ * command run to its end, answering what it printed, or throwing what it said
+ * on failing. */
+export type Run = (
   command: string,
   args: string[],
-  cwd?: string,
-  env?: Record<string, string>,
-) => {
-  let result = await launchCommand(command, {
+  options?: {
+    cwd?: string
+    env?: Record<string, string>
+    input?: Uint8Array
+  },
+) => Promise<Uint8Array>
+
+let exec: Run = async (command, args, { cwd, env, input } = {}) => {
+  let program = launchCommand(command, {
     args,
     cwd,
     env: gitEnv(env),
     clearEnv: true,
+    stdin: input ? 'piped' : 'null',
     stdout: 'piped',
     stderr: 'piped',
-  }).output()
+  })
+  let output = async () => {
+    if (!input) return program.output()
+    let child = program.spawn()
+    let writer = child.stdin.getWriter()
+    await writer.write(input)
+    await writer.close()
+    return child.output()
+  }
+  let result = await output()
   if (!result.success) throw new Error(decode(result.stderr).trim())
   return result.stdout
-}
-let git = (root: string, ...args: string[]) => run('git', args, root)
-let feed = async (
-  command: string,
-  args: string[],
-  bytes: Uint8Array,
-  cwd?: string,
-) => {
-  let child = launchCommand(command, {
-    args,
-    cwd,
-    env: gitEnv(),
-    clearEnv: true,
-    stdin: 'piped',
-    stdout: 'null',
-    stderr: 'piped',
-  }).spawn()
-  let writer = child.stdin.getWriter()
-  await writer.write(bytes)
-  await writer.close()
-  let result = await child.output()
-  if (!result.success) throw new Error(decode(result.stderr).trim())
 }
 
 /** Which slot a launch runs from, and which idle entries go. A slot already
@@ -118,14 +114,14 @@ let escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
  * `.live` lock while it runs, and a process started from a slot's `yak.ts`
  * names it on its command line. When processes can't be listed, every entry
  * counts as live. */
-let live = async (cache: string, names: string[]): Promise<Set<string>> => {
+let live = async (
+  cache: string,
+  names: string[],
+  run: Run,
+): Promise<Set<string>> => {
   let used: Set<string>
   try {
-    let { stdout } = await launchCommand('ps', {
-      args: ['-axww', '-o', 'command='],
-      stdout: 'piped',
-      stderr: 'null',
-    }).output()
+    let stdout = await run('ps', ['-axww', '-o', 'command='])
     let named = new RegExp(`${escape(cache)}/([^/\\s]+)`, 'g')
     used = new Set([...decode(stdout).matchAll(named)].map((m) => m[1]))
   } catch {
@@ -160,7 +156,8 @@ let stray = async (root: string, name: string) => {
 // beside such edits, its untracked files' bytes. No committed source imports an
 // untracked file, so without an edit none of them changes what runs, and a
 // checkout with only strays costs one status, as a clean one does.
-let capture = async (root: string) => {
+let capture = async (root: string, run: Run) => {
+  let git = (...args: string[]) => run('git', args, { cwd: root })
   // Besides naming the commit and every change, status refreshes the index's
   // record of each file's stat and writes it back when it can take the
   // index's lock; a diff refreshes it only in memory. In a checkout whose
@@ -168,7 +165,6 @@ let capture = async (root: string) => {
   // be), a diff alone hashed every tracked file again on every launch.
   let lines = decode(
     await git(
-      root,
       'status',
       '--porcelain=v2',
       '--branch',
@@ -184,12 +180,18 @@ let capture = async (root: string) => {
   if (!lines.some((line) => /^[12u] /.test(line))) {
     return { commit, patch: new Uint8Array(), files: [] }
   }
-  let patch = await git(root, 'diff', '--binary', commit)
+  let patch = await git('diff', '--binary', commit)
   let files = await Promise.all(
     untracked.sort().map((name) => stray(root, name)),
   )
   return { commit, patch, files: files.flat() }
 }
+
+let runtimeCache = (): string =>
+  system.env.get('YAK_RUNTIME_CACHE') ??
+    `${
+      system.env.get('XDG_CACHE_HOME') ?? `${system.env.get('HOME')}/.cache`
+    }/yak/runtime`
 
 /** Capture committed sources plus the worktree's edits into a runtime slot.
  * A slot never changes while a process runs from it. `whole` releases the
@@ -199,10 +201,12 @@ let capture = async (root: string) => {
  * never takes the index from a landing. The cache's lock keeps other
  * launchers out until `release`, called once the command holds its slot.
  * What runs from the slot resolves its workspace over this tree; its cwd and
- * graph config still name the caller's data. */
+ * graph config still name the caller's data. Git and `ps` answer through
+ * `run`, and `cache` holds the slots. */
 export let snapshot = async (
   root: string,
   whole: () => void = () => {},
+  { run = exec, cache = runtimeCache() }: { run?: Run; cache?: string } = {},
 ): Promise<
   {
     root: string
@@ -213,7 +217,7 @@ export let snapshot = async (
     release: () => void
   }
 > => {
-  let { commit, patch, files } = await capture(root).finally(whole)
+  let { commit, patch, files } = await capture(root, run).finally(whole)
   let hash = await digest(new TextEncoder().encode(JSON.stringify([
     1,
     root,
@@ -225,10 +229,6 @@ export let snapshot = async (
       ) => [name, mode, await digest(bytes)]),
     ),
   ])))
-  let cache = system.env.get('YAK_RUNTIME_CACHE') ??
-    `${
-      system.env.get('XDG_CACHE_HOME') ?? `${system.env.get('HOME')}/.cache`
-    }/yak/runtime`
   await disk.mkdir(cache, { recursive: true })
   let lock = await disk.open(`${cache}/.lock`, { create: true, write: true })
   await lock.lock(true)
@@ -260,14 +260,14 @@ export let snapshot = async (
     }
     let pick = slot(
       entries,
-      await live(cache, entries.map((e) => e.name)),
+      await live(cache, entries.map((e) => e.name), run),
       hash,
     )
     let target = `${cache}/${pick.name}`
     for (let name of pick.prune) {
       await disk.remove(`${cache}/${name}`, { recursive: true })
     }
-    await build({ root, commit, patch, files, target, hash })
+    await build({ root, commit, patch, files, target, hash, run })
     return { root: target, commit, hash, edited, release }
   } catch (error) {
     release()
@@ -286,21 +286,23 @@ let absent = (error: unknown): undefined => {
  * node_modules. Any other slot is written from scratch. Its `.hash` comes
  * last, so a slot cut short while building is never matched and is rewritten
  * by the next launch. */
-let build = async ({ root, commit, patch, files, target, hash }: {
+let build = async ({ root, commit, patch, files, target, hash, run }: {
   root: string
   commit: string
   patch: Uint8Array
   files: { name: string; bytes: Uint8Array; mode: number | null }[]
   target: string
   hash: string
+  run: Run
 }) => {
   let base = await disk.readTextFile(`${target}/.base`).catch(() => undefined)
   for (let mark of ['.hash', '.base']) {
     await disk.remove(`${target}/${mark}`).catch(absent)
   }
   let tree = (...args: string[]) =>
-    run('git', ['--work-tree', target, 'read-tree', ...args], root, {
-      GIT_INDEX_FILE: `${target}/.index`,
+    run('git', ['--work-tree', target, 'read-tree', ...args], {
+      cwd: root,
+      env: { GIT_INDEX_FILE: `${target}/.index` },
     })
   let moved = !!base && await tree('-m', '-u', base, commit).then(
     () => true,
@@ -311,7 +313,9 @@ let build = async ({ root, commit, patch, files, target, hash }: {
     await disk.mkdir(target)
     await tree('--reset', '-u', commit)
   }
-  if (patch.length) await feed('git', ['apply', '--binary', '-'], patch, target)
+  if (patch.length) {
+    await run('git', ['apply', '--binary', '-'], { cwd: target, input: patch })
+  }
   for (let { name, bytes, mode } of files) {
     let to = `${target}/${name}`
     await disk.mkdir(to.slice(0, to.lastIndexOf('/')), { recursive: true })
