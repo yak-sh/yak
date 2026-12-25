@@ -1,8 +1,7 @@
+import { memory } from './memory.ts'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { entrySource, SOURCE_LIMIT } from './detail.ts'
-
-import { harness } from './testing.ts'
 
 const seed = [
   { entity: { eid: 'p' }, session: {} },
@@ -21,7 +20,7 @@ const seed = [
 ]
 
 test('SOURCE authorizes inherited entry without reading transcript and pages Unicode with revision', async () => {
-  let h = await harness()
+  let h = memory()
   try {
     await h.g.apply(seed)
     let queries: string[] = [], read = h.g.read.bind(h.g)
@@ -77,7 +76,7 @@ test('SOURCE authorizes inherited entry without reading transcript and pages Uni
 })
 
 test('SOURCE prefers full receipt and supports call arguments without searching', async () => {
-  let h = await harness()
+  let h = memory()
   try {
     await h.g.apply([
       { entity: { eid: 's' }, session: {} },

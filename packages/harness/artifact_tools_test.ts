@@ -8,7 +8,6 @@ import type { Bundle, Comp } from '@yaks/graph'
 import type { Item, Reply, Request } from '@yaks/model'
 import { artifactBytes, memoryBlobs } from '@yaks/blob'
 import { artifactStore } from '@yaks/blob/identify'
-import { harness } from './testing.ts'
 import { memory } from './memory.ts'
 
 const png = Uint8Array.from(
@@ -194,7 +193,7 @@ test('image context keeps newest images within its byte limit', async () => {
 })
 
 test('tool-driven vision reaches the next model request', async () => {
-  let h = await harness()
+  let h = memory()
   let record = await artifactStore(h.artifacts)(png, 'image/png')
   await h.g.apply([{ entity: { eid: 'picture' }, artifact: record }])
   let requests: Item[][] = []

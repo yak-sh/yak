@@ -3,7 +3,7 @@ import type { Comp } from '@yaks/graph'
 import { assertEquals } from '@std/assert'
 import { streamingEnabled } from './streaming.ts'
 import { local } from './local.ts'
-import { harness } from './testing.ts'
+import { memory } from './memory.ts'
 
 test('streaming defaults on; explicit options override the environment', () => {
   for (const value of [undefined, '1', '0']) {
@@ -34,7 +34,7 @@ test('local streaming options control the model text callback', async () => {
       [{ streaming: false }, false],
     ] as const
   ) {
-    const h = await harness()
+    const h = memory()
     let observed = false
     const a = await local({
       h,
@@ -63,7 +63,7 @@ test('local streaming options control the model text callback', async () => {
   }
   let calls = 0
   const failed = await local({
-    h: await harness(),
+    h: memory(),
     env: streamAs(undefined),
     model: () => {
       calls++

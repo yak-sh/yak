@@ -1,3 +1,4 @@
+import { memory } from './memory.ts'
 import { test } from '@yaks/testing'
 import { assert } from '@std/assert'
 import { createElement as h } from 'react'
@@ -5,13 +6,13 @@ import { App, changes } from './app.ts'
 import { frontend } from './frontend.ts'
 import { local } from './local.ts'
 import { until } from '../process/testing.ts'
-import { harness, mount } from './testing.ts'
+import { mount } from './testing.ts'
 
 test('mounted transcript paints partial markdown before the model returns', async () => {
   let release!: () => void
   const wait = new Promise<void>((r) => release = r)
   const a = await local({
-    h: await harness(),
+    h: memory(),
     streaming: true,
     model: async (req) => {
       req.onText?.({ index: 0, text: '**partial** response' })

@@ -1,11 +1,11 @@
 // Reopening the same catalogue preserves discovered metadata and does no writes.
+import { memory } from './memory.ts'
 import { equal, test } from '@yaks/testing'
 import { type Comp, identityEid } from '@yaks/graph'
 import { agent } from './agent.ts'
-import { harness } from './testing.ts'
 
 let outcome = await (async () => {
-  let h = await harness()
+  let h = memory()
   let tools = [{
     name: 'startup_probe',
     description: 'first',

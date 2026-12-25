@@ -8,7 +8,8 @@ import type { Model } from '@yaks/model'
 import { App, changes } from './app.ts'
 import { panels, type UIAgent } from './panels.ts'
 import { local } from './local.ts'
-import { harness, mount, wears } from './testing.ts'
+import { mount, wears } from './testing.ts'
+import { memory } from './memory.ts'
 import { until } from '../process/testing.ts'
 import { ShuttingDown } from './shutdown.ts'
 
@@ -192,7 +193,7 @@ test('selected session opens alone and the browser requests one page at a time',
 test('graph effects paint a model reply without a keypress; sends are input bundles', async () => {
   let reply = deferred<Awaited<ReturnType<Model>>>()
   let a = await local({
-    h: await harness(),
+    h: memory(),
     model: () => reply.promise,
     tools: [],
   })
@@ -406,8 +407,7 @@ test('task mode paints claimed work and subagent, then its delivered result with
   let childReply = deferred<Awaited<ReturnType<Model>>>()
   let childAsked = deferred<void>()
   let a = await local({
-    h: await harness(),
-
+    h: memory(),
     tools: [],
     model: (req) => {
       if (
@@ -801,7 +801,7 @@ test('transcript publishes before slow sidebar reads and despite ongoing changes
   let sidebar = deferred<Bundle[]>()
   let dir = await Deno.makeTempDir()
   let a = await local({
-    h: await harness(),
+    h: memory(),
     model: () => reply.promise,
     tools: [],
   })

@@ -29,6 +29,7 @@
   "description": "Runs agent sessions over a yak graph: what the session runner is lent (models, tools, skills and a machine, where the host has one) and the terminal app.",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
+    "@yaks/alias": "0.2.43",
     "@yaks/api": "0.2.43",
     "@yaks/blob": "0.2.43",
     "@yaks/cli": "0.2.43",
@@ -44,6 +45,7 @@
     "@yaks/graph": "0.2.43",
     "@yaks/host": "0.2.43",
     "@yaks/id": "0.2.43",
+    "@yaks/key": "0.2.43",
     "@yaks/kernel": "0.2.43",
     "@yaks/machine": "0.2.43",
     "@yaks/mail": "0.2.43",

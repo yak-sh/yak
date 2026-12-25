@@ -1,14 +1,14 @@
 // Native request preparation sends admitted inputs without consulting history.
+import { memory } from './memory.ts'
 import { equal, test } from '@yaks/testing'
 import { type Comp, identityEid } from '@yaks/graph'
 import type { Request } from '@yaks/model'
 import { react } from '@yaks/session'
 import { seed } from './agent.ts'
 import { here } from './local.ts'
-import { harness } from './testing.ts'
 
 let observed = await (async () => {
-  let h = await harness()
+  let h = memory()
   let recalled = 0, searched = 0
   let host = {
     ...h,

@@ -1,13 +1,12 @@
+import { memory } from './memory.ts'
 import { test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
 
 import { graphMCP } from './mcp_registry.ts'
 import { signins } from '@yaks/connections'
 
-import { harness } from './testing.ts'
-
 test('graph MCP namespace collisions fail explicitly without opening duplicate connections', async () => {
-  const h = await harness(), registry = graphMCP(h, signins(h))
+  const h = memory(), registry = graphMCP(h, signins(h))
   try {
     await h.g.apply(['yaks.app', 'yaks_app'].map((name) => ({
       entity: { eid: crypto.randomUUID() },

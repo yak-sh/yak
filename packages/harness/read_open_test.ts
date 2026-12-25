@@ -1,16 +1,16 @@
 // read_open opens one of the Reads a transcript's persona names, in full, by
 // the id its text gives or its title, whether the persona reads it itself or
 // through a base kept elsewhere, and nothing that is not one of its Reads.
+import { memory } from './memory.ts'
 import { equal, test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
 import { link } from '@yaks/edge'
 import type { Bundle } from '@yaks/graph'
 import { begin } from '@yaks/session/begin'
-import { harness } from './testing.ts'
 import { readOpen } from './worn.ts'
 
-let h = await harness()
-let bases = await harness()
+let h = memory()
+let bases = memory()
 let doc = (eid: string, title: string, body: string) => ({
   entity: { eid },
   doc: { title, body },

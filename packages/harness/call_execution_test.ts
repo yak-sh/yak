@@ -1,3 +1,4 @@
+import { memory } from './memory.ts'
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import { type Comp, graph, type Plugin, type Tool } from '@yaks/graph'
@@ -53,7 +54,7 @@ test('recorded execution survives SQLite reopen and needs no session', async () 
 })
 
 test('failed result commit leaves the claim and never repeats side effects', async () => {
-  const h = await harness()
+  const h = memory()
   const rejectResult: Plugin = {
     name: 'reject-results',
     hooks: {

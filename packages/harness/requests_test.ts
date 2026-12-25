@@ -1,11 +1,11 @@
+import { memory } from './memory.ts'
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
 import { compared } from './requests.ts'
-import { harness } from './testing.ts'
 
 test('two requests are compared as each was sent, and a line dropped between them is the first change', async () => {
-  let h = await harness()
+  let h = memory()
   try {
     let at = (n: number) => `2026-12-25T15:00:0${n}.000Z`
     let line = (seq: number, comps: Record<string, unknown>) => ({

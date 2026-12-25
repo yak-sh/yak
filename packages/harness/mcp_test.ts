@@ -7,10 +7,10 @@ import { signins } from '@yaks/connections'
 import type { Remote } from './mcp_auth.ts'
 import { toolEid } from '@yaks/tools'
 import { wordsOf } from '@yaks/session'
-import { harness } from './testing.ts'
+import { memory } from './memory.ts'
 
 let connected = (
-  h: Awaited<ReturnType<typeof harness>>,
+  h: ReturnType<typeof memory>,
   reply: Remote['reply'],
 ) =>
   mcpTools(h, signins(h), {
@@ -31,7 +31,7 @@ let connected = (
   })
 
 test('tool isError uses expected tool failure rather than a defect', async () => {
-  let h = await harness()
+  let h = memory()
   let tools = connected(h, () =>
     Promise.resolve({
       isError: true,
@@ -47,7 +47,7 @@ test('tool isError uses expected tool failure rather than a defect', async () =>
 })
 
 test('a reply is read once: its text, or its structured content where it wrote none', async () => {
-  let h = await harness()
+  let h = memory()
   type Reply = Awaited<ReturnType<Remote['reply']>>
   let reply: Reply = { content: [] }
   let tools = connected(h, () => Promise.resolve(reply))
@@ -71,7 +71,7 @@ test('a reply is read once: its text, or its structured content where it wrote n
 })
 
 test('remote images use external artifacts while large text retains bounded context policy', async () => {
-  let h = await harness()
+  let h = memory()
   let image = btoa('image-bytes')
   let tools = connected(h, () =>
     Promise.resolve({
@@ -117,7 +117,7 @@ test('remote images use external artifacts while large text retains bounded cont
 
 // Oversized prose is summarized; the complete structured reply stays queryable.
 test('the model receives a summary of a full third-party reply and can query it with custom tools', async () => {
-  let h = await harness()
+  let h = memory()
   let reply = {
     content: [{
       type: 'text' as const,

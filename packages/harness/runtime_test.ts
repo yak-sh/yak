@@ -11,7 +11,7 @@ import { loadVocab } from '@yaks/vocab'
 import { toolsDoc } from '@yaks/tools/vocab'
 import type { Agent } from './agent.ts'
 import { elapsed, RuntimePanel } from './RuntimePanel.ts'
-import { harness } from './testing.ts'
+import { memory } from './memory.ts'
 import { createElement as node } from 'react'
 import { mount } from '@yaks/tui/testing'
 import { frontend } from './frontend.ts'
@@ -21,7 +21,7 @@ test('runtime cancellation preserves partial text, waits for new input, and resu
   let entered = Promise.withResolvers<void>()
   let calls = 0
   let a = await local({
-    h: await harness(),
+    h: memory(),
     name: 'fake',
     streaming: true,
     model: async (req) => {
@@ -72,7 +72,7 @@ let assertMatch = (value: string, part: string) =>
   assert(value.includes(part), value)
 
 test('runtime queued cancellation is scoped, and inspection does not schedule execution', async () => {
-  let h = await harness()
+  let h = memory()
   let calls = 0
   let a = await local({
     h,
@@ -113,7 +113,7 @@ test('runtime queued cancellation is scoped, and inspection does not schedule ex
   }
 })
 test('runtime projects refusals without making failed work resumable', async () => {
-  let h = await harness(), sent = 0
+  let h = memory(), sent = 0
   try {
     for (
       let [failure, code] of [

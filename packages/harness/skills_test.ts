@@ -1,4 +1,5 @@
 // Native skills read graph instructions without asking a machine for files.
+import { memory } from './memory.ts'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertInstanceOf } from '@std/assert'
 import { type Bundle, type Comp, derivedEid, graph } from '@yaks/graph'
@@ -6,9 +7,8 @@ import { ram } from '@yaks/ram'
 import { ToolError, wordsOf } from '@yaks/session'
 import { skillItems } from './skills.ts'
 import { skillTools } from './tools.ts'
-import { harness } from './testing.ts'
 
-let schema = await harness()
+let schema = memory()
 let vocab = schema.g.vocab
 schema.close()
 let skillFile = '.claude/skills/checking/SKILL.md'

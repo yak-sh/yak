@@ -1,3 +1,4 @@
+import { memory } from './memory.ts'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import type { Comp } from '@yaks/graph'
@@ -16,12 +17,12 @@ import { PART, voice, wear } from '@yaks/persona'
 import { kindsIndex } from '@yaks/vocab'
 import { projection } from '../persona/owed.ts'
 import { begin } from '@yaks/session/begin'
-import { attachedWorkspace, harness } from './testing.ts'
+import { attachedWorkspace } from './testing.ts'
 import { local } from './local.ts'
 import { inheritedInstructions } from './legacy_instructions.ts'
 
 test('instruction admission snapshots machine files in stable ancestor order', async () => {
-  let h = await harness()
+  let h = memory()
   let dir = await Deno.makeTempDir()
   try {
     await Deno.mkdir(dir + '/home/.agents', { recursive: true })
@@ -132,7 +133,7 @@ let attached = async (h: Harness, dir: string) => {
 }
 
 test('graph-only instruction admission never acquires a default machine', async () => {
-  let h = await harness()
+  let h = memory()
   try {
     assertEquals(await instructionsFor(h.g, {}), [])
   } finally {
@@ -141,7 +142,7 @@ test('graph-only instruction admission never acquires a default machine', async 
 })
 
 test('a session begun for a person holds their words, and none of the instructions', async () => {
-  let h = await harness()
+  let h = memory()
   try {
     let [ada] = await h.g.apply([{ entity: { eid: '$ada' }, doc: {} }])
     let session = await begin(h.g, 'work', {
@@ -185,7 +186,7 @@ test('root admission is snapshotted and explicit later context is an instruction
   let dir = await Deno.makeTempDir()
   let requests: import('@yaks/model').Request[] = []
   await Deno.writeTextFile(dir + '/AGENTS.md', 'shared rule')
-  let h = await harness()
+  let h = memory()
   let a = await local({
     h,
     ...await attached(h, dir),
@@ -226,7 +227,7 @@ test('root admission is snapshotted and explicit later context is an instruction
 
 test('a native session carries its chosen graph persona into the model request', async () => {
   let dir = await Deno.makeTempDir()
-  let h = await harness()
+  let h = memory()
   let requests: import('@yaks/model').Request[] = []
   let persona = crypto.randomUUID()
   await h.g.apply([{
@@ -277,7 +278,7 @@ test('a native session carries its chosen graph persona into the model request',
 
 test('retired CLI instructions are omitted on future asks without rewriting history', async () => {
   let dir = await Deno.makeTempDir()
-  let h = await harness()
+  let h = memory()
   let requests: import('@yaks/model').Request[] = []
   let a = await local({
     h,

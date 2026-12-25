@@ -31,7 +31,9 @@ import { send as sendWords } from '@yaks/session/send'
 import { HARNESS } from '@yaks/session/default'
 import { sessionDoc } from '@yaks/session/vocab'
 import { loadVocab } from '@yaks/vocab'
-import { at, harness, working } from './testing.ts'
+import { at, working } from './testing.ts'
+import { taskDoc } from '@yaks/task/vocab'
+import { runs as taskRuns } from '@yaks/task/tools'
 import { memory } from './memory.ts'
 import { counting } from '../session/testing.ts'
 
@@ -144,13 +146,16 @@ test('session new opens an empty TUI session and requires input otherwise', asyn
 })
 
 test('a send to a session running outside the graph knocks and returns at once', async () => {
-  let h = await harness()
+  let h = memory()
   let s = mint()
   let claude = identityEid(PROVIDER, ['claude'])
   try {
     // Spawned on a provider with no model chosen: a knock asks for none.
     await h.g.apply([
-      { entity: { eid: claude }, provider: { name: 'claude' } },
+      {
+        entity: { eid: claude },
+        provider: { name: 'claude', transport: 'process' },
+      },
       {
         entity: { eid: s },
         session: { id: s },
@@ -175,14 +180,17 @@ test('a send to a session running outside the graph knocks and returns at once',
 })
 
 test('words sent to a run about the task it holds are kept on the task', async () => {
-  let h = await harness()
+  let h = memory()
   let s = mint()
   let task = mint()
   let jeff = mint()
   let claude = identityEid(PROVIDER, ['claude'])
   try {
     await h.g.apply([
-      { entity: { eid: claude }, provider: { name: 'claude' } },
+      {
+        entity: { eid: claude },
+        provider: { name: 'claude', transport: 'process' },
+      },
       {
         entity: { eid: s },
         session: { id: s },
@@ -208,7 +216,7 @@ test('words sent to a run about the task it holds are kept on the task', async (
 // A spawned claude session whose run is over: claude serves opus, and so does
 // a provider this host answers.
 let finished = async () => {
-  let h = await harness()
+  let h = memory()
   let s = mint()
   let claude = identityEid(PROVIDER, ['claude'])
   let opus = identityEid(MODEL, ['opus'])
@@ -366,7 +374,7 @@ test('session new keeps an agent instrument when its caller speaks for a person'
 // Run the real two-call session once at load. Its revision-gated wait may
 // sleep between committed replies; the assertion checks the settled reply.
 let settledReply = await (async () => {
-  let h = await harness()
+  let h = memory()
   let echo = {
     name: 'echo',
     description: 'echo',
@@ -398,7 +406,7 @@ test('session new returns the reply its session settles on, past its tool calls'
   assertEquals(settledReply, 'done'))
 
 test('session new wears its chosen graph persona on each ask', async () => {
-  let h = await harness()
+  let h = memory()
   let instructions: string[] = []
   let a = await local({
     h,
@@ -578,9 +586,8 @@ test('a transcript naming a plugin’s tool is offered it alone, and it runs', a
   let offered: string[][] = []
   let a = await local({
     name: 'gpt-6-astra',
-    h: await harness(),
+    h: { ...memory(), hostTools: () => loadTools(taskDoc, taskRuns()) },
     tools: [],
-
     model: (req) => {
       offered.push(req.tools?.map((t) => t.name) ?? [])
       return Promise.resolve({

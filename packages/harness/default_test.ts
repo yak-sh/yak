@@ -9,13 +9,14 @@ import { link } from '@yaks/edge'
 import { defaultUsing, HARNESS, pin, usingFor } from '@yaks/session/default'
 import { seed } from './agent.ts'
 import { local } from './local.ts'
-import { harness, waiting } from './testing.ts'
+import { waiting } from './testing.ts'
+import { memory } from './memory.ts'
 
 let P = (name: string) => identityEid('provider', [name])
 let M = (name: string) => identityEid('model', [name])
 
 test('the default is the routed offering whose plan has the most usage left', async () => {
-  let h = await harness()
+  let h = memory()
   let asked: string[] = []
   let fake = (provider: string): Model => (request) => {
     asked.push(`${provider} ${request.model}`)

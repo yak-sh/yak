@@ -1,10 +1,10 @@
+import { memory } from './memory.ts'
 import { line as q } from '@yaks/query'
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { project } from '@yaks/session'
 import { input } from '../openai/responses.ts'
 import { inputText, senders } from './input_text.ts'
-import { harness } from './testing.ts'
 import { human } from '@yaks/id'
 
 let row = (
@@ -162,7 +162,7 @@ test('an input names who sent it, a person or another session', () => {
 
 // Seeded and read when the file loads; the case checks the names.
 let named = await (async () => {
-  let h = await harness()
+  let h = memory()
   try {
     let [jeff, oracle, other, self] = [1, 2, 3, 4].map(() =>
       crypto.randomUUID()

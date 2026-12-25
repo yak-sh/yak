@@ -1,6 +1,7 @@
 // Every lender of this machine's providers lends the account a CLI signs in
 // with: a step another host forwards (routes.ts) signs in as one a session here
 // takes, with an offered account, and never with the operator's own login.
+import { memory } from './memory.ts'
 import { equal, test } from '@yaks/testing'
 import { accountEid, ModelError } from '@yaks/model'
 import { identityEid } from '@yaks/graph/identity'
@@ -9,7 +10,6 @@ import { secretEid } from '@yaks/secrets'
 import { diagnostics } from './diagnostics.ts'
 import { configured, lending } from './providers.ts'
 import { hosted } from './store.ts'
-import { harness } from './testing.ts'
 
 let signin = {
   key: () => Promise.resolve(undefined),
@@ -20,7 +20,7 @@ let env = (name: string) => name == 'HOME' ? '/u' : undefined
 // What a Claude step signs in with, on a machine whose accounts are `homes`,
 // each offered or withdrawn.
 let signedIn = async (homes: Record<string, boolean>) => {
-  let h = await harness()
+  let h = memory()
   try {
     let claude = identityEid('provider', ['claude'])
     await h.g.apply([
@@ -50,7 +50,7 @@ test('a lent step signs in with an offered account, not the withdrawn login', ()
 })
 
 let tokens = await (async () => {
-  let h = await harness()
+  let h = memory()
   try {
     let claude = identityEid('provider', ['claude'])
     let connection = secretEid('seat')

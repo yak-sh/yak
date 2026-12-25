@@ -9,7 +9,7 @@ import { equal, ok, test } from '@yaks/testing'
 import { lend, seed } from './agent.ts'
 import { begin } from '@yaks/session/begin'
 import { here, local } from './local.ts'
-import { harness } from './testing.ts'
+import { memory } from './memory.ts'
 
 let answers = (request: Request, text: string): Reply => ({
   id: crypto.randomUUID(),
@@ -17,7 +17,7 @@ let answers = (request: Request, text: string): Reply => ({
   items: [{ kind: 'assistant', text }],
 })
 
-let cold = await harness()
+let cold = memory()
 test('a local native conversation keeps the dialogue and leaves answered tool results out of a cold request', async () => {
   let requests: Request[] = []
   let model: Model = Object.assign((request: Request): Promise<Reply> => {
@@ -68,7 +68,7 @@ test('a local native conversation keeps the dialogue and leaves answered tool re
   }
 })
 
-let long = await harness()
+let long = memory()
 test('a local runner prepares the next checkpoint after the reply and drains it before releasing the graph', async () => {
   let release = Promise.withResolvers<void>()
   let model: Model = async (request) => {

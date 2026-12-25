@@ -3868,6 +3868,9 @@ importers:
       '@preact/signals-core':
         specifier: 1.14.5
         version: 1.14.5
+      '@yaks/alias':
+        specifier: 0.2.43
+        version: link:../alias
       '@yaks/api':
         specifier: 0.2.43
         version: link:../api
@@ -3916,6 +3919,9 @@ importers:
       '@yaks/kernel':
         specifier: 0.2.43
         version: link:../kernel
+      '@yaks/key':
+        specifier: 0.2.43
+        version: link:../key
       '@yaks/machine':
         specifier: 0.2.43
         version: link:../machine

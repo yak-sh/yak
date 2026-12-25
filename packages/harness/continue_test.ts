@@ -13,7 +13,7 @@ import { seed } from './agent.ts'
 import { line } from '@yaks/query'
 import { look } from '@yaks/session/service'
 import { textOf } from '@yaks/session'
-import { harness } from './testing.ts'
+import { memory } from './memory.ts'
 import { local } from './local.ts'
 import { send } from '@yaks/session/send'
 
@@ -46,7 +46,8 @@ type Agent = Awaited<ReturnType<typeof local>>
 
 // A harness that has read the Grok session, answered by a fake model.
 let taken = async (go: (a: Agent, grok: string) => Promise<string>) => {
-  let h = await harness()
+  let h = memory()
+  await h.g.apply(seed({ provider: 'openai', model: 'gpt-6-astra' }))
   await look(h.g, [{ runner: 'grok', dir }], {
     tails: new Map(),
     done: new Set(),
@@ -113,7 +114,7 @@ test('a message naming a model takes over an imported conversation in place', ()
 })
 
 let chosen = await taken(async (a, grok) => {
-  let [offer] = await a.h.g.read('.serves *')
+  let [offer] = await a.h.g.read('.serves.name=gpt-6-astra *')
   await a.selectModel(grok, offer.entity.eid)
   await a.send(grok, 'Go on')
   await a.idle(grok)
@@ -129,7 +130,7 @@ test("choosing a model in the TUI for another harness's session takes it over", 
 })
 
 test('an explicit Codex send waits for the Claude process and starts a fresh thread', async () => {
-  let h = await harness()
+  let h = memory()
   let dir = Deno.makeTempDirSync()
   let session = mint(), original = mint()
   let claude = identityEid('provider', ['claude'])

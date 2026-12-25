@@ -1,5 +1,4 @@
 import { memory } from './memory.ts'
-import { harness } from './testing.ts'
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { type Comp, identityEid } from '@yaks/graph'
@@ -84,7 +83,7 @@ test('a task applies and reads back with its derived status', async () => {
 })
 
 test('entries, tasks and sessions omit human numbers', async () => {
-  let h = await harness()
+  let h = memory()
   try {
     await h.g.apply([
       { entity: { eid: 's' }, session: {} },
@@ -104,7 +103,7 @@ test('entries, tasks and sessions omit human numbers', async () => {
 })
 
 test('a deleted provider leaves past entries saying what answered', async () => {
-  let h = await harness()
+  let h = memory()
   try {
     h.g.apply([
       { entity: { eid: P }, provider: { name: 'openai' } },
@@ -128,7 +127,7 @@ test('a deleted provider leaves past entries saying what answered', async () => 
 })
 
 test('SQLite commits simultaneous append batches with distinct positions', async () => {
-  let h = await harness()
+  let h = memory()
   try {
     await h.g.apply([{ entity: { eid: 's' }, session: {} }])
     await Promise.all(

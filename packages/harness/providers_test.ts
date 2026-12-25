@@ -8,7 +8,6 @@ import { sessionTools } from '@yaks/session'
 import { agent, seed } from './agent.ts'
 import { local } from './local.ts'
 import { memory } from './memory.ts'
-import { harness } from './testing.ts'
 
 const P = (name: string) => identityEid('provider', [name])
 const M = (name: string) => identityEid('model', [name])
@@ -91,7 +90,7 @@ test('explicit default provider seeds correctly and custom model override remain
 })
 
 test('fork and spawn selecting an existing model are served by a provider that serves it', async () => {
-  const h = await harness()
+  const h = memory()
   const seen: string[] = []
   const a = await local({
     h,
@@ -116,6 +115,7 @@ test('fork and spawn selecting an existing model are served by a provider that s
     },
   })
   try {
+    await h.g.apply(seed({ provider: 'openai', model: 'gpt-6-astra' }))
     await h.g.apply(seed({ provider: 'openrouter', model: 'vendor/child' }))
     const parent = await a.start('parent')
     await a.idle(parent)
@@ -189,7 +189,7 @@ test('helpers asking for a model nobody has answered yet each ask the provider i
 })
 
 test('provider sign-ins are not MCP authorization targets', async () => {
-  let h = await harness()
+  let h = memory()
   await h.g.apply(seed({ provider: 'openrouter', model: 'vendor/model' }))
   let a = await local({ h })
   try {

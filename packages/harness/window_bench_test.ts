@@ -1,9 +1,9 @@
+import { memory } from './memory.ts'
 import { equal, test } from '@yaks/testing'
 import { corpus } from './window_bench.ts'
-import { harness } from './testing.ts'
 import { transcriptWindow } from '@yaks/session'
 
-let h = await harness()
+let h = memory()
 await h.g.apply(corpus(3, 10))
 let page = await transcriptWindow(h.g, 'session', { limit: 2 })
 let effects = await h.g.read('.effect&*')
