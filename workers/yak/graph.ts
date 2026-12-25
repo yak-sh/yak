@@ -56,7 +56,7 @@ import { type Kernel, type Lend, lends, type Lent } from '@yaks/store/lent'
 import { shellLend } from '@yaks/sandbox/shell'
 import { eraseStore } from '@yaks/store/app-storage'
 import { weighing } from '@yaks/directory/weigh'
-import { reviveStore, suspendStore } from './app-dormancy.ts'
+import { reviveStore, suspendStore } from '@yaks/store/app-dormancy'
 import {
   candidate,
   declarationSlot,
@@ -69,7 +69,7 @@ import {
   stageDeclaration,
 } from './app-declarations.ts'
 import { sowing } from '@yaks/store/reseed'
-import { storageDoor } from './page-storage.ts'
+import { storageDoor } from '@yaks/store/page-storage'
 import { APP_ROLES, PASSES } from '@yaks/platform/names'
 import {
   appGuard,
@@ -351,7 +351,7 @@ import {
   broadcast,
   drafted,
   releaseVersion,
-} from './page-notice.ts'
+} from '@yaks/store/page-notice'
 import { kinded, naming } from '@yaks/store/app-subs'
 import type {
   Actor,
@@ -1019,7 +1019,7 @@ type Word =
   // The spaces whose Operators hold a subscription reading this app
   // (`#heed`), told of each commit here (`#herald`).
   | 'operators'
-  // One person's localStorage in a walled page (page-storage.ts): their keys
+  // One person's localStorage in a walled page (@yaks/store/page-storage): their keys
   // as one JSON object, kept here rather than as rows, which the app's other
   // readers could query.
   | `storage:${string}`

@@ -11,7 +11,7 @@ export let suspendStore = async (
   storage: Storage,
   clock: { clear: () => Promise<void> },
   pages: Iterable<Page>,
-) => {
+): Promise<void> => {
   await storage.put?.('moving', false)
   await storage.put?.('dormant', true)
   await clock.clear()
@@ -27,7 +27,7 @@ export let reviveStore = async (storage: Storage, host: {
   activate: () => void
   start: () => Response | undefined | Promise<Response | undefined>
   arm: () => Promise<unknown>
-}) => {
+}): Promise<Response> => {
   await storage.put?.('dormant', false)
   host.activate()
   await storage.put?.('moving', false)

@@ -30,7 +30,7 @@
   try {
     said = JSON.parse(block?.textContent || '{}')
   } catch { /* nothing saved, then */ }
-  // The same ceiling the store holds (page-storage.ts `STORED`), counted the same
+  // The same ceiling the store holds (@yaks/store/page-storage `STORED`), counted the same
   // way, so a write the store would refuse is refused here as the browser's
   // own would be.
   let MAX = 1024 * 1024

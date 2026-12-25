@@ -230,6 +230,11 @@ throws(() => manifest('[]'), 'vocab.json is an object')
 
 ### The page's wire
 
+- `page-storage`: the keys one person keeps for a walled page, over the memory
+  its host supplies.
+- `page-notice`: the packets that tell every open page of a release or a draft.
+- `app-dormancy`: a store stopped while its app is in the trash, and started
+  again.
 - `page-wire`: the `/api/*` wire an app's pages speak and its translation to the
   store's: `lineOf`, the line a page's `query` route was asked; `lined`, a
   page's filter line in the store's grammar; `batched`, a page's batch either

@@ -1,4 +1,4 @@
-// A person's saved keys (apps.ts `/storage`, public/storage.js): the
+// A person's saved keys (@yaks/serving/store-api `/storage`): the
 // localStorage of a walled page, a sandboxed app's or a draft's preview.
 // GET them all, or POST `{set, remove, clear}` to change them. The person is
 // the kernel's vouch and nobody else's, so one person never reads another's.
@@ -12,7 +12,7 @@ type Read = (key: string) => string | null
 type Write = (key: string, value: string) => void
 
 // The most one person keeps in one app's storage, in characters of JSON.
-// public/storage.js holds a page to the same ceiling.
+// The page's own script holds it to the same ceiling.
 let STORED = 1024 * 1024
 
 export let storageDoor = async (

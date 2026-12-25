@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { broadcast, drafted } from './page-notice.ts'
+import { broadcast, drafted } from '@yaks/store/page-notice'
 
 let request = (body: unknown, init: RequestInit = {}) =>
   new Request('http://store/drafted', {

@@ -8,7 +8,7 @@ export let broadcast = (
   pages: Iterable<{ send(packet: string): void }>,
   packet: string,
   failed: (error: unknown) => void,
-) => {
+): void => {
   for (let page of pages) {
     try {
       page.send(packet)
@@ -22,7 +22,7 @@ export let broadcast = (
 export let drafted = async (
   request: Request,
   send: (packet: string) => void,
-) => {
+): Promise<Response> => {
   if (request.headers.get('x-yak-kernel') != '1' || request.method != 'POST') {
     return json({ error: 'NotFound', message: 'no route' }, 404)
   }
