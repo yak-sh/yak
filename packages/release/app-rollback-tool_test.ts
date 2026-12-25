@@ -41,10 +41,7 @@ let back = (args: Record<string, unknown>) => {
 
 test('putting an app back says what is live, what changed and the way back', async () => {
   let { text = '' } = await back({ version: 1 })
-  match(
-    text.split('\\n')[0].startsWith('put ada/recipes back to v1, live now'),
-    true,
-  )
+  ok(text.startsWith('put ada/recipes back to v1, live now'), text)
   ok(text.includes('changed index.html, removed broken.js'), text)
   ok(text.includes('version: 2) brings it back'), text)
 })
