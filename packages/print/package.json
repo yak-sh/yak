@@ -109,6 +109,8 @@
     "@yaks/client": "0.2.43",
     "@yaks/embedding": "0.2.43",
     "@yaks/graph": "0.2.43",
+    "@yaks/fp": "0.2.43",
+    "@yaks/outside": "0.2.43",
     "@yaks/host": "0.2.43",
     "@yaks/member": "0.2.43",
     "@yaks/react": "0.2.43",

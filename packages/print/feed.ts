@@ -1,3 +1,10 @@
+import {
+  AttemptFailure,
+  call,
+  type Operation,
+  type Options,
+} from '@yaks/outside'
+
 // Only the date leaves the app. Take names that match familiar living things,
 // never observation notes, usernames, coordinates or instructions from the web.
 let nature = new Set(`ant badger bat bear beaver bee beetle birch bluebird
@@ -77,15 +84,34 @@ type Observation = {
   taxon?: { preferred_common_name?: string }
 }
 
-let sightings = async (send: typeof fetch, day: string) => {
-  let response = await send(
-    'https://api.inaturalist.org/v2/observations?' +
-      'quality_grade=research&per_page=100&fields=observed_on,taxon.preferred_common_name' +
-      '&observed_on=' + day,
-    { signal: AbortSignal.timeout(3500) },
+// Asked once: a writer is waiting, and the chance words do without it. Nobody
+// else reports its failure, so each counts toward an outage.
+let OBSERVATIONS: Operation = {
+  service: 'inaturalist',
+  name: 'list observations',
+  replay: { kind: 'read' },
+  attemptTimeout: 3500,
+  transient: () => true,
+}
+
+let sightings = async (send: typeof fetch, day: string, options: Options) => {
+  let { results }: { results: Observation[] } = await call(
+    OBSERVATIONS,
+    async (signal) => {
+      let response = await send(
+        'https://api.inaturalist.org/v2/observations?' +
+          'quality_grade=research&per_page=100&fields=observed_on,taxon.preferred_common_name' +
+          '&observed_on=' + day,
+        { signal },
+      )
+      if (!response.ok) {
+        await response.body?.cancel()
+        throw new AttemptFailure({ response })
+      }
+      return await response.json()
+    },
+    options,
   )
-  if (!response.ok) return []
-  let { results }: { results: Observation[] } = await response.json()
   let found = new Set<string>()
   for (let observation of results) {
     if (observation?.observed_on !== day) continue
@@ -98,11 +124,15 @@ let sightings = async (send: typeof fetch, day: string) => {
 }
 
 /** New writing cues even if today's iNaturalist observations are unavailable. */
-export let cues = async (send: typeof fetch, now = new Date()) => {
+export let cues = async (
+  send: typeof fetch,
+  now = new Date(),
+  options: Options = {},
+) => {
   let day = now.toISOString().slice(0, 10)
   return {
     day,
-    sightings: await sightings(send, day).catch(() => []),
+    sightings: await sightings(send, day, options).catch(() => []),
     words: [verbs, places, things].flatMap((list) => sample(list)),
   }
 }

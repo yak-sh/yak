@@ -3,6 +3,7 @@
 // configuration; live credentials and merchant activation are provisioned
 // separately from deploying this code.
 import { derivedEid } from '@yaks/graph/identity'
+import type { Options } from '@yaks/outside'
 import { type Quote, type QuoteReceipt } from '@yaks/host/payments'
 import { type Order, type Review } from './fulfillment.ts'
 import { letter } from './letter.ts'
@@ -492,11 +493,13 @@ let unconnected = (env: Environment, seller: Seller): Printer => {
 }
 
 /** The ports of the print service for the app `seller`, from its settings
- * row (`print_service`) and its Lulu connection. */
+ * row (`print_service`) and its Lulu connection. `outside` is the clock its
+ * calls out wait on and who hears how Lulu fares. */
 export let runtime = async (
   env: Environment,
   seller: Seller,
   call: typeof fetch = fetch,
+  outside: Pick<Options, 'clock' | 'observe'> = {},
 ): Promise<ServicePorts> => {
   let graph = store(env.APP)
   let [configured] = await graph.query<Settings>('.print_service&.limit=1')
@@ -532,6 +535,7 @@ export let runtime = async (
         ? 'https://api.sandbox.lulu.com'
         : 'https://api.lulu.com',
       fetch: call,
+      ...outside,
     })
     : unconnected(env, seller)
   let ports: ServicePorts = {
@@ -694,7 +698,14 @@ export let runtime = async (
       }
       return advance(
         state,
-        documents(env.APP, source, who, state.draft.font, call),
+        documents(
+          env.APP,
+          source,
+          who,
+          state.draft.font,
+          call,
+          outside.clock,
+        ),
       )
     },
     issue: async (quote) =>

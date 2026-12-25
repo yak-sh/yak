@@ -1,10 +1,17 @@
 // One call to Stripe, over fetch: the whole Stripe client. It reads no
-// environment; whoever calls it lends the key, and the clock its retries wait
-// on.
+// environment; whoever calls it lends the key, the clock its retries wait on,
+// and the observer told how Stripe fares (@yaks/outside).
 //
 // No SDK: the whole surface used is a few form-encoded POSTs and GETs, and an
 // SDK would be a build step for less code than this.
-import { type Clock, pause } from '@yaks/fp'
+import type { Clock } from '@yaks/fp'
+import {
+  AttemptFailure,
+  call,
+  CallFailed,
+  type Observe,
+  type Operation,
+} from '@yaks/outside'
 
 let API = 'https://api.stripe.com'
 
@@ -29,10 +36,12 @@ export let form = (
 // A Stripe error as the sentence it gave us. Its own `message` is written for
 // a person to read, so it is the one worth keeping; the code is what a log
 // needs and rides beside it, and what a caller tells one refusal from another
-// by (`code`).
+// by (`code`). One an observer already heard of, as a 500 on every try, is
+// `counted` and named as @yaks/outside names it, so it is not reported again.
 export class StripeError extends Error {
   code?: string
-  constructor(body: unknown, status: number) {
+  counted: boolean
+  constructor(body: unknown, status: number, cause?: CallFailed) {
     let said = body as {
       error?: string | { message?: string; code?: string }
       error_description?: string
@@ -46,8 +55,11 @@ export class StripeError extends Error {
       e?.message
         ? `stripe: ${e.message}${e.code ? ` (${e.code})` : ''}`
         : `stripe: HTTP ${status}`,
+      { cause },
     )
     this.code = e?.code
+    this.counted = !!cause?.counted
+    if (this.counted) this.name = 'Unanswered'
   }
 }
 
@@ -106,16 +118,46 @@ export let list = async function* <T extends { id: string }>(
 // header rather than a second client because it is one header: a direct charge
 // differs from our own only in whose books it lands on.
 //
-// A call that did not get through — the connection lost on the way, or Stripe
-// saying another request held the object (`Stripe-Should-Retry: true`) — is
-// asked again, as Stripe's own libraries do, under one `Idempotency-Key`, so a
-// write asked twice is one write. {@link TRIES} times in all, a half second
-// and then a second apart on the lent clock: a person is waiting on the
-// answer.
+// A call that did not get through (the connection lost, a 429 or a 5xx, or
+// Stripe saying another request held the object, `Stripe-Should-Retry: true`)
+// is asked again unless Stripe says not to, as Stripe's own libraries do. A
+// write is asked again under one `Idempotency-Key`, so asked twice it is one
+// write. {@link TRIES} times in all, a half second and then a second apart on
+// the lent clock: a person is waiting on the answer. The key is the API's:
+// Connect's OAuth endpoints take none, and revoke what a code gave when it is
+// traded twice, so a write there goes once.
 export let TRIES = 3
 
-/** What a call is made with: the secret key, and the clock retries wait on. */
-export type Keyed = { key?: string; clock?: Clock }
+/** What a call is made with: the secret key, the clock retries wait on, and
+ * who hears how Stripe fares. */
+export type Keyed = { key?: string; clock?: Clock; observe?: Observe }
+
+/** A call's name, the same whatever it asks about: what follows a plural in
+ * Stripe's paths is an id, and is left out. */
+/// operationOf('GET', '/v1/invoices/in_1/lines?limit=100') -> 'GET /v1/invoices/:id/lines'
+/// operationOf('POST', '/v1/checkout/sessions/cs_1s/expire') -> 'POST /v1/checkout/sessions/:id/expire'
+export let operationOf = (method: string, path: string): string =>
+  `${method} ${
+    new URL(path, API).pathname.split('/').reduce<string[]>(
+      (at, part) => [...at, at.at(-1)?.endsWith('s') ? ':id' : part],
+      [],
+    ).join('/')
+  }`
+
+let told = (r: unknown) =>
+  r instanceof Response ? r.headers.get('stripe-should-retry') : null
+let passing = (r: Response) =>
+  r.status == 429 || r.status >= 500 || told(r) == 'true'
+
+// What every call shares. A try has as long as Stripe's libraries give one.
+let POLICY = {
+  service: 'stripe',
+  attempts: TRIES,
+  attemptTimeout: 80_000,
+  transient: () => true,
+  retryDelay: ({ response }, retry) =>
+    told(response) == 'false' ? undefined : 500 * retry,
+} satisfies Partial<Operation>
 
 export let ask = async (
   at: Keyed,
@@ -126,30 +168,44 @@ export let ask = async (
   key?: string,
 ): Promise<Record<string, unknown>> => {
   if (!at.key) throw new Error('stripe: no key was lent')
+  let url = new URL(path, API)
+  let once = method == 'POST' && url.origin == API
+    ? key ?? crypto.randomUUID()
+    : undefined
   let body = fields ? new URLSearchParams(form(fields)).toString() : undefined
   let headers = {
     authorization: `Bearer ${at.key}`,
     ...(on ? { 'stripe-account': on } : {}),
-    ...(method == 'POST'
-      ? { 'idempotency-key': key ?? crypto.randomUUID() }
-      : {}),
+    ...(once ? { 'idempotency-key': once } : {}),
     ...(body == null
       ? {}
       : { 'content-type': 'application/x-www-form-urlencoded' }),
   }
-  for (let n = 1;; n++) {
-    let last = n == TRIES
-    let r = await fetch(new URL(path, API), { method, headers, body })
-      .catch((e) => {
-        if (last) throw e
-        return null
-      })
-    if (r && (last || r.headers.get('stripe-should-retry') != 'true')) {
-      let out = await r.json().catch(() => null)
-      if (!r.ok) throw new StripeError(out, r.status)
-      return out as Record<string, unknown>
-    }
-    await r?.body?.cancel()
-    await pause(500 * n, at.clock)
+  let operation: Operation = {
+    ...POLICY,
+    name: operationOf(method, path),
+    replay: method == 'GET'
+      ? { kind: 'read' }
+      : once
+      ? { kind: 'idempotency', key: once, supported: true }
+      : { kind: 'never' },
+  }
+  let said = (r: Response) => r.json().catch(() => null)
+  try {
+    let { r, out } = await call(operation, async (signal) => {
+      let r = await fetch(url, { method, headers, body, signal })
+      if (passing(r)) {
+        throw new AttemptFailure({
+          response: r,
+          cancel: () => r.body?.cancel(),
+        })
+      }
+      return { r, out: r.ok ? await r.json() : await said(r) }
+    }, { clock: at.clock, observe: at.observe })
+    if (!r.ok) throw new StripeError(out, r.status)
+    return out as Record<string, unknown>
+  } catch (e) {
+    if (!(e instanceof CallFailed && e.raw instanceof Response)) throw e
+    throw new StripeError(await said(e.raw), e.raw.status, e)
   }
 }

@@ -3,7 +3,8 @@
 import { type Clock, clock, test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { stub } from '@std/testing/mock'
-import { ask, form } from './mod.ts'
+import { CallFailed, type Observation } from '@yaks/outside'
+import { ask, form, StripeError } from './mod.ts'
 
 // --- what goes on the wire to Stripe -------------------------------------
 
@@ -86,9 +87,68 @@ test('a refusal is said once, and a call never answered fails', async () => {
     assertEquals(s.heard.length, 1)
   }
   let time = clock()
-  using _ = stripe(lost(), lost(), lost(), lost())
+  using s = stripe(lost(), lost(), lost(), lost())
   await assertRejects(
     () => settled(time, ask({ ...KEY, clock: time }, '/v1/customers/cus_1')),
-    TypeError,
+    CallFailed,
+    'stripe failed GET /v1/customers/:id',
   )
+  assertEquals(s.heard.length, 3)
+})
+
+let down = (retry?: string) =>
+  Response.json({ error: { message: 'down' } }, {
+    status: 500,
+    headers: retry ? { 'stripe-should-retry': retry } : {},
+  })
+
+test('a charge Stripe keeps failing is sent three times under its one key, and counted', async () => {
+  let time = clock(), told: Observation[] = []
+  using s = stripe(down(), down(), down(), down())
+  let error = await assertRejects(
+    () =>
+      settled(
+        time,
+        ask(
+          { ...KEY, clock: time, observe: (event) => void told.push(event) },
+          '/v1/refunds',
+          { amount: 100 },
+          undefined,
+          'POST',
+          'refund-1',
+        ),
+      ),
+    StripeError,
+    'stripe: down',
+  )
+  assertEquals(
+    s.heard.map((h) => h.get('idempotency-key')),
+    ['refund-1', 'refund-1', 'refund-1'],
+  )
+  assertEquals([error.counted, error.name], [true, 'Unanswered'])
+  assertEquals(told.map((event) => [event.kind, event.operation]), [
+    ['attempt-failed', 'POST /v1/refunds'],
+    ['attempt-failed', 'POST /v1/refunds'],
+    ['attempt-failed', 'POST /v1/refunds'],
+  ])
+})
+
+test('a call Stripe says not to retry is sent once', async () => {
+  using s = stripe(down('false'), made())
+  await assertRejects(
+    () => ask(KEY, '/v1/customers', { email: 'ana@books.example' }),
+    StripeError,
+    'stripe: down',
+  )
+  assertEquals(s.heard.length, 1)
+})
+
+test('a write that takes no idempotency key is sent once', async () => {
+  for (let first of [lost(), down()]) {
+    using s = stripe(first, made())
+    await assertRejects(() =>
+      ask(KEY, 'https://connect.stripe.com/oauth/token', { code: 'ac_1' })
+    )
+    assertEquals(s.heard.map((h) => h.get('idempotency-key')), [null])
+  }
 })

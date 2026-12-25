@@ -148,7 +148,7 @@ test('a code is traded once for the account it connected', async () => {
   })
   equal(s.asked[0].path, 'https://connect.stripe.com/oauth/token')
   equal(s.asked[0].body, { grant_type: 'authorization_code', code: 'ac_1' })
-  equal(s.asked[0].key, 'oauth:ac_1')
+  equal(s.asked[0].key, null)
   equal(s.asked[1].path, '/v1/accounts/acct_2')
 })
 

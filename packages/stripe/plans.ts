@@ -309,6 +309,7 @@ export let plans = (options: Options): Plans => {
   let invoicing = (): Keyed => ({
     key: options.invoiceKey,
     clock: options.clock,
+    observe: options.observe,
   })
   let price = (tier: string, per: Per) => options.prices?.[tier]?.[per]
   let subscription = async (id: string) => {

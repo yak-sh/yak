@@ -11,10 +11,16 @@ import { payments as config, sandboxPayments as sandbox } from './config.ts'
 import { type Directory, directory, fetch } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { keyed } from './platform-keys.ts'
+import { observer } from '@yaks/workerd/defects'
 import { sharing } from '@yaks/workerd/shared'
 
+// How the provider fares is told to the observer of whichever invocation asks.
 let borrow: Borrow = async (env, kind, from) =>
-  (await import('./lent.ts')).lent(env, kind, from)
+  (await import('./lent.ts')).lent(env, kind, from, {
+    get observe() {
+      return observer()
+    },
+  })
 
 // A provider reads its keys from the platform's connections first
 // (platform-keys.ts), then from the Worker's secrets of the same names.

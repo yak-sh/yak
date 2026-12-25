@@ -21,14 +21,18 @@ doors it lends a host as a payment provider
 
 ## One call
 
-`ask({key, clock}, path, fields?, on?)` makes one call: a GET without `fields`,
-otherwise a form-encoded POST (`form` nests keys as `a[b][c]`). `on` names a
-connected account, sent as the `Stripe-Account` header, so the platform key acts
-on that merchant's books. A call that did not get through, or that Stripe says
-to retry (`Stripe-Should-Retry`), is asked again under one `Idempotency-Key`,
-`TRIES` times in all, waiting on the lent clock. A refusal throws `StripeError`,
-whose message is Stripe's own sentence and whose `code` tells one refusal from
-another.
+`ask({key, clock, observe}, path, fields?, on?)` makes one call: a GET without
+`fields`, otherwise a form-encoded POST (`form` nests keys as `a[b][c]`). `on`
+names a connected account, sent as the `Stripe-Account` header, so the platform
+key acts on that merchant's books. A call that did not get through (a lost
+connection, a 429 or a 5xx, or `Stripe-Should-Retry: true`) is asked again,
+`TRIES` times in all, waiting on the lent clock, unless Stripe says not to. A
+write is asked again under one `Idempotency-Key`; one to Connect's OAuth
+endpoints, which take no key, goes once. `observe` hears each failure and
+answer, as [@yaks/outside](../outside/README.md) tells them. A refusal throws
+`StripeError`, whose message is Stripe's own sentence and whose `code` tells one
+refusal from another. A connection lost on every try throws @yaks/outside's
+`CallFailed`.
 
 ```ts
 import { ask, form, found, StripeError } from '@yaks/stripe'
@@ -277,14 +281,14 @@ equal(!!answer && 'refused' in answer, true)
 
 ## Exports
 
-| export                 | what it holds                                                                |
-| ---------------------- | ---------------------------------------------------------------------------- |
-| `@yaks/stripe`         | `ask`, `found`, `list`, `form`, `StripeError`, `TRIES`, `minimum`, `idOf`    |
-| `@yaks/stripe/plans`   | `plans`, `changed`, `standing`, `read`, and what else reads a subscription   |
-| `@yaks/stripe/shops`   | `shops`, `shopped`, `housed`, `session`, `cut`, `descriptor`, `COSTS`, `TAG` |
-| `@yaks/stripe/doors`   | `doors`                                                                      |
-| `@yaks/stripe/graph`   | `payments`, the payment provider a config names                              |
-| `@yaks/stripe/testing` | `signed`, `delivered`, `fakeSub`                                             |
+| export                 | what it holds                                                                            |
+| ---------------------- | ---------------------------------------------------------------------------------------- |
+| `@yaks/stripe`         | `ask`, `found`, `list`, `form`, `operationOf`, `StripeError`, `TRIES`, `minimum`, `idOf` |
+| `@yaks/stripe/plans`   | `plans`, `changed`, `standing`, `read`, and what else reads a subscription               |
+| `@yaks/stripe/shops`   | `shops`, `shopped`, `housed`, `session`, `cut`, `descriptor`, `COSTS`, `TAG`             |
+| `@yaks/stripe/doors`   | `doors`                                                                                  |
+| `@yaks/stripe/graph`   | `payments`, the payment provider a config names                                          |
+| `@yaks/stripe/testing` | `signed`, `delivered`, `fakeSub`                                                         |
 
 ## Limits
 

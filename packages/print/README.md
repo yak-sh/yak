@@ -118,6 +118,13 @@ equal(progress({ print_paid: {}, print_approved: {} } as Order), 'approved')
 as Lulu foil-stamps it on a linen spine, and `cents(value)` reads one of its
 amounts.
 
+A sign-in, a price, a list of shipping levels, a search or a status read that
+Lulu is too busy to answer is asked once more, after the `Retry-After` it names
+(up to five seconds) or one second. A print job is submitted once, and cancelled
+once, since Lulu takes no idempotency key: a job whose answer was lost is looked
+for by its reference. `observe` hears how Lulu fares, as
+[@yaks/outside](../outside/README.md) tells it.
+
 ```ts
 import { cents, stamp } from '@yaks/print/lulu'
 import { equal } from '@yaks/testing'

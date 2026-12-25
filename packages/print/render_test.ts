@@ -1,5 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
+import { system } from '@yaks/fp'
 import { documents, type Door, preparation } from './render.ts'
 import { DocumentInputError } from './document-errors.ts'
 
@@ -74,12 +75,20 @@ test("a source address that does not answer is refused as the caller's input", a
   let down: typeof fetch = () =>
     Promise.resolve(new Response('error code: 1016', { status: 530 }))
   let gone: typeof fetch = () => Promise.reject(new TypeError('network'))
-  for (let call of [down, gone]) {
-    let io = documents(app, source, { person: 'alice' }, undefined, call)
+  let missing: typeof fetch = () =>
+    Promise.resolve(new Response('gone', { status: 404 }))
+  let clock = { ...system, pause: () => Promise.resolve() }
+  for (let [call, times] of [[down, 2], [gone, 2], [missing, 1]] as const) {
+    let sent = 0
+    let io = documents(app, source, { person: 'alice' }, undefined, (at) => {
+      sent++
+      return call(at)
+    }, clock)
     await assertRejects(
       () => io.read('https://shared.example/proof/hardcover.pdf'),
       DocumentInputError,
       'shared.example did not answer',
     )
+    equal(sent, times)
   }
 })

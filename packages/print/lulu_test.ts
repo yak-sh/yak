@@ -1,5 +1,7 @@
 import { equal, ok, test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
+import { type Clock, system } from '@yaks/fp'
+import type { Observation } from '@yaks/outside'
 import {
   type Address,
   lulu,
@@ -32,12 +34,17 @@ let job = (id: number, reference: string) => ({
   status: { name: 'CREATED' },
   line_items: [],
 })
+// A clock whose retries ask again at once.
+let quick: Clock = { ...system, pause: () => Promise.resolve() }
 let json = (body: unknown, status = 200) => Response.json(body, { status })
 let adapter = (
   read: (url: URL, init?: RequestInit) => Response | Promise<Response>,
   statusWait?: number,
+  observe?: (event: Observation) => void,
 ) =>
   lulu({
+    clock: quick,
+    observe,
     key: 'sentinel-key',
     secret: 'sentinel-secret',
     base: 'https://api.sandbox.lulu.com',
@@ -160,6 +167,7 @@ test('Lulu says when each level it ships the book at arrives, slowest first', as
 test('Lulu signs in with the key and secret as one Basic credential', async () => {
   let sent: RequestInit | undefined
   let printer = lulu({
+    clock: quick,
     key: 'sentinel-key',
     secret: 'sentinel-secret',
     base: 'https://api.sandbox.lulu.com',
@@ -184,7 +192,7 @@ test('Lulu signs in once while its token lasts, and again once it expires', asyn
       key: 'k-reuse',
       secret: 's',
       base: 'https://api.sandbox.lulu.com',
-      now: () => at,
+      clock: { ...quick, now: () => at },
       fetch: ((url: string) => {
         if (!url.endsWith('/token')) {
           return Promise.resolve(json({ count: 0, results: [] }))
@@ -207,12 +215,12 @@ test('Lulu asks a sign-in it was too busy for once more, and fails on a second n
       401,
     ], false]] as const
   ) {
-    let left = [...answers], waited = 0
+    let left = [...answers], waits: number[] = []
     let printer = lulu({
       key: `k-busy-${answers.join('-')}`,
       secret: 's',
       base: 'https://api.sandbox.lulu.com',
-      wait: () => Promise.resolve(void waited++),
+      clock: { ...system, pause: (ms) => Promise.resolve(void waits.push(ms)) },
       fetch: ((url: string) => {
         if (!url.endsWith('/token')) {
           return Promise.resolve(json({ count: 0, results: [] }))
@@ -226,7 +234,7 @@ test('Lulu asks a sign-in it was too busy for once more, and fails on a second n
       }) as typeof fetch,
     })
     let found = await printer.find('a').then(() => true, () => false)
-    equal([found, waited], [ok, answers[0] == 401 ? 0 : 1])
+    equal([found, waits], [ok, answers[0] == 401 ? [] : [1000]])
   }
 })
 
@@ -450,7 +458,7 @@ test('Lulu asks a sign-in that stalled once more', async () => {
     secret: 's',
     base: 'https://api.sandbox.lulu.com',
     statusWait: 1,
-    wait: () => Promise.resolve(),
+    clock: quick,
     fetch: ((url: string, init?: RequestInit) => {
       if (!url.endsWith('/token')) {
         return Promise.resolve(json({ count: 0, results: [] }))
@@ -464,4 +472,90 @@ test('Lulu asks a sign-in that stalled once more', async () => {
   })
   equal(await printer.find('a'), { absent: true })
   equal(asks, 2)
+})
+
+let files = { interior: 'https://f/i', cover: 'https://f/c' }
+let asks = {
+  quote: (p: ReturnType<typeof adapter>) => p.quote(print),
+  levels: (p: ReturnType<typeof adapter>) => p.levels(print),
+  find: (p: ReturnType<typeof adapter>) => p.find('order'),
+  status: (p: ReturnType<typeof adapter>) => p.status('1'),
+  submit: (p: ReturnType<typeof adapter>) => p.submit('order', print, files),
+  cancel: (p: ReturnType<typeof adapter>) => p.cancel('1'),
+}
+
+for (let [name, act] of Object.entries(asks)) {
+  let once = name == 'submit' || name == 'cancel'
+  test(`Lulu is sent a failing ${name} ${once ? 'once' : 'twice'}`, async () => {
+    for (
+      let answer of [
+        () => Promise.resolve(json({}, 503)),
+        () => Promise.resolve(json({}, 429)),
+        () => Promise.reject(new TypeError('connection lost')),
+      ]
+    ) {
+      let sent = 0
+      await failed(() => act(adapter(() => (sent++, answer()))))
+      equal(sent, once ? 1 : 2)
+    }
+  })
+}
+
+test('Lulu refusing a print is said once, and counts as no outage', async () => {
+  let sent = 0, heard: Observation[] = []
+  let printer = adapter(
+    () => (sent++, json({ detail: 'bad address' }, 400)),
+    undefined,
+    (event) => void heard.push(event),
+  )
+  let refused = await assertRejects(
+    () => printer.quote(print),
+    ProviderError,
+    'Lulu POST /print-job-cost-calculations/ failed (400)',
+  )
+  equal([sent, refused.status, refused.counted], [1, 400, false])
+  equal(heard.every((event) => event.kind == 'answered'), true)
+})
+
+test('a Lulu outage its observer heard of is counted, not reported again', async () => {
+  let heard: Observation[] = []
+  let printer = adapter(
+    () => json({}, 503),
+    undefined,
+    (event) => void heard.push(event),
+  )
+  let error = await assertRejects(() => printer.find('order'), ProviderError)
+  equal([error.status, error.counted, error.name], [503, true, 'Unanswered'])
+  equal(
+    heard.filter((event) => event.kind == 'attempt-failed').map((event) => [
+      event.service,
+      event.operation,
+    ]),
+    [['lulu', 'find a print job'], ['lulu', 'find a print job']],
+  )
+})
+
+test("a busy Lulu's own Retry-After is waited, up to five seconds", async () => {
+  for (let [after, waited] of [['3', 3000], ['60', 1000]] as const) {
+    let waits: number[] = [], sent = 0
+    let printer = lulu({
+      key: `k-after-${after}`,
+      secret: 's',
+      base: 'https://api.sandbox.lulu.com',
+      clock: { ...system, pause: (ms) => Promise.resolve(void waits.push(ms)) },
+      fetch: ((url: string) =>
+        Promise.resolve(
+          url.endsWith('/token')
+            ? json({ access_token: 't', expires_in: 3600 })
+            : sent++
+            ? json({ count: 0, results: [] })
+            : Response.json({}, {
+              status: 429,
+              headers: { 'retry-after': after },
+            }),
+        )) as typeof fetch,
+    })
+    equal(await printer.find('a'), { absent: true })
+    equal([sent, waits], [2, [waited]])
+  }
 })

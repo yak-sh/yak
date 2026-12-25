@@ -1,3 +1,5 @@
+import type { Clock } from '@yaks/fp'
+import { AttemptFailure, call, CallFailed, type Operation } from '@yaks/outside'
 import {
   type DocumentIO,
   type Draft,
@@ -20,21 +22,41 @@ let answer = async (res: Response) => {
   return res
 }
 
+let ARTWORK: Operation = {
+  service: 'artwork',
+  name: 'read a source',
+  replay: { kind: 'read' },
+  attempts: 2,
+  transient: ({ response }) =>
+    !(response instanceof Response) || response.status == 429 ||
+    response.status >= 500,
+  retryDelay: () => 500,
+}
+
 // An address the caller gave is theirs to fix when it does not answer: its
 // host is not ours, so its failure is a refusal of their input, never a
-// platform fault.
-let fetched = async (blob: string, call: typeof fetch) => {
-  let host = new URL(blob).host
-  let response = await call(blob).catch(() => null)
-  if (!response?.ok) {
-    await response?.body?.cancel()
+// platform fault, and no observer is told of it.
+let fetched = async (blob: string, send: typeof fetch, clock?: Clock) => {
+  try {
+    return await call(ARTWORK, async (signal) => {
+      let response = await send(blob, { signal })
+      if (!response.ok) {
+        throw new AttemptFailure({
+          response,
+          cancel: () => response.body?.cancel(),
+        })
+      }
+      return new Uint8Array(await response.arrayBuffer())
+    }, { clock })
+  } catch (e) {
+    if (!(e instanceof CallFailed)) throw e
+    let status = e.raw instanceof Response ? ' (' + e.raw.status + ')' : ''
+    await Promise.resolve(e.cancel?.()).catch(() => {})
     throw new DocumentInputError(
-      'Source artwork at ' + host + ' did not answer' +
-        (response ? ' (' + response.status + ')' : '') +
+      'Source artwork at ' + new URL(blob).host + ' did not answer' + status +
         '; give an address anyone can reach, or upload the file',
     )
   }
-  return new Uint8Array(await response.arrayBuffer())
 }
 
 /** Keep `bytes` as a private artifact of `buyer`, answering its id. */
@@ -69,14 +91,15 @@ export let documents = (
   source: Door,
   buyer: Buyer,
   font?: string,
-  call: typeof fetch = fetch,
+  send: typeof fetch = fetch,
+  clock?: Clock,
 ): DocumentIO => ({
   read: async (blob) => {
     let remote = URL.canParse(blob)
     if (remote && new URL(blob).protocol != 'https:') {
       throw new DocumentInputError('Source assets require HTTPS')
     }
-    if (remote) return await fetched(blob, call)
+    if (remote) return await fetched(blob, send, clock)
     let response = await (blob == font ? app : source).fetch(
       '/pay/artifacts/' + encodeURIComponent(blob),
     )
@@ -119,13 +142,14 @@ export let preparation = (
   product: string,
   draft: Draft,
   font?: string,
-  call: typeof fetch = fetch,
+  send: typeof fetch = fetch,
+  clock?: Clock,
 ): Promise<Manifest> => {
   let spec = catalogued(product)
   if (!spec) throw new DocumentInputError('Unknown print product: ' + product)
   return prepare(
     spec,
     { ...draft, font },
-    documents(app, source, buyer, font, call),
+    documents(app, source, buyer, font, send, clock),
   )
 }

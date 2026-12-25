@@ -1,5 +1,14 @@
 // Lulu's wire adapter. HTTP and credential sentinels are supplied by the app;
 // quoting never submits a job. https://api.lulu.com/api-docs/openapi-specs/openapi_public.yml
+import { type Clock, system } from '@yaks/fp'
+import {
+  AttemptFailure,
+  call as outside,
+  CallFailed,
+  type Failure,
+  type Observe,
+  type Operation,
+} from '@yaks/outside'
 import { book } from './catalog.ts'
 import { shipping } from './layout.ts'
 import { AccessError, InputError } from './refusal.ts'
@@ -95,9 +104,15 @@ type Wire = {
   fulfillment_cost?: { total_cost_excl_tax?: string }
   name?: string
 }
+/** Lulu failing to answer, or answering what cannot be used. One an observer
+ * already heard of is `counted` and named as @yaks/outside names it, so it is
+ * not reported again. */
 export class ProviderError extends Error {
-  constructor(message: string, readonly status?: number) {
-    super(message)
+  readonly counted: boolean
+  constructor(message: string, readonly status?: number, cause?: CallFailed) {
+    super(message, { cause })
+    this.counted = !!cause?.counted
+    if (this.counted) this.name = 'Unanswered'
   }
 }
 
@@ -108,7 +123,11 @@ let said = async (response: Response) =>
 
 // A failed answer as what to throw: the egress refusing this caller is said
 // to them; anything else is Lulu's failure.
-let failure = async (response: Response, what: string) => {
+let failure = async (
+  response: Response,
+  what: string,
+  cause?: CallFailed,
+) => {
   let text = await said(response)
   return response.status == 403 &&
       text.startsWith('yaks.app refused this call:')
@@ -116,8 +135,39 @@ let failure = async (response: Response, what: string) => {
     : new ProviderError(
       `${what} failed (${response.status}): ${text}`,
       response.status,
+      cause,
     )
 }
+
+// What Lulu is asked. Pricing a book and listing its shipping levels are POSTs
+// that change nothing, so they are asked again as a read is, and so is a
+// sign-in. Lulu takes no idempotency key: a job is submitted once, and one
+// whose answer was lost is looked for by its reference (./fulfillment.ts). A
+// cancellation goes once too, its job's status read after it.
+let READ = { replay: { kind: 'read' }, attempts: 2 } as const
+let ONCE = { replay: { kind: 'never' } } as const
+let ASKS = {
+  signIn: { name: 'sign in', ...READ },
+  status: { name: 'read a print job', ...READ },
+  find: { name: 'find a print job', ...READ },
+  quote: { name: 'price a print job', ...READ },
+  levels: { name: 'list shipping levels', ...READ },
+  submit: { name: 'submit a print job', ...ONCE },
+  cancel: { name: 'cancel a print job', ...ONCE },
+} satisfies Record<string, Omit<Operation, 'service'>>
+
+// Lulu answers a burst with 429, and now and then a 500 of its own, and
+// answers the same ask a moment later: after the Retry-After it names, up to
+// five seconds, or else after one.
+let retryDelay = ({ response }: Failure) => {
+  let after = response instanceof Response
+    ? Number(response.headers.get('retry-after'))
+    : 0
+  return after > 0 && after <= 5 ? after * 1000 : 1000
+}
+let stalled = (e: unknown): e is CallFailed =>
+  e instanceof CallFailed && e.raw instanceof DOMException &&
+  e.raw.name == 'TimeoutError'
 
 export let cents = (value: unknown): number => {
   if (typeof value != 'string' || !/^\d+(\.\d{1,2})?$/.test(value)) {
@@ -273,52 +323,68 @@ export let lulu = (config: {
   secret: string
   base: 'https://api.sandbox.lulu.com' | 'https://api.lulu.com'
   fetch: typeof fetch
-  now?: () => number
-  /** How a sign-in Lulu was too busy for waits before asking again. */
-  wait?: (ms: number) => Promise<void>
-  /** How long to wait for each answer from a job status read. */
+  /** What a token's life is told by, and an ask Lulu was too busy for waits
+   * on before it is asked again. */
+  clock?: Clock
+  /** Hears how Lulu fares (@yaks/outside). */
+  observe?: Observe
+  /** How long to wait for each answer to a sign-in or a job status read. */
   statusWait?: number
 }): Printer => {
   // Called bare: a Worker's fetch refuses `config` as its `this`.
   let send = config.fetch
-  let now = config.now ?? Date.now
-  let wait = config.wait ??
-    ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)))
-  // The key and secret go as one Basic credential, as Lulu's docs and the
-  // lulu integration say; the egress swaps the sentinel in either half.
-  // The answer and its body are read within one wait, as a status read is: a
-  // sign-in that stalls is a busy one, asked once more like a 429.
-  let ask = async () => {
-    let signal = AbortSignal.timeout(config.statusWait ?? 5_000)
+  let clock = config.clock ?? system
+  let now = clock.now
+  // One ask, its answer read whole within its try. An answer Lulu was too busy
+  // to give is thrown as its failure once it is not asked again.
+  let ask = async (
+    operation: Omit<Operation, 'service'>,
+    what: string,
+    path: string,
+    init: RequestInit,
+  ): Promise<Response> => {
     try {
-      let answer = await send(
-        `${config.base}/auth/realms/glasstree/protocol/openid-connect/token`,
-        {
-          method: 'POST',
-          headers: {
-            authorization: `Basic ${btoa(`${config.key}:${config.secret}`)}`,
-            'content-type': 'application/x-www-form-urlencoded',
-          },
-          body: new URLSearchParams({ grant_type: 'client_credentials' }),
-          signal,
+      return await outside(
+        { service: 'lulu', transient: () => true, retryDelay, ...operation },
+        async (signal) => {
+          let answer = await send(`${config.base}${path}`, { ...init, signal })
+          let response = new Response(await answer.arrayBuffer(), answer)
+          if (response.status == 429 || response.status >= 500) {
+            throw new AttemptFailure({ response })
+          }
+          return response
         },
+        { clock, observe: config.observe },
       )
-      return new Response(await answer.arrayBuffer(), answer)
-    } catch (error) {
-      if (!signal.aborted) throw error
-      return new Response('Lulu did not answer its sign-in', { status: 504 })
+    } catch (e) {
+      if (!(e instanceof CallFailed && e.raw instanceof Response)) throw e
+      throw await failure(e.raw, what, e)
     }
   }
+  let attemptTimeout = config.statusWait ?? 5_000
+  // The key and secret go as one Basic credential, as Lulu's docs and the
+  // lulu integration say; the egress swaps the sentinel in either half.
   let signIn = async () => {
-    let token = await ask()
-    // Lulu's sign-in answers a burst with 429, and now and then a 500 of its
-    // own, and answers the same ask a moment later: it is asked once more.
-    if (token.status == 429 || token.status >= 500) {
-      await token.body?.cancel()
-      let after = Number(token.headers.get('retry-after'))
-      await wait(after > 0 && after <= 5 ? after * 1000 : 1000)
-      token = await ask()
-    }
+    let token = await ask(
+      { ...ASKS.signIn, attemptTimeout },
+      'Lulu authentication',
+      '/auth/realms/glasstree/protocol/openid-connect/token',
+      {
+        method: 'POST',
+        headers: {
+          authorization: `Basic ${btoa(`${config.key}:${config.secret}`)}`,
+          'content-type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({ grant_type: 'client_credentials' }),
+      },
+    ).catch((e) => {
+      if (!stalled(e)) throw e
+      throw new ProviderError(
+        'Lulu authentication failed (504): Lulu did not answer its sign-in',
+        504,
+        e,
+      )
+    })
     if (!token.ok) throw await failure(token, 'Lulu authentication')
     let auth = await token.json()
     if (!auth.access_token) {
@@ -345,48 +411,41 @@ export let lulu = (config: {
     )
     return mine.token = asked.then((got) => got.token)
   }
-  let signed = async <T>(
-    token: string,
+  let call = async <T = Wire>(
+    operation: Omit<Operation, 'service'>,
     path: string,
     method = 'GET',
     body?: Json,
-    signal?: AbortSignal,
   ): Promise<T> => {
-    let response = await send(`${config.base}${path}`, {
+    let token = await bearer()
+    let what = `Lulu ${method} ${path.split('?')[0]}`
+    let response = await ask(operation, what, path, {
       method,
       headers: {
         authorization: `Bearer ${token}`,
         'content-type': 'application/json',
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
-      signal,
     })
-    if (!response.ok) {
-      throw await failure(response, `Lulu ${method} ${path.split('?')[0]}`)
-    }
+    if (!response.ok) throw await failure(response, what)
     return response.json()
   }
-  let call = async <T = Wire>(path: string, method?: string, body?: Json) =>
-    signed<T>(await bearer(), path, method, body)
   let status = async (id: string): Promise<Receipt> => {
-    let path = `/print-jobs/${encodeURIComponent(id)}/`, token = await bearer()
-    // Each attempt includes the response body. A status read can be repeated
-    // when its first answer is lost.
-    let read = async () => {
-      let signal = AbortSignal.timeout(config.statusWait ?? 5_000)
-      try {
-        return receipt(
-          await signed<Wire>(token, path, 'GET', undefined, signal),
-        )
-      } catch (error) {
-        if (!signal.aborted) throw error
-      }
+    try {
+      return receipt(
+        await call(
+          { ...ASKS.status, attemptTimeout },
+          `/print-jobs/${encodeURIComponent(id)}/`,
+        ),
+      )
+    } catch (e) {
+      if (!stalled(e)) throw e
+      throw new ProviderError(
+        'Lulu did not answer its print job status read',
+        undefined,
+        e,
+      )
     }
-    let answer = await read() ?? await read()
-    if (!answer) {
-      throw new ProviderError('Lulu did not answer its print job status read')
-    }
-    return answer
   }
   let find = async (reference: string): Promise<Lookup> => {
     let seen = 0, count: number | undefined, matches: Receipt[] = []
@@ -396,7 +455,7 @@ export let lulu = (config: {
         page: String(page),
         page_size: '100',
       })
-      let body = await call(`/print-jobs/?${query}`)
+      let body = await call(ASKS.find, `/print-jobs/?${query}`)
       if (
         typeof body.count !== 'number' || !Number.isSafeInteger(body.count) ||
         body.count < 0 || !Array.isArray(body.results) ||
@@ -425,11 +484,16 @@ export let lulu = (config: {
     find,
     quote: async (print) => {
       let input = validPrint(print)
-      let body = await call('/print-job-cost-calculations/', 'POST', {
-        line_items: lines(input),
-        ...destination(input),
-        currency: input.currency,
-      })
+      let body = await call(
+        ASKS.quote,
+        '/print-job-cost-calculations/',
+        'POST',
+        {
+          line_items: lines(input),
+          ...destination(input),
+          currency: input.currency,
+        },
+      )
       if (!body.currency) {
         throw new ProviderError('Lulu quote returned no currency')
       }
@@ -456,17 +520,22 @@ export let lulu = (config: {
     levels: async (print) => {
       let input = validPrint(print)
       let a = input.address
-      let options = await call<Option[]>('/shipping-options/', 'POST', {
-        currency: input.currency,
-        line_items: lines(input),
-        shipping_address: {
-          street1: a.street1,
-          city: a.city,
-          postcode: a.postcode,
-          country: a.country_code,
-          ...(a.state_code ? { state: a.state_code } : {}),
+      let options = await call<Option[]>(
+        ASKS.levels,
+        '/shipping-options/',
+        'POST',
+        {
+          currency: input.currency,
+          line_items: lines(input),
+          shipping_address: {
+            street1: a.street1,
+            city: a.city,
+            postcode: a.postcode,
+            country: a.country_code,
+            ...(a.state_code ? { state: a.state_code } : {}),
+          },
         },
-      })
+      )
       if (!Array.isArray(options)) {
         throw new ProviderError('Lulu returned no shipping options')
       }
@@ -492,7 +561,7 @@ export let lulu = (config: {
     },
     submit: async (reference, print, files) => {
       let input = validPrint(print)
-      let body = await call('/print-jobs/', 'POST', {
+      let body = await call(ASKS.submit, '/print-jobs/', 'POST', {
         external_id: reference,
         contact_email: input.contact,
         line_items: [{
@@ -523,6 +592,7 @@ export let lulu = (config: {
     status,
     cancel: async (id) => {
       let body = await call(
+        ASKS.cancel,
         `/print-jobs/${encodeURIComponent(id)}/status/`,
         'PUT',
         { name: 'CANCELED' },

@@ -701,7 +701,11 @@ export let shops = (options: Options): Shops => {
     options.publishableKey?.startsWith(`pk_${mode()}_`) === true
   let domains = new Map<string, Promise<void>>()
   let walletDomain = async (on: string, domain: string, key: string) => {
-    let credentials = { key, clock: options.clock }
+    let credentials = {
+      key,
+      clock: options.clock,
+      observe: options.observe,
+    }
     let path = '/v1/payment_method_domains'
     let listed = await ask(
       credentials,
@@ -756,15 +760,12 @@ export let shops = (options: Options): Shops => {
     },
     authorize: (state, back) =>
       options.client ? authorizeAt(options.client, state, back) : null,
-    // The code is good once, so the trade is never retried under a new key.
+    // The code is good once, so the trade goes once (./mod.ts `ask`).
     authorized: async (code) => {
       let token = await ask(
         options,
         `${CONNECT}/oauth/token`,
         { grant_type: 'authorization_code', code },
-        undefined,
-        'POST',
-        `oauth:${code}`,
       )
       let id = String(token.stripe_user_id ?? '')
       if (!id) throw new Error('stripe connected an account with no id')

@@ -6492,6 +6492,9 @@ importers:
       '@yaks/embedding':
         specifier: 0.2.43
         version: link:../embedding
+      '@yaks/fp':
+        specifier: 0.2.43
+        version: link:../fp
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
@@ -6501,6 +6504,9 @@ importers:
       '@yaks/member':
         specifier: 0.2.43
         version: link:../member
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/react':
         specifier: 0.2.43
         version: link:../react
@@ -8417,6 +8423,9 @@ importers:
       '@yaks/host':
         specifier: 0.2.43
         version: link:../host
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
     devDependencies:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0

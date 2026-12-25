@@ -44,7 +44,7 @@ form those searches do not match could be missing.
 | Voice providers                     |       6 | HTTP, socket      | T-11163        |
 | Phone providers                     |       4 | HTTP              | T-11163        |
 | Email and push                      |       8 | HTTP, binding     | T-11163        |
-| Payments and print                  |       5 | HTTP              | T-11163        |
+| Payments and print                  |       5 | HTTP              | T-11245        |
 | Chat platforms                      |      17 | HTTP, socket, SDK | T-11163        |
 | Advertising, social and maps        |       4 | HTTP              | T-11163        |
 | OAuth and connections               |      10 | HTTP, SDK         | T-11166        |
@@ -59,7 +59,8 @@ form those searches do not match could be missing.
 | Migration task | Doors |
 | -------------- | ----: |
 | T-11162        |    19 |
-| T-11163        |    93 |
+| T-11163        |    88 |
+| T-11245        |     5 |
 | T-11166        |    21 |
 | T-11183        |     3 |
 | T-11184        |     3 |
@@ -232,14 +233,14 @@ T-11163. Doors: 8.
 
 ### Payments and print
 
-T-11163. Doors: 5.
+T-11245. Doors: 5.
 
-| File                       | Lines                                                                                                                                                                                                                          | Calls                         | Repeats today                                  |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- | ---------------------------------------------- |
-| `packages/stripe/mod.ts`   | [142](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/stripe/mod.ts#L142)                                                                                                                 | every Stripe call             | none                                           |
-| `packages/print/lulu.ts`   | [294](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/print/lulu.ts#L294), [355](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/print/lulu.ts#L355) | Lulu sign-in and API          | sign-in waits and asks again when Lulu is busy |
-| `packages/print/render.ts` | [28](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/print/render.ts#L28)                                                                                                                 | artwork at an outside address | none                                           |
-| `packages/print/feed.ts`   | [81](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/print/feed.ts#L81)                                                                                                                   | iNaturalist observations      | none                                           |
+| File                       | Lines                                                                                                                                                                                                                          | Calls                         | Repeats today                           |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- | --------------------------------------- |
+| `packages/stripe/mod.ts`   | [142](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/stripe/mod.ts#L142)                                                                                                                 | every Stripe call             | `call`                                  |
+| `packages/print/lulu.ts`   | [294](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/print/lulu.ts#L294), [355](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/print/lulu.ts#L355) | Lulu sign-in and API          | `call`; a job or cancellation goes once |
+| `packages/print/render.ts` | [28](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/print/render.ts#L28)                                                                                                                 | artwork at an outside address | `call`                                  |
+| `packages/print/feed.ts`   | [81](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/print/feed.ts#L81)                                                                                                                   | iNaturalist observations      | `call`, once                            |
 
 ### Chat platforms
 

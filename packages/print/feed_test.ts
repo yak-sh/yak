@@ -1,4 +1,5 @@
 import { equal, ok, test } from '@yaks/testing'
+import type { Observation } from '@yaks/outside'
 import { cues } from './feed.ts'
 
 test('only familiar wildlife from the requested day reaches the writer', async () => {
@@ -34,7 +35,13 @@ test('a feed outage leaves independent words and no invented observations', asyn
       () => Promise.resolve(Response.json({})),
     ]
   ) {
-    let result = await cues(send)
+    let sent = 0, heard: Observation[] = []
+    let result = await cues(
+      () => (sent++, send()),
+      undefined,
+      { observe: (event) => void heard.push(event) },
+    )
+    equal([sent, heard.length], [1, 1])
     equal(result.sightings, [])
     equal(result.words.length, 3)
     ok(result.words.every((word) => word.length > 0))

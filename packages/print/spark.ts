@@ -1,4 +1,5 @@
 import { type Binding, json, type Store, store } from '@yaks/store'
+import type { Options } from '@yaks/outside'
 import { cues } from './feed.ts'
 import { type Embed, select } from './premises.ts'
 
@@ -22,8 +23,8 @@ export type Spark = (
 
 type Books = Pick<Store, 'query' | 'apply'>
 
-let inspiration = async (send: typeof fetch) => {
-  let { day, sightings, words } = await cues(send)
+let inspiration = async (send: typeof fetch, options?: Options) => {
+  let { day, sightings, words } = await cues(send, undefined, options)
   return [
     sightings.length &&
     `iNaturalist sightings on ${day} — ${sightings.join(', ')}.`,
@@ -38,11 +39,12 @@ export let spark = (
   embed: Embed,
   send: typeof fetch,
   samples?: () => Promise<string[]>,
+  options?: Options,
 ): Spark =>
 async (input) => {
   if (input.premises || input.chosen) return select(db, embed, input)
   let prior = await samples?.()
-  let fresh = await inspiration(send)
+  let fresh = await inspiration(send, options)
   return {
     cues: prior?.length
       ? ['Avoid these earlier sample ideas.', ...prior, fresh].join('\n')
@@ -82,6 +84,7 @@ export let sparkDoor = async (
   request: Request,
   app: Binding,
   send: typeof fetch = fetch,
+  options?: Options,
 ): Promise<Response> => {
   let headers = request.headers
   if (
@@ -99,7 +102,13 @@ export let sparkDoor = async (
       },
     }, { status: 400 })
   }
-  let result = await spark(store(app), embeddings(app), send)(args)
+  let result = await spark(
+    store(app),
+    embeddings(app),
+    send,
+    undefined,
+    options,
+  )(args)
   return Response.json(result, {
     headers: { 'cache-control': 'private, no-store' },
   })
