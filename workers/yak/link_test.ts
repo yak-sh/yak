@@ -2,11 +2,12 @@
 // A letter's one click dies with the code it carries, a standing link lives to
 // its expiry unless somebody takes it back, and neither survives a foreign
 // secret. Nothing here imports a Cloudflare name, so the whole contract holds
-// in plain Deno; the door it hangs on is held through the kernel
+// in plain Deno; the door it hangs on is held through the Worker
 // (identity_test.ts).
 import { test } from '@yaks/testing'
 import { kv } from '../../packages/workerd/testing.ts'
-import { kernel } from './probe.ts'
+import { line } from '@yaks/query'
+import type { Rows } from '@yaks/identity/grants'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { seal } from '@yaks/platform/seal'
 import {
@@ -31,13 +32,27 @@ let ME = 'me@yaks.app'
 await seal('link', {}, SECRET)
 await seal('link', {}, ELSE)
 
-let k = await kernel()
 let [P1, P2] = [crypto.randomUUID(), crypto.randomUUID()]
-await k.dir.stamp({
-  entities: [P1, P2].map((eid) => ({ entity: { eid }, person: {} })),
-})
 
-let book = () => links(kv(), k.dir)!
+// The directory's rows in memory, behind the three calls a shelf makes.
+let rows = await held(
+  [P1, P2].map((eid) => ({ entity: { eid }, person: {} })),
+)
+let dir: Rows = {
+  read: (q) => rows.at.query(q as never),
+  stamp: ({ entities }) => rows.at.apply(entities!),
+  credential: async (eid, person) => {
+    let found = await rows.at.query(line`.entity.eid=${[eid, person]}`)
+    let at = (id: string) => found.find((r) => r.entity.eid == id) ?? null
+    return {
+      owner: at(person),
+      present: !!at(person)?.person,
+      row: at(eid),
+    }
+  },
+} as Rows
+
+let book = () => links(kv(), dir)!
 
 test('a letter’s link carries the code, and what it was finishing', async () => {
   let url = await onceLink(SECRET, {
