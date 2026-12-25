@@ -124,8 +124,8 @@ export let local: Converter = (file) => {
   }
 }
 
-// A PDF's pages read and drawn in this process (./raster-pdf.ts).
-let raster: Rasterizer = {
+/** A PDF's pages read and drawn in this process (./raster-pdf.ts). */
+export let raster: Rasterizer = {
   fetch: async (req) =>
     new URL(req.url).pathname == '/pdf/split'
       ? split(req)

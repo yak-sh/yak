@@ -53,3 +53,15 @@ test('a question is answered by the lent model, citing its pages', async () => {
     }],
   })
 })
+
+test('a PDF page is drawn where a rasterizer is lent', async () => {
+  let host = { graph: {} as never, who: () => null }
+  equal(routes(host).some((r) => r.path == '/api/pdf'), false)
+  let drawn = routes(host, {
+    raster: { fetch: (req) => Promise.resolve(new Response(req.url)) },
+  }).find((r) => r.path == '/api/pdf')!
+  let res = await drawn.handle(
+    new Request('http://host/api/pdf?page=2', { method: 'POST', body: 'pdf' }),
+  )
+  equal(await res.text(), 'https://raster/pdf?page=2')
+})

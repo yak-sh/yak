@@ -62,7 +62,7 @@ side: `pdf(req, library)` reads a PDF page's text and draws a scanned one, and
 store itself and has no members, as `yak release serve` does: it searches with
 the host's own `matches` and `meaning`, and puts a question to the `answer`
 model the host lends. With none lent, `/documents/ask` answers 503 and search
-still works.
+still works. A host that lends a `raster` also answers `/api/pdf`.
 
 ## Library tools
 

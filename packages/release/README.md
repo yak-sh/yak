@@ -74,11 +74,12 @@ and the store's own routes answer beside it under `/api` as well as at the root
 `apply` and `subscribe` reach this store. `./api/documents/search` searches its
 uploads and rows by words through @yaks/documents/routes, whoever asks;
 `./api/documents/ask` needs a model to answer and, with none lent, answers 503.
-The forms its pages link answer at `./api/form/<name>` through
-@yaks/forms/routes, as on yaks.app, though nobody here is known as one of the
-app's own people and a form's file question takes no upload (no `./api/blob`).
-The store is kept in `.yak/store.db` in the directory unless `--db` names
-another file or `:memory:`; `--port` and `--hostname` say where it listens.
+`./api/pdf?page=` reads and draws one page of a posted PDF in this process. The
+forms its pages link answer at `./api/form/<name>` through @yaks/forms/routes,
+as on yaks.app, though nobody here is known as one of the app's own people and a
+form's file question takes no upload (no `./api/blob`). The store is kept in
+`.yak/store.db` in the directory unless `--db` names another file or `:memory:`;
+`--port` and `--hostname` say where it listens.
 
 `@yaks/release/released` is the same in code: `release(dir)`, the directory's
 app name and manifest; `releaseConfig`, what its store composes; `reader(dir)`,

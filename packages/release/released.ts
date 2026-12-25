@@ -40,7 +40,7 @@ import { read } from '@yaks/yaml'
 import { commandsOf } from '@yaks/connector/app-commands'
 import { appConfig } from '@yaks/platform/config'
 import { resolved } from '@yaks/platform/facets'
-import { local, seeing } from '@yaks/documents/document-local'
+import { local, raster, seeing } from '@yaks/documents/document-local'
 import { completions, type Server } from '@yaks/openai/completions'
 import { bare, lends } from '@yaks/store/lent'
 import { pages, published } from '@yaks/platform/fingerprint'
@@ -358,7 +358,7 @@ export let opened = async (
     // question about the documents answered, by the model lent.
     options: (plugin, own) => ({
       ...lend(plugin, own),
-      ...plugin == '@yaks/documents' ? { converter, answer: ask } : {},
+      ...plugin == '@yaks/documents' ? { converter, answer: ask, raster } : {},
     }),
   })
 }
