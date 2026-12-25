@@ -29,7 +29,7 @@ import { VERSION } from '@yaks/directory/running'
 import { sessionAt, titling } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
 import { r2RawObjects } from '@yaks/platform/bucket'
-import { lastApp } from './stream.ts'
+import { lastApp } from '@yaks/connector/person-wire'
 import {
   adding,
   answer,

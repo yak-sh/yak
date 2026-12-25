@@ -34,7 +34,7 @@ import { copyOf } from '@yaks/directory/directory-copy'
 // server over Streamable HTTP — one JSON-RPC request in, one JSON reply out,
 // no session held — so a restart strands nobody and a Worker isolate holds
 // nothing between calls except a stream a client is holding open: `GET /mcp`
-// is that stream (stream.ts), and what is sent down it is
+// is that stream (@yaks/mcp/stream), and what is sent down it is
 // `notifications/resources/list_changed` when the pages an app's commands draw
 // in move (T-33004), the three lists when it resumes on another release, and
 // the tool list when a call finds it is not the one the client cached. A client
@@ -146,7 +146,7 @@ import {
   rostered,
   said,
   wireOf,
-} from './stream.ts'
+} from '@yaks/connector/person-wire'
 import { doorOf } from '@yaks/durable-object/door'
 import { newsOf } from '@yaks/connector/connector-news'
 import { UNNAMED } from '@yaks/platform/instrument'
@@ -363,7 +363,7 @@ let serving = async (
     // Every result carries a line when this session connected against an older
     // tool list — the same news `notifications/tools/list_changed` sends to a
     // client holding a stream, put where a client without one will read it —
-    // and the platform's answers this agent is owed (stream.ts `Reply`).
+    // and the platform's answers this agent is owed (@yaks/mcp/stream `Reply`).
     handle: mcp({
       ...shared,
       ...asked ? { asked } : {},
@@ -652,7 +652,7 @@ let answered = async (
     unauthorized: (req) => unauthorized(req, env),
     says: says(env),
     serve: (auth, rpc, req) => served(req, env, c, base, auth, rpc),
-    // The session's stream (stream.ts), held in an object of the person's own,
+    // The session's stream (@yaks/mcp/stream), held in an object of the person's own,
     // so a deploy in one request reaches the stream another opened.
     stream: (auth, req) =>
       auth.space
@@ -795,7 +795,7 @@ let served = async (
   }
   // The session id, per the transport: minted at `initialize` and sent back by
   // the client on every later request. It names which of this person's streams
-  // is which (the GET above), and which roster this client cached (stream.ts
+  // is which (the GET above), and which roster this client cached (@yaks/mcp/stream
   // `roster`). It is not required — a POST carries its own
   // answer to who is asking, and a client that has never seen this header
   // still works, sharing the nameless session with every other such client.

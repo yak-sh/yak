@@ -63,7 +63,7 @@ import { mode, reads } from '@yaks/member'
 import type { Reach } from './reach.ts'
 import { r2Objects } from '@yaks/platform/bucket'
 import { prefixOf } from '@yaks/blob/file-root'
-import { told } from './stream.ts'
+import { told } from '@yaks/connector/person-wire'
 import {
   listConnectedCommands,
   reaches,
@@ -570,7 +570,7 @@ export let listCommands = async (ctx: PoolCtx, said = ''): Promise<Command[]> =>
 
 // An app whose views moved is news to everyone who can reach it: their
 // resource list is stale, and MCP's word for that is `notifications/resources/
-// list_changed` on the session's stream (stream.ts, T-33004). Reaching the app
+// list_changed` on the session's stream (@yaks/mcp/stream, T-33004). Reaching the app
 // is being in the space, so the space's members are who to tell — each on
 // their own object, which holds the line whether or not they are listening
 // this second. One directory read per event, and nothing at all otherwise.
@@ -579,7 +579,7 @@ export let listCommands = async (ctx: PoolCtx, said = ''): Promise<Command[]> =>
 // app's own verbs are commands inside `command` and every caller sees the same
 // roster, so a deploy that grew a verb, a person added to a space and an app
 // into the trash all leave the tool list exactly where it was. A release still
-// says all three lists moved (stream.ts `crossed`), which is the one thing
+// says all three lists moved (@yaks/mcp/stream `crossed`), which is the one thing
 // that can move them.
 //
 // The two it needs and nothing else, so a door with no caller behind it can

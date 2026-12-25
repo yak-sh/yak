@@ -11,7 +11,7 @@
 //
 //   - a thread a connector agent filed (support.agent, support.recipient):
 //     the person's Wire holds it for that agent alone, and its next tool
-//     result carries it (stream.ts `Reply`), across reconnects;
+//     result carries it (@yaks/mcp/stream `Reply`), across reconnects;
 //   - otherwise the person's Operator conversation in the space the thread
 //     was said in, or their own space (directory.ts `own`): an outcome or a
 //     question starts a turn there on the `support` channel, and any other
@@ -209,7 +209,7 @@ export let carry = async (
     let filed = space ? await deliver(env, space, c) : null
     if (filed || t.page) return
   }
-  let { owe } = await import('./stream.ts')
+  let { owe } = await import('@yaks/connector/person-wire')
   await owe(env, c.person, {
     agent: t.recipient ?? t.agent ?? '',
     id: eid,

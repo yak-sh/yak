@@ -33,6 +33,8 @@ call may do and what its answer carries.
 - `refusal-loop`: telling a caller to stop retrying the same refusal
 - `wire`: the Wire Durable Object, which keeps the MCP stream log, connector
   activity and refusal streaks
+- `person-wire`: the calls a host makes to a person's Wire: the stream, replies
+  owed, notices, connected activity and each session's last app
 
 `aim`, `tool-reach` and `connector-upload` are
 [@yaks/platform's](../platform/README.md#tools-across-a-persons-spaces), because

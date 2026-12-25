@@ -134,7 +134,7 @@ export type Env = AdSettings & AiBindings & {
   // the directory for the jobs it runs (graph.ts, meta.ts `meta`). Absent, the
   // directory is reached through its stub like every other store.
   META?: Meta
-  // The person's own MCP stream (stream.ts): one object per signed-in
+  // The person's own MCP stream (@yaks/mcp/stream): one object per signed-in
   // person, holding what an open connector is listening to.
   WIRE: Namespace
   // The person's page graph sockets (reach-door.ts `pageGraph`): one object
@@ -145,7 +145,7 @@ export type Env = AdSettings & AiBindings & {
   BUILDER: Namespace
   // Cloudflare's per-deploy version id (wrangler.toml [version_metadata]):
   // `id` changes on every `wrangler deploy`, so the stream compares it to know
-  // the platform moved (stream.ts, T-33013). Optional — the binding is absent
+  // the platform moved (@yaks/mcp/stream, T-33013). Optional — the binding is absent
   // under `wrangler dev` and the workerd probes, so nothing may depend on it.
   CF_VERSION_METADATA?: { id: string; tag?: string; timestamp?: string }
   ASSETS: Fetcher

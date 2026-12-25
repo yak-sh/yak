@@ -67,7 +67,7 @@ import {
   ACTIVITY_WS,
 } from '@yaks/connector/connected-activity'
 import { chatPath, DRAFT_PREVIEW, upgrading } from '@yaks/platform/routes'
-import { activityCall, wireOf } from './stream.ts'
+import { activityCall, wireOf } from '@yaks/connector/person-wire'
 import { type Tab, tabSaid } from '@yaks/notify/whereabouts'
 import {
   reachedWrites,

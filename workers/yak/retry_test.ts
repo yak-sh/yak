@@ -26,7 +26,7 @@ import {
   type Sandboxes,
 } from '@yaks/sandbox/cloudflare'
 import { backoff, evicted, retried } from '@yaks/durable-object'
-import { listen, rostered, said, told } from './stream.ts'
+import { listen, rostered, said, told } from '@yaks/connector/person-wire'
 import { fetchOf } from '@yaks/store/door'
 import { namespace } from '../../packages/durable-object/testing.ts'
 

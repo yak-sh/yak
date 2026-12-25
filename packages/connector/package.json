@@ -9,6 +9,7 @@
     "./preauth": "./preauth.ts",
     "./connected-activity": "./connected-activity.ts",
     "./wire": "./wire.ts",
+    "./person-wire": "./person-wire.ts",
     "./connected-activity-wire": "./connected-activity-wire.ts",
     "./connected-work": "./connected-work.ts",
     "./connected-activity-view": "./connected-activity-view.ts",

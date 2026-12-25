@@ -41,6 +41,14 @@ now, apart so that serving a page loads no compiler.
 `./stages` names the time a tool idled because its caller asked it to, which its
 budget does not count.
 
+## Serving public pages
+
+`./public-serving` is the Worker that answers a public page and a release's
+files without the kernel. `publicServing` returns its two entrypoints, `Site`
+and `Files`, over the runtime's entrypoint class, the directory's stack and the
+documentation pages its host lends. A page it can't answer is passed back to the
+kernel.
+
 ## Local release server
 
 ```sh

@@ -681,7 +681,7 @@ test(
 
       // The session's stream: held open, and quiet through a deploy that grew a
       // command. The tool list did not move, so nothing is said about it — the
-      // one thing that moves it now is a release (stream.ts `crossed`).
+      // one thing that moves it now is a release (@yaks/mcp/stream `crossed`).
       let stream = await k.at('yaks.app', '/mcp', {
         headers: { cookie: jeff.cookie, accept: 'text/event-stream' },
       })

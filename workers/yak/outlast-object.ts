@@ -40,7 +40,7 @@ import type { Asked, ScriptRun } from './outlast.ts'
 import type { Ctx, Tool } from './tool.ts'
 import { TOOLS } from './tools.ts'
 import { followsApp, type Target } from '@yaks/feedback/session'
-import { rememberApp } from './stream.ts'
+import { rememberApp } from '@yaks/connector/person-wire'
 import { followed } from './app-following.ts'
 
 let toolNamed = (name: string) => TOOLS.find((tool) => tool.name == name)

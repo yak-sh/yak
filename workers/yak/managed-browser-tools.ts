@@ -19,7 +19,7 @@ import {
   viewerRef,
 } from './managed-browser.ts'
 import { ctxOf } from './connections.ts'
-import { activityViewer } from './stream.ts'
+import { activityViewer } from '@yaks/connector/person-wire'
 import type { Ctx } from './tool.ts'
 
 export let browserHost = (ctx: Ctx): Browsing<Space> => {

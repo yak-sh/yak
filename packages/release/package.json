@@ -44,6 +44,7 @@
     "./file-read": "./file-read.ts",
     "./local-worker": "./local-worker.ts",
     "./preview": "./preview.ts",
+    "./public-serving": "./public-serving.ts",
     "./release-files": "./release-files.ts",
     "./release-record": "./release-record.ts",
     "./released-worker": "./released-worker.ts",
