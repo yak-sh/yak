@@ -16,7 +16,7 @@ import { platform, state } from './testing.ts'
 import { meta } from './speaks.ts'
 import type { Wake } from './wake.ts'
 import type { Load } from '@yaks/host'
-import { directoryConfig } from './config.ts'
+import { staffedConfig } from './config.ts'
 import { load } from './load.ts'
 import { API } from '@yaks/cloudflare/analytics'
 import { GIT, GIT_STORE } from '@yaks/store/door'
@@ -72,7 +72,7 @@ test(
         }
         : null
     }) as Load
-    directoryConfig.plugins!.push(configured)
+    staffedConfig.plugins!.push(configured)
     try {
       let p = platform('wake fixture', {
         CLOCK: { ...system, now: () => at('09:00') },
@@ -122,8 +122,8 @@ test(
       assertEquals(seen.length, 2)
       assertEquals(seen[1].fired, { at: iso('09:35') })
     } finally {
-      directoryConfig.plugins!.splice(
-        directoryConfig.plugins!.indexOf(configured),
+      staffedConfig.plugins!.splice(
+        staffedConfig.plugins!.indexOf(configured),
         1,
       )
     }

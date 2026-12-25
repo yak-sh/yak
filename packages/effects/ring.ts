@@ -34,6 +34,9 @@ export type Ringer = {
 // The longest a run nobody came for waits between two rings.
 let LONGEST = 60_000
 
+// The most pending runs one look reads.
+let PAGE = 32
+
 /** The bell over `hired`; a ring that fails goes to `report`. */
 export let ringer = (
   { workers, ring, graph }: Hired,
@@ -54,17 +57,29 @@ export let ringer = (
       { unordered: true, now },
     )).length > 0
 
-  // When the first run held or put off comes free: each handler's `next` and
-  // `lease_expiry` index says its own without a sort.
+  // When the first run held or put off comes free. A short page holds every
+  // pending run; past a full one, each handler's `next` and `lease_expiry`
+  // index says its own without a sort.
   let soonest = async (names: string[], now: number) => {
-    let owed = and(
-      eq('effect.state', 'pending'),
-      eq('effect.handler', list(...names)),
-      limit(1),
-      fields('entity.eid'),
-    )
     let at = Infinity
-    if (!(await graph().rows(owed, { unordered: true })).length) return at
+    let page = await graph().rows(
+      and(
+        eq('effect.state', 'pending'),
+        eq('effect.handler', list(...names)),
+        limit(PAGE),
+        fields('effect.next', 'effect.lease_expiry'),
+      ),
+      { unordered: true },
+    )
+    if (page.length < PAGE) {
+      for (let row of page) {
+        for (let prop of ['effect.next', 'effect.lease_expiry']) {
+          let due = Date.parse(String(row[prop]))
+          if (due > now) at = Math.min(at, due)
+        }
+      }
+      return at
+    }
     for (let name of names) {
       for (let prop of ['effect.next', 'effect.lease_expiry']) {
         let [row] = await graph().rows(

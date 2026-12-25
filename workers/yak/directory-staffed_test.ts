@@ -1,6 +1,7 @@
-// A directory whose deploy binds every worker's bell runs none of its effects.
+// The directory runs none of its effects, whichever workers' bells its deploy
+// binds.
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import { equal, ok, test } from '@yaks/testing'
+import { equal, test } from '@yaks/testing'
 import { effectsIn } from '@yaks/vocab'
 import { bells } from './config.ts'
 import type { Env } from './env.ts'
@@ -28,8 +29,13 @@ let handled = async (bound: object) => {
 }
 let bell = { fetch: () => Promise.resolve(new Response(null, { status: 202 })) }
 
-test('a directory with every bell bound registers no handler of its own', async () => {
-  ok((await handled({})).includes('sign_up'))
+test('a directory registers no handler of its own', async () => {
+  equal(
+    await handled(
+      Object.fromEntries(Object.values(bells).map((name) => [name, undefined])),
+    ),
+    [],
+  )
   equal(
     await handled(
       Object.fromEntries(Object.values(bells).map((name) => [name, bell])),

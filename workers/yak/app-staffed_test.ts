@@ -1,6 +1,6 @@
-// An app's store whose deploy binds every worker's bell runs none of its
-// effects.
-import { equal, ok, test } from '@yaks/testing'
+// An app's store runs none of its effects, whichever workers' bells its deploy
+// binds.
+import { equal, test } from '@yaks/testing'
 import { effectsIn } from '@yaks/vocab'
 import { bells } from './config.ts'
 import { appStore, storeName } from './directory.ts'
@@ -27,11 +27,13 @@ let handled = async (bound: Partial<Env>) => {
 }
 let bell = { fetch: () => Promise.resolve(new Response(null, { status: 202 })) }
 
-test("an app's store with every bell bound registers no handler of its own", async () => {
-  let own = await handled({})
-  for (let name of ['mail_post', 'session_run', 'call_ready', 'fetch']) {
-    ok(own.includes(name), name)
-  }
+test("an app's store registers no handler of its own", async () => {
+  equal(
+    await handled(
+      Object.fromEntries(Object.values(bells).map((name) => [name, undefined])),
+    ),
+    [],
+  )
   equal(
     await handled(
       Object.fromEntries(Object.values(bells).map((name) => [name, bell])),

@@ -1,6 +1,6 @@
 // The effects of an app's store this Worker runs for yak-upkeep and
-// yak-steps (@yaks/directory/relay `Relays`): the handlers that store's own pool
-// has, over the door of the store that rang instead of inside it. The keys, the
+// yak-steps (@yaks/directory/relay `Relays`): their handlers, over the door of the
+// store that rang instead of inside it. The keys, the
 // uploads and the Operators they need are here.
 import type { Caller } from './app-operations.ts'
 import { answering } from '@yaks/effects/invocation'

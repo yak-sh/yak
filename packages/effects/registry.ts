@@ -223,8 +223,7 @@ export type Opts = Partial<PoolOpts> & {
     | { graph: Pick<Graph, 'apply'> }
     | ((bundles: Bundle[]) => Bundle[] | Promise<Bundle[]>)
   /** which declared effects a commit owes runs for: only those this process
-   * handles (`handled`, the default: a process that runs every effect itself,
-   * as a yaks.app store does), or every declared one (`declared`: a process
+   * handles (`handled`, the default: a process that runs every effect itself), or every declared one (`declared`: a process
    * that writes for another to run, and cannot see the code that one holds) */
   owes?: 'handled' | 'declared'
   /** how many generations of effect-written batches still owe runs (default:

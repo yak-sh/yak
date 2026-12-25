@@ -15,8 +15,8 @@ let all: NonNullable<Config['workers']> = {
   ...account,
 }
 
-/** A directory's config with the work of those of its workers its host binds
- * (`names`) left to them: it does the work of any other itself. */
+/** A directory's config with the work of those of its workers its host names
+ * left to them. */
 export let staffed = (config: Config, names: string[]): Config => {
   let bound = names.filter((name) => Object.hasOwn(all, name))
   return bound.length

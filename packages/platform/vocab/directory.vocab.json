@@ -456,6 +456,7 @@
     },
     "app_icon_draw": {
       "effect": true,
+      "option": "draws",
       "created": [
         "app_icon"
       ],
@@ -492,6 +493,7 @@
     },
     "app_splash_draw": {
       "effect": true,
+      "option": "draws",
       "created": [
         "app_icon",
         "untrashed",

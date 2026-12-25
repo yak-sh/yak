@@ -4,8 +4,8 @@
 // Updates. The person's Operator reads them and posts an Update in its own
 // words if it judges its person needs to know.
 //
-// An answer Shep writes owes `support_reply`, a run of the platform
-// store's pool (@yaks/directory/directory-vocab), so it is carried after the write
+// An answer Shep writes owes `support_reply`, a run yak-account
+// takes (@yaks/directory/directory-vocab), so it is carried after the write
 // commits and again until it is taken. Each place it goes keeps it once,
 // under an id derived from the message, however often it is sent:
 //

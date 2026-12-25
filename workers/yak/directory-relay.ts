@@ -1,6 +1,6 @@
 // The directory's effects this Worker runs for yak-account and yak-upkeep
-// (@yaks/directory/relay): the handlers the directory's own pool has, over the
-// directory's door instead of inside it.
+// (@yaks/directory/relay): their handlers, over the directory's
+// door instead of inside it.
 import type { Handlers } from '@yaks/effects'
 import type { Bundle, Graph, ReadTx } from '@yaks/graph'
 import { type Relay, relaying } from '@yaks/directory/relay'

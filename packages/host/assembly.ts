@@ -793,18 +793,21 @@ export let assemble = (
         }
         fx.handle(code)
         observed.effects(by, true)
-        // A branch owes no runs, so it rings nobody.
-        if (elsewhere.size && !binding.unobserved) {
-          let { ring } = bell(host.workers)
-          let { kind, name, about } = host.stack ?? { kind: '', name: '' }
-          fx.hire({
-            workers,
-            realtime: Object.keys(workers)
-              .filter((name) => config.workers?.[name].realtime),
-            ring: (worker) => ring(worker, kind, name, about?.()),
-            graph: () => host.graph,
-          })
-        }
+      }
+      // A process that runs no effects still rings the workers its machine lends
+      // for what its commits owe. A branch owes no runs, so it rings nobody.
+      if (
+        elsewhere.size && !binding.unobserved && (effecting || host.workers)
+      ) {
+        let { ring } = bell(host.workers)
+        let { kind, name, about } = host.stack ?? { kind: '', name: '' }
+        fx.hire({
+          workers,
+          realtime: Object.keys(workers)
+            .filter((name) => config.workers?.[name].realtime),
+          ring: (worker) => ring(worker, kind, name, about?.()),
+          graph: () => host.graph,
+        })
       }
       part?.('search')
       // One meaning index: the one a plugin offers, or the one the host lends.

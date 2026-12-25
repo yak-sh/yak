@@ -315,8 +315,8 @@ let staff: NonNullable<Config['workers']> = { ...letters, ...upkeep, ...steps }
 
 let staffs = new Map<string, Config>()
 /** {@link appConfig}, or {@link appVersionsConfig} for a store that keeps
- * `versions`, with the work of those of its workers its host binds (`names`)
- * left to them: a store does the work of any other itself. */
+ * `versions`, with the work of those of its workers its host names left to
+ * them. */
 export let appFor = (names: string[], versions = false): Config => {
   let config = versions ? appVersionsConfig : appConfig
   let bound = names.filter((name) => Object.hasOwn(staff, name))

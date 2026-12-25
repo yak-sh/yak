@@ -245,7 +245,7 @@ export type Kernel = Door & {
   reported: Bundle[]
   flushReports: () => Promise<void>
   // And wait for what a request left running after it answered: the
-  // effects a write owed, run by the store's pool.
+  // effects a write owed, run by its workers.
   settled: () => Promise<void>
   deliveries: () => Promise<void>
   // A space's Builder object, by the space's eid: a socket's frames are

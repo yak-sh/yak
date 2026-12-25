@@ -66,16 +66,21 @@ finish a cache fill behind a kernel response. No other Site hop holds a request
 longer than 2 s before the kernel answers it.
 
 `yak-letters` (`letters/`) sends the directory's letters, sign-in codes among
-them, and its texts (@yaks/directory/letters). Where the kernel's `LETTERS`
-binding names it, the directory's Store rings it and runs no `mail_post` or
-`text_post` of its own; it claims each through the Store's door and hands it to
-the kernel's `Mail` or `Texts` entrypoint, so it holds no key. It does the same
-for each app's Store (@yaks/platform/app-letters): its `mail_post`, `mail_copy`,
-`text_post`, `notice_post`, `chat_post` and `form_post`. An app's ring says its
-app, space and addresses, and the kernel's `AppLetters` entrypoint sends from
-them and counts each letter to that space. Without the binding each Store sends
-its own, so removing the binding is the way back: what is still owed is rows,
-and the Store's own pool takes them.
+them, and its texts (@yaks/directory/letters). The directory's Store rings it
+through the kernel's `LETTERS` binding; it claims each `mail_post` and
+`text_post` through the Store's door and hands it to the kernel's `Mail` or
+`Texts` entrypoint, so it holds no key. It does the same for each app's Store
+(@yaks/platform/app-letters): its `mail_post`, `mail_copy`, `text_post`,
+`notice_post`, `chat_post` and `form_post`. An app's ring says its app, space
+and addresses, and the kernel's `AppLetters` entrypoint sends from them and
+counts each letter to that space.
+
+A Store runs no effect itself: it owes each run as a row and rings the Worker
+that has its code. A deploy missing one of these bindings loses no work. Its
+runs wait as rows, each ring for them is reported
+(`no Worker is bound for the
+worker …`), and they are taken once the binding is
+back.
 
 Four more Workers do what the directory owes and nobody waits on. Its Store
 rings each as a service, and each claims its runs through the Store's door and
@@ -111,9 +116,7 @@ the kernel does what needs one.
 `yak-steps` (`steps/`, rung through `STEPS`) runs the builders, stored steps,
 model turns, face work, recorded calls, operations (`fetch`, `shell` and the
 rest) and owed embeddings of each app's Store (@yaks/platform/app-steps), all of
-them relayed. Without the binding each Store runs its own. With every Worker's
-binding, an app's Store runs none of its declared effects
-(`app-staffed_test.ts`).
+them relayed.
 
 A relayed effect is claimed by its Worker and run by the kernel
 (`directory-relay.ts`, and `app-relay.ts` for an app's Store), whose writes land

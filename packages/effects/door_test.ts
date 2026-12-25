@@ -159,6 +159,31 @@ for (let [kind, kept] of Object.entries(stores)) {
     equal((await get('o9'))?.order, { paid: false })
   })
 
+  test(`a claim asks once for all its handlers, and a backlog starves none (${kind})`, async () => {
+    let { g, fx, runs } = made()
+    let reads = 0
+    let door = fx.door({
+      ...g,
+      read: ((
+        ...said: Parameters<typeof g.read>
+      ) => (reads++, g.read(...said))) as typeof g.read,
+    })
+    let all = ['post_note', 'print', 'queue_next']
+    equal(await door.claim({ handlers: all, owner: 'w1', n: 8 }), [])
+    equal(reads, 1)
+    await g.apply(
+      Array.from({ length: 40 }, (_, i) => ({
+        entity: { eid: `post${i}` },
+        post: { title: 'Hello' },
+      })),
+    )
+    await g.apply([{ entity: { eid: 'o1' }, order: {} }])
+    equal((await runs('post_note')).length, 40)
+    let got = await door.claim({ handlers: all, owner: 'w1', n: 8 })
+    equal(got.length, 8)
+    ok(got.some((c) => c.effect.handler == 'print'))
+  })
+
   test(`two workers claim one run and one gets it (${kind})`, async () => {
     let { g, store } = made()
     await g.apply([post])

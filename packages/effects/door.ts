@@ -334,13 +334,32 @@ export let door = (g: Access, opts: Opts): Door => {
           ? await g.read(q, { eids: [head.entity.eid], now })
           : []
       }
+      // Each handler's ready runs, asked for together: a worker names dozens of
+      // handlers and few have any. A short page holds every ready run, so only
+      // a full one, which a backlog may fill, is followed by a read for each.
+      let heads = async (peers: Slot[]): Promise<Bundle[][]> => {
+        let open = peers.filter(({ id }) => (rooms?.get(id)?.left ?? 1) > 0)
+        if (!open.length) return peers.map(() => [])
+        let q = ready(open.map((s) => s.id), { waiting })
+        let page = await g.read(
+          except({ ...q, clauses: [...q.clauses, window(PAGE)] }, seen),
+          { unordered: true, now: clock() },
+        )
+        let by = groupBy(page, (b) => String((b.effect as Comp).handler))
+        let queues: Bundle[][] = []
+        for (let s of peers) {
+          let held = by.get(s.id) ?? []
+          let whole = page.length < PAGE && (!held.length || !s.effect?.fifo)
+          queues.push(whole ? held : await ahead(s))
+        }
+        return queues
+      }
       let levels = groupBy(slots, (s) => s.effect?.priority ?? 0)
       for (let [, peers] of [...levels].sort(([a], [b]) => a - b)) {
         // Another worker may take what this one read, so it reads again until
         // it is full or nothing is ready.
         while (left > 0 && looks > 0) {
-          let queues: Bundle[][] = []
-          for (let s of peers) queues.push(await ahead(s))
+          let queues = await heads(peers)
           if (!queues.some((q) => q.length)) break
           // A run from each handler in turn, so no backlog starves another.
           while (left > 0 && looks > 0 && queues.some((q) => q.length)) {

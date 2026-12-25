@@ -84,8 +84,8 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     ...links,
     // A support thread (support.ts): a conversation whose messages are
     // comments, and the letter each message owes Shep, as each hour's
-    // refusal report is one (refusals.ts), sent by the pool
-    // through the platform's own sender (graph.ts `senders`) so a mail outage
+    // refusal report is one (refusals.ts), sent by
+    // yak-letters through the platform's own sender so a mail outage
     // keeps the letter waiting rather than losing it.
     { use: '@yaks/inbox', facets: ['vocab'], words: ['conversation'] },
     mail,

@@ -4,9 +4,7 @@ import { assertEquals } from '@std/assert'
 import { test, tick, until } from '@yaks/testing'
 import { Store } from './graph.ts'
 import { platform, seededState, state } from './testing.ts'
-import type { Handler } from '@yaks/effects'
-import type { Load } from '@yaks/host'
-import { load } from './load.ts'
+import type { Env } from './env.ts'
 import words from '../../apps/vale/vocab.json' with { type: 'json' }
 
 const headers = {
@@ -237,232 +235,20 @@ test("a new incarnation comes back for a worker's run once its claim lapses", as
   assertEquals(rings, 1)
 })
 
-// Hold or observe a handler at the effects facet. Legacy upload deletion
-// needs no target row, and the fixture needn't contact another store.
-let uploadEffect = (delete_upload: Handler): Load => async (plugin, facet) =>
-  plugin == '@yaks/directory' && facet == 'effects'
-    ? { effects: () => ({ delete_upload }) }
-    : await load(plugin, facet)
-
-test('a run holds the alarm a minute out while it is in flight', async () => {
-  let answer = () => {}, began = () => {}
-  let held = new Promise<void>((resolve) => answer = resolve)
-  let started = new Promise<void>((resolve) => began = resolve)
-  let controlled = uploadEffect(async () => {
-    began()
-    await held
-  })
-  await using p = platform('running-effect-alarm')
-  let ctx = state()
-  let now = Date.now()
-  let store = p.register(
-    'ada/idle',
-    ctx,
-    () => new Store(ctx, {}, [], { now: () => now }, controlled),
-  )
-  assertEquals((await kernel(store, [])).status, 200)
-  await p.settled()
-  await ctx.storage.deleteAlarm()
-  assertEquals(
-    (await kernel(store, [{
-      entity: { eid: crypto.randomUUID() },
-      effect: {
-        handler: 'delete_upload',
-        kind: 'removed',
-        comp: 'blob',
-        state: 'pending',
-        at: new Date(now).toISOString(),
-      },
-    }])).status,
-    200,
-  )
-  try {
-    await alarm(store)
-    await started
-    await ctx.storage.deleteAlarm()
-    now += 1000
-    await alarm(store)
-    assertEquals(await ctx.storage.getAlarm(), now + Store.RETRY)
-  } finally {
-    answer()
-  }
-})
-
-test('a later alarm runs available work while a document is still extracting', async () => {
-  let held = Promise.withResolvers<void>()
-  let began = false
-  let deleted = false
-  let extracting: Load = async (plugin, facet) =>
-    plugin == '@yaks/documents' && facet == 'effects'
-      ? {
-        effects: () => ({
-          document_extract: async () => {
-            began = true
-            await held.promise
-          },
-        }),
-      }
-      : await load(plugin, facet)
-  let controlled: Load = async (plugin, facet) =>
-    plugin == '@yaks/directory' && facet == 'effects'
-      ? { effects: () => ({ delete_upload: () => void (deleted = true) }) }
-      : await extracting(plugin, facet)
-  await using p = platform('overlapping-effect-alarms')
-  let ctx = state()
-  let store = p.register(
-    'ada/idle',
-    ctx,
-    () => new Store(ctx, {}, [], undefined, controlled),
-  )
-  assertEquals((await kernel(store, [])).status, 200)
-  await p.settled()
-  let pending = (handler: string, comp: string) => ({
-    entity: { eid: crypto.randomUUID() },
-    effect: {
-      handler,
-      kind: 'created',
-      comp,
-      state: 'pending',
-      at: new Date().toISOString(),
-    },
-  })
-  try {
-    assertEquals(
-      (await kernel(store, [pending('document_extract', 'attachment')])).status,
-      200,
-    )
-    await alarm(store)
-    await until(() => began)
-    assertEquals(
-      (await kernel(store, [pending('delete_upload', 'blob')])).status,
-      200,
-    )
-    await alarm(store)
-    await until(() => deleted)
-  } finally {
-    held.resolve()
-  }
-})
-
-test('an app alarm leaves excess work queued until an effect frees a slot', async () => {
-  let runs: ReturnType<typeof Promise.withResolvers<void>>[] = []
-  let controlled = uploadEffect(async () => {
-    let run = Promise.withResolvers<void>()
-    runs.push(run)
-    await run.promise
-  })
-  await using p = platform('bounded-effect-alarms')
-  let ctx = state()
-  let store = p.register(
-    'ada/idle',
-    ctx,
-    () => new Store(ctx, {}, [], undefined, controlled),
-  )
-  assertEquals((await kernel(store, [])).status, 200)
-  await p.settled()
-  let deletes = Array.from({ length: 5 }, () => ({
-    entity: { eid: crypto.randomUUID() },
-    effect: {
-      handler: 'delete_upload',
-      kind: 'removed',
-      comp: 'blob',
-      state: 'pending',
-      at: new Date().toISOString(),
-    },
-  }))
-  assertEquals((await kernel(store, deletes)).status, 200)
-  try {
-    await alarm(store)
-    await until(() => runs.length >= 4)
-    await alarm(store)
-    assertEquals(runs.length, 4)
-    runs[0].resolve()
-    await until(() => runs.length == 5)
-  } finally {
-    for (let run of runs) run.resolve()
-  }
-  await p.settled()
-})
-
-test('selecting a release does not wait for an in-flight effect', async () => {
-  let held = Promise.withResolvers<void>()
-  let started = Promise.withResolvers<void>()
-  let controlled = uploadEffect(async () => {
-    started.resolve()
-    await held.promise
-  })
-  await using p = platform('release-effect-alarm')
-  let ctx = state()
-  let store = p.register(
-    'ada/idle',
-    ctx,
-    () => new Store(ctx, {}, [], undefined, controlled),
-  )
-  let request = (
-    path: string,
-    release: string,
-    body?: unknown,
-    base?: string,
-  ) =>
-    new Request(`http://store${path}`, {
-      headers: {
-        ...headers,
-        'x-yak-kernel': '1',
-        'x-yak-release': release,
-        ...base ? { 'x-yak-base-release': base } : {},
-      },
-      method: body === undefined ? 'GET' : 'POST',
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
-  assertEquals((await store.fetch(request('/vocab', '1', {}))).status, 200)
-  let tools = { current: { description: 'Current release' } }
-  assertEquals(
-    (await store.fetch(request('/tools', '2', tools, '1'))).status,
-    200,
-  )
-  assertEquals(
-    (await kernel(store, [{
-      entity: { eid: crypto.randomUUID() },
-      effect: {
-        handler: 'delete_upload',
-        kind: 'removed',
-        comp: 'blob',
-        state: 'pending',
-        at: new Date().toISOString(),
-      },
-    }])).status,
-    200,
-  )
-  let notice: Promise<void> | undefined
-  try {
-    await alarm(store)
-    await started.promise
-    let received: Response | undefined
-    notice = store.fetch(request('/released', '2', { version: 2 })).then(
-      (res) => void (received = res),
-    )
-    let answer = await until(() => received, { label: 'release notice' })
-    assertEquals(answer.status, 200)
-    assertEquals(await answer.json(), { version: 2 })
-    assertEquals(
-      await (await store.fetch(request('/tools', '2'))).json(),
-      tools,
-    )
-  } finally {
-    held.resolve()
-    await notice
-  }
-})
-
-test('a failed effect run the kernel retries is worked again', async () => {
+test('a failed effect run the kernel retries is owed again, and its worker rung', async () => {
   await using p = platform('retry-effect-alarm')
   let ctx = state()
-  let worked: string[] = []
-  let controlled = uploadEffect(({ entity }) => void worked.push(entity.eid))
+  let rings = 0
+  let UPKEEP = {
+    fetch: () => {
+      rings++
+      return Promise.resolve(new Response(null, { status: 202 }))
+    },
+  } as unknown as Env['UPKEEP']
   let store = p.register(
     'ada/idle',
     ctx,
-    () => new Store(ctx, {}, [], undefined, controlled),
+    () => new Store(ctx, { UPKEEP }),
   )
   assertEquals((await kernel(store, [])).status, 200)
   await p.settled()
@@ -487,14 +273,15 @@ test('a failed effect run the kernel retries is worked again', async () => {
       }),
     )
   assertEquals((await retry(false)).status, 404)
-  assertEquals(worked, [])
+  assertEquals(rings, 0)
   assertEquals(await (await retry(true)).json(), { retried: 1 })
-  await p.settled()
-  assertEquals(worked, [target])
+  await until(() => rings)
   let read = await store.fetch(
-    new Request(`http://store/query?q=.entity.eid=${eid}`, { headers }),
+    new Request(`http://store/query?q=.entity.eid=${eid}%26?effect`, {
+      headers,
+    }),
   )
-  assertEquals(await read.json(), [])
+  assertEquals((await read.json())[0].effect.state, 'pending')
 })
 
 test('a store hands its runs to a worker through the kernel and no one else', async () => {
@@ -517,129 +304,4 @@ test('a store hands its runs to a worker through the kernel and no one else', as
   assertEquals((await claim({})).status, 404)
   let answer = await claim({ 'x-yak-kernel': '1' })
   assertEquals([answer.status, await answer.json()], [200, []])
-})
-
-test('a run open across a pool replacement holds up no other effect', async () => {
-  let held = Promise.withResolvers<void>()
-  let extracted = 0, deleted = false
-  let controlled: Load = async (plugin, facet) =>
-    facet == 'effects' && plugin == '@yaks/documents'
-      ? {
-        effects: () => ({
-          document_extract: async () => {
-            extracted++
-            await held.promise
-          },
-        }),
-      }
-      : await uploadEffect(() => void (deleted = true))(plugin, facet)
-  await using p = platform('replaced-effect-pool')
-  let ctx = state()
-  let store = p.register(
-    'ada/idle',
-    ctx,
-    () => new Store(ctx, {}, [], undefined, controlled),
-  )
-  assertEquals((await kernel(store, [])).status, 200)
-  await p.settled()
-  let pending = (handler: string, comp: string) => [{
-    entity: { eid: crypto.randomUUID() },
-    effect: {
-      handler,
-      kind: 'created',
-      comp,
-      state: 'pending',
-      at: new Date().toISOString(),
-    },
-  }]
-  try {
-    await kernel(store, pending('document_extract', 'attachment'))
-    await alarm(store)
-    await until(() => extracted)
-    // New words build a new graph, and with it a new pool.
-    let taught = await store.fetch(
-      new Request('http://store/vocab', {
-        method: 'POST',
-        headers: { ...headers, 'x-yak-kernel': '1' },
-        body: JSON.stringify({ $defs: { pebble: { component: true } } }),
-      }),
-    )
-    assertEquals(taught.status, 200)
-    await taught.body?.cancel()
-    await kernel(store, pending('delete_upload', 'blob'))
-    await alarm(store)
-    await until(() => deleted)
-    // The new pool leaves the run still going alone.
-    assertEquals(extracted, 1)
-  } finally {
-    held.resolve()
-  }
-  await p.settled()
-})
-
-test('a deploy pass waits for no run, so a slow one holds up no other effect', async () => {
-  let held = Promise.withResolvers<void>()
-  let packing = false, purged = false
-  let controlled: Load = async (plugin, facet) =>
-    facet != 'effects'
-      ? await load(plugin, facet)
-      : plugin == '@yaks/directory'
-      ? {
-        effects: () => ({
-          purge_pages: () => void (purged = true),
-          git_pack: async () => {
-            packing = true
-            await held.promise
-          },
-        }),
-      }
-      : {}
-  await using p = platform('deploy-effect-alarm')
-  let ctx = state()
-  let open = (id: string) =>
-    new Store(
-      ctx,
-      { CF_VERSION_METADATA: { id } },
-      [],
-      undefined,
-      controlled,
-    )
-  let write = async (store: Store, handler: string) => {
-    let answer = await store.fetch(
-      new Request('http://store/apply', {
-        method: 'POST',
-        headers: {
-          'x-store': 'yak/platform',
-          'x-yak-kind': 'directory',
-          'x-yak-kernel': '1',
-        },
-        body: JSON.stringify([{
-          entity: { eid: crypto.randomUUID() },
-          effect: {
-            handler,
-            kind: 'created',
-            comp: 'ref',
-            state: 'pending',
-            at: new Date().toISOString(),
-          },
-        }]),
-      }),
-    )
-    assertEquals(answer.status, 200)
-    await answer.body?.cancel()
-  }
-  let store = p.register('yak/platform', ctx, () => open('one'))
-  await write(store, 'git_pack')
-  let ringing = alarm(store)
-  try {
-    await until(() => packing)
-    await write(store, 'purge_pages')
-    await until(() => ctx.storage.getAlarm())
-    ringing = Promise.all([ringing, alarm(store)]).then(() => {})
-    await until(() => purged)
-  } finally {
-    held.resolve()
-    await ringing
-  }
-  await p.settled()
 })

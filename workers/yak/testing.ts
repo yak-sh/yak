@@ -7,6 +7,7 @@ import { d1 } from '../../packages/d1/testing.ts'
 import { type Clock, system } from '@yaks/fp'
 import { durable } from './store-state-probe.ts'
 export { durable } from './store-state-probe.ts'
+import { bellsOf } from './bells-probe.ts'
 import { bindings } from './binding-probe.ts'
 export { cards, kernelTime } from './binding-probe.ts'
 export { type Ran, sandboxes } from '../../packages/sandbox/testing.ts'
@@ -511,6 +512,8 @@ export let lasting = (
       }),
     },
     BUILDER: build.namespace,
+    // A ring's work is a Worker of its own's, never the ringing request's.
+    ...bellsOf(() => env, (work) => hold(event(() => work))),
     ...vars,
   })
   let { env, files } = runtime

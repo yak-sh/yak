@@ -8,6 +8,7 @@
 // Seeds are insert-once: a restart must not rewind `at`, erase `fired`, or
 // undo a schedule someone deliberately paused. A new recurring seed starts
 // at its first calendar instant at or after the moment it was discovered.
+import { looped, opaque } from '@yaks/durable-object/resets'
 import type { Bundle, Graph } from '@yaks/graph'
 import { OUTAGE } from '@yaks/effects'
 import { Stale, unheard } from '@yaks/graph/errors'
@@ -66,10 +67,11 @@ export let seeded = async (
 }
 
 /** Whether a job's failure is a service that could not answer for now, which
- * its next run asks again, rather than a fault to report at once. */
+ * its next run asks again, rather than a fault to report at once. The runtime
+ * failing inside itself, or refusing a call as too deep, is one. */
 export let waits = (error: unknown): boolean =>
   error instanceof Unavailable || error instanceof BucketUnavailable ||
-  unheard(error)
+  unheard(error) || opaque(error) || looped(error)
 
 /** What a store does with each wake its tick left refused
  * (@yaks/durable-object `refusals`): the runtime failing a firing in its own

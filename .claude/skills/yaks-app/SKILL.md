@@ -171,7 +171,7 @@ package each area goes to; the move for your area is the one to do or to follow.
   file stands in the object `PLATFORM_OBJECT` (`machine.ts`), near Chicago; an
   object can't move, so moving it is a new name there and a copy. Every door
   asks it who may do what before a request reaches an app's store. What its
-  writes owe (a release's commit, a trash notice) is an effect its pool works
+  writes owe (a release's commit, a trash notice) is an effect a worker runs
   after the write answers, so a test that reads one awaits the platform's
   `settled()` first.
 - **Names and handles**: what the platform keeps for a space or an app is named
@@ -566,11 +566,11 @@ listings, diagnostics or permissions through the platform is observation, not
 use of those apps, and adds no activity hop to those reads.
 
 - **An alarm does recorded work.** An app alarm fires its stored wakes, moves
-  explicitly owed schema rows, drains recorded effects whose handlers it
-  composes and drains queued embeddings (`graph.ts`). Pending effects with no
-  composed handler don't arm it. Durable Objects run effects with
-  `singleOwner: true`: attempts and outcomes are durable, and process presence
-  and run leases have nothing left to guard.
+  explicitly owed schema rows and rings the workers whose runs are due
+  (`graph.ts`). A store runs no effect itself: it owes each run as a row, and
+  the Worker that has its code claims it under a lease (workers/yak/README.md).
+  Pending effects no worker takes don't arm it. A missing binding leaves its
+  runs owed, and each ring for them is reported.
 - **A read only reads.** It installs no descriptions, sweeps no sessions,
   reconciles no calls, re-owes no guest registration and joins no startup pool.
   Migration work is armed by a deploy or a mover command (`yak admin
