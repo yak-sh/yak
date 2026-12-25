@@ -65,7 +65,8 @@
     "./app-drop": "./app-drop.ts",
     "./durable-retirement": "./durable-retirement.ts",
     "./app-test-run": "./app-test-run.ts",
-    "./draft-actions": "./draft-actions.ts"
+    "./draft-actions": "./draft-actions.ts",
+    "./app-preview": "./app-preview.ts"
   },
   "runs": {
     "./vocab": [

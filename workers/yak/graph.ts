@@ -3773,7 +3773,7 @@ export class Store extends Durable {
     let link = await dir.previewLinkAt(via)
     if (!link || link.app != app) return false
     let [{ targetOf }, { screen }, { reading, shows }] = await Promise.all([
-      import('./preview.ts'),
+      import('@yaks/release/app-preview'),
       import('@yaks/operator/screen-pair'),
       import('@yaks/release/preview'),
     ])

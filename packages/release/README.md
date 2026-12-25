@@ -229,3 +229,10 @@ live release's tests found and rolls it back where the app asks for that.
 `@yaks/release/durable-retirement` keeps a Durable Object class an app's
 migration deleted until a space owner confirms its erasure. `retirements(host)`
 takes the host's rows and its confirmation letters.
+
+## Serving a preview
+
+`@yaks/release/app-preview` serves a draft at its private link and builds each
+state it reaches: `appPreviews(host)` takes the host's directory, stores, pages
+and app workers. `@yaks/release/preview` holds the rules it follows: where a
+link is mounted, whom it admits and which job builds a state.

@@ -1,8 +1,8 @@
-// Whom a preview's doors let in (preview.ts `targetOf`): a writer by their
+// Whom a preview's doors let in (@yaks/release/app-preview `targetOf`): a writer by their
 // seat, and the platform's admin as an owner where they hold no seat that
 // writes.
 import { equal, test } from '@yaks/testing'
-import { targetOf } from './preview.ts'
+import { targetOf } from '@yaks/release/app-preview'
 
 let SPACE = { eid: 's', slug: 'ada' }
 let APP = { eid: 'a', slug: 'site' }

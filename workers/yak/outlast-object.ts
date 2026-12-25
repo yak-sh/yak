@@ -14,7 +14,7 @@ import type { PreparedPreview, PreviewWork } from '@yaks/release/preview'
 import type { Clock } from '@yaks/fp'
 import { evicted } from '@yaks/durable-object/resets'
 import { answered, looks, running } from './agent.ts'
-import { previewJob } from './outlast-home.ts'
+import { previewJob } from '@yaks/release/preview'
 import { caught, toolTags } from '@yaks/workerd/defects'
 import { copyOf } from '@yaks/directory/directory-copy'
 import * as dirPart from './directory.ts'
@@ -188,7 +188,7 @@ let vocab = loadVocab([
 
 type Replay = { object: string; asked: Asked }
 
-// An app's preview jobs, by the state each builds (outlast-home.ts
+// An app's preview jobs, by the state each builds (@yaks/release/preview
 // `previewJob`), kept under this key.
 let PREVIEWS = 'preview-jobs'
 type Previews = Jobs<PreviewWork, PreparedPreview>
@@ -197,7 +197,7 @@ type Previews = Jobs<PreviewWork, PreparedPreview>
  * per caller, tool and target (outlast-home.ts `homeOf`), and each run key
  * it is asked under (`object`, the caller's arguments) has calls of its own:
  * the run they join, and the answer of one nobody heard. An app's preview
- * jobs share one too (outlast-home.ts `previewHome`). */
+ * jobs share one too (@yaks/release/preview `previewHome`). */
 export class Outlast extends Durable {
   #runs = new Map<string, Calls<Replay>>()
   #calls: (object: string) => Calls<Replay>
@@ -263,9 +263,8 @@ export class Outlast extends Durable {
     this.#tool = tool
     let preparing = async () => {
       if (this.#preview) return this.#preview
-      let { buildPreview, failedPreview, retryPreview } = await import(
-        './preview.ts'
-      )
+      let [{ buildPreview }, { failedPreview, retryPreview }] = await Promise
+        .all([import('./preview.ts'), import('@yaks/release/app-preview')])
       return this.#preview ??= jobs(
         ctx.storage.kv!,
         PREVIEWS,
