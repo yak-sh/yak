@@ -286,6 +286,13 @@ export let classes: Record<string, Deferred> = {
       }
     },
   ),
+  // What yak-model (model/) asks for: a space's Operator, its providers' keys
+  // and its object's door are here.
+  SpaceSteps: entered(
+    WorkerEntrypoint,
+    ['effectFor'],
+    async (_ctx, env) => (await import('../relay-door.ts')).spaceDoor(env),
+  ),
   // What yak-steps (steps/) asks for: an app's words, its Operator and its
   // store's door are here.
   Steps: entered(

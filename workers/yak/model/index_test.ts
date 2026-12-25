@@ -1,0 +1,133 @@
+// A space's Operator, yak-model and the kernel's `SpaceSteps`, each reached only
+// as its binding reaches it: whole turns claimed in a room and run by the relay.
+import type { Bundle, Comp } from '@yaks/graph'
+import type { Live } from '@yaks/operator/operator-live-door'
+import { MEMORY_OWNERS } from '@yaks/operator/operator-memory'
+import { OWNERS } from '@yaks/operator/operator-owner'
+import { receive } from '@yaks/operator/operator-receive'
+import { SUMMARIES } from '@yaks/operator/operator-summary-move'
+import { workerDoor } from '@yaks/operator/operator-worker-door'
+import { ORACLES } from '@yaks/operator/oracle-move'
+import { equal, ok, test } from '@yaks/testing'
+import { platform } from '../directory-rows-probe.ts'
+import type { Env } from '../env.ts'
+import { operatorMemory, operatorModel } from '../operator-testing.ts'
+import { spaceRelay } from '../space-relay.ts'
+import { roomsOf } from '../staff-probe.ts'
+import worker, { Room } from './index.ts'
+
+let p = platform('yak-model')
+let person = crypto.randomUUID()
+let space = await p.dir.mint(person, 'model-home', 'Home', {
+  'x-yak-person': person,
+  'x-yak-role': 'owner',
+})
+let kept = new Map(
+  [OWNERS, SUMMARIES, ORACLES, MEMORY_OWNERS].map((k) => [k, 'done']),
+)
+let base = {
+  ...operatorMemory(undefined, { owes: 'declared' }),
+  marks: {
+    get: (k: string) => kept.get(k),
+    set: (k: string, v: string) => void kept.set(k, v),
+    del: (k: string) => void kept.delete(k),
+    under: (p: string) => [...kept].filter(([k]) => k.startsWith(p)),
+  },
+}
+let told: string[] = []
+let live: Live = {
+  tell: (session) => void told.push(session),
+  typing: () => {},
+  hearing: () => {},
+  stepped: () => {},
+  browsers: {
+    lenders: () => [],
+    lends: () => false,
+    ask: () => Promise.reject(new Error('nobody lends a browser')),
+  },
+}
+
+// The Operator's object, which answers the kernel for its own space alone.
+let strangers = 0
+let object = {
+  fetch: async (request: Request) => {
+    if (
+      request.headers.get('x-yak-kernel') != '1' ||
+      request.headers.get('x-space-eid') != space
+    ) {
+      strangers++
+      return new Response(null, { status: 403 })
+    }
+    try {
+      return await workerDoor(base, request, live) ??
+        new Response(null, { status: 404 })
+    } catch (e) {
+      let { name, message } = e as Error
+      return Response.json({ ...e as Error, error: name, message }, {
+        status: name == 'Stale' ? 409 : 400,
+      })
+    }
+  },
+}
+p.env.BUILDER = {
+  idFromName: (name: string) => name,
+  get: () => object,
+} as unknown as Env['BUILDER']
+
+let asks = 0
+let model = operatorModel((req) =>
+  Promise.resolve({
+    id: crypto.randomUUID(),
+    model: req.model,
+    items: ++asks % 2
+      ? [{
+        kind: 'call',
+        id: crypto.randomUUID(),
+        name: 'tool_load',
+        args: '{"names":["app_files"]}',
+      }]
+      : [{ kind: 'assistant', text: 'Done.' }],
+    cost: 0.001,
+  })
+)
+let bound = {
+  STORE: p.env.STORE,
+  BUILDER: p.env.BUILDER,
+  ERRORS: p.env.ERRORS,
+  STEPS: spaceRelay(p.env, { ...model, directory: () => p.dir }),
+} as unknown as Parameters<typeof worker.fetch>[1]
+let { ROOMS, worked } = roomsOf((ctx) => new Room(ctx, bound))
+Object.assign(bound, { ROOMS })
+let ring = () =>
+  worker.fetch(
+    new Request('https://yak-model/', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'space', name: space }),
+    }),
+    bound,
+    { waitUntil: () => {} },
+  )
+for (let turn of [1, 2]) {
+  await receive(base, { space, person, channel: 'chat' }, `Find files ${turn}`)
+  await ring()
+  await worked()
+}
+let lines = await base.g.read('.entry&*&.order=entry.seq') as Bundle[]
+let runs = await base.g.read('.effect&*') as Bundle[]
+
+test("yak-model runs a space's turns through the kernel, and its pages are told", () => {
+  equal(
+    lines.filter((b) => b.output && b.content)
+      .map((b) => (b.content as Comp).body),
+    ['Done.', 'Done.'],
+  )
+  equal(asks, 4)
+  equal(lines.filter((b) => b.interrupted || b.exception).length, 0)
+  equal(
+    runs.map((b) => b.effect as Comp).filter((e) => e.error)
+      .map((e) => [e.handler, e.error]),
+    [],
+  )
+  ok(told.length > 0, 'a page is told of a step')
+  equal(strangers, 0)
+})

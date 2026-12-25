@@ -5,6 +5,7 @@ import type { Relay, Relays } from '@yaks/directory/relay'
 import type { AppAbout } from '@yaks/platform/app-letters'
 import { boundedEnv } from './bounded-env.ts'
 import type { Env } from './env.ts'
+import type { SpaceAbout } from './space-relay.ts'
 
 export let relayDoor = (env: Env): Relay & Relays<AppAbout> => ({
   effect: async (...args) =>
@@ -14,4 +15,11 @@ export let relayDoor = (env: Env): Relay & Relays<AppAbout> => ({
     await (await import('./app-relay.ts')).appRelay(boundedEnv(env)).effectFor(
       ...args,
     ),
+})
+
+/** The same to ./space-relay.ts, for what the spaces' Operators owe. */
+export let spaceDoor = (env: Env): Relays<SpaceAbout> => ({
+  effectFor: async (...args) =>
+    await (await import('./space-relay.ts')).spaceRelay(boundedEnv(env))
+      .effectFor(...args),
 })

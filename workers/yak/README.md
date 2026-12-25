@@ -121,6 +121,11 @@ model turns, face work, recorded calls, operations (`fetch`, `shell` and the
 rest) and owed embeddings of each app's Store (@yaks/platform/app-steps), all of
 them relayed.
 
+`yak-model` (`model/`) runs the conversation steps, tools and other work of each
+space's Operator (@yaks/platform/space-steps), relayed through the kernel's
+`SpaceSteps` (`space-relay.ts`): each run gets the Operator's store over its
+object's door (@yaks/operator/operator-remote). No store rings it yet.
+
 A relayed effect is claimed by its Worker and run by the kernel
 (`directory-relay.ts`, and `app-relay.ts` for an app's Store), whose writes land
 as they are made, under the run's claim.
@@ -129,10 +134,10 @@ A schedule is a `wake` row, and firing it is a write that owes its runs. A
 Worker must be live before a binding names it, since the Store deploys first. An
 effect new to a Worker waits, owed, until that Worker's own deploy.
 
-`yak-query`, `yak-letters`, `yak-git`, `yak-build`, `yak-upkeep`, `yak-account`
-and `yak-steps` deploy after the kernel and `yak-front` deploys last. The pinned
-Wrangler bundles once, including node compatibility code and source maps; the
-upload reads those generated modules without bundling again.
+`yak-query`, `yak-letters`, `yak-git`, `yak-build`, `yak-upkeep`, `yak-account`,
+`yak-steps` and `yak-model` deploy after the kernel and `yak-front` deploys
+last. The pinned Wrangler bundles once, including node compatibility code and
+source maps; the upload reads those generated modules without bundling again.
 
 The front can route a canary host to `yak-site` through `PUBLIC_SITE_HOST`. To
 route traffic back to the kernel, remove `PUBLIC_SITE` from the front and
