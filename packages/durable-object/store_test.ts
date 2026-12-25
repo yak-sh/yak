@@ -144,6 +144,31 @@ test('a hosted blob-backed binding projects text at every collection level', asy
   })
 })
 
+test('a keyed read returns blob-backed prose too large to pack as JSON', async () => {
+  let vocab = loadVocab({
+    $defs: {
+      doc: {
+        component: true,
+        properties: { body: { type: 'string', store: 'blob' } },
+      },
+    },
+  }, [blobKeywords])
+  using held = durable(undefined, { length: 16_384 })
+  let sql = driver(held)
+  for (let stmt of blobSchema()) sql.query(stmt)
+  let s = storage(held, vocab, { derived: blobRead(vocab) })
+  s.install()
+  await s.tx((tx) =>
+    tx.patch([{ entity: { eid: 'd' }, doc: { body: 'address' } }])
+  )
+  // The text fits the engine's limit; json_array doubles each quote past it.
+  let body = '"'.repeat(12_000)
+  sql.query(insert('blob_text', { sha: 'address', value: body }))
+  // A named read packs at once, and comes first: a whole read would leave the
+  // entity in the store's memory, which answers without the statement.
+  assertEquals(s.get(['d'], ['doc'])[0].doc, { body })
+})
+
 // workerd writes a `not materialized` overlay out where it is named, so the
 // spine a reference variable reads its eid through becomes a subquery there.
 test('a rule binds a reference variable over a batch that mints an entity', async () => {

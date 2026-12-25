@@ -906,7 +906,7 @@ let joinedGet = (
   let params = [...statement.params]
   plan.tagged.forEach((c, i) => params[i] = opts.tags![c])
   params[at] = eids.length == 1 ? eids[0] : JSON.stringify(eids)
-  let rows: Row[]
+  let rows: Row[] | undefined
   try {
     // A read of named components asks the tables it names: only a store
     // that shows archetypes needs the descriptors for it.
@@ -914,6 +914,13 @@ let joinedGet = (
     foundSpines(driver, eids, rows)
     if (!wanted || vocab.comp('archetype')) rows = kinded(driver, rows)
   } catch (err) {
+    // Packing a component as JSON can exceed SQLite's length limit where the
+    // values it holds do not: escaping doubles every quote. Gather the same
+    // components a column at a time instead.
+    if (
+      !rows && err instanceof Error &&
+      /^string or blob too big(?:: SQLITE_TOOBIG)?$/i.test(err.message)
+    ) return
     // A raw schema edit can remove a table from the previous shape. Read the
     // current descriptor before deciding which remaining tables to gather.
     if (err instanceof Error && /no such (table|column):/i.test(err.message)) {
