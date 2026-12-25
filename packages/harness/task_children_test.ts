@@ -410,7 +410,7 @@ for (let writer of ['p', 'child', 'other', 'external']) {
       // whatever a bundle claimed, and name their instrument in `via`.
       assertEquals([stamp.by ?? null, stamp.via], [
         null,
-        writer == 'external' ? h.me : actor,
+        writer == 'external' ? undefined : actor,
       ])
       await deliverChild(h.g, child)
       let receiptId = derivedEid('delivery:' + child + ':task:work:done')
