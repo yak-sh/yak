@@ -260,6 +260,14 @@ test('graph_query refusals in a checks app speak its words', async () => {
       let [bad, good] of [
         ['.effect.done', '.effect.state=done'],
         [
+          '.effect.name',
+          '.effect .fields=effect.handler,effect.state,effect.at',
+        ],
+        [
+          '.connection.status',
+          '.connection ?answered ?refused .fields=connection.integration,answered.at,refused.at,refused.reason',
+        ],
+        [
           '.tunnel.by',
           '.member.role=owner&.member.space.tunnel&.fields=member.person,member.space',
         ],

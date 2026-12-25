@@ -413,7 +413,26 @@ export let queryRefusal = (
       'Use .effect.state=done to find completed effects, or effect.state in .fields to read the status.',
     )
   }
+  if (/unknown propert(?:y|ies): [^—]*\beffect\.name\b/.test(message)) {
+    return explain(
+      'An effect run names its effect in effect.handler. Send q: ' +
+        '".effect .fields=effect.handler,effect.state,effect.at".',
+    )
+  }
   if (at == PLATFORM_STORE) {
+    if (
+      /unknown propert(?:y|ies): [^—]*\bconnection\.status\b/.test(message)
+    ) {
+      return explain(words(
+        'A connection stores no status. The answered mark says its service ' +
+          'last took its credential, and the refused mark says it last refused ' +
+          'it, with the reason. Send q: ".connection ?answered ?refused ' +
+          '.fields=connection.integration,answered.at,refused.at,refused.reason". ' +
+          'To read how each one stands, call ',
+        call('connection_list', { space: '<space slug>' }),
+        '.',
+      ))
+    }
     if (/unknown propert(?:y|ies): [^—]*\btunnel\.by\b/.test(message)) {
       return explain(
         'A tunnel is attached to its space. To find owners of spaces with tunnels, use ' +
