@@ -85,7 +85,8 @@ equal(await resolve('/docs', load), { to: 'docs/' })
   `stranger`, `FRESH`)
 - `kept-page`: asking Site for a kept page or listing, and turning what its
   cache holds into a visitor's answer
-- `site-validation`: what a cache revalidates a page by
+- `site-validation`: what a cache revalidates a page by (`validateListing`,
+  `etagged`, `pictured`), and an answer it may not keep (`unshared`)
 - `regional-route`: the directory's route, read near the visitor
 - `./front`: `serve(req, env, ctx)` answers what Site's cache holds and forwards
   everything else to the kernel. It opens no graph and holds no secret, so what

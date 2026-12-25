@@ -1,5 +1,14 @@
 import { matches } from '@yaks/blob/serve'
-import { KEEP, SITE_TAG, siteLifetime, TAGS } from './kept.ts'
+import {
+  cardTag,
+  COPIED,
+  KEEP,
+  SEEN,
+  SITE_TAG,
+  siteLifetime,
+  TAGS,
+  UNKEPT,
+} from './kept.ts'
 
 export let checksum = async (body: string): Promise<string> =>
   [
@@ -10,6 +19,59 @@ export let checksum = async (body: string): Promise<string> =>
       ),
     ),
   ].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+
+// `body` under `headers`, or a 304 where `req` already holds what their etag
+// names.
+let conditional = (
+  req: Request,
+  headers: Headers,
+  body: BodyInit | null,
+  status = 200,
+): Response =>
+  matches(req.headers.get('if-none-match'), headers.get('etag') ?? '')
+    ? new Response(null, { status: 304, headers })
+    : new Response(body, { status, headers })
+
+/** An answer as Site sends it when it may not be kept: what it said only to
+ * Site taken off, and told not to be shared. */
+export let unshared = (page: Response): Response => {
+  let headers = new Headers(page.headers)
+  for (let name of [KEEP, SEEN, COPIED]) headers.delete(name)
+  headers.set('cache-control', UNKEPT)
+  return new Response(page.body, { status: page.status, headers })
+}
+
+/** `body` sent under `headers`, validated by its own bytes. A HEAD has no
+ * bytes to name, so it carries no etag, and `body` is not read. */
+export let etagged = async (
+  req: Request,
+  body: string,
+  headers: Headers,
+): Promise<Response> => {
+  headers.delete('content-length')
+  headers.delete('etag')
+  if (req.method == 'HEAD') return new Response(null, { headers })
+  headers.set('etag', `W/"${await checksum(body)}"`)
+  return conditional(req, headers, body)
+}
+
+/** A listing's picture as Site keeps it: its etag is the one it came with, and
+ * it is purged with the listing that shows it. A card's redirect (`card`, the
+ * app's eid) is purged by a release of its app too, since its files say where
+ * it points. */
+export let pictured = (
+  req: Request,
+  page: Response,
+  card?: string,
+): Response => {
+  let headers = new Headers(page.headers)
+  headers.set('cache-control', siteLifetime('app'))
+  headers.set(
+    TAGS,
+    [SITE_TAG, ...card ? [cardTag(card)] : []].join(','),
+  )
+  return conditional(req, headers, page.body, page.status)
+}
 
 /** A platform page as Site keeps it. `tags` are what purges it: the site's
  * listings for a page drawn from the directory, none for one drawn from the
@@ -41,7 +103,5 @@ export let validateListing = async (
       JSON.stringify([headers.get('x-yak-version'), body]),
     )}"`,
   )
-  return matches(req.headers.get('if-none-match'), headers.get('etag') ?? '')
-    ? new Response(null, { status: 304, headers })
-    : new Response(body, { headers })
+  return conditional(req, headers, body)
 }

@@ -288,6 +288,7 @@ import {
   assetKept,
   browserImmutable,
   CLIENT,
+  COPIED,
   dataAtEdge,
   fixed,
   keepable,
@@ -3185,7 +3186,7 @@ export let edged = async (
       'site_',
     )
   )
-  if (copied) answer.headers.set('x-yak-directory-copy', '1')
+  if (copied) answer.headers.set(COPIED, '1')
   return answer
 }
 
@@ -3989,7 +3990,7 @@ let served = async (
   // What Site keeps from a directory copy says so, and is kept for now only
   // (site.ts).
   let marked = (answer: Response) => {
-    if (dir.stale) answer.headers.set('x-yak-directory-copy', '1')
+    if (dir.stale) answer.headers.set(COPIED, '1')
     return answer
   }
   if (step.to == 'manage') {

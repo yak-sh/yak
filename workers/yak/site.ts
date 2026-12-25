@@ -1,5 +1,10 @@
 import { childrenOf } from './machine.ts'
-import { checksum, validateListing } from '@yaks/serving/site-validation'
+import {
+  etagged,
+  pictured,
+  unshared,
+  validateListing,
+} from '@yaks/serving/site-validation'
 import { LANGUAGE, language } from '@yaks/copy'
 import { integrationDirectory } from '@yaks/connections/connection-catalog'
 import { EDGE_REGION, regionOf } from '@yaks/serving/regional-route'
@@ -26,7 +31,7 @@ import {
   STATICS,
 } from '@yaks/serving/kept-page'
 import {
-  cardTag,
+  COPIED,
   fixed,
   hostTag,
   KEEP,
@@ -37,13 +42,9 @@ import {
   personal,
   SEEN,
   shareable,
-  SITE_TAG,
-  siteLifetime,
-  TAGS,
   visitor,
 } from '@yaks/serving/kept'
 import { packagePath } from '@yaks/platform/routes'
-import { matches } from '@yaks/blob/serve'
 import { caught } from '@yaks/workerd/defects'
 import { compatibleDrawing } from '@yaks/serving/drawing'
 import {
@@ -71,16 +72,6 @@ import { INTERACTION_PATH } from '@yaks/timing/interaction'
 import { COUNTED, counted } from './views.ts'
 import { textable } from './phones.ts'
 import { OPERATOR, PATHS } from '@yaks/visits/variant'
-
-// Said between the gateway's serving and Site (`fromHome`), never a browser's.
-let COPIED = 'x-yak-directory-copy'
-
-let uncached = (page: Response) => {
-  let headers = new Headers(page.headers)
-  for (let name of [KEEP, SEEN, COPIED]) headers.delete(name)
-  headers.set('cache-control', 'private, no-store')
-  return new Response(page.body, { status: page.status, headers })
-}
 
 export let at = (env: Host, path: string) => listingAt(apex(env), path)
 
@@ -258,7 +249,7 @@ let sitePage = async (
     })
   }
   if (home.page) return compatibleDrawing(home.page, file)
-  return home.kept ? file : uncached(file)
+  return home.kept ? file : unshared(file)
 }
 
 export let fetch = async (req: Request, env: Env): Promise<Response> => {
@@ -298,7 +289,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
   if (
     req.method != 'GET' || !isListing(path.slice(root.length)) ||
     !path.startsWith(`${root}/`)
-  ) return uncached(lost(env))
+  ) return unshared(lost(env))
   path = path.slice(root.length)
   let c = clock()
   // Every round trip and bucket read it makes lands on its own count, which
@@ -431,51 +422,31 @@ let rendered = async (
     ![200, 302].includes(page.status) || page.headers.has('set-cookie') ||
     page.headers.get('cache-control')?.includes('no-store')
   ) {
-    return timed(uncached(page), c, 'site_')
+    return timed(unshared(page), c, 'site_')
   }
   if (dir.stale || page.headers.has(COPIED)) {
     c.include('copied;dur=1')
-    return timed(uncached(page), c, 'site_')
+    return timed(unshared(page), c, 'site_')
   }
   if (path.startsWith(gallery.IMAGE)) {
-    return timed(pictured(req, page, path), c, 'site_')
+    let [eid, sha] = path.slice(gallery.IMAGE.length).split('/')
+    let card = sha == gallery.CARD ? eid : undefined
+    return timed(pictured(req, page, card), c, 'site_')
   }
   return timed(await validated(req, page, env, path), c, 'site_')
 }
 
-// A picture's etag is its sha. The picture and card redirect are purged
-// with the listing, and revalidate after a short lifetime because the
-// picture's visibility can change with the app's.
-let pictured = (req: Request, page: Response, path: string) => {
-  let headers = new Headers(page.headers)
-  let [eid, sha] = path.slice(gallery.IMAGE.length).split('/')
-  headers.set('cache-control', siteLifetime('app'))
-  headers.set(
-    TAGS,
-    [SITE_TAG, ...sha == gallery.CARD ? [cardTag(eid)] : []].join(','),
-  )
-  return matches(req.headers.get('if-none-match'), headers.get('etag') ?? '')
-    ? new Response(null, { status: 304, headers })
-    : new Response(page.body, { status: page.status, headers })
-}
-
-// Validators include the deployment even when two releases render equal bytes.
 // A static page as it leaves: its head's links swapped, and validated by the
 // bytes it answers with.
 export let worn = async (req: Request, page: Response, env: Host) => {
   let headers = new Headers(page.headers)
-  headers.delete('content-length')
-  // A HEAD has no bytes here to name; only a GET's etag means anything.
-  headers.delete('etag')
-  if (req.method == 'HEAD') return new Response(null, { headers })
+  if (req.method == 'HEAD') return etagged(req, '', headers)
   let { body, preload } = sheeted(await page.text(), env)
   if (preload) headers.append('link', preload)
-  headers.set('etag', `W/"${await checksum(body)}"`)
-  return matches(req.headers.get('if-none-match'), headers.get('etag') ?? '')
-    ? new Response(null, { status: 304, headers })
-    : new Response(body, { headers })
+  return etagged(req, body, headers)
 }
 
+// Validators include the deployment even when two releases render equal bytes.
 export let validated = (
   req: Request,
   page: Response,

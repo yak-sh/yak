@@ -374,6 +374,9 @@ export let TAGS = 'cache-tag'
 export let KEEP = 'x-yak-keep'
 /** That an answer passes for now only (`passed`). */
 export let NOW = 'x-yak-now'
+/** That an answer was drawn from a copy of the directory, not the directory
+ * itself, so Site never keeps it. */
+export let COPIED = 'x-yak-directory-copy'
 /** What a kept page says of itself (`Seen`, `Alone`). */
 export let SEEN = 'x-yak-seen'
 /** The browser's own cache rule, carried past Site's. */
