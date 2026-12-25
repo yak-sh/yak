@@ -1,11 +1,10 @@
 // The assignment a native task session started with, independent of its claim.
-import { after } from '@yaks/fp'
-import type { Bundle, Comp, Eid, Graph, ReadTx } from '@yaks/graph'
+import type { Below, Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { addressed, argsOf } from '@yaks/graph/call'
 import { Refused } from '@yaks/graph/errors'
 import { human } from '@yaks/id'
 import type { Item } from '@yaks/model'
-import { line } from '@yaks/query'
+import { and, eq, gt, line, or, parse, present } from '@yaks/query'
 import { settled, statusComps, statusOf } from '@yaks/task'
 import { done } from './awaits.ts'
 import { CLAIM } from './comp.ts'
@@ -122,15 +121,31 @@ export let readyToEnd = async (g: Graph, task: Eid): Promise<boolean> => {
   return !!row && (statusOf(g.vocab, row) == 'cancelled' || await done(g, task))
 }
 
-/** The session's newest entry. Answered at once where the storage reads at
- * once, so a write can ask it inside a synchronous transaction. */
-export let tailOf = (
-  tx: Pick<ReadTx, 'read'>,
+/** The seq of the session's newest entry, 0 where it has none. */
+export let tailOf = async (
+  g: Pick<Graph, 'read'>,
   session: Eid,
-): Eid | undefined | Promise<Eid | undefined> =>
-  after(
-    tx.read(
-      line`.entry.session=${session}&.order=-entry.seq&.limit=1&.fields=entity.eid`,
-    ),
-    ([last]) => last?.entity.eid,
+): Promise<number> => {
+  let [last] = await g.read(
+    line`.entry.session=${session}&.order=-entry.seq&.limit=1&.fields=entry.seq`,
   )
+  return Number((last?.entry as Comp | undefined)?.seq ?? 0)
+}
+
+/** The condition that nothing has landed in the session since `tail`
+ * ({@link tailOf}), for a write that must not overtake it. */
+export let quietSince = (session: Eid, tail: number): Below => ({
+  query: parse(String(line`.entry.session=${session}&.entry.seq>${tail}`)),
+  count: 1,
+})
+
+/** The condition that a call made by the ask at `seq` is still the session's
+ * to wait on: no newer ask, and no result of it, has landed since. */
+export let awaitedSince = (session: Eid, seq: number, call: Eid): Below => ({
+  query: and(
+    eq('entry.session', session),
+    gt('entry.seq', seq),
+    or(present('ask'), eq('result.call', call)),
+  ),
+  count: 1,
+})

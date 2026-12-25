@@ -3,7 +3,6 @@
 // reminder is asked again, up to REMINDERS times a claim. Otherwise keep its
 // reply on the task and release the claim in one write.
 
-import { after } from '@yaks/fp'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
@@ -16,6 +15,7 @@ import {
   awaited,
   currentStatus,
   openOf,
+  quietSince,
   reach,
   saidOf,
   steered,
@@ -179,7 +179,7 @@ let handBack = async (
   session: string,
   task: Bundle,
   reply: Bundle,
-  tail: string | undefined,
+  tail: number,
 ) => {
   let id = task.entity.eid
   let ask = String(comp(reply, 'output')?.source ?? reply.entity.eid)
@@ -211,7 +211,7 @@ let handBack = async (
     }],
   ], {
     trusted: true,
-    when: (tx) => after(tailOf(tx, session), (last) => last == tail),
+    below: quietSince(session, tail),
   })
   // A block or snooze is a handoff, not an unfinished-session defect.
   if (!applied.length || deferred(task)) return
@@ -272,7 +272,7 @@ export let recoverSettled = (g: Graph, report?: Report) => {
             trusted: true,
             // A stop or new input arriving during these reads must not be
             // overtaken by a recovery input, which would resume the session.
-            when: (tx) => after(tailOf(tx, session), (last) => last == tail),
+            below: quietSince(session, tail),
           },
         )
         return applied.length > 0 ||

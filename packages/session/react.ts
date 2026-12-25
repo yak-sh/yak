@@ -1,4 +1,4 @@
-import { taskContext } from './task-session.ts'
+import { awaitedSince, taskContext } from './task-session.ts'
 import { compactAsk, summarizing } from './compact_ask.ts'
 import { answeredBy } from './cost.ts'
 import { archive, drop, leaving } from './dropping.ts'
@@ -30,7 +30,7 @@ import type { Refusal } from '@yaks/tools'
 export { CallError as ToolError } from '@yaks/tools/errors'
 import { argsOf } from '@yaks/graph/call'
 import { derivedEid, identityEid } from '@yaks/graph/identity'
-import { after, type Clock, unless } from '@yaks/fp'
+import { type Clock, unless } from '@yaks/fp'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { sha256, token } from '@yaks/graph/sha256'
 import { instructionsOf, toldOf, toldRow } from './told.ts'
@@ -2361,24 +2361,16 @@ export let react = async (
       let id = call.entity.eid
       let source = comp(call, CALL)?.source
       if (typeof source != 'string') return
+      let [ask] = await g.get([source], ['entry'])
+      if (!ask || finished()) return
       await g.apply([{
         ...line({ tool_progress: { call: id } }, PENDING),
         entity: { eid: derivedEid(`pending ${id}`) },
       }], {
         trusted: true,
-        when: (tx) =>
-          !finished() && after(
-            tx.read(
-              query`.ask&.entry.session=${session} .order=-entry.seq .limit=1 .fields=entity.eid`,
-            ),
-            ([newest]) =>
-              newest?.entity.eid == source && !finished() && after(
-                tx.read(
-                  query`.call&.entity.eid=${id}&!results .fields=entity.eid`,
-                ),
-                ([open]) => !!open && !finished(),
-              ),
-          ),
+        // The tool may have finished with its result not yet in the store.
+        when: () => !finished(),
+        below: awaitedSince(session, Number(comp(ask, ENTRY)?.seq), id),
       })
     }
     const { runner } = await import('@yaks/tools')

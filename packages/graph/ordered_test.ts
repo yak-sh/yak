@@ -5,6 +5,7 @@ import { token } from './guard.ts'
 import { type Storage } from './storage.ts'
 import { books, comp, graphTests, slow } from './testing.ts'
 import type { Bundle } from './bundle.ts'
+import { parse } from '@yaks/query'
 
 await graphTests(async ({ test, store: storageFor, adapter }) => {
   for (let async of adapter == 'ram' ? [false, true] : [adapter == 'd1']) {
@@ -208,6 +209,28 @@ await graphTests(async ({ test, store: storageFor, adapter }) => {
     assertEquals(await put(4), [])
     assertEquals((await g.get(['book']))[0]?.book, { pages: 3 })
     assertEquals(observed, 1)
+  })
+
+  test('an apply writes only while its query matches fewer than its count', async () => {
+    let observed = 0
+    let g = graph({
+      storage: await storageFor(books),
+      vocab: books,
+      plugins: [{
+        name: 'observer',
+        hooks: { effect: (bs) => (observed++, bs) },
+      }],
+    })
+    let put = (eid: string, count: number) =>
+      g.apply([{ entity: { eid }, book: { pages: 3 } }], {
+        below: { query: parse('.book.pages=3'), count },
+      })
+    assertEquals((await put('one', 1)).length, 1)
+    assertEquals(await put('two', 1), [])
+    assertEquals((await put('two', 2)).length, 1)
+    assertEquals(await put('three', 0), [])
+    assertEquals((await g.read('.book')).length, 2)
+    assertEquals(observed, 2)
   })
 
   test('a host may defer effects; its clock is frozen before context leaves', async () => {

@@ -14,7 +14,6 @@ import {
   HOLD,
   holding,
 } from '@yaks/effects'
-import { after } from '@yaks/fp'
 import type { Bundle, Comp, Eid, Graph, ReadTx } from '@yaks/graph'
 import { guarded, token } from '@yaks/graph/guard'
 import { effectsIn } from '@yaks/vocab'
@@ -40,7 +39,7 @@ import { workingChildren } from './working.ts'
 import { answered, finished } from './finished.ts'
 import { occurred } from './occurred.ts'
 import { briefTask } from './opening.ts'
-import { assignment, readyToEnd, tailOf } from './task-session.ts'
+import { assignment, quietSince, readyToEnd, tailOf } from './task-session.ts'
 import { CLAIM } from './comp.ts'
 import { takers } from './lease.ts'
 import { STOP_ENTRY } from './native.ts'
@@ -180,14 +179,14 @@ let holds = (g: Graph) =>
 
 // Keep the final reply and every child receipt before closing. A new input
 // arriving during these reads belongs to another turn, not to this closure.
-let closeTask = async (g: Graph, session: Eid, task: Eid, tail: Eid) => {
+let closeTask = async (g: Graph, session: Eid, task: Eid, tail: number) => {
   if (!await readyToEnd(g, task) || await workingChildren(g, session)) return
   await g.apply(
     [{ entity: { eid: session }, session: { ended: true, task } }],
     {
       trusted: true,
       stamp: false,
-      when: (tx) => after(tailOf(tx, session), (last) => last == tail),
+      below: quietSince(session, tail),
     },
   )
 }

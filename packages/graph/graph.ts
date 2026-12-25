@@ -149,7 +149,7 @@ import {
   reached,
 } from './gather.ts'
 import { guard } from './guard.ts'
-import { type Below, book } from './book.ts'
+import { type Below, book, fewer } from './book.ts'
 import { mutate, rejoin } from './mutate.ts'
 import { unchanged } from './unchanged.ts'
 import { ordered } from './ordered.ts'
@@ -257,6 +257,9 @@ export type ApplyOpts = {
    * its reads with `after`: an async function always answers a promise, and a
    * synchronous transaction (a Durable Object's) commits before it settles. */
   when?: (tx: ReadTx) => boolean | Promise<boolean>
+  /** The same condition as data, so it can cross to a store elsewhere: write
+   * only while this query matches fewer than its count. */
+  below?: Below
   /** Additional patches decided from the transaction's starting rows, before
    * authorization and preconditions. Like a rule's output, these use final
    * eids and need no normalization, minting or external preparation. */
@@ -281,6 +284,7 @@ let applyKeys = {
   check: true,
   deferEffects: true,
   when: true,
+  below: true,
   expand: true,
   receipt: true,
 } satisfies Record<keyof ApplyOpts, true>
@@ -1353,7 +1357,7 @@ export let graph = (opts: Options): Graph => {
       })
     }
     let inside = (bundles: Bundle[]): Bundle[] | Promise<Bundle[]> => {
-      checking = admission && !fallback && !o.when && !o.expand &&
+      checking = admission && !fallback && !o.when && !o.below && !o.expand &&
         !bundles.some((b) => b.$prune) &&
         certified(bundles)
       let transacting = (tx: Tx, bundles: Bundle[]) => {
@@ -1653,18 +1657,19 @@ export let graph = (opts: Options): Graph => {
                         (all) => transacting(tx, all),
                       )
                       : transacting(tx, bundles)
-                  return o.when
-                    ? after(
-                      o.when(
-                        transactionIn(tx, vocab, writeReading(o) ?? vocab),
-                      ),
-                      (yes) => {
-                        if (yes) return write()
-                        skipped = true
-                        return []
-                      },
-                    )
-                    : write()
+                  if (!o.when && !o.below) return write()
+                  let seen = transactionIn(tx, vocab, writeReading(o) ?? vocab)
+                  return after(
+                    after(
+                      o.below ? fewer(seen, o.below) : true,
+                      (yes) => yes && (o.when?.(seen) ?? true),
+                    ),
+                    (yes) => {
+                      if (yes) return write()
+                      skipped = true
+                      return []
+                    },
+                  )
                 }, { admission: checking, wait: false }),
               (ms) => sleep(ms, undefined, clock),
             ),

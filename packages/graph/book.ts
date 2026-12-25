@@ -14,11 +14,21 @@ import { type Bundle, comps, dead, type Eid } from './bundle.ts'
 import { Refused } from './errors.ts'
 import { preconditions, token } from './guard.ts'
 import { type And, and, limit } from '@yaks/query'
-import type { Storage, Tx } from './storage.ts'
+import type { ReadTx, Storage, Tx } from './storage.ts'
 
 /** A condition on the transaction's snapshot. The batch writes nothing
  * when the number of matches already reaches this count. */
 export type Below = { query: And; count: number }
+
+/** Whether the rows `tx` reads still meet the condition. */
+export let fewer = (
+  tx: Pick<ReadTx, 'read'>,
+  { query, count }: Below,
+): boolean | Promise<boolean> =>
+  count > 0 && after(
+    tx.read(and(...query.clauses, limit(count)), { unordered: true }, []),
+    (rows) => rows.length < count,
+  )
 
 /** Write these entities in one storage transaction, each named with its
  * `$was` and only where it still holds what that says (./guard.ts): a bundle
@@ -72,13 +82,7 @@ export let book = (
       )
     })
   if (!below) return storage.tx(write)
-  let { query, count } = below
-  if (count <= 0) return []
-  let q = and(...query.clauses, limit(count))
   return storage.tx((tx) =>
-    after(
-      tx.read(q, { unordered: true }, []),
-      (rows) => rows.length < count ? write(tx) : [],
-    )
+    after(fewer(tx, below), (yes) => yes ? write(tx) : [])
   )
 }

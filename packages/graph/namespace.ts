@@ -409,6 +409,11 @@ export let namespaceViews = (base: Graph): Graph['in'] => {
             {
               ...o,
               [WRITE_READING]: vocab(),
+              ...o?.below
+                ? {
+                  below: { ...o.below, query: into().query(o.below.query) },
+                }
+                : {},
               ...o?.receipt
                 ? {
                   receipt: (applied: Bundle[]) =>
