@@ -202,13 +202,17 @@ export interface Host {
   }>
   /** The command that runs one of this config's workers, told of ready runs on
    * a Unix socket, for the plugin that runs workers as processes. It reaches
-   * the store through this host's door. Absent where the config came from no
-   * file. */
-  works?: (worker: string, socket: string) => Promise<{
+   * the store through this host's door. One started `beside` others that are
+   * full ends once idle, `realtime` or not. Absent where the config came from
+   * no file. */
+  works?: (worker: string, socket: string, beside?: boolean) => Promise<{
     command: string
     args?: string[]
     env?: Record<string, string>
   }>
+  /** Whether this host's machine has room to start one more process, which it
+   * then holds for it. */
+  room?: () => Promise<boolean>
   /** Named chatters this host lends, one per chat platform, selected by
    * @yaks/chat's `chat_post` by the platform's name. The host owns which
    * bot's credential each connection posts with. */

@@ -214,7 +214,8 @@ rooms, Durable Objects of its own with 15 minutes each, as many as there are run
 for (packages/durable-object/README.md, "Workers beside an object"). Two runs
 of one handler may overlap in different isolates, so nothing kept in module scope
 takes turns between them. On yak.sh a worker is a process that the host serving
-`effects` starts when rung and that ends once idle (packages/process/README.md,
+`effects` starts when rung and that ends once idle; a full one gets another beside
+it while the machine has room (packages/process/README.md,
 "Workers").
 
 ### Where reads run

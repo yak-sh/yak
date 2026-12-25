@@ -73,3 +73,53 @@ export let rung = (
     done: run(),
   }
 }
+
+/** What a worker answers a ring that it heard. */
+export let HEARD = 202
+
+/** What it answers while it holds all the runs it can. */
+export let FULL = 429
+
+/** What it answers once it is ending. */
+export let ENDING = 410
+
+/** A ring's answer as a status. `full` is what the worker calls where it has no
+ * slot for another run (@yaks/effects `work`). Called by `ring`, before it
+ * returns, it is that ring's answer. Called at any other time the worker filled
+ * up on its own, which `filled` hears: whoever rings does not know yet.
+ *
+ * ```ts
+ * import { answering, FULL, HEARD } from '@yaks/process/rung'
+ * import { equal } from '@yaks/testing'
+ *
+ * let held = 8
+ * let told = 0
+ * let bell = answering(() => {
+ *   if (held == 8) bell.full()
+ *   return true
+ * }, () => told++)
+ * equal([bell.answer(), told], [FULL, 0])
+ * bell.full()
+ * equal(told, 1)
+ * held = 7
+ * equal(bell.answer(), HEARD)
+ * ```
+ */
+export let answering = (
+  ring: () => boolean,
+  filled: () => void = () => {},
+): { answer: () => number; full: () => void } => {
+  let ringing = false, full = false
+  return {
+    full: () => ringing ? void (full = true) : filled(),
+    answer: () => {
+      ringing = true
+      full = false
+      try {
+        return !ring() ? ENDING : full ? FULL : HEARD
+      } finally {
+        ringing = false
+      }
+    },
+  }
+}

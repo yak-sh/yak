@@ -9,9 +9,10 @@ import { resolvers } from '@yaks/fp'
 import type { Config, Options } from '@yaks/host'
 import { facetsOf, revealed, used } from '@yaks/host/config'
 import { hired } from '@yaks/host/hired'
+import { filled } from '@yaks/effects/work'
 import { selfEid } from '@yaks/process'
 import { socketClient } from '@yaks/process/http'
-import { rung } from '@yaks/process/rung'
+import { answering, rung } from '@yaks/process/rung'
 import { type Wind, wind } from '@yaks/process/wind'
 import { dbOf } from './config.ts'
 import { reporter, revision } from './report.ts'
@@ -41,13 +42,14 @@ export let speaking = (config: Config, name: string): Config => {
 }
 
 /** Run the worker `name` of the config at `path`: rung on `socket`, taking
- * its runs through the store's `door`. */
+ * its runs through the store's `door`. One started `beside` others that are
+ * full ends once idle, `realtime` or not. */
 export let worker = async (
   path: string,
   name: string,
   socket: string,
   door: string,
-  ending: Wind = wind,
+  { beside = false, ending = wind }: { beside?: boolean; ending?: Wind } = {},
 ): Promise<void> => {
   let { config } = await stacked(path)
   let version = await revision()
@@ -81,13 +83,27 @@ export let worker = async (
       report: (error, { handler }) => failed(error, handler),
     })
     let ring = () => false
+    // What it left ready may want another process: its owner looks at once.
+    let bell = answering(
+      () => ring(),
+      () =>
+        void filled((path, init) => store.fetch(`http://store${path}`, init))
+          .catch((error) => stop.signal.aborted || failed(error)),
+    )
     let server = denoListen(
       { path: socket, onListen: () => {} },
-      () => new Response(null, { status: ring() ? 202 : 410 }),
+      () => new Response(null, { status: bell.answer() }),
     )
     let going = rung(
-      (hear) => work({ fetch: (r) => store.fetch(r) }, stop.signal, { hear }),
-      { stays: config.workers?.[name].realtime, signal: stop.signal },
+      (hear) =>
+        work({ fetch: (r) => store.fetch(r) }, stop.signal, {
+          hear,
+          full: bell.full,
+        }),
+      {
+        stays: !beside && config.workers?.[name].realtime,
+        signal: stop.signal,
+      },
     )
     ring = going.ring
     try {

@@ -9,6 +9,7 @@ import { type Clock, sleep, system } from '@yaks/fp'
 import type { Graph } from '@yaks/graph'
 import type { Config } from '@yaks/host'
 import { bell, type Workers } from '@yaks/host/workers'
+import { admitter, managedRoom } from '@yaks/machine/room'
 import { Interrupted } from '@yaks/tools/errors'
 import { resolve } from 'node:path'
 import { yak } from './serves.ts'
@@ -33,7 +34,14 @@ export let doorOf = (
 
 /** How one host runs its workers. */
 export type Hiring = {
-  works: (worker: string, socket: string) => ReturnType<typeof yak>
+  works: (
+    worker: string,
+    socket: string,
+    beside?: boolean,
+  ) => ReturnType<typeof yak>
+  /** whether this computer has room for another, by the measure a spawned
+   * agent starts by */
+  room: () => Promise<boolean>
   /** shut the door, once every worker is gone */
   close: () => Promise<void>
 }
@@ -50,7 +58,8 @@ export let hires = (path: string, store: () => Store): Hiring => {
       return { dir, at, server }
     })()
   return {
-    works: async (worker, socket) =>
+    room: admitter(managedRoom),
+    works: async (worker, socket, beside) =>
       yak(resolve(path), socket, [
         'worker',
         '--name',
@@ -59,6 +68,7 @@ export let hires = (path: string, store: () => Store): Hiring => {
         socket,
         '--door',
         (await opened()).at,
+        ...beside ? ['--beside'] : [],
       ]),
     close: async () => {
       if (!open) return

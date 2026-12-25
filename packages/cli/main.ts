@@ -497,14 +497,20 @@ export let own: Command[] = [
         name: { type: 'string', description: 'Which of the config’s workers' },
         socket: { type: 'string', description: 'Where it hears a ring' },
         door: { type: 'string', description: 'The socket of its store' },
+        beside: {
+          type: 'boolean',
+          description: 'Started beside a full one: it ends once idle',
+        },
       },
       required: ['name', 'socket', 'door'],
     },
-    run: async ({ name, socket, door }, c) => {
+    run: async ({ name, socket, door, beside }, c) => {
       let path = c.config ?? ownConfig()
       if (!path) throw new Usage('yak worker needs --config')
       let { worker } = await import('./worker.ts')
-      await worker(path, String(name), String(socket), String(door))
+      await worker(path, String(name), String(socket), String(door), {
+        beside: !!beside,
+      })
       return 0
     },
   },

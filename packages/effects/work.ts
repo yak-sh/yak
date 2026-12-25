@@ -194,6 +194,14 @@ export let remote = (
   }
 }
 
+/** Tell the store at `go` that this worker holds all it can, so it looks at
+ * once for ready runs that want another. */
+export let filled = async (
+  go: (path: string, init: RequestInit) => Promise<Response>,
+): Promise<void> => {
+  await answered(await go(PATHS.full, { method: 'POST' }))
+}
+
 export type WorkerOpts = {
   /** who this worker is, which its claims name (default: a fresh id) */
   owner?: Eid

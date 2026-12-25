@@ -120,3 +120,21 @@ test("a child's config is its kind's, over a graph of its own", () => {
     'no stacks.shop',
   )
 })
+
+test('a plugin named by path is the same one in plugins and in a worker', () => {
+  let dir = memory()
+  let path = `${dir}/yak.json`
+  io.writeTextFileSync(
+    path,
+    JSON.stringify({
+      plugins: ['./slow'],
+      workers: {
+        chores: { realtime: true, plugins: ['./slow', { use: './post' }] },
+      },
+    }),
+  )
+  let { plugins, workers } = read(path)
+  let { realtime, plugins: [slow, post] } = workers!.chores
+  assertEquals([realtime, slow], [true, plugins![0]])
+  assertEquals(post, { use: String(slow).replace('slow', 'post') })
+})

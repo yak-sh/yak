@@ -1,7 +1,7 @@
 // The door a store opens for its workers, and the look that rings again
 // (./hires.ts).
 import { effects } from '@yaks/effects'
-import { remote, worker } from '@yaks/effects/work'
+import { filled, remote, worker } from '@yaks/effects/work'
 import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { clock, equal, test } from '@yaks/testing'
@@ -121,3 +121,25 @@ for (
     equal(errors.map((err) => err === error), reported ? [true] : [])
   })
 }
+
+test('a worker that filled up has its store look for what it left', async () => {
+  let rung: string[] = []
+  let over = Promise.withResolvers<void>()
+  let fx = effects(vocab, { owes: 'declared' })
+  let g = graph({ storage: ram(vocab), vocab, plugins: [fx] })
+  await g.apply([{ entity: { eid: 'l2' }, letter: { to: 'bea' } }])
+  fx.hire({
+    workers: { letters: ['letter_post'] },
+    ring: (name) => {
+      rung.push(name)
+      over.resolve()
+    },
+    graph: () => g,
+  })
+  let door = doorOf(() => ({ graph: g, fx }))
+  await filled(async (path, init) =>
+    await door(new Request(`http://store${path}`, init))
+  )
+  await over.promise
+  equal(rung, ['letters'])
+})

@@ -7,11 +7,16 @@ import { loadVocab } from '@yaks/vocab'
 import { processDoc } from './comp.ts'
 import { type Machine, Unreached } from './machine.ts'
 import { processes } from './plugin.ts'
-import { workers } from './workers.ts'
+import { FULL } from './rung.ts'
+import { type Parent, workers } from './workers.ts'
 
 let vocab = loadVocab([processDoc])
 
-let owner = (stillborn = false) => {
+let owner = (
+  { stillborn = false, ...more }:
+    & { stillborn?: boolean }
+    & Pick<Parent, 'room' | 'realtime' | 'report'> = {},
+) => {
   let time = clock(Date.parse('2027-01-01T00:00:00Z'))
   let g = graph({ storage: ram(vocab), vocab, plugins: [processes()] })
   let launched: string[] = []
@@ -22,6 +27,8 @@ let owner = (stillborn = false) => {
   let busy = false
   let leaving = 0
   let dying = 0
+  let full = new Set<number>()
+  let beside: boolean[] = []
   let on: Machine = {
     socket: (eid) => Promise.resolve(`/run/${eid}.sock`),
     launch: async (store, eid, spec) => {
@@ -50,6 +57,9 @@ let owner = (stillborn = false) => {
         return Promise.resolve(new Response(null, { status: 410 }))
       }
       rung.push(pid)
+      if (full.has(pid)) {
+        return Promise.resolve(new Response(null, { status: FULL }))
+      }
       return Promise.resolve(new Response(null, { status: 202 }))
     },
     upgrade: () => Promise.reject(new Error('no sockets here')),
@@ -57,7 +67,11 @@ let owner = (stillborn = false) => {
   }
   let kept = workers({
     graph: g,
-    works: (worker) => Promise.resolve({ command: 'yak', args: [worker] }),
+    works: (worker, _, spare) => {
+      beside.push(spare)
+      return Promise.resolve({ command: 'yak', args: [worker] })
+    },
+    ...more,
   }, { clock: time, machine: on })
   return {
     ...kept,
@@ -65,6 +79,9 @@ let owner = (stillborn = false) => {
     launched,
     rung,
     signalled,
+    beside,
+    fill: (...pids: number[]) => pids.forEach((pid) => full.add(pid)),
+    drain: () => full.clear(),
     idle: () => up.clear(),
     leave: (pid: number) => void (leaving = pid),
     die: (pid: number) => void (dying = pid),
@@ -111,7 +128,7 @@ test('a ring cut off by a worker that went starts another', async () => {
   equal([cut.launched.length, cut.rung], [2, [1, 2]])
 })
 
-let failing = owner(true)
+let failing = owner({ stillborn: true })
 test('a worker that dies as it starts fails the ring with what it said', async () => {
   await throws(() => failing.ring('letters'), 'no such module')
 })
@@ -129,4 +146,68 @@ test('closing waits for a worker to finish what it took, and starts none', async
   await closing
   await ending.ring('letters')
   equal([before, ending.signalled, ending.launched.length], [false, [1], 1])
+})
+
+let roomy = owner({ room: () => Promise.resolve(true) })
+await roomy.ring('letters')
+roomy.fill(1)
+test('a full worker gets one process beside it, whatever rings at once', async () => {
+  await Promise.all([roomy.ring('letters'), roomy.ring('letters')])
+  equal([roomy.launched.length, roomy.beside], [2, [false, true]])
+})
+
+let thinning = owner({ room: () => Promise.resolve(true) })
+await thinning.ring('letters')
+thinning.fill(1)
+await thinning.ring('letters')
+thinning.drain()
+test('the first process is rung first once it has room again', async () => {
+  let before = thinning.rung.length
+  await thinning.ring('letters')
+  equal([thinning.rung.slice(before), thinning.launched.length], [[1], 2])
+})
+
+let space = false
+let packed = owner({ room: () => Promise.resolve(space) })
+test('a full machine starts nothing, and a later ring asks again', async () => {
+  await packed.ring('git')
+  let before = packed.launched.length
+  space = true
+  await packed.time.advance(1000)
+  await packed.ring('git')
+  space = false
+  packed.fill(1)
+  await packed.ring('git')
+  equal([before, packed.launched.length], [0, 1])
+})
+
+let waited = owner({
+  room: () => Promise.resolve(false),
+  realtime: (worker) => worker == 'letters',
+})
+test('a realtime worker has its one process on a full machine', async () => {
+  await waited.ring('letters')
+  waited.fill(1)
+  await waited.ring('letters')
+  equal(waited.launched, ['letters'])
+})
+
+let unread: unknown[] = []
+let blind = owner({
+  room: () => Promise.reject(new Error('no reading')),
+  report: (error) => void unread.push(error),
+})
+test('a machine nobody can read runs one process of a worker, and says so', async () => {
+  await blind.ring('git')
+  blind.fill(1)
+  await blind.ring('git')
+  equal([blind.launched.length, unread.length], [1, 1])
+})
+
+let deep = owner({ room: () => Promise.resolve(true) })
+await deep.ring('letters')
+deep.fill(1, 2)
+test('a ring that comes as a process starts, and finds it full, starts the next', async () => {
+  await Promise.all([deep.ring('letters'), deep.ring('letters')])
+  equal([deep.launched.length, deep.beside], [3, [false, true, true]])
 })

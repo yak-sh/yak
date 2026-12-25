@@ -639,6 +639,11 @@ doubling, up to a minute. A host that sleeps calls it each time it wakes, so a
 lost ring delays a run and never loses it. `keep` is given each look and ring,
 for a host that must be told what to stay up for (`waitUntil`).
 
+`fx.look()` looks again without waiting, as after a commit. A worker that has
+claimed all it can hold asks for it at the door (`filled`,
+`@yaks/effects/work`), so runs it left reach another worker at once where the
+machine can start one.
+
 `realtime` names the workers a person waits on. A run of theirs that a worker
 claims over five seconds after it fell due is reported.
 

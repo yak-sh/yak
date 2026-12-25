@@ -208,6 +208,16 @@ export let read = (
       : config.db,
     ...config.use ? { use: near(config.use, base) } : {},
     plugins: (config.plugins ?? []).map((plug) => resolved(plug, base)),
+    ...config.workers
+      ? {
+        workers: Object.fromEntries(
+          Object.entries(config.workers).map(([name, worker]) => [name, {
+            ...worker,
+            plugins: worker.plugins.map((plug) => resolved(plug, base)),
+          }]),
+        ),
+      }
+      : {},
     ...config.sandboxes
       ? {
         sandboxes: {

@@ -475,6 +475,7 @@ export let door = (g: Access, opts: Opts): Door => {
 /** Where a store serves its {@link Door}, each verb a POST, and the matches a
  * worker's `tx` asks of committed rows. */
 export let PATHS = {
+  full: '/effects/full',
   claim: '/effects/claim',
   renew: '/effects/renew',
   land: '/effects/land',
@@ -583,7 +584,7 @@ export let claimed = async (
  * What a verb throws is the host's to answer. `saying` words the receipt of an
  * answer a worker lands; a store without it refuses to. */
 export let doors = (
-  fx: () => { door: (g: Access) => Door },
+  fx: () => { door: (g: Access) => Door; look?: () => void },
   saying?: (bundles: Bundle[]) => ApplyOpts['receipt'],
 ): Record<string, (request: Request, graph: Access) => Promise<Response>> => {
   let serve =
@@ -609,6 +610,11 @@ export let doors = (
       })
     }),
     [PATHS.answer]: serve((d, s) => d.answer(s.run, s.token, s.answer)),
+    // A worker holds all it can: the runs it left may want another.
+    [PATHS.full]: () => {
+      fx().look?.()
+      return Promise.resolve(told(null))
+    },
     [PATHS.read]: wholly,
     [PATHS.bindings]: matched,
     [PATHS.rows]: rowed,

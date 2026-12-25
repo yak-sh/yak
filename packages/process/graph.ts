@@ -34,8 +34,8 @@ export let children = (
 }
 
 /** What lending the workers' bell needs of its host. */
-export type Hiring = Pick<Owner, 'graph'> & {
-  config: { workers?: Readonly<Record<string, unknown>> }
+export type Hiring = Pick<Owner, 'graph' | 'room' | 'report'> & {
+  config: { workers?: Readonly<Record<string, { realtime?: boolean }>> }
   roles: readonly string[]
   works?: Owner['works']
   stopping: AbortSignal
@@ -56,7 +56,13 @@ export let workers = (
   let made: Promise<import('./workers.ts').Working> | undefined
   let kept = () =>
     made ??= import('./workers.ts').then((m) =>
-      m.workers({ graph: host.graph, works }, options)
+      m.workers({
+        graph: host.graph,
+        works,
+        room: host.room,
+        realtime: (worker) => !!host.config.workers?.[worker]?.realtime,
+        report: (error) => host.report?.(error),
+      }, options)
     )
   // Told to finish as soon as the host is, and waited for before it closes.
   let closing: Promise<void> | undefined

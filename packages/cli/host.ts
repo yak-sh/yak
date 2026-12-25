@@ -844,8 +844,9 @@ let composed = async (
         ...opts.path
           ? {
             serves: serves(opts.path),
-            works: async (worker, socket) =>
-              (await hiring()).works(worker, socket),
+            works: async (worker, socket, beside) =>
+              (await hiring()).works(worker, socket, beside),
+            room: async () => await (await hiring()).room(),
           }
           : {},
         // Past the declared facets, which name only what a role imports.

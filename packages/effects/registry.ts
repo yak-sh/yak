@@ -318,6 +318,9 @@ export type Effects = Plugin & {
    * lapsed. Answers when to ask again, in ms: null when none of theirs is
    * owed. What a host that sleeps asks each time it wakes. */
   ring: () => Promise<number | null>
+  /** Look for ready runs now and ring their workers, as after a commit: for a
+   * worker that took all it can hold and may have left more. */
+  look: () => void
   /** The runs going in this process, oldest first: what a process winding
    * down is waiting on. */
   running: () => Run[]
@@ -1370,6 +1373,7 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
       return fx
     },
     ring: () => bell?.next() ?? Promise.resolve(null),
+    look: heard,
     running: () => pooled?.running() ?? [],
     next: (g, now) => pooled?.next(g, now) ?? Promise.resolve(null),
   }
