@@ -5,7 +5,7 @@
 // platform, kept in the directory. It is data: the files under
 // plugins/yaks-app/persona/, its own text and each doc it contains (what
 // yaks.app is, how its conversation and forks work), which `based` keeps in
-// the directory as they say it (@yaks/persona `shipped` and `kept`). On it is
+// the directory as they say it (@yaks/persona/shipped `shipped` and `kept`). On it is
 // worn each space's own persona, kept in that space's Operator store: whose it
 // is and what it is called, and whatever the space adds to its text.
 //
@@ -25,7 +25,8 @@ import {
 import { derivedEid } from '@yaks/graph/identity'
 import { link } from '@yaks/edge'
 import { short } from '@yaks/id'
-import { given, kept, type Reads, shipped } from '@yaks/persona'
+import { given, type Reads } from '@yaks/persona'
+import { kept, shipped } from '@yaks/persona/shipped'
 import { line, stringify, whole } from '@yaks/query'
 import { fill } from '@yaks/yaml'
 import type { Space } from '@yaks/platform/directory-types'

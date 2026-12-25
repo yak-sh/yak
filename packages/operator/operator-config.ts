@@ -27,7 +27,9 @@ export let operatorConfig = (lent: Plug[] = []): Config => ({
     '@yaks/task',
     '@yaks/goal',
     '@yaks/project',
-    '@yaks/persona',
+    // Its effects write persona and skill files into a checkout and read the
+    // ones a checkout ships, and the store has no checkout.
+    { use: '@yaks/persona', facets: ['vocab', 'tools'] },
     // Of its tools a turn holds the general ones, and `session_send` lent whom
     // it may reach (@yaks/operator/operator-own).
     '@yaks/session',

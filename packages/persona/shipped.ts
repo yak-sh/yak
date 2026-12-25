@@ -31,7 +31,7 @@ import { CONTAINS, READS, type Reads } from './worn.ts'
  *
  * ```ts
  * import { derivedEid } from '@yaks/graph/identity'
- * import { shipped } from '@yaks/persona'
+ * import { shipped } from '@yaks/persona/shipped'
  *
  * let rows = shipped({
  *   'base.md': '---\npersona: {}\ndoc:\n  title: Helper\ncontains: [tone]\nreads: [calls]\n---\n\nHelp.\n',

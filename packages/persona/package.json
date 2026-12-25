@@ -9,6 +9,7 @@
     "./part": "./part.ts",
     "./tools": "./tools.ts",
     "./effects": "./effects.ts",
+    "./shipped": "./shipped.ts",
     "./skills": "./skills.ts",
     "./skill-checkout": "./skill-checkout.ts",
     "./skill-mirror": "./skill-mirror.ts",

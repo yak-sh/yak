@@ -258,19 +258,20 @@ contains: [tone]
 Help.
 ```
 
-A **shipped persona** is a persona kept as such files. `shipped(files, eid)`
-reads the texts, by file name, into the persona's rows: the persona, each
-document, and a `contains` edge to each in order, or a `reads` edge to each it
-lists under `reads`, named by id and title for an agent to open (@yaks/harness
-`readOpen`). `eid` gives the row a name stands for, so the files name no entity.
-A set without exactly one persona, a document the persona does not contain, or a
-name no file holds is refused. `kept(storage, rows)` is what a store still needs
-written to keep them: each row it does not already hold as the files say it, and
-the removal of each `contains` or `reads` edge the persona has there that the
-files no longer say. It writes nothing where the store already agrees. Both take
-texts rather than a directory, so a host without a filesystem is handed them
-when it is built. yaks.app's Operator is worn on one:
-`plugins/yaks-app/persona/`, kept in its directory.
+A **shipped persona** is a persona kept as such files. `@yaks/persona/shipped`
+reads them, apart from the main entry so that only a host that reads files loads
+a YAML parser. `shipped(files, eid)` reads the texts, by file name, into the
+persona's rows: the persona, each document, and a `contains` edge to each in
+order, or a `reads` edge to each it lists under `reads`, named by id and title
+for an agent to open (@yaks/harness `readOpen`). `eid` gives the row a name
+stands for, so the files name no entity. A set without exactly one persona, a
+document the persona does not contain, or a name no file holds is refused.
+`kept(storage, rows)` is what a store still needs written to keep them: each row
+it does not already hold as the files say it, and the removal of each `contains`
+or `reads` edge the persona has there that the files no longer say. It writes
+nothing where the store already agrees. Both take texts rather than a directory,
+so a host without a filesystem is handed them when it is built. yaks.app's
+Operator is worn on one: `plugins/yaks-app/persona/`, kept in its directory.
 
 ```ts
 import { docDoc } from '@yaks/doc'
@@ -278,7 +279,8 @@ import { edgeDoc, edgeKeywords } from '@yaks/edge'
 import { graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { kernelDoc } from '@yaks/kernel'
-import { kept, personaDoc, shipped } from '@yaks/persona'
+import { personaDoc } from '@yaks/persona'
+import { kept, shipped } from '@yaks/persona/shipped'
 import { ram } from '@yaks/ram'
 import { taskDoc } from '@yaks/task'
 import { equal } from '@yaks/testing'
@@ -613,18 +615,19 @@ equal(views.some((v) => v.view == 'Context.Page'), true)
 
 ## Exports
 
-| subpath          | what it provides                                                                                                                                          |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.`              | `wear`, `voice`, `owed`, `unsaid`, `wearing`, `offer`, `common`, `shipped`, `kept`, the [names](#names), the component names, and the vocabulary document |
-| `./vocab`        | the component declarations alone                                                                                                                          |
-| `./part`         | `PART`, what stands between the parts of what an agent is told, importing nothing else                                                                    |
-| `./tools`        | `runs(host)` — `persona_read` returns the Markdown, `persona_sync` writes                                                                                 |
-| `./effects`      | `effects(host, {files, skills})` — independently enables persona files and skills                                                                         |
-| `./skills`       | Graph skill reads and read-only checkout views                                                                                                            |
-| `./skill-text`   | Portable skill parsing, frontmatter and rendering                                                                                                         |
-| `./skill-mirror` | `syncSkills`, `skillRoots` — bidirectional landed repository mirror                                                                                       |
-| `./views`        | `inspectViews()`, `tabs`, `places`, `icons` — the desk, as the browsing app draws it                                                                      |
-| `./ui`           | `NameCard` — where a persona's people change its name                                                                                                     |
+| subpath          | what it provides                                                                                                                       |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `.`              | `wear`, `voice`, `owed`, `unsaid`, `wearing`, `offer`, `common`, the [names](#names), the component names, and the vocabulary document |
+| `./vocab`        | the component declarations alone                                                                                                       |
+| `./part`         | `PART`, what stands between the parts of what an agent is told, importing nothing else                                                 |
+| `./shipped`      | `shipped`, `kept` — a persona's files read into the rows a store keeps                                                                 |
+| `./tools`        | `runs(host)` — `persona_read` returns the Markdown, `persona_sync` writes                                                              |
+| `./effects`      | `effects(host, {files, skills})` — independently enables persona files and skills                                                      |
+| `./skills`       | Graph skill reads and read-only checkout views                                                                                         |
+| `./skill-text`   | Portable skill parsing, frontmatter and rendering                                                                                      |
+| `./skill-mirror` | `syncSkills`, `skillRoots` — bidirectional landed repository mirror                                                                    |
+| `./views`        | `inspectViews()`, `tabs`, `places`, `icons` — the desk, as the browsing app draws it                                                   |
+| `./ui`           | `NameCard` — where a persona's people change its name                                                                                  |
 
 `host` in `runs(host)` is the process that opened the graph; its config names
 the database the persona files' memory is kept beside. Tool calls supply the
