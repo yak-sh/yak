@@ -70,8 +70,9 @@ export let skillRoots = primaryRoots
 let format: Run = () => Promise.resolve({ ok: true, code: 0, out: '', err: '' })
 
 /** Mirror tracked skill text, keeping agreement outside the graph. Expected
- * conflicts and Git refusals are reports. A failed landing retains its linked
- * worktree for inspection and never acknowledges unlanded graph writes. */
+ * conflicts and Git refusals are reports. A failed landing never acknowledges
+ * unlanded graph writes: the next pass keeps its commit on a branch and
+ * proposes them again from the current head. */
 let syncRepository = async (
   g: Graph,
   root: string,

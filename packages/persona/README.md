@@ -394,9 +394,11 @@ the primary checkout with graph values, on whichever branch it has checked out.
 Only current local checkouts are polled. Imports are atomic, attributed and
 guarded against concurrent graph changes. Concurrent file/graph changes are
 conflicts, not last-writer wins. Exports use a clean dedicated linked worktree,
-commit only skills and land before updating the agreement. A dirty primary
-checkout blocks pending exports. A git-common lock serializes manual and
-automatic passes.
+commit only skills and land before updating the agreement. Whatever an earlier
+export left in that worktree (an untracked file, an unlanded commit, a stopped
+rebase) is kept on a `skills-kept-<tree>` branch, and the export starts again
+from the current head. A skill file being changed in the primary checkout waits
+for a later pass. A git-common lock serializes manual and automatic passes.
 
 The host enables this independently of persona files:
 

@@ -56,8 +56,58 @@ export let agreement = (path: string) => {
 
 type Git = (cwd: string, args: string[]) => Promise<string>
 
-// Never adopt a dirty/unlanded branch or write the primary checkout. A clean
-// ancestor can be advanced without rewriting any commit or discarding work.
+// The export's checkout holds nothing it needs from one pass to the next, so
+// whatever a pass left there (a file a moved ignore rule uncovered, a commit
+// that could not land, a rebase that stopped) is kept on a branch and the
+// checkout starts again at `head`. The kept branch is named by the tree it
+// holds, so retrying the same proposal keeps it once.
+let restart = async (
+  tree: string,
+  head: string,
+  branch: string | undefined,
+  git: Git,
+  run: Run,
+): Promise<void> => {
+  let quiet = ['-c', 'core.hooksPath=/dev/null']
+  if (await dirty(tree, git)) {
+    await git(tree, ['add', '--all'])
+    await git(tree, [
+      ...quiet,
+      'commit',
+      '--quiet',
+      '--allow-empty',
+      '-m',
+      `Shelved: what was left uncommitted in ${tree}`,
+    ])
+  }
+  let kept = `skills-kept-${
+    (await git(tree, ['rev-parse', 'HEAD^{tree}'])).trim()
+  }`
+  let held = await run(
+    ['show-ref', '--verify', '--quiet', `refs/heads/${kept}`],
+    tree,
+  )
+  if (!held.ok) await git(tree, ['branch', kept, 'HEAD'])
+  // Only a stopped rebase has something to quit, and it holds HEAD detached.
+  if (!branch) await run(['rebase', '--quit'], tree)
+  await git(tree, [
+    ...quiet,
+    'switch',
+    '--quiet',
+    '-C',
+    branch ?? `skills-${crypto.randomUUID()}`,
+    head,
+  ])
+  console.warn(`@yaks/persona skills — ${tree} started again; kept ${kept}`)
+}
+
+let dirty = async (tree: string, git: Git): Promise<boolean> =>
+  !!(await git(tree, ['status', '--porcelain=v1', '--untracked-files=all']))
+    .trim()
+
+/** Bring the export's linked worktree to `head`, clean, making it when there is
+ * none. Never writes the primary checkout, and loses no commit or file: a
+ * landed branch fast-forwards, and anything else is kept before a restart. */
 export let prepareTree = async (
   root: string,
   common: string,
@@ -89,15 +139,19 @@ export let prepareTree = async (
     (await git(tree, ['rev-parse', '--path-format=absolute', '--git-dir']))
       .trim()
   let top = (await git(tree, ['rev-parse', '--show-toplevel'])).trim()
-  let branch = (await git(tree, ['symbolic-ref', '--quiet', 'HEAD'])).trim()
+  // Exit 1 is a detached HEAD, as a stopped rebase leaves it.
+  let on = await run(['symbolic-ref', '--quiet', 'HEAD'], tree)
+  if (!on.ok && on.code != 1) throw new Error(on.err || on.out)
+  let branch = on.ok ? on.out.trim() : undefined
   let primary = (await git(root, ['symbolic-ref', '--quiet', 'HEAD'])).trim()
   if (
     await fs.realPath(dir) != common || await fs.realPath(tree) == root ||
     await fs.realPath(gitdir) == common || top != await fs.realPath(tree) ||
-    branch == primary ||
-    (await git(tree, ['status', '--porcelain=v1', '--untracked-files=all']))
-      .trim()
-  ) throw new Refused('skills: export needs a clean linked worktree')
+    branch == primary
+  ) throw new Refused('skills: export needs a linked worktree of its own')
+  let again = () =>
+    restart(tree, head, branch?.replace(/^refs\/heads\//, ''), git, run)
+  if (!branch || await dirty(tree, git)) return await again()
   let current = (await git(tree, ['rev-parse', 'HEAD'])).trim()
   if (current == head) return
   let ancestor = await run(
@@ -106,11 +160,12 @@ export let prepareTree = async (
   )
   if (!ancestor.ok) {
     if (ancestor.code != 1) throw new Refused(ancestor.err || ancestor.out)
-    throw new Refused(
-      'skills: dedicated worktree has unlanded or divergent commits',
-    )
+    return await again()
   }
   await git(tree, ['merge', '--ff-only', head])
+  // The ignore rules moved with it: a generated file they covered before can
+  // be untracked now, and landing refuses a dirty worktree.
+  if (await dirty(tree, git)) await again()
 }
 
 // Compare raw bytes (including BOM/encoding) and never follow symlinks. Missing
