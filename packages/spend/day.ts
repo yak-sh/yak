@@ -13,18 +13,21 @@ import { env } from '@yaks/process/env'
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { type Built, line, sub } from '@yaks/query'
 import { idsIn, parse } from '@yaks/id'
-import { accountEid, listPrice, type Price } from '@yaks/model'
-import { type Home, home } from '@yaks/session/files'
+import {
+  accountEid,
+  accountHome,
+  listPrice,
+  type Price,
+  type Runner,
+} from '@yaks/model'
 import { absolute } from '@yaks/file/local'
-import { secretEids } from '@yaks/secrets'
+import { secretEids } from '@yaks/secrets/sealed'
 import { after, midnight } from './window.ts'
 import type { Known } from './tally.ts'
 
 let PAGE = 2000
 let comp = (b: Bundle | undefined, name: string) => (b?.[name] ?? {}) as Comp
 let str = (v: unknown) => v == null ? '' : String(v)
-
-type Runner = Home['runner']
 
 /** Which CLI's plan each provider that serves models bills against, read
  * from the provider rows: a row's `plan` names the provider whose plan it
@@ -94,7 +97,7 @@ export let planOf = (
 ) => {
   let accounts = new Map(
     [...plans].map(([provider, runner]) => {
-      let dir = home(runner)
+      let dir = accountHome(runner, env.get)
       return [provider, dir && accountEid(dir)]
     }),
   )
@@ -122,7 +125,9 @@ let requested = async (
   let out = new Map<Eid, [number, Eid][]>()
   for (let i = 0; i < sessions.length; i += 200) {
     let rows = await g.rows(
-      line`.using !lines !ask .entry.session=${
+      line`.using${
+        sub(g.vocab.comp('lines') ? line` !lines` : line``)
+      } !ask .entry.session=${
         sessions.slice(i, i + 200)
       } .order=entry.seq .fields=entry.session,entry.seq,using.provider`,
     ) as Record<string, unknown>[]
@@ -344,6 +349,13 @@ export let payers = async (
     ]),
   )
   let plans = plansOf(await g.read('.provider *'), await keyed(g))
+  // Where no account signs in, as in a hosted store, every request is paid by
+  // the token, and who asked needs no reading.
+  let signs = [...plans.values()].some((runner) => accountHome(runner, env.get))
+  if (!homes.size && !signs) {
+    return () =>
+      Promise.resolve((b) => str(comp(b, 'using').account) || undefined)
+  }
   return async (rows) => {
     let silent = rows.filter((b) => !signedFor(b) && !comp(b, 'using').provider)
     return planOf(
@@ -379,6 +391,19 @@ export let known = async (
   }
 }
 
+// What a tally reads of a request. A store that keeps no transcript files
+// declares no `lines`.
+let REQUEST = [
+  'ask',
+  'usage',
+  'cost',
+  'context_parts',
+  'using',
+  'entry',
+  'lines',
+  'created',
+]
+
 /** The requests made from one moment to another, with what a tally reads of
  * each: every entry with usage that asked a model. */
 export let requests = (
@@ -389,7 +414,7 @@ export let requests = (
   every(
     g,
     line`.ask .usage .created.at>=${from} .created.at<${to}`,
-    line`.fields=ask,usage,cost,context_parts,using,entry,lines,created`,
+    line`.fields=${REQUEST.filter((c) => g.vocab.comp(c))}`,
   )
 
 /** When the first request from one moment to another was made. */
@@ -402,6 +427,18 @@ export let nextRequest = async (
     line`.ask .usage .created.at>=${from} .created.at<${to} .order=created.at .limit=1 .fields=created.at`,
   ) as Record<string, unknown>[]
   return first && str(first['created.at'])
+}
+
+/** When the last request from one moment to another was made. */
+export let lastRequest = async (
+  g: Graph,
+  from: string,
+  to: string,
+): Promise<string | undefined> => {
+  let [last] = await g.rows(
+    line`.ask .usage .created.at>=${from} .created.at<${to} .order=-created.at .limit=1 .fields=created.at`,
+  ) as Record<string, unknown>[]
+  return last && str(last['created.at'])
 }
 
 /** A session's requests, on every day. */

@@ -5933,7 +5933,6 @@
             "npm:@yaks/site@0.2.43",
             "npm:@yaks/spawn@0.2.43",
             "npm:@yaks/speech@0.2.43",
-            "npm:@yaks/spend@0.2.43",
             "npm:@yaks/sql@0.2.43",
             "npm:@yaks/sqlite@0.2.43",
             "npm:@yaks/store@0.2.43",
@@ -6780,6 +6779,7 @@
           "dependencies": [
             "npm:@yaks/api@0.2.43",
             "npm:@yaks/cli@0.2.43",
+            "npm:@yaks/effects@0.2.43",
             "npm:@yaks/file@0.2.43",
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/graph@0.2.43",

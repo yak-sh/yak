@@ -190,7 +190,7 @@ export type Asker = {
   call?: (calling: Calling) => Promise<unknown>
   /** what operator_read reads as theirs, on the kernel's own read alone */
   history?: (asked: HistoryAsked) => Promise<OperatorRead>
-  /** every person's work here or what it spent, on the kernel's own read for
+  /** every person's work here, on the kernel's own read for
    * the platform's admin alone (build.ts `KEPT`) */
   inspect?: (asked: Inspecting) => Promise<Inspected>
   /** what they said to an assistant elsewhere, on the kernel's own write

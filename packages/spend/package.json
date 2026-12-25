@@ -6,11 +6,11 @@
     ".": "./mod.ts",
     "./vocab": "./vocab.ts",
     "./graph": "./graph.ts",
+    "./effects": "./effects.ts",
     "./tools": "./tools.ts",
     "./routes": "./routes.ts",
     "./service": "./service.ts",
     "./views": "./views.ts",
-    "./ledger": "./ledger.ts",
     "./ui": "./ui.ts"
   },
   "runs": {
@@ -23,9 +23,6 @@
     "./views": [
       "browser"
     ],
-    "./ledger": [
-      "browser"
-    ],
     "./ui": [
       "browser"
     ]
@@ -34,6 +31,7 @@
   "description": "Where model tokens go: each day's requests tallied by part of the context, session, task, model and large entry, at the price paid, beside each plan limit's pace, and a page that reads the tallies so looking costs nothing.",
   "dependencies": {
     "@yaks/api": "0.2.43",
+    "@yaks/effects": "0.2.43",
     "@yaks/file": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",

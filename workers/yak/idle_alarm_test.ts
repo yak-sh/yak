@@ -193,6 +193,50 @@ test('a new incarnation re-arms the alarm its pending effects owe', async () => 
   assertEquals(await ctx.storage.getAlarm(), next)
 })
 
+test("a new incarnation comes back for a worker's run once its claim lapses", async () => {
+  let ctx = await sleeping()
+  let rings = 0
+  let STEPS = {
+    fetch: () => {
+      rings++
+      return Promise.resolve(new Response(null, { status: 202 }))
+    },
+  }
+  let now = Date.now(), lapses = now + 13_000
+  let open = () => new Store(ctx, { STEPS }, [], { now: () => now })
+  let wrote = await kernel(open(), [{
+    entity: { eid: crypto.randomUUID() },
+    effect: {
+      handler: 'call_ready',
+      target: crypto.randomUUID(),
+      comp: 'call',
+      kind: 'matched',
+      state: 'pending',
+      attempts: 1,
+      at: new Date(now).toISOString(),
+      lease_owner: crypto.randomUUID(),
+      lease_token: crypto.randomUUID(),
+      lease_expiry: new Date(lapses).toISOString(),
+    },
+  }])
+  assertEquals(wrote.status, 200)
+  await ctx.settled()
+  await ctx.storage.deleteAlarm()
+  rings = 0
+  let store = open()
+  let read = await store.fetch(
+    new Request('http://store/query?q=.effect.state=pending', { headers }),
+  )
+  assertEquals((await read.json()).length, 1)
+  await ctx.settled()
+  assertEquals([await ctx.storage.getAlarm(), rings], [lapses, 0])
+  now = lapses + 1
+  await ctx.storage.deleteAlarm()
+  await alarm(store)
+  await ctx.settled()
+  assertEquals(rings, 1)
+})
+
 // Hold or observe a handler at the effects facet. Legacy upload deletion
 // needs no target row, and the fixture needn't contact another store.
 let uploadEffect = (delete_upload: Handler): Load => async (plugin, facet) =>

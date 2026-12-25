@@ -440,7 +440,9 @@ export let Page = ({ io, got }: Props): JSX.Element => {
       h(
         Head.Sub,
         {},
-        `${from} to ${to} (UTC): this Claude plan week so far, beside the week before. Tallied from every model request every ten minutes.`,
+        `${from} to ${to} (UTC): ${
+          limits.length ? 'this Claude plan week so far' : 'the last seven days'
+        }, beside the week before. Tallied from every model request.`,
       ),
       h(
         Head.Facts,
@@ -450,19 +452,22 @@ export let Page = ({ io, got }: Props): JSX.Element => {
       ),
     ),
     waiting(got.limits, 'the plan limits') ??
-      h(Limits, { io, limits, now, worth, unpriced }),
-    h(Accountable),
+      (limits.length ? h(Limits, { io, limits, now, worth, unpriced }) : null),
+    // A host whose models are all paid by the token keeps no accounts.
+    got.accounts?.rows?.length ? h(Accountable) : null,
     waiting(got.history, 'the plan history') ??
       waiting(got.days, 'the tallies') ??
-      h(MeterHistory, {
-        history: histories(
-          got.history?.rows ?? [],
-          got.limits?.rows ?? [],
-          days,
-          names,
-          historySpan(now),
-        ),
-      }),
+      (limits.length
+        ? h(MeterHistory, {
+          history: histories(
+            got.history?.rows ?? [],
+            got.limits?.rows ?? [],
+            days,
+            names,
+            historySpan(now),
+          ),
+        })
+        : null),
     waiting(got.days, 'the tallies') ??
       (Object.keys(week.plans).length
         ? h(Accounts, { io, s: week, before, rate, unpriced, names })

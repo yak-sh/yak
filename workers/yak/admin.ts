@@ -57,12 +57,10 @@ import { bound, type Env } from './env.ts'
 import {
   type Directory,
   directory,
-  directoryOf,
   fetch as directoryFetch,
   spaceOf,
   stamping,
 } from './directory.ts'
-import type { Space } from '@yaks/platform/directory-types'
 import { freeBudgetOf } from '@yaks/billing/budget'
 import { opened } from './newcomer.ts'
 import { sessionAt, type Who } from './session.ts'
@@ -104,16 +102,15 @@ import {
 } from '@yaks/visits/admin-funnel'
 import { lettersAt } from '@yaks/admin/admin-letters-view'
 import { replayEvents, replaysAt } from '@yaks/admin/admin-replays-view'
-import { receipted, spendingPage } from '@yaks/admin/admin-spending'
+import { spendingPage } from '@yaks/admin/admin-spending'
 import { visitsPage } from '@yaks/visits/admin-visits-page'
 import { GRAPH } from './operator-graph.ts'
 import { caught } from '@yaks/workerd/defects'
 import { keyed as withPlatformKeys } from './platform-keys.ts'
-import { builderOf, carried, INSPECT, storeInspect } from './build-door.ts'
+import { builderOf, carried, INSPECT } from './build-door.ts'
 import { directoryStore, meta } from './speaks.ts'
 import { KERNEL } from '@yaks/store/meta'
 import { vouched } from '@yaks/platform/caller'
-import type { Inspecting } from '@yaks/operator/operator-inspect'
 import {
   ADMIN,
   ADMIN_CONNECTIONS,
@@ -132,10 +129,6 @@ import { brand } from '@yaks/site/mascot'
 import { type Clock, clock } from '@yaks/workerd/timing'
 
 export let PATH = ADMIN
-
-// What every space is given free each month: the platform space's word.
-let freeOf = (d: Reading) =>
-  freeBudgetOf(d.census.spaces.find((r) => platformSpace(r.space)))
 
 export let read = (
   env: Host,
@@ -327,34 +320,6 @@ let vouch = (person: string) => ({
   administrative: true,
 })
 
-// A space's Operator, asked as the admin: its answer, or what kept it from one.
-let asking = <K extends Inspecting['read']>(
-  env: Env,
-  space: Space,
-  person: string,
-  asked: Omit<Inspecting, 'space'> & { read: K },
-) =>
-  storeInspect(env, space, vouch(person), asked).catch((e): Error => {
-    caught(e, { request: `admin operator ${asked.read}` })
-    return e instanceof Error ? e : new Error(String(e))
-  })
-
-let spendingRead = async (
-  env: Env,
-  space: Space,
-  person: string,
-  open?: string,
-) => {
-  let spending = await asking(env, space, person, {
-    read: 'spending',
-    details: true,
-    open,
-  })
-  if (spending instanceof Error) return spending
-  let dir = directoryOf(env.STORE)
-  return await receipted((q) => dir.read(q), spending)
-}
-
 // A store inspected: the browsing app and the inspector over every row of it
 // (config.ts `inspectorPlugins`), mounted as an app's is (web.ts) with its
 // reads at `api`: a space's Operator store at `/admin/<space>`, and the
@@ -521,8 +486,7 @@ let inspectConnections = async (
 }
 
 // Where an address from before the inspector drew the directory's rows and an
-// Operator's conversations is now, or null for a page still here. The
-// spending audit (`format=json`) is read where it was.
+// Operator's conversations is now, or null for a page still here.
 let movedTo = (rest: string, q: URLSearchParams): string | null => {
   let [head, part, open] = rest.split('/')
   if (!rest || isList(rest)) {
@@ -532,7 +496,7 @@ let movedTo = (rest: string, q: URLSearchParams): string | null => {
   if (rest == 'sessions') return `${PATH}/spending`
   if (!minted(head)) return null
   if (!part) return `${PATH}/_web/${head}`
-  return part == 'operator' && q.get('format') != 'json'
+  return part == 'operator'
     ? `${PATH}/${head}/_web/${open || 'sessions'}`
     : null
 }
@@ -714,8 +678,6 @@ export let answer = async (
       await spendingPage({
         dir,
         ready,
-        free: freeOf(d),
-        spending: (space) => spendingRead(env, space, who),
         creditKey: async () => (await withPlatformKeys(env)).ELEVENLABS_API_KEY,
       }),
     )
@@ -763,27 +725,12 @@ export let answer = async (
       funnelView(f, days),
     )
   }
-  let [eid, part, ...past] = rest.split('/')
-  let space = part == 'operator' && !past.length && await dir.at(eid)
-  if (!space) {
-    return desk(
-      d,
-      'Not in the directory',
-      null,
-      empty('Nothing in the directory has that id'),
-      null,
-      404,
-    )
-  }
-  // The same bounded spending read as the page, with every helper retained
-  // for audits rather than the page's first few and a combined remainder.
-  let spending = await spendingRead(
-    env,
-    space,
-    who,
-    asked.searchParams.get('conversation') ?? undefined,
+  return desk(
+    d,
+    'Not in the directory',
+    null,
+    empty('Nothing in the directory has that id'),
+    null,
+    404,
   )
-  return spending instanceof Error
-    ? Response.json({ message: spending.message }, { status: 503 })
-    : Response.json(spending)
 }

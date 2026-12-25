@@ -308,8 +308,8 @@ for (
   })
 }
 
-test('only the kernel, for the platform’s admin, inspects every person’s work and spending', async () => {
-  let asked = (held: Parameters<typeof asking>[1], read: 'work' | 'spending') =>
+test('only the kernel, for the platform’s admin, inspects every person’s work', async () => {
+  let asked = (held: Parameters<typeof asking>[1], read: 'work') =>
     asking(store, held)(operatorInspect({ space, read })) as Promise<Bundle[]>
   // Only the kernel's own read for the admin brings `inspect` (build.ts).
   let inspect = (asked: Inspecting) =>
@@ -318,17 +318,11 @@ test('only the kernel, for the platform’s admin, inspects every person’s wor
     await asked({ person: bea, space, inspect }, 'work'),
   )
   assertEquals(work!.some((w) => w.open == task), true)
-  let { spending } = inspectedOf(
-    await asked({ person: bea, space, inspect }, 'spending'),
+  assertEquals(await asked({ person: ada, space }, 'work'), [])
+  assertEquals(
+    await asked({ person: bea, space: unknown, inspect }, 'work'),
+    [],
   )
-  assertEquals(Array.isArray(spending!.runs), true)
-  for (let read of ['work', 'spending'] as const) {
-    assertEquals(await asked({ person: ada, space }, read), [])
-    assertEquals(
-      await asked({ person: bea, space: unknown, inspect }, read),
-      [],
-    )
-  }
 })
 
 let draft = (

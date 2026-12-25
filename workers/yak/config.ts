@@ -120,6 +120,15 @@ export let operatorConfig: Config = {
     '@yaks/anthropic',
     '@yaks/openai',
     '@yaks/tools',
+    // Where each day's requests went, tallied by an effect since no duty stands
+    // here. It names every person's conversations, so it is nobody's to read
+    // (@yaks/operator/operator-owner) but the admin's, whose inspector draws it.
+    {
+      use: '@yaks/spend',
+      facets: ['vocab', 'graph', 'effects'],
+      words: ['spend', 'untallied', 'tally_days'],
+      with: { pooled: true },
+    },
     // Its REPLs and their cells (repl.ts).
     '@yaks/code-mode',
     '@yaks/context',
