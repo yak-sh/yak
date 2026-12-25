@@ -99,6 +99,13 @@ let stores: Record<string, () => Storage> = {
 for (let [kind, kept] of Object.entries(stores)) {
   let made = making(kept)
 
+  test(`a run its store works itself is given to no worker (${kind})`, async () => {
+    let { g, store, runs } = made({}, { post_note: () => {} })
+    await g.apply([post])
+    equal((await runs('post_note')).length, 1)
+    equal(await store.claim(ask('a')), [])
+  })
+
   test(`two workers claim one run and one gets it (${kind})`, async () => {
     let { g, store } = made()
     await g.apply([post])

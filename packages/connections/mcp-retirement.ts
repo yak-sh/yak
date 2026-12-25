@@ -181,7 +181,9 @@ export let retiring = (plans: Plan[], notices: Notice[] = []): Bundle[] => {
 
 /** Scan the directory in the same 50-row windows as its store mover. Each
  * request rechecks the candidates inside the transaction that removes them. */
-export let retireOrphans = async (graph: Graph): Promise<void> => {
+export let retireOrphans = async (
+  graph: Pick<Graph, 'read' | 'apply'>,
+): Promise<void> => {
   let afterId: string | undefined
   for (;;) {
     let page = await graph.read(

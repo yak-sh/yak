@@ -18,6 +18,7 @@
     "./space-tools": "./space-tools.ts",
     "./space-vocab": "./space-vocab.ts",
     "./graph": "./graph.ts",
+    "./binding-effects": "./binding-effects.ts",
     "./effects": "./effects.ts",
     "./routes": "./routes.ts",
     "./webhook": "./webhook.ts",

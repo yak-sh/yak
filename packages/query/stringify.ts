@@ -25,8 +25,9 @@ import type { Built } from './line.ts'
 let unwritable = (what: string) =>
   new SyntaxError(`${what} cannot be written as a query line`)
 
-// A value the tokenizer or an operator would read as structure, quoted.
-let SPECIAL = /[\s&|()"']|^[=<>~!-]|^$/
+// A value the tokenizer or an operator would read as structure, quoted. A `;`
+// that ends one would end its query (./batch.ts `bundles`).
+let SPECIAL = /[\s&|()"']|^[=<>~!-]|;$|^$/
 let quoted = (raw: string) => `"${raw.replace(/["'\\]/g, '\\$&')}"`
 let plain = (raw: string) => SPECIAL.test(raw) ? quoted(raw) : raw
 
@@ -73,7 +74,7 @@ let word = (s: string): string => {
   try {
     clause = s == '*' || s == '?*' || s == '~' || parseDot(s) != null
   } catch { /* a malformed clause is not a word either */ }
-  return clause || /[\s&|(),"'[\]]|^$/.test(s) ? quoted(s) : s
+  return clause || /[\s&|(),"'[\]]|;$|^$/.test(s) ? quoted(s) : s
 }
 
 let path = (p: string[]) => p.join('.')

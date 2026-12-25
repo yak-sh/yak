@@ -1,5 +1,5 @@
 import { detachedBindings } from './graph.ts'
-import { bindingEffects } from './effects.ts'
+import { bindingEffects } from './binding-effects.ts'
 import { effectDoc, effects } from '@yaks/effects'
 import { type Bundle, graph, mint } from '@yaks/graph'
 import { ram } from '@yaks/ram'

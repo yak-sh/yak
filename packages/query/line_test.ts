@@ -1,6 +1,6 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertThrows } from '@std/assert'
-import { joined, line, parse, sub } from './mod.ts'
+import { bundles, joined, line, parse, sub } from './mod.ts'
 
 // Each case: a value put after `.space.slug=`, and the text written for it.
 let cases: [string | number, string][] = [
@@ -13,6 +13,8 @@ let cases: [string | number, string][] = [
   ['', '""'],
   ['-x', '"-x"'],
   ['x"y', '"x\\"y"'],
+  ['a;b', 'a;b'],
+  ['a;', '"a;"'],
 ]
 
 test('a value in a line is one operand', () => {
@@ -22,6 +24,11 @@ test('a value in a line is one operand', () => {
     let [pred] = (parse(l) as { clauses: { value: unknown }[] }).clauses
     assertEquals(pred.value, { kind: 'scalar', raw: String(v) })
   }
+})
+
+test('a value ending in a semicolon leaves its line one query', () => {
+  let l = line`.space.slug<${'a;'}&.limit=1`
+  assertEquals(bundles(l), [l])
 })
 
 test('a list is one any-of value, and an empty one has no text', () => {

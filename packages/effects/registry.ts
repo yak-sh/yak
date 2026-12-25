@@ -1314,6 +1314,20 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
       })
       return {
         ...own,
+        // A single owner's pool writes no claim, so nothing would show a
+        // worker that a run is going here: it is given no effect this process
+        // has the code of, unless that was left to workers (`hire`).
+        claim: (ask) =>
+          own.claim(
+            opts.singleOwner
+              ? {
+                ...ask,
+                handlers: ask.handlers.filter((name) =>
+                  theirs.has(name) || !slots.some((s) => s.id == name && s.run)
+                ),
+              }
+              : ask,
+          ),
         // A run put off is written through storage alone, so no commit says
         // it is owed again: the host is told, to wake when it falls due.
         answer: async (...said) => {

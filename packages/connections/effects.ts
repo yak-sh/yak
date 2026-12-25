@@ -31,12 +31,8 @@ import {
   type Comp,
   type Graph,
   mint,
-  type ReadTx,
+  type Storage,
 } from '@yaks/graph'
-import { token } from '@yaks/graph/sha256'
-import { Stale } from '@yaks/graph/errors'
-import { locks } from '@yaks/fp'
-import { updateBindings } from './graph.ts'
 import { purgeEntities } from '@yaks/graph/trash'
 import type { Sealed } from '@yaks/secrets'
 import { line } from '@yaks/query'
@@ -47,9 +43,22 @@ import { connectionHistory } from './history.ts'
 import { limitsEid, recordKept } from './limits.ts'
 import { APPROVING, CONNECTION } from './identity.ts'
 
-/** What the handlers are given: the graph, its vault, the keepers the host
- * lends, and its clock. */
-export type Host = Giving & { graph: Graph; now?: () => number }
+/** What the handlers are given: the graph's reads and writes, its vault, the
+ * keepers the host lends, and its clock. */
+export type Kept = Omit<Giving, 'graph'> & {
+  graph: Pick<Graph, 'read' | 'apply'>
+  now?: () => number
+}
+
+/** What a graph keeps of its deleted rows. */
+export type Archive = {
+  trash: NonNullable<Storage['trash']>
+  /** forget these rows and every version of them */
+  purge: (eids: string[]) => unknown
+}
+
+/** A host that opens the graph itself. */
+export type Host = Kept & { graph: Graph }
 
 // How long a broker that did not answer a forgetting waits before it is asked
 // again, in ms.
@@ -104,15 +113,13 @@ let wiped = async ({ vault }: Pick<Host, 'vault'>, connection: string) => {
   }
 }
 
-let disconnected = async (host: Host, owner: string) => {
-  let trash = host.graph.storage.trash
-  if (!trash) return []
+let disconnected = async (host: Kept, { trash }: Archive, owner: string) => {
   let ids = [...new Set((await host.vault.trash()).map((one) => one.eid))]
   let rows: Bundle[] = []
   for (let at = 0; at < ids.length; at += 50) {
     let page = ids.slice(at, at + 50)
     let live = new Set(
-      (await host.graph.get(page, [CONNECTION])).filter((b) => b[CONNECTION])
+      (await host.graph.read(line`.entity.eid=${page}&.${CONNECTION}`))
         .map((b) => b.entity.eid),
     )
     for (
@@ -131,8 +138,9 @@ let disconnected = async (host: Host, owner: string) => {
 /** The built integrations installed, whenever a process starts working the
  * effects, a given key kept, checked and its asks completed, a grant held
  * for its approver forgotten once its day is out, and what a connection held
- * at the broker forgotten once it dies. */
-export let effects = (host: Host): Handlers => ({
+ * at the broker forgotten once it dies. Run over any graph's reads,
+ * writes and archive, so where the vault is, whichever process that is. */
+export let keeping = (host: Kept, archive: Archive): Handlers => ({
   integration_install: async () => {
     let bundles = await install(host.graph.read)
     if (bundles.length) await host.graph.apply(bundles, { trusted: true })
@@ -159,14 +167,19 @@ export let effects = (host: Host): Handlers => ({
   },
   connection_owner_gone: async (event, _tx, write) => {
     let c = { ...host, graph: { read: host.graph.read, apply: write } }
-    for (let row of await disconnected(host, event.entity.eid).catch(again)) {
+    for (
+      let row of await disconnected(host, archive, event.entity.eid).catch(
+        again,
+      )
+    ) {
       await ended(c, row.entity.eid, row[CONNECTION] as Comp).catch(again)
       await wiped(host, row.entity.eid).catch(again)
-      await purgeEntities(host.graph, [row.entity.eid])
+      await archive.purge([row.entity.eid])
     }
   },
-  credential_purged: async ({ entity }, tx, write) => {
-    let [row] = await tx.get([entity.eid], ['credential_purge'])
+  credential_purged: async ({ entity }, _tx, write) => {
+    let { read } = host.graph
+    let [row] = await read(line`.entity.eid=${entity.eid}&.credential_purge`)
     let purge = row?.credential_purge as CredentialPurge | undefined
     if (!purge) return
     let { connection, version } = purge
@@ -177,9 +190,9 @@ export let effects = (host: Host): Handlers => ({
       if (
         !await host.vault.read(connection) &&
         !(await host.vault.trash()).some((s) => s.eid == connection) &&
-        !(await tx.get([connection], [CONNECTION])).some((b) => b[CONNECTION])
+        !(await read(line`.entity.eid=${connection}&.${CONNECTION}`)).length
       ) {
-        await purgeEntities(host.graph, [connection])
+        await archive.purge([connection])
       }
     }).catch(again)
     await write([{ entity, tombstone: {} }])
@@ -196,82 +209,9 @@ export let effects = (host: Host): Handlers => ({
   },
 })
 
-// A platform that delivers credentials to running apps records one request per
-// app. Only the app id is needed. Each attempt reads today's links and vault.
-export let bindingEffects = (
-  bind: (app: string, gone: string[]) => Promise<void>,
-): Handlers => {
-  let lock = locks()
-  let requests = async (links: Bundle[], tx: ReadTx) => {
-    let apps = [
-      ...new Set(links.flatMap((b) => {
-        let edge = b.edge as Comp | undefined
-        return edge?.from && !(b.uses as Comp)?.each ? [String(edge.from)] : []
-      })),
-    ]
-    if (!apps.length) return []
-    return (await tx.get(apps, ['app'])).flatMap(({ entity, app }) =>
-      app ? [updateBindings(entity.eid)] : []
-    )
-  }
-  return {
-    connection_sealed: async ({ entity }, tx, write) => {
-      let [current] = await tx.get([entity.eid], [
-        'connection',
-        'secret',
-        'provisional',
-        'failed',
-      ])
-      if (
-        !current?.connection || !current.secret || current.provisional ||
-        current.failed
-      ) return
-      let links = await tx.read(line`.edge.to=${entity.eid}&.uses&.edge`)
-      let rows = await requests(links, tx)
-      if (rows.length) await write(rows)
-    },
-    connection_limited: async ({ entity }, tx, write) => {
-      let links = await tx.read(line`.edge.to=${entity.eid}&.uses&.edge`)
-      let rows = await requests(links, tx)
-      if (rows.length) await write(rows)
-    },
-    connection_linked: async ({ entity }, tx, write) => {
-      let links = await tx.get([entity.eid], ['edge', 'uses'])
-      let rows = await requests(links.filter((b) => b.uses), tx)
-      if (rows.length) await write(rows)
-    },
-    bind_connections: ({ entity }, tx, _write, attempt) =>
-      lock(entity.eid, async () => {
-        let [app] = await tx.get([entity.eid], ['connection_binding'])
-        let previous = app?.connection_binding as {
-          request: string
-          gone?: string[]
-          count: number
-          next?: string
-        } | undefined
-        if (!previous) return
-        if (!attempt?.perform) {
-          throw Error('Binding an app needs a durable effect pool')
-        }
-        await attempt.perform({
-          previous,
-          tries: 12,
-          backoff: { baseMs: 5_000, capMs: 300_000 },
-          run: () => bind(entity.eid, previous.gone ?? []),
-          record: ({ state, attempt }) => ({
-            connection_binding: state == 'succeeded' ? null : {
-              count: attempt.count,
-              next: attempt.next,
-            },
-            $was: { connection_binding: { request: token(previous.request) } },
-          }),
-        }).catch((error) => {
-          // A newer request already owes an update with the current links.
-          if (
-            !(error instanceof Stale && error.eid == entity.eid &&
-              error.comp == 'connection_binding')
-          ) throw error
-        })
-      }),
-  }
-}
+/** {@link keeping} over the host's own graph. */
+export let effects = (host: Host): Handlers =>
+  keeping(host, {
+    trash: (eids, page) => host.graph.storage.trash?.(eids, page) ?? [],
+    purge: (eids) => purgeEntities(host.graph, eids),
+  })

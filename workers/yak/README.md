@@ -92,7 +92,8 @@ the kernel does what needs one.
   (@yaks/directory/effects), through the kernel's `Upkeep`.
 - `yak-account` (`account/`, bound as `ACCOUNT`) registers, renews and looks
   after domains (@yaks/directory/domains-effects), through the kernel's
-  `Account`.
+  `Account`. It also has the code for connections
+  (@yaks/directory/connections-effects), which the directory still works itself.
 
 A schedule is a `wake` row, and firing it is a write that owes its runs. A
 Worker must be live before a binding names it, since the Store deploys first. An

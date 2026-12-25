@@ -10,7 +10,6 @@
 import { type Row } from '@yaks/platform/directory-row'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Taken } from '@yaks/graph'
-import { purgeEntities } from '@yaks/graph/trash'
 import { line } from '@yaks/query'
 import type { Handler, Handlers } from '@yaks/effects'
 import type { Options } from './store.ts'
@@ -34,14 +33,8 @@ import type { Env } from '../env.ts'
 import { retired } from '@yaks/blob/retirement'
 import { drawingIcons } from './app-icons.ts'
 import { drawingSplashes } from './app-splash.ts'
-import {
-  type Retirement,
-  retireOrphans,
-} from '@yaks/connections/mcp-retirement'
-import { letterRows } from '../mail.ts'
-import { vaultOf } from '@yaks/connections/vault'
-import { ctxOf, rebind } from '../connections.ts'
-import { bindingEffects } from '@yaks/connections/effects'
+import { declared } from '@yaks/directory/connections-effects'
+import { connectionWork } from '../connection-work.ts'
 import { ledgerOf } from '../visit.ts'
 import { url } from '@yaks/platform/host'
 import { joined, namedOf } from '@yaks/platform/owner-news'
@@ -199,31 +192,7 @@ export let owned = (at: Options['store']): Handlers => {
           : undefined,
       })
     },
-    ...bindingEffects(async (eid, gone) => {
-      let target = await dir().appAt(eid)
-      if (!target || target.app.trashed) return
-      let env = at.env as Env
-      await rebind(
-        env,
-        target.space,
-        target.app,
-        gone,
-        ctxOf(env, undefined, {
-          read: (query) => at.graph.read(query as Taken),
-          apply: (rows) => at.graph.apply(rows, { trusted: true }),
-        }),
-      )
-    }),
-    gmail_poll: async ({ entity }, tx, write) => {
-      let [row] = await tx.get([entity.eid], ['gmail_mailbox', 'gmail_cursor'])
-      let { pollMailbox } = await import('../gmail-mailbox.ts')
-      let env = at.env as Env
-      let connections = ctxOf(env, undefined, {
-        read: (query) => at.graph.read(query as Taken),
-        apply: (rows) => at.graph.apply(rows, { trusted: true }),
-      })
-      await pollMailbox(env, dir(), connections, row, write)
-    },
+    ...declared({ connections: connectionWork(at.env as Env) }),
     operator_funds: async ({ entity }) => {
       if (!at.env.BUILDER) return
       let { operatorReady } = await import('../build-door.ts')
@@ -305,7 +274,6 @@ export let owned = (at: Options['store']): Handlers => {
       let [wrap] = await at.graph.read(line`.entity.eid=${ROW} ?wake`)
       await at.graph.apply([...forward(wrap, now), toolkit(now)])
     },
-    collect_mcp_orphans: () => retireOrphans(at.graph),
     // A phone message Expo took, until its receipt is read (operator-alerts.ts
     // `receipted`): waited for, then let go.
     push_receipts: async ({ entity }, tx, write, attempt) => {
@@ -319,17 +287,6 @@ export let owned = (at: Options['store']): Handlers => {
         return await attempt.defer(wait, "Waiting for Expo's receipt")
       }
       await write([{ entity, $delete: true }])
-    },
-    erase_mcp_credentials: async ({ entity }, tx, write) => {
-      let [row] = await tx.get([entity.eid], ['mcp_retirement'])
-      let on = row?.mcp_retirement as Retirement | undefined
-      if (!on) return
-      await vaultOf(at.env).erase(on.secrets)
-      await purgeEntities(at.graph, on.rows)
-      await write([
-        ...on.notices.flatMap((letter) => letterRows(letter, at.env)),
-        { entity, tombstone: {} },
-      ])
     },
     // Carried until every place it goes took it, as trash is (@yaks/directory/effects):
     // a reply nobody hears is the one thing a support thread is for.

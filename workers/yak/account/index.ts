@@ -2,6 +2,7 @@
 // It works in objects of its own (@yaks/durable-object/rung `Room`) and holds no
 // key: the kernel's `Account` entrypoint does what needs one.
 import { accountWorker } from '@yaks/directory/account-worker'
+import type { Connections } from '@yaks/directory/connections-effects'
 import type { Domains } from '@yaks/directory/domains-effects'
 import type { Namespace } from '@yaks/durable-object/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
@@ -12,7 +13,7 @@ import { childrenOf } from '../machine.ts'
 type Env = Bindings & {
   STORE: Namespace
   ROOMS: Namespace
-  ACCOUNT: Domains
+  ACCOUNT: Domains & Connections
   CF_VERSION_METADATA?: { id: string }
 }
 
@@ -23,6 +24,7 @@ let worker = accountWorker<Env>((env) => ({
   version: env.CF_VERSION_METADATA?.id,
   rooms: env.ROOMS,
   domains: env.ACCOUNT,
+  connections: env.ACCOUNT,
   report: (error, request) => caught(error, { request }),
 }))
 
