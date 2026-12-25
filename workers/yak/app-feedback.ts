@@ -7,7 +7,7 @@ import { accounted } from './meter.ts'
 import { operatorChoice } from './operator.ts'
 import { keyed } from './platform-keys.ts'
 import { platform, served } from './providers.ts'
-import type { Thread } from './support.ts'
+import type { Thread } from '@yaks/feedback/thread'
 
 /** A short first answer from the Operator. The only context is what the
  * visitor can already read in their own support conversation. */

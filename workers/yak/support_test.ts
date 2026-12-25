@@ -16,8 +16,8 @@ import {
   relayed,
   saying,
   sending,
-  type Thread,
 } from './support.ts'
+import type { Thread } from '@yaks/feedback/thread'
 import {
   bearerFor,
   connector,
@@ -750,8 +750,8 @@ test('a fix that is a commit links to it in the public repository, and any other
   await k.settled()
   let fixes = [
     ...(await opened(`/support/${thread}`, me.cookie)).document
-      .querySelectorAll('.Support_Fix'),
-  ].map((p) => {
+      .querySelectorAll('.Transcript_Meta'),
+  ].filter((p) => p.textContent?.startsWith('Fix:')).map((p) => {
     let a = p.querySelector('a')
     return [p.textContent, a?.getAttribute('href') ?? null]
   })

@@ -8,6 +8,17 @@ import {
 import { canAnswer, pageLines } from '@yaks/feedback/routing'
 import { CallError } from '@yaks/tools/errors'
 import { RECEIPT, submit, type Support } from '@yaks/feedback/hosted'
+import {
+  standing,
+  type Thread,
+  transcript,
+  valueOf,
+} from '@yaks/feedback/thread'
+import { threadView } from '@yaks/feedback/thread-view'
+import { createElement as h } from 'react'
+import { Host } from '@yaks/markdown'
+import { opening } from '@yaks/session/conversation'
+import { statusOf } from '@yaks/tools/errors'
 import { line } from '@yaks/query'
 import { replyTo, url as hostUrl } from '@yaks/platform/host'
 import { source, within } from '@yaks/workerd/rate'
@@ -30,11 +41,11 @@ import {
   opens,
   read,
   signer,
-  type Thread,
-  transcript,
-  valueOf,
+  SUPPORT,
 } from './support.ts'
-import { apart, type Args, type Ctx, ownSpace } from './tool.ts'
+import { admin, apart, type Args, type Ctx, ownSpace } from './tool.ts'
+import { lost, page } from './pages.ts'
+import { listingOf } from './operator-lists.ts'
 import { asCaller } from '@yaks/platform/caller'
 import { text } from '@yaks/tools/arguments'
 import { metIn } from './app-errors.ts'
@@ -230,7 +241,7 @@ let support = (
       return { thread: (await read(store, eid))!, where }
     },
     answer: (thread, lead, receipt) => {
-      let value = valueOf(thread, env)
+      let value = valueOf(thread, link(env, thread.eid))
       if (capture) value.messages.unshift(acknowledgement(thread))
       let details = !capture && thread.page
         ? '\n\n' + pageLines(thread.page, address).join('\n')
@@ -294,6 +305,74 @@ export let pageScreenshot = async (
   let mayRead = t && t.page?.screenshot == path &&
     await opens(t, asking(dir, person!))
   return screenshot(mayRead ? path : undefined, r2RawObjects(env.BLOBS))
+}
+
+// Where an id in a thread opens: for the platform's admin, where their own
+// server opens it, since the ids an answer names are the platform's work; for
+// anyone else nowhere, and they stay words.
+let refsFor = async (env: Ctx['env'], dir: Ctx['dir'], person: string) => {
+  if (!await admin({ dir, person })) return {}
+  let meta = await dir.platform()
+  return opening((await listingOf(env, person, meta?.eid ?? '')).mentions)
+}
+
+/** `/support/<thread>`: the thread to anybody it opens to, signed in, and a
+ * POST adds to it, by the tool's own workflow. A thread its reader may not
+ * read answers as one that does not exist, so an id says nothing about
+ * anybody's thread. */
+export let threadPage = async (
+  req: Request,
+  env: Ctx['env'],
+  dir: Ctx['dir'],
+  path: string,
+): Promise<Response> => {
+  let eid = path.slice(SUPPORT.length + 1)
+  if (!eid || eid.includes('/') || !['GET', 'POST'].includes(req.method)) {
+    return lost(env)
+  }
+  let person = (await sessionAt(req, env))?.person
+  if (!person) {
+    return new Response(null, {
+      status: 303,
+      headers: { location: `/login?return=${encodeURIComponent(path)}` },
+    })
+  }
+  let door = support({ env, dir, person, source: source(req) } as Ctx, {})
+  let t = await door.read(eid)
+  if (!t || !await door.opens(t)) return lost(env)
+  let answers = await canAnswer(t, person, dir.role)
+  let drawn = async (error?: string, status = 200) =>
+    page(
+      env,
+      {
+        title: t.title,
+        lead: standing(t),
+        status,
+        headers: { 'cache-control': 'no-store' },
+      },
+      h(
+        Host.Provider,
+        { value: await refsFor(env, dir, person) },
+        threadView(t, { me: person, answers, error }),
+      ),
+    )
+  if (req.method == 'GET') return await drawn()
+  let form = await req.formData()
+  let words = String(form.get('text') ?? '').trim()
+  if (!words) return await drawn('Say something to add.', 400)
+  let act = form.get('act')
+  try {
+    await submit(door, {
+      thread: t.eid,
+      text: words,
+      reply: act == 'reply',
+      complete: act == 'complete',
+    })
+  } catch (e) {
+    if (!(e instanceof CallError)) throw e
+    return await drawn(e.message, statusOf(e))
+  }
+  return new Response(null, { status: 303, headers: { location: path } })
 }
 
 // What the person did and saw before failures that reached them, for their

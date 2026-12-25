@@ -1101,24 +1101,6 @@
   .Update_Day {
     display: contents;
   }
-  /* A support thread (support-page.ts): what was said, a card each, and the
-     box that adds to it. */
-  .Support {
-    display: grid;
-    gap: .75rem;
-  }
-  .Support_Meta,
-  .Support_Fix {
-    color: var(--muted);
-    font-size: var(--fine);
-  }
-  .Support_Page {
-    overflow-wrap: anywhere;
-    min-width: 0;
-  }
-  .Support_Page img {
-    max-width: 100%;
-  }
   /* A new chat's ways to start (operator-page.ts `chatPage`), just over the
      box, which sits at the foot as in any chat. */
   .Talk_Starts {

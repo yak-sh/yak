@@ -68,7 +68,7 @@ import { releaseAsset, releaseScript } from '@yaks/web/release-assets'
 import { paymentDoor } from './payment-doors.ts'
 import * as sell from './sell.ts'
 import * as support from './support-door.ts'
-import * as supportPage from './support-page.ts'
+import { SUPPORT } from './support.ts'
 import { POSTER_SOURCE, posterSource } from '@yaks/blob/stream-posters'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { MODULES_AT } from '@yaks/esbuild/file'
@@ -413,10 +413,12 @@ export let answer = async (req: Request, env: Env, path: string) => {
       ? pageFeedback(req, env, dir)
       : pageScreenshot(req, env, dir, path)
   }
-  // A support thread's own page (support-page.ts), signed in: the link the
-  // feedback tool answers with and the person's Updates lead to.
-  if (path.startsWith(`${supportPage.PATH}/`)) {
-    return supportPage.answer(req, env, path)
+  // A support thread's own page (feedback.ts), signed in: the link the
+  // feedback tool answers with.
+  if (path.startsWith(`${SUPPORT}/`)) {
+    let { threadPage } = await import('./feedback.ts')
+    let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
+    return threadPage(req, env, dir, path)
   }
   // The tunnel a space has to a machine (tunnel.ts, T-39585): the owner's own
   // door, before the connector for the same reason as the fee's.

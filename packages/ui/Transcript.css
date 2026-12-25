@@ -68,8 +68,10 @@
   animation-timeline: scroll(self block), scroll(self block);
   animation-range: 0 2rem, calc(100% - 2rem) 100%;
 }
+/* Messages read from the start edge, on a page that centres its text too. */
 .Transcript_Lines {
   display: grid;
+  text-align: start;
   grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }

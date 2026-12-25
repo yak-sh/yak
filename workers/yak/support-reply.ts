@@ -27,6 +27,7 @@ import { SUPPORT_CHANNEL } from '@yaks/operator/operator-trust'
 import { workingAt } from '@yaks/operator/operator-working'
 import { type Row } from '@yaks/platform/directory-row'
 import { line } from '@yaks/query'
+import { type Message, noted, type Thread } from '@yaks/feedback/thread'
 import { forApp, notice } from '@yaks/feedback/routing'
 import { derivedEid } from '@yaks/graph/identity'
 import { type Comp, token } from '@yaks/graph'
@@ -34,16 +35,7 @@ import { Stale } from '@yaks/graph/errors'
 import type { Env } from './env.ts'
 import { KERNEL, type Meta } from '@yaks/store/meta'
 import { directoryOf, ownOf, seatsLine } from './directory.ts'
-import {
-  answering,
-  link,
-  type Message,
-  noted,
-  owns,
-  read,
-  relayed,
-  type Thread,
-} from './support.ts'
+import { answering, link, owns, read, relayed } from './support.ts'
 import type { OperatorStore } from '@yaks/operator/operator-store'
 import type { Operator } from './operator.ts'
 import { topOf } from '@yaks/session'
@@ -99,7 +91,7 @@ export let carried = (
   session: t.session,
   answer: {
     eid,
-    body: noted(t, m, env),
+    body: noted(t, m, link(env, t.eid)),
     turn: !!t.completed || /\?(\s|$)/.test(m?.words ?? ''),
     hearsay: forApp(t),
     by: m?.by ?? t.completed?.by ?? null,

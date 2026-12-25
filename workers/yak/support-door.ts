@@ -11,16 +11,14 @@ import { screenshot } from '@yaks/feedback/page'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { meta } from './speaks.ts'
 import { vouched } from '@yaks/platform/caller'
+import { context, type Thread, transcript } from '@yaks/feedback/thread'
 import {
   answer,
   appAddress,
-  context,
   link,
   listed,
   read,
   reportedApp,
-  type Thread,
-  transcript,
 } from './support.ts'
 
 export let PATH = '/api/support'

@@ -38,7 +38,7 @@
 //     /updates, /<space>/*    apps.ts: a space's Operator (D-473), after the rest
 //     /admin, /admin/*        admin.ts: the directory, for the platform admin
 //     /invite                identity.ts: an invitation's one click (invite.ts)
-//     /support/<thread>       support-page.ts: a support thread, signed in
+//     /support/<thread>       feedback.ts: a support thread, signed in
 //     /tv, /tv/*              screen.ts: a TV paired by a code, and the
 //                             phone's page that pairs and unpairs it
 //     /connect                identity.ts: sends a person to the dashboard's

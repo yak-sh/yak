@@ -27,12 +27,18 @@
 // The bundles are made here as values; `open`, `say` (and `adding`, a
 // person's words with their letter), `answer` and `read` are the only doors
 // to the store, and `opens` the one decision about who reads. The feedback
-// tool and the thread's page (support-page.ts) both go through them, and
+// tool and the thread's page (feedback.ts) both go through them, and
 // each platform answer is carried to whoever the thread is for
 // (support-reply.ts).
 import { joined, line, sub } from '@yaks/query'
 import { forApp } from '@yaks/feedback/routing'
-import type { Capture, Page } from '@yaks/feedback/page'
+import type { Capture } from '@yaks/feedback/page'
+import {
+  type Message,
+  noted,
+  type Thread,
+  threadOf,
+} from '@yaks/feedback/thread'
 import { type Bundle, mint, minted } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { link as linked } from '@yaks/edge'
@@ -78,49 +84,6 @@ export type Standing = {
   at: string
 }
 
-/** One message in a thread. `from` says which side wrote it. */
-export type Message = {
-  eid: string
-  words: string
-  from: 'person' | 'platform'
-  by: string | null
-  via: string | null
-  at: string | null
-  reply_to: string | null
-  person: string | null
-  session: string | null
-  call: string | null
-  fixes: Fix[]
-}
-
-/** A fix one answer links, as a person reads it: its title, and the page of
- * the commit in the public repository where it is a commit. A fix linked with
- * nothing kept of it has no title, and is said by its id. */
-export type Fix = { eid: string; title: string | null; href: string | null }
-
-/** A thread as read: its opening words and context, every message after them
- * oldest first, and its outcome. */
-export type Thread = {
-  page?: Page
-  eid: string
-  title: string
-  words: string
-  person: string | null
-  session: string | null
-  call: string | null
-  agent: string | null
-  recipient?: string
-  space: string | null
-  app: string | null
-  version: number | null
-  release: string | null
-  yak: string | null
-  fault?: string
-  at: string | null
-  completed: { at: string | null; by: string | null } | null
-  messages: Message[]
-}
-
 /** The letter a message owes Shep: its subject and the lines under the
  * words. Every one goes to the feedback address (mail-config.ts
  * `FEEDBACK`), which only the box reads and hands to Shep's own session:
@@ -153,18 +116,6 @@ export let reportedApp = async (
     return null
   }
 }
-
-type Row = Record<string, unknown>
-
-// A reference as a store answers it: its eid, or an object naming one.
-let ref = (v: unknown): string | null =>
-  typeof v == 'string'
-    ? v
-    : v && typeof v == 'object' && typeof (v as Row).eid == 'string'
-    ? (v as Row).eid as string
-    : null
-let comp = (b: Bundle, name: string): Row => (b[name] ?? {}) as Row
-let str = (v: unknown) => typeof v == 'string' ? v : null
 
 let derived = (kind: string, of: string) =>
   derivedEid(JSON.stringify([`support-${kind}`, of]))
@@ -307,31 +258,6 @@ export type Answer = {
   complete?: boolean
 }
 
-/// subject('T-1 Wrap the board\n\nAnd why.') -> 'T-1 Wrap the board'
-/** A commit's title: the first line of its message. */
-export let subject = (message: string) => message.trim().split('\n')[0]
-
-/** A fix as a person reads it, out of its row in this store, if one is
- * kept. A task made of a letter is titled with the letter's subject, which
- * says nothing of what changed, so it has no title here. */
-export let fixOf = (eid: string, row: Bundle = { entity: { eid } }): Fix => {
-  let message = str(comp(row, 'commit').message)
-  let title = message != null ? subject(message) : str(comp(row, 'doc').title)
-  return {
-    eid,
-    title: title?.startsWith('Letter from ') ? null : title,
-    href: row.commit ? `${REPO}/commit/${eid}` : null,
-  }
-}
-
-/// named({ eid: 'f', title: 'Wrap', href: null }) -> 'Wrap'
-/// named({ eid: 'f', title: null, href: null }) -> 'f'
-/** A fix in words: its title, or its id where nothing is kept of it. */
-export let named = (f: Fix) => f.title ?? f.eid
-
-/** A fix in words with where it is read, for a reader with no links. */
-export let spelled = (f: Fix) => f.href ? `${named(f)} (${f.href})` : named(f)
-
 /** The rows of the platform's answer, `eid` the message's: a message
  * without support{}, an about edge from it to the fix, and the thread's
  * completed mark. Words or a fix make a message; completing alone does not. */
@@ -360,63 +286,6 @@ export let answering = (
     ...kept ? [kept] : [],
     ...a.complete ? [{ entity: { eid: thread }, completed: {} }] : [],
   ]
-}
-
-// Answers once written for a fix alone repeated that fix's letter subject.
-let plain = (words: string) =>
-  words.startsWith('Fixed: Letter from ') ? 'Fixed.' : words
-
-/** A thread and its messages as rows read them, with the about edges from
- * its messages and the rows kept of their fixes. */
-export let threadOf = (
-  row: Bundle,
-  messages: Bundle[],
-  edges: Bundle[],
-  kept: Bundle[] = [],
-): Thread => {
-  let doc = comp(row, 'doc'), report = comp(row, 'report')
-  let support = comp(row, 'support'), done = row.completed as Row | undefined
-  let fixes = (eid: string) =>
-    edges.filter((e) => ref(comp(e, 'edge').from) == eid)
-      .flatMap((e) => ref(comp(e, 'edge').to) ?? [])
-      .map((to) => fixOf(to, kept.find((k) => k.entity.eid == to)))
-  return {
-    eid: row.entity.eid,
-    ...row.feedback_page ? { page: row.feedback_page as Page } : {},
-    title: str(doc.title) ?? '',
-    words: str(doc.body) ?? '',
-    person: ref(support.person),
-    session: ref(support.session),
-    call: ref(support.call),
-    agent: str(support.agent),
-    ...typeof support.recipient == 'string'
-      ? { recipient: support.recipient }
-      : {},
-    space: ref(report.space),
-    app: ref(report.app),
-    version: typeof report.version == 'number' ? report.version : null,
-    release: str(report.release),
-    yak: str(report.yak),
-    ...typeof report.fault == 'string' ? { fault: report.fault } : {},
-    at: str(report.at),
-    completed: done ? { at: str(done.at), by: ref(done.by) } : null,
-    messages: messages.map((m) => {
-      let said = m.support as Row | undefined
-      return {
-        eid: m.entity.eid,
-        words: plain(str(comp(m, 'doc').body) ?? ''),
-        from: said ? 'person' : 'platform',
-        by: ref(comp(m, 'created').by),
-        via: ref(comp(m, 'created').via),
-        at: str(comp(m, 'created').at),
-        reply_to: ref(comp(m, 'comment').reply_to),
-        person: ref(said?.person),
-        session: ref(said?.session),
-        call: ref(said?.call),
-        fixes: fixes(m.entity.eid),
-      }
-    }),
-  }
 }
 
 /** Who asks to read a thread: the person their credential names (empty
@@ -481,11 +350,15 @@ export let read = async (
       line`.about&.edge.from=${messages.map((m) => m.entity.eid)}`,
     )
     : []
-  let to = [...new Set(edges.flatMap((e) => ref(comp(e, 'edge').to) ?? []))]
+  let to = [
+    ...new Set(
+      edges.flatMap((e) => (e.edge as { to?: string } | undefined)?.to ?? []),
+    ),
+  ]
   let kept = to.length
     ? await store.query(line`.entity.eid=${to}&?commit&?doc`)
     : []
-  return threadOf(row, messages, edges, kept)
+  return threadOf(row, messages, edges, kept, REPO)
 }
 
 /** What a list of threads is narrowed to: those not yet completed, those
@@ -563,92 +436,6 @@ export let answer = async (
   return rows[0]?.comment ? rows[0].entity.eid : null
 }
 
-/** A thread as words: what opened it, each message after it, and how it
- * stands. `me` is the person reading, whose own words read as theirs; the
- * platform reads every message's id, which its answer names in reply_to. */
-export let transcript = (
-  t: Thread,
-  me?: string | null,
-  ids = false,
-): string => {
-  let who = (m: { from: string; person: string | null }) =>
-    m.from == 'platform'
-      ? forApp(t) ? 'App support' : 'yaks.app'
-      : m.person && m.person == me
-      ? 'you'
-      : 'they'
-  let when = (at: string | null) => at ? ` (${at})` : ''
-  let id = (eid: string) => ids ? ` [${eid}]` : ''
-  return [
-    `Thread ${t.eid}: ${t.title}`,
-    `${who({ from: 'person', person: t.person })}${when(t.at)}: ${t.words}`,
-    ...t.messages.map((m) =>
-      `${who(m)}${when(m.at)}${id(m.eid)}: ${m.words}` +
-      (m.fixes.length
-        ? `\n  fix: ${
-          m.fixes.map((f) => ids ? `${spelled(f)} [${f.eid}]` : spelled(f))
-            .join(', ')
-        }`
-        : '')
-    ),
-    t.completed
-      ? `Completed${when(t.completed.at)}.`
-      : t.messages.some((m) => m.from == 'platform')
-      ? 'Open: answered, not yet completed.'
-      : 'Open: not answered yet.',
-  ].join('\n\n')
-}
-
-/** Where a thread came from, as the platform reads it: whose, which space
- * and app at which versions, and the run and call it was said in. */
-export let context = (t: Thread, address?: string): string =>
-  [
-    ['person', t.person ?? 'signed out'],
-    ['space', t.space],
-    ['app', t.app && `${address ?? t.app}${t.version ? ` v${t.version}` : ''}`],
-    ['release', t.release],
-    ['yak', t.yak],
-    ['session', t.session],
-    ['agent', t.agent],
-    ['call', t.call],
-  ].flatMap(([k, v]) => v ? [`${k} ${v}`] : []).join(' · ')
-
-/** A thread as data, as a tool's value carries it. */
-export let valueOf = (t: Thread, env: Host) => ({
-  thread: t.eid,
-  link: link(env, t.eid),
-  title: t.title,
-  words: t.words,
-  at: t.at,
-  completed: t.completed,
-  messages: t.messages.map((m) => ({
-    message: m.eid,
-    from: m.from,
-    words: m.words,
-    at: m.at,
-    reply_to: m.reply_to,
-    fixes: m.fixes.map((f) => f.eid),
-  })),
-})
-
-/** The platform's answer `m` (none: the thread was only marked completed),
- * as the agent the thread came from hears it: its Operator
- * (support-reply.ts), or a connector, beside its next tool result. No person
- * reads these words. */
-export let noted = (t: Thread, m: Message | undefined, env: Host): string =>
-  [
-    m
-      ? `${
-        forApp(t) ? 'App support answered' : 'Shep answered for yaks.app'
-      } in the support thread “${t.title}” (thread ${t.eid}): ${m.words}`
-      : `Shep marked the support thread “${t.title}” (thread ${t.eid}) completed.`,
-    ...m?.fixes.length ? [`Fix: ${m.fixes.map(spelled).join(', ')}.`] : [],
-    ...m ? [t.completed ? 'It is marked completed.' : 'It is still open.'] : [],
-    `Read the whole thread with feedback(thread: '${t.eid}'), or at ${
-      link(env, t.eid)
-    }.`,
-  ].join(' ')
-
 /** The platform's answer `m` (none: the thread was only marked completed),
  * or the completion `eid` names, as a letter to Shep for a thread its
  * owner opened (mail-config.ts `OWNER`): his signal reaches Shep even
@@ -662,7 +449,7 @@ export let relayed = (
 ): Bundle[] =>
   toPlatform(OWNER, derived('relayed', eid), {
     subject: `${m ? 'answered' : 'completed'}: ${t.title}`,
-    body: `${noted(t, m, env)}\n\n—\nthread \`${t.eid}\`\n` +
+    body: `${noted(t, m, link(env, t.eid))}\n\n—\nthread \`${t.eid}\`\n` +
       `read: \`yak admin support ${t.eid}\``,
     about: eid,
     reply: NOREPLY,

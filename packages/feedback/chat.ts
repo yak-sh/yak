@@ -11,8 +11,9 @@ import {
   Transcript,
 } from '@yaks/ui/parts'
 import type { Drafts } from '@yaks/ux'
-import { Conversation, type Line } from '@yaks/ux/conversation'
+import { Conversation } from '@yaks/ux/conversation'
 import type { FeedbackThread } from './browser.ts'
+import { line } from './line.ts'
 import type { team } from './routing.ts'
 import type { Page } from './page.ts'
 
@@ -99,22 +100,6 @@ let preview = (v: View) => {
     ),
   )
 }
-
-let line = (
-  id: string,
-  words: string,
-  at: string | null,
-  from?: string,
-): Line => ({
-  id,
-  at: at ?? undefined,
-  node: h(
-    Transcript.Entry,
-    { mod: from ? 'other' : 'theirs' },
-    h(Transcript.Bubble, null, words),
-    h(Transcript.Meta, null, from ?? 'You'),
-  ),
-})
 
 let history = (v: View, t: FeedbackThread) =>
   h(

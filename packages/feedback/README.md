@@ -87,6 +87,41 @@ yak feedback 'Please add a way to export a task with its comments.'
 yak feedback --thread '<thread ID or private receipt>'
 ```
 
+## Reading a thread
+
+`@yaks/feedback/thread` turns a thread's rows into a `Thread` (`threadOf`) and
+says it for each reader: `transcript` in words, `valueOf` as a tool's value,
+`noted` for the agent an answer goes to, and `standing` in one sentence. The
+host reads the rows and decides who may see them.
+
+```ts
+import { equal } from '@yaks/testing'
+import { standing, threadOf } from '@yaks/feedback/thread'
+
+let thread = threadOf(
+  {
+    entity: { eid: 't1' },
+    doc: { title: 'Export', body: 'The export is missing.' },
+    support: { person: 'ada' },
+  },
+  [{ entity: { eid: 'm1' }, doc: { body: 'Which format do you need?' } }],
+  [],
+)
+equal(thread.messages[0].from, 'platform')
+equal(standing(thread), 'yaks.app replied. The support request is still open.')
+```
+
+`threadView(thread, { me, answers, error })` from `@yaks/feedback/thread-view`
+draws the thread on a page of its own through @yaks/ux's `Conversation`, the
+part the feedback pane uses. The page needs no script: every message is drawn,
+and the reply box is a form that posts `text` to the page's address. `answers`
+adds the buttons that answer as the app, which post `act` as `reply` or
+`complete`.
+
+yaks.app serves this page at `/support/<thread ID>` to a signed-in person who
+may read the thread. A signed-out sender reads their thread with its private
+receipt through the feedback tool.
+
 ## Page feedback
 
 On a hosted app, signed-in visitors see the feedback button in the corner pill.
