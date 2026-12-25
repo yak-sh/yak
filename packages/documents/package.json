@@ -23,6 +23,7 @@
   "license": "Apache-2.0",
   "description": "An upload read as cited pages: conversion, extraction, search over the pages, and the library tools.",
   "dependencies": {
+    "@e965/xlsx": "0.20.3",
     "@hyzyla/pdfium": "3.0.0",
     "@xmldom/xmldom": "0.9.12",
     "@yaks/api": "0.2.43",
@@ -41,6 +42,7 @@
     "@yaks/vocab": "0.2.43",
     "exifreader": "4.56.0",
     "fast-png": "8.0.0",
+    "fflate": "0.8.3",
     "pdf-lib": "1.17.1"
   },
   "devDependencies": {

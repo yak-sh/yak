@@ -26,7 +26,11 @@ store whose host lends none extracts nothing.
 | converter                                                       | what it reads                                                                                 |
 | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `converted(lending, file)` (`@yaks/documents/document-convert`) | what the host's rasterizer, vision model and file converter read, scans and pictures included |
-| `local` (`@yaks/documents/document-local`)                      | text, CSV, web pages and the text a PDF already holds; `yak release serve` lends this one     |
+| `local` (`@yaks/documents/document-local`)                      | text, CSV, web pages, Word, OpenDocument, spreadsheets and the text a PDF already holds       |
+
+`yak release serve` lends `local`. It reads a file in this process with no
+model, a spreadsheet as a heading to each sheet and a tab between cells, and
+refuses one that unpacks to more than 64 MiB.
 
 ## Store plugin
 

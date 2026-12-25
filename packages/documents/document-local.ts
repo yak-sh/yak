@@ -1,12 +1,14 @@
 // An upload's text read on this machine, with no model: text and web pages as
-// they stand, and the text a PDF already holds (PDFium). A format or a scan
-// that needs more is left unread, with the reason on the upload.
+// they stand, Word, OpenDocument and spreadsheet files (./document-office.ts),
+// and the text a PDF already holds (PDFium). A scan or a file that can't be
+// read is left unread, with the reason on the upload.
 import { createRequire } from 'node:module'
 import { gathered } from '@yaks/blob/stream'
 import * as disk from '@yaks/file/io'
 import { parseDocument } from '@yaks/html/parse'
 import { converted } from './document-convert.ts'
 import { type Converter, UnreadableDocument } from './document-index.ts'
+import { docx, odt, sheets } from './document-office.ts'
 
 type Node = ReturnType<typeof parseDocument>['children'][number]
 
@@ -28,7 +30,24 @@ export let read = (html: string): string =>
   parseDocument(html).children.map(textOf).join('')
     .replace(/[ \t]+/g, ' ').replace(/\s*\n\s*\n\s*/g, '\n\n').trim()
 
+// The reader of a packed format, by its extension.
+let packed: [RegExp, () => Promise<(bytes: Uint8Array) => string>][] = [
+  [/\.docx$/i, () => Promise.resolve(docx)],
+  [/\.odt$/i, () => Promise.resolve(odt)],
+  [/\.(xlsx|xlsm|xlsb|xls|ods|numbers)$/i, sheets],
+]
+
 let markdown = async (name: string, file: Response) => {
+  let reader = packed.find(([named]) => named.test(name))?.[1]
+  if (reader) {
+    let read = await reader()
+    let bytes = new Uint8Array(await file.arrayBuffer())
+    try {
+      return { text: read(bytes) }
+    } catch (e) {
+      return { reason: `${name} could not be read: ${(e as Error).message}` }
+    }
+  }
   let mime = file.headers.get('content-type') ?? ''
   if (mime.startsWith('text/html') || /\.html?$/i.test(name)) {
     return { text: read(await file.text()) }
@@ -36,9 +55,7 @@ let markdown = async (name: string, file: Response) => {
   if (mime.startsWith('text/') || /\.csv$/i.test(name)) {
     return { text: await file.text() }
   }
-  return {
-    reason: `This host reads text, web pages and PDFs, not ${name || mime}.`,
-  }
+  return { reason: `This host has no reader for ${name || mime}.` }
 }
 
 // PDFium, handed its WebAssembly from disk: left to find its own, it takes a

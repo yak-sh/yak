@@ -2520,6 +2520,9 @@ importers:
 
   packages/documents:
     dependencies:
+      '@e965/xlsx':
+        specifier: 0.20.3
+        version: 0.20.3
       '@hyzyla/pdfium':
         specifier: 3.0.0
         version: 3.0.0(patch_hash=13b521d0d22a4ef1c25a8dd057dce84603326d66edc79f702c4330068546c3ce)
@@ -2574,6 +2577,9 @@ importers:
       fast-png:
         specifier: 8.0.0
         version: 8.0.0
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
       pdf-lib:
         specifier: 1.17.1
         version: 1.17.1
@@ -10410,6 +10416,11 @@ packages:
     resolution: {integrity: sha512-3yJ255e4ag3wfZu/DSxeOZK1UtnqNxnspmLaQetGT0pDkThNZoHs+Zg6dgZZ19JEVomXygvfHn9lNpICZuYtEA==}
     engines: {node: '>=22.12.0'}
 
+  '@e965/xlsx@0.20.3':
+    resolution: {integrity: sha512-703RN/3OdsRD5mtse2HBX7Um7xwaP9tlswEG6svOtjqokXoX7rJdQj7DyabD2I+xk22RgaIIU+R6BHgkpZGB/w==}
+    engines: {node: '>=0.8'}
+    hasBin: true
+
   '@emnapi/core@1.11.3':
     resolution: {integrity: sha512-zLpS5asjEb7lq8jYLq37N6XKaE41DIexlY1rF/z4/tIl3wo13Sqm28fRyfIsKZD+NZ8mM5RoKkpW/rBcuoSZSg==}
 
@@ -13136,6 +13147,8 @@ snapshots:
       - node-opus
       - opusscript
       - utf-8-validate
+
+  '@e965/xlsx@0.20.3': {}
 
   '@emnapi/core@1.11.3':
     dependencies:

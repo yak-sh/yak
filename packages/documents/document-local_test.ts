@@ -1,5 +1,8 @@
 // What the box reads of an upload with no model (./document-local.ts).
-import { equal, test, throws } from '@yaks/testing'
+import { utils, write } from '@e965/xlsx'
+import payload from '@e965/xlsx/dist/xlsx.zahl'
+import { equal, match, test, throws } from '@yaks/testing'
+import { strToU8, zipSync } from 'fflate'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { local } from './document-local.ts'
 
@@ -33,9 +36,57 @@ test('a PDF’s own text is read page by page', async () => {
   equal((await source.pdf(2)).text, 'Cake')
 })
 
+let zip = (name: string, xml: string) => zipSync({ [name]: strToU8(xml) })
+let words = async (name: string, bytes: Uint8Array) =>
+  (await file(name, '', bytes)).markdown()
+
+test('a Word document is read by paragraph and table row', async () => {
+  let docx = zip(
+    'word/document.xml',
+    '<w:document xmlns:w="w"><w:body>' +
+      '<w:p><w:pPr><w:tabs><w:tab/></w:tabs></w:pPr>' +
+      '<w:r><w:t>Lease </w:t></w:r><w:r><w:t>terms</w:t></w:r>' +
+      '<w:r><w:delText>old</w:delText></w:r></w:p>' +
+      '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Rent</w:t></w:r></w:p></w:tc>' +
+      '<w:tc><w:p><w:r><w:t>900</w:t></w:r></w:p></w:tc></w:tr></w:tbl>' +
+      '</w:body></w:document>',
+  )
+  equal(await words('a.docx', docx), 'Lease terms\nRent\t900')
+})
+
+test('an OpenDocument text is read by paragraph', async () => {
+  let odt = zip(
+    'content.xml',
+    '<office:document-content xmlns:office="o" xmlns:text="t">' +
+      '<office:body><office:text><text:h>Soup</text:h>' +
+      '<text:p>two<text:s text:c="2"/><text:span>pots</text:span></text:p>' +
+      '</office:text></office:body></office:document-content>',
+  )
+  equal(await words('a.odt', odt), 'Soup\ntwo  pots')
+})
+
+for (let type of ['xlsx', 'xlsm', 'xlsb', 'xls', 'ods', 'numbers'] as const) {
+  let book = utils.book_new()
+  utils.book_append_sheet(
+    book,
+    utils.aoa_to_sheet([['Item', 'Cost'], [], ['Soup', 4]]),
+    'Menu',
+  )
+  let bytes = new Uint8Array(
+    write(book, { type: 'array', bookType: type, numbers: payload }),
+  )
+  test(`an .${type} spreadsheet is read sheet by sheet`, async () => {
+    let text = await words('a.' + type, bytes)
+    // Numbers keeps a table's blank cells and its own name for it.
+    match(text, /## Menu[^]*Item\tCost\nSoup\t4/)
+  })
+}
+
 test('what needs more than this machine reads is refused', async () => {
-  let word = await file('a.docx', '', 'PK')
-  await throws(() => word.markdown(), 'reads text, web pages and PDFs')
+  let old = await file('a.doc', '', 'words')
+  await throws(() => old.markdown(), 'no reader for a.doc')
+  let broken = await file('a.docx', '', 'PK')
+  await throws(() => broken.markdown(), 'a.docx could not be read')
   let blank = await file('a.pdf', 'application/pdf', await pdf(''))
   await throws(() => blank.pdf(), 'holds no text')
 })
