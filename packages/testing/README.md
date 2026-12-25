@@ -371,16 +371,16 @@ run appends its own passes, so runs at once keep each other's. What each file
 read as it last passed is kept beside it in `tests-reads-v2.json`, reading
 nothing included. Each checkout keeps its own stores under `yak/checkouts/`
 (`stores` from `@yaks/testing/kept`), since checkouts differ: what deno says
-each module imports, in `graph.json` by the module's import lines (`importing`)
-and the configs and lock that resolve it (`remembered`), so a survey asks
-`deno info` only of modules whose imports changed since, or that a package's
-changed manifest may resolve otherwise. What an example page imports is worked
-out from the rest, and a long ask is kept part by part, so a run cut short
-leaves the next one less to ask. A new checkout starts from the one any checkout
-under the same deno.json, deno.lock, package.json and pnpm lock wrote last
-(`yak/graphs/`, `graphSeed`), compared by what in them decides how an import
-resolves (`deciding` in `resolves.ts`). Kept there too: what each file surveyed
-held, in the file facts cache, and what each page's examples are, in
+each module imports, in `graph-v4.json` by the module's import lines
+(`importing`) and the configs and lock that resolve it (`remembered`), so a
+survey asks `deno info` only of modules whose imports changed since, or that a
+package's changed manifest may resolve otherwise. What an example page imports
+is worked out from the rest, and a long ask is kept part by part, so a run cut
+short leaves the next one less to ask. A new checkout starts from the one any
+checkout under the same deno.json, deno.lock, package.json and pnpm lock wrote
+last (`yak/graphs/`, `graphSeed`), compared by what in them decides how an
+import resolves (`deciding` in `resolves.ts`). Kept there too: what each file
+surveyed held, in the file facts cache, and what each page's examples are, in
 `pages.json` (`discover`'s `store`), each by the file's inode, size and times
 (`byStatus`), so a file unchanged is not read again. What each file took to load
 and run in `tests-took.json` (`took`, `tally`), which a caller can hand `choose`
