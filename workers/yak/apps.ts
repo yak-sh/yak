@@ -1,3 +1,32 @@
+import { reportAudience } from '@yaks/tracker/report-audience'
+import { asset, kept, nothingAt, reported } from './app-pages.ts'
+import {
+  fromAppGuide,
+  mutable,
+  namedClient,
+  pageWithPartials,
+  platformFile,
+} from '@yaks/serving/app-pages'
+import {
+  copyFor,
+  declaredOf,
+  held,
+  pageLinksAt,
+  partialsFor,
+  releaseAssets,
+  releaseServing,
+  sharedFiles,
+} from '@yaks/serving/app-release'
+import { iconAsked } from '@yaks/serving/app-icons'
+import {
+  aloneOf,
+  appSignIn,
+  cornerOf,
+  editsCopy,
+  seenBadge,
+  sidecarOf,
+  wearing,
+} from '@yaks/serving/page-corner'
 import { childrenOf, lentStore } from './machine.ts'
 import { gitLoan } from '@yaks/directory/directory-git'
 import { meta } from './speaks.ts'
@@ -18,7 +47,6 @@ import {
 } from '@yaks/api'
 import {
   ADDRESS,
-  API_AT,
   APP_WARM,
   appWarmAt,
   bearing,
@@ -27,19 +55,14 @@ import {
   decodedPath,
   domainOf,
   hostOf,
-  iconAt,
-  iconVersion,
   MANIFEST,
-  markVersion,
   MOUNT,
   paged as pagePath,
   QUERY_PASS,
   queryPath,
   shownRoot,
   SIGNIN_PAGE,
-  signInAppAt,
   signInAt,
-  styleGuideRead,
 } from '@yaks/platform/routes'
 import { serves, stamped } from '@yaks/identity/site-data'
 import { BINARY } from '@yaks/vocab/wire'
@@ -79,14 +102,8 @@ import { APP } from '@yaks/platform/link-preview'
 // per app: a page in a loop is a bug to see once, not a write flood. What the
 // door refused on purpose never becomes one (@yaks/tracker/report `meant`): a
 // signed-out visitor sent to sign in is the platform working.
-import { type Host, url as hostUrl } from '@yaks/platform/host'
-import {
-  r2Objects,
-  r2RawObjects,
-  releasedBytes,
-  releaseIndex,
-} from '@yaks/platform/bucket'
-import { generatedIconKey } from '@yaks/model/app-icon'
+import { url as hostUrl } from '@yaks/platform/host'
+import { r2Objects, r2RawObjects, releasedBytes } from '@yaks/platform/bucket'
 import {
   iconPath,
   installFile,
@@ -95,30 +112,15 @@ import {
 import { installOut } from '@yaks/serving/installed-icons'
 import { installVersion } from '@yaks/serving/install-icons'
 import { splashAsked, splashPrefix } from '@yaks/serving/splash'
-import { monogram } from '@yaks/dashboard/monogram'
-import { reportAudience } from '@yaks/tracker/report-audience'
 import { CHECK } from '@yaks/browser/checking'
 import { forwarded, NOBODY, NOT_A_WRITER } from './build-door.ts'
 import { asset as siteAsset, client } from './sheets.ts'
-import { apiOut, assetUrl } from '@yaks/serving/asset-url'
-import { cssUrls } from '@yaks/platform/css-urls'
-import { appReferralLink, spaceReferralLink } from '@yaks/member/app-referral'
+import { apiOut } from '@yaks/serving/asset-url'
+import { spaceReferralLink } from '@yaks/member/app-referral'
+import { appPreview } from '@yaks/serving/hosted-page'
 import {
-  appPreview,
-  mapped,
-  MAPPED_PAGE_BYTES,
-  mapPolicy,
-  packedAssets,
-  released,
-  reported as reportPage,
-  weavePage,
-} from '@yaks/serving/hosted-page'
-import {
-  appFile,
-  fileCache,
   moduleNamed,
   moduleServed,
-  pageTag,
   reporting,
   unchanged,
 } from '@yaks/serving/app-file'
@@ -127,10 +129,9 @@ import {
   addressed as pinnedAsset,
   assetPath,
   fingerprintPath,
-  releaseId,
   SHA,
 } from '@yaks/platform/versions'
-import { type Assets, publicPath } from '@yaks/platform/fingerprint'
+import { publicPath } from '@yaks/platform/fingerprint'
 import { etagOf, otherThanAsset } from '@yaks/serving/asset-response'
 import {
   assetRedirect,
@@ -138,15 +139,13 @@ import {
   releasedAlias,
   versionedAsset,
 } from '@yaks/serving/release-asset'
-import { assetsIn, keptAsset, servingIn } from '@yaks/release/release-files'
+import { keptAsset } from '@yaks/release/release-files'
 import * as files from '@yaks/serving/file-reads'
 import * as fileRules from '@yaks/platform/file-rules'
 import * as fence from '@yaks/serving/files'
 import { readView, type ServingIndex } from '@yaks/platform/release-index'
-import { prefixOf } from '@yaks/blob/file-root'
-import { appCopy } from './page-copy.ts'
-import { copyHeaders, copyPage, type PageCopy } from '@yaks/serving/page-copy'
-import { included, type ReadPartial } from '@yaks/serving/partials'
+import { copyHeaders, copyPage } from '@yaks/serving/page-copy'
+import { included } from '@yaks/serving/partials'
 import { languageAt, LANGUAGES } from '@yaks/copy'
 import {
   door as publicDoor,
@@ -173,14 +172,7 @@ import { bound, type Env } from './env.ts'
 import { warmApp } from './app-warm.ts'
 import { warmable } from '@yaks/serving/app-warm'
 import { pilled, standing } from './gallery-row.ts'
-import {
-  addressed,
-  bodyOf,
-  holding,
-  prefixed,
-  rangedOpen,
-  stage,
-} from '@yaks/blob'
+import { addressed, bodyOf, prefixed, rangedOpen, stage } from '@yaks/blob'
 import { declarationOf } from './declaration.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import { Pending } from '@yaks/api/log'
@@ -224,7 +216,6 @@ import {
   spaceBinned,
   spaceIndex,
 } from './pages.ts'
-import { platformPath } from '@yaks/serving/home-router'
 import { APP_SIDECAR_FOLD, HOME_APP, platformSpace } from '@yaks/platform/names'
 import { covered } from '@yaks/serving/home-router'
 import {
@@ -261,13 +252,9 @@ import {
   rung,
   webPath,
 } from '@yaks/serving/ladder'
-import type { Scripts } from '@yaks/serving/page-script'
 import {
   badged,
-  hasBase,
   installStart,
-  manifesting,
-  paintedColors,
   paintedManifest,
   pinnedPage,
 } from '@yaks/serving/woven'
@@ -283,7 +270,6 @@ import { keep, told, unkept } from '@yaks/serving/page-cache'
 import { SITE_CHECKED } from '@yaks/serving/kept-page'
 import {
   type Alone,
-  assetKept,
   browserImmutable,
   CLIENT,
   COPIED,
@@ -315,16 +301,12 @@ import { FORM } from '@yaks/forms/routes'
 import {
   background,
   caught,
-  defect,
   failing,
   invocationKey,
   refusing,
 } from '@yaks/workerd/defects'
-import { apart } from '@yaks/workerd/hops'
-import { sharing } from '@yaks/workerd/shared'
 import {
   atApp,
-  barOf,
   crowded,
   due,
   onSample,
@@ -626,11 +608,6 @@ let judged = (answer: Response, key: string | false | undefined) => {
   return answer
 }
 
-let nothingAt = (pathname: string, env: Env) =>
-  appApi(pathname)
-    ? json(404, 'not_found', 'no app at that address')
-    : nothingHere(env)
-
 // Where a refusal sends someone who has not signed in (@yaks/platform/routes `signInAt`).
 // At the file door the page to return to is the request itself; at an `/api/`
 // door — nowhere to return to — it is the Referer, and the request's own
@@ -670,205 +647,6 @@ let passStandings = async (
   )
 }
 
-// One of the platform's own scripts, from its assets, asked the way the
-// browser asked: its validators ride along, so a page that already holds the
-// file is answered 304 and no bytes, where a bare request re-sent the whole
-// file on every load.
-let platformFile = (req: Request, env: Env, path: string) =>
-  env.ASSETS.fetch(
-    new Request(new URL(path, req.url), {
-      method: req.method,
-      headers: [...req.headers].filter(([name]) => name.startsWith('if-')),
-    }),
-  )
-
-// The store client under a name of its bytes (assets.ts), which never
-// changes under it, so the browser keeps it. A page held from before a deploy
-// names one this deploy no longer holds, and is sent to the client it has.
-let namedClient = async (req: Request, env: Env, path: string) => {
-  let file = await platformFile(req, env, `/_yak/_${path.slice(1)}`)
-  if (file.status == 404) {
-    await file.body?.cancel()
-    return new Response(null, {
-      status: 302,
-      headers: { location: 'client.js' },
-    })
-  }
-  let headers = new Headers(file.headers)
-  headers.set('cache-control', immutable['cache-control'])
-  return new Response(file.body, { status: file.status, headers })
-}
-
-// Pages revalidate to follow the live release and the visitor's standing.
-export let keeping = fileCache
-
-let sharedFiles = (app: App) => reads(mode(app.access), null) && !sandboxed(app)
-
-// Icons named by their inputs can stay in the browser across page swaps.
-// Unversioned requests and addresses from an earlier release revalidate.
-// The release file an icon is drawn from: its icon.png, or else its icon.svg,
-// which Files draws at icon.png (files.ts `icon`) and tags with the SVG's own
-// version.
-let iconFile = async (env: Env, app: App) => {
-  let assets: Assets = await releaseAssets(env, app.source)
-  return assets['icon.png'] ?? assets['icon.svg']
-}
-
-let iconArt = async (env: Env, app: App) => (await iconFile(env, app))?.sha
-
-export let iconAddress = async (
-  env: Env,
-  space: Space,
-  app: App,
-  mount: string,
-) => iconAt(mount, app, space, await iconArt(env, app))
-
-// The version an icon's address names, so a browser may keep it: the list's
-// mark (`display`, @yaks/platform/routes `appMark`) or the home screen's icon
-// (`iconAt`). None for a mark the app has nothing to name by yet.
-let iconNamed = async (
-  env: Env,
-  space: Space,
-  app: App,
-  display: boolean,
-) =>
-  display
-    ? app.version && !app.source ? null : markVersion(app)
-    : iconVersion(app, space, await iconArt(env, app))
-
-let iconCaching = async (
-  req: Request,
-  env: Env,
-  space: Space,
-  app: App,
-) => {
-  let q = new URL(req.url).searchParams
-  let display = q.has('display')
-  let version = await iconNamed(env, space, app, display)
-  return version && q.get('v') == version
-    ? display || app.access != 'public'
-      ? browserImmutable
-      : immutable['cache-control']
-    : keeping(app)
-}
-
-// What an image load of the icon names: whether its address names the
-// current version (or there is none to name yet), where it is named, and,
-// for a worker handing over the release's own icon (its icon.png, or its
-// icon.svg drawn), that file's tag and how long it is kept.
-let iconAsked = async (req: Request, env: Env, space: Space, app: App) => {
-  let q = new URL(req.url).searchParams
-  let display = q.has('display')
-  let version = await iconNamed(env, space, app, display)
-  let own = await iconFile(env, app)
-  return {
-    named: version == null || q.get('v') == version,
-    at: (mount: string) =>
-      `${mount}icon.png?${display ? 'display&' : ''}v=${
-        encodeURIComponent(version ?? '')
-      }`,
-    etag: own ? etagOf(own.original.slice(0, 24)) : null,
-    cache: await iconCaching(req, env, space, app),
-  }
-}
-
-// The tag for a page: a hash of the document as sent, never of the bytes it
-// was woven from. A page is its bytes plus what the platform weaves in at this
-// mount (its base, its release's asset addresses, the app's colours, the
-// platform's own tags), and any of those can move while the bytes stay put.
-// Hashing what is sent is what keeps a refresh from being told it already
-// holds a page it does not.
-// The two addresses the kernel answers for an app that wrote neither file
-// (T-34493), so the links @yaks/serving/woven `pinned` wove in are never
-// dead. Both are the fallback and nothing more: an app with its own `icon.png`
-// or its own `manifest.webmanifest` is served that, and one with an icon.svg
-// is served its drawing (files.ts `icon`), because this is only reached where
-// the files door had nothing.
-//
-// Apps without a release icon wear their generated artwork. While it is
-// pending, lists wear an app monogram and installers wear the platform tile.
-export let unwritten = async (
-  req: Request,
-  env: Env,
-  space: Space,
-  app: App,
-  path: string,
-  at: string,
-  retry = false,
-  publicWorker = false,
-) => {
-  if (path == '/icon.png') {
-    let display = new URL(req.url).searchParams.has('display')
-    let cache = await iconCaching(req, env, space, app)
-    let drawn = app.generatedIcon && await r2RawObjects(env.BLOBS).open(
-      generatedIconKey(space, app),
-    )
-    if (drawn) {
-      let etag = etagOf(drawn.version)
-      let headers = {
-        'content-type': 'image/png',
-        'cache-control': retry ? 'no-store' : cache,
-        etag,
-      }
-      if (unchanged(req, etag)) {
-        return new Response(null, { status: 304, headers })
-      }
-      return new Response(req.method == 'HEAD' ? null : await drawn.read(), {
-        headers: {
-          ...headers,
-          'content-length': String(drawn.size),
-        },
-      })
-    }
-    if (app.generatedIcon) {
-      caught(new Error('Generated app icon is missing'), {
-        request: 'app icon',
-        app: app.eid,
-      })
-    }
-    if (display) {
-      return new Response(
-        req.method == 'HEAD' ? null : monogram(app.title || app.slug, app.eid),
-        {
-          headers: {
-            'content-type': 'image/svg+xml',
-            'cache-control': retry || app.generatedIcon ? 'no-store' : cache,
-          },
-        },
-      )
-    }
-    let tile = await env.ASSETS.fetch(
-      new Request(new URL('/connector-512.png', req.url), {
-        method: req.method,
-      }),
-    )
-    if (!tile.ok) return null
-    return new Response(tile.body, {
-      headers: {
-        'content-type': 'image/png',
-        'cache-control': retry || app.generatedIcon ? 'no-store' : cache,
-      },
-    })
-  }
-  if (path != `/${MANIFEST}`) return null
-  let icon = await iconAddress(env, space, app, at)
-  let painted = paintedColors(new URL(req.url))
-  let name = publicWorker
-    ? { slug: app.slug, theme: app.theme, splash: app.splash }
-    : app
-  return new Response(
-    req.method == 'HEAD'
-      ? null
-      : JSON.stringify(manifesting(name, at, icon, painted), null, 2),
-    {
-      headers: {
-        'content-type': 'application/manifest+json',
-        'cache-control': keeping(app),
-      },
-    },
-  )
-}
-
 // A worker can open its storefront while keeping its files private.
 let storefront = async (
   start: Request,
@@ -882,94 +660,6 @@ let storefront = async (
   return page?.status == 200 &&
     !!page.headers.get('content-type')?.startsWith('text/html')
 }
-
-// A folder asked for without its slash, sent to it: the location is relative,
-// so it holds at any mount, and the query goes with it.
-// The platform's scripts a page wears as the files door hands it: none when
-// an app's worker asked for it, since what the worker answers is woven on its
-// way out (`reported`), and the browser would run each script twice.
-// Otherwise its badge is @yaks/serving/woven `badgeOf` and its bar `barOf`.
-export let worn = (
-  req: Request,
-  space: Space,
-  app: App,
-  env: Host,
-  who: Who,
-): Scripts | null => bearing(req) ? null : wearing(req, space, app, env, who)
-
-// What every page the door serves this caller wears. The release listener's
-// and the pencil's doors are the app's own `api/` under its mount, unless the
-// router said they are elsewhere for this browser (@yaks/platform/routes
-// `API_AT`).
-export let wearing = (
-  req: Request,
-  space: Space,
-  app: App,
-  env: Host,
-  who: Who,
-): Scripts => {
-  let api = req.headers.get(API_AT)
-  return {
-    ...seenBadge(badged(space, app, env, req.headers.get(ADDRESS)), who),
-    ...cornerOf(space, app, env, who),
-    ...api ? { api } : {},
-    bar: barOf(env, app, who),
-  }
-}
-
-// Where someone who has not signed in is sent: the app's own sign-in page
-// (@yaks/identity/signin-page), under the address the browser asked, to hand
-// them back to that address. An `api/` door has nowhere to hand them back to,
-// so it names the page that asked (`referred`, the Referer).
-let appSignIn = (req: Request, env: Env, app: App, referred = false) => {
-  let root = shownRoot(
-    req,
-    req.headers.get(MOUNT) ?? (app.home ? '/' : `/${app.slug}/`),
-  )
-  let from = (referred ? req.headers.get('referer') : null) ||
-    req.headers.get(ADDRESS) || req.url
-  return appReferralLink(
-    signInAppAt(root, env, from),
-    app.eid,
-    hostUrl(env),
-  )
-}
-
-/** The "Made with yaks.app" badge is for a visitor who is not signed in;
- * a person signed in has yaks.app's side-car, or nothing there. A preview's
- * badge, saying the page is not the site it resembles, stays for everyone. */
-export let seenBadge = <B extends { badge: string | null; preview?: string }>(
-  b: B,
-  who: Pick<Who, 'person'>,
-): B => who.person && !b.preview ? { ...b, badge: null } : b
-
-let editsCopy = (who: Who) =>
-  !!who.person && writes(who.role) && !who.visit && !who.appToken &&
-  !who.service && !who.customer
-
-/** The chat address for a pencil that can release or propose page wording. */
-export let editOf = (space: Space, app: App, env: Host, who: Who) =>
-  editsCopy(who) && !sandboxed(app)
-    ? `${hostUrl(env, chatPath(space.slug))}?app=${
-      encodeURIComponent(app.slug)
-    }`
-    : null
-
-let sidecarOf = (who: Who) =>
-  who.session && !who.render ? { person: who.person, sidecar: who.sidecar } : {}
-
-/** The address the edit mode uses for the Operator and its app chat panel. */
-export let cornerOf = (space: Space, app: App, env: Host, who: Who) => ({
-  edit: editOf(space, app, env, who),
-  propose: editsCopy(who) && !appCodes(who) && !sandboxed(app),
-  chat: who.role && !who.visit && !who.appToken && !sandboxed(app)
-    ? hostUrl(env, '/')
-    : null,
-  operator: space.operator,
-  repair: !!who.role && !who.guest && !sandboxed(app),
-  ...who.skin ? { skin: who.skin } : {},
-  ...sidecarOf(who),
-})
 
 /** What the corner of the app at `at` offers the person `req`'s session
  * names (`cornerOf`), from one read of the directory, the read a page of it
@@ -1033,435 +723,6 @@ export let cornerAt = async (
     skin: page.skin,
     sidecar: page.sidecar,
   })
-}
-
-/** Site shares a page drawn without a seat check among strangers. */
-export let aloneOf = ({ person }: Pick<Who, 'person'>): Alone | null =>
-  person ? null : 'stranger'
-
-// A page served from a release compiled by a toolkit this platform has moved
-// on from asks for that release to be made again as itself (@yaks/esbuild/compiler-toolkit,
-// remake.ts), after the page is answered: a later page imports the shared
-// modules the toolkit makes now. Asked once per release by a kernel
-// deployment (its assets binding); an ask that failed is asked again by the
-// next page, so a release is never left stale by one refused write (a Store
-// still on the last deploy's code refuses the remake's words until it moves).
-// When each source was asked, or Infinity once its ask is done: a value, never
-// the asking's promise, which settles only in the request that made it
-// (@yaks/fp `Scope`). A stale source is asked again after `ASKING`: the
-// directory may have accepted the ask while still serving an older toolkit.
-let remakes = new WeakMap<Env['ASSETS'], Map<string, number>>()
-let ASKING = 60_000
-export let refresh = (
-  env: Env,
-  space: Space,
-  app: App,
-): Promise<void> | undefined => {
-  let source = app.source
-  if (!source) return
-  let refreshed = remakes.get(env.ASSETS) ?? new Map<string, number>()
-  remakes.set(env.ASSETS, refreshed)
-  let now = env.CLOCK?.now() ?? Date.now()
-  if ((refreshed.get(source) ?? -Infinity) > now - ASKING) return
-  // A refusal here is the platform's own write refused: every failure is ours.
-  // Apart from the page's request: the ask is a directory write, and the
-  // page neither waits on it nor reads its own directory lines again for it.
-  let work = apart(async () => {
-    let { stale } = await import('@yaks/release/stale')
-    if (await stale(env, source)) {
-      await (await import('./remake.ts')).ask(env, { app: app.eid, source })
-    } else {
-      refreshed.set(source, Infinity)
-    }
-  }).catch((e) => {
-    refreshed.delete(source)
-    defect(e, { request: 'toolkit refresh', space: space.slug, app: app.slug })
-  })
-  refreshed.set(source, now)
-  for (let old of refreshed.keys()) {
-    if (refreshed.size <= 512) break
-    refreshed.delete(old)
-  }
-  background(work)
-  return work
-}
-
-// Whether the app's files hold `path` — a file, or a folder to send it to —
-// asked of the bucket without reading the bytes. The app's own 404.html is
-// not a page at the address asked.
-let held = async (env: Env, space: Space, app: App, path: string) => {
-  let decoded = decodedPath(path)
-  if (decoded == null || fileRules.inside(decoded)) return false
-  let got = await files.fileBytes(
-    env,
-    app.eid,
-    prefixOf(space, app),
-    path,
-    app.source ?? '',
-    null,
-    'HEAD',
-  )
-  await got.body?.cancel()
-  return got.status != 404
-}
-
-let asset = (
-  req: Request,
-  env: Env,
-  space: Space,
-  app: App,
-  who: Who,
-  path: string,
-  // Where this app is mounted for the browser that asked, which is what its
-  // pages resolve their relative URLs against: `/<app>/`, or `/` when it is
-  // the space's front page (T-33040). A sandboxed app's carries its page
-  // token as its last segment (installed.ts), and `bare` is the same address
-  // without it — what a manifest names, since a home screen keeps it.
-  at: string,
-  c: Clock,
-  // The app's copy its page is filled with, read beside the page's bytes, or
-  // null when it fills none (not a page, or a page its own worker asked for).
-  copy: Promise<PageCopy | null> | null,
-  bare = at,
-  // A sandboxed app's page is woven these tags too: its storage (installed.ts
-  // `stored`), asked for only once the file turns out to be a page.
-  sandbox?: () => Promise<string>,
-  openPage?: () => void,
-) => {
-  let prefix = prefixOf(space, app)
-  let address = req.headers.get(ADDRESS) ?? req.url
-  let partial = partialsFor(env, space, app)
-  return appFile(req, path, at, c, {
-    cache: keeping(app),
-    fromWorker: bearing(req),
-    module: (module) => files.door(env).fetch(new Request(moduleAt(module))),
-    rooted: !!app.rooted,
-    shared: sharedFiles(app),
-    read: (name, range, method, asset) =>
-      files.fileBytes(
-        env,
-        app.eid,
-        prefix,
-        name,
-        app.source ?? '',
-        range,
-        method,
-        asset,
-      ),
-    guide: {
-      title: app.title || app.slug,
-      address: new URL(at, address).href,
-      read: partial,
-    },
-    missing: () => nothingHere(env),
-    unwritten: (retry) => unwritten(req, env, space, app, path, bare, retry),
-    links: () => pageLinksAt(env, app, at, address),
-    manifest: (got) => paintedManifest(req, got, app),
-    iconCache: () => iconCaching(req, env, space, app),
-    refresh: () => {
-      refresh(env, space, app)
-    },
-    weave: (original, base, tags, words) =>
-      woven(
-        env,
-        original,
-        at,
-        bare,
-        app,
-        tags,
-        worn(req, space, app, env, who),
-        base,
-        address,
-        words,
-        installVersion(app),
-        app.source,
-        bearing(req) ? undefined : partial,
-        bearing(req) ? 'worker' : 'all',
-      ),
-    copy,
-    sandbox,
-    openPage,
-  })
-}
-
-let fromAppGuide = (req: Request, path: string) =>
-  !bearing(req) && styleGuideRead(req.method, path)
-
-// The copy an app's pages are filled from: the copy.json of the files it
-// serves, its release's, or in a preview its draft's (page-copy.ts). One that
-// could not be read is reported, and the page is served as written.
-export let copyFor = (
-  env: Env,
-  space: Space,
-  app: App,
-  req?: Request,
-  at?: string,
-) =>
-  appCopy(env, app.eid, prefixOf(space, app), app.source ?? '', req, at).catch(
-    (e) => {
-      defect(e, { request: 'page copy', space: space.slug, app: app.slug })
-      return null
-    },
-  )
-
-let partials = new Map<string, string | null>()
-
-export let partialsFor = (env: Env, space: Space, app: App): ReadPartial => {
-  let prefix = prefixOf(space, app)
-  return (path) =>
-    files.ofRelease(
-      partials,
-      prefix,
-      () => files.fileText(env, app.eid, prefix, app.source ?? '', path),
-      `${prefix}/${path}`,
-    ).catch((e) => {
-      defect(e, { request: 'page partial', space: space.slug, app: app.slug })
-      return null
-    })
-}
-
-let pageWithPartials = (page: Response, read: ReadPartial) =>
-  page.body && page.headers.get('content-type')?.startsWith('text/html')
-    ? included(page, read)
-    : page
-
-let pageHost = (env: Env) => ({
-  ...env,
-  script: (name: string) => siteAsset(env, name),
-  client,
-  releaseAssets: (source?: string | null) => releaseAssets(env, source),
-  pack: async (roots: string[], assets: Assets) =>
-    (await import('@yaks/release/compiler')).pagePack(env, roots, assets),
-  pageLinks: (
-    source: string | null | undefined,
-    at: string,
-    address: string,
-    assets?: Assets,
-  ) => pageLinksAt(env, { source }, at, address, assets),
-  failed: failing('page script'),
-  share: sharing,
-})
-
-export let woven = (env: Env, ...args: Tail<Parameters<typeof weavePage>>) =>
-  weavePage(pageHost(env), ...args)
-
-export let reported = (
-  env: Env,
-  ...args: Tail<Parameters<typeof reportPage>>
-) => reportPage(pageHost(env), ...args)
-
-type Tail<T extends unknown[]> = T extends [unknown, ...infer Rest] ? Rest
-  : never
-
-let releaseAssets = (
-  env: Env,
-  source: string | null | undefined,
-): Promise<Assets> =>
-  releaseId(source)
-    ? assetsIn(
-      r2RawObjects(env.BLOBS),
-      source!,
-      releaseIndex(env),
-      env.RELEASE_VIEWS?.get(source!),
-    )
-    : Promise.resolve({})
-
-// The config a release was made with, read from its index.
-let releaseServing = (env: Env, source: string) =>
-  servingIn(
-    r2RawObjects(env.BLOBS),
-    source,
-    releaseIndex(env),
-    env.RELEASE_VIEWS?.get(source),
-  )
-
-export let pageLinksAt = async (
-  env: Env,
-  app: Pick<App, 'source'>,
-  mount: string,
-  address: string,
-  assets?: Assets,
-): Promise<fence.PageHref> => {
-  let [serving, files] = await Promise.all([
-    app.source ? releaseServing(env, app.source) : {} as fileRules.Serving,
-    assets ??
-      (app.source
-        ? assetsIn(
-          r2RawObjects(env.BLOBS),
-          app.source,
-          releaseIndex(env),
-          env.RELEASE_VIEWS?.get(app.source),
-        )
-        : {}),
-  ])
-  return fence.pageHrefs(
-    address,
-    mount,
-    serving.assets,
-    (name) => Object.hasOwn(files, name),
-  )
-}
-
-/** What an app's release says of the paths its worker is asked about
- * (@yaks/serving/files `workerFirst`): read only for an app with a worker,
- * from the index its release's files are read by. */
-let declaredOf = async (env: Env, app: App) =>
-  app.worker !== '' && releaseId(app.source)
-    ? (await releaseServing(env, app.source!)).assets
-    : undefined
-
-let workerPage = async (
-  env: Env,
-  page: Response,
-  app: App,
-  at: string,
-  bare: string,
-  base: string,
-  holds: (path: string) => boolean,
-  assets: Assets,
-) => {
-  let held = await holding({ stream: page.body! }, MAPPED_PAGE_BYTES)
-  if (!(held instanceof Uint8Array)) {
-    return released(
-      new Response(held.stream, page),
-      at,
-      bare,
-      app.source,
-      base,
-      holds,
-      assets,
-      true,
-    )
-  }
-  let original = new TextDecoder().decode(held)
-  if (hasBase(original)) {
-    let href: string | null = null
-    await new HTMLRewriter().on('base[href]', {
-      element: (el) => {
-        href ??= el.getAttribute('href')
-      },
-    }).transform(new Response(original)).text()
-    if (href == null || !URL.canParse(href, base)) {
-      return new Response(held, page)
-    }
-    let resolved = new URL(href, base)
-    if (resolved.origin != new URL(base).origin) {
-      return new Response(held, page)
-    }
-    base = resolved.href
-  }
-  assets = await packedAssets(pageHost(env), original, at, bare, base, assets)
-  let generated: string | undefined
-  let html = mapped(
-    original,
-    at,
-    bare,
-    app.source,
-    base,
-    holds,
-    assets,
-    client(),
-    (body) => generated = body,
-  )
-  let headers = new Headers(page.headers)
-  await mapPolicy(headers, generated)
-  headers.delete('content-length')
-  headers.delete('etag')
-  return released(
-    new Response(html, {
-      status: page.status,
-      statusText: page.statusText,
-      headers,
-    }),
-    at,
-    bare,
-    app.source,
-    base,
-    holds,
-    assets,
-  )
-}
-
-// What an app's worker answered, kept by the browser as a file page's loads
-// are (T-3170). The worker writes its own addresses, so its page and its
-// stylesheet are each read for the release's files they name, which move to
-// the release's address, kept for good: a font or a picture the worker's page
-// names is fetched once, not on every page. What it answers with a validator
-// (its `env.FILES`' bytes carry one) is answered 304 when the browser
-// already holds it, which the worker's own fetch of its files could not hear.
-let kept = async (
-  req: Request,
-  env: Env,
-  app: App,
-  at: string,
-  bare: string,
-  page: Response,
-) => {
-  if (!['GET', 'HEAD'].includes(req.method) || page.status != 200) return page
-  let type = page.headers.get('content-type') ?? ''
-  let html = type.startsWith('text/html')
-  let css = type.startsWith('text/css')
-  let id = releaseId(app.source)
-  let base = req.headers.get(ADDRESS) ?? req.url
-  let [holds, assets] = id && (html || css) && page.body
-    ? await Promise.all([
-      files.holding(env, app.source!),
-      releaseAssets(env, app.source),
-    ]).catch((e) => {
-      caught(e, { request: 'release files', app: app.eid })
-      return [null, {}] as const
-    })
-    : [null, {}] as const
-  if (html) {
-    return holds
-      ? workerPage(env, page, app, at, bare, base, holds, assets)
-      : page
-  }
-  if (css && holds) {
-    let sheet = cssUrls(
-      await page.text(),
-      (ref) => assetUrl(ref, at, bare, id!, platformPath, base, holds, assets),
-    )
-    let headers = new Headers(page.headers)
-    headers.delete('content-length')
-    headers.set('etag', await pageTag(sheet))
-    page = new Response(sheet, { status: page.status, headers })
-  }
-  let etag = page.headers.get('etag')
-  if (etag && unchanged(req, etag)) {
-    await page.body?.cancel()
-    let headers = new Headers()
-    for (let name of ['cache-control', 'etag', 'vary', 'content-type']) {
-      let value = page.headers.get(name)
-      if (value) headers.set(name, value)
-    }
-    return new Response(null, { status: 304, headers })
-  }
-  return page
-}
-
-// Report a page's file that loads without reusable bytes, once per app and
-// path while the isolate lives (T-3170).
-let noticed = new Set<string>()
-// One its answer says must not be kept (`no-store`, a picture whose consent
-// can be taken back) is a decision, not a miss.
-let mutable = (req: Request, app: App, page: Response) => {
-  if (page.status != 200 || !loadsAsset(req)) return
-  // A page answers whoever asks for it as a picture (a script sending an
-  // image's headers): it is not a file, and is asked for again by design.
-  if (page.headers.get('content-type')?.startsWith('text/html')) return
-  let cache = page.headers.get('cache-control')
-  if (assetKept(page.headers) || /no-store/i.test(cache ?? '')) return
-  let path = new URL(req.url).pathname
-  let key = `${app.eid} ${path}`
-  if (noticed.has(key) || noticed.size > 1000) return
-  noticed.add(key)
-  // One bug per app: each of its files so loaded is an occurrence of it.
-  defect(
-    new Error('A page loads a file by an address the browser asks again'),
-    { request: 'asset caching', app: app.eid, path, cache: cache ?? '' },
-    { fault: `asset caching ${app.eid}` },
-  )
 }
 
 // Reports per app per minute (@yaks/tracker/report `flood`): a page in a

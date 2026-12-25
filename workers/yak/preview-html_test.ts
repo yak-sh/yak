@@ -1,9 +1,9 @@
+import { woven } from './app-pages.ts'
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import './html-rewriter.ts'
 import { previewed } from '@yaks/serving/preview-html'
-import { woven } from './apps.ts'
 import { app } from './directory-fixture.ts'
 import type { Env } from './env.ts'
 

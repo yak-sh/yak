@@ -1,3 +1,6 @@
+import { copyFor, pageLinksAt, partialsFor } from '@yaks/serving/app-release'
+import { unwritten } from '@yaks/serving/app-icons'
+import { woven } from './app-pages.ts'
 import { previewStage, shownDraft } from '@yaks/release/app-preview-tool'
 // A draft's private preview link (D-136180, D-453): the app as one of its
 // drafts stands at each request, the draft's newest `written` rows over the
@@ -34,16 +37,7 @@ import {
 } from '@yaks/workerd/defects-runtime'
 import { FORM } from '@yaks/forms/routes'
 import { declarationOf } from './declaration.ts'
-import {
-  copyFor,
-  pageLinksAt,
-  partialsFor,
-  previewDoor,
-  storeApi,
-  storing,
-  unwritten,
-  woven,
-} from './apps.ts'
+import { previewDoor, storeApi, storing } from './apps.ts'
 import {
   appStore,
   type Directory,

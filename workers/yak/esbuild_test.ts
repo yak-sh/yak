@@ -4,6 +4,7 @@
 // Worker in front of a container, so here it is a stand-in answering what the
 // test says it compiled; @yaks/esbuild's own tests hold the plan and the
 // compile.
+import { refresh as refreshed } from './app-pages.ts'
 import { test } from '@yaks/testing'
 import { system } from '@yaks/fp'
 import {
@@ -502,7 +503,7 @@ let remakes = await (async () => {
   let page = async () => {
     await (await s.response('')).text()
     let { space, app } = await at()
-    await apps.refresh(s.env, space, app)
+    await refreshed(s.env, space, app)
   }
   await page()
   let same = { asks: s.asks.length, release: await s.release() }
@@ -696,7 +697,7 @@ let behindDirectory = await (async () => {
   let due = async () => ((await queued())[0]?.wake as { at?: string })?.at
   let back = later(s)
   try {
-    await apps.refresh(s.env, space, app)
+    await refreshed(s.env, space, app)
     let [row] = await queued()
     await remade(earlier, job)
     let kept = {
@@ -705,10 +706,10 @@ let behindDirectory = await (async () => {
     }
     // The old directory completed its alarm while the release stayed live.
     await graph.apply([{ entity: row.entity, wake: { at: null } }], KERNEL)
-    await apps.refresh(s.env, space, app)
+    await refreshed(s.env, space, app)
     let coalesced = !await due()
     now += 60_000
-    await apps.refresh(s.env, space, app)
+    await refreshed(s.env, space, app)
     let retried = !!await due()
     if (retried) await remade(s.env, job)
     return { kept, coalesced, retried, remade: await s.release() != release }
@@ -796,9 +797,9 @@ let asksAgain = await (async () => {
   catalog['@yaks/client'].version = 'client-source-sha-2'
   let refused, row
   try {
-    await apps.refresh(s.env, space, app)
+    await refreshed(s.env, space, app)
     refused = (await rows()).length
-    await apps.refresh(s.env, space, app)
+    await refreshed(s.env, space, app)
     ;[row] = await rows()
   } finally {
     catalog['@yaks/client'].version = was
@@ -1931,7 +1932,7 @@ test('a hashed page refreshes once when its toolkit moves on, and one importing 
   let space = (await s.dir.space('ada'))!
   let app = () => s.dir.app(space, 'cookbook')
   let refresh = async () => {
-    await apps.refresh(s.env, space, (await app())!)
+    await refreshed(s.env, space, (await app())!)
     return (await meta(s.env).query('.release_remake')).map((r) =>
       r.release_remake as Remake
     )
@@ -2012,7 +2013,7 @@ test('a copy keeps the toolkit its publication was compiled with', async () => {
   await s.tool('app_install', { name: 'pinned-cookbook', as: 'copy' })
   assertStringIncludes(await mapped(), was.slice(7))
   let space = (await s.dir.space('ada'))!
-  await apps.refresh(s.env, space, (await s.dir.app(space, 'copy'))!)
+  await refreshed(s.env, space, (await s.dir.app(space, 'copy'))!)
   assertEquals(await meta(s.env).query('.release_remake'), [])
   // The publisher's next publication brings the toolkit it was made with.
   await s.write({ 'main.ts': "import '@yaks/client'\nlet n = 2" })

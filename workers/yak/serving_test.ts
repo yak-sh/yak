@@ -2,6 +2,10 @@
 // App serving and the page wire: requests through the app router, with the
 // directory's decisions over RAM rows. Storage's size and erasure use private
 // SQLite through the same host seams as Store; the Operator is a service door.
+import { unwritten } from '@yaks/serving/app-icons'
+import { reported, woven as weave } from './app-pages.ts'
+import { worn } from '@yaks/serving/page-corner'
+import { fileCache } from '@yaks/serving/app-file'
 import { sendAsked } from '@yaks/operator/operator-send'
 import { draftHost } from './draft-files.ts'
 import { type Row } from '@yaks/platform/directory-row'
@@ -802,7 +806,7 @@ test('the generated icon serves at both icon addresses', async () => {
     generatedIcon: '2026-11-24T01:00:00.000Z',
   }
   let icon = (query: string) =>
-    apps.unwritten(
+    unwritten(
       new Request(`https://ada.yaks.app/notes/icon.png${query}`),
       env,
       space,
@@ -1930,10 +1934,10 @@ test("a worker's own page runs each platform script once", async () => {
   let env = { ASSETS } as unknown as Env
   let app = appFixture({ version: 1, source: null })
   // What the files door hands a worker's call: the page with no scripts.
-  let handed = await apps.woven(env, doc('own'), '/', '/', app, '', null)
+  let handed = await weave(env, doc('own'), '/', '/', app, '', null)
   assertEquals(woven(handed), [])
   // What leaves the worker.
-  let page = await apps.reported(
+  let page = await reported(
     env,
     '/',
     new Response(handed, { headers: { 'content-type': 'text/html' } }),
@@ -3280,15 +3284,15 @@ test('only a signed-out page visitor is offered the app badge', () => {
   let visit = new Request('https://ada.yaks.app/')
   let guest = { person: null, role: null }
   let who = { person: 'p', role: null }
-  assertEquals(apps.worn(asked, space(null), app, {}, who), null)
-  let signedOut = apps.worn(visit, space(null), app, {}, guest)
+  assertEquals(worn(asked, space(null), app, {}, who), null)
+  let signedOut = worn(visit, space(null), app, {}, guest)
   assertEquals([signedOut?.badge, signedOut?.operator], [
     'https://yaks.app/',
     operator,
   ])
-  let signedIn = apps.worn(visit, space(null), app, {}, who)
+  let signedIn = worn(visit, space(null), app, {}, who)
   assertEquals([signedIn?.badge, signedIn?.operator], [null, operator])
-  let hidden = apps.worn(
+  let hidden = worn(
     visit,
     { ...space('plus'), badgeHidden: true },
     app,
@@ -3345,7 +3349,7 @@ test('a drawing that fails leaves the app wearing the platform tile', async () =
       },
     },
   } as unknown as Env
-  let r = (await apps.unwritten(
+  let r = (await unwritten(
     new Request('https://ada.yaks.app/cookbook/icon.png'),
     env,
     { logo: null } as Space,
@@ -3359,7 +3363,7 @@ test('a drawing that fails leaves the app wearing the platform tile', async () =
 })
 
 test('a public app is cached for everyone, an open or private one for its readers', () => {
-  let rule = (access: string) => apps.keeping({ access } as App)
+  let rule = (access: string) => fileCache({ access } as App)
   assertEquals(rule('public'), 'public, no-cache')
   assertStringIncludes(rule('open'), 'private')
   assertStringIncludes(rule('private'), 'private')

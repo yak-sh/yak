@@ -2,9 +2,9 @@
 // sent which, how they are woven, and that the corner draws beside the page
 // rather than in it, off the app's own controls. Edit mode itself is
 // edit-mode_test.ts.
+import { aloneOf, cornerOf, seenBadge } from '@yaks/serving/page-corner'
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
-import { aloneOf, cornerOf, seenBadge } from './apps.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Who } from './session.ts'
 import { pageScript } from './page-script.ts'

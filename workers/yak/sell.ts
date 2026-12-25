@@ -38,7 +38,8 @@ export let sellingAt = (
   adminWho: (req, role) => adminWho(env, req, role),
   appUrl: (space, app) => url(space, app, env),
   copy: async (space, app) =>
-    (await (await import('./apps.ts')).copyFor(env, space, app))?.copy,
+    (await (await import('@yaks/serving/app-release')).copyFor(env, space, app))
+      ?.copy,
   moved,
   recordEvent: (space, event) => recordEvent(env, space, event),
   told: (people, of, whom) => heard(env, people, of, whom),
