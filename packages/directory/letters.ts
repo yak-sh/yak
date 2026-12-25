@@ -1,10 +1,11 @@
-// The directory's letters and texts, and the worker that sends them (@yaks/host
-// `workers`): sign-in codes and the platform's notices, handed over by a
+// The directory's letters and texts, and the worker that sends them and every
+// app store's (@yaks/platform/app-letters, @yaks/host `workers`): sign-in codes and the platform's notices, handed over by a
 // process of their own, so no other work of the directory holds one up. Apart
 // from ./directory-config.ts, whose every vocabulary the worker needs none of.
 import type { Load } from '@yaks/host'
 import type { Config, Plug } from '@yaks/host/config'
 import { type Rung, rung, type Working } from '@yaks/durable-object/rung'
+import * as app from '@yaks/platform/app-letters'
 
 /** @yaks/mail as the directory composes it. */
 export let mail: Plug = {
@@ -48,6 +49,10 @@ let facets: Record<string, () => Promise<unknown>> = {
   '@yaks/mail/effects': () => import('@yaks/mail/effects'),
   '@yaks/phone/vocab': () => import('@yaks/phone/vocab'),
   '@yaks/phone/effects': () => import('@yaks/phone/effects'),
+  '@yaks/platform/vocab': async () => ({
+    docs: [(await import('@yaks/platform/notices-vocab')).anyNotice],
+  }),
+  '@yaks/platform/effects': () => import('@yaks/platform/notice-post'),
 }
 let load: Load =
   (async (plugin: string, facet: string) =>
@@ -59,7 +64,15 @@ export let letters = <Env extends object>(
 ): Working<Env> =>
   rung(
     'letters',
-    { stacks: { directory: { plugins: [mail, phone], workers } } },
+    {
+      stacks: {
+        directory: { plugins: [mail, phone], workers },
+        app: {
+          plugins: [app.mail, app.phone, '@yaks/platform'],
+          workers: app.workers,
+        },
+      },
+    },
     load,
     given,
   )

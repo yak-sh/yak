@@ -1149,6 +1149,11 @@ export default rung('letters', config, load, (env) => ({
 }))
 ```
 
+A worker that serves many objects, each with a sender or options of its own,
+hands back `of(ring)`: what it is lent for the object that rang, by the ring's
+`name` and `about`, over the rest. The worker is composed anew for each such
+ring; where `of` answers nothing, one composition serves the whole kind.
+
 The object serves claims only to requests it trusts, which `composed` is told by
 `trust(request, graph)`. The object's alarm rings again for what is still ready
 (its `workers` work).

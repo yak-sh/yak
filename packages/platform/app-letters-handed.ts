@@ -1,0 +1,72 @@
+// What sends an app store's letters and texts, in another process than the one
+// that composes them: the first holds the keys, the space's meter and the seal
+// of a notice's links, and serves `handing`; the second is lent `handed` for the
+// store that rang it (./app-letters.ts `AppAbout`).
+import { handed as mailed, handing as mailing } from '@yaks/mail/handed'
+import type { Handed, Handing as Mail } from '@yaks/mail/handed'
+import { handed as texted, handing as texting } from '@yaks/phone/handed'
+import type { Handing as Texts } from '@yaks/phone/handed'
+import type { Message, Sender, Texter } from '@yaks/host/senders'
+import type { Lent } from '@yaks/host/hired'
+import { type AppAbout, copied } from './app-letters.ts'
+import type { Posting, Subscription } from './notice-post.ts'
+
+type Text = Parameters<Texts['send']>[0]
+
+/** The calls answered for each app store, named by what it says of itself. */
+export type Handing = {
+  send: (of: AppAbout, message: Message) => Promise<Handed>
+  once: (of: AppAbout, message: Message) => ReturnType<Mail['once']>
+  text: (of: AppAbout, text: Text) => ReturnType<Texts['send']>
+  went: (of: AppAbout, text: Text, since: string) => ReturnType<Texts['went']>
+  unsubscribes: (of: AppAbout, rows: Subscription[]) => Promise<string[]>
+}
+
+/** Each app store's own sender and texter, for another process to call. */
+export let handing = (
+  { sender, texter, unsubscribes }: {
+    sender: (of: AppAbout) => Sender
+    texter: (of: AppAbout) => Texter
+    unsubscribes: Handing['unsubscribes']
+  },
+): Handing => ({
+  send: (of, message) => mailing(sender(of)).send(message),
+  once: (of, message) => mailing(sender(of)).once(message),
+  text: (of, text) => texting(texter(of)).send(text),
+  went: (of, text, since) => texting(texter(of)).went(text, since),
+  unsubscribes,
+})
+
+/** What the worker is lent for the app store `of`, whose calls go through
+ * `door`; `domain` is the platform's own. */
+export let handed = (
+  door: Handing,
+  of: AppAbout,
+  domain?: string,
+): Required<Pick<Lent, 'host' | 'options'>> => {
+  let notices: Posting = {
+    app: of.app,
+    unsubscribes: (rows) => door.unsubscribes(of, rows),
+  }
+  let own: Record<string, object> = {
+    '@yaks/mail': { domain, bcc: copied(of.bcc) },
+    '@yaks/platform': { notices },
+  }
+  return {
+    host: {
+      senders: {
+        worker: mailed({
+          send: (message) => door.send(of, message),
+          once: (message) => door.once(of, message),
+        }),
+      },
+      texters: {
+        worker: texted({
+          send: (text) => door.text(of, text),
+          went: (text, since) => door.went(of, text, since),
+        }),
+      },
+    },
+    options: (plugin, said) => ({ ...said, ...own[plugin] }),
+  }
+}

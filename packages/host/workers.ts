@@ -6,12 +6,22 @@ import type { EffectDecl } from '@yaks/vocab'
 import { CallError } from '@yaks/tools/errors'
 import { chosen, type Config, facetsOf, type Plug, used } from './config.ts'
 
+/** What a stack says of itself to a worker it rings: the facts its senders and
+ * options turn on, such as the address its letters leave from. */
+export type About = Readonly<Record<string, string | null>>
+
 /** The bell of the workers a machine runs. */
 export type Workers = {
   /** Say that the child stack `name` of `kind` has ready runs for `worker`,
-   * which then claims them through that stack's door: a ring carries none. It
-   * settles once the worker heard, never waiting for a run. */
-  ring(worker: string, kind: string, name: string): void | Promise<void>
+   * which then claims them through that stack's door: a ring carries none, only
+   * what the stack says of itself (`Host.stack.about`). It settles once the
+   * worker heard, never waiting for a run. */
+  ring(
+    worker: string,
+    kind: string,
+    name: string,
+    about?: About,
+  ): void | Promise<void>
 }
 
 /** Whether a worker's entry brings effects, and not words alone. */
@@ -26,7 +36,9 @@ export let away = (config: Config, plugin: string): boolean =>
   )
 
 /** The effects each worker of a config runs, by its name: those its plugins
- * declare, as the stack's own entries for them do.
+ * declare, as the stack's own entries for them do. `own` are the effects the
+ * graph's own documents declare, which a worker takes where its entry's `words`
+ * name them.
  *
  * ```ts
  * import { roster } from '@yaks/host/workers'
@@ -48,6 +60,7 @@ export let away = (config: Config, plugin: string): boolean =>
 export let roster = (
   config: Config,
   declared: { plugin: string; effects: Pick<EffectDecl, 'name'>[] }[],
+  own: Pick<EffectDecl, 'name'>[] = [],
 ): Record<string, string[]> => {
   let by = new Map<string, string>()
   return Object.fromEntries(
@@ -60,7 +73,8 @@ export let roster = (
             `the worker ${worker} runs ${used(plug)}, which is not in plugins`,
           )
         }
-        return here.flatMap((d) => d.effects.map((e) => e.name))
+        return [...here.flatMap((d) => d.effects), ...chosen(plug) ? own : []]
+          .map((e) => e.name)
           .filter((name) => chosen(plug)?.includes(name) ?? true)
       })
       for (let name of new Set(names)) {

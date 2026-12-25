@@ -365,7 +365,16 @@ export let assemble = (
     return { docs, options, plugin, facets, effects: effectsIn(docs) }
   })
   let declared = new Set(effectsIn(docs).map((e) => e.name))
-  let workers = roster(config, contributions)
+  let brought = new Set(
+    contributions.flatMap((c) => c.effects.map((e) => e.name)),
+  )
+  let workers = roster(
+    config,
+    contributions,
+    [...declared].filter((name) => !brought.has(name)).map((name) => ({
+      name,
+    })),
+  )
   let elsewhere = new Set(Object.values(workers).flat())
   let original = new Set(
     vocabs.flatMap(([v]) =>
@@ -787,12 +796,12 @@ export let assemble = (
         // A branch owes no runs, so it rings nobody.
         if (elsewhere.size && !binding.unobserved) {
           let { ring } = bell(host.workers)
-          let { kind, name } = host.stack ?? { kind: '', name: '' }
+          let { kind, name, about } = host.stack ?? { kind: '', name: '' }
           fx.hire({
             workers,
             realtime: Object.keys(workers)
               .filter((name) => config.workers?.[name].realtime),
-            ring: (worker) => ring(worker, kind, name),
+            ring: (worker) => ring(worker, kind, name, about?.()),
             graph: () => host.graph,
           })
         }

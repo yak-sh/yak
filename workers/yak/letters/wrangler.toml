@@ -1,7 +1,7 @@
-# yak-letters sends the directory's letters (@yaks/directory/letters). The
-# directory's Store rings it through its LETTERS binding, and it claims each
-# letter through that Store's door. It has no public address and no secret:
-# the kernel's `Mail` entrypoint sends what it composes, so it deploys after
+# yak-letters sends the letters of the directory and of every app's store
+# (@yaks/directory/letters). A Store rings it through its LETTERS binding, and it
+# claims each letter through that Store's door. It has no public address and no secret:
+# the kernel's private entrypoints send what it composes, so it deploys after
 # the kernel (../wrangler.ts `after`).
 name = "yak-letters"
 main = "index.ts"
@@ -44,6 +44,11 @@ binding = "TEXTS"
 service = "yak"
 entrypoint = "Texts"
 
+[[services]]
+binding = "APP_LETTERS"
+service = "yak"
+entrypoint = "AppLetters"
+
 [[durable_objects.bindings]]
 name = "STORE"
 class_name = "Store"
@@ -85,6 +90,11 @@ entrypoint = "Mail"
 binding = "TEXTS"
 service = "yak-staging"
 entrypoint = "Texts"
+
+[[env.staging.services]]
+binding = "APP_LETTERS"
+service = "yak-staging"
+entrypoint = "AppLetters"
 
 [[env.staging.durable_objects.bindings]]
 name = "STORE"

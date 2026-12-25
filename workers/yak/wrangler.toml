@@ -660,9 +660,9 @@ service = "yak-esbuild"
 binding = "ONNX"
 service = "yak-onnx"
 
-# yak-letters (letters/) sends the directory's letters. Without this binding
-# the directory sends them itself. It deploys after this Worker, so it must
-# already exist when the binding is added.
+# yak-letters (letters/) sends the letters of the directory and of each app's
+# store. Without this binding a store sends its own. It deploys after this
+# Worker, so it must already serve a kind of store before that kind rings it.
 [[services]]
 binding = "LETTERS"
 service = "yak-letters"

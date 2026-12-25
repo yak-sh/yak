@@ -742,16 +742,19 @@ store. The config declares each by name, beside `plugins`:
 
 - The worker composes only its plugins' `./vocab` and `./effects`, and opens no
   graph. An entry with no options takes the stack's own for that plugin; `words`
-  names the effects it takes where that is not all of them.
+  names the effects it takes where that is not all of them, one the graph's own
+  documents declare included.
 - The plugin stays in `plugins`, whose vocabulary says what a commit owes. The
   store's process does not load that plugin's effects code.
 - `realtime` is for runs a person waits on: one that starts over five seconds
   late is reported.
 
 The plugin that supplies the machine lends the bell from its graph facet's
-`workers(host, options)`: `ring(worker, kind, name)` (`Workers`,
+`workers(host, options)`: `ring(worker, kind, name, about)` (`Workers`,
 `@yaks/host/workers`) says that the child stack `name` of `kind` has ready runs
-for that worker. It carries no run and waits for none.
+for that worker. It carries no run and waits for none. `about` is what the stack
+says of itself (`Host.stack.about`, read at each ring), such as the address its
+letters leave from, so one worker can serve many stacks, each as itself.
 [@yaks/effects](../effects/README.md#ringing-a-worker) decides when to ring. A
 config that declares workers and has no machine to lend them fails composition.
 

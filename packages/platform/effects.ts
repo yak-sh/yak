@@ -6,6 +6,7 @@ import type { Comp } from '@yaks/graph'
 import type { Handlers } from '@yaks/effects'
 import { noticeEnabled } from './notices-vocab.ts'
 import type { Noticing } from './notices.ts'
+import type { Subscription } from './notice-post.ts'
 import type { Mailroom } from './member-letters.ts'
 import type { Trials } from './outreach-trial.ts'
 
@@ -26,8 +27,15 @@ export let effects = (
 ): Handlers => ({
   ...noticing && noticeEnabled(noticing.graph.vocab)
     ? {
-      notice_post: async (...args) =>
-        await (await import('./notices.ts')).noticePost(noticing)(...args),
+      notice_post: async (...args) => {
+        let [{ noticePost }, { link }] = await Promise.all([
+          import('./notice-post.ts'),
+          import('./notices.ts'),
+        ])
+        let unsubscribes = (rows: Subscription[]) =>
+          Promise.all(rows.map((row) => link(noticing, row, 'unsubscribe')))
+        return await noticePost({ app: noticing.app, unsubscribes })(...args)
+      },
     } satisfies Handlers
     : {},
   ...letters ? lettering(letters) : {},

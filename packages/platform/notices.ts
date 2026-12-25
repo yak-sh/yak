@@ -1,14 +1,13 @@
 // Subscription links are app-bound seals. Subscription rows, confirmations
 // and fan-out letters use the app's graph and its existing metered mail effect.
-import { line } from '@yaks/query'
 import { type Bundle, type Graph, mint } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
 import { Stale } from '@yaks/graph/errors'
 import { parts } from '@yaks/mail'
-import type { Handler } from '@yaks/effects'
 import { opened, seal } from './seal.ts'
 import { noticeEnabled } from './notices-vocab.ts'
+import { privateLetter, type Subscription } from './notice-post.ts'
 
 /** What a host lends the store that sends an app's notices. */
 export type Noticing = {
@@ -20,15 +19,6 @@ export type Noticing = {
   secret?: string
 }
 
-type Subscription = Bundle & {
-  notice_subscription: {
-    owner: string
-    root: string
-    ticket: string
-    requested_at: string
-  }
-  notice_confirmed?: { at: string }
-}
 type Ticket = {
   app: string
   subscription: string
@@ -45,30 +35,25 @@ export let reply = (message: string, status = 200): Response =>
       'cache-control': 'no-store',
     },
   })
-let ticket = (at: Noticing, row: Subscription, action: string) =>
+let ticket = (at: Sealing, row: Subscription, action: string) =>
   seal('notice', {
     app: at.app,
     subscription: row.entity.eid,
     ticket: row.notice_subscription.ticket,
     action,
   }, at.secret!)
-let link = async (at: Noticing, row: Subscription, action: string) =>
+/** What a subscription link is sealed with, and for which app. */
+export type Sealing = Pick<Noticing, 'app' | 'secret'>
+
+/** The link that confirms or ends a subscription. */
+export let link = async (
+  at: Sealing,
+  row: Subscription,
+  action: string,
+): Promise<string> =>
   `${row.notice_subscription.root}api/notices/${action}?t=${
     encodeURIComponent(await ticket(at, row, action))
   }`
-let privateLetter = (
-  at: Noticing,
-  eid: string,
-  to: string,
-  title: string,
-  body: string,
-): Bundle => ({
-  entity: { eid },
-  doc: { title, body },
-  mail: {},
-  deliver: { to },
-  notice_letter: { owner: at.app },
-})
 
 let save = async (
   at: Noticing,
@@ -132,7 +117,7 @@ let subscribe = async (at: Noticing, email: unknown, root: string) => {
   await save(at, held, [
     { ...row, notice_confirmed: null },
     privateLetter(
-      at,
+      at.app,
       derivedEid(
         JSON.stringify([eid, row.notice_subscription.ticket, 'confirm']),
       ),
@@ -212,46 +197,4 @@ export let subscription = async (
   }
   let body = await req.json() as { email?: unknown; root: string }
   return subscribe(at, body.email, body.root)
-}
-
-/** A notice's durable fan-out uses stable letter ids, so retries cannot resend. */
-export let noticePost = (at: Noticing): Handler => async (event) => {
-  let [notice] = await at.graph.get([event.entity.eid])
-  if (!notice?.doc) return
-  if (!notice.notice_posted) {
-    await at.graph.apply([{
-      entity: notice.entity,
-      notice_posted: { at: event.at ?? new Date().toISOString() },
-    }])
-  }
-  let doc = notice.doc as { title?: string; body?: string }
-  let posted = (notice.notice_posted as { at?: string } | undefined)?.at ??
-    event.at
-  for (
-    let row of (at.app
-      ? await at.graph.read(
-        line`.notice_subscription.owner=${at.app} .notice_confirmed`,
-      )
-      : []) as Subscription[]
-  ) {
-    if (posted && row.notice_confirmed!.at > posted) continue
-    let eid = derivedEid(
-      JSON.stringify(['notice_letter', notice.entity.eid, row.entity.eid]),
-    )
-    let [held] = await at.graph.get([eid])
-    if (held) continue
-    await at.graph.apply([
-      privateLetter(
-        at,
-        eid,
-        row.entity.eid,
-        doc.title ?? 'Notice',
-        `${doc.body ?? ''}\n\n[Unsubscribe](${await link(
-          at,
-          row,
-          'unsubscribe',
-        )})`,
-      ),
-    ])
-  }
 }

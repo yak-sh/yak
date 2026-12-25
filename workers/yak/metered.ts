@@ -8,7 +8,8 @@ import { type Directory, directoryOf, stamp } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { heldBy, mailedTo } from '@yaks/mail/mailboxes'
-import { outgoing } from './post.ts'
+import type { Handing } from '@yaks/platform/app-letters-handed'
+import { mailTags, outgoing } from './post.ts'
 import { customFrom } from './mail-sender.ts'
 import { defect } from '@yaks/workerd/defects'
 import { ledger } from './model-spend.ts'
@@ -154,3 +155,26 @@ export let embeddings = (
   bind: Partial<Env> & { STORE?: Namespace } & Host,
   spaceOf: (dir: Directory) => Promise<Space | null>,
 ): Native => metered(bind, spaceOf, undefined, undefined, tabbed)
+
+/** What sends each app store's letters and texts for yak-letters: from the
+ * app's own addresses, counted against its space, as the store itself would
+ * (graph.ts `lending`). */
+export let appLetters = async (env: Env): Promise<Handing> => {
+  let [{ handing }, { appTexter }, { link }] = await Promise.all([
+    import('@yaks/platform/app-letters-handed'),
+    import('./app-texts.ts'),
+    import('@yaks/platform/notices'),
+  ])
+  return handing({
+    sender: (of) =>
+      metering(env, () => of.mail, outgoing(env, mailTags(of.store)), () => of),
+    texter: (of) =>
+      appTexter(env, () => of.phone, () => of.space, () => of.app),
+    unsubscribes: ({ app }, rows) =>
+      Promise.all(
+        rows.map((row) =>
+          link({ app, secret: env.SESSION_SECRET }, row, 'unsubscribe')
+        ),
+      ),
+  })
+}

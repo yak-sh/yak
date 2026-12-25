@@ -330,7 +330,12 @@ its callers use. Three documents only point at another package's words:
   a config takes them by listing them in `words`; one that lists @yaks/platform
   whole does not get them
 - `effects`: `notice_post`, where the host lends what notices are sent with
-  (`notices`, `Noticing`)
+  (`notices`, `Noticing`). `notice-post` is its code, which needs no graph and
+  no secret
+- `app-letters`: an app store's mail and phone plugins, the `letters` worker
+  that can send for it, and what the store says of itself as it rings
+  (`AppAbout`). `app-letters-handed` is the sender, texter and notice links that
+  worker is lent, served by the process that holds the keys
 - `refusals-vocab`: the hourly refusal report the directory owes
 - `directory-row`, `directory-space`, `directory-decisions`: the directory's
   read model, space projection, and seat and landing decisions. `inside(tx)`

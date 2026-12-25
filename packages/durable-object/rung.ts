@@ -29,6 +29,10 @@ export type Rung = Omit<Lent, 'report'> & {
   /** The namespace of its own `Room` objects, for runs longer than the 30
    * seconds an answered request may work. Each takes `max` runs at once. */
   rooms?: Namespace
+  /** What it is lent for the one stack that rang, over the rest: a sender that
+   * spends from that stack's budget, its own options (`Ring.about`). Nothing
+   * where every stack of the kind is lent the same. */
+  of?: (ring: Ring) => Omit<Lent, 'report'> | undefined
   /** A failure nobody else hears, by what it was in (default: the console). */
   report?: (error: unknown, entry: string) => unknown
 }
@@ -67,7 +71,8 @@ export type Working<Env> = {
 /**
  * The Worker that is the worker `name` of `config`, or of each of its `stacks`
  * that declares one. Each kind is composed once per environment, its plugins'
- * options read from it. It has no public address: whoever rings it chooses
+ * options read from it, or for each ring where `of` lends that stack its own.
+ * It has no public address: whoever rings it chooses
  * which stack it asks for work, and learns nothing.
  *
  * ```ts ignore
@@ -92,12 +97,15 @@ export let rung = <Env extends object>(
   }
   // Kept once composed, never as its promise, which belongs to the request
   // that made it.
-  let composed = async (env: Env, kind: string): Promise<Hired> => {
-    let { kinds, options, report, rooms: _, ...lent } = holds(env)
-    let made = kinds.get(kind)
+  let composed = async (env: Env, ring: Ring): Promise<Hired> => {
+    let { kinds, report, rooms: _, of, ...every } = holds(env)
+    let { kind } = ring
+    let own = of?.(ring)
+    let made = own ? undefined : kinds.get(kind)
     if (made) return made
     let stack = kind && config.stacks ? config.stacks[kind] : config
     if (!stack) throw new Error(`no stack is of kind ${kind}`)
+    let { options, ...lent } = { ...every, ...own }
     made = await hired(stack, name, load, {
       ...lent,
       options: (plugin, said) => {
@@ -106,7 +114,7 @@ export let rung = <Env extends object>(
       },
       report: (error, { handler }) => told(report)(error, `effect ${handler}`),
     })
-    kinds.set(kind, made)
+    if (!own) kinds.set(kind, made)
     return made
   }
   let told = (report: Rung['report']) =>
@@ -125,18 +133,19 @@ export let rung = <Env extends object>(
         clock,
         taking,
         async (signal) =>
-          await (await composed(env, ring.kind)).work(door, signal, more),
+          await (await composed(env, ring)).work(door, signal, more),
       )
     } catch (error) {
       await told(report)(error, `work ${name}`)
     }
   }
   // Settled once the room heard, never once it has worked.
-  let enter = async (rooms: Namespace, { kind, name, n }: Placed) => {
+  let enter = async (rooms: Namespace, ring: Placed) => {
+    let { kind, name, n } = ring
     let answer = await stubOf(rooms, `${n} ${kind} ${name}`).fetch(
       new Request('https://room/ring', {
         method: 'POST',
-        body: JSON.stringify({ kind, name, n }),
+        body: JSON.stringify(ring),
       }),
     )
     await answer.body?.cancel()

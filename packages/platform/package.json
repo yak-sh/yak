@@ -196,7 +196,10 @@
     "./seal": "./seal.ts",
     "./page-feedback": "./page-feedback.ts",
     "./effects": "./effects.ts",
-    "./notices": "./notices.ts"
+    "./notices": "./notices.ts",
+    "./notice-post": "./notice-post.ts",
+    "./app-letters": "./app-letters.ts",
+    "./app-letters-handed": "./app-letters-handed.ts"
   },
   "yaksMoved": {
     "./operator-chat": "@yaks/operator/operator-chat",

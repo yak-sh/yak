@@ -2,10 +2,11 @@
 // worker is a Worker of its own, rung by a word that says whose work is ready.
 // It hears it in one call and answers before it works, in rooms of its own where
 // its runs take minutes (./rung.ts). A Queue may carry the word instead.
-import type { Workers } from '@yaks/host/workers'
+import type { About, Workers } from '@yaks/host/workers'
 
-/** What a ring says: the child stack that has ready runs. */
-export type Ring = { kind: string; name: string }
+/** What a ring says: the child stack that has ready runs, and what that stack
+ * says of itself. */
+export type Ring = { kind: string; name: string; about?: About }
 
 /** A Worker as another reaches it: its service binding. */
 export type Service = { fetch(request: Request): Promise<Response> }
@@ -32,10 +33,10 @@ export type Bells = Readonly<Record<string, Service | Queue>>
  * ```
  */
 export let rings = (bells: Bells): Workers => ({
-  ring: async (worker, kind, name) => {
+  ring: async (worker, kind, name, about) => {
     let bound = Object.hasOwn(bells, worker) ? bells[worker] : undefined
     if (!bound) throw new Error(`no Worker is bound for the worker ${worker}`)
-    let said: Ring = { kind, name }
+    let said: Ring = { kind, name, ...about ? { about } : {} }
     // A service binding answers to any method's name, so `fetch` is asked for
     // first.
     if (!('fetch' in bound)) return void await bound.send(said)

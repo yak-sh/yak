@@ -6,6 +6,7 @@ import type { Config, Plug } from '@yaks/host/config'
 import type { FacetName } from '@yaks/host'
 import { sessionLens } from '@yaks/session/lens'
 import { hosted } from './app-vocab.ts'
+import { mail, phone, workers } from './app-letters.ts'
 import { modelFamilies, modelOutputs } from '@yaks/model/app-model-families'
 
 /** The sandbox image a store's shell jobs run in, by the tag its Dockerfile
@@ -133,19 +134,8 @@ let appStack: Plug[] = [
   { use: '@yaks/project', facets: ['vocab'], words: ['filed', 'project'] },
   ...links,
   { use: '@yaks/notify', facets: ['vocab'], words: ['subscription'] },
-  {
-    use: '@yaks/mail',
-    facets: toolFacets,
-    with: { sender: { via: 'worker' } },
-  },
-  // An app's texts: the people it texts and their agreement, the texts it
-  // sends from its number and those that arrive at it (app-texts.ts).
-  {
-    use: '@yaks/phone',
-    facets: ['vocab', 'effects'],
-    words: ['phone', 'sms_consent', 'text', 'text_post'],
-    with: { sender: { via: 'worker' } },
-  },
+  mail,
+  phone,
   // What is said on the chat connections the app uses, and what it says
   // there: each message heard lands as a row, and a row it writes to a
   // room is posted by the connection's bot (workers/yak chat.ts).
@@ -312,3 +302,17 @@ export let versions = {
 export let appVersionsConfig: Config = {
   plugins: [...appStack, versions, ...appBehind],
 }
+
+let left = (config: Config): Config => ({
+  ...config,
+  plugins: [
+    ...config.plugins ?? [],
+    { use: '@yaks/durable-object', facets: ['graph'] },
+  ],
+  workers,
+})
+
+/** {@link appConfig} and {@link appVersionsConfig} with their letters, texts and
+ * notices left to the `letters` worker (./app-letters.ts). */
+export let appStaffedConfig: Config = left(appConfig)
+export let appVersionsStaffedConfig: Config = left(appVersionsConfig)

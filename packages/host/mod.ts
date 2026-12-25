@@ -33,7 +33,7 @@ import type { Config, Options, Plug } from './config.ts'
 import type { Meaning } from './facets.ts'
 import type { Chatter, Sender, Texter } from './senders.ts'
 import type { Children } from './children.ts'
-import type { Workers } from './workers.ts'
+import type { About, Workers } from './workers.ts'
 import type { Keeper } from './keepers.ts'
 export type {
   Chat,
@@ -175,8 +175,9 @@ export interface Host {
    * runs them (./workers.ts). */
   workers?: Readonly<Record<string, Workers>>
   /** Which child of its parent this stack is, as the parent reaches it
-   * (./children.ts). Absent for a stack with no parent. */
-  stack?: { kind: string; name: string }
+   * (./children.ts). Absent for a stack with no parent. `about` is what it
+   * tells each worker it rings of itself, read as it rings. */
+  stack?: { kind: string; name: string; about?: () => About }
   /** The command that serves one child stack of this host's config on a Unix
    * socket, for the plugin that runs children as processes. Absent where the
    * config came from no file. */

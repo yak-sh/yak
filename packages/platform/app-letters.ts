@@ -1,0 +1,52 @@
+// An app store's letters, texts and notices, and the worker that sends them
+// (@yaks/host `workers`). Apart from ./config.ts, whose every vocabulary the
+// worker needs none of.
+import type { Config, Plug } from '@yaks/host/config'
+import type { About } from '@yaks/host/workers'
+
+/** @yaks/mail as an app's store composes it. */
+export let mail: Plug = {
+  use: '@yaks/mail',
+  facets: ['vocab', 'graph', 'effects', 'tools'],
+  with: { sender: { via: 'worker' } },
+}
+
+/** @yaks/phone as an app's store composes it: the people it texts and their
+ * agreement, the texts it sends from its number and those that arrive at it. */
+export let phone: Plug = {
+  use: '@yaks/phone',
+  facets: ['vocab', 'effects'],
+  words: ['phone', 'sms_consent', 'text', 'text_post'],
+  with: { sender: { via: 'worker' } },
+}
+
+/** The worker that sends them. `notice_post` is declared by an app's own
+ * manifest (./notices-vocab.ts `noticeEffects`). */
+export let workers: Config['workers'] = {
+  letters: {
+    realtime: true,
+    plugins: [
+      '@yaks/mail',
+      '@yaks/phone',
+      { use: '@yaks/platform', words: ['notice_post'] },
+    ],
+  },
+}
+
+/** What an app's store says of itself as it rings a worker: who pays for what
+ * it sends, and the addresses it is sent from. */
+export type AppAbout = About & {
+  /** its own name, which a provider's notice about a letter comes back by */
+  store: string
+  app: string | null
+  space: string | null
+  /** the address its letters leave from */
+  mail: string | null
+  /** its own number, empty for none */
+  phone: string | null
+  /** where the owner's copy of its mail goes, empty for none */
+  bcc: string | null
+}
+
+/** Its owner's copy, as @yaks/mail's `bcc` option takes it. */
+export let copied = (bcc: string | null): string[] => bcc ? [bcc] : []

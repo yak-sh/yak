@@ -219,6 +219,13 @@ export let classes: Record<string, Deferred> = {
         await (await phone()).went?.(text, since) ?? null,
     })
   }),
+  // And each app store's letters, texts and notice links, sent and counted as
+  // that app's.
+  AppLetters: entered(
+    WorkerEntrypoint,
+    ['send', 'once', 'text', 'went', 'unsubscribes'],
+    async (_ctx, env) => (await import('../metered.ts')).appLetters(env),
+  ),
   // What yak-build (build/) asks to make a release again: the keys a release
   // needs stay in this Worker.
   Remakes: entered(WorkerEntrypoint, ['remake'], (_ctx, env) => ({

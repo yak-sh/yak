@@ -484,8 +484,8 @@ export type Env = AdSettings & AiBindings & {
   // Absent in a test run and the workerd probes.
   RASTER?: Fetcher
   ONNX?: Fetcher
-  // yak-letters (letters/), rung for the directory's letters. Absent, the
-  // directory sends them itself (graph.ts `configOf`).
+  // yak-letters (letters/), rung for the letters of the directory and of each
+  // app's store. Absent, a store sends its own (graph.ts `configOf`).
   LETTERS?: Fetcher
   // yak-git (git/), rung for the directory's Git work. Absent, the directory
   // does it itself.
