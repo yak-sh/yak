@@ -2,7 +2,7 @@ import { type Built, joined, line, sub } from '@yaks/query'
 import { SPACE_ABOUT } from '@yaks/platform/directory-space'
 import type { Roster } from '@yaks/platform/directory-types'
 export type { Roster }
-import type { Metered } from '@yaks/platform/directory-types'
+import type { Drawn, Metered } from '@yaks/platform/directory-types'
 import { meteredOf, type MeteredRow } from '@yaks/platform/space-row'
 import { firstOf } from '@yaks/platform/routes'
 import type { ReleaseView } from '@yaks/platform/release-index'
@@ -95,6 +95,7 @@ type Row = MeteredRow & {
   published?: { name?: string | null; about?: string | null }
   theme?: { theme_color?: string | null; background_color?: string | null }
   app_icon?: { drawn?: string | null }
+  app_splash?: { key?: string | null; dark?: boolean | null }
   screenshot?: { blob?: string | null }
   rooted?: unknown
   release_view?: ReleaseView
@@ -119,6 +120,7 @@ export type PageApp = Omit<NonNullable<Row['app']>, 'slug' | 'access'> & {
     backgroundColor: string | null
   } | null
   generatedIcon?: string | null
+  splash?: Drawn
   screenshot?: string | null
   rooted: boolean
   publishing?: boolean
@@ -161,6 +163,9 @@ export let pageApp = (row: Row): PageApp | null => {
       }
       : null,
     generatedIcon: row.app_icon?.drawn,
+    ...(row.app_splash?.key
+      ? { splash: { key: row.app_splash.key, dark: !!row.app_splash.dark } }
+      : {}),
     screenshot: row.screenshot?.blob,
     rooted: row.rooted != null,
     // The public files door handles these paths before the app's own files.
