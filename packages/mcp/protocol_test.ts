@@ -71,3 +71,22 @@ test('a server with no completing prompt does not claim completions', () => {
   built.prompt('plain', {}, () => ({ messages: [] }))
   assertEquals(built.capabilities().completions, undefined)
 })
+
+test('a prompt nobody offers, or one missing what it requires, is refused', async () => {
+  let built = protocol({ info: { name: 'test', version: '1' } })
+  built.prompt(
+    'make',
+    { arguments: [{ name: 'what', required: true }] },
+    () => ({ messages: [] }),
+  )
+  let get = async (name: string, args: Json) =>
+    (await built.answer({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'prompts/get',
+      params: { name, arguments: args },
+    }, 'legacy')).reply as Json
+  assertEquals(((await get('nope', {})).error as Json).code, -32602)
+  assertEquals(((await get('make', {})).error as Json).code, -32602)
+  assertEquals((await get('make', { what: 'x', extra: 'y' })).error, undefined)
+})
