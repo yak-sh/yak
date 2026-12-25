@@ -14,6 +14,7 @@
     "./children": "./children.ts",
     "./workers": "./workers.ts",
     "./hired": "./hired.ts",
+    "./tool-door": "./tool-door.ts",
     "./config": "./config.ts",
     "./documents": "./documents.ts",
     "./keywords": "./keywords.ts",

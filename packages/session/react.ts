@@ -433,6 +433,9 @@ export type Deps = {
     schedule: (work: () => Promise<void>) => void
     applies?: (session: Eid, model: string) => boolean | Promise<boolean>
   }
+  /** Has whoever answers for this step wait for work it leaves going, where a
+   * write made after that is refused (@yaks/host `Host.keep`). */
+  keep?: (work: Promise<unknown>) => void
   /** Project old turn context out of a cold request without archiving it. */
   elideCold?: boolean
   /** Whether a transcript drops (`drops`), for a host whose personas wear
@@ -2351,10 +2354,11 @@ export let react = async (
       let announce = () => {
         if (started) return
         started = true
-        void outlasted(
+        let told = outlasted(
           call,
           () => finished || !!deps.signal?.aborted || !!deps.stopping?.aborted,
         ).catch((error) => deps.report?.(error, session, 'pending'))
+        deps.keep?.(told)
       }
       let timer = setTimeout(announce, deps.patience ?? PATIENCE)
       try {

@@ -9,6 +9,7 @@ import * as disk from '@yaks/file/io'
 import { type Clock, sleep, system } from '@yaks/fp'
 import type { Graph } from '@yaks/graph'
 import type { Config } from '@yaks/host'
+import { type StoreTools, toolDoor } from '@yaks/host/tool-door'
 import { bell, type Workers } from '@yaks/host/workers'
 import { admitter, managedRoom } from '@yaks/machine/room'
 import { Interrupted } from '@yaks/tools/errors'
@@ -17,7 +18,10 @@ import { resolve } from 'node:path'
 import { yak } from './serves.ts'
 
 /** The store a host's workers reach. */
-export type Store = { graph: Graph; fx: Effects } & Standing
+export type Store =
+  & { graph: Graph; fx: Effects }
+  & Standing
+  & Partial<StoreTools>
 
 /** The door over a store, for its workers alone: whoever reaches it is
  * trusted, so what it listens on is the caller's to guard. */
@@ -30,7 +34,15 @@ export let doorOf = (
     // A worker reads as the store does, never as a caller nobody named.
     read: () => ({ person: undefined }),
     trust: () => ({ graph, actor: null }),
-    trusted: { ...doors(() => store().fx), ...graphDoor, ...standDoor(store) },
+    trusted: {
+      ...doors(() => store().fx),
+      ...graphDoor,
+      ...standDoor(store),
+      ...toolDoor(() => {
+        let { tools = [], reply, meaning } = store()
+        return { tools, reply, meaning }
+      }),
+    },
   })
 }
 

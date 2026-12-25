@@ -114,3 +114,4 @@ export {
 export { standing } from './invocation.ts'
 export { OUTAGE, patient } from './patient.ts'
 export { firstPending } from './ready.ts'
+export { LATE } from './pool.ts'

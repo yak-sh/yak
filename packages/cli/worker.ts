@@ -6,39 +6,55 @@ import { denoListen } from '@yaks/api'
 import * as disk from '@yaks/file/io'
 import { artifactsAt } from '@yaks/file/blobs'
 import { resolvers } from '@yaks/fp'
-import type { Config, Options } from '@yaks/host'
-import { facetsOf, revealed, used } from '@yaks/host/config'
+import type { Config, Host, Options } from '@yaks/host'
+import { configured, revealed } from '@yaks/host/config'
 import { hired } from '@yaks/host/hired'
+import { type StoreTools, storeTools } from '@yaks/host/tool-door'
+import { LATE } from '@yaks/effects'
 import { filled } from '@yaks/effects/work'
-import { selfEid } from '@yaks/process'
+import { gone as over, selfEid, store as rows } from '@yaks/process'
 import { socketClient } from '@yaks/process/http'
 import { answering, rung } from '@yaks/process/rung'
 import { type Wind, wind } from '@yaks/process/wind'
+import { runner } from '@yaks/tools'
 import { dbOf } from './config.ts'
+import { GRACE } from './drain.ts'
+import { resolveHome } from './machines.ts'
 import { reporter, revision } from './report.ts'
+import { sandboxCapabilities, sandboxSecrets } from './sandboxes.ts'
 import { stacked } from './stack.ts'
 import { lookup, vaultOf } from './vault.ts'
 import { facet } from './words.ts'
+import { workspaceCapabilities } from './workspaces.ts'
 
-/** A config whose worker `name` speaks every word of its stack, whatever its
- * own entries bring. A handler asks the vocabulary what its graph can hold, so
- * one missing a word does less and says nothing: a letter leaves without its
- * files. */
-export let speaking = (config: Config, name: string): Config => {
-  let worker = config.workers?.[name]
-  if (!worker) return config
-  let words = (p: Parameters<typeof facetsOf>[0]) =>
-    facetsOf(p)?.includes('vocab') ?? true
-  let own = new Set(worker.plugins.filter(words).map(used))
-  let rest = (config.plugins ?? []).filter((p) => words(p) && !own.has(used(p)))
-    .map((p) => ({ use: used(p), facets: ['vocab' as const] }))
-  return {
-    ...config,
-    workers: {
-      ...config.workers,
-      [name]: { ...worker, plugins: [...worker.plugins, ...rest] },
-    },
-  }
+// What a session's work needs of the machine and the store's tools, made over
+// the worker's own graph. The host is the one being composed, so each reads it
+// when used.
+let equipped = (
+  host: Host,
+  config: Config,
+  tools: StoreTools,
+  report: NonNullable<Host['report']>,
+) => {
+  let me = selfEid()
+  let gone = (holder: string) => over(rows(host.graph), holder, { me })
+  Object.assign(host, tools, { me, gone })
+  host.workspaces = workspaceCapabilities(host, config)
+  host.sandboxes = sandboxCapabilities(host, config)
+  host.resolveHome = resolveHome(host, config)
+  host.runner = runner(host.graph, {
+    tools: tools.tools,
+    owner: me,
+    gone,
+    ...tools.reply ? { reply: tools.reply } : {},
+    report: (error, call, tool) =>
+      report(error, {
+        actor: call.$actor ?? undefined,
+        during: { entity: call.entity.eid, kind: 'call', process: me },
+        tags: { tool },
+      }),
+  })
+  host.registry = host.runner.registry
 }
 
 /** Run the worker `name` of the config at `path`: rung on `socket`, taking
@@ -71,8 +87,23 @@ export let worker = async (
   let failed = (error: unknown, handler?: string) =>
     void report(error, { tags: handler ? { handler } : {} })
   try {
-    let { work, close } = await hired(speaking(config, name), name, facet, {
+    let host: Host | undefined
+    let tools = await storeTools(
+      (path, init) => store.fetch(`http://store${path}`, init),
+      () => host!.vocab,
+    )
+    let { work, close } = await hired(config, name, facet, {
       host: {
+        configuredPlugins: () =>
+          configured(config, { secret }).map(
+            ([use, options, words, facets]) => ({
+              use,
+              with: options,
+              words,
+              facets,
+            }),
+          ),
+        grace: GRACE,
         artifacts: artifactsAt(dbOf(config)),
         observed: report.observe,
         report: (error, context) => report(error, context),
@@ -80,6 +111,20 @@ export let worker = async (
         stopping: stop.signal,
         vault,
       },
+      ready: (made) => {
+        host = made
+        equipped(
+          made,
+          sandboxSecrets(config, { secret }),
+          tools,
+          (error, context) => report(error, context),
+        )
+      },
+      speaks: config.plugins,
+      // Its runs wait on models and child processes, so what bounds it is its
+      // thread, as it bounds the store's own pool.
+      max: Infinity,
+      late: LATE,
       options: (_, said) => revealed(said, { secret }) as Options,
       version,
       report: (error, { handler }) => failed(error, handler),

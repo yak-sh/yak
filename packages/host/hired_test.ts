@@ -49,10 +49,10 @@ test('an entry that names words takes only those effects', async () => {
   equal(names, ['mail_post'])
 })
 
-test('code for an effect its plugin does not declare is refused', async () => {
+test('code for an effect no plugin of its worker declares is refused', async () => {
   await throws(
     () => made({ plugins: ['mail'] }, { mail_typo: run }),
-    'mail handles mail_typo, which it does not declare',
+    'mail handles mail_typo, which no plugin here declares',
   )
 })
 

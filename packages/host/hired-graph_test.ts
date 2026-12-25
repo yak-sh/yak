@@ -63,11 +63,13 @@ let rig = async (letters: string[], post: Post) => {
     ) => [(b.effect as Comp).target, b.entity.eid]),
   )
   let lent: Graph
+  let given: Host
   let released: string[] = []
   let facets: Record<string, unknown> = {
     vocab: { docs: [doc] },
     effects: {
       effects: (host: Host) => {
+        given = host
         let g = lent = host.graph
         host.defer(() => void released.push('first'))
         host.defer(() => void released.push('last'))
@@ -92,6 +94,7 @@ let rig = async (letters: string[], post: Post) => {
     stood,
     released,
     lent: lent!,
+    host: given!,
     door: { fetch },
   }
 }
@@ -159,5 +162,18 @@ test('a run has its store write the row of a tool only the store holds', async (
   let r = await rig(['ada'], (_g, _eid, host) => host.stand!(toolEid('fold')))
   equal(await r.work(r.door), 1)
   equal(r.stood, ['fold'])
+  equal(await r.own.read('.effect'), [])
+})
+
+test('a run is answered once the work it kept has written', async () => {
+  let gate = resolvers<void>()
+  let r = await rig(['ada'], (g, eid) => {
+    r.host.keep!(gate.promise.then(() => copy(g, eid)))
+    return Promise.resolve()
+  })
+  let working = r.work(r.door)
+  gate.resolve()
+  equal(await working, 1)
+  equal((await r.own.get(['ada']))[0].posted, { to: 'ada' })
   equal(await r.own.read('.effect'), [])
 })

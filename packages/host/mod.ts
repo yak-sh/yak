@@ -214,6 +214,11 @@ export interface Host {
     args?: string[]
     env?: Record<string, string>
   }>
+  /** Have the run being worked wait for `work` before it is answered: what a
+   * handler leaves going past its return and still writes for. Only a worker
+   * lends it (./hired.ts), where a write needs its run's claim; elsewhere such
+   * work goes on alone. */
+  keep?: (work: Promise<unknown>) => void
   /** Whether this host's machine has room to start one more process, which it
    * then holds for it. */
   room?: () => Promise<boolean>

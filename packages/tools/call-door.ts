@@ -70,6 +70,12 @@ export let saying = (
   }]
 }
 
+/** Run a tool's body in its store for `call`, naming who asked. */
+export let within = <T>(tool: NamedTool, call: Bundle, work: () => T): T => {
+  let via = who(call)?.via
+  return asking({ door: tool.name, ...via && { session: via } }, work)
+}
+
 /** Those paths, for a host to serve to requests it trusts and to nobody else
  * (@yaks/api `Options.trusted`). */
 export let callDoor = (
@@ -88,13 +94,7 @@ export let callDoor = (
     let at = calls(), to = String((call.call as Comp).to)
     let tool = at.tool(to)
     if (!tool) throw new Error(`this store has no tool ${to}`)
-    let via = who(call)?.via
-    return told(
-      await asking(
-        { door: tool.name, ...via && { session: via } },
-        () => tool.run(call, at.graph()),
-      ),
-    )
+    return told(await within(tool, call, () => tool.run(call, at.graph())))
   },
   [LAND]: async (request, graph) => {
     let { bundles: said, say, check, branch } = await request.json() as

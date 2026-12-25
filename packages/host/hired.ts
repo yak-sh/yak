@@ -37,6 +37,13 @@ import { type Taken, taking, wordsOf } from './words.ts'
 export type Lent = {
   /** What the plugins are lent: senders, a report, artifacts. */
   host?: Partial<Host>
+  /** Add what is made over the worker's own graph, before any plugin is asked
+   * for its handlers. */
+  ready?: (host: Host) => void
+  /** The plugins whose words it speaks (default those of its own entry). A
+   * handler asks the vocabulary what its graph can hold, so one missing a word
+   * does less and says nothing. */
+  speaks?: Plug[]
   /** Each plugin's options as this machine reads them, such as with its
    * secrets revealed. */
   options?: (plugin: string, options: Options) => Options
@@ -48,6 +55,9 @@ export type Lent = {
   version?: string
   /** How many runs it takes at once. */
   max?: number
+  /** How late its thread may run (ms) before it takes no more
+   * (@yaks/effects `work`). */
+  late?: number
   clock?: Clock
   /** What it could not say through the store (@yaks/effects `work`). */
   report?: Report
@@ -72,7 +82,8 @@ export type Hired = {
 
 // The run some code is called in: its stack's door, and its claim.
 type Go = (path: string, init?: RequestInit) => Promise<Response>
-type Running = { go: Go; claim: Claim }
+// `kept` is what it is still waited on for (`Host.keep`).
+type Running = { go: Go; claim: Claim; kept: Set<Promise<unknown>> }
 
 // An entry as the worker composes it: with the stack's options and words where
 // it says none.
@@ -100,11 +111,13 @@ export let hired = async (
     throw new CallError('config', `this config declares no worker ${name}`)
   }
   let plugins = configured({ plugins: declared.plugins.map(filled(config)) })
-  let [vocabs, effects] = await Promise.all([
+  let [vocabs, effects, spoken] = await Promise.all([
     taking(plugins, 'vocab', load),
     taking(plugins, 'effects', load),
+    lent.speaks &&
+    taking(configured({ plugins: lent.speaks }), 'vocab', load),
   ])
-  let { vocab } = wordsOf(vocabs)
+  let { vocab } = wordsOf(spoken ?? vocabs)
   let current = new AsyncLocalStorage<Running>()
   let running = (): Running => {
     let run = current.getStore()
@@ -112,17 +125,24 @@ export let hired = async (
     throw new Error(`the worker ${name} reaches its graph only within a run`)
   }
   let releases: (() => void | Promise<void>)[] = []
+  let graph = remoteGraph(
+    async (path, init) => await running().go(path, init),
+    { vocab, claim: () => running().claim, query: lent.query },
+  )
   let host = {
     ...lent.host,
     config,
     roles: ['effects'],
     vocab,
-    graph: remoteGraph(async (path, init) => await running().go(path, init), {
-      vocab,
-      claim: () => running().claim,
-      query: lent.query,
-    }),
+    graph,
+    storage: graph.storage,
     stand: standOver(async (path, init) => await running().go(path, init)),
+    keep: (work: Promise<unknown>) => {
+      let { kept } = running()
+      let done = () => void kept.delete(work)
+      kept.add(work)
+      work.then(done, done)
+    },
     defer: (release: () => void | Promise<void>) => void releases.push(release),
   } as unknown as Host
   // A provider is lent only where the worker's own entry names its `graph`
@@ -142,11 +162,17 @@ export let hired = async (
   host.texters = lending(lenders, host, 'texters', host.texters)
   host.chatters = lending(lenders, host, 'chatters', host.chatters)
   host.embedders = lending(lenders, host, 'embedders', host.embedders)
+  lent.ready?.(host)
   let handlers: Handlers = {}
-  for (let [mod, options, plugin, words] of effects) {
-    let facet = vocabs.find(([, , p]) => p == plugin)?.[0]
-    let known = effectsIn([...facet?.docs ?? [], ...facet?.named ?? []])
-    let taken = effectsIn(entered(facet, words, plugin))
+  // One plugin may lend the code of an effect another declares, as a harness
+  // does a session's, where this worker's entry names both.
+  let known = vocabs.flatMap(([facet]) =>
+    effectsIn([...facet.docs ?? [], ...facet.named ?? []])
+  )
+  let taken = vocabs.flatMap(([facet, , plugin, words]) =>
+    effectsIn(entered(facet, words, plugin))
+  )
+  for (let [mod, options, plugin] of effects) {
     let made = mod.effects?.(host, lent.options?.(plugin, options) ?? options)
     for (let [id, run] of Object.entries(made ?? {})) {
       // The stack rings a worker for what its plugins declare, so it would
@@ -154,7 +180,7 @@ export let hired = async (
       if (!known.some((e) => e.name == id)) {
         throw new CallError(
           'config',
-          `${plugin} handles ${id}, which it does not declare: ` +
+          `${plugin} handles ${id}, which no plugin here declares: ` +
             `the worker ${name} is never rung for it`,
         )
       }
@@ -164,11 +190,14 @@ export let hired = async (
   // Each handler as one door's runs call it, with what it says beside its code.
   let within = (go: Go) => (run: Handler): Handler =>
     Object.assign(
-      ((event, tx, write, attempt) =>
-        current.run(
-          { go, claim: attempt!.claim! },
+      (async (event, tx, write, attempt) => {
+        let kept = new Set<Promise<unknown>>()
+        await current.run(
+          { go, claim: attempt!.claim!, kept },
           () => run(event, tx, write, attempt),
-        )) as Handler,
+        )
+        while (kept.size) await Promise.allSettled(kept)
+      }) as Handler,
       run,
     )
   return {
@@ -185,11 +214,12 @@ export let hired = async (
             },
           }),
         )
-      let { query, version, max, clock, report } = lent
+      let { query, version, max, late, clock, report } = lent
       let bound = mapObj(within(go))(handlers)
       return worker(remote(go, { query, vocab }), bound, {
         version,
         max,
+        late,
         ...more,
         clock,
         report,

@@ -296,6 +296,7 @@ export let effects = (
         times: true,
         stopping: host.stopping,
         grace: host.grace,
+        keep: host.keep,
         over: async (session) => {
           if (host.workspaces) await stopStarted(g, host.workspaces, session)
         },

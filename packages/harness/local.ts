@@ -154,7 +154,8 @@ export let here = async (
     opts.workspaces ?? h.workspaces,
   )
   const mcp = mcpTools(h, auth.signin, auth.mcp)
-  h.fx.created('mcp_server', mcp.refresh).changed('mcp_server', mcp.refresh)
+  // A worker hears no commits. Its registry is read again before each use.
+  h.fx?.created('mcp_server', mcp.refresh).changed('mcp_server', mcp.refresh)
     .removed('mcp_server', mcp.refresh)
   let named: Tool[] | undefined
   let checkpoints = new Set<Promise<void>>()
@@ -164,6 +165,7 @@ export let here = async (
       checkpoints.add(pending)
       let done = () => checkpoints.delete(pending)
       pending.then(done, done)
+      h.keep?.(pending)
     },
   })
   let lent: AgentOpts<Harness> = {

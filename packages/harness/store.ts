@@ -59,6 +59,9 @@ export type Harness = {
    * read when a transcript names one the harness does not carry for all */
   hostTools?: () => NamedTool[]
   migrations?: MigrationMonitor
+  /** has a worker's run wait for work it leaves going (@yaks/host
+   * `Host.keep`) */
+  keep?: Host['keep']
   close: () => void | Promise<void>
 }
 
@@ -92,6 +95,7 @@ export let hosted = (
     observed: host.observed,
     hostTools: () => host.tools,
     migrations: host.storage.migrations,
+    keep: host.keep,
     close,
   }
 }
