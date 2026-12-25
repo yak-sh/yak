@@ -372,16 +372,6 @@ test('operational interruption retains partial context, waits, and continues fro
     let rows = await a.transcript(id)
     assertEquals(statusOf(rows), 'failed')
     assertEquals(rows.filter((b) => b.exception).length, 0)
-    console.log(
-      rows.map((b) =>
-        JSON.stringify({
-          ...b,
-          entity: b.entity.eid.slice(0, 4),
-          created: 0,
-          entry: 0,
-        })
-      ),
-    )
     assertEquals(rows.filter((b) => b.interrupted).length, 1)
     await a.resume()
     await a.resume()

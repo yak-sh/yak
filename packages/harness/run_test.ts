@@ -4,11 +4,10 @@ import { assert, assertEquals, assertRejects } from '@std/assert'
 import { type Comp, identityEid } from '@yaks/graph'
 import type { Model } from '@yaks/model'
 import { react, statusOf, transcript, UnknownSession } from '@yaks/session'
-import { seed } from './agent.ts'
+import { agent, seed } from './agent.ts'
 import { sessionTitle } from '@yaks/session'
 import { sessionTree } from './tree.ts'
-import { local } from './local.ts'
-import { harness } from './testing.ts'
+import { memory } from './memory_testing.ts'
 import { test, until } from '@yaks/testing'
 
 // A model that answers with whatever it was last told, so a test can see the
@@ -30,29 +29,29 @@ let echo: Model = (req) =>
     }],
   })
 
-let started = async (model: Model = echo) =>
-  await local({
+let started = (model: Model = echo) =>
+  agent({
     name: 'gpt-6-astra',
-    h: await harness(),
+    provider: 'openai',
+    h: memory(),
     model,
     tools: [],
   })
 
 test('the seed is the same rows however many times it is applied', async () => {
-  let h = await harness()
-  h.g.apply(seed({ provider: 'openai', model: 'gpt-6-astra' }), {
-    trusted: true,
-  })
-  h.g.apply(seed({ provider: 'openai', model: 'gpt-6-astra' }), {
-    trusted: true,
-  })
-  assertEquals((await h.g.read('.provider&*')).length, 1)
-  assertEquals((await h.g.read('.serves&*')).length, 1)
-  let models = await h.g.read('.model&*')
-  assertEquals(models.map((b) => b.entity.eid), [
-    identityEid('model', ['gpt-6-astra']),
-  ])
-  h.close()
+  let h = memory()
+  let seeded = async () => {
+    await h.g.apply(seed({ provider: 'openai', model: 'gpt-6-astra' }), {
+      trusted: true,
+    })
+    let rows = await Promise.all(
+      ['.provider&*', '.serves&*', '.model&*'].map((q) => h.g.read(q)),
+    )
+    return rows.map((found) => found.map((b) => b.entity.eid))
+  }
+  let once = await seeded()
+  assertEquals(await seeded(), once)
+  assert(once[2].includes(identityEid('model', ['gpt-6-astra'])))
 })
 
 test('a started transcript runs to settled and reads back', async () => {
@@ -200,10 +199,11 @@ test('the agent reads bare and filed open work, including claims and blocked fac
 })
 
 test('resume wakes what a restart left owed a turn', async () => {
-  let h = await harness()
+  let h = memory()
   // A transcript with an input nobody answered — what a killed harness leaves.
-  let quiet = await local({
+  let quiet = agent({
     name: 'gpt-6-astra',
+    provider: 'openai',
     h,
     model: echo,
     tools: [],
@@ -301,7 +301,7 @@ test('transcript doors refuse unknown sessions before doing work', async () => {
 })
 
 test('a session is titled by the task it holds, else its title, else its words', async () => {
-  const h = await harness()
+  const h = memory()
   try {
     await h.g.apply([
       { entity: { eid: 's' }, session: { id: 's' } },
@@ -357,7 +357,7 @@ test('archiving is a persistent visibility mark, not an execution transition', a
 })
 
 test('session titles use local assignment, not inherited parent context', async () => {
-  let h = await harness()
+  let h = memory()
   await h.g.apply([
     { entity: { eid: 'parent' }, session: { id: 'parent' } },
     {
@@ -387,7 +387,7 @@ test('session titles use local assignment, not inherited parent context', async 
       stop: {},
     },
   ])
-  let a = await local({ name: 'gpt-6-astra', h, model: echo, tools: [] })
+  let a = agent({ name: 'gpt-6-astra', h, model: echo, tools: [] })
   try {
     assertEquals(
       ((await a.sessions()).find((b) => b.entity.eid == 'worker')
@@ -459,8 +459,10 @@ test('send commits during a provider turn and unserved input reaches the next an
   model.anchor = (b) =>
     (b.openai as Comp | undefined)?.response_id as string | undefined
   // The inflight attempt assertion requires streaming, regardless of HARNESS_STREAM.
-  let a = await local({
-    h: await harness(),
+  let a = agent({
+    name: 'gpt-6-astra',
+    provider: 'openai',
+    h: memory(),
     model,
     tools: [],
     streaming: true,
@@ -570,7 +572,7 @@ test('session titles read a bounded opening of the local transcript', async () =
 })
 
 test('task fork title uses assignment rather than copied local context', async () => {
-  const h = await harness()
+  const h = memory()
   try {
     await h.g.apply([
       { entity: { eid: 'parent' }, session: { id: 'parent' } },

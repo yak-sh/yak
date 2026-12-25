@@ -75,5 +75,5 @@ export let memory = () => {
     },
     { entity: { eid: HARNESS }, using: { provider, model } },
   ], { trusted: true })
-  return { g, fx, vocab, me, close: () => {} }
+  return { g, fx, vocab, me, store: storage, close: () => {} }
 }
