@@ -162,6 +162,25 @@ export let origins = (
   return found
 }
 
+// Whether a line is one a turn takes or ends on: an ask, what the model said,
+// a refusal, a failure, a stop, or a result that ended it. Passive notices and
+// a background call's late result are neither.
+let taken = (b: Bundle) =>
+  !!b.failed || !!b.ends_turn || kindOf(b) == 'stop' ||
+  !b.notice &&
+    ['ask', 'output', 'refusal', 'exception'].includes(kindOf(b) ?? '')
+
+// The lines up to where the newest turn ended. Words given after that, which
+// nothing has taken up, are the next turn's: they can arrive between the turn
+// ending and its answer being read. Where no turn was ever taken, every line.
+// Undefined where that lies before the lines read (`whole` false).
+let endedAt = (entries: Bundle[], whole = true): Bundle[] | undefined => {
+  let last = entries.findLastIndex(taken)
+  if (last < 0) return whole ? entries : undefined
+  let next = entries.findIndex((b, i) => i > last && given(b))
+  return next < 0 ? entries : entries.slice(0, next)
+}
+
 // The inputs the newest turn answers, the newest of the words its reply heard
 // (`mark`), and where it ends (`through`, past its reply). The turn ends at
 // its reply, or where the transcript does when it ended without one (stopped,
@@ -465,7 +484,9 @@ export type Answer = Reply & { mark?: Bundle; given: Bundle[] }
  * line only as far as it needs, never every line a conversation has held for
  * weeks: a helper's own turn, and a conversation's back to the reply before
  * the words it answers and before each call that started a helper whose
- * report stands for words. `naming` says who a failure's words name
+ * report stands for words. Words that arrived after the turn ended, which
+ * nothing has taken up, are left to the next turn, unless the session is over
+ * (`session.ended`) and none will come. `naming` says who a failure's words name
  * ({@link replyOf}). `replied` reads the turn of the newest reply, said while
  * newer words wait (./run.ts `Runner.replied`): those words are the next
  * turn's, not one that ended without an answer.
@@ -476,8 +497,11 @@ export let answerOf = async (
   naming?: Naming,
   replied = false,
 ): Promise<Answer> => {
-  let [row] = await g.get([session], ['spawned'])
+  let [row] = await g.get([session], ['spawned', 'session'])
   let link = comp(row, 'spawned')
+  let over = comp(row, 'session')?.ended == true
+  let turnIn = (read: Bundle[], whole = true) =>
+    over ? read : endedAt(read, whole)
   let helper = !!link && link.quiet == null
   let calls = new Map<string, string>()
   let looked = new Set<string>()
@@ -495,11 +519,15 @@ export let answerOf = async (
       if (call) calls.set(b.entity.eid, String(call))
     }
   }
-  let { entries, whole } = await transcriptBack(g, session, async (read) => {
-    if (helper) return read.some(given)
-    await starts(read)
-    return !!turnAt(read, calls, false, replied)
+  let back = await transcriptBack(g, session, async (read) => {
+    let lines = turnIn(read, false)
+    if (!lines) return false
+    if (helper) return lines.some(given)
+    await starts(lines)
+    return !!turnAt(lines, calls, false, replied)
   })
+  let { whole } = back
+  let entries = turnIn(back.entries) ?? back.entries
   if (helper) {
     let lines = replied
       ? entries.slice(0, entries.findLastIndex(replies(entries)) + 1)

@@ -1,13 +1,14 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { graph } from '@yaks/graph'
+import { kernelDoc } from '@yaks/kernel'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { sessionDoc } from './comp.ts'
 import { answerOf } from './answer.ts'
 
-let vocab = loadVocab([sessionDoc, toolsDoc])
+let vocab = loadVocab([kernelDoc, sessionDoc, toolsDoc])
 let g = graph({ storage: ram(vocab), vocab })
 let lines = (session: string, ...said: object[]) =>
   said.map((b, i) => ({
@@ -168,12 +169,98 @@ test('a reply said while newer words wait answers its own turn, however late the
     [
       ['I joined.', undefined, ['after-1']],
       ['Found it.', undefined, []],
-      [
-        'This ended without an answer. The people who run this service have been told.',
-        'ended without an answer',
-        ['after-4'],
-      ],
+      ['I joined.', undefined, ['after-1']],
     ],
+  )
+})
+
+// The end of a turn is read after it is seen to have ended, and words can land
+// between the two.
+let late = async (session: string, ended: boolean, ...said: object[]) => {
+  await g.apply([
+    { entity: { eid: session }, session: ended ? { ended } : {} },
+    ...lines(session, ...said),
+  ], { trusted: true })
+  let a = await answerOf(g, session)
+  return [a.text, a.fault, a.given.map((b) => b.entity.eid)]
+}
+let report = {
+  ...words('child helper settled'),
+  delivery: { child: 'helper' },
+}
+
+test("a helper's report landing after a turn chose to say nothing is no fault of it", async () => {
+  assertEquals(
+    await late(
+      'quiet',
+      false,
+      words('Carry on'),
+      {
+        ask: { through: 'quiet-1' },
+      },
+      { ...reply(''), output: { source: 'quiet-2' } },
+      report,
+    ),
+    ['(listening)', undefined, ['quiet-1']],
+  )
+})
+
+test('a turn that failed keeps its own fault when words land after it', async () => {
+  let broke = {
+    ...words('Unknown: no such prop'),
+    exception: { type: 'Unknown', value: 'no such prop' },
+  }
+  let empty = {
+    ...words('ended without an answer'),
+    notice: {},
+    failed: { reason: 'ended without an answer' },
+    output: { source: 'empty-4' },
+  }
+  let threw = await late(
+    'threw',
+    false,
+    words('Go'),
+    {
+      ask: { through: 'threw-1' },
+    },
+    broke,
+    words('And?'),
+  )
+  let none = await late(
+    'empty',
+    false,
+    words('One'),
+    reply('Done.'),
+    words('Two'),
+    { ask: { through: 'empty-3' } },
+    empty,
+    words('Three'),
+  )
+  assertEquals(
+    [threw.slice(1), none.slice(1)],
+    [
+      ['Unknown: no such prop', ['threw-1']],
+      ['ended without an answer', ['empty-3']],
+    ],
+  )
+})
+
+test('words left when a session is over ended without an answer', async () => {
+  let over = await late(
+    'over',
+    true,
+    words('One'),
+    reply('Done.'),
+    words('Two'),
+  )
+  assertEquals(over.slice(1), ['ended without an answer', ['over-3']])
+})
+
+test('words that fill the newest page still leave the ended turn its answer', async () => {
+  let many = Array.from({ length: 40 }, (_, i) => words(`More ${i}`))
+  assertEquals(
+    await late('many', false, words('One'), reply('Done.'), ...many),
+    ['Done.', undefined, ['many-1']],
   )
 })
 
