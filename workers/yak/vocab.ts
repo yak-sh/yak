@@ -1,8 +1,9 @@
 // The words this Worker's stores speak (@yaks/store/store-words), over its
-// configured plugins and the vocabularies its generated loader holds.
+// configured plugins and the generated table of vocabularies (vocab-load.ts),
+// which loads no other facet.
 import { storesOf, type StoreWords } from '@yaks/store/store-words'
 import { worker } from './config.ts'
-import { vocabFacets } from './load.ts'
+import { vocabFacets } from './vocab-load.ts'
 export {
   appsDoc,
   classificationDoc,

@@ -1,4 +1,4 @@
-// What gen.ts writes into load.ts beyond what @yaks/workerd/gen writes for
+// What gen.ts writes into vocab-load.ts and load.ts beyond what @yaks/workerd/gen writes for
 // any Worker: every package's words. Pure: gen.ts reads the manifests and
 // owns the generated files.
 import type { Manifest } from '@yaks/workerd/gen'

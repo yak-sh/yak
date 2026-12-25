@@ -1,5 +1,5 @@
 // The vocabulary facets a config's plugins name, out of a generated loader's
-// `vocabFacets` (load.ts, operator-load.ts): what a store's words are composed
+// `vocabFacets` (vocab-load.ts, operator-load.ts): what a store's words are composed
 // from before any of its graph facets loads.
 import { chosen, type Config, facetsOf, given, used } from './config.ts'
 import type { VocabFacet } from './facets.ts'

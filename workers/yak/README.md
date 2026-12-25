@@ -1513,9 +1513,12 @@ the assembly and the Worker's host hooks, commands and effect registrations in
 of child: the directory, app and git stores, which the Store object serves, and
 a space's stack, its Operator's store, which the Builder object serves. `gen.ts`
 writes `load.ts` from those configs and package exports, using literal imports
-for bundled graph, effects and tool facets. `load.ts`, `operator-load.ts`,
-`worker-facets.ts`, `content.ts` (tool words and the Operator's base persona),
-and `plugins/yaks-app/content.ts` (guide rows and prompts) are never committed:
+for bundled graph, effects and tool facets, and `vocab-load.ts`, the
+vocabularies alone, which `load.ts` exports again. Code that only asks which
+words exist imports `vocab-load.ts`, as `vocab.ts` does, and loads about half as
+much. `load.ts`, `vocab-load.ts`, `operator-load.ts`, `worker-facets.ts`,
+`content.ts` (tool words and the Operator's base persona), and
+`plugins/yaks-app/content.ts` (guide rows and prompts) are never committed:
 bin/workspace-dependencies writes them wherever the Worker is checked out,
 built, type-checked or tested. The connector lists the configured package tools
 with `space` and, for app stores, `app`; `package-tools.ts` forwards their calls

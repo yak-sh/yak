@@ -1,6 +1,6 @@
 // A config imports only the store facets its packages export, once per facet.
 import { equal, test, throws } from '@yaks/testing'
-import { type Eager, imports, loader, named } from './gen.ts'
+import { type Eager, imports, loader, named, words } from './gen.ts'
 
 // One eager table of `specifiers`.
 let table = (name: string, specifiers: string[]): Eager[] => [{
@@ -107,4 +107,14 @@ test('a named facet is imported eagerly, and a plugin exporting none is refused'
     ),
     ['p/provider'],
   )
+})
+
+test('a words module holds the vocabularies, and the loader takes its table', () => {
+  let specifiers = ['a/vocab', 'b/graph']
+  let imported = (source: string) =>
+    [...source.matchAll(/^import (?!type ).* from ("[^"\n]+")$/gm)].map((m) =>
+      JSON.parse(m[1])
+    )
+  equal(imported(words(specifiers)), ['a/vocab'])
+  equal(imported(loader(specifiers, {}, [], './words.ts')), ['./words.ts'])
 })

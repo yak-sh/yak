@@ -14,9 +14,9 @@
 //
 // 1. The modules the Worker imports are made, never kept: content.ts (the
 //    words), the yaks.app plugin's content.ts and guide-text.ts, and load.ts,
-//    operator-load.ts, gateway-load.ts and @yaks/operator's testing-load.ts
-//    (facets as literal imports esbuild can bundle) and worker-facets.ts (the
-//    Worker's own).
+//    vocab-load.ts, operator-load.ts, gateway-load.ts and @yaks/operator's
+//    testing-load.ts (facets as literal imports esbuild can bundle) and
+//    worker-facets.ts (the Worker's own).
 //    They are gitignored, and bin/workspace-dependencies writes them
 //    (`--modules`) wherever the Worker is checked out, built, type-checked or
 //    tested: the checkout hooks, `deno task test`, `deno task check:types`, CI
@@ -60,6 +60,7 @@ import {
   loader,
   type Manifest,
   named,
+  words,
   written,
 } from '@yaks/workerd/gen'
 import { vocabs } from './load-gen.ts'
@@ -69,6 +70,8 @@ import * as toolkit from '@yaks/esbuild/toolkit'
 let HERE = new URL('.', import.meta.url)
 let TARGET = new URL('content.ts', HERE)
 let LOAD = new URL('load.ts', HERE)
+// load.ts's words alone, for code that only asks which exist (vocab.ts).
+let WORDS = new URL('vocab-load.ts', HERE)
 let GATEWAY = new URL('gateway-load.ts', HERE)
 let OPERATED = new URL('operator-load.ts', HERE)
 let FIXTURE = new URL('../../packages/operator/testing-load.ts', HERE)
@@ -413,15 +416,17 @@ let transport = [
   sandboxPayments,
   mailDomains,
 ]
+let loaded = [
+  ...new Set([
+    ...imports([...stacks, connector, ...transport], manifests),
+    ...vocabs(manifests),
+  ]),
+]
+await put(WORDS, words(loaded, local))
 await put(
   LOAD,
   loader(
-    [
-      ...new Set([
-        ...imports([...stacks, connector, ...transport], manifests),
-        ...vocabs(manifests),
-      ]),
-    ],
+    loaded,
     local,
     [{
       name: 'providerFacets',
@@ -442,6 +447,7 @@ await put(
       specifiers: named(embedding, manifests, 'graph'),
       says: 'The graph facets config.ts `embedding` names, by plugin.',
     }],
+    './vocab-load.ts',
   ),
 )
 // The gateway invokes store tools and borrows transport providers. The stores
@@ -496,8 +502,8 @@ if (!system.args.includes('--modules')) {
   // ---- the reserved words -------------------------------------------------
   //
   // The components page prints every word a manifest may not declare, under
-  // RESERVED. The list is the code's (vocab.ts `reserved`), read once load.ts
-  // is current, since it names the vocab facets reserved() reads.
+  // RESERVED. The list is the code's (vocab.ts `reserved`), read once
+  // vocab-load.ts is current, since it names the vocab facets reserved() reads.
   let RESERVED = 'The complete list of reserved names:\n\n'
   let COMPONENTS = new URL('public/docs/components.md', PLUGIN)
 

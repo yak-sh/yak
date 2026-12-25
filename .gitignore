@@ -120,6 +120,7 @@ node_modules
 /plugins/yaks-app/content.ts
 /plugins/yaks-app/guide-text.ts
 /workers/yak/load.ts
+/workers/yak/vocab-load.ts
 /workers/yak/gateway-load.ts
 /workers/yak/operator-load.ts
 /packages/operator/testing-load.ts

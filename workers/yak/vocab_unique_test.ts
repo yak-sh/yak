@@ -7,7 +7,7 @@
 // packages' instead (@yaks/host `beneath`), so only packages are asked here.
 import { equal, test } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
-import { vocabFacets } from './load.ts'
+import { vocabFacets } from './vocab-load.ts'
 
 test('every package together declares each component once', () => {
   let packages = Object.entries(vocabFacets)

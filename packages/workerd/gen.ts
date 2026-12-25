@@ -1,11 +1,11 @@
 /**
  * `@yaks/workerd/gen` — the modules a Worker imports its plugins from: the
  * entry's config and its plugins' `./worker` facets ({@link written}), and
- * the facets its stores load ({@link loader}). A Worker resolves no module at run
- * time: its bundler needs each import written out, so a build step writes
- * them from the config, and the config itself as data, so the entry loads
- * nothing the config was built from. The entry hands both to `compose`
- * (@yaks/workerd).
+ * the facets its stores load ({@link loader}, {@link words}). A Worker
+ * resolves no module at run time: its bundler needs each import written out,
+ * so a build step writes them from the config, and the config itself as data,
+ * so the entry loads nothing the config was built from. The entry hands both
+ * to `compose` (@yaks/workerd).
  *
  * ```ts
  * import { written } from '@yaks/workerd/gen'
@@ -119,12 +119,81 @@ export type Eager = {
 let pluginOf = (specifier: string) =>
   specifier.slice(0, specifier.lastIndexOf('/'))
 
+// The table of each `./vocab` among `specifiers`.
+let wording = (specifiers: string[]): Eager => ({
+  name: 'vocabFacets',
+  type: 'VocabFacet',
+  using: ['VocabFacet', '@yaks/host'],
+  specifiers: specifiers.filter((s) => s.endsWith('/vocab')).sort(),
+  says: "Each plugin's words, by plugin.",
+})
+
+// Where a specifier is imported from, quoted.
+let from = (local: Record<string, string>) => (s: string) =>
+  JSON.stringify(local[s] ?? s)
+
+// A generated module: the types it names, its imports, then each table.
+let generated = (
+  tables: Eager[],
+  local: Record<string, string>,
+  types: Eager['using'][] = [],
+  imported: string[] = [],
+): string[] => {
+  let named = new Map<string, Set<string>>()
+  for (let [name, module] of [...types, ...tables.map((t) => t.using)]) {
+    named.set(module, (named.get(module) ?? new Set()).add(name))
+  }
+  return [
+    "// Generated from the configs and their packages' exports. Do not edit.",
+    ...[...named].map(([m, names]) =>
+      `import type { ${[...names].sort().join(', ')} } from ${
+        JSON.stringify(m)
+      }`
+    ),
+    ...imported,
+    ...tables.flatMap((t, n) =>
+      t.specifiers.map((s, i) =>
+        `import * as eager${n}_${i} from ${from(local)(s)}`
+      )
+    ),
+    ...tables.flatMap((t, n) => [
+      `/** ${t.says} */`,
+      `export let ${t.name}: Record<string, ${t.type}> = {`,
+      ...t.specifiers.map((s, i) =>
+        `${JSON.stringify(pluginOf(s))}: eager${n}_${i},`
+      ),
+      '}',
+    ]),
+  ]
+}
+
+/**
+ * The module of the `./vocab` facets among `specifiers` alone, as
+ * `vocabFacets`: what code that only asks which words exist imports, so it
+ * loads no other facet. {@link loader} takes its path, so both name the same
+ * table.
+ *
+ * ```ts
+ * import { words } from '@yaks/workerd/gen'
+ * import { assert } from '@std/assert'
+ *
+ * let text = words(['shop/vocab', 'shop/effects'])
+ * assert(text.includes(`import * as eager0_0 from "shop/vocab"`))
+ * assert(!text.includes('shop/effects'))
+ * ```
+ */
+export let words = (
+  specifiers: string[],
+  local: Record<string, string> = {},
+): string => [...generated([wording(specifiers)], local), ''].join('\n')
+
 /**
  * The module a store's facets load from (`Load`, @yaks/host): each
  * `./vocab` imported with the Worker, as `vocabFacets`, since a store reads
  * its words as it opens; each `eager` table the same way; every other facet
  * imported on its first use. A specifier `local` names is imported from that
- * path, relative to the module.
+ * path, relative to the module. Where `apart` is the path of the {@link words}
+ * module, `vocabFacets` is that module's, exported again.
  *
  * ```ts
  * import { loader } from '@yaks/workerd/gen'
@@ -139,44 +208,25 @@ export let loader = (
   specifiers: string[],
   local: Record<string, string> = {},
   eager: Eager[] = [],
+  apart?: string,
 ): string => {
-  let from = (s: string) => JSON.stringify(local[s] ?? s)
-  let vocabs = specifiers.filter((s) => s.endsWith('/vocab')).sort()
-  let tables: Eager[] = [{
-    name: 'vocabFacets',
-    type: 'VocabFacet',
-    using: ['VocabFacet', '@yaks/host'],
-    specifiers: vocabs,
-    says: "Each plugin's words, by plugin.",
-  }, ...eager]
   let other = specifiers.filter((s) => !s.endsWith('/vocab'))
-  let types = new Map<string, Set<string>>([[
-    '@yaks/host',
-    new Set(['Facets', 'Load']),
-  ]])
-  for (let { using: [name, module] } of tables) {
-    types.set(module, (types.get(module) ?? new Set()).add(name))
-  }
   return [
-    "// Generated from the configs and their packages' exports. Do not edit.",
-    ...[...types].map(([m, names]) =>
-      `import type { ${[...names].sort().join(', ')} } from ${
-        JSON.stringify(m)
-      }`
+    ...generated(
+      apart ? eager : [wording(specifiers), ...eager],
+      local,
+      [['Facets', '@yaks/host'], ['Load', '@yaks/host']],
+      apart
+        ? [
+          `import { vocabFacets } from ${JSON.stringify(apart)}`,
+          'export { vocabFacets }',
+        ]
+        : [],
     ),
-    ...tables.flatMap((t, n) =>
-      t.specifiers.map((s, i) => `import * as eager${n}_${i} from ${from(s)}`)
-    ),
-    ...tables.flatMap((t, n) => [
-      `/** ${t.says} */`,
-      `export let ${t.name}: Record<string, ${t.type}> = {`,
-      ...t.specifiers.map((s, i) =>
-        `${JSON.stringify(pluginOf(s))}: eager${n}_${i},`
-      ),
-      '}',
-    ]),
     'let facets: Record<string, () => Promise<unknown>> = {',
-    ...other.map((s) => `${JSON.stringify(s)}: () => import(${from(s)}),`),
+    ...other.map((s) =>
+      `${JSON.stringify(s)}: () => import(${from(local)(s)}),`
+    ),
     '}',
     "/** A plugin's facet, its words at once and anything else when first asked. */",
     'export let load: Load = async (plugin, facet) => {',

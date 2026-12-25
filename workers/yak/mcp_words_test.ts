@@ -19,7 +19,7 @@ import {
 import { minted } from './mcp-probe.ts'
 import type { Hit } from '@yaks/graph/hit'
 import { declarationOf, keepDeclaration } from './declaration.ts'
-import { vocabFacets } from './load.ts'
+import { vocabFacets } from './vocab-load.ts'
 
 let k = await kernel()
 
