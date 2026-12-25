@@ -5,7 +5,7 @@
 // still dry-runs every package's publish (`deno task check:publish`).
 //
 //   deno run -A bin/slow-types.ts packages/task packages/cli
-import { relative } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { jsr } from './publish.ts'
 
 let root = new URL('../', import.meta.url).pathname
@@ -26,6 +26,26 @@ let read = (path: string) => {
 export let scripted = (exports?: string | Record<string, unknown>): boolean =>
   Object.values(typeof exports == 'string' ? { '.': exports } : exports ?? {})
     .some((file) => /\.[cm]?js$/.test(String(file)))
+
+/// starred(['./mod.ts'], (f) => f == 'mod.ts' ? "export * from './a.ts'" : '')
+///   -> ['mod.ts', 'a.ts']
+/** These files of a package and every one they pass on whole (`export *`).
+ * Deno's linter reports a slow type only in a file the config names, and all
+ * such a file exports is public. One passed on by name is left to CI, since
+ * the rest of what its file exports may not be public. */
+export let starred = (
+  files: string[],
+  source: (file: string) => string,
+): string[] => {
+  let found = new Set(files.map((file) => join(file)))
+  for (let file of found) {
+    let stars = source(file).matchAll(
+      /^export \* (?:as \w+ )?from '(\.[^']+\.ts)'/gm,
+    )
+    for (let [, to] of stars) found.add(join(dirname(file), to))
+  }
+  return [...found]
+}
 
 /// lintConfig({ name: '@yaks/a', version: '1.0.0', exports: { '.': './mod.ts' } }, '../../packages/a')
 ///   -> { name: '@yaks/a', version: '1.0.0', exports: { '.': './../../packages/a/mod.ts' }, lint: { rules: { tags: [], include: ['no-slow-types'] } } }
@@ -61,11 +81,20 @@ if (import.meta.main) {
       if (!pkg?.name || !own || own.publish === false) return undefined
       let config = jsr(pkg, own)
       if (scripted(config.exports)) return undefined
+      let named = typeof config.exports == 'string'
+        ? [config.exports]
+        : Object.values(config.exports ?? {}).map(String)
+      let exports = Object.fromEntries(
+        starred(
+          named,
+          (file) => Deno.readTextFileSync(`${root}${member}/${file}`),
+        ).map((file) => [`./${file}`, `./${file}`]),
+      )
       let file = `${dir}/${i}.json`
       await Deno.writeTextFile(
         file,
         JSON.stringify(
-          lintConfig(config, relative(dir, `${root}${member}`)),
+          lintConfig({ ...config, exports }, relative(dir, `${root}${member}`)),
         ),
       )
       return await new Deno.Command(Deno.execPath(), {
