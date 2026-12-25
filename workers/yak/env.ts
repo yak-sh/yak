@@ -497,6 +497,9 @@ export type Env = AdSettings & AiBindings & {
   // yak-upkeep (upkeep/), rung for what the directory's schedules owe its
   // spaces' plans and numbers. Absent, the directory does it itself.
   UPKEEP?: Fetcher
+  // yak-account (account/), rung for what the directory owes its spaces'
+  // domains. Absent, the directory does it itself.
+  ACCOUNT?: Fetcher
   // Voice (rtc.ts): the platform's one Cloudflare Realtime SFU app, its id and
   // its secret, and one TURN key and its token. All four are secrets, kept in
   // 1Password beside each other. REALTIME_API is a probe's door to somewhere

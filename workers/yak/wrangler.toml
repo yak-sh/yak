@@ -683,6 +683,11 @@ service = "yak-build"
 binding = "UPKEEP"
 service = "yak-upkeep"
 
+# Rings yak-account (account/) for the domains spaces buy and connect.
+[[services]]
+binding = "ACCOUNT"
+service = "yak-account"
+
 # What draws an app's icon.svg as the icon.png a home screen reads (@yaks/model/raster):
 # yak-raster (raster/), a Worker of its own so resvg's WebAssembly is compiled
 # by the isolates that draw and never by the kernel's. This Worker's deploy
@@ -1146,6 +1151,11 @@ service = "yak-build-staging"
 [[env.staging.services]]
 binding = "UPKEEP"
 service = "yak-upkeep-staging"
+
+# Rings yak-account (account/) for the domains spaces buy and connect.
+[[env.staging.services]]
+binding = "ACCOUNT"
+service = "yak-account-staging"
 
 [[env.staging.services]]
 binding = "RASTER"

@@ -90,9 +90,9 @@ the kernel does what needs one.
   meter, trials and numbers (@yaks/billing/effects), the trash and the kill
   sweep, and what a directory write owes the edge and its seats
   (@yaks/directory/effects), through the kernel's `Upkeep`.
-- `yak-account` (`account/`) is deployed and not yet bound, so the directory
-  still does its work itself: registering, renewing and looking after domains
-  (@yaks/directory/domains-effects), through the kernel's `Account`.
+- `yak-account` (`account/`, bound as `ACCOUNT`) registers, renews and looks
+  after domains (@yaks/directory/domains-effects), through the kernel's
+  `Account`.
 
 A schedule is a `wake` row, and firing it is a write that owes its runs. A
 Worker must be live before a binding names it, since the Store deploys first. An

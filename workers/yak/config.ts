@@ -30,6 +30,7 @@ export let bells = {
   git: 'GIT_RINGS',
   build: 'BUILD',
   upkeep: 'UPKEEP',
+  account: 'ACCOUNT',
 } as const
 
 /** The directory with every worker it may have. */
