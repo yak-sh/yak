@@ -308,6 +308,8 @@ its callers use. Three documents only point at another package's words:
   and what the store says of itself as it rings (`AppAbout`).
   `app-letters-handed` is the sender, texter, chatters and notice links that
   worker is lent, served by the process that holds the keys
+- `app-steps`: the builders and stored steps of an app's store, and the `steps`
+  worker that has its host run them
 - `app-upkeep`: what an app's store owes outside itself that nobody waits on,
   the `upkeep` worker that does it, and the work it asks its host for
   (`AppUpkeep`)
