@@ -53,6 +53,7 @@ export let {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
+          'x-yak-kernel': '1',
           'x-yak-person': person,
           [SPACE]: space.eid,
         },

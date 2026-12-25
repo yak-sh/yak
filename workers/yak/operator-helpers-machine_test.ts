@@ -193,6 +193,7 @@ let told = (about: string, say: string, key = mint()) =>
       method: 'POST',
       headers: {
         'content-type': 'application/json',
+        'x-yak-kernel': '1',
         'x-yak-person': jeff,
         [SPACE]: eid,
       },

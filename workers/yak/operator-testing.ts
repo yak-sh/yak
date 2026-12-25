@@ -267,7 +267,10 @@ export let operatorService = (
     assertEquals(req.headers.get('x-space-eid'), held.space)
     // A reply to the Operator's letter, which the kernel brings for its
     // writer.
-    if (req.headers.get('x-yak-kernel') == '1') {
+    if (
+      req.headers.get('x-yak-kernel') == '1' &&
+      path != '/operator/receive' && path != '/operator/settings'
+    ) {
       if (path.startsWith('/result/')) {
         return await store.handler!(req)
       }

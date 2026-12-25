@@ -180,6 +180,7 @@ let news = async (req: Request, env: Env): Promise<Response> => {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
+            'x-yak-kernel': '1',
             'x-yak-person': owner,
             [SPACE]: space.eid,
           },

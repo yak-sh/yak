@@ -141,6 +141,7 @@ export let carriedDoor = async (
     new Request('http://builder/operator/carried', {
       method: 'POST',
       headers: {
+        'x-yak-kernel': '1',
         [SPACE]: ticket.space,
         'x-yak-person': ticket.person,
         'x-yak-call': JSON.stringify(ticket),

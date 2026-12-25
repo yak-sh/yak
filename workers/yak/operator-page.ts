@@ -783,7 +783,9 @@ export let operatorAnswer = async (
     }
     // An app's panel calls about its app, which its ticket names.
     if (panel?.app) q.set('app', panel.app)
-    return socketTo(env, space, req, who, '/operator/voice?' + q)
+    return socketTo(env, space, req, who, '/operator/voice?' + q, {
+      'x-yak-kernel': '1',
+    })
   }
   // Approve or Decline on an approval's card (operator-approvals.ts
   // `approvalCard`), pressed by whoever is signed in.

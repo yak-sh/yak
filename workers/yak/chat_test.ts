@@ -514,7 +514,11 @@ test('platform DMs reach the chosen Operator and a message sent before linking i
     let web = await builderOf(p.env, home)(() =>
       new Request('https://builder/operator/receive', {
         method: 'POST',
-        headers: { [SPACE_HEADER]: home, 'x-yak-person': person },
+        headers: {
+          [SPACE_HEADER]: home,
+          'x-yak-kernel': '1',
+          'x-yak-person': person,
+        },
         body: JSON.stringify({
           say: 'Follow up on my first DM.',
           request: { channel: 'chat' },

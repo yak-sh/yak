@@ -352,7 +352,7 @@ let signingUp = async (
     env,
     space,
     '/operator/receive',
-    { 'x-yak-person': person },
+    { 'x-yak-kernel': '1', 'x-yak-person': person },
     { verified: true },
     { signup },
   )
@@ -382,6 +382,7 @@ let operatorMail = async (
     )
   }
   return await asked(mail, env, space, '/operator/receive', {
+    'x-yak-kernel': '1',
     'x-yak-person': person,
   }, { verified: true, count })
 }

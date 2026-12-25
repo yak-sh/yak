@@ -468,6 +468,7 @@ export let appNotice = async (
       method: 'POST',
       headers: {
         'content-type': 'application/json',
+        'x-yak-kernel': '1',
         'x-yak-person': owner,
         'x-space-eid': space.eid,
       },

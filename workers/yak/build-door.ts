@@ -831,6 +831,7 @@ export let settingsAt = async (
     new Request('https://builder/operator/settings', {
       method: 'POST',
       headers: {
+        'x-yak-kernel': '1',
         'content-type': 'application/json',
         ...who.role ? seated(space, who) : { [SPACE]: space.eid },
         ...vouched(who),
