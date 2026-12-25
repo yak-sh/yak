@@ -223,6 +223,10 @@ let terminal = async (
     via?: string
     config?: CliHost['config']
     keys?: Record<string, string>
+    /** the personal account: asked where no `keys` answer */
+    saved?: (...asked: unknown[]) => Promise<string>
+    as?: string
+    state?: string
     status?: number
   } = {},
 ) => {
@@ -242,7 +246,11 @@ let terminal = async (
     host: opts.host ?? 'localhost:8787',
     json: opts.json ?? false,
     via: opts.via,
-    credential: (key: string) => Promise.resolve(opts.keys?.[key]),
+    as: opts.as,
+    state: opts.state,
+    ...opts.saved
+      ? { token: opts.saved }
+      : { credential: (key: string) => Promise.resolve(opts.keys?.[key]) },
     out: (s: string) => out.push(s),
     note: (s: string) => notes.push(s),
   }
@@ -309,6 +317,26 @@ let keys = {
   'selected.test': 'selected-host-key',
   'default.test': 'unrelated-key',
 }
+
+test('CLI sends the saved login of the account and agent the command runs as', async () => {
+  let asked: unknown[][] = []
+  let { sent } = await terminal(
+    { url: 'https://selected.test', json: true },
+    {},
+    {
+      saved: (key, state, account) => {
+        let { as, agent } = account as { as?: string; agent?: boolean }
+        asked.push([key, state, as, agent])
+        return Promise.resolve('saved-key')
+      },
+      as: 'checks',
+      state: '/state',
+      via: 'session:local',
+    },
+  )
+  equal(asked, [['selected.test', '/state', 'checks', true]])
+  equal(sent[0].headers.get('authorization'), 'Bearer saved-key')
+})
 
 test('CLI selects credentials only for the requested origin and carries provenance', async () => {
   let matching = await terminal(

@@ -27,6 +27,9 @@ type Selection = {
     as?: string,
     agent?: boolean,
   ) => Promise<string | null>
+  /** Where a saved login is read when there is no `credential`: the CLI's
+   * connections. */
+  token?: typeof tokenFor
 }
 
 /** Authenticated JSON delivery shared by HTTP commands and graph tools. */
@@ -50,7 +53,7 @@ export let readJson = async (
       : origin.host
   let token = options.credential
     ? await options.credential(key, options.as, !!options.via)
-    : await tokenFor(key, options.state, {
+    : await (options.token ?? tokenFor)(key, options.state, {
       config: options.config,
       as: options.as,
       env: options.env,
