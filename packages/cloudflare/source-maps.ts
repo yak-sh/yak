@@ -215,6 +215,10 @@ export let keptMaps = (
   let object = (key: string) =>
     signed((headers) => bucket(env, name, headers).get(key))
   let ask = async (script: string, version: string): Promise<Kept> => {
+    // A yaks app's release reports as `space/app`, which no Worker is named.
+    if (script.includes('/')) {
+      return { missing: `${script} is an app's release, not a Worker` }
+    }
     let sha = await shaOf(script, version)
     if (!sha) {
       return { missing: `${script} ${version}'s message names no commit` }

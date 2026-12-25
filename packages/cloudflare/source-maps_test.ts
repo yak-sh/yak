@@ -170,9 +170,9 @@ test('a shelf answers a version read before, and holds the last few', () =>
           () => Promise.resolve({ authorization: cf.good }),
           { shelf: shelf(dir, 2) },
         )
-      let first = await reader()('../yak', 'v1')
+      let first = await reader()('yak', 'v1')
       let asked = cf.asked
-      assertEquals(await reader()('../yak', 'v1'), first)
+      assertEquals(await reader()('yak', 'v1'), first)
       assertEquals(cf.asked, asked)
       for (let v of ['v2', 'v3']) await reader()('yak', v)
       assertEquals([...io.readDirSync(dir)].length, 2)
@@ -180,4 +180,13 @@ test('a shelf answers a version read before, and holds the last few', () =>
     } finally {
       io.removeSync(root, { recursive: true })
     }
+  }))
+
+test("an app's release is asked of Cloudflare by nobody", () =>
+  guarded(async (cf) => {
+    let read = keptMaps(env, 'blobs', () => Promise.reject(Error('asked')))
+    assertEquals(await read('checks/menu', '2'), {
+      missing: "checks/menu is an app's release, not a Worker",
+    })
+    assertEquals(cf.asked, 0)
   }))
