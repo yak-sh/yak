@@ -429,6 +429,7 @@ export let PATHS = {
   renew: '/effects/renew',
   land: '/effects/land',
   answer: '/effects/answer',
+  read: '/effects/read',
   bindings: '/effects/bindings',
   rows: '/effects/rows',
   book: '/effects/book',
@@ -455,6 +456,25 @@ let matched = async (request: Request, graph: Access) => {
   let { bindings } = graph.outside
   if (!bindings) throw new Error('this store evaluates no bindings')
   return told(await bindings(matches, decode(graph.vocab, bundles), covers))
+}
+
+// What a handler's own `tx.read` answers in the store: whole rows, or only the
+// components named beside the query. `/query` keeps those the query itself
+// names, so a handler reading through it would miss the rest.
+let wholly = async (request: Request, graph: Access) => {
+  let { q, eids, now, comps } = await request.json() as {
+    q: string
+    eids?: Eid[]
+    now?: number
+    comps?: string[]
+  }
+  return told(
+    await graph.outside.read(
+      q as never,
+      { ...eids ? { eids } : {}, ...now == null ? {} : { now } },
+      comps,
+    ),
+  )
 }
 
 // A query's raw rows, and a writer's own bookkeeping such as a lease.
@@ -488,6 +508,7 @@ export let doors = (
     [PATHS.renew]: serve((d, s) => d.renew(s.run, s.token, s.progressed)),
     [PATHS.land]: serve((d, s) => d.land(s.run, s.token, s.bundles)),
     [PATHS.answer]: serve((d, s) => d.answer(s.run, s.token, s.answer)),
+    [PATHS.read]: wholly,
     [PATHS.bindings]: matched,
     [PATHS.rows]: rowed,
     [PATHS.book]: booked,
