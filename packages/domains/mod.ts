@@ -179,7 +179,9 @@ let before = (a: Row, b: Row) =>
 // first. One name is attached to one place, so the later order is refunded.
 let barred = async (p: Ports, row: Row, order: Placed) => {
   if (!order.live) return 'a sandbox payment registers no domain'
-  let rivals = (await p.graph.read(line`.domain_order.name=${order.name}`))
+  let rivals = (await p.graph.read(
+    line`.domain_order.name=${order.name}&?domain_refused&?domain_registered&?created`,
+  ))
     .filter((b) =>
       b.entity.eid != row.entity.eid && !b.domain_refused &&
       (b.domain_order as Placed).live

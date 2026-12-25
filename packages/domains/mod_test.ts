@@ -13,7 +13,9 @@ import {
 } from './mod.ts'
 
 // A registry whose workflows move only when the test says, and a graph of
-// plain bundles keyed by eid, read by the two shapes the core asks.
+// plain bundles keyed by eid, read by the shapes the core asks. As a real
+// graph's, a row carries only the components its query names, or all of them
+// where it names none.
 let world = (states: State[] = ['succeeded']) => {
   let rows = new Map<string, Bundle>()
   let said: string[] = []
@@ -49,17 +51,24 @@ let world = (states: State[] = ['succeeded']) => {
     graph: {
       read: (q) => {
         let [, key, said] =
-          /^\.(entity\.eid|domain_registered&\.domain_order\.space|domain_order\.name)=(.*)$/
+          /^\.(entity\.eid|domain_registered&\.domain_order\.space|domain_order\.name)=([^&]*)/
             .exec(String(q))!
         let value = said.replace(/^"(.*)"$/, '$1')
         let field = key.endsWith('space') ? 'space' : 'name'
+        let named = String(q).split('&').map((c) => /^[.?](\w+)/.exec(c)?.[1])
+        let cut = (b: Bundle) =>
+          key == 'entity.eid' ? b : Object.fromEntries(
+            Object.entries(b).filter(([k]) =>
+              k == 'entity' || named.includes(k)
+            ),
+          ) as Bundle
         return Promise.resolve(
           [...rows.values()].filter((b) =>
             key == 'entity.eid'
               ? b.entity.eid == value
               : (b.domain_order as Record<string, unknown>)?.[field] == value &&
                 (field == 'name' || !!b.domain_registered)
-          ),
+          ).map(cut),
         )
       },
       apply: (bundles) => {

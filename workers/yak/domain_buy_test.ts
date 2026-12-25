@@ -110,7 +110,7 @@ test('a paid domain registers once, attaches to its app with its DNS written, an
   }
 })
 
-test('a sandbox payment and a second checkout for a taken name are refunded once each, and register nothing more', async () => {
+test('a sandbox payment and a second checkout for a taken name are refunded once each, and an order refused before bars nobody', async () => {
   let refunds: string[] = []
   let real = globalThis.fetch
   using _ = stub(globalThis, 'fetch', async (input, init) => {
@@ -136,7 +136,11 @@ test('a sandbox payment and a second checkout for a taken name are refunded once
       status: 'succeeded',
     })
   })
-  let k = await fresh({ CF_REGISTRAR_TOKEN: 'a-token', STRIPE_KEY: 'sk_test' })
+  let env!: Env
+  let k = await fresh(
+    { CF_REGISTRAR_TOKEN: 'a-token', STRIPE_KEY: 'sk_test' },
+    (e) => env = e,
+  )
   let { eids } = await seed(k, [{ slug: 'cafe', apps: [] }, {
     slug: 'diner',
     apps: [],
@@ -150,6 +154,24 @@ test('a sandbox payment and a second checkout for a taken name are refunded once
   )
   await k.settled()
   equal(await registered(k), {})
+  // A live order for the name, refused and refunded before the next is paid.
+  let at = new Date(0).toISOString()
+  await stamp(env, {
+    entities: [{
+      entity: { eid: crypto.randomUUID() },
+      domain_order: {
+        name,
+        space: eids.diner,
+        serves: eids.diner,
+        checkout: 'cs_refused',
+        cents: 1044,
+        live: true,
+      },
+      domain_refused: { at, why: 'the registry refused it' },
+      domain_refunded: { at, refund: 're_before' },
+    }],
+  })
+  await k.settled()
   equal(
     await pay(k, eids.cafe, eids.cafe, name, 'cs_cafe'),
     `cafe bought ${name}`,
