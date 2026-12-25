@@ -9,6 +9,7 @@ import { inputOf } from '@yaks/session/intake'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Model, Reply } from '@yaks/model'
 import { background, caught } from '@yaks/workerd/defects'
+import { boundedEnv } from './bounded-env.ts'
 import type { Env } from './env.ts'
 import {
   ambient,
@@ -163,7 +164,7 @@ export let recordTurn = (env: Env, turn: Turn, ...parts: Part[]) => {
   )
   if (!rows.length) return
   background(
-    env.ERRORS!.send(rows).catch((error) =>
+    boundedEnv(env).ERRORS!.send(rows).catch((error) =>
       caught(error, { request: 'operator turn timing' })
     ),
   )
