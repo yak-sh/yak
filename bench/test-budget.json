@@ -4187,19 +4187,6 @@
       "graph_schema answers the index, a word whole, and a kind": 212.5,
       "the roster is one list for everybody, and apps carry commands": 480.9
     },
-    "workers/yak/mcp_spaces_test.ts": {
-      "a space goes to the trash, and space_restore brings it back": 286.4,
-      "a space moves at any time, and the name it leaves is free to take": 470,
-      "an address is forgotten, freed, and taken by another app": 254.8,
-      "an address that reads as the platform is refused": 124.1,
-      "an app goes to the trash, and app_restore brings it back": 426.1,
-      "deleting the front page puts the space back to the default": 276.4,
-      "only a space owner can inspect and retry held store writes": 269.5,
-      "the front page moves, and only the owner moves it": 336.8,
-      "the front page says which paths it answers first": 353.2,
-      "the platform admin trashes and restores an app without a seat": 394.5,
-      "trashing a bot-owned space with an app commits and returns without querying dormant app errors": 132.9
-    },
     "workers/yak/mcp_stream_test.ts": {
       "a break is pushed as notifications/message and still rides the reply": 218.8,
       "a deploy leaves the roster where it was, and about says what is here": 190.4,

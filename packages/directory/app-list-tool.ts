@@ -214,6 +214,28 @@ export type Listed = {
 }
 
 /** List the caller's spaces and apps, or one of them in full. */
+// A tunnel an owner holds, so their machine may answer the space's apps.
+let tunneled = (s: Pick<Seat, 'space' | 'role'>) =>
+  s.role == 'owner' && !!s.space.tunnel && !s.space.tunnelTrashed
+
+/** Whether a listing says the person's own machine answers this space: only
+ * to the platform admin, about a space they hold a seat in.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * let space = { tunnel: {} } as Parameters<typeof machine>[0]['space']
+ * let owner = { space, role: 'owner' as const }
+ * equal(machine(owner, true), true)
+ * equal(machine(owner, false), false)
+ * equal(machine({ ...owner, administrative: true }, true), false)
+ * equal(machine({ ...owner, role: 'editor' as const }, true), false)
+ * ```
+ */
+export let machine = (
+  seat: Pick<Seat, 'space' | 'role'> & { administrative?: true },
+  admin: boolean,
+): boolean => admin && !('administrative' in seat) && tunneled(seat)
+
 export let list = async (
   reach: Pick<Reach, 'admin'>,
   work: ListWork,
@@ -344,8 +366,6 @@ export let list = async (
   // somebody has to act on besides; the app asked about in full.
   let lines: string[] = []
   let spaces: Listed[] = []
-  let tunneled = (s: (typeof seats)[number]) =>
-    s.role == 'owner' && !!s.space.tunnel && !s.space.tunnelTrashed
   let chief = seats.some(tunneled) && await reach.admin()
   for (let { space, role, ...seat } of seats) {
     // The admin reading a space they hold no seat in (tool.ts `seatIn`).
@@ -456,9 +476,7 @@ export let list = async (
         hold,
         listing.unsure.get(space.eid),
       ),
-      ...chief && !borrowed && tunneled({ space, role })
-        ? { machine: true }
-        : {},
+      ...machine({ space, role, ...seat }, chief) ? { machine: true } : {},
     })
     let home = apps.find((a) => a.home)
     lines.push(

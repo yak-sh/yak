@@ -32,3 +32,43 @@ test('anyone else without a seat is refused there, to read or write', async () =
     )
   }
 })
+
+// `person` asking about a space where they hold `role`.
+let asking = (role: string | null, space: object = {}) => {
+  let row = { eid: 's1', slug: 'ada', ...space }
+  return {
+    person: 'root',
+    dir: {
+      ...dir,
+      space: () => Promise.resolve(row),
+      page: () => Promise.resolve({ space: row, role }),
+      role: () => Promise.resolve(role),
+      sitting: () => Promise.resolve(new Map([['meta', 'owner']])),
+    },
+  } as unknown as Admitting
+}
+let { spaceBin } = admissionOf<Admitting>({} as never)
+
+test('the admin standing never reaches space deletion', async () => {
+  await assertRejects(
+    () => spaceBin(asking(null), { space: 'ada' }),
+    Error,
+    'not an owner of ada',
+  )
+})
+
+test('a space in the trash says who can bring it back', async () => {
+  let trashed = { trashed: { at: '2000-01-01T00:00:00.000Z' } }
+  for (
+    let [role, said] of [
+      ['editor', 'ask an owner of the space to restore it'],
+      ['owner', 'brings it back'],
+    ]
+  ) {
+    await assertRejects(
+      () => inSpace(asking(role, trashed), { space: 'ada' }, true),
+      Error,
+      said,
+    )
+  }
+})
