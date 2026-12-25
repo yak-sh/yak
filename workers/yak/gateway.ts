@@ -14,7 +14,7 @@ import {
   route,
   unmounted,
 } from '@yaks/platform/routes'
-import { origin, pageAttempt } from '@yaks/tracker/report'
+import { disconnected, origin, pageAttempt } from '@yaks/tracker/report'
 import { carrying } from './apps.ts'
 import { looking, protectedCookie } from './browser-cookie.ts'
 import { defect, filing, within } from '@yaks/workerd/defects'
@@ -74,7 +74,9 @@ let hosting = async (
       env,
     )
   } catch (e) {
-    if (req.signal.aborted && e === req.signal.reason) {
+    // A caller that left is the request's own abort, or what the runtime
+    // threw from a body read for it: another error, in words of its own.
+    if (req.signal.aborted && e === req.signal.reason || disconnected(e)) {
       return new Response(null, { status: 499 })
     }
     if (e instanceof AppWorkerTimeout) {

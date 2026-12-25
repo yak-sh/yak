@@ -129,6 +129,25 @@ test('a failure the platform filed says so, so its page files it no second time'
   equal(sent.length > 0, true)
 })
 
+test('a caller that hung up while its page was read is answered 499 and files nothing', async () => {
+  let sent: unknown[] = []
+  let bindings = {
+    ...env(() => {
+      throw Object.assign(new Error('The client has disconnected'), {
+        name: 'AbortError',
+        retryable: true,
+      })
+    }),
+    ERRORS: { send: (rows: unknown) => Promise.resolve(void sent.push(rows)) },
+  } as unknown as Env
+  let res = await handler.fetch(
+    new Request('https://jill.yaks.app/practice/calendar'),
+    bindings,
+  )
+  equal(res.status, 499)
+  equal(sent, [])
+})
+
 test('HSTS covers a preflight response', async () => {
   let res = await handler.fetch(
     new Request('https://hsts.yaks.app/~token/api/query', {
