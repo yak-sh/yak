@@ -8,7 +8,11 @@ import {
   assertRejects,
   assertStringIncludes,
 } from '@std/assert'
-import { cookieValue, HOST_COOKIE } from '@yaks/platform/cookie'
+import { COOKIE, cookieValue, HOST_COOKIE } from '@yaks/platform/cookie'
+import { draftEid } from '@yaks/draft'
+import { sign } from '@yaks/identity/token'
+import { chatPath, dashboardPath } from '@yaks/platform/routes'
+import { placeOf } from '@yaks/serving/edit-mode'
 import { connector, kernel, meta, seed, signIn, unique } from './probe.ts'
 
 let k = await kernel()
@@ -193,4 +197,102 @@ test('/api/app resolves an app for its owner and challenges anyone else', async 
     denied.headers.get('www-authenticate')!,
     'oauth-protected-resource',
   )
+})
+
+test('every command group has a one-line description the server sends', async () => {
+  let listed = await agent.call('tools/list') as {
+    tools: { name: string }[]
+    nouns?: Record<string, string>
+  }
+  let said = listed.nouns ?? {}
+  // A group is the word before the first `_`, as the CLI reads it
+  // (packages/cli/tool.ts pairOf). A single-word command has none.
+  let groups = listed.tools.map((t) => t.name)
+    .filter((n) => n.indexOf('_') > 0 && !n.endsWith('_'))
+    .map((n) => n.slice(0, n.indexOf('_')))
+  assertEquals(groups.filter((g) => !said[g]), [])
+})
+
+test('an app\u2019s pages, its api and the connector read the same store', async () => {
+  let host = `${space}.yaks.app`
+  let eid = crypto.randomUUID()
+  let wrote = await k.at(host, '/notes/api/apply', {
+    method: 'POST',
+    headers: { cookie: them.cookie },
+    body: JSON.stringify([{ entity: { eid }, doc: { title: 'Cake' } }]),
+  })
+  assertEquals(wrote.status, 200, await wrote.text())
+  // The query string as a page writes it, or escaped as `q=`, which is how an
+  // app worker reads through `env.STORE` and `env.APP`.
+  for (
+    let q of [`id=${eid}&?doc`, `q=${encodeURIComponent(`id=${eid}&?doc`)}`]
+  ) {
+    let read = await k.at(host, `/notes/api/query?${q}`)
+    assertEquals((await read.json())[0]?.doc?.title, 'Cake', q)
+  }
+  let vocab = await k.at(host, '/notes/api/vocab.json')
+  assert(Array.isArray(await vocab.json()))
+  let answer = await agent.answer('graph_query', {
+    app: 'notes',
+    space,
+    q: '.doc',
+  })
+  assertStringIncludes(JSON.stringify(answer), 'Cake')
+})
+
+test('a writer\u2019s page wears the pencil, and its app keeps the draft', async () => {
+  let at = { space, app: 'notes' }
+  await agent.tool('app_files', {
+    ...at,
+    files: [{ path: 'index.html', content: '<h1 data-copy="hero">Hi</h1>' }],
+  })
+  await agent.tool('app_deploy', at)
+  let host = `${space}.yaks.app`
+  let page = async (headers: Record<string, string> = {}) =>
+    await (await k.at(host, '/notes/', { headers })).text()
+  let owned = await page({ cookie: them.cookie })
+  assertStringIncludes(owned, 'data-yak-edit="')
+  assertStringIncludes(owned, `${chatPath(space)}?app=notes`)
+  assert(!(await page()).includes('data-yak-edit'))
+
+  // The app has no vocabulary of its own.
+  let kept = await k.at(host, '/notes/api/apply', {
+    method: 'POST',
+    headers: { cookie: them.cookie, 'content-type': 'application/json' },
+    body: JSON.stringify([{
+      entity: { eid: draftEid(them.person, placeOf('hero')) },
+      draft: { by: them.person, place: placeOf('hero'), text: 'Hello' },
+      typed: { over: '' },
+    }]),
+  })
+  assertEquals(kept.status, 200, await kept.text())
+  let read = await k.at(host, `/notes/api/query?.draft.by=${them.person}`, {
+    headers: { cookie: them.cookie },
+  })
+  assertStringIncludes(JSON.stringify(await read.json()), '"Hello"')
+})
+
+// What a look may read is look_test.ts's: here the gateway asks it, and a
+// look's cookie is never slid into a session.
+test('a look\u2019s request is held to the look at the gateway', async () => {
+  let token = await sign({
+    person: k.owner.person,
+    space: null,
+    exp: Math.floor(Date.now() / 1000) + 600,
+    render: true,
+    look: crypto.randomUUID(),
+  }, k.secret)
+  let at = (init: RequestInit = {}) =>
+    k.at(k.host, dashboardPath(k.owner.email.split('@')[0]), {
+      redirect: 'manual',
+      headers: { cookie: `${HOST_COOKIE}=${token}` },
+      ...init,
+    })
+  let read = await at()
+  await read.body?.cancel()
+  assertEquals(read.status, 200)
+  assert(!read.headers.getSetCookie().some((c) => c.includes(COOKIE)))
+  let wrote = await at({ method: 'POST', body: 'x=1' })
+  await wrote.body?.cancel()
+  assertEquals(wrote.status, 403)
 })

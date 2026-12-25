@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import { verify } from '@yaks/identity/token'
-import { type LookDirectory, lookFor } from './look.ts'
+import { type LookDirectory, lookFor, refusal } from './look.ts'
 import type { Action } from '@yaks/admin/action'
 import type { Env } from './env.ts'
 
@@ -45,4 +45,31 @@ test('a look nobody can record, asked by anyone else or with no single owner, is
   let other = crypto.randomUUID()
   equal(await lookFor(env, dir([JEFF, other]), ADMIN, record(true)), null)
   equal(records.length, 1)
+})
+
+let owned = {
+  space: (slug: string) => Promise.resolve({ slug }),
+  role: (space: { slug: string }) =>
+    Promise.resolve(space.slug == 'ada' ? 'owner' : 'viewer'),
+} as unknown as LookDirectory
+let answered = async (url: string, init?: RequestInit) =>
+  (await refusal(new Request(url, init), env, owned, JEFF))?.status ?? null
+
+test('a look reads its person\u2019s own pages and is refused everything else', async () => {
+  let at = 'https://yaks.app'
+  equal(await answered(`${at}/ada`), null)
+  equal(await answered(`${at}/manage/ada`, { method: 'HEAD' }), null)
+  equal(
+    await Promise.all([
+      answered(`${at}/ada`, { method: 'POST' }),
+      answered(`${at}/ada`, { headers: { upgrade: 'websocket' } }),
+      answered(`${at}/bob`),
+      answered(`${at}/manage/bob`),
+      answered(`${at}/admin`),
+      answered(`${at}/login`),
+      answered(`${at}/ada?sample=1`),
+      answered('https://bob.yaks.app/'),
+    ]),
+    Array(8).fill(403),
+  )
 })
