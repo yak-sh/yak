@@ -73,7 +73,9 @@ through the kernel's `LETTERS` binding; it claims each `mail_post` and
 (@yaks/platform/app-letters): its `mail_post`, `mail_copy`, `text_post`,
 `notice_post`, `chat_post` and `form_post`. An app's ring says its app, space
 and addresses, and the kernel's `AppLetters` entrypoint sends from them and
-counts each letter to that space.
+counts each letter to that space. A space's Operator can leave it its
+`mail_post` and `chat_post` (@yaks/platform/space-letters), sent through
+`SpaceLetters`.
 
 A Store runs no effect itself: it owes each run as a row and rings the Worker
 that has its code. A deploy missing one of these bindings loses no work. Its

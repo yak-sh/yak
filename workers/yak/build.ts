@@ -15,6 +15,11 @@ import { recordTurn } from './operator-timing.ts'
 // already made are known by.
 import { chatApp, threadChat } from '@yaks/operator/operator-replies'
 import type { OperatorStore } from '@yaks/operator/operator-store'
+import {
+  CLAIM,
+  workerDoor,
+  workerPath,
+} from '@yaks/operator/operator-worker-door'
 import type { Press } from './operator-approvals.ts'
 import {
   type Hibernation,
@@ -321,6 +326,22 @@ export class Builder extends Durable {
       await resumeWaiting(store.g, on, { person })
       await this.#arming
       return new Response(null, { status: 204 })
+    }
+    // What the space's workers claim its runs through, and read its rows whole
+    // by: the kernel's alone. A space in the trash starts nothing.
+    if (
+      workerPath(url.pathname) && request.headers.get('x-yak-kernel') == '1'
+    ) {
+      try {
+        if (url.pathname == CLAIM && !await this.#standing()) {
+          return Response.json([])
+        }
+        let { store } = await this.#stored()
+        return await workerDoor(store, request) ?? no(404, 'no route')
+      } catch (error) {
+        if (stopped(error)) throw error
+        return refuse(error, request)
+      }
     }
     if (url.pathname == WAKE) {
       if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)

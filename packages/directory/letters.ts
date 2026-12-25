@@ -1,11 +1,13 @@
-// The directory's letters and texts, and the worker that sends them and every
-// app store's (@yaks/platform/app-letters, @yaks/host `workers`): sign-in codes and the platform's notices, handed over by a
+// The directory's letters and texts, and the worker that sends them, every app
+// store's and every Operator's (@yaks/platform/app-letters,
+// @yaks/platform/space-letters, @yaks/host `workers`): sign-in codes and the platform's notices, handed over by a
 // process of their own, so no other work of the directory holds one up. Apart
 // from ./directory-config.ts, whose every vocabulary the worker needs none of.
 import type { Load } from '@yaks/host'
 import type { Config, Plug } from '@yaks/host/config'
 import { type Rung, rung, type Working } from '@yaks/durable-object/rung'
 import * as app from '@yaks/platform/app-letters'
+import * as space from '@yaks/platform/space-letters'
 
 /** @yaks/mail as the directory composes it. */
 export let mail: Plug = {
@@ -81,6 +83,7 @@ export let letters = <Env extends object>(
           ],
           workers: app.workers,
         },
+        space: { plugins: [space.mail, '@yaks/chat'], workers: space.workers },
       },
     },
     load,

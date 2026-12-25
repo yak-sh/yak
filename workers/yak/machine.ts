@@ -49,6 +49,11 @@ export let childrenOf = (STORE: Namespace): Children => {
   return held
 }
 
+/** The stores and the spaces' stacks alike, each kind in its namespace. */
+export let stacksOf = (
+  env: { STORE: Namespace; BUILDER: Namespace },
+): Children => lend(env)
+
 /** A space's stack (config.ts `operatorConfig`), named by the space's eid,
  * which never moves. */
 export let spaceOf = (env: { BUILDER: Namespace }, eid: string): ChildDoor =>

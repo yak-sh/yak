@@ -12,6 +12,7 @@
     "./operator-request-move": "./operator-request-move.ts",
     "./updates-browser": "./updates-browser.ts",
     "./operator-door": "./operator-door.ts",
+    "./operator-worker-door": "./operator-worker-door.ts",
     "./operator-voice": "./operator-voice.ts",
     "./operator-voice-feedback": "./operator-voice-feedback.ts",
     "./operator-voice-view": "./operator-voice-view.ts",

@@ -28,13 +28,17 @@ let staff: Record<Bell, {
   LETTERS: {
     load: () => import('./letters/index.ts'),
     bound: async (env) => {
-      let [{ platformPost }, { appLetters }, { phoneAt }, { Unsent }] =
-        await Promise.all([
-          import('./post.ts'),
-          import('./metered.ts'),
-          import('./phones.ts'),
-          import('@yaks/host/senders'),
-        ])
+      let [
+        { platformPost },
+        { appLetters, spaceLetters },
+        { phoneAt },
+        { Unsent },
+      ] = await Promise.all([
+        import('./post.ts'),
+        import('./metered.ts'),
+        import('./phones.ts'),
+        import('@yaks/host/senders'),
+      ])
       let phone = async () => {
         let found = await phoneAt(env)
         if (!found) throw new Unsent('waiting for a configured phone')
@@ -48,6 +52,7 @@ let staff: Record<Bell, {
             await (await phone()).went?.(text, since) ?? null,
         }),
         APP_LETTERS: await appLetters(env),
+        SPACE_LETTERS: await spaceLetters(env),
       }
     },
   },

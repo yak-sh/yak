@@ -210,6 +210,12 @@ export let classes: Record<string, Deferred> = {
     ['send', 'once', 'text', 'went', 'post', 'unsubscribes'],
     async (_ctx, env) => (await import('../metered.ts')).appLetters(env),
   ),
+  // And each letter and chat message of a space's Operator.
+  SpaceLetters: entered(
+    WorkerEntrypoint,
+    ['send', 'once', 'post'],
+    async (_ctx, env) => (await import('../metered.ts')).spaceLetters(env),
+  ),
   // What yak-build (build/) asks to make a release again: the keys a release
   // needs stay in this Worker.
   Remakes: entered(WorkerEntrypoint, ['remake'], (_ctx, env) => ({

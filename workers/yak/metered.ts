@@ -1,7 +1,8 @@
 // The doors a space's letters and an app's own model API go through, counted
 // against its allowances (@yaks/billing/meter) where they happen.
 import { type Host, mailNaming } from '@yaks/platform/host'
-import { type Sender, Undeliverable } from '@yaks/mail'
+import { type Sender, Undeliverable, Unsent } from '@yaks/mail'
+import { line } from '@yaks/query'
 import { ModelError, type Native } from '@yaks/model'
 import type { Namespace } from '@yaks/durable-object/door'
 import { type Directory, directoryOf, stamp } from './directory.ts'
@@ -9,6 +10,7 @@ import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { heldBy, mailedTo } from '@yaks/mail/mailboxes'
 import type { Handing } from '@yaks/store/app-letters-handed'
+import type { Handing as Spaces } from '@yaks/store/space-letters-handed'
 import { mailTags, outgoing } from './post.ts'
 import { customFrom } from './mail-sender.ts'
 import { defect } from '@yaks/workerd/defects'
@@ -196,5 +198,34 @@ export let appLetters = async (env: Env): Promise<Handing> => {
           )
         ),
       ),
+  })
+}
+
+/** What sends each space's Operator its letters and chat messages for
+ * yak-letters, as its own object would (build.ts). */
+export let spaceLetters = async (env: Env): Promise<Spaces> => {
+  let [{ handing }, { chatters }, { spaceOf }] = await Promise.all([
+    import('@yaks/store/space-letters-handed'),
+    import('./chat.ts'),
+    import('./machine.ts'),
+  ])
+  // Whether yaks.app owes the letter, which its store says
+  // (operator-channels.ts `owes`).
+  let owed = (space: string) => async (letter: string) => {
+    let q = line`.entity.eid=${letter}&.operator_letter.platform=true`
+    let answer = await spaceOf({ BUILDER: env.BUILDER! }, space).fetch(
+      new Request(`http://store/query?q=${encodeURIComponent(String(q))}`, {
+        headers: { 'x-yak-kernel': '1', 'x-space-eid': space },
+      }),
+    )
+    if (!answer.ok) {
+      await answer.body?.cancel()
+      throw new Unsent(`the Operator's store answered ${answer.status}`)
+    }
+    return (await answer.json() as unknown[]).length > 0
+  }
+  return handing({
+    sender: (space) => operatorPost(env, owed(space), () => space),
+    chatters: () => chatters(env, 'operator'),
   })
 }

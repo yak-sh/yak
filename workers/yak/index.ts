@@ -42,6 +42,7 @@ export let {
   Mail,
   Texts,
   AppLetters,
+  SpaceLetters,
   Wire,
   Builder,
   PageGraph,

@@ -2069,3 +2069,34 @@ test('a task on the Tasks page shows the request behind it, the agent on it and 
   assertEquals(done.releases, ['Add a map'])
   assertEquals(done.agents!.map((a) => a.now), [false])
 })
+
+test("a space's workers reach its Operator's runs and rows at the kernel's word alone", async () => {
+  let o = await seeded()
+  let store = await operatorStore(o.ctx.storage)
+  let eid = crypto.randomUUID()
+  await store.g.apply([{ entity: { eid }, doc: { title: 'Kept' } }])
+  let q = encodeURIComponent(line`.entity.eid=${eid}&*`)
+  let ask = async (path: string, kernel: boolean, body?: unknown) => {
+    let r = await o.object.fetch(
+      new Request(`https://builder${path}`, {
+        method: body ? 'POST' : 'GET',
+        headers: {
+          'x-space-eid': o.space.eid,
+          ...kernel ? { 'x-yak-kernel': '1' } : {},
+        },
+        ...body ? { body: JSON.stringify(body) } : {},
+      }),
+    )
+    let said = await r.text()
+    return { ok: r.ok, said }
+  }
+  let claim = { owner: crypto.randomUUID(), handlers: ['mail_post'] }
+  let rows = await ask(`/query?q=${q}`, true)
+  assertEquals(JSON.parse(rows.said)[0].doc.title, 'Kept')
+  assertEquals(await ask('/effects/claim', true, claim), {
+    ok: true,
+    said: '[]',
+  })
+  assertEquals((await ask(`/query?q=${q}`, false)).ok, false)
+  assertEquals((await ask('/effects/claim', false, claim)).ok, false)
+})

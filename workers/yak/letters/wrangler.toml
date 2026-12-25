@@ -49,9 +49,19 @@ binding = "APP_LETTERS"
 service = "yak"
 entrypoint = "AppLetters"
 
+[[services]]
+binding = "SPACE_LETTERS"
+service = "yak"
+entrypoint = "SpaceLetters"
+
 [[durable_objects.bindings]]
 name = "STORE"
 class_name = "Store"
+script_name = "yak"
+
+[[durable_objects.bindings]]
+name = "BUILDER"
+class_name = "Builder"
 script_name = "yak"
 
 [[queues.producers]]
@@ -96,9 +106,19 @@ binding = "APP_LETTERS"
 service = "yak-staging"
 entrypoint = "AppLetters"
 
+[[env.staging.services]]
+binding = "SPACE_LETTERS"
+service = "yak-staging"
+entrypoint = "SpaceLetters"
+
 [[env.staging.durable_objects.bindings]]
 name = "STORE"
 class_name = "Store"
+script_name = "yak-staging"
+
+[[env.staging.durable_objects.bindings]]
+name = "BUILDER"
+class_name = "Builder"
 script_name = "yak-staging"
 
 [[env.staging.queues.producers]]

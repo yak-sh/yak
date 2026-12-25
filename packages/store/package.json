@@ -68,7 +68,8 @@
     "./local-worker-type": "./local-worker-type.ts",
     "./fencing": "./fencing.ts",
     "./route-memory": "./route-memory.ts",
-    "./app-letters-handed": "./app-letters-handed.ts"
+    "./app-letters-handed": "./app-letters-handed.ts",
+    "./space-letters-handed": "./space-letters-handed.ts"
   },
   "runs": {
     ".": [

@@ -53,6 +53,7 @@
     "./seal": "./seal.ts",
     "./effects": "./effects.ts",
     "./app-letters": "./app-letters.ts",
+    "./space-letters": "./space-letters.ts",
     "./app-steps": "./app-steps.ts",
     "./app-upkeep": "./app-upkeep.ts",
     "./vocab/directory.vocab.json": "./vocab/directory.vocab.json",
