@@ -30,6 +30,9 @@ import { cases, naming } from './names.ts'
 export type Chosen = {
   keys: Map<string, string>
   run: string[]
+  /** Those of `run` that are the change's own: its edited tests and pages, and
+   * the test file beside each module it changes. */
+  own: string[]
   affected: string[]
   sources: string[]
   beyond: number
@@ -192,6 +195,7 @@ export let choose = async (
     return {
       keys: new Map(),
       run: [],
+      own: [],
       affected: [],
       sources: [],
       beyond: 0,
@@ -227,6 +231,7 @@ export let choose = async (
       return {
         keys: new Map(),
         run: files,
+        own: [],
         affected: files,
         sources,
         beyond: 0,
@@ -284,6 +289,7 @@ export let choose = async (
     let kept = new Set<string>()
     let some = new Map<string, string[]>()
     let beyond = 0
+    let owned: string[] = []
     if (changed && allowed != null) {
       let [edits, changedCases] = await Promise.all([editing, editedCases])
       let budget = asked(allowed)
@@ -353,15 +359,19 @@ export let choose = async (
       let mine = (f: string) =>
         touched.has(f) || tested(f) && beside.has(stem(f))
       let own = candidates.filter(mine)
+      owned = own
       let consumers = candidates.filter((f) =>
         !mine(f) && (named.get(f) == 0 || whole(f))
       )
       let run = new Set([...own, ...consumers])
       let spent = 0
-      for (let f of own) {
-        if (!await unpassed(f)) continue
-        use(f)
-        spent += price(f)
+      // Edited tests first, and the cheapest first, so a run cut short has
+      // reached as many as it could.
+      let edited = (f: string) => touched.has(f) && tested(f) ? 0 : 1
+      for (let file of ranked(own, edited, price)) {
+        if (!await unpassed(file.path)) continue
+        use(file.path)
+        spent += file.cost
       }
       let remaining = consumerBudget == undefined
         ? Infinity
@@ -408,6 +418,7 @@ export let choose = async (
     return {
       keys,
       run,
+      own: owned.filter((f) => kept.has(f)),
       affected: reached,
       sources: typed,
       beyond,

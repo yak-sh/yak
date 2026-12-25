@@ -113,3 +113,21 @@ test('the modules a deadline left untyped reach whoever asked for the check', as
   )
   equal([passed, [...left]], [true, ['a.ts']])
 })
+
+test('the checks a deadline ended reach whoever asked, by name', async () => {
+  let cut = new Set<string>()
+  let passed = await check(
+    ['a.ts'],
+    (c, _until, cut) => {
+      if (c.name == 'lint') cut?.add(c.name)
+      return Promise.resolve(true)
+    },
+    () => Promise.resolve(true),
+    undefined,
+    false,
+    0,
+    undefined,
+    cut,
+  )
+  equal([passed, [...cut]], [true, ['lint']])
+})

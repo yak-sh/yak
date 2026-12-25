@@ -4,8 +4,9 @@
 #
 # A cut run exits 1 when dependency setup had not finished, when a test failed
 # before the cut, or when a child exits 124 on its own (T-9908). A cut with
-# nothing red says INCOMPLETE and exits 0; whether that counts as green is
-# left open in T-9908.
+# nothing red says INCOMPLETE and exits 0: main's CI runs the rest after the
+# push. bin/test.ts names what it left; one ended here never got to, so the
+# last line says how to run the change's own (T-9936).
 set -eu
 
 limit=${TASKS_TEST_DEADLINE:-9}
@@ -21,7 +22,7 @@ $suite"
 
 for arg do
   case "$arg" in
-    --all|--reached|--tag=*|--from=*) exec sh -c "$named" test "$@" ;;
+    --all|--reached|--own|--tag=*|--from=*) exec sh -c "$named" test "$@" ;;
     --*) ;;
     *) exec sh -c "$named" test "$@" ;;
   esac
@@ -54,12 +55,12 @@ if [ "$code" != 124 ] || [ $((end - start)) -lt $((limit * 1000 - 100)) ]; then
   exit "$code"
 fi
 if [ "$reached" = no ]; then
-  echo 'INCOMPLETE | the local deadline ended dependency setup before any test ran; not a pass' >&2
+  echo 'INCOMPLETE | the local deadline ended dependency setup before any test ran; not a pass. To run the change'\''s own: deno task test --own' >&2
   exit 1
 fi
 if [ "$red" = yes ]; then
   echo 'INCOMPLETE | the local deadline ended the run after a test failed; not a pass' >&2
   exit 1
 fi
-echo 'INCOMPLETE | local test deadline reached; remaining work left to CI' >&2
+echo 'INCOMPLETE | the local deadline ended the run before it could say what it checked; not a pass. To run the change'\''s own: deno task test --own' >&2
 exit 0

@@ -66,10 +66,12 @@ export let checks = (changed: string[]): Check[] => {
   ]
 }
 
-/** A check's effect boundary. Tests supply this with controlled results. */
+/** A check's effect boundary. Tests supply this with controlled results. One
+ * `until` ends before its verdict is no failure: its name is added to `cut`. */
 export let command = async (
   { name, args, env }: Check,
   until?: number,
+  cut?: Set<string>,
 ): Promise<boolean> => {
   let signal = until == undefined
     ? undefined
@@ -82,7 +84,7 @@ export let command = async (
     stderr: 'piped',
   }).output()
   if (signal?.aborted && result.signal) {
-    console.error(`${name}: out of time, left to CI`)
+    cut?.add(name)
     return true
   }
   if (!result.success) {
@@ -111,7 +113,7 @@ export let format = async (
 /** Lint the change, read its packages' public types and check the types of
  * what it reaches, after formatting; what is not done by `until` (epoch
  * milliseconds) is left to CI, the modules whose types were not checked
- * added to `left`. */
+ * added to `left` and the names of the other checks it ended to `cut`. */
 export let check = async (
   changed: string[],
   run: typeof command = command,
@@ -121,10 +123,11 @@ export let check = async (
     bodiesOnly = false,
     until?: number,
     left?: Set<string>,
+    cut?: Set<string>,
   ) =>
     types(
       changed,
-      (args) => run({ name: 'types', args }, until),
+      (args) => run({ name: 'generated modules', args }, until, cut),
       snapshot,
       bodiesOnly,
       until,
@@ -134,10 +137,11 @@ export let check = async (
   bodiesOnly = false,
   until?: number,
   left?: Set<string>,
+  cut?: Set<string>,
 ) =>
   (await Promise.all([
     ...checks(changed).filter((c) => c.name != 'format').map((c) =>
-      run(c, until)
+      run(c, until, cut)
     ),
-    typed(changed, snapshot, bodiesOnly, until, left),
+    typed(changed, snapshot, bodiesOnly, until, left, cut),
   ])).every(Boolean)

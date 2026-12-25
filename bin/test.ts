@@ -8,6 +8,8 @@
 // not reach is counted and left to CI. Main's CI runs with `--reached`: every
 // test the push reaches, with no budget, so a consumer left out here runs there.
 // Cached passes leave out tests already passed unchanged.
+// `--own` runs only the change's own tests, examples and source checks, with no
+// deadline: what a run cut short names to finish it.
 // Paths narrow an explicit run.
 
 import type { TestCommand } from './phases.ts'
@@ -33,12 +35,13 @@ let OWN_MS = 7_500, END_MS = 8_000
 /// owns([]) -> true
 /// owns(['--verbose']) -> true
 /// owns(['--reached']) -> false
+/// owns(['--own']) -> false
 /// owns(['packages/fp']) -> false
 /** Whether a run is a change's own, with a deadline: it names no paths or
  * tags, and does not ask for every test or every test reached. */
 export let owns = (args: string[]) =>
   args.every((a) =>
-    a.startsWith('--') && !/^--(all|reached|tag=.*|from=.*)$/.test(a)
+    a.startsWith('--') && !/^--(all|reached|own|tag=.*|from=.*)$/.test(a)
   )
 
 let reportOnly = Deno.args.some((a) => a.startsWith('--from='))
@@ -643,8 +646,9 @@ export let chosen = async (
     | Record<string, string[]>
     | Promise<Record<string, string[]>>,
   until?: number,
+  ownOnly = false,
 ) => {
-  let left = () => allowance(until, Date.now())
+  let left = () => ownOnly ? 0 : allowance(until, Date.now())
   return await choose(files, {
     edits: edited,
     listed: entries,
@@ -674,6 +678,38 @@ export let chosen = async (
 export let source = (path: string) =>
   /\.[mc]?[jt]sx?$/.test(path) && !tested(path)
 
+/// unrun({ tests: [], types: [], checks: [] }) -> ''
+/// unrun({ tests: ['a_test.ts'], types: ['a.ts', 'b.ts', 'c.ts', 'd.ts', 'e.ts'], checks: ['lint'] })
+///   -> "out of time for the change's own tests and examples (a_test.ts), types (a.ts, b.ts, c.ts and 2 more), lint. To run them: deno task test --own"
+/** What of the change's own a deadline left unrun, the first few files of each
+ * kind by name, and the command that runs it. */
+export let unrun = (
+  { tests, types, checks }: {
+    tests: string[]
+    types: string[]
+    checks: string[]
+  },
+): string => {
+  let some = (kind: string, files: string[]) =>
+    files.length
+      ? [
+        `${kind} (${files.slice(0, 3).join(', ')}${
+          files.length > 3 ? ` and ${files.length - 3} more` : ''
+        })`,
+      ]
+      : []
+  let left = [
+    ...some('tests and examples', tests),
+    ...some('types', types),
+    ...checks,
+  ]
+  return left.length
+    ? `out of time for the change's own ${
+      left.join(', ')
+    }. To run them: deno task test --own`
+    : ''
+}
+
 /** Plan a run before starting runtimes, and start checking its sources: `ok`
  * settles beside the tests, the types of what the change reaches taking
  * seconds of one core. A whole run needs no git history or source checks: the
@@ -694,6 +730,7 @@ export let prepare = async (
       bodiesOnly?: boolean,
       until?: number,
       left?: Set<string>,
+      cut?: Set<string>,
     ) => ReturnType<typeof check>
   } = {
     changes,
@@ -708,8 +745,18 @@ export let prepare = async (
       bodiesOnly = false,
       until?: number,
       left?: Set<string>,
+      cut?: Set<string>,
     ) =>
-      check(changed, undefined, undefined, snapshot, bodiesOnly, until, left),
+      check(
+        changed,
+        undefined,
+        undefined,
+        snapshot,
+        bodiesOnly,
+        until,
+        left,
+        cut,
+      ),
   },
   resolve = sourceSurvey,
   until?: number,
@@ -717,8 +764,9 @@ export let prepare = async (
   // `--reached` runs every test the change reaches, past the budget: main's
   // CI, where the consumers a change's own run leaves out must run.
   let reached = args.includes('--reached')
+  let ownOnly = args.includes('--own')
   let flags = args.filter((a) =>
-    a.startsWith('--') && !OWN.test(a) && a != '--reached'
+    a.startsWith('--') && !OWN.test(a) && a != '--reached' && a != '--own'
   )
   let paths = args.filter((a) => !a.startsWith('--'))
   let tags = flags.filter((a) => a.startsWith('--tag='))
@@ -753,15 +801,18 @@ export let prepare = async (
   }
   // The modules whose types the deadline left, known once `ok` settles.
   let untyped = new Set<string>()
+  // The other source checks it ended, by name, known then too.
+  let cut = new Set<string>()
   let ok = all
     ? Promise.resolve(true)
     : Promise.resolve(edited).then((compared) =>
       effects.check(
         changedFiles,
         snapshot.promise,
-        changedPaths.every((path) => compared?.[path]?.bodies),
+        ownOnly || changedPaths.every((path) => compared?.[path]?.bodies),
         until,
         untyped,
+        cut,
       )
     ).catch((e) => (console.error(e), false))
   try {
@@ -809,7 +860,7 @@ export let prepare = async (
     let runtimeChanges = changed?.filter((path) =>
       !path.endsWith('.toml') || configured?.[path]?.length !== 0
     )
-    let { keys, run, beyond, cases } = await effects.chosen(
+    let { keys, run, own: mine, beyond, cases } = await effects.chosen(
       files,
       all,
       [sqlite],
@@ -822,6 +873,7 @@ export let prepare = async (
       entries,
       changedCases,
       until,
+      ownOnly,
     )
     if (!inspected) snapshot.resolve(undefined)
     return {
@@ -832,10 +884,12 @@ export let prepare = async (
       changed,
       keys,
       run,
+      mine,
       beyond,
       cases,
       ok,
       untyped,
+      cut,
     }
   } catch (error) {
     snapshot.reject(error)
@@ -1206,10 +1260,12 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
     changed,
     keys,
     run,
+    mine,
     beyond,
     cases,
     ok,
     untyped,
+    cut,
   } = await prepare(Deno.args, sqlite, undefined, undefined, until)
   let whole = !paths.length && !tags.length && flags.includes('--all')
   let long = whole ? undefined : ahead(run, expected(b.tests, took()), paths)
@@ -1243,39 +1299,47 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
   }
   let left = files.length - run.length - beyond
   let measured = await measure(suite, whole)
-  // What the deadline kept from being tested, said last: such a run is no pass.
-  let unfinished = ''
-  if (until != undefined) {
+  // What the deadline kept from being checked: such a run is no pass.
+  let missed: string[] = []
+  let nearest = ''
+  if (until != undefined && !measured.code) {
     // A file the deadline stopped short of has no load time.
     let loaded = new Set(
       Object.values(measured.runs).flatMap((r) => Object.keys(r.loads ?? {})),
     )
-    let missed = measured.code ? [] : run.filter((f) => !loaded.has(f))
-    beyond += missed.length
-    let own = missed.filter((f) => changed?.includes(f))
-    let ran = Object.values(measured.runs).some((r) => r.tests.length)
-    if (!ran && !own.length && missed.length) {
-      unfinished =
-        `out of time before any test ran; to run the nearest: deno task test ${
-          missed.slice(0, 3).join(' ')
+    let late = run.filter((f) => !loaded.has(f))
+    missed = late.filter((f) => mine.includes(f))
+    beyond += late.length - missed.length
+    if (
+      late.length && !Object.values(measured.runs).some((r) => r.tests.length)
+    ) {
+      nearest =
+        `out of time before any test ran. To run the nearest: deno task test ${
+          late.slice(0, 3).join(' ')
         }`
     }
-    if (own.length) {
-      unfinished = `out of time for the change's own ${
-        own.join(', ')
-      }: name one to run it`
-    }
   }
-  await ok
+  let passed = await ok
+  let touched = (path: string) => !!changed?.includes(path)
+  let unfinished = unrun({
+    tests: missed,
+    types: [...untyped].filter(touched),
+    checks: [...cut],
+  }) || nearest
+  // Importers left to CI are said; they do not make the run unfinished.
+  let importers = unchecked(
+    [...untyped].filter((path) => !touched(path)),
+    (changed ?? []).filter(decides),
+  )
+  if (importers) console.error(importers)
+  // The last line is the run's verdict: a failure, or else what was left.
+  let incomplete = () => {
+    if (unfinished) console.error(`INCOMPLETE | ${unfinished}`)
+  }
+  let red = measured.code || !passed
+  if (red) incomplete()
   let code = await say(b, { ...measured, left, beyond }, Deno.args)
-  // Importers left to CI are said; a changed module left is no pass.
-  let types = unchecked([...untyped], (changed ?? []).filter(decides))
-  let own = changed?.some((path) => untyped.has(path))
-  if (types && !own) console.error(types)
-  if (unfinished) console.error(`INCOMPLETE | ${unfinished}`)
-  if (types && own) console.error(`INCOMPLETE | ${types}`)
-  // The tests' line closes on their own verdict; a failed source check says
-  // its own last, so the run's last line is the run's verdict.
-  if (!await ok) console.error('FAILED | the source checks above failed')
-  Deno.exit(await ok ? code : 1)
+  if (!passed) console.error('FAILED | the source checks above failed')
+  if (!red) incomplete()
+  Deno.exit(passed ? code : 1)
 }

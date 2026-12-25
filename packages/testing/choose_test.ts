@@ -96,6 +96,22 @@ test('a test file the change edits runs whatever it costs, and what is left of t
   equal(selected.beyond, 1)
 })
 
+test("a change's edited tests come first, the cheapest first, then its other own files", async () => {
+  let files = ['README.md', 'a_test.ts', 'quick_test.ts', 'slow_test.ts']
+  let s = await importing(files)
+  let selected = await choose(files, {
+    changed: ['a.ts', 'README.md', 'slow_test.ts', 'quick_test.ts'],
+    all: true,
+    budget: 0,
+    consumerBudget: 0,
+    cost: (f) => f == 'slow_test.ts' ? 50 : 1,
+    inspect: () => Promise.resolve(s),
+  })
+  equal(selected.run.slice(0, 2), ['quick_test.ts', 'slow_test.ts'])
+  equal(selected.run.slice(2).sort(), ['README.md', 'a_test.ts'])
+  equal(selected.own.toSorted(), files)
+})
+
 test('a direct test still runs when its estimated cost exceeds the entire budget', async () => {
   let files = ['a_test.ts', 'farther_test.ts']
   let s = await importing(files, ['farther_test.ts'])

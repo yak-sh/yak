@@ -39,22 +39,24 @@ graph and recorded reads. It keeps changed tests, down to individual cases where
 the file's setup is unchanged, then direct consumers and farther ones, nearest
 first, within four seconds or what selection leaves of the deadline, whichever
 is less. The no-paths run has a deadline under ten seconds, including dependency
-setup and selection. If it hits that deadline before producing a result, it
-prints `INCOMPLETE` and leaves the remaining work to CI. Main's CI runs every
-test the push reaches, with no budget (`--reached`), on six runtimes at once
-(`--jobs=6`), each taking the next Deno file as it comes free; a run elsewhere
-keeps one, so it takes one of a shared box's cores. The closing line counts
-deferred files. It applies formatting to changed files, lints changed code,
-checks the public API of each changed package for slow types, and checks the
-types of the modules a change reaches, those changed, those importing one, and
-those of their package importing one however far, with their doc comment
-examples (`deno task
-check:types` alone, which exits 2 when its deadline left
-any unchecked). The changed modules come first, and the run names the others it
-left to main's CI. Paths and tags narrow a run while iterating; the finished
-change uses the no-path command to include its consumers. Tests run in process;
-page behavior uses linkedom, and terminal behavior uses @yaks/tui's `lay`. There
-are no browser tests or slow platform tier.
+setup and selection. The change's own tests run first, the cheapest first. When
+the deadline leaves any of the change's own unchecked, the last line says
+`INCOMPLETE`, what was left, and the command that runs just that with no
+deadline, `deno task test --own`. Main's CI runs every test the push reaches,
+with no budget (`--reached`), on six runtimes at once (`--jobs=6`), each taking
+the next Deno file as it comes free; a run elsewhere keeps one, so it takes one
+of a shared box's cores. The closing line counts deferred files. It applies
+formatting to changed files, lints changed code, checks the public API of each
+changed package for slow types, and checks the types of the modules a change
+reaches, those changed, those importing one, and those of their package
+importing one however far, with their doc comment examples
+(`deno task
+check:types` alone, which exits 2 when its deadline left any
+unchecked). The changed modules come first, and the run names the others it left
+to main's CI. Paths and tags narrow a run while iterating; the finished change
+uses the no-path command to include its consumers. Tests run in process; page
+behavior uses linkedom, and terminal behavior uses @yaks/tui's `lay`. There are
+no browser tests or slow platform tier.
 
 ## Exports
 

@@ -17,6 +17,7 @@ case "$FAKE_RUN" in
     echo 'a ... FAILED (1ms)'
     echo 'FAILED | 0 passed | 1 failed'
     exec sleep 30 ;;
+  hang) echo 'ok | 1 passed'; exec sleep 30 ;;
   red) echo 'FAILED | 0 passed | 1 failed'; exit 1 ;;
   exit124) exit 124 ;;
   *) exit 0 ;;
@@ -64,7 +65,7 @@ test('a deadline cut during dependency setup is not a pass', async () => {
 test("a child's own exit 124 before the deadline is not the deadline", async () => {
   let r = await run('exit124')
   ok(r.code !== 0)
-  ok(!r.err.includes('remaining work left to CI'))
+  ok(!r.err.includes('INCOMPLETE'))
 })
 
 test('a run that ends inside the deadline keeps its own verdict', async () => {
@@ -72,4 +73,12 @@ test('a run that ends inside the deadline keeps its own verdict', async () => {
   equal(green.code, 0)
   ok(!green.err.includes('INCOMPLETE'))
   equal((await run('red')).code, 1)
+})
+
+test("a run cut before its closing line ends by naming the command for the change's own", async () => {
+  let r = await run('hang')
+  equal(r.code, 0)
+  let last = (r.out + r.err).trimEnd().split('\n').at(-1)!
+  ok(last.startsWith('INCOMPLETE'))
+  ok(last.endsWith('deno task test --own'))
 })
