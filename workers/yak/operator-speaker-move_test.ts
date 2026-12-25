@@ -4,8 +4,11 @@ import { line } from '@yaks/query'
 import { agentEid, UNNAMED } from '@yaks/platform/instrument'
 import { conversationTask } from '@yaks/operator/task-rows'
 import { operatorMemory } from './operator-testing.ts'
-import { SPEAKERS } from './operator-store.ts'
-import { BATCH, speakerBackfill } from './speaker-move.ts'
+import {
+  BATCH,
+  speakerBackfill,
+  SPEAKERS,
+} from '@yaks/operator/operator-speaker-move'
 
 // Conversations outside agents began for a person before their words were
 // their own, one more than a batch, beside the person's own words in their

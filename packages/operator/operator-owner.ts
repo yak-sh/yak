@@ -21,7 +21,7 @@ import type { Or } from '@yaks/query/core'
 // The rule (`owning`) writes it in the commit that makes or changes what it
 // is read from, so no read sees an entity without its owner or with an old
 // one. A store kept before the rule had its owners written by a pass
-// (yaks.app's owner-move.ts), and is read by the paths themselves until the pass says
+// (operator-owner-move.ts), and is read by the paths themselves until the pass says
 // it is done (yaks.app's operator-access.ts `owned`).
 import type { Bundle, Comp, Plugin, Tx } from '@yaks/graph'
 import { dead } from '@yaks/graph/bundle'
@@ -92,7 +92,7 @@ let WORKING = ['operator_session', 'works_for']
 export const MADE = ['call', 'result', 'output']
 
 /** Where a store says every entity's owner is written: the pass's cursor
- * while it goes on (yaks.app's owner-move.ts), `done` once it has. A store made new
+ * while it goes on (operator-owner-move.ts), `done` once it has. A store made new
  * is born done. */
 export let OWNERS = 'operator:owners'
 

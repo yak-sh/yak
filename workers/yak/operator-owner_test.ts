@@ -25,7 +25,7 @@ import {
   MEMORY_OWNERS,
   memoryOwnerBackfill,
 } from '@yaks/operator/operator-memory'
-import { ownerBackfill } from './owner-move.ts'
+import { ownerBackfill } from '@yaks/operator/operator-owner-move'
 import { attachmentRows } from '@yaks/blob/attachment'
 import { link } from '@yaks/edge'
 import { ORACLES } from '@yaks/operator/oracle-move'

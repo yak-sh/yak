@@ -11,13 +11,16 @@
 // is corrected only where it still names the conversation's person, so a
 // second run writes nothing, and `stamp: false` keeps each row's place in
 // what it was ordered by.
-import { workingFrom, WORKS } from '@yaks/operator/operator-working'
+import { workingFrom, WORKS } from './operator-working.ts'
 import { line, sub } from '@yaks/query'
 import { type Bundle, type Comp, type Graph, token } from '@yaks/graph'
 import type { Meta } from '@yaks/sqlite'
 import { agentEid, UNNAMED } from '@yaks/platform/instrument'
-import { conversationTask } from '@yaks/operator/task-rows'
-import { SPEAKERS } from './operator-store.ts'
+import { conversationTask } from './task-rows.ts'
+
+/** Where the file says the words outside agents said through the connector
+ * are their own: the pass's cursor while it goes on, `done` once it has. */
+export let SPEAKERS = 'operator:speakers'
 
 /** How many words one batch reads. */
 export let BATCH = 50

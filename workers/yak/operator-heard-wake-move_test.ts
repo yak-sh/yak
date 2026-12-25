@@ -9,7 +9,8 @@ import type { Item } from '@yaks/model'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
-import { heardWakes } from './heard-wake-move.ts'
+import { ESCALATING } from './operator-approvals.ts'
+import { heardWakes } from '@yaks/operator/operator-heard-wake-move'
 import { HEARD_WAKES } from '@yaks/operator/operator-heard-wakes'
 
 // Wakes kept before a steered turn's wakes carried its mark (T-3472): each
@@ -108,7 +109,11 @@ let marks = {
   set: (k: string, v: string) => void kept.set(k, v),
 }
 let soon = new Date(Date.now() + 6e4).toISOString()
-let judged = await heardWakes({ g: store.g, marks }, soon)
+let judged = await heardWakes(
+  { g: store.g, marks },
+  Object.keys(ESCALATING),
+  soon,
+)
 let heard = new Set(
   (await store.g.read('.wake&.heard&.fields=entity.eid')).map((b) =>
     b.entity.eid
@@ -124,5 +129,8 @@ test('a wake a stranger may have set, or whose turn is gone, is marked heard', (
 })
 
 test('a store judges its wakes once', async () => {
-  assertEquals(await heardWakes({ g: store.g, marks }, soon), undefined)
+  assertEquals(
+    await heardWakes({ g: store.g, marks }, Object.keys(ESCALATING), soon),
+    undefined,
+  )
 })

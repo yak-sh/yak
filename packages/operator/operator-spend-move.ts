@@ -4,7 +4,7 @@
 // person its conversation works for. Once, from the Builder's alarm beside
 // the store's other passes, over the days the trend still holds and that no
 // spend has named a person on yet, so no day is counted twice.
-import { workingFrom } from '@yaks/operator/operator-working'
+import { workingFrom } from './operator-working.ts'
 import { line } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { Meta } from '@yaks/sqlite'
@@ -13,11 +13,9 @@ import { token } from '@yaks/graph/sha256'
 import type { ByDay } from '@yaks/ui/chart'
 import type { WorkSpend } from '@yaks/billing/meter'
 import { workRow } from '@yaks/billing/meter-graph'
-import { investigatorOf } from '@yaks/operator/operator-odd'
-import { spaceOf } from '@yaks/operator/operator-root'
-import { KERNEL } from '@yaks/store/meta'
-import { meta } from './speaks.ts'
-import type { Env } from './env.ts'
+import { investigatorOf } from './operator-odd.ts'
+import { spaceOf } from './operator-root.ts'
+import { KERNEL, type Meta as Directory } from '@yaks/store/meta'
 
 /** The store's mark once the pass is done. */
 export let SPENT_PEOPLE = 'spend-people'
@@ -39,7 +37,7 @@ export type Spent = { day: string; dollars: number; person?: string }
  *
  * ```ts
  * import { equal } from '@yaks/testing'
- * import { attributed } from './spend-move.ts'
+ * import { attributed } from './operator-spend-move.ts'
  *
  * equal(
  *   attributed([
@@ -71,7 +69,7 @@ export let attributed = (
 // The person each session works for: its own `operator_session`, else, for an
 // exchange a session has on its own behalf (a compaction's summary, sourced
 // by a call from an entry of the one it compacts), that session's
-// (@yaks/operator/operator-root `payerOf`). An investigation is no person's.
+// (./operator-root `payerOf`). An investigation is no person's.
 let personOf = async (g: Graph, space: string, session: string) => {
   for (
     let eid: string | undefined = session, hops = 0;
@@ -102,8 +100,8 @@ export let spendBackfill = async (
     marks?: Pick<Meta, 'get' | 'set'>
     waiting?: () => number
   },
-  env: Pick<Env, 'STORE'>,
-  now = Date.now(),
+  directory: Directory,
+  now: number = Date.now(),
 ): Promise<boolean> => {
   let { g, marks } = store
   if (!marks || marks.get(SPENT_PEOPLE) == 'done') return false
@@ -129,7 +127,6 @@ export let spendBackfill = async (
       person: session ? await people.get(session) : undefined,
     }
   }))
-  let directory = meta(env as Env)
   while (true) {
     let [[row], work] = await Promise.all([
       directory.query(

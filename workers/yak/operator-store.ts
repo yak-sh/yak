@@ -29,11 +29,13 @@ import { operatorDoc } from '@yaks/operator/vocab'
 import { watchRecords } from '@yaks/operator/operator-watches'
 import { ORACLES, PROJECTS } from '@yaks/operator/oracle-move'
 import { HUNG_OWNERS, OWNERS } from '@yaks/operator/operator-owner'
-import { HUNG_REPAIR } from './owner-move.ts'
+import { HUNG_REPAIR } from '@yaks/operator/operator-owner-move'
+import { NUMBERED } from '@yaks/operator/operator-number-move'
+import { SPEAKERS } from '@yaks/operator/operator-speaker-move'
 import { MEMORY_OWNERS } from '@yaks/operator/operator-memory'
 import { due, lapsed, soonest, tick, type Watching } from '@yaks/wake'
 import { HEARD_WAKES, wakesJudged } from '@yaks/operator/operator-heard-wakes'
-import { TOLD } from './instructions-move.ts'
+import { TOLD } from '@yaks/operator/operator-told-move'
 import { MADE_DOCS } from '@yaks/operator/operator-docs'
 import { caught } from '@yaks/workerd/defects'
 import { RETRY, SLICE, tick as pause } from '@yaks/durable-object/alarm'
@@ -72,15 +74,6 @@ export let operatorVocab = words.vocab
  * letter its kind declares (@yaks/id `prefixes`), from 1, so a space's first
  * task is T-1 and its first goal V-1. A kind that declares none is its eid. */
 export let NUMBERS = prefixes(operatorVocab)
-
-/** Where the file says every entity it kept before it numbered them has
- * its number (number-move.ts). */
-export let NUMBERED = 'operator:numbered'
-
-/** Where the file says the words outside agents said through the connector
- * are their own (speaker-move.ts): the pass's cursor while it goes on, `done`
- * once it has. */
-export let SPEAKERS = 'operator:speakers'
 
 /** Where the file keeps the print of the schema it was last fitted to. */
 export let FITTED = 'operator:fitted'
@@ -389,7 +382,7 @@ export let drain = async (
   await around('channels', () => channeled(g, marks))
   // A firing is the store's own write, as every other write the Operator
   // keeps of itself is. None fires until each set before steered turns marked
-  // theirs is judged (heard-wake-move.ts), so none a stranger set runs
+  // theirs is judged (operator-heard-wake-move.ts), so none a stranger set runs
   // unasked.
   let { refused } = wakesJudged(marks)
     ? await around('wakes', () =>

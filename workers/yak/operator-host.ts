@@ -374,7 +374,7 @@ let linesOf = async (
 // call's `result`, the call it answers, never its value (a page's screenshot,
 // a file); of a line's `sending`, the shas of its tool offer and its
 // instructions (`told`), read once each by `askedOf`. An ask kept before its
-// store's told pass (instructions-move.ts) holds its instructions' text: those are
+// store's told pass (operator-told-move.ts) holds its instructions' text: those are
 // read a few asks at a time, each text held once. The rest are read by
 // identity, which reads only the tables each entry's archetype holds: an
 // optional field for every word of the vocabulary was a statement each,

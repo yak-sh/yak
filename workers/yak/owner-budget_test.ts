@@ -7,7 +7,7 @@ import { reclassify } from '@yaks/sqlite'
 import { unit } from '@yaks/sqlite/unit'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { operatorStore } from './operator-store.ts'
-import { ownerBackfill } from './owner-move.ts'
+import { ownerBackfill } from '@yaks/operator/operator-owner-move'
 import { OWNERS } from '@yaks/operator/operator-owner'
 
 test('owner backfill pauses before spending the serving window and resumes its page after the window turns', async () => {

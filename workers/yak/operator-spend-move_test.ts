@@ -8,7 +8,7 @@ import { platform } from './testing.ts'
 import { stamp } from './directory.ts'
 import { meta } from './speaks.ts'
 import type { WorkSpend } from '@yaks/billing/meter'
-import { spendBackfill, SPENT_PEOPLE } from './spend-move.ts'
+import { spendBackfill, SPENT_PEOPLE } from '@yaks/operator/operator-spend-move'
 
 let p = platform('spend people')
 let NOW = Date.parse('2026-11-27T12:00:00Z')
@@ -66,7 +66,7 @@ test("an Operator's asks before spends named a person are kept under each conver
   let kept = new Map<string, string>()
   let marks = { get: (k: string) => kept.get(k), set: kept.set.bind(kept) }
   let store = { g, marks }
-  assertEquals(await spendBackfill(store, p.env, NOW), false)
+  assertEquals(await spendBackfill(store, meta(p.env), NOW), false)
   assertEquals(kept.get(SPENT_PEOPLE), 'done')
   let people = async () =>
     Object.fromEntries(
@@ -83,6 +83,6 @@ test("an Operator's asks before spends named a person are kept under each conver
     [TOG]: { '2026-11-21': 2 },
   }
   assertEquals(await people(), want)
-  await spendBackfill(store, p.env, NOW)
+  await spendBackfill(store, meta(p.env), NOW)
   assertEquals(await people(), want)
 })

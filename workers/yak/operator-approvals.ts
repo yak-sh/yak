@@ -69,6 +69,7 @@
 // Not a kind of confirm.ts: that is an owner signed in on the web, mailed a
 // link for an act the kernel does; this is whoever holds the phone, and the
 // act is a call of the Operator's own tools, run in its object.
+import { steering } from '@yaks/operator/operator-steering'
 import type { Bundle, Comp, Tool as GraphTool } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
@@ -77,13 +78,7 @@ import { caught } from '@yaks/workerd/defects'
 import { type NamedTool, namedTool } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
 import { line } from '@yaks/query'
-import {
-  kindOf,
-  steered,
-  type Tool,
-  type ToolContext,
-  topOf,
-} from '@yaks/session'
+import { kindOf, type Tool, type ToolContext, topOf } from '@yaks/session'
 import { integrationNamed } from '@yaks/session/conversation'
 import { Button, Form, Logo } from '@yaks/ui/parts'
 import { createElement as h } from 'react'
@@ -252,17 +247,6 @@ let purpose = (why: unknown) => {
   let said = String(why ?? '').trim().replace(/[.?!]+$/, '')
   return !said || /^(to|for|so)\b/i.test(said) ? said : `to ${said}`
 }
-
-/** Whether a call's privileged act waits for the person's tap: only where
- * someone else's words may be asking for it. The person's own words, by a
- * proven channel with nothing heard since, ask nothing. A call with no
- * transcript to read is asked. */
-export let steering = (
-  turn: Pick<Turn, 'texted' | 'relayed' | 'person'>,
-  entries?: Bundle[],
-) =>
-  !!turn.texted || !!turn.relayed || !entries ||
-  steered(entries, turn.person)
 
 /** Whether a line of the person's own words answers an approval as their tap
  * does (operator-relay.ts `decisionRelay`): words `steering` lets ask for its

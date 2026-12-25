@@ -1,3 +1,4 @@
+import { steering } from '@yaks/operator/operator-steering'
 import { operatorFollowed } from './app-following.ts'
 import { consultingOf } from '@yaks/operator/operator-helpers'
 import { offeringOf, recorded } from '@yaks/operator/operator-offering'
@@ -239,7 +240,6 @@ import {
   type Press,
   spendingOf,
   type Standing,
-  steering,
 } from './operator-approvals.ts'
 import { heardIn, unvouched } from './operator-heard.ts'
 import { inApp, readIn } from './attachment-core.ts'

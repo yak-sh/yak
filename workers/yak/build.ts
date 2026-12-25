@@ -1484,7 +1484,9 @@ export class Builder extends Durable {
             return backfill(projectRepair(store))
           },
           owners: async () => {
-            let { ownerBackfill } = await import('./owner-move.ts')
+            let { ownerBackfill } = await import(
+              '@yaks/operator/operator-owner-move'
+            )
             return backfill(ownerBackfill(store))
           },
           items: async () => {
@@ -1510,10 +1512,13 @@ export class Builder extends Durable {
             )
           },
           // Each person's share of what the Operator spent before spends
-          // named a person (spend-move.ts).
+          // named a person (operator-spend-move.ts).
           spentPeople: async () => {
-            let { spendBackfill } = await import('./spend-move.ts')
-            return backfill(spendBackfill(store, this.#env))
+            let { spendBackfill } = await import(
+              '@yaks/operator/operator-spend-move'
+            )
+            let { meta } = await import('./speaks.ts')
+            return backfill(spendBackfill(store, meta(this.#env)))
           },
           memoryOwners: async () => {
             let { memoryOwnerBackfill } = await import(
@@ -1522,9 +1527,11 @@ export class Builder extends Durable {
             return backfill(memoryOwnerBackfill(store))
           },
           // The words outside agents said through the connector, as their
-          // own rather than the person's (speaker-move.ts).
+          // own rather than the person's (operator-speaker-move.ts).
           speakers: async () => {
-            let { speakerBackfill } = await import('./speaker-move.ts')
+            let { speakerBackfill } = await import(
+              '@yaks/operator/operator-speaker-move'
+            )
             return backfill(speakerBackfill(store))
           },
           scheduledInputs: async () => {
@@ -1613,15 +1620,21 @@ export class Builder extends Durable {
             }))
           },
           numbers: async () => {
-            let { numberBackfill } = await import('./number-move.ts')
-            return backfill(numberBackfill(store))
+            let { numberBackfill } = await import(
+              '@yaks/operator/operator-number-move'
+            )
+            let { NUMBERS, operatorVocab } = await import('./operator-store.ts')
+            return backfill(numberBackfill(store, operatorVocab, NUMBERS))
           },
           // Each wake set before a steered turn's wakes kept its mark,
           // judged by the turn that set it, before `drain` fires any
-          // (heard-wake-move.ts).
+          // (operator-heard-wake-move.ts).
           heardWakes: async () => {
-            let { heardWakes } = await import('./heard-wake-move.ts')
-            let judged = await heardWakes(store)
+            let { heardWakes } = await import(
+              '@yaks/operator/operator-heard-wake-move'
+            )
+            let { ESCALATING } = await import('./operator-approvals.ts')
+            let judged = await heardWakes(store, Object.keys(ESCALATING))
             if (judged) {
               let { spaceOf } = await import('@yaks/operator/operator-root')
               console.info('yak operator heard wakes', {
@@ -1639,9 +1652,11 @@ export class Builder extends Durable {
             return backfill(uncadenced(store))
           },
           // Each ask's instructions kept once per text
-          // (instructions-move.ts).
+          // (operator-told-move.ts).
           instructions: async () => {
-            let { toldBackfill } = await import('./instructions-move.ts')
+            let { toldBackfill } = await import(
+              '@yaks/operator/operator-told-move'
+            )
             return backfill(toldBackfill(store))
           },
           // Recall and decision notes kept before they were turn notes,

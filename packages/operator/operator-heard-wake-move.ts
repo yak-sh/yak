@@ -2,30 +2,27 @@
 // T-3472) is given the `heard` mark the turn that set it would give it now,
 // so a privileged act it calls waits for the person's tap when it fires
 // (operator-schedules.ts `fired`). Each wake whose call is a privileged act
-// (operator-approvals.ts `ESCALATING`) is judged by the turn whose
+// (one of the `privileged` tools) is judged by the turn whose
 // `wake_set` call made it, as `steering` judges a turn today: how its words
 // came, and what it heard since. A wake whose setting turn can no longer be
 // read is marked too: a tap the person didn't need costs less than an act a
 // stranger scheduled. The pass runs once a store from the Builder's alarm,
 // beside the store's other passes, and says what it checked and marked.
-import { cameThrough } from '@yaks/operator/operator-working'
+import { cameThrough } from './operator-working.ts'
 import { line, sub } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { Meta } from '@yaks/sqlite'
 import { short } from '@yaks/id'
 import { askedFor, given } from '@yaks/session'
 import { toolEid } from '@yaks/tools'
-import { ESCALATING, steering } from './operator-approvals.ts'
-import { RELAYED, SMS } from '@yaks/operator/operator-trust'
-import { HEARD_WAKES, wakesJudged } from '@yaks/operator/operator-heard-wakes'
+import { steering } from './operator-steering.ts'
+import { RELAYED, SMS } from './operator-trust.ts'
+import { HEARD_WAKES, wakesJudged } from './operator-heard-wakes.ts'
 
 /** Wakes set from this instant on were marked as they were set: the fix was
  * promoted to every request at 14:06:51Z (kernel #7910a58903), and a few
  * minutes are left for isolates of the version before it. */
 export let BEFORE = '2026-11-25T14:20:00.000Z'
-
-let privileged = (tool: unknown) =>
-  Object.keys(ESCALATING).some((name) => toolEid(name) == tool)
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
@@ -36,7 +33,11 @@ let comp = (b: Bundle | undefined, name: string) =>
  * `came`), for whom the call's turn worked (@yaks/session `askedFor`). Its
  * words don't keep whether a call was in a room, so a turn by voice counts
  * as a phone call's, which a number alone could start. */
-export let steeredBy = (entries: Bundle[], channel: string, call: Bundle) =>
+export let steeredBy = (
+  entries: Bundle[],
+  channel: string,
+  call: Bundle,
+): boolean =>
   steering(
     {
       texted: SMS.has(channel) || channel == 'voice',
@@ -109,13 +110,15 @@ export type Judged = { checked: number; marked: string[] }
  * did, or nothing where the store owes no pass. */
 export let heardWakes = async (
   store: { g: Graph; marks?: Pick<Meta, 'get' | 'set'> },
+  privileged: string[],
   before = BEFORE,
 ): Promise<Judged | undefined> => {
   let { g, marks } = store
   if (!marks || wakesJudged(marks)) return
+  let acts = new Set<unknown>(privileged.map(toolEid))
   let pending = (await g.read(
     line`.wake.at&.call&!heard&!watch&.created.at<${before}&.fields=entity.eid,call.to`,
-  )).filter((w) => privileged(comp(w, 'call')?.to))
+  )).filter((w) => acts.has(comp(w, 'call')?.to))
   let marked: string[] = []
   let set = pending.length ? await setters(g) : new Map()
   for (let wake of pending) {

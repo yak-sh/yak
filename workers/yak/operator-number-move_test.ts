@@ -2,8 +2,8 @@ import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { human } from '@yaks/id'
 import { operatorMemory } from './operator-testing.ts'
-import { NUMBERED, operatorVocab } from './operator-store.ts'
-import { numberBackfill } from './number-move.ts'
+import { NUMBERS, operatorVocab } from './operator-store.ts'
+import { numberBackfill, NUMBERED } from '@yaks/operator/operator-number-move'
 
 let id = human(operatorVocab)
 let receipts = new Map<string, string>()
@@ -46,21 +46,31 @@ test('the kept rows have no number, and a new one has its own', async () => {
 })
 
 test('the pass numbers what was kept in the order it was made, after what is held', async () => {
-  equal(await numberBackfill(store), false)
+  equal(await numberBackfill(store, operatorVocab, NUMBERS), false)
   equal(await ids(['t1', 't3', 'g1', 'new']), numbered)
   equal(receipts.get(NUMBERED), 'done')
 })
 
 test('a second run changes nothing', async () => {
   receipts.delete(NUMBERED)
-  equal(await numberBackfill(store), false)
+  equal(await numberBackfill(store, operatorVocab, NUMBERS), false)
   equal(await ids(['t1', 't3', 'g1', 'new']), numbered)
 })
 
 test('a spine still counting once across its series is left for its rebuild', async () => {
   receipts.delete(NUMBERED)
   await kept([['t9', 'task', 9]])
-  equal(await numberBackfill({ ...store, lettered: () => false }), false)
+  equal(
+    await numberBackfill(
+      {
+        ...store,
+        lettered: () => false,
+      },
+      operatorVocab,
+      NUMBERS,
+    ),
+    false,
+  )
   equal(await ids(['t9']), [null])
   equal(receipts.get(NUMBERED), undefined)
 })

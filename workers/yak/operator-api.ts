@@ -538,11 +538,11 @@ export let operatorApi = (
     },
   )
   // Until a kept store's owners are all written, a file's bytes are hidden
-  // from everyone (owner-move.ts), its own person too. So a query of files
+  // from everyone (operator-owner-move.ts), its own person too. So a query of files
   // finishes that first, or where the store may write no more for now, is
   // asked again rather than answered without them.
   let owned = async (): Promise<Response | undefined> => {
-    let { ownerBackfill } = await import('./owner-move.ts')
+    let { ownerBackfill } = await import('@yaks/operator/operator-owner-move')
     while (await ownerBackfill(store)) {
       let wait = store.waiting?.()
       if (!wait) continue

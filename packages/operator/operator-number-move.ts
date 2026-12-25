@@ -1,5 +1,5 @@
 // Every entity of an Operator store kept before it numbered what it keeps
-// (operator-store.ts `NUMBERS`) given its number, in the order they were
+// (`numbers`, each kind's letter) given its number, in the order they were
 // made, in bounded alarm batches beside the store's other passes, never in
 // boot. An entity made since is numbered by its write. The pass reads the
 // oldest that still have none each batch, so it needs no cursor, and a
@@ -8,14 +8,14 @@ import { joined, line, sub } from '@yaks/query'
 import type { Meta } from '@yaks/sqlite'
 import type { Bundle, Graph } from '@yaks/graph'
 import { seriesOf } from '@yaks/graph/storage'
-import { NUMBERED, NUMBERS, operatorVocab } from './operator-store.ts'
+import type { Vocab } from '@yaks/vocab'
+
+/** Where the file says every entity it kept before it numbered them has
+ * its number. */
+export let NUMBERED = 'operator:numbered'
 
 /** How many entities one batch numbers. */
 export let BATCH = 200
-
-let series = seriesOf(operatorVocab, NUMBERS)
-let comps = Object.keys(NUMBERS)
-let wearing = joined(comps.map((c) => line`.${c}`), '|')
 
 /** One batch of the pass: the oldest entities with a numbered kind and no
  * number, each given the next in its series. Answers whether another alarm
@@ -28,6 +28,8 @@ export let numberBackfill = async (
     waiting?: () => number
     lettered?: () => boolean
   },
+  vocab: Vocab,
+  numbers: Record<string, string>,
 ): Promise<boolean> => {
   let { g, marks } = store
   if (!marks || marks.get(NUMBERED) == 'done') return false
@@ -35,6 +37,9 @@ export let numberBackfill = async (
   // no stated pair of a series' own; the pass waits for one that is rebuilt.
   if (store.lettered && !store.lettered()) return false
   if (store.waiting?.()) return true
+  let series = seriesOf(vocab, numbers)
+  let comps = Object.keys(numbers)
+  let wearing = joined(comps.map((c) => line`.${c}`), '|')
   let page = await g.read(
     line`(${
       sub(wearing)

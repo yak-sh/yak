@@ -1,5 +1,5 @@
 // Whether a store's wakes set before a steered turn's kept their mark were
-// judged (yaks.app's heard-wake-move.ts). Until they are, the store fires none,
+// judged (operator-heard-wake-move.ts). Until they are, the store fires none,
 // so none a stranger set runs unasked.
 import type { Meta } from '@yaks/sqlite'
 

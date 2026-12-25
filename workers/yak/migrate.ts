@@ -381,7 +381,7 @@ export let BOUNDARIES = [
   // and every lent call's hold made before those expired too (T-7498).
   'yak/store/hold-expiry/2',
   // Every ask names the instructions it sent by their told row, kept once per
-  // text, and an Operator's asks kept before are moved to it (instructions-move.ts,
+  // text, and an Operator's asks kept before are moved to it (operator-told-move.ts,
   // T-1617).
   'yak/store/session-told/1',
   // Every space on the Pro plan before it gave a one-time grant is given it
