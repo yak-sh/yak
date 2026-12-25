@@ -227,6 +227,30 @@
         "app"
       ]
     },
+    "admin_directory_restore": {
+      "tool": true,
+      "destructive": true,
+      "title": "Restore the platform directory",
+      "step": {
+        "doing": "Restoring the directory…",
+        "done": "Restored the directory",
+        "icon": "restore"
+      },
+      "description": "Platform-admin only. Put the platform's directory back to a bookmark read earlier with admin_store_inspect's recovery. Everything written to the directory since is lost, sign-ins and access changes included, so a person decides to run this. The answer's from is the bookmark that undoes it, also kept outside the directory and listed by recovery.",
+      "surfaces": [
+        "mcp"
+      ],
+      "input": {
+        "bookmark": {
+          "type": "string",
+          "minLength": 1,
+          "description": "the exact bookmark to put the directory back to, at most 30 days old"
+        }
+      },
+      "required": [
+        "bookmark"
+      ]
+    },
     "store_writes": {
       "tool": true,
       "readOnly": true,

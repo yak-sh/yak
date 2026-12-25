@@ -1745,37 +1745,43 @@ the object's storage is in, and changes nothing. Cloudflare keeps the history
 for 30 days. Keep the bookmark, not the time: a bookmark looked up by time can
 stand earlier than the time asked for and lose rows written before it (T-10450).
 
-**No door restores the live directory.** `/restore` refuses it (graph.ts
-`#recovery`), so going back needs a release that admits it, and that release has
-to deal with what follows. A restore to an exact bookmark was checked on
-Cloudflare on 2026-12-25 with a throwaway app store and made-up rows: the rows
-from before the bookmark stood and the one written after it was gone. The
-directory's own restore was run in memory only (directory-fence_test.ts).
+To put the directory back to that bookmark:
 
-A restore puts the directory's revision (`directory-revision`), its fences
-(`directory-fences`, `directory-confirmed`) and its regional leases back with
-the rows. What heard from it since stays ahead:
+```sh
+yak --host yaks.app admin_directory_restore --bookmark '<bookmark>' --as admin@bot.yak.sh
+```
 
-- **The serving copy** stays open at the newer revision and can answer with rows
-  the restore removed, until the directory's next write or mend empties it.
-- **App stores** keep the newest revision they accepted (`policy`) and answer
-  503 to anything older (@yaks/directory/app-serving-authority), so every app
-  used since the point is down until the directory's revision reaches its own.
-- **A write first** repairs both. The copy grants a revision above the one it
-  holds, so the directory commits above everything it gave out before.
-- **A mend first** makes it worse. It lowers the copy to the restored revision,
-  and later writes give out the same revision numbers again for different rows.
-  Any signed read the copy refuses can ask for a mend.
-- **Regional copies** (read from the code, not run): a lease granted since the
-  point can go on answering until it expires, at most 30 seconds. A copy that
-  heard a later epoch refuses fills until the directory's epoch passes it.
+**A person decides to run it.** Everything written to the directory since the
+point is lost, sign-ins and access changes included, and an effect still owed at
+the point is owed again, so a letter already sent can be sent twice. Only the
+platform's admin may ask, and `store_restore` never reaches the directory.
 
-So a release that restores the directory reads `directory-revision` and the
-current bookmark first and keeps both outside it, restores, and has the new
-instance raise its revision above the kept one before it answers any request.
-Everything written since the point is lost, sign-ins and access changes
-included, and an effect still owed at the point is owed again, so a letter
-already sent can be sent twice.
+The answer's `from` is the way back: the bookmark from just before the restore.
+It is also kept in the `BLOBS` bucket under `.store-restores/yak/platform/`, and
+the `--recovery` read above lists every restore asked for with its `from`, so a
+call whose answer was lost can still be undone.
+
+A restore puts the directory's revision (`directory-revision`) back with the
+rows, while everything that heard from it keeps the newest revision it heard. So
+the restore (@yaks/directory/directory-rewind) carries the revision across:
+
+1. It takes a serving fence, as a write does. The copy stops answering, every
+   regional lease is revoked or runs out (at most 30 seconds), and the fence's
+   revision is above every one given out.
+2. It keeps that revision and the regional epoch in the bucket, schedules the
+   bookmark and restarts the object.
+3. The next instance commits at that revision before it answers any request. The
+   serving copy empties and follows it, app stores accept it, and regional
+   copies take fills at the kept epoch.
+
+Every start of the directory asks the bucket whether a restore is owed this. If
+the bucket fails or takes over 1.5 seconds, the directory takes a new fence
+instead, which is above every revision given out too, and reports it.
+
+This path was checked in memory (directory-rewind_test.ts,
+directory-fence_test.ts), never on the live directory. A restore to an exact
+bookmark was checked on Cloudflare on 2026-12-25 with a throwaway app store: the
+rows from before the bookmark stood and the one written after it was gone.
 
 ## Store archetypes
 

@@ -95,6 +95,13 @@ active first. A test account and what is only its own are listed on the last
 page alone. A space's page links to its Operator's store, its visits, its
 support contract and its Connections as each owner; an app's, to its visits.
 
+## Restoring the directory
+
+`directoryRewind(host)` (`@yaks/directory/directory-rewind`) puts the directory
+back to a recovery bookmark. It keeps the serving revision, the regional epoch
+and the way back in a bucket, and `settle`, run by every start, commits above
+every revision given out before the directory answers.
+
 ## Directory write fences
 
 The directory has a serving copy that answers reads from copied answers. A

@@ -286,8 +286,10 @@ and `store_merge` do.
 space's owner see a store's size and the writes it kept, and retry a write or a
 failed effect. `store_trace` and `admin_store_inspect` are the platform admin's.
 `admin_store_inspect` with `recovery` answers the bookmark of where a store
-stands (`mark`, `@yaks/store/store-recovery`) and moves nothing. They ask the
-store through `@yaks/store/store-inspect` and `@yaks/store/write-log`.
+stands (`mark`, `@yaks/store/store-recovery`) and moves nothing.
+`admin_directory_restore` puts the platform's directory back to such a bookmark
+(`putDirectoryBack`). They ask the store through `@yaks/store/store-inspect` and
+`@yaks/store/write-log`.
 
 ## Rows from a CSV
 

@@ -5,7 +5,7 @@
 import type { Comp } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
-import { refuse, rejected } from '@yaks/tools/arguments'
+import { refuse, rejected, text } from '@yaks/tools/arguments'
 import {
   CallError,
   commandRef,
@@ -14,13 +14,14 @@ import {
 } from '@yaks/tools/errors'
 import { KERNEL } from './meta.ts'
 import { inspect as inspectStore } from './store-inspect.ts'
+import { DIRECTORY, PLATFORM_SPACE } from '@yaks/platform/names'
 import {
   type AppAt,
   owner,
   type Reach,
   saying,
 } from '@yaks/platform/tool-reach'
-import { mark } from './store-recovery.ts'
+import { mark, putDirectoryBack } from './store-recovery.ts'
 import { inspect, retry, retryEffects, said } from './write-log.ts'
 
 type Reached = Pick<Reach, 'admin' | 'app' | 'retained'>
@@ -126,10 +127,35 @@ export let logRuns = (reach: Reached): Runs => ({
     let at = await reach.retained(args, true)
     // Where the store stands now, the directory's included: read, never moved.
     if (args.recovery === true) {
-      let { from } = await mark(at.store)
-      return saying('', { recovery: { bookmark: from } })
+      let { from, restores } = await mark(at.store)
+      return saying('', {
+        recovery: { bookmark: from, ...restores ? { restores } : {} },
+      })
     }
     return await inspection(at, args)
+  },
+
+  admin_directory_restore: async (call) => {
+    let args = argsOf(call)
+    await asAdmin(
+      reach,
+      refusalWords(
+        'An app is put back with ',
+        commandRef('store_restore'),
+        '.',
+      ),
+    )
+    let bookmark = text(args.bookmark, 'bookmark')
+    let at = await reach.retained({
+      space: PLATFORM_SPACE,
+      app: DIRECTORY.name.slice(PLATFORM_SPACE.length + 1),
+    }, true)
+    let done = await putDirectoryBack(at.store, bookmark, at.who.person)
+    return saying(
+      `The directory was put back to ${done.to}. To undo it, restore ` +
+        `${done.from}.`,
+      { restored: done },
+    )
   },
 
   store_writes: async (call) => {

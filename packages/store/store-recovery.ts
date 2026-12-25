@@ -88,11 +88,27 @@ export let moment = (said: string, now = Date.now()): Date => {
  * (build-door.ts `operatorRecovery`). */
 export type Restorable = Pick<Door, 'consume'>
 
+/** One restore of the directory, as the bucket keeps it
+ * (@yaks/directory/directory-rewind). */
+export type DirectoryRestore = {
+  id: string
+  /** when it was asked for */
+  at: string
+  /** who asked */
+  by: string | null
+  /** the bookmark it was put back to */
+  to: string
+  /** the bookmark from just before it: the way back */
+  from: string
+}
+
 type RecoveryAnswer = {
   from: string
   to: string
   undo?: string
   orders?: number
+  revision?: number
+  restores?: DirectoryRestore[]
 }
 
 let asked = (
@@ -171,6 +187,31 @@ export let putBack = async (
   })
   await restarted(store)
   return { ...record, undo }
+}
+
+/**
+ * The directory put back to an exact bookmark. It keeps its own way back in the
+ * bucket and restarts under this request, so the answer is asked of the
+ * instance that starts from the restored file, which has raised its revision by
+ * the time it answers (@yaks/directory/directory-rewind).
+ */
+export let putDirectoryBack = async (
+  store: Restorable,
+  bookmark: string,
+  by: string | null,
+): Promise<{ id: string; from: string; to: string; revision?: number }> => {
+  let id = mint()
+  try {
+    await asked(store, '/restore', {
+      method: 'POST',
+      body: JSON.stringify({ bookmark, carry: id, by }),
+      headers: { 'content-type': 'application/json' },
+    }, false)
+  } catch (error) {
+    if (!reset(error) && !evicted(error)) throw error
+  }
+  let { from, to, revision } = await asked(store, `/restore?carried=${id}`)
+  return { id, from, to, revision }
 }
 
 let carrying = async (

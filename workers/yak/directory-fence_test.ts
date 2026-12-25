@@ -4,10 +4,12 @@ import { HELD } from '@yaks/workerd/hops'
 import { line } from '@yaks/query'
 import { backoff } from '@yaks/durable-object'
 import { d1 } from '../../packages/d1/testing.ts'
+import { memoryBucket } from '@yaks/blob/memory'
 import { resolvers } from '@yaks/fp'
 import { enqueue } from '@yaks/effects'
 import { type Bundle, type Comp, graph } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
+import { mint as mintEid } from '@yaks/graph/mint'
 import { whereaboutsEid } from '@yaks/notify/whereabouts'
 import { secretEid } from '@yaks/secrets'
 import { storage as sqliteStorage } from '@yaks/sqlite'
@@ -307,17 +309,18 @@ let fixture = async (
       if (unconfirmed) keep(ctx, 'directory-confirmed', '0')
       store = new Store(ctx, env, rules)
     },
-    // The directory's storage as it stands, and the directory started again
-    // from it as a restore does: the copy keeps what it has heard since.
+    // The directory's storage as it stands.
     point: async () => {
       await ctx.settled()
       return ctx.storage.checkpoint()
     },
-    rewind: async (point: Checkpoint) => {
-      await ctx.settled()
-      ctx = state(PLATFORM_STORE, point)
-      made.push(ctx)
-      store = new Store(ctx, env, rules)
+    // The restart a restore asks for starts the directory from `point`.
+    wakesAt: (point: Checkpoint) => {
+      ctx.abort = () => {
+        ctx = state(PLATFORM_STORE, point)
+        made.push(ctx)
+        store = new Store(ctx, env, rules)
+      }
     },
     restart: () => {
       core = new ServingCopy({ persistence })
@@ -2185,10 +2188,12 @@ await proof(
   },
 )
 
-// A directory put back to a point two writes ago, under a copy that heard both
-// and holds a row from after the point.
-let rewound = async () => {
+// A directory put back through its door to a point two writes ago, under a
+// copy that heard both and holds a row from after the point.
+let restored = async (unread = false) => {
   let f = await fixture()
+  let { bucket } = memoryBucket()
+  Object.assign(f.env, { BLOBS: bucket })
   let write = async (title: string) => {
     let wrote = await f.live([{ entity: { eid: 'app' }, doc: { title } }])
     await wrote.body?.cancel()
@@ -2200,43 +2205,77 @@ let rewound = async () => {
   await write('Last')
   let ahead = f.epoch()
   ok(f.core().put(ahead, '.app', 'after the point'))
-  await f.rewind(point)
-  return { f, write, ahead }
+  f.wakesAt(point)
+  let id = mintEid()
+  let asked = await f.ask('/restore', { bookmark: 'point', carry: id })
+  await asked.body?.cancel()
+  let put = f.epoch()
+  if (unread) {
+    Object.assign(f.env, {
+      BLOBS: { ...bucket, get: () => Promise.reject(new Error('no bucket')) },
+    })
+  }
+  return { f, write, ahead, put, id }
 }
 
-await proof('a rewound directory leaves its copy open and ahead', async () => {
-  let { f, ahead } = await rewound()
-  let epoch = f.epoch()
-  let held = f.core().read('.app')
-  return () => {
-    ok(epoch < ahead)
-    equal(held, { revision: ahead, body: 'after the point' })
+for (
+  let [name, first] of Object.entries({
+    write: ({ write }) => write('Again'),
+    read: async ({ f }) => {
+      let answer = await f.read()
+      await answer.body?.cancel()
+      return answer.status
+    },
+    mend: async ({ f }) => {
+      let answer = await f.read(true)
+      await answer.body?.cancel()
+      return answer.status
+    },
+  } as Record<
+    string,
+    (r: Awaited<ReturnType<typeof restored>>) => Promise<number>
+  >)
+) {
+  for (let unread of [false, true]) {
+    await proof(
+      `a ${name} first after a restore finds the directory above every ` +
+        `revision given${unread ? ', the bucket unread' : ''}`,
+      async () => {
+        let r = await restored(unread)
+        let status = await first(r)
+        await r.f.settle()
+        let epoch = r.f.epoch(), stale = !unavailable(r.f)
+        let fence = r.f.fence()
+        await r.write('After')
+        let next = r.f.epoch()
+        return () => {
+          ok(r.put < r.ahead)
+          equal([status, stale], [200, false])
+          ok(epoch > r.ahead)
+          equal(fence, { revision: epoch, blocked: false })
+          ok(next > epoch)
+        }
+      },
+    )
   }
-})
+}
 
-await proof(
-  'a write first after a rewind passes every revision given',
-  async () => {
-    let { f, write, ahead } = await rewound()
-    let status = await write('Again')
-    let epoch = f.epoch()
-    return () => {
-      equal(status, 200)
-      ok(epoch > ahead)
-      ok(unavailable(f))
-    }
-  },
-)
-
-await proof('a mend first after a rewind gives a revision again', async () => {
-  let { f, write, ahead } = await rewound()
-  await (await f.read(true)).body?.cancel()
-  let lowered = f.fence()
-  let status = await write('Again')
-  let epoch = f.epoch()
+await proof('a restored directory names the way back', async () => {
+  let { f, id, ahead } = await restored()
+  let get = async (path: string) => {
+    let answer = await f.fetch(
+      new Request(`http://store${path}`, {
+        headers: { 'x-store': PLATFORM_STORE, ...KERNEL },
+      }),
+    )
+    return await answer.json()
+  }
+  let done = await get(`/restore?carried=${id}`)
+  let { restores } = await get('/restore')
   return () => {
-    equal(lowered, { revision: f.initial, blocked: false })
-    equal(status, 200)
-    ok(epoch <= ahead)
+    equal([done.id, done.to], [id, 'point'])
+    ok(done.from)
+    ok(done.revision > ahead)
+    equal(restores.map((r: { from: string }) => r.from), [done.from])
   }
 })

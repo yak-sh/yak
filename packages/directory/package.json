@@ -36,6 +36,7 @@
     "./directory-copy": "./directory-copy.ts",
     "./directory-derived": "./directory-derived.ts",
     "./directory-door": "./directory-door.ts",
+    "./directory-rewind": "./directory-rewind.ts",
     "./directory-git": "./directory-git.ts",
     "./directory-eid-filter": "./directory-eid-filter.ts",
     "./directory-graph": "./directory-graph.ts",

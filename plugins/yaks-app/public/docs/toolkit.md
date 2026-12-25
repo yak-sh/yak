@@ -42,6 +42,8 @@ shows the apps you can reach.
 To inspect an app's store, a space owner calls `store_inspect`.
 `admin_store_inspect` is for platform admins and takes the same arguments, and
 `recovery`, which reads the bookmark of the store's present state.
+`admin_directory_restore`, also theirs, puts the platform's directory back to
+one.
 
 <!-- Everything below is the packages' and pages' own words, written by gen.ts. -->
 

@@ -39,6 +39,10 @@ import {
   Unfenced,
 } from '@yaks/directory/directory-copy'
 import {
+  type DirectoryRewind,
+  directoryRewind,
+} from '@yaks/directory/directory-rewind'
+import {
   RegionalAuthority,
   type RegionalJournal,
 } from '@yaks/serving/regional-route'
@@ -1311,6 +1315,9 @@ export class Store extends Durable {
   #raised = new Map<number, number>()
   #regionalRoutes?: RegionalAuthority
   #bind: Bindings
+  // The bindings as the runtime gave them, for the one bucket read whose stall
+  // must not restart the object (`#directoryRewind`).
+  #unfencedBind: Bindings
   // The mover's rules (mover.ts `RULES`), and the ones whose batch failed in
   // this incarnation: those wait for the next one, which fixed code arrives
   // as.
@@ -1522,6 +1529,7 @@ export class Store extends Durable {
     this.#time = time
     this.#born = this.#now()
     this.#ctx = ctx
+    this.#unfencedBind = bind
     // Every bucket and queue call the Store makes, its traces, eid filter,
     // uploads and mover included, answers within its wait or the object
     // restarts (bug 9e9b3e3e). Read live, so a binding swapped in later is fenced.
@@ -1640,7 +1648,7 @@ export class Store extends Durable {
       await this.#restored.run(() =>
         this.ceiling.free(() => this.#replayRewind()).catch((error) => {
           this.#restored.forget()
-          caught(error, { request: 'replay app rewind', store: this.#name() })
+          caught(error, { request: 'replay rewind', store: this.#name() })
           throw error
         })
       )
@@ -1833,6 +1841,7 @@ export class Store extends Durable {
     let remembered = this.#get('name')
     let name = request?.headers.get('x-store') ?? remembered ?? ''
     if (!this.#dormant) this.#pendingRewind(name)?.catch(() => {})
+    if (this.kind == 'directory') this.#directoryRewind?.look()
     // The directory is never stopped, only told of: every door reads it, so
     // stopping it would stop the whole platform. The runtime's object is
     // spared before its first statement, by its id (defects-runtime.ts
@@ -3299,12 +3308,14 @@ export class Store extends Durable {
     }, name)
   }
 
+  #leases(): RegionalJournal | undefined {
+    let body = this.#get('regional-route-leases')
+    return body ? JSON.parse(body) as RegionalJournal : undefined
+  }
+
   get #regional(): RegionalAuthority {
     return this.#regionalRoutes ??= new RegionalAuthority({
-      read: () => {
-        let body = this.#get('regional-route-leases')
-        return body ? JSON.parse(body) as RegionalJournal : undefined
-      },
+      read: () => this.#leases(),
       write: (journal) =>
         this.#put('regional-route-leases', JSON.stringify(journal)),
       committed: this.#committed,
@@ -7075,7 +7086,8 @@ export class Store extends Durable {
         let base = request.headers.get('x-yak-base-release')
         let restore = kernel && (path == APP_REWIND || path == '/restore') &&
           request.method == 'POST' &&
-          !!name && !!this.#rewindOf(name)
+          !!name &&
+          (this.kind == 'directory' || !!this.#rewindOf(name))
         let leave: (() => void) | undefined
         let answer: Response
         try {
@@ -8995,19 +9007,18 @@ export class Store extends Durable {
   }
 
   // Where this object's storage is, and putting it back there
-  // (bookmarks.ts): never the directory's through the app door, and the
-  // lexicon forgotten first, since the rows a restore brings back may hold
-  // words it never had, so the store is asked until its next write finds it
-  // gone (`#lexicon`).
+  // (bookmarks.ts). The directory goes back only as a restore that carries its
+  // revision (`#directoryRewind`). An app's lexicon is forgotten first, since
+  // the rows a restore brings back may hold words it never had, so the store is
+  // asked until its next write finds it gone (`#lexicon`).
   async #recovery(request: Request): Promise<Response> {
-    if (request.method != 'GET' && this.kind == 'directory') {
-      return refuse(
-        new Refused('The directory cannot be restored through the app door'),
-      )
+    let url = new URL(request.url)
+    if (this.kind == 'directory' && url.pathname == '/restore') {
+      let answer = await this.#directoryRecovery(request)
+      if (answer) return answer
     }
     let name = this.#get('name') ?? ''
     let rewind = this.#rewindOf(name)
-    let url = new URL(request.url)
     if (url.pathname == APP_REWIND && !rewind) {
       throw new Refused('This store cannot carry sales through a rewind')
     }
@@ -9031,6 +9042,115 @@ export class Store extends Durable {
         await this.#forgetLexicon()
       },
     )
+  }
+
+  #rewindsDirectory?: DirectoryRewind
+  get #directoryRewind(): DirectoryRewind | undefined {
+    let bucket = this.#bind.BLOBS, name = this.#get('name')
+    if (!bucket || !name) return undefined
+    let { storage } = this.#ctx
+    return this.#rewindsDirectory ??= directoryRewind({
+      // A start's read that stalls is answered with a fence, not a restart.
+      bucket: {
+        get: (key, options) => this.#unfencedBind.BLOBS!.get(key, options),
+        put: (...args) => this.#bind.BLOBS!.put(...args),
+        delete: (keys) => this.#bind.BLOBS!.delete(keys),
+        list: (options) => this.#bind.BLOBS!.list(options),
+      },
+      name,
+      clock: clockOf(this.#time),
+      mark: () => this.#rewindMark(),
+      keep: async (mark) => {
+        this.#put('rewind', JSON.stringify(mark))
+        await storage.sync?.()
+      },
+      epoch: () => this.#leases()?.epoch ?? 0,
+      fence: (write) => {
+        let copy = this.#copy()
+        return copy
+          ? this.#fenced(copy, write, 'directory restore')
+          : write(this.#committed() + 1)
+      },
+      stand: ({ revision, epoch }, mark) =>
+        this.#forgetting(() =>
+          this.#tx(() => {
+            this.#put(
+              'directory-revision',
+              String(Math.max(revision, this.#committed())),
+            )
+            if (!mark) return
+            // The fences the file came back with were confirmed long ago.
+            this.#put('directory-fences', '[]')
+            let was = this.#leases()
+            this.#put(
+              'regional-route-leases',
+              JSON.stringify({
+                epoch: Math.max(epoch ?? 0, was?.epoch ?? 0),
+                until: was?.until ?? {},
+              }),
+            )
+            this.#put('rewind', JSON.stringify(mark))
+          })
+        ),
+      current: async () => await storage.getCurrentBookmark!(),
+      move: async (bookmark) => {
+        try {
+          await storage.onNextSessionRestoreBookmark!(bookmark)
+        } catch (error) {
+          // It may be scheduled all the same. The mark on the next
+          // incarnation says which file it has.
+          caught(error, { request: 'schedule directory restore' })
+        }
+        this.#rewound = true
+        return this.#restart()
+      },
+      behind: (work) => this.#ctx.waitUntil?.(work),
+      failed: (error, request) => caught(error, { request }),
+    })
+  }
+
+  // The directory's half of `/restore`: a restore asked for, one asked after,
+  // and, where it stands now, the restores before.
+  async #directoryRecovery(request: Request): Promise<Response | undefined> {
+    let rewind = this.#directoryRewind
+    let { storage, abort } = this.#ctx
+    if (request.method == 'GET') {
+      let id = new URL(request.url).searchParams.get('carried')
+      if (!rewind) return
+      if (id) {
+        let done = await rewind.done(id)
+        if (!done) throw new Error('The directory was not restored')
+        return Response.json({ ...done, revision: this.#committed() })
+      }
+      if (!storage.getCurrentBookmark) return
+      return Response.json({
+        from: await storage.getCurrentBookmark(),
+        to: '',
+        restores: await rewind.all(),
+      })
+    }
+    let { bookmark, carry, by } = await request.json() as {
+      bookmark?: unknown
+      carry?: unknown
+      by?: unknown
+    }
+    if (
+      typeof bookmark != 'string' || !bookmark ||
+      typeof carry != 'string' || !mintedEid(carry)
+    ) {
+      throw new Refused('A directory restore takes a bookmark and an identity')
+    }
+    if (
+      !rewind || !abort || !storage.getCurrentBookmark ||
+      !storage.onNextSessionRestoreBookmark
+    ) {
+      throw new Refused('This directory does not offer point-in-time recovery')
+    }
+    return await rewind.restore({
+      id: carry,
+      bookmark,
+      by: typeof by == 'string' ? by : null,
+    })
   }
 
   async #forgetLexicon() {
@@ -9095,7 +9215,7 @@ export class Store extends Durable {
     })()
   }
 
-  #rewindMark(): { id: string; orders?: number } | null {
+  #rewindMark(): { id: string; orders?: number; revision?: number } | null {
     return JSON.parse(this.#get('rewind') ?? 'null')
   }
 
@@ -9170,6 +9290,13 @@ export class Store extends Durable {
   }
 
   async #replayRewind() {
+    if (this.kind == 'directory') {
+      let was = this.#rewindMark()?.id
+      await this.#directoryRewind?.settle()
+      // The alarm came back with the rows, and nothing scheduled it.
+      if (this.#rewindMark()?.id != was) await this.clock.renew()
+      return
+    }
     let name = this.#get('name') ?? ''
     let held = await this.#pendingRewind(name)
     if (!held) return

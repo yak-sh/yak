@@ -64,6 +64,25 @@ test('an admin reads the bookmark of where a store stands, moving nothing', asyn
   equal(asked, [{ path: '/restore', method: undefined }])
 })
 
+test('an admin puts the directory back and is told the way back', async () => {
+  let { asked, call } = reaching(
+    { from: 'before', to: 'point', revision: 9 },
+    'viewer',
+    true,
+  )
+  let { restored } = (await call('admin_directory_restore', {
+    bookmark: 'point',
+  })).value as { restored: Record<string, unknown> }
+  equal(
+    [restored.from, restored.to, restored.revision],
+    ['before', 'point', 9],
+  )
+  equal(asked, [
+    { path: '/restore', method: 'POST' },
+    { path: `/restore?carried=${restored.id}`, method: undefined },
+  ])
+})
+
 test('a retry says where the write or the failed runs were', async () => {
   let writes = reaching({ writes: [], seq: 3 })
   equal(
@@ -84,8 +103,17 @@ test('an editor and an owner are refused before the store is asked', async () =>
     await throws(() => editor.call(name, { seq: 1 }), 'not an owner of home')
   }
   let owner = reaching({})
-  for (let name of ['store_trace', 'admin_store_inspect']) {
-    await throws(() => owner.call(name, { next: 1 }), 'platform admin required')
+  for (
+    let name of [
+      'store_trace',
+      'admin_store_inspect',
+      'admin_directory_restore',
+    ]
+  ) {
+    await throws(
+      () => owner.call(name, { next: 1, bookmark: 'point' }),
+      'platform admin required',
+    )
   }
   equal([editor.asked, owner.asked], [[], []])
 })
