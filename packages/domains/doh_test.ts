@@ -12,9 +12,15 @@ test('a failed lookup keeps the reply it failed on as its cause', async () => {
 })
 
 test('SERVFAIL is a warning, and a status it does not expect is a bug', async () => {
-  equal(status(await throws(() => answered({ Status: 2 }, 'ada.com', 'NS'))), 503)
+  equal(
+    status(await throws(() => answered({ Status: 2 }, 'ada.com', 'NS'))),
+    503,
+  )
   for (let Status of [1, 4]) {
-    equal(status(await throws(() => answered({ Status }, 'ada.com', 'NS'))), 500)
+    equal(
+      status(await throws(() => answered({ Status }, 'ada.com', 'NS'))),
+      500,
+    )
   }
 })
 
