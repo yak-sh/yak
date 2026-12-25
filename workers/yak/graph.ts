@@ -1209,7 +1209,11 @@ let killed = (bundles: Bundle[]): Eid[] => [
 
 // A hold on a space's budget raises no fence either (T-141144): a `held`
 // spend the directory's own transaction refuses past the budget
-// (@yaks/billing/meter-graph `spend`), and what that rule commits with it.
+// (@yaks/billing/meter-graph `spend`), and what that rule commits with it. Nor
+// do the hourly meter's readings and month turns (@yaks/platform/fencing
+// `hold`): each space's run writes its own, and live the runs of one hour
+// queued behind each other for a fence 3.6 s (bug 73244693, 2026-12-25 07:00
+// UTC).
 let HOLD = -3
 
 // The eid a reference property names (a read hands one back bare or as

@@ -76,7 +76,8 @@ answering from before the write, unless nothing the write holds is read by an
 authorization. Each word says which where it is declared, with the `fence`
 component keyword (`@yaks/directory/fence`): `"none"` raises no fence, `"own"`
 marks a row only the directory's own work reads (its stamps raise none either),
-and `"hold"` is what a hold on a space's budget commits. A word without it
+and `"hold"` is what a hold on a space's budget commits, which the hourly
+meter's readings and a month's turn write unfenced too. A word without it
 fences. `fences(vocab)` reads a write's class from a vocabulary loaded with
 `fenceKeywords`.
 

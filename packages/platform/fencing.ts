@@ -11,7 +11,11 @@
 //   run or a sign-in code. Neither it nor the stamps on its entity fence.
 // - `hold`: what a hold on a space's budget commits. The directory's own
 //   transaction refuses a spend past the budget, so no refusal reads a copied
-//   balance: a copy that has not heard of it shows a slightly older one.
+//   balance: a copy that has not heard of it shows a slightly older one. The
+//   hourly meter's readings and the turn of a space's month write the same
+//   words, and raise none either: a limit's door reads an hour-old figure. An
+//   app's store saying its own size (`meter{bytes}`, no `at`) fences, since a
+//   door near the ceiling asks for it.
 // - `keep`: it fences, and withdraws nobody's access: a cost, a letter, a
 //   title. While the directory is paused under its fence, the copy may answer
 //   from before it (serving-copy.ts). Under any other fence the copy drops
@@ -52,8 +56,10 @@ export type Fences = {
   /** Whether entities as they stand hold nothing an authorization reads, so
    * deleting them raises no fence. */
   unheld(rows: Bundle[]): boolean
-  /** Whether a write is a hold on a space's budget: a held spend, written
-   * with nothing a hold does not commit. */
+  /** Whether a write only counts a space's use: a hold on its budget (a held
+   * spend), a turn of its month (a spend of nothing) or the hourly meter's
+   * readings (a `meter` with the time it was read `at`), written with nothing
+   * a hold does not commit. */
   hold(bundles: Bundle[]): boolean
 }
 
@@ -71,6 +77,7 @@ let STAMPS = new Set(PROVENANCE)
  *     used: { component: true, fence: 'none' },
  *     effect: { component: true, fence: 'own' },
  *     spend: { component: true, fence: 'hold' },
+ *     meter: { component: true, fence: 'hold' },
  *     cost: { component: true, fence: 'keep' },
  *     member: { component: true },
  *   },
@@ -84,14 +91,18 @@ let STAMPS = new Set(PROVENANCE)
  *   f.unfenced([row('s', { spend: { held: true } })]),
  *   f.unfenced([row('s', { spend: { held: true } })], true),
  *   f.hold([row('s', { spend: { held: true } })]),
- *   f.hold([row('s', { spend: {} })]),
+ *   f.hold([row('s', { spend: { models: 1 } })]),
+ *   f.hold([row('s', { spend: { month: '2026-12' } })]),
+ *   f.hold([row('s', { meter: { requests: 1, at: '2026-12-25' } })]),
+ *   f.hold([row('s', { meter: { bytes: 1 } })]),
  *   f.unheld([row('r', { effect: {}, created: {} })]),
  *   f.unfenced([row('a', { cost: {} })]),
  *   f.keeps([row('a', { cost: {}, used: {}, updated: {} })]),
  *   f.keeps([row('a', { cost: {}, member: {} })]),
  *   f.keeps([row('a', { $delete: true })]),
  * ], [
- *   ...[true, false, true, false, false, true, true, false, true],
+ *   ...[true, false, true, false, false, true, true, false, true, true],
+ *   ...[false, true],
  *   ...[false, true, false, false],
  * ])
  * ```
@@ -136,10 +147,13 @@ export let fences = (vocab: Vocab): Fences => {
         comps(b).every(([name]) => free(name) || STAMPS.has(name))
       ),
     hold: (bundles) =>
-      bundles.some((b) => (b.spend as { held?: unknown } | undefined)?.held) &&
-      bundles.every((b) =>
-        !b.spend || (b.spend as { held?: unknown }).held === true
-      ) &&
+      bundles.some((b) => b.spend || b.meter) &&
+      bundles.every((b) => {
+        let { spend, meter } = b as Record<string, Comp | undefined>
+        return (!spend || spend.held === true ||
+          Object.keys(spend).every((k) => k == 'month')) &&
+          (!meter || meter.at != null)
+      }) &&
       unfenced(bundles, true),
   }
 }

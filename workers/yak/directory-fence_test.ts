@@ -734,6 +734,65 @@ await proof(
   },
 )
 
+// The hourly meter writes each space's reading in a run of its own, so an
+// hour's runs queued behind each other for fences (bug 73244693). One that
+// moves a space across a limit still fences, and so does an app's store saying
+// its size, which a door near the ceiling reads.
+await proof(
+  'meter readings and month turns leave serving checks standing',
+  async () => {
+    let f = await fixture()
+    let at = new Date().toISOString(), month = at.slice(0, 7)
+    let reading = (eid: string, requests: number) => ({
+      entity: { eid },
+      meter: { month, requests, bytes: 1, files: 0, at },
+      trend: { requests: { [at.slice(0, 10)]: requests } },
+    })
+    let write = (...bundles: Bundle[]) =>
+      f.at.apply(bundles, KERNEL, { stamp: false })
+    let raised = async (run: () => Promise<unknown>) => {
+      let before = f.begins.length
+      await run()
+      return f.begins.length - before
+    }
+    let turn = await raised(() =>
+      write({ entity: { eid: 'space' }, spend: { month } })
+    )
+    let readings = await raised(() =>
+      Promise.all(
+        [1, 2, 3, 4, 5].map((n) =>
+          write(reading('app', n), reading('space', n))
+        ),
+      )
+    )
+    let current = f.core().valid(f.initial)
+    let [space] = await f.at.query('.entity.eid=space')
+    let meter = space.meter as { month?: string; requests?: number }
+    let crossed = await raised(() =>
+      write({ ...reading('space', 6), notified: null })
+    )
+    let weighed = await raised(() =>
+      write({ entity: { eid: 'app' }, meter: { bytes: 9 } })
+    )
+    return () =>
+      equal({
+        turn,
+        readings,
+        current,
+        meter: [meter.month, meter.requests],
+        crossed,
+        weighed,
+      }, {
+        turn: 0,
+        readings: 0,
+        current: true,
+        meter: [month, 5],
+        crossed: 1,
+        weighed: 1,
+      })
+  },
+)
+
 await proof(
   'begin precedes mutation and finish sees its committed epoch',
   async () => {
