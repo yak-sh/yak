@@ -18,7 +18,8 @@
     "./protocol": "./protocol.ts",
     "./recipe": "./recipe.ts",
     "./import": "./import.ts",
-    "./host": "./host.ts"
+    "./host": "./host.ts",
+    "./app-store": "./app-store.ts"
   },
   "runs": {
     "./vocab": [
@@ -36,6 +37,8 @@
     "@yaks/effects": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
+    "@yaks/model": "0.2.43",
+    "@yaks/platform": "0.2.43",
     "@yaks/onnx": "0.2.0",
     "@yaks/tools": "0.2.43",
     "@yaks/vocab": "0.2.43",

@@ -291,7 +291,4 @@ export let spaceWrite = (bundles: Bundle[]): string | undefined => {
   return bundles.length && spaces.size == 1 && space ? space : undefined
 }
 
-/** The terms shown beside the space owner’s activation. */
-export let RECOGNITION_TERMS: string = '2026-11-28'
-
 export let CLEAR_FACE_TEMPLATES = 'clear_face_templates'

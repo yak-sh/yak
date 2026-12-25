@@ -11,7 +11,8 @@ import type { Graph } from '@yaks/graph'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { type appStore, directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
-import { consenting, faceStore } from './faces.ts'
+import { faceStore } from './faces.ts'
+import { consenting } from '@yaks/face/app-store'
 import { reaching } from './relay-graph.ts'
 
 // A busy inference service is waited for by every later run of the store that

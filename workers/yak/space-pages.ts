@@ -5,6 +5,7 @@
 // `desk`), and each write done as them, answered with what it came to. A
 // domain search's offers are the registrar's, read by the door
 // (reach-door.ts).
+import { RECOGNITION_TERMS } from '@yaks/face/host'
 import type { Bundle } from '@yaks/graph'
 import { platformSpace } from '@yaks/platform/names'
 import { afresh, type Recall } from '@yaks/api/recall'
@@ -18,7 +19,6 @@ import {
   binnedRows,
   domainRows,
   offerRows,
-  RECOGNITION_TERMS,
   settingsRow,
   type SettingsWrite,
   spaceDomains,

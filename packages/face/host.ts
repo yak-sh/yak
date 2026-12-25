@@ -16,6 +16,9 @@ import {
   suggestions,
 } from './matches.ts'
 
+/** The terms shown beside the space owner’s activation. */
+export let RECOGNITION_TERMS: string = '2026-11-28'
+
 /** The space's consent to recognition, a token that changes when it is
  * withdrawn or given again; undefined while it is off. */
 export type Consent = () => Promise<string | undefined>

@@ -244,7 +244,8 @@ import {
   type Standing as FaceStanding,
 } from '@yaks/face/door'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { consenting, faceStore } from './faces.ts'
+import { faceStore } from './faces.ts'
+import { consenting } from '@yaks/face/app-store'
 import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import {
   type Driver,
