@@ -1,8 +1,9 @@
 // What a worker reads of an Operator's store for one person of a space, over
 // the store's door: never another person's.
+import { remoteGraph } from '@yaks/effects/remote-graph'
 import { remote } from '@yaks/effects/work'
 import type { Bundle } from '@yaks/graph'
-import { sight } from '@yaks/operator/operator-access'
+import { seenBy, sight } from '@yaks/operator/operator-access'
 import { workerDoor } from '@yaks/operator/operator-worker-door'
 import { equal, test } from '@yaks/testing'
 import { operatorMemory } from './operator-testing.ts'
@@ -22,10 +23,14 @@ await store.g.apply([
   hers,
   his,
 ], { trusted: true })
-let door = remote(async (path, init) =>
+let go = async (path: string, init?: RequestInit) =>
   await workerDoor(store, new Request(`http://store${path}`, init)) ??
     new Response(null, { status: 404 })
-)
+let door = remote(go)
+let graph = remoteGraph(go, {
+  vocab: store.vocab,
+  claim: { run: crypto.randomUUID(), token: 'none' },
+})
 let eids = (rows: Bundle[]) => rows.map((b) => b.entity.eid)
 
 test("a member's read over the door leaves out another member's memory", async () => {
@@ -37,6 +42,11 @@ test("a member's read over the door leaves out another member's memory", async (
     equal(eids(await door.tx.get(both, undefined, seen)), mine)
     equal(eids(await door.read('.memory', seen)), mine)
     equal((await door.rows('.memory', seen)).length, 1)
+    // The same through the whole graph, and through the reader's view of it.
+    equal(eids(await graph.get(both, undefined, seen)), mine)
+    let theirs = seenBy({ ...store, g: graph }, { person, member: true })
+    equal(eids(await theirs.get(both)), mine)
+    equal(eids(await theirs.read('.memory')), mine)
   }
   equal(eids(await door.tx.read('.memory')).sort(), both.sort())
 })

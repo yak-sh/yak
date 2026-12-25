@@ -619,6 +619,11 @@ read that must see what stands now, and `take(ahead)` hands it a later record.
 `asked()` is what the handler asked: a host keeps those questions, never their
 answers, and `answering(graph, asked)` answers them afresh for its next run.
 
+Code that needs a whole `Graph` takes `remoteGraph(go, { vocab, claim })`
+(`@yaks/effects/remote-graph`): the store answers what an id names and what a
+reader may see, and each write lands under the claim. A store that lends it
+serves `graphDoor` beside its effects door.
+
 ### Ringing a worker
 
 `fx.hire({workers, realtime, ring, graph})` leaves the named effects to workers:

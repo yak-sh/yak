@@ -1,7 +1,9 @@
 // What a space's Operator's store serves the workers that run its effects
-// (@yaks/host `workers`): the effects door, and its committed rows whole. Its
+// (@yaks/host `workers`): the effects door, its graph, and its committed rows
+// whole. Its
 // host answers these paths to requests it trusts and to nobody else.
 import { doors } from '@yaks/effects'
+import { graphDoor } from '@yaks/effects/remote-graph'
 import { saying } from '@yaks/tools/call-door'
 import { whole } from '@yaks/query'
 import { stringify } from '@yaks/vocab/wire'
@@ -30,5 +32,6 @@ export let workerDoor = async (
     })
   }
   if (request.method != 'POST') return
-  return await doors(() => fx, saying)[url.pathname]?.(request, g)
+  let served = { ...doors(() => fx, saying), ...graphDoor }
+  return await served[url.pathname]?.(request, g)
 }

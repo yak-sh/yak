@@ -39,8 +39,8 @@ export type Remote =
   & { tx: ReadTx }
   & Pick<Access, 'read' | 'rows' | 'book'>
 
-// What a door refused, thrown as the error it was there.
-let answered = async (response: Response): Promise<unknown> => {
+/** A door's answer, or what it refused, thrown as the error it was there. */
+export let answered = async (response: Response): Promise<unknown> => {
   if (response.ok) return response.json()
   let body = await response.text()
   let told: Record<string, unknown> = {}

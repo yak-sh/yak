@@ -10,6 +10,7 @@
     "./lease": "./lease.ts",
     "./work": "./work.ts",
     "./ahead": "./ahead.ts",
+    "./remote-graph": "./remote-graph.ts",
     "./progress": "./progress.ts",
     "./gather": "./gather.ts",
     "./outage": "./outage.ts",
