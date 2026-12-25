@@ -527,3 +527,24 @@ export let heldWords = (
  */
 export let numbered = (v: Vocab): false | Series =>
   !!v.prop('entity', 'num') && prefixes(v)
+
+// The views a tools manifest names. It reads the JSON as written and says
+// nothing about whether it is a manifest at all: what is in the slot is
+// whatever the kernel put there.
+let entries = (manifest: string): [string, Record<string, unknown>][] => {
+  try {
+    let held = JSON.parse(manifest)
+    return held && typeof held == 'object' && !Array.isArray(held)
+      ? Object.entries(held as Record<string, Record<string, unknown>>)
+      : []
+  } catch {
+    return []
+  }
+}
+
+/** The set of pages a manifest's commands draw their answers in, which is what
+ * `resources/list` is made of: a release that changes it is news to every
+ * agent connected who can reach the app. */
+export let viewed = (manifest: string): string =>
+  [...new Set(entries(manifest).map(([, t]) => t?.view).filter(Boolean))]
+    .map(String).sort().join('\n')

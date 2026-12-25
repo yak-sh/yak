@@ -1090,3 +1090,33 @@ test('a call already parsed by its outer door does not read the body again', asy
     result: {},
   })
 })
+
+test('a header naming the tool a call was sent under agrees with it, and no other does', async () => {
+  let status = async (asked?: string) => {
+    let r = post({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: {
+        name: 'graph_query',
+        arguments: { q: '.book' },
+        _meta: {
+          'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+          'io.modelcontextprotocol/clientCapabilities': {},
+          'io.modelcontextprotocol/clientInfo': { name: 'gpt', version: '1' },
+        },
+      },
+    })
+    for (
+      let [name, value] of [
+        ['content-type', 'application/json'],
+        ['accept', 'application/json, text/event-stream'],
+        ['MCP-Protocol-Version', '2026-07-28'],
+        ['Mcp-Method', 'tools/call'],
+        ['Mcp-Name', 'command'],
+      ]
+    ) r.headers.set(name, value)
+    return (await mcp({ graph: shopGraph(), asked })(r)).status
+  }
+  assertEquals([await status('command'), await status()], [200, 400])
+})

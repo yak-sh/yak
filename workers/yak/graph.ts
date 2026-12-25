@@ -647,6 +647,7 @@ import {
   metaKeywords,
   numbered,
   teach,
+  viewed,
   widened,
 } from '@yaks/store/manifest-words'
 
@@ -1057,24 +1058,6 @@ export let earliest = (...at: (number | null | undefined)[]): number | null => {
 
 // A hibernatable socket the runtime will also close for us.
 type Closable = Wire & { close?(code: number, reason: string): void }
-
-// The views a tools manifest names (see the `/tools` door). It reads the JSON
-// as written and says nothing about whether it is a manifest at all: what is
-// in the slot is whatever the kernel put there.
-let entries = (manifest: string): [string, Record<string, unknown>][] => {
-  try {
-    let held = JSON.parse(manifest)
-    return held && typeof held == 'object' && !Array.isArray(held)
-      ? Object.entries(held as Record<string, Record<string, unknown>>)
-      : []
-  } catch {
-    return []
-  }
-}
-
-let viewed = (manifest: string): string =>
-  [...new Set(entries(manifest).map(([, t]) => t?.view).filter(Boolean))]
-    .map(String).sort().join('\n')
 
 // Request paths become profile labels only for known Store doors. An arbitrary
 // caller path or method must not create a new label.

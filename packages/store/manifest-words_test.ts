@@ -11,6 +11,7 @@ import {
   regrown,
   undescribed,
   unwritten,
+  viewed,
 } from './manifest-words.ts'
 
 // A manifest in the one form, without every test saying `$defs` and
@@ -204,4 +205,12 @@ test("a borrower's release grows its home and keeps what the home said", () => {
   let { doc, added } = regrown(was, { book: { isbn: txt } }, { book: ['old'] })
   equal(doc.$defs!.book.properties, { title, isbn: txt })
   equal(added, ['book.isbn'])
+})
+
+test('the views a manifest names move when a page does, never for a command alone', () => {
+  let says = (tools: object) => viewed(JSON.stringify(tools))
+  let board = says({ log: { view: 'walk.html' } })
+  equal(board, says({ log: { view: 'walk.html' }, find: {} }))
+  equal(board == says({ log: { view: 'far.html' } }), false)
+  equal([says({ log: {} }), viewed('not json')], ['', ''])
 })
