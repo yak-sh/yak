@@ -75,7 +75,13 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     '@yaks/id',
     '@yaks/alias',
     // Its tools would be listed on the connector, beside the Operator's own.
-    { use: '@yaks/wake', facets: storeFacets },
+    // Nor `wake_brief` or `wake_run`: a schedule here asks for a sweep, never a
+    // session or a person's call, and no worker takes either.
+    {
+      use: '@yaks/wake',
+      facets: storeFacets,
+      words: ['wake', 'snoozed', 'resurfaced', 'fired', 'watch', 'occurrence'],
+    },
     '@yaks/doc',
     '@yaks/draft',
     // doc.body uses the blob keyword and graph hooks without artifact words.
@@ -156,7 +162,12 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     },
     { use: '@yaks/mcp-client', facets: ['vocab'] },
     // Each call out through a `uses` link counted on it (outbound.ts).
-    { use: '@yaks/egress', facets: ['vocab', 'graph'] },
+    // Not `fetch`: nothing here asks for one, and no worker takes it.
+    {
+      use: '@yaks/egress',
+      facets: ['vocab', 'graph'],
+      words: ['calls', 'called', 'sent'],
+    },
     '@yaks/secrets',
     // The pool's rows: the directory's effects (a deploy's Git commit, trash
     // delivery) are recorded beside the write and run after it, durably, so
