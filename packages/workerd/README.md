@@ -706,6 +706,16 @@ not use the queue. The tracker keeps an occurrence once by its eid, so a queue
 that takes the report late files it no second time. A Worker without both
 bindings writes the report to the console, as does one whose door fails too.
 
+A failure that crosses Workers is one occurrence. The Worker that files it puts
+the occurrence's id and fault on the error as `filed`, and a Worker it is thrown
+to adds itself to that occurrence's trail and files nothing. The runtime carries
+the property only when the throwing Worker has the compatibility flag
+`enhanced_error_serialization`, on by default from 2026-04-21; without it, both
+Workers file. An error with no `filed` was never reported, so the caller files
+it. An object killed for its limits, or stalled as it started, may have lost its
+report, so its caller files the whole failure under the same id and fault, and
+the tracker keeps one.
+
 ```ts
 import { caught, within } from '@yaks/workerd/defects'
 import type { Bundle } from '@yaks/graph'

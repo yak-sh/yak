@@ -25,6 +25,29 @@ test('a trail joins its occurrence, in either order, and the first one stays', a
   equal(await kept('trail'), joined)
 })
 
+test('each Worker a failure crossed joins its trail once, beside the page’s', async () => {
+  let g = fixture(), rows = filed(), eid = rows[0].entity.eid
+  let hop = (message: string, at: string) => ({
+    at,
+    category: 'worker',
+    message,
+  })
+  let outer = hop('yak gateway fetch', '2026-12-14T00:00:02Z')
+  let inner = hop('yak-query fetch', '2026-12-14T00:00:01Z')
+  for (
+    let each of [
+      trail(eid, [outer]),
+      rows,
+      trail(eid, [inner]),
+      trail(eid, [crumb('Save')]),
+      trail(eid, [outer]),
+    ]
+  ) await ingest(g, each)
+  let [row] = await g.get([eid])
+  equal(comp(row, 'exception').value, 'sign-in could not start')
+  equal(comp(row, 'breadcrumbs').items, [crumb('Save'), inner, outer])
+})
+
 test("a trail never replaces an occurrence's own", async () => {
   let g = fixture()
   let rows = capture(Error('x is undefined'), {

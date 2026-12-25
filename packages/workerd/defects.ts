@@ -4,6 +4,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Bundle } from '@yaks/graph'
 import { status, unheard } from '@yaks/graph/errors'
+import { minted } from '@yaks/graph/identity'
 import { CallError, refused as toolRefusal } from '@yaks/tools/errors'
 import { FILED } from '@yaks/api/refuse'
 import {
@@ -14,6 +15,8 @@ import {
   counted,
   type Crumb,
   disconnected,
+  faultOf,
+  flood,
   normalize,
   type origin,
   queue,
@@ -25,7 +28,7 @@ import {
 import { health } from '@yaks/tracker/outside'
 import type { Observation, Observe, Options as Outside } from '@yaks/outside'
 import { Pending } from '@yaks/api/log'
-import { fenced, killed, moved } from '@yaks/durable-object/resets'
+import { fenced, killed, moved, stalled } from '@yaks/durable-object/resets'
 import { QUEUE_WAITS } from '@yaks/durable-object/binding-waits'
 import { type Clock, system, within as heard } from '@yaks/fp'
 import { stopped } from '@yaks/durable-object/ceiling'
@@ -543,9 +546,53 @@ let undeliverable = (error: unknown): boolean =>
   error instanceof Undeliverable ||
   error instanceof Error && error.cause instanceof Undeliverable
 
+// A failure filed here carries its occurrence as its own property `filed`,
+// which the runtime takes to a calling Worker with the error it throws
+// (`enhanced_error_serialization` in the thrower's wrangler.toml). There the
+// error is another object, so one stamped in this isolate is known by itself:
+// thrown again in a later invocation, it is another occurrence.
+type Carried = { eid: string; fault: string }
+let stamped = new WeakSet<object>()
+let stamp = (error: unknown, row: Bundle): void => {
+  if (!(error instanceof Error)) return
+  stamped.add(error)
+  Reflect.defineProperty(error, 'filed', {
+    value: { eid: row.entity.eid, fault: faultOf(row) } satisfies Carried,
+    configurable: true,
+    writable: true,
+  })
+}
+let crossed = (error: unknown): Carried | undefined => {
+  if (!(error instanceof Error) || stamped.has(error)) return
+  let said = (error as { filed?: Partial<Carried> | null }).filed
+  return typeof said?.eid == 'string' && minted(said.eid) &&
+      typeof said.fault == 'string'
+    ? { eid: said.eid, fault: said.fault }
+    : undefined
+}
+
+// A storm crossing Workers adds this one to an occurrence once a minute for
+// each fault: the Worker that files it sends only samples of its repeats.
+let joined = flood(1)
+
+// Adds this Worker to the occurrence another one filed.
+let join = (invocation: Invocation, { eid, fault }: Carried, tags: Tags) => {
+  if (joined(fault)) return
+  let at = { ...invocation.origin?.tags, ...invocation.tags, ...tags }
+  let message = [at.script ?? invocation.env.WORKER_NAME, at.request]
+    .filter(Boolean).join(' ')
+  sent(
+    invocation,
+    trail(eid, [{ at: new Date().toISOString(), category: 'worker', message }]),
+  )
+}
+
 /** {@link defect}, answering the occurrence it sent, whose fault
  * (@yaks/tracker `faultOf`) is the one its bug is filed under, or nothing
- * where it sent none. */
+ * where it sent none. A failure another Worker filed before throwing it here
+ * is that occurrence: this Worker joins its trail and files nothing. One whose
+ * object died with it may have taken its report along, so it is filed here
+ * too, under the same id and fault, and the tracker keeps whichever arrives. */
 export let filed = (
   error: unknown,
   tags: Tags,
@@ -573,10 +620,23 @@ export let filed = (
     if (invocation.seen.has(error)) return
     invocation.seen.add(error)
   }
+  let from = crossed(error)
+  if (from && !killed(error) && !stalled(error)) {
+    return void join(invocation, from, tags)
+  }
   let sink = sinkOf(invocation)
-  let rows = captured(invocation, error, tags, details, sink)
+  let rows = captured(
+    invocation,
+    error,
+    tags,
+    from ? { ...details, fault: from.fault } : details,
+    sink,
+    from?.eid,
+  )
   sent(invocation, rows, sink)
-  return rows.find((row) => row.error)
+  let row = rows.find((row) => row.error)
+  if (row && !from) stamp(error, row)
+  return row
 }
 
 /** An outside call's observer (@yaks/outside `Options.observe`): each transient

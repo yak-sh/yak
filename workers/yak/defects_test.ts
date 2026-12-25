@@ -286,6 +286,61 @@ test('a failure one object answers another with is filed once, where it was caug
   )
 })
 
+// An error as the runtime hands it to a calling Worker: a new object with the
+// thrown one's words and own properties, marked remote, without its stack.
+let across = (thrown: Error): Error => {
+  let own = Object.getOwnPropertyNames(thrown)
+    .filter((name) => name != 'stack' && name != 'message')
+    .map((name) => [name, Reflect.get(thrown, name)])
+  return Object.assign(new Error(thrown.message), Object.fromEntries(own), {
+    remote: true,
+    stack: `Error: ${thrown.message}`,
+  })
+}
+let throws = (
+  { env, time }: Pick<ReturnType<typeof recorded>, 'env' | 'time'>,
+  script: string,
+  error: Error,
+): Promise<Error> =>
+  within(env, { script, request: 'fetch' }, () => Promise.reject(error), time)
+    .catch((e) => e)
+
+test('a failure thrown to another Worker is one occurrence, which that Worker joins', async () => {
+  let at = recorded()
+  let thrown = await throws(at, 'inner', said(new Error('crossed once')))
+  await throws(at, 'outer', across(thrown))
+  let [[occurrence], [joined]] = at.rows
+  equal(at.rows.length, 2)
+  equal(joined.entity.eid, occurrence.entity.eid)
+  equal([!!joined.error, !!joined.exception], [false, false])
+  let { items } = joined.breadcrumbs as {
+    items: { category: string; message: string }[]
+  }
+  equal(items.map(({ category, message }) => [category, message]), [
+    ['worker', 'outer fetch'],
+  ])
+})
+
+test('a failure its Worker never filed is filed by the caller', async () => {
+  let at = recorded()
+  await throws(at, 'outer', across(new Error('died unheard')))
+  equal(at.rows.map(([row]) => !!row.error), [true])
+})
+
+test('a kill crossing Workers is filed whole by both, as one occurrence of one fault', async () => {
+  let at = recorded()
+  let kill = new Error(
+    "Durable Object's isolate exceeded its memory limit and was reset.",
+  )
+  let thrown = await throws(at, 'inner', said(kill))
+  await at.time.advance(10_000)
+  await throws(at, 'outer', across(thrown))
+  let [[first], [second]] = at.rows
+  equal([!!first.error, !!second.error], [true, true])
+  equal(second.entity.eid, first.entity.eid)
+  equal(faultOf(second), faultOf(first))
+})
+
 // What an instance the runtime moved meets is its replacement's to redo; the
 // same words reaching a live object or the Worker are a call out of retries.
 let GONE =

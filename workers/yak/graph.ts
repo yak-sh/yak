@@ -8404,10 +8404,13 @@ export class Store extends Durable {
         )
         let failure = answer.find((b) => b.refusal || b.exception)
         if (failure) {
-          return json({
+          let no = json({
             error: 'Refused',
             message: (failure.content as Comp)?.body,
           }, failure.exception ? 500 : 400)
+          // The runner reported it as it was caught (`#broke`).
+          if (failure.exception) no.headers.set(FILED, '1')
+          return no
         }
         return json(
           await elapsed(

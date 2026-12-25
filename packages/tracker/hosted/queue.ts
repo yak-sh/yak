@@ -1,10 +1,10 @@
 // Only the trusted server queue chooses a store. A message is one complete
 // graph batch: mixed spaces are rejected before any object receives it.
 
-import type { Bundle } from '@yaks/graph'
+import type { Bundle, Comp } from '@yaks/graph'
 import { minted } from '@yaks/graph/identity'
 import { platform } from './core.ts'
-import { traceBatch } from '../intake.ts'
+import { traceBatch, trails } from '../intake.ts'
 import { newer } from '../upstream.ts'
 import { stopped } from '@yaks/durable-object/ceiling'
 import { waits } from '@yaks/api'
@@ -58,6 +58,12 @@ let uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 let trailing = (row: Bundle) =>
   Object.keys(row).every((k) => k == 'entity' || k == 'breadcrumbs') &&
   !!row.breadcrumbs
+// Two messages' rows for one occurrence, the first's own words standing.
+let both = (held: Bundle, row: Bundle): Bundle => {
+  let breadcrumbs = held.breadcrumbs && row.breadcrumbs &&
+    trails(held.breadcrumbs as Comp, row.breadcrumbs as Comp)
+  return { ...row, ...held, ...breadcrumbs ? { breadcrumbs } : {} }
+}
 export let batch = (body: unknown): { scope: string; rows: Bundle[] } => {
   if (!Array.isArray(body) || !body.length || body.length > 100) {
     throw Error('tracker queue expects 1..100 bundles')
@@ -198,7 +204,7 @@ export let consume = async (
           let held = rows.get(eid)
           rows.set(
             eid,
-            !held ? row : row.outside ? newer(held, row) : { ...row, ...held },
+            !held ? row : row.outside ? newer(held, row) : both(held, row),
           )
         }
       }

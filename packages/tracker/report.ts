@@ -258,9 +258,10 @@ let causes = (error: Error): string => {
 
 // What an Error says about itself beyond its message: its own enumerable
 // properties, such as the statement SQLite would not compile (@yaks/sqlite
-// `prepared`). Its fault names its bug already.
+// `prepared`). Its fault names its bug already, and `filed` the occurrence it
+// is on file as (@yaks/workerd/defects `filed`).
 let detail = (error: Error): string => {
-  let own = Object.entries(error).filter(([k]) => k != 'fault')
+  let own = Object.entries(error).filter(([k]) => k != 'fault' && k != 'filed')
   return own.length ? `Details: ${json(Object.fromEntries(own))}` : ''
 }
 
@@ -468,7 +469,7 @@ let sourceOf = (url: unknown) =>
 
 // The trail a page keeps (page.js `crumb`): what it asked, what the person
 // pressed and what it showed them, latest last.
-let CRUMBS = 30
+export let CRUMBS = 30
 
 let crumbs = (sent: unknown): Crumb[] | undefined => {
   if (!Array.isArray(sent)) return undefined

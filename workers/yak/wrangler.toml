@@ -29,6 +29,9 @@ compatibility_date = "2025-05-08"
 # on I/O nobody connected is waiting for: a call finishing in `Outlast` after
 # its caller was answered (outlast.ts). It is the default from 2026-10-01.
 compatibility_flags = [
+  # A thrown error keeps its own properties across Workers, `filed` among
+  # them (@yaks/workerd/defects), so its caller reports it no second time.
+  "enhanced_error_serialization",
   "nodejs_compat",
   "new_module_registry",
   "global_fetch_strictly_public",

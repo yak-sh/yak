@@ -175,7 +175,7 @@
       "component": true,
       "journal": false,
       "type": "object",
-      "description": "The page's trail before the report, latest last: navigations, API calls, console errors, what the person pressed and what the page showed them (page.js `crumb`).",
+      "description": "The page's trail before the report, latest last: navigations, API calls, console errors, what the person pressed and what the page showed them (page.js `crumb`), and each Worker the failure crossed after the one that filed it (category `worker`).",
       "properties": {
         "items": {
           "$id": "urn:uuid:c876d482-d861-481d-bdc5-412bda81bd97",

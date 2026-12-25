@@ -4,6 +4,8 @@
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { PROVENANCE } from '@yaks/graph/provenance'
+import type { Crumb } from './model.ts'
+import { CRUMBS } from './report.ts'
 import { hear } from './upstream.ts'
 
 // Only app occurrences belong to an app's Operator. The platform copy and
@@ -28,6 +30,27 @@ export type Record = {
 }
 export type Source = () => AsyncIterable<Record>
 
+// The Workers a failure crossed (@yaks/workerd/defects `filed`), by category.
+let hop = (crumb: Crumb) => crumb.category == 'worker'
+
+/** `held`'s trail with what `more` adds to it, or nothing where it adds none.
+ * A page's trail, once kept, stays; each Worker the failure crossed joins. */
+export let trails = (held: Comp, more: Comp): Comp | undefined => {
+  let had = (held.items ?? []) as Crumb[]
+  let paged = had.some((c) => !hop(c))
+  let known = new Set(had.map((c) => JSON.stringify([c.at, c.message])))
+  let fresh = ((more.items ?? []) as Crumb[]).filter((c) =>
+    hop(c) ? !known.has(JSON.stringify([c.at, c.message])) : !paged
+  )
+  return fresh.length
+    ? {
+      items: [...had, ...fresh]
+        .sort((a, b) => String(a.at).localeCompare(String(b.at)))
+        .slice(-CRUMBS),
+    }
+    : undefined
+}
+
 export let ingest = async (
   g: Graph,
   rows: Bundle[],
@@ -49,11 +72,12 @@ export let ingest = async (
   let fresh = unique.flatMap((row) => {
     let was = held.get(row.entity.eid)
     let adding = kept(was) ? trailOf(row) : row
-    // A trail, once kept, stays: whichever arrived first, the occurrence or
-    // the page's trail for it (./report `trail`), the other adds to it.
+    // Whichever arrived first, the occurrence or a trail for it (./report
+    // `trail`), the other adds to it.
     if (was?.breadcrumbs && adding?.breadcrumbs) {
-      let { breadcrumbs: _, ...rest } = adding
-      adding = rest
+      let { breadcrumbs, ...rest } = adding
+      let both = trails(was.breadcrumbs as Comp, breadcrumbs as Comp)
+      adding = both ? { ...rest, breadcrumbs: both } : rest
     }
     return adding && Object.keys(adding).some((name) => name != 'entity')
       ? [adding]
