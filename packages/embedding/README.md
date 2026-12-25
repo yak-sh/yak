@@ -717,6 +717,12 @@ changes or goes, and `drain` codes whatever has none (`heal`: vectors another
 writer stored, or stored before the table existed). A search uses the codes once
 there are as many as vectors.
 
+A row of `embedding` holds its vector as floats (`pack`) or as int8 codes with a
+short tail (`packCodes`), a quarter of the bytes. The blob's length says which,
+and every reader takes either (`vectorIn`, `widthOf`). The sweep stores floats.
+The native float scan passes over a row that holds codes, so whoever stores one
+stores its codes in `embedding_code` in the same transaction.
+
 Exact scans trade broad-search latency for predictable writes. Narrow screens
 rank their admitted codes directly, then read only the best candidates' float
 vectors.

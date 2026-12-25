@@ -34,7 +34,7 @@ import {
 import { TABLE } from './ddl.ts'
 import { ranked, searching } from './held.ts'
 import { admitted, candidates } from './native.ts'
-import { floats, unpack } from './vector.ts'
+import { unit, vectorIn } from './vector.ts'
 import { scored, type Vector } from './score.ts'
 
 /**
@@ -95,7 +95,7 @@ let vectorRows = function* (
   rows: ReturnType<typeof vectors>,
 ): Generator<Vector> {
   for (let row of rows) {
-    yield { owner: Number(row.owner), vector: floats(row.vec as Uint8Array) }
+    yield { owner: Number(row.owner), vector: vectorIn(row.vec as Uint8Array) }
   }
 }
 
@@ -120,7 +120,7 @@ export let vectorOf = (
       ...within ? [admitted(within, e('owner'))] : [],
     ),
   }))[0]
-  return row ? unpack(row.vec as Uint8Array) : null
+  return row ? unit(Float32Array.from(vectorIn(row.vec as Uint8Array))) : null
 }
 
 /** How a search is narrowed beyond "the nearest few". */

@@ -77,7 +77,7 @@ import { scores, simd } from './scan.ts'
 import { admitted, current, few, installed, only } from './native.ts'
 import { complete } from './coded.ts'
 import type { Near } from './near.ts'
-import { code, cosine, floats } from './vector.ts'
+import { code, cosine, vectorIn, widthOf } from './vector.ts'
 
 /** How many bytes of vectors this process holds across every copy: 48 MB of
  * a Worker isolate's 128 MB, which every object in it shares. */
@@ -221,16 +221,16 @@ let slot = (h: Held, owner: number): number | null => {
 // Hold `owner`'s vector, coded from its floats; false when there is no room
 // for it.
 let keep = (h: Held, owner: number, bytes: Uint8Array): boolean => {
-  if (!h.dim) h.dim = bytes.byteLength / 4
+  if (!h.dim) h.dim = widthOf(bytes)
   // A vector of another width is from another space; the model name says
   // which, so this is a row nothing should have written, and it is not held.
-  if (bytes.byteLength != h.dim * 4) {
+  if (widthOf(bytes) != h.dim) {
     lose(h, owner)
     return true
   }
   let i = slot(h, owner)
   if (i == null) return false
-  h.scales[i] = code(floats(bytes), h.codes, i * h.dim)
+  h.scales[i] = code(vectorIn(bytes), h.codes, i * h.dim)
   return true
 }
 
@@ -306,12 +306,12 @@ let load = (db: Statements, model: string): Held | null => {
   touch(h)
   copies.set(db, h)
   let [first] = db.query(select({
-    cols: [as(fn('length', col('vec')), 'bytes')],
+    cols: [col('vec')],
     from: table(TABLE),
     where: eq(col('model'), val(model)),
     limit: lit(1),
   }))
-  h.dim = Number(first?.bytes ?? 0) / 4
+  h.dim = first ? widthOf(first.vec as Uint8Array) : 0
   if (!grow(h, tally(db, TABLE, eq(col('model'), val(model))))) {
     drop(h)
     copies.delete(db)
@@ -666,8 +666,8 @@ export let ranked = (
   let one = new Int8Array(h.dim), scale = new Float32Array(1)
   for (let [owner, vec] of fresh) {
     if (admits && !admits.has(owner)) continue
-    if (vec?.byteLength != h.dim * 4 || query.length != h.dim) continue
-    scale[0] = code(floats(vec), one)
+    if (!vec || widthOf(vec) != h.dim || query.length != h.dim) continue
+    scale[0] = code(vectorIn(vec), one)
     score(owner, scores(query, one, scale, 1)[0])
   }
   owners = owners.subarray(0, count)
@@ -692,7 +692,7 @@ export let ranked = (
     for (let k of batch) {
       let row = rows.get(owners[k])
       if (!row || found.length == want) continue
-      let similarity = cosine(query, floats(row.vec))
+      let similarity = cosine(query, vectorIn(row.vec))
       found.push({ entity: row.eid, owner: owners[k], similarity })
     }
     seen = best.length

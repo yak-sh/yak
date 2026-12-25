@@ -23,7 +23,7 @@ import {
   val,
 } from '@yaks/sql'
 import { BUILD, CODE, DIRTY, TABLE } from './ddl.ts'
-import { coded, pack } from './vector.ts'
+import { coded, pack, widthOf } from './vector.ts'
 import { complete } from './coded.ts'
 import { sparse } from './sparse.ts'
 
@@ -190,11 +190,11 @@ export let prepare = (db: Statements, dim?: number): boolean => {
   if (!c || c.dim) return false
   if (dim == null) {
     let [row] = db.query(select({
-      cols: [as(fn('length', col('vec')), 'bytes')],
+      cols: [col('vec')],
       from: table(TABLE),
       limit: lit(1),
     }))
-    dim = Number(row?.bytes ?? 0) / 4
+    dim = row ? widthOf(row.vec as Uint8Array) : 0
   }
   return !!dim && init(db, c, dim)
 }
@@ -250,6 +250,8 @@ export let candidates = (
     return codes ? sparse(db, query, opts.within, pool(opts.need)) : null
   }
   // The codes, where every vector has them: a fifth of the bytes to read.
+  // The float scan passes over a row that holds codes (./vector.ts
+  // `packCodes`), so whoever stores such a row stores its codes here with it.
   let [name, column, probe] = codes
     ? [CODE, 'code', coded(query)]
     : [TABLE, 'vec', pack(query)]

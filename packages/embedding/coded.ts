@@ -13,7 +13,7 @@
 
 import { col, eq, lit, select, type Statements, table, val } from '@yaks/sql'
 import { CODE, TABLE, UNCODED } from './ddl.ts'
-import { coded, floats } from './vector.ts'
+import { coded, vectorIn } from './vector.ts'
 
 // Whether this database keeps codes, asked again once its schema changes. The
 // uncoded set is made after the codes, so it standing means both do.
@@ -42,7 +42,11 @@ export let complete = (db: Statements): boolean =>
   })).length
 
 /** Store the codes of the vector an owner was just given. */
-export let put = (db: Statements, owner: number, vec: Float32Array): void => {
+export let put = (
+  db: Statements,
+  owner: number,
+  vec: Float32Array | Int8Array,
+): void => {
   if (!has(db)) return
   db.query({
     t: 'insert',
@@ -78,7 +82,7 @@ export let heal = (db: Statements, limit = 2048): number | Promise<number> => {
           from: UNCODED,
           where: eq(col('owner'), val(owner)),
         })
-      } else put(db, owner, floats(r.vec as Uint8Array))
+      } else put(db, owner, vectorIn(r.vec as Uint8Array))
     }
     return rows.length
   })
