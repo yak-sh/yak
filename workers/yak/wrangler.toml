@@ -137,12 +137,6 @@ crons = []
 binding = "ERRORS"
 queue = "yak-errors"
 
-# Rings yak-git (git/) for the directory's Git work. Without this binding the
-# directory does that work itself.
-[[queues.producers]]
-binding = "GIT_RINGS"
-queue = "yak-git"
-
 [[queues.consumers]]
 queue = "yak-builds"
 
@@ -672,6 +666,12 @@ service = "yak-onnx"
 [[services]]
 binding = "LETTERS"
 service = "yak-letters"
+
+# Rings yak-git (git/) for the directory's Git work. Without this binding the
+# directory does that work itself.
+[[services]]
+binding = "GIT_RINGS"
+service = "yak-git"
 
 # What draws an app's icon.svg as the icon.png a home screen reads (@yaks/platform/raster):
 # yak-raster (raster/), a Worker of its own so resvg's WebAssembly is compiled
