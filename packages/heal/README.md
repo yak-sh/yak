@@ -251,9 +251,10 @@ while its prerequisite is open; the first pass after it closes starts one.
 Another session takes a claim only from a holder that has come to rest, as a
 spawn does ([@yaks/session `atRest`](../session/takeover.ts)): one at work,
 unknown, parked on a dependency, waiting on a wake, or waiting on its own helper
-or spawned run keeps it. No fixer starts on an unclaimed task either while a
-session started for it is still at work. The continuation observes the cap and
-`nofix`, but not cooldown, which limits new fixer starts. Stopped, failed or
+or spawned run keeps it. No fixer starts on an unclaimed task, or is woken for
+it, while another session started for it is still at work: a lander that closes
+the task lets its claim go before it is done. The continuation observes the cap
+and `nofix`, but not cooldown, which limits new fixer starts. Stopped, failed or
 explicitly ended native sessions are not resumed, except a settled one that
 ended because its task was completed: while the bug is open, the next report or
 deployment reopens both. An open bug gets a replacement after cooldown only if

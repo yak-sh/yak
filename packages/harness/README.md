@@ -1526,7 +1526,8 @@ A sandbox lasts one run (each input carrying `using`, as heal's and a helper's
 do). The harness saves the workspace diff in the graph after write and command
 tools return. A later run starts from a fresh snapshot and can submit the saved
 patch if the checkout is empty. Submission queues the handoff for the current
-claim holder when another session holds the task. When the fixer holds it, the
+claim holder when another session holds the task, or for a session started for
+the task and still at work when nobody holds it. When the fixer holds it, the
 new lander takes the claim in the same write as the handoff. Landers record
 their reason when rejecting a patch and release the claim if they are done
 working on the task. A lander that settles holding no open task and owing no
