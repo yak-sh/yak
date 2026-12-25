@@ -1189,7 +1189,14 @@ export class Builder extends Durable {
               },
               {
                 space: this.ctx.id?.name,
-                bells: this.#env.LETTERS ? { letters: this.#env.LETTERS } : {},
+                bells: {
+                  ...this.#env.LETTERS ? { letters: this.#env.LETTERS } : {},
+                  ...this.#env.SPACE_STEPS &&
+                      this.#env.OPERATOR_STEPS_SPACES?.split(',')
+                        .some((space) => space.trim() == this.ctx.id?.name)
+                    ? { model: this.#env.SPACE_STEPS }
+                    : {},
+                },
                 chatter: async (via) => (await chat())[via],
               },
               operatorVectors(this.#env, {

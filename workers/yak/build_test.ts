@@ -112,6 +112,9 @@ import { meta } from './speaks.ts'
 import { roomCall } from './chat-voice.ts'
 import { operating } from './operator-lent.ts'
 import { setupOf } from './speech.ts'
+import modelWorker, { Room as ModelRoom } from './model/index.ts'
+import { spaceDoor } from './relay-door.ts'
+import { roomsOf } from './staff-probe.ts'
 import { hosting } from './directory-rows-probe.ts'
 import { d1 } from '../../packages/d1/testing.ts'
 import type { D1Like } from '@yaks/d1'
@@ -905,6 +908,81 @@ test("a line is taken up while another conversation's step outlasts the alarm's 
     gate.resolve()
     while (o.ctx.pending.size) await Promise.all(o.ctx.pending)
   }
+})
+
+// The space is switched between two incarnations of its object, as a deploy
+// switches it.
+test('a conversation begun in the object goes on in yak-model once its space is switched', async () => {
+  let o = await seeded([{ text: 'One.' }, { text: 'Two.' }])
+  Object.assign(o.ctx, { id: { name: o.space.eid } })
+  let object = o.object
+  o.env.BUILDER = {
+    idFromName: (name) => name,
+    get: () => ({ fetch: (req: Request) => object.fetch(req) }),
+  }
+  let relay = spaceDoor(o.env), relayed: string[] = []
+  let bound = {
+    STORE: o.env.STORE,
+    BUILDER: o.env.BUILDER,
+    ERRORS: o.env.ERRORS,
+    STEPS: {
+      effectFor: (...said: Parameters<typeof relay.effectFor>) => {
+        relayed.push(said[1])
+        return relay.effectFor(...said)
+      },
+    },
+  } as unknown as Parameters<typeof modelWorker.fetch>[1]
+  let { ROOMS, worked } = roomsOf((ctx) => new ModelRoom(ctx, bound))
+  Object.assign(bound, { ROOMS })
+  o.env.SPACE_STEPS = {
+    fetch: (request: Request) =>
+      modelWorker.fetch(request, bound, { waitUntil: () => {} }),
+  } as unknown as Env['SPACE_STEPS']
+  let replies = async () => {
+    let r = await object.fetch(
+      new Request(`https://builder${GRAPH}`, {
+        method: 'POST',
+        headers: { 'x-yak-kernel': '1', 'x-space-eid': o.space.eid },
+        body: JSON.stringify({
+          q: '.output&.content&.entry&*&.order=entry.seq',
+        }),
+      }),
+    )
+    let said = await r.text()
+    assertEquals(r.status, 200, said)
+    return JSON.parse(said) as Bundle[]
+  }
+  let say = async (words: string, count: number) => {
+    let r = await object.fetch(
+      new Request('https://builder/operator/receive', {
+        method: 'POST',
+        headers: { 'x-space-eid': o.space.eid, 'x-yak-person': ADA },
+        body: JSON.stringify({ say: words, request: { channel: 'web' } }),
+      }),
+    )
+    await r.body?.cancel()
+    assertEquals(r.status, 202)
+    await object.alarm()
+    await until(async () => (await replies()).length >= count, {
+      label: `reply ${count}`,
+    })
+    do while (o.ctx.pending.size) await Promise.all(o.ctx.pending)
+    while (await worked())
+  }
+  await say('first words', 1)
+  assertEquals(relayed, [])
+  o.env.OPERATOR_STEPS_SPACES = o.space.eid
+  object = new Builder(o.ctx, o.env)
+  await say('second words', 2)
+  let said = await replies()
+  assertEquals(
+    said.map((b) => (b.content as { body: string }).body),
+    ['One.', 'Two.'],
+  )
+  let sessions = said.map((b) => (b.entry as { session: string }).session)
+  assertEquals(new Set(sessions).size, 1)
+  assert(relayed.includes('operator_arrive'), relayed.join())
+  assert(relayed.includes('session_run'), relayed.join())
 })
 
 // A write holds an object's answer until storage confirms it.

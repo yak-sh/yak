@@ -63,7 +63,12 @@ import {
   type OperatorStore,
 } from '@yaks/operator/operator-store'
 import { load, vocabFacets } from './operator-load.ts'
-import { inMemory, planFor, wordsFor } from '@yaks/operator/operator-plan'
+import {
+  inMemory,
+  planFor,
+  stepsAway,
+  wordsFor,
+} from '@yaks/operator/operator-plan'
 
 // Read without loading any of its graph facets, and shared by every store the
 // isolate opens.
@@ -121,6 +126,9 @@ export let OUTAGE = 'operator:embedding-outage'
 /** The Operator's store as its object composes it, made once an isolate. */
 export let operatorPlan = planFor(operatorConfig, load, words)
 
+// The same store where a bell is lent for its `model` worker.
+let steppedPlan = planFor(stepsAway(operatorConfig), load, words)
+
 /** The same composition over rows in memory (@yaks/operator/operator-plan
  * `inMemory`). */
 export let memoryPlan = planFor(inMemory(operatorConfig), load, words)
@@ -155,7 +163,7 @@ export let operatorStore = async (
   } = {},
   vectors?: Vectors,
 ): Promise<OperatorStore> => {
-  let plan = await operatorPlan()
+  let plan = await (lends.bells?.model ? steppedPlan : operatorPlan)()
   let sql = driver(durable)
   let layout = bindStorage(sql, operatorVocab)
   let stood = false, fitted = false

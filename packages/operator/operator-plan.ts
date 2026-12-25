@@ -10,6 +10,7 @@ import type { Assembly } from '@yaks/host/assembly'
 import { vocabsOf } from '@yaks/host/vocabs'
 import { type Words, wordsOf } from '@yaks/host/words'
 import { planned } from '@yaks/durable-object/compose'
+import { able } from '@yaks/platform/space-steps'
 
 /** The words `config` names, read without loading any graph facet. */
 export let wordsFor = (
@@ -27,6 +28,13 @@ let ROLES = ['graph', 'effects'] as const
 export let planFor =
   (config: Config, load: Load, words: Words): () => Promise<Assembly> =>
   async () => (await planned(config, load, ROLES)())(words)
+
+/** `config` with the Operator's steps, tools and other effects left to its
+ * `model` worker (@yaks/platform/space-steps). */
+export let stepsAway = (config: Config): Config => ({
+  ...config,
+  workers: { ...config.workers, ...able },
+})
 
 /** `config` as it composes over memory, where a body stays the text it was
  * written as: nothing there reads an address back as its text, and no SQL
