@@ -25,9 +25,10 @@ type Totals = Map<string, Total>
 
 let TOP = 6, NAME = 160
 
-/** Sixty readings: a minute while blocked, five while not. */
+/** Four minutes of readings while blocked, one a second, and twenty while not:
+ * a hold of a minute, and what was written in the minutes before it. */
 export let writesLog = (buffer?: SharedArrayBuffer): Ring<Writes> =>
-  ring(60, 4096, buffer)
+  ring(240, 4096, buffer)
 
 /// grown(new Map([['7', { bytes: 5 }]]), new Map([['7', { bytes: 9 }], ['8', { bytes: 1 }]])) -> [['7', 4], ['8', 1]]
 /// grown(new Map([['7', { bytes: 5 }], ['8', { bytes: 90, parent: '7' }]]), new Map([['7', { bytes: 97 }]])) -> [['7', 2]]
@@ -171,14 +172,15 @@ let total = (all: Wrote[]): Wrote[] => {
 
 /** The largest writers from `start` to `end`, widened to the readings around
  * it: what filled a cache just before the hold is in it too. `self` is the pid
- * of the held process. */
+ * of the held process, and `since` an earlier time to count from. */
 export let wrote = (
   log: Writes[],
   start: number,
   end: number,
   self?: string,
+  since = start,
 ): string => {
-  let kept = log.filter((w) => w.at > start && w.since < end)
+  let kept = log.filter((w) => w.at > since && w.since < end)
   if (!kept.length) return 'storage writes: no readings during the gap'
   let from = kept[0].since, to = kept.at(-1)!.at
   let by = total(kept.flatMap((w) => w.by))

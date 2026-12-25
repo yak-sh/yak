@@ -381,10 +381,16 @@ export let waitSampler = (
   }
   return {
     take: (ms) => {
-      let end = now()
-      return [waits(log.read(), end - ms, end), ...synced(ms)].join('\n') +
+      let end = now(), zfs = synced(ms)
+      return [waits(log.read(), end - ms, end), ...zfs.lines].join('\n') +
         '\n' +
-        wrote(writes.read(), end - ms, end, place.split('/')[0]) +
+        wrote(
+          writes.read(),
+          end - ms,
+          end,
+          place.split('/')[0],
+          end - zfs.since,
+        ) +
         (failed ? `\nwait worker failed: ${failed}` : '')
     },
     close: () => {

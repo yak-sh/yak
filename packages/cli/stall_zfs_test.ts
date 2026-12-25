@@ -24,13 +24,19 @@ let from: Proc = {
 }
 
 test('a stall names the slow ZFS syncs that overlap it, and one still running', () => {
-  equal(synced(14_000, from), [
-    'ZFS syncs of tank during the hold: 3, 2 of 1 s or more; ' +
-    '6.0 s from -1.0 s, pool read 780.0 MB and wrote 157.0 MB; ' +
-    '4.0 s from 10.0 s, still running',
-  ])
+  equal(synced(14_000, from), {
+    since: 20_000,
+    lines: [
+      'ZFS syncs of tank during the hold: 3, 2 of 1 s or more; ' +
+      '6.0 s from -1.0 s, pool read 780.0 MB and wrote 157.0 MB; ' +
+      '4.0 s from 10.0 s, still running',
+    ],
+  })
 })
 
 test('a machine without ZFS adds nothing to a stall', () => {
-  equal(synced(14_000, { read: () => ok(undefined), list: () => [] }), [])
+  equal(synced(14_000, { read: () => ok(undefined), list: () => [] }), {
+    lines: [],
+    since: 14_000,
+  })
 })

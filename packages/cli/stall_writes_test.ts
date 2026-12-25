@@ -80,6 +80,21 @@ test('writes outside the hold are left out, and missing readings are said', () =
   )
 })
 
+test('a hold of over a minute still names who wrote before it began', () => {
+  let log = writesLog()
+  for (let at = 1000; at <= 130_000; at += 1000) {
+    let by = at <= 60_000 ? [{ who: '8 cp', bytes: 1e6 }] : []
+    log.add({ since: at - 1000, at, by, sets: [], unread: 0 })
+  }
+  let said = (since?: number) =>
+    wrote(log.read(), 65_000, 130_000, '7', since).split('\n')
+  equal(said()[1], 'none by a process that can be read')
+  equal(said(10_000), [
+    'storage writes over 120.0 s, from 55.0 s before the hold began:',
+    '50.0 MB by 8 cp',
+  ])
+})
+
 test('writes are read every five seconds, and every second while blocked', () => {
   let at = 0, taken: number[] = [], fire = () => {}, state = 'S/ep_poll'
   let log = waitLog(), see = () => {}
