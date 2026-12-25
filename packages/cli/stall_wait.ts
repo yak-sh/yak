@@ -6,6 +6,7 @@ import * as system from '@yaks/process/system'
 import { writers } from './locks.ts'
 import { type Ring, ring } from './ring.ts'
 import { type Writes, writesLog, writesReader, wrote } from './stall_writes.ts'
+import { synced } from './stall_zfs.ts'
 
 let epoch = () => performance.timeOrigin + performance.now()
 
@@ -13,12 +14,14 @@ let epoch = () => performance.timeOrigin + performance.now()
  * `dirty`, the bytes not yet on disk, passes half of `target`, the size its
  * cache aims for. `held` counts the writes held that way since boot, and
  * `quota` those held because a dataset's quota had no room for the unwritten
- * bytes, which ZFS counts there at many times their size. */
+ * bytes, which ZFS counts there at many times their size. `delayed` counts the
+ * writes slowed, each by a little, because much was already unwritten. */
 export type Zfs = {
   target: number
   dirty: number
   held: number
   quota: number
+  delayed: number
 }
 export type WaitSample = {
   at: number
@@ -98,6 +101,7 @@ let zfsNow = async (
       dirty: kstat(arc, 'anon_size'),
       held: kstat(tx, 'dmu_tx_dirty_throttle'),
       quota: kstat(tx, 'dmu_tx_quota'),
+      delayed: kstat(tx, 'dmu_tx_dirty_delay'),
     }
     return Object.values(zfs).every(Number.isFinite) ? zfs : undefined
   } catch { /* no ZFS here, or not readable: the wait is still evidence */ }
@@ -132,7 +136,7 @@ export let kernelWait = async (
         detail = sleeping ? sleepClock(call, arch) : blockedCall(call, arch)
       } catch { /* the wait channel is still evidence */ }
     }
-    let zfs = state == 'D' && channel.includes('cv_')
+    let zfs = state == 'D' && /cv_|dmu_tx/.test(channel)
       ? await zfsNow(read)
       : undefined
     return {
@@ -305,7 +309,7 @@ export let waits = (
   }
   let zfs = kept.flatMap((s) => s.zfs ?? [])
   if (zfs.length) {
-    let rose = (name: 'held' | 'quota') =>
+    let rose = (name: 'held' | 'quota' | 'delayed') =>
       `${zfs.at(-1)![name] - zfs[0][name]} (${zfs.at(-1)![name]} since boot)`
     lines.push(
       `ZFS while blocked: cache target ${
@@ -313,7 +317,7 @@ export let waits = (
       }, unwritten ${range(zfs.map((z) => z.dirty))} (writes are held past ` +
         `half the target); pool-wide meanwhile, writes held for that: ${
           rose('held')
-        }, for a quota: ${rose('quota')}`,
+        }, for a quota: ${rose('quota')}, slowed: ${rose('delayed')}`,
     )
   }
   if (groups.size > 6) {
@@ -378,7 +382,8 @@ export let waitSampler = (
   return {
     take: (ms) => {
       let end = now()
-      return waits(log.read(), end - ms, end) + '\n' +
+      return [waits(log.read(), end - ms, end), ...synced(ms)].join('\n') +
+        '\n' +
         wrote(writes.read(), end - ms, end, place.split('/')[0]) +
         (failed ? `\nwait worker failed: ${failed}` : '')
     },

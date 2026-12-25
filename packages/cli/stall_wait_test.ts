@@ -106,14 +106,20 @@ test('a thread blocked in ZFS carries what its write throttle reads', async () =
     '/proc/spl/kstat/zfs/arcstats':
       'name type data\nc_min 4 1\nc   4 3400000000\nanon_size 4 2200000000\n',
     '/proc/spl/kstat/zfs/dmu_tx':
-      'name type data\ndmu_tx_dirty_throttle 4 148\ndmu_tx_quota 4 293\n',
+      'name type data\ndmu_tx_dirty_throttle 4 148\ndmu_tx_quota 4 293\ndmu_tx_dirty_delay 4 70\n',
   }
   let seen = await kernelWait(
     '12/task/13',
     (path) => Promise.resolve(ok(files[path])),
     'x64',
   )
-  equal(seen.zfs, { target: 3.4e9, dirty: 2.2e9, held: 148, quota: 293 })
+  equal(seen.zfs, {
+    target: 3.4e9,
+    dirty: 2.2e9,
+    held: 148,
+    quota: 293,
+    delayed: 70,
+  })
   let log = waitLog()
   log.add({ at: 1000, ...seen })
   equal(log.read(), [{ at: 1000, ...seen }])
@@ -125,9 +131,25 @@ test('a thread blocked in ZFS carries what its write throttle reads', async () =
   log.add({ at: 1250, ...seen, zfs: { ...ok(seen.zfs), quota: 325 } })
   ok(
     waits(log.read(), 0, 2000).includes(
-      'held for that: 0 (148 since boot), for a quota: 32 (325 since boot)',
+      'held for that: 0 (148 since boot), for a quota: 32 (325 since boot), slowed: 0 (70 since boot)',
     ),
   )
+})
+
+test('a wait for a ZFS write reads its counters whichever channel names it', async () => {
+  let files: Record<string, string> = {
+    '/proc/12/task/13/stat': '13 (deno) D 12 0 0',
+    '/proc/12/task/13/wchan': 'dmu_tx_wait\n',
+    '/proc/12/task/13/schedstat': '1 1 1\n',
+    '/proc/spl/kstat/zfs/arcstats': 'c 4 5\nanon_size 4 6\n',
+    '/proc/spl/kstat/zfs/dmu_tx':
+      'dmu_tx_dirty_throttle 4 1\ndmu_tx_quota 4 2\ndmu_tx_dirty_delay 4 3\n',
+  }
+  let seen = await kernelWait(
+    '12/task/13',
+    (path) => Promise.resolve(ok(files[path])),
+  )
+  equal(seen.zfs, { target: 5, dirty: 6, held: 1, quota: 2, delayed: 3 })
 })
 
 test('the shared wait history retains the newest observations within its bound', () => {
