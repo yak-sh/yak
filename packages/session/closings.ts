@@ -1,8 +1,8 @@
 // What a run closed besides the task it reports on, said once in its report:
 // whoever started the run hears of those tasks there and is knocked for none
 // of them (./watch.ts `told`).
-import { line } from '@yaks/query'
-import type { Bundle, Eid, Graph } from '@yaks/graph'
+import { type Built, line, sub } from '@yaks/query'
+import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { calledIn } from './child-notice.ts'
 import { briefTask } from './opening.ts'
 
@@ -32,6 +32,41 @@ let family = async (g: Graph, run: Eid): Promise<Eid[]> => {
     for (let s of next) all.add(s)
   }
   return [...all]
+}
+
+/** Whether anything came of `run` after `since`, when it last reported on
+ * `task`: it, or what it started, wrote the task or commented on it, closed
+ * any task or landed a commit. Its own report (`knock.outcome`) is no such
+ * comment. */
+export let worked = async (
+  g: Graph,
+  run: Eid,
+  task: Eid,
+  since: string,
+): Promise<boolean> => {
+  let by = await family(g, run)
+  let any = async (q: Built) =>
+    (await g.read(line`${sub(q)}&.limit=1`)).length > 0
+  let said = await g.read(
+    line`.comment.target=${task}&.created.via=${by}&.created.at>${since}&.fields=knock.outcome`,
+  )
+  if (said.some((b) => (b.knock as Comp | undefined)?.outcome == null)) {
+    return true
+  }
+  for (let mark of ['completed', 'cancelled']) {
+    if (
+      g.vocab.prop(mark, 'via') &&
+      await any(line`.task&.${mark}.via=${by}&.${mark}.at>${since}`)
+    ) return true
+  }
+  if (
+    g.vocab.comp('commit') &&
+    await any(line`.commit&.created.via=${by}&.created.at>${since}`)
+  ) return true
+  return !!g.vocab.prop('updated', 'via') &&
+    await any(
+      line`.entity.eid=${task}&.updated.via=${by}&.updated.at>${since}`,
+    )
 }
 
 /** One line counting the tasks `run`, and what it started, completed or

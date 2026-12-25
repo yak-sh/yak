@@ -2227,6 +2227,11 @@ session can hear. So an ask an operator lists for a person reaches it the moment
 the person does it, and an agent's comment on a task named in passing wakes
 nobody.
 
+A run that has finished is not woken by a task it only filed or named: its last
+turn settled, it holds no task and no helper of it is at work, so its report is
+given and each knock would open another turn. It still hears the answer to a
+decision it asked, and a task it asked to watch.
+
 A watcher's session is knocked while it can hear. Once it is over, the knock
 goes to its project's operator (the live session a person opened for that
 project or for one it is filed under, the one that spoke last), else to the
@@ -2286,7 +2291,10 @@ Nor is it knocked for any other task the run, or a helper of it, completes or
 cancels: the report ends with one line that counts them and names the first ten
 ([`closings.ts`](./closings.ts)), so a sweep that closes sixty tasks is one
 knock. A session that watches one of those tasks and did not start the run still
-hears of it. The receipt is said with where the task stands:
+hears of it. A run that comes to rest again reports again only where something
+was done or asked of it since: it or a helper wrote its task, closed a task or
+landed a commit, or its starter or a person gave it words. The receipt is said
+with where the task stands:
 
 ```text
 knock K-12 on T-8 (done) from S-6: S-6 — exited 0 Landed 3f9f64d. The site is up.

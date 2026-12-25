@@ -20,7 +20,7 @@ import { projectDoc } from '@yaks/project/vocab'
 import { processDoc } from '@yaks/process/vocab'
 import { taskDoc } from '@yaks/task/vocab'
 import { edgeDoc, edgeKeywords } from '@yaks/edge'
-import { equal, test } from '@yaks/testing'
+import { clock, equal, test } from '@yaks/testing'
 import { sessionDoc } from './comp.ts'
 import { statusComputed } from './state.ts'
 import { sessions } from './plugin.ts'
@@ -282,3 +282,100 @@ test("a helper's report stands when its turn after it only passes", async () => 
     'pong, and closed',
   ])
 })
+
+// A run that reported on its task and let it go, then took another turn on
+// `given`, having written `did` through itself. What it reported in all.
+let again = async (given: Bundle[], did: Bundle[] = []) => {
+  let time = clock()
+  let g = graph({
+    clock: time,
+    storage: ram(vocab, { computed: statusComputed, number: true }),
+    vocab,
+    plugins: [ids(vocab), sessions()],
+  })
+  let turn = (n: number) => [
+    {
+      entity: { eid: `ask${n}` },
+      entry: { session: 'run' },
+      ask: { through: `in${n}` },
+    },
+    {
+      entity: { eid: `out${n}` },
+      entry: { session: 'run' },
+      content: { body: `Reply ${n}` },
+      output: { source: `ask${n}` },
+    },
+  ]
+  await g.apply([
+    { entity: { eid: 'locus' }, session: { id: 'locus' } },
+    { entity: { eid: 'peer' }, session: { id: 'peer' } },
+    { entity: { eid: 'gate' }, task: {}, doc: { title: 'Fix the gate' } },
+    { entity: { eid: 'other' }, task: {}, doc: { title: 'Another' } },
+    ...signed([
+      { entity: { eid: 'call' }, call: { args: { task: 'gate' } } },
+      { entity: { eid: 'run' }, session: { source: 'call' }, native: {} },
+    ], { via: 'locus' }),
+    {
+      entity: { eid: 'in1' },
+      entry: { session: 'run' },
+      using: {},
+      content: { body: 'Go' },
+    },
+    ...turn(1),
+  ], { trusted: true })
+  await finished(g, 'run')
+  await time.advance(1000)
+  await g.apply(given, { trusted: true })
+  await time.advance(1000)
+  await g.apply([...signed(did, { via: 'run' }), ...turn(2)], { trusted: true })
+  await finished(g, 'run')
+  return (await g.read(line`.knock.outcome *`)).length
+}
+let words = (more: Record<string, unknown>): Bundle => ({
+  entity: { eid: 'in2' },
+  entry: { session: 'run' },
+  using: {},
+  content: { body: 'Hello' },
+  ...more,
+})
+let knock = (via: string): Bundle[] => [
+  ...signed([{
+    entity: { eid: 'k' },
+    knock: { target: 'run' },
+    doc: { body: 'Hello' },
+  }], { via }),
+  words({ intake: { item: 'k', source: '' } }),
+]
+let note = (via: string): Bundle[] => [
+  ...signed([{
+    entity: { eid: 'n' },
+    comment: { target: 'gate' },
+    knock: { target: 'run' },
+    doc: { body: 'Hello' },
+  }], { via }),
+  words({}),
+]
+for (
+  let [name, reports, given, did] of [
+    ['news its bus said', 1, knock('peer')],
+    ["another agent's note", 1, note('peer')],
+    ["its starter's knock", 2, knock('locus')],
+    ["its starter's note", 2, note('locus')],
+    ['words of its own transcript', 2, [words({})]],
+    ['news it closed a task over', 2, knock('peer'), [
+      { entity: { eid: 'other' }, completed: {} },
+    ]],
+    ['news it wrote its own task over', 2, knock('peer'), [
+      { entity: { eid: 'gate' }, doc: { body: 'Found it' } },
+    ]],
+    ['news it commented on its task over', 2, knock('peer'), [{
+      entity: { eid: 'c' },
+      comment: { target: 'gate' },
+      doc: { body: 'Found it' },
+    }]],
+  ] as [string, number, Bundle[], Bundle[]?][]
+) {
+  test(`a finished run given ${name} has reported ${reports == 1 ? 'once' : 'twice'}`, async () => {
+    equal(await again(given, did), reports)
+  })
+}

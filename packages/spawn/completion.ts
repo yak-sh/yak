@@ -196,6 +196,8 @@ export let complete = async (
   ].filter(Boolean).join('\n\n')
   await publish(g, row, {
     end: end.entity.eid,
+    rested: cleanEnd(row) && !interrupted && !waits && !ending?.failed &&
+      !cut.length,
     costs,
     title,
     body,

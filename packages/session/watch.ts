@@ -13,6 +13,10 @@
 // agent's comment knocks it nowhere. Once a task session ends, its mention
 // notices reach its operator or project instead.
 //
+// A run that finished (its last turn settled, no task held, no helper at work)
+// hears nothing of a task it only filed or named, but the answer to a question
+// it asked: it has reported, and each knock would open another turn.
+//
 // A knock goes to the watcher's session while it can hear, and once that
 // session is over, to its project's operator: the session a person opened for
 // that project (`session.operator`) that spoke last and is not over, else the
@@ -96,6 +100,8 @@ import {
 export { operatorOf } from './listen.ts'
 import { taskSession } from './intake.ts'
 import { HELPING } from './routine.ts'
+import { entryStatus } from './reach.ts'
+import { workingChildren } from './working.ts'
 
 type G = Pick<Graph, 'vocab' | 'read' | 'get' | 'apply'>
 // A reader that also resolves the ids a call was given (`T-12`) to eids.
@@ -204,17 +210,30 @@ let conversations = async (g: G, eids: Eid[]): Promise<Eid[]> => [
   ...new Set(await Promise.all(eids.map((eid) => conversationOf(g, eid)))),
 ]
 
+// Whether a session is a run that has finished: its end is reported
+// (`reports`), its last turn settled, and it holds no task and has no helper
+// at work.
+let atRest = async (g: Addressing, eid: Eid): Promise<boolean> => {
+  if (!await reports(g, eid)) return false
+  if (await entryStatus(g as Graph, eid) != 'settled') return false
+  let held = await g.read(line`.${CLAIM}.session=${eid}&.limit=1`)
+  return !held.length && !await workingChildren(g as Graph, eid)
+}
+
 /** Everyone watching `task`, as sessions or actors, those muting it, and
  * the sessions watching it by mention (./mention.ts). */
 export let watchers = async (
-  g: G,
+  g: Addressing,
   task: Bundle,
 ): Promise<{ watching: Eid[]; muting: Set<Eid>; mentioning: Eid[] }> => {
   let made = comp(task, 'created')
+  let filer = str(made.via)
+  // The answer to a question a finished run asked is still its to hear.
+  let rests = !!filer && !task.decision && await atRest(g, filer)
   return {
     watching: [
       ...new Set([
-        str(made.via) || str(made.by),
+        rests ? '' : filer || str(made.by),
         holder(task),
         ...await spoke(g, task.entity.eid),
         ...await subscribed(g, task.entity.eid, 'watch'),
@@ -777,6 +796,11 @@ export let knocks = async (
         .map((b) => b.entity.eid),
     )
     heard = heard.filter((w) => !closed.has(w))
+  }
+  // Nor is a run that finished, but by the answer to a decision.
+  if (!task.decision) {
+    let rests = await Promise.all(heard.map((w) => atRest(g, w)))
+    heard = heard.filter((_, i) => !rests[i])
   }
   let own = change.via ? await writers(g, change.via) : new Set<Eid>()
   let closes = !given && !!(task.completed || task.cancelled)

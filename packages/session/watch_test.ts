@@ -878,3 +878,57 @@ test('an id is mentioned whole, never as the start of a longer one', () =>
     ),
     [true, true, false, false, false],
   ))
+
+// A native run a spawn started, settled, that filed `t` and named `other`.
+let resting = async (more: Bundle[] = []) => {
+  let o = await office('run', [
+    { entity: { eid: SPAWN }, tool: { name: 'session_spawn' } },
+    {
+      entity: { eid: 'spawn-call' },
+      call: { to: SPAWN, args: {} },
+      $actor: { by: 'taskmaster', via: 'worker' },
+    },
+    {
+      entity: { eid: 'run' },
+      session: { id: 'run', persona: 'taskmaster', source: 'spawn-call' },
+      native: {},
+    },
+    { entity: { eid: 'other' }, task: {}, doc: { title: 'Other' } },
+    {
+      entity: { eid: 's1' },
+      subscription: { actor: 'run', target: 'other', mode: 'mention' },
+    },
+  ])
+  await o.g.apply([says('run', 'All done.'), ...more], { trusted: true })
+  return o
+}
+
+test('a run that finished hears nothing of a task it only filed or named', async () => {
+  let o = await resting()
+  await o.write(comment('c1', 'landed'), { by: 'taskmaster', via: 'operator' })
+  await o.write([...done, { entity: { eid: 'other' }, completed: {} }], {
+    by: 'taskmaster',
+    via: 'operator',
+  })
+  equal(await o.g.read('.knock.target=run'), [])
+})
+
+test('a settled run still holding a task hears of what it filed', async () => {
+  let o = await resting([
+    { entity: { eid: 'mine' }, task: {}, claim: { session: 'run' } },
+  ])
+  await o.write(comment('c1', 'landed'), { by: 'taskmaster', via: 'operator' })
+  equal((await o.g.read('.knock.target=run')).length, 1)
+})
+
+test('a finished run hears the answer to a decision it asked', async () => {
+  let o = await resting([
+    { entity: { eid: 't' }, decision: { question: 'Which?' } },
+  ])
+  await o.write([{
+    entity: { eid: 't' },
+    decided: { choice: 'a' },
+    completed: {},
+  }])
+  equal((await o.g.read('.knock.target=run')).length, 1)
+})

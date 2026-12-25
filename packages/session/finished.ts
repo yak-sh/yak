@@ -10,9 +10,10 @@ import { derivedEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
 import { signed } from '@yaks/graph/provenance'
 import { human } from '@yaks/id'
+import { type Built, line, sub } from '@yaks/query'
 import { settled, statusOf } from '@yaks/task'
 import { answerOf, type Naming } from './answer.ts'
-import { closings } from './closings.ts'
+import { closings, worked } from './closings.ts'
 import { costLine } from './cost-line.ts'
 import { landedLine } from './landed.ts'
 import { keptBy } from './conversation-task.ts'
@@ -23,7 +24,7 @@ import { topOf, workingChildren } from './working.ts'
 import { endOf, entryStatus, saidOf } from './reach.ts'
 import { textOf } from './state.ts'
 import { parked } from './wake.ts'
-import { reported } from './watch.ts'
+import { reported, startedBy } from './watch.ts'
 import { speaking } from './who.ts'
 
 let comp = (b: Bundle | undefined, name: string) =>
@@ -46,15 +47,83 @@ export type Ending = {
   title: string
   body: string
   outcome: (task: Bundle | undefined) => string
+  /** it came to rest by itself, neither failed, stopped nor cut short: told
+   * again only where something was done or asked since its last report */
+  rested?: boolean
   /** say its model and cost (./run.ts `Runner.costs`) */
   costs?: boolean
+}
+
+// Whether a run was given words since `since` that its report answers: by
+// whoever started it, by a person, or straight into its transcript. News its bus
+// said, its own children's reports and a note another agent sent it are not:
+// the note is kept on the task under its sender (./asks.ts), which is how one
+// is told, since the input itself is written through the run.
+let asked = async (
+  g: Graph,
+  session: Eid,
+  task: Eid,
+  since: string,
+): Promise<boolean> => {
+  let without = ['output', 'system', 'notice', 'delivery', 'woken', 'stop']
+    .filter((c) => g.vocab.comp(c))
+    .reduce<Built>(
+      (q, c) => line`${sub(q)}&!${c}`,
+      line`.entry.session=${session}&.content&.created.at>${since}`,
+    )
+  let starter = await startedBy(g, session)
+  let given = await g.read(
+    line`${sub(without)}&.using&!intake&.fields=created.at`,
+  )
+  if (given.length) {
+    let notes = await g.read(
+      line`.comment.target=${task}&.knock.target=${session}&.created.at>${since}&.fields=created.at,created.via`,
+    )
+    let others = new Set(
+      notes.map((b) => comp(b, 'created'))
+        .filter((c) => c?.via && c.via != starter).map((c) => str(c?.at)),
+    )
+    if (given.some((b) => !others.has(str(comp(b, 'created')?.at)))) return true
+  }
+  let ids = (await g.read(line`${sub(without)}&.intake&.fields=intake.item`))
+    .map((b) => str(comp(b, 'intake')?.item)).filter(Boolean)
+  if (!ids.length) return false
+  let made = (await g.get(ids, ['created'])).map((b) => comp(b, 'created'))
+  if (starter && made.some((c) => c?.via == starter)) return true
+  let writers = [...new Set(made.map((c) => str(c?.by)).filter(Boolean))]
+  return writers.length > 0 && !!g.vocab.comp('person') &&
+    (await g.get(writers, ['person'])).some((b) => b.person)
+}
+
+// Whether a run at rest has already told `task` all it has to: it let the task
+// go, its newest report there was of a run at rest too, and nothing came of it
+// since. A turn woken by a message or by news it only read ends so.
+let repeats = async (g: Graph, session: Eid, task: Eid): Promise<boolean> => {
+  if (!g.vocab.comp('knock') || !g.vocab.prop('created', 'via')) return false
+  let [last] = await g.read(
+    line`.comment.target=${task}&.created.via=${session}&.knock.outcome&.order=-created.at&.limit=1&.fields=created.at,knock.outcome`,
+  )
+  let at = str(comp(last, 'created')?.at)
+  if (!at || !['settled', 'open'].includes(str(comp(last, 'knock')?.outcome))) {
+    return false
+  }
+  let [held] = await g.get([task], ['claim'])
+  if (comp(held, 'claim')?.session == session) return false
+  // One its plan's limit cut off reports `open` too, with its work to go on.
+  let [cut] = await g.read(
+    line`.entry.session=${session}&.stop&.created.at<=${at}&.order=-entry.seq&.limit=1&*`,
+  )
+  return !cut?.failed && !await worked(g, session, task, at) &&
+    !await asked(g, session, task, at)
 }
 
 /**
  * Publish a run's end: a comment on each task it worked, which is also the
  * knock to whoever started it, or the knock alone where it worked none. Once
- * per end, so telling it again writes nothing. The body ends with the run's
- * model and cost where asked (./cost-line.ts) and what else it closed (./closings.ts).
+ * per end, so telling it again writes nothing, and a run that came to rest
+ * again with nothing done or asked of it since its last report writes none. The
+ * body ends with the run's model and cost where asked (./cost-line.ts) and what
+ * else it closed (./closings.ts).
  *
  * ```ts
  * import { publish } from '@yaks/session'
@@ -65,7 +134,7 @@ export type Ending = {
 export let publish = async (
   g: Graph,
   row: Bundle,
-  { end, title, body, outcome, costs }: Ending,
+  { end, title, body, outcome, rested, costs }: Ending,
 ): Promise<void> => {
   let session = row.entity.eid
   let { tasks, to } = await reported(g, session)
@@ -76,6 +145,7 @@ export let publish = async (
     if (!target && !notify) continue
     let eid = derivedEid(`spawn completion ${session} ${end} ${target}`)
     if ((await g.get([eid], ['doc']))[0]?.doc) continue
+    if (rested && target && await repeats(g, session, target)) continue
     let [task] = target ? await g.get([target]) : []
     let how = outcome(task)
     let cost = costs &&
@@ -252,6 +322,7 @@ export let finished = async (
   let report = await reportOf(g, row)
   await publish(g, row, {
     end: last.entity.eid,
+    rested: status == 'settled',
     costs,
     title: `${human(g.vocab)(row)} — ${status}`,
     body: [
