@@ -1468,6 +1468,11 @@ before its page was taken keeps only what that write made. Until the last page
 the store makes no branch (`Unseeded`; `seeding(driver)` says whether pages are
 owed).
 
+A store whose past was recorded another way writes it as versions before it
+opens with `history`: `beginVersions` makes the tables, and `chronicle` replaces
+one entity's versions with the past it is given, ending in its live rows. A live
+row that differs from what that past ends in opens at a new transaction.
+
 The store does not mint transaction ids. `History` is two statements its history
 plugin hands it (@yaks/journal's `history(options)`): `clock` takes the id of
 the transaction a unit's versions name, run by the unit's first versioned write,

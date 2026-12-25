@@ -42,6 +42,7 @@ import type { StoreKind } from '@yaks/store/store-words'
 import { appWords, storeWords } from './vocab.ts'
 import { appDerived, numbered } from '@yaks/store/manifest-words'
 import { versions } from '@yaks/platform/config'
+import { directoryHistory } from '@yaks/directory/directory-config'
 import { directoryDerived } from '@yaks/directory/directory-derived'
 
 /** What a store raises out of its words (`#build`): the words, whether it is
@@ -97,7 +98,7 @@ export let shapeOf = (
   // own words whatever it holds, so its kind is the whole key.
   let own = kind != 'app'
   let fixed = own || declared == null || BARE.test(declared)
-  let kept = !own && versioned
+  let kept = kind != 'git' && versioned
   let key = (own ? kind : fixed ? 'app' : `app ${declared}`) +
     (kept ? ' versions' : '')
   let cache = fixed ? fixedShapes : shapes
@@ -138,7 +139,11 @@ export let shapeOf = (
       ...(kept || vocab.comp('_tx') ? journalDdl(vocab) : []),
     ]
   }
-  let history = kept ? historyOf(versions.with) : undefined
+  let history = kept
+    ? historyOf(
+      kind == 'directory' ? directoryHistory : versions.with,
+    )
+    : undefined
   // The print is the box's (packages/cli/host.ts): the storage's own print,
   // which carries the revision of the fitting that brings standing tables to
   // it (@yaks/sqlite `FIT`), and every statement beside it. The stamp is the

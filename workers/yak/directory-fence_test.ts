@@ -28,7 +28,7 @@ import { IDEMPOTENCY } from '@yaks/durable-object/door'
 import type { Checkpoint } from '../../packages/durable-object/testing.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { PAGE_PRESENCE } from '@yaks/directory/person-lines'
-import type { Rehearsal } from '@yaks/admin/mover'
+import { type Rehearsal, rehearsal } from '@yaks/admin/mover'
 import { installPair } from '../../packages/workerd/testing.ts'
 import {
   COPY,
@@ -47,7 +47,8 @@ import { bells } from './config.ts'
 import { storeWords } from './vocab.ts'
 import { shapeOf, Store } from './graph.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
-import type { Rule } from './mover.ts'
+import { journalRule, type Rule } from './mover.ts'
+import { graves } from '@yaks/admin/graves'
 import {
   PAUSED,
   ServingCopy,
@@ -261,6 +262,10 @@ let fixture = async (
         }),
       ),
     move: () => store.alarm(),
+    names: () =>
+      db(ctx).query(select({ from: table('sqlite_master') }))
+        .map((r) => String(r.name)),
+    rows: (name: string) => db(ctx).query(select({ from: table(name) })).length,
     source: (source: VocabDoc, rows: Bundle[]) => {
       let vocab = loadVocab([
         ...shapeOf('directory', null).vocab.docs,
@@ -1819,6 +1824,118 @@ await proof(
     return () => {
       equal((last.value as Comp).access, 'private')
       ok(Date.parse(String((tx._tx as Comp).at)) > 0)
+    }
+  },
+)
+
+// The directory's journal as its audit reads it: every change, every
+// transaction, and what each deleted entity last held.
+let audited = async (
+  f: Awaited<ReturnType<typeof fixture>>,
+  eids: string[],
+) => {
+  let query = (q: string) => f.at.query(q as never) as Promise<Bundle[]>
+  let page = await graves({
+    buried: () =>
+      Promise.resolve({
+        graves: eids.map((eid) => ({ eid, at: '2026-01-01T00:00:00.000Z' })),
+        next: null,
+      }),
+    query,
+    trash: () => Promise.resolve([]),
+  }, { since: '2026-01-01', until: '2027-01-01' })
+  return {
+    changes: await query('._change&.limit=5000'),
+    txs: await query('._tx&.limit=5000'),
+    graves: page.graves,
+  }
+}
+let journaling = async (rule: Rule) => {
+  let rules: Rule[] = []
+  let f = await fixture(rules)
+  let own = [crypto.randomUUID(), crypto.randomUUID()]
+  await f.at.apply([
+    { entity: { eid: own[0] }, doc: { title: 'One', body: 'words' } },
+    {
+      entity: { eid: own[1] },
+      invite: { to: 'space', role: 'viewer' },
+    },
+  ], KERNEL)
+  await f.at.apply([{ entity: { eid: own[0] }, doc: { body: null } }], KERNEL)
+  await f.at.apply([{ entity: { eid: 'app' }, doc: { title: 'Two' } }], KERNEL)
+  await f.at.apply(
+    own.map((eid) => ({ entity: { eid }, $delete: true })),
+    KERNEL,
+  )
+  await f.settle()
+  // The rule arrives after the journal is read: settling runs the alarm, which
+  // would move the store first.
+  let was = await audited(f, own)
+  rules.push(rule)
+  f.restartPrimary()
+  return { f, own, was }
+}
+
+await proof(
+  "the directory's journal reads the same once its values are versions",
+  async () => {
+    let { f, own, was } = await journaling({ ...journalRule, live: 'all' })
+    let versionsBefore = f.names().filter((n) => n.endsWith('$versions'))
+    // The graph a write waiting on its fence holds while the store turns.
+    let held = await f.graph()
+    let standing: { rules: Record<string, unknown>[] }
+    let turns = 0
+    do {
+      await f.move()
+      standing = await (await f.ask('/move')).json()
+    } while (!standing.rules[0].done && ++turns < 50)
+    await f.settle()
+    let now = await audited(f, own)
+    let turned = await f.graph()
+    let values = f.rows('journal_field')
+    await held.apply([
+      { entity: { eid: 'space' }, doc: { title: 'Held' } },
+    ], { trusted: true })
+    await f.at.apply(
+      [{ entity: { eid: 'app' }, doc: { title: 'Three' } }],
+      KERNEL,
+    )
+    f.restartPrimary()
+    let later = await audited(f, own)
+    return () => {
+      equal(versionsBefore, [])
+      ok(standing.rules[0].done, JSON.stringify(standing.rules))
+      ok(held != turned, 'the store composed again')
+      let had = new Set(was.changes.map((b) => b.entity.eid))
+      equal(now.changes.filter((b) => had.has(b.entity.eid)), was.changes)
+      let ran = new Set(was.txs.map((b) => b.entity.eid))
+      equal(now.txs.filter((b) => ran.has(b.entity.eid)), was.txs)
+      equal([now.graves, later.graves], [was.graves, was.graves])
+      equal(was.graves[0].held, { doc: { title: 'One' } })
+      let titles = later.changes.map((b) => (b._change as Comp).value as Comp)
+        .map((v) => v?.title)
+      ok(titles.includes('Held') && titles.includes('Three'), titles.join())
+      equal(f.rows('journal_field'), values)
+    }
+  },
+)
+
+await proof(
+  "a rehearsal walks the directory's whole journal and changes nothing",
+  async () => {
+    let { f, own, was } = await journaling(journalRule)
+    let tables = f.rows('sqlite_master')
+    let said = await (await rehearsal((path) => f.ask(path))).json()
+    let now = await audited(f, own)
+    return () => {
+      let [r] = said.rules as Rehearsal[]
+      equal([r.failed, r.moved, r.rows], [
+        undefined,
+        was.changes.length,
+        was.changes.length,
+      ])
+      equal(now, was)
+      equal(f.rows('sqlite_master'), tables)
     }
   },
 )

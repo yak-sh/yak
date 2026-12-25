@@ -154,8 +154,8 @@ export let bareLog = (): Log => {
 /** An embedded database with the wiki's tables, the journal's and the feed's,
  * and a log and a feed bound to it — what a graph and a test both read
  * through. The statement capability is returned beside them so the tools use
- * the same storage. `components` narrows what the journal records. */
-export let wikiLog = (components?: string[]): {
+ * the same storage. */
+export let wikiLog = (): {
   g: (p?: Options['plugins']) => Graph
   j: Log
   f: Feed
@@ -183,7 +183,7 @@ export let wikiLog = (components?: string[]): {
         vocab: wiki,
         clock: stopped,
         plugins: [
-          journal(j, wiki, { components }),
+          journal(j, wiki),
           edges(wiki),
           texts,
           feeder(f),
@@ -208,9 +208,8 @@ export let wikiLog = (components?: string[]): {
  * brings — with the log it writes to beside it. */
 export let wikiGraph = (
   plugins: Options['plugins'] = [],
-  components?: string[],
 ): { g: Graph; j: Log; storage: { statements: Statements } } => {
-  let held = wikiLog(components)
+  let held = wikiLog()
   return { g: held.g(plugins), j: held.j, storage: held.storage }
 }
 

@@ -13,7 +13,10 @@ import {
 } from '@yaks/platform/config'
 import { beside } from '@yaks/platform/facets'
 import type { Lends } from '@yaks/model/machine'
-import { directoryConfigWith } from '@yaks/directory/directory-config'
+import {
+  directoryConfigWith,
+  versioned,
+} from '@yaks/directory/directory-config'
 import { staffed } from '@yaks/directory/staffed'
 import { operatorConfig as operatorStack } from '@yaks/operator/operator-config'
 import { bindingOptions } from '@yaks/workers-ai/bindings'
@@ -37,6 +40,10 @@ export let bells = {
 
 /** The directory with every worker it may have. */
 export let staffedConfig: Config = staffed(directoryConfig, Object.keys(bells))
+
+/** The same directory once its journal's values are versions (mover.ts
+ * `journalRule`). */
+export let staffedVersions: Config = versioned(staffedConfig)
 
 export let gitConfig: Config = {
   numbers: true,

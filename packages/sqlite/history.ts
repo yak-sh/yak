@@ -124,6 +124,16 @@ export let covered = (vocab: Vocab): Set<string> => {
   return found
 }
 
+/** The components a store has tables of versions for: every one covered, since
+ * a branch may write any, or, where it makes no branches, those main keeps. */
+export let versioned = (
+  vocab: Vocab,
+  history?: Pick<History, 'branches'>,
+): string[] =>
+  [...covered(vocab)].filter((comp) =>
+    history?.branches !== false || keeps(vocab, comp)
+  )
+
 /** A column's declared type as its live table holds it, where it stands. */
 export type Typed = (comp: string, column: string) => string | undefined
 
@@ -155,9 +165,10 @@ export let besideDdl = (
   vocab: Vocab,
   typed: Typed = () => undefined,
   live: LiveColumns = () => [],
+  history?: Pick<History, 'branches'>,
 ): Stmt[] => {
   let indexes = indexed(vocab)
-  return [...covered(vocab)].flatMap((comp): Stmt[] => {
+  return versioned(vocab, history).flatMap((comp): Stmt[] => {
     let name = beside(comp)
     let physical = storageName(vocab, name)
     let declared = stored(vocab, comp)
@@ -234,8 +245,9 @@ export let historySchema = (
   vocab: Vocab,
   typed?: Typed,
   live?: LiveColumns,
+  history?: Pick<History, 'branches'>,
 ): Stmt[] => [
-  ...besideDdl(vocab, typed, live),
+  ...besideDdl(vocab, typed, live, history),
   ...shapeDdl,
   BRANCH_DDL,
   {
@@ -252,7 +264,11 @@ export let historySchema = (
 /** The versions of what main holds as history begins: each live row of every
  * component that keeps versions, whose table of versions `made` says was just
  * made, as its open version from no transaction. */
-export let seeds = (vocab: Vocab, made: (table: string) => boolean): Stmt[] => [
+export let seeds = (
+  vocab: Vocab,
+  made: (table: string) => boolean,
+  history?: Pick<History, 'branches'>,
+): Stmt[] => [
   ...[...covered(vocab)]
     .filter((comp) => keeps(vocab, comp) && made(beside(comp)))
     .map((comp): Stmt => {
@@ -273,7 +289,7 @@ export let seeds = (vocab: Vocab, made: (table: string) => boolean): Stmt[] => [
         }),
       }
     }),
-  ...shapeSeeds([...covered(vocab)], made),
+  ...shapeSeeds(versioned(vocab, history), made),
 ]
 
 /** The key of what a store whose history began paced (`Opts.paced`) still
@@ -299,9 +315,10 @@ export let unseeded = (
 export let reshapes = (
   vocab: Vocab,
   made: (table: string) => boolean,
+  history?: Pick<History, 'branches'>,
 ): Stmt[] =>
   shapeSeeds(
-    [...covered(vocab)].filter((comp) => !made(beside(comp))),
+    versioned(vocab, history).filter((comp) => !made(beside(comp))),
     made,
   )
 

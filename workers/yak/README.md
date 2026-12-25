@@ -919,6 +919,11 @@ each release's vocabulary and tool list, kept once by its hash (store-schema.ts
 `share`), fifty a transaction from the same alarm. `yak admin move` lists it as
 `release-texts/1`.
 
+A rule whose move no patch can say gives `work` instead, the whole of a batch.
+`journalRule` is one: it rebuilds the directory's recorded values as versions,
+and its last batch composes the store with versions in the same transaction. Its
+rehearsal goes on from page to page, each rolled back.
+
 A rule can declare retired source properties for its migration reads. Those
 properties remain private to the mover and contract after the final batch; the
 serving vocabulary keeps one shape. A retired component a store holds no table

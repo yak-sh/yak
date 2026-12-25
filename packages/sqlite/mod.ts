@@ -619,7 +619,12 @@ let keyed = (value: unknown): string | undefined => {
 // missing and typed as the live tables stand now, and each one just made
 // given the live rows as the versions they are so far: here, or, `paced`, a
 // page at a time through maintain() (./maintenance.ts).
-let versioned = (driver: Driver, vocab: Vocab, paced: boolean): Error[] => {
+let versioned = (
+  driver: Driver,
+  vocab: Vocab,
+  paced: boolean,
+  history?: Pick<History, 'branches'>,
+): Error[] => {
   let had = new Set(objects(driver, { type: 'table' }).map((o) => o.name))
   let stood = standing(driver, vocab)
   let typed: Typed = (comp, c) => {
@@ -632,10 +637,12 @@ let versioned = (driver: Driver, vocab: Vocab, paced: boolean): Error[] => {
       stood[comp]?.cols.map((r) => ({
         name: String(r.name),
         type: String(r.type ?? ''),
-      })) ?? []),
+      })) ?? [], history),
   )
   let made = (name: string) => !had.has(name)
-  let seed = paced ? reshapes(vocab, made) : seeds(vocab, made)
+  let seed = paced
+    ? reshapes(vocab, made, history)
+    : seeds(vocab, made, history)
   for (let s of holds(driver, vocab, seed)) driver.query(s)
   // Only a live table that stands holds rows to take.
   let comps = paced ? unseeded(vocab, made).filter((c) => had.has(c)) : []
@@ -649,6 +656,19 @@ let versioned = (driver: Driver, vocab: Vocab, paced: boolean): Error[] => {
     )
   }
   return left
+}
+
+/** Make a store's tables of versions ahead of opening it with `history`, and owe
+ * its live rows as their first versions to maintain(), a page at a time: for a
+ * store whose past is written beside them first (./chronicle.ts). Tables that
+ * stand are left as they are. */
+export let beginVersions = (
+  driver: Driver,
+  vocab: Vocab,
+  history: History,
+): void => {
+  let left = versioned(driver, vocab, true, history)
+  if (left.length) throw new AggregateError(left, 'tables of versions')
 }
 
 /**
@@ -709,7 +729,7 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
   if (base.history) {
     base = {
       ...base,
-      versions: versions(driver, vocab, () => opts()),
+      versions: versions(driver, vocab, () => opts(), base.history),
       ...base.backed ? { backed: lasting(base.backed) } : {},
     }
   }
@@ -717,7 +737,9 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
   if (base.history) keep(driver, vocab, base.history, base.mode)
   // What a store with history adds beside its own schema, run and printed
   // with it.
-  let besides = base.history ? historySchema(vocab) : []
+  let besides = base.history
+    ? historySchema(vocab, undefined, undefined, base.history)
+    : []
   let besideTables = besides.flatMap((s) =>
     s.t == 'create table' ? [s.name] : []
   )
@@ -1604,7 +1626,9 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
               base.sizes,
               base.deferred,
             ),
-            ...besides.length ? versioned(driver, vocab, !!base.paced) : [],
+            ...besides.length
+              ? versioned(driver, vocab, !!base.paced, base.history)
+              : [],
           ]
           left.forEach(report)
           clean = !left.length
@@ -1674,7 +1698,7 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
     : (minted: Entity[]) => minted
   // A store with history has branches; a mode's store is a branch's,
   // or reads the past.
-  let branches = base.history && !base.mode
+  let branches = base.history && base.history.branches !== false && !base.mode
     ? branching(driver, vocab, base.history, opts)
     : undefined
   return {
@@ -1872,3 +1896,5 @@ export {
 export { doom } from './doom.ts'
 export { branch, branching, branchOf, seeding, Unseeded } from './branches.ts'
 export { moded } from './mode.ts'
+export { chronicle, type Past, type Span } from './chronicle.ts'
+export { versions } from './lent.ts'

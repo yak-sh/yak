@@ -283,6 +283,8 @@ its callers use. Three documents only point at another package's words:
   with `versions`, the journal a store that keeps versions adds; `THROUGH` and
   the parts every platform store's config shares (`spine`, `provenance`,
   `machine`, `behind`, …)
+- `journal-move`: `journalPage`, a page of a store's recorded values become
+  versions, which the directory's mover rule takes
 - [@yaks/directory](../directory/README.md) owns the directory configuration,
   local adapter and write fences.
 - `facets`: `facets`, where each `yak/*` plugin a store config names keeps its

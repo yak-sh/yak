@@ -39,6 +39,8 @@ export type Rehearsal = {
   batches: number
   unspoken?: string
   failed?: string
+  /** Where a rehearsal its bound cut short goes on from. */
+  past?: string
 }
 
 /** A store's rehearsal, of every rule or the one `rule` marks, through `ask`,
@@ -50,9 +52,10 @@ export let rehearsal = async (
   rule?: string | null,
 ): Promise<Response> => {
   let rules: Rehearsal[] = []
-  for (let mark = rule;;) {
+  for (let mark = rule, past: string | undefined;;) {
     let r = await ask(
-      '/move?rehearse=1' + (mark ? `&rule=${encodeURIComponent(mark)}` : ''),
+      '/move?rehearse=1' + (mark ? `&rule=${encodeURIComponent(mark)}` : '') +
+        (past ? `&past=${encodeURIComponent(past)}` : ''),
     )
     if (!r.ok) return r
     let said = await r.json() as {
@@ -60,7 +63,25 @@ export let rehearsal = async (
       rules: Rehearsal[]
       next?: Mark
     }
-    rules.push(...said.rules)
+    let [found] = said.rules
+    let was = past ? rules.pop() : undefined
+    rules.push(
+      ...was && found
+        ? [{
+          ...found,
+          moved: was.moved + found.moved,
+          batches: was.batches + found.batches,
+        }]
+        : said.rules,
+    )
+    // Past the last page it moves nothing more: what is left waits on the
+    // pages before it, which a rehearsal rolled back.
+    if (found?.past && !found.failed && found.past != past) {
+      mark = found.mark
+      past = found.past
+      continue
+    }
+    past = undefined
     if (rule || !said.next) return Response.json({ store: said.store, rules })
     mark = said.next
   }

@@ -1207,10 +1207,6 @@ let UNRECORDED = '$unrecorded'
  * `precondition` phase, what each entity a bundle deletes holds, gathered with
  * the batch's other reads (`wants`).
  *
- * `components` narrows it to the ones named, for a store whose history is
- * about a few of its words while the rest are written often: the others are
- * left out as `journal: false` ones are.
- *
  * A component declared `journal: { except: [...] }` is left out on an entity
  * that carries one of those named once the batch is written.
  */
@@ -1220,12 +1216,9 @@ export let journal = (
   opts: {
     name?: string
     record?: Recording
-    components?: string[]
   } = {},
 ): Plugin => {
-  let named = opts.components && new Set(opts.components)
-  let kept = (comp: string) =>
-    (!named || named.has(comp)) && vocab.comp(comp)?.journal !== false
+  let kept = (comp: string) => vocab.comp(comp)?.journal !== false
   // The components that keep `comp` out of history on an entity carrying one.
   // A branch records all it writes, since merging reads it back.
   let markers = (comp: string): readonly string[] =>

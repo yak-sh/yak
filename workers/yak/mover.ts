@@ -90,6 +90,9 @@ export type Rule = {
   ) => Bundle[]
   /** Where it runs for real. Absent, it is only rehearsed. */
   live?: 'apps' | 'all'
+  /** The whole of a batch, for a move no patch says; `find` then only counts.
+   * With its last batch the store composes versions (graph.ts `#moveRows`). */
+  work?: (m: Moving, was: Stamp | null, n: number, now: string) => Stamp
   /** Source properties to shed with the final batch, once the rule is drained. */
   drop?: string[]
 }
@@ -140,12 +143,33 @@ export let dispatchRule: Rule & { find: Line } = {
   move: dispatchMove,
 }
 
+/** The directory's journaled values, become versions. Rehearsal only: it goes
+ * live, its mark in `BOUNDARIES`, once the directory has a recovery point
+ * (T-10253), since older code would read a later change without its value. */
+export let journalRule: Rule = {
+  mark: 'yak/store/journal-versions/1',
+  stores: 'directory',
+  find: ql`._change`,
+  move: () => [],
+  work: (m, was, n, now) => {
+    if (!m.journal) throw new Error('a store mover must lend its journal')
+    let { after, changes, done } = m.journal(Number(was?.past ?? 0), n)
+    return {
+      moved: (was?.moved ?? 0) + changes,
+      at: now,
+      past: String(after),
+      ...done ? { done: now } : {},
+    }
+  },
+}
+
 /** Every rule a release carries. A rule leaves in the release after the sweep
  * reports every store done with it, with the old words it moved out of. */
 export let RULES: Rule[] = [
   metadataBackfill,
   operatorNameRule,
   returnedRule,
+  journalRule,
   {
     ...directoryIndexMove,
     stores: 'directory',
@@ -198,6 +222,12 @@ export type Moving = {
   apply: (patch: Bundle[]) => Bundle[] | Promise<Bundle[]>
   tx: <T extends Settled>(body: () => T) => T
   drop?: (paths: string[]) => void
+  /** A page of the store's recorded changes, become versions
+   * (@yaks/platform/journal-move). */
+  journal?: (
+    after: number,
+    n: number,
+  ) => { after: number; changes: number; done: boolean }
   /** Whether the store's words declare this component, or its property. */
   speaks: (comp: string, prop?: string) => boolean
 }
@@ -268,7 +298,9 @@ export let born = (
   declared: (comp: string) => boolean,
   at: string,
 ): [Mark, Stamp][] =>
-  rules.filter((r) => !r.finish && runs(r, kind) && owes(r, kind, declared))
+  rules.filter((r) =>
+    !r.finish && !r.work && runs(r, kind) && owes(r, kind, declared)
+  )
     .map((r) => [
       r.mark,
       { moved: 0, ...r.forward ? { forwarded: 0 } : {}, at, done: at },
@@ -362,8 +394,10 @@ export let step = (
   was: Stamp | null,
   n: number,
   now: string,
-  prepared: Batch = batch(m, rule, was, n),
+  plan?: Batch,
 ): Stamp => {
+  if (rule.work) return rule.work(m, was, n, now)
+  let prepared = plan ?? batch(m, rule, was, n)
   let { rows, patch, unspoken } = prepared
   if (unspoken) {
     return {
@@ -403,12 +437,14 @@ let said = (e: unknown) => e instanceof Error ? e.message : String(e)
 
 /** Every rule moved inside a transaction that is rolled back, `bound` batches
  * at most: what it found, what it moved, and what failed. A rule is rehearsed
- * whether or not it is live, and whatever its stamp says. */
+ * whether or not it is live, and whatever its stamp says. One of `work` starts
+ * from `past` and answers where it stopped, so a sweep rehearses it whole. */
 export let rehearse = (
   m: Moving,
   rules: Rule[],
   n: number,
   bound = REHEARSED,
+  past?: string,
 ): Rehearsal[] =>
   rules.map((rule) => {
     let r: Rehearsal = {
@@ -423,7 +459,9 @@ export let rehearse = (
       let [counted] = sync(m.rows(joined(rule.find, ql`.count`)))
       r.rows = Number(counted?.n ?? 0)
       m.tx(() => {
-        let s: Stamp | null = null
+        let s: Stamp | null = past && rule.work
+          ? { moved: 0, at: '', past }
+          : null
         let now = new Date().toISOString()
         while (!s?.done && r.batches < bound) {
           s = step(m, rule, s, n, now)
@@ -431,6 +469,7 @@ export let rehearse = (
         }
         r.moved = s?.moved ?? 0
         if (rule.forward) r.forwarded = s?.forwarded ?? 0
+        if (rule.work && !s?.done) r.past = s?.past
         throw back
       })
     } catch (e) {

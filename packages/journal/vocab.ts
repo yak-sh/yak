@@ -22,35 +22,42 @@ export let description: string = manifest.description
 export let docs: VocabDoc[] = [journalDoc]
 
 /**
- * The composed documents with each component `options.without` names declared
- * `journal: false`, and each `options.withoutOn` names declared to keep no
- * history on an entity carrying one of the components it lists: a host's own choice of what it keeps no history of, made
- * in the vocabulary so the journal, the store's versions and every page read
- * the one answer. A name no document declares changes nothing.
+ * The composed documents with a host's own choice of what it keeps no history
+ * of: each component `options.without` names, and, where `options.components`
+ * names the only ones it keeps, every other, declared `journal: false`; and
+ * each `options.withoutOn` names declared to keep none on an entity carrying
+ * one of the components it lists. The choice is made in the vocabulary so the
+ * journal, the store's versions and every page read the one answer. A name no
+ * document declares changes nothing.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
  *
  * let note = { component: true, properties: {} }
- * let [doc] = revise([{ $defs: { note, page: note } }], { without: ['note'] })
- * equal([doc.$defs!.note.journal, doc.$defs!.page.journal], [false, undefined])
- * let [on] = revise([{ $defs: { note, page: note } }], {
- *   withoutOn: { page: ['note'] },
- * })
- * equal(on.$defs!.page.journal, { except: ['note'] })
+ * let docs = [{ $defs: { note, page: note } }]
+ * let kept = (options: Record<string, unknown>) => {
+ *   let [{ $defs }] = revise(docs, options)
+ *   return [$defs!.note.journal, $defs!.page.journal]
+ * }
+ * equal(kept({ without: ['note'] }), [false, undefined])
+ * equal(kept({ components: ['note'] }), [undefined, false])
+ * equal(kept({ withoutOn: { page: ['note'] } }), [
+ *   undefined,
+ *   { except: ['note'] },
+ * ])
  * ```
  */
 export let revise = (
   docs: VocabDoc[],
   options: Record<string, unknown> = {},
 ): VocabDoc[] => {
-  let without = Array.isArray(options.without)
-    ? options.without.map(String)
-    : []
+  let named = (list: unknown) =>
+    Array.isArray(list) ? new Set(list.map(String)) : undefined
+  let without = named(options.without), only = named(options.components)
   let on = (options.withoutOn ?? {}) as Record<string, string[]>
-  if (!without.length && !Object.keys(on).length) return docs
+  if (!without?.size && !only && !Object.keys(on).length) return docs
   let choice = (name: string) =>
-    without.includes(name)
+    without?.has(name) || only && !only.has(name)
       ? { journal: false }
       : Object.hasOwn(on, name)
       ? { journal: { except: on[name] } }

@@ -131,7 +131,8 @@ export let schema = (host: { vocab: Vocab }): Stmt[] => [
  * - `attribution`: a `journal_change` row per component each transaction
  *   wrote or removed, under its `journal_tx` row (when, by whom, through what).
  * - `versions`: the store keeps every version a write replaces (@yaks/sqlite
- *   `History`), each naming its transaction.
+ *   `History`), each naming its transaction. `branches: false` is a store that
+ *   makes no branch, and has tables of versions only for what it keeps.
  *
  * Naming either turns history to them, each on unless set false:
  * `{"use": "@yaks/journal", "with": {"versions": true}}`. Naming neither is
@@ -175,6 +176,7 @@ export let history = (options?: Record<string, unknown>): History | undefined =>
         cols: [as(fn('max', col('id')), 'id')],
         from: table('journal_tx'),
       }),
+      ...options?.branches === false ? { branches: false as const } : {},
     }
     : undefined
 
@@ -199,13 +201,9 @@ export let plugins = (
     values: a.values,
     ...mode && 'branch' in mode ? { branch: mode.branch } : {},
   }
-  let components = Array.isArray(options?.components)
-    ? options.components.map(String)
-    : undefined
   return [
     journal(logFor(host), host.vocab, {
       record,
-      components,
     }),
     ...mode || options?.feed === false ? [] : [feeder(feedFor(host))],
   ]

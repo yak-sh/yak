@@ -248,3 +248,18 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
 
 /** The directory configuration for a host with no hosted audit plugin. */
 export let directoryConfig: Config = directoryConfigWith()
+
+/** How a directory journals once its recorded values are versions
+ * (@yaks/platform/journal-move): who changed what as before, the values in
+ * versions, and no branch or feed. */
+export let directoryHistory = { versions: true, branches: false, feed: false }
+
+/** A directory's config once it keeps versions. */
+export let versioned = (config: Config): Config => ({
+  ...config,
+  plugins: config.plugins?.map((p) =>
+    typeof p == 'object' && p.use == '@yaks/journal'
+      ? { ...p, with: { ...p.with, ...directoryHistory } }
+      : p
+  ),
+})

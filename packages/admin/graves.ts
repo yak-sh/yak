@@ -74,7 +74,8 @@ let byRow = (a: { eid: string }, b: { eid: string }) =>
   a.eid.length - b.eid.length || (a.eid < b.eid ? -1 : a.eid > b.eid ? 1 : 0)
 
 /** What an entity held just before its last death, folding its changes oldest
- * first: an after-image merges onto what the component held, and a change
+ * first: an after-image merges onto what the component held, a null clears its
+ * property, and a change
  * without one removes the component. */
 export let heldBefore = (
   changes: Pick<Change, 'component' | 'value'>[],
@@ -88,7 +89,13 @@ export let heldBefore = (
       continue
     }
     held = c.value
-      ? { ...held, [c.component]: { ...held[c.component], ...c.value } }
+      ? {
+        ...held,
+        [c.component]: Object.fromEntries(
+          Object.entries({ ...held[c.component], ...c.value })
+            .filter(([, v]) => v != null),
+        ),
+      }
       : Object.fromEntries(
         Object.entries(held).filter(([name]) => name != c.component),
       )

@@ -439,7 +439,10 @@ import { type Assembling, lent, planned } from '@yaks/durable-object/compose'
 import { type Host as PluginHost, type Load } from '@yaks/host'
 import type { Words } from '@yaks/host/words'
 import { meet, overlaid } from '@yaks/host/config'
-import { bells, staffedConfig, worker } from './config.ts'
+import { bells, staffedConfig, staffedVersions, worker } from './config.ts'
+import { journalPage } from '@yaks/platform/journal-move'
+import { history as historyOf } from '@yaks/journal/graph'
+import { directoryHistory } from '@yaks/directory/directory-config'
 import { appFor, versions } from '@yaks/platform/config'
 import { type AppAbout, copied } from '@yaks/platform/app-letters'
 import { privacyRules } from '@yaks/member/privacy-move'
@@ -758,9 +761,15 @@ let kindNamed = (name: string): StoreKind =>
   name == PLATFORM_STORE ? 'directory' : name == GIT_STORE ? 'git' : 'app'
 // Which plan a store composes: its kind's, or, for an app store whose data
 // requires @yaks/journal, `versions` (config.ts `appVersionsConfig`).
-type PlanKind = StoreKind | 'versions'
+// The directory's requires it once its values are versions (mover.ts
+// `journalRule`).
+type PlanKind = StoreKind | 'versions' | 'directory versions'
 let planKind = (kind: StoreKind, versioned: boolean): PlanKind =>
-  kind == 'app' && versioned ? 'versions' : kind
+  !versioned || kind == 'git'
+    ? kind
+    : kind == 'app'
+    ? 'versions'
+    : 'directory versions'
 // Its workers are declared whether or not this deploy binds their bells: a run
 // whose bell is missing is owed all the same, and each ring for it is reported.
 let configOf = (kind: PlanKind) =>
@@ -768,6 +777,8 @@ let configOf = (kind: PlanKind) =>
     ? appFor(Object.keys(bells), kind == 'versions')
     : kind == 'directory'
     ? staffedConfig
+    : kind == 'directory versions'
+    ? staffedVersions
     : worker.stacks[kind]
 // Whether a composition meets what a store's data requires (@yaks/host `meet`).
 let composes = (config: Parameters<typeof meet>[0], held: string[]) => {
@@ -1216,6 +1227,8 @@ export class Store extends Durable {
   #vocab!: Vocab
   #personal: Personal = {}
   #graph!: Graph
+  // The directory's standing graph's own `apply`, beneath its fences.
+  #applies?: Graph['apply']
   #subs?: Subs
   #anatomy: ReturnType<typeof workerAnatomy> | null = null
   // The object's SQLite, as the driver every statement here runs through.
@@ -1668,8 +1681,8 @@ export class Store extends Durable {
       ))
   }
 
-  #prepare(): Promise<void> {
-    let kind = planKind(this.kind, this.#versioned)
+  #prepare(versioned = this.#versioned): Promise<void> {
+    let kind = planKind(this.kind, versioned)
     if (this.#plans.has(kind)) return Promise.resolve()
     // It serves the graph alone: a store owes its effects' runs and rings the
     // workers that have their code (config.ts `bells`).
@@ -1684,7 +1697,7 @@ export class Store extends Durable {
     return shapeOf(
       this.kind,
       declared,
-      planKind(this.kind, this.#versioned) == 'versions',
+      this.#versioned,
     )
   }
 
@@ -2657,6 +2670,12 @@ export class Store extends Durable {
           }
         }
         let apply = g.apply, admit = g.admit, book = g.book
+        // A directory write that waited for its fence while the store
+        // composed again (`#moveRows`) goes through the graph that stands.
+        if (meta) {
+          this.#applies = apply
+          apply = (...said) => this.#applies!(...said)
+        }
         if (!meta && app && this.#bind.SERVING_COPY) {
           g.book = (...args) =>
             this.#mutateApp('book app data', () => {
@@ -5855,6 +5874,19 @@ export class Store extends Durable {
         }
       },
       tx: (body) => this.#tx(body),
+      journal: (after, n) =>
+        // One that keeps versions has nothing left to move.
+        this.#versioned ? { after, changes: 0, done: true } : journalPage(
+          {
+            driver: this.#sql,
+            vocab: this.#vocab,
+            derived: this.#shape().derived,
+            history: historyOf(directoryHistory)!,
+            seed: () => void this.#maintain(() => true),
+          },
+          after,
+          n,
+        ),
       drop: (paths) => {
         // A property its words no longer declare goes at once; a component,
         // or a property they still declare, leaves an app's declaration.
@@ -5936,8 +5968,9 @@ export class Store extends Durable {
         let was = this.#stamp(rule)
         let now = new Date(this.#now()).toISOString()
         let s: Stamp
-        let vocabWas = this.#get('vocab')
+        let vocabWas = this.#get('vocab'), versionedWas = this.#versioned
         try {
+          if (rule.work) await this.#prepare(true)
           let m = this.#mover(held, rule)
           let copy = this.kind == 'directory' ? this.#copy() : undefined
           // Only forwarding takes its snapshot before the fence. Ordinary
@@ -5966,14 +5999,25 @@ export class Store extends Durable {
                 let s = step(m, rule, was, size, now, plan)
                 this.#put(rule.mark, JSON.stringify(s))
                 if (revision != -1) this.#releasedFence(revision)
+                // The last page and the switch are one transaction, so no
+                // change falls between the values and the versions.
+                if (rule.work && s.done && !this.#versioned) {
+                  requires(this.#sql, [versions.use])
+                  this.#versioned = true
+                  this.#build()
+                }
                 return s
               }))
           s = copy
             ? await this.#fenced(copy, moved, `move ${rule.mark}`)
             : await this.#mutateApp(`move ${rule.mark}`, moved)
-          if (s.moved > (was?.moved ?? 0)) left--
+          if (rule.work || s.moved > (was?.moved ?? 0)) left--
         } catch (e) {
           this.#kv.clear()
+          if (this.#versioned != versionedWas) {
+            this.#versioned = versionedWas
+            this.#boot()
+          }
           // Stopped, the batch unwound and the rule is no failure: the alarm
           // moves it on once the window ends.
           if (stopped(e)) throw e
@@ -8236,6 +8280,8 @@ export class Store extends Durable {
               this.#mover([], rule),
               [rule],
               this.#ctx.work?.moveRows ?? SIZE,
+              undefined,
+              asked.get('past') ?? undefined,
             ),
         )
         this.#kv.clear()

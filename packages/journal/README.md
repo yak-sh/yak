@@ -95,9 +95,9 @@ the `precondition` phase, is what each entity a bundle deletes holds. A
 transaction with nothing left to record writes no row.
 
 A store whose history is about a few of its components, beside others it writes
-often, names them: `journal(log, vocab, { components: ['space'] })`, or
-`{"use": "@yaks/journal", "with": {"components": ["space"]}}` in a config. Every
-other component is left out as a `journal: false` one is.
+often, names them: `{"use": "@yaks/journal", "with": {"components": ["space"]}}`
+declares every other component `journal: false` in that host's vocabulary
+(`revise`).
 
 A host that keeps no history of some components its packages do journal names
 those instead:
@@ -467,6 +467,16 @@ rewrite `journal_field` rows alone.
 
 Options that name neither aspect record attribution and every value, as
 `journal_field` rows.
+
+`branches: false` beside `versions` is a store that makes no branch: it has
+tables of versions only for the components it keeps history of.
+
+A store that recorded values turns to versions with `rebuild` (./rebuild.ts), a
+page of changes per transaction, while it goes on recording values. Each entity
+is rebuilt whole and compared: a page whose versions would tell any transaction
+otherwise throws. An entity changed again later comes round at its newer change,
+so the transaction that takes the last page can open the store with versions. No
+recorded value is removed.
 
 ## Daily size measurements
 
