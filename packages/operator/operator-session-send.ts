@@ -47,7 +47,15 @@ export type Reach = {
 /** A note a session sent: only a conversation's turn may send one. */
 type Sent = Note & { from: string }
 
-// Words to one of the person's own sessions: its next input, from the sender.
+// Do not distinguish an unknown id from an existing conversation the caller
+// cannot reach: even the refusal code must not disclose whether it exists.
+let cannotWake = () =>
+  refuse(
+    'access',
+    'Use your own conversations, the threads listed to you as Operator, or a session listed by operator_handoffs.',
+  )
+
+// Words to one of a person's own sessions: its next input, from the sender.
 let toOwn = async (
   store: OperatorStore,
   space: Space,
@@ -193,9 +201,7 @@ async (note) => {
       (await threadsOf(store, vias, from, false)).some((r) =>
         r.threads.some((t) => t.session == top)
       )
-    if (!theirs || top == own) {
-      throw refuse('access', `No session ${said} you may wake.`)
-    }
+    if (!theirs || top == own) throw cannotWake()
     return {
       receipt: await toThread(across, vias, store, space, person, sent, {
         session: top,
@@ -208,6 +214,6 @@ async (note) => {
       line`.operator_handoff.task=${id}&.operator_handoff.person=${person}&.order=-created.at&.limit=1&.fields=entity.eid,operator_handoff`,
     )
     : []
-  if (!handed) throw refuse('missing', `No session ${said} you may wake.`)
+  if (!handed) throw cannotWake()
   return handing({ sent: handed })
 }
