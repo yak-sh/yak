@@ -4,23 +4,27 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { key, type Vox } from '@yaks/voxel/mesh'
+import type { Raised } from './buildings/kit.ts'
 import { placed } from './solid.ts'
 
 // One post off centre, and a use standing in the middle of it.
 let vox: Vox = new Map([[key(2, 0, 0), 1], [key(2, 1, 0), 1]])
-let raised = {
+let raised: Raised = {
   vox,
+  shell: vox,
   size: 1,
+  at: [0, 0, 0],
   floors: [0],
-  foot: [6, 2] as [number, number],
+  foot: [6, 2],
   doors: [{
-    hinge: [2.5, 0, 0.5] as [number, number, number],
-    along: [1, 0] as [number, number],
-    into: [0, -1] as [number, number],
+    hinge: [2.5, 0, 0.5],
+    along: [1, 0],
+    color: 1,
+    into: [0, -1],
     wide: 1,
     tall: 2,
   }],
-  uses: [{ for: 'bed', at: [2.5, 0, 0.5] as [number, number, number], yaw: 0 }],
+  uses: [{ for: 'bed', at: [2.5, 0, 0.5], yaw: 0 }],
   glows: [],
   stations: [],
 }
