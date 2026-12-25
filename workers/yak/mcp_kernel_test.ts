@@ -491,6 +491,30 @@ test('a sign-up is credited by hand only by an owner of the platform', async () 
   assertEquals([res.status, (await res.json()).error.code], [403, 'not_owner'])
 })
 
+test('a platform owner’s credit is written to the directory', async () => {
+  let [inviter, invitee] = await Promise.all([k.account(), k.account()])
+  let res = await k.at(k.host, '/api/invite-credit', {
+    method: 'POST',
+    headers: {
+      cookie: k.owner.cookie,
+      'content-type': 'application/x-www-form-urlencoded',
+    },
+    body: new URLSearchParams({
+      invitee: invitee.email,
+      inviter: inviter.email,
+    }),
+  })
+  assertEquals(await res.json(), {
+    credited: true,
+    inviter: inviter.person,
+    rewarded: false,
+  })
+  assertEquals(
+    (await k.dir.referral(invitee.person))?.inviter,
+    inviter.person,
+  )
+})
+
 test('the kernel has the code of each effect the workers relay', async () => {
   let at = (eid: string): Event => ({
     kind: 'created',
