@@ -72,7 +72,9 @@ anyone else.
 A host whose processes write their own state onto each other's rows (a tool call
 its session wrote and a worker ran) can leave that out:
 `{"use": "@yaks/provenance", "with": {"journaled": true}}` attributes only the
-components its journal keeps history of, those not declared `journal: false`.
+components its journal keeps history of, those not declared `journal: false`,
+and leaves out one declared `journal: {"except": [...]}` on a row carrying a
+component it names.
 
 `authorship.fields` maps a field, the JSON text of its component, property and
 any path inside the value, to spans of `{from, to, by, via}`. A string's `from`

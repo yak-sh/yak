@@ -284,6 +284,11 @@ let running = loadVocab([provenanceDoc, {
       journal: false,
       properties: { state: { type: 'string' }, by: { type: 'string' } },
     },
+    text: {
+      component: true,
+      journal: { except: ['run'] },
+      properties: { body: { type: 'string' } },
+    },
   },
 }])
 let runs = storage(open(':memory:'), running)
@@ -305,6 +310,16 @@ await put({
   run: { state: 'open' },
 }, owner)
 await put({ entity: { eid: 'both' }, run: { state: 'done' } }, stranger)
+for (let eid of ['line', 'topic']) {
+  let run = eid == 'line' ? { run: {} } : {}
+  await put({ entity: { eid }, text: { body: 'one' }, ...run }, owner)
+  await put({ entity: { eid }, text: { body: 'one two' } }, stranger)
+}
+
+test('a component kept out of history on some rows is attributed on the rest', async () => {
+  equal(Object.keys(await spans('line') ?? {}), [])
+  equal(Object.keys(await spans('topic') as Comp), ['["text","body"]'])
+})
 
 test('a host attributes only what its journal keeps', async () => {
   equal(await spans('ran'), undefined)

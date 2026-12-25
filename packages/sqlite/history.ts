@@ -475,21 +475,25 @@ export let unkept = (
   ids: ReadonlyMap<string, number>,
 ): (eid: string, comp: string) => boolean => {
   let k = keeping.get(driver)
-  let rules = k?.history.withoutOn
-  if (!k || k.mode || !rules || !Object.keys(rules).length) return () => false
-  let targets = new Set(
-    bundles.filter((b) => comps(b).some(([c]) => rules[c]?.length)).map((b) =>
-      b.entity.eid
-    ),
-  )
+  if (!k || k.mode) return () => false
+  let { vocab } = k
+  let markers = new Set<string>(), targets = new Set<string>()
+  for (let b of bundles) {
+    for (let [comp] of comps(b)) {
+      for (let marker of vocab.comp(comp)?.unjournaled ?? []) {
+        markers.add(marker)
+        targets.add(b.entity.eid)
+      }
+    }
+  }
   if (!targets.size) return () => false
   let owners = [...targets].flatMap((eid) => {
     let id = ids.get(eid)
     return id == null ? [] : [id]
   })
   let present = new Map<string, Set<number>>()
-  let tables = new Set(stood(driver, k.vocab))
-  for (let marker of new Set(Object.values(rules).flat())) {
+  let tables = new Set(stood(driver, vocab))
+  for (let marker of markers) {
     present.set(
       marker,
       new Set(
@@ -512,8 +516,9 @@ export let unkept = (
     }
   }
   return (eid, comp) =>
-    rules[comp]?.some((marker) => present.get(marker)?.has(ids.get(eid)!)) ??
-      false
+    vocab.comp(comp)?.unjournaled?.some((marker) =>
+      present.get(marker)?.has(ids.get(eid)!)
+    ) ?? false
 }
 
 // ---- versioned writes ----

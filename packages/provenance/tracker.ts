@@ -25,12 +25,15 @@ let told = (row: Bundle, fields: Fields): boolean => {
     (!by.length || stamped(undefined, stampsOf(row), by[0]))
 }
 
+/** Whether a component's values are attributed on the row holding it. */
+export type Keeps = (comp: string, row: Bundle) => boolean
+
 // A row as attribution reads it: its stamps, and the components `keeps` takes.
-let narrowed = (row: Bundle, keeps: (comp: string) => boolean): Bundle =>
+let narrowed = (row: Bundle, keeps: Keeps): Bundle =>
   Object.fromEntries(
     Object.entries(row).filter(([name]) =>
       name == 'entity' || name[0] == '$' || PROVENANCE.includes(name) ||
-      keeps(name)
+      keeps(name, row)
     ),
   ) as Bundle
 
@@ -38,7 +41,7 @@ let narrowed = (row: Bundle, keeps: (comp: string) => boolean): Bundle =>
  * says which components' values are attributed: every one by default. */
 export let authorship = (
   vocab: Vocab,
-  keeps: (comp: string) => boolean = () => true,
+  keeps: Keeps = () => true,
 ): Plugin => ({
   name: '@yaks/provenance',
   admission: () => true,

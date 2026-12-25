@@ -58,13 +58,7 @@ export type ArchivedText = (address: string) => string | undefined
  * it (@yaks/journal over @yaks/sqlite): `clock` takes the id of the
  * transaction a unit's versions name, and `tip` reads the newest one's; each
  * answers it as `id`. */
-export type History = {
-  clock: Stmt
-  tip: Stmt
-  /** On main, omit versions of a component where its entity also carries
-   * any of the named marker components. */
-  withoutOn?: Readonly<Record<string, readonly string[]>>
-}
+export type History = { clock: Stmt; tip: Stmt }
 
 /** One version of an entity's component: what it held from transaction `from`
  * (null where it held it before history began) until `to`, 0 while it holds it

@@ -148,6 +148,9 @@ export type CompInfo = {
   substantive: boolean
   /** false = the journal records no write of it (@yaks/journal) */
   journal: boolean
+  /** the components whose presence on an entity keeps its writes of this one
+   * out of history, where `journal` names any (`{ except: [...] }`) */
+  unjournaled?: readonly string[]
   kind: boolean // this comp names a display kind
   /** it records something that happened to an entity: a server-owned `at`
    * with a `by` or `via`, filled the first time it is written. A kind that is
@@ -383,7 +386,8 @@ export type PropSchema = {
   found?: boolean
   notice?: boolean
   substantive?: boolean
-  journal?: boolean
+  // false = no history; `except` = none on an entity carrying one of these.
+  journal?: boolean | { except: string[] }
   // On a property a boolean (this property alone); on a component the composite
   // property lists. `Vocab.indexes` merges the two forms. Stored references are
   // always indexed: index: true is redundant and false does not opt out.

@@ -139,7 +139,8 @@ export let schema = (host: { vocab: Vocab }): Stmt[] => [
  * `journal_field` row, until the box's journal moves into versions.
  * `{"with": {"components": ["space", "member"]}}` keeps the history of those
  * components alone, and `{"with": {"without": ["call"]}}` leaves those named
- * out (./vocab.ts `revise`). `{"with": {"feed": false}}` writes no feed, for a store
+ * out, and `{"with": {"withoutOn": {"content": ["entry"]}}}` leaves a component
+ * out on the entities carrying one named (./vocab.ts `revise`). `{"with": {"feed": false}}` writes no feed, for a store
  * no other host writes to (a Durable Object is its store's only host).
  */
 export type Aspects = {
@@ -157,26 +158,12 @@ export let aspects = (options: Record<string, unknown> = {}): Aspects =>
     }
     : { attribution: true, versions: false, values: true }
 
-let withoutOn = (options?: Record<string, unknown>) => {
-  let rules = options?.withoutOn
-  return rules && typeof rules == 'object' && !Array.isArray(rules)
-    ? Object.fromEntries(
-      Object.entries(rules).flatMap(([comp, markers]) =>
-        Array.isArray(markers) && markers.length
-          ? [[comp, markers.map(String)] as const]
-          : []
-      ),
-    )
-    : undefined
-}
-
 /** What a store keeps versions with, where `versions` is on: the statement
  * that takes a transaction's id, as a `journal_tx` row whose writer the
  * journal fills in as it records the transaction, and the newest one's. */
 export let history = (options?: Record<string, unknown>): History | undefined =>
   aspects(options).versions
     ? {
-      withoutOn: withoutOn(options),
       clock: {
         t: 'insert',
         into: 'journal_tx',
@@ -219,7 +206,6 @@ export let plugins = (
     journal(logFor(host), host.vocab, {
       record,
       components,
-      withoutOn: mode ? undefined : withoutOn(options),
     }),
     ...mode || options?.feed === false ? [] : [feeder(feedFor(host))],
   ]

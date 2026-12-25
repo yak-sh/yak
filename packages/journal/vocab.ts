@@ -23,7 +23,8 @@ export let docs: VocabDoc[] = [journalDoc]
 
 /**
  * The composed documents with each component `options.without` names declared
- * `journal: false`: a host's own choice of what it keeps no history of, made
+ * `journal: false`, and each `options.withoutOn` names declared to keep no
+ * history on an entity carrying one of the components it lists: a host's own choice of what it keeps no history of, made
  * in the vocabulary so the journal, the store's versions and every page read
  * the one answer. A name no document declares changes nothing.
  *
@@ -33,21 +34,34 @@ export let docs: VocabDoc[] = [journalDoc]
  * let note = { component: true, properties: {} }
  * let [doc] = revise([{ $defs: { note, page: note } }], { without: ['note'] })
  * equal([doc.$defs!.note.journal, doc.$defs!.page.journal], [false, undefined])
+ * let [on] = revise([{ $defs: { note, page: note } }], {
+ *   withoutOn: { page: ['note'] },
+ * })
+ * equal(on.$defs!.page.journal, { except: ['note'] })
  * ```
  */
 export let revise = (
   docs: VocabDoc[],
   options: Record<string, unknown> = {},
 ): VocabDoc[] => {
-  if (!Array.isArray(options.without)) return docs
-  let without = new Set(options.without.map(String))
+  let without = Array.isArray(options.without)
+    ? options.without.map(String)
+    : []
+  let on = (options.withoutOn ?? {}) as Record<string, string[]>
+  if (!without.length && !Object.keys(on).length) return docs
+  let choice = (name: string) =>
+    without.includes(name)
+      ? { journal: false }
+      : Object.hasOwn(on, name)
+      ? { journal: { except: on[name] } }
+      : undefined
   return docs.map((d) => ({
     ...d,
     $defs: Object.fromEntries(
       Object.entries(d.$defs ?? {}).map(([name, s]) => [
         name,
-        without.has(name) && s.component === true && s.extends !== true
-          ? { ...s, journal: false }
+        s.component === true && s.extends !== true && s.journal !== false
+          ? { ...s, ...choice(name) }
           : s,
       ]),
     ),

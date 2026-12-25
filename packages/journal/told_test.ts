@@ -26,23 +26,19 @@ import { undo } from './undo.ts'
 import { journalDoc, revise } from './vocab.ts'
 
 let docs = [...wiki.docs, journalDoc]
-let words = (without: string[] = []) =>
-  loadVocab(revise(docs, { without }), [edgeKeywords, blobKeywords])
+let words = (without: string[] = [], withoutOn = {}) =>
+  loadVocab(revise(docs, { without, withoutOn }), [edgeKeywords, blobKeywords])
 let journaled = words()
 let options = { versions: true, feed: false }
 let ada = { by: 'ada' }
 let bob = { by: 'bob', via: 'cli' }
 
-let build = (
-  db = mem(),
-  vocab = journaled,
-  config: Record<string, unknown> = options,
-) => {
+let build = (db = mem(), vocab = journaled) => {
   let derived = blobRead(vocab)
   let store = storage(db, vocab, {
     derived,
     backed: backed(vocab, derived),
-    history: history(config),
+    history: history(options),
   })
   for (let s of [...blobSchema(), ...schema({ vocab })]) db.query(s)
   store.install()
@@ -53,7 +49,7 @@ let build = (
     vocab,
     clock: stopped,
     plugins: [
-      ...plugins(host, config),
+      ...plugins(host, options),
       blobs(vocab, sqliteBlobs(store.statements)),
     ],
   })
@@ -215,8 +211,8 @@ test('a component a host stops keeping history of keeps what was recorded', () =
   equal(later.j.before('p1', back), {})
 })
 
-let selective = { ...options, withoutOn: { page: ['pin'] } }
-let f = build(mem(), words(['pin']), selective)
+let selective = words(['pin'], { page: ['pin'] })
+let f = build(mem(), selective)
 let marker = (eid: string): Bundle => ({ entity: { eid }, pin: {} })
 f.apply(
   f.page('transcript', { title: 'first' }),
@@ -245,15 +241,14 @@ test('a marker exempts only its own row, including later partial writes', () => 
 
 test('an exempt patch on a branch is still written to the branch alone', async () => {
   let db = mem()
-  let vocab = words(['pin'])
-  let f = build(db, vocab, selective)
+  let f = build(db, selective)
   f.apply(f.page('topic', { title: 'main' }))
   let { id, fork } = await f.store.branches!.make()
-  let store = moded(db, vocab, { history: history(selective)! }, {
+  let store = moded(db, selective, { history: history(options)! }, {
     branch: id,
     fork,
   })
-  let branch = graph({ storage: store, vocab })
+  let branch = graph({ storage: store, vocab: selective })
   await branch.apply([marker('topic'), f.page('topic', { title: 'draft' })])
   equal((await branch.get(['topic']))[0].page, { title: 'draft' })
   equal(f.held('topic').page, { title: 'main' })

@@ -1591,6 +1591,9 @@ let composed = (docs: VocabDoc[], keywords: Keywords[]): Vocab => {
       notice: d.notice === true,
       substantive: d.substantive !== false,
       journal: d.journal !== false,
+      ...(typeof d.journal == 'object' && d.journal.except.length
+        ? { unjournaled: d.journal.except }
+        : {}),
       kind: own(name),
       mark: mark(name),
       ...(from[name] ? { namespace: from[name] } : {}),

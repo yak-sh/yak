@@ -108,12 +108,18 @@ as it does any `journal: false` component, so a store whose branches are merged
 keeps the history of whatever its branches write. What was recorded before stays
 recorded.
 
-Use `"withoutOn": {"content": ["entry", "result", "output"]}` in the journal
-options to omit history for specific rows on main. The journal and the versions
-writer skip `content{body}` only when the entity also carries any listed marker.
-Live writes and feed delivery are unchanged. Branches still store their own
-writes; their fork can only see the versions main recorded. The option does not
-remove previously recorded history.
+A component can also be left out on some entities only:
+`{"use": "@yaks/journal", "with": {"withoutOn": {"content": ["entry", "result", "output"]}}}`
+declares `content` as `journal: {"except": ["entry", "result", "output"]}`. A
+write of `content{body}` on main then keeps no version and no journal row where
+its entity also carries one of those components, and keeps both everywhere else.
+The live row and the feed are the same either way.
+
+- A read of the past shows the last value recorded for such a row, or none where
+  none was, and `undo` restores no more than that.
+- A branch keeps everything it writes, and merges it. It reads main as of its
+  fork, so it too sees the last value recorded there.
+- What was recorded before stays recorded.
 
 ```ts
 import { assertEquals } from '@std/assert'

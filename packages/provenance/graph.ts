@@ -8,7 +8,8 @@ import { turns } from './turn.ts'
 
 /** Attribution of values, and the properties a model's turn fills. With
  * `journaled` set, a component the host's journal keeps no history of
- * (`journal: false`) has no attribution either. */
+ * (`journal: false`, or `except` on the row it stands in) has no attribution
+ * either. */
 export let plugins = (
   { vocab }: { vocab: Vocab },
   options: Record<string, unknown> = {},
@@ -17,7 +18,11 @@ export let plugins = (
     ? [authorship(
       vocab,
       options.journaled === true
-        ? (comp) => vocab.comp(comp)?.journal !== false
+        ? (comp, row) => {
+          let c = vocab.comp(comp)
+          return c?.journal !== false &&
+            !c?.unjournaled?.some((marker) => row[marker] != null)
+        }
         : undefined,
     )]
     : [],

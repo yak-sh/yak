@@ -1210,6 +1210,9 @@ let UNRECORDED = '$unrecorded'
  * `components` narrows it to the ones named, for a store whose history is
  * about a few of its words while the rest are written often: the others are
  * left out as `journal: false` ones are.
+ *
+ * A component declared `journal: { except: [...] }` is left out on an entity
+ * that carries one of those named once the batch is written.
  */
 export let journal = (
   n: Log,
@@ -1218,14 +1221,17 @@ export let journal = (
     name?: string
     record?: Recording
     components?: string[]
-    withoutOn?: Readonly<Record<string, readonly string[]>>
   } = {},
 ): Plugin => {
   let named = opts.components && new Set(opts.components)
   let kept = (comp: string) =>
     (!named || named.has(comp)) && vocab.comp(comp)?.journal !== false
+  // The components that keep `comp` out of history on an entity carrying one.
+  // A branch records all it writes, since merging reads it back.
+  let markers = (comp: string): readonly string[] =>
+    opts.record?.branch == null && vocab.comp(comp)?.unjournaled || []
   let marked = (comp: string, row?: Bundle) =>
-    opts.withoutOn?.[comp]?.some((marker) => row?.[marker] != null) ?? false
+    markers(comp).some((marker) => row?.[marker] != null)
   let deleting = (bundles: Bundle[]): Eid[] => [
     ...new Set(
       bundles.filter((b) => b.$delete === true).map((b) => b.entity.eid),
@@ -1311,13 +1317,17 @@ export let journal = (
         context?: HookContext,
       ) => {
         let selective = bundles.filter((b) =>
-          !dead(b) && comps(b).some(([c]) => opts.withoutOn?.[c]?.length)
+          !dead(b) && comps(b).some(([c]) => markers(c).length)
         )
         if (!selective.length) return record(bundles, tx, context)
         let eids = [...new Set(selective.map((b) => b.entity.eid))]
-        let markers = [...new Set(Object.values(opts.withoutOn!).flat())]
+        let named = [
+          ...new Set(
+            selective.flatMap((b) => comps(b).flatMap(([c]) => markers(c))),
+          ),
+        ]
         return after(
-          tx.get(eids, markers),
+          tx.get(eids, named),
           (rows) =>
             record(
               bundles,
