@@ -208,11 +208,12 @@ reads them from the persona for each ask, with its text (`wear`, below), and the
 ask records them as its `sending.tools`: a tool the persona gains or loses
 reaches a session on its next ask, however long it has run. Each turn is offered
 those and nothing else, and no skill catalogue unless `skill_read` is among
-them. A persona containing no tool leaves the runner's own set, and an input
-that selected its own (`sending.tools`, as a trial's or a builder's does) keeps
-them whatever the persona contains. A tool is the `tool{name}` entity its host
-registers (`.tool.name=topic_find`), and a persona offers it by a `contains`
-edge to that entity.
+them. A persona containing no tool leaves the runner's own set and
+[the host's tools](#the-hosts-tools), and an input that selected its own
+(`sending.tools`, as a trial's or a builder's does) keeps them whatever the
+persona contains. A tool is the `tool{name}` entity its host registers
+(`.tool.name=topic_find`), and a persona offers it by a `contains` edge to that
+entity.
 
 `harnessTools(graph)` is the machine, delegation, artifact, text and graph
 tools, and `local()` adds the skill loader to them:
@@ -276,6 +277,24 @@ try {
   await a.close()
 }
 ```
+
+### The host's tools
+
+A session whose persona contains no tool is told every tool the host serves to
+agents (those `yak` lists for MCP), each by name and title. Their schemas stay
+out of the request until `tool_load` names one (@yaks/session). So a session has
+no need of `yak` in a shell: it calls `land`, `admin_logs` or `edit_list` as it
+calls `graph_query`, and reads rows where the command line prints text. A tool
+that takes a `cwd` is given the session's directory when the model names none.
+
+`code_mode` (@yaks/code-mode) is sent whole beside them. It runs a JavaScript or
+TypeScript function body with the same tools at `tools.yaks.<name>(args)`, for
+what a shell would pipe, loop and sleep over: filter or join answers, call
+several tools at once, or wait until a query says something. Each call a script
+makes is attributed to the session, and `results.read(id)` reads an answer kept
+earlier. Without a script and with `search`, it lists the matching tools and
+their types. The script runs in a `deno` child that is denied every permission,
+so files and commands stay with `read` and `shell`.
 
 ### Asynchronous tool calls
 

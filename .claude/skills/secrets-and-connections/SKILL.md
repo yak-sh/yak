@@ -499,8 +499,8 @@ removing query strings from request URLs in logs and traces. Whether an
 outbound call's span is covered is unchecked, so print only the parameters you
 name.
 
-What the edge answered, a request no Worker saw included, is `yak admin logs
---hostname <name>` (or `--path`, or `--ray`). It reads with the secret
+What the edge answered, a request no Worker saw included, is `admin_logs`
+with `hostname` (or `path`, or `ray`). It reads with the secret
 `CLOUDFLARE_ZONE_ANALYTICS_TOKEN`, an account-owned token holding Analytics Read
 on the yaks.app zone alone; custom domains' requests are rows of that zone, not
 of their own.

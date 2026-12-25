@@ -142,10 +142,6 @@ from `graph_show`:
 {"id":"D-…","text":"<the revised proposal>","was":"<read-token>"}
 ```
 
-```sh
-yak graph apply --id D-… --text @body.md --was <read-token>
-```
-
 For a small revision, send only the changed words through `graph_apply`:
 
 ```json
@@ -202,12 +198,6 @@ the same call:
 `parent` makes a `contains` link from the parent; `requires` makes a link from
 the task to what it needs. Either can name an existing id, which is how two
 designs' trees depend on each other. `check: true` previews the whole plan.
-The CLI takes the same task rows as an array argument, from a file if useful:
-
-```sh
-yak task new --project P-1 --tasks @tasks.json --check
-yak task new --project P-1 --tasks @tasks.json
-```
 
 The result names each filed task beside its local alias. Assign an action only
 Jeff can perform to `U-1`. Ask remaining questions through `decision_new`.

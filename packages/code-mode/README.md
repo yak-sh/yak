@@ -26,6 +26,15 @@ can also supply scoped egress, browser access, billing, and REPL objects. The
 evaluator retries an invocation only when the runtime says it did not start, and
 disposes the RPC call when the caller aborts.
 
+## On a computer
+
+`@yaks/code-mode/deno` provides an evaluator that runs each script in a `deno`
+child of its own, killed when the script answers or is withdrawn. Every
+permission is denied by name, and memory is limited to `LIMITS.memoryMiB`, so a
+runaway script ends alone. The child calls the host's tools through its pipes.
+It gives a script `tools` and `results`, without `fs`, `browser` or a REPL.
+`LOCAL_LIMITS` allows a script there 10 minutes and 256 tool calls.
+
 ## Run a script
 
 `catalog(registry)` preserves each provider and tool name as an object path, and

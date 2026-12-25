@@ -101,10 +101,10 @@ naming, only once nothing is held there (@yaks/sqlite `follow`, given what its
 schema names; workers/yak/store-schema.ts `passed`). So land the code that reads
 the new shape first: any process's install, on old code or new, leaves the old
 column and its values standing. Then move the rows while everything serves; a
-`yak restart` meanwhile starts new code, which never writes the old shape.
+`restart` meanwhile starts new code, which never writes the old shape.
 Contraction, the script dropping the emptied column, is the one step with an
 order: it waits until every old-code process has exited, since one still writes
-the old shape. `yak restart` is ready-first, its old units draining after it
+the old shape. `restart` is ready-first, its old units draining after it
 returns, so capture their names before restarting and check they have stopped
 before the drop. A drop the engine refuses because an owed rebuild's triggers
 name the column waits for `work` (@yaks/sqlite/owe) to finish it.
@@ -177,7 +177,7 @@ alarm once it serves, fifty rows to a transaction. workers/yak/README.md,
   reach. Its passes run from the Builder's alarm in bounded batches beside one
   another (workers/yak/attachment-move.ts, @yaks/operator/operator-owner-move), each with a mark in
   the store's meta, and a reader that needs the moved shape checks that mark.
-  `yak admin copy [space] --as admin@bot.yak.sh` copies every space's Operator
+  `admin_copy` copies every space's Operator
   store (or one) to `.scratch/operators/<slug>.db`, the copies to rehearse a
   pass on and count; they hold people's words, so remove them once the proof is
   done. A script runs the pass on a throwaway file of a copy as the Builder
@@ -189,14 +189,14 @@ alarm once it serves, fifty rows to a transaction. workers/yak/README.md,
   an export of main (`git archive main`, its dependencies installed) on the copy
   as it stood.
 - A one-time repair of a few hundred Operator rows needs no pass and no deploy: a
-  script reads each store with `yak admin query <space> --operator` and writes
-  with `yak admin apply <space> @<file> --operator --as admin@bot.yak.sh`, each
-  bundle guarded by `$was`, rehearsed on the live store with `--check` first
+  script (`code_mode`) reads each store with `admin_query` and writes with
+  `admin_apply`, both with `operator: true` and `as: "admin@bot.yak.sh"`, each
+  bundle guarded by `$was`, rehearsed on the live store with `check: true` first
   (T-8853: 144 titles in 20 stores).
 - That copy includes the spaces in the trash, and reads each file without opening
   its store, so it counts them and changes nothing. A store moves only once it is
-  opened: `yak admin query <space> '.<word>&.count' --operator --as
-  admin@bot.yak.sh` opens one, trashed or not, and a trashed space's Operator
+  opened: `admin_query` with `operator: true` and the filter
+  `.<word>&.count` opens one, trashed or not, and a trashed space's Operator
   starts none of its pending work when it does (build.ts `#standing`). Open one,
   copy it again and compare before opening the rest.
 - A write through `g.apply` owes the effects its components trigger, with `stamp:
@@ -211,7 +211,7 @@ alarm once it serves, fifty rows to a transaction. workers/yak/README.md,
   those a relabelled word, or one a second plugin also declares, reads as no rows
   while its table still holds them (T-165367). A copy taken before the move shows
   it: open a throwaway file of it with the changed words and read the old rows.
-- `yak admin copy --apps [space]` copies every app's store the same way (its
+- `admin_copy` with `apps: true` copies every app's store the same way (its
   sample's and its visitors' too) to `.scratch/stores/<space>--<app>.db`, read
   out of each Store object's file as it stands. A pass that changes what a read
   admits is proved on these before its rule goes live: the read before and after

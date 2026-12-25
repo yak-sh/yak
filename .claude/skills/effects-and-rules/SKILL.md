@@ -233,7 +233,7 @@ reads run on the main thread's connection, so nothing waits on them starting. A
 passing `yak` command opens no reader. A slow query still deserves a better
 plan, but it is never the main thread's to wait on.
 
-`yak restart` is the agent's restart door: a replacement for every worker and
+`restart` is the agent's restart door: a replacement for every worker and
 web is ready first, then the old units' stops are enqueued. It doesn't wait in
 a shell for shutdown. A web's replacement shares its port, so the handover
 refuses no request. It keeps a role whose units already run this code; `yak

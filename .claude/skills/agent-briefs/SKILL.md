@@ -121,9 +121,9 @@ all. "Add a test" alone gets one that restates the code (M-39441).
 
 **The loop**: `session spawn` creates the session and claims the task, starts
 the CLI in a checkout of its own off main, and imports its transcript. The agent
-runs the affected tests, lands with `yak land` (check affected behavior again
+runs the affected tests, lands with `land` (check affected behavior again
 when land returns because newer work changed the same files), closes the task and
-runs `yak restart` when it changed the server. The system puts its final report on the task, releases
+runs `restart` when it changed the server. The system puts its final report on the task, releases
 the claim when it ends, and tells the spawning session through the delivery
 `yak session listen` reads. A run parked on a dependency keeps its claim. Landed
 worktrees are removed; dirty or unlanded work stays available. A task has one
@@ -163,7 +163,7 @@ Work T-123: `graph_show` with `ids: ["T-123"]` is the spec, with the owner’s w
 feel; the constraints that bite; pointers>
 
 You'll know it works when <how, checked in your own process>. Run the tests
-your change could break, and start no servers and no Chrome. Land with `yak land`,
+your change could break, and start no servers and no Chrome. Land with `land`,
 close T-123. Report in a few lines, including the landed sha: <what
 you need back>.
 ```
@@ -195,7 +195,7 @@ for on every request: on 2026-12-23 Sonnet 5.6 wrote about 13,700 tokens a
 request at `max` and 1,970 at its default. The default suits most work; `max` is
 for a problem a lower effort has fallen short on. An outside agent's own CLI
 runs only when named as its provider (`claude-code`, `codex-cli`). The CLI equivalents are
-`yak task new`, `yak task update` and `yak session spawn T-123`. `session_peek`
+`task_new`, `task_update` and `yak session spawn T-123`. `session_peek`
 reads progress and `session_wait` reads its ending; no reply file, shell
 background job or manual checkout is needed. The brief belongs on the task even
 when supplied from a file.

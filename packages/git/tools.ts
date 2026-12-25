@@ -371,7 +371,7 @@ async (call: Bundle, graph?: Graph): Promise<Bundle[]> => {
     ? [
       'This landing changed code these citations point at. Read each ' +
       'against its document, fix and land what is now wrong, then run ' +
-      '`yak cites verify <citation>…` naming only the citations you read:',
+      '`cites_verify` naming only the citations you read:',
       ...moved,
     ]
     : []

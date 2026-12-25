@@ -52,7 +52,7 @@ answers the rest of the query is `graph-reads-and-writes`'.
 ## A whole found by its parts
 
 `entry.session` says `part: true`, so a session is found by what was said in
-it. `search` / `yak search` answers one hit per session, its best matching
+it. `search` / `search` answers one hit per session, its best matching
 entries under it (`hit.parts`, each labelled input, output or result; a tool
 result ranks at half). In a query, naming the whole reads its parts:
 `.session telnyx voice .limit=5`, `.near=T-1 .session .order=similar`. The

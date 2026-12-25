@@ -41,7 +41,7 @@ synonym for something that already exists and it will feel like the same word.
 The owner, verbatim (M-12915): "it's like agents really do run on "vibes". as long
 as the vibe of the word is the same, they can't tell them apart". Look the
 string up in the composed vocabulary: `graph_schema` with the component's name
-(`yak graph schema --component attempt`) answers its declaration when any
+answers its declaration when any
 configured package has it, and the component list in `yak inspect` shows them
 all. A `grep '"<word>"' packages/*/vocab.json` works too, but try it on a word
 you know exists (`doc`) first: zsh drops a whole command when one of its globs

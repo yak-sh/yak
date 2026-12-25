@@ -19,7 +19,7 @@ loading, and failure. Look at those states yourself in each changed browser
 page from your checkout before landing, on a narrow 390 px phone and at
 1280 px. Fix what looks wrong and look again.
 
-- For a yaks.app checkout, use `stillPage` and `yak admin browse <path> --html .scratch/page.html`.
+- For a yaks.app checkout, use `stillPage` and `admin_browse` with `html: ".scratch/page.html"`.
   The default is a 390 px phone. Use `--width 1280 --height 800 --touch=false`
   for desktop and distinct `--to` directories for the screenshots. Open the
   images yourself. The [browser recipe](../end-to-end-checks/SKILL.md#a-live-page-in-a-browser)
@@ -40,7 +40,7 @@ page from your checkout before landing, on a narrow 390 px phone and at
 The browser runs on Cloudflare. Looking is part of building the screen
 (#15ce9bf9a5). Keep screenshots in `.scratch/` for your own review
 (#302292486b). Reread task feedback before landing. Once a platform change
-is live, revisit the changed state at both widths with `yak admin browse`
+is live, revisit the changed state at both widths with `admin_browse`
 using fixtures in `checks` and fix forward.
 
 ## Start with the kit
@@ -587,14 +587,15 @@ port runs.
 2. **While building:** carry each item over, or say on the task why it changed.
    Jeff's notes on the mockup change what they name, and nothing else.
 3. **After building:** open the mockup and the built page in the browser loop
-   (`yak admin browse`, see [Looking at it](#looking-at-it)) at the same widths and
+   (`admin_browse`, see [Looking at it](#looking-at-it)) at the same widths and
    the same moments: the first screen, mid-scroll and mid-animation frames
    (`{"swipe": …}` then `{"shot": …}` with a short `{"wait": …}`), and the end
    of the page. Compare each listed item side by side and fix what differs. Open
    the approved mockup with
-   `yak admin browse <file>.html --mockup ~/shared/<name> --to .scratch/browse/mockup`.
+   `admin_browse`: `url: "<file>.html"`, `mockup` its directory, and
+   `to: ".scratch/browse/mockup"`.
    The visit serves its stylesheets, scripts and images with the page. Open the
-   built page at its yaks.app address and use a separate `--to` directory so
+   built page at its yaks.app address and use a separate `to` directory so
    both sets of screenshots are available for comparison.
 
 When this skill is wrong or missing something, fix it in the same change.

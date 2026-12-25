@@ -45,7 +45,7 @@ of the agent the person connected. Write them for a builder who cannot read our 
 
 A new apex door the `yak admin` tools call is listed in
 packages/admin/forward.ts, and the root-owned forwarder that runs that file is
-not replaced by `yak land` or a restart: reinstall it as packages/admin/README.md
+not replaced by `land` or a restart: reinstall it as packages/admin/README.md
 says, or the tool answers `403 Choose a platform control door`.
 
 The guide (`plugins/yaks-app/public/docs/`) is the one account of what yaks.app can
@@ -56,7 +56,7 @@ changes the guide page that covers it in the same commit, including any line
 that says it can't. Grep `public/docs` for the feature's words, its tool names
 and "not supported" to find those lines, and cite the code behind each line
 you write or check (`writing-documentation`, Cite what you checked). When
-`yak land` answers with documents citing code the landing changed, update
+`land` answers with documents citing code the landing changed, update
 them before you finish.
 
 Every person's apps run here: their recipe boxes and trip plans, their sign-ins,
@@ -670,8 +670,8 @@ its own. An old form a door stops reading breaks those first (M-37853). So a
 store's query and socket doors note each retired spelling the grammar
 translates, with the app that sent it and the hour it last did
 (`translated{app, spelling, at}` in the platform store, @yaks/directory/used):
-`yak admin query yak/platform
-'.translated' --as admin` lists who still sends
+`admin_query` over `yak/platform` with
+`.translated` lists who still sends
 one. A translation goes only when app-grep finds no sender and that list has
 none for a while.
 
@@ -786,17 +786,17 @@ and writes the call's two-channel recording. The call reaches the `checks`
 Operator. Its voice is its own: ask it through `operator_chat` to set the one
 for the path you are checking (a Deepgram voice for the platform's speech) and
 to put it back. The model that answers is every Operator's, the platform's
-choice: read it with `yak admin calls`, set the one you are checking
+choice: read it with `admin_calls`, set the one you are checking
 (`gpt-realtime-2.1-mini`, `gpt-live-1.1`, `claude-haiku-5-5`), and put it back
 at once, as every call on yaks.app takes it meanwhile. What it said and heard is
-in its conversation (`yak admin copy checks`, the `operator_call` rows), and
+in its conversation (`admin_copy` of `checks`, the `operator_call` rows), and
 @yaks/speech `hear` reads the recording. A talking model's opening is checked
 without a phone by `talk()` against OpenAI with μ-law clips at real time, which
 is how T-161675 measured 80 of them.
 
-- `yak admin query <space>/<app> <query>` reads a store, and
-  `yak admin apply <space>/<app> <bundles>` patches, adds or deletes its rows
-  through the store's own apply (`--check` rehearses and keeps nothing). Both go
+- `admin_query` reads a store, and
+  `admin_apply` patches, adds or deletes its rows
+  through the store's own apply (`check: true` rehearses and keeps nothing). Both go
   through `graph_query` and `graph_apply` with `space` and `app`.
 - `admin_errors` reads platform bugs through the independent tracker's signed
   door (every unresolved one; `--since` narrows by last seen). It summarizes

@@ -113,11 +113,11 @@ pinned one, else the one whose plan has the most usage left (@yaks/model
 `route`, over the `rate_limit` readings), else that row's `using`. The
 session's first input records the choice and why as
 `using{provider, model, why}`, and a session that names a model keeps it.
-A spawn over pace waits for an account under it; `yak session spawn T-… --force`
-(`force: true`) starts it now as realtime work, for a person waiting on it, and
+A spawn over pace waits for an account under it; `session_spawn` with
+`force: true` starts it now as realtime work, for a person waiting on it, and
 still never past a limit or into credits.
-`yak model pin <model>` pins the default to one routed model and
-`yak model pin --clear` resumes routing; a pin moves heal's fixers too.
+`model_pin` with a `model` pins the default to one routed model and
+with `clear: true` resumes routing; a pin moves heal's fixers too.
 `yak model list` is the configured
 endpoint's catalogue; a one-line probe settles whether an unlisted name runs:
 `yak session new "Reply with only: ok" --provider openai --model <name> --effort low`.
@@ -160,8 +160,8 @@ bodies or name their files. What it can't find anywhere is two things:
   dispatch and parent. Its command directory may not be recorded until a
   provider lends the machine.
 - **Watching**: `session_peek` with `S-<n>` shows its newest entries and status.
-- **Saying more**: `yak session send S-<n> '<text>'` adds an input it reads on
-  its next turn and waits for it to settle, so run it in the background too.
+- **Saying more**: `session_send` with `wait: false` adds an input it reads on
+  its next turn.
   When it's the owner's words, relay them verbatim.
 - **A long session drifts.** What it reads most is its own output and its
   children's reports, and compaction keeps the newest lines verbatim, so any
@@ -174,8 +174,9 @@ bodies or name their files. What it can't find anywhere is two things:
   `session_wait` return when the session's own transcript settles
   (packages/session/status.ts reads its transcript, never its children's). A
   root that handed work to children and ended its turn reads `settled` while
-  they work, and wakes when they report. So wait on the task, and on the
-  session failing, as a background shell command:
+  they work, and wakes when they report. Inside the harness, `wait` with
+  `tasks` waits on the task. Elsewhere, wait on it, and on the session failing,
+  as a background shell command:
 
   ```sh
   until yak graph query '(.entity.eid=T-<n> .task.status=done,cancelled) | (.entity.eid=S-<n> .session.status=failed,stopped) .count' | grep -q '"count":1'; do sleep 60; done
@@ -185,8 +186,8 @@ bodies or name their files. What it can't find anywhere is two things:
   session at work on a task (`T-<n>`), with every helper and spawned run under
   it. Elsewhere, `session_stop` does the same. A native session reads `stopped` and admits no more model
   turns or tool calls; a step already in flight can finish recording its
-  answer without reopening the transcript. No workspace is disposed when that step finishes. New input (`yak session send`) resumes it.
-- **Restarting**: `yak restart` is the agent's restart door. It waits for a new
+  answer without reopening the transcript. No workspace is disposed when that step finishes. New input (`session_send`) resumes it.
+- **Restarting**: `restart` is the agent's restart door. It waits for a new
   independent `yak-work@` worker and a new `yak-web@` web to be ready, then
   queues the old units' stops; it doesn't sit in a shell waiting for shutdown.
   A role already on this code is kept; `--replace yak-work` hands it over

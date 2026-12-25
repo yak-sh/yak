@@ -504,10 +504,10 @@ whose each is.
 
 `sending.tools` names the tools a turn is offered: exactly those, found among
 the runner's own and then among the ones it runs only for a turn that names them
-(`Deps.named`, `offered()`); without it a turn gets the runner's own. Where no
-input selected any, a host may name them for each ask (`Deps.resolveTools`: the
-tools the transcript's persona contains), read when the instructions are and
-recorded on the ask.
+(`Deps.named`, `offered()`); without it a turn gets the runner's own and each
+named one that says whether it is `deferred`. Where no input selected any, a
+host may name them for each ask (`Deps.resolveTools`: the tools the transcript's
+persona contains), read when the instructions are and recorded on the ask.
 
 A tool marked `deferred` is offered without its schema: `tool_load` lists each
 one by name and title, and the deferred tools a `tool_load` call names, or a

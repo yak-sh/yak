@@ -640,7 +640,14 @@ export let lend = <H extends Host>(
       if (held) return [...tools, ...held]
       await (seeded ??= seedMissing(
         h.g,
-        seed({ provider, model: name, tools }),
+        seed({
+          provider,
+          model: name,
+          tools: [
+            ...tools,
+            ...(opts.named?.() ?? []).filter((t) => t.deferred != null),
+          ],
+        }),
       ))
       const cached = phase == 'ask' && remoteContext
         ? await remoteContext(session)

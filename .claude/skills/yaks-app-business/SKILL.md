@@ -264,7 +264,7 @@ place for explicitness and technicality!" (`writing-documentation`).
 ## The evidence, and where it's found
 
 Before you invent a persona, read what people on yaks.app built and whom they
-invited, read-only, with `yak admin query`, as D-398 did. Read what they sent
+invited, read-only, with `admin_query`, as D-398 did. Read what they sent
 through the connector's `feedback` tool. Count invitations accepted, copies
 installed and spaces upgraded, with what tipped each one.
 
@@ -354,7 +354,7 @@ Jeff's: a reading writes nothing in Meta.
   live build. An ad test gets a landing page and never changes the home page. A
   visit to any of them is a home page visit in the funnel under that page's
   name, and so are the click, the build begun and the sign-up that follow
-  (`yak admin funnel`, "By home page variant"). A page names an audience only
+  (`admin_funnel`, "By home page variant"). A page names an audience only
   with what yaks.app has built for one, and names or quotes a customer only once
   they have said we may, in their own words (T-157489; nobody has yet). The home
   page is packages/site/pages/home.tsx, drawn from the kit's parts into the `home`

@@ -160,7 +160,7 @@ patient: prove it composes first, with no server, by copying the edited file
 beside a scratch graph (`yak init --config <dir>/yak.json` makes one; keep
 its `"db"`) and running any command over it, `yak --config
 <dir>/yak.json graph schema`. Keep a copy of the old file and a `bin/copy-db` copy of
-its db, then edit it and run `yak restart`, the agent restart door. The file
+its db, then edit it and run `restart`, the agent restart door. The file
 is plain JSON on disk, so a
 key in `with` is `{"secret": "NAME"}` and the value lives in the vault
 (`secrets-and-connections`).
@@ -193,7 +193,7 @@ bin/release.ts plan      # list the packages in the next release
 bin/release.ts 0.2.34    # write the versions, commit, land and tag
 ```
 
-Run it in a linked worktree: it lands its commit the way `yak land` does, so
+Run it in a linked worktree: it lands its commit the way `land` does, so
 main moves and is pushed only under the land lock, and it tags the commit that
 landed. Push the tag with `git push origin v0.2.34` to publish to JSR.
 
@@ -222,7 +222,7 @@ release agent with access to yak.sh's 1Password service account.
 
 ## Landing over someone's newer change
 
-`yak land` refuses when a file would end up with content no commit on your
+`land` refuses when a file would end up with content no commit on your
 branch wrote. That almost always means your branch would quietly undo someone
 else's newer change to it. `--allow-revert <paths>` (comma-separated) lets it
 through, so first look at who touched the file after you branched:
@@ -237,7 +237,7 @@ undo, and the commit message says which.
 
 A change here feels finished when each moved idea has one home, its affected
 tests pass in seconds, and the package's README and packages/README.md describe
-it as it is. Land with `yak land`; main's CI checks cycles, slow types and web
+it as it is. Land with `land`; main's CI checks cycles, slow types and web
 export leaks after the push and files a bug when it fails. Nobody waits on it.
 
 When this skill is wrong or missing something, fix it in the same change.

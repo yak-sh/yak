@@ -44,7 +44,7 @@ ability to see the platform_" (15ce9bf9). He would rather recover than gate
 breaks live, and a failure is fixed forward.
 
 Run `deno task test` without paths on your finished change, then land with
-`yak land`. Changed tests and examples always enter selection. So does the
+`land`. Changed tests and examples always enter selection. So does the
 test file beside a changed module (`a_test.ts` beside `a.ts`), whatever it
 costs. When a test
 file's setup stays the same, the run can select individual added or edited

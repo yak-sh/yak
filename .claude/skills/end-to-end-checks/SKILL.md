@@ -42,7 +42,7 @@ space each have one on pve. `browser_start` with `extension` loads an extension
 build (packages/browser/README.md).
 
 He would rather recover than gate (M-37965). Run the tests of what changed, in
-seconds, then land with `yak land`. Main's CI runs after the push and files a
+seconds, then land with `land`. Main's CI runs after the push and files a
 bug when it goes red; nobody waits on it or a deploy. There is no pre-land gate.
 A check on the box is light and aimed: the change's own path, through its door,
 in your process.
@@ -90,14 +90,14 @@ don't land, and either way it runs in one process and leaves nothing running.
 ## What no longer runs here
 
 - **Chrome.** A screen's behavior is checked on its document, as above. How it
-  lays out is seen in Cloudflare's browser with `yak admin browse`: your
+  lays out is seen in Cloudflare's browser with `admin_browse`: your
   checkout's page before it lands (`--html`, below), and how it swipes and
   animates on a phone once it is live (`ui-building`).
 - **A scratch `yak serve`, `yak work` or units of your own.** Each is a server
   that keeps running beside you, with a worker that outlives it. A change to how
   yak.sh's units start, stop or hand over is checked through
   packages/cli/restart.ts's functions with their effects handed in, then by the
-  next `yak restart`; one that breaks is fixed forward.
+  next `restart`; one that breaks is fixed forward.
 - **tmux driving a CLI against a probe.** The TUI's paint is checked with `lay`;
   the commands themselves through `compose()`.
 - **docker.** A container image a Worker runs is measured where it runs, on
@@ -147,13 +147,13 @@ investigating a production report, use the platform admin's read-only view. To
 see Jeff's own pages as he does, use a look (`--look`, below). For
 Connections, open the space under **Spaces** in `/admin`, choose **View
 Connections as** for the owner, and open that address with
-`yak admin browse <address> --as admin`.
-For app records, use `yak admin query <space>/<app> '<query>' --as admin`.
+`admin_browse`, `as: "admin"`.
+For app records, use `admin_query` with `where: "<space>/<app>"`, `filters` and `as: "admin"`.
 For a tool on a person's app, such as timing `app_files` or `app_versions`,
 add `--as admin`: the session's default checks account holds no seat there.
 
 When cleaning up former check access, select each confirmed customer space by
-its directory eid in `yak admin query yak/platform`. Use these filters with
+its directory eid in `admin_query` over `yak/platform`. Use these filters with
 the customer eid and the check account's address. They keep `checks` out of
 the selection even if its eid is passed.
 
@@ -232,7 +232,7 @@ the run itself (`operator_read`: its session's `fixed{parts}` holds each tool
 definition's size, and each tool answer's text is in its entry), not from the
 clock. A script run in the background can find another `yak` first on its PATH;
 name `~/.deno/bin/yak` in it. Acting as the owner is his to grant (M-31958).
-yak.sh's own server runs main after `yak restart`. The platform itself is
+yak.sh's own server runs main after `restart`. The platform itself is
 `yaks-app`.
 
 ### Texting and calling as checks
@@ -286,7 +286,7 @@ admin as an anonymous visitor:
   `yak_came` cookie. Its newcomer is then a test too. A stranger's press of
   "Make your own copy" counts apart the same way: open
   `/apps/<name>?utm_source=agent-check` before pressing, or post to
-  `/install?name=<name>&utm_source=agent-check`. `yak admin browse`, and
+  `/install?name=<name>&utm_source=agent-check`. `admin_browse`, and
   `app_preview` of a released app, tag every page of ours they open so, unless
   its address names a source of its own.
 - **What a tagged page says broke files no bug**: read it in the visit's own
@@ -300,7 +300,7 @@ admin as an anonymous visitor:
 
 ## A live page in a browser
 
-`yak admin browse` opens a page of yaks.app in Cloudflare's browser, through
+`admin_browse` opens a page of yaks.app in Cloudflare's browser, through
 the yak-browser Worker, signed in as the account you name, and takes the
 steps a person takes. Nothing runs on the box. The window is a phone's,
 390 × 844 with touch, unless you name one. Each screenshot is written to
@@ -311,25 +311,24 @@ WebGL draws there on the CPU, in a lab session (workers/yak/browser), so a 3D
 game is seen like any page. It draws slowly: give a scene time to appear, and
 read no frame rate off it.
 
-```sh
-yak admin browse /manage/checks/operator --as checks
-yak admin browse /manage/checks/operator --as checks --steps @.scratch/say.json
-yak admin browse https://checks.yaks.app/roster/ --width 1280 --height 800 --touch=false --as checks
-yak admin browse /manage/checks/people --dark --as checks   # the dark theme
+```json
+{"url": "/manage/checks/operator", "as": "checks"}
+{"url": "https://checks.yaks.app/roster/", "width": 1280, "height": 800, "touch": false, "as": "checks"}
+{"url": "/manage/checks/people", "dark": true, "as": "checks"}
 ```
 
 ### What Jeff sees
 
 When you fix something Jeff saw on his own pages (his Operator conversation,
 his Activity, his apps), look at the page as he sees it before you call it
-done. Use `--look`:
+done. Use `look`:
 
-```sh
-yak admin browse /<his space>/updates --look
-yak admin browse /manage/<his space>/operator --look --width 1280 --height 800 --touch=false
+```json
+{"url": "/<his space>/updates", "look": true}
+{"url": "/manage/<his space>/operator", "look": true, "width": 1280, "height": 800, "touch": false}
 ```
 
-A look is the platform admin's, and `--look` selects `--as admin` for you. The
+A look is the platform admin's, and `look` selects `as: "admin"` for you. The
 kernel seals a ten-minute sign-in as the platform's owner (the one owner of
 `yak` who is not a bot) and records each one as an `admin_action` with
 operation `look`. Cloudflare's browser holds it as the apex's own cookie, so it
@@ -370,12 +369,14 @@ test('look', async () => {
 ```sh
 mkdir -p .scratch
 deno test -A --no-check --preload bin/test-runtime.ts workers/yak/look_scratch_test.ts
-yak admin browse /checks/updates --html .scratch/updates.html
-yak admin browse /checks/updates --html .scratch/updates.html --width 1280 --height 800 --touch=false
 ```
 
+Then `admin_browse` with `url: "/checks/updates"` and
+`html: ".scratch/updates.html"`, at both widths.
+
 A mockup with its own files opens with
-`yak admin browse 02-layout.html --mockup ~/shared/<name>`. The page path is
+`admin_browse`, `url: "02-layout.html"` and `mockup` naming its directory
+absolutely. The page path is
 relative to that directory and defaults to `index.html`. Cloudflare's browser
 serves the directory for this visit on its own origin, with no sign-in cookies.
 Use `--to .scratch/browse/mockup` to keep its screenshots beside the port's.
@@ -483,7 +484,7 @@ session is missing or expired. `admin browse` also retries a rejected session
 using the code mailed to this graph (packages/admin/account.ts). A browser
 visit defaults to the `checks` space and account. For read-only investigation
 of a production report on an `/admin` page, use e.g.
-`yak admin browse /admin/spending --as admin`. To see a page as a member of a fixture app in `checks`, accept
+`admin_browse` with `url: "/admin/spending"` and `as: "admin"`. To see a page as a member of a fixture app in `checks`, accept
 the test account's invitation with `yak admin accept` and pass that account
 to `--as`. Visits can open pages on yaks.app's own
 hosts. For a page off yaks.app, thum.io renders a public URL

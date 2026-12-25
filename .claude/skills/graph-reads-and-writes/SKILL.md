@@ -72,11 +72,6 @@ packages/cli/README.md (local MCP file input), packages/task/README.md ("Create 
 }
 ```
 
-```sh
-yak task update T-12 --priority 1 --edit '{"find":"old wording","replace":"revised wording"}'
-yak task update --status done --updates '[{"task":"T-12"},{"task":"T-13"}]'
-```
-
 `graph_apply` serves other entities and relationships with the same text
 operations. `edits[].set` assigns dotted fields or removes a component with
 `null`; `edits[].text` targets text properties, including a topic's
@@ -95,11 +90,7 @@ Both arrays can be sent together atomically:
 }
 ```
 
-```sh
-yak graph apply --links '[{"from":"T-12","relation":"requires","to":"T-13"}]'
-yak graph apply --links '[{"from":"T-12","relation":"requires","to":"T-13","drop":true}]'
-yak graph apply --id D-12 --text @body.md --was <read-token>
-```
+A link with `drop: true` is removed.
 
 `find` matches once unless `all: true`; `prepend` and `append` add text. Text
 edits automatically guard the stored version, and accept `was` when based on an
@@ -127,9 +118,7 @@ its SHA. One `graph_apply` edit can set `commit.target` to the task and
 
 `comment_new` files words on a `target`; `memory_save` saves or marks the words
 and accepts an `id` to revise a memory; `topic_add` files `ids` under a `topic`,
-with `drop` to take them out; `decision_answer` records a choice. Each has its
-matching CLI command, such as `yak comment new T-12 @comment.md` and
-`yak topic add Q-12 M-12 D-12`.
+with `drop` to take them out; `decision_answer` records a choice.
 
 ## Bundle patches
 
