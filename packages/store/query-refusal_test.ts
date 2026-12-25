@@ -81,3 +81,19 @@ test('asking an app for .claim points to the Operator store, not vocab.json', as
   ok(said.includes("component in the space's Operator store"), said)
   ok(!said.includes('vocab.json'), said)
 })
+
+test('asking the directory for .bug says the trackers hold it and what reads them', async () => {
+  let advice = await queryRefusal(
+    new Error(
+      'unknown prop: .bug — no component is named bug, and none has a ' +
+        'property of that name; the nearest declared: .bcc',
+    ),
+    '.bug.last>2026-12-25T09:20:00Z',
+    'yak/platform',
+  )
+  equal(advice?.detail.commands.map((c) => c.name), [
+    'admin_errors',
+    'bug_show',
+    'app_errors',
+  ])
+})

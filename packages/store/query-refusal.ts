@@ -365,6 +365,18 @@ export let queryRefusal = (
         `admins can use yak admin query <space slug> '.${word}' --operator.`,
     )
   }
+  if (at == PLATFORM_STORE && word == 'bug') {
+    return explain(words(
+      `.bug rows are in yaks.app's trackers, the platform's and each space's, ` +
+        `not in ${PLATFORM_STORE}. A platform admin lists the unresolved ones with `,
+      call('admin_errors'),
+      ', adding resolved for those resolved lately, and reads one with ',
+      call('bug_show'),
+      '. ',
+      call('app_errors', { space: '<space>', app: '<app>' }),
+      " lists one app's.",
+    ))
+  }
   if (word == 'expand') {
     let fields = at == PLATFORM_STORE
       ? '.member&.fields=member.space.space.slug'
