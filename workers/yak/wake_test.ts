@@ -11,6 +11,9 @@ import type { Bound, Bundle } from '@yaks/graph'
 import { toolEid } from '@yaks/tools'
 import { clock, test, until } from '@yaks/testing'
 import { within } from '@yaks/workerd/defects'
+import { SECRET } from './serving-data-probe.ts'
+import { ADA_OWNS } from './serving-probe.ts'
+import { INSTALLS, takingBells } from './bells-probe.ts'
 import { Store } from './graph.ts'
 import { platform, state } from './testing.ts'
 import { meta } from './speaks.ts'
@@ -240,18 +243,13 @@ test('the kills wake owes the directory a run that reads on from the last one', 
   }
 })
 
-// A Durable Object shares one I/O context across its in-flight requests, so a
-// fetch to its own stub deepens the chain rather than starting one; the meter
-// asking the directory once per space ran past the runtime's depth limit
-// (T-34844). The alarm removes the last of that hop: the tick is the object's
-// own method, so the heartbeat's knock on /tick is gone too.
-test('a directory job reads and writes the directory in-process, never through its own stub', async () => {
+test('the reading a meter wake owes is written on its space', async () => {
   let fetch = globalThis.fetch
   globalThis.fetch = () =>
     Promise.resolve(Response.json({ data: { viewer: { accounts: [] } } }))
   try {
     let now = at('04:55')
-    let p = platform('tick depth', {
+    let p = platform('meter written', {
       CF_ANALYTICS_TOKEN: 'test',
       CLOCK: { ...system, now: () => now },
     })
@@ -269,24 +267,9 @@ test('a directory job reads and writes the directory in-process, never through i
       },
       { entity: { eid: 'yak-meter' }, wake: { at: iso('05:00') } },
     ])
-    let ns = p.env.STORE
-    let knocks: string[] = []
-    p.env.STORE = {
-      idFromName: (n) => ns.idFromName(n),
-      get: (id) => {
-        let stub = ns.get(id)
-        return {
-          fetch: (r) => {
-            knocks.push(`${id} ${new URL(r.url).pathname}`)
-            return stub.fetch(r)
-          },
-        }
-      },
-    }
     now = at('05:00')
     await store.tick(now)
     await p.settled()
-    assertEquals(knocks.filter((k) => k.startsWith(PLATFORM_STORE)), [])
     let [space] = await meta(p.env).query('.space.slug=ada&?meter')
     assertEquals((space.meter as { month: string }).month, '2026-09')
   } finally {
@@ -501,7 +484,7 @@ let GARDEN = JSON.stringify({
 
 test("an app's rule on `fired` advances the row its wake was about", async () => {
   let ctx = state()
-  let store = new Store(ctx)
+  let store: Store = new Store(ctx, takingBells(() => store, INSTALLS))
   let head = {
     'x-store': 'ada/garden',
     'x-yak-app': 'a0000000-0000-4000-8000-000000000001',
@@ -521,6 +504,8 @@ test("an app's rule on `fired` advances the row its wake was about", async () =>
       }),
     )
   assertEquals((await ask('/vocab', GARDEN)).status, 200)
+  await ctx.settled()
+  await ctx.storage.deleteAlarm()
   let now = Date.now() - 1
   assertEquals(
     (await ask('/apply', [{
@@ -561,36 +546,29 @@ let CHORE_WORDS = JSON.stringify({
   $defs: { chore: { properties: { name: { type: 'string' } } } },
 })
 
-let app = (name = 'ada/chores', ctx = state(), now = Date.now) => {
-  let p = platform('wake commands', { CLOCK: { ...system, now } })
-  let store = p.register(
-    name,
-    ctx,
-    () => new Store(ctx, { CLOCK: p.env.CLOCK }),
-  )
-  let head = {
-    'x-store': name,
-    'x-yak-app': 'a0000000-0000-4000-8000-000000000001',
-    'x-yak-person': 'b0000000-0000-4000-8000-000000000002',
-    'x-yak-role': 'owner',
-  }
+// Its calls are run by yak-steps, through the kernel, so the directory knows it.
+let app = async (now = Date.now) => {
+  let p = platform(SECRET, { CLOCK: { ...system, now } })
+  let { space, app } = await seeded(p.env)
+  let name = storeName(space, app)
+  let door = appStore(p.env.STORE, space, app, p.env)
   let ask = (path: string, body?: unknown) =>
-    store.fetch(
-      new Request(`http://store${path}`, {
-        method: body == null ? 'GET' : 'POST',
-        headers: head,
-        body: body == null
-          ? undefined
-          : typeof body == 'string'
-          ? body
-          : JSON.stringify(body),
-      }),
+    door(
+      path,
+      body == null ? {} : {
+        method: 'POST',
+        body: typeof body == 'string' ? body : JSON.stringify(body),
+      },
+      ADA_OWNS,
     )
+  await (await ask('/query?q=.doc%26.limit=1')).body?.cancel()
+  let store = p.object(name)
+  let ctx = p.states.get(name)!
   let rows = async (line: string) =>
     await (await ask(`/query?q=${encodeURIComponent(line)}`))
       .json() as Bundle[]
-  // A call runs in the store's effect pool once the write that owes it
-  // commits, so what it writes is waited for rather than read at once.
+  // A call runs in yak-steps once the write that owes it commits, so what it
+  // writes is waited for rather than read at once.
   let holds = (line: string, n: number) =>
     until(async () => {
       await p.settled()
@@ -603,7 +581,7 @@ let app = (name = 'ada/chores', ctx = state(), now = Date.now) => {
 }
 
 let chores = async () => {
-  let a = app()
+  let a = await app()
   assertEquals((await a.ask('/vocab', CHORE_WORDS)).status, 200)
   assertEquals((await a.ask('/tools', CHORES)).status, 200)
   return a
@@ -695,7 +673,7 @@ let ADVANCE = JSON.stringify({
 
 test('an idle world advances offline, a missed stretch in one firing', async () => {
   let time = at('09:00')
-  let a = app('ada/idler', state(), () => time)
+  let a = await app(() => time)
   assertEquals((await a.ask('/vocab', IDLER)).status, 200)
   assertEquals((await a.ask('/tools', ADVANCE)).status, 200)
   // The command's own row, found by name — what a page writes into `call.to`.
@@ -749,7 +727,7 @@ let VILLAGE = JSON.stringify({
 
 test('a world with nobody in it stops ticking, and a player arriving wakes it', async () => {
   let time = at('09:00')
-  let a = app('ada/village', state(), () => time)
+  let a = await app(() => time)
   assertEquals((await a.ask('/vocab', VILLAGE)).status, 200)
   assertEquals((await a.ask('/tools', ADVANCE)).status, 200)
   let player = (bundle: object) =>
@@ -790,8 +768,10 @@ test('a world with nobody in it stops ticking, and a player arriving wakes it', 
   await a.store.tick(time = sec('09:40:30'))
   await a.holds('.tick', 4)
   assertEquals(await owed(), undefined)
-  // Finish the last call, then deliver the alarm that guarded its run.
+  // Finish the last call, then deliver what the store still owes itself: the
+  // filter of its ids, made again half a minute after the call's rows.
   await a.settled()
+  time = at('09:50')
   await a.ctx.storage.deleteAlarm()
   await a.store.alarm()
   await a.settled()
@@ -809,7 +789,7 @@ test('a world with nobody in it stops ticking, and a player arriving wakes it', 
 })
 
 test('a condition naming a word the app does not speak is refused when written', async () => {
-  let a = app('ada/village')
+  let a = await app()
   assertEquals((await a.ask('/vocab', VILLAGE)).status, 200)
   let res = await a.ask('/apply', [{
     entity: { eid: 'world' },

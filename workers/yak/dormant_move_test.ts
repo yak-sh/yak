@@ -6,12 +6,13 @@ import { system } from '@yaks/fp'
 import { type Bundle, token } from '@yaks/graph'
 import { toolEid } from '@yaks/tools'
 import {
+  appStore,
   directory,
   fetch as directoryFetch,
   stamp,
   storeName,
 } from './directory.ts'
-import { trash } from './erase.ts'
+import { trash, untrash } from './erase.ts'
 import { Store } from './graph.ts'
 import { storeOf } from './speaks.ts'
 import { KERNEL } from '@yaks/store/meta'
@@ -189,6 +190,18 @@ let fixture = async () => {
   let sleeping = await ask('/vocab', undefined, KERNEL)
   let sleepingSQL = statements
   current = warmed
+  // Its calls run through the kernel, which serves no app in the trash.
+  await untrash(p.env, dir, space, app, {
+    person: 'dormant-mover-owner',
+    role: 'owner',
+  })
+  // The restore moved the app's policy, so its door is made again.
+  ask = appStore(
+    p.env.STORE,
+    space,
+    (await dir.app(space, 'held'))!,
+    p.env,
+  )
   let revived = await ask('/revive', { method: 'POST' }, KERNEL)
   await current.alarm()
   let query = async (q: string) => {

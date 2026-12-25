@@ -11,6 +11,9 @@ import { driver } from '@yaks/durable-object'
 import { col, select, table, val } from '@yaks/sql'
 import { doorOf } from '@yaks/store/door'
 import { refused } from '@yaks/workerd/defects'
+import { INSTALLS, runningBells } from './bells-probe.ts'
+import { embedding } from './embedding-work.ts'
+import type { Env } from './env.ts'
 import { Store } from './graph.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import { platform } from './directory-rows-probe.ts'
@@ -39,7 +42,13 @@ let NOTES = '.entity.eid=hobbit,flight,kitchen'
 
 // A store over an object's state, and its door.
 let open = (st: ReturnType<typeof state>) => {
-  let store = new Store(st, { AI })
+  let store: Store = new Store(st, {
+    AI,
+    ...runningBells(() => store, (go, name) => ({
+      ...embedding({ AI } as unknown as Env, { go, space: null, store: name }),
+      ...Object.fromEntries(INSTALLS.map((e) => [e, () => {}])),
+    })),
+  })
   return { store, door: metaOf(doorOf((r) => store.fetch(r), 'ada/notes')) }
 }
 
@@ -84,7 +93,7 @@ test('deployment of vectors in another space re-embeds them all', async () => {
       vec: val(pack(unit(new Float32Array(256).fill(1)))),
     },
   })
-  let deployment = new Store(st, { AI })
+  let { store: deployment } = open(st)
   await deployment.fetch(
     new Request('http://store/vocab', {
       method: 'POST',

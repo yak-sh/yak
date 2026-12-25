@@ -1,6 +1,7 @@
-// Recovered pending work runs in bounded, separate alarm events without a
-// polling delay. A future retry remains scheduled rather than running early.
-import { clock, equal, ok, test } from '@yaks/testing'
+// Work a store finds owed is taken by its worker, however much there is, and a
+// run put off stays put off, with what queues behind it.
+import { clock, equal, test } from '@yaks/testing'
+import { INSTALLS, takingBells } from './bells-probe.ts'
 import { Store } from './graph.ts'
 import { ADA_OWNS } from './serving-probe.ts'
 import { platform, state } from './testing.ts'
@@ -8,18 +9,29 @@ import { platform, state } from './testing.ts'
 let time = clock(Date.now())
 let p = platform('effect-alarm', { CLOCK: time })
 let name = 'ada/cookbook', ctx = state()
-let store = p.register(
+let took = 0
+let store: Store = p.register(
   name,
   ctx,
-  () => new Store(ctx, {}, undefined, { now: time.now }),
+  () =>
+    new Store(
+      ctx,
+      takingBells(
+        () => store,
+        [...INSTALLS, 'delete_upload'],
+        (effect) => void (took += +(effect == 'delete_upload')),
+      ),
+      undefined,
+      { now: time.now },
+    ),
 )
 let headers = {
   ...ADA_OWNS,
   'x-store': name,
   'x-yak-app': crypto.randomUUID(),
 }
-// Restore more runs than fit in the pool's default page of 32. Their
-// original targets are gone, but each run still has to be settled.
+// More runs than one claim looks at (32). Their targets are gone, but each run
+// still has to be settled.
 let rows = Array.from({ length: 33 }, () => ({
   entity: { eid: crypto.randomUUID() },
   effect: {
@@ -45,30 +57,33 @@ let unsettled = async () =>
     }),
   )).json()
 
-await Promise.all(ctx.pending)
-let queued = (await unsettled()).length
-await p.ring()
-await Promise.all(ctx.pending)
-let remaining = (await unsettled()).length
 await p.settled()
 let drained = await unsettled()
 
-test('a recovered backlog completes across fresh alarm batches without advancing time', () => {
+test('a backlog longer than one claim reads is taken whole without advancing time', () => {
   equal(wrote.status, 200)
-  equal(queued, rows.length)
-  ok(remaining < queued, 'the first alarm makes progress')
-  ok(remaining > 0, 'the first alarm leaves work for the next alarm')
-  equal(drained, [])
+  equal([drained, took], [[], rows.length])
 })
 
-test('a deferred FIFO head holds the alarm even with later work ready', async () => {
+test('a deferred FIFO head holds back later work until it is due', async () => {
   let time = clock(Date.now())
   await using p = platform('fifo-effect-alarm', { CLOCK: time })
   let ctx = state()
-  let store = p.register(
+  let took = 0
+  let store: Store = p.register(
     name,
     ctx,
-    () => new Store(ctx, {}, undefined, { now: time.now }),
+    () =>
+      new Store(
+        ctx,
+        takingBells(
+          () => store,
+          [...INSTALLS, 'metadata_extract'],
+          (effect) => void (took += +(effect == 'metadata_extract')),
+        ),
+        undefined,
+        { now: time.now },
+      ),
   )
   let now = time.now(), retry = now + 120_000
   let queued = [now - 2000, now - 1000].map((at, i) => ({
@@ -88,12 +103,13 @@ test('a deferred FIFO head holds the alarm even with later work ready', async ()
     }),
   )
   equal(response.status, 200)
-  await ctx.settled()
-  await p.ring()
-  await ctx.settled()
-  equal(await ctx.storage.getAlarm(), retry)
-  await time.advance(retry - now)
   await p.settled()
+  await time.advance(retry - now - 1)
+  await p.settled()
+  equal(took, 0)
+  await time.advance(60_000)
+  await p.settled()
+  equal(took, 2)
   let left = await store.fetch(
     new Request(
       'http://store/query?q=.effect.handler=metadata_extract',

@@ -5,6 +5,9 @@ import { driver } from '@yaks/durable-object'
 import { retries, TABLE } from '@yaks/embedding'
 import { col, eq, join, select, table } from '@yaks/sql'
 import { clock, test, until } from '@yaks/testing'
+import { INSTALLS, runningBells } from './bells-probe.ts'
+import { embedding } from './embedding-work.ts'
+import type { Env } from './env.ts'
 import { Store } from './graph.ts'
 import { DIM } from './embedding.ts'
 import { state } from './testing.ts'
@@ -32,6 +35,11 @@ test('an embedding failure honors the store retry interval across reboot', async
       })
     }
   }
+  // A run ends in its worker, not in the alarm, by putting itself off. A store
+  // that starts during one owes another, whose pauses are on this clock too.
+  let ended = async () => {
+    while (ctx.pending.size) await time.advance(time.pending() ? 500 : 0)
+  }
   let bind = {
     CLOCK: time,
     AI: {
@@ -51,7 +59,14 @@ test('an embedding failure honors the store retry interval across reboot', async
   }
   // This fixture isolates embedding retry from schema movers, which may
   // legitimately own an earlier alarm after a platform deployment.
-  let store = new Store(ctx, bind, [])
+  let staffed = {
+    ...bind,
+    ...runningBells(() => store, (go, name) => ({
+      ...embedding(bind as unknown as Env, { go, space: null, store: name }),
+      ...Object.fromEntries(INSTALLS.map((e) => [e, () => {}])),
+    })),
+  }
+  let store: Store = new Store(ctx, staffed, [])
   let post = (path: string, body: unknown) =>
     store.fetch(
       new Request(`http://store${path}`, {
@@ -85,6 +100,7 @@ test('an embedding failure honors the store retry interval across reboot', async
   assertEquals((await post('/apply', note)).status, 200)
   await store.alarm()
   await failFrom(0)
+  await ended()
   // The provider rejects before the drain catches it and rearms the alarm.
   // Wait for that durable outcome, not just the attempted provider call.
   let alarm = await retryAt()
@@ -101,9 +117,10 @@ test('an embedding failure honors the store retry interval across reboot', async
   await time.advance(Store.RETRY)
   began = time.now()
   let count = failures
-  store = new Store(ctx, bind, [])
+  store = new Store(ctx, staffed, [])
   await store.alarm()
   await failFrom(count)
+  await ended()
   alarm = await retryAt()
   assert(alarm >= began + Store.RETRY, `${alarm - began}ms`)
   // However long it was down, the texts waited: the model answering again
@@ -111,7 +128,7 @@ test('an embedding failure honors the store retry interval across reboot', async
   up = true
   await time.advance(Store.RETRY)
   await ctx.storage.deleteAlarm()
-  store = new Store(ctx, bind, [])
+  store = new Store(ctx, staffed, [])
   await store.alarm()
   let o = (c: string) => col(c, 'o')
   let held = () =>

@@ -1,7 +1,10 @@
 // An app's store runs none of its effects, whichever workers' bells its deploy
 // binds.
-import { equal, test } from '@yaks/testing'
+import { equal, test, until } from '@yaks/testing'
+import type { Bundle } from '@yaks/graph'
+import { KERNEL, metaOf } from '@yaks/store/meta'
 import { effectsIn } from '@yaks/vocab'
+import { within } from '@yaks/workerd/defects'
 import { bells } from './config.ts'
 import { appStore, storeName } from './directory.ts'
 import type { Env } from './env.ts'
@@ -39,5 +42,30 @@ test("an app's store registers no handler of its own", async () => {
       Object.fromEntries(Object.values(bells).map((name) => [name, bell])),
     ),
     [],
+  )
+})
+
+test('a run whose bell is missing stays owed, and the ring for it is reported', async () => {
+  let rows: Bundle[] = []
+  let ERRORS = {
+    send: (batch: Bundle[]) => Promise.resolve(void rows.push(...batch)),
+  } as unknown as Env['ERRORS']
+  await using p = platform({ STEPS: undefined, ERRORS })
+  let owed = await within(p.env, { request: 'test' }, async () => {
+    let { space, app } = await seeded(p.env, 'private')
+    let store = metaOf(appStore(p.env.STORE, space, app, p.env), KERNEL)
+    return await store.query('.effect.handler=builder_install' as never, {
+      trusted: true,
+      live: true,
+    })
+  })
+  equal(owed.map((b) => (b.effect as { state: string }).state), ['pending'])
+  await until(
+    () =>
+      rows.some((row) =>
+        String((row.exception as { value?: string } | undefined)?.value)
+          .includes('no Worker is bound for the worker steps')
+      ),
+    { label: 'the failed ring reported' },
   )
 })

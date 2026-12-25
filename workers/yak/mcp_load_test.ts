@@ -17,7 +17,8 @@ import {
   vocabFile,
 } from './probe.ts'
 import type { Load } from '@yaks/host'
-import { appConfig } from '@yaks/platform/config'
+import { appFor } from '@yaks/platform/config'
+import { bells } from './config.ts'
 import { load } from './load.ts'
 import { HAS_NOTES } from './standing.ts'
 import { ROOM } from '@yaks/api/log'
@@ -455,7 +456,7 @@ test('store_load writes a load too big for one batch a part at a time', async ()
 // there. A rule that breaks is such a failure, the platform's and not theirs.
 test('a load the store keeps for later is pending, not loaded', async () => {
   let configured = { use: 'fixture', words: [] }
-  appConfig.plugins!.push(configured)
+  appFor(Object.keys(bells)).plugins!.push(configured)
   let fixtureLoad = (async (plugin, facet) => {
     if (plugin == 'fixture') {
       return facet == 'graph'
@@ -507,7 +508,10 @@ test('a load the store keeps for later is pending, not loaded', async () => {
       '[]',
     )
   } finally {
-    appConfig.plugins!.splice(appConfig.plugins!.indexOf(configured), 1)
+    appFor(Object.keys(bells)).plugins!.splice(
+      appFor(Object.keys(bells)).plugins!.indexOf(configured),
+      1,
+    )
     await k?.stop()
   }
 })

@@ -747,6 +747,9 @@ store. The config declares each by name, beside `plugins`:
   documents declare included.
 - The plugin stays in `plugins`, whose vocabulary says what a commit owes. The
   store's process does not load that plugin's effects code.
+- A process that serves `graph` without `effects` still owes these runs and
+  rings their workers, where its machine lends the bell. It loads no effects
+  code.
 - `realtime` is for runs a person waits on: one that starts over five seconds
   late is reported.
 

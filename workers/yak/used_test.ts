@@ -5,7 +5,7 @@ import { equal, ok, test, until } from '@yaks/testing'
 import { ownedBy } from './directory-fixture.ts'
 import { type Bundle, derivedEid } from '@yaks/graph'
 import { recordUse, useUntil } from '@yaks/directory/used'
-import { directory, fetch as directoryFetch } from './directory.ts'
+import { appStore, directory, fetch as directoryFetch } from './directory.ts'
 import { storeOf } from './speaks.ts'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
@@ -33,10 +33,7 @@ test('an app visit records use in the directory while platform diagnostics do no
     }],
   })
   let app = (await dir.app(space, 'probe'))!
-  let ask = storeOf(p.env.STORE, 'used-proof/probe', {
-    eid: app.eid,
-    access: 'public',
-  })
+  let ask = appStore(p.env.STORE, space, app, p.env)
   let use = async () =>
     (await meta(p.env).query(line`.entity.eid=${app.eid} ?used`))[0].used
   let installed = await ask('/vocab', {

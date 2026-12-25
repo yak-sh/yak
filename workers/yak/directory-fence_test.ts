@@ -21,7 +21,7 @@ import {
   test,
   until,
 } from '@yaks/testing'
-import { loadVocab, type VocabDoc } from '@yaks/vocab'
+import { effectsIn, loadVocab, type VocabDoc } from '@yaks/vocab'
 import { doorOf } from '@yaks/store/door'
 import { within } from '@yaks/workerd/defects'
 import { IDEMPOTENCY } from '@yaks/durable-object/door'
@@ -42,6 +42,9 @@ import {
 } from '@yaks/directory/directory-copy'
 import { fetch as directoryFetch, over, seeding } from './directory.ts'
 import type { Env } from './env.ts'
+import { takingBells } from './bells-probe.ts'
+import { bells } from './config.ts'
+import { storeWords } from './vocab.ts'
 import { shapeOf, Store } from './graph.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import type { Rule } from './mover.ts'
@@ -140,6 +143,19 @@ let fixture = async (
       get: () => ({ fetch: (req: Request) => store.fetch(req) }),
     },
   } as Partial<Env>
+  // Its workers hear each ring, and take what is owed only as `settle` asks, so
+  // no claim falls among the transactions a proof counts.
+  let bell = {
+    fetch: () => Promise.resolve(new Response(null, { status: 202 })),
+  }
+  Object.assign(
+    env,
+    Object.fromEntries(Object.values(bells).map((name) => [name, bell])),
+  )
+  let { UPKEEP: taker } = takingBells(
+    () => store,
+    effectsIn(storeWords('directory').docs).map((e) => e.name),
+  )
   store = new Store(ctx, env, from ? rules : [])
   let keys: (string | null)[] = []
   let at = metaOf(doorOf((req) => {
@@ -157,6 +173,13 @@ let fixture = async (
   // fences are its own however long they take. On a clock of its own, the
   // pool's pauses between passes are kept on it, so it is moved meanwhile.
   let settle = async () => {
+    let took = await taker!.fetch(
+      new Request('https://worker/ring', {
+        method: 'POST',
+        body: JSON.stringify({ kind: 'directory', name: PLATFORM_STORE }),
+      }),
+    )
+    equal(took.status, 202)
     for (;;) {
       let alarm = await ctx.storage.getAlarm()
       if (alarm != null && alarm <= (time?.now() ?? Date.now())) {

@@ -2,6 +2,7 @@
 // asleep across alarms and evictions. No live object or store is contacted.
 import { assertEquals } from '@std/assert'
 import { test, tick, until } from '@yaks/testing'
+import { INSTALLS, takingBells } from './bells-probe.ts'
 import { Store } from './graph.ts'
 import { platform, seededState, state } from './testing.ts'
 import type { Env } from './env.ts'
@@ -21,7 +22,7 @@ let alarm = async (store: Store) => {
 }
 
 let app = (ctx: ReturnType<typeof state>) => {
-  let store = new Store(ctx)
+  let store: Store = new Store(ctx, takingBells(() => store, INSTALLS))
   let post = (path: string, body: unknown) =>
     store.fetch(
       new Request(`http://store${path}`, {
@@ -50,6 +51,7 @@ let idle = async (ctx: ReturnType<typeof state>) => {
     }
     return held.rules.every((r) => !r.live || r.done)
   })
+  await ctx.settled()
   await ctx.storage.deleteAlarm()
   await alarm(store)
   return { store, post }

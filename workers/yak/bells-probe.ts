@@ -1,8 +1,11 @@
 // Every worker a store leaves its effects to, bound to a test's platform as its
 // bindings reach it, with its rooms in memory. Each one's code is loaded by its
 // first ring, so a test that owes nothing pays for none.
+import type { Handlers } from '@yaks/effects'
+import { remote, worker } from '@yaks/effects/work'
 import { handing } from '@yaks/mail/handed'
 import { handing as texting } from '@yaks/phone/handed'
+import type { Go } from '@yaks/tools/over'
 import type { bells } from './config.ts'
 import type { Env } from './env.ts'
 
@@ -136,17 +139,19 @@ let rooms = (
 }
 
 /** The bells of every worker over `env`, read as each is first rung. `hold`
- * keeps the platform open for what a ring leaves running. */
+ * keeps the platform open for what a ring leaves running, and `stores` is where
+ * the workers find the stores that rang, if the kernel's own bindings lack them. */
 export let bellsOf = (
   env: () => Env,
   hold: (work: Promise<void>) => void,
+  stores: () => Env['STORE'] = () => env().STORE,
 ): Pick<Env, Bell> => {
   let bell = ([name, { load, bound }]: [string, typeof staff[Bell]]) => {
     let ready: Promise<(request: Request) => Promise<Response>> | undefined
     let start = async () => {
       let [made, lent] = await Promise.all([load(), bound(env())])
       let { default: worker, Room } = made as Worker
-      let own = Object.assign(Object.create(env()), lent)
+      let own = Object.assign(Object.create(env()), { STORE: stores() }, lent)
       if (Room) own.ROOMS = rooms((ctx) => new Room(ctx, own as never), hold)
       let ctx: Ctx = { waitUntil: (work) => hold(work.then(() => {})) }
       return (request: Request) => worker.fetch(request, own as never, ctx)
@@ -160,3 +165,52 @@ export let bellsOf = (
     (Object.entries(staff) as [string, typeof staff[Bell]][]).map(bell),
   ) as Pick<Env, Bell>
 }
+
+/** Bells for a store built on its own, with no kernel behind it: one worker that
+ * runs the effects `handlers` has, given how it reaches the store. A ring
+ * settles once they have run, so the store's own wait covers it. */
+export let runningBells = (
+  store: () => { fetch(request: Request): Promise<Response> },
+  handlers: (go: Go, name: string) => Handlers,
+): Pick<Env, Bell> => {
+  let bell = {
+    fetch: async (request: Request) => {
+      let { name } = await request.json() as { name: string }
+      let go = (path: string, init: RequestInit = {}) =>
+        store().fetch(
+          new Request(new URL(path, 'http://store'), {
+            ...init,
+            headers: {
+              ...init.headers as Record<string, string>,
+              'x-yak-kernel': '1',
+              'x-store': name,
+            },
+          }),
+        )
+      await worker(
+        remote(go, { query: '/query?trusted=1' }),
+        handlers(go, name),
+      )
+        .work()
+      return new Response(null, { status: 202 })
+    },
+  }
+  return Object.fromEntries(
+    Object.keys(staff).map((name) => [name, bell]),
+  ) as unknown as Pick<Env, Bell>
+}
+
+/** {@link runningBells} whose worker takes the runs of `effects` and does
+ * nothing for them. */
+export let takingBells = (
+  store: () => { fetch(request: Request): Promise<Response> },
+  effects: string[],
+  took: (effect: string) => void = () => {},
+): Pick<Env, Bell> =>
+  runningBells(
+    store,
+    () => Object.fromEntries(effects.map((e) => [e, () => took(e)])),
+  )
+
+/** What a new app store owes as it first starts. */
+export let INSTALLS = ['builder_install', 'models_install']

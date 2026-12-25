@@ -22,10 +22,12 @@ import { connect, need } from '@yaks/connections'
 import type { D1Like } from '@yaks/d1'
 import type { Bundle } from '@yaks/graph'
 import { d1 } from '../../packages/d1/testing.ts'
-import { platform as runtime, state } from './testing.ts'
+import { platform as runtime, slot, state } from './testing.ts'
 import { storeOf } from './speaks.ts'
 import { type Namespace } from '@yaks/durable-object/door'
 import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
+import { bellsOf } from './bells-probe.ts'
+import { PLATFORM_OBJECT } from './machine.ts'
 import { bounce, FROM, mail, mailable, REPLY_TO } from './mail.ts'
 import { posts } from './config.ts'
 import { setMailSender } from './mail-sender.ts'
@@ -205,11 +207,19 @@ let headers = (v: Vouch = {}): Record<string, string> => ({
 
 let owner: Vouch = { person: ADA, role: 'owner' }
 
+// The state each store stands on, whose policy revision its requests carry: the
+// kernel, reaching a store for its worker, leaves the directory's there.
+let states = new WeakMap<Store, ReturnType<typeof state>>()
+let vouched = (store: Store, v?: Vouch) => {
+  let policy = slot(states.get(store)!, 'policy')
+  return headers({ ...v, policy: v?.policy ?? (policy ? +policy : undefined) })
+}
+
 let post = (store: Store, path: string, body: unknown, v?: Vouch) =>
   store.fetch(
     new Request(`http://store${path}`, {
       method: 'POST',
-      headers: headers(v),
+      headers: vouched(store, v),
       body: JSON.stringify(body),
     }),
   )
@@ -225,7 +235,27 @@ let hosted = (
   bindings: ConstructorParameters<typeof Store>[1] = {},
 ) => {
   let p = runtime('mail fixture')
-  return p.register('mail store', ctx, () => new Store(ctx, bindings))
+  let held = (bindings as Env).STORE
+  // Its workers reach it by any name but the directory's, where it has one.
+  let stores = {
+    idFromName: (name: string) => name,
+    get: (id: unknown) =>
+      held && String(id) == PLATFORM_OBJECT
+        ? held.get(id as never)
+        : { fetch: (req: Request) => store.fetch(req) },
+  } as unknown as Env['STORE']
+  let env = (held ? { ...bindings, STORE: stores } : bindings) as Env
+  let store: Store = p.register(
+    'mail store',
+    ctx,
+    () =>
+      new Store(ctx, {
+        ...bellsOf(() => env, (work) => ctx.waitUntil(work), () => stores),
+        ...bindings,
+      }),
+  )
+  states.set(store, ctx)
+  return store
 }
 
 let platform = async (
@@ -286,8 +316,9 @@ let letter = (body = 'Bring a dish.') => [
 let read = async (store: Store, eid: string, v = owner): Promise<Bundle> => {
   let q = encodeURIComponent(`.entity.eid=${eid}&*`)
   let r = await store.fetch(
-    new Request(`http://store/query?q=${q}`, { headers: headers(v) }),
+    new Request(`http://store/query?q=${q}`, { headers: vouched(store, v) }),
   )
+  if (!r.ok) throw new Error(`read ${r.status}: ${await r.text()}`)
   return (await r.json() as Bundle[])[0]
 }
 
@@ -466,7 +497,7 @@ test('app and Operator letters use the verified custom domain and its scoped sen
       new Request(`http://store${path}`, {
         method: 'POST',
         headers: {
-          ...headers(owner),
+          ...vouched(store, owner),
           'x-yak-space': SPACE,
           'x-yak-at': 'ada/cookbook',
         },
@@ -553,7 +584,7 @@ test("a letter leaves from the app's own address it names, at a domain the accou
       new Request(`http://store${path}`, {
         method: 'POST',
         headers: {
-          ...headers(owner),
+          ...vouched(store, owner),
           'x-yak-space': SPACE,
           'x-yak-at': 'ada/cookbook',
         },
@@ -839,13 +870,11 @@ let resend = {
     return Promise.resolve(Response.json({ id: 'accepted' }))
   },
 }
-let connectedMail = directory({
+let connectedMail: ReturnType<typeof directory> = directory({
   ...resend,
   STORE: {
     idFromName: (name) => name,
-    get: () => {
-      throw new Error('The directory called its own stub')
-    },
+    get: (id) => connectedMail.at.STORE.get(id),
   },
 })
 let mailEnv = { ...resend, ...connectedMail.at }
@@ -909,7 +938,7 @@ let binding = () => {
   }
 }
 
-test('a platform letter is a directory row for each reader, sent by its pool', async () => {
+test('a platform letter is a directory row for each reader, sent by yak-letters', async () => {
   let { sent, ...bindings } = binding()
   let { at, store } = directory(bindings)
   let eids = await mail(at)(two)

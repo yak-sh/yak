@@ -79,7 +79,7 @@ export let answering = <B extends object>(
         error,
         { fault, call, key, tags: tags?.() },
         clock,
-      )
+      ).finally(() => filing = undefined)
     },
     (call) => new Error(`${call} did not answer`),
   )

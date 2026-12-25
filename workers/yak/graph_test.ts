@@ -41,7 +41,8 @@ import { ram } from '@yaks/ram'
 import { metaOf } from '@yaks/store/meta'
 import type { Load } from '@yaks/host'
 import { socketDirectory } from './socket-fixture.ts'
-import { appConfig } from '@yaks/platform/config'
+import { appFor } from '@yaks/platform/config'
+import { bells } from './config.ts'
 import { load } from './load.ts'
 import { named as spoken, type Names } from '@yaks/platform/listing'
 import { as, col, fn, isNull, lit, select, table, tally } from '@yaks/sql'
@@ -2086,7 +2087,7 @@ test('a grant id is the sha of app and person joined by a NUL', () => {
 // A graph facet’s rules reach the Store through its configured loader.
 let ruling = async (rules: Rule[], body: () => Promise<void>) => {
   let configured = { use: 'fixture', words: [] }
-  appConfig.plugins!.push(configured)
+  appFor(Object.keys(bells)).plugins!.push(configured)
   fixtureLoad = (async (plugin, facet) => {
     if (plugin == 'fixture') {
       return facet == 'graph'
@@ -2098,7 +2099,10 @@ let ruling = async (rules: Rule[], body: () => Promise<void>) => {
   try {
     await body()
   } finally {
-    appConfig.plugins!.splice(appConfig.plugins!.indexOf(configured), 1)
+    appFor(Object.keys(bells)).plugins!.splice(
+      appFor(Object.keys(bells)).plugins!.indexOf(configured),
+      1,
+    )
     fixtureLoad = undefined
   }
 }
