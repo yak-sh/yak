@@ -43,8 +43,8 @@ let RELAYED: Record<string, string[]> = {
 // A batch sent twice is paid for twice.
 let ONCE = ['outreach_write']
 let relays = (plugin: string) => ({
-  effects: (_host: unknown, { relay }: { relay: Relay }) =>
-    relayed(relay, RELAYED[plugin], ONCE),
+  effects: (_host: unknown, { relay }: { relay?: Relay }) =>
+    relay ? relayed(relay, RELAYED[plugin], ONCE) : {},
 })
 let directory: Plug = {
   use: '@yaks/directory',
@@ -84,7 +84,7 @@ let facets: Record<string, () => Promise<unknown>> = {
     docs: (await Promise.all([
       import('@yaks/platform/letters-vocab'),
       import('@yaks/platform/outreach-vocab'),
-      import('@yaks/platform/refusals-vocab'),
+      import('@yaks/tracker/refusals-vocab'),
     ])).flatMap(({ docs }) => docs),
   }),
   '@yaks/platform/effects': () => Promise.resolve(relays('@yaks/platform')),
