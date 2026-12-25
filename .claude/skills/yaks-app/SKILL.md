@@ -651,7 +651,7 @@ built. Shaping the word is `vocabulary`'s ground.
 An app's `"platform"` dependencies (its package.json) add their packages' words
 on top (`vocab.ts` `lent`), as their code reaches its pages: the declaration a
 deploy hands the store carries `packages` (`stated`), and every package's
-`./vocab` is bundled into the Worker (load.ts) so a store composes them with no
+`./vocab` is bundled into the Worker (vocab-load.ts) so a store composes them with no
 list of its own. A dependency adds the components a store keeps (not page-only
 `sync: none` ones, nor its rules, tools or effects), never changes a word the
 store already speaks, and lends no `_` machinery word (no journal). Its word
