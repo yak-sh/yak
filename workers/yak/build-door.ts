@@ -84,7 +84,7 @@ import { chatPath, managePath } from '@yaks/platform/routes'
 import { answered } from '@yaks/platform/meta'
 import { type Door, finite } from '@yaks/durable-object/door'
 import { system, within } from '@yaks/fp'
-import { rejected } from '@yaks/tools/arguments'
+import { refuse, rejected } from '@yaks/tools/arguments'
 import type { Happened } from '@yaks/platform/directory-types'
 
 /** What a socket remembers about itself across a hibernation: who is on the
@@ -751,8 +751,14 @@ let storeKept = (
     [KEPT]: '1',
   }) as Promise<Bundle[]>
 
+// An Operator's refusal that only its older code gave, with nothing run.
+class Outdated extends Error {}
+
 /** The tool `to` called in the space's Operator as `who`, with the files kept
- * for its words: its value. Sent once, since a chat said twice is two. */
+ * for its words: its value. Sent once, since a chat said twice is two, unless
+ * an Operator still on the code before a deploy refused it before running
+ * anything (@yaks/operator/operator-outdated): that is sent again while the
+ * Operator updates, and one that stays behind is answered as `unavailable`. */
 export let storeCall = async (
   env: Env,
   space: Space,
@@ -760,15 +766,41 @@ export let storeCall = async (
   to: string,
   args: Record<string, unknown>,
   beside: Pick<Calling, 'files' | 'talk'> = {},
-): Promise<unknown> =>
-  calledOf(
-    await storeKept(
-      env,
-      space,
-      who,
-      operatorCalling({ id: crypto.randomUUID(), to, args, ...beside }),
-    ),
-  )
+): Promise<unknown> => {
+  let asked = operatorCalling({ id: crypto.randomUUID(), to, args, ...beside })
+  let send = async () => {
+    try {
+      return await storeKept(env, space, who, asked)
+    } catch (e) {
+      let { status, message } = e as Error & { status?: number }
+      if (status == 400 || status == 404) {
+        let { outdated } = await import('@yaks/operator/operator-outdated')
+        if (outdated(to, args, message)) {
+          throw new Outdated(message, { cause: e })
+        }
+      }
+      throw e
+    }
+  }
+  try {
+    return calledOf(
+      await retried(
+        send,
+        true,
+        (e) => e instanceof Outdated,
+        jittered(env.CLOCK),
+      ),
+    )
+  } catch (e) {
+    if (!(e instanceof Outdated)) throw e
+    throw refuse(
+      'unavailable',
+      `The Operator of ${space.slug} is still updating to the latest ` +
+        `yaks.app and can't take this ${to} call yet. Nothing was done. ` +
+        'Send the same call again in a few minutes.',
+    )
+  }
+}
 
 /** `ids` removed from the space's Operator with what exists only because of
  * them, where all are `who`'s: the eids removed. */

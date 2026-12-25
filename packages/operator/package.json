@@ -61,6 +61,7 @@
     "./task-rows": "./task-rows.ts",
     "./operator-tasks": "./operator-tasks.ts",
     "./operator-work": "./operator-work.ts",
+    "./operator-outdated": "./operator-outdated.ts",
     "./updates-list-browser": "./updates-list-browser.ts",
     "./talk-views": "./talk-views.ts",
     "./talk-views-browser": "./talk-views-browser.ts",

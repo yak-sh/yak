@@ -196,6 +196,11 @@ between the two is served, and any other answer is reported rather than read as
 a missing text. A field is removed only once no deploy you would roll back to
 reads it: a rolled-back kernel reads a Builder still running the newer code.
 
+A tool call is the exception. When a Builder refuses a tool, or an argument,
+that the kernel's own declarations take, its code is older (`outdated`, in
+@yaks/operator/operator-outdated). Nothing ran, so `storeCall` sends the call
+again for up to 23 seconds, then answers `unavailable` and says to try again.
+
 Workers Builds resolves each namespace's owner from the kernel's binding ID.
 Each host bundles beside the kernel and uploads only when its bundle or
 configuration changes; the two upload together, before the kernel. The kernel,

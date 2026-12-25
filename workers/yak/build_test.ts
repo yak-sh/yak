@@ -4,6 +4,7 @@
 // person's conversation.
 import { PLATFORM_OBJECT } from './machine.ts'
 import { operatorCalling } from '@yaks/operator/operator-calling'
+import { outdated } from '@yaks/operator/operator-outdated'
 import { operatorHistory } from '@yaks/operator/operator-history'
 import { operatorSettle } from '@yaks/operator/operator-open'
 import { operatorRemove } from '@yaks/operator/operator-removing'
@@ -1809,6 +1810,22 @@ test('the kernel calls a tool in the Operator as the person, and a browser canno
   )
   assertEquals(forged.status, 403)
   await forged.body?.cancel()
+})
+
+test('an Operator refuses an argument or a tool it lacks in the words that tell older code apart', async () => {
+  let o = await seeded()
+  o.bound()
+  let no = async (to: string, args: Record<string, unknown>) =>
+    await assertRejects(() => storeCall(o.env, o.space, o.held, to, args)) as
+      & Error
+      & { status: number }
+  let argument = await no('session_spawn', { task: 'T-1', chta: 'T-2' })
+  let tool = await no('no_such_tool', {})
+  assertEquals([argument.status, tool.status], [400, 404])
+  // The same words, for a call this code's own declarations take.
+  let taken = { task: 'T-1', chat: 'T-2' }
+  assertEquals(outdated('session_spawn', taken, argument.message), true)
+  assertEquals(outdated('session_spawn', taken, tool.message), true)
 })
 
 test('the kernel files a support request once, settles it and removes what is theirs', async () => {

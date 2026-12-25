@@ -3,6 +3,8 @@
 import { operatorReading } from '@yaks/operator/operator-reading'
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStrictEquals } from '@std/assert'
+import { calledRow } from '@yaks/operator/operator-calling'
+import { CallError } from '@yaks/tools/errors'
 import { operatorInspect } from '@yaks/operator/operator-inspect'
 import {
   storeCall,
@@ -272,6 +274,60 @@ test('a tool called in the Operator is sent once, even after a remote reset', as
     'newer deploy',
   )
   assertEquals(ns.sent.length, 1)
+})
+
+// An Operator on the code before a deploy refuses what the deploy added.
+let refusing = (message: string, status = 400) => () =>
+  Response.json({ error: 'Refused', message }, { status })
+let unknownChat = refusing(
+  'Invalid tool arguments: chat: not one of from, task, title',
+)
+let spawned = (answers: Response[], args: Record<string, unknown>) => {
+  let ns = namespace(answers)
+  let { env } = platform('test', { CLOCK: time, BUILDER: ns })
+  return {
+    ns,
+    call: settled(storeCall(env, space, who, 'session_spawn', args)),
+  }
+}
+
+test('a call an Operator on older code refuses is sent again until newer code takes it', async () => {
+  for (
+    let old of [
+      unknownChat,
+      refusing('no Operator work tool session_spawn', 404),
+    ]
+  ) {
+    let { ns, call } = spawned(
+      [old(), old(), Response.json([calledRow('c', { session: 's' })])],
+      { task: 'T-1', chat: 'T-2' },
+    )
+    assertEquals(await call, { session: 's' })
+    assertEquals(ns.sent.length, 3)
+  }
+})
+
+test('an Operator that stays on older code is answered as something to try again', async () => {
+  let { ns, call } = spawned(
+    [unknownChat(), ...backoff.pauses.map(unknownChat)],
+    { task: 'T-1', chat: 'T-2' },
+  )
+  let e = await assertRejects(() => call, CallError, 'again in a few minutes')
+  assertEquals(e.code, 'unavailable')
+  assertEquals(ns.sent.length, backoff.pauses.length + 1)
+})
+
+test("a caller's own mistake in an Operator call is refused at once", async () => {
+  for (
+    let [args, no] of [
+      [{ task: 'T-1', chta: 'T-2' }, unknownChat],
+      [{ task: 'T-1' }, refusing('That task is missing.', 404)],
+    ] as const
+  ) {
+    let { ns, call } = spawned([no(), no()], args)
+    await assertRejects(() => call, Error, (await no().json()).message)
+    assertEquals(ns.sent.length, 1)
+  }
 })
 
 test('a POST without replay permission hands its interrupted answer on once', async () => {
