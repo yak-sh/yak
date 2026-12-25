@@ -328,6 +328,8 @@ compositions above are the bulk. The rest:
   page addresses.
 - `browser-visit` keeps the path scripts outside the platform import a browser
   visit from.
+- `mod` is the package's own entry, `platformDoc`, and `token_legacy` reads the
+  signed values `seal` issued before uses were named.
 
 ## Limits
 
