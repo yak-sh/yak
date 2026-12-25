@@ -82,11 +82,13 @@ test("a space's page opens its Operator, visits, contract and each owner's Conne
         }),
       ).matchAll(/href="(\/admin[^"]*)"/g),
     ].map((m) => m[1].replaceAll('&amp;', '&'))
-  equal(links(0, home), [
-    '/admin/home/_web/sessions',
-    '/admin/visits/home',
-    '/admin/support-contracts/home',
-    '/admin/connections?space=ann&person=ann',
-  ])
-  equal(links(1, notes), ['/admin/visits/notes'])
+  for (let i of [0, 2]) {
+    equal(links(i, home), [
+      '/admin/home/_web/sessions',
+      '/admin/visits/home',
+      '/admin/support-contracts/home',
+      '/admin/connections?space=ann&person=ann',
+    ])
+  }
+  for (let i of [1, 4]) equal(links(i, notes), ['/admin/visits/notes'])
 })
