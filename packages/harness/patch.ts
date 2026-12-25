@@ -6,7 +6,13 @@ import { human } from '@yaks/id'
 import { settle, type Workspace } from '@yaks/machine'
 import { answerThreads, waitingThreads } from '@yaks/mail/work'
 import { line } from '@yaks/query'
-import { actorOf, handoffClaim, type Tool, workedOn } from '@yaks/session'
+import {
+  actorOf,
+  handoffClaim,
+  type Tool,
+  underway,
+  workedOn,
+} from '@yaks/session'
 import { defaultUsing } from '@yaks/session/default'
 import type { sandboxed } from './isolated.ts'
 import { elsewhere } from '@yaks/session/reply'
@@ -338,7 +344,10 @@ export let submitPatch = (
           (bug ? '' : ` — ${comp(task, 'doc')?.title ?? ''}`)
         : `the work of ${session}`
       let from = comp(task, 'claim')?.session as Eid | undefined
-      let target = from && from !== session ? from : lander
+      // Closing a task lets its claim go, so a lander still at work on it may
+      // hold none. A second lander would be a second writer.
+      let on = from ?? (task && await underway(g, task.entity.eid, session))
+      let target = on && on !== session ? on : lander
       let queued = target !== lander
       let fixer = comp(owner, 'fixer')
       let fixed = fixer ? word('fixed').toLowerCase() : ''

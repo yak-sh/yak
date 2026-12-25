@@ -674,6 +674,39 @@ test('a saved fixer patch survives a reset and goes once to the new claim holder
   }
 })
 
+test('a fixer handing over twice reaches its first lander, though that let the claim go', async () => {
+  let o = await office()
+  try {
+    await o.g.apply([
+      { entity: { eid: 'task' }, task: {}, doc: { title: 'Fix the bug' } },
+      { entity: { eid: 'task' }, claim: { session: 'fixer' } },
+    ], { trusted: true })
+    let r = await o.scope('fixer', o.runner)
+    let submit = (call: string, args: Record<string, unknown>) =>
+      r.tools.find((t) => t.name == 'submit_patch')!.run(args, {
+        session: 'fixer',
+        call: { entity: { eid: call } },
+        entries: () => Promise.resolve([]),
+      })
+    await submit('first', { summary: 'The fix.' })
+    let [lander] = await o.g.read('.lands.from=fixer')
+    await o.g.apply([{ entity: { eid: 'task' }, claim: null }], {
+      trusted: true,
+    })
+    let said = await submit('second', {
+      task: 'task',
+      summary: 'More findings.',
+      missing: 'a source map',
+    })
+    ok(String(said).includes(`claim holder ${lander.entity.eid}`))
+    equal((await o.g.read('.lands.from=fixer')).length, 1)
+    let [task] = await o.g.get(['task'], ['blocked'])
+    ok(!task?.blocked)
+  } finally {
+    await o.host.close()
+  }
+})
+
 test('a running managed claim holder gets a knock pointing to the exact diff', async () => {
   let o = await office(PATCH)
   try {

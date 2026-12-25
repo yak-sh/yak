@@ -2573,6 +2573,42 @@ test('no fixer starts beside a session at work on the task without its claim', a
   f.close()
 })
 
+// The fixer handed its bug to a lander, which closed the task, and so let its
+// claim go, before it was done.
+let landing = await settledCase()
+await report(landing.f)
+await put(landing.f.g, [
+  { entity: { eid: taskEid(bug) }, claim: null },
+  {
+    entity: { eid: 'lander' },
+    session: { task: taskEid(bug) },
+    native: {},
+    lands: { from: landing.holder },
+  },
+  {
+    entity: { eid: 'lander-asked' },
+    entry: { session: 'lander' },
+    content: { body: 'land this' },
+    using: {},
+  },
+])
+test('a settled fixer is not woken beside its lander still at work without the claim', async () => {
+  let { f, holder } = landing
+  let before = await count(f.g, 'entry')
+  await f.replay()
+  equal(await count(f.g, 'entry'), before)
+  ok(!(await f.g.get([taskEid(bug)]))[0].claim)
+  await put(f.g, [{
+    entity: { eid: 'lander-halt' },
+    entry: { session: 'lander' },
+    stop: {},
+  }])
+  await f.replay()
+  let [task] = await f.g.get([taskEid(bug)])
+  equal(comp(task, 'claim').session, holder)
+  f.close()
+})
+
 let neverRan = await settledCase()
 await report(neverRan.f)
 await put(neverRan.f.g, [

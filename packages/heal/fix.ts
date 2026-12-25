@@ -524,8 +524,13 @@ export let fixing = (g: Graph, options: Options = {}) => {
     }
     let held = await blocked(work, continuing ? [] : history, pass)
     if (held) return { ...none, said: held }
-    // A session started for the task may still be at work without its claim.
-    if (!holder && !continuing && await underway(g, task.entity.eid)) {
+    // Another session started for the task, such as the lander this fixer
+    // handed it to, may still be at work without its claim: closing the task
+    // lets the claim go, and the bug still open reopens it.
+    let self = continuing ? latest.entity.eid : undefined
+    if (
+      (continuing || !holder) && await underway(g, task.entity.eid, self)
+    ) {
       return none
     }
     // A fresh fixer on work a person's task holds up would only find the same
