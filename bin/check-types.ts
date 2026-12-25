@@ -1251,8 +1251,9 @@ let check = async (
           check: async () => {
             // Both renderers use the Deno slot so a fourth compiler doesn't
             // compete with the browser and Worker programs for memory. A
-            // check with a deadline has few roots and starts both at once:
-            // the second would otherwise wait out the time it has.
+            // few roots take little memory and start both at once: the
+            // second would otherwise wait out the first.
+            let few = local.length + legacy.length <= NEAR
             let react = async () =>
               !local.length ||
               await program(deno(), local, snapshot, all, until, left)
@@ -1266,7 +1267,7 @@ let check = async (
                 until,
                 left,
               )
-            if (until != undefined) {
+            if (until != undefined || few) {
               return (await Promise.all([react(), preact()])).every(Boolean)
             }
             let passed = await react()

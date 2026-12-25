@@ -332,14 +332,20 @@ export let adds = (path: string, was: string, now: string): boolean => {
   return [...runs(parse(path, now))].some((from) => !had.has(from))
 }
 
-// Whether a module's text can take `name` from another: by saying it, or by
-// taking a module whole.
-let takes = (source: string, name: string) =>
+let literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+// Whether a module's text can take `name` from the module it asks for by
+// `specs`: by saying the name, or by taking that module whole.
+let takes = (source: string, name: string, specs: string[]) =>
   name == 'default' ||
-  new RegExp(`(?<![\\w$])${name.replace(/\$/g, '\\$&')}(?![\\w$])`).test(
-    source,
-  ) ||
-  /export\s+(type\s+)?\*|\*\s+as\s|import\(/.test(source)
+  new RegExp(`(?<![\\w$])${literal(name)}(?![\\w$])`).test(source) ||
+  specs.some((spec) =>
+    new RegExp(
+      `(?:\\*(?:\\s+as\\s+[\\w$]+)?\\s+from\\s+|import\\(\\s*)['"]${
+        literal(spec)
+      }['"]`,
+    ).test(source)
+  )
 
 /**
  * The modules, by path under `base`, that the `retyped` names of each module
@@ -405,7 +411,11 @@ export let users = (
   }
   for (let [url, name] of go) {
     for (let at of importers.get(url) ?? []) {
-      if (!at.startsWith(base) || !takes(source(at), name)) continue
+      if (!at.startsWith(base)) continue
+      let specs = [...resolved.get(at)!].flatMap(([spec, to]) =>
+        to == url ? [spec] : []
+      )
+      if (!takes(source(at), name, specs)) continue
       let m = of(at)
       let here = (from: string) => resolved.get(at)?.get(from) == url
       let tainted = new Set<string>()
