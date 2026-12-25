@@ -12,6 +12,7 @@
     "./pages-effects": "./pages-effects.ts",
     "./pages-graph": "./pages-graph.ts",
     "./app-address": "./app-address.ts",
+    "./app-serving-authority": "./app-serving-authority.ts",
     "./app-bindings": "./app-bindings.ts",
     "./app-birth": "./app-birth.ts",
     "./app-list-tool": "./app-list-tool.ts",

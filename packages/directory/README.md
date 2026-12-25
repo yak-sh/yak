@@ -84,6 +84,9 @@ equal(await directory.count(line`.space`), 0)
   tool's `friend` names. The friends pages are
   [@yaks/friends'](../friends/README.md).
 - `directory-route`: what a page's read of a space and its apps asks for.
+- `app-serving-authority`: which requests an app's store admits, by the
+  directory's word on the app and the caller, never behind a revision it has
+  accepted.
 - `app-test-setting`: what an app does when its tests fail.
 - `letter-links`: the invite, QR code and unsubscribe addresses in yaks.app's
   letters.

@@ -6,7 +6,7 @@ import { builtIn, PASS, passOpen, roleLevel, roleRows } from '@yaks/member'
 import { TRASH_DOORS, trashDoor } from '@yaks/store/graph-trash'
 import { marked } from '@yaks/cloudflare/alarm-logs'
 import { formatted } from '@yaks/query/corrections'
-import { servingAuthority, told } from './app-serving-authority.ts'
+import { servingAuthority, told } from '@yaks/directory/app-serving-authority'
 import {
   contract,
   fitOf,
@@ -2236,7 +2236,7 @@ export class Store extends Durable {
             domain: apex(this.#bind),
             from: () => this.#get('mail'),
             // The owner's copy (directory `bcc`), which also turns on
-            // `mail_copy`: a change rebuilds (app-serving-authority.ts).
+            // `mail_copy`: a change rebuilds (@yaks/directory/app-serving-authority).
             bcc: copied(this.#get('bcc')),
           }
         }
@@ -3465,7 +3465,7 @@ export class Store extends Durable {
   }
 
   // The words a read learned and answered under before writing them
-  // (app-serving-authority.ts `unchanged`), written once its answer has left.
+  // (@yaks/directory/app-serving-authority `unchanged`), written once its answer has left.
   #unwritten = new Set<Word>()
   #writeHeld = () =>
     this.ceiling.free(() => {

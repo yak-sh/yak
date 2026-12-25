@@ -5,7 +5,7 @@ import { line, sub } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { type Level, type Mode, mode } from '@yaks/member'
-import { EPOCH, FENCE_WAIT } from '@yaks/directory/directory-copy'
+import { EPOCH, FENCE_WAIT } from './directory-copy.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { ROUTE_MEMORY } from '@yaks/store/route-memory'
 import { APP_ROLES, FRIEND_READER, PASSES } from '@yaks/platform/names'
@@ -20,7 +20,8 @@ import { STATIC_QUERY } from '@yaks/store/door'
 import { visitEdge, visitOfRow, visitorRole } from '@yaks/visits/visits'
 import { inFlight } from '@yaks/workerd/shared'
 
-type Word =
+/** What a store keeps of the directory's word on the app it serves. */
+export type Word =
   | 'name'
   | 'app'
   | 'space'
@@ -34,7 +35,8 @@ type Word =
 let EMPTIED: Word[] = ['phone', 'bcc']
 // The words that change what the store composes.
 let REBUILT: Word[] = ['name', 'app', 'bcc']
-type Host = {
+/** What the store lends: its kept words, its directory and its transaction. */
+export type Host = {
   read(key: Word): string | null
   write(key: Word, value: string): void
   /** `key` read as `value` at once, and written once the answer has left. */
@@ -60,14 +62,30 @@ type Host = {
 export let told = (
   news: Map<Word, string>,
   host: Pick<Host, 'read' | 'mode'>,
-) => {
+): void => {
   let access = host.read('access')
   if (access && (news.has('app') || news.has('access'))) {
     host.mode(mode(access))
   }
 }
 
-export let servingAuthority = (host: Host) => {
+/** Admission of a store's requests, by the directory's word. */
+export type ServingAuthority = {
+  /** Take in what a request says of the app, never behind an accepted revision. */
+  learn: (req: Request) => Promise<void>
+  /** The words a request says that the store does not hold yet. */
+  heard: (req: Request) => [Word, string][]
+  /** Reread the caller's standing; answers the revision it was read at. */
+  recheck: (
+    req: Request,
+    expired?: { space: string | null },
+  ) => Promise<number>
+  /** Whether a request says nothing new, its revision held if it is later. */
+  unchanged: (req: Request) => boolean
+}
+
+/** A store's {@link ServingAuthority} over what `host` lends. */
+export let servingAuthority = (host: Host): ServingAuthority => {
   // Rechecks asking the directory the same question in one invocation share
   // its answer. A write delivered to a reader's sockets rechecks every socket
   // (@yaks/durable-object/sockets `authorize`), and a page can hold dozens:
