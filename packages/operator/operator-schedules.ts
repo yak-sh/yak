@@ -44,7 +44,7 @@ let wakeOf = (b: Bundle) => b.wake as Wake
 export let heard = (
   store: Store,
   mine: boolean,
-  now = Date.now(),
+  now: number = Date.now(),
 ): Promise<number | null> =>
   stir(
     {
