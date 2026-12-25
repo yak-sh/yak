@@ -5,6 +5,7 @@ import {
   among,
   col,
   each,
+  eq,
   from,
   gt,
   select,
@@ -13,7 +14,7 @@ import {
   val,
 } from '@yaks/sql'
 import { put } from './coded.ts'
-import { OWED, TABLE } from './ddl.ts'
+import { JOURNAL, OWED, TABLE } from './ddl.ts'
 import { packCodes, vectorIn } from './vector.ts'
 
 let cols = ['owner', 'model', 'hash', 'vec', 'at']
@@ -22,6 +23,39 @@ let owners = (ids: number[]) =>
     col('owner'),
     select({ cols: [col('value')], from: from(each(ids), 'w') }),
   )
+
+// The number the journal last handed out, or null where there is no journal.
+// SQLite keeps it apart from the rows, which the sweep trims.
+let SEQUENCE = 'sqlite_sequence'
+let counter = eq(col('name'), val(JOURNAL))
+let numbered = (db: Statements): number | null => {
+  let journal = db.query(select({
+    cols: [col('name')],
+    from: table('sqlite_master'),
+    where: counter,
+  }))
+  if (!journal.length) return null
+  let [row] = db.query(select({
+    cols: [col('seq')],
+    from: table(SEQUENCE),
+    where: counter,
+  }))
+  return Number(row?.seq ?? 0)
+}
+
+// Take back the journal's entries past `was`, and their numbers. A window's
+// codes are the ones a copy in memory already holds (./held.ts), so its entries
+// would only make every copy load again. The write lock held since `was` was
+// read means the entries are all this window's.
+let unwritten = (db: Statements, was: number): void => {
+  db.query({ t: 'delete', from: JOURNAL, where: gt(col('seq'), val(was)) })
+  db.query({
+    t: 'update',
+    table: SEQUENCE,
+    set: { seq: val(was) },
+    where: counter,
+  })
+}
 
 /** Move at most `limit` rows, returning the last owner visited, or null at
  * the end. Save the returned cursor only after the transaction commits;
@@ -53,6 +87,7 @@ export let compact = (
         where: owners(ids),
       })).map((r) => Number(r.owner)),
     )
+    let was = numbered(db)
     db.query({ t: 'delete', from: TABLE, where: owners(ids) })
     for (let { r, v } of floats) {
       db.query({
@@ -76,5 +111,6 @@ export let compact = (
       from: OWED,
       where: owners(ids.filter((id) => !queued.has(id))),
     })
+    if (was != null) unwritten(db, was)
     return Number(next)
   })

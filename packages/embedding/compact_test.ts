@@ -4,8 +4,9 @@ import { statements } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
 import { SPINE, TOMBSTONE } from '../sqlite/testing.ts'
 import { compact } from './compact.ts'
-import { complete } from './coded.ts'
-import { OWED, schema, TABLE } from './ddl.ts'
+import { complete, heal } from './coded.ts'
+import { JOURNAL, OWED, schema, TABLE } from './ddl.ts'
+import { hold } from './held.ts'
 import { nearest, vectorOf } from './near.ts'
 import { triggers } from './owed.ts'
 import { pack, packCodes } from './vector.ts'
@@ -54,4 +55,24 @@ test('compaction preserves identities, source stamps and owed work', async () =>
   let reader = { ...db, ownership: 'shared' as const }
   equal(nearest(reader, v, { model: 'm' }).map((hit) => hit.owner), [1, 2, 3])
   equal(vectorOf(reader, 'v-1', 'm'), v)
+})
+
+let shared = statements(open(':memory:'))
+for (let s of [SPINE, TOMBSTONE, ...schema('shared')]) shared.query(s)
+let add = async (id: number) => {
+  shared.query(insert('entity', { id, eid: `v-${id}` }))
+  shared.query(insert(TABLE, { owner: id, model: 'm', hash: '', vec: pack(v) }))
+  await heal(shared)
+}
+for (let id of [1, 2, 3]) await add(id)
+let reader = { ...shared, ownership: 'shared' as const }
+let held = hold(reader, 'm')!
+
+test('a copy in memory does not see the move, and follows the next write', async () => {
+  let before = scan(shared, JOURNAL)
+  equal(await compact(shared), 3)
+  equal(scan(shared, JOURNAL), before)
+  await add(4)
+  equal(hold(reader, 'm') === held, true)
+  equal([held.n, held.slot.has(4)], [4, true])
 })
