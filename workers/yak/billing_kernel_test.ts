@@ -35,6 +35,7 @@ import {
   unique,
   WEBHOOK_SECRET,
 } from './probe.ts'
+import { staffed } from './staff-probe.ts'
 import { delivered, fakeSub, signed } from '@yaks/stripe/testing'
 import { GET_PLAN } from '@yaks/platform/routes'
 import { PRICE, PRO_GRANT, STARTER, SUBSCRIBED } from '@yaks/platform/plans'
@@ -397,7 +398,7 @@ test('an invoiced plan starts when its invoice is paid, and stops past due', asy
         : { id: 'cus_invoiced' },
     ))
   })
-  let k = await fresh({
+  let k = await staffed({
     STRIPE_KEY: 'sk_test_probe',
     STRIPE_PRICE: 'price_plus',
     STRIPE_PRICE_PRO: 'price_pro_month',

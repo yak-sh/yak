@@ -12,7 +12,6 @@ import {
   dnsMx,
   dnsNs,
   domainState,
-  fresh,
   meta,
   onPlus,
   reach,
@@ -27,9 +26,10 @@ import { door, ticket, trashSpace } from './erase.ts'
 import { previewed } from './newcomer.ts'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Env } from './env.ts'
+import { staffed } from './staff-probe.ts'
 
 let env!: Env
-let k = await fresh({
+let k = await staffed({
   CF_REGISTRAR_TOKEN: 'a-token',
   CF_TENANT_UNIT: 'unit',
   CF_TENANT_TOKEN: 'tenant-token',
