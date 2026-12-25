@@ -53,6 +53,7 @@
     "./page-packs": "./page-packs.ts",
     "./page-report": "./page-report.ts",
     "./page-script": "./page-script.ts",
+    "./page-storage": "./page-storage.ts",
     "./partials": "./partials.ts",
     "./preview-html": "./preview-html.ts",
     "./public-files": "./public-files.ts",

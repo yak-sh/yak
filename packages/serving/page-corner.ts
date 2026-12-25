@@ -4,6 +4,7 @@ import { writes } from '@yaks/member'
 import { appCodes } from '@yaks/member/app-authority'
 import { appReferralLink } from '@yaks/member/app-referral'
 import { type Who } from '@yaks/platform/caller'
+import type { Directory } from '@yaks/platform/directory-client'
 import { type App, type Space } from '@yaks/platform/directory-types'
 import { type Host, url as hostUrl } from '@yaks/platform/host'
 import { sandboxed } from '@yaks/platform/installs'
@@ -140,3 +141,94 @@ export let cornerOf = (
 /** Site shares a page drawn without a seat check among strangers. */
 export let aloneOf = ({ person }: Pick<Who, 'person'>): Alone | null =>
   person ? null : 'stranger'
+
+/** The corner {@link cornersAt} answers: one with nothing offered names no
+ * Operator and no repair. */
+export type CornerSeen =
+  & Omit<Corner, 'operator' | 'repair'>
+  & Partial<Pick<Corner, 'operator' | 'repair'>>
+
+/** What {@link cornersAt} takes of its host. */
+export type CornerHost<E extends Host> = {
+  /** the person a request's session names, or null */
+  person: (req: Request, env: E) => Promise<string | null>
+  directory: (env: E) => Directory
+  /** the live session a request carries, or null */
+  session: (
+    req: Request,
+    env: E,
+    dir: Directory,
+  ) => Promise<{ render?: unknown; space?: unknown } | null>
+  whoIs: (
+    req: Request,
+    env: E,
+    roleOf: () => Promise<Who['role']>,
+    space: string,
+    dir: Directory,
+  ) => Promise<Who>
+  standing: (
+    env: E,
+    space: Space,
+    app: App,
+    role: Who['role'],
+    names: string[] | undefined,
+  ) => Promise<Partial<Who>>
+}
+
+/** What the corner of the app at `at` offers the person `req`'s session
+ * names (`cornerOf`), from one read of the directory, the read a page of it
+ * makes: the site's sign-in check answers it for the home app, whose pages
+ * are the same for everyone (site.ts `pencil`). */
+export let cornersAt = <E extends Host>(host: CornerHost<E>): (
+  req: Request,
+  env: E,
+  target: (dir: Directory) => Promise<
+    { space: { slug: string }; app: { slug: string } } | null
+  >,
+) => Promise<CornerSeen> =>
+async (req, env, target) => {
+  let none = {
+    edit: null,
+    propose: false,
+    chat: null,
+    operator: undefined,
+    skin: undefined,
+    person: null,
+    sidecar: undefined,
+  }
+  let person = await host.person(req, env)
+  if (!person) return none
+  let dir = host.directory(env)
+  let [page, session] = await Promise.all([
+    target(dir).then((at) =>
+      at && dir.page(at.space.slug, at.app.slug, person)
+    ),
+    host.session(req, env, dir),
+  ])
+  if (!page?.space || !page.app) {
+    return session && !session.render && !session.space
+      ? { ...none, person, sidecar: (await dir.panes(person)).sidecar }
+      : none
+  }
+  let { space, app, role } = page
+  let who = await host.whoIs(
+    req,
+    env,
+    () => Promise.resolve(role ?? null),
+    space.eid,
+    dir,
+  )
+  let standing = await host.standing(
+    env,
+    space,
+    app,
+    who.role,
+    page.grants?.get(app.eid),
+  )
+  return cornerOf(space, app, env, {
+    ...who,
+    ...standing,
+    skin: page.skin,
+    sidecar: page.sidecar,
+  })
+}

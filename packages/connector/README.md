@@ -56,6 +56,8 @@ approved calls. `app-guide` builds that guide from one release and caller, and
 
 ## Commands
 
+- `app-acts`: an app's write, read and file handover as one person, which its
+  commands run over
 - `app-commands`: an app's commands as its release declares them: `commandsOf`,
   its manifest's own (and `readTools` for a store's kept ones, each read through
   @yaks/vocab's older documents) with the two each kind is worth (`withKinds`,

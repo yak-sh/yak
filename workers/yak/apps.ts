@@ -11,10 +11,11 @@ import { apiAsk } from '@yaks/serving/api-answers'
 import { named, queried, queryStore, storeApi } from './store-api.ts'
 import { asset, kept, nothingAt, reported } from './app-pages.ts'
 import { releaseAssets } from '@yaks/serving/app-release'
-import { cornerOf } from '@yaks/serving/page-corner'
+import { cornersAt } from '@yaks/serving/page-corner'
+import { pageStorage } from '@yaks/serving/page-storage'
+import { appActing } from '@yaks/connector/app-acts'
 import { lentStore } from './machine.ts'
 import { gitLoan } from '@yaks/directory/directory-git'
-import type { Given, Handed } from '@yaks/connector/app-command'
 import { appRoleStanding } from './directory.ts'
 import { ADDRESS, signInAt } from '@yaks/platform/routes'
 import { copyOf } from '@yaks/directory/directory-copy'
@@ -49,12 +50,7 @@ import { copyOf } from '@yaks/directory/directory-copy'
 import { forwarded, NOBODY, NOT_A_WRITER } from './build-door.ts'
 export { folderMove } from '@yaks/serving/app-file'
 import { keptAsset } from '@yaks/release/release-files'
-import {
-  appStore,
-  type Directory,
-  directory,
-  url as urlOf,
-} from './directory.ts'
+import { appStore, directory, url as urlOf } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import * as dirPart from './directory.ts'
 import { ahead, ran } from './dispatch.ts'
@@ -63,8 +59,6 @@ import { bound, type Env } from './env.ts'
 import { warmApp } from './app-warm.ts'
 import { pilled, standing } from './gallery-row.ts'
 import { declarationOf } from './declaration.ts'
-import { metaOf } from '@yaks/store/meta'
-import { batched, lined, minted } from '@yaks/store/page-wire'
 import {
   binned,
   editor,
@@ -81,26 +75,21 @@ import {
   type Who,
   whoIs,
 } from './session.ts'
-import { vouched } from '@yaks/platform/caller'
 import { agentAnswer, appActs } from '@yaks/connector/app-agent'
-import { json, MEMBER, SAYS } from '@yaks/tracker/refused'
-import { edits, mode, writes } from '@yaks/member'
-import { ACROSS } from '@yaks/store/door'
+import { json } from '@yaks/tracker/refused'
+import { writes } from '@yaks/member'
 import { type Clock } from '@yaks/workerd/timing'
 import { asked, data as edgeData, shown } from './page-cache.ts'
 import { noted } from './unseen.ts'
-import { appReads } from '@yaks/member/app-authority'
 import { ledgerOf } from './visit.ts'
 import { born } from './visit-birth.ts'
 import { fullFiles } from './usage.ts'
 import { scheduleBy } from '@yaks/directory/used'
 import { wake } from '@yaks/store/starting'
-import { refuse } from '@yaks/tools/arguments'
 import type { PoolCtx } from './declared.ts'
 import { commandIn, commandsIn, toolsOf, usedBy } from './app-command.ts'
 import { appMcp, isDoor } from './app-mcp.ts'
 import type { Acts } from '@yaks/connector/app-command'
-import { stored } from '@yaks/platform/installs'
 
 /** An app's platform door, within its /api/ prefix. */
 export type Asked = AskedOf<Env>
@@ -164,154 +153,30 @@ let DOORS = /* @__PURE__ */ new Map<string, () => Promise<Answer>>([
   ['form', async () => (await import('./forms.ts')).forms],
   ['line', lineMetadata],
 ])
-/** What the corner of the app at `at` offers the person `req`'s session
- * names (`cornerOf`), from one read of the directory, the read a page of it
- * makes: the site's sign-in check answers it for the home app, whose pages
- * are the same for everyone (site.ts `pencil`). */
-export let cornerAt = async (
-  req: Request,
-  env: Env,
-  target: (dir: Directory) => Promise<
-    {
-      space: { slug: string }
-      app: { slug: string }
-    } | null
-  >,
-) => {
-  let none = {
-    edit: null,
-    propose: false,
-    chat: null,
-    operator: undefined,
-    skin: undefined,
-    person: null,
-    sidecar: undefined,
-  }
-  let person = await sessionPerson(req, env)
-  if (!person) return none
-  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-    git: gitLoan(lentStore(env)),
-    copy: copyOf(env),
-    time: env.CLOCK,
-  })
-  let [page, session] = await Promise.all([
-    target(dir).then((at) =>
-      at && dir.page(at.space.slug, at.app.slug, person)
-    ),
-    sessionReading(req, env, dir),
-  ])
-  if (!page?.space || !page.app) {
-    return session && !session.render && !session.space
-      ? { ...none, person, sidecar: (await dir.panes(person)).sidecar }
-      : none
-  }
-  let { space, app, role } = page
-  let who = await whoIs(
-    req,
-    env,
-    () => Promise.resolve(role ?? null),
-    space.eid,
-    dir,
-  )
-  let standing = await appRoleStanding(
-    env,
-    space,
-    app,
-    who.role,
-    page.grants?.get(app.eid),
-  )
-  return cornerOf(space, app, env, {
-    ...who,
-    ...standing,
-    skin: page.skin,
-    sidecar: page.sidecar,
-  })
-}
+/** What the corner of an app offers a request's person
+ * (@yaks/serving/page-corner). */
+export let cornerAt = cornersAt<Env>({
+  person: sessionPerson,
+  directory: (env) =>
+    directory(bound(env.DIRECTORY, dirPart.fetch, env), {
+      git: gitLoan(lentStore(env)),
+      copy: copyOf(env),
+      time: env.CLOCK,
+    }),
+  session: sessionReading,
+  whoIs,
+  standing: appRoleStanding,
+})
 
-// What a write answers, either way it was routed: the entities it touched, and
-// the aliases the batch minted for the `$alias` names it was written with. One
-// shape for both paths, so a caller never has to know which one ran.
-type Wrote = { entities: string[]; aliases: Record<string, string> }
-
-// The app's two acts, as one person: what a page does through the doors
-// below, without a page. An app's own MCP tools are templates over exactly
-// these (@yaks/tools/declared, T-32685), so a tool call goes the page's way — the
-// app's `access` decides it, the vouched headers name the writer, the listing
-// rule shapes the answer — and a refusal is the sentence a page would read.
-// Anything a tool can do here, the person calling it could do on the page.
-export let acting = (env: Env, space: Space, app: App, who: Who) => {
-  let store = appStore(env.STORE, space, app, env)
-  // Signed in and refused, it is the owner's to grant, so the sentence says
-  // so; nobody reaches this door signed out, since the agent door has an
-  // identity before it has a call (mcp.ts).
-  let no = (what: string): never => {
-    throw refuse('access', who.person ? MEMBER[what] : SAYS[what])
-  }
-  return {
-    apply: async (mutation: unknown) => {
-      if (!edits(mode(app.access), who.role)) no('not_a_writer')
-      // A word this app uses lives in another app's store (T-32728), and
-      // its store splits a bundle naming one the way the agent door does: the
-      // borrowed word to its home, everything else there (graph.ts `#across`).
-      let unread = 0
-      let applied = await metaOf(store).apply(
-        batched(mutation),
-        { ...vouched(who), ...await named(env, who), [ACROSS]: '1' },
-        { unread: (rows) => unread += rows },
-      )
-      return {
-        entities: [...new Set(applied.map((b) => b.entity.eid))],
-        aliases: minted(applied),
-        ...unread && { unread },
-      }
-    },
-    query: (line: string) => {
-      if (!appReads(app.access, who)) no('not_a_reader')
-      return queried(env, space, app, who, lined(line))
-    },
-    // An Operator attachment handed to the app: its bytes kept among the
-    // app's uploads as the caller, the same write `POST ./api/blob` makes,
-    // so the app's upload floor and what it accepts hold.
-    file: async ({ attachment, name }: Given): Promise<Handed> => {
-      let [{ attachmentStream }, uploads, { mimeOf }] = await Promise.all([
-        import('./attachments.ts'),
-        import('./uploads.ts'),
-        import('@yaks/blob'),
-      ])
-      // An attachment is its person's, and only a member of the space has any:
-      // a guest of one app, a visitor or a customer reaches none.
-      if (!who.person || who.guest || who.visit || who.service) {
-        throw refuse(
-          'access',
-          `Only a member of ${space.slug} hands an attachment to its apps.`,
-        )
-      }
-      let denied = await uploads.belowFloor(env, space, app, who)
-      if (denied) throw refuse('access', denied.message)
-      let bytes = await attachmentStream(env, space, attachment, who)
-      let called = name ?? `attachment-${attachment.slice(0, 12)}`
-      let file = await uploads.uploaded(
-        env,
-        space,
-        app,
-        metaOf(store, { ...vouched(who), ...await named(env, who) }),
-        bytes,
-        {
-          mime: mimeOf(called),
-          name: called,
-          accepts: await uploads.acceptsOf(env, space, app),
-        },
-      )
-      return {
-        url: `./api/blob/${file.path}`,
-        sha: file.sha,
-        name: file.name,
-        type: file.mime,
-        size: file.bytes,
-      }
-    },
-  }
-}
+/** An app's acts as one person (@yaks/connector/app-acts). */
+export let acting = appActing<Env>({
+  store: (env, space, app) => appStore(env.STORE, space, app, env),
+  named: (env, who) => named(env, who),
+  queried: (...asked) => queried(...asked),
+  uploads: () => import('./uploads.ts'),
+  attachment: async (...asked) =>
+    (await import('./attachments.ts')).attachmentStream(...asked),
+})
 
 let appDoor = appDoors<Env, Acts>({
   release: releaseDoor,
@@ -407,33 +272,10 @@ let api = async (
       first,
     )
 
-// What a sandboxed page is given to keep things in (installed.ts `stored`):
-// the person's saved keys, read from the app's own store, or none for a
-// visitor who is not signed in, whose storage lasts as long as the page. A
-// draft's preview is walled the same way (preview.ts), so it is given the
-// same, from the preview's own store.
-export let storing = async (
-  env: Env,
-  space: Space,
-  app: App,
-  who: Who,
-  at: string,
-) => {
-  if (!who.person && !(app.shows && app.branch != null && who.via)) {
-    return stored(at, {}, false)
-  }
-  let keys = await appStore(env.STORE, space, app, env).consume(
-    '/storage',
-    async (r) => {
-      if (r.ok) return await r.json() as Record<string, string>
-      await r.body?.cancel()
-      return {}
-    },
-    {},
-    vouched(who),
-  )
-  return stored(at, keys, true)
-}
+/** What a sandboxed page keeps (@yaks/serving/page-storage). */
+export let storing = pageStorage<Env>((env, space, app) =>
+  appStore(env.STORE, space, app, env)
+)
 
 export let { fetch, query, edged, index, closed, shut }: AppServing<Env> =
   appServing<Env>({
