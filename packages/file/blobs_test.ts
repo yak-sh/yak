@@ -3,7 +3,9 @@ import { backend } from '@yaks/blob/backend'
 import { fromChunks, streamOf } from '@yaks/blob/stream'
 import { assertEquals } from '@std/assert'
 import { address, decode, encode } from '@yaks/blob/store'
-import { fileBlobs, source } from './blobs.ts'
+import { artifactsAt, fileBlobs, source } from './blobs.ts'
+import { memory } from './memory.ts'
+import * as io from './io.ts'
 
 test('the file backend stores one file per address', async () => {
   let dir = await Deno.makeTempDir()
@@ -110,4 +112,11 @@ test('interrupted, oversized and refused uploads leave no partial files', async 
       throw new Error('refused')
     }), 'refused')
   equal(await names(dir), [])
+})
+
+test('a graph’s artifacts are files in images beside its database', async () => {
+  let dir = memory()
+  let address = 'a'.repeat(64)
+  await artifactsAt(`${dir}/graph.db`).put(address, encode('png'))
+  equal(await io.readTextFile(`${dir}/images/${address}`), 'png')
 })
