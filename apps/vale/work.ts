@@ -209,6 +209,8 @@ let short: Work = { type: 'say', text: 'You no longer have all it needs.' }
 /** A hero's work over one store. */
 export let working = (
   net: Pick<Net, 'hero' | 'mine' | 'gathered' | 'keep'>,
+  /** what stands to be worked around a point */
+  standing: typeof nodesNear = nodesNear,
 ) => {
   let job: {
     trade: Trade
@@ -430,15 +432,7 @@ export let working = (
       }
       was = mine
       let rows = gatherings()
-      let around = nodesNear(
-        f.body.x,
-        f.body.z,
-        SEEN,
-        natural,
-        as?.target,
-        !!v.world,
-      )
-      let nodes = around.map(
+      let nodes = standing(f.body.x, f.body.z, SEEN, natural, as?.target).map(
         (n): Seen => {
           let lode = LODES[n.lode]
           let fall = life(rows, n.eid, lode.trade, now)

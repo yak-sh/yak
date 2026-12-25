@@ -14,7 +14,7 @@ import {
   routeTo,
   treesOf,
 } from './companion.ts'
-import { effort, LODES, naturalEid, respawnOf } from './gather.ts'
+import { effort, LODES, naturalEid, respawnOf, wildNodes } from './gather.ts'
 import type { Natural } from './nature.ts'
 import { comp } from './bundle.ts'
 import type { Bundle } from './net.ts'
@@ -88,7 +88,7 @@ test('companion work gathers by the hero’s ordinary rules', () => {
     keep: (...bundles: Bundle[]) => {
       rows = [...rows, ...bundles]
     },
-  })
+  }, wildNodes)
   let v = flat(5, [], [prop])
   let f: WorkFrame = {
     body: { x: 3, y: 5, z: 5 },

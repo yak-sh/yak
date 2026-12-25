@@ -12,8 +12,8 @@ import {
   nodeLife,
   nodeName,
   nodeRarity,
-  nodesNear,
   respawnOf,
+  wildNodes,
   yieldOf,
 } from './gather.ts'
 import { natureMesh } from './nature_mesh.ts'
@@ -33,7 +33,7 @@ seedBuildings()
 test('a natural prop is the same gatherable node on every read', () => {
   let prop = propsIn(2, 2).find((p) => p.natural)!
   let find = () =>
-    nodesNear(prop.x, prop.z, 3, [{ prop, at: [prop.x, 5, prop.z] }])
+    wildNodes(prop.x, prop.z, 3, [{ prop, at: [prop.x, 5, prop.z] }])
       .find((n) => n.prop == prop)!
   let first = find()
   assert(first)
@@ -69,7 +69,7 @@ test('one rock life gives the same possible mineral to a player and companion', 
       keep: (...bundles: Bundle[]) => {
         rows = [...rows, ...bundles]
       },
-    })
+    }, wildNodes)
     let frame: WorkFrame = {
       body: { x: x - 1, y: 5, z: 5 },
       sheet: { bag: [], worn: {} },
@@ -132,7 +132,7 @@ test('spent resources do not capture gathering interaction', () => {
     mine: () => [],
     gathered: () => rows,
     keep: (...bundles: Bundle[]) => rows = [...rows, ...bundles],
-  })
+  }, wildNodes)
   let v = flat(5, [], [close, farther])
   let frame: WorkFrame = {
     body: { x: 4.5, y: 5, z: 5 },
@@ -228,7 +228,7 @@ test('the E prompt gathers once beside a peer, instead of talking', () => {
     mine: () => rows,
     gathered: () => rows,
     keep: (...bundles) => rows.push(...bundles),
-  })
+  }, wildNodes)
   let f: WorkFrame = {
     body: { x: 11, y: 5, z: 5 },
     sheet: { bag: [], worn: {} },
@@ -264,7 +264,7 @@ test('clicking a peer suppresses gathering and moving the aim selects the node',
     mine: () => rows,
     gathered: () => rows,
     keep: (...bundles) => rows.push(...bundles),
-  })
+  }, wildNodes)
   let f: WorkFrame = {
     body: { x: 11, y: 5, z: 5 },
     sheet: { bag: [], worn: {} },

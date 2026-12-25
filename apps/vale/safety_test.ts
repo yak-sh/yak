@@ -3,8 +3,9 @@
 import { test } from '@yaks/testing'
 import { seedBuildings } from './buildings_fixture.ts'
 import { assert, assertEquals } from '@std/assert'
-import { beastOf, BEASTS } from './beasts.ts'
-import { homesOf } from './homes.ts'
+import { beastId, beastOf, BEASTS } from './beasts.ts'
+import { dens, homesOf } from './homes.ts'
+import { levelOf } from './levels.ts'
 import { inVillage, prowl, rest, sheltered } from './sim.ts'
 import { EDGE } from './streets.ts'
 import { flat, hearthOf, streetsOf, vale, villageOf } from './terrain.ts'
@@ -64,6 +65,16 @@ test('creatures live and wander off traveled paths', () => {
       }
     }
   }
+})
+
+// Which creatures a land has is its dens (homes.ts `dens`), known without
+// growing its ground.
+test('slimes and thornbacks have dens in their lands', () => {
+  let lives = (id: string, name: string) =>
+    dens(levelOf(id)!).some((d) => d.beast == beastId(`beast:${name}`))
+  assert(lives('mossvale', 'slime'))
+  assert(lives('mossvale', 'thornback'))
+  assert(lives('birchmere', 'slime'))
 })
 
 test('a creature pursuing a traveler stops at a road', () => {

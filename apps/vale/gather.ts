@@ -605,6 +605,21 @@ let wildNode = ({ prop, at }: Natural): Node => {
   return got
 }
 
+/** The nodes among the world props near (x, z), within `r` metres: the part of
+ * {@link nodesNear} no level lays. */
+export let wildNodes = (
+  x: number,
+  z: number,
+  r: number,
+  natural: Natural[] = [],
+  target?: string,
+): Node[] =>
+  natural.filter(({ prop: p }) =>
+    p.natural && NATURE[p.kind] &&
+    (!target || naturalEid(p) == target) &&
+    Math.hypot(p.x - x, p.z - z) < r
+  ).map(wildNode)
+
 /** The nodes within `r` metres of (x, z), as far as they are found yet: the
  * levels near are looked at one a call, nearest first. */
 export let nodesNear = (
@@ -613,17 +628,11 @@ export let nodesNear = (
   r: number,
   natural: Natural[] = [],
   target?: string,
-  /** whether the levels lay their own: not on ground that isn't the world's */
-  laid = true,
 ): Node[] => [
-  ...(target || !laid
+  ...(target
     ? []
     : near(x, z, r + PAST).filter((n) => Math.hypot(n.x - x, n.z - z) < r)),
-  ...natural.filter(({ prop: p }) =>
-    p.natural && NATURE[p.kind] &&
-    (!target || naturalEid(p) == target) &&
-    Math.hypot(p.x - x, p.z - z) < r
-  ).map(wildNode),
+  ...wildNodes(x, z, r, natural, target),
 ]
 
 let bonus: Record<Rarity, number> = {

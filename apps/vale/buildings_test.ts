@@ -162,8 +162,8 @@ let unreached = (v: Vale, from: Vec, uses: Use[]) => {
   return [...left]
 }
 
-// Every plan in every dress, turned a quarter further than the one before, so
-// each plan stands each way.
+// Every plan in every dress, turned a quarter further than the one before. A
+// turn moves everything a building has together (solid_test.ts).
 let ALL = Object.keys(BUILDINGS).map((kind, i): [string, number] => [
   kind,
   i % 4,

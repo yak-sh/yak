@@ -283,7 +283,7 @@ test('spawn command sends no obsolete player input even with a selected hero', a
   }
 })
 
-import { effort, LODES, naturalEid } from './gather.ts'
+import { effort, LODES, naturalEid, wildNodes } from './gather.ts'
 import { flat, type Prop } from './terrain.ts'
 import { type WorkFrame, working } from './work.ts'
 import { placeOf } from './area.ts'
@@ -349,7 +349,7 @@ test('a returning hero cannot gather a life already known by their bag', () => {
     else delete row.place
     receive(query, [row])
     net.follow(5, 5)
-    let toil = working(net), v = flat(5, [], [prop])
+    let toil = working(net, wildNodes), v = flat(5, [], [prop])
     let f: WorkFrame = {
       body: { x: 3, y: 5, z: 5 },
       sheet: { bag: [], worn: {} },
@@ -479,7 +479,7 @@ test('a villager beside the forge takes the prompt but not the forge', () => {
     friendly: 'rowan',
     talk,
   }
-  let toil = working(client.net)
+  let toil = working(client.net, wildNodes)
   let beside = toil.tick(v, f, false, false)
   assertEquals(beside.bench, null)
   assertEquals(beside.benches?.map((b) => b.craft), ['forge'])
