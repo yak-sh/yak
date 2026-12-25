@@ -690,6 +690,7 @@
         "sending",
         "shell_job"
       ],
+      "target": ".builder",
       "description": "reconcile a builder after its definition changes"
     },
     "builder_ring": {
@@ -714,6 +715,7 @@
       "created": [
         "output"
       ],
+      "target": ".output.source.call.source.build",
       "description": "validate a tool answer and write its named outputs"
     },
     "builder_model_answer": {
@@ -729,6 +731,7 @@
       "changed": [
         "attempt.by"
       ],
+      "target": ".entry.session.session.source",
       "description": "adapt a model session's reply to a builder tool output once its ask completes"
     },
     "builder_supply": {

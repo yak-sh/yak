@@ -6,12 +6,13 @@ import { toolEid } from '@yaks/tools'
 import { effects } from '@yaks/effects'
 import { effectDoc } from '@yaks/effects/vocab'
 import { storage } from '@yaks/sqlite'
+import { ram } from '@yaks/ram'
 import { open } from '@yaks/sqlite/db'
 import { as, type Driver, fn, select } from '@yaks/sql'
 import { durable } from '../durable-object/testing.ts'
 import { driver } from '../durable-object/sql.ts'
 import { isPromise } from '@yaks/fp'
-import { workshop } from './testing.ts'
+import { ids, workshop } from './testing.ts'
 import { plugins } from './graph.ts'
 import { watches } from './effects.ts'
 import { reconcile } from './build.ts'
@@ -75,6 +76,77 @@ test('ordinary player writes with an immediate builder write zero effect rows', 
   } finally {
     sql.close()
   }
+})
+
+// A graph with one build a model session answers, and one session nobody's
+// build asked for. No worker runs, so every run a write owes stays to be read.
+let owing = async () => {
+  let vocab = workshop([effectDoc])
+  let tool = toolEid('code')
+  let fx = effects(vocab)
+  let g = graph({ storage: ram(vocab), vocab, plugins: [fx] })
+  fx.handle(watches({ vocab }))
+  await g.apply([
+    { entity: { eid: ids.model }, model: { name: 'builder-test' } },
+    { entity: { eid: tool }, tool: { name: 'code' } },
+    {
+      entity: { eid: 'builder' },
+      builder: { query: '.doc', to: tool },
+      content: { body: 'Draw' },
+    },
+    { entity: { eid: 'build' }, build: { builder: 'builder', call: 'asked' } },
+    { entity: { eid: 'asked' }, call: { to: tool, source: 'build' } },
+    { entity: { eid: 'made' }, session: { source: 'asked' } },
+    { entity: { eid: 'plain' }, session: {} },
+    {
+      entity: { eid: 'words' },
+      entry: { session: 'plain', seq: 1 },
+      content: { body: 'Hel' },
+    },
+    { entity: { eid: 'shell' }, call: { to: tool } },
+  ], { trusted: true })
+  let runs = async () => await g.read(whole('.effect&*'))
+  let before = new Set((await runs()).map((b) => b.entity.eid))
+  return async (rows: Bundle[]) => {
+    await g.apply(rows, { trusted: true })
+    return (await runs()).filter((b) => !before.has(b.entity.eid))
+      .map((b) => b.effect as Comp)
+      .map((e) => `${e.handler} ${e.target}`).sort()
+  }
+}
+let line = (eid: string, session: string, seq: number, more: Comp): Bundle => ({
+  entity: { eid },
+  entry: { session, seq },
+  ...more,
+})
+let ordinary = await owing()
+let built = await owing()
+
+test('a session no build asked for owes builders no run', async () => {
+  equal(
+    await ordinary([
+      { entity: { eid: 'words' }, content: { body: 'Hello' } },
+      line('ask', 'plain', 2, { ask: { to: ids.model }, attempt: {} }),
+      line('cut', 'plain', 3, { failed: { reason: 'cut' } }),
+      line('answer', 'plain', 4, { output: { source: 'shell' } }),
+    ]),
+    [],
+  )
+})
+
+test("a build's session, its answer and an edited builder each owe their run", async () => {
+  equal(
+    await built([
+      line('ask', 'made', 1, { ask: { to: ids.model }, attempt: {} }),
+      { entity: { eid: 'answer' }, output: { source: 'asked', value: {} } },
+      { entity: { eid: 'builder' }, content: { body: 'Draw it' } },
+    ]),
+    [
+      'builder_answer answer',
+      'builder_edit builder',
+      'builder_model_answer ask',
+    ],
+  )
 })
 
 // Workerd commits transactionSync as soon as its callback returns. An async
