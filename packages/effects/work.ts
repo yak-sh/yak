@@ -101,6 +101,7 @@ export let remote = (
             text(and(among(eids), ...comps ? comps.map(want) : [every()])),
           )
           : [],
+      bindings: (...asked) => post(PATHS.bindings, asked),
     },
   }
 }

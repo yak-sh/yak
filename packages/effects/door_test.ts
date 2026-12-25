@@ -1,6 +1,6 @@
 // Workers that open no graph, over one store: who gets a run, what an answer
 // writes, and what a lost claim may no longer do.
-import { type Bundle, type Comp, graph, type Storage } from '@yaks/graph'
+import { type Bundle, type Comp, graph, match, type Storage } from '@yaks/graph'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { ram } from '@yaks/ram'
 import { storage } from '@yaks/sqlite'
@@ -104,6 +104,26 @@ for (let [kind, kept] of Object.entries(stores)) {
     await g.apply([post])
     equal((await runs('post_note')).length, 1)
     equal(await store.claim(ask('a')), [])
+  })
+
+  test(`a worker's matches answer as the store's own do (${kind})`, async () => {
+    let { g, store } = made()
+    await g.apply([
+      post,
+      { entity: { eid: 'o1' }, order: { paid: true } },
+      { entity: { eid: 'o2' }, order: { paid: false } },
+    ])
+    let plans = ['$o .order.paid=true', '$p .post.title=$title; $o .order']
+      .map((q) => match(q))
+    let covers = ['order', 'post']
+    let found = await store.tx.bindings!(plans, [], covers)
+    equal(found, await g.outside.bindings!(plans, [], covers))
+    equal(found.map((b) => b.length), [1, 2])
+    let batch = [{ entity: { eid: 'o2' } }]
+    equal(
+      await store.tx.bindings!(plans, batch, covers),
+      await g.outside.bindings!(plans, batch, covers),
+    )
   })
 
   test(`two workers claim one run and one gets it (${kind})`, async () => {

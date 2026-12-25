@@ -8,7 +8,7 @@
 // it and the workers share a store by having no handler in common: that pool
 // skips the runs it has no code for. A resource's slots are counted from the
 // rows too, so its handlers belong all to workers or all to such a pool.
-import type { Access, Below, Bundle, Comp, Eid } from '@yaks/graph'
+import type { Access, Below, Bundle, Comp, Eid, ReadTx } from '@yaks/graph'
 import { backoff, groupBy, system } from '@yaks/fp'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { token as tokenOf } from '@yaks/graph/sha256'
@@ -422,12 +422,14 @@ export let door = (g: Access, opts: Opts): Door => {
   }
 }
 
-/** Where a store serves its {@link Door}, each verb a POST. */
+/** Where a store serves its {@link Door}, each verb a POST, and the matches a
+ * worker's `tx` asks of committed rows. */
 export let PATHS = {
   claim: '/effects/claim',
   renew: '/effects/renew',
   land: '/effects/land',
   answer: '/effects/answer',
+  bindings: '/effects/bindings',
 }
 
 type Said = {
@@ -436,6 +438,19 @@ type Said = {
   progressed?: boolean
   bundles: Bundle[]
   answer: Answer
+}
+
+// What `tx.bindings` is asked, as a worker sends it.
+type Matching = Parameters<NonNullable<ReadTx['bindings']>>
+
+let matched = async (request: Request, graph: Access) => {
+  let [matches, bundles, covers] = await request.json() as Matching
+  let { bindings } = graph.outside
+  if (!bindings) throw new Error('this store evaluates no bindings')
+  return new Response(
+    stringify(await bindings(matches, decode(graph.vocab, bundles), covers)),
+    { headers: { 'content-type': 'application/json' } },
+  )
 }
 
 /** The door's paths, for a host to serve to requests it trusts and to nobody
@@ -462,5 +477,6 @@ export let doors = (
     [PATHS.renew]: serve((d, s) => d.renew(s.run, s.token, s.progressed)),
     [PATHS.land]: serve((d, s) => d.land(s.run, s.token, s.bundles)),
     [PATHS.answer]: serve((d, s) => d.answer(s.run, s.token, s.answer)),
+    [PATHS.bindings]: matched,
   }
 }

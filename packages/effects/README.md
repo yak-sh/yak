@@ -592,12 +592,12 @@ await worker(remote(go), { send_receipt }).work()
 ```
 
 A handler keeps its signature. `tx` reads committed rows through the store's
-query door (`get` and `read` only), and `write` collects until the answer, so a
-handler does not read back what it wrote. What must be on record before it
-reaches outside goes through `attempt.land(bundles)`, which commits at once
-under the claim; the in-process pool offers it too. `attempt.perform` lands its
-outcome the same way. A worker has no `attempt.retry`, and its `write` takes no
-expansion.
+doors (`get`, `read` and `bindings` only), and `write` collects until the
+answer, so a handler does not read back what it wrote. What must be on record
+before it reaches outside goes through `attempt.land(bundles)`, which commits at
+once under the claim; the in-process pool offers it too. `attempt.perform` lands
+its outcome the same way. A worker has no `attempt.retry`, and its `write` takes
+no expansion.
 
 A claim through the door always writes the lease, even where the store's own
 pool is `singleOwner`. That pool ignores leases, so give it and the workers no
