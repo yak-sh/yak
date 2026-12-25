@@ -7,7 +7,7 @@ import { human } from '@yaks/id'
 import type { Proc, Workspace } from '@yaks/machine'
 import { SandboxReleased } from '@yaks/sandbox'
 import type { SandboxProvider, SandboxRequest } from '@yaks/sandbox'
-import type { Runner, Tool } from '@yaks/session'
+import { type Runner, type Told, type Tool, wordsOf } from '@yaks/session'
 import { runner, toolEid } from '@yaks/tools'
 import { line } from '@yaks/query'
 import * as io from '@yaks/file/io'
@@ -19,6 +19,9 @@ import { isolate, layerKey, setupLayer, snapshot } from './isolated.ts'
 import { at } from './testing.ts'
 
 let BUG = '55555555-5555-4555-8555-555555555555'
+
+// Whether what a tool said ends the session's turn.
+let ends = (said: Told) => typeof said == 'object' && 'ends_turn' in said.with
 
 // A machine whose every command prints `out` and exits 0, recording each.
 let machine = (diff: string, ran: string[]): Workspace => {
@@ -340,7 +343,8 @@ test('submit_patch hands a fixer’s patch and claim, not old task or prompt tex
       },
     )
     let [lander] = await o.g.read('.lands.from=fixer ?session ?native')
-    ok(String(said).includes(lander.entity.eid))
+    ok(wordsOf(said).includes(lander.entity.eid))
+    equal(ends(said), true)
     ok(lander.native)
     equal((lander.session as Comp).task, 'task')
     equal(await exposed(o.g, lander.entity.eid), false)
@@ -477,7 +481,9 @@ for (let diff of ['', PATCH]) {
             entries: () => Promise.resolve([]),
           },
         )
-      equal(await submit(), await submit())
+      let said = await submit()
+      equal(ends(said), true)
+      equal(await submit(), said)
       let [task] = await o.g.get(['task'], ['claim', 'blocked'])
       equal((task.blocked as Comp).on, 'Which phase was slow')
       let notes = await o.g.read('.comment.target=task ?doc ?created')
@@ -617,8 +623,12 @@ test('a fixer holding several tasks hands over the one it names, and is asked to
         call: { entity: { eid: call } },
         entries: () => Promise.resolve([]),
       })
-    ok(String(await hand({ summary: 'x' }, 'c1')).includes('name the one'))
-    await hand({ summary: 'Needs the box.', task: 'dep' }, 'c2')
+    ok(wordsOf(await hand({ summary: 'x' }, 'c1')).includes('name the one'))
+    // Another task is still its to work on, so its turn goes on.
+    equal(
+      ends(await hand({ summary: 'Needs the box.', task: 'dep' }, 'c2')),
+      false,
+    )
     let [lander] = await o.g.read('.lands.from=fixer')
     let held = await o.g.get(['task', 'dep'], ['claim'])
     equal(
@@ -660,7 +670,7 @@ test('a saved fixer patch survives a reset and goes once to the new claim holder
     let submit = tool('submit_patch')
     let args = { summary: 'Replacement fix' }
     let said = await submit.run(args, ctx('submit'))
-    ok(String(said).includes('queued for claim holder landing'))
+    ok(wordsOf(said).includes('queued for claim holder landing'))
     equal(await submit.recover!(args, ctx('submit')), said)
     let inputs = await o.g.read('.entry.session=landing ?content')
     equal(inputs.length, 1)
@@ -698,7 +708,7 @@ test('a fixer handing over twice reaches its first lander, though that let the c
       summary: 'More findings.',
       missing: 'a source map',
     })
-    ok(String(said).includes(`claim holder ${lander.entity.eid}`))
+    ok(wordsOf(said).includes(`claim holder ${lander.entity.eid}`))
     equal((await o.g.read('.lands.from=fixer')).length, 1)
     let [task] = await o.g.get(['task'], ['blocked'])
     ok(!task?.blocked)

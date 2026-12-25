@@ -573,6 +573,7 @@ const STATUS = [
   RESULT,
   PROGRESS,
   'tool_async',
+  'ends_turn',
   OUTPUT,
   USING,
   SENDING,
@@ -678,8 +679,9 @@ export let newestOf = async (
 
 /** The entry that ended a turn, which names that end to whoever is told of it.
  * A call's result can land long after the end (./run.ts), and is no new one: a
- * stopped turn ended at its stop, unless an ask went on from it, and any other
- * at its newest entry that answers no call. */
+ * stopped turn ended at its stop, unless an ask went on from it, a turn a
+ * tool's result ended (`ends_turn`) at that result, and any other at its
+ * newest entry that answers no call. */
 export let endOf = async (
   g: Graph,
   session: Eid,
@@ -691,8 +693,17 @@ export let endOf = async (
     let ask = stop && await newest(r, line`&.${ASK}`)
     if (stop && !(ask && seqOf(ask) > seqOf(stop))) return stop
   }
-  return await newest(r, without(g, RESULT))
+  return later(await newest(r, without(g, RESULT)), await ending(r))
 }
+
+// The newest result that ended a turn.
+let ending = async (r: Read): Promise<Bundle | undefined> =>
+  r.g.vocab.comp('ends_turn')
+    ? await newest(r, line`&.ends_turn&.${RESULT}`)
+    : undefined
+
+let later = (a: Bundle | undefined, b: Bundle | undefined) =>
+  a && b ? seqOf(a) > seqOf(b) ? a : b : a ?? b
 
 /** Whether a transcript holds an ask. */
 export let hasAsk = async (g: Graph, session: Eid): Promise<boolean> =>
@@ -763,19 +774,21 @@ export let receiptOf = async (
   )
 
 /** What a transcript said last, prose and all: its newest spoken output (not a
- * call, a result, reasoning or an ending), else the newest ending that says
- * why. */
+ * call, a result, reasoning or an ending) or the result that ended a turn
+ * (`ends_turn`), whichever is later, else the newest ending that says why. */
 export let saidOf = async (
   g: Graph,
   session: Eid,
 ): Promise<Bundle | undefined> => {
   let r = await chain(g, session, { bodies: true })
-  return await newest(
+  let spoken = await newest(
     r,
     line`&.${OUTPUT}&.${CONTENT}${
       sub(without(g, 'reasoning', CALL, RESULT, 'stop'))
     }`,
-  ) ?? await newest(r, line`&.stop&.${CONTENT}`)
+  )
+  return later(spoken, await ending(r)) ??
+    await newest(r, line`&.stop&.${CONTENT}`)
 }
 
 // What a reading holds besides its newest rows, found by one lookup for all:

@@ -9,6 +9,7 @@ import { line } from '@yaks/query'
 import {
   actorOf,
   handoffClaim,
+  type Told,
   type Tool,
   underway,
   workedOn,
@@ -250,12 +251,23 @@ export let review = (
   ].join('\n\n')
 
 let RECORDED = 'Your findings and what is missing are on the task, which ' +
-  'waits for that evidence. End your turn now.'
+  'waits for that evidence.'
 
 let receipt = (target: Eid, queued: boolean) =>
   `${
     queued ? 'Work queued for claim holder' : 'Work handed to lander'
-  } ${target}. End your turn now.`
+  } ${target}.`
+
+// What a hand-over answers. It ends the session's turn, unless the session
+// still holds another task to work on.
+let handed = async (g: Graph, session: Eid, text: string): Promise<Told> => {
+  let [held] = await g.read(
+    line`.claim.session=${session}&.task&!completed&!cancelled&.limit=1`,
+  )
+  return held
+    ? `${text} You still hold ${human(g.vocab)(held)}.`
+    : { text, with: { ends_turn: {} } }
+}
 
 // The task a helper's patch files where none is about its work, as with a
 // report nobody can answer (@yaks/mail files none): a lander needs one to
@@ -321,11 +333,11 @@ export let submitPatch = (
       let recipient = comp(sent, 'entry')?.session ??
         comp(sent, 'knock')?.target ?? comp(sent, 'patch')?.lander
       if (typeof recipient === 'string') {
-        return receipt(recipient, recipient !== lander)
+        return handed(g, session, receipt(recipient, recipient !== lander))
       }
       if (g.vocab.comp('comment')) {
         let [noted] = await g.get([note.eid], ['comment'])
-        if (noted?.comment) return RECORDED
+        if (noted?.comment) return handed(g, session, RECORDED)
       }
 
       let { at, patch } = await saved.save()
@@ -491,7 +503,11 @@ export let submitPatch = (
         continue
       }
       await box.dispose(at)
-      return recorded ? RECORDED : receipt(target, queued)
+      return handed(
+        g,
+        session,
+        recorded ? RECORDED : receipt(target, queued),
+      )
     }
   }
   return {
@@ -511,7 +527,7 @@ export let submitPatch = (
       'inferred. You may hand over a task without a patch; then the summary is the whole handoff. ' +
       'For a tracker bug whose cause the evidence does not show, say in missing what would show it; ' +
       'where the code could record that evidence, change it to and hand that over with missing. ' +
-      'Each call hands over one task. End your turn after.',
+      'Each call hands over one task, and your turn ends with it unless you still hold another.',
     parameters: {
       type: 'object',
       properties: {
@@ -574,6 +590,8 @@ export let submitPatch = (
       required: ['summary'],
       additionalProperties: false,
     },
+    // Nothing is left to do beside a hand-over, so its Pending asks no turn.
+    waits: true,
     run: deliver,
     recover: deliver,
   }

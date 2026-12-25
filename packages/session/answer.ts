@@ -398,6 +398,8 @@ export type Naming = { host?: string; name?: string }
  * let asked = line(4, { content: { body: 'Done (no reply needed)' } })
  * equal(replyOf([asked, quiet]), { text: '(listening)' })
  * equal(replyOf([asked]).fault, 'ended without an answer')
+ * let handed = line(5, { result: { call: 'c' }, ends_turn: {}, content: { body: 'Handed over.' } })
+ * equal(replyOf([asked, handed]), { text: 'Handed over.' })
  * let refused = line(4, {
  *   result: { call: 'c' }, refusal: { code: 'arguments' },
  *   content: { body: 'Invalid tool arguments: missing command' },
@@ -416,7 +418,7 @@ export let replyOf = (
   let end = lines.findLast((b) =>
     b.content && (b.output && !b.reasoning || b.refusal || b.exception) ||
     b.failed ||
-    kindOf(b) == 'stop' || kindOf(b) == 'ask'
+    b.ends_turn || kindOf(b) == 'stop' || kindOf(b) == 'ask'
   )
   if (end && kindOf(end) == 'ask' && !end.failed) end = undefined
   // A step that threw after a stop was withdrawn by it: the stop ends it.
@@ -427,7 +429,7 @@ export let replyOf = (
   }
   let text = end ? textOf(end) : ''
   let kind = end && kindOf(end)
-  if (kind == 'stop') return { text }
+  if (kind == 'stop' || end?.ends_turn) return { text }
   if (kind == 'refusal' && comp(end, 'refusal')?.code == LIMIT) return { text }
   if (kind == 'output' && !end!.notice) return { text: worded(text) || PASS }
   let told = ` The people who run ${host} have been told.`

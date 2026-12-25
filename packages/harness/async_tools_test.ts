@@ -2,7 +2,7 @@ import { line } from '@yaks/query'
 import { assert, assertEquals } from '@std/assert'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Item, Model, Request } from '@yaks/model'
-import { PENDING, react, statusOf } from '@yaks/session'
+import { PENDING, react, saidOf, statusOf } from '@yaks/session'
 import { test, until } from '@yaks/testing'
 import { agent, lend, seed } from './agent.ts'
 import { harness } from './testing.ts'
@@ -386,6 +386,49 @@ await observed(
       equal(entries.filter((b) => b.result).length, 1)
       ok(entries.some((b) => body(b) == 'RECOVERED_FINAL'))
       equal({ runs, recovers }, { runs: 0, recovers: 1 })
+    } finally {
+      await a.close()
+    }
+  },
+)
+
+const endedHost = await harness()
+
+await observed(
+  'a tool whose result ends the turn is not followed by a request until new input',
+  async ({ equal }) => {
+    let requests = 0
+    let a = agent({
+      h: endedHost,
+      name: 'ending-model',
+      tools: [{
+        name: 'hand',
+        description: 'Hands the work over',
+        parameters: { type: 'object' },
+        run: () => ({ text: 'Handed over.', with: { ends_turn: {} } }),
+      }],
+      model: (req) =>
+        Promise.resolve({
+          id: `ending-${++requests}`,
+          model: req.model,
+          items: requests == 1
+            ? [{ kind: 'call', id: 'h', name: 'hand', args: '{}' }]
+            : [{ kind: 'assistant', text: 'Back.' }],
+        }),
+    })
+    try {
+      let s = await a.start('hand it over')
+      await until(async () => (await a.transcript(s)).some((b) => b.result))
+      await endedHost.fx.idle()
+      equal([requests, statusOf(await a.transcript(s))], [1, 'settled'])
+      equal(body((await saidOf(endedHost.g, s))!), 'Handed over.')
+      await a.send(s, 'go on')
+      await until(async () =>
+        (await a.transcript(s)).some((b) => body(b) == 'Back.')
+      )
+      await endedHost.fx.idle()
+      equal([requests, statusOf(await a.transcript(s))], [2, 'settled'])
+      equal(body((await saidOf(endedHost.g, s))!), 'Back.')
     } finally {
       await a.close()
     }

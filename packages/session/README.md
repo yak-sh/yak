@@ -327,6 +327,12 @@ costs two entries, the call and its result, and no turn of its own. A tool that
 wait. Older transcripts hold a `tool_progress` entry beside every background
 call, which still answers it.
 
+A tool ends its session's turn by answering `{text, with: {ends_turn: {}}}`.
+Once the reply's other calls have answered, the transcript is `settled` and the
+model is not asked again. Unlike a stop, this leaves the session as any settled
+one: new input, unread input included, starts a turn. The result's words stand
+as what the session said last.
+
 A request carries each call's answer right after the reply's last call, in the
 order of the calls, since many models pair a result with its call by position
 rather than by id: its Pending where an earlier request sent one, else its

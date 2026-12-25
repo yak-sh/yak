@@ -2568,6 +2568,13 @@
       "description": "a native transcript call dispatched by its own durable effect; no session lease waits for it, and a request answers it with a derived Pending until its result lands",
       "properties": {}
     },
+    "ends_turn": {
+      "$id": "urn:uuid:b0e51cda-15e6-4268-9a8c-47de2f87433a",
+      "component": true,
+      "type": "object",
+      "description": "on a tool's result: it ended the session's turn, as handing its work to another session does. The model is not asked again for it or for any other result it has not read; new input starts the next turn",
+      "properties": {}
+    },
     "tool_progress": {
       "$id": "urn:uuid:f2ee90da-f517-48b8-a528-cee0928bfa39",
       "component": true,

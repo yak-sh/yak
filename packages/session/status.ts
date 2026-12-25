@@ -18,6 +18,7 @@
 //   input, result → pending   the model owes a turn
 //   news          → settled   an `attention` input no runner here answers
 //   ask, call     → running   a model or a tool owes an answer
+//   a result that ends the turn (`ends_turn`), no input unread → settled
 //   output        → settled   the turn returned prose and asked for nothing
 //   stop          → stopped   nothing may be done
 //   exception     → failed    the runner could not continue past it
@@ -1055,6 +1056,7 @@ export let sessionStatus = {
       'result',
       'tool_progress',
       'tool_async',
+      'ends_turn',
       'output',
       'attempt',
       'execution',
@@ -1306,6 +1308,17 @@ export let sessionStatus = {
           ),
           'ready_seq',
         ),
+        as(
+          fn(
+            'max',
+            iff(
+              and(has('ends_turn'), has('result')),
+              col('seq', 't'),
+              lit(null),
+            ),
+          ),
+          'end_seq',
+        ),
         as(fn('max', iff(row.input, col('seq', 't'), lit(null))), 'input_seq'),
         as(fn('max', iff(row.halted, col('seq', 't'), lit(null))), 'stop_seq'),
         flag('served', or(has('using'), and(has('ask'), not(read('t'))))),
@@ -1338,6 +1351,12 @@ export let sessionStatus = {
     let after = (seq: Expr) =>
       fn('coalesce', gt(f('input_seq'), seq), lit(false))
     let boundary = fn('coalesce', f('n_boundary_seq'), f('a_seq'), lit(0))
+    // A result the newest request has not read ended the turn, and no input
+    // came since (./state.ts `turnEnded`).
+    let turnEnded = and(
+      fn('coalesce', gt(f('end_seq'), boundary), lit(false)),
+      not(after(boundary)),
+    )
     // Two bounded historical facts remain: a refusal can explicitly name an
     // older ask, and the retry limit covers at most RETRIES consecutive asks.
     // Neither is an open-work scan.
@@ -1436,13 +1455,18 @@ export let sessionStatus = {
         and(
           or(
             after(boundary),
-            and(eq(f('unheard'), lit(0)), gt(f('ready_seq'), boundary)),
+            and(
+              eq(f('unheard'), lit(0)),
+              gt(f('ready_seq'), boundary),
+              not(turnEnded),
+            ),
           ),
           notNull(background(false)),
         ),
         lit('pending'),
       ],
       [notNull(background(true)), lit('running')],
+      [turnEnded, lit('settled')],
       [
         and(
           n('ask'),

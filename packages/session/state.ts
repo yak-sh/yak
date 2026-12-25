@@ -184,6 +184,25 @@ let callsIn = (all: Bundle[]): Bundle[] => {
 export let openCalls = (entries: Bundle[]): Bundle[] =>
   callsIn(ordered(entries))
 
+// The seq the newest request read through: what lies above it is unread.
+let boundaryOf = (all: Bundle[]): number => {
+  let ask = newestAsk(all)
+  let through = all.find((b) =>
+    b.entity.eid == (ask?.ask as Comp | undefined)?.through
+  )
+  return through ? seqOf(through) : ask ? seqOf(ask) : 0
+}
+
+/** Whether a tool's result ended the turn (`ends_turn`): one the newest
+ * request has not read, with no input unread beside it. The other results ask
+ * nothing more of the model then; fresh input does. */
+export let turnEnded = (entries: Bundle[]): boolean => {
+  let boundary = boundaryOf(entries)
+  let unread = entries.filter((b) => !b.notice && seqOf(b) > boundary)
+  return unread.some((b) => b.ends_turn && RESULT in b) &&
+    !unread.some((b) => kindOf(b) == 'input')
+}
+
 /** Whether something new has arrived beyond the newest request's context
  * boundary for the model to take a turn on. An input asks at once. A result,
  * or the Pending entry a call of the newest reply is given when it outlasts
@@ -191,14 +210,14 @@ export let openCalls = (entries: Bundle[]): Bundle[] =>
  * reply has answered or outlasted it: the model asked for them together. A
  * background call alone asks nothing more of the model, and the Pending of an
  * older reply's call never asks again: a later request already sent it as
- * pending. This says the model owes work independently of tools running. */
+ * pending. A result that ended the turn ({@link turnEnded}) leaves every
+ * result asking nothing. This says the model owes work independently of tools
+ * running. */
 export let modelReady = (entries: Bundle[]): boolean => {
   let all = ordered(entries).filter((b) => !b.notice)
+  if (turnEnded(all)) return false
   let ask = newestAsk(all)
-  let through = all.find((b) =>
-    b.entity.eid == (ask?.ask as Comp | undefined)?.through
-  )
-  let boundary = through ? seqOf(through) : ask ? seqOf(ask) : 0
+  let boundary = boundaryOf(all)
   let reply = all.filter((b) =>
     !!ask && !!b.tool_async &&
     (b.call as Comp | undefined)?.source == ask.entity.eid
@@ -335,6 +354,7 @@ let entriesSay = (entries: Bundle[]): TranscriptStatus => {
   if (calls.length) return 'running'
   if (background && modelReady(all)) return 'pending'
   if (pending) return 'running'
+  if (turnEnded(all)) return 'settled'
   // An ask with no attempt is a line a harness wrote before the rest of its
   // reply: the turn runs on.
   if (
