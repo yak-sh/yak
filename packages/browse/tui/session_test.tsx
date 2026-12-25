@@ -88,7 +88,7 @@ test('a session paints its conversation in the terminal', async () => {
     says('done — **all** green'),
   )
   assertStringIncludes(out, 'run the tests')
-  assertStringIncludes(out, 'Used a tool')
+  assertStringIncludes(out, 'Used a tool: deno task test')
   assertStringIncludes(out, 'done —')
   assertStringIncludes(out, 'all') // the **bold** word, dressed not dropped
   assertStringIncludes(out, 'green')

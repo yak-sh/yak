@@ -166,6 +166,44 @@ export let sessionKinds: Registry<Kind> = define<Kind>([
   ...kinds.renderers,
 ])
 
+/** What a call was for, in a line: what its caller said of it, else its
+ * command, else its first words.
+ *
+ * ```ts
+ * import { subject } from './talk.ts'
+ * import { equal } from '@yaks/testing'
+ * equal(subject({ command: 'git status', timeout: 5 }), 'git status')
+ * equal(subject({ command: 'ls', description: 'List files' }), 'List files')
+ * equal(subject({ path: 'notes.md' }), 'notes.md')
+ * equal(subject({ limit: 5 }), '')
+ * ```
+ */
+export let subject = (args: Comp = {}): string => {
+  let said = [args.description, args.command, ...Object.values(args)]
+    .map((v) => Array.isArray(v) ? v.join(' ') : v)
+    .find((v) => typeof v == 'string' && v.trim())
+  return gist(String(said ?? ''))
+}
+
+// A tool with no title or step of its own (a shell, an imported transcript's)
+// is said with what it was called with: "Shell: git status".
+let telling = (names: Names, declared: (tool: string) => boolean): Names =>
+(
+  tool,
+  args,
+) => {
+  let said = names(tool, args)
+  let of = declared(tool) ? '' : subject(args)
+  return of
+    ? {
+      ...said,
+      doing: `${said.doing.replace(/…$/, '')}: ${of}`,
+      done: `${said.done}: ${of}`,
+      icon: args?.command ? 'run' : said.icon,
+    }
+    : said
+}
+
 /** What a page stands among the lines, by the moment it was said. */
 export type Note = { id: string; at?: string; node: ReactNode }
 
@@ -245,13 +283,17 @@ let Talk = ({ e, io, ctx }: Props): JSX.Element => {
     ids.length ? { named: `.entity.eid=${ids.join(',')}&*` } : {},
   )
   let byId = new Map((named?.rows ?? []).map((b) => [b.entity.eid, b]))
-  let names = namer({
+  let plain = namer({
     tools: Object.fromEntries(
       tools.flatMap((t) => {
         let tool = comp(byId.get(t), 'tool')
         return tool ? [[t, tool as Named]] : []
       }),
     ),
+  })
+  let names = telling(plain, (t) => {
+    let tool = comp(byId.get(t), 'tool')
+    return !!(tool?.title || tool?.step)
   })
   let who = comp(byId.get(persona ?? ''), 'doc')?.title as string | undefined
   let live = ['running', 'pending'].includes(

@@ -53,6 +53,11 @@ test('a session draws as its conversation, from the entries it asks for', () => 
     document.querySelector('#row-a .Transcript_Bubble')?.textContent,
     'Find the map',
   )
+  // A tool that says nothing of itself is said with what it was called with.
+  equal(
+    document.querySelector('#row-c summary')?.textContent,
+    'Used a tool: map',
+  )
   // Each line leads to its entry's own page.
   equal(document.querySelector('#row-o .Menu_More')?.getAttribute('href'), '/o')
 })
