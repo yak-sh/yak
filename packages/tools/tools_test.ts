@@ -1382,7 +1382,7 @@ test('a call this runner does not take is left alone', async () => {
 
 // A native transcript's call, which its session runs with the tools it
 // offered: the results the ready rule, then recovery once a holder that died
-// left it claimed, gave it. Run before the cases are timed.
+// left it claimed, then the end of that holder, gave it. Run before the cases are timed.
 let dispatched = await (async () => {
   let { g, r } = watched([echo], {
     tool_async: { component: true, properties: {} },
@@ -1399,11 +1399,13 @@ let dispatched = await (async () => {
   let ready = (await g.read('.result&*')).length
   await g.apply([{ entity: { eid: 'theirs' }, execution: { by: 'dead' } }])
   await r.drive({ redrive: true })
-  return [ready, (await g.read('.result&*')).length]
+  let driven = (await g.read('.result&*')).length
+  await r.interrupt('its process died', 'dead')
+  return [ready, driven, (await g.read('.result&*')).length]
 })()
 
 test('a call its writer runs by an effect of its own is left to that effect', () => {
-  assertEquals(dispatched, [0, 0])
+  assertEquals(dispatched, [0, 0, 0])
 })
 
 let wakes = {

@@ -32,7 +32,7 @@ import {
   type Reply,
   type Request,
 } from '@yaks/model'
-import { toolEid } from '@yaks/tools'
+import { runner, toolEid } from '@yaks/tools'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { sessionDoc } from './comp.ts'
 import { sessions } from './plugin.ts'
@@ -1298,6 +1298,47 @@ test('a replacement worker collects the same durable tool result after shutdown'
     'operation completed',
   ])
   assertEquals(runs, 1)
+})
+
+test('a call whose worker crashed is recovered by the next, not ended or run again', async () => {
+  let runs = 0
+  let { model } = script(() => done)
+  let tool: Runner['tools'][number] = {
+    name: 'slow',
+    description: 'Launch something that outlives its worker',
+    parameters: { type: 'object', properties: {} },
+    run: () => (runs++, 'ran again'),
+    recover: () => 'read from its receipt',
+  }
+  let p = proc(store(), 'w2', model, { tools: [tool] })
+  await p.g.apply([
+    { entity: { eid: toolEid(tool.name) }, tool: { name: tool.name } },
+    { entity: { eid: 'w1' }, exit: {} },
+    ...ask('s1'),
+    {
+      entity: { eid: 's1:ask' },
+      entry: { session: 's1' },
+      ask: { through: 's1:in' },
+      attempt: {},
+    },
+    {
+      entity: { eid: 's1:call' },
+      entry: { session: 's1' },
+      call: { to: toolEid(tool.name), id: 'c1', args: {}, source: 's1:ask' },
+      tool_async: {},
+      execution: { by: 'w1' },
+    },
+  ], { trusted: true })
+  // What the next host does for a process that ended without closing.
+  await runner(p.g, { tools: [], owner: 'w2' }).interrupt('w1 died', 'w1')
+  await p.fx.work(p.g)
+  await p.fx.idle()
+  let entries = await transcript(p.g, 's1')
+  assertEquals(entries.filter((b) => b.result).map(textOf), [
+    'read from its receipt',
+  ])
+  assertEquals(runs, 0)
+  assertEquals(statusOf(entries), 'settled')
 })
 
 // A worker leaves while its transcript waits on a child, and another takes the

@@ -322,7 +322,9 @@ export type Runner = {
    * before its tools returned writes, so no claim of its own is left to lapse
    * and run again somewhere it was never asked. Given a `holder`, the calls
    * that holder claimed and never answered instead, read from the graph: what
-   * is written for a process that ended without writing it itself. */
+   * is written for a process that ended without writing it itself. One its
+   * writer runs by an effect of its own (`tool_async`) is left to that effect,
+   * which takes it up again. */
   interrupt: (why: string, holder?: Eid) => Promise<Bundle[]>
   /** Give an unstarted or abandoned, anonymously claimed call a result
    * without invoking its tool. A claimed call's effects may have landed. */
@@ -999,6 +1001,8 @@ export let runner = (g: Graph, opts: Opts): Runner => {
       let cut: { call: Bundle; started?: number }[] = holder == null
         ? [...held.values()]
         : (await g.read(line`.execution.by=${holder}&!results&.call&*`))
+          // Its writer's effect takes it up again (./result.ts `HELD`).
+          .filter((call) => !call.tool_async)
           .map((call) => ({ call }))
       for (let { call, started } of cut) {
         let fault = cutOff(call, why)
