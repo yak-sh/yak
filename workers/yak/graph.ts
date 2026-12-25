@@ -297,6 +297,7 @@ import {
 import { crew, doors, type Effects, effects } from '@yaks/effects'
 import { settling } from '@yaks/effects/tools'
 import { standDoor } from '@yaks/builders/stand'
+import { turnDoor, type Turns } from '@yaks/session/turn-door'
 import {
   fields,
   find,
@@ -634,7 +635,12 @@ import { keeper } from '@yaks/directory/eid-keeper'
 import { added, eids as everyEid } from '@yaks/sqlite/meta'
 import { writeLog } from '@yaks/sqlite/writes'
 import { instrumentActor, instrumentEid } from '@yaks/platform/instrument'
-import { admits, commandReply, runsAs } from '@yaks/connector/app-command'
+import {
+  admits,
+  type Caller,
+  commandReply,
+  runsAs,
+} from '@yaks/connector/app-command'
 import { vaulted, vaultOf } from '@yaks/connections/vault'
 import { connectionAccess } from '@yaks/connections/access'
 import { decoded, INTENT, logged, rekey, replayed, writes } from '@yaks/api/log'
@@ -3339,6 +3345,7 @@ export class Store extends Durable {
           trusted: {
             ...doors(() => this.#effects),
             ...standDoor(() => this.#host),
+            ...turnDoor(() => this.#modelTurns),
           },
         }
         : {},
@@ -4459,9 +4466,10 @@ export class Store extends Durable {
     }
   }
 
-  #command = async (
+  // Who a command's call speaks for and at what role, as this store judges it:
+  // refused where they may not read the app.
+  #commander = async (
     g: Graph,
-    name: string,
     def: ToolDef,
     call: Bundle,
     input?: Bundle,
@@ -4543,6 +4551,18 @@ export class Store extends Durable {
       ...(actor?.by && actor.by != person ? { actor: actor.by } : {}),
       ...(actor?.via ? { via: actor.via } : {}),
     }
+    return { held, actor, caller }
+  }
+
+  #command = async (
+    g: Graph,
+    name: string,
+    def: ToolDef,
+    call: Bundle,
+    input?: Bundle,
+  ) => {
+    let { held, actor, caller } = await this.#commander(g, def, call, input)
+    let { person, role, roles } = caller, appId = this.#get('app')
     // The kept command template is the writer's vocabulary, not
     // the current host's. Only old declarative apply commands need
     // the session bridge; worker replies and current templates
@@ -4642,6 +4662,29 @@ export class Store extends Durable {
         value: answered.json ?? answered.value,
       },
     }]
+  }
+
+  // What this store answers a kernel that runs its turns. A command that calls
+  // the app's worker is only judged here, so this store waits on none.
+  #modelTurns: Turns<Caller> = {
+    as: (who, bundles, via) => this.#stored(this.#graph).as(who, bundles, via),
+    command: async (name, def, call, input) => {
+      if (def.worker != null) {
+        let { held, caller } = await this.#commander(
+          this.#graph,
+          def,
+          call,
+          input,
+        )
+        if (held) {
+          this.#used(true)
+          return { caller }
+        }
+      }
+      return {
+        answer: await this.#command(this.#graph, name, def, call, input),
+      }
+    },
   }
 
   // ---- the clock (D-37562) -------------------------------------------------

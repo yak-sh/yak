@@ -57,6 +57,7 @@
     "./model-effects": "./model-effects.ts",
     "./model-inputs": "./model-inputs.ts",
     "./model-recovery": "./model-recovery.ts",
+    "./turn-door": "./turn-door.ts",
     "./private-model-images": "./private-model-images.ts",
     "./shown": "./shown.ts"
   },

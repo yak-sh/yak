@@ -36,6 +36,9 @@ import { maintenance } from '@yaks/effects'
 
 export type AppModels = {
   app: string
+  /** who holds a transcript's lease while its turn runs (default the app): a
+   * host that is one of several running them names itself */
+  holder?: string
   graph: Graph
   commands: () => Tools
   command: (
@@ -186,7 +189,10 @@ let transcripts = (at: AppModels, app: string): Handlers => {
     return privateImages({ ...chosen, model: held(chosen.model) })
   }
   return running(at.graph, {
-    holder: app,
+    holder: at.holder ?? app,
+    // A call an earlier holder left unanswered is the app's still: the lease
+    // keeps two from running one transcript.
+    owner: app,
     model: models[first],
     resolveModel: async (using, model, prior) => {
       // A turn may precede the app's first deploy. Provider identities are

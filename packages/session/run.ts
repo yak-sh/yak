@@ -445,7 +445,12 @@ let step = async (
   )
   let drained = draining(r.stopping, stop, r.clock, r.grace)
   try {
-    return await react(g, session, { ...r, owner: r.holder, signal }, read)
+    return await react(
+      g,
+      session,
+      { ...r, owner: r.owner ?? r.holder, signal },
+      read,
+    )
   } finally {
     drained()
     unwatch()
@@ -1019,7 +1024,7 @@ export let running = (
     // A restarted effect inspects uncertain execution instead of replaying it.
     let deps = {
       ...r,
-      owner: r.holder,
+      owner: r.owner ?? r.holder,
       asyncTools: false,
       runCall: call.entity.eid,
       toolStartedAt: r.clock?.now() ?? began,
