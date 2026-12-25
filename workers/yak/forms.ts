@@ -4,7 +4,7 @@
 // which only it knows, and sends a submission as its bytes, never its stream,
 // so the store's door can send it again when a deploy's restart cuts it off
 // (door.ts `storeOf`).
-import { FORM, native, noFile } from '@yaks/forms/routes'
+import { FORM, native, noFile, refusal } from '@yaks/forms/routes'
 import type { Door as Shown } from '@yaks/forms/fill'
 import type { Answer, Asked } from './apps.ts'
 import type { Door } from '@yaks/durable-object/door'
@@ -60,13 +60,17 @@ export let formUpload = (
     `${FORM}${encodeURIComponent(params.get('form') ?? '')}`,
     async (r) => {
       if (!r.ok) return r
-      let why = noFile(await r.json() as Shown, params.get('question'))
-      return why
+      let form = await r.json() as Shown
+      let why = noFile(form, params.get('question'))
+      if (!why) return null
+      // A closed form turns the sender down. A missing question on an open
+      // form is the page's mistake and remains reportable.
+      return form.open
         ? new Response(why, {
           status: 400,
           headers: { 'cache-control': 'no-store' },
         })
-        : null
+        : refusal(why)
     },
     {},
     KERNEL,

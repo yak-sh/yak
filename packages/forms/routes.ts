@@ -16,6 +16,7 @@ import { Refused } from '@yaks/graph/errors'
 import { submission, urlencoded } from '@yaks/api/body'
 import type { Handler, Route } from '@yaks/api/routed'
 import { IDEMPOTENCY } from '@yaks/api/log'
+import { REFUSED } from '@yaks/api/headers'
 import {
   accepted,
   type Answers,
@@ -44,6 +45,11 @@ export type Host = {
 let NO_STORE = { 'cache-control': 'no-store' }
 let reply = (message: string, status: number) =>
   new Response(message, { status, headers: NO_STORE })
+
+/** A submission turned down for what its sender did is marked as meant, so
+ * the page's reporter does not file it as a bug. Missing forms stay unmarked. */
+export let refusal = (message: string, status = 400): Response =>
+  new Response(message, { status, headers: { ...NO_STORE, [REFUSED]: '1' } })
 let nothing = () => new Response(null, { status: 204, headers: NO_STORE })
 
 // The form a path names, decoded strictly: an incomplete escape names none.
@@ -185,7 +191,7 @@ export let door = (host: Host, options: Options = {}): Handler => {
     let answers: unknown, signs: Signs = {}
     let sent = await submission(req, options.maxBytes)
     if ('error' in sent && sent.error == 'too_large') {
-      return reply('The form submission is too large.', 413)
+      return refusal('The form submission is too large.', 413)
     }
     if ('fields' in sent) {
       answers = posted(await asked(), sent.fields)
@@ -211,7 +217,7 @@ export let door = (host: Host, options: Options = {}): Handler => {
     // person the app knows is never screened: their form comes filled in.
     let why = person ? undefined : screened(signs)
     if (why && missing(await asked(), answers as Answers).length) {
-      return reply('Answer every required question.', 400)
+      return refusal('Answer every required question.')
     }
     let me = await known(person)
     let came = options.arrived?.(req)
@@ -229,7 +235,7 @@ export let door = (host: Host, options: Options = {}): Handler => {
         ...why ? { held: { why } } : { completed: {} },
       }])
     } catch (error) {
-      if (error instanceof Refused) return reply(error.message, 400)
+      if (error instanceof Refused) return refusal(error.message)
       throw error
     }
     return nothing()

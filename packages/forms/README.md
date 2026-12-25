@@ -318,6 +318,8 @@ signs}` in JSON, or a native post's fields (`posted`, `signsOf`),
 files a registration and answers 204. Invalid answers get a 400 response. A host
 can set `options.maxBytes` to limit either format. A larger submission gets a
 413 response with the same browser redirect behavior as other errors. A
+submission turned down for what its sender did carries `x-yak-refused`, so the
+page's reporter files no bug; a form that is not there does not carry it. A
 submission carrying an `idempotency-key` it has filed before is not filed again.
 A submission `screened` as a bot's is filed `held` and not `completed`.
 

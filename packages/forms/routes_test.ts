@@ -97,6 +97,14 @@ test('GET shows the form a page draws, and nothing it does not', async () => {
   equal((await ask('/api/form/tea', { method: 'PUT' })).status, 405)
 })
 
+test('a sign-up turned down is marked as meant, and a missing form is not', async () => {
+  let { ask, send } = await fixture()
+  let no = await send({ answers: {} })
+  equal([no.status, no.headers.get('x-yak-refused')], [400, '1'])
+  let gone = await ask('/api/form/none')
+  equal([gone.status, gone.headers.get('x-yak-refused')], [404, null])
+})
+
 test('a sign-up is filed once per key, as whoever sent it', async () => {
   let { send, filed } = await fixture()
   let once = { 'idempotency-key': 'k' }
