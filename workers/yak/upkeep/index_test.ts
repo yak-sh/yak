@@ -1,12 +1,19 @@
 // The directory, yak-upkeep and the kernel's `Upkeep`, each reached only as its
 // binding reaches it: what a directory write owes once an owner leaves a seat.
 import { line } from '@yaks/query'
-import { equal, test, until } from '@yaks/testing'
+import { cleanup, equal, test, until } from '@yaks/testing'
 import { SEATED } from '../build-door.ts'
 import { appStore, stamp } from '../directory.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import type { Env } from '../env.ts'
-import { fresh, letters, recording, seed, signIn } from '../probe.ts'
+import {
+  cloudflare,
+  fresh,
+  letters,
+  recording,
+  seed,
+  signIn,
+} from '../probe.ts'
 import { relayDoor } from '../relay-door.ts'
 import { graphOver } from '../relay-graph.ts'
 import { meta } from '../speaks.ts'
@@ -198,6 +205,55 @@ test("yak-upkeep does what an app's store owes outside itself", async () => {
   equal(
     mine().some((d) => d[0] == 'mourned' && (d[2] as string[]).includes(gone)),
     true,
+  )
+})
+
+test("yak-upkeep registers a visitor's writes and closes a lapsed call", async () => {
+  let cf = cloudflare()
+  cleanup(() => cf.stop())
+  Object.assign(env, {
+    REALTIME_APP: 'app',
+    REALTIME_TOKEN: 'a-token',
+    REALTIME_API: cf.url,
+  })
+  let slug = `calls${crypto.randomUUID().slice(0, 6)}`
+  let them = await seed(k, [{ slug, apps: ['club'] }])
+  let app = them.eids[`${slug}/club`]
+  let space = (await k.dir.at(them.eids[slug]))!
+  let club = metaOf(
+    appStore(env.STORE, space, (await k.dir.app(space, 'club'))!, env),
+    KERNEL,
+  )
+  // A signed-out browser is known by its instrument, never a person.
+  await club.apply([
+    { entity: { eid: crypto.randomUUID() }, doc: { title: 'A guest' } },
+  ], { ...KERNEL, 'x-yak-via': crypto.randomUUID() })
+  await until(() => did.some((d) => d[0] == 'registered' && d[1] == app), {
+    label: 'the visitor registered',
+    timeout: 5_000,
+  })
+
+  let opened = await fetch(`${cf.url}/apps/app/sessions/new`, {
+    method: 'POST',
+    body: '{}',
+  })
+  let { sessionId } = await opened.json()
+  let lease = crypto.randomUUID()
+  await club.apply([{
+    entity: { eid: lease },
+    sfu: { session: sessionId, key: 'a hash' },
+    wake: { at: new Date(Date.now() - 1000).toISOString() },
+  }])
+  await until(async () => {
+    await k.settled()
+    return !(await club.query('.sfu', { trusted: true, live: true })).length
+  }, { label: 'the lease dropped', timeout: 5_000 })
+  equal(
+    did.filter((d) =>
+      d[0] == 'closed' && (d[1] as { entity: { eid: string } }).entity.eid ==
+        lease
+    ).length,
+    1,
   )
 })
 
