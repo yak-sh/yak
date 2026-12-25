@@ -401,7 +401,6 @@ test('a signed-in reader gets the saved fold with the home app’s feedback pill
 let checked = await answer(
   new Request('https://yaks.app/home/api/release?version=1'),
   home.env,
-  '/home/api/release',
 )
 
 test("an open tab of the apex asks the home app's own api of its releases, which leaves a stranger a stranger", async () => {
@@ -419,7 +418,6 @@ let [atApex, atApp] = await Promise.all([
       headers: { cookie: owner },
     }),
     home.env,
-    `/home/${door}`,
   ),
   appsFetch(new Request(`https://yak.yaks.app/home/${door}`), home.env),
 ].map(async (got) => {

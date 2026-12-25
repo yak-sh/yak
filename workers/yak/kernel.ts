@@ -143,7 +143,7 @@ export let atApex = async (req: Request, env: Env) => {
   let dashboard = atSpace && 'view' in atSpace && atSpace.view == 'dashboard'
   let answer = dashboard
     ? await bound(env.APPS, apps.fetch, env).fetch(req)
-    : await (await import('./apex.ts')).answer(req, env, r.path)
+    : await (await import('./apex.ts')).answer(req, env)
   if (dashboard && env.CF_VERSION_METADATA?.id) {
     let headers = new Headers(answer.headers)
     headers.append(

@@ -14,7 +14,7 @@
 // host reads them (@yaks/host/config `revealed`): `{"binding": "AI"}` is the
 // binding, `{"secret": "KEY"}` the secret. What is built from one env is kept
 // for as long as that env object is.
-import { type Passing, routed } from '@yaks/api/routed'
+import { answering, type Passing } from '@yaks/api/routed'
 import { lazy } from '@yaks/fp'
 import {
   type Config,
@@ -197,15 +197,8 @@ export let compose = (
     named.reduceRight<(request: Request) => Promise<Response>>(
       (next, [plugin, f]) => {
         let routes = f.routes?.(options(plugin, env), env) ?? []
-        let ask = async (request: Request) => {
-          let path = new URL(request.url).pathname
-          for (let route of routes) {
-            if (!routed(route, request.method, path)) continue
-            let answered = await route.handle(request)
-            if (answered) return answered
-          }
-          return await next(request)
-        }
+        let ask = async (request: Request) =>
+          await answering(routes, request) ?? await next(request)
         let wrap = f.wrap?.(options(plugin, env), env)
         return wrap ? (request) => wrap(request, ask) : ask
       },

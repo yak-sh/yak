@@ -184,7 +184,6 @@ test('service customers retain their identity and lose authority after revocatio
       headers: { cookie: await as(eli) },
     }),
     env,
-    '/connect/service',
   )
   assertEquals(consentPage.status, 200)
   assertStringIncludes(
@@ -227,7 +226,6 @@ test('service customers retain their identity and lose authority after revocatio
         body: new URLSearchParams(sent),
       }),
       env,
-      '/connect/service',
     )
   assertEquals(
     (await approve({ request: fields.request }, await as(eli))).status,
@@ -246,7 +244,6 @@ test('service customers retain their identity and lose authority after revocatio
       headers: { authorization: 'Bearer not-a-browser-session' },
     }),
     env,
-    '/connect/service',
   )
   assertEquals(bearerOnly.status, 303)
   let changed = await apps.fetch(
@@ -363,7 +360,6 @@ test('the consent page returns the person to the page of the app they asked from
     let page = await apex(
       new Request(pending.url, { headers: { cookie } }),
       env,
-      '/connect/service',
     )
     let { document } = parseHTML(await page.text())
     let fields = Object.fromEntries(
@@ -379,7 +375,6 @@ test('the consent page returns the person to the page of the app they asked from
         body: new URLSearchParams(fields),
       }),
       env,
-      '/connect/service',
     )
     return [
       document.querySelector('a')?.getAttribute('href'),
@@ -420,7 +415,6 @@ test("a private app's customer calls its services through its worker, and only t
   let page = await apex(
     new Request(pending.url, { headers: browser }),
     env,
-    '/connect/service',
   )
   let fields = Object.fromEntries(
     [...parseHTML(await page.text()).document.querySelectorAll('input')]
@@ -436,7 +430,6 @@ test("a private app's customer calls its services through its worker, and only t
       body: new URLSearchParams(fields),
     }),
     env,
-    '/connect/service',
   )
   assertEquals(approved.status, 303)
   assertEquals(

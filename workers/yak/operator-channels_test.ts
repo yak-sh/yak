@@ -612,7 +612,6 @@ let wholeAt = async (sent: string) => {
   let res = await atApex(
     new Request(`https://yaks.app${path}`),
     f.env,
-    path,
   )
   return { status: res.status, html: await res.text() }
 }

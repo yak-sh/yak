@@ -39,7 +39,6 @@ test('an app reader must approve a scope on the platform before an agent gets a 
           : {},
       }),
       env,
-      url.pathname,
     )
 
   let login = await open()

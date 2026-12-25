@@ -13,7 +13,7 @@ MAPS.put(
   new Uint8Array([7]),
 )
 let at = (path: string, env = { MAPS } as unknown as Env) =>
-  answer(new Request(`https://yaks.app${path}`), env, path)
+  answer(new Request(`https://yaks.app${path}`), env)
 
 test('the apex serves map tiles, TileJSON and fonts from the bucket', async () => {
   let tile = await at('/maps/0/0/0.mvt')

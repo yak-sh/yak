@@ -17,6 +17,7 @@ import { inviteQrDoor, ticketed } from '@yaks/directory/letter-links'
 // the listings Site caches, sign-in, the dashboard, the admin's directory,
 // money, phones and the owner's doors. Loaded on the first request to the
 // apex, so an isolate woken for a space's page never compiles them (T-148886).
+import { answering, type Passing } from '@yaks/api/routed'
 import * as apps from './apps.ts'
 import { packageAt } from '@yaks/serving/kept'
 import { installFile } from '@yaks/serving/install-icons'
@@ -112,178 +113,18 @@ let stepping = (env: Env): funnel.StepDoor => ({
     }),
 })
 
-// The apex: the platform's own pages and doors.
-export let answer = async (req: Request, env: Env, path: string) => {
-  if (
-    (req.method == 'GET' || req.method == 'HEAD') && releaseScript.test(path)
-  ) {
-    return releaseAsset(req, env.ASSETS, env.BLOBS)
-  }
-  if (path == MANAGED_BROWSER || path.startsWith(MANAGED_BROWSER + '/')) {
-    return (await import('./managed-browser.ts')).managedDoor(req, env)
-  }
-  if (path === '/mail/resend-box') {
-    return (await import('./resend-box.ts')).box(req, env)
-  }
-  let noticed = path.match(/^\/mail\/([a-z0-9-]+)$/)
-  if (noticed) {
-    return (await import('./mail-receipts.ts')).receipts(req, env, noticed[1])
-  }
-  // Package modules (@yaks/esbuild/file) and the compiler's packs, on the
-  // origin common to every app. Files caches them by content, without a
-  // tenant or release discriminator.
-  if (path.startsWith(MODULES_AT) || path.startsWith('/__packages/')) {
-    return (await import('./files.ts')).door(env).fetch(
-      new Request(packageAt(path), {
-        method: req.method,
-        headers: req.headers,
-      }),
-    )
-  }
-  // Map tiles and fonts for every app's maps (maps.ts, @yaks/maps).
-  if (path.startsWith('/maps/')) {
-    return (await import('./maps.ts')).fetch(req, env)
-  }
-  if (path == '/icons.svg') {
-    return new Response(sprite(), {
-      headers: {
-        'content-type': 'image/svg+xml',
-        'cache-control': 'public, max-age=3600',
-      },
-    })
-  }
-  if (path == AGENT_APPROVAL) {
-    let { agentConsent } = await import('@yaks/connector/agent-consent')
-    let dir = dirPart.directoryAt(env)
-    return agentConsent(req, env, {
-      session: () => sessionReading(req, env, dir),
-      appAt: dir.appAt,
-      standing: (space, app, person) =>
-        dirPart.appRoleFor(env, dir, space, app, person),
-      friend: dir.friendOfOwner,
-      tools: (space, app) => toolsOf(env, space, app),
-      address: (space, app) => dirPart.url(space, app, env),
-      lost: () => lost(env),
-      page: (at, ...parts) => page(env, at, ...parts),
-      copying,
-    })
-  }
-  if (path == '/connect/service') {
-    return (await import('./service-consent.ts')).serviceConsent(req, env)
-  }
-  // A person's spaces and account (apps.ts `manage`).
-  if (path == MANAGE || path.startsWith(`${MANAGE}/`)) {
-    return bound(env.APPS, apps.fetch, env).fetch(req)
-  }
-  // The home app's own doors (site.ts `HOME_API`): its pages are the apex's,
-  // and its `api/` the address it has on its space's hostname, where the
-  // request is carried and served as any app's door is: the pencil's
-  // drafts and saves, and every open tab's release check (public/release.js).
-  if (path.startsWith(`${site.HOME_API}api/`)) {
-    return homeDoor(req, env, true)
-  }
-  // A texted link approving one act its Operator was asked for by a number
-  // alone (operator-approvals.ts).
-  if (path == APPROVE) {
-    return (await import('./operator-approvals.ts')).approvalDoor(req, env)
-  }
-  // The whole of a text that went cut to fit (text-whole.ts).
-  let whole = wholed(path)
-  if (whole) {
-    return (await import('./text-whole.ts')).wholeDoor(req, env, whole)
-  }
-  // A TV paired by a code (screen.ts): its page, and the phone's.
-  if (path == '/tv' || path.startsWith('/tv/')) {
-    return (await import('./screen.ts')).fetch(req, env)
-  }
-  // An invite's QR code as a PNG, which a member letter shows, signed out.
-  let code = await inviteQrDoor(req, env, qrPng)
-  if (code) return code
-  // A member's one-click unsubscribe from yaks.app's letters to its members
-  // (@yaks/mail/member-letters), signed out.
-  if (path == UNSUBSCRIBE) {
-    let { page } = await import('./pages.ts')
-    let secret = env.SESSION_SECRET
-    let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
-    return unsubscribeDoor(req, {
-      person: async (t) => secret ? await ticketed(t, secret) : null,
-      off: (person) =>
-        dir.stamp({
-          entities: [{
-            entity: { eid: person },
-            unsubscribed: { at: new Date().toISOString() },
-          }],
-        }),
-      page: (title, lead, status, ...parts) =>
-        page(env, {
-          title,
-          lead,
-          status,
-          headers: { 'cache-control': 'no-store' },
-        }, ...parts),
-    })
-  }
-  if (
-    path == '/login' || path.startsWith('/login/') || path == '/connect' ||
-    path == START ||
-    path == INVITE || path.startsWith(INVITE + '/') ||
-    path.startsWith(INVITED) || path == LOGOUT ||
-    // Closing a space (identity.ts `closing`, T-33166): a signed-in page and
-    // its form, so it belongs with the rest of the cookie's surface rather
-    // than at the connector door an agent speaks to.
-    path.startsWith('/space/') ||
-    path.startsWith('/oauth/') || path.startsWith('/.well-known/oauth-')
-  ) {
-    return bound(env.IDENTITY, identity, env).fetch(req)
-  }
-  // Money, before the connector. `/api/*` at the apex is otherwise all
-  // mcp.ts's, a door that answers a JSON 404 to everything but `/mcp`. The
-  // checkout and portal doors sit under that prefix because they are the same
-  // part (billing.ts) and are reachable only from a signed-in page — never
-  // from a tool answer (C-33033).
-  if (path.startsWith('/api/billing/')) {
-    return bound(env.BILLING, billing.fetch, env).fetch(req)
-  }
-  if (path == UPLOAD_PATH) {
-    let c = clock()
-    return c.counting(async () => {
-      let [{ receiveUpload }, { reachOf }] = await Promise.all([
-        import('@yaks/blob/upload-door'),
-        import('./connector-tools.ts'),
-      ])
-      let answer = await receiveUpload(req, {
-        signer: env.SESSION_SECRET ? signer(env.SESSION_SECRET) : undefined,
-        now: () => (env.CLOCK ?? system).now(),
-        refusing: (error) => refusing(error, { request: `PUT ${UPLOAD_PATH}` }),
-        reach: ({ person, actor, instrument }) =>
-          reachOf({
-            env,
-            dir: directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-              git: gitLoan(lentStore(env)),
-              copy: copyOf(env),
-              time: env.CLOCK,
-            }),
-            person,
-            who: { person, actor, instrument, via: 'grant' },
-          }),
-      })
-      return timed(answer, c)
-    })
-  }
-  // The payment provider's webhook doors (payment-doors.ts), each its own
-  // endpoint with its own signing secret. Not under `/api/` — that prefix is
-  // the graph's — and guarded all the same, as every write is (@yaks/platform/routes
-  // `guarded`). It costs them nothing: a provider posts server to server with
-  // no Origin at all, and an absent Origin is allowed (@yaks/platform/routes `sameOrigin`).
-  let paid = await paymentDoor(req, env)
-  if (paid) return paid
-  // A phone's doors, for any provider config.ts `phoneConfig` lends as `via`
-  // (phones.ts): its texts, their outcomes and its calls ringing, as it
-  // posts them (operator-texts.ts); a call's audio, streamed to the Operator
-  // it reached (operator-calls.ts); and the texts to a number a space bought
-  // (number-door.ts) or to a person's own number, as its callback sends them
-  // under the ticket it was given (operator-line.ts). A speech provider whose own line carries calls
-  // rings `/<provider>/calls` (operator-carried.ts).
+// A phone's doors, for any provider config.ts `phoneConfig` lends as `via`
+// (phones.ts): its texts, their outcomes and its calls ringing, as it
+// posts them (operator-texts.ts); a call's audio, streamed to the Operator
+// it reached (operator-calls.ts); and the texts to a number a space bought
+// (number-door.ts) or to a person's own number, as its callback sends them
+// under the ticket it was given (operator-line.ts). A speech provider whose own line carries calls
+// rings `/<provider>/calls` (operator-carried.ts).
+let phoneDoor = async (
+  req: Request,
+  env: Env,
+  path: string,
+): Promise<Response | null> => {
   let [, via, door] = /^\/([^/]+)\/([^/]+)$/.exec(path) ?? []
   if (via && door == 'events') {
     let event = await (await import('./chat.ts')).events(req, env, via)
@@ -318,255 +159,475 @@ export let answer = async (req: Request, env: Env, path: string) => {
           await lineDoor(req, env, via, phone.own!),
     )
   }
-  // What the platform takes from a sale (sell.ts `fees`, T-34554), read and
-  // set by whoever owns the `yak` space. Before the connector, for the reason
-  // the billing doors are: `/api/*` at the apex is otherwise all mcp.ts's, and
-  // this is not a tool — the connector's roster is fixed and public (T-34541),
-  // and a rate is the owner's own door, not a thing an agent may move.
-  if (path == '/api/fee') return sell.fees(req, env)
-  if (path == '/api/space-fee') return sell.fees(req, env, true)
-  // Which spaces sell on the platform's own account (sell.ts `houses`), the
-  // same owner's door for the same reason.
-  if (path == '/api/house') return sell.houses(req, env)
-  // What yaks.app changed that bears on a space's apps, told to its Operator
-  // and its connected agents (@yaks/mail/platform-news): the same
-  // owner's door for the same reason.
-  if (path == NEWS) {
-    let at = await sell.platformOwner(req, env, 'a space is told of changes')
-    if (at instanceof Response) return at
-    let { dir, who } = at
-    let { builderOf, SPACE } = await import('./build-door.ts')
-    return newsDoor(req, {
-      space: (slug) => dir.space(slug),
-      apps: (space) => dir.apps(space),
-      ask: async (space, say, request, id) => {
-        let [owner] = await dir.owners(space)
-        if (!owner) return false
-        let response = await builderOf(env, space.eid)(() =>
-          new Request('https://builder/operator/receive', {
-            method: 'POST',
-            headers: {
-              'content-type': 'application/json',
-              'x-yak-person': owner,
-              [SPACE]: space.eid,
-            },
-            body: JSON.stringify({ say, request, options: { id } }),
-          })
-        )
-        if (!response.ok) {
-          throw Error(`the Operator refused the news (${response.status})`)
-        }
-        await response.body?.cancel()
-        return true
-      },
-      keep: (space, body) =>
-        dirPart.stamp(env, {
-          entities: [{ entity: { eid: space.eid }, platform_news: { body } }],
-        }, { actor: { by: who.actor ?? who.person!, via: who.via } }),
-    })
-  }
-  // How every Operator's calls are answered (speech.ts `callsDoor`), the
-  // same owner's door for the same reason.
-  if (path == '/api/operator-calls') {
-    let { callsDoor } = await import('./speech.ts')
-    return callsDoor(req, env)
-  }
-  // What a speech provider answers a session's setup, asked with yaks.app's
-  // own key (@yaks/speech/speech-setup).
-  if (path == SPEECH_SETUP) {
-    let { platformOwner } = await import('./sell.ts')
-    let at = await platformOwner(req, env, 'a speech setup is checked')
-    if (at instanceof Response) return at
-    let { speechOn, upgrading } = await import('./speech.ts')
-    let { speechSetup } = await import('@yaks/speech/speech-setup')
-    let open = upgrading({ request: 'speech setup' })
-    return speechSetup(req, {
-      on: speechOn(env),
-      open,
-      words: PLATFORM_WORDS,
-    })
-  }
-  // A space's model budget, set by the same owner (budget.ts, T-137556),
-  // before the connector for the same reason as the fee's.
-  if (path == '/api/budget') return budget.fetch(req, env)
-  if (path == CONTRACTS) {
-    return (await import('./support-contracts.ts')).supportDoor(req, env)
-  }
-  if (path == '/api/comp') return comp.fetch(req, env)
-  if (path == '/api/plan') return plan.fetch(req, env)
-  if (path == '/api/spaces') return freeSpaces.fetch(req, env)
-  if (path == '/api/invite-credit') return inviteCredit.fetch(req, env)
-  // A page of ours in Cloudflare's browser, for the platform's test accounts
-  // (browse.ts, T-1637), before the connector for the same reason as the fee's.
-  if (path == browse.PATH || path == browse.ADMIN_PATH) {
-    return browse.fetch(req, env, path)
-  }
-  // Shep's answers to support threads (support-door.ts), the owner's
-  // door, before the connector for the same reason as the fee's.
-  if (path == support.PATH) return support.fetch(req, env)
-  if (
-    path == '/api/feedback' || /^\/support\/[^/]+\/screenshot\.jpg$/.test(path)
-  ) {
-    let { pageFeedback, pageScreenshot } = await import('./feedback.ts')
-    let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
-    return path == '/api/feedback'
-      ? pageFeedback(req, env, dir)
-      : pageScreenshot(req, env, dir, path)
-  }
-  // A support thread's own page (feedback.ts), signed in: the link the
-  // feedback tool answers with.
-  if (path.startsWith(`${SUPPORT}/`)) {
-    let { threadPage } = await import('./feedback.ts')
-    let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
-    return threadPage(req, env, dir, path)
-  }
-  // The tunnel a space has to a machine (tunnel.ts, T-39585): the owner's own
-  // door, before the connector for the same reason as the fee's.
-  if (path == '/api/tunnel') return tunnel.fetch(req, env)
-  // What that machine calls out through (machine-link.ts, T-3914).
-  if (
-    path == '/api/machine' || path == '/api/machine/fetch' ||
-    path == '/api/machine/sandbox' || path == '/api/machine/export'
-  ) {
-    return (await import('./machine-link.ts')).fetch(req, env)
-  }
-  if (path == POSTER_SOURCE) {
-    return posterSource(
-      req,
-      r2RawObjects(env.BLOBS),
-      env.SESSION_SECRET ? signer(env.SESSION_SECRET) : undefined,
-    )
-  }
-  // The store mover's sweep (sweep.ts, D-45640): the owner's door onto every
-  // store's rehearsal and wake, before the connector for the same reason.
-  if (
-    path == sweep.PATH || path == sweep.IDLE_PATH ||
-    path == sweep.ACCOUNT_PATH || path == sweep.RELOCATE_PATH ||
-    path == sweep.OPERATOR_PATH || path == sweep.STORE_COPY_PATH ||
-    path == sweep.GRAVES_PATH || path == sweep.USES_PATH ||
-    path == sweep.OPERATOR_GRAPH_PATH || path == sweep.ICONS ||
-    path == sweep.VIDEO_POSTERS
-  ) {
-    return sweep.fetch(req, env)
-  }
-  // What breaks in the platform's own pages (page-report.ts), before the
-  // connector for the same reason as the fee's.
-  if (path == pageReport.PATH) return pageReport.answer(req, env)
-  if (path == INTERACTION_PATH) {
-    return pageReport.interactions(req, env)
-  }
-  // A click on a home-page call to action (@yaks/visits/funnel-step), before
-  // the connector for the same reason.
-  if (path == funnel.CLICKED) return funnel.clicked(req, stepping(env))
-  // A home page's visit, counted by its script (`loaded`).
-  if (path == funnel.LOADED) return funnel.loaded(req, stepping(env))
-  // A page's recording for replay (replays.ts), loaded when one arrives.
-  if (path == REPLAY) return (await import('./replays.ts')).door(req, env)
-  // The funnel as data for the box's admin_funnel tool (admin.ts
-  // `funnelDoor`), the owner's door, before the connector for the same reason.
-  if (path == '/api/funnel') {
-    return (await import('./admin.ts')).funnelDoor(req, env)
-  }
-  if (connectorPath(path) || path.startsWith('/api/')) {
-    return bound(env.MCP, mcp, env).fetch(req)
-  }
-  // The one static token OpenAI's apps directory fetches to verify the domain.
-  // Not identity.ts's — the oauth well-known is that door's metadata; this is a
-  // separate single verification string, served from a secret so the repo
-  // carries no token, and 404 when unset.
-  if (path == '/.well-known/openai-apps-challenge') {
-    return env.OPENAI_APPS_CHALLENGE == null ? lost(env) : new Response(
-      env.OPENAI_APPS_CHALLENGE,
-      { headers: { 'content-type': 'text/plain; charset=utf-8' } },
-    )
-  }
-  // Crawlers, connection callbacks, a seller's connected account and the
-  // catalog's logos are the apex's own doors.
-  let said = await seo(req, path, env, () =>
-    publisherPage.addresses(
-      directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-        copy: copyOf(env),
-        time: env.CLOCK,
-        public: true,
-      }),
-      env,
-    )) ??
-    await callback({ env, req, path, space: null }) ??
-    await sell.callback({ env, req, path, space: null }) ??
-    await logoDoor(env, path)
-  if (said) return said
-  if (installFile(path) && (req.method == 'GET' || req.method == 'HEAD')) {
-    return homeDoor(req, env)
-  }
-  // The apex's public pages are cached behind a separate entrypoint; only
-  // these paths reach it, without credentials or unbounded query strings.
-  if ((req.method == 'GET' || req.method == 'HEAD') && isListing(path)) {
-    let page = await site.forward(req, env, path)
-    if (isHome(req, path, page)) funnel.step(env, 'home', req)
-    return page
-  }
-  // The gallery's ticketed review stays on this uncached gateway.
-  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-    copy: copyOf(env),
-    time: env.CLOCK,
-  })
-  if (path == install.PATH) return install.answer(req, env, dir)
-  // A published app's own page (app-page.ts): read from the offers on every
-  // visit, so an unpublished app's page is gone the moment it is.
-  if (path.startsWith(PAGE)) {
-    return appPage.answer(req, env, path, dir)
-  }
-  // A listed skill's page (skill-page.ts), read the same way.
-  if (path.startsWith(SKILLS)) {
-    return skillPage.answer(req, env, path, dir)
-  }
-  // A publisher's page (publisher-page.ts): what a space shares in public.
-  if (path.startsWith(PUBLISHER)) {
-    return publisherPage.answer(req, env, path, dir)
-  }
-  if (path == gallery.REVIEW) {
-    let { call } = await import('./tools.ts')
-    let shown = await gallery.answer(req, env, path, dir, call)
-    if (shown) return shown
-  }
-  // The MCP tools called by hand (@yaks/connector/mcp-repl): a signed-in page
-  // of the apex's own, the one origin `/mcp` takes a cookie from.
-  if (path == MCP_REPL && (req.method == 'GET' || req.method == 'HEAD')) {
-    let claims = await sessionReading(req, env, dir)
-    if (!claims) {
-      return new Response(null, {
-        status: 303,
-        headers: {
-          location: `/login?return=${encodeURIComponent(MCP_REPL)}`,
-          'cache-control': 'no-store',
-        },
-      })
-    }
-    return page(env, {
-      title: 'MCP tools',
-      lead: 'Call every tool, resource and prompt an agent gets, signed in ' +
-        'as yourself.',
-      layout: 'McpPage',
-      headers: {
-        'cache-control': 'no-store',
-        'content-security-policy': "frame-ancestors 'none'",
-      },
-    }, mcpReplView(claims.person))
-  }
-  // @yaks/ui's own guide, public like the site's style guide beside it.
-  if (path == UI_GUIDE && (req.method == 'GET' || req.method == 'HEAD')) {
-    return (await import('./ui-guide.ts')).answer(req, env)
-  }
-  // The platform admin's directory, signed in and uncached like the review.
-  if (adminPath(path)) {
-    let c = clock()
-    return c.counting(async () => {
-      let admin = await c.time('page_modules', () => import('./admin.ts'))
-      return timed((await admin.answer(req, env, path, dir, c))!, c)
-    })
-  }
-  // A space's own address, its Operator (D-473): last but the site's files,
-  // so a space never stands where the apex serves anything of its own.
-  if (spaced(path)) return bound(env.APPS, apps.fetch, env).fetch(req)
-  return site.statics(req, env, path, dir)
+  return null
 }
+
+// What yaks.app changed that bears on a space's apps, told to its Operator
+// and its connected agents (@yaks/mail/platform-news), by whoever owns the
+// `yak` space.
+let news = async (req: Request, env: Env): Promise<Response> => {
+  let at = await sell.platformOwner(req, env, 'a space is told of changes')
+  if (at instanceof Response) return at
+  let { dir, who } = at
+  let { builderOf, SPACE } = await import('./build-door.ts')
+  return newsDoor(req, {
+    space: (slug) => dir.space(slug),
+    apps: (space) => dir.apps(space),
+    ask: async (space, say, request, id) => {
+      let [owner] = await dir.owners(space)
+      if (!owner) return false
+      let response = await builderOf(env, space.eid)(() =>
+        new Request('https://builder/operator/receive', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-yak-person': owner,
+            [SPACE]: space.eid,
+          },
+          body: JSON.stringify({ say, request, options: { id } }),
+        })
+      )
+      if (!response.ok) {
+        throw Error(`the Operator refused the news (${response.status})`)
+      }
+      await response.body?.cancel()
+      return true
+    },
+    keep: (space, body) =>
+      dirPart.stamp(env, {
+        entities: [{ entity: { eid: space.eid }, platform_news: { body } }],
+      }, { actor: { by: who.actor ?? who.person!, via: who.via } }),
+  })
+}
+
+// A route of the apex: `paths` as @yaks/api/routed matches them.
+let on = (
+  paths: string | string[],
+  handle: (
+    req: Request,
+    path: string,
+  ) => Response | null | Promise<Response | null>,
+  method = '*',
+): Passing[] =>
+  [paths].flat().map((path) => ({
+    method,
+    path,
+    handle: (req) => handle(req, new URL(req.url).pathname),
+  }))
+
+// A path and everything beneath it.
+let under = (path: string) => [path, `${path}/*`]
+
+/** The apex's routes: the platform's own pages and doors, asked in this order.
+ * The order is what decides between two that match. The owner's `/api/` doors
+ * stand before the connector's, which answers every other `/api/` path with a
+ * JSON 404, and none of them is a tool: the connector's roster is fixed and
+ * public (T-34541). A space's own address stands last but the site's files, so
+ * a space never stands where the apex serves anything of its own. */
+export let routes = (env: Env): Passing[] => {
+  let dirOf = () => directory(bound(env.DIRECTORY, dirPart.fetch, env))
+  // The directory as a public page reads it: the serving copy will do.
+  let listed = () =>
+    directory(bound(env.DIRECTORY, dirPart.fetch, env), {
+      copy: copyOf(env),
+      time: env.CLOCK,
+    })
+  let toApps = (req: Request) => bound(env.APPS, apps.fetch, env).fetch(req)
+  return [
+    ...on(
+      '*',
+      (req, path) =>
+        releaseScript.test(path)
+          ? releaseAsset(req, env.ASSETS, env.BLOBS)
+          : null,
+      'GET',
+    ),
+    ...on(
+      under(MANAGED_BROWSER),
+      async (req) =>
+        (await import('./managed-browser.ts')).managedDoor(req, env),
+    ),
+    ...on(
+      '/mail/resend-box',
+      async (req) => (await import('./resend-box.ts')).box(req, env),
+    ),
+    ...on('/mail/*', async (req, path) => {
+      let noticed = path.match(/^\/mail\/([a-z0-9-]+)$/)
+      return noticed &&
+        (await import('./mail-receipts.ts')).receipts(req, env, noticed[1])
+    }),
+    // Package modules (@yaks/esbuild/file) and the compiler's packs, on the
+    // origin common to every app. Files caches them by content, without a
+    // tenant or release discriminator.
+    ...on(
+      [`${MODULES_AT}*`, '/__packages/*'],
+      async (req, path) =>
+        (await import('./files.ts')).door(env).fetch(
+          new Request(packageAt(path), {
+            method: req.method,
+            headers: req.headers,
+          }),
+        ),
+    ),
+    // Map tiles and fonts for every app's maps (maps.ts, @yaks/maps).
+    ...on(
+      '/maps/*',
+      async (req) => (await import('./maps.ts')).fetch(req, env),
+    ),
+    ...on('/icons.svg', () =>
+      new Response(sprite(), {
+        headers: {
+          'content-type': 'image/svg+xml',
+          'cache-control': 'public, max-age=3600',
+        },
+      })),
+    ...on(AGENT_APPROVAL, async (req) => {
+      let { agentConsent } = await import('@yaks/connector/agent-consent')
+      let dir = dirPart.directoryAt(env)
+      return agentConsent(req, env, {
+        session: () => sessionReading(req, env, dir),
+        appAt: dir.appAt,
+        standing: (space, app, person) =>
+          dirPart.appRoleFor(env, dir, space, app, person),
+        friend: dir.friendOfOwner,
+        tools: (space, app) => toolsOf(env, space, app),
+        address: (space, app) => dirPart.url(space, app, env),
+        lost: () => lost(env),
+        page: (at, ...parts) => page(env, at, ...parts),
+        copying,
+      })
+    }),
+    ...on(
+      '/connect/service',
+      async (req) =>
+        (await import('./service-consent.ts')).serviceConsent(req, env),
+    ),
+    // A person's spaces and account (apps.ts `manage`).
+    ...on(under(MANAGE), toApps),
+    // The home app's own doors (site.ts `HOME_API`): its pages are the apex's,
+    // and its `api/` the address it has on its space's hostname, where the
+    // request is carried and served as any app's door is: the pencil's
+    // drafts and saves, and every open tab's release check (public/release.js).
+    ...on(`${site.HOME_API}api/*`, (req) => homeDoor(req, env, true)),
+    // A texted link approving one act its Operator was asked for by a number
+    // alone (operator-approvals.ts).
+    ...on(
+      APPROVE,
+      async (req) =>
+        (await import('./operator-approvals.ts')).approvalDoor(req, env),
+    ),
+    // The whole of a text that went cut to fit (text-whole.ts).
+    ...on('/text/*', async (req, path) => {
+      let whole = wholed(path)
+      return whole &&
+        (await import('./text-whole.ts')).wholeDoor(req, env, whole)
+    }),
+    // A TV paired by a code (screen.ts): its page, and the phone's.
+    ...on(
+      under('/tv'),
+      async (req) => (await import('./screen.ts')).fetch(req, env),
+    ),
+    // An invite's QR code as a PNG, which a member letter shows, signed out.
+    ...on('*', (req) => inviteQrDoor(req, env, qrPng)),
+    // A member's one-click unsubscribe from yaks.app's letters to its members
+    // (@yaks/mail/member-letters), signed out.
+    ...on(UNSUBSCRIBE, (req) => {
+      let secret = env.SESSION_SECRET
+      return unsubscribeDoor(req, {
+        person: async (t) => secret ? await ticketed(t, secret) : null,
+        off: (person) =>
+          dirOf().stamp({
+            entities: [{
+              entity: { eid: person },
+              unsubscribed: { at: new Date().toISOString() },
+            }],
+          }),
+        page: (title, lead, status, ...parts) =>
+          page(env, {
+            title,
+            lead,
+            status,
+            headers: { 'cache-control': 'no-store' },
+          }, ...parts),
+      })
+    }),
+    // Signing in and out, invitations and OAuth. Closing a space (identity.ts
+    // `closing`, T-33166) is a signed-in page and its form, so it belongs with
+    // the rest of the cookie's surface rather than at the connector door an
+    // agent speaks to.
+    ...on([
+      ...under('/login'),
+      '/connect',
+      START,
+      ...under(INVITE),
+      `${INVITED}*`,
+      LOGOUT,
+      '/space/*',
+      '/oauth/*',
+      '/.well-known/oauth-*',
+    ], (req) => bound(env.IDENTITY, identity, env).fetch(req)),
+    // Checkout and the billing portal (billing.ts), reachable only from a
+    // signed-in page and never from a tool answer (C-33033).
+    ...on(
+      '/api/billing/*',
+      (req) => bound(env.BILLING, billing.fetch, env).fetch(req),
+    ),
+    ...on(UPLOAD_PATH, (req) => {
+      let c = clock()
+      return c.counting(async () => {
+        let [{ receiveUpload }, { reachOf }] = await Promise.all([
+          import('@yaks/blob/upload-door'),
+          import('./connector-tools.ts'),
+        ])
+        let answer = await receiveUpload(req, {
+          signer: env.SESSION_SECRET ? signer(env.SESSION_SECRET) : undefined,
+          now: () => (env.CLOCK ?? system).now(),
+          refusing: (error) =>
+            refusing(error, { request: `PUT ${UPLOAD_PATH}` }),
+          reach: ({ person, actor, instrument }) =>
+            reachOf({
+              env,
+              dir: directory(bound(env.DIRECTORY, dirPart.fetch, env), {
+                git: gitLoan(lentStore(env)),
+                copy: copyOf(env),
+                time: env.CLOCK,
+              }),
+              person,
+              who: { person, actor, instrument, via: 'grant' },
+            }),
+        })
+        return timed(answer, c)
+      })
+    }),
+    // The payment provider's webhook doors (payment-doors.ts), each its own
+    // endpoint with its own signing secret. A provider posts with no Origin,
+    // which the guard every write passes allows (@yaks/platform/routes
+    // `sameOrigin`).
+    ...on('*', (req) => paymentDoor(req, env)),
+    ...on('*', (req, path) => phoneDoor(req, env, path)),
+    // What the platform takes from a sale (sell.ts `fees`, T-34554), and which
+    // spaces sell on its own account (`houses`), read and set by whoever owns
+    // the `yak` space.
+    ...on('/api/fee', (req) => sell.fees(req, env)),
+    ...on('/api/space-fee', (req) => sell.fees(req, env, true)),
+    ...on('/api/house', (req) => sell.houses(req, env)),
+    ...on(NEWS, (req) => news(req, env)),
+    // How every Operator's calls are answered (speech.ts `callsDoor`).
+    ...on(
+      '/api/operator-calls',
+      async (req) => (await import('./speech.ts')).callsDoor(req, env),
+    ),
+    // What a speech provider answers a session's setup, asked with yaks.app's
+    // own key (@yaks/speech/speech-setup).
+    ...on(SPEECH_SETUP, async (req) => {
+      let at = await sell.platformOwner(req, env, 'a speech setup is checked')
+      if (at instanceof Response) return at
+      let { speechOn, upgrading } = await import('./speech.ts')
+      let { speechSetup } = await import('@yaks/speech/speech-setup')
+      return speechSetup(req, {
+        on: speechOn(env),
+        open: upgrading({ request: 'speech setup' }),
+        words: PLATFORM_WORDS,
+      })
+    }),
+    // A space's model budget (budget.ts, T-137556).
+    ...on('/api/budget', (req) => budget.fetch(req, env)),
+    ...on(
+      CONTRACTS,
+      async (req) =>
+        (await import('./support-contracts.ts')).supportDoor(req, env),
+    ),
+    ...on('/api/comp', (req) => comp.fetch(req, env)),
+    ...on('/api/plan', (req) => plan.fetch(req, env)),
+    ...on('/api/spaces', (req) => freeSpaces.fetch(req, env)),
+    ...on('/api/invite-credit', (req) => inviteCredit.fetch(req, env)),
+    // A page of ours in Cloudflare's browser, for the platform's test accounts
+    // (browse.ts, T-1637).
+    ...on(
+      [browse.PATH, browse.ADMIN_PATH],
+      (req, path) => browse.fetch(req, env, path),
+    ),
+    // Shep's answers to support threads (support-door.ts).
+    ...on(support.PATH, (req) => support.fetch(req, env)),
+    ...on(
+      '/api/feedback',
+      async (req) =>
+        (await import('./feedback.ts')).pageFeedback(req, env, dirOf()),
+    ),
+    // A support thread's screenshot, and its own page (feedback.ts), signed
+    // in: the link the feedback tool answers with.
+    ...on(
+      '/support/*',
+      async (req, path) =>
+        /^\/support\/[^/]+\/screenshot\.jpg$/.test(path)
+          ? (await import('./feedback.ts'))
+            .pageScreenshot(req, env, dirOf(), path)
+          : null,
+    ),
+    ...on(
+      `${SUPPORT}/*`,
+      async (req, path) =>
+        (await import('./feedback.ts')).threadPage(req, env, dirOf(), path),
+    ),
+    // The tunnel a space has to a machine (tunnel.ts, T-39585), and what that
+    // machine calls out through (machine-link.ts, T-3914).
+    ...on('/api/tunnel', (req) => tunnel.fetch(req, env)),
+    ...on(
+      [
+        '/api/machine',
+        '/api/machine/fetch',
+        '/api/machine/sandbox',
+        '/api/machine/export',
+      ],
+      async (req) => (await import('./machine-link.ts')).fetch(req, env),
+    ),
+    ...on(POSTER_SOURCE, (req) =>
+      posterSource(
+        req,
+        r2RawObjects(env.BLOBS),
+        env.SESSION_SECRET ? signer(env.SESSION_SECRET) : undefined,
+      )),
+    // The store mover's sweep (sweep.ts, D-45640): the owner's door onto every
+    // store's rehearsal and wake.
+    ...on([
+      sweep.PATH,
+      sweep.IDLE_PATH,
+      sweep.ACCOUNT_PATH,
+      sweep.RELOCATE_PATH,
+      sweep.OPERATOR_PATH,
+      sweep.STORE_COPY_PATH,
+      sweep.GRAVES_PATH,
+      sweep.USES_PATH,
+      sweep.OPERATOR_GRAPH_PATH,
+      sweep.ICONS,
+      sweep.VIDEO_POSTERS,
+    ], (req) => sweep.fetch(req, env)),
+    // What breaks in the platform's own pages (page-report.ts).
+    ...on(pageReport.PATH, (req) => pageReport.answer(req, env)),
+    ...on(INTERACTION_PATH, (req) => pageReport.interactions(req, env)),
+    // A click on a home-page call to action (@yaks/visits/funnel-step), and a
+    // home page's visit, counted by its script.
+    ...on(funnel.CLICKED, (req) => funnel.clicked(req, stepping(env))),
+    ...on(funnel.LOADED, (req) => funnel.loaded(req, stepping(env))),
+    // A page's recording for replay (replays.ts).
+    ...on(REPLAY, async (req) => (await import('./replays.ts')).door(req, env)),
+    // The funnel as data for the box's admin_funnel tool (admin.ts).
+    ...on(
+      '/api/funnel',
+      async (req) => (await import('./admin.ts')).funnelDoor(req, env),
+    ),
+    ...on(
+      '*',
+      (req, path) =>
+        connectorPath(path) || path.startsWith('/api/')
+          ? bound(env.MCP, mcp, env).fetch(req)
+          : null,
+    ),
+    // The one static token OpenAI's apps directory fetches to verify the
+    // domain, served from a secret so the repo carries no token, and 404 when
+    // unset.
+    ...on(
+      '/.well-known/openai-apps-challenge',
+      () =>
+        env.OPENAI_APPS_CHALLENGE == null ? lost(env) : new Response(
+          env.OPENAI_APPS_CHALLENGE,
+          { headers: { 'content-type': 'text/plain; charset=utf-8' } },
+        ),
+    ),
+    // Crawlers, connection callbacks, a seller's connected account and the
+    // catalog's logos.
+    ...on('*', (req, path) =>
+      seo(req, path, env, () =>
+        publisherPage.addresses(
+          directory(bound(env.DIRECTORY, dirPart.fetch, env), {
+            copy: copyOf(env),
+            time: env.CLOCK,
+            public: true,
+          }),
+          env,
+        ))),
+    ...on('*', (req, path) => callback({ env, req, path, space: null })),
+    ...on('*', (req, path) => sell.callback({ env, req, path, space: null })),
+    ...on('*', (_req, path) => logoDoor(env, path)),
+    ...on(
+      '*',
+      (req, path) => installFile(path) ? homeDoor(req, env) : null,
+      'GET',
+    ),
+    // The apex's public pages are cached behind a separate entrypoint; only
+    // these paths reach it, without credentials or unbounded query strings.
+    ...on('*', async (req, path) => {
+      if (!isListing(path)) return null
+      let page = await site.forward(req, env, path)
+      if (isHome(req, path, page)) funnel.step(env, 'home', req)
+      return page
+    }, 'GET'),
+    ...on(install.PATH, (req) => install.answer(req, env, listed())),
+    // A published app's own page (app-page.ts): read from the offers on every
+    // visit, so an unpublished app's page is gone the moment it is. A listed
+    // skill's (skill-page.ts) and a publisher's (publisher-page.ts) are too.
+    ...on(
+      `${PAGE}*`,
+      (req, path) => appPage.answer(req, env, path, listed()),
+    ),
+    ...on(
+      `${SKILLS}*`,
+      (req, path) => skillPage.answer(req, env, path, listed()),
+    ),
+    ...on(
+      `${PUBLISHER}*`,
+      (req, path) => publisherPage.answer(req, env, path, listed()),
+    ),
+    // The gallery's ticketed review stays on this uncached gateway.
+    ...on(gallery.REVIEW, async (req, path) => {
+      let { call } = await import('./tools.ts')
+      return gallery.answer(req, env, path, listed(), call)
+    }),
+    // The MCP tools called by hand (@yaks/connector/mcp-repl): a signed-in page
+    // of the apex's own, the one origin `/mcp` takes a cookie from.
+    ...on(MCP_REPL, async (req) => {
+      let claims = await sessionReading(req, env, listed())
+      if (!claims) {
+        return new Response(null, {
+          status: 303,
+          headers: {
+            location: `/login?return=${encodeURIComponent(MCP_REPL)}`,
+            'cache-control': 'no-store',
+          },
+        })
+      }
+      return page(env, {
+        title: 'MCP tools',
+        lead: 'Call every tool, resource and prompt an agent gets, signed in ' +
+          'as yourself.',
+        layout: 'McpPage',
+        headers: {
+          'cache-control': 'no-store',
+          'content-security-policy': "frame-ancestors 'none'",
+        },
+      }, mcpReplView(claims.person))
+    }, 'GET'),
+    // @yaks/ui's own guide, public like the site's style guide beside it.
+    ...on(
+      UI_GUIDE,
+      async (req) => (await import('./ui-guide.ts')).answer(req, env),
+      'GET',
+    ),
+    // The platform admin's directory, signed in and uncached like the review.
+    ...on('*', (req, path) => {
+      if (!adminPath(path)) return null
+      let c = clock()
+      return c.counting(async () => {
+        let admin = await c.time('page_modules', () => import('./admin.ts'))
+        return timed((await admin.answer(req, env, path, listed(), c))!, c)
+      })
+    }),
+    // A space's own address, its Operator (D-473).
+    ...on('*', (req, path) => spaced(path) ? toApps(req) : null),
+    ...on('*', (req, path) => site.statics(req, env, path, listed())),
+  ]
+}
+
+/** What the apex answers. */
+export let answer = async (req: Request, env: Env): Promise<Response> =>
+  await answering(routes(env), req) ?? lost(env)

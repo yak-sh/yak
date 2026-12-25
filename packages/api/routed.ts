@@ -47,6 +47,35 @@ export let routed = (
     ? path.startsWith(route.path.slice(0, -1))
     : route.path == path)
 
+/** What the first of `routes` to answer says, asked in the order listed, or
+ * null where every one that matches passes.
+ *
+ * ```ts
+ * import { answering } from '@yaks/api/routed'
+ * import { equal } from '@yaks/testing'
+ * let route = (path: string, said: string | null) => ({
+ *   method: 'GET',
+ *   path,
+ *   handle: () => said == null ? null : new Response(said),
+ * })
+ * let routes = [route('/a', null), route('/*', 'first'), route('/a', 'last')]
+ * equal(await (await answering(routes, new Request('http://box/a')))?.text(), 'first')
+ * equal(await answering(routes.slice(0, 1), new Request('http://box/a')), null)
+ * ```
+ */
+export let answering = async (
+  routes: Passing[],
+  request: Request,
+): Promise<Response | null> => {
+  let path = new URL(request.url).pathname
+  for (let route of routes) {
+    if (!routed(route, request.method, path)) continue
+    let answered = await route.handle(request)
+    if (answered) return answered
+  }
+  return null
+}
+
 /** The path a request names to doors that answer under `under` as well as at
  * the root: its own path with `under` taken off its front where it starts
  * there, so `/api/query` is `/query` to doors under `/api`, as a page's
