@@ -18,7 +18,7 @@ import { line } from '@yaks/query'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { type Bundle, type Comp, mint, minted } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
-import { after, type Clock, system, within } from '@yaks/fp'
+import { after, type Clock, system } from '@yaks/fp'
 import { CallError } from '@yaks/tools/errors'
 import type { Step } from '@yaks/tools/title'
 import {
@@ -106,18 +106,16 @@ type Host = Ctx & {
 }
 /** Where a host keeps what each server last offered (its tools, or the sign-in
  * it asks for), as text by key, so a catalogue read by a new isolate need not
- * wait on a slow server. An offer kept within the last minute is given without
- * asking the server. An older one is given once the server has taken `wait` ms
- * (300 by default), and `retain` holds the live read that replaces it. An
- * offer conveys no authority: which servers are reached is read each time, and
- * every call checks its own. */
+ * wait on its servers. An offer kept within the last minute is given without
+ * asking the server. An older one is given at once too, and `retain` holds the
+ * live read that replaces it for the next catalogue. An offer conveys no
+ * authority: which servers are reached is read each time, and every call checks
+ * its own. */
 export type Listings = {
   get: (key: string) => string | undefined
   set: (key: string, value: string) => void
   retain: (work: Promise<void>) => void
-  wait?: number
 }
-let LISTING_WAIT = 300
 // How long a kept offer stands without its server being asked, as long as an
 // open connection's own listing does (`connectedClients`). Each step of a
 // conversation reads the catalogue, and steps run at once share one request's
@@ -1186,7 +1184,7 @@ export let remoteCommands = (
       })
       if (!was) return await live
       listings.retain(live.then(() => {}, host.report))
-      return await within(live, listings.wait ?? LISTING_WAIT) ?? was
+      return was
     }))
     return {
       commands: distinctCommands(all, found.flatMap(([tools]) => tools)),

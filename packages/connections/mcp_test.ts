@@ -879,7 +879,9 @@ test('a catalogue gives what a slow server last offered, and never past a change
   let f = fixture('Read me first.')
   let rows = new Map<string, string>(), work: Promise<void>[] = []
   let gate = Promise.resolve(), refusing = false
+  let arrived = Promise.withResolvers<void>()
   let fetcher: typeof fetch = async (input, init) => {
+    arrived.resolve()
     await gate
     return refusing
       ? new Response(null, { status: 401 })
@@ -899,7 +901,6 @@ test('a catalogue gives what a slow server last offered, and never past a change
         get: (k) => rows.get(k),
         set: (k, v) => void rows.set(k, v),
         retain: (w) => void work.push(w),
-        wait: 0,
       },
     }, { fetch: fetcher })
   let said = async () => {
@@ -925,9 +926,12 @@ test('a catalogue gives what a slow server last offered, and never past a change
   await Promise.all(work)
   let shut = Promise.withResolvers<void>()
   gate = shut.promise
+  arrived = Promise.withResolvers<void>()
   assertEquals(await said(), [['Publish it anew'], ['Read me first.']])
 
-  // Reach is read each time, whatever is kept.
+  // Reach is read each time, whatever is kept. The read behind the last answer
+  // is at the server first: one still starting would be refused with it.
+  await arrived.promise
   seat = null
   assertEquals(await said(), [[], []])
   seat = 'owns'
@@ -997,6 +1001,36 @@ test('a catalogue reads its servers’ connections beside the vault, not after i
     ),
     [true, true],
   )
+  assertEquals(failures, [])
+})
+
+test('a catalogue gives an old kept offer without waiting for the live one, which the next gives', async () => {
+  let { host, person, failures } = await setup()
+  let f = fixture('Read me first.')
+  let rows = new Map<string, string>(), work: Promise<void>[] = []
+  let space = mint(), now = 0
+  let cold = () =>
+    remoteCommands(person, {
+      ...host,
+      now: () => now += 60_000,
+      space,
+      listings: {
+        get: (k) => rows.get(k),
+        set: (k, v) => void rows.set(k, v),
+        retain: (w) => void work.push(w),
+      },
+    }, { fetch: f.fetcher })
+  let said = async () => {
+    let { commands } = await cold().catalogue()
+    return commands.map((c) => c.description.split('] ')[1])
+  }
+  await cold().configure({ name: 'Books', url: 'https://books.test/mcp' })
+  assertEquals(await said(), ['Publish a mockup'])
+  f.describe('Publish it anew')
+  assertEquals(await said(), ['Publish a mockup'])
+  await Promise.all(work)
+  assertEquals(await said(), ['Publish it anew'])
+  await Promise.all(work)
   assertEquals(failures, [])
 })
 

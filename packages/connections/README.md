@@ -756,8 +756,8 @@ and `restore` brings it back. `shown` and `tools` are what a page shows, and
 `acted` is what a page's forms do. The host gives the graph, the vault, where a
 person signs in, and how a server on a machine is reached. A host that also
 gives `listings` has `catalogue` keep what each server last offered, its tools
-or the sign-in it asks for, and give that when the server takes longer than 300
-ms to answer again. The live answer replaces it, and changed settings or a
+or the sign-in it asks for, and give that at once. One a minute old or more is
+asked for again behind the answer, for the next catalogue. Changed settings or a
 changed credential retire it.
 
 A server that takes a key, from adding it to erasing what it left behind:
