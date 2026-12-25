@@ -124,7 +124,9 @@ them relayed.
 `yak-model` (`model/`) runs the conversation steps, tools and other work of each
 space's Operator (@yaks/platform/space-steps), relayed through the kernel's
 `SpaceSteps` (`space-relay.ts`): each run gets the Operator's store over its
-object's door (@yaks/operator/operator-remote). No store rings it yet.
+object's door (@yaks/operator/operator-remote). It is rung through
+`SPACE_STEPS`, for the spaces `OPERATOR_STEPS_SPACES` names; any other Operator
+runs its own.
 
 A relayed effect is claimed by its Worker and run by the kernel
 (`directory-relay.ts`, and `app-relay.ts` for an app's Store), whose writes land
