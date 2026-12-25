@@ -24,6 +24,8 @@ import {
 let comp = (b: Bundle | undefined, name: string): Comp | undefined =>
   b?.[name] as Comp | undefined
 
+let deferred = (task: Bundle): boolean => !!(task.blocked || task.snoozed)
+
 type Report = Host['report']
 
 let lastCall = async (
@@ -44,8 +46,15 @@ let candidates = async (g: Graph, session: string): Promise<Bundle[]> => {
     line`.entity.eid=${session}&.native&!session.ended&.fields=entity.eid,session.source`,
   )
   if (!native) return []
+  let snooze = g.vocab.comp('snoozed') ? ['snoozed.until'] : []
   let tasks = await g.read(
-    line`.task&.claim.session=${session}&!completed&!cancelled&.fields=entity,doc.title,claim.at,blocked`,
+    line`.task&.claim.session=${session}&!completed&!cancelled&.fields=${[
+      'entity',
+      'doc.title',
+      'claim.at',
+      'blocked',
+      ...snooze,
+    ]}`,
   )
   if (!tasks.length) return []
   let source = comp(native, 'session')?.source
@@ -80,20 +89,23 @@ let candidates = async (g: Graph, session: string): Promise<Bundle[]> => {
     let [waiting] = await g.read(
       line`(.requires|.contains)&.edge.from=${id}&.edge.to.task&!edge.to.completed&!edge.to.cancelled&.fields=entity.eid&.limit=1`,
     )
-    if (!waiting && (!task.blocked || await atRest(g, session, id))) {
+    if (!waiting && (!deferred(task) || await atRest(g, session, id))) {
       open.push(task)
     }
   }
   return open
 }
 
-let guard = (session: string, task: Bundle): Bundle => ({
+let guard = (g: Graph, session: string, task: Bundle): Bundle => ({
   entity: task.entity,
   $was: {
     claim: { session: token(session), at: token(comp(task, 'claim')?.at) },
     completed: { at: token(null) },
     cancelled: { at: token(null) },
     blocked: { since: token(comp(task, 'blocked')?.since) },
+    ...g.vocab.comp('snoozed')
+      ? { snoozed: { until: token(comp(task, 'snoozed')?.until) } }
+      : {},
   },
 })
 
@@ -175,7 +187,7 @@ let handBack = async (
     comp(reply, 'created')?.by
   let body = String(comp(reply, 'content')?.body ?? '')
   let applied = await g.apply([
-    { ...guard(session, task), claim: null },
+    { ...guard(g, session, task), claim: null },
     ...reports ? [] : [{
       entity: { eid: derivedEid(`native-handoff|${eid}`) },
       comment: { target: id },
@@ -192,8 +204,8 @@ let handBack = async (
     trusted: true,
     when: (tx) => after(tailOf(tx, session), (last) => last == tail),
   })
-  // An explicit blocker is a handoff, not an unfinished-session defect.
-  if (!applied.length || task.blocked) return
+  // A block or snooze is a handoff, not an unfinished-session defect.
+  if (!applied.length || deferred(task)) return
   await report?.(
     new Error(
       `Native session settled with unfinished claimed work: ${
@@ -210,8 +222,8 @@ let handBack = async (
 
 /** Ask about each open claim when the session ends with it, and hand it back
  * once a reminder brings no more work. Pending tool results and working
- * children can wake the session on their own. An explicit blocker needs no
- * reminder: hand back that claim once nothing is due to resume its work. */
+ * children can wake the session on their own. Blocked or snoozed work needs
+ * no reminder: hand back the claim if nothing is due to resume the session. */
 export let recoverSettled = (g: Graph, report?: Report) => {
   let recover = async (session: string): Promise<boolean> => {
     let tail = await tailOf(g, session)
@@ -234,7 +246,7 @@ export let recoverSettled = (g: Graph, report?: Report) => {
     let owed: [Bundle, string][] = []
     let used: Bundle[] = []
     for (let task of tasks) {
-      let eid = !task.blocked && await owing(g, session, task, called)
+      let eid = !deferred(task) && await owing(g, session, task, called)
       if (eid) owed.push([task, eid])
       else used.push(task)
     }
@@ -244,7 +256,7 @@ export let recoverSettled = (g: Graph, report?: Report) => {
         if (await currentStatus(g, session) != 'settled') return true
         await g.apply(
           owed.flatMap(([task, eid]) => [
-            guard(session, task),
+            guard(g, session, task),
             reminder(g, session, task, eid, heard),
           ]),
           { trusted: true },

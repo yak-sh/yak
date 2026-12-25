@@ -1153,13 +1153,16 @@ use the registered `session.status` derived property).
 
 ### Unfinished claims
 
-When a native session settles with an open claim, the harness gives it one
-recovery input per claim. The session can finish the task, record what remains
-and release its claim, or record what the task is waiting on. If the claim is
-still open when the session settles again, the harness records its latest reply
-on the task, releases the claim, and reports the fallback to the tracker.
-Blocked work, dependencies, pending child or tool results, answered comment
-sessions, and work owned by Heal are left to those paths.
+When a native session settles with an open claim, the harness asks it to finish,
+hand off the work, or record what it is waiting for. If the session still holds
+the claim and does no more work after a reminder, the harness keeps the latest
+reply on the task, releases the claim, and reports the fallback to the tracker.
+It caps reminders for each claim.
+
+Blocked or snoozed work needs no reminder or tracker report. The harness
+releases that claim unless the session is still due to resume, for example when
+a wake is aimed at it. Dependencies, pending child or tool results, answered
+comment sessions, and work owned by Heal are left to those paths.
 
 ## Session workspaces
 

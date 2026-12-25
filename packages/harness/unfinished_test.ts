@@ -65,6 +65,9 @@ let fixture = async (mode: string) => {
       task: {},
       doc: { title: 'Policy trace' },
       claim: { session },
+      ...mode.startsWith('snoozed')
+        ? { snoozed: { until: '2099-01-01T00:00:00Z' } }
+        : {},
       ...mode.startsWith('blocked')
         ? { blocked: { on: 'external approval' } }
         : {},
@@ -98,7 +101,7 @@ let fixture = async (mode: string) => {
       blocked: { on: 'the leaf' },
     }, link('root', 'requires', task))
   }
-  if (mode == 'blocked-wake') {
+  if (mode == 'blocked-wake' || mode == 'snoozed-wake') {
     writes.push({
       entity: { eid: 'wake' },
       wake: { at: '2099-01-01T00:00:00Z', target: session },
@@ -265,6 +268,7 @@ test('a session whose calls never close its task is handed back', async () => {
 for (
   let mode of [
     'blocked-wake',
+    'snoozed-wake',
     'dependency',
     'outside',
     'comment',
@@ -295,6 +299,16 @@ for (let mode of ['blocked', 'blocked-leaf']) {
     }
   })
 }
+
+let snoozed = await fixture('snoozed')
+test('a settled session releases snoozed work without another turn or a bug', async () => {
+  let { work, comments, reports, asks } = await snoozed.run()
+  equal(asks, 1)
+  equal(work.claim, undefined)
+  equal((work.snoozed as Comp).until, '2099-01-01T00:00:00.000Z')
+  equal(comments.length, 1)
+  equal(reports, [])
+})
 
 for (let answered of [false, true]) {
   let f = await fixture(`comment-picked-up${answered ? '-answered' : ''}`)
