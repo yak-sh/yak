@@ -10,6 +10,7 @@
     "./store-api": "./store-api.ts",
     "./app-access": "./app-access.ts",
     "./app-serving": "./app-serving.ts",
+    "./release-doors": "./release-doors.ts",
     "./app-file": "./app-file.ts",
     "./app-icons": "./app-icons.ts",
     "./app-pages": "./app-pages.ts",

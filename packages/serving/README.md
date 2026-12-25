@@ -67,6 +67,9 @@ in the timings it takes (`interaction`, `interaction-browser`).
   lends its directory, its sessions and the grants its workers and agents hold.
 - `app-serving`: an app served at its address, over a host that lends its own
   pages, its apps' workers and the doors under `/api/`.
+- `release-doors`: the doors under `/api/` that answer from an app's release:
+  its files by address, splash images, which release is live, and a member's
+  files drafted or published.
 - `api-answers`: what the doors under an app's `/api/` are asked, and their
   refusals.
 - `store-api`: an app's rows read and written, who is asking, its page reports

@@ -1,6 +1,6 @@
+import { releaseDoors } from '@yaks/serving/release-doors'
 import { type AppServing, appServing } from '@yaks/serving/app-serving'
 import { appAccess, queryAnswer, routeApp } from './app-access.ts'
-import { visitReads } from '@yaks/serving/app-access'
 import type {
   Answer as AnswerOf,
   Asked as AskedOf,
@@ -9,25 +9,14 @@ import type { FirstWrite } from '@yaks/serving/store-api'
 import { apiAsk, rejection } from '@yaks/serving/api-answers'
 import { named, queried, queryStore, storeApi } from './store-api.ts'
 import { asset, kept, nothingAt, reported } from './app-pages.ts'
-import {
-  copyFor,
-  releaseAssets,
-  releaseServing,
-  sharedFiles,
-} from '@yaks/serving/app-release'
+import { releaseAssets } from '@yaks/serving/app-release'
 import { cornerOf, editsCopy } from '@yaks/serving/page-corner'
 import { lentStore } from './machine.ts'
 import { gitLoan } from '@yaks/directory/directory-git'
 import type { Given, Handed } from '@yaks/connector/app-command'
 import { appRoleStanding } from './directory.ts'
-import { releasesPrefix } from '@yaks/blob/file-root'
 import { carried, fitted, unpacked } from '@yaks/visits/arrival'
-import {
-  ADDRESS,
-  decodedPath,
-  shownRoot,
-  signInAt,
-} from '@yaks/platform/routes'
+import { ADDRESS, shownRoot, signInAt } from '@yaks/platform/routes'
 import { copyOf } from '@yaks/directory/directory-copy'
 // The app-serving part: `<space>.yaks.app/<app>/…` — the deploy seam's first
 // hosted implementation (D-32318 §v1 sequencing). One fetch handler: it
@@ -57,28 +46,9 @@ import { copyOf } from '@yaks/directory/directory-copy'
 // per app: a page in a loop is a bug to see once, not a write flood. What the
 // door refused on purpose never becomes one (@yaks/tracker/report `meant`): a
 // signed-out visitor sent to sign in is the platform working.
-import { url as hostUrl } from '@yaks/platform/host'
-import { r2RawObjects, releasedBytes } from '@yaks/platform/bucket'
-import { splashAsked, splashPrefix } from '@yaks/serving/splash'
 import { forwarded, NOBODY, NOT_A_WRITER } from './build-door.ts'
-import { client } from './sheets.ts'
-import { apiOut } from '@yaks/serving/asset-url'
-import { unchanged } from '@yaks/serving/app-file'
 export { folderMove } from '@yaks/serving/app-file'
-import {
-  addressed as pinnedAsset,
-  assetPath,
-  fingerprintPath,
-  SHA,
-} from '@yaks/platform/versions'
-import { publicPath } from '@yaks/platform/fingerprint'
-import { etagOf, otherThanAsset } from '@yaks/serving/asset-response'
-import { releaseAsset, versionedAsset } from '@yaks/serving/release-asset'
 import { keptAsset } from '@yaks/release/release-files'
-import * as files from '@yaks/serving/file-reads'
-import * as fileRules from '@yaks/platform/file-rules'
-import { copyHeaders } from '@yaks/serving/page-copy'
-import { door as publicDoor } from '@yaks/serving/public-files'
 import {
   appStore,
   type Directory,
@@ -92,7 +62,6 @@ import { itsApp } from '@yaks/release/app-worker-grant'
 import { bound, type Env } from './env.ts'
 import { warmApp } from './app-warm.ts'
 import { pilled, standing } from './gallery-row.ts'
-import { bodyOf, prefixed, rangedOpen, stage } from '@yaks/blob'
 import { declarationOf } from './declaration.ts'
 import { metaOf } from '@yaks/store/meta'
 import { FILED } from '@yaks/api/headers'
@@ -121,11 +90,8 @@ import { edits, mode, writes } from '@yaks/member'
 import { ACROSS } from '@yaks/store/door'
 import { type Clock } from '@yaks/workerd/timing'
 import { asked, data as edgeData, shown } from './page-cache.ts'
-import { browserImmutable } from '@yaks/serving/kept'
-import { immutable } from '@yaks/platform/answers'
 import { noted } from './unseen.ts'
 import { appCodes, appReads } from '@yaks/member/app-authority'
-import { offeredSource } from '@yaks/visits/visit-serving'
 import { ledgerOf } from './visit.ts'
 import { born } from './visit-birth.ts'
 import { fullFiles } from './usage.ts'
@@ -147,6 +113,23 @@ export type Asked = AskedOf<Env>
 export type Answer = AnswerOf<Env>
 
 let lineMetadata = () => import('./app-texts.ts').then((m) => m.lineAnswer)
+
+let releaseDoor = releaseDoors<Env>({
+  keptAsset,
+  releaseStatus: async (...asked) =>
+    (await import('./release-status.ts')).releaseStatus(...asked),
+  scriptsName: async (env) =>
+    (await import('./page-script.ts')).scriptsName(env.ASSETS),
+  room: (env, space, writes) => fullFiles(env, space, writes),
+  draft: async (env, space, app, who, sent) => {
+    let [{ drafted }, { draftHost }] = await Promise.all([
+      import('@yaks/release/draft-files'),
+      import('./draft-files.ts'),
+    ])
+    return drafted(draftHost(env), space, app, who, sent)
+  },
+  nothingHere: (env) => nothingHere(env),
+})
 
 // The app's platform doors under its /api/ prefix, by the first segment of
 // the path each owns, loaded when a request first reaches one so serving a
@@ -351,208 +334,8 @@ let appDoor = async (
       app: { space, app },
     })
   }
-  let fingerprint = fingerprintPath(path)
-  if (fingerprint) {
-    if (req.method != 'GET' && req.method != 'HEAD') {
-      return json(405, 'method_not_allowed')
-    }
-    let decoded = fileRules.decoded(fingerprint.path)
-    if (!decoded || fileRules.inside(decoded)) return json(404, 'no_such_file')
-    let name = decoded.slice(1)
-    let raw = r2RawObjects(env.BLOBS)
-    let sha = fingerprint.sha
-    let inRelease = async (source: string | null | undefined) => {
-      let asset = releaseAsset(
-        await releaseAssets(env, source),
-        fingerprint.path,
-      )
-      // A module loads by its own name; no object holds its own address's.
-      return asset?.sha == sha && !asset.module ? asset : null
-    }
-    let current = await inRelease(app.source)
-    // A route this isolate remembered (@yaks/store/route-memory) can name
-    // the release before one made elsewhere, and only what a release dropped
-    // is kept apart from it (release.ts `departed`): a file it added is in
-    // the release the directory says is live.
-    if (!current && app.remembered) {
-      app = await dir.app(space, app.slug) ?? app
-      current = await inRelease(app.source)
-    }
-    let cache = sharedFiles(app) ? immutable['cache-control'] : browserImmutable
-    if (current?.public) return releasedBytes(req, env, current, cache)
-    if (mayUse) {
-      if (current) return releasedBytes(req, env, current, cache)
-      let asset = await keptAsset(raw, releasesPrefix(space, app), name, sha)
-      return asset && await dir.released(app, asset.source)
-        ? releasedBytes(req, env, asset, cache)
-        : json(404, 'no_such_file')
-    }
-    let offered = await inRelease(await offeredSource(dir, app, visitReads))
-    if (offered) return releasedBytes(req, env, offered, cache)
-    if (!current || app.worker === '') return refuse('not_a_reader')
-    let url = new URL(req.url)
-    url.pathname = url.pathname.slice(0, -`/api${path}`.length) +
-      fingerprint.path
-    let grant = new Headers(req.headers)
-    for (
-      let name of ['range', 'if-range', 'if-none-match', 'if-modified-since']
-    ) {
-      grant.delete(name)
-    }
-    let own = await c.time(
-      'worker',
-      () => worker(new Request(url, { method: req.method, headers: grant })),
-    )
-    if (own && own.status != 200 && own.status != 404) return own
-    if (own?.status != 200) {
-      await own?.body?.cancel()
-      return refuse('not_a_reader')
-    }
-    let other = await otherThanAsset(
-      own,
-      current,
-      () => raw.open(pinnedAsset(current.original)),
-    )
-    if (other) {
-      await other.body?.cancel()
-      // A worker may use this pathname for a response of its own.
-      return new Response(null, {
-        status: 302,
-        headers: {
-          location: `${mount}${fingerprint.path.slice(1)}${url.search}`,
-          'cache-control': 'private, no-store',
-        },
-      })
-    }
-    return releasedBytes(req, env, current, cache)
-  }
-  let versioned = assetPath(path)
-  if (versioned) {
-    if (req.method != 'GET' && req.method != 'HEAD') {
-      return json(405, 'method_not_allowed')
-    }
-    // A release's module asking for `./api/client.js` is sent back out to the
-    // app's API. Where it is sent never changes for that address, so the
-    // browser keeps the hop instead of asking again on every load.
-    let out = apiOut(versioned.path)
-    if (out) {
-      return new Response(null, {
-        status: 302,
-        headers: {
-          location: out + new URL(req.url).search,
-          'cache-control': browserImmutable,
-        },
-      })
-    }
-    let source = releasesPrefix(space, app) + versioned.release
-    // On a private app the worker is the gatekeeper (T-34303): a page it
-    // serves to someone who may not read the app was woven these addresses,
-    // and its files are the worker's to give or refuse at their own path, as
-    // that page would have asked before its addresses were the release's.
-    // The release a published app offers is anyone's, as installing it hands
-    // it out (`offered`), so Site can keep it (@yaks/serving/kept
-    // `keepable`). Every other release is its own people's, a stranger's
-    // sample visit included, but for the files the live release's config
-    // makes public (wrangler's `assets.public`), here as at their hashes: a
-    // module that could not be named by its hash (it resolves paths as it
-    // runs) is loaded only here, and has no hash's entry to say so.
-    let open = async () => {
-      let name = fileRules.decoded(versioned.path)?.slice(1)
-      return source == app.source && !!name &&
-        publicPath(await releaseServing(env, source), name)
-    }
-    if (
-      !mayUse && source != await offeredSource(dir, app, visitReads) &&
-      !await open()
-    ) {
-      let url = new URL(req.url)
-      url.pathname = url.pathname.slice(0, -`/api${path}`.length) +
-        versioned.path
-      let own = await c.time('worker', () => worker(new Request(url, req)))
-      // What the worker gives of the live release is that release's file,
-      // so the browser keeps it, privately: the worker decides who may.
-      if (own?.status == 200 && source == app.source) {
-        let headers = new Headers(own.headers)
-        headers.set('cache-control', browserImmutable)
-        let etag = own.headers.get('etag')
-        if (etag && unchanged(req, etag)) {
-          await own.body?.cancel()
-          headers.delete('content-length')
-          return new Response(null, { status: 304, headers })
-        }
-        return new Response(own.body, { status: 200, headers })
-      }
-      if (own && own.status != 404) return own
-      await own?.body?.cancel()
-      return refuse('not_a_reader')
-    }
-    if (mayUse && source != app.source && !await dir.released(app, source)) {
-      return json(404, 'no_such_file')
-    }
-    let asked = new URL(req.headers.get(ADDRESS) ?? req.url).pathname
-    let mount = asked.slice(0, asked.indexOf('/api/assets/') + 1)
-    return versionedAsset(
-      req,
-      source,
-      versioned.path,
-      c,
-      mount,
-      (path, range, method) =>
-        files.fileBytes(env, app.eid, source, path, source, range, method),
-      sharedFiles(app) ? immutable['cache-control'] : browserImmutable,
-    )
-  }
-  // An image of the app's splash (@yaks/serving/splash), named by its set's
-  // key it was drawn from. It carries the app's icon and uses its access.
-  let splash = splashAsked(path)
-  if (splash) {
-    if (!mayUse) return refuse('not_a_reader')
-    if (req.method != 'GET' && req.method != 'HEAD') {
-      return json(405, 'method_not_allowed')
-    }
-    let object = await r2RawObjects(env.BLOBS).open(
-      `${splashPrefix(space, app)}${splash.key}/${splash.name}.png`,
-    )
-    if (!object) return json(404, 'no_such_file')
-    return rangedOpen(object, req, {
-      'content-type': 'image/png',
-      'cache-control': sharedFiles(app)
-        ? immutable['cache-control']
-        : browserImmutable,
-      etag: etagOf(splash.key),
-    })
-  }
-  if (path == '/release') {
-    if (req.method != 'GET') return json(405, 'method_not_allowed')
-    if (!mayUse && !app.published) return refuse('not_a_reader')
-    let value = new URL(req.url).searchParams.get('version')
-    let version = value == null || !/^[0-9]+$/.test(value) ? NaN : Number(value)
-    if (!Number.isSafeInteger(version)) return json(400, 'invalid_version')
-    let { releaseStatus } = await import('./release-status.ts')
-    let said = await releaseStatus(env, dir, app, version, !mayUse)
-    if (!said) return json(404, 'no_such_release')
-    let { version: live, reload } = said
-    let hot = new URL(req.url).searchParams.get('hot') == '1'
-    // The store client and the page scripts this deploy serves, each by the
-    // name of its bytes, so a page that loaded older ones knows it is behind
-    // (release-browser.js).
-    let named = client()
-    let scripts = hot
-      ? await import('./page-script.ts').then(({ scriptsName }) =>
-        scriptsName(env.ASSETS)
-      )
-      : null
-    return Response.json(
-      hot
-        ? {
-          ...said,
-          ...named ? { client: named } : {},
-          ...scripts ? { scripts } : {},
-        }
-        : { version: live, ...reload ? { reload } : {} },
-      { headers: { 'cache-control': 'no-store' } },
-    )
-  }
+  let released = await releaseDoor(asked, dir, c, mount, worker)
+  if (released) return released
   // A private app's customers reach the services it calls through its own
   // worker, which vouches for them (session.ts `customer`).
   if (path == '/service' || path.startsWith('/service/')) {
@@ -584,19 +367,6 @@ let appDoor = async (
       run: (at: string, name: string, args: Record<string, unknown>) =>
         runCommand(ctx, at, name, args),
     }
-  }
-  // Where an app sends the person using it to allow it what they connected:
-  // their own connections page at the platform's address, which asks them
-  // at its top, since the app's own address may not grant itself anything.
-  // It names no hash: that page's hash is the address of a dialog.
-  if (path == '/allow') {
-    let to = new URL(hostUrl(env, '/manage/connections'))
-    to.searchParams.set('grant', app.eid)
-    to.searchParams.set(
-      'at',
-      new URL(req.url).searchParams.get('at') ?? 'mcp:',
-    )
-    return Response.redirect(to.href, 303)
   }
   // The app's own commands answer whoever the app lets in, and a command
   // declaring `floor: "person"` anyone signed in (app-command.ts `admits`):
@@ -739,66 +509,6 @@ let appDoor = async (
       },
       body,
     )
-  }
-  if (path.startsWith('/files/')) {
-    if (req.method != 'PUT') return json(405, 'method_not_allowed')
-    // The file door is never widened (public/docs/sharing.md): a guest of
-    // this app writes its data and never its bytes, whatever level the grant
-    // gave them. An app takes a guest's rows and never a guest's deploy.
-    //
-    // Nor is a sandboxed app's (installed.ts): its API hears only its page
-    // token, and that token is the page's — writing the app's code stays a
-    // member's act through the tools, never something its own page does.
-    if (!appCodes(who) || sandboxed(app)) return refuse()
-    // Into the draft as app_files writes: a file the draft already holds as
-    // sent is not sent again.
-    let file = decodedPath(path.slice('/files/'.length))
-    if (file == null) return nothingHere(env)
-    try {
-      let [{ drafted }, { draftHost }, { fullAt }] = await Promise.all([
-        import('@yaks/release/draft-files'),
-        import('./draft-files.ts'),
-        import('./usage.ts'),
-      ])
-      // Streamed to the file's content address as it arrives, never held.
-      let staged = await stage(
-        prefixed(r2RawObjects(env.BLOBS), SHA),
-        bodyOf(req),
-      )
-      let sent = [{
-        path: file.replace(/^\/+/, ''),
-        sha: staged.sha,
-        size: staged.size,
-      }]
-      try {
-        let stopped = await fullAt(env, space, sent)
-        if (stopped) return json(413, 'space_full', stopped)
-        await staged.keep()
-      } finally {
-        await staged.drop()
-      }
-      await drafted(draftHost(env), space, app, who, sent)
-    } catch (e) {
-      return rejection(e, {
-        request: 'PUT /api/files',
-        space: space.slug,
-        app: app.slug,
-      })
-    }
-    return Response.json({ ok: true, key: file })
-  }
-  if (path == '/copy') {
-    if (req.method != 'GET') return json(405, 'method_not_allowed')
-    if (!appReads(app.access, who)) return refuse('not_a_reader')
-    let words = await copyFor(env, space, app, req, mount)
-    return Response.json(words?.copy ?? {}, {
-      headers: {
-        'cache-control': 'private, no-cache',
-        vary: 'Accept-Language, Cookie',
-        'x-yak-copy-version': String(app.version ?? 0),
-        ...copyHeaders(words),
-      },
-    })
   }
   if (path == '/copy/language') {
     if (req.method != 'POST') return json(405, 'method_not_allowed')
@@ -944,24 +654,6 @@ let appDoor = async (
       }
       return answer
     }
-  }
-  // Publishing a file to anyone (@yaks/serving/public-files) is the same member's act as
-  // writing the app's files, and listing them is too: what this app put on
-  // the public web is its members' business.
-  if (path == '/public' || path.startsWith('/public/')) {
-    if (!appCodes(who) || sandboxed(app)) return refuse()
-    return await publicDoor(
-      {
-        req,
-        env,
-        dir,
-        space,
-        app,
-        at: mount,
-        room: (space, writes) => fullFiles(env, space, writes),
-      },
-      path.slice('/public'.length),
-    )
   }
   return null
 }
