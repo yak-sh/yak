@@ -26,7 +26,8 @@ export let seating = (
 ): Handlers => ({
   tell_seats: maintenance(patient(async ({ entity, kind, before }, tx) => {
     let [seat] = before ? [] : await tx.get([entity.eid], ['member', 'created'])
-    let member = (before ?? seat?.member) as Comp | undefined
+    // A removal's `before` is the row as it stood, its components by name.
+    let member = (before ?? seat)?.member as Comp | undefined
     if (!member?.space) return
     let space = idOf(member.space as string)
     let [home] = await tx.get([space], ['space', 'created'])
