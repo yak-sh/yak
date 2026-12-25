@@ -30,6 +30,7 @@ import { live, newestAsk, seqOf, textOf, usingBefore } from './state.ts'
 import { type Clock, system } from '@yaks/fp'
 import { changes } from './wait.ts'
 import { closings } from './closings.ts'
+import { costLine } from './cost-line.ts'
 import { calledIn, childNotice, overheard } from './child-notice.ts'
 import { askedFor, steered } from './answer.ts'
 import { coldFork, forkMark, forkRequest } from './fork.ts'
@@ -951,6 +952,7 @@ export let deliverChild = async (
     String(comp(self, 'session')?.task ?? ''),
     ...task ? [task.entity.eid] : [],
   ])
+  let cost = await costLine(g, child, { task: task?.entity.eid, status })
   let parent = String(link.parent)
   let [parentRow] = await g.rows(
     line`.entity.eid=${parent}&.fields=session.ended,session.task`,
@@ -979,8 +981,8 @@ export let deliverChild = async (
           session: parent,
         },
         content: {
-          body: message + '\n' + context + textOf(last) +
-            (closed ? '\n\n' + closed : ''),
+          body: [message + '\n' + context + textOf(last), cost, closed]
+            .filter(Boolean).join('\n\n'),
         },
         delivery: {
           child,

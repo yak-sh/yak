@@ -13,6 +13,7 @@ import { human } from '@yaks/id'
 import { settled, statusOf } from '@yaks/task'
 import { answerOf, type Naming } from './answer.ts'
 import { closings } from './closings.ts'
+import { costLine } from './cost-line.ts'
 import { keptBy } from './conversation-task.ts'
 import { forkAnswer } from './fork.ts'
 import { briefTask } from './opening.ts'
@@ -49,8 +50,8 @@ export type Ending = {
 /**
  * Publish a run's end: a comment on each task it worked, which is also the
  * knock to whoever started it, or the knock alone where it worked none. Once
- * per end, so telling it again writes nothing. The body ends with what else
- * the run closed (./closings.ts).
+ * per end, so telling it again writes nothing. The body ends with the run's
+ * model and cost (./cost-line.ts) and what else it closed (./closings.ts).
  *
  * ```ts
  * import { publish } from '@yaks/session'
@@ -67,17 +68,20 @@ export let publish = async (
   let { tasks, to } = await reported(g, session)
   let notify = to && g.vocab.comp('knock') ? to : ''
   let actor = await speaking(g, row)
-  body = [body, await closings(g, session, tasks)].filter(Boolean).join('\n\n')
+  let closed = await closings(g, session, tasks)
   for (let target of tasks.length ? tasks : ['']) {
     if (!target && !notify) continue
     let eid = derivedEid(`spawn completion ${session} ${end} ${target}`)
     if ((await g.get([eid], ['doc']))[0]?.doc) continue
     let [task] = target ? await g.get([target]) : []
+    let how = outcome(task)
+    let cost = await costLine(g, session, { task: target, status: how })
+    let text = [body, cost, closed].filter(Boolean).join('\n\n')
     try {
       await g.apply(
         signed([{
           entity: { eid },
-          doc: { title, body },
+          doc: { title, body: text },
           ...target ? { comment: { target } } : {},
           // What it tells of is the task the run worked, so whoever hears
           // the knock elsewhere (@yaks/tunnel/effects) knows which run ended.
@@ -85,7 +89,7 @@ export let publish = async (
             ? {
               knock: {
                 target: notify,
-                outcome: outcome(task),
+                outcome: how,
                 ...target ? { about: target } : {},
               },
             }
@@ -129,6 +133,7 @@ export let kept = async (g: Graph, row: Bundle): Promise<void> => {
   let body = [
     why,
     await reportOf(g, row),
+    await costLine(g, session, { task: target, status }),
     await closings(g, session, [target]),
   ].filter(Boolean).join('\n\n')
   let parent = str(comp(row, 'spawned')?.parent)

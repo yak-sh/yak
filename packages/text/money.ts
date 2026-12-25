@@ -22,6 +22,22 @@ export let dollars = (n: number): string =>
     ? `$${n.toFixed(2)}`
     : `$${n.toFixed(1 - Math.floor(Math.log10(n))).replace(/0+$/, '')}`
 
+/** What something cost, as it is said: whole cents under a dollar, one figure
+ * of a cent under a cent, and dollars from there.
+ *
+ * ```ts
+ * import { spent } from '@yaks/text/money'
+ * import { equal } from '@yaks/testing'
+ * equal([0.0313, 0.0031, 0, 0.999, 4.7352].map(spent), ['3¢', '0.3¢', '0¢', '$1.00', '$4.74'])
+ * ```
+ */
+export let spent = (n: number): string =>
+  n >= 0.995
+    ? dollars(n)
+    : `${
+      n >= 0.01 || !n ? Math.round(n * 100) : Number((n * 100).toPrecision(1))
+    }¢`
+
 /** Cents as dollars, saying the cents only when there are some.
  *
  * ```ts

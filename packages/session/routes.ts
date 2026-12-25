@@ -11,7 +11,9 @@
 // configured person said, kept and decided before on the same subject
 // (@yaks/memory/earlier). The recall includes reads that finish within
 // RECALL ms. A prompt the harness
-// wrote, a background task's notification, recalls nothing.
+// wrote, a background task's notification, recalls nothing. One telling that a
+// subagent ended, or the result of the call that ran it, is answered with the
+// subagent's model and cost (./cost-line.ts).
 //
 // What the person said to an assistant somewhere else comes in here too
 // (`POST /session/said`, ./said.ts).
@@ -24,12 +26,14 @@
 // 400. Anything else that goes wrong is thrown to the host, which reports it;
 // the harness treats a failed hook as nothing to add and carries on.
 
+import type { Graph } from '@yaks/graph'
 import type { Host } from '@yaks/host'
 import { system } from '@yaks/fp'
 import { emptyRecall } from '@yaks/memory/earlier'
 import type { Authenticate, Route } from '@yaks/api'
 import { type Door, heard, type Hook } from './bus.ts'
 import { hear } from './announce.ts'
+import { agentCosts } from './cost-line.ts'
 import type { Runner } from '@yaks/tools'
 import { lifecycle } from './lifecycle.ts'
 import { promptContext } from './prompt.ts'
@@ -58,6 +62,27 @@ let open = (request: Request): Promise<boolean> =>
 // background task's notification as a prompt. It is nobody's words, so
 // nothing was said before on its subject.
 let NOTICE = /^\s*<task-notification>/
+
+// What the subagents an event says ended cost, their transcripts read to the
+// end first: the duty may not have reached their last request.
+let costs = (g: Graph, event: Record<string, unknown>): Promise<string> =>
+  agentCosts(g, event, async (session) => {
+    let { caught } = await import('./service.ts')
+    await caught(g, session)
+  })
+
+// A tool call's answer with `text` added to the context it gives.
+let beside = (answer: object, text: string): object => {
+  let said = (answer as {
+    hookSpecificOutput?: { additionalContext?: string }
+  }).hookSpecificOutput?.additionalContext
+  return {
+    hookSpecificOutput: {
+      hookEventName: 'PostToolUse',
+      additionalContext: [said, text].filter(Boolean).join('\n'),
+    },
+  }
+}
 
 // What the warming recall asks: any words a recall ranks, so it reads every
 // screen a prompt's does.
@@ -159,6 +184,7 @@ export let routes = (
             ? recallTiming(recalled, ms)
             : '',
           recalled.text,
+          await costs(host.graph, event),
         ].filter(Boolean).join('\n\n')
         return Response.json(
           text
@@ -174,9 +200,9 @@ export let routes = (
       let edge = await lifecycle(host, request, event)
       if (edge) return edge
       if (await hear(host.graph, hook)) return Response.json({})
-      return Response.json(
-        await heard(host, hook as Hook, () => open(request)),
-      )
+      let cost = await costs(host.graph, event)
+      let owed = await heard(host, hook as Hook, () => open(request))
+      return Response.json(cost ? beside(owed, cost) : owed)
     },
   }]
 }

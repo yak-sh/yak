@@ -825,10 +825,12 @@ export let caught = async (
   if (typeof id != 'string' || typeof transcript != 'string') return
   let [file] = await g.get([transcript])
   let path = file && await absolute(g, file)
-  if (!path?.endsWith(`/${id}.jsonl`)) return
+  // A subagent's is in its session's directory (./files.ts `transcripts`).
+  let parent = path?.match(/\/([^/]+)\/subagents\/agent-[^/]+$/)?.[1]
+  if (!path?.endsWith(parent ? `/agent-${id}.jsonl` : `/${id}.jsonl`)) return
   let person = o.person &&
     ((await g.address([o.person])).get(o.person) ?? o.person)
-  await through(g, { id, path }, {
+  await through(g, { id, path, ...(parent ? { parent } : {}) }, {
     ...(person ? { person: person as Eid } : {}),
     full: FULL,
     now: Date.now(),
