@@ -31,16 +31,5 @@ export let plugins: Plug[] = Object.entries(relayed).map(([use, words]) => ({
   words,
 }))
 
-/** What it has the code of. A store deploys first, so an effect is here, live,
- * before a store leaves it to this worker. */
-export let able: Config['workers'] = { steps: { plugins } }
-
-/** The worker that does it: a store still runs its own model turns. */
-export let workers: Config['workers'] = {
-  steps: {
-    plugins: plugins.filter((p) =>
-      typeof p != 'string' &&
-      ['@yaks/builders', '@yaks/workflow'].includes(p.use)
-    ),
-  },
-}
+/** The worker that does it. */
+export let workers: Config['workers'] = { steps: { plugins } }
