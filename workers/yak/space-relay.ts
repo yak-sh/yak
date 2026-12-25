@@ -13,7 +13,7 @@ import { attachmentTools, handleChannels } from './operator-channels.ts'
 import { memoryPlan } from './operator-store.ts'
 import { operating } from './operator.ts'
 import { keyed, keysOn } from './platform-keys.ts'
-import { waits } from './wake.ts'
+import { waits } from '@yaks/directory/maintenance'
 
 /** The space whose Operator rang. */
 export type SpaceAbout = { space: string }
