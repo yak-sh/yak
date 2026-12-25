@@ -5,6 +5,7 @@ import type { Intent } from './input.ts'
 import type { Bundle, Net } from './net.ts'
 import { game } from './play.ts'
 import { flat } from './terrain.ts'
+import { useDens } from './beasts.ts'
 import { seedDesigns } from './designs_fixture.ts'
 import { seedThemes } from './themes_fixture.ts'
 import { seedBuildings } from './buildings_fixture.ts'
@@ -12,6 +13,8 @@ import { seedBuildings } from './buildings_fixture.ts'
 seedDesigns()
 seedThemes()
 seedBuildings()
+// No den, so no land is grown beside the flat field.
+useDens([])
 
 test('dodging sideways moves without turning the hero', () => {
   let now = 1000

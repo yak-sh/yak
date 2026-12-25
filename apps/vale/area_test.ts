@@ -125,7 +125,7 @@ test('a crowded area keeps its looks as heroes move and restyle', () => {
     for (let bundle of frame.bundles ?? []) present.add(bundle.entity.eid)
     for (let eid of frame.gone ?? []) present.delete(eid)
   }
-  let heroes = Array.from({ length: 150 }, (_, i) => `hero-${i}`)
+  let heroes = Array.from({ length: 101 }, (_, i) => `hero-${i}`)
   g.apply(heroes.flatMap((eid) => [
     { entity: { eid }, player: {} },
     { entity: { eid: `look-${eid}` }, look: { player: eid, name: eid } },

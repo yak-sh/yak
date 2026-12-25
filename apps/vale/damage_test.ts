@@ -2,8 +2,7 @@
 // and can be hurt by the next bite after damage is turned on.
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
-import { homesNear } from './homes.ts'
-import { beastId } from './beasts.ts'
+import { beastId, useDens } from './beasts.ts'
 import { type Intent } from './input.ts'
 import { type Bundle, type Net } from './net.ts'
 import { game } from './play.ts'
@@ -11,6 +10,8 @@ import { flat } from './terrain.ts'
 import { seedDesigns } from './designs_fixture.ts'
 
 seedDesigns()
+// No den, so no land is grown beside the flat field.
+useDens([])
 
 let still: Intent = {
   move: [0, 0],
@@ -31,10 +32,12 @@ let still: Intent = {
 }
 
 test('damage off revives and protects until damage is turned on', () => {
-  let home = homesNear(128, 128, 90).find((h) =>
-    h.beast == beastId('beast:boar')
-  )!
-  let [x, z] = home.home
+  let [x, z] = [128, 128]
+  let boar: Bundle = {
+    entity: { eid: 'boar' },
+    spawned: { beast: beastId('beast:boar'), x, z, roam: 0, lvl: 2 },
+    place: { level: 'mossvale' },
+  }
   let hero = 'hero'
   let now = 1000
   let rows = new Map<string, Bundle>([
@@ -46,9 +49,9 @@ test('damage off revives and protects until damage is turned on', () => {
       motion: { yaw: 0, gait: 'down', vy: 0, vx: 0, vz: 0 },
       vitals: { hp: 0, max: 100, lvl: 1 },
     }],
-    [home.eid, {
-      entity: { eid: home.eid },
-      position: { level: home.level, x, y: 5, z, at: now },
+    ['boar', {
+      ...boar,
+      position: { level: 'mossvale', x, y: 5, z, at: now },
       motion: { yaw: 0, gait: 'idle', vy: 0, vx: 0, vz: 0 },
       hunt: { player: hero, bite: 1200 },
     }],
@@ -63,7 +66,7 @@ test('damage off revives and protects until damage is turned on', () => {
     mine: () => [],
     who: () => null,
     falls: () => [],
-    spawned: () => [],
+    spawned: () => [boar],
     spawnFailures: () => [],
     follow: () => {},
     players: () => [],
@@ -89,8 +92,8 @@ test('damage off revives and protects until damage is turned on', () => {
   assertEquals(guarded.events.some((e) => e.type == 'hurt'), false)
 
   rows.set(hero, { ...rows.get(hero)!, damageable: { on: true } })
-  rows.set(home.eid, {
-    ...rows.get(home.eid)!,
+  rows.set('boar', {
+    ...rows.get('boar')!,
     hunt: { player: hero, bite: 1500 },
   })
   now = 1400

@@ -2,7 +2,7 @@
 // shelter still keeps the den creatures out.
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertNotEquals } from '@std/assert'
-import { useBeasts } from './beasts.ts'
+import { useBeasts, useDens } from './beasts.ts'
 import { comp } from './bundle.ts'
 import { rows as beasts } from './beasts_fixture.ts'
 import { seedDesigns } from './designs_fixture.ts'
@@ -44,6 +44,8 @@ let kind = '87aa79a1-4cf3-48f9-8386-5796abfda2d4'
 
 let install = () => {
   seedDesigns()
+  // Only the spawned creature: no den grows the authored land around it.
+  useDens([])
   useBeasts([...beasts, {
     entity: { eid: kind },
     beast_design: { name: 'Topspin' },
@@ -151,6 +153,7 @@ test('a generated spawn wanders, chases and bites within village shelter', () =>
 
 test('a described spawn stands at once in a lent figure and swaps to its own', () => {
   seedDesigns()
+  useDens([])
   useSpawnKinds([])
   try {
     // Fresh ids: what a page has lent is kept by eid.

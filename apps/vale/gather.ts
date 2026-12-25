@@ -613,8 +613,10 @@ export let nodesNear = (
   r: number,
   natural: Natural[] = [],
   target?: string,
+  /** whether the levels lay their own: not on ground that isn't the world's */
+  laid = true,
 ): Node[] => [
-  ...(target
+  ...(target || !laid
     ? []
     : near(x, z, r + PAST).filter((n) => Math.hypot(n.x - x, n.z - z) < r)),
   ...natural.filter(({ prop: p }) =>

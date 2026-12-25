@@ -330,7 +330,6 @@ let harvest = (eid: string, node = 'tree'): Bundle => ({
 })
 
 test('a returning hero cannot gather a life already known by their bag', () => {
-  seedDesigns()
   let prop: Prop = { kind: 'oak', x: 5, z: 5, seed: 1, natural: true }
   let eid = naturalEid(prop)
   let natural = [{ prop, at: [5, 5, 5] as [number, number, number] }]

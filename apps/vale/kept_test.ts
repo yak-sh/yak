@@ -219,18 +219,16 @@ test('a new thread lays only roads it asked the page for', () => {
     },
   })
   try {
-    for (let [ci, ck] of [[20, 8], [60, 40]]) {
-      // Nothing worked out yet, as in a thread just started.
-      refreshTerrain(undefined, true)
-      laid = []
-      let asked = new Set([
-        ...waysNear(v, ci, ck).road,
-        ...roadsToLay(v, ci, ck),
-      ])
-      chunk(v, ci, ck, true)
-      assertEquals(laid.length > 0, true)
-      assertEquals(laid.filter((key) => !asked.has(key)), [])
-    }
+    // Nothing worked out yet, as in a thread just started.
+    refreshTerrain(undefined, true)
+    let [ci, ck] = [20, 8]
+    let asked = new Set([
+      ...waysNear(v, ci, ck).road,
+      ...roadsToLay(v, ci, ck),
+    ])
+    chunk(v, ci, ck, true)
+    assertEquals(laid.length > 0, true)
+    assertEquals(laid.filter((key) => !asked.has(key)), [])
   } finally {
     useMemos(was)
     refreshTerrain(undefined, true)

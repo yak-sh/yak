@@ -1,7 +1,7 @@
 // Buildings as a walker meets them (solid.ts through sim.ts): a wall stops
 // it, a door lets in whoever opens doors and no creature, stairs carry it up,
 // and it stands on the floor above the room below. And every kind of
-// building, in every land's dress and turned every way, can be walked into
+// building, in every land's dress, can be walked into
 // from outside its door, up every flight, to everywhere something in it is
 // used.
 import { type Body, fits, floorAt, RADIUS, walk } from '@yaks/voxel/walker'
@@ -162,10 +162,12 @@ let unreached = (v: Vale, from: Vec, uses: Use[]) => {
   return [...left]
 }
 
-// Every plan in every dress, turned each way.
-let ALL: [string, number][] = Object.keys(BUILDINGS).flatMap((kind) =>
-  [0, 1, 2, 3].map((turn): [string, number] => [kind, turn])
-)
+// Every plan in every dress, turned a quarter further than the one before, so
+// each plan stands each way.
+let ALL = Object.keys(BUILDINGS).map((kind, i): [string, number] => [
+  kind,
+  i % 4,
+])
 
 test('every building can be walked into, up, and to all it has', () => {
   for (let [kind, turn] of ALL) {

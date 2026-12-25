@@ -430,7 +430,15 @@ export let working = (
       }
       was = mine
       let rows = gatherings()
-      let nodes = nodesNear(f.body.x, f.body.z, SEEN, natural, as?.target).map(
+      let around = nodesNear(
+        f.body.x,
+        f.body.z,
+        SEEN,
+        natural,
+        as?.target,
+        !!v.world,
+      )
+      let nodes = around.map(
         (n): Seen => {
           let lode = LODES[n.lode]
           let fall = life(rows, n.eid, lode.trade, now)

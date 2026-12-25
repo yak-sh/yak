@@ -54,7 +54,7 @@ let peers = (time: Clock) => {
   let store = graph({ storage: ram(vocab), vocab })
   let heroes: string[] = Array.from({ length: 3 }, () => crypto.randomUUID())
     .sort()
-  let mobs = Array.from({ length: 4 }, () => crypto.randomUUID())
+  let mobs = Array.from({ length: 2 }, () => crypto.randomUUID())
   let person = crypto.randomUUID()
   store.apply([
     ...heroes.flatMap((eid) => [

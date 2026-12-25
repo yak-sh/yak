@@ -32,7 +32,8 @@ let store = async () => {
     vocab,
     plugins: [keys(vocab), aliases(), admitSchema(vocab)],
   })
-  await g.apply(rows)
+  // No seeded den: the land grows only what the case adds.
+  await g.apply(rows.filter((r) => !r.den))
   let read = async () => {
     useBeasts(await g.read('.beast_design ?combat ?loot ?sounds'))
     useDens(await g.read('.den'))
