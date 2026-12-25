@@ -5,8 +5,11 @@
  * (@yaks/session/parts). The fixed part it carries is spread over the pieces
  * its session's `fixed` names; a request whose context was not recorded is one
  * part, `unrecorded`. Dollars are weighed per part at the model's price, then
- * scaled to what the provider reported where it did. Days add up (`merged`),
- * so a week is its days.
+ * scaled to what the provider reported where it did. Requests are first
+ * `gathered` into sums, which `join`, and the sums are then `shared` over what
+ * their sessions carried and worked on: so a day is counted a slice at a time,
+ * and one slice again without the others (./counting.ts). Days add up
+ * (`merged`), so a week is its days.
  *
  * @module
  */
@@ -71,11 +74,24 @@ export type Known = {
   plans?: Map<Eid, Eid>
 }
 
+/** What weighing a request needs. */
+export type Rates = Pick<Known, 'prices' | 'plans'>
+
+/** Requests added up, before what depends on their sessions is known: a tally
+ * with no `tasks`, and the fixed parts left whole. Nothing is rounded. */
+export type Sum = {
+  spend: Spend
+  /** the fixed part by session: [read, write, fresh, generated, dollars] */
+  fixed: Record<Eid, number[]>
+  /** by plan, by session: the fixed part's dollars billed to it */
+  billed: Record<Eid, Record<Eid, number>>
+}
+
 /** How many entries a tally names. */
 export let ENTRIES = 50
 
 let comp = (b: Bundle, name: string) => (b[name] ?? {}) as Comp
-let sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0)
+let total = (ns: number[]) => ns.reduce((a, b) => a + b, 0)
 
 /** An empty day. */
 export let empty = (day: string): Spend => ({
@@ -138,29 +154,41 @@ let paid = (u: Usage): Paid => {
   ]
 }
 
-/** The fixed part spread over its pieces, by their sizes. */
-export let spread = (
-  p: Paid,
+/** A session's fixed part spread over its pieces, by their sizes. */
+export let spread = <T extends number[]>(
+  p: T,
   pieces?: Record<string, number>,
-): [string, Paid][] => {
-  let total = sum(Object.values(pieces ?? {}))
-  return total
+): [string, T][] => {
+  let size = total(Object.values(pieces ?? {}))
+  return size
     ? Object.entries(pieces!).map((
       [k, n],
-    ) => [k, p.map((t) => t * n / total) as Paid])
+    ) => [k, p.map((t) => t * n / size) as T])
     : [['fixed', p]]
 }
 
-// A request's parts, as paid.
-let partsOf = (b: Bundle, known: Known): [string, Paid][] => {
-  let cp = comp(b, 'context_parts')
-  let parts = cp.parts as Record<string, Paid> | undefined
-  if (!parts) return [['unrecorded', paid(comp(b, 'usage') as Usage)]]
-  let session = String(comp(b, 'entry').session ?? '')
-  return Object.entries(parts).flatMap(([k, p]): [string, Paid][] =>
-    k == 'fixed' ? spread(p, known.fixed.get(session)) : [[k, p]]
-  )
+// A request's parts, as paid, its fixed part whole.
+let partsOf = (b: Bundle): [string, Paid][] => {
+  let parts = comp(b, 'context_parts').parts as Record<string, Paid> | undefined
+  return parts
+    ? Object.entries(parts)
+    : [['unrecorded', paid(comp(b, 'usage') as Usage)]]
 }
+
+/** The models a request may be weighed at: the one that answered, then the
+ * one asked. */
+export let modelsOf = (b: Bundle): Eid[] => {
+  let ask = comp(b, 'ask')
+  return [ask.served, ask.to ?? comp(b, 'using').model]
+    .filter((m) => m != null).map(String)
+}
+
+/** No requests, added up. */
+export let nothing = (day: string): Sum => ({
+  spend: empty(day),
+  fixed: {},
+  billed: {},
+})
 
 /**
  * One day's tally of its requests.
@@ -215,78 +243,144 @@ let partsOf = (b: Bundle, known: Known): [string, Paid][] => {
  * equal([t.dollars, t.unpriced, t.plans.codex.unpriced], [0, ['free'], ['free']])
  * ```
  */
-export let tally = (day: string, rows: Bundle[], known: Known): Spend => {
-  let out = empty(day)
-  for (let b of rows) {
-    let u = comp(b, 'usage') as Usage
-    // Weighed at the price of the model that answered, else the one asked;
-    // with neither priced, the one that answered is the one to price.
-    let ask = comp(b, 'ask')
-    let models = [ask.served, ask.to ?? comp(b, 'using').model]
-      .filter((m) => m != null).map(String)
-    let model = models.find((m) => known.prices.has(m)) ?? models[0] ?? ''
-    let listed = known.prices.get(model)
-    // A long prompt is billed whole at its model's long-context rates.
-    let price = listed && tier(listed, u.input_tokens ?? 0)
-    let hour = hourly(u)
-    let weigh = (p: Paid) => price ? dollars(price, p, hour) : 0
-    let parts = partsOf(b, known)
-    let weighed = sum(parts.map(([, p]) => weigh(p)))
-    let cost = comp(b, 'cost')
-    let reported = cost.reported && typeof cost.dollars == 'number'
-    let spent = reported ? cost.dollars as number : weighed
-    // Dollars per part: weighed, scaled to what was reported; where nothing
-    // weighs (no price), by tokens.
-    let tokens = sum(parts.map(([, p]) => sum(p)))
-    let share = (p: Paid) =>
-      weighed
-        ? weigh(p) * spent / weighed
-        : tokens
-        ? sum(p) * spent / tokens
-        : 0
-    let at = known.plans?.get(b.entity.eid)
-    let plan = at ? out.plans[at] ??= unbilled() : undefined
-    let all: Paid = [0, 0, 0, 0]
-    for (let [k, p] of parts) {
-      add(out.parts, k, [...p, share(p)])
-      bill(plan, 'parts', k, share(p))
-      p.forEach((n, i) => all[i] += n)
+export let tally = (day: string, rows: Bundle[], known: Known): Spend =>
+  shared(gathered(nothing(day), rows, known), known)
+
+/** Add requests into a sum, each weighed at its price and plan. */
+export let gathered = (sum: Sum, rows: Bundle[], rates: Rates): Sum => {
+  for (let b of rows) gather(sum, b, rates)
+  return sum
+}
+
+let gather = ({ spend: out, fixed, billed }: Sum, b: Bundle, rates: Rates) => {
+  let u = comp(b, 'usage') as Usage
+  // Weighed at the price of the model that answered, else the one asked;
+  // with neither priced, the one that answered is the one to price.
+  let models = modelsOf(b)
+  let model = models.find((m) => rates.prices.has(m)) ?? models[0] ?? ''
+  let listed = rates.prices.get(model)
+  // A long prompt is billed whole at its model's long-context rates.
+  let price = listed && tier(listed, u.input_tokens ?? 0)
+  let kept = hourly(u)
+  let weigh = (p: Paid) => price ? dollars(price, p, kept) : 0
+  let parts = partsOf(b)
+  let weighed = total(parts.map(([, p]) => weigh(p)))
+  let cost = comp(b, 'cost')
+  let reported = cost.reported && typeof cost.dollars == 'number'
+  let spent = reported ? cost.dollars as number : weighed
+  // Dollars per part: weighed, scaled to what was reported; where nothing
+  // weighs (no price), by tokens.
+  let tokens = total(parts.map(([, p]) => total(p)))
+  let share = (p: Paid) =>
+    weighed
+      ? weigh(p) * spent / weighed
+      : tokens
+      ? total(p) * spent / tokens
+      : 0
+  let at = rates.plans?.get(b.entity.eid)
+  let plan = at ? out.plans[at] ??= unbilled() : undefined
+  let session = String(comp(b, 'entry').session ?? '')
+  let all: Paid = [0, 0, 0, 0]
+  for (let [k, p] of parts) {
+    let cents = share(p)
+    if (k == 'fixed') {
+      add(fixed, session, [...p, cents])
+      if (at) {
+        let by = billed[at] ??= {}
+        by[session] = (by[session] ?? 0) + cents
+      }
+    } else {
+      add(out.parts, k, [...p, cents])
+      bill(plan, 'parts', k, cents)
     }
-    let unpriced = !price && !reported && !!sum(all)
-    if (unpriced) {
-      out.unpriced = name(out.unpriced, model)
-      if (plan) plan.unpriced = name(plan.unpriced, model)
-    }
-    let entries = (comp(b, 'context_parts').entries ?? {}) as Record<Eid, Paid>
-    for (let [eid, p] of Object.entries(entries)) {
-      add(out.entries, eid, [sum(p), share(p)])
-      bill(plan, 'entries', eid, share(p))
-    }
-    let session = String(comp(b, 'entry').session ?? '')
-    let total = sum(all)
-    add(out.sessions, session, [total, spent, 1])
-    bill(plan, 'sessions', session, spent)
-    let tasks = known.tasks.get(session) ?? []
-    for (let t of tasks) {
-      add(out.tasks, t, [total / tasks.length, spent / tasks.length])
-      bill(plan, 'tasks', t, spent / tasks.length)
-    }
-    add(out.models, model, [...all, spent, 1])
-    bill(plan, 'models', model, spent)
-    meter(plan, model, session, spent)
-    if (plan) plan.dollars += spent
-    let utc = typeof comp(b, 'created').at == 'string'
-      ? Date.parse(String(comp(b, 'created').at))
-      : NaN
-    if (at && Number.isFinite(utc)) {
-      let hour = new Date(utc).toISOString().slice(11, 13)
-      add(out.hours![at] ??= {}, hour, [spent, Number(unpriced)])
-    }
-    out.tokens = out.tokens.map((n, i) => n + all[i])
-    out.dollars += spent
-    out.requests++
+    p.forEach((n, i) => all[i] += n)
   }
-  return settled(out)
+  let unpriced = !price && !reported && !!tokens
+  if (unpriced) {
+    out.unpriced = name(out.unpriced, model)
+    if (plan) plan.unpriced = name(plan.unpriced, model)
+  }
+  let entries = (comp(b, 'context_parts').entries ?? {}) as Record<Eid, Paid>
+  for (let [eid, p] of Object.entries(entries)) {
+    let cents = share(p)
+    add(out.entries, eid, [total(p), cents])
+    bill(plan, 'entries', eid, cents)
+  }
+  add(out.sessions, session, [tokens, spent, 1])
+  bill(plan, 'sessions', session, spent)
+  add(out.models, model, [...all, spent, 1])
+  bill(plan, 'models', model, spent)
+  meter(plan, model, session, spent)
+  if (plan) plan.dollars += spent
+  let made = comp(b, 'created').at
+  let utc = typeof made == 'string' ? Date.parse(made) : NaN
+  if (at && Number.isFinite(utc)) {
+    let hour = new Date(utc).toISOString().slice(11, 13)
+    add(out.hours![at] ??= {}, hour, [spent, Number(unpriced)])
+  }
+  all.forEach((n, i) => out.tokens[i] += n)
+  out.dollars += spent
+  out.requests++
+}
+
+/** Add one sum into another, which is the one changed and returned. */
+export let join = (to: Sum, from: Sum): Sum => {
+  combine(to.spend, from.spend)
+  for (let [at, by] of Object.entries(from.spend.hours ?? {})) {
+    let hours = to.spend.hours![at] ??= {}
+    for (let [hour, ns] of Object.entries(by)) add(hours, hour, ns)
+  }
+  for (let [s, ns] of Object.entries(from.fixed)) add(to.fixed, s, ns)
+  for (let [at, by] of Object.entries(from.billed)) {
+    let mine = to.billed[at] ??= {}
+    for (let [s, n] of Object.entries(by)) mine[s] = (mine[s] ?? 0) + n
+  }
+  return to
+}
+
+/** A sum as the day's tally: each session's fixed part spread over its
+ * pieces, and what it spent split across the tasks it worked on. Adds into
+ * the sum's own tally, so a sum is shared once. */
+export let shared = (
+  sum: Sum,
+  known: Pick<Known, 'fixed' | 'tasks'>,
+): Spend => {
+  for (let _ of sharing(sum, known));
+  return settled(sum.spend)
+}
+
+/** The steps of {@link shared} before it rounds, a session at a time, so
+ * whoever takes them can let other work run between two. */
+export let sharing = function* (
+  { spend: out, fixed, billed }: Sum,
+  known: Pick<Known, 'fixed' | 'tasks'>,
+): Generator<void> {
+  let split = (s: Eid, ns: number[]): [Eid, number[]][] => {
+    let tasks = known.tasks.get(s) ?? []
+    return tasks.map((t) => [t, ns.map((n) => n / tasks.length)])
+  }
+  for (let [s, ns] of Object.entries(fixed)) {
+    for (let [k, part] of spread(ns, known.fixed.get(s))) {
+      add(out.parts, k, part)
+    }
+    yield
+  }
+  for (let [s, [tokens, spent]] of Object.entries(out.sessions)) {
+    for (let [t, part] of split(s, [tokens, spent])) add(out.tasks, t, part)
+    yield
+  }
+  for (let [at, plan] of Object.entries(out.plans)) {
+    for (let [s, n] of Object.entries(billed[at] ?? {})) {
+      for (let [k, [part]] of spread([n], known.fixed.get(s))) {
+        bill(plan, 'parts', k, part)
+      }
+      yield
+    }
+    for (let [s, n] of Object.entries(plan.sessions)) {
+      for (let [t, [part]] of split(s, [n])) bill(plan, 'tasks', t, part)
+      yield
+    }
+  }
 }
 
 /** A tally's numbers rounded as kept: tokens whole, dollars to the
@@ -347,6 +441,28 @@ export let settled = (s: Spend): Spend => {
   }
 }
 
+// Add a tally's numbers into another's, but for its hours.
+let combine = (out: Spend, d: Spend) => {
+  out.requests += d.requests
+  for (let m of d.unpriced ?? []) out.unpriced = name(out.unpriced, m)
+  out.dollars += d.dollars
+  out.tokens = out.tokens.map((n, i) => n + (d.tokens[i] ?? 0))
+  for (let k of ROWS) {
+    for (let [key, ns] of Object.entries(d[k] ?? {})) add(out[k], key, ns)
+  }
+  for (let [at, p] of Object.entries(d.plans ?? {})) {
+    let plan = out.plans[at] ??= unbilled()
+    plan.dollars += p.dollars
+    for (let m of p.unpriced ?? []) plan.unpriced = name(plan.unpriced, m)
+    for (let [model, by] of Object.entries(p.metered ?? {})) {
+      for (let [k, n] of Object.entries(by)) meter(plan, model, k, n)
+    }
+    for (let row of ROWS) {
+      for (let [k, n] of Object.entries(p[row] ?? {})) bill(plan, row, k, n)
+    }
+  }
+}
+
 /**
  * Days added up, as one tally named by the first.
  *
@@ -363,26 +479,7 @@ export let settled = (s: Spend): Spend => {
 export let merged = (days: Spend[]): Spend => {
   let { hours: _, ...out } = empty(days[0]?.day ?? '')
   // Hour keys are within a day and cannot be merged across days.
-  for (let d of days) {
-    out.requests += d.requests
-    for (let m of d.unpriced ?? []) out.unpriced = name(out.unpriced, m)
-    out.dollars += d.dollars
-    out.tokens = out.tokens.map((n, i) => n + (d.tokens[i] ?? 0))
-    for (let k of ROWS) {
-      for (let [key, ns] of Object.entries(d[k] ?? {})) add(out[k], key, ns)
-    }
-    for (let [at, p] of Object.entries(d.plans ?? {})) {
-      let plan = out.plans[at] ??= unbilled()
-      plan.dollars += p.dollars
-      for (let m of p.unpriced ?? []) plan.unpriced = name(plan.unpriced, m)
-      for (let [model, by] of Object.entries(p.metered ?? {})) {
-        for (let [k, n] of Object.entries(by)) meter(plan, model, k, n)
-      }
-      for (let row of ROWS) {
-        for (let [k, n] of Object.entries(p[row] ?? {})) bill(plan, row, k, n)
-      }
-    }
-  }
+  for (let d of days) combine(out, d)
   return settled(out)
 }
 
@@ -440,7 +537,7 @@ export let done = (s: Spend, finished: [Eid, string][]): Done[] => {
       weeks.set(week, { week, tasks: 0, unpaid: 0, cash: 0, usage: 0 })
         .get(week)!
     let all = s.tasks[task]?.[1] ?? 0
-    let usage = sum(plans.map((p) => p.tasks?.[task] ?? 0))
+    let usage = total(plans.map((p) => p.tasks?.[task] ?? 0))
     w.tasks++
     if (!all) w.unpaid++
     w.usage += usage

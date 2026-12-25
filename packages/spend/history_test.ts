@@ -4,7 +4,7 @@ import { accountEid, limitRows, rateReadings } from '@yaks/model'
 import { equal, ok, test } from '@yaks/testing'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { recompute } from './day.ts'
+import { recompute } from './counting.ts'
 import {
   histories,
   historyQuery,

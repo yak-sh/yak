@@ -1,8 +1,9 @@
 /**
  * The tally, as a duty: the module a server imports at `@yaks/spend/service`.
- * Every pass tallies today again from its requests (./day.ts), and yesterday
- * too for the first hours of a day, while its last requests are still being
- * read in, and every past day marked `untallied` because requests reached it
+ * Every pass tallies today again, counting only what changed since the last
+ * (./counting.ts), and yesterday too for the first hours of a day, while its
+ * last requests are still being read in, or when one of them changed since,
+ * and every past day marked `untallied` because requests reached it
  * late, as a transcript read in after the fact does (./graph.ts); then it
  * keeps the plans' newest limits (@yaks/session/usage), asking each
  * account's provider for its meters as well, so a window that resets while
@@ -21,7 +22,8 @@ import { line } from '@yaks/query'
 import { sleep } from '@yaks/fp'
 import { reconcileResets } from './resets.ts'
 import { flagUnused } from './unused.ts'
-import { recompute } from './day.ts'
+import { type Counter, counter, recompute } from './counting.ts'
+import type { News } from '@yaks/graph/storage'
 import { after, dayOf, midnight } from './window.ts'
 import { meter, read } from '@yaks/session/usage'
 import { revealOf, type Vault } from '@yaks/secrets'
@@ -52,25 +54,35 @@ export let LOOK = 60 * 1000
 /** How long into a day yesterday is tallied again. */
 export let LATE = 3 * 60 * 60 * 1000
 
+// Tally a day: today and yesterday from what is counted of them, any day
+// before from its requests, keeping nothing.
+let tallied = (g: Graph, counts: Counter, now: number) => (day: string) =>
+  day < after(dayOf(now), -1) ? recompute(g, day) : counts.tally(day)
+
 /** One pass: today, yesterday while it may still be arriving, the days
- * requests reached late, the limits.
+ * requests reached late, the limits. `counts` is what earlier passes counted;
+ * without it every day is counted whole.
  * Returns the models its tallies met with no price, which are missing from
  * the dollars, not zero in them. */
 export let pass = async (
   g: Graph,
   now: number = Date.now(),
   o: Options = {},
+  counts: Counter = counter(g),
 ): Promise<Eid[]> => {
   let today = dayOf(now)
+  let yesterday = after(today, -1)
+  counts.forget(yesterday)
+  let count = tallied(g, counts, now)
   let unpriced = new Set<Eid>()
   let tally = async (day: string) => {
-    for (let m of (await recompute(g, day)).unpriced) unpriced.add(m)
+    for (let m of (await count(day)).unpriced) unpriced.add(m)
   }
-  if (now - Date.parse(midnight(today)) < LATE) {
-    await tally(after(today, -1))
-  }
+  if (
+    now - Date.parse(midnight(today)) < LATE || await counts.owes(yesterday)
+  ) await tally(yesterday)
   await tally(today)
-  for (let m of await owed(g)) unpriced.add(m)
+  for (let m of await owed(g, now, counts)) unpriced.add(m)
   // A day of the past week tallied before tallies kept their plans, or kept
   // them by provider before each account had its own, is tallied again, so
   // its week reads in each account's shares too.
@@ -97,21 +109,58 @@ export let pass = async (
 /** Tally each day marked `untallied`. The mark comes off before the day is
  * read, so a request written while it is tallied marks it again. Returns the
  * models its tallies met with no price. */
-export let owed = async (g: Graph): Promise<Eid[]> => {
+export let owed = async (
+  g: Graph,
+  now: number = Date.now(),
+  counts: Counter = counter(g),
+): Promise<Eid[]> => {
+  let count = tallied(g, counts, now)
   let unpriced = new Set<Eid>()
   for (let b of await g.read('.untallied .fields=untallied.day')) {
     let day = String((b.untallied as { day: string }).day)
     await g.apply([{ entity: b.entity, untallied: null }], { trusted: true })
-    for (let m of (await recompute(g, day)).unpriced) unpriced.add(m)
+    for (let m of (await count(day)).unpriced) unpriced.add(m)
   }
   return [...unpriced]
 }
+
+/** A counter that hears every commit: this graph's own through its `effect`
+ * phase, and every other process's through the host's feed. */
+let hearing = (
+  { graph, feed }: { graph: Graph; feed?: Feed },
+  signal: AbortSignal,
+): Counter => {
+  let counts = counter(graph)
+  if (!feed || signal.aborted) return counts
+  graph.use({
+    name: '@yaks/spend/counting',
+    hooks: {
+      effect: (bundles) => {
+        if (!signal.aborted) counts.hear(bundles)
+        return bundles
+      },
+    },
+  })
+  let deaf = feed(({ applied, missed }) => {
+    if (missed) counts.miss()
+    counts.hear(applied.flat())
+  })
+  signal.addEventListener('abort', deaf, { once: true })
+  return counts
+}
+
+/** The commits other processes make to the same store, as a host hears them
+ * (@yaks/host `Host.feed`). */
+export type Feed = (each: (news: News) => void) => () => void
 
 /** Tally, then again every `every`, and the owed days every `LOOK`, until the signal aborts. An already
  * aborted signal is one pass. */
 export let service = async (
   host: {
     graph: Graph
+    /** without one, other processes' commits go unheard, so every pass counts
+     * its days whole */
+    feed?: Feed
     /** where the accounts' long-lived sign-ins are kept (`account.token`) */
     vault?: Vault
     report?: (
@@ -125,13 +174,15 @@ export let service = async (
   let told = new Set<Eid>()
   let every = options.every ?? EVERY
   let due = 0
+  let counts = hearing(host, signal)
   for (;;) {
     try {
+      if (!host.feed) counts.miss()
       let whole = Date.now() >= due
       if (whole) due = Date.now() + every
       let unpriced = whole
-        ? await pass(host.graph, Date.now(), options)
-        : await owed(host.graph)
+        ? await pass(host.graph, Date.now(), options, counts)
+        : await owed(host.graph, Date.now(), counts)
       if (whole) {
         let vault = host.vault
         let token = async (connection: Eid) =>

@@ -1,6 +1,6 @@
 import { env } from '@yaks/process/env'
 /**
- * A day's tally, read from the graph and kept as its `spend` row: the
+ * What a day's tally reads from the graph (./counting.ts counts it): the
  * requests whose entries were written that UTC day (an imported entry is
  * dated when its line was written), the prices, the sessions' fixed parts,
  * and the tasks each session worked on: the ones it claims, or commented on,
@@ -17,10 +17,8 @@ import { accountEid, listPrice, type Price } from '@yaks/model'
 import { type Home, home } from '@yaks/session/files'
 import { absolute } from '@yaks/file/local'
 import { secretEids } from '@yaks/secrets'
-import { after, dayEid, midnight } from './window.ts'
-import { type Known, type Spend, tally } from './tally.ts'
-
-/** The row that keeps a day's tally. */
+import { after, midnight } from './window.ts'
+import type { Known } from './tally.ts'
 
 let PAGE = 2000
 let comp = (b: Bundle | undefined, name: string) => (b?.[name] ?? {}) as Comp
@@ -93,24 +91,26 @@ export let planOf = (
   paths: Map<Eid, string> = new Map(),
   homes: Map<string, Eid> = new Map(),
   asked: Map<Eid, [number, Eid][]> = new Map(),
-) =>
-(b: Bundle): Eid | undefined => {
-  let signed = (provider?: Eid) => {
-    let dir = plans.has(provider ?? '')
-      ? home(plans.get(provider!)!)
-      : undefined
-    return dir && accountEid(dir)
-  }
-  let { account, provider } = comp(b, 'using')
-  if (account) return str(account)
-  if (provider) return signed(str(provider))
-  let source = paths.get(str(comp(b, 'lines').file)) ?? ''
-  let kept = [...homes].find(([dir]) => source.startsWith(`${dir}/`))?.[1]
-  if (kept) return kept
-  let { session, seq } = comp(b, 'entry')
-  return signed(
-    asked.get(str(session))?.findLast(([at]) => at <= Number(seq))?.[1],
+) => {
+  let accounts = new Map(
+    [...plans].map(([provider, runner]) => {
+      let dir = home(runner)
+      return [provider, dir && accountEid(dir)]
+    }),
   )
+  let signed = (provider?: Eid) => accounts.get(provider ?? '') || undefined
+  return (b: Bundle): Eid | undefined => {
+    let { account, provider } = comp(b, 'using')
+    if (account) return str(account)
+    if (provider) return signed(str(provider))
+    let source = paths.get(str(comp(b, 'lines').file)) ?? ''
+    let kept = [...homes].find(([dir]) => source.startsWith(`${dir}/`))?.[1]
+    if (kept) return kept
+    let { session, seq } = comp(b, 'entry')
+    return signed(
+      asked.get(str(session))?.findLast(([at]) => at <= Number(seq))?.[1],
+    )
+  }
 }
 
 // The provider each of these sessions asked for, at each entry that asked: a
@@ -151,14 +151,18 @@ let located = async (g: Graph, rows: Bundle[]): Promise<Map<Eid, string>> => {
 }
 
 // Every row a query finds, a page at a time.
-let every = async (g: Graph, q: Built): Promise<Bundle[]> => {
+let every = async (
+  g: Graph,
+  q: Built,
+  what: Built = line`*`,
+): Promise<Bundle[]> => {
   let out: Bundle[] = []
   let last: Eid | undefined
   for (;;) {
     let page = await g.read(
       line`${sub(q)} .order=entity.eid .limit=${PAGE}${
         sub(last ? line` .after=${last}` : line``)
-      } *`,
+      } ${sub(what)}`,
     )
     out.push(...page)
     if (page.length < PAGE) return out
@@ -296,18 +300,18 @@ let keyed = async (g: Graph): Promise<boolean> => {
   return kept.some((b) => b.secret && !b.failed) || !!env.get(name)
 }
 
-/** What a day's tally reads beside its requests. */
-export let known = async (
-  g: Graph,
-  day: string,
-  rows: Bundle[],
-): Promise<Known> => {
-  let prices = new Map(
+/** Each model's price, by its eid. */
+export let pricing = async (g: Graph): Promise<Map<Eid, Price>> =>
+  new Map(
     (await g.read('.price *')).map((b) => [b.entity.eid, b.price as Price]),
   )
-  let sessions = [
-    ...new Set(rows.map((b) => str(comp(b, 'entry').session)).filter(Boolean)),
-  ]
+
+/** What these sessions carried and worked on from `day` to the next. */
+export let workOf = async (
+  g: Graph,
+  day: string,
+  sessions: Eid[],
+): Promise<Pick<Known, 'fixed' | 'tasks'>> => {
   let { root, parent, fixed } = await roots(g, sessions)
   let byRoot = await worked(g, day, root)
   let brief = await briefed(g, [...parent.keys()])
@@ -322,36 +326,83 @@ export let known = async (
     }
     return byRoot.get(root(s)) ?? []
   }
-  let tasks = new Map(sessions.map((s) => [s, of(s)]))
+  return { fixed, tasks: new Map(sessions.map((s) => [s, of(s)])) }
+}
+
+/** Whether a request says itself who paid for it. */
+export let signedFor = (b: Bundle): boolean => !!comp(b, 'using').account
+
+/** Reads the accounts and providers once, and answers what finds the account
+ * each of some requests billed ({@link planOf}). */
+export let payers = async (
+  g: Graph,
+): Promise<(rows: Bundle[]) => Promise<(b: Bundle) => Eid | undefined>> => {
   let homes = new Map(
     (await g.read('.account *')).map((b) => [
       str(comp(b, 'account').home),
       b.entity.eid,
     ]),
   )
-  let plan = planOf(
-    plansOf(await g.read('.provider *'), await keyed(g)),
-    await located(g, rows),
-    homes,
-    await requested(g, sessions),
-  )
-  let plans = new Map(
-    rows.flatMap((b): [Eid, Eid][] => {
-      let at = plan(b)
-      return at ? [[b.entity.eid, at]] : []
-    }),
-  )
-  return { prices, fixed, tasks, plans }
+  let plans = plansOf(await g.read('.provider *'), await keyed(g))
+  return async (rows) => {
+    let silent = rows.filter((b) => !signedFor(b) && !comp(b, 'using').provider)
+    return planOf(
+      plans,
+      await located(g, silent),
+      homes,
+      await requested(g, sessionsOf(silent)),
+    )
+  }
 }
 
-/** A day's requests: every entry with usage that asked a model. */
-export let requests = (g: Graph, day: string): Promise<Bundle[]> =>
+/** The sessions these requests were made in. */
+export let sessionsOf = (rows: Bundle[]): Eid[] => [
+  ...new Set(rows.map((b) => str(comp(b, 'entry').session)).filter(Boolean)),
+]
+
+/** What a tally of these requests reads beside them. */
+export let known = async (
+  g: Graph,
+  day: string,
+  rows: Bundle[],
+): Promise<Known> => {
+  let plan = await (await payers(g))(rows)
+  return {
+    prices: await pricing(g),
+    ...await workOf(g, day, sessionsOf(rows)),
+    plans: new Map(
+      rows.flatMap((b): [Eid, Eid][] => {
+        let at = plan(b)
+        return at ? [[b.entity.eid, at]] : []
+      }),
+    ),
+  }
+}
+
+/** The requests made from one moment to another, with what a tally reads of
+ * each: every entry with usage that asked a model. */
+export let requests = (
+  g: Graph,
+  from: string,
+  to: string,
+): Promise<Bundle[]> =>
   every(
     g,
-    line`.ask .usage .created.at>=${midnight(day)} .created.at<${
-      midnight(after(day))
-    }`,
+    line`.ask .usage .created.at>=${from} .created.at<${to}`,
+    line`.fields=ask,usage,cost,context_parts,using,entry,lines,created`,
   )
+
+/** When the first request from one moment to another was made. */
+export let nextRequest = async (
+  g: Graph,
+  from: string,
+  to: string,
+): Promise<string | undefined> => {
+  let [first] = await g.rows(
+    line`.ask .usage .created.at>=${from} .created.at<${to} .order=created.at .limit=1 .fields=created.at`,
+  ) as Record<string, unknown>[]
+  return first && str(first['created.at'])
+}
 
 /** A session's requests, on every day. */
 export let sessionRequests = (g: Graph, session: Eid): Promise<Bundle[]> =>
@@ -360,7 +411,7 @@ export let sessionRequests = (g: Graph, session: Eid): Promise<Bundle[]> =>
 /** Give each of these models its list price on its row, where the table
  * holds its name: a row made before the table knew it, or by a writer that
  * names a model by its row. Says whether any took one. */
-let listed = async (g: Graph, models: Eid[]): Promise<boolean> => {
+export let listed = async (g: Graph, models: Eid[]): Promise<boolean> => {
   let prices = (await g.get(models.filter(Boolean), ['model'])).flatMap(
     (b): Bundle[] => {
       let price = listPrice(str(comp(b, 'model').name))
@@ -369,17 +420,4 @@ let listed = async (g: Graph, models: Eid[]): Promise<boolean> => {
   )
   if (prices.length) await g.apply(prices, { trusted: true })
   return prices.length > 0
-}
-
-/** Tally a day from the graph and keep it on its row. A model it meets with
- * no price takes its list price first, so only a model the table lacks is
- * left unpriced. */
-export let recompute = async (g: Graph, day: string): Promise<Spend> => {
-  let rows = await requests(g, day)
-  let spend = tally(day, rows, await known(g, day, rows))
-  if (await listed(g, spend.unpriced)) {
-    spend = tally(day, rows, await known(g, day, rows))
-  }
-  await g.apply([{ entity: { eid: dayEid(day) }, spend }], { trusted: true })
-  return spend
 }

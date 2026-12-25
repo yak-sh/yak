@@ -163,15 +163,25 @@ equal(rates([week], days, now).get('c'), 0.1) // percent of the week a dollar
 ## The duty and the tools
 
 `@yaks/spend/service` is a duty: every ten minutes it tallies today again (and
-yesterday, for the first hours of a day), and keeps the Claude plan's newest
-limits as `rate_limit` rows, read from the cache that claude-status writes
-(`~/.cache/claude-usage`, or `$CLAUDE_USAGE_DIR`): the limits of the account
-`yak serve`'s environment signs in with, or of the one a `CLAUDE_CONFIG_DIR=`
-line in the reading names. A `claude -p` run reports the same limits in its own
-stream, and they arrive with the run (@yaks/session's `claude` reader), so the
-readings stay fresh with nobody in Claude Code. Codex's limits arrive with its
-sessions, each account's with its own. Options: `every` (milliseconds) and
-`usage` (the cache directory).
+yesterday, for the first hours of a day or when one of its requests changed),
+and keeps the Claude plan's newest limits as `rate_limit` rows, read from the
+cache that claude-status writes (`~/.cache/claude-usage`, or
+`$CLAUDE_USAGE_DIR`): the limits of the account `yak serve`'s environment signs
+in with, or of the one a `CLAUDE_CONFIG_DIR=` line in the reading names. A
+`claude -p` run reports the same limits in its own stream, and they arrive with
+the run (@yaks/session's `claude` reader), so the readings stay fresh with
+nobody in Claude Code. Codex's limits arrive with its sessions, each account's
+with its own. Options: `every` (milliseconds) and `usage` (the cache directory).
+
+A pass costs what changed since the last one, not the whole day (./counting.ts).
+The duty holds today and yesterday in memory as ten-minute slices, each the sum
+of its requests, and hears every commit: its own graph's, and other processes'
+through the host's `feed`. It reads a slice again when a commit touched one of
+its requests, when a model it weighed has another price, or when a request bills
+another account. The tasks a session worked on and the pieces of its fixed part
+are read for each tally and shared over the sums last, so a task claimed late
+recounts nothing. A restart, or a feed that missed commits, counts every slice
+again. `yak spend tally` always counts whole days.
 
 `@yaks/spend/graph` is what marks a day `untallied`: a request written after its
 day ended, as every request of a transcript read in after the fact is, marks its
