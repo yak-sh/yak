@@ -14,8 +14,6 @@
     "./script": "./script.ts",
     "./effects": "./effects.ts",
     "./tools": "./tools.ts",
-    "./platform-vocab": "./platform-vocab.ts",
-    "./platform-tools": "./platform-tools.ts",
     "./timings": "./timings.ts",
     "./bundled": "./bundled.ts",
     "./service": "./service.ts",

@@ -180,7 +180,11 @@ export let operatorConfig: Config = {
     // What the platform's admin reads of the platform: every tracker's bugs,
     // and any space's budget and fee. Only an admin's turn is offered them,
     // lent what they read (@yaks/operator/operator-own `administering`).
-    'yak/tracker',
+    {
+      use: '@yaks/tracker',
+      facets: ['vocab', 'tools'],
+      words: ['admin_errors', 'bug_list', 'bug_show'],
+    },
     'yak/admin',
     // Bodies kept once by their address, in the store's own file.
     '@yaks/blob',
@@ -672,10 +676,6 @@ export let domains = beside({
   'yak/guide': {
     vocab: '../../plugins/yaks-app/vocab.ts',
     tools: '../../plugins/yaks-app/tools.ts',
-  },
-  'yak/tracker': {
-    vocab: '@yaks/tracker/platform-vocab',
-    tools: '@yaks/tracker/platform-tools',
   },
   'yak/kernel': { worker: './facets/kernel-worker.ts' },
   'yak/documents': { effects: './facets/documents-effects.ts' },

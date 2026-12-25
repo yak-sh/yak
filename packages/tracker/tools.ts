@@ -3,7 +3,6 @@
 import { type Bundle, type Graph, reduced } from '@yaks/graph'
 import { argsOf, referenced, who } from '@yaks/graph/call'
 import { minted } from '@yaks/graph/identity'
-import { after } from '@yaks/fp'
 import type { Runs } from '@yaks/graph/tools'
 import {
   after as past,
@@ -22,11 +21,20 @@ import {
   stringify,
   want,
 } from '@yaks/query'
+import { refuse, rejected } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
+import { said as saying } from '@yaks/tools'
 import { valued } from '@yaks/tools/value'
 import { comp, str } from './model.ts'
 import { type Options, read } from './routes.ts'
-import { drop, mark as upstream, request, retry } from './remote.ts'
+import {
+  drop,
+  mark as upstream,
+  type Reached,
+  request,
+  retry,
+} from './remote.ts'
+import { errors } from './errors.ts'
 import { type Explanation, explanation, replacing } from './resolution.ts'
 import { survivor } from './merge.ts'
 import { occurring } from './reading.ts'
@@ -233,11 +241,15 @@ let answer = (
   source = 'box',
 ): Bundle[] => [valued(call, { source, ...data })]
 
-/** The tools' options: the tracker's remote, the store a call naming no
+/** The tools' options: the tracker the host lends, which is then the only one
+ * read; else the tracker's remote, the store a call naming no
  * source reads and marks (`box` unless said), the box tracker's graph where
  * this one holds no bugs, and the checkout whose commits a resolution names,
  * where a short sha is resolved through the host's `commits` function. */
 export type ToolOptions = Options & {
+  /** the tracker a host lends one caller's view, such as the platform admin's
+   * turn over a space's Operator store */
+  tracker?: () => Reached
   source?: 'box' | 'yaks.app'
   /** the base URL of the box tracker's graph, such as
    * `http://127.0.0.1:5175`; without it the box is this graph */
@@ -254,7 +266,12 @@ export let runs = (
   go: typeof fetch = host.fetch ?? fetch,
 ): Runs => {
   let source = (call: Bundle) =>
-    str(argsOf(call).source) || options.source || 'box'
+    options.tracker
+      ? 'yaks.app'
+      : str(argsOf(call).source) || options.source || 'box'
+  // The yaks.app tracker: the one lent, else the remote the config names.
+  let reached = (): Reached =>
+    options.tracker?.() ?? { remote: options.remote ?? {}, fetch: go }
   // Where the box source reads and marks: the box tracker's graph when one is
   // named, as the run that called, else this graph, whose runner applies the
   // marks a tool answers.
@@ -327,11 +344,12 @@ export let runs = (
         : {}
       if (remote || options.remote) {
         try {
+          let at = reached()
           let held = await upstream(
-            options.remote ?? {},
+            at.remote,
             eid,
             name,
-            go,
+            at.fetch,
             said,
             remote && args.scope ? str(args.scope) : undefined,
           )
@@ -346,35 +364,48 @@ export let runs = (
       return answer(call, { bug: eid, mark: name }, source(call))
     }
   let remote = async (params: URLSearchParams) => {
-    let result = await read(options, 'bugs', params, undefined, go)
-    if (!result.ok) throw new CallError('remote', result.error)
+    let at = reached()
+    let result = await read(at, 'bugs', params, undefined, at.fetch)
+    if (!result.ok) throw rejected(result.status, result.error)
     return result.value
   }
   return {
-    bug_list: (call, g) => {
+    admin_errors: async (call) => {
+      if (!options.tracker && !options.remote) {
+        throw refuse('access', 'only the platform’s admin reads its trackers')
+      }
+      let args = argsOf(call), at = reached()
+      return [saying(
+        call,
+        await errors(str(args.since).trim() || undefined, at, {
+          fetch: at.fetch,
+          resolved: args.resolved === true,
+        }),
+      )]
+    },
+    bug_list: async (call, g) => {
       let args = argsOf(call)
       if (source(call) == 'yaks.app') {
         let query = str(args.query) || '.bug.status=open'
         let limit = Number(args.limit ?? 50)
-        return everywhere(
-          options,
-          (scope) =>
-            bugsIn(options, scope, query, limit, go).catch((error) => {
-              throw new CallError('remote', (error as Error).message)
-            }),
-          go,
-        ).then(({ rows, unread }) =>
-          answer(call, { rows, ...unread.length ? { unread } : {} }, 'yaks.app')
+        let at = reached()
+        let { rows, unread } = await everywhere(
+          at,
+          (scope) => bugsIn(at, scope, query, limit, at.fetch),
+          at.fetch,
+        )
+        return answer(
+          call,
+          { rows, ...unread.length ? { unread } : {} },
+          'yaks.app',
         )
       }
-      return after(
-        bugs(
-          box(g),
-          parse(str(args.query) || '.bug.status=open'),
-          Number(args.limit ?? 50),
-        ),
-        (rows) => answer(call, { rows }),
+      let rows = await bugs(
+        box(g),
+        parse(str(args.query) || '.bug.status=open'),
+        Number(args.limit ?? 50),
       )
+      return answer(call, { rows })
     },
     bug_show: async (call, g) => {
       let args = argsOf(call)
@@ -421,12 +452,13 @@ export let runs = (
       let q = stringify(turnParts({ turn, session, phase, cursor }, n + 1))
       let found: Bundle[]
       try {
+        let at = reached()
         let res = await request(
-          options.remote ?? {},
+          at.remote,
           'query',
           new URLSearchParams({ q }),
           {},
-          go,
+          at.fetch,
         )
         if (!res.ok) {
           await res.body?.cancel()
@@ -448,7 +480,8 @@ export let runs = (
       let of = str(argsOf(call).of)
       let retried
       try {
-        retried = await retry(options.remote ?? {}, of, go)
+        let at = reached()
+        retried = await retry(at.remote, of, at.fetch)
       } catch (error) {
         throw new CallError('remote', (error as Error).message)
       }
@@ -464,7 +497,8 @@ export let runs = (
       let of = str(argsOf(call).of)
       let dropped
       try {
-        dropped = await drop(options.remote ?? {}, of, go)
+        let at = reached()
+        dropped = await drop(at.remote, of, at.fetch)
       } catch (error) {
         throw new CallError('remote', (error as Error).message)
       }

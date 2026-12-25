@@ -15,7 +15,7 @@ import { resolveReferences, unreferenced } from '@yaks/tools'
 import type { Requesting } from '@yaks/task/tools'
 import { worded } from '@yaks/tools/result'
 import { inputSchemaOf } from '@yaks/tools/schema'
-import type { PlatformOptions } from '@yaks/tracker/platform-tools'
+import type { ToolOptions } from '@yaks/tracker/tools'
 import type { BudgetDirectory } from '@yaks/billing/budget-door'
 import { type Reader, seenBy } from './operator-access.ts'
 import { memoryAudience } from './operator-memory.ts'
@@ -41,7 +41,7 @@ export const GENERIC = '@yaks/graph'
 let CONNECTOR = ['@yaks/spawn']
 
 // Composed for the platform's admin alone (`administering`).
-let ADMIN = ['yak/tracker', 'yak/admin']
+let ADMIN = ['@yaks/tracker', 'yak/admin']
 
 // Composed for the store itself. The effect tools settle any run of the
 // store's as the system, whoever it was for; the vector check reads the
@@ -131,13 +131,15 @@ export let own = (
 export let administering = (
   store: Composed,
   reader: Reader,
-  lent: Required<PlatformOptions> & { directory: BudgetDirectory },
+  lent: Required<Pick<ToolOptions, 'tracker'>> & {
+    directory: BudgetDirectory
+  },
 ): Tool[] => {
   let graph = seenBy(store, reader)
   let made = store.over({
     graph,
     with: {
-      'yak/tracker': { tracker: lent.tracker },
+      '@yaks/tracker': { tracker: lent.tracker },
       'yak/admin': { directory: lent.directory },
     },
   })

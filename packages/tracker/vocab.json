@@ -527,6 +527,10 @@
       "noun": "bug",
       "verb": "list",
       "title": "List bugs",
+      "step": {
+        "doing": "Listing bugs…",
+        "done": "Listed bugs"
+      },
       "description": "List bugs, open by default. Answers source-labelled rows as text and output.value for either store. For yaks.app, every tracker's: the platform's, then each space's, whose rows name the space in $scope, the scope bug_show and the marks take; a space tracker that could not be read is said in unread.",
       "input": {
         "query": {
@@ -543,7 +547,7 @@
             "box",
             "yaks.app"
           ],
-          "description": "Read box bugs (this graph's, or the box tracker's graph the config names), or the platform tracker on yaks.app; the default is the configured source, box unless the config names yaks.app (as the box's default yak does, beside admin_errors). Reads return source-labelled data without importing bundles."
+          "description": "Read box bugs (this graph's, or the box tracker's graph the config names), or the platform tracker on yaks.app; the default is the configured source, box unless the config names yaks.app (as the box's default yak does, beside admin_errors). Reads return source-labelled data without importing bundles. Where the host lends one tracker, as a space's Operator does, every read is of that one."
         }
       },
       "readOnly": true,
@@ -557,6 +561,11 @@
       "noun": "bug",
       "verb": "show",
       "title": "Show bugs",
+      "step": {
+        "doing": "Reading a bug…",
+        "done": "Read a bug",
+        "icon": "read"
+      },
       "description": "Read a bug, its marks and its newest retained occurrences in full, with the requests they ran during. A yaks.app frame names the source line it was built from (source) where its Worker version's maps were kept. Answers source-labelled rows, occurrences (how many it retains) and, where older ones remain, next: pass it as after to read the next page. Text and output.value for either store.",
       "input": {
         "bug": {
@@ -583,7 +592,7 @@
             "box",
             "yaks.app"
           ],
-          "description": "Read box bugs (this graph's, or the box tracker's graph the config names), or the platform tracker on yaks.app; the default is the configured source, box unless the config names yaks.app (as the box's default yak does, beside admin_errors). Reads return source-labelled data without importing bundles."
+          "description": "Read box bugs (this graph's, or the box tracker's graph the config names), or the platform tracker on yaks.app; the default is the configured source, box unless the config names yaks.app (as the box's default yak does, beside admin_errors). Reads return source-labelled data without importing bundles. Where the host lends one tracker, as a space's Operator does, every read is of that one."
         }
       },
       "readOnly": true,
