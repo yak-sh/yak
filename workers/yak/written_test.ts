@@ -7,7 +7,7 @@ import { commandRef } from '@yaks/tools/errors'
 import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
 import { gathered, type Objects } from '@yaks/blob'
 import { guard } from '@yaks/graph/guard'
-import { digest, token } from '@yaks/graph/sha256'
+import { digest } from '@yaks/graph/sha256'
 import { Stale } from '@yaks/graph/errors'
 import type { Bundle } from '@yaks/graph/bundle'
 import { ram } from '@yaks/ram'
@@ -39,7 +39,6 @@ import {
   shipping,
   type Written,
 } from '@yaks/release/written'
-import { draftMove } from './draft-move.ts'
 
 let ADA = 'a0000000-0000-4000-8000-0000000000ad'
 let APP = 'a0000000-0000-4000-8000-000000000001'
@@ -819,28 +818,4 @@ test('a ship prefers the conversation’s latest work, then the caller’s newes
     Error,
     "pass draft: '<id>', one of first, second",
   )
-})
-
-test('the mover makes each app.draft a row of the same eid with the live version as its base', () => {
-  let id = 'd0000000-0000-4000-8000-0000000000d1'
-  let at = '2026-10-01T00:00:00.000Z'
-  assertEquals(
-    draftMove(
-      { entity: { eid: APP }, app: { draft: id, version: 3 } },
-      () => [{ entity: { eid: 'w' }, written: { at } }],
-    ),
-    [
-      {
-        entity: { eid: id },
-        app_draft: { app: APP, base: 3, at },
-        $was: { app_draft: { app: token(null) } },
-      },
-      {
-        entity: { eid: APP },
-        app: { draft: null },
-        $was: { app: { draft: token(id) } },
-      },
-    ],
-  )
-  assertEquals(draftMove({ entity: { eid: APP }, app: { version: 3 } }), [])
 })

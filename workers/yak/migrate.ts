@@ -344,8 +344,7 @@ export let BOUNDARIES = [
   // (form-guest-move.ts, T-159339).
   'yak/store/form-guest/1',
   // What is featured is the platform's `featured` mark, never an
-  // integration's own property or the home pages' list (featured-move.ts,
-  // T-160642).
+  // integration's own property or the home pages' list (T-160642).
   'yak/store/integration-featured/1',
   'yak/store/demo-featured/1',
   // The directory's and the git store's numbers hold their letters
@@ -377,7 +376,7 @@ export let BOUNDARIES = [
   // (T-1313).
   'yak/store/starter-kept/1',
   // Every model call's hold made before holds expired expires an hour after
-  // it was made, at nothing (hold-expiry-move.ts, T-2199).
+  // it was made, at nothing (T-2199).
   'yak/store/hold-expiry/1',
   // and every lent call's hold made before those expired too (T-7498).
   'yak/store/hold-expiry/2',
@@ -386,22 +385,21 @@ export let BOUNDARIES = [
   // T-1617).
   'yak/store/session-told/1',
   // Every space on the Pro plan before it gave a one-time grant is given it
-  // (pro-grant-move.ts, T-2445).
+  // (T-2445).
   'yak/store/pro-grant/1',
   'yak/store/trial-comp/1',
   // Every message between friends says when it was sent (mover.ts, T-5735).
   'yak/store/knock-at/1',
-  // A space's mailbox is one of its Gmail connections (gmail-mailbox-move.ts).
+  // A space's mailbox is one of its Gmail connections.
   'yak/store/gmail-mailbox-connection/1',
-  // How a connection stands is computed, never stored
-  // (connection-status-move.ts).
+  // How a connection stands is computed, never stored.
   'yak/store/connection-status/1',
-  // A preview link never expires (preview-link-move.ts, T-9157).
+  // A preview link never expires (T-9157).
   'yak/store/preview-until/1',
   // A saved deletion keeps a pooled text's address (@yaks/sqlite/trash
   // `$text`); code before it would restore the row without the text (T-10125).
   'yak/store/trash-text/1',
-  // What was in the trash is dated (trash-date-move.ts, T-10738), and code
+  // What was in the trash is dated (T-10738), and code
   // before it would restore a thing whose erasure has begun.
   'yak/store/trash-date/1',
 ]

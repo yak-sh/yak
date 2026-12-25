@@ -11,7 +11,6 @@ import { kernelDoc } from '@yaks/kernel/vocab'
 import { doorOf } from '@yaks/store/door'
 import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 import { type Rehearsal, rehearsal, type Standing } from '@yaks/admin/mover'
-import { commitRule } from './git-move.ts'
 import { lit, revision } from '@yaks/sql'
 import { shapeOf, Store } from './graph.ts'
 import { storage as sqliteStorage } from '@yaks/sqlite'
@@ -601,6 +600,16 @@ let contracting = () =>
     drop: ['was.word'],
   })
 
+// A platform word's retired column, shed with no row to rewrite.
+let shedding: Rule = {
+  mark: 'yak/store/shed/1',
+  stores: 'directory',
+  live: 'all',
+  find: line`.commit&*`,
+  move: () => [],
+  drop: ['commit.sha'],
+}
+
 test('mover contraction waits for the last value and rehearsal restores the column', async () => {
   let rows = 6 * BATCH
   let s = await store(rows, contracting())
@@ -626,7 +635,7 @@ test('mover contraction waits for the last value and rehearsal restores the colu
   // must contract through the mover without giving that column back to callers.
   let ctx = state(PLATFORM_STORE)
   older(ctx)
-  let own = new Store(ctx, {}, [commitRule])
+  let own = new Store(ctx, {}, [shedding])
   let door = doorOf((r) => own.fetch(r), DIRECTORY)
   let meta = metaOf(door)
   let eid = '0123456789012345678901234567890123456789'
@@ -658,7 +667,7 @@ test('mover contraction waits for the last value and rehearsal restores the colu
   await own.alarm()
   assert(!columns().includes('sha'))
   assertEquals(await meta.query('.commit&*'), before)
-  own = new Store(ctx, {}, [commitRule])
+  own = new Store(ctx, {}, [shedding])
   assertEquals(await meta.query('.commit&*'), before)
   assertEquals(
     (await meta.query(line`.commit.repo.repository.origin=${repo}`)).map((b) =>

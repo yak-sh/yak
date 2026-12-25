@@ -1,7 +1,7 @@
 // The apps the home pages show (pages/home.tsx): each one's
 // address in the demo space (gallery-demo.ts `DEMO`), its name and what it is
 // for. A page names its demos in its file. Each wears the platform's
-// `featured` mark (featured-move.ts), which is what lets the gallery serve a
+// `featured` mark, which is what lets the gallery serve a
 // private one's picture (gallery.ts `featured`); an app added here is featured
 // with `gallery_feature` so its card has its picture.
 

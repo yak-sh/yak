@@ -58,37 +58,19 @@ import { deadMailInboxRule } from './migrate.ts'
 import { doneRun } from '../../packages/effects/cleanup.ts'
 import { frozenMove, takeMove } from '@yaks/builders/takes'
 import { keyEid } from '@yaks/key'
-import { commitRule } from './git-move.ts'
-import { platformRule } from './platform-move.ts'
-import { workerRule } from './worker-move.ts'
-import { blobsRule } from './blobs-move.ts'
 import { metadataBackfill } from '@yaks/documents/metadata-effect'
 import { importedRule } from './imported-move.ts'
-import { integrationOwnerRule } from './integration-move.ts'
-import { holdEmptyRule } from './hold-move.ts'
 import { phoneRule } from './phone-move.ts'
 import { operatorNameRule } from './operator-name.ts'
-import { sellerRule } from './seller-move.ts'
 import { describedRule } from './described-move.ts'
-import { proRule } from './pro-move.ts'
-import { proGrantRule } from './pro-grant-move.ts'
 import { trialCompMove } from '@yaks/billing/plan-trial-graph'
-import { holdExpiryRule } from './hold-expiry-move.ts'
 import { dateDirect } from '@yaks/chat'
 import { recipientRule } from './recipient-move.ts'
-import { demoFeaturedRule, integrationFeaturedRule } from './featured-move.ts'
-import { draftRule } from './draft-move.ts'
 import {
   directoryHoldsMove,
   directoryIndexMove,
 } from '@yaks/directory/directory-index-move'
-import { checkNewcomerRule } from './check-newcomer-move.ts'
-import { releaserRule } from './releaser-move.ts'
-import { gmailMailboxRule } from './gmail-mailbox-move.ts'
-import { previewUntilRule } from './preview-link-move.ts'
-import { trashDateRule } from './trash-date-move.ts'
 import { returnedRule } from '@yaks/tools/returned'
-import { connectionStatusRule } from './connection-status-move.ts'
 export type MoveContext = { store: string; app?: string; space?: string }
 
 export type Rule = {
@@ -214,28 +196,12 @@ export let RULES: Rule[] = [
   deadMailInboxRule,
   doneEffectsRule,
   takeRule,
-  commitRule,
-  platformRule,
-  workerRule,
-  blobsRule,
   metadataBackfill,
   importedRule,
-  integrationOwnerRule,
-  holdEmptyRule,
   operatorNameRule,
   phoneRule,
-  sellerRule,
   describedRule,
-  proRule,
   recipientRule,
-  integrationFeaturedRule,
-  demoFeaturedRule,
-  draftRule,
-  checkNewcomerRule,
-  releaserRule,
-  gmailMailboxRule,
-  connectionStatusRule,
-  previewUntilRule,
   returnedRule,
   {
     ...directoryIndexMove,
@@ -248,8 +214,6 @@ export let RULES: Rule[] = [
     core: ['holds'],
     live: 'all',
   },
-  holdExpiryRule,
-  trashDateRule,
   {
     mark: 'yak/store/chat-dm-expiry/1',
     stores: 'directory',
@@ -259,7 +223,6 @@ export let RULES: Rule[] = [
       ql`.chat_dm.said&!chat_dm.until&.created.at&.fields=created.at,chat_dm.said`,
     move: dateDirect,
   },
-  proGrantRule,
   trialCompMove,
   // Every message between friends says when it was sent, so a person's
   // newest are read from `knock.at`'s index (friends.ts `messageRows`,

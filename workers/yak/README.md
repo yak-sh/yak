@@ -934,8 +934,8 @@ instrument), else a new one; a person's own edits in the browser share one
 (`via` none). `draft: 'new'` opens another, so one conversation can hold
 several. A release takes one draft (`releasing`) and deletes its row; a discard
 deletes it unreleased. The draft an app held before drafts were rows,
-`app.draft`, reads as an `app_draft` with no author (`withLegacy`) until a
-write, a release or the store mover (draft-move.ts) writes its row.
+`app.draft`, reads as an `app_draft` with no author (`withLegacy`) until a write
+or a release writes its row.
 
 ## Draft previews
 

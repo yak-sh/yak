@@ -4,9 +4,8 @@ import { ownedPrefix } from './file-root.ts'
 
 /** Where an app keeps its uploads: the prefix its row was born with
  * (`app.blobs`), which stays with its store, so a store adopted from a visit
- * still finds the bytes its rows name. A row the mover has not reached yet
- * (blobs-move.ts) keeps them where they always were, beneath its own files,
- * even when its served files come from another app.
+ * still finds the bytes its rows name. A row that names none keeps them
+ * beneath its own files, even when its served files come from another app.
  *
  * ```ts
  * import { blobPrefix } from './blob-prefix.ts'
