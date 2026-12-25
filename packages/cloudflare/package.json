@@ -15,6 +15,7 @@
     "./observability": "./observability.ts",
     "./deploy": "./deploy.ts",
     "./deployed": "./deployed.ts",
+    "./serving": "./serving.ts",
     "./guard": "./guard.ts",
     "./image": "./image.ts",
     "./lanes": "./lanes.ts",

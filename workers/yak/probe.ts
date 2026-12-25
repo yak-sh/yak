@@ -333,6 +333,7 @@ export let vars = (secret: string, cloudflare: string) => ({
   REALTIME_API: cloudflare,
   CF_WORKERS_TOKEN: 'a-token',
   WORKERS_API: cloudflare,
+  SOURCE_REPO: `${cloudflare}/source`,
   META_DATASET: 'dataset',
   META_CONVERSIONS_TOKEN: 'a-token',
   META_API: `${cloudflare}/meta`,
@@ -1519,6 +1520,13 @@ export let cloudflare = (
       return new Response(null, { status: 200 })
     }
     if (url.pathname.startsWith('/apps/')) return await sfu(req, url.pathname)
+    // The source repository has no branches, and no deployment names a commit.
+    if (url.pathname == '/source.git/git-upload-pack') {
+      return new Response('0000')
+    }
+    if (/\/workers\/scripts\/yak\/deployments$/.test(url.pathname)) {
+      return ok({ deployments: [] })
+    }
     let script =
       /^\/accounts\/[^/]+\/workers\/dispatch\/namespaces\/[^/]+\/scripts\/([^/]+)(?:\/(.*))?$/
         .exec(url.pathname)

@@ -161,8 +161,8 @@ let letterRows = (
   let lines = [
     ...letter.lines,
     `thread \`${thread}\``,
-    'Answer in this thread first. Give a direct answer if you have one, or say in one line what you will check before you start investigating. Then post progress as it matters. When fixed, explain the change and link the fix with --fix and --complete.',
-    `answer: \`yak admin support ${thread} '<reply>'\` from a shell (once fixed, add \`--fix <task or commit> --complete\`), or \`admin_support(thread: '${thread}', text: '<reply>')\` where you hold that tool`,
+    'Answer in this thread first. Give a direct answer if you have one, or say in one line what you will check before you start investigating. Then post progress as it matters. When fixed, explain the change and link its commit with --fix and --complete: the thread itself says beside it whether that commit is on main and live.',
+    `answer: \`yak admin support ${thread} '<reply>'\` from a shell (once fixed, add \`--fix <commit> --complete\`), or \`admin_support(thread: '${thread}', text: '<reply>')\` where you hold that tool`,
   ]
   return toPlatform(FEEDBACK, letterEid(about), {
     subject: letter.subject,

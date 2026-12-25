@@ -29,7 +29,7 @@ export type Support<T extends Thread> = {
   respond?: (thread: T, words: string, complete: boolean) => Promise<T>
   recent: (adding: boolean) => Promise<number>
   within: () => Promise<boolean>
-  answer: (thread: T, lead: string, receipt?: string) => Reply
+  answer: (thread: T, lead: string, receipt?: string) => Reply | Promise<Reply>
 }
 
 let text = (value: unknown, name: string): string => {

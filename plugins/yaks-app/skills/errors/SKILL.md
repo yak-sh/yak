@@ -591,12 +591,13 @@ letter is kept with the words and sent from there, so a mail outage delays it
 and never loses either; there is no need to send it again.
 
 Called with `thread`, it reads the thread: the words that opened it, every
-message since, the fix an answer links and whether the thread is completed. With
-`thread` and `text`, it adds the text to the thread first, and they are told of
-that too. When signed in, the next tool result after support replies carries the
-reply. The whole conversation remains readable by its thread ID. When a reply
-names a yaks.app tool your own tool list does not show yet, call it with
-`command {app: 'yaks.app', name, args}`
+message since, the fix an answer links, and whether the thread is completed. For
+a linked commit, the thread checks whether main and the live kernel release
+contain it. With `thread` and `text`, it adds the text to the thread first, and
+they are told of that too. When signed in, the next tool result after support
+replies carries the reply. The whole conversation remains readable by its thread
+ID. When a reply names a yaks.app tool your own tool list does not show yet,
+call it with `command {app: 'yaks.app', name, args}`
 ([tools](https://yaks.app/docs/tools.md)).
 
 The person who opened a thread, a member of its space, or the platform can read

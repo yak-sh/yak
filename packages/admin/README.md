@@ -427,7 +427,11 @@ yak admin plan ada paid 4190 --method check --reference 1042 --at 2027-01-12 --a
 with the opening message. When the person included a screenshot, use
 `yak admin support <thread> --screenshot .scratch/feedback.jpg` to save the
 private JPEG to a new file in an existing directory. Reading the thread and
-downloading its screenshot both require a platform owner.
+downloading its screenshot both require a platform owner. With `--fix <commit>`,
+the answer and the person's thread show whether the commit is on main and in the
+live kernel release. These facts are checked when the thread is read, including
+immediately after posting. If either check is unavailable, the thread says so;
+the reply is still posted as written.
 
 ### The owner's copy
 

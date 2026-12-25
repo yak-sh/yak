@@ -1219,6 +1219,15 @@ equal(await read(commit, ['a.ts']), new Map([['a.ts', 'b1']]))
 equal(asked, 1)
 ```
 
+## Asking a remote about its history
+
+`@yaks/git/ancestry` asks a repository served over smart HTTP, with no clone:
+`headOf(repo, branch)` is the commit a branch points at, and
+`contains(repo, head, commit)` whether `head`'s history holds `commit`. It wants
+the commit, says it has the head, and reads how many objects the pack between
+them would hold. A commit the repository was never sent is contained by nothing.
+Both take `{fetch, signal}`.
+
 ### Explicit workspace Git
 
 `@yaks/git/workspace` provides `workspaceGit(g, workspace, transport)`. A

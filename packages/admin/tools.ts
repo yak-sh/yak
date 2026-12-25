@@ -186,7 +186,7 @@ let within = (cwd: string | undefined, path: string) => {
 let listing = (t: SupportThread) => {
   let app = t.appAddress ?? t.app
   let fixes = (t.messages ?? []).flatMap((m) => m.fixes)
-    .map((f) => f.title ?? f.eid)
+    .map((f) => (f.title ?? f.eid) + (f.where ? ` (${f.where})` : ''))
   return [
     `${t.eid}  ${t.title}`,
     ...app ? [`app ${app}`] : [],
@@ -1102,6 +1102,16 @@ export let runs = (
         ? (await graph.address([named])).get(named) ?? named
         : undefined
       let [row] = fix ? await graph.get([fix]) : []
+      // A commit no landing recorded here is still sent by its full id, which
+      // is what the platform looks up.
+      if (fix && !row && /^[0-9a-f]{7,39}$/.test(fix)) {
+        let whole = await git(
+          checkout,
+          ['rev-parse', '--verify', '--quiet', `${fix}^{commit}`],
+          host.stopping,
+        )
+        if (whole.ok) fix = whole.out.trim()
+      }
       if (!writes) {
         let t = await supportNow(at.bearer, thread)
         return [said(call, conversation(t))]

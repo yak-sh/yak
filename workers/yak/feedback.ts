@@ -9,6 +9,7 @@ import { canAnswer, pageLines } from '@yaks/feedback/routing'
 import { CallError } from '@yaks/tools/errors'
 import { RECEIPT, submit, type Support } from '@yaks/feedback/hosted'
 import {
+  placed,
   standing,
   type Thread,
   transcript,
@@ -26,6 +27,7 @@ import { caught, failing } from '@yaks/workerd/defects'
 import { opened, seal } from '@yaks/platform/seal'
 import { meta } from './speaks.ts'
 import { VERSION } from '@yaks/directory/running'
+import { placesOf } from '@yaks/directory/commit-place'
 import { sessionAt, titling } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
 import { r2RawObjects } from '@yaks/platform/bucket'
@@ -240,7 +242,8 @@ let support = (
       )
       return { thread: (await read(store, eid))!, where }
     },
-    answer: (thread, lead, receipt) => {
+    answer: async (thread, lead, receipt) => {
+      if (!capture) thread = await placed(thread, placesOf(env))
       let value = valueOf(thread, link(env, thread.eid))
       if (capture) value.messages.unshift(acknowledgement(thread))
       let details = !capture && thread.page
@@ -353,7 +356,11 @@ export let threadPage = async (
       h(
         Host.Provider,
         { value: await refsFor(env, dir, person) },
-        threadView(t, { me: person, answers, error }),
+        threadView(await placed(t, placesOf(env)), {
+          me: person,
+          answers,
+          error,
+        }),
       ),
     )
   if (req.method == 'GET') return await drawn()

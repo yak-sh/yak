@@ -21,8 +21,18 @@ export type Message = {
 
 /** A fix one answer links, as a person reads it: its title, and the page of
  * the commit in the public repository where it is a commit. A fix linked with
- * nothing kept of it has no title, and is said by its id. */
-export type Fix = { eid: string; title: string | null; href: string | null }
+ * nothing kept of it has no title, and is said by its id. `where` says how far
+ * its code has got, once it was looked up ({@link placed}). */
+export type Fix = {
+  eid: string
+  title: string | null
+  href: string | null
+  where?: string
+}
+
+/** Whether a commit is on main and in what is live now; null where that could
+ * not be read. */
+export type Place = { main: boolean | null; live: boolean | null }
 
 /** A thread as read: its opening words and context, every message after them
  * oldest first, and its outcome. */
@@ -77,7 +87,9 @@ export let fixOf = (
   return {
     eid,
     title: title?.startsWith('Letter from ') ? null : title,
-    href: row.commit && repo ? `${repo}/commit/${eid}` : null,
+    href: (row.commit || /^[0-9a-f]{40}$/.test(eid)) && repo
+      ? `${repo}/commit/${eid}`
+      : null,
   }
 }
 
@@ -86,9 +98,49 @@ export let fixOf = (
 /** A fix in words: its title, or its id where nothing is kept of it. */
 export let named = (f: Fix): string => f.title ?? f.eid
 
-/** A fix in words with where it is read, for a reader with no links. */
+/// placeSaid({ main: true, live: true }) -> 'on main, live now'
+/// placeSaid({ main: true, live: false }) -> 'on main, not live'
+/// placeSaid({ main: false, live: false }) -> 'not on main, not live'
+/** Whether main and the live release contain a commit, in words. */
+export let placeSaid = ({ main, live }: Place): string =>
+  `${
+    main == null ? 'main status unavailable' : main ? 'on main' : 'not on main'
+  }, ${
+    live == null ? 'live status unavailable' : live ? 'live now' : 'not live'
+  }`
+
+/** The thread with each fix that is a commit saying where it has got to, as
+ * `placeOf` finds it now. Nothing of it is kept, so a thread never repeats
+ * what was true when it was answered. A commit main has never had is not
+ * linked: its page may not exist. */
+export let placed = async (
+  t: Thread,
+  placeOf: (shas: string[]) => Promise<Map<string, Place>>,
+): Promise<Thread> => {
+  let shas = [
+    ...new Set(t.messages.flatMap((m) => m.fixes.map((f) => f.eid))),
+  ].filter((eid) => /^[0-9a-f]{40}$/.test(eid))
+  if (!shas.length) return t
+  let places = await placeOf(shas)
+  let at = (f: Fix): Fix => {
+    let place = places.get(f.eid)
+    return !place ? f : {
+      ...f,
+      href: place.main || place.live ? f.href : null,
+      where: placeSaid(place),
+    }
+  }
+  return {
+    ...t,
+    messages: t.messages.map((m) => ({ ...m, fixes: m.fixes.map(at) })),
+  }
+}
+
+/** A fix in words with where it is read and where it has got to, for a reader
+ * with no links. */
 export let spelled = (f: Fix): string =>
-  f.href ? `${named(f)} (${f.href})` : named(f)
+  (f.href ? `${named(f)} (${f.href})` : named(f)) +
+  (f.where ? `: ${f.where}` : '')
 
 // Answers once written for a fix alone repeated that fix's letter subject.
 let plain = (words: string) =>

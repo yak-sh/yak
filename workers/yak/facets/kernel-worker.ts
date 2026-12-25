@@ -163,7 +163,7 @@ export let classes: Record<string, Deferred> = {
   // only the account operation supplies the kernel's upload credential.
   AppDispatch: {
     base: WorkerEntrypoint,
-    methods: ['fetch', 'appAccount'],
+    methods: ['fetch', 'appAccount', 'liveCommits'],
     load: () =>
       Promise.resolve((_ctx: never, env: Env) => ({
         fetch: (req: Request) => dispatchIn(env.DISPATCH!, req),
@@ -174,6 +174,8 @@ export let classes: Record<string, Deferred> = {
           ])
           return relayAppAccount(env, env.CF_WORKERS_TOKEN, namespace(env), req)
         },
+        liveCommits: async () =>
+          (await import('@yaks/directory/commit-place')).liveCommits(env),
       })),
   },
   // What yak-letters (letters/) hands each of the directory's letters to: the

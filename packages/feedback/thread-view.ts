@@ -41,7 +41,7 @@ let speaker = (
 // A commit links to its page, by its title. A fix with nothing to say of
 // itself is left out.
 let fixed = (fixes: Fix[]): ReactNode => {
-  let told = fixes.filter((f) => f.title || f.href)
+  let told = fixes.filter((f) => f.title || f.href || f.where)
   return told.length
     ? h(
       Transcript.Meta,
@@ -52,7 +52,8 @@ let fixed = (fixes: Fix[]): ReactNode => {
         'Fix: ',
         ...told.flatMap((f, i) => [
           i ? ', ' : '',
-          f.href ? h('a', { key: f.eid, href: f.href }, named(f)) : f.title,
+          f.href ? h('a', { key: f.eid, href: f.href }, named(f)) : named(f),
+          f.where ? ` (${f.where})` : '',
         ]),
       ),
     )

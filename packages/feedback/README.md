@@ -92,7 +92,9 @@ yak feedback --thread '<thread ID or private receipt>'
 `@yaks/feedback/thread` turns a thread's rows into a `Thread` (`threadOf`) and
 says it for each reader: `transcript` in words, `valueOf` as a tool's value,
 `noted` for the agent an answer goes to, and `standing` in one sentence. The
-host reads the rows and decides who may see them.
+host reads the rows and decides who may see them. `placed(thread, placeOf)` adds
+to each fix that is a commit whether it is on main and live, looked up by the
+host at every read and never stored.
 
 ```ts
 import { equal } from '@yaks/testing'

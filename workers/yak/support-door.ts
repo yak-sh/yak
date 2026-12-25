@@ -11,7 +11,8 @@ import { screenshot } from '@yaks/feedback/page'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { meta } from './speaks.ts'
 import { vouched } from '@yaks/platform/caller'
-import { context, type Thread, transcript } from '@yaks/feedback/thread'
+import { context, placed, type Thread, transcript } from '@yaks/feedback/thread'
+import { placesOf } from '@yaks/directory/commit-place'
 import {
   answer,
   appAddress,
@@ -49,13 +50,15 @@ let reader = (dir: Directory, env: Env) => {
 // One thread whole with who its person is, by name and address, and whether
 // they are nobody's (@yaks/platform/bots `testIs`), so a conversation copied
 // to the platform's owner names them, and one of a test account is not copied
-// (@yaks/admin support-copy.ts).
+// (@yaks/admin support-copy.ts). Each commit it was answered with says whether
+// it is on main and live, so an answer is checked by whoever gave it.
 let shown = async (
+  env: Env,
   dir: Directory,
   show: (t: Thread) => Promise<object>,
   t: Thread,
 ) => ({
-  ...await show(t),
+  ...await show(await placed(t, placesOf(env))),
   who: t.person
     ? {
       name: await dir.nameAt(t.person),
@@ -101,14 +104,24 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
       words: said('words'),
       person,
     })
-    return Response.json({ threads: await Promise.all(threads.map(show)) })
+    let messages = threads.flatMap((t) => t.messages)
+    if (!threads.length) return Response.json({ threads: [] })
+    let checked = await placed({ ...threads[0], messages }, placesOf(env))
+    let byId = new Map(checked.messages.map((m) => [m.eid, m]))
+    return Response.json({
+      threads: await Promise.all(
+        threads.map((t) =>
+          show({ ...t, messages: t.messages.map((m) => byId.get(m.eid) ?? m) })
+        ),
+      ),
+    })
   }
   let t = await read(store, eid)
   if (!t) return no(404, 'no_thread', `no thread ${eid}`)
   if (!form && said('screenshot')) {
     return screenshot(t.page?.screenshot, r2RawObjects(env.BLOBS))
   }
-  if (!form) return Response.json(await shown(dir, show, t))
+  if (!form) return Response.json(await shown(env, dir, show, t))
   let reply_to = said('reply_to')
   if (reply_to && !t.messages.some((m) => m.eid == reply_to)) {
     return no(400, 'no_message', `no message ${reply_to} in ${eid}`)
@@ -137,5 +150,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
       ...who.via ? { via: who.via } : {},
     }),
   )
-  return Response.json(await shown(dir, show, (await read(store, t.eid))!))
+  return Response.json(
+    await shown(env, dir, show, (await read(store, t.eid))!),
+  )
 }

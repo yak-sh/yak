@@ -27,7 +27,12 @@ type Turn = {
   id: string
   from: 'person' | 'platform'
   words: string
-  fixes?: { eid: string; title: string | null; href?: string | null }[]
+  fixes?: {
+    eid: string
+    title: string | null
+    href?: string | null
+    where?: string
+  }[]
 }
 
 /** The letter whose newest turn is `said`: derived, so it is found. */
@@ -74,6 +79,9 @@ let fixed = (t: SupportThread, turn: Turn): string[] =>
   (turn.fixes ?? []).flatMap((f) => {
     if (!f.title) return []
     let what = f.title.replace(/^T-\d+\s+/, '')
+    if (f.where) {
+      return [`Fix: ${f.href ? `[${what}](${f.href})` : what} (${f.where})`]
+    }
     return f.href
       ? [`Fixed by: [${what}](${f.href})`]
       : [`${t.completed ? 'Fixed by' : 'Tracked as'}: ${what}`]

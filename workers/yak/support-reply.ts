@@ -27,7 +27,8 @@ import { SUPPORT_CHANNEL } from '@yaks/operator/operator-trust'
 import { workingAt } from '@yaks/operator/operator-working'
 import { type Row } from '@yaks/platform/directory-row'
 import { line } from '@yaks/query'
-import { type Message, noted, type Thread } from '@yaks/feedback/thread'
+import { type Message, noted, placed, type Thread } from '@yaks/feedback/thread'
+import { placesOf } from '@yaks/directory/commit-place'
 import { forApp, notice } from '@yaks/feedback/routing'
 import { derivedEid } from '@yaks/graph/identity'
 import { type Comp, token } from '@yaks/graph'
@@ -188,9 +189,10 @@ export let carry = async (
   eid: string,
   dir = directoryOf(env.STORE),
 ): Promise<void> => {
-  let t = await threadAt(store, eid)
-  let what = t && carrying(t, eid)
-  if (!t || !what) return
+  let found = await threadAt(store, eid)
+  if (!found || !carrying(found, eid)) return
+  let t = await placed(found, placesOf(env))
+  let what = carrying(t, eid)!
   // The app Operator's instant first answer is read in the page's own chat.
   if (forApp(t) && what.m?.by == t.space) return
   let c = carried(t, eid, what.m, env)

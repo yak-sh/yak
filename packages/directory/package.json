@@ -28,6 +28,7 @@
     "./upkeep-worker": "./upkeep-worker.ts",
     "./account-worker": "./account-worker.ts",
     "./connections-effects": "./connections-effects.ts",
+    "./commit-place": "./commit-place.ts",
     "./relay": "./relay.ts",
     "./domains-effects": "./domains-effects.ts",
     "./letters": "./letters.ts",

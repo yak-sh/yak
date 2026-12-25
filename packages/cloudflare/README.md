@@ -464,7 +464,9 @@ deployments and versions through the account API, with the headers
 env)` is the script and account a config names in an environment.
 `serving(deployments)` says what serves now and the commit its message names
 (`shaIn`); `sole(deployments)` is the newest deployment when one version has all
-the traffic; `commits(reads, config, env)` is every commit live now.
+the traffic; `commits(reads, config, env)` is every commit live now. The last
+three are `./serving`'s, which reads no file and starts no process, so a Worker
+can import it.
 
 `./hook`: `hooked(status, body)` reads Workers Builds' answer to a deploy hook
 POST: whether it started a build, which, and in words. `PENDING` is what it says

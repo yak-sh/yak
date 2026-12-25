@@ -21,6 +21,7 @@ import type { Thread } from '@yaks/feedback/thread'
 import {
   bearerFor,
   connector,
+  endpoint,
   fresh,
   type Kernel,
   kernel,
@@ -730,44 +731,99 @@ test('an answer on a thread said in no space reaches their agent, and no Updates
   assertStringIncludes(await carried(me.agent, 'about'), reply)
 })
 
-test('a fix that is a commit links to it in the public repository, and any other fix is its title', async () => {
+test('a commit fix is shown as branch-only, on main, and then live without editing the reply', async () => {
   let me = await helped()
   let { thread } =
     (await feedback(me.agent, { app: 'board', text: 'Dates are wrong.' }))
       .value
   let sha = '82e93df529d08088f62fcb6997f6174fbc3353fa'
+  let old = 'a'.repeat(40)
+  let main = old, live = old
   let task = crypto.randomUUID(), bare = crypto.randomUUID()
   let letter = crypto.randomUUID()
-  let answers: Record<string, string>[] = [
-    { fix: sha, fix_message: 'T-1 Dates read in your zone\n\nWhy.' },
-    { fix: task, fix_title: 'Dates read in your zone' },
-    { fix: bare },
-    { fix: letter, fix_title: 'Letter from hello@bot.yak.sh: feedback: Dates' },
-  ]
-  for (let fields of answers) {
-    equal((await support({ thread, ...fields })).status, 200)
-  }
-  await k.settled()
-  let fixes = [
-    ...(await opened(`/support/${thread}`, me.cookie)).document
-      .querySelectorAll('.Transcript_Meta'),
-  ].filter((p) => p.textContent?.startsWith('Fix:')).map((p) => {
-    let a = p.querySelector('a')
-    return [p.textContent, a?.getAttribute('href') ?? null]
+  let transport = endpoint(async (req) => {
+    if (new URL(req.url).pathname.endsWith('/deployments')) {
+      return Response.json({
+        success: true,
+        result: {
+          deployments: [{
+            created_on: '2026-12-25T12:00:00Z',
+            versions: [{ version_id: 'v1', percentage: 100 }],
+            annotations: { 'workers/message': live + ' deployed' },
+          }],
+        },
+      })
+    }
+    let body = await req.text()
+    return new Response(
+      body.includes('command=ls-refs')
+        ? `003d${main} refs/heads/main\n0000`
+        : `0049ERR upload-pack: not our ref ${sha}`,
+    )
   })
-  equal(fixes, [
-    [
-      'Fix: T-1 Dates read in your zone',
-      `https://github.com/yak-sh/yak/commit/${sha}`,
-    ],
-    ['Fix: Dates read in your zone', null],
-  ])
-  // A fix with nothing to say of itself is left out, a letter's subject too.
-  let page = await opened(`/support/${thread}`, me.cookie)
-  ok(!page.document.body.textContent?.includes('Letter from'))
+  let { SOURCE_REPO, WORKERS_API } = k.env
+  cleanup(() => {
+    Object.assign(k.env, { SOURCE_REPO, WORKERS_API })
+    return transport.stop()
+  })
+  Object.assign(k.env, {
+    SOURCE_REPO: transport.url + '/source',
+    WORKERS_API: transport.url,
+  })
+  let post = await support({
+    thread,
+    fix: sha,
+    fix_message: 'Dates read in your zone',
+    text: 'The reply is kept.',
+    complete: 'true',
+  })
+  equal(post.status, 200)
+  let posted = await post.json()
+  assertStringIncludes(
+    posted.text,
+    'Dates read in your zone: not on main, not live',
+  )
+  ok(posted.completed)
+  await k.settled()
   assertStringIncludes(
     await carried(me.agent, 'about'),
-    `T-1 Dates read in your zone (https://github.com/yak-sh/yak/commit/${sha})`,
+    'not on main, not live',
+  )
+  let here = async () => (await feedback(me.agent, { thread })).text
+  main = sha
+  assertStringIncludes(await here(), 'on main, not live')
+  live = sha
+  assertStringIncludes(await here(), 'on main, live now')
+  for (
+    let fields of [
+      { fix: task, fix_title: 'Dates task' },
+      { fix: bare },
+      {
+        fix: letter,
+        fix_title: 'Letter from hello@bot.yak.sh: feedback: Dates',
+      },
+    ] as Record<string, string>[]
+  ) {
+    equal((await support({ thread, ...fields })).status, 200)
+  }
+  let path = `/support/${thread}`
+  let page = (await opened(path, me.cookie)).document
+  let fixes = [...page.querySelectorAll('.Transcript_Meta')]
+    .filter((p) => p.textContent?.startsWith('Fix:')).map((p) => [
+      p.textContent,
+      p.querySelector('a')?.getAttribute('href') ?? null,
+    ])
+  equal(fixes, [
+    [
+      'Fix: Dates read in your zone (on main, live now)',
+      `https://github.com/yak-sh/yak/commit/${sha}`,
+    ],
+    ['Fix: Dates task', null],
+  ])
+  live = old
+  assertStringIncludes(
+    (await opened(path, me.cookie)).document.body.textContent ?? '',
+    'on main, not live',
   )
 })
 

@@ -702,7 +702,13 @@ export type SupportThread = {
     eid: string
     words: string
     from: 'person' | 'platform'
-    fixes: { eid: string; title: string | null; href?: string | null }[]
+    fixes: {
+      eid: string
+      title: string | null
+      href?: string | null
+      /** whether the commit is on main and live, in words */
+      where?: string
+    }[]
   }[]
 }
 export let SUPPORT = '/api/support'
