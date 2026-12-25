@@ -168,6 +168,10 @@ export type Opts = {
    * free, as an exited holder's are. The host says; this package never
    * looks. */
   gone?: (holder: Eid) => boolean | Promise<boolean>
+  /** whether a tool may run again for a call whose holder went without
+   * answering, and may even be running it still. One that may not is ended as
+   * interrupted, saying it may have run (default: every tool may) */
+  repeats?: (tool: NamedTool) => boolean
   /** the program running these calls on this machine, as @yaks/process
    * records one — `{pid, command, cwd}` — put on every call a tool is handed,
    * for a tool that acts on the machine rather than the graph. The caller
@@ -303,6 +307,10 @@ export type Runner = {
   /** Explicit recovery over eligible call identities, including unanswered
    * claims. Durable effect hosts recover recorded runs instead of sweeping. */
   drive: (opts?: { redrive?: boolean }) => Promise<Bundle[]>
+  /** The calls claimed by a holder that ended without answering: what a host
+   * that leaves its calls to a worker owes it a run for, instead of
+   * `drive`. */
+  abandoned: () => Promise<Eid[]>
   /** end every call this runner claimed and is still running, as
    * `interrupted{code}` saying `why`: what a process that is ending
    * before its tools returned writes, so no claim of its own is left to lapse
@@ -603,6 +611,9 @@ export let runner = (g: Graph, opts: Opts): Runner => {
     }
     let tool = toolOf(call)
     if (!tool) return []
+    if (hold == 'lapsed' && opts.repeats && !opts.repeats(tool)) {
+      return await lost(call)
+    }
     let c = call.call as Comp
     // The claim. A runner that loses it to another has nothing to run.
     try {
@@ -767,6 +778,16 @@ export let runner = (g: Graph, opts: Opts): Runner => {
     return [...out]
   }
 
+  let abandoned = async (): Promise<Eid[]> => {
+    let out: Eid[] = []
+    for (let b of claimed ? await g.rows(claimed) : []) {
+      let [call] = await g.get([b.eid as Eid])
+      if (!call?.call || opts.takes && !opts.takes(call)) continue
+      if (await whose(call) == 'lapsed') out.push(call.entity.eid)
+    }
+    return out
+  }
+
   let drive = async (o: { redrive?: boolean } = {}): Promise<Bundle[]> => {
     let out: Bundle[] = []
     for (let id of await queued()) {
@@ -791,6 +812,24 @@ export let runner = (g: Graph, opts: Opts): Runner => {
       output: { source: call.entity.eid },
       ...(g.vocab.comp('notice') ? { notice: {} } : {}),
     }], who(call))[0]
+
+  // End a call its holder left, which nobody may run again.
+  let lost = async (call: Bundle): Promise<Bundle[]> => {
+    let said = [cutOff(
+      call,
+      'This call was cut off before it answered. It may have run: check ' +
+        'before asking again.',
+    )]
+    try {
+      return await g.apply([
+        ...said,
+        ...ending(call, undefined, 'interrupted', said),
+      ])
+    } catch (error) {
+      if (error instanceof Stale) return []
+      throw error
+    }
+  }
 
   let interruptCall = async (
     id: Eid,
@@ -890,6 +929,7 @@ export let runner = (g: Graph, opts: Opts): Runner => {
     run,
     due,
     drive,
+    abandoned,
     // One write per call: a call whose tool returned meanwhile has moved its
     // claim on, and its own answer stands.
     interrupt: async (why, holder) => {

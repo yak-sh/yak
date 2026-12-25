@@ -97,6 +97,9 @@ export let calling = (
       takes: (call) => !call.entry,
       owner: claim.token,
       gone: async (holder) => !await calls.live(holder),
+      // The app's worker may have sent or spent already. A shell job is found
+      // again by its receipt, and the other tools write the same rows again.
+      repeats: (tool) => def?.worker == null || !!tool.readOnly,
       report,
       clock: env.CLOCK,
     }).due(event.entity.eid, { defer: attempt?.defer })

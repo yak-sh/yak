@@ -10,10 +10,11 @@ type Bound = Parameters<typeof worker.fetch>[1]
 
 /** Bind yak-steps in `env`, before a store there is composed. `heard` is told
  * of each effect the kernel is asked to run, and for which store. Answers a
- * wait for its rooms: whether any had worked since the last. */
+ * wait for its rooms: whether any had worked since the last. A promise `heard`
+ * answers that rejects first is the kernel going silent as the effect runs. */
 export let bindSteps = (
   env: Env,
-  heard: (effect: string, store: string) => void = () => {},
+  heard: (effect: string, store: string) => void | Promise<never> = () => {},
 ): () => Promise<boolean> => {
   let rooms = new Map<string, Room>()
   let going = new Set<Promise<void>>(), rung = 0, waited = 0
@@ -24,8 +25,9 @@ export let bindSteps = (
       effectFor: (
         ...said: Parameters<ReturnType<typeof relayDoor>['effectFor']>
       ) => {
-        heard(said[1], (said[0] as AppAbout).store)
-        return relayDoor(env).effectFor(...said)
+        let silence = heard(said[1], (said[0] as AppAbout).store)
+        let ran = relayDoor(env).effectFor(...said)
+        return silence ? Promise.race([ran, silence]) : ran
       },
     },
     ROOMS: {

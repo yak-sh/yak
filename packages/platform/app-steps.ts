@@ -43,11 +43,5 @@ export let plugins: Plug[] = Object.entries(relayed).map(([use, words]) => ({
  * before a store leaves it to this worker. */
 export let able: Config['workers'] = { steps: { plugins } }
 
-/** The worker that does it: a store still runs its own recorded calls. */
-export let workers: Config['workers'] = {
-  steps: {
-    plugins: plugins.filter((p) =>
-      typeof p != 'string' && p.use != '@yaks/tools'
-    ),
-  },
-}
+/** The worker that does it. */
+export let workers: Config['workers'] = able

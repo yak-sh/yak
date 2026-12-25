@@ -300,6 +300,7 @@ import {
 import { crew, doors, type Effects, effects } from '@yaks/effects'
 import { settling } from '@yaks/effects/tools'
 import { standDoor } from '@yaks/builders/stand'
+import { enqueue } from '@yaks/effects'
 import { turnDoor, type Turns } from '@yaks/session/turn-door'
 import {
   fields,
@@ -5228,14 +5229,22 @@ export class Store extends Durable {
     }),
     // A call an earlier incarnation claimed and never answered owes no effect
     // any more: its run was spent when the incarnation died. Once per
-    // incarnation, every such call is run again (@yaks/tools `drive`), so no
-    // call is left `running`.
+    // incarnation, every such call is run again (@yaks/tools `drive`), or owed
+    // to the worker this store leaves its calls to, so none is left `running`.
     calls: this.#own(() => {
       if (this.#recovered || this.kind != 'app') {
         return null
       }
       this.#recovered = true
-      let work = apart(() => this.#host.runner.drive())
+      let own = this.#effects.slots().some((s) => s.id == 'call_ready' && s.run)
+      let work = apart(async () => {
+        let { runner } = this.#host
+        if (own) return void await runner.drive()
+        let g = this.#kernelGraph(this.#graph)
+        for (let eid of await runner.abandoned()) {
+          await enqueue(g, 'call_ready', eid)
+        }
+      })
         .catch((e) =>
           defect(e, { request: 'call recovery', store: this.#name() })
         )
