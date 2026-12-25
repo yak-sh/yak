@@ -1001,7 +1001,9 @@ let shared = (name: string, config: string): [string, string] => {
   let text = Deno.readTextFileSync(config).replaceAll(CHECKOUT, '<checkout>')
   return [
     `${stores()}/${name}-${hex(text).slice(0, 16)}.json`,
-    seed(`types-${name}`, text),
+    // A graph is good only under the root's configuration it was resolved
+    // under, so checkouts of another lockfile keep their own.
+    seed(`types-${name}`, `${graphSeed(CHECKOUT)}\n${text}`),
   ]
 }
 
@@ -1395,18 +1397,27 @@ if (import.meta.main) {
     if (MODULES.some((path) => !exists(`${CHECKOUT}/${path}`))) await made()
     let [all, s] = await Promise.all([every(), surveyed = sourceSurvey(paths)])
     let found = s && await narrowed(paths, s, all)
-    wide = !found
     return found && await alone(found.roots, s, found.added)
   }
   // What the modules take is worked out while their edits are read.
   let named = !all && !wide && !!paths.length && paths.every(checked)
   let settled = named && still()
   settled && settled.catch(() => {})
-  let just = named ? await (await settled ? alone(paths) : few()) : undefined
-  let code = own || just ? undefined : await onRunner(
+  // Moved types may yet be named by few enough modules to check here. The run
+  // machine is made ready while that is worked out, and told the answer.
+  let narrowing = named && !await settled ? few() : undefined
+  let told = () => [...new Set([...Deno.args, '--wide'])]
+  let sent = own || named && !narrowing ? undefined : onRunner(
     'check:types',
-    wide ? [...new Set([...Deno.args, '--wide'])] : Deno.args,
+    narrowing
+      ? narrowing.then((few) => few ? undefined : told(), () => undefined)
+      : wide
+      ? told()
+      : Deno.args,
   )
+  let just = named ? await (narrowing ?? alone(paths)) : undefined
+  wide ||= !!narrowing && !just
+  let code = just ? undefined : await sent
   if (code != undefined) Deno.exit(code)
   if (!just) await made()
   let on = await hosts()
@@ -1440,6 +1451,9 @@ if (import.meta.main) {
       left,
       wide,
     )
+  // A run machine made ready for nothing is cleared before this process ends,
+  // which an interrupt meanwhile left running.
+  if (await sent) Deno.exit(130)
   if (left.size) {
     console.error(
       `INCOMPLETE | ${unfinished([...left], changed.filter(decides))}`,

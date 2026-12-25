@@ -33,10 +33,11 @@ export let backgroundCheck = async (): Promise<void> => {
 /** Send checks to the run machine with the same comparison and source files
  * they would see here. A run there does not dispatch itself again. Its install
  * is frozen, so the lockfile is brought up to the manifests first: a dependency
- * just added would otherwise bring the run back here. */
+ * just added would otherwise bring the run back here. `args` still being worked
+ * out may come to none, and then nothing runs there. */
 export let onRunner = async (
   task: string,
-  args: string[],
+  args: string[] | Promise<string[] | undefined>,
   before?: (from: string) => Promise<unknown>,
 ): Promise<number | undefined> => {
   if (Deno.env.get('YAK_MACHINE') === '') return
@@ -45,8 +46,10 @@ export let onRunner = async (
   let { relock } = await import('../packages/cli/dependencies.ts')
   let at: Promise<string> | undefined
   let from = () => at ??= base()
-  let whole = args.includes('--all')
-  return await elsewhere(['deno', 'task', task, ...args], {
+  let whole = Array.isArray(args) && args.includes('--all')
+  let argv = (a: string[]) => ['deno', 'task', task, ...a]
+  let line = Array.isArray(args) ? argv(args) : args.then((a) => a && argv(a))
+  return await elsewhere(line, {
     ...CHECKED,
     from,
     before: async () => {
