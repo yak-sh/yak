@@ -326,7 +326,7 @@ test('errors includes full resolved explanations only when requested', () => {
 
 test('errors counts the letters that needed an answer, not those archived unanswered', () => {
   let after = all.said.slice(
-    all.said.findIndex((l) => l.startsWith('Open longest')) + 1,
+    all.said.findIndex((l) => l.startsWith("People's letters")),
   )
   assertMatch(
     after[0],

@@ -126,6 +126,8 @@ test("the admin's Operator reads the bugs of the platform tracker and of each sp
     [
       ...Array(2).fill(`/bugs ${space}`),
       ...Array(2).fill('/bugs platform'),
+      // How the outside services fared, which the platform's tracker holds.
+      ...Array(2).fill('/query platform'),
       ...Array(2).fill('/scopes platform'),
     ].sort(),
   )
