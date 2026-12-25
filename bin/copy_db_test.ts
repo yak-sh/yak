@@ -22,6 +22,17 @@ let fixture = async () => {
     '#!/bin/sh\nwhile :; do case $1 in -p) shift 2 ;; --*) shift ;; *) break ;; esac; done\nexec "$@"\n',
     { mode: 0o700 },
   )
+  // Names the filesystem, and logs each `cp`: the clone's own command.
+  await Deno.writeTextFile(
+    `${tools}/stat`,
+    '#!/bin/sh\nif [ "$1" = -f ]; then echo "$FIXTURE_FS"; else echo 1; fi\n',
+    { mode: 0o700 },
+  )
+  await Deno.writeTextFile(
+    `${tools}/cp`,
+    `#!/bin/sh\necho "$@" >> '${root}/cloned'\nPATH=\${PATH#*:} exec cp "$@"\n`,
+    { mode: 0o700 },
+  )
   let live = new DatabaseSync(`${root}/live.db`)
   live.exec(`
     PRAGMA journal_mode=WAL;
@@ -34,8 +45,10 @@ let fixture = async () => {
   let to = `${root}/out/copy.db`
   return {
     to,
+    live,
+    cloned: () => Deno.stat(`${root}/cloned`).then(() => true, () => false),
     // `blocks` caps each file the copy may write, in KiB: a disk that fills.
-    run: async (free: number, blocks = 'unlimited') => {
+    run: async (free: number, blocks = 'unlimited', fs = 'ext4') => {
       let out = await new Deno.Command('bash', {
         args: [
           '-c',
@@ -48,6 +61,7 @@ let fixture = async () => {
         env: {
           PATH: `${tools}:${Deno.env.get('PATH')}`,
           FIXTURE_FREE: String(free),
+          FIXTURE_FS: fs,
         },
       }).output()
       return { ok: out.success, err: new TextDecoder().decode(out.stderr) }
@@ -103,6 +117,51 @@ test('a copy that fails gives its space back', async () => {
     let out = await f.run(6 * GiB, '1000')
     assert(!out.ok)
     assertMatch(out.err, /disk/)
+    assertEquals(await f.files(), [])
+  } finally {
+    await f.close()
+  }
+}, { skip: !supported })
+
+test('a closed database is cloned within its ZFS dataset', async () => {
+  let f = await fixture()
+  try {
+    f.live.exec('PRAGMA wal_checkpoint(TRUNCATE)')
+    let out = await f.run(6 * GiB, 'unlimited', 'zfs')
+    assert(out.ok, out.err)
+    assert(await f.cloned())
+    assertEquals(await f.files(), ['copy.db'])
+    let copy = new DatabaseSync(f.to, { readOnly: true })
+    let row = copy.prepare('select body from entity where rowid = 2').get()
+    copy.close()
+    assertEquals(row?.body, 'from WAL')
+  } finally {
+    await f.close()
+  }
+}, { skip: !supported })
+
+test('a database with a WAL is never cloned', async () => {
+  let f = await fixture()
+  try {
+    let out = await f.run(6 * GiB, 'unlimited', 'zfs')
+    assert(out.ok, out.err)
+    assert(!await f.cloned())
+    let copy = new DatabaseSync(f.to, { readOnly: true })
+    let row = copy.prepare('select body from entity where rowid = 2').get()
+    copy.close()
+    assertEquals(row?.body, 'from WAL')
+  } finally {
+    await f.close()
+  }
+}, { skip: !supported })
+
+test('a clone that fails gives its space back', async () => {
+  let f = await fixture()
+  try {
+    f.live.exec('PRAGMA wal_checkpoint(TRUNCATE)')
+    let out = await f.run(6 * GiB, '1000', 'zfs')
+    assert(!out.ok)
+    assert(await f.cloned())
     assertEquals(await f.files(), [])
   } finally {
     await f.close()

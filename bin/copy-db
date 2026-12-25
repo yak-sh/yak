@@ -23,6 +23,14 @@
 # write on the box failed until it ended (T-9443). It is written beside its
 # name as `.partial` and takes the name once whole, so a copy that fails gives
 # its space back and nothing opens part of a graph.
+#
+# A closed database, such as a baseline, is cloned when the copy stays on its
+# ZFS dataset: `cp` shares the blocks rather than writing them again. One `cp`
+# of a 36 GB baseline took 16 s, where `.backup` of it was still writing after
+# 14 minutes, at about 25 MB/s, during the slow syncs that held the servers'
+# commits (bace8585). The clone reads the main file alone, so it needs an empty
+# WAL. The read transaction then keeps a checkpoint from changing that file. A
+# live graph has a WAL and goes through `.backup`.
 set -eu
 [ $# -ge 1 ] || { echo "usage: bin/copy-db .scratch/copy.db [database]" >&2; exit 2; }
 # sqlite3 reads a database path that starts with a dot as a command.
@@ -45,15 +53,32 @@ if [ $((need + reserve)) -gt "$free" ]; then
   exit 1
 fi
 
+# How the pages get there: `.backup`, or a clone where one is possible. The
+# shell runs the clone inside its read transaction. `eval` takes the command
+# from the environment, so no path passes through the shell's own quoting.
+set -- ".backup \"$to.partial\""
+if [ "$(stat -f -c %T -- "$dir")" = zfs ] &&
+  [ "$(stat -L -c %d -- "$from")" = "$(stat -c %d -- "$dir")" ] &&
+  [ ! -s "$(readlink -f -- "$from")-wal" ]; then
+  export COPY_FROM="$from" COPY_TO="$to.partial"
+  # shellcheck disable=SC2016 # expanded by the shell sqlite3 starts
+  export COPY_CLONE='[ -s "$(readlink -f -- "$COPY_FROM")-wal" ] ||
+    cp --reflink=auto -- "$COPY_FROM" "$COPY_TO" || rm -f -- "$COPY_TO"'
+  # shellcheck disable=SC2016
+  set -- '.shell eval $COPY_CLONE'
+fi
+
 # In the background, so a signal to this script ends the copy at once.
 trap drop EXIT
 "$(dirname -- "$0")/capped" --slice=app-copy.slice \
   sqlite3 -batch -bail -init /dev/null -readonly "$from" \
   BEGIN ".output /dev/null" "select count(*) from sqlite_schema" \
-  ".backup \"$to.partial\"" COMMIT &
+  "$1" COMMIT &
 copy=$!
 trap 'kill "$copy" 2>/dev/null || :; wait "$copy" || :; exit 143' HUP INT TERM
 wait "$copy"
+# sqlite3 does not fail when a command it runs does.
+[ -f "$to.partial" ] || { echo "copy-db: the copy of $from failed" >&2; exit 1; }
 # An earlier copy's log would be replayed into this one.
 rm -f -- "$to-wal" "$to-shm" "$to-journal"
 mv -f -- "$to.partial" "$to"
