@@ -267,8 +267,8 @@ let timer = (said: string[]): Timer => ({
   },
 })
 
-// A use is a receipt the platform store keeps an hour (used.ts): one a key per
-// hour from this isolate, whatever the traffic.
+// A use is a receipt the platform store keeps an hour (@yaks/directory/used):
+// one a key per hour from this isolate, whatever the traffic.
 let HOUR = 60 * 60 * 1000
 let receipts = new Map<string, number>()
 let remembered = (eid: string, now = Date.now()) => {

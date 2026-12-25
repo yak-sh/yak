@@ -195,7 +195,8 @@ test('a page kept at the edge tells the browser whose its storage is', async () 
 })
 
 // The page's scripts ask its store next, so a page a browser runs starts it
-// (used.ts `wake`), sent or revalidated, and bytes it loads start nothing.
+// (@yaks/store/starting `wake`), sent or revalidated, and bytes it loads start
+// nothing.
 test('a page the gateway answers from the edge starts its store for a signed-in visitor', async () => {
   let reached: string[] = []
   let STORE = {
@@ -226,7 +227,8 @@ test('a page the gateway answers from the edge starts its store for a signed-in 
       retain: (work) => held.push(work),
     })
     await Promise.all(held)
-    // Beside it the use receipt the platform store keeps (used.ts).
+    // Beside it the use receipt the platform store keeps
+    // (@yaks/directory/used).
     return reached.splice(0).filter((to) => to.startsWith('ada/'))
   }
   let first = await get()

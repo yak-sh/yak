@@ -374,14 +374,7 @@ import { argsOf, who } from '@yaks/graph/call'
 import { comps, dead as deleted, TOMBSTONE } from '@yaks/graph/bundle'
 import { hook, type HookContext } from '@yaks/graph/plugin'
 import { doomed } from '@yaks/graph/read'
-import {
-  applyOptions,
-  bereft,
-  foreseen,
-  graph,
-  identityEid,
-  REQUESTS,
-} from '@yaks/graph'
+import { applyOptions, bereft, foreseen, graph, REQUESTS } from '@yaks/graph'
 import { actorOf as writerOf } from '@yaks/graph/provenance'
 import { misfit, Refused, status } from '@yaks/graph/errors'
 import { operationsOf } from './app-operations.ts'
@@ -412,9 +405,7 @@ import {
   type Line,
   line,
   list,
-  parse,
   present,
-  retired,
   sub,
   whole as wholeLine,
 } from '@yaks/query'
@@ -608,15 +599,15 @@ import {
 } from '@yaks/directory/fence'
 import { spaceLine } from '@yaks/dashboard/space-pages'
 import {
-  isRetired,
-  returned,
+  retiredIn,
   scheduleMark,
   scheduleRetired,
   scheduleUse,
-  stale,
-  useUntil,
+  taking,
+  TRANSLATED,
+  USED,
   using,
-} from './used.ts'
+} from '@yaks/directory/used'
 import {
   checkedInline,
   EIDS_INLINE,
@@ -1138,13 +1129,13 @@ installContext({
 
 // A directory write that changes nothing an authorization reads raises no
 // serving fence. Each word says whether it does where it is declared, with
-// the `fence` keyword (@yaks/platform/fence): a use receipt (used.ts), a
-// listing's order and test mark, an archetype descriptor, and the rows only
-// the directory's own work reads, such as an effect's run or a sign-in code,
-// raise none; nor does the delete of an entity holding nothing else. So the
-// receipts each hour's first use writes, and the runs the directory's effects
-// leave, hold back no serving check (T-131212, T-147454). A word that says
-// nothing fences.
+// the `fence` keyword (@yaks/platform/fence): a use receipt
+// (@yaks/directory/used), a listing's order and test mark, an archetype
+// descriptor, and the rows only the directory's own work reads, such as an
+// effect's run or a sign-in code, raise none; nor does the delete of an entity
+// holding nothing else. So the receipts each hour's first use writes, and the
+// runs the directory's effects leave, hold back no serving check (T-131212,
+// T-147454). A word that says nothing fences.
 //
 // A write is tried under no fence when what it names raises none, and run
 // again under a fence when it commits what does (`Unraised`): a rule can
@@ -1503,7 +1494,11 @@ export class Store extends Durable {
       scope?.maintenance ||
       (!domain && (scope?.administrative || scope?.kernel || scope?.observe))
     ) return
-    scheduleUse(this.#bind, app, (work) => this.#ctx.waitUntil?.(work))
+    scheduleUse(
+      lentStore(this.#bind),
+      app,
+      (work) => this.#ctx.waitUntil?.(work),
+    )
   }
 
   // A query this app's code sent in a retired spelling (T-123000): the grammar
@@ -1515,15 +1510,10 @@ export class Store extends Durable {
       typeof line != 'string' || !ns || !app ||
       this.kind != 'app'
     ) return
-    let old: string[]
-    try {
-      old = retired(parse(line))
-    } catch {
-      return
-    }
+    let old = retiredIn(line)
     if (!old.length) return
     scheduleRetired(
-      this.#bind,
+      lentStore(this.#bind),
       app,
       old,
       (work) => this.#ctx.waitUntil?.(work),
@@ -6233,14 +6223,14 @@ export class Store extends Durable {
       get: () => this.#get('weighed'),
       put: (bytes) => this.#put('weighed', bytes),
     },
-    // At most a receipt an hour (used.ts). An install or a schema move
-    // changes no one's data.
+    // At most a receipt an hour (@yaks/directory/used). An install or a schema
+    // move changes no one's data.
     changed: () => {
       if (!this.#kernel.known() || this.#useScope.getStore()?.maintenance) {
         return
       }
       scheduleMark(
-        this.#bind,
+        lentStore(this.#bind),
         this.#get('app')!,
         'changed',
         (work) => this.#ctx.waitUntil?.(work),
@@ -7929,48 +7919,16 @@ export class Store extends Durable {
     if (path.startsWith('/branches') && kernel) {
       return this.#branching(request, path)
     }
-    if (path == '/used') {
-      if (
-        !kernel || request.method != 'POST' ||
-        this.kind != 'directory'
-      ) {
+    // What the directory keeps of its apps' and people's use.
+    if (path == USED || path == TRANSLATED) {
+      if (!kernel || this.kind != 'directory') {
         return json({ error: 'NotFound', message: 'no route' }, 404)
       }
-      let { eid, word } = await request.json() as {
-        eid?: unknown
-        word?: unknown
-      }
-      if (typeof eid != 'string' || !/^[a-zA-Z0-9_-]+$/.test(eid)) {
-        return json(
-          { error: 'Refused', message: 'an entity id is required' },
-          400,
-        )
-      }
-      let mark = word == 'changed' || word == 'errored' ? String(word) : null
-      let [row] = await this.#graph.read(
-        line`.entity.eid=${eid} ${
-          sub(mark ? line`?${mark}` : line`?used ?person ?email`)
-        }`,
-      )
-      if (!row) {
-        return json({ error: 'NotFound', message: 'no such entity' }, 404)
-      }
-      // The hour's first use says when it happened; the answer names the
-      // hour's end, which is how long a caller holds its receipt.
-      let kept = mark ?? 'used'
-      let previous = (row[kept] as Comp | undefined)?.at
-      if (stale(previous)) {
-        let at = new Date().toISOString()
-        await this.#asIs([{ entity: { eid }, [kept]: { at } }], {
-          stamp: false,
-        })
-        if (!mark && row.person && returned(previous, at)) {
-          let who = (row.email as { address?: string } | undefined)?.address
-          let funnel = await import('@yaks/visits/funnel-step')
-          funnel.step(this.#bind, 'returned', undefined, { who: who ?? null })
-        }
-      }
-      return json({ at: useUntil() })
+      return await taking(request, {
+        read: (q) => this.#graph.read(q),
+        write: (rows) => this.#asIs(rows, { stamp: false }),
+        steps: this.#bind,
+      })
     }
     // Which eids an app's store may hold, as the store says it (eid-filter.ts):
     // the key of its filter's bytes (with inline bytes for small filters),
@@ -8062,50 +8020,6 @@ export class Store extends Durable {
         status: 204,
         headers: { [EIDS_INLINE]: '1' },
       })
-    }
-    // An app's code sent a query in a retired spelling (T-123000): the hour it
-    // last did, one row per app and spelling, for whoever means to drop the
-    // grammar's translation of it (M-37853).
-    if (path == '/translated') {
-      if (
-        !kernel || request.method != 'POST' ||
-        this.kind != 'directory'
-      ) {
-        return json({ error: 'NotFound', message: 'no route' }, 404)
-      }
-      let { eid, spelling } = await request.json() as {
-        eid?: unknown
-        spelling?: unknown
-      }
-      if (
-        typeof eid != 'string' || !/^[a-zA-Z0-9_-]+$/.test(eid) ||
-        typeof spelling != 'string' || spelling.length > 200 ||
-        !isRetired(spelling)
-      ) {
-        return json(
-          {
-            error: 'Refused',
-            message: 'an app id and one retired spelling are required',
-          },
-          400,
-        )
-      }
-      let [app] = await this.#graph.read(line`.entity.eid=${eid}`)
-      if (!app) {
-        return json({ error: 'NotFound', message: 'no such entity' }, 404)
-      }
-      let row = identityEid('translated', [eid, spelling])
-      let [held] = await this.#graph.read(line`.entity.eid=${row} ?translated`)
-      let at = useUntil()
-      let previous = (held?.translated as Comp | undefined)?.at
-      if (typeof previous == 'string' && previous >= at) at = previous
-      else {
-        await this.#asIs([{
-          entity: { eid: '$translated' },
-          translated: { app: eid, spelling, at },
-        }], { stamp: false })
-      }
-      return json({ at })
     }
     // A release belongs to the store, not a subscription. Tell even sockets
     // whose page has not subscribed yet; the page decides when to reload.

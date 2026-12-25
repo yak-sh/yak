@@ -88,8 +88,8 @@ test('a warmed store reads and writes nothing it holds', async () => {
   assertEquals([r.status, touched], [204, []])
 })
 
-// A page's wake (used.ts `wake`) can start the store in the background for
-// its scripts, and one in the trash wakes to nothing.
+// A page's wake (@yaks/store/starting `wake`) can start the store in the
+// background for its scripts, and one in the trash wakes to nothing.
 test('a woken store is up for the request behind it, unless it is in the trash', async () => {
   let name = 'ada/cookbook.abcdef'
   let asks = async (woken: boolean, trashed = false) => {

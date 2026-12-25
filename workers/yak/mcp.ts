@@ -163,7 +163,7 @@ import { QUERY_GUIDE } from '@yaks/store/query-refusal'
 import { source, within } from '@yaks/workerd/rate'
 import * as appAddress from './app-address.ts'
 import { foresee } from './unseen.ts'
-import { scheduleUse } from './used.ts'
+import { scheduleUse } from '@yaks/directory/used'
 
 let json = (status: number, body: unknown) => Response.json(body, { status })
 
@@ -764,7 +764,7 @@ let served = async (
     ? req.headers.get(IDEMPOTENCY) ?? ''
     : ''
   // The person is active whatever the call does: an assistant's tool calls
-  // are theirs (the directory's "last active", used.ts).
+  // are theirs (the directory's "last active", @yaks/directory/used).
   let ctx: Ctx = {
     env,
     // A grant narrowed to one space is narrowed here, over the directory every
@@ -835,7 +835,9 @@ let served = async (
     await built.handle.parsed(req, rpc),
     c,
   )
-  if (rpc.method == 'tools/call' && auth.person) scheduleUse(env, auth.person)
+  if (rpc.method == 'tools/call' && auth.person) {
+    scheduleUse(lentStore(env), auth.person)
+  }
   if (env.OUTLAST) out.headers.set(DEPLOY_RECEIPTS, '1')
   let hello = rpc.method == 'initialize'
   // A list asked for by nobody in particular is not recorded: it would call

@@ -6,6 +6,7 @@ import { type Bundle, derivedEid, type Graph } from '@yaks/graph'
 import { appStore, directoryOf, storeName, url as urlOf } from './directory.ts'
 import type { Role, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
+import { lentStore } from './machine.ts'
 import { KERNEL } from '@yaks/store/meta'
 import { apart } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
@@ -15,7 +16,7 @@ import { phonedIn, textedOperator } from './operator-texts.ts'
 import { reachOf } from '@yaks/operator/operator-beyond'
 import { writes } from '@yaks/member'
 import { background, caught } from '@yaks/workerd/defects'
-import { wake } from './used.ts'
+import { wake } from '@yaks/store/starting'
 
 let consentAt = (arrival: Pick<Arrival, 'from' | 'to'>) =>
   derivedEid(JSON.stringify(['text-consent', arrival.from, arrival.to]))
@@ -178,7 +179,7 @@ let formsWoken = (env: Env, space: Space) =>
   background(
     formApps(env, space).then((apps) => {
       for (let app of apps) {
-        wake(env, storeName(space, app), background, { whole: true })
+        wake(lentStore(env), storeName(space, app), background, { whole: true })
       }
     }).catch((error) => caught(error, { request: 'sign-up store wake' })),
   )

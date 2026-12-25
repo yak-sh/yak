@@ -60,6 +60,7 @@
     "./sweep-vocab": "./sweep-vocab.ts",
     "./trash": "./trash.ts",
     "./trash-graph": "./trash-graph.ts",
+    "./used": "./used.ts",
     "./vocab": "./vocab.ts",
     "./weigh": "./weigh.ts",
     "./directory-route": "./directory-route.ts",

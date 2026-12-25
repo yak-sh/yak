@@ -470,10 +470,12 @@ export let classes: Record<string, Deferred> = {
   // also serves earlier front deploys until they are replaced by the front
   // that reaches the Store directly.
   Uses: entered(WorkerEntrypoint, ['used', 'wake'], async (_ctx, env) => {
-    let { scheduleUse, wake } = await import('../used.ts')
+    let { scheduleUse } = await import('@yaks/directory/used')
+    let { wake } = await import('@yaks/store/starting')
+    let lent = lentStore(env)
     return {
-      used: (eid: string) => scheduleUse(env, eid, waitUntil),
-      wake: (store: string) => wake(env, store, waitUntil),
+      used: (eid: string) => scheduleUse(lent, eid, waitUntil),
+      wake: (store: string) => wake(lent, store, waitUntil),
     }
   }),
   // What yak-front owes an ad network for a page it answered from the edge:

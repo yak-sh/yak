@@ -30,6 +30,7 @@
 // from what the kept page says it was, gives the browser the app's own cache
 // rule, and answers a revalidation with a 304.
 import type { Env } from './env.ts'
+import { lentStore } from './machine.ts'
 import {
   type Alone,
   dataAtEdge,
@@ -46,7 +47,8 @@ import { asked as askedOf, remember } from '@yaks/serving/kept-page'
 import { apex } from '@yaks/platform/host'
 import { hostOf, MOUNT, platform, spaceDoor } from '@yaks/platform/routes'
 import type { Clock } from '@yaks/workerd/timing'
-import { scheduleUse, wake } from './used.ts'
+import { scheduleUse } from '@yaks/directory/used'
+import { wake } from '@yaks/store/starting'
 import { seen, viewed } from './views.ts'
 import { browserOf } from './session.ts'
 import { possiblePerson } from '@yaks/directory/directory-copy'
@@ -56,8 +58,9 @@ import { FRONT_VIEW, isView } from '@yaks/visits/view-point'
 
 /** What a page of an app owes as the gateway answers it: its count
  * (views.ts), and its store booted where a browser goes on to run it, since
- * the page's scripts ask the store next (used.ts `wake`). yak-front does the
- * same for a page it answers from the edge (front.ts `kept`). */
+ * the page's scripts ask the store next (@yaks/store/starting `wake`).
+ * yak-front does the same for a page it answers from the edge (front.ts
+ * `kept`). */
 export let shown = (
   env: Env,
   req: Request,
@@ -72,7 +75,7 @@ export let shown = (
   }
   viewed(env, req, page, at)
   if (signedIn && req.method == 'GET' && at.store && opens(page)) {
-    wake(env, at.store)
+    wake(lentStore(env), at.store)
   }
   return page
 }
@@ -161,7 +164,9 @@ export let asked = (
       c,
       (answer, at) => {
         shown(env, req, answer, at, !!session)
-        if (answer.status < 400 && recordsUse(req)) scheduleUse(env, at.app)
+        if (answer.status < 400 && recordsUse(req)) {
+          scheduleUse(lentStore(env), at.app)
+        }
       },
       session,
     )
@@ -197,7 +202,7 @@ export let data = async (
         req.headers.get(MOUNT),
         c,
         (_res, at) => {
-          if (publicRead(path) == 'query') scheduleUse(env, at.app)
+          if (publicRead(path) == 'query') scheduleUse(lentStore(env), at.app)
         },
         null,
         signal,

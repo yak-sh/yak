@@ -351,7 +351,8 @@ import { born } from './visit-birth.ts'
 import { MOVED } from '@yaks/sync'
 import { SOCKET_ATTEMPT, socketAttempt } from '@yaks/trace/browser'
 import { full } from './usage.ts'
-import { scheduleBy, wake } from './used.ts'
+import { scheduleBy } from '@yaks/directory/used'
+import { wake } from '@yaks/store/starting'
 import { seen } from './views.ts'
 import { refuse } from '@yaks/tools/arguments'
 import type { PoolCtx } from './declared.ts'
@@ -3151,7 +3152,7 @@ let firstly = async (
   // and the address is another app's: a page view is counted against whoever
   // actually served it (views.ts).
   let page = await c.time('first', () => ahead(env, space, home, req, who))
-  if (page && page.status < 400) scheduleBy(env, who, home.eid)
+  if (page && page.status < 400) scheduleBy(lentStore(env), who, home.eid)
   return page && { page, app: home }
 }
 
@@ -3849,7 +3850,7 @@ let queryAnswer = async (
       ))
     : tooMany()
   if (answer.ok && !who.administrative && recordsUse(req)) {
-    scheduleBy(env, who, app.eid)
+    scheduleBy(lentStore(env), who, app.eid)
   }
   let reported = reporting(answer, req, at, app)
   return walls ? walled(reported) : reported
@@ -4585,7 +4586,7 @@ let served = async (
       ].includes(apiPath) ||
         apiPath.startsWith('/blob') || apiPath.startsWith('/files/') ||
         apiPath.startsWith('/save'))
-    ) scheduleBy(env, who, app.eid)
+    ) scheduleBy(lentStore(env), who, app.eid)
     return wall(reporting(answer, req, at, app))
   }
   if (to.form != null) {
@@ -4691,7 +4692,7 @@ let served = async (
         walls ? () => storing(env, space!, app!, who, at) : undefined,
         itself || dir.stale || !who.person
           ? undefined
-          : () => wake(env, storeName(space!, app!)),
+          : () => wake(lentStore(env), storeName(space!, app!)),
       )
       : null
   let file = edgeWorker ? null : readFile()
@@ -4708,7 +4709,7 @@ let served = async (
     fileRules.page(path)
   ) {
     // The worker can query its store before the page is sent.
-    wake(env, storeName(space, app))
+    wake(lentStore(env), storeName(space, app))
   }
   let own = itself || !working
     ? null
@@ -4919,7 +4920,9 @@ let served = async (
   page = shown(env, req, page, seen(space, app), !!who.person)
   // An icon drawn on a roster is no use of its app: counted, every app a
   // side lists was posted to the platform store each time it was drawn.
-  if (page.status < 400 && path != '/icon.png') scheduleBy(env, who, app.eid)
+  if (page.status < 400 && path != '/icon.png') {
+    scheduleBy(lentStore(env), who, app.eid)
+  }
   if (page.headers.has(LANGUAGES)) {
     page = new Response(page.body, page)
     page.headers.delete(LANGUAGES)

@@ -319,8 +319,8 @@ export let woken = (
 export let prepared = (env: Env, space: string) => starting(env, space, WARM)
 
 // How long a look at the colo's note may take: a match answers in a few
-// milliseconds, and now and then in seconds (used.ts `GLANCE`), by which time
-// the directory has answered and the page wakes the Operator itself.
+// milliseconds, and now and then in seconds (@yaks/directory/used `GLANCE`), by
+// which time the directory has answered and the page wakes the Operator itself.
 let GLANCE = 500
 // How long a note stands, in seconds. A space seldom moves to another
 // address, and a note that outlived the move wakes another space's Operator,

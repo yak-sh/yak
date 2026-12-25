@@ -205,6 +205,9 @@ work on whole stores, and `routes`, the client an app's pages import.
   object, resent across a reset; `vocab` is what the store speaks, handed by its
   host (the directory's is composed from the Worker's config), which a refusal
   an older store gave mid-deploy is checked against
+- `starting`: `wake` boots a store ahead of a page's scripts, once in ten
+  seconds from each isolate, and `start` starts a new store's object ahead of
+  its first write. Nobody waits on either, and a failure is reported.
 - `meta`: `metaOf(door)` adapts one store's HTTP endpoints to `query`, `apply`
   and trash operations. `meta(env, vocab?)` adapts the directory store and
   coalesces reads. This is the transport for one store;

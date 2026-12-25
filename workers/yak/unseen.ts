@@ -12,9 +12,10 @@ import { tracked } from './app-errors.ts'
 import { ceilingLine } from '@yaks/billing/ceiling-line'
 import { appStore, directory, directoryOf, fetch, stamp } from './directory.ts'
 import { bound, type Env } from './env.ts'
+import { lentStore } from './machine.ts'
 import { sessionAt } from './session.ts'
 import { meta } from './speaks.ts'
-import { scheduleMark } from './used.ts'
+import { scheduleMark } from '@yaks/directory/used'
 
 export let {
   serving,
@@ -38,7 +39,7 @@ export let {
   stamp: (env, body) => stamp(env, body),
   viewer: async (env, space, request) =>
     (await sessionAt(request, env, space.eid))?.person,
-  errored: (env, app) => scheduleMark(env, app.eid, 'errored'),
+  errored: (env, app) => scheduleMark(lentStore(env), app.eid, 'errored'),
   send: async (env, space, person, { say, request, options }) => {
     let { storeSend } = await import('./build-door.ts')
     return await storeSend(env, space, { person, role: 'owner' }, {

@@ -57,6 +57,7 @@
     "./edit-client-path": "./edit-client-path.ts",
     "./_client-replica": "./_client-replica.js",
     "./app-client": "./app-client.ts",
+    "./starting": "./starting.ts",
     "./store-waking": "./store-waking.ts",
     "./app-storage": "./app-storage.ts",
     "./friends-at": "./friends-at.ts",

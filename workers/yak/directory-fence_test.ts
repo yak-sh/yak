@@ -359,8 +359,9 @@ await proof(
   },
 )
 
-// Each hour's first use of every app writes a receipt (used.ts); a fence for
-// each would hold back every serving check on the platform (T-131212).
+// Each hour's first use of every app writes a receipt (@yaks/directory/used); a
+// fence for each would hold back every serving check on the platform
+// (T-131212).
 await proof(
   'a receipt leaves serving checks standing, and a seat still fences them',
   async () => {

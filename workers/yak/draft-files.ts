@@ -11,7 +11,7 @@ import { type Directory, directory } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { watching } from './preview.ts'
 import { fullAt } from './usage.ts'
-import { scheduleUse } from './used.ts'
+import { scheduleUse } from '@yaks/directory/used'
 
 export let draftHost = (
   env: Env,
@@ -24,5 +24,5 @@ export let draftHost = (
   drawn: (svg, app) => drawn(env, svg, app, caught),
   full: (space, sent) => fullAt(env, space, sent),
   watching: (space, app, person) => watching(env, space, app, person),
-  used: (app) => scheduleUse(env, app.eid),
+  used: (app) => scheduleUse(lentStore(env), app.eid),
 })

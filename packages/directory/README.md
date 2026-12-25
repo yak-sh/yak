@@ -52,6 +52,12 @@ equal(await directory.count(line`.space`), 0)
   its storage's `size()`, and that its data changed; `effects` tells the space's
   other apps of an entity that died (`notify_deaths`, lent `mourn`) and
   withdraws an upload no row names any more (`delete_upload`, lent `withdraw`).
+- `used` keeps the hourly receipts of an app's or person's last use, an app's
+  last change and error, and the retired query spellings its code still sends.
+  `scheduleUse`, `scheduleBy`, `scheduleMark` and `scheduleRetired` send one per
+  key an hour from each colo, through the children and cache the host lends.
+  `taking` answers them in the directory's store, and `using` stamps a use on
+  what a person writes there.
 - `directory-door` serves requests and seeds the directory before its first
   write. `space-mutations-tools` implements space settings, selling and trash.
   The host lends each tool the actions the caller can perform.

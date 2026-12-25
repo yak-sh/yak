@@ -66,8 +66,8 @@ import { funnelSearch, funnelView } from '@yaks/visits/admin-funnel-view'
 // (@yaks/platform/directory-derived), each count down the side as a count,
 // and the rows those rows point at by key (`gather`). Nothing is written and
 // there is no socket, so an open tab costs the directory nothing. What a row says is
-// kept on the rows as the app changes (used.ts, usage.ts), so no store, tracker
-// or analytics read waits under a list.
+// kept on the rows as the app changes (@yaks/directory/used, usage.ts), so no
+// store, tracker or analytics read waits under a list.
 //
 // The rows and pages are drawn by the worker's registry (@yaks/platform/directory-view);
 // this file counts what each uses and draws the desk around them.

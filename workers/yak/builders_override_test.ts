@@ -14,7 +14,7 @@ import { runs } from '@yaks/builders/tools'
 import { builderDoc } from '@yaks/builders/vocab'
 import { invokePackage } from './package-tools.ts'
 import type { Ctx } from './tool.ts'
-import { useUntil } from './used.ts'
+import { useUntil } from '@yaks/directory/used'
 
 test('hosted provider, model and native input override keeps supplied main outputs current', async () => {
   let vocab = workshop()

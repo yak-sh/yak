@@ -11,6 +11,7 @@ import { writes } from '@yaks/member'
 import type { Directory } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
+import { lentStore } from './machine.ts'
 import { refusing } from '@yaks/workerd/defects'
 import { createElement as h } from 'react'
 import { Button, Card, Form, Notice, Select } from '@yaks/ui/parts'
@@ -45,7 +46,7 @@ import { fromOurs } from '@yaks/platform/host'
 import { referred } from '@yaks/visits/platform-arrival'
 import { GIT_STORE } from '@yaks/store/door'
 import { storeName } from '@yaks/platform/names'
-import { wake } from './used.ts'
+import { wake } from '@yaks/store/starting'
 import { recordEvent } from './build-door.ts'
 
 export { INSTALL as PATH, installAt as at } from '@yaks/platform/routes'
@@ -271,7 +272,7 @@ export let answer = async (req: Request, env: Env, dir: Directory) => {
   // while they choose a space.
   if (offer) {
     for (let store of [GIT_STORE, storeName(offer.space, offer.app)]) {
-      wake(env, store, undefined, { whole: true })
+      wake(lentStore(env), store, undefined, { whole: true })
     }
   }
   let address = await dir.emailAt(person)

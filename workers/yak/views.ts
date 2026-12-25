@@ -99,8 +99,8 @@ import { browserOf } from './session.ts'
 /** One page view's identity: which app it was a page of, and the address it
  * was served under. The eid is the data point's one index, so every query
  * groups by the app and a rename never loses a day of history. Beside it the
- * app's store, which a page's scripts ask next (used.ts `wake`); a data point
- * never carries it. */
+ * app's store, which a page's scripts ask next (@yaks/store/starting `wake`); a
+ * data point never carries it. */
 export let seen = (
   space: Pick<Space, 'slug' | 'store'>,
   app: { eid: string; slug: string; store?: string | null },

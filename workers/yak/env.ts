@@ -419,8 +419,9 @@ export type Env = AdSettings & AiBindings & {
   FILES?: Fetcher
   // The same named cache, opened in the invocation that needs the bytes.
   FILE_CACHE?: () => Promise<Stored>
-  // The colo's marks of the use receipts the platform store took (used.ts),
-  // shared by every isolate of a Worker there. An object has none.
+  // The colo's marks of the use receipts the platform store took
+  // (@yaks/directory/used), shared by every isolate of a Worker there. An
+  // object has none.
   USE_CACHE?: () => Promise<Stored>
   // The colo's last answers to app reads anybody may make, standing in for a
   // store the runtime stopped running (@yaks/store/door `keptKey`). An

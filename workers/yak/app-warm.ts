@@ -7,11 +7,12 @@
 import type { App, Space } from '@yaks/platform/directory-types'
 import { scriptOf, storeName } from './directory.ts'
 import type { Env } from './env.ts'
+import { lentStore } from './machine.ts'
 import { start } from './dispatch.ts'
 import { scriptName } from '@yaks/cloudflare/app-scripts'
 import { nowhere } from '@yaks/workerd/app-runner'
 import { ahead } from '@yaks/store/door'
-import { wake } from './used.ts'
+import { wake } from '@yaks/store/starting'
 import { refusals } from '@yaks/durable-object/resets'
 import { OUTAGE } from '@yaks/effects'
 
@@ -50,7 +51,7 @@ export let warmApp = (
   warm.delete(key)
   warm.set(key, now)
   if (warm.size > MOST) warm.delete(warm.keys().next().value!)
-  wake(env, storeName(space, app))
+  wake(lentStore(env), storeName(space, app))
   let { DISPATCH, APP_RUNNER } = env
   if ((!DISPATCH && !APP_RUNNER) || app.worker === '') return
   ahead(

@@ -27,7 +27,7 @@ import { released, versionSource } from '@yaks/release/app-release'
 import { gitLoan, held } from '@yaks/directory/directory-git'
 import { importReleases } from '@yaks/git/app-source'
 import { step } from '@yaks/visits/funnel-step'
-import { start } from './used.ts'
+import { start } from '@yaks/store/starting'
 import { ledgerOf } from './visit.ts'
 import { installWarning } from './installed-icons.ts'
 import { vocabAt } from './reach.ts'
@@ -528,7 +528,7 @@ let appWork = (
       renew: () => renew(ctx),
       entered: ctx.activityApp,
       task: ctx.following,
-      start: (store) => start(ctx.env, store),
+      start: (store) => start(lentStore(ctx.env), store),
       previewing: (space) => previewing(space),
       roles: (space, app) => appRoleRows(ctx.env, space, app),
       visits: ledgerOf(ctx.env),

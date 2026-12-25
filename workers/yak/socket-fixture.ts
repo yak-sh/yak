@@ -2,7 +2,7 @@
 import type { Namespace } from '@yaks/durable-object/door'
 import type { Level } from '@yaks/member'
 import { EPOCH, READS, readsAnswer } from '@yaks/directory/directory-copy'
-import { useUntil } from './used.ts'
+import { useUntil } from '@yaks/directory/used'
 
 let SPACE = 'e0000000-0000-4000-8000-000000000005'
 

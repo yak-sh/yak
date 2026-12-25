@@ -414,17 +414,17 @@ A query that works on the box can be refused in a store.
   registry stays because that compile is not billed CPU, and
   `new_module_registry`'s compile on import is: turning it on tripled the
   Worker's CPU (T-1180). So shrinking the upload is what cuts a wake. Start it
-  beside what the request already waits on, with `WARM` (door.ts, used.ts
-  `start`), which touches no storage, so a start nobody follows up leaves
-  nothing behind: a birth's. A store that stands is sent `WAKE` (used.ts
-  `wake`), which brings it up as any request does (boot, release, owed writes)
-  and answers nothing else, so the call behind it finds it booted. A page view
-  wakes its app's store for the scripts that ask it next, from the edge too
-  (page-cache.ts `shown`, front.ts through `Uses`), and the pages that send a
-  person to a space's chat wake its Builder (build-door.ts `woken`). Both go
-  through door.ts `ahead`. A Dashboard wakes its Builder before the directory
-  says which space it is, from the colo's note of the space the person's last
-  one reached (build-door.ts `foreseen`, `noting`).
+  beside what the request already waits on, with `WARM`
+  (@yaks/store/starting `start`), which touches no storage, so a start nobody
+  follows up leaves nothing behind: a birth's. A store that stands is sent
+  `WAKE` (@yaks/store/starting `wake`), which brings it up as any request does
+  (boot, release, owed writes) and answers nothing else, so the call behind it
+  finds it booted. A page view wakes its app's store for the scripts that ask it
+  next, from the edge too (page-cache.ts `shown`, front.ts through `Uses`), and
+  the pages that send a person to a space's chat wake its Builder (build-door.ts
+  `woken`). Both go through door.ts `ahead`. A Dashboard wakes its Builder
+  before the directory says which space it is, from the colo's note of the space
+  the person's last one reached (build-door.ts `foreseen`, `noting`).
 - **Only the caller knows an answer has arrived.** The runtime sends an object's
   answer on in turns of its event loop, so work begun as the answer was read, or
   on a timer as the handler returned, held it (T-149700). Work nobody waits for
@@ -664,7 +664,7 @@ files leaves their open tab sending the old form, and a store keeps queries of
 its own. An old form a door stops reading breaks those first (M-37853). So a
 store's query and socket doors note each retired spelling the grammar
 translates, with the app that sent it and the hour it last did
-(`translated{app, spelling, at}` in the platform store, workers/yak/used.ts):
+(`translated{app, spelling, at}` in the platform store, @yaks/directory/used):
 `yak admin query yak/platform
 '.translated' --as admin` lists who still sends
 one. A translation goes only when app-grep finds no sender and that list has

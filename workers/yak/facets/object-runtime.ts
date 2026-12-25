@@ -13,8 +13,8 @@ export let filed = (env: Env): Env => ({
     : {},
 })
 // A Worker's isolates multiply with its traffic, so they share the colo's
-// marks of what the platform store took (used.ts). An object is one instance
-// and holds its own.
+// marks of what the platform store took (@yaks/directory/used). An object is
+// one instance and holds its own.
 let openUses = () => caches.open('Uses')
 let openOperators = () => caches.open('Operators')
 // The colo's last answers to app reads anybody may make (@yaks/store/door

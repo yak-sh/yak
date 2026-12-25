@@ -37,7 +37,7 @@ import { directoryComputed } from '@yaks/directory/directory-derived'
 import { refusal } from '@yaks/api'
 import { status } from '@yaks/graph/errors'
 import { assertEquals } from '@std/assert'
-import { stale, useUntil } from './used.ts'
+import { taking } from '@yaks/directory/used'
 import { doorOf, GIT_STORE, WAKE } from '@yaks/store/door'
 import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 import {
@@ -174,17 +174,10 @@ export let rows = (
       if (url.pathname == '/used') {
         assertEquals(req.method, 'POST')
         assertEquals(req.headers.get('x-yak-kernel'), '1')
-        let { eid, word } = await req.json() as { eid: string; word?: string }
-        let mark = word == 'changed' || word == 'errored' ? word : 'used'
-        let [row] = await g.read(line`.entity.eid=${eid} ?${mark}`)
-        if (!row) return Response.json({}, { status: 404 })
-        if (stale((row[mark] as { at?: string } | undefined)?.at)) {
-          await g.apply([{
-            entity: { eid },
-            [mark]: { at: new Date().toISOString() },
-          }], { trusted: true, stamp: false })
-        }
-        return Response.json({ at: useUntil() })
+        return taking(req, {
+          read: (q) => g.read(q),
+          write: (rows) => g.apply(rows, { trusted: true, stamp: false }),
+        })
       }
       if (url.pathname == '/eids' && req.method == 'GET') {
         let apps = (url.searchParams.get('apps') ?? '').split(',')
