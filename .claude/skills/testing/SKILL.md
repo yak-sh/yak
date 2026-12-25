@@ -80,6 +80,28 @@ ran, which is not an assertion.
 
 ## Writing one
 
+A test imports the package module that decides the behavior, hands it plain
+data, and reads what comes back. It never imports workers/yak, never boots a
+kernel, and builds nothing on disk. Where a behavior can't be checked that way,
+the code changes: the decision moves into its package's module and takes what it
+needs as arguments (M-39503, M-17).
+
+The owner, verbatim: "the whole suite should run in like a second"
+(#640e21a809), and "Cutting tests short is not a valid way to keep them fast"
+(M-685). What a file loads and builds is what makes it slow. Measured on the box
+under load:
+
+| Checked | Through workers/yak | In its package |
+| --- | --- | --- |
+| What a deploy does to an app's words | a kernel file deploying an app twice: 39 s, 3,473 modules | `storesOf` handed only the vocabularies a case concerns (packages/store/store-words_test.ts): 0.87 s, 690 modules |
+| Importing the Operator's store over memory | 2.2 to 2.9 s, 3,839 modules | `@yaks/operator/testing`: 0.86 s, 1,599 modules |
+
+A module of workers/yak can lead to the whole Worker's config, so a test that
+imports one loads hundreds of packages and is selected by changes nowhere near
+what it checks. A package's fixture is much lighter and still a whole store: it
+is for behavior that is rows written and read, and a function that takes values
+needs none.
+
 - @yaks/testing declares and checks: `test(name, fn, {tags})`, or
   `suite(name, ({it, equal}) => …)`; `equal`, `ok`, `match` (partial),
   `throws`; `clock` for controlling time (packages/testing/README.md). A
@@ -89,20 +111,23 @@ ran, which is not an assertion.
   run on the deno platform; a block marked `ts ignore` does not. An example's
   setup is timed against the budget like a test: keep it small, and put
   costly fixtures in test files.
-- A graph over `:memory:` or @yaks/ram is a value, not a boot, so most tests
-  run at a pure seam, in memory. When RAM lacks something a test needs,
-  @yaks/ram gets it (M-39498).
+- Behavior that is rows runs over @yaks/ram or `:memory:`: that graph is a
+  value, not a boot. When RAM lacks something a test needs, @yaks/ram gets it
+  (M-39498).
 - A test starts no process: no `deno` or `yak` child, no `git`, no server, no
-  browser. Code that starts one takes it at a small generic boundary (M-39503),
-  and the test hands it one in memory, the way packages/cli/restart_test.ts
-  hands `restart()` a `run` that never reaches systemd. Tests that need a
-  platform belong behind those boundaries; test the decisions in process, with
-  effects supplied as data or functions.
-- A case times only the act it checks. Build and seed its graph, store or field
-  when the file loads (top-level `await`), one fixture per case that writes to
-  it, and give each behavior a case of its own. A case that builds a graph,
-  seeds it, then writes three times to check three things sits near 1 ms, and a
-  loaded runner pushes it over.
+  browser. Code that starts one, or reads and writes files, takes that at a
+  small generic boundary (M-39503), and the test hands it one in memory, the way
+  packages/cli/restart_test.ts hands `restart()` a `run` that never reaches
+  systemd. Payments are the same: check the decision through the payment
+  interface with controlled responses; tests never charge a sandbox or obtain
+  credentials.
+- A case times only the act it checks. Build its values, graph or store when the
+  file loads (top-level `await`), one fixture per case that writes to it, and
+  give each behavior a case of its own. A case that builds a graph, seeds it,
+  then writes three times to check three things sits near 1 ms, and a loaded
+  runner pushes it over. Setup that every case repeats adds up: a file of 50
+  cases that each built a directory and a SQLite store took 31 s, 2 s of it
+  loading.
 - Time is an input a test controls. Inject @yaks/testing's `clock()` at the
   subject's timer boundary and `await time.advance(ms)` to run due callbacks; no
   timer delay or polling is needed to check expiry, retries or windows. Code
@@ -135,6 +160,20 @@ ran, which is not an assertion.
   billed rows can still mean twice as many engine operations. The Store's
   bounded-delete and storage-failure tests check the operation budget and the
   waiting writer's answer through the storage interface.
+
+Whether the Worker's doors reach the functions is the one question that needs a
+kernel, and D-532 gives it one file that boots once. workers/yak holds other
+kernel files, which T-11178 moves to package functions; don't add one. In the
+ones there, `kernel()` and `fresh()` from probe.ts compose in-memory kernels.
+Tests on a shared kernel keep apart through their own fixture accounts, spaces
+and hostnames. A test kernel's `CLOCK` (testing.ts `kernelTime`) passes a
+retry's pause at once: code that retries waits through @yaks/fp `pause` on its
+clock, never a bare sleep, and a test of the pauses hands its own `clock()`. A
+kernel answers without a network hop, so work a request leaves running (a
+deploy's post-commit effects) has not happened when the answer arrives: await
+`k.settled()` before checking it. Worker tests import browser modules from
+source; the in-process `ASSETS` binding reads the source files and fixture bytes
+the test supplies, and Workers Builds makes the deployment bundles.
 
 ## Seeing it fail
 
@@ -254,23 +293,11 @@ and past that its largest process is killed.
 Tests run in Deno, in process. The deno and terminal document environments
 keep page globals separate from the terminal document. There is no browser,
 workerd or slow platform tier, locally or in CI. Page behavior mounts on a
-linkedom document; terminal behavior uses @yaks/tui's `lay`, without a tty. A test starts no server or child
-process and makes no network call. Files it creates stay in a temporary
-directory. Platform behavior belongs at the small generic effect boundary;
-check our decisions by handing that boundary controlled inputs.
-
-In workers/yak, `kernel()` and `fresh()` from probe.ts compose in-memory
-kernels. Tests on a shared kernel keep apart through their own fixture accounts,
-spaces and hostnames. A test kernel's `CLOCK` (testing.ts `kernelTime`) passes
-a retry's pause at once: code that retries waits through @yaks/fp `pause` on
-its clock, never a bare sleep, and a test of the pauses hands its own `clock()`. For live platform checks, `end-to-end-checks` covers
-dedicated test accounts and fixture apps in `checks`. Test payment decisions through the payment interface with
-controlled responses; tests never charge a sandbox or obtain credentials. A
-kernel answers without a network hop, so work a request leaves running (a
-deploy's post-commit effects) has not happened when the answer arrives: await
-`k.settled()` before checking it. Worker tests import browser modules from source. The in-process `ASSETS`
-binding reads the source files and fixture bytes the test supplies. Workers
-Builds makes the deployment bundles.
+linkedom document; terminal behavior uses @yaks/tui's `lay`, without a tty. A
+test makes no network call. Platform behavior belongs at the small generic
+effect boundary; check our decisions by handing that boundary controlled
+inputs. For live platform checks, `end-to-end-checks` covers dedicated test
+accounts and fixture apps in `checks`.
 
 Every file of a platform shares one runtime, and so does whatever a module
 installs as it loads: defects-runtime.ts installs the Worker's fault reporter

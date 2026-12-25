@@ -58,6 +58,37 @@ uses the no-path command to include its consumers. Tests run in process; page
 behavior uses linkedom, and terminal behavior uses @yaks/tui's `lay`. There are
 no browser tests or slow platform tier.
 
+## Testing a function with plain data
+
+A test imports the module that decides a behavior, hands it plain data, and
+reads what comes back. It starts no process or server, builds nothing on disk,
+and boots no platform. Where a behavior can't be checked that way, the code
+changes: the decision moves into a function that takes what it needs as
+arguments, including whatever would reach the network, a file or the clock, and
+the test hands it one in memory.
+
+```ts
+import { equal, throws } from '@yaks/testing'
+
+// In a module beside the test. `send` is whatever reaches the platform.
+let greet = async (name: string, send: (text: string) => Promise<void>) => {
+  if (!name.trim()) throw new Error('say who to greet')
+  await send(`Hello, ${name.trim()}`)
+}
+
+let sent: string[] = []
+let send = async (text: string) => void sent.push(text)
+await greet(' Ada ', send)
+equal(sent, ['Hello, Ada'])
+await throws(() => greet('  ', send), 'say who')
+```
+
+The difference is in what a test loads and builds. Measured in this repository
+on what a deploy does to an app's vocabulary: a test file that boots the whole
+platform and deploys an app twice takes 39 s and loads 3,473 modules. A test
+file that calls the function deciding it, with only the vocabularies each case
+concerns, takes 0.87 s and loads 690.
+
 ## Exports
 
 | Export                   | Provides                                                                                                                                                                 |
@@ -211,49 +242,29 @@ pattern, and `throws` checks an error message. A line without an operator is a
 shared statement. A line indented past the first continues that doctest; `// /`
 skips a doctest.
 
-This example runs all three doctest checks and a doc comment fence:
+`doctests` and `fences` from `@yaks/testing/examples` read a module's source the
+way the runner does. Here are the three doctest checks, a shared statement and a
+doc comment fence:
 
-```ts
-import { equal, match } from '@yaks/testing'
+````ts
+import { equal } from '@yaks/testing'
+import { doctests, fences } from '@yaks/testing/examples'
 
-let dir = await Deno.makeTempDir({ prefix: 'testing-doctests-' })
-try {
-  await Deno.writeTextFile(
-    `${dir}/twice.ts`,
-    `
-    /// let n = 2
-    /// twice(n) -> 4
-    /// Promise.resolve({ answer: twice(n), extra: true }) ~> { answer: 4 }
-    /// JSON.parse('{') throws 'JSON'
-    /**
-     * \`\`\`ts
-     * import { equal } from ${
-      JSON.stringify(import.meta.resolve('@yaks/testing'))
-    }
-     * equal(twice(3), 6)
-     * \`\`\`
-     */
-    export let twice = (n: number) => n * 2
-  `,
-  )
-  let result = await new Deno.Command(Deno.execPath(), {
-    args: [
-      'run',
-      '-A',
-      import.meta.resolve('@yaks/testing/main'),
-      '--all',
-      dir,
-    ],
-    env: { XDG_CACHE_HOME: `${dir}/cache` },
-    stdout: 'piped',
-    stderr: 'piped',
-  }).output()
-  equal(result.code, 0, new TextDecoder().decode(result.stderr))
-  match(new TextDecoder().decode(result.stdout), /4 passed.*0 failed/)
-} finally {
-  await Deno.remove(dir, { recursive: true })
-}
-```
+let source = [
+  '/// let n = 2',
+  '/// twice(n) -> 4',
+  '/// Promise.resolve({ answer: twice(n), extra: true }) ~> { answer: 4 }',
+  "/// JSON.parse('{') throws 'JSON'",
+  '/**',
+  ' * ```ts',
+  ' * twice(3)',
+  ' * ```',
+  ' */',
+  'export let twice = (n: number) => n * 2',
+].join('\n')
+equal(doctests(source).map((t) => t.op), [undefined, '->', '~>', 'throws'])
+equal(fences(source, 'twice.ts').map((f) => f.code.trim()), ['twice(3)'])
+````
 
 Each example is compiled to a temporary module beside its page, preserving
 relative import resolution and line numbers, and removed after loading.
@@ -268,24 +279,13 @@ modules and pages with examples that run.
 
 ```ts
 import { equal } from '@yaks/testing'
-import { examples, find, paged, tested, walk } from '@yaks/testing/find'
+import { examples, paged, tested } from '@yaks/testing/find'
 
 equal(tested('sum_test.ts'), true)
 equal(paged('README.md'), true)
+equal(paged('sum_test.ts'), false)
 let source = `${'`'.repeat(3)}ts\n1 + 1\n${'`'.repeat(3)}`
 equal(examples('README.md', source), true)
-let dir = Deno.makeTempDirSync({ prefix: 'testing-find-' })
-try {
-  Deno.writeTextFileSync(`${dir}/sum_test.ts`, '')
-  Deno.writeTextFileSync(`${dir}/README.md`, source)
-  equal(await walk([dir, dir]), [`${dir}/README.md`, `${dir}/sum_test.ts`])
-  equal(await find([dir]), {
-    tests: [`${dir}/sum_test.ts`],
-    pages: [`${dir}/README.md`],
-  })
-} finally {
-  Deno.removeSync(dir, { recursive: true })
-}
 ```
 
 ## Running
