@@ -688,7 +688,7 @@ service = "yak-upkeep"
 binding = "ACCOUNT"
 service = "yak-account"
 
-# Rings yak-steps (steps/) for the builders and stored steps of each app's store.
+# Rings yak-steps (steps/) for what each app's store owes (@yaks/platform/app-steps).
 [[services]]
 binding = "STEPS"
 service = "yak-steps"
@@ -1162,7 +1162,7 @@ service = "yak-upkeep-staging"
 binding = "ACCOUNT"
 service = "yak-account-staging"
 
-# Rings yak-steps (steps/) for the builders and stored steps of each app's store.
+# Rings yak-steps (steps/) for what each app's store owes (@yaks/platform/app-steps).
 [[env.staging.services]]
 binding = "STEPS"
 service = "yak-steps-staging"

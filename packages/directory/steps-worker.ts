@@ -1,6 +1,6 @@
 // The `steps` worker of every app's store (@yaks/platform/app-steps): it claims
-// what its builders, stored steps and model turns owe, and its host runs each
-// (./relay.ts).
+// what its builders, stored steps, model turns, faces, recorded calls and
+// operations owe, and its host runs each (./relay.ts).
 import type { Load } from '@yaks/host'
 import { type Rung, rung, type Working } from '@yaks/durable-object/rung'
 import { able, plugins, relayed as RELAYED } from '@yaks/platform/app-steps'

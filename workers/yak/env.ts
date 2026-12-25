@@ -500,8 +500,8 @@ export type Env = AdSettings & AiBindings & {
   // yak-account (account/), rung for what the directory owes its spaces'
   // domains. Absent, the directory does it itself.
   ACCOUNT?: Fetcher
-  // yak-steps (steps/), rung for the builders and stored steps of each app's
-  // store. Absent, a store runs its own.
+  // yak-steps (steps/), rung for what each app's store owes
+  // (@yaks/platform/app-steps). Absent, a store runs its own.
   STEPS?: Fetcher
   // Voice (rtc.ts): the platform's one Cloudflare Realtime SFU app, its id and
   // its secret, and one TURN key and its token. All four are secrets, kept in

@@ -1,7 +1,7 @@
-// The builders, stored steps, model turns and face work of an app's store, and
-// the worker that runs them (@yaks/host `workers`). Their code reads the app's
-// own words, so the worker's host runs each over the store's door
-// (@yaks/directory/relay).
+// The builders, stored steps, model turns, face work, recorded calls and
+// operations of an app's store, and the worker that runs them (@yaks/host
+// `workers`). Their code reads the app's own words, so the worker's host runs
+// each over the store's door (@yaks/directory/relay).
 import type { Config, Plug } from '@yaks/host/config'
 
 /** The effects it has run, by the plugin that declares them. */

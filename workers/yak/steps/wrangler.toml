@@ -1,5 +1,5 @@
-# yak-steps runs the builders and stored steps of every app's store
-# (@yaks/directory/steps-worker). It claims each run through that app's Store. It
+# yak-steps runs the builders, stored steps, model turns, face work, recorded
+# calls and operations of every app's store (@yaks/directory/steps-worker). It claims each run through that app's Store. It
 # has no address and no secret: the kernel's Steps entrypoint runs what it
 # claims. It deploys after the kernel (../wrangler.ts `after`).
 name = "yak-steps"

@@ -106,9 +106,11 @@ the kernel does what needs one.
   (@yaks/directory/connections-effects), through the kernel's `Account`. It also
   relays what signing up, paying by invoice, referrals, support and chat owe.
 
-`yak-steps` (`steps/`, rung through `STEPS`) runs the builders, stored steps and
-model turns of each app's Store (@yaks/platform/app-steps), all of them relayed.
-Without the binding each Store runs its own.
+`yak-steps` (`steps/`, rung through `STEPS`) runs the builders, stored steps,
+model turns, face work, recorded calls and operations (`fetch`, `shell` and the
+rest) of each app's Store (@yaks/platform/app-steps), all of them relayed.
+Without the binding each Store runs its own. With every Worker's binding, an
+app's Store runs none of its declared effects (`app-staffed_test.ts`).
 
 A relayed effect is claimed by its Worker and run by the kernel
 (`directory-relay.ts`, and `app-relay.ts` for an app's Store), whose writes land
