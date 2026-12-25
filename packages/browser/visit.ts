@@ -7,6 +7,7 @@
 // process without a local browser.
 import { type Clock, type Hold, sleep, system } from '@yaks/fp'
 import { CallError } from '@yaks/tools/errors'
+import { heard } from '@yaks/outside'
 import { browserRequestId } from '@yaks/trace/browser'
 import { nearest } from '@yaks/vocab'
 import { checking } from './checking.ts'
@@ -716,7 +717,13 @@ let TIMELINE = `(async () => {
 })()`
 
 /** A render that failed, and the browser time it held all the same. */
-export type Fault = { failed: string; stack?: string; timeout?: boolean }
+export type Fault = {
+  failed: string
+  stack?: string
+  timeout?: boolean
+  /** an observer was told of it (@yaks/outside), so it is not reported */
+  counted?: boolean
+}
 export type Failed = Fault & {
   duration: number
   browserTiming?: BrowserTiming
@@ -738,6 +745,7 @@ let failure = (e: unknown): Fault => ({
   failed: e instanceof Error ? e.message : String(e),
   stack: e instanceof Error ? e.stack : undefined,
   timeout: e instanceof BrowserTimeout || undefined,
+  counted: heard(e) || undefined,
 })
 
 let message = (error: unknown) => {

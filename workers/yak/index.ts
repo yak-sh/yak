@@ -73,6 +73,7 @@ let PosterWorkflow = WorkflowEntrypoint as unknown as new (
   ...args: never[]
 ) => {
   env: Env
+  ctx: { waitUntil(work: Promise<unknown>): void }
   run(event: { payload: PosterInput }, step: PosterStep): Promise<unknown>
 }
 
@@ -80,7 +81,7 @@ export class VideoPoster extends PosterWorkflow {
   override async run({ payload }: { payload: PosterInput }, step: PosterStep) {
     let { workPoster } = await import('@yaks/blob/stream-posters')
     let { r2RawObjects } = await import('@yaks/platform/bucket')
-    let { caught, within } = await import('@yaks/workerd/defects')
+    let { bound, observer, within } = await import('@yaks/workerd/defects')
     let env = this.env
     return within(
       env,
@@ -89,6 +90,9 @@ export class VideoPoster extends PosterWorkflow {
         if (!env.MEDIA || !env.STREAM || !env.SESSION_SECRET) {
           throw new Error('Missing video poster bindings')
         }
+        // A step's work can run outside this invocation, so its observer is
+        // kept in it.
+        let observe = observer()
         await workPoster(
           step,
           env.MEDIA,
@@ -97,13 +101,11 @@ export class VideoPoster extends PosterWorkflow {
           payload,
           signer(env.SESSION_SECRET),
           env.APEX ?? PLATFORM,
-          (error, video) =>
-            within(env, { video }, () => {
-              caught(error, {})
-              return Promise.resolve()
-            }),
+          { clock: env.CLOCK, observe: observe && bound(observe) },
         )
       },
+      undefined,
+      { retain: (work) => this.ctx.waitUntil(work) },
     )
   }
 }

@@ -1,11 +1,13 @@
 // A browser session belongs to the visit from allocation through release.
 import { type Clock, type Hold, sleep } from '@yaks/fp'
+import { heard } from '@yaks/outside'
 import { BrowserActionError } from './mod.ts'
 import { bounded, BrowserTimeout } from './time.ts'
 
 export type Sessions<B> = {
   /** A backend may need longer to start than an already running browser. */
   opening?: { total: number; connect: number }
+  /** A browser of its own. It asks again itself where that is safe. */
   acquire(signal: AbortSignal): Promise<string>
   connect(session: string, signal: AbortSignal): Promise<B>
   release(session: string): Promise<void>
@@ -40,10 +42,6 @@ let retried = async <T>(
   signal.throwIfAborted()
   return run()
 }
-
-let temporary = (error: unknown) =>
-  error instanceof Error &&
-  /^Unable to create new browser: code: 5\d\d:/.test(error.message)
 
 let released = async (
   browsing: Sessions<unknown>,
@@ -82,13 +80,7 @@ let acquired = (
     Math.min(OPEN, left()),
     () => 'Acquiring a browser session',
     (signal) => {
-      let work = retried(
-        () => browsing.acquire(signal),
-        [1000, 2000, 4000],
-        time,
-        signal,
-        temporary,
-      )
+      let work = browsing.acquire(signal)
       signal.addEventListener('abort', () => {
         hold(work.then(
           async (id) => {
@@ -143,7 +135,7 @@ export let openSession = async <B>(
       if (replace && left() > 0) {
         // A timed-out transport was aborted, so the next connection needs a
         // fresh session. Both attempts share the original opening deadline.
-        if (!(e instanceof BrowserTimeout)) {
+        if (!(e instanceof BrowserTimeout) && !heard(e)) {
           report(
             new Error(
               `Replacing a browser session that could not connect (${
@@ -156,9 +148,10 @@ export let openSession = async <B>(
         return open(false)
       }
       if (e instanceof BrowserTimeout) throw e
-      throw new Error('Could not connect to a fresh browser session', {
-        cause: e,
-      })
+      throw Object.assign(
+        new Error('Could not connect to a fresh browser session', { cause: e }),
+        heard(e) ? { counted: true } : {},
+      )
     }
   }
   let { id, browser } = await open(true)

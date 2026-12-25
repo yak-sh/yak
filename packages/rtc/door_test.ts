@@ -4,7 +4,7 @@
 // schema says it does.
 
 import { whole } from '@yaks/query'
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { type Bundle, type Comp, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
@@ -342,4 +342,30 @@ test('concurrent renewals charge a lease extension once', async () => {
   let results = await Promise.all([renew(), renew()])
   assertEquals(results.map((r) => r.status), [200, 200])
   assertEquals(renewals.spent, 30)
+})
+
+test('a session read is asked again once, and a change is sent once', async () => {
+  let a = app()
+  let { sessionId, key } = await a.open()
+  let status = 503, counted = 0
+  a.rt.realtime.outside = {
+    clock: { ...clock(), pause: () => Promise.resolve() },
+    observe: (e) => {
+      if (e.kind == 'attempt-failed') counted++
+    },
+  }
+  let sent = 0
+  a.rt.realtime.fetch = () => {
+    sent++
+    return Promise.resolve(Response.json({ errorCode: 'busy' }, { status }))
+  }
+  let at = `/sessions/${sessionId}`
+  assertEquals((await a.call('GET', at, undefined, key)).status, 502)
+  assertEquals([sent, counted], [2, 2])
+  let change = () => a.call('PUT', `${at}/tracks/close`, { tracks: [] }, key)
+  assertEquals((await change()).status, 502)
+  assertEquals([sent, counted], [3, 3])
+  status = 429
+  assertEquals(await change(), { status: 429, body: { errorCode: 'busy' } })
+  assertEquals([sent, counted], [4, 4])
 })

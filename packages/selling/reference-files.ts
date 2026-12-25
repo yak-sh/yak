@@ -19,7 +19,8 @@ import {
   Wrong,
 } from '@yaks/blob'
 import { minted, sha256 } from '@yaks/graph'
-import type { Images } from '@yaks/blob/transform'
+import { faultCode, imaged, type Images } from '@yaks/blob/transform'
+import { outside } from '@yaks/workerd/defects'
 import {
   DIGEST,
   isReference,
@@ -103,16 +104,22 @@ let decoded = async (
 ) => {
   if (!images) return !await broken(bytes, type)
   try {
-    let out = await images.input(new Blob([bytes]).stream()).transform({
-      width: 1,
-      height: 1,
-      fit: 'scale-down',
-    }).output({ format: 'image/png', quality: 90, anim: false })
-    let response = out.response()
+    let response = await imaged(
+      'transform',
+      () => new Blob([bytes]).stream(),
+      async (picture) =>
+        (await images.input(picture).transform({
+          width: 1,
+          height: 1,
+          fit: 'scale-down',
+        }).output({ format: 'image/png', quality: 90, anim: false }))
+          .response(),
+      outside(),
+    )
     await response.body?.cancel()
     return response.ok
   } catch (e) {
-    if (Object(e).code == 9520) return false
+    if (faultCode(e) == 9520) return false
     throw e
   }
 }

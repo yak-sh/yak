@@ -28,7 +28,7 @@ import { refusedSpend } from '@yaks/billing/standing'
 import { reserved } from './model-spend.ts'
 import type { Answer } from './apps.ts'
 import { source, visitorKey, within } from '@yaks/workerd/rate'
-import { defect, failing } from '@yaks/workerd/defects'
+import { defect, failing, outside } from '@yaks/workerd/defects'
 
 /** Realtime's egress price, in dollars a byte. */
 let BYTE = 0.05 / 1e9
@@ -45,6 +45,7 @@ export let realtimeOf = (env: Partial<Env>): Realtime | null =>
     ? {
       app: env.REALTIME_APP,
       token: env.REALTIME_TOKEN,
+      outside: outside(env.CLOCK),
       ...(env.TURN_KEY && env.TURN_TOKEN
         ? { turn: { key: env.TURN_KEY, token: env.TURN_TOKEN } }
         : {}),

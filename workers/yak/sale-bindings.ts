@@ -3,6 +3,7 @@ import { privateModels } from './config.ts'
 import { ready } from './providers.ts'
 import * as sale from '@yaks/selling/sale-routes'
 import { imageVariant } from '@yaks/blob/blob-images'
+import { outside } from '@yaks/workerd/defects'
 import type { Answer, Asked } from './apps.ts'
 import { blobPrefix } from '@yaks/blob/blob-prefix'
 import type { Env } from './env.ts'
@@ -33,6 +34,7 @@ let bound = (env: Env): sale.SaleHost => ({
       undefined,
       undefined,
       { store: r2Objects(env.BLOBS), prefix: blobPrefix(space, app) },
+      outside(env.CLOCK),
     ),
   references: (space, app) => ({
     bucket: env.BLOBS,

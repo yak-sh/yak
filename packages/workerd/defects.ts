@@ -23,7 +23,7 @@ import {
   type WindowClock,
 } from '@yaks/tracker/report'
 import { health } from '@yaks/tracker/outside'
-import type { Observation, Observe } from '@yaks/outside'
+import type { Observation, Observe, Options as Outside } from '@yaks/outside'
 import { Pending } from '@yaks/api/log'
 import { fenced, killed, moved } from '@yaks/durable-object/resets'
 import { QUEUE_WAITS } from '@yaks/durable-object/binding-waits'
@@ -614,6 +614,16 @@ export let observer = (): Observe | undefined => {
   let invocation = context.getStore()
   return invocation?.observe || invocation?.env.ERRORS ? observed : undefined
 }
+
+/** What an outside call is made with here (@yaks/outside `Options`): its
+ * observer is read as the call is made, so a client built once, before any
+ * invocation, tells the observer of the one that calls. */
+export let outside = (clock?: Clock): Outside => ({
+  clock,
+  get observe() {
+    return observer()
+  },
+})
 
 /** Sends a page's trail (@yaks/tracker/report `trail`) to the occurrence
  * a server filed and its answer named, which joins it there (@yaks/tracker

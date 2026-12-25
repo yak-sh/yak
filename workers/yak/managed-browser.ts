@@ -53,7 +53,8 @@ import { sha256 } from '@yaks/graph/sha256'
 import { line } from '@yaks/query'
 import { apex } from '@yaks/platform/host'
 import { ModelError } from '@yaks/model'
-import { caught } from '@yaks/workerd/defects'
+import { caught, outside } from '@yaks/workerd/defects'
+import { counted } from '@yaks/tracker/report'
 import { copyOf } from '@yaks/directory/directory-copy'
 import { directory, fetch as dirFetch, stamp } from './directory.ts'
 import { bound, type Env } from './env.ts'
@@ -231,6 +232,8 @@ let backendOf = async (env: Env, lease: Lease, site?: Site) => {
   return browserSessions(
     env.MANAGED_BROWSER_RENDER!,
     site && allowedHosts(site),
+    undefined,
+    outside(env.CLOCK),
   )
 }
 
@@ -248,7 +251,9 @@ export let browserObject = (
       ['TimeoutError', 'BrowserTimeout', 'ProtocolError', 'TargetCloseError']
         .find((name) => error.constructor.name == name || error.name == name)
     caught(
-      moved(error) ? error : new Error(`Managed browser failed while ${stage}`),
+      moved(error) || counted(error)
+        ? error
+        : new Error(`Managed browser failed while ${stage}`),
       {
         request: 'managed browser',
         space: lease.space,

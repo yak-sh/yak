@@ -17,7 +17,8 @@ import { manifesting, paintedColors } from './woven.ts'
 import { releaseId } from '@yaks/platform/versions'
 import { mode, reads } from '@yaks/member'
 import { immutable } from '@yaks/platform/answers'
-import { caught } from '@yaks/workerd/defects'
+import { imaged } from '@yaks/blob/transform'
+import { caught, outside } from '@yaks/workerd/defects'
 import type { Bound } from '@yaks/workerd/fetch'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { prefixOf } from '@yaks/blob/file-root'
@@ -123,20 +124,37 @@ let accepts = (env: IconEnv, { type }: IconArt): boolean =>
     !!env.RASTER && !['image/webp', 'image/avif'].includes(type)
 
 let measure = async (env: IconEnv, art: IconArt) => {
-  let info = await env.IMAGES?.info?.(streamOf(art))
-  if (info && 'width' in info) return { w: info.width, h: info.height }
+  let images = env.IMAGES
+  if (!images?.info) return
+  let info = await imaged(
+    'info',
+    () => streamOf(art),
+    (picture) => images.info!(picture),
+    outside(env.CLOCK),
+  )
+  if ('width' in info) return { w: info.width, h: info.height }
 }
 
 let resize = async (
   images: NonNullable<IconEnv['IMAGES']>,
+  clock: IconEnv['CLOCK'],
   art: IconArt,
   width: number,
 ) => {
-  let picture = await images.input(streamOf(art))
-    .transform({ width, height: width, fit: 'contain', background: '#ffffff' })
-    // An explicit quality enables lossy PNG palette reduction.
-    .output({ format: 'image/png', anim: false })
-  let response = picture.response()
+  let response = await imaged(
+    'transform',
+    () => streamOf(art),
+    async (picture) =>
+      (await images.input(picture).transform({
+        width,
+        height: width,
+        fit: 'contain',
+        background: '#ffffff',
+      })
+        // An explicit quality enables lossy PNG palette reduction.
+        .output({ format: 'image/png', anim: false })).response(),
+    outside(clock),
+  )
   if (!response.ok || !response.body) {
     await response.body?.cancel()
     throw new Error(`Image conversion failed (${response.status})`)
@@ -151,7 +169,7 @@ let renderInstall =
   (env: IconEnv): IconRender => async (art, size, maskable) => {
     if (art.type != 'image/svg+xml' && env.IMAGES) {
       let width = maskable ? Math.floor(size * .56) : size
-      let png = await resize(env.IMAGES, art, width)
+      let png = await resize(env.IMAGES, env.CLOCK, art, width)
       let shape = sizeOf(png)
       // Raster pads to a square and encodes RGB channels for every PNG color type.
       if (

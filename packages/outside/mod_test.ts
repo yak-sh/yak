@@ -1,6 +1,7 @@
 import { equal, ok } from '@yaks/testing'
 import { clock } from '@yaks/testing'
 import {
+  asked,
   AttemptFailure,
   call,
   CallFailed,
@@ -220,4 +221,24 @@ Deno.test('outside ends where no delay is given, its last response unreleased', 
   ).catch((e) => e)
   ok(failed instanceof CallFailed)
   equal([failed.raw === response, count, released], [true, 1, 0])
+})
+
+Deno.test("outside asked gives back the service's own failure, or one marked counted", async () => {
+  let error = new Error('no such item')
+  let failing = () => Promise.reject(error)
+  let options = { clock: clock(), observe: () => {} }
+  let mine = (transient: boolean) =>
+    operation({ attempts: 1, transient: () => transient })
+  ok(await asked(mine(true), failing).catch((e) => e) === error)
+  ok(await asked(mine(false), failing, options).catch((e) => e) === error)
+  let counted = await asked(mine(true), failing, options).catch((e) => e)
+  equal([counted === error, counted.counted], [true, true])
+  let response = new Response('busy', { status: 503 })
+  let answered = (): Promise<Response> =>
+    Promise.reject(new AttemptFailure({ response }))
+  ok(await asked(mine(true), answered) === response)
+  equal(
+    await asked(mine(true), answered, options).catch((e) => e.message),
+    'test answered 503 to read',
+  )
 })

@@ -20,6 +20,7 @@ import type { Deps } from './mod.ts'
 import {
   IMAGE_INPUT_LIMIT,
   type Images,
+  type Outside,
   transformImage,
 } from '@yaks/blob/transform'
 import { isReference, referenceBytes } from '@yaks/blob/reference-read'
@@ -31,6 +32,8 @@ type Source = {
   graph: Pick<Graph, 'get'>
   blobs?: Bucket
   images?: Images
+  /** what a call to the image codec is made with */
+  outside?: Outside
   scope: () => Promise<string | undefined>
 }
 
@@ -42,8 +45,20 @@ let tooLarge = () =>
 
 // The stored artwork and photos keep their resolution. Only the model sees
 // this copy, which the platform codec makes without keeping it.
-let preview = async (images: Images, bytes: Uint8Array, limit: number) => {
-  let response = await transformImage(streamOf(bytes).stream, 2048, images)
+let preview = async (
+  images: Images,
+  bytes: Uint8Array,
+  limit: number,
+  options?: Outside,
+) => {
+  let response = await transformImage(
+    () => streamOf(bytes).stream,
+    2048,
+    images,
+    undefined,
+    undefined,
+    options,
+  )
   if (!response.ok) {
     await response.body?.cancel()
     throw new Error(`Reference image resize returned ${response.status}`)
@@ -81,6 +96,7 @@ export let reread = async (
   env: Bindings,
   scope: string,
   source: string,
+  options?: Outside,
 ): Promise<Uint8Array> => {
   let { id, artifact, fit, type } = JSON.parse(source) as Held
   if (!env.BLOBS) throw new Error('This app has no blob store')
@@ -88,7 +104,7 @@ export let reread = async (
   if (!bytes) throw new Refused('Reference image is unavailable in this app')
   if (fit) {
     if (!env.IMAGES) throw tooLarge()
-    bytes = await preview(env.IMAGES, bytes, fit)
+    bytes = await preview(env.IMAGES, bytes, fit, options)
   }
   if (mediaTypeOf(bytes) !== type) {
     throw new Refused('Unsupported reference image')
@@ -190,7 +206,7 @@ export let modelInputs =
         // A file costs over five times its bytes (shownCost).
         let room = Math.floor((budget - used) / 5)
         fit = Math.min(limit, room)
-        let copy = await preview(images, bytes, fit)
+        let copy = await preview(images, bytes, fit, at.outside)
         total += shownCost(copy.length) - shownCost(artifact.size)
         bytes = copy
         mediaType = 'image/webp'

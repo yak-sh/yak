@@ -3,9 +3,14 @@ import type { Opened } from './mod.ts'
 import type { Objects } from './object.ts'
 import { holding } from './stream.ts'
 import {
+  faultCode,
+  fetched,
   FORMAT as format,
   IMAGE_INPUT_LIMIT,
+  imaged,
+  IMAGES,
   type Images,
+  type Outside,
   QUALITY as quality,
   transformImage,
   type Trim,
@@ -162,6 +167,7 @@ export let busyImage = (
 export let photoThumbnail = async (
   opened: Opened | null,
   images: Images | undefined,
+  options?: Outside,
 ): Promise<
   {
     width: number
@@ -174,10 +180,12 @@ export let photoThumbnail = async (
   let response
   try {
     response = await transformImage(
-      await opened.read(),
+      () => opened.read(),
       80,
       images,
       'image/png',
+      undefined,
+      options,
     )
   } catch (error) {
     if (invalidImage(error)) return null
@@ -201,7 +209,7 @@ export let photoThumbnail = async (
 }
 
 let invalidImage = (error: unknown) =>
-  [9413, 9520, 9523].includes(Number((error as { code?: number } | null)?.code))
+  [9413, 9520, 9523].includes(faultCode(error))
 
 /** Where derived pictures are kept: beside the uploads they come from. */
 export type ImageStore = Pick<Objects, 'open' | 'put'>
@@ -261,6 +269,7 @@ export let resizeImage = async (
   images: Images | undefined,
   remote: () => Promise<Response>,
   crop?: Crop | null,
+  options?: Outside,
 ): Promise<Response> => {
   if (!source.body) return source
   let size = Number(source.headers.get('content-length'))
@@ -275,14 +284,21 @@ export let resizeImage = async (
     }
     return await remote()
   }
-  if (!crop) return await transformImage(source.body, width, images)
+  let sized = (body: ReadableStream<Uint8Array>, trim?: Trim) =>
+    transformImage(body, width, images, format, trim, options)
+  if (!crop) return await sized(source.body)
   let [probe, body] = source.body.tee()
-  let measured = await images.info!(probe)
+  let measured = await imaged(
+    'info',
+    probe,
+    (picture) => images.info!(picture),
+    options,
+  )
   if (!('width' in measured)) {
     await body.cancel()
     throw new Uncroppable('A vector picture has no pixels to crop.')
   }
-  return await transformImage(body, width, images, format, trim(crop, measured))
+  return await sized(body, trim(crop, measured))
 }
 
 type ImageFetch = (
@@ -294,21 +310,23 @@ export let remoteImage = (
   url: URL,
   width: number,
   send: ImageFetch = fetch,
+  options?: Outside,
 ): Promise<Response> =>
-  send(url, {
-    redirect: 'manual',
-    cf: {
-      image: {
-        width,
-        height: width,
-        fit: 'scale-down',
-        quality,
-        format: 'webp',
-        anim: false,
-        metadata: 'none',
+  fetched({ ...IMAGES, name: 'transform by address' }, () =>
+    send(url, {
+      redirect: 'manual',
+      cf: {
+        image: {
+          width,
+          height: width,
+          fit: 'scale-down',
+          quality,
+          format: 'webp',
+          anim: false,
+          metadata: 'none',
+        },
       },
-    },
-  })
+    }), options)
 
 export let signedBlobImage = async (
   url: URL,
@@ -329,11 +347,13 @@ export let remoteBlobImage = async (
   signer: Signer,
   width: number,
   send?: ImageFetch,
+  options?: Outside,
 ): Promise<Response> => {
   return await remoteImage(
     await signedBlobImage(url, app, sha, mime, signer),
     width,
     send,
+    options,
   )
 }
 
@@ -408,6 +428,7 @@ export let imageVariant = (
   send?: ImageFetch,
   poster?: Poster,
   sizes?: { store: ImageStore; prefix: string },
+  options?: Outside,
 ): NonNullable<Options['variant']> =>
 async (request, sha, meta, read) => {
   if (meta.download) return null
@@ -434,11 +455,27 @@ async (request, sha, meta, read) => {
   let make = async () => {
     let source = await read(new Request(request.url))
     if (!source) throw new Error(`Missing image ${sha}`)
-    return await resizeImage(source, width, images, async () => {
-      if (!signer) throw new Error('No signing key for image transformations')
-      let url = new URL(at + sha, request.url)
-      return await remoteBlobImage(url, app, sha, mime, signer, width, send)
-    }, crop)
+    return await resizeImage(
+      source,
+      width,
+      images,
+      async () => {
+        if (!signer) throw new Error('No signing key for image transformations')
+        let url = new URL(at + sha, request.url)
+        return await remoteBlobImage(
+          url,
+          app,
+          sha,
+          mime,
+          signer,
+          width,
+          send,
+          options,
+        )
+      },
+      crop,
+      options,
+    )
   }
   try {
     return await imageReply(

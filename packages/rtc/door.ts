@@ -29,6 +29,14 @@
 
 import { type Bundle, type Comp, token } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
+import {
+  asked,
+  AttemptFailure,
+  CallFailed,
+  type Operation,
+  type Options as Outside,
+} from '@yaks/outside'
+import { passing } from '@yaks/outside/http'
 
 /** Cloudflare Realtime's API, as documented at
  * developers.cloudflare.com/realtime/sfu/https-api/. */
@@ -49,6 +57,8 @@ export type Realtime = {
   /** Realtime's address, for a test; {@link API} otherwise */
   api?: string
   fetch?: typeof fetch
+  /** what a call to Realtime is made with: its clock and its observer */
+  outside?: Outside
 }
 
 /** What a session costs a second, in dollars, per remote track and per remote
@@ -192,6 +202,11 @@ export let answer = async (ask: Ask): Promise<Response> => {
     if (req.method != call.method) return wrongMethod()
     return await called(ask, session, rest, call.subscribes ?? false)
   } catch (e) {
+    // The page reads Realtime's own rate limit, which was counted.
+    if (e instanceof CallFailed && e.raw instanceof Response) {
+      if (e.raw.status == 429) return await relayed(e.raw)
+      await e.cancel?.()
+    }
     ask.report?.(e)
     return refusal(
       502,
@@ -204,16 +219,44 @@ export let answer = async (ask: Ask): Promise<Response> => {
 let wrongMethod = () =>
   refusal(405, 'method_not_allowed', 'that method is not answered here')
 
+// A session read for a page is asked again once. A change is sent once: one
+// that got no answer may have been made. So is a lapsed lease's close, which its
+// effect repeats.
+let once = (name: string): Operation => ({
+  service: 'cloudflare realtime',
+  name,
+  transient: () => true,
+})
+let READ: Operation = {
+  ...once('session'),
+  replay: { kind: 'read' },
+  attempts: 2,
+  retryDelay: () => 250,
+}
+
 // Realtime itself, with the app's secret.
-let realtime = (r: Realtime, method: string, path: string, body?: unknown) =>
-  (r.fetch ?? fetch)(`${r.api ?? API}${path}`, {
-    method,
-    headers: {
-      authorization: `Bearer ${r.token}`,
-      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
+let realtime = (
+  r: Realtime,
+  operation: Operation,
+  method: string,
+  path: string,
+  body?: unknown,
+) =>
+  asked(operation, async () => {
+    let res = await (r.fetch ?? fetch)(`${r.api ?? API}${path}`, {
+      method,
+      headers: {
+        authorization: `Bearer ${r.token}`,
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    if (!passing(res.status)) return res
+    throw new AttemptFailure({
+      response: res,
+      cancel: () => res.body?.cancel(),
+    })
+  }, r.outside)
 
 // Realtime's answer, passed back as it came: its status and its JSON.
 let relayed = async (res: Response, more: Record<string, unknown> = {}) => {
@@ -242,6 +285,7 @@ let open = async (ask: Ask) => {
   if (sent === null) return refusal(400, 'bad_request', 'the body is not JSON')
   let res = await realtime(
     ask.realtime,
+    once('new session'),
     'POST',
     `/apps/${ask.realtime.app}/sessions/new`,
     sent,
@@ -313,13 +357,18 @@ let called = async (
   let held = dollars > 0 ? await ask.meter.reserve(dollars) : null
   if (typeof held == 'string') return refusal(429, 'limit', held)
   let tail = rest ? `/${rest}` : ''
-  let res = await realtime(
-    ask.realtime,
-    ask.req.method,
-    `/apps/${ask.realtime.app}/sessions/${session}${tail}`,
-    sent,
-  )
-  if (held) await held.settle(res.ok ? dollars : 0)
+  let res: Response | undefined
+  try {
+    res = await realtime(
+      ask.realtime,
+      rest ? once(rest) : READ,
+      ask.req.method,
+      `/apps/${ask.realtime.app}/sessions/${session}${tail}`,
+      sent,
+    )
+  } finally {
+    if (held) await held.settle(res?.ok ? dollars : 0)
+  }
   return await relayed(res)
 }
 
@@ -332,6 +381,7 @@ let renew = async (ask: Ask, session: string) => {
   if (no) return refusal(429, 'limit', no)
   let res = await realtime(
     ask.realtime,
+    READ,
     'GET',
     `/apps/${ask.realtime.app}/sessions/${session}`,
   )
@@ -370,6 +420,7 @@ let ice = async (ask: Ask) => {
   }
   let res = await realtime(
     { ...ask.realtime, token: turn.token },
+    once('ice servers'),
     'POST',
     `/turn/keys/${turn.key}/credentials/generate-ice-servers`,
     { ttl: 4 * 3600, ...(ask.label ? { customIdentifier: ask.label } : {}) },
@@ -397,7 +448,12 @@ export let lapse = async (
 export let close = async (r: Realtime, row: Bundle): Promise<void> => {
   let session = String(comp(row, 'sfu').session ?? '')
   if (session) {
-    let res = await realtime(r, 'GET', `/apps/${r.app}/sessions/${session}`)
+    let res = await realtime(
+      r,
+      once('session'),
+      'GET',
+      `/apps/${r.app}/sessions/${session}`,
+    )
     if (res.ok) {
       let state = await res.json() as {
         tracks?: { mid?: string; status?: string }[]
@@ -408,6 +464,7 @@ export let close = async (r: Realtime, row: Bundle): Promise<void> => {
       if (mids.length) {
         let closed = await realtime(
           r,
+          once('tracks/close'),
           'PUT',
           `/apps/${r.app}/sessions/${session}/tracks/close`,
           { tracks: mids, force: true },

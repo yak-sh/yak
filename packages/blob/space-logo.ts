@@ -14,6 +14,7 @@ import {
 } from './mod.ts'
 import { fromBase64 } from '@yaks/fp'
 import { refuse } from '@yaks/tools/arguments'
+import { faultCode, imaged, type Outside } from './transform.ts'
 
 export let LOGO_TYPES = 'image/png,image/jpeg,image/webp,image/gif'
 
@@ -194,30 +195,31 @@ export type LogoImages = {
 export let resizing = (
   images: LogoImages | undefined,
   failed: (error: unknown, tags: Record<string, string>) => unknown,
+  options?: Outside,
 ): ResizeLogo =>
 async (source, size) => {
   if (!images || source.size > IMAGES_INPUT) return
   let { width, format } = logoSizes[size]
-  let stream = await source.read()
   try {
-    let picture = await images.input(stream).transform({
-      width,
-      height: width,
-      ...(size == 'icon'
-        ? { fit: 'pad', background: '#ffffff' }
-        : { fit: 'scale-down' }),
-    }).output({
-      format,
-      anim: false,
-      ...(size == 'avatar' ? { quality: 85 } : {}),
-    })
-    let response = picture.response()
+    let response = await imaged('transform', () => source.read(), async (
+      stream,
+    ) =>
+      (await images.input(stream).transform({
+        width,
+        height: width,
+        ...(size == 'icon'
+          ? { fit: 'pad', background: '#ffffff' }
+          : { fit: 'scale-down' }),
+      }).output({
+        format,
+        anim: false,
+        ...(size == 'avatar' ? { quality: 85 } : {}),
+      })).response(), options)
     if (response.ok && response.body) return bodyOf(response)
     await response.body?.cancel()
     throw new Error(`Images answered ${response.status} for a space logo`)
   } catch (error) {
-    if (!stream.locked) await stream.cancel().catch(() => {})
-    let { code } = Object(error)
+    let code = faultCode(error)
     if (code == 9412 || code == 9520) return 'invalid'
     if (code == 9402 || code == 9413) return
     failed(error, { request: 'resize space logo', size })

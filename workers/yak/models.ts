@@ -18,6 +18,7 @@ import {
   caught,
   invocationKey,
   observer,
+  outside,
 } from '@yaks/workerd/defects'
 import { visitorKey } from '@yaks/workerd/rate'
 import { edits, mode, writes } from '@yaks/member'
@@ -198,6 +199,7 @@ export let appModels = (at: Stored): AppModels | undefined => {
       graph: at.graph,
       blobs: env.BLOBS,
       images: env.IMAGES,
+      outside: outside(env.CLOCK),
       scope: async () => {
         let found = await place()
         return found ? blobPrefix(found.space, found.app) : undefined

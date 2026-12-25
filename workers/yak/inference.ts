@@ -20,6 +20,7 @@ import { egressOf } from './outbound.ts'
 import { appStore, directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
 import { BUCKET_WAITS, QUEUE_WAITS } from '@yaks/durable-object/binding-waits'
+import { outside } from '@yaks/workerd/defects'
 import { answering } from '@yaks/workerd/stalls'
 import type { Stored } from './graph.ts'
 import { whoseOf } from '@yaks/member/app-whose'
@@ -70,7 +71,8 @@ export let hosting = (
         : await granted(env, name, confidential ? privateModels : serving),
     ],
     prefix,
-    reread: (found, source) => reread(env, prefix(found), source),
+    reread: (found, source) =>
+      reread(env, prefix(found), source, outside(env.CLOCK)),
     report: (error, detail) => {
       if (!env.ERRORS) throw new Error('tracker intake is unavailable')
       return env.ERRORS.send(capture(error, { sink: () => {}, ...detail }))

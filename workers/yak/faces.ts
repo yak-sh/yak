@@ -1,5 +1,6 @@
 // What yaks.app lends an app's face work (@yaks/face/app-store).
 import type { Env } from './env.ts'
+import { outside } from '@yaks/workerd/defects'
 import { tabbed } from './model-spend.ts'
 import { keptAt } from './uploads.ts'
 import { appFaces } from '@yaks/face/app-store'
@@ -13,6 +14,7 @@ export let faceStore = appFaces<Env>({
     return photo && { key, size: photo.size }
   },
   images: (env) => env.IMAGES,
+  outside: (env) => outside(env.CLOCK),
   signer: signing,
   infer: (env) => env.ONNX && ((r) => env.ONNX!.fetch(r)),
   hold: (env, space, dollars, call, person) =>

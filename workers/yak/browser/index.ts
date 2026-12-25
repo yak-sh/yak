@@ -4,19 +4,34 @@
 // them. `Session` lends the browser as it is to a script, which brings its own
 // puppeteer (@yaks/code-mode/worker-loader).
 import { WorkerEntrypoint } from 'cloudflare:workers'
-import { type Binding, openSessions } from '@yaks/browser/cloudflare'
+import {
+  type Binding,
+  lentBrowser,
+  openSessions,
+} from '@yaks/browser/cloudflare'
 import type { Hold } from '@yaks/fp'
 import { answer } from '@yaks/browser/visit'
 import { deferred } from '@yaks/workerd'
+import { type Bindings, outside, within } from '@yaks/workerd/defects'
 import axe from './axe.json' with { type: 'json' }
 
-type Env = { BROWSER: Binding }
+type Env = Pick<Bindings, 'ERRORS' | 'ENVIRONMENT'> & { BROWSER: Binding }
+type Ctx = { waitUntil: Hold }
+
+// What Browser Run failed is counted here. Any other failure is the caller's
+// to report: it is thrown or answered to it.
+let counting = <T>(env: Env, ctx: Ctx, run: () => T): T =>
+  within(env, {}, run, undefined, {
+    report: () => {},
+    retain: ctx.waitUntil.bind(ctx),
+  })
 
 export let Session = deferred(
   WorkerEntrypoint,
   () =>
-    Promise.resolve((_ctx: unknown, { BROWSER }: Env) => ({
-      fetch: (req: Request) => BROWSER.fetch(req),
+    Promise.resolve((ctx: Ctx, env: Env) => ({
+      fetch: (req: Request) =>
+        counting(env, ctx, () => lentBrowser(env.BROWSER, outside())(req)),
     })),
   ['fetch'],
 )
@@ -24,12 +39,13 @@ export let Session = deferred(
 export default {
   fetch: (
     req: Request,
-    { BROWSER }: Env,
-    ctx: { waitUntil: Hold },
+    env: Env,
+    ctx: Ctx,
   ): Promise<Response> =>
-    answer(
-      { ...openSessions(BROWSER), axe },
-      undefined,
-      ctx.waitUntil.bind(ctx),
-    )(req),
+    counting(env, ctx, () =>
+      answer(
+        { ...openSessions(env.BROWSER, outside()), axe },
+        undefined,
+        ctx.waitUntil.bind(ctx),
+      )(req)),
 }

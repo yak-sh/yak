@@ -46,6 +46,8 @@ export type FaceHost<E> = {
   ) => Promise<{ key: string; size: number } | null>
   /** the image codec */
   images: (env: E) => Parameters<typeof photoThumbnail>[1]
+  /** what a call to that codec is made with */
+  outside?: (env: E) => Parameters<typeof photoThumbnail>[2]
   /** what signs a photo's address for the inference service */
   signer: (env: E) => Parameters<typeof faceInput>[5]
   /** the inference service; undefined where none is bound */
@@ -85,7 +87,11 @@ export let appFaces =
       },
       open: (eid) => upload.store.open!(eid),
       thumbnail: async (photo) =>
-        await photoThumbnail(await upload.store.open!(photo), host.images(env)),
+        await photoThumbnail(
+          await upload.store.open!(photo),
+          host.images(env),
+          host.outside?.(env),
+        ),
       prepare: async (sha, size, mime) => {
         if (size <= IMAGE_INPUT_LIMIT) return
         let [use] = mime

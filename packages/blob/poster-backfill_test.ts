@@ -132,6 +132,19 @@ let step: PosterStep = {
   do: (_, __, run) => run(),
   sleep: () => Promise.resolve(),
 }
+// Repeats what a step's settings say, as Workflows does.
+let repeating: PosterStep = {
+  ...step,
+  do: async (_, settings, run) => {
+    for (let n = 0;; n++) {
+      try {
+        return await run()
+      } catch (e) {
+        if (n >= settings.retries.limit) throw e
+      }
+    }
+  },
+}
 let jpeg = () =>
   new Response('still', { headers: { 'content-type': 'image/jpeg' } })
 let mediaAnswering = (answer: () => Response): Media => ({
@@ -202,7 +215,7 @@ test('short videos seek to an earlier frame and Media timeouts fall through to S
 test('a Stream ingest that stops moving is deleted and started again, then fails loudly', async () => {
   let uploads = 0
   let deleted: string[] = []
-  let reported: string[] = []
+  let counted: string[] = []
   let waits: string[] = []
   let stuck = {
     upload: () => Promise.resolve({ id: `v${++uploads}` }),
@@ -221,16 +234,8 @@ test('a Stream ingest that stops moving is deleted and started again, then fails
     }),
   } as unknown as Stream
   let retrying: PosterStep = {
+    ...repeating,
     sleep: (name) => Promise.resolve(void waits.push(name)),
-    do: async (_, settings, run) => {
-      for (let n = 0;; n++) {
-        try {
-          return await run()
-        } catch (e) {
-          if (n >= settings.retries.limit) throw e
-        }
-      }
-    },
   }
   let error = await streamPoster(
     retrying,
@@ -239,12 +244,51 @@ test('a Stream ingest that stops moving is deleted and started again, then fails
     { key: key('big'), mime: 'video/mp4' },
     signer,
     'yaks.app',
-    (_, id) => Promise.resolve(void reported.push(id)),
+    {
+      observe: (e) => {
+        if (e.kind == 'attempt-failed') counted.push(e.operation)
+      },
+    },
   ).catch((e: Error) => e.message)
   equal(uploads, 3)
   equal(deleted, ['v1', 'v2', 'v3'])
-  equal(reported, ['v1', 'v2'])
+  equal(counted, ['ingest', 'ingest', 'ingest'])
   equal(waits.filter((name) => name.startsWith('Wait for video 2.')), [])
   equal(waits.length, 14)
   equal(error, 'Stream video poster download failed after 3 attempts')
+})
+
+test("only the workflow's steps repeat what Media and Stream fail", async () => {
+  let sent = { media: 0, upload: 0 }
+  let busy = (code: number) => () => {
+    sent.media++
+    return new Response(null, {
+      status: 500,
+      headers: { 'cf-media-error': String(code) },
+    })
+  }
+  let down = {
+    upload: () => {
+      sent.upload++
+      return Promise.reject(
+        Object.assign(new Error('Stream is down'), { statusCode: 500 }),
+      )
+    },
+  } as unknown as Stream
+  let run = (code: number) =>
+    workPoster(
+      repeating,
+      mediaAnswering(busy(code)),
+      down,
+      storeOf(new Map([[key('clip'), mp4]])),
+      { key: key('clip'), mime: 'video/mp4' },
+      signer,
+      'yaks.app',
+      { observe: () => {} },
+    ).catch((e: Error) => e.message)
+  equal(await run(9517), 'MEDIA_TRANSFORMATION_ERROR 9517: Media returned 500')
+  equal(sent, { media: 3, upload: 0 })
+  // A timeout goes on to Stream once Media's step is spent.
+  equal(await run(9504), 'Stream is down')
+  equal(sent, { media: 6, upload: 3 })
 })

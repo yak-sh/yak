@@ -102,8 +102,8 @@ export class AttemptFailure extends Error {
     this.failure = failure
   }
 }
-// Whether an observer has heard of `error` already, from a call beneath.
-let heard = (error: unknown): boolean =>
+/** Whether an observer has heard of `error` already, from a call beneath. */
+export let heard = (error: unknown): boolean =>
   error instanceof Error && 'counted' in error && error.counted === true
 
 /** The provider's own error or response out of a {@link CallFailed}, for a
@@ -167,6 +167,34 @@ let settledByAbort = <T>(
       reject(error)
     })
   })
+
+/** {@link call} for a client whose callers read the service's own failures: the
+ * last error is thrown as {@link original} gives it, or the last response is
+ * answered, so a `T` whose attempts fail with a response includes one. A
+ * response an observer counted is thrown in its {@link CallFailed} instead,
+ * since a response cannot be marked. What a {@link NotAccepted} holds is
+ * thrown. */
+export let asked = async <T>(
+  operation: Operation,
+  attempt: (signal: AbortSignal, number: number) => Promise<T>,
+  options: Options = {},
+): Promise<T> => {
+  try {
+    return await call(operation, attempt, options)
+  } catch (e) {
+    if (e instanceof NotAccepted) throw e.raw
+    if (!(e instanceof CallFailed && e.raw instanceof Response)) {
+      throw original(e)
+    }
+    if (!e.counted) return e.raw as T
+    throw new CallFailed(e.raw, {
+      cancel: e.cancel,
+      counted: true,
+      message:
+        `${operation.service} answered ${e.raw.status} to ${operation.name}`,
+    })
+  }
+}
 
 /** Call an operation with bounded retries only when its declaration permits replay. */
 export let call = async <T>(

@@ -20,6 +20,11 @@ original error or response. Throw `AttemptFailure` with `{ error }` or
 `{ response }` when a response itself indicates failure; include `cancel` to
 release a discarded response body before replay.
 
+`asked` is `call` for a client whose callers read the service's own failures. It
+throws the last error as `original` gives it, or answers the last response. A
+response an observer counted is thrown in its `CallFailed` instead.
+`heard(error)` says whether an observer has counted an error.
+
 `observe` hears an `attempt-failed` event for each failed attempt and an
 `answered` event for each call that succeeded, since the failure an answer ends
 may have been met by another call in another process. Each event names its

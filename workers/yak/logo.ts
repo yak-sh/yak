@@ -8,7 +8,7 @@ import {
   openLogo,
   resizing,
 } from '@yaks/blob/space-logo'
-import { caught } from '@yaks/workerd/defects'
+import { caught, outside } from '@yaks/workerd/defects'
 import type { directory } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
@@ -16,7 +16,7 @@ import { r2RawObjects } from '@yaks/platform/bucket'
 import { refuse } from '@yaks/tools/arguments'
 import { fullFiles } from './usage.ts'
 
-let thumbnail = (env: Env) => resizing(env.IMAGES, caught)
+let thumbnail = (env: Env) => resizing(env.IMAGES, caught, outside(env.CLOCK))
 
 export let logoed = async (
   env: Env,

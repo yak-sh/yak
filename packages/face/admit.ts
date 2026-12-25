@@ -1,4 +1,5 @@
 import { bodyOf, holding } from '@yaks/blob/stream'
+import { faultCode } from '@yaks/blob/transform'
 import { backoff, type Clock, sleep, system } from '@yaks/fp'
 import type { Fetch } from './client.ts'
 import {
@@ -98,7 +99,7 @@ export let resized =
         copy = await resize.stream(input.body!)
       } else return await send(request)
     } catch (error) {
-      if (invalid((error as { code?: number } | null)?.code)) {
+      if (invalid(faultCode(error))) {
         if (original && length <= PHOTO_LIMIT) return await send(original)
         void original?.body?.cancel()
         return unreadable()
@@ -110,7 +111,7 @@ export let resized =
       !copy.ok || !copy.body || copy.headers.get('content-type') != 'image/webp'
     ) {
       await copy.body?.cancel()
-      let code = /err=(\d+)/.exec(copy.headers.get('cf-resized') ?? '')?.[1]
+      let code = faultCode(copy)
       if (invalid(code) && original && length <= PHOTO_LIMIT) {
         return await send(original)
       }

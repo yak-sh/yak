@@ -1,6 +1,8 @@
 import { servedOpen } from './serve.ts'
 import { sha256 } from '@yaks/graph/sha256'
 import type { Signer } from './signer.ts'
+import { asked, type Operation } from '@yaks/outside'
+import { fetched, type Outside, passing } from './transform.ts'
 import {
   beyondMedia,
   keepPosterFrame,
@@ -99,6 +101,13 @@ export type Stream = {
   }
 }
 
+// Each is sent once: the workflow's steps repeat what fails.
+let streaming = (name: string): Operation => ({
+  service: 'cloudflare stream',
+  name,
+  transient: passing([]),
+})
+
 type StreamPoll = StreamStatus & { thumbnail?: string; duration?: number }
 
 export type PosterStep = {
@@ -146,6 +155,7 @@ let waitForVideo = async (
   step: PosterStep,
   video: ReturnType<Stream['video']>,
   attempt: number,
+  options?: Outside,
 ) => {
   let same = 0
   let seen: StreamStatus | undefined
@@ -154,7 +164,11 @@ let waitForVideo = async (
       `Check video ${attempt}.${poll}`,
       retry(2, 5_000),
       async () => {
-        let details = await video.details()
+        let details = await asked(
+          streaming('details'),
+          () => video.details(),
+          options,
+        )
         return {
           ...details.status,
           thumbnail: details.readyToStream ? details.thumbnail : undefined,
@@ -185,8 +199,8 @@ let waitForVideo = async (
 
 /**
  * Stream copies the video from a signed URL. An ingest whose percent stops
- * moving is stalled: it is deleted and started again, and when every attempt
- * stalls the poster fails loudly so the workflow's failure reports it.
+ * moving is stalled: it is counted, deleted and started again, and when every
+ * attempt stalls the poster fails loudly so the workflow's failure reports it.
  */
 export let streamPoster = async (
   step: PosterStep,
@@ -195,7 +209,7 @@ export let streamPoster = async (
   input: PosterInput,
   signer: Signer,
   apex: string,
-  failed?: (error: Error, id: string) => Promise<void>,
+  options?: Outside,
 ) => {
   for (let attempt = 1; attempt <= INGEST_ATTEMPTS; attempt++) {
     let id = await step.do(
@@ -203,17 +217,37 @@ export let streamPoster = async (
       retry(2, 5_000),
       async () => {
         let url = await sourceUrl(input, signer, apex)
-        let video = await stream.upload(url, {
-          requireSignedURLs: true,
-          scheduledDeletion: new Date(Date.now() + 31 * 86400_000)
-            .toISOString(),
-        })
+        let video = await asked(streaming('upload'), () =>
+          stream.upload(url, {
+            requireSignedURLs: true,
+            scheduledDeletion: new Date(Date.now() + 31 * 86400_000)
+              .toISOString(),
+          }), options)
         return video.id
       },
     )
     let video = stream.video(id)
     try {
-      let outcome = await waitForVideo(step, video, attempt)
+      let outcome = await waitForVideo(step, video, attempt, options)
+      let stalled = outcome.error === FETCH_ERROR
+      if (stalled || outcome.thumbnail) {
+        // Whether Stream took the video in is known only from its polls.
+        await step.do(
+          `Count ingest ${attempt}`,
+          retry(2, 5_000),
+          () =>
+            asked(
+              { ...streaming('ingest'), transient: () => true },
+              () =>
+                stalled
+                  ? Promise.reject(
+                    new Error('Stream did not download the video'),
+                  )
+                  : Promise.resolve(true),
+              options,
+            ).catch(() => false),
+        )
+      }
       if (outcome.thumbnail) {
         let { thumbnail, duration } = outcome
         await step.do(
@@ -223,38 +257,33 @@ export let streamPoster = async (
             await keepPosterFrame(
               store,
               input.key,
-              async () =>
-                await fetch(
-                  still(thumbnail, await video.generateToken(), duration),
-                ),
+              async () => {
+                let token = await asked(
+                  streaming('token'),
+                  () => video.generateToken(),
+                  options,
+                )
+                return await fetched(
+                  streaming('frame'),
+                  () => fetch(still(thumbnail, token, duration)),
+                  options,
+                )
+              },
             )
             return true
           },
         )
         return
       }
-      if (outcome.error !== FETCH_ERROR) {
+      if (!stalled) {
         throw new Error(`Stream could not encode the video (${outcome.error})`)
-      }
-      if (failed && attempt < INGEST_ATTEMPTS) {
-        await step.do(
-          `Report failed ingest ${attempt}`,
-          retry(2, 5_000),
-          async () => {
-            await failed(
-              new Error('Stream video poster download failed or stalled'),
-              id,
-            )
-            return true
-          },
-        )
       }
     } finally {
       await step.do(
         `Remove temporary video ${attempt}`,
         retry(5, 5_000),
         async () => {
-          await video.delete()
+          await asked(streaming('delete'), () => video.delete(), options)
           return true
         },
       )
@@ -278,11 +307,11 @@ export let workPoster = async (
   input: PosterInput,
   signer: Signer,
   apex: string,
-  failed?: (error: Error, id: string) => Promise<void>,
+  options?: Outside,
 ): Promise<void> => {
   let framed = await step.do('Frame with Media', retry(2, 5_000), async () => {
     try {
-      await posterFrame(store, input, media)
+      await posterFrame(store, input, media, undefined, options)
       return true
     } catch (error) {
       if (beyondMedia(error)) return false
@@ -293,6 +322,6 @@ export let workPoster = async (
     throw error
   })
   if (!framed) {
-    await streamPoster(step, stream, store, input, signer, apex, failed)
+    await streamPoster(step, stream, store, input, signer, apex, options)
   }
 }

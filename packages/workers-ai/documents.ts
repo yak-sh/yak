@@ -1,6 +1,8 @@
 import { mediaTypeOf } from '@yaks/blob'
 import { call, type Observe, original } from '@yaks/outside'
 import { converting } from './outside.ts'
+import { faultCode, imaged } from '@yaks/blob/transform'
+import { outside } from '@yaks/workerd/defects'
 
 export type Conversion = { format: string; data?: string; error?: string }
 export type Markdown = (
@@ -28,14 +30,20 @@ export let legible = async (
   if (mime) return { bytes, mime }
   if (!images) return
   try {
-    let out = await images.input(new Blob([bytes]).stream())
-      .output({ format: 'image/jpeg' })
+    let picture = await imaged(
+      'transform',
+      () => new Blob([bytes]).stream(),
+      async (stream) =>
+        (await images.input(stream).output({ format: 'image/jpeg' }))
+          .response(),
+      outside(),
+    )
     return {
-      bytes: new Uint8Array(await out.response().arrayBuffer()),
+      bytes: new Uint8Array(await picture.arrayBuffer()),
       mime: 'image/jpeg',
     }
   } catch (e) {
-    if ((e as { code?: number }).code == UNSUPPORTED) return
+    if (faultCode(e) == UNSUPPORTED) return
     throw e
   }
 }

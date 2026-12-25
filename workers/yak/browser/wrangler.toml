@@ -7,9 +7,10 @@
 # isolate, a Store waking for one query included. Here it is only the isolates
 # that render.
 #
-# No routes and no secrets, and BROWSER its one binding: the kernel's BROWSER
-# service binding is the one way in, and Cloudflare's browser the one way out.
-# A failure is answered, never reported here; the kernel reports it. The
+# No routes and no secrets: the kernel's BROWSER service binding is the one way
+# in, and Cloudflare's browser the one way out. A failure is answered, never
+# reported here; the kernel reports it. ERRORS only counts when Cloudflare's
+# browser itself fails or answers (@yaks/outside). The
 # kernel's deploy deploys it first, to the same environment (../wrangler.ts
 # `siblings`).
 name = "yak-browser"
@@ -28,16 +29,30 @@ redact_query_string = true
 enabled = true
 invocation_logs = true
 
+[vars]
+ENVIRONMENT = "production"
+
 [browser]
 binding = "BROWSER"
+
+[[queues.producers]]
+binding = "ERRORS"
+queue = "yak-errors"
 
 [env.staging]
 name = "yak-browser-staging"
 workers_dev = false
 preview_urls = false
 
+[env.staging.vars]
+ENVIRONMENT = "staging"
+
 [env.staging.browser]
 binding = "BROWSER"
+
+[[env.staging.queues.producers]]
+binding = "ERRORS"
+queue = "yak-errors"
 
 [env.staging.observability]
 redact_query_string = true

@@ -100,6 +100,7 @@ for (let [status, closing] of [[500, 200], [200, 503]]) {
     await a.fx.idle()
     equal((await a.g.get(['lease'], ['sfu']))[0]?.sfu, sfu)
     equal(a.reports.length, 1)
+    equal(c.sent.length, status == 500 ? 1 : 2)
   })
 }
 

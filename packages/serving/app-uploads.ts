@@ -60,7 +60,11 @@ import type { Who } from '@yaks/platform/caller'
 import type { Declarations } from '@yaks/store/declaration'
 import type { Images } from '@yaks/blob/transform'
 import { Pending } from '@yaks/api/log'
-import { background, filed as reportFault } from '@yaks/workerd/defects'
+import {
+  background,
+  filed as reportFault,
+  outside,
+} from '@yaks/workerd/defects'
 
 /** What an app's uploads take of the host's bindings. */
 export type UploadEnv = FileEnv & {
@@ -487,8 +491,10 @@ export let appUploads = <E extends UploadEnv>(
           env.MEDIA,
           env.IMAGES,
           queuePoster(env.POSTERS),
+          outside(env.CLOCK),
         ),
         { store: objects, prefix },
+        outside(env.CLOCK),
       ),
       unavailable: busyImage(overloaded),
       missing: (request, error, answer) => {

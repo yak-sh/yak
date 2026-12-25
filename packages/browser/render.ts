@@ -36,8 +36,8 @@ import {
 type Env = { BROWSER?: Fetcher; CLOCK?: Clock; BLOBS: Pick<Bucket, 'put'> }
 
 // A failure yak-browser answered, raised here with the stack it had there.
-let relayed = ({ failed, stack, timeout }: Fault) =>
-  Object.assign(new Error(failed), { timeout }, stack ? { stack } : {})
+let relayed = ({ failed, stack, timeout, counted }: Fault) =>
+  Object.assign(new Error(failed), { timeout, counted }, stack ? { stack } : {})
 
 export let timedOut = (error: unknown): boolean =>
   error instanceof BrowserTimeout ||

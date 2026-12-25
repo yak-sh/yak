@@ -1,7 +1,15 @@
 import type { Opened } from './object.ts'
 import { sha256 } from '@yaks/graph/sha256'
 import { imageReply, type ImageStore, kept } from './blob-images.ts'
-import { type Images, transformImage } from './transform.ts'
+import { asked, type Operation } from '@yaks/outside'
+import {
+  faultCode,
+  type Images,
+  type Outside,
+  PASSING,
+  passing,
+  transformImage,
+} from './transform.ts'
 import type { PosterInput } from './stream-posters.ts'
 import { json } from './answer.ts'
 
@@ -51,65 +59,83 @@ export class PosterPending extends Error {}
 
 export type QueuePoster = (input: PosterInput) => Promise<void>
 
-let mediaCode = (error: unknown) =>
-  Number(Object(error).code) ||
-  Number(/MEDIA_TRANSFORMATION_ERROR (\d{4})\b/.exec(String(error))?.[1])
+// Asked once: a workflow's step repeats it, and a page's request queues the
+// video instead. Media's 9523 is an internal error, where Images' is not.
+let FRAME: Operation = {
+  service: 'cloudflare media',
+  name: 'frame',
+  transient: passing([...PASSING, 9523]),
+}
 
-export let mediaTimedOut = (error: unknown): boolean => mediaCode(error) == 9504
+export let mediaTimedOut = (error: unknown): boolean => faultCode(error) == 9504
 
 let frameAt = async (
   video: NonNullable<Awaited<ReturnType<Source>>>,
   media: Media,
   time: string,
+  options?: Outside,
 ) => {
-  let frame = await media.input(await video.read()).transform({
-    width: 2000,
-    height: 2000,
-    fit: 'scale-down',
-  }).output({ mode: 'frame', time, format: 'jpg' }).response()
-  if (frame.ok) return frame
-  await frame.body?.cancel()
-  let code = Number(frame.headers.get('cf-media-error'))
-  throw Object.assign(new Error(`Media returned ${frame.status}`), { code })
+  let body = await video.read()
+  return await asked(FRAME, async () => {
+    let frame = await media.input(body).transform({
+      width: 2000,
+      height: 2000,
+      fit: 'scale-down',
+    }).output({ mode: 'frame', time, format: 'jpg' }).response()
+    if (frame.ok) return frame
+    await frame.body?.cancel()
+    let code = faultCode(frame), { status } = frame
+    // The words carry the number past a workflow's step, which keeps no more.
+    throw Object.assign(
+      new Error(
+        `${
+          code ? `MEDIA_TRANSFORMATION_ERROR ${code}: ` : ''
+        }Media returned ${status}`,
+      ),
+      { code, status },
+    )
+  }, options)
 }
 
 let extract = async (
   video: NonNullable<Awaited<ReturnType<Source>>>,
   media: Media,
+  options?: Outside,
 ) => {
   if (video.size >= MEDIA_INPUT_LIMIT) throw new PosterTooLarge(video.size)
 
   for (let time of ['2s', '1s']) {
     try {
-      return await frameAt(video, media, time)
+      return await frameAt(video, media, time, options)
     } catch (error) {
       if (
-        mediaCode(error) != 9401 ||
+        faultCode(error) != 9401 ||
         !String(error).includes('Seek time exceeds media duration')
       ) {
         throw error
       }
     }
   }
-  return await frameAt(video, media, '0s')
+  return await frameAt(video, media, '0s', options)
 }
 
 /** Whether Media refused the video and Stream can try it instead. */
 export let beyondMedia = (error: unknown): boolean =>
   error instanceof PosterTooLarge ||
-  [9401, 9402, 9412].includes(mediaCode(error))
+  [9401, 9402, 9412].includes(faultCode(error))
 
 export let posterFrame = (
   store: PosterStore,
   input: PosterInput,
   media: Media,
   queue?: QueuePoster,
+  options?: Outside,
 ): Promise<Opened> =>
   keepPosterFrame(store, input.key, async () => {
     let video = await store.open(input.key)
     if (!video) throw new Error(`Missing source for ${input.key}`)
     try {
-      return await extract(video, media)
+      return await extract(video, media, options)
     } catch (error) {
       if (!queue || !(beyondMedia(error) || mediaTimedOut(error))) throw error
       await queue(input)
@@ -130,6 +156,7 @@ export let videoPoster = (
   media: Media | undefined,
   images: Images | undefined,
   queue?: QueuePoster,
+  options?: Outside,
 ): Poster =>
 async (request, sha, width, mime) => {
   let key = posterKey(prefix, sha)
@@ -140,6 +167,7 @@ async (request, sha, width, mime) => {
       { key: prefix + sha, mime },
       media,
       queue,
+      options,
     )
     let version = sha256(frame.version)
     // The frame can be replaced independently of the video and its address.
@@ -152,7 +180,15 @@ async (request, sha, width, mime) => {
           store,
           `${key}/${version}/${width}.webp`,
           'image/webp',
-          async () => await transformImage(await frame.read(), width, images),
+          async () =>
+            await transformImage(
+              () => frame.read(),
+              width,
+              images,
+              undefined,
+              undefined,
+              options,
+            ),
         )
         return new Response(await resized.read(), {
           headers: {
