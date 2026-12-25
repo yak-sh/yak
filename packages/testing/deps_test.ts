@@ -244,6 +244,29 @@ test('worktrees with different member configurations can each reuse their graph'
   equal(asked, ['first', 'second'])
 })
 
+test('what a warm checkout asks of deno, a new one finds in the shared graph', async () => {
+  for (let m of ['w/x.ts', 'w/new.ts']) write(m)
+  let seed = at('w/seed.json')
+  let asked: string[] = []
+  let checkout = (name: string) =>
+    remembered(
+      (roots) => {
+        asked.push(...roots)
+        return deno(Object.fromEntries(
+          roots.map((r) => [r.slice(dir.length + 1), []]),
+        ))()
+      },
+      at(`w/${name}.json`),
+      seed,
+    )
+  let both = [at('w/x.ts'), at('w/new.ts')]
+  let warm = checkout('warm')
+  await warm(both.slice(0, 1))
+  await warm(both)
+  await checkout('fresh')(both)
+  equal(asked, both)
+})
+
 test('a remembered resolver retains compiler metadata and returns only the requested module closure', async () => {
   let roots = ['first', 'second'].map((n) => at(`g/${n}.ts`))
   let info: Info = {

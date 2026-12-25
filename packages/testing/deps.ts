@@ -499,15 +499,11 @@ async (roots: string[], bytes: Bytes = said): Promise<Info | undefined> => {
         ? undefined
         : changes
     }
-    let saved = load(store)
-    let changes = await moved(saved)
-    // A warm checkout updates its own graph without replacing a shared one
-    // built under another checkout's configuration.
-    let shared: string | undefined
-    if (!changes && seed) {
-      shared = seed
-      saved = load(seed)
-      changes = await moved(saved)
+    // The shared graph this checkout goes on from and adds to, and how its
+    // configs differ from those it was kept under.
+    let sharing = async (seed: string) => {
+      let shared = seed, saved = load(seed)
+      let changes = await moved(saved)
       // Two worktrees can share lockfiles while a member's package.json
       // differs. Share each resolution separately so they keep their graphs.
       if (changes?.length) {
@@ -518,6 +514,13 @@ async (roots: string[], bytes: Bytes = said): Promise<Info | undefined> => {
           changes = []
         }
       }
+      return { shared, saved, changes }
+    }
+    let saved = load(store)
+    let changes = await moved(saved)
+    let shared: string | undefined
+    if (!changes && seed) {
+      ;({ shared, saved, changes } = await sharing(seed))
     }
     let whole = !changes
     let kept = whole ? empty() : saved!
@@ -588,6 +591,8 @@ async (roots: string[], bytes: Bytes = said): Promise<Info | undefined> => {
       save()
     }
     if (stale.size) {
+      // What a warm checkout asks of deno, a new one would ask again.
+      if (seed) shared ??= (await sharing(seed)).shared
       let answers = await Promise.all(
         shares([...stale]).map(async (part) => {
           let said = await info(part)
