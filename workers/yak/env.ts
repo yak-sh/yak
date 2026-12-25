@@ -404,15 +404,6 @@ export type Env = AdSettings & AiBindings & {
   // compiler's container, until it serves every app.
   HASHED_MODULES_SPACES?: string
   DIRECTORY?: Fetcher
-  GIT_PACKS?: {
-    refresh(
-      space: Pick<
-        import('@yaks/platform/directory-types').Space,
-        'eid' | 'store'
-      >,
-      tip: string,
-    ): Promise<void>
-  }
   APPS?: Fetcher
   // Release warming and older objects' reads reach the named Files
   // entrypoint. A probe can also supply a fetcher for the files door.

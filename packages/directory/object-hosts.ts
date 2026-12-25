@@ -177,9 +177,6 @@ export let objectHostConfig = (
         entrypoint: 'AppDispatch',
       }]
       : [],
-    ...kind == 'Store'
-      ? [{ binding: 'GIT_PACKS', service: kernel, entrypoint: 'GitPacks' }]
-      : [],
   ]
   let bindings = from.durable_objects?.bindings?.flatMap((binding) => {
     let { script_name, ...rest } = binding

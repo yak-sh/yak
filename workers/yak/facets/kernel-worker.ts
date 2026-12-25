@@ -10,14 +10,8 @@
 // that answers a page from Site evaluates Site's, and neither the other's.
 // The legacy module registry loads them (wrangler.toml, T-148980).
 import { lentStore } from '../machine.ts'
-import { meta } from '../speaks.ts'
 import { dispatchIn, incoming } from '@yaks/serving/app-outbound'
-import {
-  DurableObject,
-  exports as loopback,
-  waitUntil,
-  WorkerEntrypoint,
-} from 'cloudflare:workers'
+import { DurableObject, waitUntil, WorkerEntrypoint } from 'cloudflare:workers'
 import { type Deferred, type WorkerFacet, workerUpgrade } from '@yaks/workerd'
 import type { Calling } from '@yaks/store/door'
 import { modelHost } from '@yaks/workers-ai/worker'
@@ -34,7 +28,6 @@ import type { Explanation } from '@yaks/tracker/resolution'
 import {
   DURABLE,
   entered,
-  filed,
   instrumented,
   made,
   openFiles,
@@ -47,15 +40,6 @@ import { agentEnv, lending, scriptClasses } from './script-worker.ts'
 // An unbundled kernel still supplies both classes.
 declare const YAK_EXTERNAL_STORE: boolean
 declare const YAK_EXTERNAL_BUILDER: boolean
-
-let withGitPacks = (env: Env): Env => ({
-  ...filed(env),
-  GIT_PACKS: {
-    refresh: (space, tip) =>
-      (loopback as { GitPacks: NonNullable<Env['GIT_PACKS']> }).GitPacks
-        .refresh(space, tip),
-  },
-})
 
 // What each deferred object answers: its class's own methods, every one of
 // which the tracker wraps (defects-runtime.ts `instrument`, @yaks/tracker/instrument). index_test.ts
@@ -152,7 +136,7 @@ export let classes: Record<string, Deferred> = {
       base: Object,
       methods: objectHosts.Store.methods,
       load: async () =>
-        (await import('./store-worker.ts')).storeWorker(withGitPacks).load(),
+        (await import('./store-worker.ts')).storeWorker().load(),
     },
   },
   ObjectAssets: entered(WorkerEntrypoint, ['fetch'], (_ctx, env) => ({
@@ -300,19 +284,6 @@ export let classes: Record<string, Deferred> = {
     ['effectFor'],
     async (_ctx, env) => (await import('../relay-door.ts')).relayDoor(env),
   ),
-  GitPacks: entered(WorkerEntrypoint, ['refresh'], async (_ctx, env) => {
-    let { refreshSpacePack } = await import('@yaks/git/app-source')
-    let { held, gitLoan } = await import('@yaks/directory/directory-git')
-    return {
-      refresh: (space: Parameters<typeof refreshSpacePack>[2], tip: string) =>
-        refreshSpacePack(
-          gitLoan(lentStore(env))!,
-          held(meta(env), true),
-          space,
-          tip,
-        ),
-    }
-  }),
   Wire: {
     base: Object,
     methods: WIRE,

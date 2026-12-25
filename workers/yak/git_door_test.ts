@@ -412,9 +412,9 @@ let pushPage = async (
 }
 
 // A platform whose directory leaves its Git work to yak-git, each reached only
-// as its binding reaches it. The directory doing any itself fails the test.
+// as its binding reaches it.
 let withGitWorker = () => {
-  let bell = { cut: 0, rings: [] as unknown[], own: 0 }
+  let bell = { cut: 0, rings: [] as unknown[] }
   let p = platform(SECRET, {
     GIT_RINGS: {
       fetch: async (request: Request) => {
@@ -433,7 +433,6 @@ let withGitWorker = () => {
         return answer
       },
     },
-    GIT_PACKS: { refresh: () => Promise.resolve(void bell.own++) },
   })
   return { p, bell }
 }
@@ -463,7 +462,6 @@ for (let cut of [0, 1]) {
       label: 'the pack built',
     })
     await p.settled()
-    assertEquals(bell.own, 0)
     assertEquals(bell.rings[0], { kind: 'directory', name: 'yak/platform' })
     assertEquals(await meta(env).query(unfinished), [])
   })
@@ -471,7 +469,7 @@ for (let cut of [0, 1]) {
 let unfinished = line`.effect.handler=git_pack,git_mint,git_prune`
 
 test('a deployment owes yak-git its start-up work', async () => {
-  let { p, bell } = withGitWorker()
+  let { p } = withGitWorker()
   let { env } = p
   let { space, app } = await standing(env, 'private')
   await deploy(p, app, 1, { 'index.html': 'first' }, true)
@@ -485,7 +483,6 @@ test('a deployment owes yak-git its start-up work', async () => {
   assertEquals((await marks()).length, 0)
   await deployDirectory(p.object(PLATFORM_OBJECT))
   await until(async () => (await marks()).length, { label: 'the prune' })
-  assertEquals(bell.own, 0)
 })
 let pruned = (ref: string) => line`.entity.eid=${ref}&.history_pruned`
 

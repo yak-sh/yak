@@ -59,7 +59,7 @@ let setup = async () => {
       }),
       env,
     )
-  return { env, space, app, graph, ask }
+  return { env, space, app, graph, ask, settled: scenario.settled }
 }
 
 let orders = await setup()
@@ -553,6 +553,8 @@ await large.graph.apply(pages.flatMap((sha) =>
     { buyer: ANA },
   )
 ))
+// A new store's start-up work reads it too, through its workers.
+await large.settled()
 let namespace = large.env.STORE
 let reads: { url: string; values: number }[] = []
 large.env.STORE = {

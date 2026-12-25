@@ -25,8 +25,6 @@ export type AppGit = {
   space: (row: Bundle) => SpaceRef
   /** import what else the host kept before Git, until `spent` */
   drafts?: (dir: Held, spent: () => boolean) => Promise<void>
-  /** refresh a space's pack somewhere else */
-  pack?: (space: SpaceRef, tip: string) => Promise<void>
   now?: () => number
 }
 
@@ -82,7 +80,6 @@ let directory = (at: AppGit): Handlers => {
       let [row] = await tx.get([event.entity.eid])
       let home = await homeOf(row, tx.get)
       if (!home?.ref.commit) return
-      if (at.pack) return await at.pack(home.space, home.ref.commit)
       let { refreshSpacePack } = await import('./app-source.ts')
       await refreshSpacePack(at.loan, at.refs(), home.space, home.ref.commit)
     },

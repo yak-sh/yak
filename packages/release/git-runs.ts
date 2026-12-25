@@ -13,12 +13,10 @@ import type { Meta } from '@yaks/store/meta'
 export let gitRuns = (
   env: GitStorage & { CLOCK?: { now(): number } },
   meta: () => Meta,
-  more: Pick<AppGit, 'pack'> = {},
 ): AppGit | undefined => {
   let loan = gitLoan(env)
   if (!loan) return
   return {
-    ...more,
     loan,
     refs: () => held(meta(), true),
     space: (row) => {
