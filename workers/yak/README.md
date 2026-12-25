@@ -1751,6 +1751,11 @@ reads, writes and subscriptions use `/<app>/api`.
 Deployment preparation builds the package assets into ignored `public/_web`,
 including the inspector in `public/_web/inspect`.
 
+`/admin/<space>/_web` mounts the same page over a space's Operator store, for
+the platform's admin alone and read-only. What it draws with is a plugin list,
+`inspectorPlugins` in config.ts, built as `public/_web/inspector.js`. A person's
+view loads none of those renderers.
+
 ### Remote terminal inspector
 
 `yak inspect --app <slug>` (or `--app <space>/<slug>`) resolves the app at

@@ -610,6 +610,13 @@ URL may carry the account's secret. Each inspection is recorded as an
 `admin_action` (`connections_inspect`, naming the space and the person) before
 it is drawn, and one that cannot be recorded is refused.
 
+To inspect a space's Operator store, open the space in `/admin` and follow
+**Inspect … store**. `/admin/<space>/_web` is @yaks/browse with @yaks/inspect
+and the views of every plugin the store composes, over every row, whoever's it
+is. It only reads. Each query and socket is recorded as an `admin_action`
+(`operator_inspect`, naming the space) before it is answered, and one that
+cannot be recorded is refused.
+
 A visit's reply streams back across several hops, and now and then one of them
 stops passing bytes partway. The browser beats every two seconds, so a reply
 silent for eight seconds was lost on its way. The kernel reads every reply to

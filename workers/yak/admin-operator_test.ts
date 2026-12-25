@@ -192,6 +192,70 @@ test('an id that is no conversation says so, and nobody but the admin reads one'
   assertEquals(theirs.status, 404)
 })
 
+// The store inspected: browse and the inspector mounted over it (admin.ts
+// `inspecting`).
+let served: string[] = []
+p.env.ASSETS = {
+  fetch: (req: Request) => {
+    served.push(new URL(req.url).pathname)
+    return Promise.resolve(
+      new Response(
+        '<html><head></head><body><script src="/web/app.js"></script></body></html>',
+      ),
+    )
+  },
+} as unknown as typeof p.env.ASSETS
+let inspect = async (
+  path: string,
+  person = root,
+  init: { method?: string; headers?: Record<string, string> } = {},
+) =>
+  (await answer(
+    new Request(`https://yaks.app/admin/${eid}${path}`, {
+      ...init,
+      headers: { cookie: cookies[person], ...init.headers },
+    }),
+    p.env,
+    `/admin/${eid}${path.split('?')[0]}`,
+    dir,
+  ))!
+let entries = '/api/query?q=' + encodeURIComponent('.entry')
+let audits = async () =>
+  (await dir.read('.admin_action.operation=operator_inspect')).length
+
+test("the admin inspects a space's Operator store through the inspector's own views, and each read is recorded", async () => {
+  let shown = await (await inspect('/_web')).text()
+  assertStringIncludes(shown, `"api":"/admin/${eid}/api"`)
+  assertStringIncludes(shown, `/admin/${eid}/_web/web/inspector.js?v=`)
+  assertEquals(await (await inspect('/_web/owner')).json(), {})
+  await inspect('/_web/web/inspector.js')
+  assertEquals(served.at(-1), '/_web/inspector.js')
+  let before = await audits()
+  let rows = await inspect(entries)
+  assertEquals(rows.status, 200)
+  assert((await rows.json()).length > 0)
+  assertEquals(await audits(), before + 1)
+})
+
+test('nobody but the admin inspects the store, nor writes it there, nor opens its socket from another site', async () => {
+  let before = await audits()
+  for (let path of ['/_web', '/_web/web/inspector.js', entries, '/api/vocab']) {
+    assertEquals((await inspect(path, jeff)).status, 404)
+  }
+  assertEquals((await inspect('/api/apply')).status, 404)
+  assertEquals(
+    (await inspect('/api/query', root, { method: 'POST' })).status,
+    404,
+  )
+  assertEquals(
+    (await inspect('/api/ws', root, {
+      headers: { upgrade: 'websocket', origin: 'https://evil.yaks.app' },
+    })).status,
+    403,
+  )
+  assertEquals(await audits(), before)
+})
+
 // A request no session has taken yet, listed beside the conversation.
 let calendar = await receive(
   service.store,

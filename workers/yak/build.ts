@@ -790,7 +790,7 @@ export class Builder extends Durable {
     if (!space) return no(404, 'that space is gone')
     let role = access.administrative ? 'owner' as const : access.role ?? null
     let path = new URL(request.url).pathname
-    let { CONTENT_APP, KEPT } = await import('./build-door.ts')
+    let { CONTENT_APP, INSPECT, KEPT } = await import('./build-door.ts')
     let contentApp = request.headers.get(CONTENT_APP) ?? undefined
     let inContentPanel = API.test(path) || path == '/operator/receive'
     if (
@@ -861,6 +861,9 @@ export class Builder extends Durable {
         person,
         space: spaceId,
         contentApp,
+        ...access.administrative && request.headers.get(INSPECT) == '1'
+          ? { whole: true }
+          : {},
         search: async (q: string) => {
           let { operatorJump } = await import('@yaks/operator/operator-jump')
           return operatorJump(read.store, space, { person, role }, q)
@@ -1931,7 +1934,7 @@ let unstopped = <T>(forget: () => void, make: () => Promise<T>): Promise<T> => {
 // The doors of the Operator's store's @yaks/api (operator-api.ts), outside
 // `/operator/`: an object on code from before them reads none of them as an
 // Operator request it would run.
-let API = /^\/api\/(apply|query|ws|waiting\/ws)$/
+let API = /^\/api\/(apply|query|vocab|ws|waiting\/ws)$/
 
 // What the work under way when its space was deleted fails with: a reset's
 // words (@yaks/durable-object `moved`), so the instance reports none of it

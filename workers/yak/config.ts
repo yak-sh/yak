@@ -197,6 +197,15 @@ export let operatorConfig: Config = {
   ],
 }
 
+/** What the admin's view of an Operator's store draws with (admin.ts
+ * `inspecting`): the browsing app, the inspector, and the views of each plugin
+ * the store composes. A person's view loads none of these. */
+export let inspectorPlugins: Plug[] = [
+  '@yaks/browse',
+  '@yaks/inspect',
+  ...operatorConfig.plugins ?? [],
+]
+
 // A provider plugin's options, with the secrets in the Worker's environment
 // that its credentials are kept in.
 let phone = (use: string, options: Record<string, unknown>): Plug => ({

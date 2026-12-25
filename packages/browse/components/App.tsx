@@ -361,13 +361,6 @@ export let Page = ({ at }: { at: string }) => {
               />
             </>
           )
-          : offered
-          ? (
-            <LostFrame>
-              <h1>{offered.label}</h1>
-              <p>No owner is named for this app.</p>
-            </LostFrame>
-          )
           : screenResolving(at)
           ? <Resolving at={at} />
           : <Lost at={at} />}

@@ -154,6 +154,23 @@ let socket = async (
   return Object.assign(sent, { ws, subscribe })
 }
 
+test('the platform’s admin inspecting the store reads every row, and nobody else does', async () => {
+  let admin: Asker = { person: id(), space, whole: true }
+  equal(await read(admin, '.entry'), [adas.line, beas.line].sort())
+  equal(await read({ ...admin, whole: false }, '.entry'), [])
+  let vocab = await (await ask(admin, '/vocab')).json()
+  equal([Array.isArray(vocab.docs), Array.isArray(vocab.keywords)], [
+    true,
+    true,
+  ])
+  // Its socket holds the same reach across a hibernation.
+  seats.set(admin.person, 'owner')
+  let lines = JSON.stringify(await socket(admin))
+  equal([lines.includes(adas.line), lines.includes(beas.line)], [true, true])
+  let own = JSON.stringify(await socket(ada))
+  equal([own.includes(adas.line), own.includes(beas.line)], [true, false])
+})
+
 test('a person’s Updates cards are live: a notice shows as it is written', async () => {
   let time = clock(Date.now())
   let store = operatorMemory()

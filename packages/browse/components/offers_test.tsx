@@ -155,7 +155,12 @@ test('an offered home page draws the owner at /, names the first place and wears
   owner.value = undefined
   let ownerless = mount(h(Page, { at: '/' }))
   try {
-    assertEquals(text(ownerless.root, 'h1'), ['Desk'])
+    // Nobody to draw the home page for: the store is listed instead.
+    assertEquals(text(ownerless.root, '.Shell_Title'), ['Home'])
+    assertEquals(
+      ownerless.root.textContent?.includes('Browse the graph'),
+      true,
+    )
   } finally {
     ownerless.free()
   }

@@ -3,6 +3,7 @@
 // and the pages the sidebar lists. The door sets them once, before the app
 // paints (./inspect.tsx `contribute`); a config whose packages offer none
 // leaves `/` the host's own list and every entity on the app's own tabs.
+import { owner } from '../live.ts'
 import type { Bundle, Io } from '@yaks/inspect'
 import type { Item } from '@yaks/dashboard/places'
 import type { Update } from '@yaks/dashboard/update-rows'
@@ -86,8 +87,10 @@ export let offerPlaces = (
   }
 }
 
-/** The home page a package offers, if one does. */
-export let homeOffer = (): Home | undefined => offered.home
+/** The home page a package offers, if one does. It is drawn for the owner, so a
+ * host that names none (a page that only reads) lists its store at `/`. */
+export let homeOffer = (): Home | undefined =>
+  owner.value ? offered.home : undefined
 
 /** The `.order=` a package offers for lists of open tasks. Only a host whose
  * packages rank that way offers one: a store without the ranking refuses it. */

@@ -1080,13 +1080,14 @@ let socketTo = (
   req: globalThis.Request,
   who: Who,
   path: string,
+  marks: Record<string, string> = {},
 ) =>
   builderOf(env, space.eid)(() => {
     let out = carried(`https://builder${path}`, req)
     out.headers.delete('authorization')
     if (protocolled(req)) out.headers.set('sec-websocket-protocol', PROTOCOL)
     else out.headers.delete('sec-websocket-protocol')
-    for (let [h, v] of Object.entries(seated(space, who))) {
+    for (let [h, v] of Object.entries({ ...seated(space, who), ...marks })) {
       out.headers.set(h, v)
     }
     return out
@@ -1100,19 +1101,21 @@ let socketTo = (
  * (operator-api.ts). A write is read whole first, so the door can send it
  * again across a reset. An object still on the code before these doors
  * answers them as missing for a moment after a deploy, which is said as a
- * wait to ask again.
+ * wait to ask again. `marks` are the kernel's own words on the request, and
+ * `/vocab` is what the admin's inspector reads the store with (admin.ts).
  */
 export let storeAnswer = async (
   req: globalThis.Request,
   env: Env,
   space: Space,
   who: Who,
-  door: StoreDoor,
+  door: StoreDoor | 'vocab',
+  marks: Record<string, string> = {},
 ): Promise<Response> => {
   let path = '/api/' + door + new URL(req.url).search
   if (door == 'ws') {
     return upgrading(req)
-      ? socketTo(env, space, req, who, path)
+      ? socketTo(env, space, req, who, path, marks)
       : new Response("This is the Operator store's WebSocket.", {
         status: 426,
       })
@@ -1124,7 +1127,7 @@ export let storeAnswer = async (
       `https://builder${path}`,
       new Request(req.url, { method, headers, body }),
     )
-    for (let [h, v] of Object.entries(seated(space, who))) {
+    for (let [h, v] of Object.entries({ ...seated(space, who), ...marks })) {
       out.headers.set(h, v)
     }
     return out

@@ -150,7 +150,7 @@ import { visitsPage } from '@yaks/visits/admin-visits-page'
 import { GRAPH } from './operator-graph.ts'
 import { caught } from '@yaks/workerd/defects'
 import { keyed as withPlatformKeys } from './platform-keys.ts'
-import { builderOf, storeInspect } from './build-door.ts'
+import { builderOf, INSPECT, storeInspect } from './build-door.ts'
 import { type Listed, listed } from '@yaks/operator/operator-view'
 import type { Inspecting } from '@yaks/operator/operator-inspect'
 import {
@@ -452,6 +452,15 @@ export let page = async (
           } conversations, and what its model was told`,
         ),
       ),
+      h(
+        'p',
+        null,
+        h(
+          'a',
+          { href: `${PATH}/${r.entity.eid}/_web`, target: '_blank' },
+          `Inspect ${possessive(spaceOf(r).operator)} store`,
+        ),
+      ),
       contractAdmin(
         space.slug,
         support?.contract,
@@ -614,6 +623,45 @@ let operatorPage = async (
     back(home, `${possessive(space.operator)} conversations`),
     talked instanceof Error || found ? 200 : 404,
   )
+}
+
+// A space's Operator store, inspected: the browsing app and the inspector over
+// every row of it (config.ts `inspectorPlugins`), mounted as an app's is
+// (web.ts) with its reads at `/api`. It only reads: there is no `/apply` here,
+// and the page names no owner to write as. Each read of the store is recorded
+// first, and one that cannot be is refused.
+let INSPECTED = /^([^/]+)\/(?:(_web)(?:\/(.*))?|api\/(query|vocab|ws))$/
+let inspecting = async (
+  req: Request,
+  env: Env,
+  dir: Directory,
+  person: string,
+  [, eid, page, file = '', door]: string[],
+): Promise<Response> => {
+  let space = minted(eid) ? await dir.at(eid) : null
+  if (!space) return lost(env)
+  if (page) {
+    let { webAsset, webPage } = await import('./web.ts')
+    return file.startsWith('web/')
+      ? webAsset(req, env, file.slice('web/'.length))
+      : webPage(req, env, `${PATH}/${eid}`, person, true)
+  }
+  // An app's page is on the same site, so its socket would carry the cookie.
+  if (
+    door == 'ws' && req.headers.get('origin') != new URL(req.url).origin
+  ) return new Response(null, { status: 403 })
+  let who: Who = vouch(person)
+  if (
+    door != 'vocab' &&
+    !await recorded(stamping(env), who, {
+      operation: 'operator_inspect',
+      space: space.eid,
+    })
+  ) return oops(env, undefined, true)
+  let { storeAnswer } = await import('./operator-page.ts')
+  return storeAnswer(req, env, space, who, door as 'query' | 'vocab' | 'ws', {
+    [INSPECT]: '1',
+  })
 }
 
 // How many spaces the Sessions page asks, and how many sessions it shows.
@@ -817,6 +865,8 @@ export let answer = async (
     return inspectConnections(asked, env, dir, by)
   }
   let rest = path.slice(PATH.length + 1) || 'people'
+  let inspected = INSPECTED.exec(rest)
+  if (inspected) return inspecting(req, env, dir, who, inspected)
   if (rest == 'replays/events') {
     return await replayEvents(keepingOf(env), asked.searchParams) ?? lost(env)
   }

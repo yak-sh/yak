@@ -538,13 +538,25 @@ export let scriptImports = (
 
 /** What the build draws: the Operator store's words as its chat page's
  * graph holds them, the site's pages, the documentation's (docs.ts
- * `DRAWINGS`), the kit's sheet, and the puppeteer a script's browser runs. */
+ * `DRAWINGS`), the admin's inspector (config.ts `inspectorPlugins`), the kit's
+ * sheet, and the puppeteer a script's browser runs. */
 export let drawn = async (): Promise<Asset[]> => {
-  let [{ page, PAGES }, { operatorVocab }, sheet, docs] = await Promise.all([
+  let [
+    { page, PAGES },
+    { operatorVocab },
+    sheet,
+    docs,
+    { made: inspector },
+    { inspectorPlugins },
+    { INSPECTOR },
+  ] = await Promise.all([
     import('./site/mod.ts'),
     import('./operator-store.ts'),
     kit(),
     import('../../plugins/yaks-app/docs.ts'),
+    import('@yaks/web/canvas'),
+    import('./config.ts'),
+    import('./web.ts'),
   ])
   let markdown = (file: string) => Deno.readTextFile(docFile(file))
   return [
@@ -552,6 +564,10 @@ export let drawn = async (): Promise<Asset[]> => {
       name: '_words.js',
       body: () =>
         `export default ${JSON.stringify(pageDocs(operatorVocab.docs))}\n`,
+    },
+    {
+      name: `_web/${INSPECTOR}`,
+      body: async (signal) => await inspector(inspectorPlugins, {}, signal),
     },
     ...Object.keys(PAGES).map((name) => ({ name, body: () => page(name) })),
     ...docs.DRAWINGS.map((path) => ({

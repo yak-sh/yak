@@ -149,7 +149,11 @@ export let LAPSE = 10 * 60_000
 
 /** A socket's read as it holds its seat: `seated` is when `level` was read
  * (the clock's milliseconds). */
-type Seated = ReadOpts & { seated?: number; contentApp?: string }
+type Seated = ReadOpts & {
+  seated?: number
+  contentApp?: string
+  whole?: boolean
+}
 
 /** Who a request is from, as the kernel said: a person who writes in a
  * space (build.ts `#operate`). */
@@ -157,6 +161,9 @@ export type Asker = {
   person: string
   space: string
   contentApp?: string
+  /** the platform's admin inspecting the store, on the kernel's own word
+   * (build-door.ts `INSPECT`): every row is read, whoever's it is */
+  whole?: boolean
   /** a conversation read as they read it (build.ts), which shares and bounds
    * such reads; none are answered without */
   conversation?: (asked: Reading) => Promise<Response>
@@ -519,7 +526,8 @@ export let operatorApi = (
       // seat stands.
       read: (read) => {
         let person = String(read?.person)
-        let { contentApp } = (read ?? {}) as Seated
+        let { contentApp, whole } = (read ?? {}) as Seated
+        if (whole) return { person, administrative: true }
         let member = !contentApp && (members.get(person) ?? false)
         return {
           person,
@@ -605,6 +613,7 @@ export let operatorApi = (
     who: Asker,
     administrative: boolean,
   ): Promise<Response> => {
+    if (who.whole) return await as(who)(request)
     let said = request.method == 'POST'
       ? await request.clone().text()
       : new URL(request.url).searchParams.get('q') ?? ''
@@ -860,7 +869,7 @@ export let operatorApi = (
       subs,
       authenticate: () => ({ by: who.person }),
       read: () =>
-        sight(store, {
+        who.whole ? { administrative: true } : sight(store, {
           person: who.person,
           member: !who.contentApp,
           contentApp: who.contentApp,
@@ -873,7 +882,8 @@ export let operatorApi = (
       },
     })
   return {
-    /** `/api/apply`, `/api/query` or `/api/ws`, asked by `who`. */
+    /** `/api/apply`, `/api/query`, `/api/vocab` or `/api/ws`, asked by
+     * `who`. */
     answer: (
       request: Request,
       who: Asker,
@@ -886,6 +896,7 @@ export let operatorApi = (
         person: who.person,
         administrative,
         contentApp: who.contentApp,
+        ...who.whole ? { whole: true } : {},
       }
       if (url.pathname != '/ws' && url.pathname != '/waiting/ws') {
         let asked = new Request(url, request)

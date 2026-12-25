@@ -22,9 +22,9 @@ deleted, and its history; an id nothing ever carried is the not-found page.
   saying `empty` where there are none (@yaks/project's: the open tasks and
   decisions assigned to the owner). A card offers to archive or snooze only
   where a package offers `aside` (@yaks/notify), and what is put away leaves the
-  sidebar's count. Without a home page, `/` lists the host's home query
-  (@yaks/web's `home` option) under the title Home, and nothing at `/` asks for
-  more than that list.
+  sidebar's count. Without a home page, or on a host that names no owner, `/`
+  lists the host's home query (@yaks/web's `home` option) under the title Home,
+  and nothing at `/` asks for more than that list.
 
 `pinned(io)` is a hook answering `{eid, name, icon}` lines, asked as the sidebar
 paints through the same `io` as the package's views.

@@ -27,6 +27,7 @@ import {
   askedBy,
   CONTENT_APP,
   type Held,
+  INSPECT,
   KEPT,
   SEATED,
   seated,
@@ -339,8 +340,8 @@ export let operatorService = (
   handleChannels(operator, env)
   let door = storeApi(store)
   let fetch = async (req: Request) => {
-    assertEquals(req.method, 'POST')
     let path = new URL(req.url).pathname
+    if (!path.startsWith('/api/')) assertEquals(req.method, 'POST')
     // What a commit the space's subscriptions read stirs them with, as the
     // Builder answers it (build.ts `HEARD`), and a seat moving in the space
     // (build.ts `SEATED`), which has no page sockets to hold seats here and
@@ -402,6 +403,10 @@ export let operatorService = (
           person: held.person,
           space: held.space,
           contentApp: req.headers.get(CONTENT_APP) ?? undefined,
+          ...req.headers.get('x-yak-administrative') == '1' &&
+              req.headers.get(INSPECT) == '1'
+            ? { whole: true }
+            : {},
           tasks: pageTasks(store, held, () => undefined),
           update: (acting: Acting) =>
             updateActing(

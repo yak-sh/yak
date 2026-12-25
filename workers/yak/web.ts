@@ -1,5 +1,6 @@
-// The app-scoped @yaks/web page. Assets are built from the package at deploy;
-// this door only mounts that page onto the app's existing API and identity.
+// The @yaks/web page over one store: an app's, or an Operator's for the
+// platform's admin (admin.ts). Assets are built from the package at deploy;
+// this door only mounts that page onto the store's existing API and identity.
 import type { Env } from './env.ts'
 import type { Hosting } from '../../packages/browse/hosting.ts'
 import { reportTag } from '@yaks/tracker/early-report'
@@ -30,6 +31,9 @@ export let dataAsset = async (
   at.pathname = at.pathname.slice(0, -name.length) + was.slice(1)
   return Response.redirect(at.href, 302)
 }
+/** The page's script with the inspector's views (assets.ts `drawn`). */
+export let INSPECTOR = 'inspector.js'
+
 export let webHost = (at: string): Hosting => ({
   page: at + '/_web',
   api: at + '/api',
@@ -65,15 +69,19 @@ export let webAsset = async (req: Request, env: Env, name: string) => {
   })
 }
 
+/** The page mounted at `at` for `person`. The admin's (`inspecting`) runs the
+ * script built with the inspector's views, names no owner, so it only reads,
+ * and loads the platform's scripts from the apex it is on. */
 export let webPage = async (
   req: Request,
   env: Env,
   at: string,
   person: string,
+  inspecting = false,
 ) => {
   let path = new URL(req.url).pathname
   if (path == at + '/_web/owner') {
-    return Response.json({ owner: person }, {
+    return Response.json(inspecting ? {} : { owner: person }, {
       headers: { 'cache-control': 'no-store' },
     })
   }
@@ -86,14 +94,18 @@ export let webPage = async (
   // Keep a cached browser page from mixing one deploy's JS with another.
   let version = encodeURIComponent(env.CF_VERSION_METADATA?.id ?? '')
   let assets = '/web/'
-  page = page.replaceAll(assets + 'app.js"', `${assets}app.js?v=${version}"`)
+  page = page.replaceAll(
+    assets + 'app.js"',
+    `${assets}${inspecting ? INSPECTOR : 'app.js'}?v=${version}"`,
+  )
     .replaceAll(assets + 'styles.css"', `${assets}styles.css?v=${version}"`)
   page = page.replace(
     'rel="manifest"',
     'rel="manifest" crossorigin="use-credentials"',
   )
   // JSON lives as data, never executable text supplied by an app or person.
-  let base = host.page + '/assets/'
+  let base = inspecting ? undefined : host.page + '/assets/'
+  let mount = inspecting ? '/' : at + '/'
   let file = (name: string) => namedAsset(env, name, undefined, base)
   let data = JSON.stringify(
     host,
@@ -101,8 +113,8 @@ export let webPage = async (
   page = page.replace(
     '<head>',
     `<head><script>globalThis.YAK_WEB=${data}</script>${
-      reportTag(file('report.js'), at + '/')
-    }${feedbackTag(file('edit.js'), at + '/')}${
+      reportTag(file('report.js'), mount)
+    }${inspecting ? '' : feedbackTag(file('edit.js'), mount)}${
       interaction(env, undefined, base)
     }`,
   )
@@ -110,6 +122,12 @@ export let webPage = async (
     headers: {
       'content-type': 'text/html; charset=utf-8',
       'cache-control': 'no-store',
+      ...inspecting
+        ? {
+          'content-security-policy': "frame-ancestors 'none'",
+          'x-robots-tag': 'noindex',
+        }
+        : {},
     },
   })
 }

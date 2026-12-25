@@ -174,6 +174,11 @@ export let CONTENT_APP = 'x-yak-content-app'
  * names. `carried` takes it off a browser's. */
 export let KEPT = 'x-yak-kept'
 
+/** The header on a read the kernel makes for the platform's admin inspecting
+ * the whole store, having recorded it (admin.ts `inspecting`). `carried` takes
+ * it off a browser's. */
+export let INSPECT = 'x-yak-inspect'
+
 /** The headers saying `space` and `who`'s seat in it (`SEAT`). */
 export let seated = (space: Space, who: Who): Record<string, string> => ({
   [SPACE]: space.eid,
