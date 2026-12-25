@@ -16,7 +16,7 @@
 // of one is never recorded on the next.
 import type { Eid, Graph } from '@yaks/graph'
 import { type Clock, sleep, system } from '@yaks/fp'
-import { PROCESS, SERVICE } from './comp.ts'
+import { EXIT, PROCESS, SERVICE } from './comp.ts'
 import { type Machine, machine, Unreached } from './machine.ts'
 import type { Spec } from './run.ts'
 import { ENDING, FULL } from './rung.ts'
@@ -70,6 +70,9 @@ export type Working = {
 
 // How often a worker that is starting or stopping is asked after.
 let BEAT = 50
+
+// How long a worker that is gone may take to have its exit recorded (ms).
+let RECORD = 5_000
 
 // How long a machine found full, or unreadable, is taken to stay so: workers
 // short of room are rung often, and each reading costs a process.
@@ -176,13 +179,18 @@ export let workers = (parent: Parent, options: Options = {}): Working => {
   }
 
   // Asks a worker to finish and waits: how long that takes is the work's, and
-  // the owner's own deadline bounds it.
+  // the owner's own deadline bounds it. This process records its exit just
+  // after, in the graph the owner closes next, so that is waited for too.
   let end = async (eid: Eid) => {
     let [row] = await graph.get([eid])
     let pid = (row?.[PROCESS] as { pid?: number | null } | undefined)?.pid
-    if (!pid || !await on.alive(eid, pid)) return
-    await on.signal(eid, pid, 'TERM')
+    if (!pid || row[EXIT]) return
+    if (await on.alive(eid, pid)) await on.signal(eid, pid, 'TERM')
     while (await on.alive(eid, pid)) await sleep(BEAT, undefined, clock)
+    for (let by = clock.now() + RECORD; clock.now() < by;) {
+      if ((await graph.get([eid]))[0]?.[EXIT]) return
+      await sleep(BEAT, undefined, clock)
+    }
   }
 
   return {

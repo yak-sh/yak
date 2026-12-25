@@ -79,6 +79,7 @@ let owner = (
   }, { clock: time, machine: on })
   return {
     ...kept,
+    g,
     time,
     launched,
     rung,
@@ -152,6 +153,20 @@ test('closing waits for a worker to finish what it took, and starts none', async
   await closing
   await ending.ring('letters')
   equal([before, ending.signalled, ending.launched.length], [false, [1], 1])
+})
+
+let unsaid = owner()
+await unsaid.ring('letters')
+test('closing waits for the exit of a worker that is gone to be recorded', async () => {
+  let done = false
+  let closing = unsaid.close().then(() => done = true)
+  for (let i = 0; i < 20; i++) await unsaid.time.advance(50)
+  let before = done
+  await unsaid.g.apply([{ entity: { eid: unsaid.ran[0] }, exit: { code: 0 } }])
+  let from = unsaid.time.now()
+  while (!done) await unsaid.time.advance(50)
+  await closing
+  equal([before, unsaid.time.now() - from < 1000], [false, true])
 })
 
 let roomy = owner({ room: () => Promise.resolve(true) })
