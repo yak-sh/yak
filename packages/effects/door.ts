@@ -23,7 +23,15 @@ import type {
 import { backoff, groupBy, system } from '@yaks/fp'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { token as tokenOf } from '@yaks/graph/sha256'
-import { limit as window, line } from '@yaks/query'
+import {
+  and,
+  eq,
+  every,
+  limit as window,
+  line,
+  list,
+  present,
+} from '@yaks/query'
 import { decode, stringify } from '@yaks/vocab/wire'
 import { type Failure, retryOf } from './perform.ts'
 import { capacity } from './capacity.ts'
@@ -131,6 +139,8 @@ type Opts = Partial<PoolOpts> & {
   realtime?: ReadonlySet<string>
   /** where runs' times are counted, for a host that makes a door a request */
   times?: Times
+  /** the workers that have asked for runs, kept likewise */
+  seen?: Set<string>
 }
 
 /** The door over one graph, whose declared effects `slots` lists. */
@@ -178,6 +188,29 @@ export let door = (g: Access, opts: Opts): Door => {
       if (err instanceof Stale) return false
       throw err
     }
+  }
+
+  // A worker asking for the first time may replace one that died, whose claims
+  // would otherwise stand until they expire. What it held is let go, and judged
+  // as any interrupted run is.
+  let seen = opts.seen ?? new Set<string>()
+  let inherit = async ({ owner, handlers }: Ask) => {
+    if (!opts.gone || seen.has(owner) || !handlers.length) return
+    let held = await g.read(and(
+      eq('effect.handler', list(...handlers)),
+      eq('effect.state', 'pending'),
+      present('effect.lease_owner'),
+      every(),
+    ))
+    let by = groupBy(held, (b) => String((b.effect as Comp).lease_owner))
+    for (let [holder, runs] of by) {
+      if (holder == owner || !await opts.gone(holder)) continue
+      for (let b of runs) {
+        let { lease_token } = b.effect as Comp
+        await swap(b.entity.eid, { lease_token }, { effect: { ...FREED } })
+      }
+    }
+    seen.add(owner)
   }
 
   // The run as its holder left it, or `Stale` where the claim has moved on.
@@ -341,6 +374,7 @@ export let door = (g: Access, opts: Opts): Door => {
 
   return {
     claim: async (ask) => {
+      await inherit(ask)
       let left = ask.n ?? 1, looks = left + PAGE
       let slots = [...new Set(ask.handlers)].flatMap((name) =>
         opts.disabled?.includes(name) ? [] : slotOf(name) ?? []

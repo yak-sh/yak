@@ -13,6 +13,7 @@ import { type Clock, mapObj } from '@yaks/fp'
 import type { Claim, Handler, Handlers, Report } from '@yaks/effects'
 import { remoteGraph } from '@yaks/effects/remote-graph'
 import { remote, worker, type WorkerOpts } from '@yaks/effects/work'
+import type { Eid } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
 import { standOver } from '@yaks/tools/stand'
 import { effectsIn } from '@yaks/vocab'
@@ -51,6 +52,9 @@ export type Lent = {
   headers?: Record<string, string>
   /** Where the door reads committed rows whole (default `/query`). */
   query?: string
+  /** The process its claims name, so they are had at once when it ends
+   * (default: a fresh id, whose claims stand until they expire). */
+  owner?: Eid
   /** The code this worker runs (@yaks/effects `PoolOpts.version`). */
   version?: string
   /** How many runs it takes at once. */
@@ -214,9 +218,10 @@ export let hired = async (
             },
           }),
         )
-      let { query, version, max, late, clock, report } = lent
+      let { query, owner, version, max, late, clock, report } = lent
       let bound = mapObj(within(go))(handlers)
       return worker(remote(go, { query, vocab }), bound, {
+        owner,
         version,
         max,
         late,

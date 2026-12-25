@@ -351,6 +351,21 @@ for (let [kind, kept] of Object.entries(stores)) {
     equal(title(await get('p1')), 'late')
   })
 
+  test(`a new worker has a dead one's runs at once, and a live one's never (${kind})`, async () => {
+    let over = new Set<string>()
+    let { g, store } = made({ gone: (holder) => over.has(holder) })
+    await g.apply([post, { entity: { eid: 'p2' }, post: { title: 'Two' } }])
+    let dead = one(await store.claim(ask('dead')))
+    let live = one(await store.claim(ask('live')))
+    over.add('dead')
+    equal(
+      (await store.claim(ask('next', { n: 4 }))).map((c) => c.run),
+      [dead.run],
+    )
+    await stale(store.answer(dead.run, dead.token, {}))
+    await store.answer(live.run, live.token, {})
+  })
+
   test(`a renewed claim outlasts its first expiry (${kind})`, async () => {
     let { g, store, time } = made()
     await g.apply([post])

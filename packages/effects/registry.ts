@@ -1193,6 +1193,8 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
 
   // How long the runs workers took waited and ran, across every door made here.
   let spans: Times | undefined
+  // The workers that have asked for runs, kept across those doors too.
+  let seen = new Set<string>()
 
   // The workers' bell: heard after a commit here, and after another process's
   // where the host can hear those.
@@ -1315,6 +1317,7 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
         report,
         realtime,
         times: spans,
+        seen,
       })
       return {
         ...own,

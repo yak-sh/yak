@@ -126,6 +126,7 @@ export let worker = async (
       max: Infinity,
       late: LATE,
       options: (_, said) => revealed(said, { secret }) as Options,
+      owner: selfEid(),
       version,
       report: (error, { handler }) => failed(error, handler),
     })
