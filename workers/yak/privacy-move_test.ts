@@ -7,8 +7,8 @@ import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { personal } from '@yaks/member'
 import { appVocab } from './vocab.ts'
-import { privacyRules } from './privacy-move.ts'
-import { THROUGH } from '@yaks/platform/config'
+import { privacyRules } from '@yaks/member/privacy-move'
+import { appConfig, THROUGH } from '@yaks/platform/config'
 import type { Line, Query } from '@yaks/query'
 
 let vocab = appVocab({})
@@ -27,7 +27,7 @@ await g.apply([
   { entity: { eid: open }, document_page: { document: ana, page: 2 } },
 ], { trusted: true })
 g.use(personal(vocab, {}, THROUGH))
-let rules = privacyRules(vocab)
+let rules = privacyRules(vocab, appConfig)
 let seen = async (person: string) =>
   (await g.read('.draft|.document_page', { person })).map((b) => b.entity.eid)
     .sort()

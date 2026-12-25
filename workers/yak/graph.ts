@@ -439,7 +439,8 @@ import { meet, overlaid } from '@yaks/host/config'
 import { bells, directoryFor, staffOf, worker } from './config.ts'
 import { appFor, versions } from '@yaks/platform/config'
 import { type AppAbout, copied } from '@yaks/platform/app-letters'
-import { privacyRules } from './privacy-move.ts'
+import { privacyRules } from '@yaks/member/privacy-move'
+import { appConfig } from '@yaks/platform/config'
 import { COPY as READ_OUT, copying } from './store-copy.ts'
 import { freely } from '@yaks/durable-object/sql'
 import { load } from './load.ts'
@@ -1333,7 +1334,7 @@ export class Store extends Durable {
   #rules: Rule[]
   #lensMove: Rule | null = null
   // The pass that writes each entity's privacy under this vocabulary's
-  // declarations (privacy-move.ts).
+  // declarations (@yaks/member/privacy-move).
   #privacyMoves: Rule[] = []
   #halted = new Set<Mark>()
   // Why this object's schema would not stand, when it would not. The rows are
@@ -2080,7 +2081,9 @@ export class Store extends Durable {
       let [comp, prop] = path.split('.')
       return prop ? !!vocab.prop(comp, prop) : !!vocab.comp(comp)
     })
-    this.#privacyMoves = vocab.comp('_privacy') ? privacyRules(vocab) : []
+    this.#privacyMoves = vocab.comp('_privacy')
+      ? privacyRules(vocab, appConfig)
+      : []
     let drive = this.#sql = driver(ctx.storage, observe, this.#measure)
     let bytes = sqliteBlobs(statements(drive))
     let store!: ReturnType<typeof sqliteStorage>

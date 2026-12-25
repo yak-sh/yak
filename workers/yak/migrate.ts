@@ -329,7 +329,7 @@ export let BOUNDARIES = [
   'yak/store/pro-plan/1',
   // Every app-store entity a personal, inherited or `readers` component
   // bears keeps its privacy, and a person's read is screened by it
-  // (privacy-move.ts, T-156154).
+  // (@yaks/member/privacy-move, T-156154).
   'yak/store/privacy/1',
   // Every letter a form wrote, and the address it went to, is kept to the
   // app's editors (form-mail-move.ts, T-157871).

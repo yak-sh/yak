@@ -8,6 +8,7 @@
     "./vocab": "./vocab.ts",
     "./graph": "./graph.ts",
     "./words": "./words.ts",
+    "./privacy-move": "./privacy-move.ts",
     "./seats": "./seats.ts",
     "./grant": "./grant.ts",
     "./space-tools": "./space-tools.ts",

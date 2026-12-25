@@ -988,7 +988,7 @@ under other declarations (`privacy(...).current`), and by the declarations
 themselves until then, so a store written before it kept privacy, or one whose
 declarations a deploy changed, is never read by a privacy it lacks. A pass over
 `privacy(...).stale`, with `reckon`, brings it up to date; yaks.app runs one
-from each app store's mover (workers/yak/ privacy-move.ts).
+from each app store's mover (`@yaks/member/privacy-move`).
 
 ## Directory membership and reach
 

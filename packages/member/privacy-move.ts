@@ -6,28 +6,37 @@
 // out for itself (@yaks/member personal.ts `stored`), so nothing here says the
 // pass is done. Each set of declarations is named by its hash, so a deploy
 // that changes them owes the pass again.
-import { line as ql, sub } from '@yaks/query'
+import { type Built, line as ql, sub } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
-import { declarationsOf, type Personal, privacy } from '@yaks/member'
-import { given, used } from '@yaks/host/config'
+import { declarationsOf, type Personal, privacy } from './mod.ts'
+import { type Config, given, used } from '@yaks/host/config'
 import type { Vocab } from '@yaks/vocab'
-import type { Mark } from '@yaks/admin/mover'
-import { appConfig } from '@yaks/platform/config'
-import type { Rule } from './mover.ts'
 
-// What an app store's @yaks/member is configured with (config.ts).
-let member = appConfig.plugins!.find((p) => used(p) == '@yaks/member')!
-let options = given(member) as { personal?: Personal; through?: Personal }
+/** One pass as the store mover runs it: the stale entities it finds, and the
+ * patch that gives one its privacy. */
+export type PrivacyRule = {
+  mark: `yak/store/${string}`
+  stores: 'app'
+  live: 'apps'
+  find: Built
+  move: (row: Bundle, read?: (line: Built) => Bundle[]) => Bundle[]
+}
 
 /** The mark every privacy pass is named under, before its hash. */
-export let PRIVACY_MARK = 'yak/store/privacy/2'
+export const PRIVACY_MARK = 'yak/store/privacy/2'
 
-/** The passes for this vocabulary's declarations, grouped into bounded reads
+/** The passes for this vocabulary's declarations, as the store's `config`
+ * configures @yaks/member, grouped into bounded reads
  * that seek each source index. They run
  * in every app store: copies of the production stores proved that each
  * reader sees by the privacy the pass writes what the declarations showed
  * them (T-156154). */
-export let privacyRules = (vocab: Vocab): Rule[] => {
+export let privacyRules = (vocab: Vocab, config: Config): PrivacyRule[] => {
+  let member = config.plugins?.find((p) => used(p) == '@yaks/member')
+  let options = (member ? given(member) : {}) as {
+    personal?: Personal
+    through?: Personal
+  }
   let p = privacy(
     declarationsOf(vocab, options.personal, options.through),
   )
@@ -37,7 +46,7 @@ export let privacyRules = (vocab: Vocab): Rule[] => {
     return v
   }
   return p.stale.map((line, i) => ({
-    mark: `${PRIVACY_MARK}/${p.hash}/${i}` as Mark,
+    mark: `${PRIVACY_MARK}/${p.hash}/${i}` as const,
     stores: 'app',
     live: 'apps',
     find: ql`${sub(line)}&*`,
