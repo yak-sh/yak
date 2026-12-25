@@ -98,3 +98,35 @@ test('a ring that fails is reported, and the write stands', async () => {
   equal(errors.map((e) => (e as Error).message), ['gone'])
   equal((await g.read('.effect')).length, 1)
 })
+
+for (let defer of [false, true]) {
+  test(
+    `a run left to a worker is never run here, though its code is (${
+      defer ? 'deferred' : 'at once'
+    })`,
+    async () => {
+      let here: string[] = []
+      let fx = effects(pooledBlog, { singleOwner: true, defer })
+        .handle({ post_note: (e) => void here.push(e.entity.eid) })
+        .hire({
+          workers: { notes: ['post_note'] },
+          ring: () => {},
+          graph: () => g,
+        })
+      let g = graph({
+        storage: ram(pooledBlog),
+        vocab: pooledBlog,
+        plugins: [fx],
+      })
+      await g.apply([post])
+      await fx.work(g, undefined, 1)
+      equal(here, [])
+      equal(await fx.next(g), null)
+      let taken = await fx.door(g).claim({
+        handlers: ['post_note'],
+        owner: 'w',
+      })
+      equal(taken.length, 1)
+    },
+  )
+}

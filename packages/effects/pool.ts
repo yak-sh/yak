@@ -545,9 +545,12 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   let disabled = new Set(opts.disabled)
   let limit = (s?: Slot) => s?.effect?.tries ?? opts.tries ?? TRIES
   let safe = (s?: Slot) => s?.effect?.idempotent != false
+  // Whether this pool runs an effect: one left to a worker is the worker's
+  // alone, though its code may be here too.
+  let runs = (s: Slot) => !!s.run && !ctx.theirs(s.id)
   // The declared effects this process can run, by name.
   let handled = (id: string) =>
-    ctx.slots().find((s) => s.id == id && s.effect && s.run)
+    ctx.slots().find((s) => s.id == id && s.effect && runs(s))
   let waitingFor = (slots: Slot[]) => {
     let waiting = new Map<string, string>()
     let seen = new Set<string>()
@@ -912,7 +915,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   let leading = () => {
     let first = Infinity
     for (let s of ctx.slots()) {
-      if (s.run && s.effect) first = Math.min(first, priority(s))
+      if (runs(s) && s.effect) first = Math.min(first, priority(s))
     }
     return first
   }
@@ -965,7 +968,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     let limited: (Claim & { below: Below })[] = []
     let reserved = 0, progressed = false
     full = false
-    let slots = ctx.slots().filter((s) => s.effect && s.run)
+    let slots = ctx.slots().filter((s) => s.effect && runs(s))
     let priorities = new Map(slots.map((s) => [s.id, priority(s)]))
     let names = [...new Set([...priorities.keys(), ...disabled])]
     if (!room() || !names.length) {
@@ -1267,7 +1270,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   let stay = async (g: Access, signal: AbortSignal, budget = page) => {
     let seat = `${POOL}/${me}`
     let present = !opts.singleOwner && !!opts.owner && !!g.vocab.comp(LEASE) &&
-      ctx.slots().every((s) => !s.effect || disabled.has(s.id) || !!s.run)
+      ctx.slots().every((s) => !s.effect || disabled.has(s.id) || runs(s))
     let until = 0
     let told = (err: unknown) =>
       ctx.report(err, {
@@ -1414,7 +1417,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     for (let s of ctx.slots()) {
       if (s.kind != 'started' || disabled.has(s.id)) continue
       if (!s.run && !ctx.theirs(s.id)) continue
-      let ours = immediate && !!s.run && priority(s) == first &&
+      let ours = immediate && runs(s) && priority(s) == first &&
         !s.effect?.resource &&
         !disabled.has(s.id) &&
         limit(s) > 0 &&
@@ -1537,7 +1540,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     if (running.size + all.admitting >= max) return null
     if (opts.singleOwner && await emptyQueue(g)) return null
     let slots = ctx.slots().filter((s) =>
-      s.effect && s.run && !disabled.has(s.id)
+      s.effect && runs(s) && !disabled.has(s.id)
     )
     let names = [...new Set(slots.map((s) => s.id))]
     let waiting = waitingFor(slots)
@@ -1670,7 +1673,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
           : opts.defer
         let ours = !deferred && priority(s) == first && !s.effect?.fifo &&
           !s.effect?.resource &&
-          !!s.run &&
+          runs(s) &&
           mine.length < page &&
           room(mine.length)
         let row: Comp = {

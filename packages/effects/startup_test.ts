@@ -316,3 +316,26 @@ check(
     ])
   },
 )
+
+check(
+  'a start-up run left to a worker is never run here, though its code is',
+  async (s) => {
+    let p = proc({ singleOwner: true, startup: 'manual' }, s)
+    p.fx.handle({ unhandled: () => void p.seen.push('left to a worker') })
+    p.fx.hire({
+      workers: { away: ['unhandled'] },
+      ring: () => {},
+      graph: () => p.g,
+    })
+    await p.fx.startup(p.g)
+    await work(p)
+    equal(p.seen, ['started:store'])
+    equal(
+      (await rows(p.g)).map((r) => {
+        let { handler, attempts } = r as { handler: string; attempts: number }
+        return [handler, attempts]
+      }),
+      [['unhandled', 0]],
+    )
+  },
+)
