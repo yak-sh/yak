@@ -805,19 +805,21 @@ let refsTo = (value: string): Pred => ({
   refs: true,
 })
 
+// Short handles are filed under their first six digits, the fewest one may
+// have; findEid checks the rest of a longer one.
+let shortKey = (eid: string) =>
+  eid.replaceAll('-', '').slice(0, 6).toLowerCase()
+
 let indexId = (eid: string, r?: Comps) => {
   if (!r) return
   let num = r.entity?.num
   if (num) numEids.set(num, (numEids.get(num) ?? new Set()).add(eid))
   let a = aliasOf(r, eid)
   if (a) aliasEids.set(a.name, a.eid)
-  let hex = eid.replaceAll('-', '').toLowerCase()
-  for (let n = 6; n <= Math.min(10, hex.length); n++) {
-    let key = hex.slice(0, n)
-    let hits = shortEids.get(key)
-    if (hits) hits.add(eid)
-    else shortEids.set(key, new Set([eid]))
-  }
+  let key = shortKey(eid)
+  let hits = shortEids.get(key)
+  if (hits) hits.add(eid)
+  else shortEids.set(key, new Set([eid]))
 }
 
 let unindexId = (eid: string, r?: Comps) => {
@@ -827,14 +829,9 @@ let unindexId = (eid: string, r?: Comps) => {
   if (held?.delete(eid) && !held.size) numEids.delete(num!)
   let a = aliasOf(r, eid)
   if (a && aliasEids.get(a.name) == a.eid) aliasEids.delete(a.name)
-  let hex = eid.replaceAll('-', '').toLowerCase()
-  for (let n = 6; n <= Math.min(10, hex.length); n++) {
-    let key = hex.slice(0, n)
-    let hits = shortEids.get(key)
-    if (!hits) continue
-    hits.delete(eid)
-    if (!hits.size) shortEids.delete(key)
-  }
+  let key = shortKey(eid)
+  let hits = shortEids.get(key)
+  if (hits?.delete(eid) && !hits.size) shortEids.delete(key)
 }
 
 let indexIds = (graph: Record<string, Comps>) => {
@@ -1217,6 +1214,15 @@ let publishLocal = (
   // read the sentences out first, while the cache still holds what an unlink
   // is about to take away. The stream itself is the holder.
   let said = moves(changes, (e) => depOf(graph[e]))
+  // The rows this batch has already copied. Each is copied once, however many
+  // of its components land.
+  let copied = new Set<string>()
+  let own = (eid: string): Record<string, unknown> => {
+    let held = next[eid]
+    if (held && copied.has(eid)) return held as Record<string, unknown>
+    copied.add(eid)
+    return (next[eid] = { ...held } as Comps) as Record<string, unknown>
+  }
   for (let { eid, name, comp } of changes) {
     if (name == 'entity' && comp == null) {
       let before = next[eid]
@@ -1244,9 +1250,7 @@ let publishLocal = (
     let before = next[eid] as Record<string, unknown> | undefined
     if (comp == null) {
       if (!before || !(name in before)) continue
-      let row = { ...before }
-      delete row[name]
-      next[eid] = row as Comps
+      delete own(eid)[name]
       changed = true
       changedRows.add(eid)
       continue
@@ -1256,7 +1260,7 @@ let publishLocal = (
     // present columns: a column removed while unheld must not survive a merge.
     let after = complete?.has(eid) ? comp : { ...prior, ...comp }
     if (prior && sameProps(prior, after)) continue
-    next[eid] = { ...before, [name]: after } as Comps
+    own(eid)[name] = after
     if (!before) changedCensus = true
     if (name == 'pin' && after.z != null) zs.set(eid, Number(after.z))
     changed = true
@@ -2471,7 +2475,7 @@ export let findEid = (id: string): string | undefined => {
   if (cached(id.toLowerCase())) return id.toLowerCase()
   let hex = shortHex(id)
   if (hex) {
-    let hits = [...shortEids.get(hex.slice(0, 10)) ?? []]
+    let hits = [...shortEids.get(shortKey(hex)) ?? []]
       .filter((eid) => eid.replaceAll('-', '').startsWith(hex))
     if (hits.length > 1) {
       throw new IdError(

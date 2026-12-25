@@ -202,7 +202,7 @@ export let retention = (
   let enqueue = (fn: () => Promise<void>) => {
     queued = queued.then(fn).catch(report)
   }
-  let held = (eid: Eid) => store.tx((tx) => tx.get([eid]))[0]
+  let held = (eid: Eid) => store.get([eid])[0]
   let protectedByOwner = (eid: Eid) => !!owners.get(eid)?.size
   let protectedRow = (eid: Eid) =>
     protectedByOwner(eid) || pins.has(eid) || awaiting.has(eid)

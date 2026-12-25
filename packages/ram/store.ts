@@ -1092,12 +1092,13 @@ export let ram = (vocab: Vocab, base: RamOpts = {}): Store => {
       if (next === vocab) return true
       if (depth || !relabelsVocab(vocab, next)) return false
       let before = [...rows].map(([eid, b]) => [eid, laid.get(b)] as const)
+      let was = vocab
       vocab = next
       filing.clear()
       hasUnique = uniqueIn(vocab)
       binary = binariesOf(vocab)
       statuses = statusesOf(vocab)
-      rows.relabel()
+      rows.relabel(was)
       for (let index of [worn, filed, banded, uniques, cells]) index.clear()
       for (let [eid, at] of before) {
         let row = rows.get(eid)!

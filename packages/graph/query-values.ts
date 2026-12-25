@@ -74,22 +74,25 @@ let turn = (vocab: Vocab, convert: Convert, reader = vocab) => {
   let fields = plan(vocab)
   return (rows: Bundle[]): Bundle[] => {
     if (!fields.size) return rows
-    let changed = false
-    let result = rows.map((row) => {
+    // Every hook's batch passes through here, and few rows hold a query, so
+    // nothing is copied until one changes.
+    let result = rows
+    for (let i = 0; i < rows.length; i++) {
+      let row = rows[i]
       let out = row
       for (let name in row) {
-        if (reserved(name)) continue
         let change = fields.get(name)
-        if (!change) continue
+        if (!change || reserved(name)) continue
         let value = change(row[name], reader, convert) as Bundle[string]
         if (value === row[name]) continue
         if (out === row) out = { ...row }
         out[name] = value
-        changed = true
       }
-      return out
-    })
-    return changed ? result : rows
+      if (out === row) continue
+      if (result === rows) result = rows.slice()
+      result[i] = out
+    }
+    return result
   }
 }
 

@@ -93,6 +93,37 @@ test('a record stored by identity is the same one after a rollback and after its
   assertEquals(s.read('.note.say=one'), [held])
 })
 
+test('a renamed vocabulary reads the rows already held, and queries and writes follow it', () => {
+  let [note, say, by] = [mint(), mint(), mint()].map((id) => `urn:uuid:${id}`)
+  let words = (comp: string, prop: string) =>
+    loadVocab([{
+      $defs: {
+        [comp]: {
+          $id: note,
+          component: true,
+          properties: {
+            [prop]: { $id: say, type: 'string' },
+            by: { $id: by, type: 'string' },
+          },
+        },
+      },
+    }])
+  let s = ram(words('note', 'say'))
+  put(s, { entity: { eid: 'n1' }, note: { say: 'one', by: 'ada' } })
+  assertEquals(s.read('.note.say=one').length, 1)
+  assert(s.reload(words('memo', 'text')))
+  assertEquals(s.peek('n1'), {
+    entity: { eid: 'n1' },
+    memo: { text: 'one', by: 'ada' },
+  })
+  assertEquals(s.read('.memo.text=one'), [s.peek('n1')!])
+  put(s, { entity: { eid: 'n1' }, memo: { text: 'two' } })
+  assertEquals(s.read('.memo.text=one'), [])
+  assertEquals(comp(s.peek('n1'), 'memo'), { text: 'two', by: 'ada' })
+  assert(s.reload(words('note', 'say')))
+  assertEquals(comp(s.peek('n1'), 'note'), { say: 'two', by: 'ada' })
+})
+
 test('records stored under their labels stay themselves when a word stored by identity joins', () => {
   let text = { type: 'string' as const }
   let words = {

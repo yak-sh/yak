@@ -78,10 +78,8 @@ export let liveClient = (opts: {
     for (let { eid, name, comp } of changes) {
       let row = rows.get(eid)
       if (!row) {
-        row = reset ? { entity: { eid } } : {
-          ...core.box.ent(eid),
-          entity: core.box.ent(eid)?.entity ?? { eid },
-        }
+        let held = reset ? undefined : core.box.ent(eid)
+        row = { ...held, entity: held?.entity ?? { eid } }
         rows.set(eid, row)
       }
       if (name === 'entity') {

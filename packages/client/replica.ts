@@ -604,7 +604,7 @@ export let replica = (
     pageOnly,
     ent: (eid) => {
       cache.touch([eid])
-      return store.tx((tx) => tx.get([eid]))[0]
+      return store.get([eid])[0]
     },
     peek: store.peek,
     mutate: (bundles, opts = {}) => {

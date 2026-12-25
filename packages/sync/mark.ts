@@ -99,10 +99,9 @@ export let clean = (b: Bundle): Bundle => {
     b[SENT] === undefined && b[ECHO] === undefined && b[ACK] === undefined &&
     !ruled(b)
   ) return b
-  let out = { ...b }
-  delete out[SENT]
-  delete out[ECHO]
-  delete out[RULED]
-  delete out[ACK]
+  let out: Bundle = { entity: b.entity }
+  for (let k in b) {
+    if (k != SENT && k != ECHO && k != RULED && k != ACK) out[k] = b[k]
+  }
   return out
 }

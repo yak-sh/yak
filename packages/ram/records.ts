@@ -1,9 +1,8 @@
-// The stored record is keyed by vocabulary identity. Its bundle is the
-// label projection shared by reads, indexes and the transaction's undo log.
+// The store's rows, each held as the bundle its readers get, under the labels
+// of the vocabulary in force. Identities are what outlast a rename, so they are
+// worked out when a vocabulary is relabeled, not on every write.
 import type { Bundle, Comp, Eid } from '@yaks/graph'
 import type { Vocab } from '@yaks/vocab'
-
-type RecordOf = { entity: Bundle['entity']; [key: string]: Comp | undefined }
 
 let renamed = (
   cells: Comp,
@@ -32,7 +31,7 @@ let named = (
   b: Bundle,
   comp: (name: string) => string,
   prop: (comp: string, name: string) => string,
-): RecordOf => {
+): Bundle => {
   let entries: [string, Comp][] | undefined
   let keys = Object.keys(b)
   for (let i = 0; i < keys.length; i++) {
@@ -50,9 +49,7 @@ let named = (
     }
     if (entries && next !== undefined) entries.push([next, cells!])
   }
-  return entries
-    ? { entity: b.entity, ...Object.fromEntries(entries) }
-    : b as RecordOf
+  return entries ? { entity: b.entity, ...Object.fromEntries(entries) } : b
 }
 
 let label = (v: Vocab) => ({
@@ -66,78 +63,79 @@ let label = (v: Vocab) => ({
   },
 })
 
-// Whether every word is stored under its own label, so a stored record is
-// already its label projection.
-let unnamed = (v: Vocab): boolean =>
-  v.all.every((c) =>
+// The label each word a writer uses is read back under, worked out once per
+// vocabulary: a name may be written in a longer form than its label.
+type Word = { comp: string; props: Map<string, string> }
+let spelling = (v: Vocab) => {
+  let { comp, prop } = label(v)
+  // Where every word is stored under its own label, no name needs a look.
+  let plain = v.all.every((c) =>
     v.stored(c) == c && v.props(c).every((p) => v.stored(c, p) == p)
   )
-
-// Whether a bundle holds only what a record keeps: no removed component, and
-// none of the pipeline's `$` keys.
-let settled = (b: Bundle): boolean => {
-  for (let name in b) if (b[name] == null || name[0] == '$') return false
-  return true
+  let words = new Map<string, Word>()
+  let word = (c: string): Word => {
+    let held = words.get(c)
+    if (!held) {
+      words.set(c, held = { comp: comp(v.stored(c)), props: new Map() })
+    }
+    return held
+  }
+  let cell = (c: string, w: Word, p: string): string => {
+    let held = w.props.get(p)
+    if (held === undefined) {
+      w.props.set(p, held = prop(v.stored(c), v.stored(c, p)))
+    }
+    return held
+  }
+  // Whether a bundle is a record already: every name its own label, no removed
+  // component, and none of the pipeline's `$` keys.
+  let settled = (b: Bundle): boolean => {
+    for (let c in b) {
+      if (c == 'entity') continue
+      let cells = b[c] as Comp | null | undefined
+      if (cells == null || c[0] == '$') return false
+      if (plain) continue
+      let w = word(c)
+      if (w.comp != c) return false
+      for (let p in cells) if (cell(c, w, p) != p) return false
+    }
+    return true
+  }
+  return (b: Bundle): Bundle =>
+    settled(b)
+      ? b
+      : named(b, (c) => word(c).comp, (c, p) => cell(c, word(c), p))
 }
 
-// One stored record beside the label projection last read from it.
-type Held = { row: RecordOf; bundle?: Bundle; era: number }
-
 export let records = (vocab: () => Vocab) => {
-  let rows = new Map<Eid, Held>()
-  // The record behind a projection that differs from it, so putting a bundle
-  // back (a rollback) restores its very record. A record already keyed by its
-  // labels is its own projection, and is not listed.
-  let recorded = new WeakMap<Bundle, Held>()
-  let era = 0
+  let rows = new Map<Eid, Bundle>()
   let current: Vocab | undefined
-  let words: ReturnType<typeof label>
-  let plain = false
-  let names = () => {
-    let next = vocab()
-    if (current !== next) {
-      words = label(current = next)
-      plain = unnamed(next)
-    }
-    return words
-  }
-  let read = (held: Held): Bundle => {
-    if (held.bundle && held.era == era) return held.bundle
-    let { comp, prop } = names()
-    let bundle = (plain ? held.row : named(held.row, comp, prop)) as Bundle
-    held.bundle = bundle
-    held.era = era
-    if (bundle !== held.row) recorded.set(bundle, held)
-    return bundle
-  }
+  let spelled: ReturnType<typeof spelling>
   return {
-    relabel: () => {
-      era++
+    /** Every row under the labels its words have now, from those of `was`. */
+    relabel: (was: Vocab) => {
+      let { comp, prop } = label(vocab())
+      for (let [eid, b] of rows) {
+        rows.set(
+          eid,
+          named(
+            b,
+            (c) => comp(was.stored(c)),
+            (c, p) => prop(was.stored(c), was.stored(c, p)),
+          ),
+        )
+      }
     },
-    get: (eid: Eid) => {
-      let held = rows.get(eid)
-      return held && read(held)
-    },
+    get: (eid: Eid) => rows.get(eid),
     set: (eid: Eid, bundle: Bundle) => {
-      names()
-      if (plain && settled(bundle)) {
-        rows.set(eid, { row: bundle as RecordOf, bundle, era })
-        return bundle
-      }
-      let held = recorded.get(bundle)
-      if (!held) {
-        let { stored } = vocab()
-        held = { row: named(bundle, stored, stored), era }
-      }
-      rows.set(eid, held)
-      return read(held)
+      let next = vocab()
+      if (current !== next) spelled = spelling(current = next)
+      let row = spelled(bundle)
+      rows.set(eid, row)
+      return row
     },
     delete: (eid: Eid) => rows.delete(eid),
-    values: function* () {
-      for (let held of rows.values()) yield read(held)
-    },
-    [Symbol.iterator]: function* () {
-      for (let [eid, held] of rows) yield [eid, read(held)] as const
-    },
+    values: () => rows.values(),
+    [Symbol.iterator]: () => rows[Symbol.iterator](),
   }
 }

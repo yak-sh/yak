@@ -106,12 +106,7 @@ export let reindex = (
   after: Row | undefined,
 ) => {
   let refs = refsByComp()
-  for (
-    let c of new Set([
-      ...Object.keys(before ?? {}),
-      ...Object.keys(after ?? {}),
-    ])
-  ) {
+  let facet = (c: string) => {
     if (before?.[c] !== after?.[c]) {
       for (let p of refs.get(c) ?? []) {
         let was = refVal(before, c, p)
@@ -127,10 +122,12 @@ export let reindex = (
     }
     let had = !!before?.[c]
     let has = !!after?.[c]
-    if (had == has) continue
+    if (had == has) return
     if (has) add(ix.byComp, c, eid)
     else drop(ix.byComp, c, eid)
   }
+  for (let c in after) facet(c)
+  for (let c in before) if (!after || !(c in after)) facet(c)
 }
 
 // An edge's endpoint index. A new array replaces the old on any change, so the
