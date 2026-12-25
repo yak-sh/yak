@@ -90,7 +90,7 @@ export let storeUrl = (at: string, path: string, host = zone()) => {
 // A browser's session rides as both cookies a signed-in browser holds: the
 // shared one every space's host reads, and the apex's own, which the apex
 // alone reads once the shared one stops being honored there
-// (workers/yak/browser-cookie.ts `SHARED_UNTIL`).
+// (@yaks/identity/browser-cookie `SHARED_UNTIL`).
 let head = (credential: string, browser: boolean) =>
   browser
     ? { cookie: `${COOKIE}=${credential}; __Host-${COOKIE}=${credential}` }

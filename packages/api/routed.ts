@@ -24,10 +24,21 @@ export type Route = {
   says?: string
 }
 
+/** A route that may pass. Its answer may be `null`: the request is not its
+ * after all (a hostname it does not serve, an app nobody has), and the router
+ * asks the next route that matches. Every {@link Route} is one. */
+export type Passing = Omit<Route, 'handle'> & {
+  handle: (request: Request) => Response | null | Promise<Response | null>
+}
+
 /** Whether a route matches this request's method and path. A GET route
  * matches a HEAD too, which is a GET answered without its body (RFC 9110
  * §9.3.2): how a page asks a bundle's etag without fetching it. */
-export let routed = (route: Route, method: string, path: string): boolean =>
+export let routed = (
+  route: Passing,
+  method: string,
+  path: string,
+): boolean =>
   (route.method == '*' || route.method == method ||
     route.method == 'GET' && method == 'HEAD') &&
   (route.pattern

@@ -237,3 +237,23 @@ test('a named path outranks a prefix and leaves literal paths and graph endpoint
   ) assertEquals(await (await namedRoutes(req(path))).text(), expected)
   assertEquals((await namedRoutes(req('/query?q=.book'))).status, 200)
 })
+
+test('a route that passes leaves the request to the next closest', async () => {
+  let route = (path: string, said: string | null) => ({
+    method: 'GET',
+    path,
+    handle: () => said == null ? null : new Response(said),
+  })
+  let h = handler({
+    graph: shopGraph(),
+    who: () => null,
+    routes: [route('/*', 'last'), route('/a/*', null), route('/a/b/*', null)],
+  })
+  assertEquals(await (await h(req('/a/b/c'))).text(), 'last')
+  let none = handler({
+    graph: shopGraph(),
+    who: () => null,
+    routes: [route('/*', null)],
+  })
+  assertEquals(await status(none, '/a'), 404)
+})

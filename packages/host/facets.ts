@@ -5,7 +5,7 @@ import type {
   Handler,
   Identify,
   Offers,
-  Route,
+  Passing,
   Told,
 } from '@yaks/api'
 import type { Eid, Plugin, ReadOpts } from '@yaks/graph'
@@ -206,7 +206,7 @@ export type EffectsFacet = {
  * config naming it serves HTTP and a config leaving it out has a host that
  * answers no request and never asks the others for routes. */
 export type RoutesFacet = {
-  routes?: (host: Host, options: Options) => Route[]
+  routes?: (host: Host, options: Options) => Passing[]
   /** a check every request passes before any route answers it; a plugin's
    * word on which requests reach this host at all (@yaks/tunnel's link) */
   filter?: (host: Host, options: Options) => Filter

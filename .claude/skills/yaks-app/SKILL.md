@@ -135,7 +135,10 @@ package each area goes to; the move for your area is the one to do or to follow.
 
 - **The kernel Worker** (`workers/yak`). `index.ts` is the entry the runtime
   loads, composed by @yaks/workerd from `config.ts` `worker`; a new route is a
-  package's `./worker` facet there. `kernel.ts` is the older router, and every route runs inside one catch that
+  package's `./worker` facet there. `kernel.ts` is the older router. What every request passes first is
+  @yaks/serving's: `gateway` (isolation, the one catch, session renewal) and
+  `hostnames` (custom domains), lent this Worker's pages and directory by
+  `gate.ts` and `kernel.ts` `hosted`. Every route runs inside one catch that
   reports a failure (`unseen.ts` `fault`) and lets a deliberate no pass
   (`unseen.ts` `refusal`). A door with a catch-all of its own answers through
   `defects.ts` `refusing`: a refusal or a relayed answer keeps its status, and a

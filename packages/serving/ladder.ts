@@ -7,7 +7,7 @@
  *
  * For a request to `<space>.yaks.app<path>`, which is also every request a
  * custom domain carries, whether it names the space or one app mounted at its
- * root (workers/yak index.ts `aimed`):
+ * root (@yaks/platform/routes `aim`):
  *
  *  1. Platform paths are the kernel's and no app routes them: `/.well-known/`
  *     on a hostname of ours (./routes.ts `platform`, decided before this), an

@@ -1054,14 +1054,14 @@ export let OAUTH = {
 // mean traffic for any custom hostname on this zone arrives here, active or
 // not — a visitor of a domain whose DNS, validation or certificate step has
 // not finished yet used to get a raw 522 with nothing between them and it.
-// index.ts `settling` is the branded page that answers there now.
+// @yaks/serving/hostnames `settling` is the branded page that answers there now.
 export let ORIGIN = `origin.saas.${PLATFORM}`
 
 // Where the app serving this request is mounted for the browser that asked:
 // the prefix its pages resolve relative URLs against, and the address its own
 // `/<app>/` would forward to. `/<app>/` normally, and `/` when a custom
 // domain carried the request here — there the app is the domain's root
-// (index.ts `aimed`), even though the address the platform routes on names
+// (`aim`), even though the address the platform routes on names
 // the app's prefix. The router sets this header on a request it rewrote
 // itself and strips it off anything a client sent, so it is never a way to
 // move an app's address from outside.
@@ -1144,7 +1144,7 @@ export type Domain = {
 
 /** Whether a domain serves its place: its hostname is live (@yaks/domains/sweep
  * `live`). Anything else is answered the page that says how far it has come
- * (kernel.ts `settling`). */
+ * (@yaks/serving/hostnames `settling`). */
 export let ready = (at: Domain | null): boolean => !!at && live(at.host)
 
 /** A request to a hostname that is a place of ours, a custom domain or the

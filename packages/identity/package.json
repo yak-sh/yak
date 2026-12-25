@@ -35,6 +35,7 @@
     "./socket-bearer": "./socket-bearer.ts",
     "./socket-door": "./socket-door.ts",
     "./token": "./token.ts",
+    "./browser-cookie": "./browser-cookie.ts",
     "./consent": "./consent.ts",
     "./browser-session-rows": "./browser-session-rows.ts"
   },

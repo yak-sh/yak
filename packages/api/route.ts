@@ -20,7 +20,13 @@ import { type Subs, subscriptions } from './subs.ts'
 
 import { type Handler, pathOf } from './routed.ts'
 
-export { type Handler, pathOf, type Route, routed } from './routed.ts'
+export {
+  type Handler,
+  type Passing,
+  pathOf,
+  type Route,
+  routed,
+} from './routed.ts'
 
 /** A check every request passes before any route or door answers it: a
  * plugin's own word on which requests it lets in. It refuses one by throwing

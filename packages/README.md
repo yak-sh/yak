@@ -53,8 +53,9 @@ grouped approximately by function, **not** by dependency order.
 - **[@yaks/billing](./billing)** is what a space pays and uses: the month's
   meter and budgets, trials, comps, subscriptions and where a space stands
   against its plan.
-- **[@yaks/serving](./serving)** answers a request for a hosted app: which file
-  answers, what is woven into its page and what a cache may keep.
+- **[@yaks/serving](./serving)** answers a request for a hosted app: which stack
+  its address names, which file answers, what is woven into its page and what a
+  cache may keep.
 - **[@yaks/release](./release)** manages app drafts, previews, releases and
   rollback.
 - **[@yaks/identity](./identity)** is who is asking: sign-in by code, link and

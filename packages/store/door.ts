@@ -361,6 +361,20 @@ export let doorOf = (
   }, VOUCH)
 }
 
+/** Make `req` the host's own word to a child stack: whatever its sender said
+ * of who is asking is dropped, and what the host says of the app is put in
+ * its place. The key of a keyed write stays, since the child's own doors keep
+ * its receipt under its writer. For a request forwarded whole, a socket's
+ * included, which {@link doorOf} would build anew. */
+export let forwarding = (
+  req: Request,
+  child: string | Child,
+  app: Served,
+): void => {
+  for (let h of VOUCH) if (h != IDEMPOTENCY) req.headers.delete(h)
+  vouched(req, childOf(child), app)
+}
+
 /** A POST that only reads may also be retried on opaque runtime failures. */
 export type FetchCall = Call
 

@@ -12,7 +12,6 @@ import {
   poured,
   readBody,
   refuse as refusedOptions,
-  waits,
   whoDoor,
   writeBytes,
   writeOptions,
@@ -303,7 +302,8 @@ import {
   workerMaxAge,
 } from '@yaks/serving/kept'
 import { immutable } from '@yaks/platform/answers'
-import { sessionCookie } from './browser-cookie.ts'
+import { carrying } from '@yaks/serving/answers'
+import { sessionCookie } from '@yaks/identity/browser-cookie'
 import { noted, serving } from './unseen.ts'
 import { door as reportDoor, flood } from '@yaks/tracker/report'
 import {
@@ -319,7 +319,6 @@ import {
   defect,
   failing,
   invocationKey,
-  onFile,
   refusing,
 } from '@yaks/workerd/defects'
 import { apart } from '@yaks/workerd/hops'
@@ -545,17 +544,6 @@ export let shut = async (
     : nothingHere(env)
 }
 
-// What an error's answer tells the page: the wait it asks for (a stopped
-// store's), and that it is already on file, so the page's reporter
-// (@yaks/tracker/page) files it no second time.
-export let carrying = (error: unknown): Record<string, string> => {
-  let wait = waits(error)
-  return {
-    ...wait == null ? {} : { 'retry-after': String(wait) },
-    ...onFile(error) ? { [FILED]: '1' } : {},
-  }
-}
-
 // A refusal, or a store's answer it relays, keeps its HTTP status through the
 // page's error envelope, and the wait it asks for. A failure raised here is
 // reported with the door's tags and thrown on, never answered as the page's
@@ -681,16 +669,6 @@ let passStandings = async (
     Date.now(),
   )
 }
-
-// An address the app has left, answered as the move it was. Permanent, so a
-// link someone holds heals itself — 301 for a read, 308 for everything else,
-// because a 301 is retried as a GET and a page writing to its old `/api/apply`
-// would land on the new one as a read (C-32574 item 4).
-export let moved = (req: Request, to: string) =>
-  new Response(null, {
-    status: req.method == 'GET' || req.method == 'HEAD' ? 301 : 308,
-    headers: { location: to },
-  })
 
 // One of the platform's own scripts, from its assets, asked the way the
 // browser asked: its validators ride along, so a page that already holds the

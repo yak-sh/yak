@@ -724,8 +724,8 @@ let statusOf = async (
 
 // The row of the name `host` sends its visitors to, out of the trash. Nobody is
 // sent on until it serves, so while `host` does and that row still says it
-// waits, it is looked at, as a visitor's request looks (kernel.ts
-// `domainRoute`).
+// waits, it is looked at, as a visitor's request looks
+// (@yaks/serving/hostnames `domainRoute`).
 let nextOf = async (
   env: Env,
   hosts: Hostname[],

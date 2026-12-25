@@ -1,0 +1,20 @@
+// What this Worker lends the gateway (@yaks/serving/gateway): its pages, its
+// sessions and its look guard. The query Worker lends the same.
+import type { Gate } from '@yaks/serving/gateway'
+import type { Env } from './env.ts'
+import { declined, oops } from './pages.ts'
+import { slid } from './session.ts'
+
+export let gateOf = (env: Env): Gate => ({
+  env,
+  oops: (requestId, filed) => oops(env, requestId, filed),
+  declined: (why, status) => declined(env, why, status),
+  slid: (req, res) => slid(req, env, res),
+  look: async (req, person) => {
+    let [{ refusal }, { directoryAt }] = await Promise.all([
+      import('./look.ts'),
+      import('./directory.ts'),
+    ])
+    return refusal(req, env, directoryAt(env), person)
+  },
+})

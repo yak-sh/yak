@@ -63,6 +63,7 @@ export {
   type Handler,
   type Offers,
   type Options,
+  type Passing,
   type Route,
   routed,
   type Standing,
@@ -149,4 +150,5 @@ export {
   denoUpgrade,
   type Listen,
   type Listener,
+  rebuild,
 } from './deno.ts'

@@ -7,7 +7,7 @@ import {
   agentOf,
 } from '@yaks/connector/agent-token'
 import { sign } from '@yaks/identity/token'
-import { hostCookie } from './browser-cookie.ts'
+import { hostCookie } from '@yaks/identity/browser-cookie'
 import { answer } from './apex.ts'
 import { ADA, SECRET, seeded } from './serving-data-probe.ts'
 import { declared } from './directory-fixture.ts'

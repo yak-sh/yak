@@ -83,16 +83,15 @@
 //     anything else           the front page's own file, page or api door at
 //                             that path: the space's apps own the first path
 //                             segment, the front page answers what is left
-import type { HostStage } from '@yaks/platform/directory-row'
 import { FRIENDS_PANE } from '@yaks/friends/friends-pane'
 import { PILOT_ROOT } from '@yaks/browser/managed-pilot'
 import { compose, type WorkerFacet } from '@yaks/workerd/compose'
 import { headed } from '@yaks/workerd/upgrade'
 import { background, caught, defect } from '@yaks/workerd/defects'
-import { gateway, type HostRoute } from './gateway.ts'
+import { gateway } from '@yaks/serving/gateway'
+import { type Hostnames, hostnames } from '@yaks/serving/hostnames'
+import { gateOf } from './gate.ts'
 import * as apps from './apps.ts'
-import { sealed } from '@yaks/serving/kept'
-import { apex } from '@yaks/platform/host'
 import * as dirPart from './directory.ts'
 import { directory } from './directory.ts'
 import { anonymousPage, copyOf } from '@yaks/directory/directory-copy'
@@ -101,14 +100,8 @@ import { lost, provisioning } from './pages.ts'
 import { conversionOf, keep } from '@yaks/visits/platform-arrival'
 import { badgeFollowed, isPage } from '@yaks/visits/view-point'
 import {
-  aim,
-  appGuideRead,
-  foreign,
-  handedOff,
   hostOf,
-  platform,
   previews,
-  ready,
   type Route,
   route,
   spaced,
@@ -198,182 +191,50 @@ let inSpace = async (req: Request, env: Env, space: string) => {
   return bound(env.APPS, apps.fetch, env).fetch(req)
 }
 
-// A foreign host that has reached the Worker (@yaks/platform/routes origin, T-33036) but
-// has nothing ready to answer with: a domain mid-provisioning, one
-// Cloudflare has stopped serving, or a name the directory has never seen.
-//
-// The directory's cached `stage` (stamped by domain_attach and domain_status,
-// directory.ts `Host`) answers `active` for free, so a live domain pays no
-// Cloudflare call on every request. Anything else asks Cloudflare directly
-// for provisioning and checks ownership (domains.ts `look`). A platform
-// not configured to ask Cloudflare (`reachable`, domains.ts) falls back to a
-// plain "still connecting" line rather than a 500 for every visitor of every
-// domain being set up; that is the one case this catches rather than lets
-// through, and it is a config gap, not a domain's own state.
-let settling = async (
-  env: Env,
-  host: string,
-  attached?: dirPart.Host,
-): Promise<Response | null> => {
-  let { customOf, look } = await import('./domains.ts')
-  let stage: HostStage = attached?.stage == 'error' ? 'error' : 'pending'
-  try {
-    if (attached) {
-      let now = await look(env, attached)
-      // A visitor here can come before DNS shows us that the name has moved.
-      if (now.ready) return null
-      stage = now.stage
-    } else await customOf(env, host)
-  } catch (e) {
-    // No CF_ZONE/CF_HOSTNAMES_TOKEN, or Cloudflare itself unreachable: the
-    // cached stage above (or `pending`, where there is none at all) still
-    // says something true, just without the per-step detail.
-    caught(e, { request: 'domain settling' })
-  }
-  return stage == 'active' ? null : provisioning(host, stage, env)
-}
-
-// A hostname someone else owns, aimed at a place of ours (T-33037, T-34596).
-// Routing stays pure and synchronous; this is a directory read, so it happens
-// here, where the router already holds env — and only for a hostname that is
-// neither ours nor a dev host (@yaks/platform/routes `foreign`). A host the directory has
-// never been given is answered by the provisioning page above.
-//
-// The request is carried to the address that place already has on our own zone
-// (@yaks/platform/routes `aimedAt`, which is the whole of the space/app difference), and
-// every part below routes it from the pure route table the way it routes
-// everything else — so a domain on a space is served by the same rungs as
-// `<space>.yaks.app` rather than by a second copy of them. The browser stays on
-// the person's domain; only the address the platform derives from the request
-// moves, which is what puts a sign-in return on our own zone, where the session
-// cookie is (@yaks/platform/routes `onZone`).
-//
-// An app's mount rides along as `x-yak-mount: /`, because that app is at the
-// domain's root while the address routed on names its prefix, and the parts
-// below have no other way to tell: apps.ts gives the page a `<base href>` at
-// the mount, and never forwards the front page's `/<app>/` to `/` here, which
-// on a domain would be a loop back to the address that arrived (T-33040). A
-// domain on a space sends no mount: nothing moved, so its apps are mounted
-// where their addresses say they are.
-let domainRoute = async (req: Request, env: Env, host: string) => {
-  if (!foreign(host, env)) return null
-  // This lookup reads the host's route. An unfenced copy may supply it for a
-  // write, which the gateway still dispatches once through the app's own door.
-  let write = req.method != 'GET' && req.method != 'HEAD'
-  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-    copy: write || anonymousPage(req) ? copyOf(env) : undefined,
-    currentFallback: write,
-    time: env.CLOCK,
-  })
-  let domain = await dir.domain(host)
-  if (domain?.target && domain.host.trashed) {
-    return new Response(
-      'This domain is in the trash. Its owner can restore it.',
-      { status: 410 },
-    )
-  }
-  if (domain?.host.space && !domain.target) {
-    return new Response('This domain is not attached to an app.', {
-      status: 404,
-    })
-  }
-  if (!domain?.target || !ready({ ...domain.target, host: domain.host })) {
-    let hold = await settling(
-      env,
-      host,
-      domain?.target ? domain.host : undefined,
-    )
-    if (hold) return hold
-    // Provisioning just changed. Route using the committed attachment.
-    domain = await dir.domain(host)
-  }
-  // A browser keeps a permanent redirect, so a name is sent on only once the
-  // one it goes to serves. Until then it shows the place itself.
-  let next = domain?.target && domain.host.to
-    ? await dir.domain(domain.host.to)
-    : null
-  if (
-    next?.target && !next.host.trashed &&
-    (ready({ ...next.target, host: next.host }) ||
-      !await settling(env, next.host.name, next.host))
-  ) {
-    let url = new URL(req.url)
-    return apps.moved(
-      req,
-      `https://${next.host.name}${url.pathname}${url.search}`,
-    )
-  }
-  return domain?.target ?? null
-}
-
 // The slice of a handler's context the letter door needs (`email` below).
 export type Lent = { waitUntil: (work: Promise<unknown>) => void }
 
-// Host-owned paths and custom hostname resolution precede app routing.
-let onHost: HostRoute = async (req, env, host, r, next) => {
-  // What the platform owns rather than an app (@yaks/platform/routes `platform`),
-  // decided from the hostname the request arrived at: `/.well-known/` on
-  // our own hostnames, where an app would otherwise grant authority over
-  // a name that is ours. A customer's own domain is never in here — the
-  // name is theirs, so the grant is theirs to make.
-  //
-  // At the apex the platform answers: `serve` hands the oauth metadata to
-  // identity.ts and the apps-directory token to its own line, and
-  // everything else under the prefix is a soft 404, since nothing else
-  // there is ours to publish. On a space's hostname the platform owns the
-  // address and has nothing to say at it — an app must not get it.
-  let asked = new URL(req.url).pathname
-  if (host == apex(env) && /^\/_operator-panel(?:\/|$)/.test(asked)) {
-    let { answerPanel } = await import('./operator-panel.ts')
-    let answer = await answerPanel(req, env)
-    if (answer) return answer
-  }
-  if (host == apex(env) && asked == FRIENDS_PANE) {
-    let { answerFriendsPane } = await import('./friends-pane.ts')
-    let answer = await answerFriendsPane(req, env)
-    if (answer) return answer
-  }
-  if (platform(host, asked, env)) {
-    return sealed(
-      r.space != null ? lost(env) : await next(req),
-      env,
-    )
-  }
-  // Custom-domain sign-in lands here (identity.ts `handoff`): the one
-  // identity door a customer's own hostname answers, caught before `aim`
-  // carries the request off to the app, so this hostname sets its own
-  // host-only session cookie rather than the app store answering a sign-in
-  // path. It is a foreign host by construction — a space's `.yaks.app`
-  // hostname already carries the platform cookie and never needs it.
-  if (handedOff(host, asked, env)) {
-    return sealed(
-      await bound(
-        env.IDENTITY,
-        (await import('./apex.ts')).identity,
-        env,
-      ).fetch(req),
-      env,
-    )
-  }
-  // A domain mid-provisioning, or one Cloudflare has stopped serving
-  // (`settling` above): answered before space isolation and routing,
-  // because there is nothing yet to isolate or route to — every path on
-  // a host like this gets the same branded page, not just `/`.
-  let domain = await domainRoute(req, env, host)
-  if (domain instanceof Response) return sealed(domain, env)
-  if (appGuideRead(req.method, asked)) {
-    return sealed(await env.ASSETS.fetch(req), env)
-  }
-  return r.space == null && domain
-    ? (given: Request) => aim(given, host, domain, env)
-    : null
-}
+// What this Worker lends the hostname pipeline (@yaks/serving/hostnames).
+let hosted = (env: Env): Hostnames<dirPart.Host> => ({
+  env,
+  // This lookup reads the host's route. An unfenced copy may supply it for a
+  // write, which the gateway still dispatches once through the app's own door.
+  domain: (req) => {
+    let write = req.method != 'GET' && req.method != 'HEAD'
+    let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
+      copy: write || anonymousPage(req) ? copyOf(env) : undefined,
+      currentFallback: write,
+      time: env.CLOCK,
+    })
+    return (name) => dir.domain(name)
+  },
+  // An unattached name is only looked up, so a misconfigured one is heard.
+  look: async (name, host) => {
+    let { customOf, look } = await import('./domains.ts')
+    if (host) return look(env, host)
+    await customOf(env, name)
+  },
+  early: async (req, path) => {
+    if (/^\/_operator-panel(?:\/|$)/.test(path)) {
+      return (await import('./operator-panel.ts')).answerPanel(req, env)
+    }
+    if (path == FRIENDS_PANE) {
+      return (await import('./friends-pane.ts')).answerFriendsPane(req, env)
+    }
+    return null
+  },
+  handoff: async (req) =>
+    bound(env.IDENTITY, (await import('./apex.ts')).identity, env).fetch(req),
+  guide: (req) => env.ASSETS.fetch(req),
+  lost: () => lost(env),
+  provisioning: (name, stage) => provisioning(name, stage, env),
+})
 
 export let wrap = (
   req: Request,
   env: Env,
   next: (req: Request) => Promise<Response>,
-): Promise<Response> => gateway(req, env, next, onHost)
+): Promise<Response> => gateway(req, gateOf(env), next, hostnames(hosted(env)))
 
 // The third entry point, and the one no URL names: a letter (T-33684,
 // T-33687). Email Routing's catch-all on the yaks.app zone points every

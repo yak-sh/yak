@@ -857,7 +857,8 @@ header through a supplied callback, returning the response unchanged.
 filters with the four endpoints. Exact paths take precedence over routes with a
 compiled `pattern` (a `URLPattern`), followed by prefixes ending in `*`.
 Patterns with more literal text and longer prefixes win within their groups.
-Plugin order breaks ties. Only an exact route can override an endpoint.
+Plugin order breaks ties. A route may pass by answering `null` (`Passing`), and
+the next closest is asked. Only an exact route can override an endpoint.
 [`toolRoutes`](../tools/README.md#http-route-and-views) compiles named tool
 paths such as `/books/:id` and passes their parameters to the tool. Host commits
 from `host.feed` reach the subscription registry as well as local graph commits.

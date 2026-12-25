@@ -11,6 +11,25 @@ It also answers a file kept in a space's bucket (`space-file`) and an app's page
 as an agent asked for it (`agent-page`), and names yaks.app's pages and controls
 in the timings it takes (`interaction`, `interaction-browser`).
 
+## Which stack answers
+
+- `gateway`: what every request to a meta-stack passes: the address it is routed
+  by, space isolation, one catch that reports a failure and lets a deliberate
+  refusal through, and the session and transport headers its answer leaves with.
+  Its host lends its pages, its sessions and what a look may read (`Gate`)
+- `hostnames`: what the hostname a request arrived at means: the addresses the
+  platform owns, a sign-in handed to a person's own domain, and that domain
+  carried to the space or app it opens. Its host lends the directory's read of a
+  domain and the provider's word on one still being set up (`Hostnames`)
+- `routes`: the routes facet: a meta-stack's apps at `/<app>/` on its own host.
+  It finds the `app` entity by its slug and asks the children loan
+  ([@yaks/host](../host/README.md#child-stacks)) for its door, telling the child
+  its mount and who is asking, never the credential. The person the config names
+  is the apps' owner; anyone else is a stranger, and a path no app is at passes
+  to the next route. A config with no `stacks.app` gets no route
+- `answers`: `moved`, a permanent redirect, and `carrying`, the headers an
+  error's answer tells its page
+
 ## Which file answers
 
 - `ladder`: what an address under a space answers, decided rung by rung, the

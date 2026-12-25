@@ -7413,6 +7413,9 @@ importers:
       '@yaks/draft':
         specifier: 0.2.43
         version: link:../draft
+      '@yaks/ram':
+        specifier: 0.2.43
+        version: link:../ram
       '@yaks/release':
         specifier: 0.2.43
         version: link:../release

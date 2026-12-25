@@ -34,7 +34,7 @@ import type {
   Handler,
   Identify,
   Offers,
-  Route,
+  Passing,
   Told,
 } from '@yaks/api'
 import type { Feed, Host, Role, View } from './mod.ts'
@@ -455,7 +455,7 @@ export let assemble = (
       let store: Host['storage'] | undefined
       let watching: Effects | undefined
       let answering: Handler | undefined
-      let paths: Route[] = []
+      let paths: Passing[] = []
       let filters: Filter[] = []
       let arrivals: Arrived[] = []
       let offering: Offers[] = []

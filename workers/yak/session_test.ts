@@ -39,7 +39,8 @@ import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { platform } from './testing.ts'
 import { browsers, endAll } from './browser-sessions.ts'
-import { gateway } from './gateway.ts'
+import { gateOf } from './gate.ts'
+import { gateway } from '@yaks/serving/gateway'
 
 let SECRET = 'a-probe-secret'
 let { env: ENV } = platform(SECRET, { APEX: 'yaks.app' })
@@ -105,7 +106,7 @@ let cookieSet = (response: Response) =>
 let through = (cookie: string) =>
   gateway(
     new Request('https://yaks.app/', { headers: { cookie } }),
-    ENV,
+    gateOf(ENV),
     () => Promise.resolve(new Response('ok')),
   )
 

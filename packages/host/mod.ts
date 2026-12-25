@@ -20,7 +20,14 @@ import type {
   Stmt,
   WriteLog,
 } from '@yaks/sql'
-import type { Filter, Handler, Identify, Offers, Route, Told } from '@yaks/api'
+import type {
+  Filter,
+  Handler,
+  Identify,
+  Offers,
+  Passing,
+  Told,
+} from '@yaks/api'
 import type { Anatomy, AnatomyObserver } from '@yaks/code/anatomy'
 import type { Contributions } from '@yaks/ui/contributions'
 import type { Blobs } from '@yaks/blob'
@@ -272,7 +279,7 @@ export interface Host {
    * names them. Gathered only by a process serving `web` where a plugin
    * hosts them: nothing else here answers a request. */
   ui: Contributions
-  routes: Route[]
+  routes: Passing[]
   /** every filter the listed plugins put in front of those routes
    * ({@link RoutesFacet.filter}), gathered where the routes are. */
   filters: Filter[]

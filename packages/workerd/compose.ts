@@ -14,7 +14,7 @@
 // host reads them (@yaks/host/config `revealed`): `{"binding": "AI"}` is the
 // binding, `{"secret": "KEY"}` the secret. What is built from one env is kept
 // for as long as that env object is.
-import { type Route, routed } from '@yaks/api/routed'
+import { type Passing, routed } from '@yaks/api/routed'
 import { lazy } from '@yaks/fp'
 import {
   type Config,
@@ -56,12 +56,8 @@ export type Deferred = {
   entered?: boolean
 }
 
-/** A route a plugin adds to a Worker. Its answer may be `null`: the request
- * is not its after all (a hostname it does not serve, a door it does not
- * know), and the router asks the next route. */
-export type WorkerRoute = Omit<Route, 'handle'> & {
-  handle: (request: Request) => Response | null | Promise<Response | null>
-}
+/** A route a plugin adds to a Worker, which may pass (@yaks/api/routed). */
+export type WorkerRoute = Passing
 
 /** What a plugin puts around the routes from its own on: it is handed each
  * request and `next`, which asks those routes, and answers what it decides.
@@ -204,7 +200,7 @@ export let compose = (
         let ask = async (request: Request) => {
           let path = new URL(request.url).pathname
           for (let route of routes) {
-            if (!routed(route as Route, request.method, path)) continue
+            if (!routed(route, request.method, path)) continue
             let answered = await route.handle(request)
             if (answered) return answered
           }

@@ -19,8 +19,8 @@ import {
   DOORS,
   type Filter,
   type Handler,
+  type Passing,
   pathOf,
-  type Route,
   routed,
 } from './route.ts'
 import { type Report, served } from './request.ts'
@@ -56,7 +56,7 @@ export type Hosting = {
   storage?: Pick<Storage, 'revision'>
   stopping?: AbortSignal
   who: Authenticate
-  routes: Route[]
+  routes: Passing[]
   filters?: Filter[]
   feed?: (each: (news: News) => void | Promise<void>) => () => void
   /** Host telemetry, supplied with the failing request bundle. */
@@ -68,9 +68,9 @@ export type Hosting = {
 
 // Literal paths beat parameters, which beat prefixes. Parameter names
 // have no weight. Preserve plugin order between equal matches.
-let exact = (r: Route) => !r.pattern && !r.path.endsWith('*')
-let literal = (r: Route) => r.path.replace(/:\w+/g, '').length
-let closer = (a: Route, b: Route) => {
+let exact = (r: Passing) => !r.pattern && !r.path.endsWith('*')
+let literal = (r: Passing) => r.path.replace(/:\w+/g, '').length
+let closer = (a: Passing, b: Passing) => {
   if (exact(a) || exact(b)) return exact(a)
   if (a.pattern && b.pattern) return literal(a) >= literal(b)
   if (a.pattern || b.pattern) return !!a.pattern
@@ -151,7 +151,8 @@ let graphDoor = (host: Hosting, options: Options, report?: Report) => {
  *
  * The route that names the path most closely wins, whichever plugin listed it:
  * literals, then patterns, then prefixes, with longer prefixes first and
- * plugin order between equals. `/apply`, `/query` and `/ws` are exact paths, so a plugin's
+ * plugin order between equals. A route may pass by answering null, and the next
+ * closest is asked. `/apply`, `/query` and `/ws` are exact paths, so a plugin's
  * catch-all (`/*`) answers only what nothing else claims. A request no route
  * claimed goes to the doors, which refuse anything they do not serve.
  */
@@ -169,18 +170,17 @@ export let handler = (host: Hosting, options: Options = {}): Handler => {
   let door = options.doors === false
     ? undefined
     : graphDoor(host, options, report)
-  let claimed = (request: Request): Route | undefined => {
+  // The routes that match a request, closest first.
+  let claiming = (request: Request): Passing[] => {
     let path = new URL(request.url).pathname
-    let route = routes.filter((r) => routed(r, request.method, path))
-      .reduce<Route | undefined>(
-        (best, r) => best && closer(best, r) ? best : r,
-        undefined,
-      )
-    return route &&
-        (!door || exact(route) || !DOORS.includes(pathOf(request, under)))
-      ? route
-      : undefined
+    let doors = door && DOORS.includes(pathOf(request, under))
+    return routes
+      .filter((r) => routed(r, request.method, path) && (!doors || exact(r)))
+      .sort((a, b) => closer(b, a) ? closer(a, b) ? 0 : 1 : -1)
   }
+  // The route that answered, where one before it passed.
+  let took = new WeakMap<Request, Passing>()
+  let claimed = (request: Request) => took.get(request) ?? claiming(request)[0]
   let filters = host.filters ?? []
   let routeOf = (request: Request) => {
     let path = pathOf(request, under)
@@ -206,17 +206,22 @@ export let handler = (host: Hosting, options: Options = {}): Handler => {
       refusing(socket, error)
       return response
     }
-    let route = claimed(request)
-    if (!route) {
-      return door ? door(request) : new Response(null, { status: 404 })
+    for (let route of claiming(request)) {
+      took.set(request, route)
+      let answered = await asking(
+        asker(request),
+        () => route.handle(request),
+      )
+      if (!answered) continue
+      return request.method == 'HEAD' ? new Response(null, answered) : answered
     }
-    let answered = await route.handle(request)
-    return request.method == 'HEAD' ? new Response(null, answered) : answered
+    took.delete(request)
+    return door ? door(request) : new Response(null, { status: 404 })
   }
   return served((request) => asking(asker(request), () => answer(request)), {
     graph: host.graph,
     report,
     route: routeOf,
-    redact: (request) => claimed(request)?.sensitive === true,
+    redact: (request) => claiming(request).some((r) => r.sensitive),
   })
 }

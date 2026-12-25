@@ -3,6 +3,7 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./answers": "./answers.ts",
     "./app-file": "./app-file.ts",
     "./app-style-guide": "./app-style-guide.ts",
     "./asset-response": "./asset-response.ts",
@@ -15,6 +16,9 @@
     "./files-routes": "./files-routes.ts",
     "./framed-draft": "./framed-draft.ts",
     "./front": "./front.ts",
+    "./gateway": "./gateway.ts",
+    "./hostnames": "./hostnames.ts",
+    "./routes": "./routes.ts",
     "./hold": "./hold.ts",
     "./home-globs": "./home-globs.ts",
     "./home-router": "./home-router.ts",
@@ -103,6 +107,7 @@
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
     "@yaks/draft": "0.2.43",
+    "@yaks/ram": "0.2.43",
     "@yaks/release": "0.2.43",
     "@yaks/testing": "0.2.43",
     "linkedom": "^0.18.12",

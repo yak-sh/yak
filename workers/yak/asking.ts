@@ -6,7 +6,7 @@
 // browser does not compile the sign-in door (T-148770).
 import { type Host, url as hostUrl } from '@yaks/platform/host'
 import { verify } from '@yaks/identity/token'
-import { sessionCookie } from './browser-cookie.ts'
+import { sessionCookie } from '@yaks/identity/browser-cookie'
 import { type Directory, directory } from './directory.ts'
 import type { Role } from '@yaks/platform/directory-types'
 import { copyOf } from '@yaks/directory/directory-copy'

@@ -1,13 +1,12 @@
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { test } from '@yaks/testing'
 import {
-  HOST_COOKIE,
   hostCookie,
   protectedCookie,
   sessionCookie,
   SHARED_UNTIL,
-} from './browser-cookie.ts'
-import { COOKIE, cookieValue } from '@yaks/platform/cookie'
+} from '@yaks/identity/browser-cookie'
+import { COOKIE, cookieValue, HOST_COOKIE } from '@yaks/platform/cookie'
 import { sign } from '@yaks/identity/token'
 import { bindings } from './binding-probe.ts'
 import { connector, kernel, signIn } from './probe.ts'

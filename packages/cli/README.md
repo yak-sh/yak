@@ -629,7 +629,7 @@ exports none of a process's facets contributes nothing to that process.
 | `./tools`   | `graph`    | `runs?: (host, options) => Runs`, keyed by declared tool name, and `recovers?` likewise for tools that declare `outlasts.recovers`             |
 | `./cli`     | `yak`      | `commands?: CliCommand[]`, direct terminal controls with a composed host                                                                       |
 | `./effects` | `effects`  | `effects?: (host, options) => Handlers`, keyed by declared effect name                                                                         |
-| `./routes`  | `web`      | `routes?: (host, options) => Route[]`, `filter?`, and at most one `handler?`                                                                   |
+| `./routes`  | `web`      | `routes?: (host, options) => Passing[]`, `filter?`, and at most one `handler?`                                                                 |
 | `./service` | its plugin | `service?: (host, options, signal)` for a duty                                                                                                 |
 | `.`         |            | Public types and library functions; not loaded by `compose`                                                                                    |
 

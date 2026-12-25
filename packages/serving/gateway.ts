@@ -1,8 +1,13 @@
+// What every request to a meta-stack passes, whichever machine it runs on: the
+// address it is routed by, space isolation, one catch that reports a failure
+// and lets a deliberate refusal through, and the session and transport headers
+// its answer leaves with. Which child answers is ./hostnames.ts's and the
+// routes'. What only the host has (its pages, its sessions) it lends.
 import { CallError, refused as toolRefusal } from '@yaks/tools/errors'
 import { FILED } from '@yaks/api/refuse'
 import { AppWorkerTimeout } from '@yaks/store/app-worker'
-import { apex } from '@yaks/platform/host'
-import { sealed } from '@yaks/serving/kept'
+import { looking, protectedCookie } from '@yaks/identity/browser-cookie'
+import { apex, type Host } from '@yaks/platform/host'
 import {
   admitted,
   apexMark,
@@ -15,20 +20,38 @@ import {
   unmounted,
 } from '@yaks/platform/routes'
 import { disconnected, origin, pageAttempt } from '@yaks/tracker/report'
-import { carrying } from './apps.ts'
-import { looking, protectedCookie } from './browser-cookie.ts'
-import { defect, filing, within } from '@yaks/workerd/defects'
-import type { Env } from './env.ts'
-import { declined, oops } from './pages.ts'
-import { slid } from './session.ts'
 import { refusal } from '@yaks/tracker/unseen'
+import { defect, filing, within } from '@yaks/workerd/defects'
+import { carrying } from './answers.ts'
+import { sealed } from './kept.ts'
 
-type Next = (req: Request) => Promise<Response>
+/** The routes behind the gateway. */
+export type Next = (req: Request) => Promise<Response>
+
+/** What the gateway reads of its host's environment. */
+export type GateEnv = Host & Parameters<typeof within>[0] & {
+  SESSION_SECRET?: string
+  WORKER_NAME?: string
+}
+
+/** What a host lends the gateway. */
+export type Gate = {
+  env: GateEnv
+  /** the page a failure of ours answers, naming its request and whether it is
+   * on file */
+  oops: (requestId?: string, filed?: boolean) => Response
+  /** the page a refusal answers, in its own words */
+  declined: (why: string, status: number) => Response
+  /** an answer with the caller's session renewed, where it is due */
+  slid: (req: Request, res: Response) => Promise<Response>
+  /** why a sign-in that may only look (`Claims.look`) may not make this
+   * request, or null where it may */
+  look?: (req: Request, person: string) => Promise<Response | null>
+}
 
 /** A hostname can answer on its own or carry an admitted request to its app. */
 export type HostRoute = (
   req: Request,
-  env: Env,
   host: string,
   route: Route,
   next: Next,
@@ -36,27 +59,24 @@ export type HostRoute = (
 
 let hosting = async (
   req: Request,
-  env: Env,
+  gate: Gate,
   next: Next,
   resolve?: HostRoute,
 ): Promise<Response> => {
+  let { env } = gate
   req = collapsed(req)
   let host = hostOf(req, env)
   let r = route(host, new URL(req.url).pathname, env)
   try {
     req = unmounted(req)
-    // A look reads and nothing more (look.ts), before any part or host
-    // route sees it.
+    // A look reads and nothing more, before any part or host route sees
+    // it.
     let look = await looking(req, env)
     if (look) {
-      let [{ refusal }, { directoryAt }] = await Promise.all([
-        import('./look.ts'),
-        import('./directory.ts'),
-      ])
-      let refused = await refusal(req, env, directoryAt(env), look.person)
+      let refused = await gate.look?.(req, look.person)
       if (refused) return sealed(refused, env)
     }
-    let onHost = await resolve?.(req, env, host, r, next)
+    let onHost = await resolve?.(req, host, r, next)
     if (onHost instanceof Response) return onHost
     // Space isolation (@yaks/platform/routes `admitted`), before `aim`
     // moves the address, since what must match is what the browser
@@ -119,7 +139,7 @@ let hosting = async (
           env,
         )
       }
-      let page = tool ? declined(env, said, status) : oops(env)
+      let page = tool ? gate.declined(said, status) : gate.oops()
       return sealed(
         new Response(page.body, {
           status,
@@ -129,7 +149,7 @@ let hosting = async (
       )
     }
     // Failures here belong to the platform. The app's worker has its own
-    // reporting boundary in dispatch.ts.
+    // reporting boundary.
     // The host the router routed by, not the one the socket arrived on: it
     // is what names the space and the app this was on its way to, and after
     // `aimed` it is the address the platform derived rather than the
@@ -168,7 +188,7 @@ let hosting = async (
         env,
       )
     }
-    return oops(env, requestId, told)
+    return gate.oops(requestId, told)
   }
 }
 
@@ -178,11 +198,12 @@ let hosting = async (
 let served = 0
 export let gateway = (
   req: Request,
-  env: Env,
+  gate: Gate,
   next: Next,
   resolve?: HostRoute,
-): Promise<Response> =>
-  within(
+): Promise<Response> => {
+  let { env } = gate
+  return within(
     env,
     {},
     async () => {
@@ -190,14 +211,14 @@ export let gateway = (
       let res = await protectedCookie(
         req,
         env,
-        await slid(req, env, await hosting(req, env, next, resolve)),
+        await gate.slid(req, await hosting(req, gate, next, resolve)),
       )
       let host = hostOf(req, env)
       if (host != apex(env) && !host.endsWith(`.${apex(env)}`)) return res
       // Every answer on our zone, including refusals and failures, carries
       // the transport policy. A customer's domain keeps its own policy.
       // Rebuilding handles immutable asset headers; an upgrade keeps the
-      // runtime's socket, just as dispatch.ts does.
+      // runtime's socket, as an app's own answer does.
       let headers = new Headers(res.headers)
       headers.set(
         'strict-transport-security',
@@ -238,3 +259,4 @@ export let gateway = (
       ),
     },
   )
+}

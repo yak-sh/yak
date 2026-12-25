@@ -31,10 +31,16 @@ let found = (): Upgrader | null => {
 // `rebuild` makes remembers the one Deno served, and the upgrade takes that.
 let served = new WeakMap<Request, Request>()
 
-/** `new Request(request, init)`, which still upgrades to a WebSocket through
- * {@link denoUpgrade} as the request Deno served. */
-export let rebuild = (request: Request, init: RequestInit): Request => {
+/** `new Request(request, init)`, at `url` where one is given, which still
+ * upgrades to a WebSocket through {@link denoUpgrade} as the request Deno
+ * served. */
+export let rebuild = (
+  request: Request,
+  init: RequestInit,
+  url?: URL,
+): Request => {
   let copy = new Request(request, init)
+  if (url) copy = new Request(url, copy)
   served.set(copy, served.get(request) ?? request)
   return copy
 }
