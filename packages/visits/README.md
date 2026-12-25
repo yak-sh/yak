@@ -53,6 +53,9 @@ equal(classed(new Request('https://yaks.app/')), 'bot')
 
 ## The funnel
 
+- `sample-store`: `samples` makes and clears the store a stranger reads a
+  private published app from, over the store doors, declarations and bucket its
+  host lends.
 - `funnel`: `Funnel`, yaks.app's own funnel as its admin route answers it,
   `funnelLines`, the lines a person reads it in, and `doorSays`, the way in
   apart from a home page opened earlier

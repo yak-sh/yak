@@ -30,6 +30,7 @@
     "./visits-browser": "./visits-browser.ts",
     "./visits-view": "./visits-view.ts",
     "./visits": "./visits.ts",
+    "./sample-store": "./sample-store.ts",
     "./uptake-words": "./uptake-words.ts",
     "./variant": "./variant.ts"
   },
@@ -41,6 +42,9 @@
   "license": "Apache-2.0",
   "description": "Who came to a site: visitors and bots, where a visit came from, the funnel, visit counts and telling ad networks of conversions.",
   "dependencies": {
+    "@yaks/blob": "0.2.43",
+    "@yaks/durable-object": "0.2.43",
+    "@yaks/store": "0.2.43",
     "@yaks/browser": "0.2.43",
     "@yaks/client": "0.2.43",
     "@yaks/cloudflare": "0.2.43",

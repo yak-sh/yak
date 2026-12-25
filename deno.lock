@@ -7393,10 +7393,12 @@
         "packageJson": {
           "dependencies": [
             "npm:@jsr/std__assert@1",
+            "npm:@yaks/blob@0.2.43",
             "npm:@yaks/browser@0.2.43",
             "npm:@yaks/client@0.2.43",
             "npm:@yaks/cloudflare@0.2.43",
             "npm:@yaks/dashboard@0.2.43",
+            "npm:@yaks/durable-object@0.2.43",
             "npm:@yaks/edge@0.2.43",
             "npm:@yaks/effects@0.2.43",
             "npm:@yaks/fp@0.2.43",
@@ -7408,6 +7410,7 @@
             "npm:@yaks/query@0.2.43",
             "npm:@yaks/ram@0.2.43",
             "npm:@yaks/sql@0.2.43",
+            "npm:@yaks/store@0.2.43",
             "npm:@yaks/testing@0.2.43",
             "npm:@yaks/text@0.2.43",
             "npm:@yaks/tools@0.2.43",

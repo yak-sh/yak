@@ -9323,6 +9323,9 @@ importers:
 
   packages/visits:
     dependencies:
+      '@yaks/blob':
+        specifier: 0.2.43
+        version: link:../blob
       '@yaks/browser':
         specifier: 0.2.43
         version: link:../browser
@@ -9335,6 +9338,9 @@ importers:
       '@yaks/dashboard':
         specifier: 0.2.43
         version: link:../dashboard
+      '@yaks/durable-object':
+        specifier: 0.2.43
+        version: link:../durable-object
       '@yaks/edge':
         specifier: 0.2.43
         version: link:../edge
@@ -9365,6 +9371,9 @@ importers:
       '@yaks/sql':
         specifier: 0.2.43
         version: link:../sql
+      '@yaks/store':
+        specifier: 0.2.43
+        version: link:../store
       '@yaks/text':
         specifier: 0.2.43
         version: link:../text
