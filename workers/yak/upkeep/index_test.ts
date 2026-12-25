@@ -3,11 +3,12 @@
 import { line } from '@yaks/query'
 import { equal, test, until } from '@yaks/testing'
 import { SEATED } from '../build-door.ts'
-import { stamp } from '../directory.ts'
+import { appStore, stamp } from '../directory.ts'
+import { KERNEL, metaOf } from '@yaks/store/meta'
 import type { Env } from '../env.ts'
-import { fresh, letters, recording, signIn } from '../probe.ts'
+import { fresh, letters, recording, seed, signIn } from '../probe.ts'
 import { meta } from '../speaks.ts'
-import { kills, pages, seats, trash, upkeep } from '../upkeep.ts'
+import { appUpkeep, kills, pages, seats, trash, upkeep } from '../upkeep.ts'
 import worker, { Room } from './index.ts'
 
 type Bound = Parameters<typeof worker.fetch>[1]
@@ -15,6 +16,7 @@ type Bound = Parameters<typeof worker.fetch>[1]
 let { purged, PURGER } = recording()
 let told: string[] = []
 let left: string[][] = []
+let did: unknown[][] = []
 let env!: Env
 let k = await fresh({}, (given: Env) => {
   env = given
@@ -36,6 +38,15 @@ let k = await fresh({}, (given: Env) => {
     },
   } as unknown as Env['BUILDER']
   let asked = seats(env)
+  let forApps = Object.fromEntries(
+    Object.entries(appUpkeep(env)).map(([name, run]) => [
+      name,
+      (...said: unknown[]) => {
+        did.push([name, ...said])
+        return (run as (...said: unknown[]) => unknown)(...said)
+      },
+    ]),
+  )
   let rooms = new Map<string, Room>()
   let bound = {
     STORE: env.STORE,
@@ -46,6 +57,7 @@ let k = await fresh({}, (given: Env) => {
       ...kills(env),
       ...pages(env),
       ...asked,
+      ...forApps,
       ownersLeft: (space: string, gone: string[]) => {
         left.push([space, ...gone])
         return asked.ownersLeft(space, gone)
@@ -141,4 +153,85 @@ test('an owner who shared MCP servers is written to once on leaving', () => {
     ),
     [true],
   )
+})
+
+test("yak-upkeep does what an app's store owes outside itself", async () => {
+  let slug = `upkeep${crypto.randomUUID().slice(0, 6)}`
+  let them = await seed(k, [{ slug, apps: ['club'] }])
+  let app = them.eids[`${slug}/club`]
+  let space = (await k.dir.at(them.eids[slug]))!
+  let club = metaOf(
+    appStore(env.STORE, space, (await k.dir.app(space, 'club'))!, env),
+    KERNEL,
+  )
+  let form = crypto.randomUUID(), gone = crypto.randomUUID()
+  let via = crypto.randomUUID(), sha = 'ab'.repeat(32)
+  await club.apply([
+    { entity: { eid: form }, form: {}, doc: { title: 'Sign up' } },
+    { entity: { eid: gone }, doc: { title: 'Old' }, $actor: { via } },
+    { entity: { eid: sha }, blob: { bytes: 3 } },
+  ])
+  await club.apply([
+    { entity: { eid: gone }, $delete: true },
+    { entity: { eid: sha }, $delete: true },
+  ])
+  let mine = () => did.filter((d) => d[1] == app)
+  await until(
+    () =>
+      ['formed', 'mourned', 'withdrew'].every((n) =>
+        mine().some((d) => d[0] == n)
+      ),
+    { label: 'the work asked for', timeout: 5_000 },
+  )
+  await until(async () => (await k.dir.app(space, 'club'))?.forms, {
+    label: 'the form marked',
+  })
+  equal(
+    mine().some((d) => d[0] == 'mourned' && (d[2] as string[]).includes(gone)),
+    true,
+  )
+})
+
+test("a preview's rows are never told of as its live app's", async () => {
+  let slug = `preview${crypto.randomUUID().slice(0, 6)}`
+  let them = await seed(k, [{ slug, apps: ['club'] }])
+  let eid = them.eids[`${slug}/club`]
+  let space = (await k.dir.at(them.eids[slug]))!
+  let app = {
+    ...(await k.dir.app(space, 'club'))!,
+    store: `preview/${crypto.randomUUID()}`,
+    scope: 'store' as const,
+  }
+  let door = appStore(env.STORE, space, app)
+  let expiring = await door('/expires', {
+    method: 'POST',
+    body: JSON.stringify({ at: Date.now() + 60_000, context: { space, app } }),
+  }, KERNEL)
+  equal(expiring.ok, true)
+  await expiring.body?.cancel()
+  let draft = metaOf(door, KERNEL)
+  let gone = crypto.randomUUID(), sha = 'cd'.repeat(32)
+  let mine = () => did.filter((d) => d[1] == eid).map((d) => d[0])
+  await k.settled()
+  let before = mine().length
+  await draft.apply([
+    { entity: { eid: crypto.randomUUID() }, form: {}, doc: { title: 'Join' } },
+    { entity: { eid: gone }, doc: { title: 'Old' } },
+    { entity: { eid: sha }, blob: { bytes: 3 } },
+  ])
+  await draft.apply([
+    { entity: { eid: gone }, $delete: true },
+    { entity: { eid: sha }, $delete: true },
+  ])
+  let runs = async () =>
+    (await draft.query(
+      line`.effect.handler=${['form_held', 'notify_deaths', 'delete_upload']}`,
+      { trusted: true, live: true },
+    )).length
+  equal(await runs() > 0, true)
+  await until(async () => !await runs(), {
+    label: "the preview's runs taken",
+    timeout: 5_000,
+  })
+  equal(mine().slice(before), [])
 })

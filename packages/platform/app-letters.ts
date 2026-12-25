@@ -29,17 +29,6 @@ export let workers: Config['workers'] = {
       '@yaks/mail',
       '@yaks/phone',
       { use: '@yaks/platform', words: ['notice_post'] },
-    ],
-  },
-}
-
-/** What it has the code of. A store deploys first, so an effect is here, live,
- * before a store leaves it to this worker. */
-export let able: Config['workers'] = {
-  letters: {
-    realtime: true,
-    plugins: [
-      ...workers!.letters.plugins,
       '@yaks/chat',
       { use: '@yaks/forms', words: ['form_post'] },
     ],

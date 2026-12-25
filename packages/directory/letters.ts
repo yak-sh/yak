@@ -79,7 +79,7 @@ export let letters = <Env extends object>(
             '@yaks/chat',
             '@yaks/forms',
           ],
-          workers: app.able,
+          workers: app.workers,
         },
       },
     },

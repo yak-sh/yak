@@ -71,11 +71,11 @@ binding names it, the directory's Store rings it and runs no `mail_post` or
 `text_post` of its own; it claims each through the Store's door and hands it to
 the kernel's `Mail` or `Texts` entrypoint, so it holds no key. It does the same
 for each app's Store (@yaks/platform/app-letters): its `mail_post`, `mail_copy`,
-`text_post` and `notice_post`. An app's ring says its app, space and addresses,
-and the kernel's `AppLetters` entrypoint sends from them and counts each letter
-to that space. Without the binding each Store sends its own, so removing the
-binding is the way back: what is still owed is rows, and the Store's own pool
-takes them.
+`text_post`, `notice_post`, `chat_post` and `form_post`. An app's ring says its
+app, space and addresses, and the kernel's `AppLetters` entrypoint sends from
+them and counts each letter to that space. Without the binding each Store sends
+its own, so removing the binding is the way back: what is still owed is rows,
+and the Store's own pool takes them.
 
 Four more Workers do what the directory owes and nobody waits on. Its Store
 rings each as a service, and each claims its runs through the Store's door and
@@ -95,7 +95,10 @@ the kernel does what needs one.
   sweep, and what a directory write owes the edge and its seats
   (@yaks/directory/effects), through the kernel's `Upkeep`. It also relays
   (@yaks/directory/relay) trash notices, samples, icons, splashes, member
-  letters, outreach trials and the refusal report.
+  letters, outreach trials and the refusal report. For each app's Store it does
+  what that owes outside itself (@yaks/platform/app-upkeep): a form, a guest's
+  writes or a withdrawn upload told to the directory, a death told to the
+  space's other apps, and a lapsed call closed at Realtime.
 - `yak-account` (`account/`, bound as `ACCOUNT`) registers, renews and looks
   after domains (@yaks/directory/domains-effects) and keeps connections
   (@yaks/directory/connections-effects), through the kernel's `Account`. It also

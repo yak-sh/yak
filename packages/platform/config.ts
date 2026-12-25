@@ -7,6 +7,7 @@ import type { FacetName } from '@yaks/host'
 import { sessionLens } from '@yaks/session/lens'
 import { hosted } from './app-vocab.ts'
 import { mail, phone, workers as letters } from './app-letters.ts'
+import { workers as upkeep } from './app-upkeep.ts'
 import { modelFamilies, modelOutputs } from '@yaks/model/app-model-families'
 
 /** The sandbox image a store's shell jobs run in, by the tag its Dockerfile
@@ -304,7 +305,7 @@ export let appVersionsConfig: Config = {
 }
 
 // The workers an app's store may leave its effects to.
-let staff: NonNullable<Config['workers']> = { ...letters }
+let staff: NonNullable<Config['workers']> = { ...letters, ...upkeep }
 
 let staffs = new Map<string, Config>()
 /** {@link appConfig}, or {@link appVersionsConfig} for a store that keeps
