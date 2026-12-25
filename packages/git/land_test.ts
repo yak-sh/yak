@@ -1,7 +1,11 @@
 // Landing's decisions through its Git boundary, without a process or repository.
+import type { Observation } from '@yaks/outside'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { land, LandError, type Ran, reverts, type Run } from './land.ts'
+
+let workPush = `push --quiet origin ${'a'.repeat(40)}:refs/heads/main`
+let mainPush = `push --quiet origin ${'b'.repeat(40)}:refs/heads/main`
 
 type Answer = Partial<Ran>
 // A command answered with a list answers each run with the next, the last
@@ -12,7 +16,7 @@ let fixture = (answers: Record<string, Answer | Answer[]> = {}) => {
   let formats: { files: string[]; cwd: string }[] = []
   let locks: string[] = []
   let reports: { error: string; tags?: Record<string, string> }[] = []
-  let waits: number[] = []
+  let observed: Observation[] = []
   let values: Record<string, Answer | Answer[]> = {
     'rev-parse --show-toplevel': { out: '/work' },
     'symbolic-ref -q --short HEAD': { out: 'work' },
@@ -22,6 +26,9 @@ let fixture = (answers: Record<string, Answer | Answer[]> = {}) => {
     },
     'rev-parse --path-format=absolute --git-common-dir': { out: '/repo/.git' },
     'rev-parse HEAD': { out: 'sha' },
+    'rev-parse --verify work^{commit}': { out: 'a'.repeat(40) },
+    'rev-parse --verify main^{commit}': { out: 'b'.repeat(40) },
+    [`rev-parse --verify ${'a'.repeat(40)}^{commit}`]: { out: 'a'.repeat(40) },
     'rev-parse --abbrev-ref main@{u}': { out: 'origin/main' },
     ...answers,
   }
@@ -47,6 +54,7 @@ let fixture = (answers: Record<string, Answer | Answer[]> = {}) => {
     strictPush?: boolean,
     expectHead?: string,
     branch?: string,
+    observe = false,
   ) =>
     land({
       cwd: '/work',
@@ -75,10 +83,7 @@ let fixture = (answers: Record<string, Answer | Answer[]> = {}) => {
       write: (text) => said.push(text),
       report: (error, context) =>
         reports.push({ error: String(error), tags: context?.tags }),
-      clock: {
-        now: () => 0,
-        after: (ms, callback) => (waits.push(ms), callback(), () => {}),
-      },
+      observe: observe ? (event) => void observed.push(event) : undefined,
     })
   return {
     invoke,
@@ -87,7 +92,7 @@ let fixture = (answers: Record<string, Answer | Answer[]> = {}) => {
     locks,
     said,
     reports,
-    waits,
+    observed,
     commands: () => calls.map((c) => c.args.join(' ')),
   }
 }
@@ -131,7 +136,7 @@ test('land publishes the branch and fast-forwards the base while preserving its 
     ),
   )
   assert(f.commands().includes('worktree unlock /work'))
-  assert(f.commands().includes('push --quiet origin work:main'))
+  assert(f.commands().includes(workPush))
   assert(!f.calls.some((c) => c.args.includes('remove')))
 })
 
@@ -146,7 +151,8 @@ test('land writes the shared checkout only while it holds its lock', async () =>
     'update-index -q --refresh',
     'read-tree -n -m -u HEAD work',
     'log --format=%H%x00%B%x01 HEAD..work',
-    'push --quiet origin work:main',
+    'rev-parse --verify work^{commit}',
+    workPush,
     'merge --ff-only work',
     'rev-parse HEAD',
     'release',
@@ -162,7 +168,7 @@ test('land releases the lock when Git cannot prepare the shared checkout', async
     'prepare shared checkout',
   )
   assertEquals(error.name, 'Error')
-  assert(!f.commands().includes('push --quiet origin work:main'))
+  assert(!f.commands().includes(workPush))
   assertEquals(f.commands().filter((c) => c == 'release').length, 1)
 })
 
@@ -182,7 +188,10 @@ test('land saves blocking staged and untracked edits and leaves unrelated paths 
   assertEquals(at.filter((command) => command.includes('stash push')), [save])
   assert(at.indexOf(check) < at.indexOf(save))
   assert(at.indexOf(save) < at.lastIndexOf(check))
-  assert(at.lastIndexOf(check) < at.indexOf('push --quiet origin work:main'))
+  assert(
+    at.lastIndexOf(check) <
+      at.indexOf(workPush),
+  )
   assert(f.said.includes('Saved working directory and index state'))
 })
 
@@ -331,7 +340,7 @@ test('a base without an upstream lands without a push', async () => {
 let refused = 'remote: fatal error in commit_refs\nerror: failed to push'
 let refusal = (answers: Record<string, Answer | Answer[]> = {}) =>
   fixture({
-    'push --quiet origin work:main': { code: 1, err: refused },
+    [workPush]: { code: 1, err: refused },
     'rev-parse --verify FETCH_HEAD^{commit}': { out: 'up\n' },
     ...answers,
   })
@@ -451,14 +460,14 @@ test('a pushed branch lands from the shared checkout, as pushed', async () => {
 test('a pushed branch is refused when the base moved, after publishing the base', async () => {
   let f = far({ [`merge-base --is-ancestor main ${expected}`]: { code: 1 } })
   await assertRejects(f.land, LandError, 'Rebase far onto origin/main')
-  assert(f.commands().includes('push --quiet origin main:main'))
+  assert(f.commands().includes(mainPush))
   assert(!f.commands().includes(publishing))
   assertEquals(merges(f), [])
 })
 
 test('a pushed branch is refused when the upstream moved, and the base catches up', async () => {
   let f = far({
-    [publishing]: { code: 1, err: '! [rejected] (fetch first)' },
+    [publishing]: { code: 1, err: ' ! [rejected] (fetch first)' },
     'rev-parse --verify FETCH_HEAD^{commit}': { out: 'up\n' },
     [`merge-base --is-ancestor up ${expected}`]: { code: 1 },
   })
@@ -520,7 +529,7 @@ test('a push the remote declines lands nothing and refuses the caller with its w
   let declined = 'remote: - Push cannot contain secrets\n' +
     ' ! [remote rejected] work -> main (push declined due to repository rule violations)'
   let f = refusal({
-    'push --quiet origin work:main': { code: 1, err: declined },
+    [workPush]: { code: 1, err: declined },
   })
   await assertRejects(f.invoke, LandError, 'Push cannot contain secrets')
   assertEquals(pushes(f), 1)
@@ -532,7 +541,10 @@ test('a push the remote declines lands nothing and refuses the caller with its w
 // The upstream moved once: the first push is refused, and the rebased branch
 // contains what the fetch found.
 let upstreamMoved = () => ({
-  'push --quiet origin work:main': [{ code: 1, err: refused }, {}],
+  [workPush]: [{
+    code: 1,
+    err: ' ! [rejected] work -> main (fetch first)',
+  }, {}],
   'merge-base --is-ancestor up work': [{ code: 1 }, {}],
 })
 
@@ -606,48 +618,63 @@ let failed = 'remote: Internal Server Error\n' +
 let pushes = (f: ReturnType<typeof fixture>) =>
   f.calls.filter((c) => c.args[0] == 'push').length
 
+let pushURL = 'ssh://git@push.test/repo'
+let pushURLQuery = 'remote get-url --push --all origin'
+let readPushed = `ls-remote --refs -- ${pushURL} refs/heads/main`
+
 for (
-  let said of [
-    failed,
-    'error: RPC failed; HTTP 502 curl 22 The requested URL returned error: 502',
-    'fatal: the remote end hung up unexpectedly',
+  let answer of [
+    { out: `${move}\trefs/heads/main\n` },
+    { code: 128, err: 'fatal: the remote end hung up unexpectedly' },
   ]
 ) {
-  test(`a push answered "${said.split('\n')[0]}" is tried again and lands`, async () => {
-    let f = fixture({
-      'push --quiet origin work:main': [{ code: 1, err: said }, {}],
+  test(`an ambiguous push is not resent when the push ref ${answer.code ? 'cannot be read' : 'points elsewhere'}`, async () => {
+    let f = exact({
+      [publishing]: { code: 1, err: failed },
+      [pushURLQuery]: { out: pushURL },
+      [readPushed]: answer,
     })
-    assertEquals(await f.invoke(), {
-      landed: 'sha',
-      root: '/repo',
-      commits: [],
-    })
-    assertEquals(pushes(f), 2)
-    assertEquals(f.waits, [1000])
-    assertEquals(f.reports, [])
+    await assertRejects(f.land, LandError, 'nothing landed')
+    assertEquals(pushes(f), 1)
+    assert(f.commands().includes(readPushed))
+    assertEquals(merges(f), [])
   })
 }
 
-test('a push the remote keeps failing is tried four times, then reported once', async () => {
-  let f = refusal({ 'push --quiet origin work:main': { code: 1, err: failed } })
-  assertEquals(await f.invoke(), { landed: 'sha', root: '/repo', commits: [] })
-  assertEquals(pushes(f), 4)
-  assertEquals(f.waits, [1000, 2000, 4000])
-  assertEquals(f.reports.map((r) => r.error), [
-    `Error: land: publish to origin/main failed with exit 1:\n${failed}`,
-  ])
+test('a push with a lost reply lands when the exact push ref confirms the commit', async () => {
+  let f = exact({
+    [publishing]: { code: 1, err: 'error: RPC failed; HTTP 502' },
+    [pushURLQuery]: { out: pushURL },
+    [readPushed]: { out: `${expected}\trefs/heads/main\n` },
+  })
+  assertEquals(await f.land(), { ...landed, landed: expected })
+  assertEquals(pushes(f), 1)
+  assert(f.commands().includes(readPushed))
 })
 
-test('a retried push that finds the upstream moved rebases onto it and lands, reporting nothing', async () => {
+test('a counted push failure lands locally without reporting the same attempt again', async () => {
   let f = refusal({
-    'push --quiet origin work:main': [{ code: 1, err: failed }, {
-      code: 1,
-      err: ' ! [rejected] work -> main (fetch first)',
-    }, {}],
-    'merge-base --is-ancestor up work': [{ code: 1 }, {}],
+    [workPush]: { code: 1, err: failed },
   })
-  assertEquals(await f.invoke(), landed)
-  assertEquals(pushes(f), 3)
+  assertEquals(
+    await f.invoke(
+      undefined,
+      {},
+      {},
+      undefined,
+      undefined,
+      false,
+      undefined,
+      undefined,
+      true,
+    ),
+    landed,
+  )
+  assertEquals(pushes(f), 1)
+  assertEquals(f.observed.map((e) => [e.operation, e.kind]), [[
+    'push',
+    'attempt-failed',
+  ]])
   assertEquals(f.reports, [])
 })
 

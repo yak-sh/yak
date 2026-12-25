@@ -1,7 +1,7 @@
 // Which build goes live when several race to one Worker.
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
-import { guard, seen } from './guard.ts'
+import { aheadOf, guard, seen } from './guard.ts'
 import { runStep, stagedDeploy } from './steps.ts'
 
 let malformed = (status: number) =>
@@ -173,4 +173,28 @@ test('a retry can finish the gateway when its kernel commit already serves, but 
   assert(await retry.first())
   live = B
   assertEquals(await door.still(), false)
+})
+
+test('a failed ancestry fetch is counted once and the guard still asks merge-base', async () => {
+  let calls: string[] = [], evidence: unknown[] = []
+  let ahead = await aheadOf(
+    '/checkout',
+    'a',
+    'b',
+    (_root, op) => {
+      calls.push(op)
+      return Promise.resolve({
+        code: 128,
+        out: '',
+        err: op == 'fetch' ? 'fatal: the remote end hung up unexpectedly' : '',
+      })
+    },
+    (event) =>
+      void evidence.push(event.kind == 'attempt-failed' && event.transient),
+  )
+  assertEquals([ahead, calls, evidence], [null, [
+    'cat-file',
+    'fetch',
+    'merge-base',
+  ], [true]])
 })

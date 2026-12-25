@@ -17,7 +17,7 @@
 // The build is started through main's deploy hook, kept in the vault.
 // Each attempt is recorded before contacting Cloudflare. Refused hooks
 // wait for backoff, then a guarded direct deploy takes over if they persist.
-// Origin going unanswered is logged, and reported once it lasts OUTAGE.
+// The outside-call tracker reports sustained origin outages.
 //
 // A deploy is timed from the same reads: wrangler's deployments say when each
 // commit went live, and the version that went live says when the deploy door
@@ -136,7 +136,13 @@ import { ask, said as answered } from '@yaks/cloudflare/analytics'
 import { Unavailable } from '@yaks/cloudflare/api'
 import { serving, shaIn } from '@yaks/cloudflare/deployed'
 import { pressed } from '@yaks/cloudflare/hook'
-import type { Observe } from '@yaks/outside'
+import {
+  call,
+  type Observe,
+  type Options as OutsideOptions,
+  original,
+} from '@yaks/outside'
+import { unavailable } from '@yaks/git/remote'
 
 /** How long the service waits between looks at main. */
 export let EVERY = 60_000
@@ -217,15 +223,31 @@ type Report = NonNullable<Host['report']>
 
 let SHA = /^[0-9a-f]{40}\b/
 let SHAS = /^[0-9a-f]{40}$/gm
-let NO_CONNECTION =
-  /^fatal: unable to access .+: (?:Could not resolve (?:host|proxy)|Failed to connect to|Connection timed out|Could not connect to server)\b/im
-
 class OriginDNS extends Error {}
 
 let originDown = (error: unknown) =>
   error instanceof OriginDNS ||
-  (error instanceof GitFailure && error.command == 'ls-remote' &&
-    error.result.code == 128 && NO_CONNECTION.test(error.result.err))
+  (error instanceof GitFailure &&
+    unavailable(error.result.err + error.result.out))
+
+let origin = (
+  name: string,
+  read: () => Promise<string>,
+  options: OutsideOptions,
+) =>
+  call(
+    {
+      service: 'git origin',
+      name,
+      replay: { kind: name == 'head' ? 'read' : 'never' },
+      reportAfter: OUTAGE,
+      transient: ({ error }) => originDown(error),
+    },
+    read,
+    options,
+  ).catch((error) => {
+    throw original(error)
+  })
 
 /** Wait for the system resolver before the first GitHub look. Each look
  * retries an unavailable resolver on the watch's existing outage schedule. */
@@ -256,13 +278,16 @@ export let mainHead = (
   git: (args: string[]) => Promise<string>,
   have: (sha: string) => Promise<void>,
   resolve?: (host: string) => Promise<unknown>,
+  options: OutsideOptions = {},
 ): Doors['main'] => {
   let ready = originReady(git, resolve)
   let shown = firstShown()
   return async () => {
-    await ready()
-    let sha = SHA.exec(await git(['ls-remote', 'origin', 'refs/heads/main']))
-      ?.[0]
+    let answer = await origin('head', async () => {
+      await ready()
+      return await git(['ls-remote', 'origin', 'refs/heads/main'])
+    }, options)
+    let sha = SHA.exec(answer)?.[0]
     if (!sha) throw new Error('origin has no main')
     await have(sha)
     return shown(sha)
@@ -348,18 +373,22 @@ export let box = (
     if ((await git(dir, ['cat-file', '-e', `${sha}^{commit}`], stopping)).ok) {
       return
     }
-    await run([
-      'fetch',
-      '--quiet',
-      '--no-tags',
-      '--no-write-fetch-head',
-      '--filter=blob:none',
-      'origin',
-      sha,
-    ])
+    await origin('fetch', () =>
+      run([
+        'fetch',
+        '--quiet',
+        '--no-tags',
+        '--no-write-fetch-head',
+        '--filter=blob:none',
+        'origin',
+        sha,
+      ]), { observe: host.observed, signal: stopping })
   }
   return {
-    main: mainHead(run, have),
+    main: mainHead(run, have, undefined, {
+      observe: host.observed,
+      signal: stopping,
+    }),
     kernel: async () => (await gateway(stopping, go)).kernel,
     live: async () => {
       let [raw, observed] = await Promise.all([
@@ -820,11 +849,8 @@ let catchUp = async (
 ) => {
   let settled: string | undefined
   let live: string | undefined
-  // Since the last look that reached origin: when the first that did not
-  // began, and whether that outage has been reported. A failure other than
-  // origin's silence is reported once until a look succeeds again.
+  // Report a permanent failure once until a look succeeds again.
   let failing = false
-  let down: number | undefined, told = false
   let released = releases(doors, report, RELEASED)
   // Release main's app tree only once the Worker it needs is live. A
   // pending Worker build doesn't block an app whose newest tree already
@@ -860,11 +886,8 @@ let catchUp = async (
   }
   let newest = async (to: Release) => eligible((await doors.main()).sha, to)
   for (;;) {
-    let at = doors.now()
     try {
       let tip = await doors.main()
-      down = undefined
-      told = false
       if (!await has(tip.sha)) await learn(tip.sha)
       await released(tip.sha, eligible, newest)
       let done = await pass(g, doors, report, options, settled, tip)
@@ -875,22 +898,9 @@ let catchUp = async (
       }
       failing = false
     } catch (error) {
-      // Startup DNS and Git's connection failures share the outage timer.
-      if (originDown(error)) {
-        down ??= at
-        if (doors.now() - down < OUTAGE) {
-          console.warn(`@yaks/admin — deploy catch-up: ${String(error)}`)
-        } else if (!told) {
-          told = true
-          let since = new Date(down).toISOString()
-          await report(
-            Error(`origin has not answered since ${since}`, { cause: error }),
-            { tags: { duty: 'deploy catch-up' } },
-          )
-        }
-      } else if (!(error instanceof Interrupted)) {
-        down = undefined
-        told = false
+      if (error instanceof Error && 'counted' in error && error.counted) {
+        console.warn(`@yaks/admin — deploy catch-up: ${String(error)}`)
+      } else if (!(error instanceof Interrupted) && !signal.aborted) {
         if (!failing) {
           await report(error, { tags: { duty: 'deploy catch-up' } })
         }
@@ -940,7 +950,10 @@ export let releases = (
         done.set(to, used)
         told.delete(to)
       } catch (error) {
-        if (error instanceof Interrupted || originDown(error)) throw error
+        if (
+          error instanceof Interrupted || originDown(error) ||
+          (error instanceof Error && 'counted' in error && error.counted)
+        ) throw error
         if (error instanceof ReleaseSourceMoved) continue
         let source = head?.tree ?? wake
         if (told.get(to) == source) continue

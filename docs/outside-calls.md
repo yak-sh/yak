@@ -120,11 +120,11 @@ T-11162. Doors: 2.
 
 T-11162. Doors: 3.
 
-| File                         | Lines                                                                                                              | Calls                                      | Repeats today |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ | ------------- |
-| `packages/domains/doh.ts`    | [109](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/domains/doh.ts#L109)    | DNS over HTTPS, for domains and mail       | `call`        |
-| `packages/admin/service.ts`  | [242](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/admin/service.ts#L242)  | system resolver, for the Git remote's host | none          |
-| `workers/yak/domain-zone.ts` | [302](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/workers/yak/domain-zone.ts#L302) | one look at a customer's address           | none          |
+| File                         | Lines                                                                                                              | Calls                                      | Repeats today            |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ | ------------------------ |
+| `packages/domains/doh.ts`    | [109](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/domains/doh.ts#L109)    | DNS over HTTPS, for domains and mail       | `call`                   |
+| `packages/admin/service.ts`  | [242](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/admin/service.ts#L242)  | system resolver, for the Git remote's host | `call`, with `ls-remote` |
+| `workers/yak/domain-zone.ts` | [302](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/workers/yak/domain-zone.ts#L302) | one look at a customer's address           | none                     |
 
 ### Cloudflare Workers AI
 
@@ -316,11 +316,15 @@ T-11166. Doors: 7.
 
 T-11183. Doors: 3.
 
-| File                           | Lines                                                                                                              | Calls                             | Repeats today            |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------ | --------------------------------- | ------------------------ |
-| `packages/git/ancestry.ts`     | [22](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/git/ancestry.ts#L22)     | upload-pack over HTTP             | none                     |
-| `packages/git/land.ts`         | [110](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/git/land.ts#L110)       | `git` fetch, push and `ls-remote` | repeats a transient push |
-| `packages/cloudflare/guard.ts` | [45](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/guard.ts#L45) | `git fetch` in Workers Builds     | none                     |
+| File                           | Lines                                                                                                              | Calls                             | Repeats today                                                        |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------ | --------------------------------- | -------------------------------------------------------------------- |
+| `packages/git/ancestry.ts`     | [22](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/git/ancestry.ts#L22)     | upload-pack over HTTP             | `call`, sent once                                                    |
+| `packages/git/land.ts`         | [110](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/git/land.ts#L110)       | `git` fetch, push and `ls-remote` | `call`, sent once; a lost push reply may be checked with `ls-remote` |
+| `packages/cloudflare/guard.ts` | [45](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/cloudflare/guard.ts#L45) | `git fetch` in Workers Builds     | `call`, sent once                                                    |
+
+The admin deploy watch runs its startup resolver and `ls-remote` in one observed
+attempt. It checks again on its existing watch interval; it does not retry
+inside an attempt.
 
 ### Model command-line tools
 

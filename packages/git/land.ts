@@ -9,7 +9,7 @@ export { formatting } from './format.ts'
 // the branch that checkout has checked out is the base every linked worktree
 // lands onto. Landing runs no test suite and hides nothing; its output stays
 // Git's own, so whoever ran it can see exactly what happened. Git exit codes
-// decide every branch in the control flow; Git's prose is diagnostics only.
+// decide local operations; remote failures also need Git's status text.
 //
 // One invocation lands the branch, or says why the caller has to look first:
 //   - Fast-forward the current branch into the base. This succeeds exactly
@@ -60,7 +60,9 @@ export { formatting } from './format.ts'
 // landing, and again when a rebase changed a file the branch changes. Land
 // neither runs tests nor knows of any. It runs `git` as a subprocess, so like
 // ./host.ts it is kept out of this package's portable entry point (./mod.ts).
-import { backoff, type Clock, sleep } from '@yaks/fp'
+import type { Clock } from '@yaks/fp'
+import { AttemptFailure, call, CallFailed, type Observe } from '@yaks/outside'
+import { unavailable } from './remote.ts'
 import { CallError } from '@yaks/tools/errors'
 import { hold } from './hold.ts'
 
@@ -214,7 +216,8 @@ export type LandOps = {
     error: unknown,
     context?: { tags?: Record<string, string> },
   ) => unknown
-  /** the time a push waits before it tries again; the runtime's by default */
+  /** Receives health observations for remote Git commands. */
+  observe?: Observe
   clock?: Clock
 }
 
@@ -545,7 +548,7 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
   ) {
     throw new LandError('land: --expect-head needs a full commit SHA')
   }
-  let source = pushed ? await arrive(git, root, base, branch) : undefined
+  let source = pushed ? await arrive(git, root, base, branch, ops) : undefined
   let ref = `refs/heads/${branch}`
   let verify = async () => {
     if (expected === undefined) return
@@ -894,6 +897,40 @@ let upstream = async (
   return { remote: ref.slice(0, cut), branch: ref.slice(cut + 1) }
 }
 
+// Local Git commands use the original runner. Only commands that contact a
+// remote pass here; do not time out a subprocess while it can still write.
+let remote = async (
+  git: Git,
+  root: string,
+  args: string[],
+  ops: LandOps,
+): Promise<{ ran: Ran; counted: boolean }> => {
+  try {
+    let ran = await call({
+      service: 'git',
+      name: args[0],
+      replay: { kind: args[0] == 'ls-remote' ? 'read' : 'never' },
+      transient: ({ response }) => {
+        let result = response as Ran | undefined
+        return !!result && result.code > 0 &&
+          unavailable(result.err + result.out)
+      },
+    }, async () => {
+      let result = await git(root, args, false)
+      if (
+        result.code && (result.code < 0 || unavailable(result.err + result.out))
+      ) {
+        throw new AttemptFailure({ response: result })
+      }
+      return result
+    }, { observe: ops.observe, clock: ops.clock })
+    return { ran, counted: false }
+  } catch (error) {
+    if (!(error instanceof CallFailed) || !error.raw) throw error
+    return { ran: error.raw as Ran, counted: error.counted }
+  }
+}
+
 // Fetch a branch pushed to the base's upstream remote, and answer the commit it
 // stands at. It is read from its own tracking ref, forced because a rebased
 // branch is pushed over itself: another fetch here rewrites FETCH_HEAD.
@@ -902,6 +939,7 @@ let arrive = async (
   root: string,
   base: string,
   branch: string,
+  ops: LandOps,
 ): Promise<{ sha: string; up: Upstream }> => {
   let up = await upstream(git, root, base)
   if (!up) {
@@ -911,10 +949,11 @@ let arrive = async (
   }
   let at = `refs/remotes/${up.remote}/${branch}`
   let label = `land: fetch ${branch} from ${up.remote}`
-  let fetched = await git(
+  let { ran: fetched } = await remote(
+    git,
     root,
     ['fetch', '--quiet', up.remote, `+refs/heads/${branch}:${at}`],
-    false,
+    ops,
   )
   if (fetched.code) throw new LandError(message(label, fetched))
   let tip = await git(root, ['rev-parse', '--verify', `${at}^{commit}`], false)
@@ -922,23 +961,37 @@ let arrive = async (
   return { sha: tip.out.trim(), up }
 }
 
-// Push the landing branch to the base's upstream, under the land lock and
-// before the base takes it. The remote's fast-forward check is the
-// compare-and-swap: a refusal followed by a fetch that finds commits the
-// branch lacks means the upstream moved, and what it moved to is returned, for
-// the landing to rebase onto rather than merge. A push the remote answers with
-// a 5xx, or whose connection drops, is tried again after a backoff, up to
-// {@link tries} times: a retry of a push that did reach the remote finds it
-// up to date. A push the remote declined (`[remote rejected]` with no server
-// fault: a secret it found, a rule of the repository) refuses the landing, and
-// the base stays where it was: the remote read those commits and will decline
-// every later landing that carries them, so landing them here would stop
-// everyone's pushes, not just this one. Any other failure, an unreachable
-// remote included, leaves the work to land locally: the push only publishes
-// bytes. It is still a failure,
-// so it is reported with the remote's whole account, once. The push runs to
-// completion with no deadline: its exit code is the only report of whether the
-// remote has the commit, and a killed push may already have reached it.
+// Confirm an ambiguous push against its actual push URL, not the fetch URL:
+// they can differ. An unchanged or unreadable ref proves nothing, and a
+// remote with multiple push URLs cannot be reconciled by checking just one.
+let published = async (
+  git: Git,
+  root: string,
+  sha: string,
+  up: Upstream,
+  ops: LandOps,
+): Promise<boolean> => {
+  let url = await git(
+    root,
+    ['remote', 'get-url', '--push', '--all', up.remote],
+    false,
+  )
+  let urls = lines(url.out)
+  if (url.code || urls.length != 1) return false
+  let ref = `refs/heads/${up.branch}`
+  let { ran } = await remote(git, root, [
+    'ls-remote',
+    '--refs',
+    '--',
+    urls[0],
+    ref,
+  ], ops)
+  return !ran.code && lines(ran.out).includes(`${sha}\t${ref}`)
+}
+
+// A push is sent once. After a definite non-fast-forward rejection, land may
+// fetch the new upstream and publish a different, rebased commit. After an
+// ambiguous transport failure it can only confirm the intended result.
 let publish = async (
   git: Git,
   write: (text: string, error?: boolean) => void,
@@ -947,38 +1000,51 @@ let publish = async (
   branch: string,
   up: Upstream,
 ): Promise<string | undefined> => {
-  let dest = ops.expectHead ? `refs/heads/${up.branch}` : up.branch
-  let push = () =>
-    git(root, ['push', '--quiet', up.remote, `${branch}:${dest}`], false)
-  let sent = await push()
-  for (let n = 1; sent.code && n < tries && transient(sent); n++) {
-    await sleep(backoff(n), undefined, ops.clock)
-    sent = await push()
-  }
+  let source = await git(
+    root,
+    ['rev-parse', '--verify', `${branch}^{commit}`],
+    false,
+  )
+  let sha = source.out.trim()
+  if (source.code) throw new Error(message('read commit to publish', source))
+  let dest = `refs/heads/${up.branch}`
+  let { ran: sent, counted } = await remote(
+    git,
+    root,
+    ['push', '--quiet', up.remote, `${sha}:${dest}`],
+    ops,
+  )
   if (!sent.code) return
-  // FETCH_HEAD is read once, at once: anything fetching in the shared
-  // checkout rewrites it.
-  let fetched = await git(
-    root,
-    ['fetch', '--quiet', up.remote, up.branch],
-    false,
-  )
-  let to = fetched.code ? undefined : await git(
-    root,
-    ['rev-parse', '--verify', 'FETCH_HEAD^{commit}'],
-    false,
-  )
-  if (to && !to.code) {
-    let sha = to.out.trim()
-    let behind = await git(
-      root,
-      ['merge-base', '--is-ancestor', sha, branch],
-      false,
+  let ambiguous = sent.code > 0 && unavailable(sent.err + sent.out)
+  if (ambiguous && await published(git, root, sha, up, ops)) return
+  if (
+    !ambiguous &&
+    /^ ! \[rejected\][^\n]*\((fetch first|non-fast-forward)\)\s*$/m.test(
+      sent.err + sent.out,
     )
-    if (behind.code == 1) return sha
+  ) {
+    // FETCH_HEAD is read once, at once: a later fetch rewrites it.
+    let { ran: fetched } = await remote(git, root, [
+      'fetch',
+      '--quiet',
+      up.remote,
+      up.branch,
+    ], ops)
+    let to = fetched.code
+      ? undefined
+      : await git(root, ['rev-parse', '--verify', 'FETCH_HEAD^{commit}'], false)
+    if (to && !to.code) {
+      let sha = to.out.trim()
+      let behind = await git(
+        root,
+        ['merge-base', '--is-ancestor', sha, branch],
+        false,
+      )
+      if (behind.code == 1) return sha
+    }
   }
   let label = `land: publish to ${up.remote}/${up.branch}`
-  if (declined(sent)) {
+  if (!ambiguous && /\[remote rejected\]/.test(sent.err + sent.out)) {
     throw new LandError(
       `${label} was declined, so nothing landed. Rewrite the commits it ` +
         `names, then land again:\n${(sent.err || sent.out).trim()}`,
@@ -991,28 +1057,15 @@ let publish = async (
   }
   write(`${message(label, sent)} — landed locally, publish separately`, true)
   let said = (sent.err || sent.out).trim()
-  await ops.report?.(
-    new Error(
-      `${label} failed with exit ${sent.code}${said ? `:\n${said}` : ''}`,
-    ),
-    { tags: { step: 'land: publish', remote: up.remote } },
-  )
+  if (!counted) {
+    await ops.report?.(
+      new Error(
+        `${label} failed with exit ${sent.code}${said ? `:\n${said}` : ''}`,
+      ),
+      { tags: { step: 'land: publish', remote: up.remote } },
+    )
+  }
 }
-
-// How many times a push is tried while the remote's answers are transient.
-let tries = 4
-
-// A refusal that says nothing about the push itself: the remote's server
-// failed (a 5xx) or the connection dropped. Git exits 1 or 128 for these and
-// for refusals that mean something, so only its words tell them apart.
-let transient = (r: Ran) =>
-  /(error|HTTP)[: ]+5\d\d\b|internal server error|bad gateway|service unavailable|gateway time-?out|the remote end hung up|early eof|connection (reset|timed out|refused)|RPC failed/i
-    .test(r.err + r.out)
-
-// The remote received the push and declined it, for a reason no retry
-// changes.
-let declined = (r: Ran) =>
-  !transient(r) && /\[remote rejected\]/.test(r.err + r.out)
 
 // Bring the base up to the fetched commit under its land lock. A failed push
 // can leave locally landed commits the upstream lacks; replay those rather

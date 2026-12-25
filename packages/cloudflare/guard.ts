@@ -14,6 +14,9 @@
 // Nothing is put back after a deploy: a build behind a newer live commit
 // declines and says so, and leaves the newer one serving.
 import { command as spawnCommand } from '@yaks/process/command'
+import { call, CallFailed, type Observe } from '@yaks/outside'
+import { unavailable } from '@yaks/git/remote'
+import { observer } from '@yaks/workerd/defects'
 import { timed } from './lanes.ts'
 
 /** This build's commit and the commits live now, with whether each is ahead
@@ -39,31 +42,56 @@ export let superseded = ({ head, live }: Seen): string | null => {
 export type Git = (
   root: string,
   ...args: string[]
-) => Promise<{ code: number; out: string }>
+) => Promise<{ code: number; out: string; err?: string }>
 
 let git: Git = async (root, ...args) => {
+  let remote = args[0] == 'fetch'
   let r = await spawnCommand('git', {
     args,
     cwd: root,
     stdout: 'piped',
-    stderr: 'null',
+    stderr: remote ? 'piped' : 'null',
   }).output()
-  return { code: r.code, out: new TextDecoder().decode(r.stdout).trim() }
+  let text = new TextDecoder()
+  return {
+    code: r.code,
+    out: text.decode(r.stdout).trim(),
+    err: text.decode(r.stderr),
+  }
 }
 
 // Fetches the ancestry of a commit a shallow clone lacks, without its trees.
-let fetched = async (root: string, sha: string, read: Git) => {
+let fetched = async (
+  root: string,
+  sha: string,
+  read: Git,
+  observe?: Observe,
+) => {
   if (!(await read(root, 'cat-file', '-e', `${sha}^{commit}`)).code) return
+  let failed = false
   await timed(`Git ${short(sha)}`, () =>
-    read(
-      root,
-      'fetch',
-      '--quiet',
-      '--no-tags',
-      '--filter=tree:0',
-      'origin',
-      sha,
-    ))
+    call({
+      service: 'git origin',
+      name: 'guard fetch',
+      replay: { kind: 'never' },
+      transient: () => failed,
+    }, async () => {
+      let result = await read(
+        root,
+        'fetch',
+        '--quiet',
+        '--no-tags',
+        '--filter=tree:0',
+        'origin',
+        sha,
+      )
+      if (!result.code) return
+      failed = unavailable(result.err ?? result.out)
+      throw new Error('git could not fetch ancestry')
+    }, { observe }).catch((error) => {
+      if (!(error instanceof CallFailed)) throw error
+      // The existing merge-base below still decides whether Git can tell.
+    }))
 }
 
 /** Whether `sha` descends from `head` (null when git cannot tell), fetching
@@ -73,9 +101,10 @@ export let aheadOf = async (
   head: string,
   sha: string,
   read: Git = git,
+  observe: Observe | undefined = observer(),
 ): Promise<boolean | null> => {
   if (sha == head) return false
-  await fetched(root, sha, read)
+  await fetched(root, sha, read, observe)
   let { code } = await read(root, 'merge-base', '--is-ancestor', head, sha)
   return code == 0 ? true : code == 1 ? false : null
 }

@@ -5,7 +5,7 @@ import { accountUrl, answered, resent } from '@yaks/cloudflare/api'
 import { messageOf, shaIn, sole } from '@yaks/cloudflare/serving'
 import { contains, headOf } from '@yaks/git/ancestry'
 import { REPO } from '@yaks/platform/names'
-import { caught } from '@yaks/workerd/defects'
+import { caught, observer } from '@yaks/workerd/defects'
 import { sharing } from '@yaks/workerd/shared'
 
 /** The Worker's names this reads. The kernel holds the account's token; a
@@ -64,8 +64,9 @@ export let placesOf =
       caught(error, { request: 'read where a commit has got to' })
       return null
     }
+    let asking = { observe: observer() }
     let [head, live] = await Promise.all([
-      headOf(repo, 'main', { signal: AbortSignal.timeout(WAIT) })
+      headOf(repo, 'main', asking)
         .catch(unread),
       liveCommits(env).catch(unread),
     ])
@@ -73,7 +74,7 @@ export let placesOf =
       sharing(
         held,
         `${repo} ${at} ${sha}`,
-        () => contains(repo, at, sha, { signal: AbortSignal.timeout(WAIT) }),
+        () => contains(repo, at, sha, asking),
         1_000,
       )
     let place = async (sha: string): Promise<Place> => {

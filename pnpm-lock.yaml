@@ -1643,6 +1643,9 @@ importers:
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
+      '@yaks/git':
+        specifier: 0.2.43
+        version: link:../git
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
@@ -3775,6 +3778,9 @@ importers:
       '@yaks/machine':
         specifier: 0.2.43
         version: link:../machine
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/process':
         specifier: 0.2.43
         version: link:../process

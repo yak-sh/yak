@@ -3,43 +3,88 @@
 // and has another is answered with the objects missing between them: none when
 // the one held already contains the one wanted. Trees are filtered out, so a
 // pack holds commits alone, and only its header is read.
+import { holding } from '@yaks/blob'
+import {
+  AttemptFailure,
+  call,
+  type Failure,
+  type Observe,
+  original,
+} from '@yaks/outside'
+import { passing } from '@yaks/outside/http'
 import { concat } from './oid.ts'
 import { DELIM, FLUSH, mark, pkt, read } from './pkt.ts'
 
 /** How a repository is asked. */
-export type Asking = { fetch?: typeof fetch; signal?: AbortSignal }
+export type Asking = {
+  fetch?: typeof fetch
+  signal?: AbortSignal
+  observe?: Observe
+}
 
 let text = new TextDecoder()
 let sha = /^[0-9a-f]{40}$/
 let hex = /^[0-9a-f]{4}$/
+// A single ref and any names sharing its prefix.
+let REF_BYTES = 256 * 1024
+let WAIT = 5_000
+let TRANSPORT = Symbol('transport')
 
-let post = async (
+let transient = ({ response, error }: Failure) =>
+  response === TRANSPORT ||
+  (response instanceof Response && passing(response.status)) ||
+  (error instanceof Error && error.name == 'TimeoutError')
+
+let post = async <T>(
   repo: string,
   command: string,
   args: string[],
-  { fetch: go = fetch, signal }: Asking,
-) => {
-  let r = await go(`${repo}.git/git-upload-pack`, {
-    method: 'POST',
-    // A redirect is refused below by its status. workerd throws on `error`.
-    redirect: 'manual',
-    headers: {
-      'content-type': 'application/x-git-upload-pack-request',
-      'git-protocol': 'version=2',
-      'user-agent': 'git/yaks',
+  { fetch: go = fetch, signal, observe }: Asking,
+  answer: (body: ReadableStream<Uint8Array>) => Promise<T>,
+): Promise<T> => {
+  let read = await call(
+    {
+      service: new URL(repo).host,
+      name: `git upload-pack ${command}`,
+      replay: { kind: 'read' },
+      attemptTimeout: WAIT,
+      transient,
     },
-    body: concat([
-      pkt(`command=${command}\n`),
-      pkt('object-format=sha1'),
-      mark(DELIM),
-      ...args.map((a) => pkt(a + '\n')),
-      mark(FLUSH),
-    ]),
-    signal,
+    async (signal) => {
+      let r = await go(`${repo}.git/git-upload-pack`, {
+        method: 'POST',
+        // Refuse redirects; workerd throws on `error`.
+        redirect: 'manual',
+        headers: {
+          'content-type': 'application/x-git-upload-pack-request',
+          'git-protocol': 'version=2',
+          'user-agent': 'git/yaks',
+        },
+        body: concat([
+          pkt(`command=${command}\n`),
+          pkt('object-format=sha1'),
+          mark(DELIM),
+          ...args.map((a) => pkt(a + '\n')),
+          mark(FLUSH),
+        ]),
+        signal,
+      }).catch((error) => {
+        throw new AttemptFailure({ error, response: TRANSPORT })
+      })
+      if (r.ok && r.body) return { value: await answer(r.body) }
+      await r.body?.cancel()
+      let error = new Error(
+        `git: ${repo} answered ${command} with HTTP ${r.status}`,
+      )
+      if (passing(r.status)) throw new AttemptFailure({ error, response: r })
+      return { error }
+    },
+    { signal, observe },
+  ).catch((error) => {
+    throw original(error)
   })
-  if (r.ok && r.body) return r.body
-  await r.body?.cancel()
-  throw new Error(`git: ${repo} answered ${command} with HTTP ${r.status}`)
+  if ('error' in read) throw read.error
+  return read.value
 }
 
 /** The commit a branch of `repo` (its web address, without `.git`) points at,
@@ -50,12 +95,24 @@ export let headOf = async (
   asking: Asking = {},
 ): Promise<string | undefined> => {
   let ref = `refs/heads/${branch}`
-  let body = await post(repo, 'ls-refs', [`ref-prefix ${ref}`], asking)
-  let lines = read(new Uint8Array(await new Response(body).arrayBuffer()))
-  let head = lines.map((l) => String(l).split(' '))
-    .find(([, name]) => name == ref)?.[0]
-  if (head && !sha.test(head)) throw new Error('git: invalid branch head')
-  return head
+  return await post(
+    repo,
+    'ls-refs',
+    [`ref-prefix ${ref}`],
+    asking,
+    async (body) => {
+      let bytes = await holding({ stream: body }, REF_BYTES)
+      if (!(bytes instanceof Uint8Array)) {
+        await bytes.stream.cancel()
+        throw new Error('git: branch ref answer too large')
+      }
+      let lines = read(bytes)
+      let head = lines.map((l) => String(l).split(' '))
+        .find(([, name]) => name == ref)?.[0]
+      if (head && !sha.test(head)) throw new Error('git: invalid branch head')
+      return head
+    },
+  )
 }
 
 // How many objects the pack in a fetch's answer holds, or null where the
@@ -111,14 +168,17 @@ export let contains = async (
   if (!sha.test(head) || !sha.test(commit)) {
     throw new Error('git: expected full commit ids')
   }
-  return head == commit || await packed(
-        await post(repo, 'fetch', [
-          'no-progress',
-          'filter tree:0',
-          `want ${commit}`,
-          `have ${head}`,
-          'done',
-        ], asking),
-        commit,
-      ) === 0
+  return head == commit || await post(
+    repo,
+    'fetch',
+    [
+      'no-progress',
+      'filter tree:0',
+      `want ${commit}`,
+      `have ${head}`,
+      'done',
+    ],
+    asking,
+    async (body) => await packed(body, commit) === 0,
+  )
 }

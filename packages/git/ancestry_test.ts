@@ -70,3 +70,26 @@ test('a redirect is refused by its status, never followed', async () => {
     'HTTP 301',
   )
 })
+
+test('upload-pack counts a temporary HTTP failure and preserves the error', async () => {
+  let events: unknown[] = []
+  let sends = 0
+  await assertRejects(
+    () =>
+      headOf('https://git.test/r', 'main', {
+        fetch: () => {
+          sends++
+          return Promise.resolve(new Response('unavailable', { status: 503 }))
+        },
+        observe: (event) =>
+          void events.push([event.service, event.operation, event.kind]),
+      }),
+    Error,
+    'HTTP 503',
+  )
+  equal([sends, events], [1, [[
+    'git.test',
+    'git upload-pack ls-refs',
+    'attempt-failed',
+  ]]])
+})

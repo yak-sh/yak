@@ -7,6 +7,7 @@
 import { equal, match, ok, test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
 import { ramVault, secretEid } from '@yaks/secrets'
+import type { Observation } from '@yaks/outside'
 import { system } from '@yaks/fp'
 import { type Graph, graph } from '@yaks/graph'
 import type { Host } from '@yaks/host'
@@ -549,11 +550,21 @@ let remoteLooks = async (looks: (Error | undefined)[]) => {
   let stop = new AbortController()
   let next = 0
   let reports: [number, string, unknown][] = []
-  let main = f.doors.main
-  f.doors.main = () => {
-    let error = looks[next++]
-    return error ? Promise.reject(error) : main()
-  }
+  let observed: Observation[] = []
+  f.doors.main = mainHead(
+    (args) => {
+      if (args[0] == 'remote') {
+        return Promise.resolve('ssh://git@github.com/yak-sh/yak.git')
+      }
+      let error = looks[next++]
+      return error
+        ? Promise.reject(error)
+        : Promise.resolve(`${HEAD}\trefs/heads/main`)
+    },
+    () => Promise.resolve(),
+    undefined,
+    { observe: (event) => void observed.push(event) },
+  )
   f.doors.wait = (ms) => {
     if (next == looks.length) stop.abort()
     f.at.now += ms
@@ -576,20 +587,14 @@ let remoteLooks = async (looks: (Error | undefined)[]) => {
   } finally {
     console.warn = warn
   }
-  return reports
+  return { reports, observed }
 }
-
-let silent = (n: number) => Array<Error>(n).fill(dns)
-let outage = `origin has not answered since ${new Date(landed).toISOString()}`
-let outageAt = (minutes: number) =>
-  `origin has not answered since ${
-    new Date(landed + minutes * MIN).toISOString()
-  }`
 
 test('the deploy watch waits for DNS before asking Git for main', async () => {
   let f = fixture()
   let stop = new AbortController()
   let events: string[] = []
+  let observed: Observation[] = []
   let looks = 0
   f.doors.main = mainHead(
     (args) => {
@@ -609,6 +614,7 @@ test('the deploy watch waits for DNS before asking Git for main', async () => {
         }))
         : Promise.resolve()
     },
+    { observe: (event) => void observed.push(event) },
   )
   f.doors.wait = () => {
     if (++looks == 3) stop.abort()
@@ -624,23 +630,28 @@ test('the deploy watch waits for DNS before asking Git for main', async () => {
     'ls-remote origin refs/heads/main',
   ])
   equal(f.reports, [])
-})
-
-test('a deploy look logs Git connection failures shorter than an outage', async () => {
-  let short = [connection, ...silent(OUTAGE / MIN - 1), undefined]
-  equal(await remoteLooks(short), [])
-})
-
-test('a deploy look reports a Git outage once it lasts OUTAGE, once until origin answers again', async () => {
-  let n = OUTAGE / MIN + 1
-  equal(await remoteLooks([...silent(n + 2), undefined, ...silent(n)]), [
-    [n, outage, 'deploy catch-up'],
-    [2 * n + 3, outageAt(n + 3), 'deploy catch-up'],
+  equal(observed.map((event) => [event.operation, event.kind]), [
+    ['head', 'attempt-failed'],
+    ['head', 'answered'],
+    ['head', 'answered'],
   ])
 })
 
+test('the deploy watch counts each failed origin look and lets the tracker decide when to report', async () => {
+  let { reports, observed } = await remoteLooks([connection, dns, undefined])
+  equal(reports, [])
+  equal(
+    observed.map((event) => [event.operation, event.kind, event.reportAfter]),
+    [
+      ['head', 'attempt-failed', OUTAGE],
+      ['head', 'attempt-failed', OUTAGE],
+      ['head', 'answered', OUTAGE],
+    ],
+  )
+})
+
 test('a Git refusal still reports on its first tick', async () => {
-  equal(await remoteLooks([connection, auth, auth]), [
+  equal((await remoteLooks([connection, auth, auth])).reports, [
     [2, auth.message, 'deploy catch-up'],
   ])
 })

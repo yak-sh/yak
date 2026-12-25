@@ -303,98 +303,104 @@ let verdict = (
  * it. Last it names each other session with unlanded edits to the files that
  * landed (./editing.ts). Neither writes or refuses anything, and a failure
  * reading either goes to `report` without touching the landing. */
-export let landing =
-  (run: typeof land, report?: LandOps['report']) =>
-  async (call: Bundle, graph?: Graph): Promise<Bundle[]> => {
-    let args = argsOf(call)
-    let cwd = str(args.cwd)
-    // Git's output, exactly as Git wrote it, collected in the order it
-    // arrived: what the caller reads is Git's own account, not a summary of
-    // it.
-    let said: string[] = []
-    let outcome = await run({
-      cwd,
-      ...typeof args.branch === 'string' ? { branch: args.branch } : {},
-      allow: str(args['allow-revert']).split(',').filter(Boolean),
-      ...typeof args['expect-head'] === 'string'
-        ? { expectHead: args['expect-head'] }
-        : {},
-      ...args['strict-push'] === true ? { strictPush: true } : {},
-      report,
-      write: (text) => {
-        let line = text.trimEnd()
-        if (line) said.push(line)
-      },
-    })
-    if (!('landed' in outcome)) {
-      throw new CallError('diverged', said.join('\n'))
-    }
-    // A graph without commit vocabulary records nothing.
-    let landed = graph?.vocab.comp('commit') ? outcome.commits : []
-    // The task a commit's first line names (T-12), as the graph addresses it.
-    let series = landed.length ? prefixOf(graph!.vocab)('task') : ''
-    let named = landed.map((c) =>
-      idsIn(c.message.split('\n')[0]).find((id) => parse(id)?.prefix == series)
-    )
-    let ids = [...new Set(named.filter((id): id is string => !!id))]
-    let at = ids.length ? await graph!.address(ids) : new Map<string, string>()
-    // Work done elsewhere and pushed is not the calling session's.
-    let own =
-      graph && !args.branch && landed.some((_, i) => !at.get(named[i] ?? ''))
-        ? await heldBy(graph, call).catch((error) => {
-          report?.(error, { tags: { step: 'held task' } })
-          return undefined
-        })
-        : undefined
-    let shas = outcome.commits.map((c) => c.sha)
-    let moved = graph
-      ? await movedBy(graph, outcome.root, shas)
-        .catch(
-          (error) => (report?.(error, { tags: { step: 'cites' } }), []),
-        )
-      : []
-    let others = graph?.vocab.comp('claim')
-      ? await changedBy(outcome.root, shas)
-        .then((paths) => editorsAt(graph, cwd, paths, report))
-        .catch(
-          (error) => (report?.(error, { tags: { step: 'editing' } }), []),
-        )
-      : []
-    let beside = others.length
-      ? ['Also changing files this landed, not landed yet:', ...others]
-      : []
-    let stale = moved.length
-      ? [
-        'This landing changed code these citations point at. Read each ' +
-        'against its document, fix and land what is now wrong, then run ' +
-        '`yak cites verify <citation>…` naming only the citations you read:',
-        ...moved,
-      ]
-      : []
-    return [
-      {
-        entity: { eid: '$landed' },
-        content: {
-          body: [...said, `landed ${outcome.landed}`, ...stale, ...beside].join(
-            '\n',
-          ),
-        },
-        output: { source: call.entity.eid },
-      },
-      ...landed.map((c, i) => {
-        let target = at.get(named[i] ?? '') ?? own
-        return {
-          entity: { eid: c.sha },
-          commit: { message: c.message, ...target ? { target } : {} },
-        }
-      }),
-    ]
+export let landing = (
+  run: typeof land,
+  report?: LandOps['report'],
+  host?: Pick<LandOps, 'observe'>,
+) =>
+async (call: Bundle, graph?: Graph): Promise<Bundle[]> => {
+  let args = argsOf(call)
+  let cwd = str(args.cwd)
+  // Git's output, exactly as Git wrote it, collected in the order it
+  // arrived: what the caller reads is Git's own account, not a summary of
+  // it.
+  let said: string[] = []
+  let outcome = await run({
+    cwd,
+    ...typeof args.branch === 'string' ? { branch: args.branch } : {},
+    allow: str(args['allow-revert']).split(',').filter(Boolean),
+    ...typeof args['expect-head'] === 'string'
+      ? { expectHead: args['expect-head'] }
+      : {},
+    ...args['strict-push'] === true ? { strictPush: true } : {},
+    report,
+    observe: host?.observe,
+    write: (text) => {
+      let line = text.trimEnd()
+      if (line) said.push(line)
+    },
+  })
+  if (!('landed' in outcome)) {
+    throw new CallError('diverged', said.join('\n'))
   }
+  // A graph without commit vocabulary records nothing.
+  let landed = graph?.vocab.comp('commit') ? outcome.commits : []
+  // The task a commit's first line names (T-12), as the graph addresses it.
+  let series = landed.length ? prefixOf(graph!.vocab)('task') : ''
+  let named = landed.map((c) =>
+    idsIn(c.message.split('\n')[0]).find((id) => parse(id)?.prefix == series)
+  )
+  let ids = [...new Set(named.filter((id): id is string => !!id))]
+  let at = ids.length ? await graph!.address(ids) : new Map<string, string>()
+  // Work done elsewhere and pushed is not the calling session's.
+  let own =
+    graph && !args.branch && landed.some((_, i) => !at.get(named[i] ?? ''))
+      ? await heldBy(graph, call).catch((error) => {
+        report?.(error, { tags: { step: 'held task' } })
+        return undefined
+      })
+      : undefined
+  let shas = outcome.commits.map((c) => c.sha)
+  let moved = graph
+    ? await movedBy(graph, outcome.root, shas)
+      .catch(
+        (error) => (report?.(error, { tags: { step: 'cites' } }), []),
+      )
+    : []
+  let others = graph?.vocab.comp('claim')
+    ? await changedBy(outcome.root, shas)
+      .then((paths) => editorsAt(graph, cwd, paths, report))
+      .catch(
+        (error) => (report?.(error, { tags: { step: 'editing' } }), []),
+      )
+    : []
+  let beside = others.length
+    ? ['Also changing files this landed, not landed yet:', ...others]
+    : []
+  let stale = moved.length
+    ? [
+      'This landing changed code these citations point at. Read each ' +
+      'against its document, fix and land what is now wrong, then run ' +
+      '`yak cites verify <citation>…` naming only the citations you read:',
+      ...moved,
+    ]
+    : []
+  return [
+    {
+      entity: { eid: '$landed' },
+      content: {
+        body: [...said, `landed ${outcome.landed}`, ...stale, ...beside].join(
+          '\n',
+        ),
+      },
+      output: { source: call.entity.eid },
+    },
+    ...landed.map((c, i) => {
+      let target = at.get(named[i] ?? '') ?? own
+      return {
+        entity: { eid: c.sha },
+        commit: { message: c.message, ...target ? { target } : {} },
+      }
+    }),
+  ]
+}
 
 /** The implementations of the tools ./vocab.json declares. The host's
  * `report` hears a failure land catches and carries on past. */
-export let runs = (host?: { report?: LandOps['report'] }): Runs => ({
-  land: landing(land, host?.report),
+export let runs = (
+  host?: { report?: LandOps['report']; observed?: LandOps['observe'] },
+): Runs => ({
+  land: landing(land, host?.report, { observe: host?.observed }),
 
   edit_list: async (call, graph): Promise<Bundle[]> => {
     let paths = [argsOf(call).paths ?? []].flat().map(str).filter(Boolean)
