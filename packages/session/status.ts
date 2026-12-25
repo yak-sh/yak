@@ -60,7 +60,6 @@ import {
   isNull,
   type Join,
   join,
-  le,
   left,
   lit,
   not,
@@ -121,23 +120,6 @@ let TAIL = 128
 // The common table expressions the SQL rule names, apart from any component.
 let LATEST = '__latest'
 let ANCHOR = '__anchor'
-
-// The session index orders entries by identity, independently of sequence.
-// These bounds seek sparse marks; the join still checks their session when
-// other transcripts' entries lie between the two ends.
-let within = (owner: Expr, entry: Expr): Expr => {
-  let bound = (descending: boolean) =>
-    sub(select({
-      cols: [col('entity', 'extent')],
-      from: table('entry', 'extent'),
-      where: eq(col('session', 'extent'), owner),
-      order: [
-        descending ? desc(col('entity', 'extent')) : col('entity', 'extent'),
-      ],
-      limit: lit(1),
-    }))
-  return and(ge(entry, bound(false)), le(entry, bound(true)))
-}
 
 /** What the rule asks of a store's words: whether one is declared, and how
  * an archetype's stored descriptor, `tables`, says it holds one (@yaks/sql
@@ -511,30 +493,12 @@ export let sessionStatus = {
     let waiting = !background ? lit(false) : few
       ? exists(select({
         cols: [lit(1)],
-        // One session's calls are sought between its first and last entries,
-        // so a long transcript is not walked. Over every open session those
-        // spans overlap, each holding most of the store's background calls,
-        // so there each session's own entries are walked instead.
-        ...one
-          ? {
-            from: table('tool_async', 'p'),
-            joins: [{
-              ...cross(table('entry', 'pe')),
-              on: eq(col('entity', 'p'), col('entity', 'pe')),
-            }],
-          }
-          : {
-            from: table('entry', 'pe'),
-            joins: [{
-              ...cross(table('tool_async', 'p')),
-              on: eq(col('entity', 'p'), col('entity', 'pe')),
-            }],
-          },
-        where: and(
-          ...one ? [within(owner, col('entity', 'p'))] : [],
-          eq(col('session', 'pe'), owner),
-          unanswered('p'),
-        ),
+        from: table('entry', 'pe'),
+        joins: [{
+          ...cross(table('tool_async', 'p')),
+          on: eq(col('entity', 'p'), col('entity', 'pe')),
+        }],
+        where: and(eq(col('session', 'pe'), owner), unanswered('p')),
       }))
       : among(
         owner,

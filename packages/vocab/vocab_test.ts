@@ -947,6 +947,33 @@ test('every stored reference is indexed without an opt-in', () => {
   ])
 })
 
+test('a unique index stands for an index of what it starts with', () => {
+  let ref = { type: 'string', ref: 'entity', death: 'cascade' }
+  let w = loadVocab({
+    $defs: {
+      line: {
+        component: true,
+        type: 'object',
+        unique: [['session', 'seq'], {
+          props: ['actor', 'at'],
+          present: ['at'],
+        }],
+        properties: {
+          session: { ...ref, index: true },
+          seq: { type: 'number' },
+          actor: { ...ref, index: true },
+          at: { type: 'string' },
+        },
+      },
+    },
+  })
+  assertEquals(w.indexes('line'), [
+    { props: ['actor'], unique: false },
+    { props: ['session', 'seq'], unique: true },
+    { props: ['actor', 'at'], unique: true, present: ['at'] },
+  ])
+})
+
 test('only the leading reference is covered by a composite index', () => {
   for (
     let declaration of [

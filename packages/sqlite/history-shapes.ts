@@ -5,6 +5,7 @@ import {
   and,
   as,
   col,
+  type CreateIndex,
   type Delete,
   type Driver,
   eq,
@@ -38,6 +39,15 @@ export let besideOf = (table: string): string | undefined =>
   table.endsWith(BESIDE) ? table.slice(0, -BESIDE.length) : undefined
 export let SHAPES = '$archetype$versions'
 let columns = ['entity', 'component', BRANCH, FROM, TO]
+
+/** A vocabulary index of a component table, kept over its versions too, so a
+ * read of the past seeks as a read of the present does. Never unique. */
+export let mirrored = (i: CreateIndex): CreateIndex => ({
+  ...i,
+  name: beside(i.name),
+  on: beside(i.on),
+  unique: false,
+})
 
 export let shapeDdl: Stmt[] = [{
   t: 'create table',

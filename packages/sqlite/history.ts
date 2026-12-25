@@ -74,10 +74,10 @@ import { tables } from './layout.ts'
 import { indexed } from './ddl.ts'
 import { branched } from './history-branch.ts'
 import {
-  BESIDE,
   beside,
   BRANCH,
   FROM,
+  mirrored,
   shaped,
   shapeDdl,
   SHAPES,
@@ -229,15 +229,8 @@ export let besideDdl = (
       ifNot: true,
       where: ne(col(BRANCH), lit(0)),
     }
-    let mirrored = indexes.filter((i) => i.on == comp).map((
-      i,
-    ): CreateIndex => ({
-      ...i,
-      name: `${i.name}${BESIDE}`,
-      on: name,
-      unique: false,
-    }))
-    return [made, key, closed, few, ...mirrored]
+    let kept = indexes.filter((i) => i.on == comp).map(mirrored)
+    return [made, key, closed, few, ...kept]
   })
 }
 

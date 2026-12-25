@@ -641,9 +641,10 @@ let identityOf = (comp: PropSchema | undefined): Identity => {
 // `unique`/`index` flag is that one property's index, and the component's lists
 // are the composites. Property flags come first, in declaration order, then
 // the composites; a pair of properties declared twice is one index, unique if
-// either form asked for uniqueness. Every stored reference is indexed too,
-// unless an index holding every row that names one already leads it (including
-// a composite identity).
+// either form asked for uniqueness. One whose properties lead a unique index,
+// both over all rows, would repeat its prefix, and is left out. Every stored
+// reference is indexed too, unless an index holding every row that names one
+// already leads it (including a composite identity).
 let indexesOf = (
   comp: PropSchema | undefined,
   read: (prop: string) => Prop | undefined,
@@ -673,6 +674,15 @@ let indexesOf = (
   // be one entity — so the index states what the derivation already
   // guarantees, and a store that somehow held two rejects the second one.
   add(identityOf(comp).filter((p) => read(p)?.computed === false), true)
+  // A unique index seeks and orders by its leading properties as an index of
+  // those alone would, which would only be more to write and keep. A partial
+  // one on either side holds other rows, so it stays.
+  let whole = [...out.values()].filter((u) => u.unique && !u.present)
+  for (let [key, i] of out) {
+    let led = !i.unique && !i.present &&
+      whole.some((u) => i.props.every((p, n) => u.props[n] == p))
+    if (led) out.delete(key)
+  }
   // A partial index leads a reference only when the reference is all its
   // `present` names: it then leaves out just the rows that point at nothing.
   // One that asks for another property misses rows a backlink read must find.

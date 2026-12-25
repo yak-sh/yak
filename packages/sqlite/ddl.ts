@@ -87,6 +87,7 @@ import {
   stood,
 } from './physical.ts'
 import { unit } from './unit.ts'
+import { BESIDE, mirrored } from './history-shapes.ts'
 import { TRASH } from './trash.ts'
 import { clocked, versioned } from './versions.ts'
 
@@ -556,6 +557,7 @@ let managed = (
   v: Vocab,
   table: string,
   name: string,
+  plain = name,
 ): boolean => {
   let cols = driver.query({ t: 'pragma', name: 'index_info', arg: name })
     .toSorted((a, b) => Number(a.seqno) - Number(b.seqno))
@@ -564,7 +566,7 @@ let managed = (
   let names = [table, ...cols as string[]]
   let kept = [sqlStored(v, table), ...cols.map((c) => sqlStored(v, table, c))]
   return ['_', '.'].some((by) =>
-    name == names.join(by) || name == kept.join(by)
+    plain == names.join(by) || plain == kept.join(by)
   )
 }
 
@@ -589,18 +591,27 @@ let made = (create: CreateIndex, v: Vocab): string =>
   text({ ...create, ifNot: false }, v)
     .replace(/^create (unique )?index/, (k) => k.toUpperCase())
 
-/** Retire vocabulary indexes whose declaration disappeared or changed. An
+/** Retire vocabulary indexes whose declaration disappeared or changed, over a
+ * component's table and over its versions (./history.ts `besideDdl`). An
  * index whose kept SQL is the one its declaration makes is as declared, and
  * the engine is asked nothing about it. */
 export let retired = (driver: Driver, vocab: Vocab): Stmt[] => {
-  let wanted = new Map(indexed(vocab, true).map((i) => [i.name, i]))
+  let wanted = new Map(
+    [...indexed(vocab, true), ...indexed(vocab).map(mirrored)]
+      .map((i) => [i.name, i]),
+  )
   let listed = new Map<string, Map<string, Row>>()
   return objects(driver, { type: 'index' }).flatMap((row) => {
     let table = String(row.tbl_name), name = String(row.name)
-    if (!(table == 'entity' || vocab.comp(table))) return []
+    // A table of versions, and each index mirrored onto it, is named for the
+    // live one it stands beside.
+    let past = table.endsWith(BESIDE) && name.endsWith(BESIDE)
+    let live = past ? table.slice(0, -BESIDE.length) : table
+    if (!(live == 'entity' || vocab.comp(live))) return []
     let now = wanted.get(name)
     if (now?.on == table && row.sql == made(now, vocab)) return []
-    if (!managed(driver, vocab, table, name)) return []
+    let plain = past ? name.slice(0, -BESIDE.length) : name
+    if (!managed(driver, vocab, live, name, plain)) return []
     if (now?.on == table) {
       let held = listed.get(table)
       if (!held) {

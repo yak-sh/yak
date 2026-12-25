@@ -18,6 +18,7 @@ import { loadVocab } from '@yaks/vocab'
 import { eidOf } from '@yaks/archetype/sets'
 import { purgeEntities } from '@yaks/graph/trash'
 import { open } from './db.ts'
+import { objects } from './physical.ts'
 import { render } from '@yaks/sql'
 import { meta, SCHEMA } from './meta.ts'
 import {
@@ -617,4 +618,31 @@ test('an install drops an empty table of versions no live table stands beside, a
     store.statements.versions!.of({ eids: ['one'] }).map((v) => v.comp).sort(),
     ['page', 'pinned'],
   )
+})
+
+test('an index a unique one now starts with goes, over the versions too', () => {
+  let lines = (unique: string[][]) =>
+    loadVocab([{
+      $defs: {
+        line: {
+          component: true,
+          unique,
+          properties: {
+            session: { type: 'string', index: true },
+            seq: { type: 'number' },
+          },
+        },
+      },
+    }])
+  let file = open(':memory:')
+  cleanup(() => file.close())
+  let over = () =>
+    objects(file, { type: 'index' }).map((o) => o.name)
+      .filter((name) => name.startsWith('line_')).sort()
+  let before = storage(file, lines([]), { history })
+  before.install()
+  before.raise()
+  equal(over(), ['line_session', 'line_session$versions'])
+  storage(file, lines([['session', 'seq']]), { history }).install()
+  equal(over(), ['line_session_seq', 'line_session_seq$versions'])
 })
