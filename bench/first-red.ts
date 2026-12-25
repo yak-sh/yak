@@ -36,51 +36,29 @@ export type Probe = (
   them: Failed[],
 ) => Promise<Failed[] | undefined>
 
-/// let line = ['a', 'b', 'c', 'd', 'e'], broke = { t: 'b', u: 'd' }
-/// let probe = (sha, them) => Promise.resolve(them.filter((f) => sha >= broke[f.name]))
-/// [...await firstRed(line, 'c', [{ name: 't' }, { name: 'u' }], probe)] -> [['u', 'd'], ['t', 'b']]
-/// [...await firstRed(line, 'a', [{ name: 'u' }], () => Promise.resolve([]))] -> []
-/// [...await firstRed(line, 'a', [{ name: 'u' }], () => Promise.resolve(undefined))] -> []
-/** The commit each of `failed` first fails at, by name. `line` is main's
- * commits oldest first: the last green one, then each up to the red run's.
- * `before` is the commit of the run before, where a failure new to this run
- * passes, unless a check that failed first hid it; then the search goes back
- * to the green. A failure is left out when it passes at the red run's own
- * commit (a flake, or a test another file broke), fails at the green (its
- * cause is no commit: a date that passed), or cannot be run. */
+/// let line = ['a', 'b', 'c', 'd', 'e'], broke = { t: ['b', 'd', 'e'], u: ['e'] }
+/// let probe = (sha, them) => Promise.resolve(them.filter((f) => broke[f.name].includes(sha)))
+/// [...await firstRed(line, [{ name: 't' }, { name: 'u' }], probe)] -> [['u', 'e'], ['t', 'd']]
+/// [...await firstRed(line, [{ name: 'u' }], () => Promise.resolve([]))] -> []
+/// [...await firstRed(line, [{ name: 'u' }], () => Promise.resolve(undefined))] -> []
+/** Find the first red commit in the streak ending at the failed run. Walk
+ * main backwards from that run and stop probing a failure when we find its
+ * last pass. A binary search can skip a fix and rebreak between CI runs.
+ * An unavailable probe is not a pass and cannot establish an attribution. */
 export let firstRed = async (
   line: string[],
-  before: string | undefined,
   failed: Failed[],
   probe: Probe,
 ): Promise<Map<string, string>> => {
   let found = new Map<string, string>()
-  // `span` runs from a commit where all of `them` pass to one where all fail.
-  let search = async (span: string[], them: Failed[]): Promise<void> => {
-    if (!them.length) return
-    if (span.length == 2) {
-      for (let f of them) found.set(f.name, span[1])
-      return
-    }
-    let mid = span.length >> 1
-    let reds = await probe(span[mid], them)
-    if (!reds) return
-    await search(span.slice(0, mid + 1), reds)
-    await search(span.slice(mid), them.filter((f) => !reds.includes(f)))
-  }
   if (line.length < 2 || !failed.length) return found
   let left = await probe(line.at(-1)!, failed) ?? []
-  let end = line.length
-  for (let from of new Set([Math.max(0, line.indexOf(before ?? '')), 0])) {
-    if (!left.length) break
-    let reds = await probe(line[from], left)
+  for (let i = line.length - 2; i >= 0 && left.length; i--) {
+    let reds = await probe(line[i], left)
     if (!reds) break
-    await search(
-      line.slice(from, end),
-      left.filter((f) => !reds.includes(f)),
-    )
+    let names = new Set(reds.map((f) => f.name))
+    for (let f of left) if (!names.has(f.name)) found.set(f.name, line[i + 1])
     left = reds
-    end = from + 1
   }
   return found
 }
@@ -139,6 +117,7 @@ export let onMachine =
       env: {
         ...CHECKED.env,
         ...argv[2] == 'test' ? {} : { TASKS_TEST_BASE: base },
+        DB_PATH: ':memory:',
         NO_COLOR: '1',
       },
       whole: false,

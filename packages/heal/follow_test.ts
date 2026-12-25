@@ -3193,7 +3193,7 @@ test('unmuting reopened regression starts a fresh fixer instead of continuing it
 // bug is resolved and comes back once, and the finished task stays as it was.
 let ran = { provider, model, effort: 'max' }
 let raised = async (
-  state: 'up' | 'resumable' | 'ended' | 'quiet',
+  state: 'up' | 'resumable' | 'ended' | 'quiet' | 'stopped',
   kind = 'ci',
   fromFixer = false,
 ) => {
@@ -3202,12 +3202,13 @@ let raised = async (
   let session = crypto.randomUUID(), work = crypto.randomUUID()
   let running = crypto.randomUUID()
   let done = { at: '2026-10-02T00:00:00.000Z' }
-  let up = state == 'up', quiet = state == 'quiet'
+  let up = state == 'up' || state == 'stopped', quiet = state == 'quiet'
   await put(f.g, [
     {
       entity: { eid: session },
       session: up || quiet ? {} : { ended: true },
       ...up ? { process: { pid: 1 } } : quiet ? {} : { exit: { code: 0 } },
+      ...state == 'stopped' ? { stop: {} } : {},
       ...fromFixer ? { fixer: { bug: work } } : {},
     },
     ...fromFixer
@@ -3236,6 +3237,7 @@ let raised = async (
   await put(f.tracker, [{
     entity: { eid: bug },
     during: { session, entity: work, kind },
+    doc: { title: 'gate failed on main: lens moves https://ci.test/runs/2' },
   }])
   f.commits.length = 0
   await f.replay()
@@ -3301,6 +3303,7 @@ test('a bug goes to the session at work that raised it, on its own task', () => 
   let body = String(comp(knocks[0], 'doc').body)
   ok(!body.includes('TypeError: missing row') && body.includes('bug resolve'))
   ok(body.includes('Fix it forward first'))
+  ok(body.includes('lens moves https://ci.test/runs/2'))
 })
 test('a bug whose session ended starts it again where it ran, once per opening', () => {
   let { session, opened, own, knocks, fixers, told, replayed, again, later } =
@@ -3312,6 +3315,7 @@ test('a bug whose session ended starts it again where it ran, once per opening',
   let body = String(comp(told[0], 'content').body)
   ok(body.includes('Fix it forward first') && body.includes('bug resolve'))
   ok(!body.includes('TypeError: missing row'))
+  ok(body.includes('lens moves https://ci.test/runs/2'))
   ok(
     again.every((e) =>
       !String(comp(e, 'content').body).includes('missing row')
@@ -3397,6 +3401,13 @@ test('CI work from an ended fixer waits for another fixer slot', () => {
   equal(opened.claim, undefined)
   equal([told, replayed], [[], []])
   ok(comp(reconciled, 'claim').session != session)
+})
+let stopping = await raised('stopped')
+test('CI recovery falls back to a fixer when the lander is stopped with a process still up', () => {
+  let { opened, knocks, fixers } = stopping
+  equal(knocks.map((k) => comp(k, 'knock').target), [project])
+  equal(fixers.length, 1)
+  equal(comp(opened, 'claim').session, fixers[0].entity.eid)
 })
 test('a bug whose session ended with no provider on record starts a fixer on its own task', () => {
   let { done, task, opened, knocks, fixers, about } = ended

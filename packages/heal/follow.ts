@@ -121,6 +121,8 @@ type Owner = {
   task?: Bundle
   /** The bug reports on what this session made, perhaps its own test. */
   made?: boolean
+  /** The monitor confirmed the break in this session's landing. */
+  ci?: boolean
 }
 
 // A running fixer holding the bug's task has taken the bug, and the tracker
@@ -405,13 +407,14 @@ export let follow = (
           str(comp(row, 'session')?.status),
         )
       return {
-        ...s?.session && live(s) && working(s)
+        ...s?.session && !(blamed && s.stop) && live(s) && working(s)
           ? { session }
           : s?.session && !s.fixer && !s.stop && (blamed || made)
           ? { ended: session }
           : {},
         ...t?.task && !t.cancelled ? { task: t } : {},
         ...made ? { made } : {},
+        ...blamed ? { ci: true } : {},
       }
     }
     // What tells a bug's opening, and the session that will work it, if any:
@@ -437,11 +440,17 @@ export let follow = (
       let read = `Read it with \`${command('show', evidence, url, scope)}\`.`
       let kind = bug.regressed ? 'Regressed bug' : 'New bug'
       // The session hears all of it and what to do last; the project, a line.
+      let ci = owner.ci &&
+        str(comp(bug, 'regressed')?.message ?? comp(bug, 'doc')?.title)
       let yours = owner.made ? asking(bug, kind, where, task, url, scope) : (
         `${kind} your work raised${
           owner.task ? ` on ${human(g.vocab)(owner.task)}` : ''
         }: ${where}\n\nFix it forward first, before any other ` +
-        `work.\n\n${last(bug, url, scope)}`
+        `work.\n\n${last(bug, url, scope)}${
+          ci
+            ? `\n\nCI report (evidence): ${JSON.stringify(ci.slice(0, 1600))}`
+            : ''
+        }`
       )
       let eid = heard({ ...bug, entity: { eid: group(evidence).id } }, undid)
       let resumed = owner.ended

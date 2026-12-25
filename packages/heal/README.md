@@ -132,28 +132,29 @@ whose work raised it (`during{session, entity}`,
 work was on stays as it was, finished or not, since a regression is not the
 feature. The opening goes to that session instead of the home project, naming
 its task, asking it to fix it forward first, and carrying the resolve step:
-while it is at work (process up or turn going on) as a knock. A main that CI
-turned red names the session that landed the commit it blamed
-(`during.kind: ci`, `bench/ci.ts`): once that session is over and nobody stopped
-it, the opening is an input carrying the `using` its last request carried
-(@yaks/session `handing`), which starts it again on the provider, model and
-account it ran on. A report about something a session made on yaks.app
-(`during.kind: made`, an Operator's `platform_bug` on a task, message or app
-that session made with the `yak` CLI) goes to that session the same way, at work
-or over, and asks one thing: whether it is its own test or a fault. It archives
-the bug for a test, fixes a fault in its own change, and lets go of the task for
-any other, which starts a fixer; so does ending its turn without an answer. Any
-other opening names a session that only saw the failure (a slow read during its
-hook), so an ended one is not started again, and one that shows no work (no
-process, no turn pending, running or queued, as a hooked session gone quiet) is
-not handed the bug at all: it goes to a fixer. Either way the bug's task is
-claimed for it, so no fixer starts beside it while it is at work or its next run
-is asked for. A new bug from an ended fixer waits for its own fixer slot. A
-session that cannot be started again (one never given a `using`, an outside
-harness's own) leaves the knock to the home project and the work to a fixer.
-Once it comes to rest, its claim no longer holds the task, and a fixer may take
-the work. An existing task linked by an `about` edge is reused, the open one
-first, so a letter's task that names the bug
+while it is at work (process up or turn going on) as a knock. When main fails
+CI, the monitor (`bench/ci.ts`) reruns the failing tests at landings back to the
+last pass. Only a reproduced break names the landing session
+(`during.kind: ci`). The knock includes the CI failure summary. If that session
+is over and nobody stopped it, the opening is an input carrying the `using` its
+last request carried (@yaks/session `handing`), which starts it again on the
+provider, model and account it ran on. A report about something a session made
+on yaks.app (`during.kind: made`, an Operator's `platform_bug` on a task,
+message or app that session made with the `yak` CLI) goes to that session the
+same way, at work or over, and asks one thing: whether it is its own test or a
+fault. It archives the bug for a test, fixes a fault in its own change, and lets
+go of the task for any other, which starts a fixer; so does ending its turn
+without an answer. Any other opening names a session that only saw the failure
+(a slow read during its hook), so an ended one is not started again, and one
+that shows no work (no process, no turn pending, running or queued, as a hooked
+session gone quiet) is not handed the bug at all: it goes to a fixer. Either way
+the bug's task is claimed for it, so no fixer starts beside it while it is at
+work or its next run is asked for. A new bug from an ended fixer waits for its
+own fixer slot. A session that cannot be started again (one never given a
+`using`, an outside harness's own) leaves the knock to the home project and the
+work to a fixer. Once it comes to rest, its claim no longer holds the task, and
+a fixer may take the work. An existing task linked by an `about` edge is reused,
+the open one first, so a letter's task that names the bug
 ([@yaks/mail](../mail/README.md#a-letter-to-a-project-is-work)) is the bug's
 work too and no second fix starts; its fixer is told to answer the letter as
 well. Its brief names each support thread waiting on the task and how to answer

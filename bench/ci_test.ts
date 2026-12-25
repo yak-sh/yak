@@ -239,8 +239,8 @@ test('a red run names what failed and the commit that broke it, of those since t
       a: [],
       b: ['w/x.ts'],
       c: ['p/y.ts'],
-    }),
-    ['gate failed on main: lens (w/lens_test.ts); since b (b) run/3'],
+    }, { red: { lens: ['b', 'c'] } }),
+    ['gate failed on main: lens (w/lens_test.ts); since b (b) run/3; it passes on the commit before'],
   )
   equal(context, {
     fault: 'ci failed: gate since b',
@@ -288,10 +288,10 @@ test('a breakage is blamed once, however long main stays red, and a new one is a
     { listed: 2 },
   )
   equal(sent, [
-    'gate failed on main: lens (w/lens_test.ts); since b (b) run/2',
-    'gate failed on main: lens (w/lens_test.ts); since b (b) run/4; it first failed in run/2',
-    'gate failed on main: cog (p/cog_test.ts); since d (d) run/4',
-    'gate failed on main: cog (p/cog_test.ts); since d (d) run/6; it first failed in run/4',
+    'gate failed on main: lens (w/lens_test.ts); possibly since b (b) run/2',
+    'gate failed on main: lens (w/lens_test.ts); possibly since b (b) run/4; it first failed in run/2',
+    'gate failed on main: cog (p/cog_test.ts); possibly since d (d) run/4',
+    'gate failed on main: cog (p/cog_test.ts); possibly since d (d) run/6; it first failed in run/4',
   ])
 })
 
@@ -317,8 +317,8 @@ test('the commit that reaches every new failure is blamed, not a newer one besid
     },
   )
   equal(sent.slice(1), [
-    'gate failed on main: lens (w/lens_test.ts); since b (b) run/3; it first failed in run/2',
-    'gate failed on main: badge (packages/platform/side-browser_test.ts); updates (workers/yak/updates_test.ts); since x (x) run/3',
+    'gate failed on main: lens (w/lens_test.ts); possibly since b (b) run/3; it first failed in run/2',
+    'gate failed on main: badge (packages/platform/side-browser_test.ts); updates (workers/yak/updates_test.ts); possibly since x (x) run/3',
   ])
 })
 
@@ -340,7 +340,7 @@ test('a failure is blamed on the commit that changed what its test imports, not 
         },
       },
     ),
-    ['gate failed on main: dir (workers/yak/directory_test.ts); since b (b) run/3'],
+    ['gate failed on main: dir (workers/yak/directory_test.ts); possibly since b (b) run/3'],
   )
 })
 
@@ -357,10 +357,10 @@ test('a run that leaves a failure out keeps its blame, and a later commit is not
     { a: [], b: ['w/x.ts'], c: ['p/y.ts'], d: ['w/z.ts'] },
   )
   equal(sent, [
-    'gate failed on main: lens (w/lens_test.ts); since b (b) run/2',
-    'gate failed on main: cog (p/cog_test.ts); since c (c) run/3',
-    'gate failed on main: lens (w/lens_test.ts); since b (b) run/4; it first failed in run/2',
-    'gate failed on main: cog (p/cog_test.ts); since c (c) run/4; it first failed in run/3',
+    'gate failed on main: lens (w/lens_test.ts); possibly since b (b) run/2',
+    'gate failed on main: cog (p/cog_test.ts); possibly since c (c) run/3',
+    'gate failed on main: lens (w/lens_test.ts); possibly since b (b) run/4; it first failed in run/2',
+    'gate failed on main: cog (p/cog_test.ts); possibly since c (c) run/4; it first failed in run/3',
   ])
 })
 
@@ -374,10 +374,10 @@ test('a failure its fault’s fix explains is not reported', async () => {
         3: ['lens w/lens_test.ts'],
       },
       commits,
-      { fix: { 'ci failed: gate since b': 'c' } },
+      { fix: { 'ci failed: gate possibly since b': 'c' } },
     ),
     [
-      'gate failed on main: lens (w/lens_test.ts); since b (b) run/3; it first failed in run/2',
+      'gate failed on main: lens (w/lens_test.ts); possibly since b (b) run/3; it first failed in run/2',
     ],
   )
 })
@@ -388,14 +388,14 @@ test('a log that cannot be read is read again next pass, not reported without de
       a: [],
       b: ['w/x.ts'],
     }, { unread: [2] }),
-    ['gate failed on main: lens (w/lens_test.ts); since b (b) run/2'],
+    ['gate failed on main: lens (w/lens_test.ts); possibly since b (b) run/2'],
   )
 })
 
 test('a failed step whose log names no failure is reported by its name', async () => {
   equal(
     await told([['ok', 'red']], { 2: [] }, { a: [], b: ['w/x.ts'] }),
-    ['gate failed on main: tests; since b (b) run/2'],
+    ['gate failed on main: tests; possibly since b (b) run/2'],
   )
 })
 
@@ -435,6 +435,36 @@ test('each break is blamed on the commit its test first fails at, not one that c
   ])
 })
 
+test('a break fixed and reintroduced between CI runs goes to the latest breaking landing', async () => {
+  // e fixes the break at b, but it is back at f. Only a and f had CI verdicts.
+  equal(
+    await told(
+      [['ok', 'cancelled', 'cancelled', 'cancelled', 'cancelled', 'red']],
+      { 6: ['lens w/lens_test.ts'] },
+      { a: [], b: [], c: [], d: [], e: [], f: [] },
+      { red: { lens: ['b', 'c', 'd', 'f'] } },
+    ),
+    [
+      'gate failed on main: lens (w/lens_test.ts); since f (f) run/6; it passes on the commit before',
+    ],
+  )
+})
+
+test('a rebreak between consecutive red runs is a separate failure', async () => {
+  equal(
+    await told(
+      [['ok', 'red', 'cancelled', 'red']],
+      { 2: ['lens w/lens_test.ts'], 4: ['lens w/lens_test.ts'] },
+      { a: [], b: [], c: [], d: [] },
+      { red: { lens: ['b', 'd'] } },
+    ),
+    [
+      'gate failed on main: lens (w/lens_test.ts); since b (b) run/2; it passes on the commit before',
+      'gate failed on main: lens (w/lens_test.ts); since d (d) run/4; it passes on the commit before',
+    ],
+  )
+})
+
 test('a failure a failed check hid is blamed on the commit before that check’s run', async () => {
   // b breaks lens, but a check fails first in b's run; c only comes after.
   let sent = await told(
@@ -445,7 +475,7 @@ test('a failure a failed check hid is blamed on the commit before that check’s
   )
   equal(
     sent[1],
-    'gate failed on main: lens (w/lens_test.ts); since c (c) run/3',
+    'gate failed on main: lens (w/lens_test.ts); possibly since c (c) run/3',
   )
   sent = await told(
     [['ok', 'red'], ['red']],
@@ -476,12 +506,21 @@ test('a test fixed and broken again while main stays red is a new break', async 
   ])
 })
 
+test('a file match is a lead for the tracker, not a reason to wake the lander', async () => {
+  await told([['ok', 'red']], { 2: ['lens w/lens_test.ts'] }, {
+    a: [],
+    b: ['w/x.ts'],
+  }, { red: {} })
+  equal(context.during, { kind: 'ci' })
+  equal(context.fault, 'ci failed: gate possibly since b')
+})
+
 test('a failure that passes when run again is blamed by its files', async () => {
   equal(
     await told([['ok', 'red']], { 2: ['lens w/lens_test.ts'] }, {
       a: [],
       b: ['w/x.ts'],
     }, { red: {} }),
-    ['gate failed on main: lens (w/lens_test.ts); since b (b) run/2'],
+    ['gate failed on main: lens (w/lens_test.ts); possibly since b (b) run/2'],
   )
 })

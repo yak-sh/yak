@@ -3,23 +3,15 @@
  *
  * A red run is broken: a check or a test failed. What a test took fails
  * nothing (bin/test-budget.ts). Its report names what failed, read from the
- * run's log, and the commit that broke it. Each failing test or check is
- * blamed in the run it first fails in since main was last green, on the commit
- * that first turned it red, found by running it at the commits between
- * (./first-red.ts). One that cannot be found so (it passes when run alone, or
- * the run machine is out of reach) is blamed by its files: of the commits
- * after the run before that one up to it, the one that changed where the most
- * of that run's new failures live (`culprits`), else that run's own. A failure
- * a run leaves out either passed there or was hidden by a check that failed
- * before the tests ran, so when it fails again it is searched for again, and
- * keeps its blame unless the search finds another. A later report names the
- * run it first failed in. A run's failures report under the fault
- * of the commit each was blamed on, so each red run of a workflow that stays
- * red adds a hit to its open bugs, and each new breakage is a bug of its own,
- * however long main stays red. The report names the session that landed the
- * commit and the task it was for, from the box's `commit{target}` row and its
- * `created.via`, as the failure's `during{session, entity}`: heal sends the
- * bug to that session while it is at work, else to a fixer on that task.
+ * run's log. Rerun each failure at successive main commits from the red run
+ * back to its last pass (./first-red.ts). A previously confirmed failure
+ * retains its owner unless a pass between runs proves a new break. If the
+ * failure does not reproduce or the run machine is unavailable, the tracker
+ * gets a lead based on changed files (`culprits`), not a session to wake.
+ * Repeat failures add hits to the same bug; a new break gets its own bug.
+ * For a reproduced break, the box's `commit{target}` row and `created.via`
+ * supply `during{session, entity}`. Heal gives that session the bug first,
+ * resuming it if needed, and starts a fixer only if it cannot take the work.
  *
  * What each failure was blamed on is kept between passes, with the newest red
  * run, since a red streak outlasts the runs GitHub lists at once when main
@@ -52,10 +44,11 @@ let SEARCH = 8 * 60_000
 
 export let WORKFLOWS = ['gate', 'publish']
 
-/** The fault a workflow's failures group under: one bug per commit that
- * broke it. */
-let fault = (workflow: string, commit: string) =>
-  `ci failed: ${workflow} since ${commit}`
+/** Keep file-based leads separate from confirmed breaks on the same commit. */
+let attribution = ({ sha, ran }: Broke) =>
+  `${ran ? 'since' : 'possibly since'} ${sha}`
+let fault = (workflow: string, by: Broke) =>
+  `ci failed: ${workflow} ${attribution(by)}`
 
 export type Run = {
   databaseId: number
@@ -354,7 +347,7 @@ let dir = (path: string) => path.replace(/\/?[^/]*$/, '')
 /// let near = { sha: 'd', subject: '', paths: ['w/y.ts'] }
 /// culprits([near, a], [{ name: 't', file: 'w/t_test.ts', imports: ['w/x.ts'] }]).get('t')?.sha -> 'a'
 /// culprits([], [{ name: 't' }]).size -> 0
-/** The commit that broke each of `failed`, among `changes` newest first. A
+/** The suspected commit for each of `failed`, among `changes` newest first. A
  * commit reaches a failing test where it changed the test or a file the test
  * imports; where no commit did (a stylesheet, a fixture), where the test lives
  * (its package, by `owner`). The commit that reaches the most failing tests
@@ -395,10 +388,10 @@ export let culprits = (
 let MOST = 5
 
 /// said('gate', { url: 'u' } as Run, { sha: 'abcdef0123', subject: 'Land it' }, [{ name: 't', file: 'a_test.ts' }])
-///   -> 'gate failed on main: t (a_test.ts); since abcdef012 (Land it) u'
+///   -> 'gate failed on main: t (a_test.ts); possibly since abcdef012 (Land it) u'
 /// said('gate', { url: 'u2' } as Run, { sha: 'abcdef0123', subject: 'Land it', first: 'u1' }, [{ name: 't' }])
-///   -> 'gate failed on main: t; since abcdef012 (Land it) u2; it first failed in u1'
-/** A red run's report: what failed, the commit that broke it, the run it first
+///   -> 'gate failed on main: t; possibly since abcdef012 (Land it) u2; it first failed in u1'
+/** A red run's report: what failed, the commit blamed or suspected, the run it first
  * failed in when that was an earlier one, and whether running it at the commit
  * before showed it passing. */
 export let said = (
@@ -417,9 +410,9 @@ export let said = (
     ? `; it first failed in ${broke.first}`
     : ''
   let ran = broke.ran ? '; it passes on the commit before' : ''
-  return `${workflow} failed on main: ${what}; since ${
-    broke.sha.slice(0, 9)
-  } (${broke.subject}) ${run.url}${first}${ran}`
+  return `${workflow} failed on main: ${what}; ${
+    broke.ran ? 'since' : 'possibly since'
+  } ${broke.sha.slice(0, 9)} (${broke.subject}) ${run.url}${first}${ran}`
 }
 
 /// why([{ name: 't', error: 'Error: no' }, { name: 'u' }]) -> 't\nError: no'
@@ -443,10 +436,9 @@ export type Doors = {
   jobs: (run: Run) => Promise<Job[]>
   /** the whole log of a job */
   log: (job: Job) => Promise<string>
-  /** `git log --format=%x00%H%x09%s --name-only` after `from` up to `to` */
+  /** Main's first-parent commits after `from` up to `to`, newest first. */
   history: (from: string | undefined, to: string) => Promise<string>
-  /** runs failures at a commit, compared with `base` as the gate was; without
-   * it each is blamed by its files */
+  /** Runs failures at a commit, compared with `base` as the gate was. */
   probe?: (base: string) => Probe
   /** the files a test file imports, as paths from the repository's root */
   imports: (file: string) => Promise<string[]>
@@ -514,12 +506,22 @@ export let reporting = (doors: Doors) => {
     before: Run | undefined,
     green: string | undefined,
     now: Failed[],
+    known: Blamed,
   ) => {
     let from = green ?? before?.headSha, able = now.filter(runnable)
     if (!doors.probe || !from || !able.length) return new Map<string, Change>()
     let changes = changed(await doors.history(from, run.headSha))
     let line = [from, ...changes.map((c) => c.sha).reverse()]
-    let first = await firstRed(line, before?.headSha, able, doors.probe(from))
+    // A failure confirmed in the previous run already has an owner. Rerun
+    // only the intervening landings to see whether a pass changed that owner.
+    let ongoing = (f: Failed) => known[f.name]?.ran && !known[f.name].missed
+    let fresh = able.filter((f) => !ongoing(f))
+    let probe = doors.probe(from)
+    let last = Math.max(0, line.indexOf(before?.headSha ?? from))
+    let first = await firstRed(line.slice(last), able.filter(ongoing), probe)
+    for (let [name, sha] of await firstRed(line, fresh, probe)) {
+      first.set(name, sha)
+    }
     return new Map(
       [...first].map(([name, sha]) =>
         [name, changes.find((c) => c.sha == sha)!] as const
@@ -535,7 +537,7 @@ export let reporting = (doors: Doors) => {
     now: Failed[],
     known: Blamed,
   ) => {
-    let ran = await turned(run, before, green, now).catch((e) => {
+    let ran = await turned(run, before, green, now, known).catch((e) => {
       console.error(`what broke ${run.url} is told by its files: ${e}`)
       return new Map<string, Change>()
     })
@@ -550,26 +552,29 @@ export let reporting = (doors: Doors) => {
     let by = culprits(changes, read, member)
     let own = { sha: run.headSha, subject: run.displayTitle }
     let broke = new Map<string, Promise<Broke>>()
-    let of = async ({ sha, subject }: { sha: string; subject: string }) => ({
+    let of = async (
+      { sha, subject }: { sha: string; subject: string },
+      confirmed: boolean,
+    ) => ({
       sha,
       subject,
       first: run.url,
-      ...await doors.landed(sha).catch(() => ({})),
+      ...confirmed
+        ? { ran: true, ...await doors.landed(sha).catch(() => ({})) }
+        : {},
     })
     let blamed: Blamed = {}
     for (let f of now) {
       let found = ran.get(f.name), old = known[f.name]
-      if (old && (!found || found.sha == old.sha)) {
+      if (old && (!found || (old.ran && found.sha == old.sha))) {
         let { missed: _, ...kept } = old
-        blamed[f.name] = found ? { ...kept, ran: true } : kept
+        blamed[f.name] = kept
         continue
       }
       let c = found ?? by.get(f.name) ?? own
-      if (!broke.has(c.sha)) broke.set(c.sha, of(c))
-      blamed[f.name] = {
-        ...await broke.get(c.sha)!,
-        ...found ? { ran: true } : {},
-      }
+      let key = attribution({ ...c, ran: !!found })
+      if (!broke.has(key)) broke.set(key, of(c, !!found))
+      blamed[f.name] = await broke.get(key)!
     }
     return blamed
   }
@@ -600,30 +605,27 @@ export let reporting = (doors: Doors) => {
       )
       return next
     }
-    let fresh = all.filter((f) => !next[f.name] || next[f.name].missed)
-    if (fresh.length) {
-      Object.assign(next, await blame(run, before, green, fresh, next))
-    }
+    Object.assign(next, await blame(run, before, green, all, next))
     let here = new Set(all.map((f) => f.name))
     for (let name in next) {
       if (!here.has(name)) next[name] = { ...next[name], missed: true }
     }
-    let groups = Map.groupBy(all, (f) => next[f.name].sha)
-    for (let [sha, them] of groups) {
-      if (await fixed(fault(workflow, sha), run)) continue
+    let groups = Map.groupBy(all, (f) => fault(workflow, next[f.name]))
+    for (let [key, them] of groups) {
+      if (await fixed(key, run)) continue
       let by = next[them[0].name], cause = why(them)
       await doors.send(
         new Error(said(workflow, run, by, them), cause ? { cause } : undefined),
         {
-          fault: fault(workflow, sha),
+          fault: key,
           // The code that failed is the run's, not this checkout's.
           commit: run.headSha,
           during: {
             kind: 'ci',
-            ...by.session ? { session: by.session } : {},
-            ...by.task ? { entity: by.task } : {},
+            ...by.ran && by.session ? { session: by.session } : {},
+            ...by.ran && by.task ? { entity: by.task } : {},
           },
-          tags: { job: 'ci', workflow, since: sha },
+          tags: { job: 'ci', workflow, since: by.sha },
         },
       )
     }
@@ -704,6 +706,7 @@ if (import.meta.main) {
     history: (from, to) =>
       output('git', [
         'log',
+        '--first-parent',
         '--format=%x00%H%x09%s',
         '--name-only',
         ...from ? [`${from}..${to}`] : ['-1', to],
