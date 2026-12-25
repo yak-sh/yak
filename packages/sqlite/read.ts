@@ -733,13 +733,15 @@ let readable = (vocab: Vocab) => at(stored, vocab, () => new Set(tables(vocab)))
 // the bind that names them, which holds `ANY` until a read names its own.
 let ANY = '\0'
 type Named = { statement: Raw; at: number }
-// `tagged` names the components whose tags the statements bind first.
+// `tagged` names the components whose tags the statements bind first. `apart`
+// names those the statement leaves to their own ({@link apartGet}).
 type Joined = {
   one: Named
   many: Named
   names: string[]
   props: string[][]
   tagged: string[]
+  apart: string[]
 }
 let joined = new WeakMap<
   Vocab,
@@ -751,6 +753,56 @@ let bounded = <K, V>(cache: Map<K, V>, key: K, value: V, limit: number) => {
   }
   cache.set(key, value)
   return value
+}
+
+// Whether `comp` is read by a statement of its own (@yaks/sql
+// `DerivedProp.apart`).
+let isApart = (vocab: Vocab, comp: string, derived?: Derived): boolean => {
+  let all = derivedOf(vocab, derived)
+  return vocab.props(comp).some((prop) => all[`${comp}.${prop}`]?.apart)
+}
+
+let aparts = new WeakMap<Projection, Named & { tagged: string[] }>()
+
+// The rows `comp` holds for these owners, under their id as `@id`. One text for
+// any set of components and any number of owners, so a connection compiles its
+// long expression once. The owners are a list even where there is one: with
+// `= ?` against the row the expression reads, SQLite took as long to step the
+// statement every time as to compile it.
+let apartGet = (
+  driver: Driver,
+  vocab: Vocab,
+  comp: string,
+  opts: BindOpts,
+  ids: number[],
+): Row[] => {
+  let reading = readingVocab(driver, vocab)
+  let p = project(reading, comp, opts.derived, opts.backed, opts.tags)
+  let plan = aparts.get(p)
+  if (!plan) {
+    let any = [ANY, ANY]
+    let owners = owning(any, table(comp), col('entity', comp))
+    let names = p.tagged ?? []
+    let statement = render(
+      {
+        ...select({
+          cols: [as(col('entity', comp), '@id'), ...p.sel],
+          ...owners,
+          joins: [...owners.joins, ...p.joins],
+        }),
+        with: tagged(Object.fromEntries(names.map((c) => [c, ''])), names),
+      },
+      undefined,
+      undefined,
+      reading,
+    )
+    let at = statement.params.indexOf(JSON.stringify(any))
+    aparts.set(p, plan = { statement, at, tagged: names })
+  }
+  let params = [...plan.statement.params]
+  plan.tagged.forEach((c, i) => params[i] = opts.tags![c])
+  params[plan.at] = JSON.stringify(ids)
+  return driver.query({ ...plan.statement, params })
 }
 
 // Each facet's references and derived dependencies have their own scope.
@@ -819,7 +871,13 @@ let joinedPlan = (
   let props: string[][] = []
   let reading = new Set<string>()
   let width = columns.length
+  let apart: string[] = []
   for (let [i, name] of names.entries()) {
+    if (isApart(vocab, name, opts.derived)) {
+      apart.push(name)
+      props.push([])
+      continue
+    }
     let alias = `@g${i}`
     let p = scoped(
       project(vocab, name, opts.derived, opts.backed, opts.tags),
@@ -888,7 +946,8 @@ let joinedPlan = (
       statement.sql.length > 90_000 || statement.params.length > 100
     )
   ) return bounded(cache, key, null, 128)
-  return bounded(cache, key, { one, many, names, props, tagged: tags }, 128)
+  let plan = { one, many, names, props, tagged: tags, apart }
+  return bounded(cache, key, plan, 128)
 }
 
 let joinedGet = (
@@ -906,13 +965,49 @@ let joinedGet = (
   let params = [...statement.params]
   plan.tagged.forEach((c, i) => params[i] = opts.tags![c])
   params[at] = eids.length == 1 ? eids[0] : JSON.stringify(eids)
+  let identify = spineIdentity(vocab)
+  let covered = new Set(names)
   let rows: Row[] | undefined
+  let entities: {
+    row: Row
+    entity: Bundle['entity']
+    current?: readonly string[]
+  }[]
+  let apart: Map<string, Map<number, Row>>
   try {
     // A read of named components asks the tables it names: only a store
     // that shows archetypes needs the descriptors for it.
     rows = driver.query({ ...statement, params })
     foundSpines(driver, eids, rows)
     if (!wanted || vocab.comp('archetype')) rows = kinded(driver, rows)
+    entities = rows.map((row) => {
+      let entity = identify(row)
+      let current = row['@tables'] == null || unsettled?.wrote(entity.eid)
+        ? undefined
+        : descriptor(driver, String(row['@tables'])).tables
+      return { row, entity, current }
+    })
+    if (
+      wanted == null &&
+      entities.some(({ row, current }) =>
+        row.dead == null &&
+        (!current ||
+          current.some((c) => readable(vocab).has(c) && !covered.has(c)))
+      )
+    ) return { spine: rows }
+    // Asked only for the entities that may wear it.
+    apart = new Map(plan.apart.map((name) => {
+      let ids = entities.flatMap(({ row, current }) =>
+        row.dead == null && (!current || current.includes(name))
+          ? [Number(row.id)]
+          : []
+      )
+      let held = ids.length ? apartGet(driver, vocab, name, opts, ids) : []
+      return [
+        name,
+        new Map(held.map(({ '@id': id, ...value }) => [Number(id), value])),
+      ]
+    }))
   } catch (err) {
     // Packing a component as JSON can exceed SQLite's length limit where the
     // values it holds do not: escaping doubles every quote. Gather the same
@@ -929,31 +1024,21 @@ let joinedGet = (
     throw err
   }
   let found = new Map<string, Bundle>()
-  let identify = spineIdentity(vocab)
-  let covered = new Set(names)
-  for (let row of rows) {
-    let entity = identify(row)
+  for (let { row, entity, current } of entities) {
     let bundle: Bundle = row.dead == null ? { entity } : tombstoned(entity)
     found.set(entity.eid, bundle)
     if (row.dead != null) continue
-    let current = row['@tables'] == null || unsettled?.wrote(entity.eid)
-      ? undefined
-      : descriptor(driver, String(row['@tables'])).tables
-    if (
-      wanted == null &&
-      (!current ||
-        current.some((name) => readable(vocab).has(name) && !covered.has(name)))
-    ) return { spine: rows }
     for (let [i, name] of names.entries()) {
-      if (row[`@${i}`] == null || current && !current.includes(name)) continue
-      let values = JSON.parse(String(row[`@${i}`])) as unknown[]
-      bundle[name] = decoded(
-        vocab,
-        name,
-        Object.fromEntries(
+      if (current && !current.includes(name)) continue
+      let value = apart.get(name)?.get(Number(row.id))
+      if (!value) {
+        if (row[`@${i}`] == null) continue
+        let values = JSON.parse(String(row[`@${i}`])) as unknown[]
+        value = Object.fromEntries(
           plan.props[i].map((prop, j) => [prop, values[j + 1]]),
-        ),
-      ) as Comp
+        )
+      }
+      bundle[name] = decoded(vocab, name, value) as Comp
     }
   }
   backedGet(
@@ -1361,7 +1446,10 @@ export let get = (
     // it again for each component just to recover the eid we already hold;
     // the references every component's rows hold are named once, together.
     let read: [Bundle, string, Row, string[] | undefined][] = []
-    for (let [comp, ids] of compOwners) {
+    let gathered = (comp: string, ids: number[]) => {
+      if (isApart(vocab, comp, opts.derived)) {
+        return { rows: apartGet(driver, vocab, comp, opts, ids) }
+      }
       let p = project(
         vocab,
         comp,
@@ -1370,16 +1458,18 @@ export let get = (
         opts.tags,
         true,
       )
-      let { sel, joins, refs } = p
       let owners = owning(ids, table(comp), col('entity', comp))
-      for (
-        let row of driver.query(select({
-          with: tagging(p, opts.tags),
-          cols: [as(col('entity', comp), '@id'), ...sel],
-          ...owners,
-          joins: [...owners.joins, ...joins],
-        }))
-      ) {
+      let rows = driver.query(select({
+        with: tagging(p, opts.tags),
+        cols: [as(col('entity', comp), '@id'), ...p.sel],
+        ...owners,
+        joins: [...owners.joins, ...p.joins],
+      }))
+      return { rows, refs: p.refs }
+    }
+    for (let [comp, ids] of compOwners) {
+      let { rows, refs } = gathered(comp, ids)
+      for (let row of rows) {
         let { '@id': owner, ...value } = row
         let b = byId.get(Number(owner))!
         if ('tombstone' in b) continue

@@ -484,6 +484,12 @@ answer without the component. `text(stored)` optionally reads a replaced value
 directly, for example when maintaining full-text indexes from old and new
 trigger values.
 
+`apart: true` marks an expression so long that compiling it costs more than
+running a statement, as `session.status` is. A SQLite store reading whole
+entities builds one statement for each set of components an entity wears; a
+property read apart stays out of them, and its component has a statement of its
+own, compiled once.
+
 A vocabulary [ladder](../vocab/README.md#kinds-and-status) needs no caller
 entry: `ladders` builds its status expression. `derivedOf` combines those
 expressions with the caller's map, whose entries win.

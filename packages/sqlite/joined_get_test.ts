@@ -213,3 +213,50 @@ test('an empty shape guess sees a later birth, through the graph or past it', ()
   assertEquals(get(driver, vocab, ids), census(driver, vocab, ids))
   assertEquals(get(driver, vocab, ids), census(driver, vocab, ids))
 })
+
+// A title read apart, over entities wearing different components.
+let apart = (() => {
+  let ran = new Set<string>()
+  let driver = spy(mem(), (sql, params) => {
+    if (params.includes('untitled')) ran.add(sql)
+  })
+  let opts = {
+    derived: {
+      'doc.title': {
+        tag: 'text' as const,
+        apart: true,
+        expr: () => fn('coalesce', col('title', 'doc'), val('untitled')),
+      },
+    },
+  }
+  let s = storage(driver, vocab, opts)
+  s.install()
+  let g = graph({ storage: s, vocab, plugins: [archetypes()] })
+  g.apply([
+    { entity: { eid: 'a' }, doc: {}, marker: {} },
+    { entity: { eid: 'b' }, doc: { title: 'B' }, product: { price: 2 } },
+    { entity: { eid: 'c' }, marker: {} },
+  ])
+  return { ran, driver, opts, g }
+})()
+
+test('a property read apart comes back whole, by one statement whatever its owner wears', () => {
+  let { ran, driver, opts, g } = apart
+  let titles = (...eids: string[]) =>
+    get(driver, vocab, eids, opts).map((b) =>
+      (b.doc as { title?: string } | undefined)?.title
+    )
+  for (let eid of ['a', 'b', 'c']) {
+    let expected = census(driver, vocab, [eid], opts)
+    // Cold, then from what the first read remembered of its shape.
+    assertEquals(get(driver, vocab, [eid], opts), expected)
+    assertEquals(get(driver, vocab, [eid], opts), expected)
+  }
+  ran.clear()
+  assertEquals(titles('a'), ['untitled'])
+  assertEquals(titles('b'), ['B'])
+  assertEquals(titles('b', 'c', 'a'), ['B', undefined, 'untitled'])
+  assertEquals(ran.size, 1)
+  g.apply([{ entity: { eid: 'a' }, doc: { title: 'A' } }])
+  assertEquals(titles('a'), ['A'])
+})

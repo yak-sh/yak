@@ -99,6 +99,11 @@ export type DerivedProp = {
   // Whether a whole-component gather includes this property. Expensive
   // aggregates can opt out; an explicit property query still reads them.
   whole?: boolean
+  // An expression so long that compiling it costs more than running a
+  // statement. A store reading whole entities gives its component a statement
+  // of its own, compiled once, instead of copying it into the one statement
+  // for each set of components an entity wears.
+  apart?: boolean
 }
 
 // The registry a caller passes to `compile`, keyed by `comp.prop`. `compile`

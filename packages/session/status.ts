@@ -1602,6 +1602,7 @@ export let sessionDerived = (vocab: Vocab, reading: Derived = {}): Derived => {
       : {},
     'session.status': {
       ...sessionStatus,
+      apart: true,
       stable: !reading['content.body'] ||
         reading['content.body'].stable == true,
       test: (owner, values, scope) => {
