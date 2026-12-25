@@ -5,9 +5,13 @@ import { ADA, ADA_OWNS, as, platform, seeded, visit } from './serving-probe.ts'
 
 let ELI = 'e0000000-0000-4000-8000-000000000001'
 let assets = {
+  // As Cloudflare serves a directory's page: at the directory, where its
+  // `index.html` redirects.
   fetch: (req: Request) =>
     Promise.resolve(
       new URL(req.url).pathname == '/_web/index.html'
+        ? Response.redirect(new URL('/_web/', req.url), 307)
+        : new URL(req.url).pathname == '/_web/'
         ? new Response(
           '<html><head><link rel="manifest" href="/web/manifest.webmanifest"></head><body><script src="/web/app.js"></script></body></html>',
           { headers: { 'content-type': 'text/html' } },

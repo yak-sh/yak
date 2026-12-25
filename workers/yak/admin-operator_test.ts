@@ -198,6 +198,9 @@ let served: string[] = []
 p.env.ASSETS = {
   fetch: (req: Request) => {
     served.push(new URL(req.url).pathname)
+    if (served.at(-1) == '/_web/index.html') {
+      return Promise.resolve(Response.redirect(new URL('/_web/', req.url), 307))
+    }
     return Promise.resolve(
       new Response(
         '<html><head></head><body><script src="/web/app.js"></script></body></html>',

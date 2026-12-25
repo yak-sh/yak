@@ -85,8 +85,9 @@ export let webPage = async (
       headers: { 'cache-control': 'no-store' },
     })
   }
+  // Cloudflare answers `/_web/index.html` with a redirect to its directory.
   let asset = await env.ASSETS.fetch(
-    new Request(new URL('/_web/index.html', req.url), req),
+    new Request(new URL('/_web/', req.url), req),
   )
   if (!asset.ok) return asset
   let host = { ...webHost(at), storage: `${at}:${person}` }
