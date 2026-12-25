@@ -2,7 +2,7 @@
 // yak-steps (@yaks/directory/relay `Relays`): their handlers, over the door of the
 // store that rang instead of inside it. The keys, the
 // uploads and the Operators they need are here.
-import type { Caller } from './app-operations.ts'
+import type { Caller } from '@yaks/release/app-operations'
 import { answering } from '@yaks/effects/invocation'
 import { turnsOver } from '@yaks/session/turn-door'
 import { callsOver } from '@yaks/tools/call-door'
@@ -67,13 +67,16 @@ let operating = async (
     graph: Graph
   },
 ): Promise<Handlers> => {
-  let [{ operationsOf }, { appSender }] = await Promise.all([
-    import('./app-operations.ts'),
-    import('./metered.ts'),
-  ])
+  let [{ operationsOf }, { operationsHost }, { appSender }] = await Promise.all(
+    [
+      import('@yaks/release/app-operations'),
+      import('./app-operations.ts'),
+      import('./metered.ts'),
+    ],
+  )
   let calls = callsOver(reaching(door))
   let turns = turnsOver(reaching(door))
-  let operations = operationsOf({
+  let operations = operationsOf(operationsHost, {
     env,
     store: of.store,
     app: app.eid,

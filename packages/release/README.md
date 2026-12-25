@@ -242,3 +242,10 @@ link is mounted, whom it admits and which job builds a state.
 `@yaks/release/remake` compiles a live release again once the toolkit that made
 it has moved on: `remaking(host)` queues one remake per release, makes it, and
 leaves a release already being deployed to its deploy.
+
+## An app's operations
+
+`@yaks/release/app-operations` runs what an app's calls and matches owe: a
+request sent out as the app, and commands and files in its workspace.
+`operationsOf(host, app)` answers them by name. The host lends outbound calls,
+uploads and workspaces.
