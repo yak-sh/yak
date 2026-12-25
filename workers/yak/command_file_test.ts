@@ -12,7 +12,7 @@ import { r2RawObjects } from '@yaks/platform/bucket'
 import { keepFile } from './operator-channels.ts'
 import { attachmentId } from '@yaks/serving/space-file'
 import { operatorModel, operatorService } from './operator-testing.ts'
-import { resultDoor } from './build-door.ts'
+import { resultFile } from './build-door.ts'
 
 let { env, dir } = platform('command-file')
 let person = crypto.randomUUID()
@@ -77,7 +77,7 @@ let attach = async (person: string, bytes: Uint8Array<ArrayBuffer>) => {
     'application/pdf',
     bytes,
   )
-  await resultDoor(env, space, person, 'file', { file })
+  await resultFile(env, space, person, file)
   return attachmentId(file)
 }
 let sha = await attach(person, pdf)

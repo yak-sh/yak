@@ -81,6 +81,8 @@ import {
   readingOf,
 } from '@yaks/operator/operator-reading'
 import type { Space } from '@yaks/platform/directory-types'
+import type { KeptFile } from '@yaks/serving/space-file'
+import type { ResultSummary } from '@yaks/context/result'
 import { type Settings, worn } from '@yaks/operator/operator-worn'
 import type { Env } from './env.ts'
 import { type Who } from './session.ts'
@@ -867,6 +869,29 @@ export let resultDoor = async (
       : error
   }
   return response.json()
+}
+
+/** A file a call brought back, attached beside the result that says so: the
+ * result is its reader's, which makes the file theirs
+ * (@yaks/operator/operator-owner). */
+export let resultFile = async (
+  env: Env,
+  space: Pick<Space, 'eid'>,
+  reader: string,
+  kept: KeptFile,
+  source?: string,
+): Promise<ResultSummary> => {
+  let [{ attachedOf }, { attachmentRows }] = await Promise.all([
+    import('@yaks/operator/operator-files'),
+    import('@yaks/blob/attachment'),
+  ])
+  let file = attachedOf(kept)
+  let result = await resultDoor(env, space, reader, 'keep', {
+    value: { file },
+    source,
+  }) as ResultSummary
+  await spaceGraph(env, space.eid).apply(attachmentRows(result.id, [file]))
+  return result
 }
 
 /** Tell a space's Operator what happened there, as input for the people it

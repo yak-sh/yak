@@ -12,7 +12,7 @@ import { connector, fresh, meta, seed, signIn } from './probe.ts'
 import { digest } from '@yaks/graph/sha256'
 import type { Env } from './env.ts'
 import { attachmentKey } from '@yaks/serving/space-file'
-import { resultDoor } from './build-door.ts'
+import { resultFile } from './build-door.ts'
 import { TOOLS } from './tools.ts'
 
 let SITE = 'https://library.test'
@@ -123,8 +123,11 @@ test('the library tools add, list, read and remove an app’s documents', async 
       let sha = await digest(held)
       let key = attachmentKey(space!, sha)
       await env!.BLOBS.put(key, held)
-      await resultDoor(env!, space!, person, 'file', {
-        file: { name: 'notes.txt', mime: 'text/plain', key, size: held.length },
+      await resultFile(env!, space!, person, {
+        name: 'notes.txt',
+        mime: 'text/plain',
+        key,
+        size: held.length,
       })
       return sha
     }
