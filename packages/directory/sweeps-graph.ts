@@ -2,9 +2,6 @@
 // row's `sweep.kind` names (@yaks/platform/lent `job`).
 //
 // - `remake`: a release's remake row.
-// - `toolkit`: the row each release's start-up writes, which keeps its changed
-//   toolkit packages compiled before an app's deploy waits on them
-//   (@yaks/esbuild/hashed `keptToolkit`).
 import type { Plugin } from '@yaks/graph'
 import type { Options } from '@yaks/platform/lent'
 
@@ -16,10 +13,5 @@ export let plugins = (_host: unknown, { store }: Options): Plugin[] => [{
     phase: 'effect',
     match: '.wake, *fired, .sweep, sweep.kind=remake, .release_remake, #Now',
     run: (row) => store.job?.('remake', row),
-  }, {
-    name: 'toolkit',
-    phase: 'effect',
-    match: '.wake, *fired, .sweep, sweep.kind=toolkit, #Now',
-    run: (row) => store.job?.('toolkit', row),
   }],
 }]

@@ -2,8 +2,8 @@
 // domain's calendar job, tagged with the sweep that does it (sweep-vocab.ts),
 // the wrap pass brought forward to the release's moment, since a release
 // owes every app worker its wrapper (rewrap.ts), and the toolkit pass, since
-// a release that changed a toolkit package owes apps its compile (jobs.ts
-// `toolkit`). One run and one write for all
+// a release that changed a toolkit package owes apps its compile (@yaks/release/effects
+// `keep_toolkit`). One run and one write for all
 // of them, where a run each would cost the release its pool bookkeeping five
 // times over. And the month an invite gives once its invitee builds their
 // first app (referral-reward.ts).
@@ -112,8 +112,8 @@ export let schedules: Wake[] = [{
   sweep: { kind: 'wrap' },
 }]
 
-/** The one-shot row that keeps a release's toolkit compiled (jobs.ts
- * `toolkit`), written at each release's start-up. */
+/** The one-shot row that keeps a release's toolkit compiled (@yaks/release/effects
+ * `keep_toolkit`), written at each release's start-up. */
 export let toolkit = (now: number): Wake => ({
   entity: { eid: derivedEid('toolkit pass') },
   wake: {

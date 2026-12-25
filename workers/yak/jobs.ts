@@ -29,12 +29,6 @@ let props = (c: unknown): Record<string, unknown> =>
 
 // The jobs the kernel runs, by name, each given what its row asks for.
 let kernelJobs = {
-  toolkit: async (env: Env) => {
-    let { compiling } = await import('@yaks/release/compiler')
-    let { keptToolkit } = await import('@yaks/esbuild/hashed')
-    let { appStarter } = await import('@yaks/release/app-starter')
-    await keptToolkit(compiling(env), appStarter('')['package.json'])
-  },
   remake: async (env: Env, asked?: Remake) => {
     let { remade } = await import('./remake.ts')
     await remade(env, asked!)
@@ -138,10 +132,6 @@ let jobs: Record<string, Job> = {
       let n = await trials(env, new Date(row.Now.at))
       if (n) console.log(`yak-trial: ${n} spaces`)
     }),
-  // The toolkit pass, fired at each release (facets/directory-work.ts
-  // `sweep_install`): the toolkit packages the kit starter names, and theirs,
-  // compiled and kept before an app's deploy waits on them.
-  toolkit: (env, row) => reporting(env, row, () => inKernel(env, 'toolkit')),
   // The remake sweep, fired by a release's remake row (remake.ts).
   remake: (env, row) =>
     reporting(env, row, () => {

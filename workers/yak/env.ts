@@ -497,6 +497,10 @@ export type Env = AdSettings & AiBindings & {
   // yak-git (git/), or the Queue that rings it, for the directory's Git work. Absent,
   // the directory does it itself.
   GIT_RINGS?: Fetcher | import('@yaks/durable-object/rings').Queue
+  // yak-build (build/), rung for the directory's build work. Absent, the
+  // directory rewraps app workers itself and keeps no toolkit compiled: the
+  // compiler's catalog does not fit beside its requests.
+  BUILD?: Fetcher
   // Voice (rtc.ts): the platform's one Cloudflare Realtime SFU app, its id and
   // its secret, and one TURN key and its token. All four are secrets, kept in
   // 1Password beside each other. REALTIME_API is a probe's door to somewhere

@@ -673,6 +673,11 @@ service = "yak-letters"
 binding = "GIT_RINGS"
 service = "yak-git"
 
+# Rings yak-build (build/) for the directory's build work.
+[[services]]
+binding = "BUILD"
+service = "yak-build"
+
 # What draws an app's icon.svg as the icon.png a home screen reads (@yaks/platform/raster):
 # yak-raster (raster/), a Worker of its own so resvg's WebAssembly is compiled
 # by the isolates that draw and never by the kernel's. This Worker's deploy
@@ -1126,6 +1131,11 @@ service = "yak-letters-staging"
 [[env.staging.services]]
 binding = "GIT_RINGS"
 service = "yak-git-staging"
+
+# Rings yak-build (build/) for the directory's build work.
+[[env.staging.services]]
+binding = "BUILD"
+service = "yak-build-staging"
 
 [[env.staging.services]]
 binding = "RASTER"

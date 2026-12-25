@@ -25,7 +25,11 @@ export let directoryConfig: Config = directoryConfigWith({
 })
 
 /** What rings each of the directory's workers, by the worker's name. */
-export let bells = { letters: 'LETTERS', git: 'GIT_RINGS' } as const
+export let bells = {
+  letters: 'LETTERS',
+  git: 'GIT_RINGS',
+  build: 'BUILD',
+} as const
 
 /** The directory with every worker it may have. */
 export let staffedConfig: Config = staffed(directoryConfig, Object.keys(bells))

@@ -8,7 +8,7 @@ import type { Config, Plug } from '@yaks/host/config'
 export let release: Plug = {
   use: '@yaks/release',
   facets: ['vocab', 'effects'],
-  words: ['wrap_scripts'],
+  words: ['keep_toolkit', 'wrap_scripts'],
 }
 
 /** The worker that does it (./staffed.ts). */
