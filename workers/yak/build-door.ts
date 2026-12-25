@@ -387,7 +387,7 @@ export let noting = (
 export let heard = (env: Wiring, space: string) => signal(env, space, HEARD)
 
 /** The Builder path the directory tells of a seat in its space moving
- * (directory-graph.ts `seatsHeard`), kernel only. */
+ * (@yaks/directory/seats-effects), kernel only. */
 export let SEATED = '/seated'
 
 /** The Builder's failure answer to a seat moving. */

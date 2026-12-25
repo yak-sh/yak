@@ -59,8 +59,11 @@ equal(await directory.count(line`.space`), 0)
   The directory's own words are `named`, taken by name (`words` lists them),
   since `member`, `email` and others are other packages' words elsewhere.
 - `pages-graph`, `pages-effects` and `pages-vocab` are the edge purge a
-  directory write owes (`page_purge`, `purge_pages`), through the purger the
-  host lends (`Lent.directory.purger`).
+  directory write owes (`purge_pages`), through the purge the host lends its
+  effects (`pages`).
+- `seats-effects` is what a seat moving owes: its space's Operator told
+  (`tell_seats`) and a departed owner's softphone sign-ins revoked
+  (`revoke_softphones`), through the host's `seats`.
 - `publishing-graph` keeps the paths an app published files at on its row as
   `publishing{paths}`, in the transaction that writes its `public_file` rows
   (`pathsOf`).

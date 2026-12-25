@@ -225,8 +225,8 @@ export let classes: Record<string, Deferred> = {
     remake: async (job: Remake) =>
       (await import('../remake.ts')).answering(env, job),
   })),
-  // What yak-upkeep (upkeep/) asks for: the phone companies, the vault and the
-  // letters stay in this Worker.
+  // What yak-upkeep (upkeep/) asks for: the phone companies, the vault, the
+  // letters, the edge's purger and the Operators stay in this Worker.
   Upkeep: entered(
     WorkerEntrypoint,
     [
@@ -239,10 +239,19 @@ export let classes: Record<string, Deferred> = {
       'due',
       'collect',
       'swept',
+      'purge',
+      'reseated',
+      'ownersLeft',
     ],
     async (_ctx, env) => {
-      let { kills, trash, upkeep } = await import('../upkeep.ts')
-      return { ...upkeep(env), ...trash(env), ...kills(env) }
+      let { kills, pages, seats, trash, upkeep } = await import('../upkeep.ts')
+      return {
+        ...upkeep(env),
+        ...trash(env),
+        ...kills(env),
+        ...pages(env),
+        ...seats(env),
+      }
     },
   ),
   GitPacks: entered(WorkerEntrypoint, ['refresh'], async (_ctx, env) => {

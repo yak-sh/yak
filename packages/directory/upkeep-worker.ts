@@ -1,7 +1,8 @@
 // The directory's upkeep and the worker that does it (@yaks/host `workers`):
 // what its schedules owe the meters, plans and numbers its spaces hold
-// (@yaks/billing/effects), its trash and its kill sweep (./effects.ts). A slow phone company or a long sweep holds up nothing else the
-// directory owes.
+// (@yaks/billing/effects), its trash and its kill sweep, and what its writes owe
+// the edge and its seats (./effects.ts). A slow phone company or a long sweep
+// holds up nothing else the directory owes.
 import type { Load } from '@yaks/host'
 import type { Config, Plug } from '@yaks/host/config'
 import type { Lent as Billing } from '@yaks/billing/effects'
@@ -12,7 +13,13 @@ let billing: Plug = { use: '@yaks/billing', facets: ['vocab', 'effects'] }
 let directory: Plug = {
   use: '@yaks/directory',
   facets: ['vocab', 'effects'],
-  words: ['collect_trash', 'report_kills'],
+  words: [
+    'collect_trash',
+    'report_kills',
+    'purge_pages',
+    'tell_seats',
+    'revoke_softphones',
+  ],
 }
 
 /** The worker that does it (./staffed.ts). */
@@ -34,7 +41,7 @@ let load: Load =
 export let upkeepWorker = <Env extends object>(
   given: (env: Env) => Omit<Rung, 'options'> & {
     billing: Billing
-    directory: Pick<Directory, 'trash' | 'kills'>
+    directory: Pick<Directory, 'trash' | 'kills' | 'pages' | 'seats'>
   },
 ): Working<Env> =>
   rung(

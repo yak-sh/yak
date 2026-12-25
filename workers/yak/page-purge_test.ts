@@ -1,9 +1,9 @@
 // An app made private, unpublished or trashed takes its pages and files away
 // from strangers only by the purge its write owes the edge (pages-graph.ts),
-// so that purge is stored work written with the write: one lost to a crash
-// between the commit and the purge, or refused past the Purger's last try, is
-// purged again until it lands (pages-effects.ts), and what Site kept stands
-// no longer than its short lifetime meanwhile (@yaks/serving/kept `SHORT`).
+// so that purge is a run written with the write: one a crash cut off, or
+// refused past the Purger's last try, is purged again until it lands
+// (pages-effects.ts), and what Site kept stands no longer than its short
+// lifetime meanwhile (@yaks/serving/kept `SHORT`).
 import { system } from '@yaks/fp'
 import { equal, test, throws } from '@yaks/testing'
 import { type Bundle, type Graph, graph, type Plugin } from '@yaks/graph'
@@ -11,10 +11,11 @@ import { effects } from '@yaks/effects'
 import { ram } from '@yaks/ram'
 import { storage as durableStorage } from '@yaks/durable-object/store'
 import { durable } from '../../packages/durable-object/testing.ts'
-import { Unpurged } from '@yaks/workerd/purge'
+import { purge, Unpurged } from '@yaks/workerd/purge'
+import { ended } from '@yaks/workerd/ended'
 import { keep, kept } from '@yaks/serving/kept'
 import { platformVocab } from './vocab.ts'
-import { plugins as pages, PURGING } from '@yaks/directory/pages-graph'
+import { plugins as pages } from '@yaks/directory/pages-graph'
 import { AGAIN, LATE, purging } from '@yaks/directory/pages-effects'
 import type { Stored } from './graph.ts'
 
@@ -42,28 +43,29 @@ let fixture = (db?: ReturnType<typeof durable>) => {
       },
     }),
   }
-  // An incarnation of the directory; a `crashed` one dies between each
-  // write's commit and its purge.
-  let boot = (crashed = false, last?: Plugin) => {
+  // An incarnation of the directory, whose runs wait for `drain`.
+  let boot = (last?: Plugin) => {
+    let clock = { ...system, now: () => now }
     let store = {
       directory: { purger: PURGER },
       now: () => now,
     } as unknown as Stored
     let fx = effects(vocab, {
       defer: true,
-      clock: { ...system, now: () => now },
+      clock,
       write: (rows) => g.apply(rows, { trusted: true }),
     })
-    let mine = pages({}, { store }).map((p) =>
-      crashed ? { ...p, hooks: { ...p.hooks, effect: undefined } } : p
-    )
+    let mine = pages({}, { store })
     let g: Graph = graph({
       vocab,
       storage,
+      clock,
       plugins: [fx, ...mine, ...last ? [last] : []],
     })
     store.graph = g
-    fx.handle(purging(store))
+    fx.handle(
+      purging({ purge: (tags) => ended(() => purge(PURGER, tags)) }, clock),
+    )
     return {
       g,
       write: (b: Bundle) => g.apply([b], { trusted: true }),
@@ -72,7 +74,14 @@ let fixture = (db?: ReturnType<typeof durable>) => {
         await fx.idle()
       },
       stop: () => fx.stop(),
-      owed: async () =>
+      owed: async () => {
+        let runs = await g.read('.effect.handler=purge_pages') as Bundle[]
+        return runs.flatMap((r) => {
+          let run = r.effect as { invocation?: { args: { tags: string[] } } }
+          return run.invocation?.args.tags ?? []
+        })
+      },
+      late: async () =>
         (await g.read('.page_purge') as Bundle[]).map((r) =>
           r.page_purge as { tags: string; reported?: string }
         ),
@@ -110,19 +119,18 @@ let changes: [string, Bundle][] = [
 
 test('an upload withdrawal commits its Site purge before the purge runs', async () => {
   let p = fixture()
-  let one = p.boot(true)
+  let one = p.boot()
   await one.write(space)
   await one.write(app)
   await one.write({
     entity: app.entity,
     withdrawn: { at: new Date(0).toISOString(), mark: 'next' },
   })
-  equal((await one.owed()).some((row) => row.tags == 'uploads:a'), true)
+  equal((await one.owed()).includes('uploads:a'), true)
   equal(p.purged, [])
   await one.stop()
 
   let next = p.boot()
-  p.advance(PURGING + 1)
   await next.drain()
   equal(p.purged.includes('uploads:a'), true)
   equal(await next.owed(), [])
@@ -135,7 +143,6 @@ test('a directory access change and its queued purge share the Durable Object tr
   let one = p.boot()
   await one.write(space)
   await one.write(app)
-  p.advance(PURGING + 1)
   await one.drain()
   await one.stop()
 
@@ -149,7 +156,7 @@ test('a directory access change and its queued purge share the Durable Object tr
       },
     },
   }
-  let next = p.boot(true, beforeCommit)
+  let next = p.boot(beforeCommit)
   let change = changes[0][1]
   let access = async () =>
     ((await next.g.read('.app') as Bundle[])[0].app as typeof app.app).access
@@ -163,7 +170,7 @@ test('a directory access change and its queued purge share the Durable Object tr
     refusing = false
     await next.write(change)
     equal(await access(), 'private')
-    equal((await next.owed()).map((row) => row.tags), ['site,space:s'])
+    equal(await next.owed(), ['site', 'space:s'])
     equal((await pending()).length, 1)
     equal(p.faults, [])
   } finally {
@@ -177,8 +184,10 @@ let owes = async (change: Bundle) => {
   let one = p.boot()
   await one.write(space)
   await one.write(app)
+  await one.drain()
   p.purged.length = 0
   await one.write(change)
+  await one.drain()
   equal(await one.owed(), [])
   await one.stop()
   return [...new Set(p.purged)].sort()
@@ -191,19 +200,17 @@ for (let [what, change] of changes) {
     equal(tags.includes('site'), true)
   })
 
-  test(`an app ${what} whose purge crashed after its commit is purged by its stored run`, async () => {
+  test(`an app ${what} whose directory stopped after its commit is purged by the next`, async () => {
     let p = fixture()
-    let seeding = p.boot()
-    await seeding.write(space)
-    await seeding.write(app)
-    await seeding.stop()
+    let first = p.boot()
+    await first.write(space)
+    await first.write(app)
+    await first.drain()
     p.purged.length = 0
-    let first = p.boot(true)
     await first.write(change)
     equal(p.purged, [])
     await first.stop()
     let next = p.boot()
-    p.advance(PURGING + 1)
     await next.drain()
     equal([...new Set(p.purged)].sort(), tags)
     equal(await next.owed(), [])
@@ -215,18 +222,19 @@ for (let [what, change] of changes) {
     let one = p.boot()
     await one.write(space)
     await one.write(app)
+    await one.drain()
     p.purged.length = 0
     p.refuse(true)
     await one.write(change)
-    p.advance(PURGING + 1)
     // Tried every `AGAIN` while refused: kept, and reported once it is
     // `LATE`, and never again.
     let stamps: (string | undefined)[] = []
     for (let t = 0; t < LATE / AGAIN + 3; t++) {
       await one.drain()
-      let [left] = await one.owed()
-      equal(left.tags.split(',').sort(), tags)
-      stamps.push(left.reported)
+      let [late] = await one.late()
+      let left = late ? late.tags.split(',') : await one.owed()
+      equal(left.sort(), tags)
+      stamps.push(late?.reported)
       p.advance(AGAIN + 1)
     }
     let reported = stamps.filter(Boolean)
@@ -234,7 +242,7 @@ for (let [what, change] of changes) {
     p.refuse(false)
     await one.drain()
     equal([...new Set(p.purged)].sort(), tags)
-    equal(await one.owed(), [])
+    equal([await one.owed(), await one.late()], [[], []])
     await one.stop()
   })
 }

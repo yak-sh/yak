@@ -9,7 +9,7 @@ import { gitRuns } from '@yaks/release/git-runs'
 import type { Stored } from './graph.ts'
 import { lentStore } from './machine.ts'
 import { meta } from './speaks.ts'
-import { kills, trash, upkeep } from './upkeep.ts'
+import { kills, pages, seats, trash, upkeep } from './upkeep.ts'
 import { type Env, hasStore } from './env.ts'
 
 let rows = async (at: Stored) =>
@@ -95,7 +95,10 @@ let loans: Record<string, (at: Stored) => object> = {
     hasStore(env) ? { upkeep: upkeep(env as Env) } : {},
   '@yaks/directory': ({ env }) => ({
     kills: kills(env as Env),
-    ...hasStore(env) ? { trash: trash(env as Env) } : {},
+    ...env.PURGER ? { pages: pages(env as Env) } : {},
+    ...hasStore(env)
+      ? { trash: trash(env as Env), seats: seats(env as Env) }
+      : {},
   }),
   '@yaks/release': ({ env }) => ({ scripts: env }),
   '@yaks/git': git,

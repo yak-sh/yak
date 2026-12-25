@@ -343,7 +343,7 @@ export class Builder extends Durable {
       if (at != null) await this.clock.arm(at)
       return new Response(null, { status: at == null ? 410 : 204 })
     }
-    // A seat in the space moved (directory-graph.ts `seatsHeard`): what
+    // A seat in the space moved (@yaks/directory/seats-effects): what
     // reads its members looks again, as on `HEARD`, and each page's socket
     // holds its person's seat as it is now. A socket never reads its seat
     // on a frame, so this is how one taken away closes it.

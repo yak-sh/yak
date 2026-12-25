@@ -12,27 +12,33 @@ import { directoryIndex } from './directory-index.ts'
 // The platform's alone: what it writes is the kernel's (a person's `started`,
 // a space's `starter`), so a request that is not trusted is refused.
 //
-// A seat written in a space, or taken away, tells the space's Operator
-// (`seatsHeard`), as an app's commit does (graph.ts `#herald`): its
-// subscriptions over the space look again a beat later (build.ts `HEARD`),
-// and one watching member_list sees the role change within seconds.
+// What an owner leaving their seat owes is written with the write that takes
+// it (`departing`), read before a delete can cascade. The space's Operator
+// hears of any seat moving by the `tell_seats` effect (./seats-effects.ts).
 import {
   about,
   type Bundle,
   type Comp,
   doomed,
   type Graph,
+  mint,
   type Plugin,
   type Tx,
 } from '@yaks/graph'
 import { hook } from '@yaks/graph/plugin'
+import { owe } from '@yaks/effects'
 import { Refused } from '@yaks/graph/errors'
 import { dead, TOMBSTONE } from '@yaks/graph/bundle'
 import { after, each, together } from '@yaks/fp'
 import { line } from '@yaks/query'
 import { detachedBindings } from '@yaks/connections/graph'
 import { sharing } from '@yaks/connections/mcp'
-import { orphans, retirement, retiring } from '@yaks/connections/mcp-retirement'
+import {
+  type Notice,
+  orphans,
+  retirement,
+  retiring,
+} from '@yaks/connections/mcp-retirement'
 import { type Host, spaceHost } from '@yaks/platform/host'
 import { linkedAccounts } from './chat-accounts.ts'
 import { mcpUnshared } from '@yaks/platform/letters'
@@ -56,18 +62,12 @@ import { inside } from '@yaks/platform/directory-decisions'
 import { LAST_OWNER } from '@yaks/platform/directory-space'
 import type { Row } from '@yaks/platform/directory-row'
 import { reclaimFiles } from '@yaks/blob/retirement-graph'
-import { caught } from '@yaks/workerd/defects'
-import type { Letter } from '@yaks/platform/directory-letter'
 import { legacySeat, ownerSeats } from '@yaks/platform/owner-seats'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { Options } from '@yaks/store/lent'
 import { BOOK_BUILD, bookBuild } from './build-queue.ts'
 
 type Own = { person: string; want?: string }
-
-// The space a seat among `rows` is in.
-let spacesOf = (rows: Row[]) =>
-  rows.flatMap((r) => r.member?.space ? [idOf(r.member.space)] : [])
 
 // The entities a batch deletes.
 let killing = (bundles: Bundle[]) => [
@@ -107,7 +107,9 @@ let departures = (bundles: Bundle[], owners: OwnerSeat[], killed: string[]) => {
   })
 }
 
-let boundLines = (tx: Tx, owners: OwnerSeat[]) =>
+// A space's lines without its departed owners, whose softphone sign-ins are
+// owed their revocation.
+let boundLines = (tx: Tx, owners: OwnerSeat[], killed: string[]) =>
   each(
     [...new Set(owners.map((s) => s.space))],
     [] as Bundle[],
@@ -133,6 +135,16 @@ let boundLines = (tx: Tx, owners: OwnerSeat[]) =>
               : [{ entity: row.entity, phone_line: { legacy_seat: to } }]
           }),
           ...logins.map(({ entity }) => ({ entity, tombstone: {} })),
+          // Permanent erasure leaves the line to its own release.
+          ...numbers.length && !killed.includes(space)
+            ? [{
+              entity: { eid: mint() },
+              softphone_revocation: {
+                space,
+                seats: owners.filter((s) => s.space == space).map((s) => s.eid),
+              },
+            }]
+            : [],
         ],
       ),
   )
@@ -165,7 +177,7 @@ let addressing = (tx: Tx, servers: Sharing[]) => {
 let unshared = (tx: Tx, host: Host, before: Connector[], killed: Set<string>) =>
   each(
     before,
-    [] as Letter[],
+    [] as Notice[],
     (letters, { space, person, names, title, slug, email }) =>
       killed.has(space) ? letters : after(
         tx.read(line`.member.space=${space}&.member.person=${person}`),
@@ -234,19 +246,14 @@ let erasedMcp = (
     })
   })
 
-/** Each space whose seats a commit wrote or took away, told to its Operator
- * (build-door.ts `reseated`). An owner who shared MCP servers is told what
- * stopped being shared. Read those names before a delete can cascade. */
-let seatsHeard = ({ store }: Options): Plugin => {
+/** What an owner leaving their seat owes: their softphone sign-ins revoked, and
+ * a letter saying which MCP servers they shared stopped being shared. Both are
+ * read before a delete can cascade. */
+let departing = ({ store }: Options): Plugin => {
   let keys = ['member', '$delete', TOMBSTONE, '$retireMcp']
   let before = new WeakMap<
     object,
-    {
-      spaces: string[]
-      connectors: Connector[]
-      owners: OwnerSeat[]
-      letters?: Letter[]
-    }
+    { connectors: Connector[]; owners: OwnerSeat[] }
   >()
   let leaving = hook(keys, (bundles, tx, _err, context) => {
     if (!context?.transaction || store.name != PLATFORM_STORE) return bundles
@@ -270,12 +277,11 @@ let seatsHeard = ({ store }: Options): Plugin => {
         ...new Map([...direct, ...cascade].map((r) => [r.entity.eid, r]))
           .values(),
       ]
-      let spaces = spacesOf(direct.filter((r) => killed.includes(r.entity.eid)))
       let owners = departures(bundles, ownersOf(seats), killed)
       return after(
         together([
           after(sharingSeats(tx, seats), (servers) => addressing(tx, servers)),
-          boundLines(tx, owners),
+          boundLines(tx, owners, killed),
         ]),
         ([connectors, lines]) =>
           after(
@@ -291,7 +297,7 @@ let seatsHeard = ({ store }: Options): Plugin => {
               candidates.length ? orphans(graph, tx, candidates) : [],
             ]),
             ([erased, abandoned]) => {
-              before.set(at, { spaces, connectors, owners })
+              before.set(at, { connectors, owners })
               return [
                 ...bundles.filter((b) => !b.$retireMcp),
                 ...lines,
@@ -323,57 +329,20 @@ let seatsHeard = ({ store }: Options): Plugin => {
         return after(
           unshared(tx, store.directory?.host ?? {}, prior.connectors, killed),
           (letters) => {
-            if (letters.length) prior.letters = letters
-            return applied
+            let [owed] = retiring([], letters)
+            if (!owed) return applied
+            return after(
+              tx.patch([owed]),
+              () =>
+                after(
+                  owe(tx, context, 'erase_mcp_credentials', owed.entity.eid),
+                  () => applied,
+                ),
+            )
           },
         )
       },
     )
-  })
-  let effect = hook(keys, async (applied, tx, _err, context) => {
-    let at = context?.transaction
-    let prior = at && before.get(at)
-    let delivery = store.directory
-    let removed = prior?.owners ?? []
-    let revoke = delivery?.ownersLeft
-    let leaving = revoke && Promise.all(
-      [...new Set(removed.map((s) => s.space))].map((space) =>
-        revoke(
-          space,
-          removed.filter((s) => s.space == space).map((s) => s.eid),
-        )
-          .catch((e) =>
-            caught(e, { request: 'revoke softphone sign-in', space })
-          )
-      ),
-    )
-    let due = prior?.letters
-    let notify = due && delivery?.letters?.(due)
-      .catch((e) => caught(e, { request: 'tell former MCP owners' }))
-    let tell = delivery?.reseated
-    if (store.name != PLATFORM_STORE || !tell) {
-      await Promise.all([notify, leaving])
-      return applied
-    }
-    let wrote = applied.filter((b) => b.member && !b.tombstone)
-      .map((b) => b.entity.eid)
-    // A space born in this very commit has no Operator to tell yet.
-    let born = new Set(
-      applied.filter((b) => b.space).map((b) => b.entity.eid),
-    )
-    let gone = new Set(killing(applied))
-    let spaces = new Set([
-      ...prior?.spaces ?? [],
-      ...wrote.length ? spacesOf(await tx.get(wrote)) : [],
-    ].filter((s) => !born.has(s) && !gone.has(s)))
-    await Promise.all([
-      notify,
-      leaving,
-      ...[...spaces].map((space) =>
-        tell(space).catch((e) => caught(e, { request: 'tell seats', space }))
-      ),
-    ])
-    return applied
   })
   return {
     name: '@yaks/directory/seats',
@@ -383,7 +352,7 @@ let seatsHeard = ({ store }: Options): Plugin => {
       let killed = killing(bundles)
       return killed.length ? [{ about: killed, comps: ['member'] }] : []
     },
-    hooks: { precondition: leaving, commit, effect },
+    hooks: { precondition: leaving, commit },
   }
 }
 
@@ -522,6 +491,6 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => [
   },
   friendsPlugin(),
   reclaimFiles(),
-  seatsHeard(options),
+  departing(options),
   directoryIndex(),
 ]

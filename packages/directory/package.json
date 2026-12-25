@@ -48,6 +48,7 @@
     "./pages-vocab": "./pages-vocab.ts",
     "./person-lines": "./person-lines.ts",
     "./running": "./running.ts",
+    "./seats-effects": "./seats-effects.ts",
     "./space-mutations-tools": "./space-mutations-tools.ts",
     "./space-mutations-vocab": "./space-mutations-vocab.ts",
     "./store-wake": "./store-wake.ts",

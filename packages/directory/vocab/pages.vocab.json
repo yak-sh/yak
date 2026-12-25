@@ -22,10 +22,10 @@
           "$id": "urn:uuid:15234977-b0b5-4385-9a07-2c48766b60a6",
           "type": "string",
           "format": "date-time",
-          "description": "when it was reported still undone past its bound, which it is once"
+          "description": "when it was reported, which it is once"
         }
       },
-      "description": "a purge of the edge a directory write owes, written in the write's own transaction and kept until Cloudflare confirms it: what the pages a write changed (who may open an app, whether it is published, trashed or moved) are purged by, so a lost purge is retried rather than left to the pages' lifetime"
+      "description": "a purge of the edge still undone long after the directory write that owed it, reported once and kept until Cloudflare confirms it"
     },
     "purge_pages": {
       "effect": true,

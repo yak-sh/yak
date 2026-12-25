@@ -27,6 +27,9 @@ import { plugins as trials } from '@yaks/billing/plan-trial-graph'
 import { pageWhereabouts } from '@yaks/notify/whereabouts'
 import { plugins as signin } from '@yaks/identity/graph'
 import { plugins as owning } from '@yaks/directory/directory-graph'
+import { seating } from '@yaks/directory/seats-effects'
+import { seats } from './upkeep.ts'
+import { waits } from './wake.ts'
 import { vaultOf } from '@yaks/connections/vault'
 import { bare } from '@yaks/store/lent'
 import { ram } from '@yaks/ram'
@@ -88,8 +91,6 @@ export let rows = (
       ...trash(),
       ...meter(undefined, options),
       ...trials(undefined, { ...options, paidStatus: 'active' }),
-      // The directory's own, which tells a space's Operator of its seats
-      // through whatever BUILDER the env holds when it commits.
       ...owning(undefined, {
         store: {
           ...options.store,
@@ -115,6 +116,9 @@ export let rows = (
       sender: outgoing(env, {}, posts.platform),
       report: (error) => void failures.push(error),
     }),
+    // A space's Operator is told of its seats through whatever BUILDER the env
+    // holds as the run starts.
+    ...seating(seats(env as Env), waits),
     ...handlers?.(g),
   })
   cleanup(() => fx.stop())

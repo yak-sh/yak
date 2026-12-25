@@ -2,6 +2,7 @@
 import {
   type Access,
   type Bundle,
+  type Comp,
   type Eid,
   type Entity,
   mint,
@@ -82,14 +83,21 @@ export let owing: WeakSet<object> = new WeakSet()
 
 /** Owe one fresh invocation from a hook inside a write's own transaction (a
  * `commit` hook's `tx`), so the run commits or rolls back with the write that
- * owes it, due at `next` or at once. */
+ * owes it, due at `next` or at once. Its handler reads `args` as
+ * `event.invocation.args`. */
 export let owe = (
   tx: Tx,
   context: HookContext | undefined,
   handler: string,
   target: Eid,
   next?: string,
+  args?: Record<string, unknown>,
 ): Entity[] | Promise<Entity[]> => {
   if (context?.transaction) owing.add(context.transaction)
-  return tx.patch([effectInvocation(handler, target, next)])
+  let run = effectInvocation(handler, target, next, args)
+  // Dated as the write that owes it is.
+  let at = context?.now?.()
+  return tx.patch([
+    at ? { ...run, effect: { ...run.effect as Comp, at } } : run,
+  ])
 }

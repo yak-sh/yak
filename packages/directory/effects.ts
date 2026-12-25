@@ -1,8 +1,9 @@
 // The `@yaks/directory/effects` facet. In the stack that keeps the directory, a
 // trash or restore mark delivered to every store it puts to sleep or wakes,
-// through the child stacks the host lends, and the edge purge a write owes. In a child stack, what it tells its
-// directory after a write: an entity that died, for the space's other apps, and
-// an upload no row names any more.
+// through the child stacks the host lends, the edge purge a write owes, and
+// what a seat moving owes. In a child stack, what it tells its directory after
+// a write: an entity that died, for the space's other apps, and an upload no
+// row names any more.
 import { line } from '@yaks/query'
 import type { Bundle, Eid } from '@yaks/graph'
 import {
@@ -16,7 +17,8 @@ import { unheard } from '@yaks/graph/errors'
 import { Unavailable } from '@yaks/cloudflare/api'
 import type { Options } from '@yaks/store/lent'
 import { delivered } from './trash.ts'
-import { purging } from './pages-effects.ts'
+import { type Pages, purging } from './pages-effects.ts'
+import { seating, type Seats } from './seats-effects.ts'
 
 /** What a host lends a child stack to tell its directory through. */
 export type Lent = {
@@ -28,6 +30,10 @@ export type Lent = {
   kills?: Kills
   /** the directory's daily trash pass */
   trash?: Trash
+  /** the edge purge a write owes */
+  pages?: Pages
+  /** what a seat moving asks for */
+  seats?: Seats
 }
 
 /** One piece of the trash pass: an expired thing to erase, an abandoned
@@ -68,10 +74,13 @@ let told = (run: (eid: Eid) => Promise<unknown>, after: number) =>
 /** Each effect whose loan the host gives. */
 export let effects = (
   _host: unknown,
-  { store, mourn, withdraw, kills, trash }: Partial<Options> & Lent = {},
+  { store, mourn, withdraw, kills, trash, pages, seats }:
+    & Partial<Options>
+    & Lent = {},
 ): Handlers => ({
   ...trashing(store?.directory),
-  ...purging(store),
+  ...pages ? purging(pages) : {},
+  ...seats ? seating(seats, silent) : {},
   ...kills ? { report_kills: killing(kills) } : {},
   ...trash ? { collect_trash: collecting(trash) } : {},
   // A death is the whole space's. Retried until every sibling takes it: a

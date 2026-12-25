@@ -9,7 +9,6 @@ import { derivedEid } from '@yaks/graph/identity'
 import type { Login, Voice, Ways } from '@yaks/phone'
 import { type Built, line as q } from '@yaks/query'
 import { left } from '@yaks/billing/meter'
-import { caught } from '@yaks/workerd/defects'
 import { directoryOf, idOf, type PhoneLine, stamp } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
@@ -165,8 +164,8 @@ let boundLegacy = async (env: Env, line: PhoneLine, voice: Voice) => {
   }
 }
 
-/** Apply an owner departure to every line in that space. The hourly meter
- * also converges any provider call that could not finish here. */
+/** Apply an owner departure to every line in that space, then fail if any line
+ * did. The hourly meter converges what never finishes. */
 export let ownersLeft = async (env: Env, space: string, seats: string[]) => {
   let dir = directoryOf(env.STORE)
   let home = await dir.at(space)
@@ -178,6 +177,7 @@ export let ownersLeft = async (env: Env, space: string, seats: string[]) => {
   )
   if (!rows.length) return
   let paying = await dir.withBudget(home)
+  let failed: unknown[] = []
   for (let row of rows) {
     let l = row.phone_line as Row['phone_line']
     if (!l) continue
@@ -186,6 +186,7 @@ export let ownersLeft = async (env: Env, space: string, seats: string[]) => {
       { ...l, eid: row.entity.eid, space: idOf(l.space) },
       voiceOf(!!row.trashed, paying, new Date()),
       seats,
-    ).catch((e) => caught(e, { request: 'revoke softphone sign-in', space }))
+    ).catch((e) => failed.push(e))
   }
+  if (failed.length) throw failed[0]
 }

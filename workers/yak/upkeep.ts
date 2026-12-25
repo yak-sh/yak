@@ -3,6 +3,9 @@
 // keys stay here. Each failure is answered as data, so another Worker may ask.
 import type { Upkeep } from '@yaks/billing/effects'
 import type { Kills, Trash } from '@yaks/directory/effects'
+import type { Pages } from '@yaks/directory/pages-effects'
+import type { Seats } from '@yaks/directory/seats-effects'
+import { purge } from '@yaks/workerd/purge'
 import { ended } from '@yaks/workerd/ended'
 import type { Env } from './env.ts'
 import { ledgerOf } from './visit.ts'
@@ -81,5 +84,25 @@ export let kills = (env: Env): Kills => ({
     ended(async () => {
       let { swept } = await import('@yaks/directory/kills')
       return await swept(env, through, env.CLOCK?.now() ?? Date.now())
+    }, waits),
+})
+
+/** The edge purge a directory write owes (@yaks/directory/pages-effects). */
+export let pages = (env: Env): Pages => ({
+  purge: (tags) => ended(() => purge(env.PURGER, tags), waits),
+})
+
+/** What a seat moving owes (@yaks/directory/seats-effects). */
+export let seats = (env: Env): Seats => ({
+  reseated: (space) =>
+    ended(async () => {
+      if (!env.BUILDER) return
+      let { reseated } = await import('./build-door.ts')
+      await reseated(env, space)
+    }, waits),
+  ownersLeft: (space, left) =>
+    ended(async () => {
+      let { ownersLeft } = await import('./number-voice.ts')
+      await ownersLeft(env, space, left)
     }, waits),
 })

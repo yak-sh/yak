@@ -2,8 +2,8 @@
 // it by the hostname the browser asked, and Site reads whose it is, serves it
 // as the gateway carries it, and keeps only what the gateway would answer any
 // visitor, tagged with the domain so attaching, detaching or moving it takes
-// it out before the write answers (@yaks/directory/pages-graph).
-import { test } from '@yaks/testing'
+// it out (@yaks/directory/pages-graph).
+import { test, until } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import type { Env } from './env.ts'
 import { pageAt } from '@yaks/serving/kept'
@@ -86,9 +86,10 @@ let detached = await (async () => {
   await dir.apply({
     entities: [{ entity: { eid: hosts['her.com'] }, tombstone: {} }],
   }, ADA_OWNS)
+  await until(() => purged.length)
   return [...purged]
 })()
 
-test('detaching a domain takes its pages out before the write answers', () => {
+test('detaching a domain takes its pages out', () => {
   assertEquals(detached.includes(`host:${hosts['her.com']}`), true)
 })

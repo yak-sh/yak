@@ -1,24 +1,17 @@
 // The directory's writes that change what an address serves, purged from the
-// edge before the write answers (T-124418). A page Site keeps (page-cache.ts)
+// edge once they commit (T-124418). A page Site keeps (page-cache.ts)
 // is tagged with the app that answered it and its space, so a deploy or a
 // setting of one app purges that app's pages, and a change to how a space
 // routes its paths (an app renamed, trashed or made home, the space
 // renamed, its plan or its quota), or what its index lists of an app (its
 // title, its gallery pill, who may open it), purges the whole space.
 //
-// After the commit and before the answer, because the writer's next look at
-// the address must be what it wrote: app_deploy, app_set and the rest answer
-// only once their purge has, or once the account's purge bucket holds it
-// back, which keeps the page serving for everyone however long the writer
-// waits. Every door writes the directory through here, so none has to
-// remember to.
+// Every door writes the directory through here, so none has to remember to.
 //
-// The purge is also stored work, written in the write's own transaction (a
-// `page_purge` row and its `purge_pages` run, ./pages-effects.ts): the purge
-// after the commit takes the row away once Cloudflare confirms it, and one
-// lost to a crash between the two, or refused past the Purger's last try, is
-// purged again by the run until it lands. Until then a page or asset kept at
-// the edge stands no longer than its short lifetime (@yaks/serving/kept
+// The purge is a `purge_pages` run (./pages-effects.ts) written in the write's
+// own transaction, its tags among its arguments, and no write waits for it. It
+// is run again until Cloudflare confirms it. Until then a page or asset kept
+// at the edge stands no longer than its short lifetime (@yaks/serving/kept
 // `SHORT`).
 //
 // A release is the exception (T-124483). It purges its app's pages as it
@@ -42,7 +35,7 @@
 //
 // A custom domain's own address keeps its pages tagged with its hostname row
 // (site.ts `atDomain`), so a domain attached, detached, moved or shown to be
-// its owner's purges them, and a detach answers once its pages are gone.
+// its owner's purges them.
 //
 // The listings (home and /gallery, site.ts) are the site's, and a write to a
 // published app owes them only when it changes what they show of it
@@ -52,20 +45,16 @@
 // A delete owes what the entity it took could have shown: an app, a space, a
 // listed row. A row no page shows owes nothing, so neither a sign-in code
 // buried nor an effect's finished run purges a page (T-148652): each was a
-// purge of every listing, waiting on the account's purge bucket before the
-// write answered. Read a row before an explicit delete or a component
+// purge of every listing. Read a row before an explicit delete or a component
 // removal that could tombstone it. An unread casualty of a cascade still
 // owes a purge.
 import type { Bundle, Hook, Plugin, Tx } from '@yaks/graph'
 import type { HookContext } from '@yaks/graph/plugin'
 import { comps, dead, TOMBSTONE } from '@yaks/graph/bundle'
-import { mint } from '@yaks/graph'
 import { owe } from '@yaks/effects'
 import { after } from '@yaks/fp'
 import type { Options } from '@yaks/store/lent'
-import { background, caught } from '@yaks/workerd/defects'
 import { APP_PARTS, idOf, publishingOf, SPACE_PARTS } from './directory.ts'
-import { promptly, purge } from '@yaks/workerd/purge'
 import {
   appTag,
   cardTag,
@@ -134,11 +123,6 @@ let released = (row: Bundle) =>
   !!(row.app as { version?: number | null }).version
 let PARTS = [...new Set(['app', 'space', ...APP_PARTS, ...SPACE_PARTS])]
 let SHOWN = PARTS.filter((part) => !UNSEEN.includes(part))
-
-// How long the purge after a write's commit has before its stored run purges
-// the same tags itself (ms): past the Purger's wait for its bucket's tokens.
-export let PURGING = 60_000
-let iso = (ms: number) => new Date(ms).toISOString()
 
 let has = (b: Bundle, names: string[]) => names.some((name) => name in b)
 let sets = (comp: unknown, props: string[]) =>
@@ -333,7 +317,7 @@ let losing = (bundles: Bundle[]) => [
 
 export let plugins = (_host: unknown, options: Options): Plugin[] => {
   // Each attempt's deleted entities that held nothing a page shows, read
-  // while they stand and heard by the same attempt's effect.
+  // while they stand and heard by the same attempt's commit.
   let quiet = new WeakMap<object, Set<string>>()
   let quietened: Hook = (bundles, tx, _err, context) => {
     let at = context?.transaction
@@ -348,13 +332,6 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => {
       return bundles
     })
   }
-  // What each attempt owes the edge, worked out in its transaction (`owes`)
-  // and purged after its commit (`effect`): the gallery cards, which no
-  // access decides, and the rest, kept as the `page_purge` row `eid`.
-  let owing = new WeakMap<
-    object,
-    { cards: string[]; rest: string[]; eid: string }
-  >()
   let keys = [
     ...new Set([
       ...PARTS,
@@ -373,62 +350,14 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => {
         owed(applied, (eids) => tx.get(eids), quiet.get(at)),
         (tags) => {
           if (!tags.length) return applied
-          let cards = tags.filter((tag) => tag.startsWith('card:'))
-          let rest = tags.filter((tag) => !tag.startsWith('card:'))
-          let eid = mint()
-          owing.set(at, { cards, rest, eid })
-          if (!rest.length) return applied
-          let now = (options.store.now ?? Date.now)()
           return after(
-            tx.patch([{
-              entity: { eid },
-              page_purge: { tags: rest.join(','), at: iso(now) },
-            }]),
-            () =>
-              after(
-                owe(tx, context, 'purge_pages', eid, iso(now + PURGING)),
-                () => applied,
-              ),
+            owe(tx, context, 'purge_pages', applied[0].entity.eid, undefined, {
+              tags,
+            }),
+            () => applied,
           )
         },
       )
-    },
-    { keys },
-  )
-  let effect: Hook = Object.assign(
-    async (
-      applied: Bundle[],
-      _tx: Tx,
-      _err?: unknown,
-      context?: HookContext,
-    ) => {
-      let { directory, graph } = options.store
-      let purger = directory?.purger
-      let owes = context?.transaction && owing.get(context.transaction)
-      if (!owes) return applied
-      if (owes.cards.length) {
-        background(
-          purge(purger, owes.cards).catch((e) =>
-            caught(e, { request: 'gallery card purge' })
-          ),
-        )
-      }
-      if (!owes.rest.length) return applied
-      // A purge refused here is its stored run's to purge again, and to
-      // report once it stays undone (./pages-effects.ts). One the account's
-      // bucket holds back lands behind the answer, as its run would.
-      let { whole, landed } = promptly(purger, owes.rest)
-      let booked = whole.then(
-        () => graph!.book([{ entity: { eid: owes.eid }, $delete: true }]),
-        () => {},
-      ).then(() => {})
-      if (await landed.catch(() => true)) await booked
-      else {
-        background(
-          booked.catch((e) => caught(e, { request: 'page purge landed' })),
-        )
-      }
-      return applied
     },
     { keys },
   )
@@ -441,6 +370,6 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => {
       let losses = losing(bundles)
       return losses.length ? [{ eids: losses }] : []
     },
-    hooks: { precondition: quietened, commit: owes, effect },
+    hooks: { precondition: quietened, commit: owes },
   }]
 }

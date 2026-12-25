@@ -1,4 +1,3 @@
-import type { Letter } from '@yaks/platform/directory-letter'
 import type { Host } from '@yaks/platform/host'
 import type { Purgers } from '@yaks/workerd/purge'
 import type { Host as Running } from '@yaks/host'
@@ -45,7 +44,8 @@ export type Lent = {
   /** Deployment addresses and post-commit delivery for the directory. */
   directory?: {
     host?: Host
-    /** the edge cache its pages are purged from */
+    /** the edge cache its pages are kept in: without one no write owes a
+     * purge */
     purger?: Purgers
     /** the child stacks the directory keeps, by kind and name */
     children?: Children
@@ -60,9 +60,6 @@ export type Lent = {
         seated: (dm: Comp) => boolean | Promise<boolean>,
       ) => Bundle | null | Promise<Bundle | null>
     }
-    letters?: (letters: Letter[]) => Promise<unknown>
-    ownersLeft?: (space: string, seats: string[]) => Promise<void>
-    reseated?: (space: string) => Promise<void>
   }
   /** the kernel this store reports to, lent to a child stack that has one */
   kernel?: Kernel

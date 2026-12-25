@@ -1,0 +1,51 @@
+{
+  "$id": "urn:uuid:7dce65d3-efb8-4348-9551-87606f57ac7d",
+  "$defs": {
+    "softphone_revocation": {
+      "$id": "urn:uuid:af9dff4a-924f-435d-8721-4087d0c3220e",
+      "component": true,
+      "fence": "own",
+      "type": "object",
+      "wire": false,
+      "journal": false,
+      "description": "The softphone sign-ins the phone company is owed the revocation of, once their owners left their seats.",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:109fc8ca-0f62-4a17-b29f-73d84da2f564",
+          "type": "string",
+          "stamped": true,
+          "description": "the space whose lines they signed in to"
+        },
+        "seats": {
+          "$id": "urn:uuid:8cb4cc7b-b5f0-4173-b31a-17578d8cb60e",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "stamped": true,
+          "description": "the seats their owners left, which may be gone"
+        }
+      }
+    },
+    "revoke_softphones": {
+      "effect": true,
+      "created": [
+        "softphone_revocation"
+      ],
+      "description": "Revoke the softphone sign-ins of owners who left their seats."
+    },
+    "tell_seats": {
+      "effect": true,
+      "created": [
+        "member"
+      ],
+      "changed": [
+        "member"
+      ],
+      "removed": [
+        "member"
+      ],
+      "description": "Tell a space's Operator that a seat in it moved, so what reads its members looks again and its pages' sockets hold each seat as it is."
+    }
+  }
+}
