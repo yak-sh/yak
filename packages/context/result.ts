@@ -193,6 +193,15 @@ let caseHint = (value: Value, error: RuntimeError) => {
   }, retry with the same id and ${JSON.stringify({ query: example })}.`
 }
 
+// jq-ts quotes the value it refused, which can be the whole kept result. Its
+// type says enough, and no message needs more than a line.
+let QUOTED =
+  /^(?:(null|boolean|number|string|array|object) \([\s\S]*\) (?=cannot be |can not be |is not valid |trailing )|(Cannot convert string|date) "[\s\S]*" (?=to number|does not match ))/
+let why = ({ message }: Error) => {
+  let said = message.replace(QUOTED, '$1$2 ')
+  return said.length > 200 ? said.slice(0, 200) + '…' : said
+}
+
 // `inserted` are where the escape repairs put a backslash, so a position is
 // said as it stands in the caller's own text.
 let jqFailure = (
@@ -214,7 +223,7 @@ let jqFailure = (
     let query = path ? `${path}[:3]` : '.'
     return new Error(
       `jq syntax error at line ${before.length}, column ${column}: ` +
-        `${error.message}. ` +
+        `${why(error)}. ` +
         (error.message == 'Unterminated string literal'
           ? 'Close the string with a double quote. '
           : '') +
@@ -222,7 +231,7 @@ let jqFailure = (
         `Try ${JSON.stringify({ query })}. Input root is ${root(value)}.`,
     )
   }
-  let said = 'jq query failed: ' + error.message + '. Input root is ' +
+  let said = 'jq query failed: ' + why(error) + '. Input root is ' +
     root(value) + '.'
   if (error instanceof LexError && BAD_ESCAPE.test(error.message)) {
     return new Error(said + ' ' + jqRegex)

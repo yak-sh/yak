@@ -94,6 +94,26 @@ test('a jq refusal of null names the path that was null and where rows are', () 
   ok(!said.includes('evaluated to null'), said)
 })
 
+test('a jq refusal says the type of the value it refused, not the value', () => {
+  let value = { result: [{ body: 'private '.repeat(1_000) }] }
+  for (
+    let query of [
+      'test("a")',
+      '.result | @tsv',
+      '@csv',
+      '.result[0].body | @base64d',
+      '.result[0].body | tonumber',
+      '.result[0].body | fromdate',
+    ]
+  ) {
+    let said = assertThrows(() => jqOver(query, value), Error).message
+    ok(!said.includes('private'), said.slice(0, 500))
+  }
+  // What a filter raises itself is its own words, cut to a line.
+  let said = assertThrows(() => jqOver('error(.)', value), Error).message
+  ok(said.length < 300, `${said.length}`)
+})
+
 test('jq length treats null inputs and missing values as empty', () => {
   equal(run('null | length', null), [0])
   equal(run('.result | map(.missing | length)', { result: [{}, {}] }), [[0, 0]])
