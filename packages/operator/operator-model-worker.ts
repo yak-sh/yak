@@ -23,6 +23,16 @@ let facets: Record<string, () => Promise<unknown>> = {
   '@yaks/session/effects': () => relays('@yaks/session'),
   '@yaks/wake/vocab': () => import('@yaks/wake/vocab'),
   '@yaks/wake/effects': () => relays('@yaks/wake'),
+  '@yaks/tools/vocab': () => import('@yaks/tools/vocab'),
+  '@yaks/tools/effects': () => relays('@yaks/tools'),
+  '@yaks/trial/vocab': () => import('@yaks/trial/vocab'),
+  '@yaks/trial/effects': () => relays('@yaks/trial'),
+  '@yaks/process/vocab': () => import('@yaks/process/vocab'),
+  '@yaks/process/effects': () => relays('@yaks/process'),
+  '@yaks/spend/vocab': () => import('@yaks/spend/vocab'),
+  '@yaks/spend/effects': () => relays('@yaks/spend'),
+  '@yaks/phone/vocab': () => import('@yaks/phone/vocab'),
+  '@yaks/phone/effects': () => relays('@yaks/phone'),
 }
 let load: Load =
   (async (plugin: string, facet: string) =>

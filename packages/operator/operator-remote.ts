@@ -1,7 +1,7 @@
 // An Operator's store as one run of its effects uses it from outside the
 // object that keeps it: the same composition, over the store's door
 // (./operator-worker-door.ts), each write landing under the run's claim.
-import type { Claim } from '@yaks/effects'
+import { type Claim, claimed } from '@yaks/effects'
 import { remoteGraph } from '@yaks/effects/remote-graph'
 import type { Assembly } from '@yaks/host/assembly'
 import { type Ahead, aheadOver } from './operator-ahead-door.ts'
@@ -42,6 +42,12 @@ export let operatorOver = async (
       storage: () =>
         remoteGraph(go, { vocab: plan.words.vocab, claim }).storage,
       graph: ({ vocab }) => over(vocab),
+      // A recorded call is this run's while its claim stands, and another's
+      // while that run's does.
+      calls: (host) => ({
+        owner: claim.token,
+        gone: async (holder) => !await claimed(host.graph, holder, Date.now()),
+      }),
       ...lends,
     }),
     marks,

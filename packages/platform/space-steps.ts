@@ -48,6 +48,11 @@ export let relayed: Record<string, string[]> = {
     'spend_check',
   ],
   '@yaks/wake': ['wake_run'],
+  '@yaks/tools': ['call_ready', 'call_woken'],
+  '@yaks/trial': ['round_run'],
+  '@yaks/process': ['stack_look'],
+  '@yaks/spend': ['tally_days'],
+  '@yaks/phone': ['text_post'],
 }
 
 /** Those never asked of a host twice: run again, each could tell a person the

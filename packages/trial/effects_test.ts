@@ -7,7 +7,7 @@ import { type Bundle, type Graph, graph } from '@yaks/graph'
 import { signed } from '@yaks/graph/provenance'
 import { aliasDoc, aliases } from '@yaks/alias'
 import { docDoc } from '@yaks/doc'
-import { effects } from '@yaks/effects'
+import { effectDoc, effects } from '@yaks/effects'
 import { kernelDoc } from '@yaks/kernel/vocab'
 import { keyDoc, keyKeywords, keys } from '@yaks/key'
 import { type Model, ModelError } from '@yaks/model'
@@ -29,7 +29,7 @@ import { trialDoc } from './vocab.ts'
 // deno-lint-ignore no-explicit-any
 type Any = any
 
-let vocab = loadVocab([
+let docs = [
   kernelDoc,
   keyDoc,
   aliasDoc,
@@ -40,7 +40,8 @@ let vocab = loadVocab([
   personaDoc,
   toolsDoc,
   trialDoc,
-], [keyKeywords])
+]
+let vocab = loadVocab(docs, [keyKeywords])
 
 let file: RoundFile = {
   key: 'w1',
@@ -207,6 +208,80 @@ test('a run says its cost first, stops at its cap, and the cap counts what was s
   equal(all.sort(), ['Long', 'Long', 'Short', 'Short'])
   equal(t.model.asked.length, 4)
   ok(t.model.asked.every((r) => r.tools.length == 0 && r.tokens == 4000))
+})
+
+test('a round another process is running is left to it, and tried again later', async () => {
+  let leased = loadVocab([...docs, effectDoc], [keyKeywords])
+  let g: Graph = graph({
+    storage: ram(leased, { number: true }),
+    vocab: leased,
+    plugins: [keys(leased), aliases()],
+  })
+  await g.install()
+  await g.apply([{
+    entity: { eid: 'skill' },
+    skill: {},
+    doc: { title: 'pitching', body: 'Use for pitches.' },
+    content: { body: 'write long' },
+  }, { entity: { eid: 'space' }, doc: { title: 'A space' } }])
+  let space = { by: 'space' }
+  let one = fake(), two = fake()
+  let planned = await runs(undefined, {
+    asking: () => asking(g, one.answering),
+  }).trial_plan!(
+    {
+      entity: { eid: crypto.randomUUID() },
+      call: { args: { round: file } },
+      $actor: space,
+    },
+    g,
+  ) as Bundle[]
+  let rows = planned.filter((b) => !b.output)
+  if (rows.length) await g.apply(signed(rows, space))
+  let eid = (await g.address(['round:w1'])).get('round:w1')!
+  await g.apply(
+    signed([{ entity: { eid }, capped: { dollars: 0.025 } }], space),
+  )
+
+  // The first process waits on its model while the second takes its own run.
+  let started = Promise.withResolvers<void>()
+  let release = Promise.withResolvers<void>()
+  let held: Answering = async (names) => {
+    let lent = await one.answering(names)
+    return {
+      ...lent,
+      model: async (req) => {
+        started.resolve()
+        await release.promise
+        return await lent.model(req)
+      },
+    }
+  }
+  let deferred: number[] = []
+  let attempt = {
+    last: () => false,
+    defer: (ms: number) => Promise.resolve(void deferred.push(ms)),
+  }
+  let run = (answering: Answering) =>
+    Promise.resolve(
+      running(g, () => asking(g, answering)).round_run(
+        { entity: { eid }, name: 'capped' } as Any,
+        g.outside as Any,
+        (() => []) as Any,
+        attempt as Any,
+      ),
+    )
+  let first = run(held)
+  await Promise.race([started.promise, first])
+  await run(two.answering)
+  equal([two.asked.length, deferred.length], [0, 1])
+  release.resolve()
+  await first
+  ok(one.asked.length > 0, 'the first run asked its model')
+  await run(two.answering)
+  equal(deferred.length, 1)
+  // The first left too little of the cap for another call.
+  equal(two.asked.length, 0)
 })
 
 test('a refusal stops the run, and one that may pass leaves its call for the next', async () => {

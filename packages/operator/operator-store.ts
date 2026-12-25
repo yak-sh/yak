@@ -92,6 +92,12 @@ export type Bound = {
    * (./operator-remote.ts) */
   graph?: Parameters<Assembly['bind']>[0]['graph']
   effects?: Parameters<typeof effects>[1]
+  /** who holds the recorded calls it runs, and whether another holder is over:
+   * this process and the host's own rule unless said */
+  calls?: (host: Host) => Pick<
+    ReturnType<NonNullable<Parameters<Assembly['bind']>[0]['calls']>>,
+    'owner' | 'gone'
+  >
   /** what @yaks/embedding is given beside its config: the embedder its vectors
    * are made by, and their drains, which a committed write starts */
   embedding?: Pick<Embedding, 'embedder' | 'sleeper'>
@@ -130,7 +136,10 @@ export let operatorGraph = (plan: Assembly, bound: Bound): Graphed => {
     extend: () => bound.extend ?? [],
     // A wake's call is `wake_run`'s to run, as the person it is set for
     // (@yaks/wake), never the store's own runner's.
-    calls: () => ({ takes: (call) => !call.wake }),
+    calls: (host) => ({
+      takes: (call) => !call.wake,
+      ...bound.calls?.(host),
+    }),
     schema: () => bound.fit?.(),
     ...bound.graph ? { graph: bound.graph } : {},
     // Several runs at once: a person's next words, an email and a tool call

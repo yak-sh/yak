@@ -21,7 +21,7 @@
  *
  * @module
  */
-import type { Handlers } from '@yaks/effects'
+import { type Attempt, type Handlers, holding } from '@yaks/effects'
 import type { Bundle, Eid, Graph } from '@yaks/graph'
 import { adoptWin } from './adopt.ts'
 import { type Asking, type Ran, run, sessions, spent } from './run.ts'
@@ -33,6 +33,9 @@ export type Options = {
   /** told what a run did, once it is over */
   done?: (round: Bundle, ran: Ran) => unknown
 }
+
+// How long a run waits to try again a round another run holds.
+let BUSY = 5_000
 
 /**
  * The handler of `round_run` over `g`, asking through whatever `answering`
@@ -59,11 +62,26 @@ export let running = (
     await adoptWin(g, eid)
     await o.done?.(round, ran)
   }
+  // Another process may run the same round, and two at once would each spend
+  // what is left of its cap. One that finds it taken comes back later rather
+  // than holding a worker's slot.
+  let alone = async (eid: Eid, attempt?: Attempt) => {
+    if (!g.vocab.comp('lease')) return await once(eid)
+    let ran = await holding(g, `round_run/${eid}`, {
+      holder: crypto.randomUUID(),
+      signal: new AbortController().signal,
+      wait: !attempt?.defer,
+    }, async () => {
+      await once(eid)
+      return true
+    })
+    if (!ran) await attempt?.defer?.(BUSY, 'Another run of this round is going')
+  }
   return {
-    round_run: (event) => {
+    round_run: (event, _tx, _write, attempt) => {
       let eid = event.entity.eid
       let next = (going.get(eid) ?? Promise.resolve()).catch(() => {})
-        .then(() => once(eid))
+        .then(() => alone(eid, attempt))
       going.set(eid, next)
       return next.finally(() => {
         if (going.get(eid) == next) going.delete(eid)
