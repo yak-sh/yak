@@ -226,6 +226,10 @@ test(
         text(backup.stdout),
         /backup: begin stage yak\.db\nbackup: stage yak\.db [0-9]+s/,
       )
+      assertMatch(
+        text(backup.stdout),
+        /begin verify upload tracker\.db[\s\S]*begin stage yak\.db/,
+      )
       assertMatch(text(backup.stdout), /begin check yak\.db/)
       assertMatch(text(backup.stdout), /begin verify upload files/)
       let restored = await f.run(['restore', f.restore], 1_000_000)
@@ -264,7 +268,9 @@ test(
         text(backup.stderr),
         /reached its 46080 byte staging limit/,
       )
-      await assertRejects(() => Deno.stat(f.remote), Deno.errors.NotFound)
+      let restore = await f.run(['restore', f.restore], 145)
+      assert(!restore.success)
+      assertMatch(text(restore.stderr), /no complete night at all/)
     } finally {
       await f.close()
     }
@@ -294,7 +300,9 @@ test(
       assert(!backup.success)
       assertMatch(text(backup.stdout), /streaming yak\.db/)
       assertMatch(text(backup.stderr), /malformed|failed quick_check/i)
-      await assertRejects(() => Deno.stat(f.remote), Deno.errors.NotFound)
+      let restore = await f.run(['restore', f.restore], 145)
+      assert(!restore.success)
+      assertMatch(text(restore.stderr), /no complete night at all/)
     } finally {
       await f.close()
     }
