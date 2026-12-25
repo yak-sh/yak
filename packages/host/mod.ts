@@ -30,7 +30,7 @@ import type { Sources, Vault } from '@yaks/secrets'
 import type { Finding, Registry, Reply, Runner } from '@yaks/tools'
 import type { Context } from './report.ts'
 import type { Config, Options, Plug } from './config.ts'
-import type { Meaning } from './facets.ts'
+import type { Matching, Meaning } from './facets.ts'
 import type { Chatter, Sender, Texter } from './senders.ts'
 import type { Children } from './children.ts'
 import type { About, Workers } from './workers.ts'
@@ -308,6 +308,10 @@ export interface Host {
    * brings what is already held current; a command that reads once never
    * does. Absent where no plugin preloads. */
   preload?: () => Promise<void>
+  /** words matched against this graph's indexed text, where it has some
+   * ({@link Search} says those hits as lines). Absent where nothing is
+   * indexed. */
+  matches?: Matching
   /** words ranked by meaning over this graph's vectors, where it keeps them:
    * the index a plugin's graph facet offers (@yaks/embedding), or the one a
    * concrete host lends. Absent where nothing embeds this graph's text. */
@@ -430,6 +434,7 @@ export type {
   Facets,
   GraphFacet,
   Load,
+  Matching,
   Meaning,
   MeaningHit,
   RoutesFacet,

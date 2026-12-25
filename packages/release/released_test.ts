@@ -240,6 +240,17 @@ test('an upload to a served release is read into cited pages', async () => {
       .map((row) => (row.document_page as Comp).text)
   }
   equal(pages, ['Lemon tart'])
+  let asked = (path: string, words: string) =>
+    worked.handler!(
+      new Request(origin + '/api/documents/' + path, {
+        method: 'POST',
+        body: JSON.stringify({ words }),
+      }),
+    )
+  let [hit] = await (await asked('search', 'lemon')).json()
+  equal([hit.document.name, hit.page, hit.text], ['tart.html', 1, 'Lemon tart'])
+  equal(new URL(hit.document.url).pathname.startsWith('/api/blob/'), true)
+  equal((await asked('ask', 'what is in the lemon tart?')).status, 503)
 })
 
 test('a page’s vocab.json is its store’s documents', async () => {

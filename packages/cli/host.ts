@@ -123,6 +123,7 @@ import {
   type Binding,
   type Facets,
   type Load,
+  type Matching,
   type MeaningHit,
 } from '@yaks/host'
 export { every } from '@yaks/host/roles'
@@ -1089,7 +1090,18 @@ let composed = async (
       search: (built) => {
         part?.('search')
         if (!wordFields(text).length) return undefined
-        hits = (words, count) => find(sql, text, words, { limit: count })
+        let matched = (
+          ...[words, { limit, within, reader } = {}]: Parameters<Matching>
+        ) =>
+          find(sql, text, words, {
+            limit,
+            screen: within
+              ? built.storage.screen!(within) ?? undefined
+              : undefined,
+            ...reader && { scope: built.graph.scope(reader), vocab },
+          })
+        built.matches = matched
+        hits = (words, count) => matched(words, { limit: count })
         said = async (words, found, limit) => {
           let people = await peopleSearch(built.graph, words, limit)
           // Cut at `limit` only once a session's entries are told as one hit.

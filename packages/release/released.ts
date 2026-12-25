@@ -118,14 +118,15 @@ export let release = async (dir: string): Promise<Released> => {
 }
 
 // The plugins of an app's store whose own doors a release answers beside
-// its pages, as yaks.app answers them under the app's `/api/`: its forms.
-let DOORS = ['@yaks/forms']
+// its pages, as yaks.app answers them under the app's `/api/`: its document
+// search and questions, and its forms.
+let DOORS = ['@yaks/documents', '@yaks/forms']
 let doors = (plug: Plug): Plug =>
   typeof plug != 'string' && DOORS.includes(plug.use)
     ? { ...plug, facets: [...plug.facets ?? [], 'routes'] }
     : plug
 
-/** What a release's store composes: an app's store with its forms' doors,
+/** What a release's store composes: an app's store with its own doors,
  * its files, behind its own worker where that runs, its file door and its
  * pages' client, and @yaks/api's doors to answer for it. */
 export let releaseConfig = (

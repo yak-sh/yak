@@ -53,6 +53,12 @@ and rasterizer its host lends. `@yaks/documents/raster-pdf` is the rasterizer's
 side: `pdf(req, library)` reads a PDF page's text and draws a scanned one, and
 `split(req)` cuts a tall scan.
 
+`@yaks/documents/routes` is the two search doors for a host that serves an app's
+store itself and has no members, as `yak release serve` does: it searches with
+the host's own `matches` and `meaning`, and puts a question to the `answer`
+model the host lends. With none lent, `/documents/ask` answers 503 and search
+still works.
+
 ## Library tools
 
 The `library_*` tools (`./vocab`, `./tools`) add, list, read and remove an app's

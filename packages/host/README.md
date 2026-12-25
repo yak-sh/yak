@@ -168,7 +168,8 @@ a filter line admits: the index a plugin's graph facet offers, or one the
 binding lends in `Binding.host`, never both. A caller asking several searches of
 the same words embeds them once with `meaning.embed`, where the index offers it,
 and gives each the `vector`. `Binding.search` combines the host's text search
-with it.
+with it, and `Host.matches` is that text search alone, for a caller that ranks
+and reads its own rows.
 
 A plugin reaches the graph through the facets `Load` supplies for it. This one
 declares two components, adds a hook, registers a cleanup and says a store it

@@ -859,6 +859,7 @@ export let assemble = (
               graph: { get: () => view.graph },
               search: { value: view.search },
               meaning: { value: view.meaning },
+              matches: { value: undefined },
               reader: { value: undefined },
             })
             : at

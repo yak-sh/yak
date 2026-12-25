@@ -14,6 +14,7 @@
     "./document-ocr": "./document-ocr.ts",
     "./document-search": "./document-search.ts",
     "./raster-pdf": "./raster-pdf.ts",
+    "./routes": "./routes.ts",
     "./graph": "./graph.ts",
     "./effects": "./effects.ts",
     "./metadata-effect": "./metadata-effect.ts",

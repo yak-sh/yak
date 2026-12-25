@@ -8,7 +8,7 @@ import type {
   Route,
   Told,
 } from '@yaks/api'
-import type { Eid, Plugin } from '@yaks/graph'
+import type { Eid, Plugin, ReadOpts } from '@yaks/graph'
 import type { Backings, Derived, Extension, History, Stmt } from '@yaks/sql'
 import type { Handlers } from '@yaks/effects'
 import type { Reply } from '@yaks/tools'
@@ -158,6 +158,15 @@ export type Meaning = {
   ): Promise<MeaningHit[]>
   embed?: (words: string) => Promise<Float32Array | undefined>
 }
+
+/** Words → the entities whose indexed text matches them, closest first: what a
+ * bare word in a query matches by, for a caller that ranks and reads its own
+ * rows ({@link Meaning} ranks by meaning). `within` is a filter line every hit
+ * must satisfy; `reader`, whose sight is searched (@yaks/graph `ReadOpts`). */
+export type Matching = (
+  words: string,
+  opts?: { limit?: number; within?: string; reader?: ReadOpts },
+) => { entity: Eid }[] | Promise<{ entity: Eid }[]>
 
 /** `<plugin>/tools` — the functions behind its `tool: true` declarations,
  * keyed by tool name.
