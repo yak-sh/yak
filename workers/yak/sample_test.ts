@@ -5,6 +5,9 @@ import type { App } from '@yaks/platform/directory-types'
 import { storeOf } from './speaks.ts'
 import type { Env } from './env.ts'
 import { connector, fresh, owned, txt, vocabFile } from './probe.ts'
+import { recompileRelease } from '@yaks/release/app-rerelease'
+import { releaseHost } from './release-host.ts'
+import { sampled } from './sample.ts'
 
 let env!: Env
 let k = await fresh({}, (e) => env = e)
@@ -67,6 +70,32 @@ await publish('wall')
 let open = await read('wall')
 await publish('notes', { demo: false })
 let off = await read('notes')
+
+// The toolkit moves on: the live version is made again, under a source and a
+// declaration of its own that its deploy row does not name.
+let ctx = { env, dir, person: k.owner.person }
+await recompileRelease(releaseHost(ctx), space, off)
+let remadeApp = await read('notes')
+await publish('notes', {})
+let remade = await read('notes')
+let remadeRows = remade.demo ? await titles(remade) : []
+
+// A release that tells its store the same words names the declaration before
+// it. It is published, and another goes live before its sample is made.
+let head = { 'x-yak-person': k.owner.person, 'x-yak-role': 'owner' }
+for (let body of ['two', 'three']) {
+  await agent.tool('app_files', {
+    space: 'samples',
+    app: 'wall',
+    files: [{ path: 'index.html', content: `<h1>${body}</h1>` }],
+  })
+  await agent.tool('app_deploy', { space: 'samples', app: 'wall' })
+}
+let wall = await read('wall')
+let passed = await sampled(env, dir, space, {
+  ...wall,
+  published: { ...wall.published!, version: 2 },
+}, head).catch((e: Error) => e)
 await k.stop()
 
 test('a private published app gets a sample store holding its seed, not its data', () => {
@@ -84,4 +113,15 @@ test('a republish keeps the sample until the seed changes', () => {
 test('an open app keeps no sample, and demo: false takes one off', () => {
   assertEquals(open.demo, null)
   assertEquals(off.demo, null)
+})
+
+test('a version made again by a newer toolkit is sampled from what it serves', () => {
+  assertNotEquals(remadeApp.source, off.source)
+  assertEquals(remade.demo?.release, remadeApp.declaration)
+  assertEquals(remadeRows, ['New sample'])
+})
+
+test('a published version is sampled after another goes live', () => {
+  assert(!(passed instanceof Error), String(passed))
+  assertEquals(passed.version, 2)
 })

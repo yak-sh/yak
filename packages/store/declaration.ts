@@ -125,6 +125,23 @@ export let declarations = <E extends DeclarationEnv>(
     }
   }
 
+  // The declaration last kept under the app's source, for a release named by
+  // another source of the same version. A version made again takes a source
+  // and a name of its own, while its deploy row and a sample made before it
+  // (@yaks/visits) go on naming the ones they had; and a release that carried
+  // its words is named for an earlier version.
+  let underSource = async (env: E, space: Space, app: App) => {
+    if (!app.source) return null
+    let { r2RawObjects } = await import('@yaks/platform/bucket')
+    let objects = r2RawObjects(env.BLOBS)
+    let at = `${prefix(space, app)}${app.source.split('/').pop()}/`
+    let kept = Object.entries(await objects.uploaded(at))
+      .filter(([key]) => key.endsWith('.json'))
+      .sort(([, a], [, b]) => a - b)
+    let newest = kept.at(-1)
+    return newest ? await objects.read(newest[0]) : null
+  }
+
   let declarationOf = (
     env: E,
     space: Space,
@@ -138,7 +155,8 @@ export let declarations = <E extends DeclarationEnv>(
       at,
       () =>
         host.kept(env, app, prefix(space, app), name(app, release)).then(
-          (bytes) => {
+          async (named) => {
+            let bytes = named ?? await underSource(env, space, app)
             if (!bytes) {
               throw new Error(
                 `${space.slug}/${app.slug} release ${release} has no declaration`,

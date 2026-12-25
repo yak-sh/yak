@@ -85,12 +85,13 @@ export let sampled = async (
   let version = await dir.deployAt(app, number)
   if (!version) throw new Error(`published v${number} has no kept release`)
   let raw = r2RawObjects(env.BLOBS)
-  let files = version.source
-    ? await filesAt(raw, version.source)
-    : version.files
-  // The declaration the published version serves under: the app's live
-  // pointer while it is still the live version, its number otherwise.
-  let release = app.version == number ? releaseOf(app) : String(number)
+  // What the published version serves: the app's own source and declaration
+  // while it is live, since making it again (app-rerelease.ts) moves both and
+  // leaves its deploy row as it was; the row's source and its number otherwise.
+  let live = app.version == number
+  let source = (live ? app.source : version.source) ?? null
+  let release = live ? releaseOf(app) : String(number)
+  let files = source ? await filesAt(raw, source) : version.files
   let declared = await alone(
     env,
     dir,
@@ -98,7 +99,7 @@ export let sampled = async (
     app,
     await declarationOf(env, space, {
       ...app,
-      source: version.source ?? null,
+      source,
       declaration: release,
     }),
   )

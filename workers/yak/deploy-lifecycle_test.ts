@@ -633,6 +633,28 @@ test('releases that carry the same words each keep a readable declaration', asyn
   assertEquals((await declarationOf(scenario.env, space, app)).tools, {})
 })
 
+// A sample made before a remake names the declaration it was made at, and its
+// visitors are served the source the remake made.
+test('a version made again still answers to the declaration name it had', async () => {
+  await using scenario = platform('remade-name')
+  let f = await fixture(scenario.env, scenario.dir)
+  await f.write('one')
+  await call(f.ctx, 'app_deploy', f.args)
+  let space = (await f.dir.space('ada'))!
+  let before = (await f.dir.app(space, 'recipes'))!
+  await recompileRelease(releaseHost(f.ctx), space, before)
+  let after = (await f.dir.app(space, 'recipes'))!
+  assertEquals(after.source == before.source, false)
+  assertEquals(after.declaration == before.declaration, false)
+  assertEquals(
+    await declarationOf(scenario.env, space, {
+      ...after,
+      declaration: before.declaration,
+    }),
+    await declarationOf(scenario.env, space, after),
+  )
+})
+
 test('rollback admits a kept declaration again without changing its version or files', () => {
   assertEquals(restored.after, restored.before)
   assertEquals(restored.restoredWords, restored.words)
