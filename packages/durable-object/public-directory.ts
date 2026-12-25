@@ -18,6 +18,9 @@ import {
 } from './regional-serving-copy.ts'
 import { regionalStorage } from './regional-route-storage.ts'
 
+// How long a directory entry may stay open before it is named in the logs.
+let OPEN = 5000
+
 // What a cold or fenced copy answers a read: nothing, for the directory to.
 let unavailable = <T>(read: () => T): T | null => {
   try {
@@ -69,7 +72,15 @@ export class PublicDirectoryStore extends Durable {
   }
   // An entry named `entry`, over the copy.
   #at<T>(entry: string, work: (copy: ServingCopy) => T): Promise<T> {
-    return this.enter(entry, () => work(this.#copy))
+    // An entry still open after OPEN ms is named while it waits, since the
+    // Workers Logs line for a stalled call carries no method (T-11101).
+    let open = setTimeout(
+      () => console.info('public directory entry open', { entry, after: OPEN }),
+      OPEN,
+    )
+    return this.enter(entry, () => work(this.#copy)).finally(() =>
+      clearTimeout(open)
+    )
   }
   valid(revision: number): Promise<boolean> {
     return this.#at('valid', (c) => c.valid(revision))
