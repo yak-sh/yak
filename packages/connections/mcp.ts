@@ -105,10 +105,11 @@ type Host = Ctx & {
 }
 /** Where a host keeps what each server last offered (its tools, or the sign-in
  * it asks for), as text by key, so a catalogue read by a new isolate need not
- * wait on a slow server: past `wait` ms (300 by default) it gives the kept
- * offer, and `retain` holds the live read that replaces it. An offer conveys
- * no authority: which servers are reached is read each time, and every call
- * checks its own. */
+ * wait on a slow server. An offer kept within the last minute is given without
+ * asking the server. An older one is given once the server has taken `wait` ms
+ * (300 by default), and `retain` holds the live read that replaces it. An
+ * offer conveys no authority: which servers are reached is read each time, and
+ * every call checks its own. */
 export type Listings = {
   get: (key: string) => string | undefined
   set: (key: string, value: string) => void
@@ -116,6 +117,12 @@ export type Listings = {
   wait?: number
 }
 let LISTING_WAIT = 300
+// How long a kept offer stands without its server being asked, as long as an
+// open connection's own listing does (`connectedClients`). Each step of a
+// conversation reads the catalogue, and steps run at once share one request's
+// few connections: asking every server at every step held the step's other
+// calls back past 10 s (bug b7946e0a, 2026-12-25).
+let LISTING_FRESH = 60_000
 /** A person's seat in a space, as the servers reached there ask it: one who
  * owns it, one who writes there, one who only reads, or none. */
 export type Seat = 'owns' | 'writes' | 'reads' | null
@@ -1100,23 +1107,20 @@ export let remoteCommands = (
       : await pick(host.graph.read, whose(s), integration(s.id))
     return JSON.stringify([s.label, s.server, holds(held), !!held?.refused])
   }
-  let recalled = (s: Reached, now: string): Offer | undefined => {
+  // `at` is when the server gave it, absent on one kept before that was said.
+  type Kept = { under: string; offer: Offer; at?: number }
+  let time = () => host.now?.() ?? Date.now()
+  let recalled = (s: Reached): Kept | undefined => {
     try {
       let said = host.listings?.get(keptAt(s))
-      let was = said
-        ? JSON.parse(said) as { under: string; offer: Offer }
-        : null
-      return was?.under == now ? was.offer : undefined
+      return said ? JSON.parse(said) as Kept : undefined
     } catch (e) {
       host.report(e)
     }
   }
-  let keep = (s: Reached, now: string, offer: Offer) => {
+  let keep = (s: Reached, kept: Kept) => {
     try {
-      let next = JSON.stringify({ under: now, offer })
-      if (host.listings?.get(keptAt(s)) != next) {
-        host.listings?.set(keptAt(s), next)
-      }
+      host.listings?.set(keptAt(s), JSON.stringify(kept))
     } catch (e) {
       host.report(e)
     }
@@ -1148,13 +1152,17 @@ export let remoteCommands = (
     let all = await servers()
     let { listings } = host
     let found = await Promise.all(all.map(async (s) => {
-      let asked = asking(s)
-      if (!listings) return (await asked).offer
-      asked.catch(() => {})
+      if (!listings) return (await asking(s)).offer
+      let kept = recalled(s)
+      let fresh = kept?.at != null && time() - kept.at < LISTING_FRESH
+      // A server that will be asked is asked beside the read of its settings.
+      let asked = fresh ? undefined : asking(s)
+      asked?.catch(() => {})
       let now = await under(s)
-      let was = recalled(s, now)
-      let live = asked.then(({ offer, stands }) => {
-        if (stands) keep(s, now, offer)
+      let was = kept?.under == now ? kept.offer : undefined
+      if (was && fresh) return was
+      let live = (asked ?? asking(s)).then(({ offer, stands }) => {
+        if (stands) keep(s, { under: now, offer, at: time() })
         return offer
       })
       if (!was) return await live

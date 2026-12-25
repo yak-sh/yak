@@ -253,10 +253,16 @@ export type Host<
     until?: number,
   ) => string | undefined
   turnAt: (row: Bundle) => number
-  turnEnded: (
+  recordTurns: (
     env: Env,
-    turn: import('./operator-timing.ts').Turn,
-    at: number,
+    measured: [
+      turn: import('./operator-timing.ts').Turn,
+      parts: import('./operator-timing.ts').Part[],
+    ][],
+  ) => void
+  turnsEnded: (
+    env: Env,
+    ended: [turn: import('./operator-timing.ts').Turn, at: number][],
     end?: number,
   ) => void
   waitedSince: (

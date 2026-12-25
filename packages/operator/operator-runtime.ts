@@ -291,10 +291,11 @@ export let runtime = <
     partOf,
     recording,
     recordTurn,
+    recordTurns,
     stagedFor,
     stagedSince,
     turnAt,
-    turnEnded,
+    turnsEnded,
     waitedSince,
     fetchable,
     platform,
@@ -2229,9 +2230,11 @@ export let runtime = <
         for (let request of requests) {
           measured.set(request.entity.eid, turnAt(request))
         }
-        for (let [turn, at] of measured) {
-          turnEnded(env, { turn, space, session }, at, now)
-        }
+        turnsEnded(
+          env,
+          [...measured].map(([turn, at]) => [{ turn, space, session }, at]),
+          now,
+        )
       },
     })
 
@@ -3034,29 +3037,26 @@ export let runtime = <
               ].filter(Boolean)
                 .join(', ') || undefined
               let nested = work.phase == 'context' ? [] : calledFor(work.call)
-              for (let turn of turns) {
-                if (nested.length) recordTurn(env, turn, ...nested)
-                recordTurn(
-                  env,
-                  turn,
-                  work.phase == 'context'
-                    ? {
-                      phase: work.phase,
-                      at: work.at,
-                      ms: work.ms,
-                      key: 'context|' + work.ask,
-                      ...stages ? { stages } : {},
-                    }
-                    : {
-                      phase: work.name == 'fork' ? 'fork start' : 'tool',
-                      at: work.at,
-                      ms: work.ms,
-                      name: work.name,
-                      key: `tool|${work.call}|${work.at}`,
-                      ...stages ? { stages } : {},
-                    },
-                )
-              }
+              let part = work.phase == 'context'
+                ? {
+                  phase: work.phase,
+                  at: work.at,
+                  ms: work.ms,
+                  key: 'context|' + work.ask,
+                  ...stages ? { stages } : {},
+                }
+                : {
+                  phase: work.name == 'fork' ? 'fork start' : 'tool',
+                  at: work.at,
+                  ms: work.ms,
+                  name: work.name,
+                  key: `tool|${work.call}|${work.at}`,
+                  ...stages ? { stages } : {},
+                }
+              recordTurns(
+                env,
+                turns.map((turn) => [turn, [...nested, part]]),
+              )
             }
             : undefined,
           retry: (error, session, phase) => {

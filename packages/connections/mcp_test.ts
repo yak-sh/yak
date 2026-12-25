@@ -886,11 +886,13 @@ test('a catalogue gives what a slow server last offered, and never past a change
       : f.fetcher(input, init)
   }
   let seat: Seat = 'owns'
-  let space = mint()
-  // A new isolate each time: no connection is held, only the rows.
+  let space = mint(), now = 0
+  // A new isolate each time, a minute after the last: no connection is held,
+  // only the rows, and what they keep is due to be asked for again.
   let cold = () =>
     remoteCommands(person, {
       ...host,
+      now: () => now += 60_000,
       space,
       seat: () => Promise.resolve(seat),
       listings: {
@@ -950,6 +952,52 @@ test('a catalogue gives what a slow server last offered, and never past a change
   refusing = false
   await cold().give(server, 'k-1')
   assertEquals(await said(), [['Publish it anew'], ['Read me first.']])
+  assertEquals(failures, [])
+})
+
+test('a catalogue asks a server again only once its kept offer is a minute old, or its settings changed', async () => {
+  let { host, person, failures } = await setup()
+  let f = fixture('Read me first.')
+  let rows = new Map<string, string>(), work: Promise<void>[] = []
+  let asked = 0, now = 1_000_000
+  // A new isolate each time, as each step of a conversation can be.
+  let cold = () =>
+    remoteCommands(person, {
+      ...host,
+      now: () => now,
+      space,
+      listings: {
+        get: (k) => rows.get(k),
+        set: (k, v) => void rows.set(k, v),
+        retain: (w) => void work.push(w),
+      },
+    }, {
+      fetch: (input, init) => {
+        asked++
+        return f.fetcher(input, init)
+      },
+    })
+  let space = mint()
+  let { server } = await cold().configure({
+    name: 'Books',
+    url: 'https://books.test/mcp',
+  })
+  // Whether a catalogue read asked the server, and how many tools it gave.
+  let read = async () => {
+    let before = asked
+    let { commands } = await cold().catalogue()
+    await Promise.all(work)
+    return [asked > before, commands.length]
+  }
+  assertEquals(await read(), [true, 1])
+  assertEquals(await read(), [false, 1])
+  now += 59_999
+  assertEquals(await read(), [false, 1])
+  now += 1
+  assertEquals(await read(), [true, 1])
+  assertEquals(await read(), [false, 1])
+  await cold().set(server, { allow: [] })
+  assertEquals(await read(), [true, 0])
   assertEquals(failures, [])
 })
 

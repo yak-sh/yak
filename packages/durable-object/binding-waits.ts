@@ -60,3 +60,9 @@ export let BUCKET_WAITS: Waits = {
 
 /** How long a send to a queue may take. */
 export let QUEUE_WAITS: Waits = { send: 10_000 }
+
+/** How long one may take in a Worker's relayed effect, whose sends queue behind
+ * the outside calls its request has open, as a put does: ones that landed took
+ * 10.1 and 13.3 s (bug b7946e0a, December 2026). A report's own wait
+ * (@yaks/workerd/defects) is still {@link QUEUE_WAITS}. */
+export let RELAYED_QUEUE_WAITS: Waits = { send: 30_000 }

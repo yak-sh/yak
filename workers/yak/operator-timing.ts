@@ -1,8 +1,8 @@
 // The kernel lends its bounded tracker queue for Operator turn timing.
 import {
   measuredModel as measuring,
-  recordTurn as record,
-  turnEnded as ended,
+  recordTurns as record,
+  turnsEnded as ended,
 } from '@yaks/operator/operator-measure'
 import type { Part, Turn } from '@yaks/operator/operator-timing'
 import type { Model } from '@yaks/model'
@@ -24,10 +24,18 @@ export {
 } from '@yaks/operator/operator-measure'
 
 export let recordTurn = (env: Env, turn: Turn, ...parts: Part[]): void =>
-  record(boundedEnv(env), turn, ...parts)
+  recordTurns(env, [[turn, parts]])
 
-export let turnEnded = (env: Env, turn: Turn, at: number, end?: number): void =>
-  ended(boundedEnv(env), turn, at, end)
+export let recordTurns = (
+  env: Env,
+  measured: [turn: Turn, parts: Part[]][],
+): void => record(boundedEnv(env), measured)
+
+export let turnsEnded = (
+  env: Env,
+  turns: [turn: Turn, at: number][],
+  end?: number,
+): void => ended(boundedEnv(env), turns, end)
 
 export let measuredModel = (env: Env, model: Model, provider: string): Model =>
   measuring(boundedEnv(env), model, provider)

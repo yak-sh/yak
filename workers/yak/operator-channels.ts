@@ -7,7 +7,7 @@ import {
   SYSTEM_CHANNELS,
   UNASKED,
 } from '@yaks/operator/operator-source'
-import { recordTurn, timed, turnAt, turnEnded } from './operator-timing.ts'
+import { recordTurn, timed, turnAt, turnsEnded } from './operator-timing.ts'
 import { possessive } from '@yaks/text'
 import { BROWSER_VOICE } from '@yaks/operator/operator-voice'
 import { line } from '@yaks/query'
@@ -2292,11 +2292,10 @@ export let handleChannels = (
     } catch (error) {
       let failure = intakeFailure(row, request, attempt, error, task)
       await g.apply(failure, { trusted: true })
-      turnEnded(
-        env,
+      turnsEnded(env, [[
         { turn: row.entity.eid, space: request.space },
         turnAt(row),
-      )
+      ]])
     }
   }
   fx.handle(counted({

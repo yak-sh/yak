@@ -3,6 +3,7 @@
 import { memoryMultipart, PIECE } from '@yaks/blob'
 import { memoryBucket } from '@yaks/blob/memory'
 import { resolvers } from '@yaks/fp'
+import { overlaid } from '@yaks/host/config'
 import type { Bundle } from '@yaks/graph'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { clock, equal, test } from '@yaks/testing'
@@ -181,4 +182,56 @@ test('a source slow to bring a streamed put its chunks is no stall of the bucket
   equal(await last, true)
   answer()
   equal([await ended, filed()], ['done', []])
+})
+
+for (
+  let [says, takes, filed] of [
+    [
+      'a queue send that lands after 14 s, behind other calls, is no stall',
+      14_000,
+      [],
+    ],
+    ['a queue send that never lands is filed at 30 s', null, [
+      [EFFECT_STALL, 'ERRORS.send'],
+    ]],
+  ] as const
+) {
+  test(says, async () => {
+    let { bound, time, run, filed: held } = rig({})
+    let stalls = () => held().map(({ fault, call }) => [fault, call])
+    let { send } = bound.ERRORS!, first = true
+    bound.ERRORS = {
+      send: (rows) => {
+        if (!first) return send(rows)
+        first = false
+        return new Promise((done) => {
+          if (takes) time.after(takes, () => done())
+        })
+      },
+    }
+    let ended = run((env) => env.ERRORS!.send([]))
+    await time.advance(takes ?? 29_000)
+    equal(stalls(), [])
+    if (!takes) await time.advance(1_000)
+    equal(await ended, takes ? 'done' : 'ERRORS.send did not answer')
+    equal(stalls(), filed.map((stall) => [...stall]))
+  })
+}
+
+test('an env laid over a bounded one files a stall once', async () => {
+  let { bound, time, run, filed } = rig({})
+  let { send } = bound.ERRORS!, first = true
+  bound.ERRORS = {
+    send: (rows) => {
+      if (!first) return send(rows)
+      first = false
+      return new Promise(() => {})
+    },
+  }
+  let ended = run((env) =>
+    boundedEnv(overlaid(env, () => ({}))).ERRORS!.send([])
+  )
+  await time.advance(30_000)
+  equal(await ended, 'ERRORS.send did not answer')
+  equal(filed().length, 1)
 })

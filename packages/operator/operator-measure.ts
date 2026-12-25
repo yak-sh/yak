@@ -3,6 +3,7 @@ import { minted } from '@yaks/graph/identity'
 import { inputOf } from '@yaks/session/intake'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Model, Reply } from '@yaks/model'
+import { QUEUED } from '@yaks/tracker/report'
 import { background, caught } from '@yaks/workerd/defects'
 import {
   ambient,
@@ -159,18 +160,53 @@ export let timed = async <T>(
 // splits only between entries, so a query listing eids reads as it was sent.
 let described = (what: string) => what.replace(/["\\]/g, ' ').slice(0, 120)
 
-export let recordTurn = (env: Timing, turn: Turn, ...parts: Part[]): void => {
-  if (!recording(env)) return
-  let rows = parts.flatMap((part) =>
-    turnRows(turn, part, env.CF_VERSION_METADATA?.id)
-  )
-  if (!rows.length) return
-  background(
-    env.ERRORS!.send(rows).catch((error) =>
-      caught(error, { request: 'operator turn timing' })
-    ),
-  )
+// The most bundles the tracker takes in one message (tracker hosted/queue.ts).
+let BUNDLES = 100
+
+// `rows` in as few queue messages as hold them.
+let messages = (rows: Bundle[]): Bundle[][] => {
+  let out: Bundle[][] = [], size = 0
+  for (let row of rows) {
+    let bytes = new TextEncoder().encode(JSON.stringify(row)).length + 1
+    let last = out.at(-1)
+    if (!last || last.length == BUNDLES || size + bytes > QUEUED - 2) {
+      out.push([row])
+      size = bytes
+    } else {
+      last.push(row)
+      size += bytes
+    }
+  }
+  return out
 }
+
+/** Records the parts of several turns, together: a step can serve several, and
+ * each send takes one of the few connections its request has. */
+export let recordTurns = (
+  env: Timing,
+  measured: [turn: Turn, parts: Part[]][],
+): void => {
+  if (!recording(env)) return
+  // A slow step is one occurrence however many turns it served (`turnRows`).
+  let rows = new Map<string, Bundle>()
+  for (let [turn, parts] of measured) {
+    for (let part of parts) {
+      for (let row of turnRows(turn, part, env.CF_VERSION_METADATA?.id)) {
+        if (!rows.has(row.entity.eid)) rows.set(row.entity.eid, row)
+      }
+    }
+  }
+  for (let message of messages([...rows.values()])) {
+    background(
+      env.ERRORS!.send(message).catch((error) =>
+        caught(error, { request: 'operator turn timing' })
+      ),
+    )
+  }
+}
+
+export let recordTurn = (env: Timing, turn: Turn, ...parts: Part[]): void =>
+  recordTurns(env, [[turn, parts]])
 
 export let partOf = (
   row: Bundle | undefined,
@@ -190,16 +226,19 @@ export let partOf = (
 export let turnAt = (row: Bundle): number =>
   Date.parse(String((row.created as Comp | undefined)?.at ?? ''))
 
-export let turnEnded = (
+/** Records the end of each turn in `ended`, given when it began. */
+export let turnsEnded = (
   env: Timing,
-  turn: Turn,
-  at: number,
+  ended: [turn: Turn, at: number][],
   end: number = Date.now(),
-): void => {
-  if (Number.isFinite(at)) {
-    recordTurn(env, turn, { phase: 'turn end', at, ms: Math.max(0, end - at) })
-  }
-}
+): void =>
+  recordTurns(
+    env,
+    ended.filter(([, at]) => Number.isFinite(at)).map(([turn, at]) => [
+      turn,
+      [{ phase: 'turn end', at, ms: Math.max(0, end - at) }],
+    ]),
+  )
 
 type Step = { turns: Turn[]; at: number }
 let steps = new WeakMap<object, Step>()
@@ -299,52 +338,49 @@ export let measuredModel = (
           ...prepared(tally, 'reserve model spend', 'reserving', 'reserved'),
         ]
         : []
-      for (let turn of step.turns) {
-        recordTurn(
-          env,
-          turn,
-          {
-            phase: 'provider preparation',
-            at: step.at,
-            ms: at - step.at,
-            ...preparation ? { stages: preparation } : {},
-            key: 'prepare|' + key,
-          },
-          {
-            phase: 'model',
-            name: provider,
-            model: reply?.model || req.model,
+      let parts: Part[] = [
+        {
+          phase: 'provider preparation',
+          at: step.at,
+          ms: at - step.at,
+          ...preparation ? { stages: preparation } : {},
+          key: 'prepare|' + key,
+        },
+        {
+          phase: 'model',
+          name: provider,
+          model: reply?.model || req.model,
+          at,
+          ms: end - at,
+          stages: [reply?.transport, reply?.serviceTier]
+            .filter(Boolean).map((stage) => `${stage};dur=0`).join(', ') ||
+            undefined,
+          ...first == null ? {} : { first: Math.max(0, first - at) },
+          ...last == null ? {} : { last: Math.max(0, last - at) },
+          ...tokensOf(reply),
+          key,
+        },
+        ...acknowledgment
+          ? [{
+            phase: 'provider acknowledgment',
             at,
-            ms: end - at,
-            stages: [reply?.transport, reply?.serviceTier]
-              .filter(Boolean).map((stage) => `${stage};dur=0`).join(', ') ||
-              undefined,
-            ...first == null ? {} : { first: Math.max(0, first - at) },
-            ...last == null ? {} : { last: Math.max(0, last - at) },
-            ...tokensOf(reply),
-            key,
-          },
-          ...acknowledgment
-            ? [{
-              phase: 'provider acknowledgment',
-              at,
-              ms: Math.max(0, acknowledgment.at - at),
-              key: 'provider acknowledgment|' + key,
-            }, {
-              phase: 'record provider acknowledgment',
-              ...acknowledgment,
-              key: 'record provider acknowledgment|' + key,
-            }]
-            : [],
-          ...firstText == null ? [] : [{
-            phase: 'first text',
-            at,
-            ms: Math.max(0, firstText - at),
-            key: 'first text|' + key,
-          }],
-          ...calls,
-          ...costs.map((part) => ({ ...part, key: part.phase + '|' + key })),
-        )
-      }
+            ms: Math.max(0, acknowledgment.at - at),
+            key: 'provider acknowledgment|' + key,
+          }, {
+            phase: 'record provider acknowledgment',
+            ...acknowledgment,
+            key: 'record provider acknowledgment|' + key,
+          }]
+          : [],
+        ...firstText == null ? [] : [{
+          phase: 'first text',
+          at,
+          ms: Math.max(0, firstText - at),
+          key: 'first text|' + key,
+        }],
+        ...calls,
+        ...costs.map((part) => ({ ...part, key: part.phase + '|' + key })),
+      ]
+      recordTurns(env, step.turns.map((turn) => [turn, parts]))
     }
   }, base)
