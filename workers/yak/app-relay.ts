@@ -27,6 +27,7 @@ import { effects as workflow } from '@yaks/workflow/effects'
 import { loansOf } from './app-loans.ts'
 import { appStore, directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
+import type { Expiry } from './expires.ts'
 import { lexiconOf } from './lexicon.ts'
 import { lexiconOver, telling } from '@yaks/directory/lexicon'
 import type { Stored } from './graph.ts'
@@ -101,8 +102,20 @@ export let appRelay = (env: Env): Relays<AppAbout> => ({
     if (!found) return {}
     let { space } = found
     // The store that rang, which a preview's is not its app's.
-    let app = { ...found.app, store: of.store }
+    let app: App = { ...found.app, store: of.store }
     let door = appStore(env.STORE, space, app, env)
+    // A preview runs its draft's code at its own mount, never the live app's.
+    // Its name says so: what a ring said may be older than the preview.
+    if (of.store.startsWith('preview/')) {
+      let expires: Expiry | null = JSON.parse(await declares(door, '/expires'))
+      if (!expires?.context) return {}
+      app = {
+        ...expires.context.app,
+        store: of.store,
+        policy: found.app.policy,
+      }
+      door = appStore(env.STORE, space, app, env)
+    }
     // Its words are those the store that rang holds now, which a release's kept
     // declaration may lack.
     let turn = TURNS.has(effect)

@@ -889,7 +889,7 @@ test('the words stand through a mail outage, and the letter goes once after it',
     )
   let { thread } = (await feedback(me, { text: 'Said in an outage.' })).value
   let held = await until(async () =>
-    (await letter(thread)).find((l) => l.deliver.waiting)
+    (await letter(thread)).find((l) => l.deliver?.waiting)
   )
   ok(!held.delivered, 'not marked delivered before it went')
   assertStringIncludes(

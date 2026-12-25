@@ -89,6 +89,7 @@ let app = async (
     'x-store': 'builder-test/forge',
     'x-yak-app': row.eid,
     'x-yak-access': access,
+    'x-yak-policy': String(row.policy),
   }
   let as = (person: string | null) => ({
     ...headers,

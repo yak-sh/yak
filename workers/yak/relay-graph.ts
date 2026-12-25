@@ -12,10 +12,11 @@ import type { appStore } from './directory.ts'
 let ASKED = 100
 
 /** What a store answers the kernel at `path`: `/vocab`, the words its app
- * declares now, or `/tools`, its commands. */
+ * declares now, `/tools`, its commands, or `/expires`, the draft a preview
+ * runs. */
 export let declares = (
   door: ReturnType<typeof appStore>,
-  path: '/vocab' | '/tools',
+  path: '/vocab' | '/tools' | '/expires',
 ): Promise<string> =>
   door.consume(
     path,

@@ -8064,10 +8064,13 @@ export class Store extends Durable {
       await this.#arm(this.#now())
       return Response.json({ ok: true })
     }
-    if (path == '/expires' && request.method == 'POST') {
+    // A preview's end and the draft it runs: set as it is made, and read by the
+    // kernel as it runs what the preview owes (app-relay.ts).
+    if (path == '/expires' && ['GET', 'POST'].includes(request.method)) {
       if (!kernel || !this.#name()?.startsWith('preview/')) {
         return json({ error: 'NotFound', message: 'no route' }, 404)
       }
+      if (request.method == 'GET') return Response.json(this.#expires ?? null)
       if (!this.#ctx.storage.put) {
         throw new Refused('temporary stores need durable alarms')
       }

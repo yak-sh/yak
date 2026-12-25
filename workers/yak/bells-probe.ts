@@ -1,6 +1,7 @@
 // Every worker a store leaves its effects to, bound to a test's platform as its
 // bindings reach it, with its rooms in memory. Each one's code is loaded by its
 // first ring, so a test that owes nothing pays for none.
+import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Handlers } from '@yaks/effects'
 import { remote, worker } from '@yaks/effects/work'
 import { handing } from '@yaks/mail/handed'
@@ -114,6 +115,8 @@ let rooms = (
   make: (ctx: never) => Held,
   hold: (work: Promise<void>) => void,
 ) => {
+  // An alarm is an event of its own, never the ringing request's.
+  let event = AsyncLocalStorage.snapshot()
   let made = new Map<string, Held>()
   return {
     idFromName: (name: string) => name,
@@ -127,7 +130,7 @@ let rooms = (
           put: (key: string, value: unknown) =>
             Promise.resolve(void kept.set(key, value)),
           setAlarm: () => {
-            hold(last = last.then(() => room.alarm()))
+            hold(last = last.then(() => event(() => room.alarm())))
             return Promise.resolve()
           },
         },

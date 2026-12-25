@@ -1,6 +1,6 @@
 // Asking a store over its door: one POST, its refusals thrown here as the errors
 // they were there, so a code reaches whoever called.
-import { Stale } from '@yaks/graph/errors'
+import { Refused, Stale } from '@yaks/graph/errors'
 import { stringify } from '@yaks/vocab/wire'
 import { CallError } from './errors.ts'
 
@@ -29,6 +29,13 @@ let answered = async (response: Response) => {
       String(rest.summary ?? message),
       rest.detail == null ? undefined : String(rest.detail),
     )
+  }
+  // A caller tells a refusal from a fault by its class.
+  if (error == 'Refused') {
+    let { summary: _, ...at } = rest
+    throw Object.assign(new Refused(String(message ?? body)), at, {
+      status: response.status,
+    })
   }
   throw Object.assign(new Error(String(message ?? body)), rest, {
     name: String(error ?? 'Error'),

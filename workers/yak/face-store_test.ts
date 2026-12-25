@@ -200,6 +200,21 @@ test('a photo workflow finds a face and its portrait is served by the app', asyn
   equal(paths, ['/scan', '/crop'])
 })
 
+// Keep yak-upkeep's rings waiting, so what the directory owes it is still owed.
+let holding = (env: Env) => {
+  let bell = env.UPKEEP!,
+    ring = bell.fetch,
+    held = Promise.withResolvers<void>()
+  bell.fetch = async (...said: Parameters<typeof ring>) => {
+    await held.promise
+    return await ring(...said)
+  }
+  return () => {
+    bell.fetch = ring
+    held.resolve()
+  }
+}
+
 test('recognition checks consent, uses the private index and clears it when disabled', async () => {
   let requests: string[] = []
   let vector = new Float32Array(512)
@@ -358,6 +373,7 @@ test('recognition checks consent, uses the private index and clears it when disa
   ))
   let dormant = await store('/dormant', { method: 'POST' }, KERNEL)
   equal(dormant.status, 200, await dormant.text())
+  let release = holding(p.env)
   await set(false)
   let revived = await store('/revive', { method: 'POST' }, KERNEL)
   equal(revived.status, 200, await revived.text())
@@ -372,6 +388,7 @@ test('recognition checks consent, uses the private index and clears it when disa
     matches: [],
     clusters: [],
   })
+  release()
   await time.advance(0)
   await p.settled()
   equal(await lookup('?face=' + a), { enabled: true, matches: [] })
@@ -894,10 +911,12 @@ test('only a current owner of the space turns recognition on, and only their acc
   }, ADA_OWNS)
   equal(await embeds(faces[2]), false)
   equal(await lookup(), { enabled: false, matches: [], clusters: [] })
+  let release = holding(p.env)
   await set(bea, true)
   equal((await dir.at(space.eid))?.faceRecognition?.by, bea)
   equal(await lookup(), { enabled: false, matches: [], clusters: [] })
   equal(await embeds(faces[2]), false)
+  release()
   await time.advance(0)
   await p.settled()
   equal(await lookup(), { enabled: true, clusters: [] })
