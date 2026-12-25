@@ -7,6 +7,7 @@ import { resolvers } from '@yaks/fp'
 import * as apps from './apps.ts'
 import { blobDoor, filed, servedTo } from './uploads.ts'
 import * as files from './files.ts'
+import { servedAs } from '@yaks/serving/upload-permission'
 import { storage } from '@yaks/durable-object'
 import { Store } from './graph.ts'
 import { state } from './testing.ts'
@@ -236,19 +237,19 @@ let answers = {
 }
 
 // Files keeps a yes to whether an app's bytes are served, and never a no or a
-// failure (files.ts `servedAs`).
+// failure (@yaks/serving/upload-permission `servedAs`).
 test('a yes to whether a blob is served is kept, a no or a failure is not', async () => {
   let kept = (r: Response) =>
     r.headers.get('cache-control')!.startsWith('public')
-  let yes = await files.servedAs(answers.yes)
+  let yes = await servedAs(answers.yes)
   assertEquals([yes.status, kept(yes), (await yes.json()).address], [
     200,
     true,
     sha,
   ])
-  let no = await files.servedAs(answers.no)
+  let no = await servedAs(answers.no)
   assertEquals([no.status, kept(no)], [404, false])
-  let failed = await files.servedAs(answers.failed)
+  let failed = await servedAs(answers.failed)
   assertEquals([failed.status, kept(failed)], [503, false])
 })
 
@@ -272,7 +273,7 @@ test('the gateway asks Files about an app anyone may read, and the store when Fi
     withdrawn?: string,
   ) =>
     servedTo(
-      { FILES: { fetch: () => files.servedAs(answers[said]) } } as never,
+      { FILES: { fetch: () => servedAs(answers[said]) } } as never,
       { eid: 'space', slug: 'ada' } as Space,
       {
         eid: 'app',

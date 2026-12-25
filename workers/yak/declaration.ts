@@ -4,7 +4,7 @@
 import { type Declarations, declarations } from '@yaks/store/declaration'
 
 export type DeclarationStorage = Parameters<
-  typeof import('./files.ts').keptBytes
+  typeof import('@yaks/serving/file-reads').keptBytes
 >[0]
 
 export let {
@@ -14,7 +14,8 @@ export let {
   releasedDoc,
   toolsOf,
 }: Declarations<DeclarationStorage> = declarations({
-  kept: async (...args) => (await import('./files.ts')).keptBytes(...args),
+  kept: async (...args) =>
+    (await import('@yaks/serving/file-reads')).keptBytes(...args),
   words: async (source, file) =>
     (await import('./vocab.ts')).appDoc(source, file),
 })

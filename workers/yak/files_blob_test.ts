@@ -8,7 +8,8 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import { blobAt } from '@yaks/serving/kept'
-import { blobBytes, fetch } from './files.ts'
+import { fetch } from './files.ts'
+import { blobBytes } from '@yaks/serving/file-reads'
 import { platform } from './serving-probe.ts'
 import { within } from '@yaks/workerd/defects'
 

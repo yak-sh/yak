@@ -1756,7 +1756,7 @@ let named = (
 
 // How long a step took to ask its model and hear its answer, and the round
 // trips it made on the way, in the Worker's logs: store hops, bucket reads,
-// and trips to the cached Files door (files.ts `door`). Its stage marks
+// and trips to the cached Files door (@yaks/serving/file-reads `door`). Its stage marks
 // include when the request was sent (`at_submit`) and when the reply's first
 // output arrived (`at_first_token`), and its `trace` each wait it made, as
 // `<began>+<ms> <wait> <what it asked>`, in ms from the step's start.

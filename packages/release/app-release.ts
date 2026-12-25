@@ -1361,7 +1361,7 @@ let published = async (
     }
     // The view that follows a release is the person opening what they changed:
     // its files are asked for once now, so that view finds them cached
-    // (files.ts `warm`). And the store tells the pages open on it that a
+    // (@yaks/serving/file-reads `warm`). And the store tells the pages open on it that a
     // release went out; the answer says nothing that depends on either, so
     // nobody waits on them (T-124005).
     background(

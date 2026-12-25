@@ -1,6 +1,6 @@
 // Whether an upload of an app anyone may read is still served is its store's
 // to say (@yaks/blob/upload `servable`), and the gateway keeps each answer
-// (files.ts `servableOf`) under the app's `withdrawn` mark, read with the app
+// (@yaks/serving/upload-permission `servableOf`) under the app's `withdrawn` mark, read with the app
 // on every request. A yes only goes stale when the app's rows stop naming
 // bytes, so that is when the mark moves: the store's `delete_upload` effect,
 // once an upload's content row is gone, and a restore, which can take rows

@@ -68,7 +68,9 @@ import {
   submission,
   type Verdict,
 } from '@yaks/gallery/gallery-review'
-import { configOf, keyed, prefixOf } from './files.ts'
+import { prefixOf } from '@yaks/blob/file-root'
+import { configOf } from '@yaks/serving/file-reads'
+import { keyed } from '@yaks/serving/release-file'
 import { rootOf } from '@yaks/platform/file-rules'
 import { type Letter } from './mail.ts'
 import { INTERNAL } from './mail-config.ts'

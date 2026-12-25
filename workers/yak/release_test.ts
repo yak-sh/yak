@@ -11,7 +11,7 @@ import {
   releaseFiles,
   staged,
 } from '@yaks/release/release-files'
-import { fileBytes } from './files.ts'
+import { fileBytes } from '@yaks/serving/file-reads'
 import { memoryBucket } from '@yaks/blob/memory'
 import type { Env } from './env.ts'
 import { r2RawObjects } from '@yaks/platform/bucket'
@@ -344,7 +344,7 @@ let made = 0
 let first = async (written: Record<string, Body>, path: string) => {
   let b = memoryBucket()
   // Each its own release, as every deploy's is: what a release's config says
-  // is kept by its name (files.ts `configOf`).
+  // is kept by its name (@yaks/serving/file-reads `configOf`).
   let source = `ada/.releases/app/${made++}`
   // The deploy's isolate, holding the index it wrote; the view's holds none.
   let deploy = { ...b.bucket } as unknown as Env['BLOBS']

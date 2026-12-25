@@ -31,8 +31,8 @@ let name = (app: App, release: string) =>
 // call composes the caller's vocabulary from the declarations of every app
 // they reach (agent.ts `spoken`), and a bucket read is a fifth of a second
 // (T-123988). The text, so each caller parses a value of its own; the newest
-// HELD are kept. An isolate that has not read one asks Files (files.ts
-// `keptBytes`), whose cache answers what any isolate nearby already read: an
+// HELD are kept. An isolate that has not read one asks Files
+// (@yaks/serving/file-reads `keptBytes`), whose cache answers what any isolate nearby already read: an
 // Operator's first turn after a wake reads every app it reaches, and from the
 // bucket that was a third of a second each (T-140858).
 let HELD = 256

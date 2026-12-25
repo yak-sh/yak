@@ -139,11 +139,11 @@ import {
   versionedAsset,
 } from '@yaks/serving/release-asset'
 import { assetsIn, keptAsset, servingIn } from '@yaks/release/release-files'
-import * as files from './files.ts'
+import * as files from '@yaks/serving/file-reads'
 import * as fileRules from '@yaks/platform/file-rules'
 import * as fence from '@yaks/serving/files'
 import { readView, type ServingIndex } from '@yaks/platform/release-index'
-import { prefixOf } from './files.ts'
+import { prefixOf } from '@yaks/blob/file-root'
 import { appCopy } from './page-copy.ts'
 import { copyHeaders, copyPage, type PageCopy } from '@yaks/serving/page-copy'
 import { included, type ReadPartial } from '@yaks/serving/partials'

@@ -62,7 +62,7 @@ import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { mode, reads } from '@yaks/member'
 import type { Reach } from './reach.ts'
 import { r2Objects } from '@yaks/platform/bucket'
-import { prefixOf } from './files.ts'
+import { prefixOf } from '@yaks/blob/file-root'
 import { told } from './stream.ts'
 import {
   listConnectedCommands,

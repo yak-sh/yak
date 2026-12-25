@@ -7,6 +7,7 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { memoryBlobs, representation } from '@yaks/blob'
 import { routes } from '@yaks/blob/routes'
 import * as files from './files.ts'
+import { blobBytes } from '@yaks/serving/file-reads'
 import { within } from '@yaks/workerd/defects'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { platform } from './serving-probe.ts'
@@ -85,7 +86,7 @@ let setup = async (
           at: '/photos/api/blob/',
           served: () => Promise.resolve(rep.row),
           bytes: (seek) =>
-            files.blobBytes(
+            blobBytes(
               env,
               { eid: 'app' },
               'photos/',

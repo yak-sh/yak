@@ -47,6 +47,12 @@ in the timings it takes (`interaction`, `interaction-browser`).
 - `home-globs`, `home-router`: which paths a space's home app sees first
 - `app-file`, `release-file`, `release-asset`, `asset-response`: one release
   file, read and answered
+- `file-reads`: an app's files, uploads and kept objects read by address through
+  the host's cache, or from its bucket: `fileBytes`, `fileText`, `blobBytes`,
+  `keptBytes`, and `warm`, which fills the cache for a new release
+- `upload-permission`: whether an app's rows still name an upload's bytes, asked
+  of its store through the children loan, and `fetch`, the files door whole
+- `release-reads`: what an isolate keeps of the releases it served
 - `public-site`, `public-site-choice`: a signed-out visitor's page, answered
   without the kernel
 - `files-routes`: the `yak/files` routes facet: the release's files at its own

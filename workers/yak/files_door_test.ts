@@ -1,7 +1,9 @@
-// The files door (files.ts `door`) over a FILES binding the runtime cuts off.
+// The files door (@yaks/serving/file-reads `door`) over a FILES binding the runtime cuts off.
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
-import { door, servableOf, servedAs } from './files.ts'
+import { servableOf } from './files.ts'
+import { door } from '@yaks/serving/file-reads'
+import { servedAs } from '@yaks/serving/upload-permission'
 import { SERVABILITY_AGE } from '@yaks/serving/kept'
 import type { Env } from './env.ts'
 import { within } from '@yaks/workerd/defects'

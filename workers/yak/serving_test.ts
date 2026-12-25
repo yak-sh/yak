@@ -20,6 +20,8 @@ import type { Frame } from '@yaks/api'
 import { clock, test, until } from '@yaks/testing'
 import * as apps from './apps.ts'
 import * as fileDoor from './files.ts'
+import { fileBytes } from '@yaks/serving/file-reads'
+import { FILE } from '@yaks/serving/release-file'
 import {
   appAbout,
   appStore,
@@ -905,8 +907,7 @@ test('an app that wrote an icon.svg and no icon.png is served the svg drawn', as
   } as unknown as Env
   let svg = '<svg viewBox="0 0 1 1"/>'
   b.held.set('ada/cookbook/icon.svg', new TextEncoder().encode(svg))
-  let icon = () =>
-    fileDoor.fileBytes(env, 'eid', 'ada/cookbook', '/icon.png', '')
+  let icon = () => fileBytes(env, 'eid', 'ada/cookbook', '/icon.png', '')
   let got = await icon()
   assertEquals(got.headers.get('content-type'), 'image/png')
   assertEquals(new Uint8Array(await got.arrayBuffer()), drawing)
@@ -2868,7 +2869,7 @@ test('a worker storefront can install without opening its private files', async 
 })
 
 // Where Cloudflare refuses the hop to the cache in front of `Files`, as it
-// does inside an app worker's own call (files.ts `door`), the page and the
+// does inside an app worker's own call (@yaks/serving/file-reads `door`), the page and the
 // upload are still served, whoever asks.
 test('a page and an upload are served where the cache hop is refused', async () => {
   await using scenario = platform()
@@ -3076,10 +3077,10 @@ let site = (written: Record<string, string>) => {
   }
   let env = { BLOBS: b.bucket } as unknown as Env
   return async (path: string) => {
-    let r = await fileDoor.fileBytes(env, 'eid', 'ada/cookbook', path, '')
+    let r = await fileBytes(env, 'eid', 'ada/cookbook', path, '')
     return {
       status: r.status,
-      file: r.headers.get(fileDoor.FILE),
+      file: r.headers.get(FILE),
       location: r.headers.get('location'),
       type: r.headers.get('content-type') ?? '',
       body: await r.text(),

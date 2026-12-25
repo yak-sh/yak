@@ -33,7 +33,7 @@ import { caught } from '@yaks/workerd/defects'
 import type { Directory, PublicFile } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { blobBytes } from './files.ts'
+import { blobBytes } from '@yaks/serving/file-reads'
 import { r2Objects } from '@yaks/platform/bucket'
 import { fullFiles } from './usage.ts'
 

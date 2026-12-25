@@ -14,7 +14,8 @@ type Read = <T>(
   read: () => Promise<T>,
   key?: string,
 ) => Promise<T>
-type Reads = {
+/** What an isolate reads of a release once, and keeps. */
+export type Reads = {
   configOf(blobs: Pick<Objects, 'read'>, prefix: string): Promise<Serving>
   ofRelease: Read
 }

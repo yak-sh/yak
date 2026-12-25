@@ -262,7 +262,7 @@ export let routes = (env: Env): Passing[] => {
     ...on(
       [`${MODULES_AT}*`, '/__packages/*'],
       async (req, path) =>
-        (await import('./files.ts')).door(env).fetch(
+        (await import('@yaks/serving/file-reads')).door(env).fetch(
           new Request(packageAt(path), {
             method: req.method,
             headers: req.headers,

@@ -1,6 +1,6 @@
 import { appCopy as copy } from '@yaks/serving/page-copy'
 import type { Env } from './env.ts'
-import { fileText, ofRelease } from './files.ts'
+import { fileText, ofRelease } from '@yaks/serving/file-reads'
 
 export let appCopy = (
   env: Env,

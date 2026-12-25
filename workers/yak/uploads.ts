@@ -48,7 +48,8 @@ import { declarationOf } from './declaration.ts'
 import { storeAt } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import * as files from './files.ts'
+import { servableOf } from './files.ts'
+import { blobBytes } from '@yaks/serving/file-reads'
 import { discard, r2Objects } from '@yaks/platform/bucket'
 import { KERNEL, type Meta, metaOf } from '@yaks/store/meta'
 import type { Who } from './session.ts'
@@ -206,7 +207,7 @@ export let uploaded = async (
 
 /** Whether the bytes are served at all, which is the store's to say
  * (@yaks/blob/upload `servable`). For an app anyone may read, Files keeps a
- * yes (files.ts `servedAs`), so a burst of image reads is not a burst of
+ * yes (@yaks/serving/upload-permission `servedAs`), so a burst of image reads is not a burst of
  * store reads; a no from it, and every read of a private or sandboxed app's,
  * is asked here as the reader. A store that could not say through its
  * retries throws. */
@@ -232,7 +233,7 @@ export let servedTo = async (
     )
   return app.branch == null && !sandboxed(app) &&
       (mode(app.access) == 'public' || mode(app.access) == 'open')
-    ? await files.servableOf(
+    ? await servableOf(
       env,
       app,
       storeAt(space, app, env),
@@ -280,7 +281,7 @@ export let blobImageSource = (
     token,
     app.eid,
     signing(env),
-    (sha) => files.blobBytes(env, app, blobPrefix(space, app), sha),
+    (sha) => blobBytes(env, app, blobPrefix(space, app), sha),
   )
 
 /** What this deploy's picture links are signed with, or none without a key. */
@@ -357,7 +358,7 @@ export let blobDoor = async (
     served: (sha, eid) =>
       servedTo(env, space, app, reader, sha, eid, req.cache),
     bytes: (seek, sha) =>
-      files.blobBytes(
+      blobBytes(
         env,
         app,
         prefix,

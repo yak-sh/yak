@@ -37,7 +37,7 @@ import {
   servedObjects,
 } from '@yaks/platform/bucket'
 import { assetsIn, servingIn } from '@yaks/release/release-files'
-import { releaseReads } from '@yaks/release/release-reads'
+import { releaseReads } from '@yaks/serving/release-reads'
 import { drawn } from '@yaks/model/raster'
 import { asset, client } from '@yaks/platform/site-assets'
 import { clock, timed } from '@yaks/workerd/timing'

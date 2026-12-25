@@ -249,7 +249,7 @@ export type AppInfo = {
   meter: Meter | null
   // The mark its store moves each time its rows stop naming an upload
   // (uploads.ts `withdrew`), under which the gateway keeps whether each of
-  // its uploads is served (files.ts `servableOf`). Absent until one is.
+  // its uploads is served (@yaks/serving/upload-permission `servableOf`). Absent until one is.
   withdrawn?: string | null
   // The offer it stands as right now, null unless it is published, and where
   // it was installed from, null unless it was.
