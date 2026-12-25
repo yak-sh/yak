@@ -72,6 +72,9 @@ let page = async (actor: Actor) => {
     writes: writeLog(db),
     authenticate: () => actor,
     socketTimer: () => {},
+    // The page takes its time off this socket's answer, and a deal counts from
+    // the next whole second after the store takes it: run the clock ahead.
+    socketNow: () => Date.now() + 2_000,
     upgrade: () => ({
       socket: socket.server,
       response: new Response(null, { status: 101 }),
@@ -80,20 +83,15 @@ let page = async (actor: Actor) => {
   await handler(
     new Request('http://guest.test/ws', { headers: { upgrade: 'websocket' } }),
   )
-  let skew = 0
   let opened = connect(new URL('http://guest.test/'), vocab, {
     fetch: handler,
     connect: () => socket.client,
     timer: () => {},
-    time: () => Date.now() + skew,
   })
   let net = opened.world()
   net.choose(hero)
   let talk = conversations(net), deal = deals(net, talk)
   let folk = village(net, deal, talk)
-  // A deal counts from the next whole second after the store takes it, so
-  // once the page has opened its clock runs ahead of the store's.
-  skew = 2_000
   let me: Me = {
     person: actor.by ?? null,
     via: browser,
