@@ -107,12 +107,13 @@ export type AlertLetter = {
 /** What a host lends the Operator's alerts. */
 export type AlertsHost<E> = {
   directory: (env: E) => Directory
-  /** whether a contact waits on its confirmation before `row` is told, and
-   * on whom */
+  /** how long, in milliseconds, before asking again whether `row` can be
+   * told: it waits for a contact to be confirmed. Infinity when only the
+   * confirmation ends the wait, undefined when nothing holds it */
   waitingContact: (
     store: Pick<Store, 'g'>,
     row: Bundle,
-  ) => Promise<boolean | string | undefined>
+  ) => Promise<number | undefined>
   /** where the person is now, as `space`'s Operator sees them */
   seen: (env: E, person: string, space: string) => Promise<Glance | undefined>
   directTo: (
@@ -282,7 +283,7 @@ export let operatorAlerts = <E extends AlertsEnv, C extends AlertsCtx<E>>(
     if (!row || row.delivered || row.bounced || letter?.mail) return
     let waiting = await host.waitingContact(store, row)
     if (waiting) {
-      if (waiting == 'tool') await defer?.(10)
+      if (Number.isFinite(waiting)) await defer?.(waiting)
       return
     }
     let told = toldOf(row)

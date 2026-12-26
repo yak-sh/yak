@@ -22,7 +22,7 @@ import { letterFor } from '@yaks/operator/operator-letters'
 import { operatorPost } from './metered.ts'
 import { consentEid } from '@yaks/phone'
 import { meta } from './speaks.ts'
-import { spend } from '@yaks/identity/signin'
+import { LIFE, spend } from '@yaks/identity/signin'
 import { seenBy } from '@yaks/operator/operator-access'
 
 let setup = async (name: string, email?: string, time?: Clock) => {
@@ -365,6 +365,44 @@ let expiryMailed = await expiry.mailed(expiryNote.notification)
 test('resending an expired email code keeps the request and delivers a completion held before the resend', () => {
   assertEquals(!!expiredNow.verified, true)
   assertEquals(expiryMailed, true)
+})
+
+let lapsed = await setup('lapsed', 'usual@example.com')
+await lapsed.invoke({
+  address: 'unproven@example.org',
+  source: await lapsed.entry('Email me at unproven@example.org.'),
+})
+let lapsedHeld = await lapsed.notify('Sent before the code expired.')
+let lapsedWaits: number[] = []
+let lapsedTold = () =>
+  alert(lapsed.env, lapsed.store, lapsedHeld.notification, (ms) => {
+    lapsedWaits.push(ms)
+    return Promise.resolve()
+  })
+await lapsedTold()
+let lapsedBefore = await lapsed.mailed(lapsedHeld.notification)
+let [lapsedRequest] = await lapsed.store.g.read('.operator_contact')
+let lapsedLeft = Date.parse(
+  String((lapsedRequest.operator_contact as Comp).expires),
+) - Date.now()
+await lapsed.store.g.apply([{
+  entity: lapsedRequest.entity,
+  operator_contact: { expires: '2020-01-01T00:00:00Z' },
+}], { trusted: true })
+await lapsedTold()
+let lapsedAfter = await lapsed.mailed(lapsedHeld.notification)
+let lapsedLater = await lapsed.notify('Sent after the code expired.')
+let lapsedLaterMailed = await lapsed.mailed(lapsedLater.notification)
+test('a notice waits for an email code only until it expires, then goes to the contact they had', () => {
+  assertEquals(lapsedHeld.reaches, 'pending contact confirmation')
+  assertEquals([lapsedBefore, lapsedAfter], [false, true])
+  assertEquals(lapsedWaits.length, 1)
+  assertEquals(lapsedWaits[0] >= lapsedLeft && lapsedWaits[0] <= LIFE, true)
+  assertEquals([lapsedLater.reaches, lapsedLaterMailed], ['email', true])
+  assertEquals(lapsed.letters.slice(1).map((l) => l.to), [
+    'usual@example.com',
+    'usual@example.com',
+  ])
 })
 
 let hidden = await seenBy(sms.store, { person: foreign.person, member: true })

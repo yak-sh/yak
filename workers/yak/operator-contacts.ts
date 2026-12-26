@@ -407,35 +407,34 @@ let inConversation = async (
   return via == session
 }
 
-/** Only fresh notices in the requesting conversation wait for its contact;
- * historical Updates are never sent when a person adds a destination. */
+/** How long, in milliseconds, before asking again whether `note` can be told;
+ * undefined when nothing holds it. Only fresh notices in the requesting
+ * conversation wait for its contact; historical Updates are never sent when a
+ * person adds a destination. An email request holds them until its code
+ * expires. A text request's form has no `expires` and can be answered at any
+ * time, so it holds them until it is confirmed or replaced (Infinity). */
 export let waitingContact = async (
   store: Pick<OperatorStore, 'g'>,
   note: Bundle,
-) => {
+): Promise<number | undefined> => {
   let person = comp(note, 'notification')?.to
   let at = String(comp(note, 'created')?.at ?? '')
-  if (!person || !at) return false
+  if (!person || !at) return
   let rows = await store.g.read(
     line`.operator_contact.person=${String(person)} !verified !cancelled`,
   )
   for (let row of rows) {
-    if (
-      await inConversation(
-        store,
-        note,
-        String(comp(row, 'operator_contact')?.session),
-      )
-    ) {
-      let c = row.operator_contact as Contact
+    let c = row.operator_contact as Contact
+    let left = c.expires ? Date.parse(c.expires) - Date.now() : Infinity
+    if (left > 0 && await inConversation(store, note, c.session)) {
       let [request] = await store.g.get([c.request ?? c.source], ['created'])
       if (String(comp(request, 'created')?.at ?? '') <= at) {
-        return 'confirmation' as const
+        return left
       }
     }
   }
   let session = String(comp(note, 'created')?.via ?? '')
-  if (!session) return false
+  if (!session) return
   let calls = await store.g.read(
     line`.call.to.tool.name=contact_add .entry.session=${session} ?execution`,
   )
@@ -444,8 +443,8 @@ export let waitingContact = async (
       return args?.address && !args.code &&
         (!row.execution || comp(row, 'execution')?.state == 'running')
     })
-    ? 'tool' as const
-    : false
+    ? 10
+    : undefined
 }
 
 let supersede = async (
