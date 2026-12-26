@@ -1,3 +1,4 @@
+import { KIND } from '@yaks/durable-object/kind'
 import { PLATFORM_OBJECT } from './machine.ts'
 import { clock, equal, test } from '@yaks/testing'
 import { ownedBy } from './directory-fixture.ts'
@@ -33,7 +34,7 @@ let leave = async (env: Env, to: string) => {
 let held = (env: Env, name: string, path: string) =>
   env.STORE!.get(env.STORE!.idFromName(name)).fetch(
     new Request(`http://store${path}`, {
-      headers: { ...KERNEL, 'x-store': PLATFORM_STORE },
+      headers: { ...KERNEL, 'x-store': PLATFORM_STORE, [KIND]: 'directory' },
     }),
   )
 
@@ -174,7 +175,7 @@ test('a restart at the new object is sent again, body and all', async () => {
   let r = await answer(
     new Request('http://store/apply', {
       method: 'POST',
-      headers: { 'x-store': PLATFORM_STORE },
+      headers: { 'x-store': PLATFORM_STORE, [KIND]: 'directory' },
       body: 'write',
     }),
   )
@@ -203,7 +204,7 @@ test('a mark read that failed holds no later request', async () => {
   let ask = () =>
     answer(
       new Request('http://store/query', {
-        headers: { 'x-store': PLATFORM_STORE },
+        headers: { 'x-store': PLATFORM_STORE, [KIND]: 'directory' },
       }),
     ).then((r) => r, (e: Error) => e.message)
   equal(await ask(), 'Network connection lost.')

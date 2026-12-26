@@ -12,6 +12,7 @@
 // upgrade — `WebSocketPair` and a 101 `Response` are the runtime's, not the
 // web's — so a socket is driven the way the runtime drives a hibernated one,
 // through `webSocketMessage`.
+import { KIND } from '@yaks/durable-object/kind'
 import { asked as ran } from '../../packages/durable-object/testing.ts'
 import { whole } from '@yaks/query'
 import { clock, equal, ok, test, until } from '@yaks/testing'
@@ -196,6 +197,7 @@ test('the directory says its rows by route and statement', async () => {
   let vouch = {
     ...headers(owner),
     'x-store': PLATFORM_STORE,
+    [KIND]: 'directory',
     'x-yak-kernel': '1',
   }
   let request = (path: string, method = 'GET', body?: string) =>
@@ -493,7 +495,11 @@ let coldDirectory = await (async () => {
   let store = new Store(ctx, {}, undefined, undefined, directoryLoad)
   return await store.fetch(
     new Request('http://store/query?q=.entity', {
-      headers: { 'x-store': PLATFORM_STORE, 'x-yak-kernel': '1' },
+      headers: {
+        'x-store': PLATFORM_STORE,
+        [KIND]: 'directory',
+        'x-yak-kernel': '1',
+      },
     }),
   )
 })()
@@ -2169,7 +2175,11 @@ test('the store dates the trash mark, and signs it', async () => {
     store.fetch(
       new Request('http://store/apply', {
         method: 'POST',
-        headers: { 'x-store': PLATFORM_STORE, 'x-yak-person': ADA },
+        headers: {
+          'x-store': PLATFORM_STORE,
+          [KIND]: 'directory',
+          'x-yak-person': ADA,
+        },
         body: JSON.stringify(body),
       }),
     )
@@ -2189,7 +2199,13 @@ test('the store dates the trash mark, and signs it', async () => {
   let [row] = await (await store.fetch(
     new Request(
       `http://store/query?q=${encodeURIComponent('.trashed')}`,
-      { headers: { 'x-store': PLATFORM_STORE, 'x-yak-person': ADA } },
+      {
+        headers: {
+          'x-store': PLATFORM_STORE,
+          [KIND]: 'directory',
+          'x-yak-person': ADA,
+        },
+      },
     ),
   )).json()
   assertEquals(row.trashed.at, mark.at)
@@ -2338,7 +2354,7 @@ test('a Store anatomy supplier observes its own conditional composition without 
   let meta = new Store(state(PLATFORM_STORE))
   await meta.fetch(
     new Request('http://store/query?query=.entity', {
-      headers: { 'x-store': PLATFORM_STORE },
+      headers: { 'x-store': PLATFORM_STORE, [KIND]: 'directory' },
     }),
   )
   let directory = meta.anatomy()
@@ -2811,7 +2827,11 @@ let stalls = async (
   let ask = (late = 0) =>
     store.fetch(
       new Request(`http://store/query?q=.space%26.limit=${++asked}`, {
-        headers: { 'x-store': PLATFORM_STORE, [SENT]: String(at - late) },
+        headers: {
+          'x-store': PLATFORM_STORE,
+          [KIND]: 'directory',
+          [SENT]: String(at - late),
+        },
       }),
     )
   let reported: Bundle[] = []
@@ -2858,7 +2878,11 @@ test('a directory request held a second says what the directory ran meanwhile', 
   let ask = (late = 0) =>
     store.fetch(
       new Request(`http://store/query?q=.space%26.limit=${++asked}`, {
-        headers: { 'x-store': PLATFORM_STORE, [SENT]: String(at - late) },
+        headers: {
+          'x-store': PLATFORM_STORE,
+          [KIND]: 'directory',
+          [SENT]: String(at - late),
+        },
       }),
     )
   let reported: Bundle[] = []

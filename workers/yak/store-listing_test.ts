@@ -804,10 +804,3 @@ test('a store keeps the kind it was opened as, whatever its name', async () => {
   equal(await kindOf(ctx, 'ada/objects', 'app'), 'git')
   equal(await kindOf(ctx, 'ada/objects'), 'git')
 })
-
-test('a store made before stores kept a kind takes the one its name gave it', async () => {
-  let ctx = state('yak/git')
-  await kindOf(ctx, 'yak/git')
-  keyed(driver(ctx.storage), KV).del('kind')
-  equal(await kindOf(ctx, 'yak/git', 'app'), 'git')
-})

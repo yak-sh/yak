@@ -1,3 +1,4 @@
+import { KIND } from '@yaks/durable-object/kind'
 import { PLATFORM_OBJECT } from './machine.ts'
 import { line } from '@yaks/query'
 import { system } from '@yaks/fp'
@@ -89,7 +90,11 @@ test(
       await store.fetch(
         new Request('http://store/vocab', {
           method: 'POST',
-          headers: { 'x-store': PLATFORM_STORE, 'x-yak-kernel': '1' },
+          headers: {
+            'x-store': PLATFORM_STORE,
+            [KIND]: 'directory',
+            'x-yak-kernel': '1',
+          },
           body: '{}',
         }),
       )

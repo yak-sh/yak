@@ -4,6 +4,7 @@
 // deferred deploy comes back on the same code and cuts every call in flight
 // (bug f27df94d2b). Here `abort` throws as workerd's does, with the reason as
 // the message, so any restart shows; each kind of object is asked at its door.
+import { KIND } from '@yaks/durable-object/kind'
 import { clock, equal, test, until } from '@yaks/testing'
 import { installPair, made } from '../../packages/workerd/testing.ts'
 import { assert, assertEquals, assertMatch } from '@std/assert'
@@ -526,7 +527,7 @@ let updated = new Store(state(PLATFORM_STORE), {
 let seeded = await updated.fetch(
   new Request('http://store/apply', {
     method: 'POST',
-    headers: { 'x-store': PLATFORM_STORE, ...KERNEL },
+    headers: { 'x-store': PLATFORM_STORE, [KIND]: 'directory', ...KERNEL },
     body: JSON.stringify([
       { entity: { eid: space }, space: { slug: 'crayons', store: 'crayons' } },
       { entity: { eid: app }, app: { slug: 'coloring', space, version: 1 } },
@@ -717,6 +718,7 @@ test("a refused subscription on a newer caller's directory socket leaves the soc
           ...Object.fromEntries(from(B)),
           ...KERNEL,
           'x-store': PLATFORM_STORE,
+          [KIND]: 'directory',
           'x-yak-person': crypto.randomUUID(),
           upgrade: 'websocket',
         },

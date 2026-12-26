@@ -2,6 +2,7 @@
 // A Store's storage at each wake (store-schema.ts), driven through the Store's
 // own doors: a schema that moves re-cut and refilled, and a schema that will not
 // stand refused at every door and heard by the tracker.
+import { KIND } from '@yaks/durable-object/kind'
 import { clock, equal, test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
@@ -150,6 +151,7 @@ let newer = (ctx: State, name: string, env: Partial<Env> = {}) => {
   let door = (path: string, init: RequestInit = {}, app?: string) => {
     let req = new Request(`http://store${path}`, init)
     req.headers.set('x-store', name)
+    req.headers.set(KIND, name == PLATFORM_STORE ? 'directory' : 'app')
     // As the kernel's door (door.ts) sends them: an app and its mode.
     if (app) req.headers.set('x-yak-app', app)
     if (app) req.headers.set('x-yak-access', 'public')

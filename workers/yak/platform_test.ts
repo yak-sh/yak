@@ -14,6 +14,7 @@
 // What this proves is what the DO export flip turned on (T-33808): every listed
 // caller speaks the graph's own wire, `meta` is `metaOf` over the platform's
 // door, and the fleet-shaped object they used to reach is gone (T-33807).
+import { KIND } from '@yaks/durable-object/kind'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
@@ -412,7 +413,7 @@ test('the directory speaks the platform, and not one app word', async () => {
   let asked = (q: string) =>
     store.fetch(
       new Request(`http://store/query?q=${encodeURIComponent(q)}`, {
-        headers: { 'x-store': PLATFORM_STORE, ...KERNEL },
+        headers: { 'x-store': PLATFORM_STORE, [KIND]: 'directory', ...KERNEL },
       }),
     )
   // @yaks/member's document is not loaded here: the platform declares the two

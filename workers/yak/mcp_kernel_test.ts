@@ -1,3 +1,4 @@
+import { KIND } from '@yaks/durable-object/kind'
 import { meta as speaks } from './speaks.ts'
 import { platformVocab } from './vocab.ts'
 import { Store } from './graph.ts'
@@ -1428,7 +1429,11 @@ test('a directory registers no handler of its own', async () => {
     let store = new Store(state(PLATFORM_STORE), { ...k.env, ...bound } as Env)
     let answer = await store.fetch(
       new Request('http://store/query?q=.space%26.limit=1', {
-        headers: { 'x-store': PLATFORM_STORE, 'x-yak-kernel': '1' },
+        headers: {
+          'x-store': PLATFORM_STORE,
+          [KIND]: 'directory',
+          'x-yak-kernel': '1',
+        },
       }),
     )
     await answer.body?.cancel()

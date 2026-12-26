@@ -1,3 +1,4 @@
+import { KIND } from '@yaks/durable-object/kind'
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
@@ -19,7 +20,11 @@ for (const name of [PLATFORM_STORE, GIT_STORE]) {
         new Request(
           'http://store' + path,
           {
-            headers: { 'x-store': name, 'x-yak-kernel': '1' },
+            headers: {
+              'x-store': name,
+              'x-yak-kernel': '1',
+              [KIND]: name == PLATFORM_STORE ? 'directory' : 'git',
+            },
             ...(body === undefined
               ? {}
               : { method: 'POST', body: JSON.stringify(body) }),

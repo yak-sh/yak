@@ -12,8 +12,6 @@ import type { Rehearsal, Standing, Swept } from '@yaks/admin/mover'
 /** What one store answers the sweep: woken, also the alarm it then holds. */
 export type Asked = {
   store: string
-  /** the kind it keeps (@yaks/durable-object/kind), null where none */
-  kind?: string | null
   rules: (Rehearsal | Standing)[]
   alarm?: string | null
 }
@@ -70,8 +68,7 @@ export let line = (at: string, r: Rehearsal | Standing) =>
 // Woken, a store says the alarm it then holds: the mover moves only from it,
 // so one long past is one that never comes.
 let held = (a: Asked) =>
-  (a.alarm === undefined ? '' : a.alarm ? `  alarm ${a.alarm}` : '  no alarm') +
-  (a.kind === null ? '  no kind' : '')
+  a.alarm === undefined ? '' : a.alarm ? `  alarm ${a.alarm}` : '  no alarm'
 
 let lines = (at: string, a: Asked, took: number) =>
   a.rules.length
@@ -106,7 +103,6 @@ export let sweep = async (o: {
   let asked = 0
   let answered = false
   let failed: string[] = []
-  let unkind = 0
   let rows: number | null = null
   let forwarded: number | null = null
   let slow = { at: '', ms: 0 }
@@ -121,7 +117,6 @@ export let sweep = async (o: {
       for (let l of lines(s.at, a, took)) o.out(l)
       if (took > slow.ms) slow = { at: s.at, ms: took }
       if (a.rules.length) answered = true
-      if (a.kind === null) unkind++
       if (a.rules.some((r) => r.failed)) failed.push(s.at)
       for (let r of a.rules) {
         if ('rows' in r) rows = (rows ?? 0) + r.rows
@@ -146,7 +141,6 @@ export let sweep = async (o: {
     `${asked} of ${o.stores.length} stores asked, ${failed.length} failed` +
     (failed.length ? `: ${failed.join(', ')}` : ''),
     ...(o.rule && !answered ? [`no store asked rehearsed ${o.rule}`] : []),
-    ...(unkind ? [`${unkind} stores keep no kind`] : []),
     ...(rows == null ? [] : [`${rows} rows found`]),
     ...(forwarded == null ? [] : [`${forwarded} records forwarded`]),
     ...(slow.at ? [`slowest answer ${ms(slow.ms)}, from ${slow.at}`] : []),

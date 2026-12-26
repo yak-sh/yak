@@ -1,5 +1,6 @@
 // Real directory Store mutations, with a separate durable serving-copy core
 // behind an asynchronous RPC-shaped door. No Store state is shared with it.
+import { KIND } from '@yaks/durable-object/kind'
 import { HELD } from '@yaks/workerd/hops'
 import { line } from '@yaks/query'
 import { backoff } from '@yaks/durable-object'
@@ -171,7 +172,12 @@ let fixture = async (
   let read = (mend = false) =>
     store.fetch(
       new Request(`http://store/query?q=.app${mend ? '&mend=1' : ''}`, {
-        headers: { 'x-store': PLATFORM_STORE, [EPOCH]: '1', ...KERNEL },
+        headers: {
+          'x-store': PLATFORM_STORE,
+          [KIND]: 'directory',
+          [EPOCH]: '1',
+          ...KERNEL,
+        },
       }),
     )
   // The app made owes its effects (reward.ts `reward_referral`), and each
@@ -249,7 +255,11 @@ let fixture = async (
       store.fetch(
         new Request(`http://store${path}`, {
           method: 'POST',
-          headers: { 'x-store': PLATFORM_STORE, ...KERNEL },
+          headers: {
+            'x-store': PLATFORM_STORE,
+            [KIND]: 'directory',
+            ...KERNEL,
+          },
           body: body == null ? undefined : JSON.stringify(body),
         }),
       ),
@@ -261,6 +271,7 @@ let fixture = async (
           method: 'POST',
           headers: {
             'x-store': PLATFORM_STORE,
+            [KIND]: 'directory',
             [IDEMPOTENCY]: crypto.randomUUID(),
             ...KERNEL,
           },
@@ -501,6 +512,7 @@ await proof(
           headers: {
             ...KERNEL,
             'x-store': PLATFORM_STORE,
+            [KIND]: 'directory',
             'x-yak-person': person,
             upgrade: 'websocket',
             [PAGE_PRESENCE]: '1',
@@ -2319,7 +2331,7 @@ await proof('a restored directory names the way back', async () => {
   let get = async (path: string) => {
     let answer = await f.fetch(
       new Request(`http://store${path}`, {
-        headers: { 'x-store': PLATFORM_STORE, ...KERNEL },
+        headers: { 'x-store': PLATFORM_STORE, [KIND]: 'directory', ...KERNEL },
       }),
     )
     return await answer.json()

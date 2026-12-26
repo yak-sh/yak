@@ -4,6 +4,7 @@
 // person's write is kept and lands once the window ends, and nothing it meets
 // meanwhile is marked failed. Each store spends its rows through the ceiling
 // its driver counts against, on a clock the case moves.
+import { KIND } from '@yaks/durable-object/kind'
 import { line } from '@yaks/query'
 import { test, until } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
@@ -400,7 +401,7 @@ test('the directory is told of its rows and never stopped', async () => {
   let ask = async () =>
     (await store.fetch(
       new Request('http://store/query?q=.entity', {
-        headers: { ...KERNEL, 'x-store': PLATFORM_STORE },
+        headers: { ...KERNEL, 'x-store': PLATFORM_STORE, [KIND]: 'directory' },
       }),
     )).status
   assertEquals(await ask(), 200)

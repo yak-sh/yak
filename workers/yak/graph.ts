@@ -476,7 +476,6 @@ import {
   BRANCH,
   branchRun,
   doorOf,
-  GIT_STORE,
   HEARD,
   HEED,
   HEED_OPERATOR,
@@ -758,10 +757,6 @@ let unheld = (seq: number, done: 'dry-run' | 'retried') =>
       (done == 'dry-run' ? '; omit seq to inspect the store’s size' : ''),
   )
 
-// The kind of an object made before objects kept theirs, or opened by a caller
-// that names none. Deleted once every store keeps one (T-10577).
-let kindNamed = (name: string): StoreKind =>
-  name == PLATFORM_STORE ? 'directory' : name == GIT_STORE ? 'git' : 'app'
 // Which plan a store composes: its kind's, or, for an app store whose data
 // requires @yaks/journal, `versions` (config.ts `appVersionsConfig`).
 // The directory's requires it once its values are versions (mover.ts
@@ -1851,8 +1846,6 @@ export class Store extends Durable {
     // Each declaration its branches say is kept once (store-schema.ts `gather`).
     this.#tx(() => this.#slots.gather())
     this.#versioned = requirements(this.#sql).includes(versions.use)
-    // Before the name is learned: only an object that kept a name already is
-    // of the kind its name gave it.
     this.#settle()
     let remembered = this.#get('name')
     let name = request?.headers.get('x-store') ?? remembered ?? ''
@@ -6343,12 +6336,7 @@ export class Store extends Durable {
    * sockets it inherited.
    */
   override fetch(request: Request): Promise<Response> {
-    if (!this.#openedAs?.kind && !this.#openedAs?.name) {
-      this.#openedAs = {
-        kind: request.headers.get(KIND),
-        name: request.headers.get('x-store'),
-      }
-    }
+    this.#openedAs ??= request.headers.get(KIND)
     return this.#useScope.run(
       {
         kernel: request.headers.get('x-yak-kernel') == '1',
@@ -7591,28 +7579,22 @@ export class Store extends Durable {
   #name = () => this.#said('name')
 
   // What the first request here said of this object, until its storage does.
-  #openedAs?: { kind: string | null; name: string | null }
+  #openedAs?: string | null
   #kindKept?: StoreKind
 
-  /** Which of the Worker's `stacks` this object is: the kind it keeps; else,
-   * for one made before objects kept theirs, the one its name gave it; else
-   * the one its first request opens it as. */
+  /** Which of the Worker's `stacks` this object is: the kind it keeps, or the
+   * one its first request opens it as. One nobody has said is composed as an
+   * app's, and keeps no kind. */
   override get kind(): StoreKind {
     if (this.#kindKept) return this.#kindKept
     let kept = this.#said('kind') as StoreKind | null
     if (kept) return this.#kindKept = kept
-    let name = this.#name()
-    return name
-      ? kindNamed(name)
-      : this.#openedAs?.kind as StoreKind | null | undefined ??
-        kindNamed(this.#openedAs?.name ?? '')
+    return this.#openedAs as StoreKind | null | undefined ?? 'app'
   }
 
-  // Keep the kind, once anything has said which object this is. An alarm that
-  // wakes one nobody has named keeps none.
+  // Keep the kind, once a request has said it.
   #settle() {
-    if (!this.#name() && !this.#openedAs?.kind && !this.#openedAs?.name) return
-    settled(this.kind, {
+    settled(this.#openedAs, {
       read: () => this.#get('kind'),
       write: (kind) => this.#put('kind', kind),
     })

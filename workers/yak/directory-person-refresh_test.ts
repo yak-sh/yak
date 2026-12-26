@@ -1,3 +1,4 @@
+import { KIND } from '@yaks/durable-object/kind'
 import { test, until } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { mint } from '@yaks/graph'
@@ -72,7 +73,7 @@ let opened = (
   return at
 }
 
-let headers = { ...KERNEL, 'x-store': PLATFORM_STORE }
+let headers = { ...KERNEL, 'x-store': PLATFORM_STORE, [KIND]: 'directory' }
 
 test('directory refreshes share seat reads across tabs and keep each person’s current spaces', () =>
   directory(seats, async (at) => {

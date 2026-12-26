@@ -1,3 +1,4 @@
+import { KIND } from '@yaks/durable-object/kind'
 import { PLATFORM_OBJECT } from './machine.ts'
 import { assertEquals } from '@std/assert'
 import { rehearsal } from '@yaks/admin/mover'
@@ -147,7 +148,7 @@ test('a copied directory rehearses dating only its legacy held DMs', async () =>
   let open = source.states.get(PLATFORM_OBJECT)!.storage.checkpoint()
   let copy = platform('chat migration copy', { CLOCK: time, WIRE: undefined })
   let store = copy.object(PLATFORM_OBJECT, open)
-  let headers = { ...KERNEL, 'x-store': PLATFORM_STORE }
+  let headers = { ...KERNEL, 'x-store': PLATFORM_STORE, [KIND]: 'directory' }
   let request = (path: string) =>
     store.fetch(
       new Request(`http://store${path}`, { method: 'POST', headers }),

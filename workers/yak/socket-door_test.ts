@@ -1,6 +1,7 @@
 // A page's socket through the app door (apps.ts `/ws`): one round trip to its
 // store, which answers the socket whatever words its app borrows (graph.ts
 // `#lending`).
+import { KIND } from '@yaks/durable-object/kind'
 import { clock, equal, test } from '@yaks/testing'
 import { assert } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
@@ -241,6 +242,7 @@ let directory = await (async () => {
         headers: {
           ...KERNEL,
           'x-store': PLATFORM_STORE,
+          [KIND]: 'directory',
           'x-yak-person': ADA,
           upgrade: 'websocket',
         },
