@@ -15,7 +15,7 @@ import { b2, DAY, MASTER } from './b2_fixture_test.ts'
 
 let identity = await generateIdentity()
 let recipient = await identityToRecipient(identity)
-let retention = { hideAfterDays: 18, deleteAfterDays: 7 }
+let retention = { lockDays: 25, hideAfterDays: 18, deleteAfterDays: 7 }
 let jobs: Job[] = [
   { name: 'write', work: 'write', prefix: 'yaks/' },
   { name: 'read', work: 'read', prefix: 'yaks/' },
@@ -201,23 +201,22 @@ test('an upload the bucket would not keep long enough is never sent', async () =
   let { over, soon, account } = kept
   await throws(
     () => over('write').put('p', bytes('x'), soon(25.01)),
-    'keeps a version 25 days',
+    'locks a version 25 days',
   )
   await throws(() => over('write').put('p', bytes('x'), 'never'), 'not until')
   equal(account.sent.length, 0)
 })
 
 let overwritten = await opened()
-test('an overwritten version stays for its 7 days, then every copy expires', async () => {
+test('an overwritten version lasts its full lock, then every copy expires', async () => {
   let { over, soon, account } = overwritten
   let version = await over('write').put('p', bytes('good'), soon(25))
   account.days(1)
   await over('write').put('p', bytes('bad'), soon(25))
-  account.days(6)
+  account.days(23)
   equal(text(await over('read').get('p', version)), 'good')
-  account.days(1)
+  account.days(3) // 27 after the first upload, 26 after the second
   await throws(() => over('read').get('p', version), 'NoSuchVersion')
-  account.days(18) // the newest version goes too
   equal(account.versions(), [])
 })
 

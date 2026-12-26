@@ -1,9 +1,9 @@
 import { equal, test, throws } from '@yaks/testing'
-import { authorize, type Job, provision, ruleOf } from './b2.ts'
+import { authorize, type Job, lockOf, provision, ruleOf } from './b2.ts'
 import type { S3Key } from './s3.ts'
 import { API, b2, MASTER } from './b2_fixture_test.ts'
 
-let retention = { hideAfterDays: 18, deleteAfterDays: 7 }
+let retention = { lockDays: 25, hideAfterDays: 18, deleteAfterDays: 7 }
 let jobs: Job[] = [
   { name: 'yaks-write', work: 'write', prefix: 'yaks/' },
   { name: 'yaks-read', work: 'read', prefix: 'yaks/' },
@@ -43,6 +43,10 @@ test('provision makes a private expiring bucket and a key held to each job', asy
   equal(account.buckets.map((b) => [b.bucketType, b.lifecycleRules]), [
     ['allPrivate', [ruleOf(retention)]],
   ])
+  equal(
+    account.buckets[0].fileLockConfiguration.value.defaultRetention,
+    lockOf(retention),
+  )
   equal(
     kept.map(([name, key, prefix]) => {
       let { capabilities, namePrefix, bucketIds } = account.keys.get(
@@ -117,7 +121,7 @@ test('a setup key that is limited, or cannot make keys, makes nothing', async ()
   master.capabilities = ['listBuckets', 'writeBuckets']
   await throws(
     () => provision(MASTER, setup, keeping().keep, account.fetch),
-    'lacks writeKeys, deleteKeys',
+    'lacks readBucketRetentions, writeBucketRetentions, writeKeys, deleteKeys',
   )
   equal(account.buckets.length, 0)
 })
@@ -136,6 +140,21 @@ test('an existing bucket that is public or expires otherwise is refused', async 
   await throws(
     () => provision(MASTER, setup, keep, account.fetch),
     'other lifecycle rules',
+  )
+  bucket.lifecycleRules = [ruleOf(retention) as Record<string, number | string>]
+  let lock = bucket.fileLockConfiguration.value
+  lock.defaultRetention = {
+    mode: 'governance',
+    period: { duration: 1, unit: 'days' },
+  }
+  await throws(
+    () => provision(MASTER, setup, keep, account.fetch),
+    'locks its files otherwise',
+  )
+  lock.isFileLockEnabled = false
+  await throws(
+    () => provision(MASTER, setup, keep, account.fetch),
+    'no Object Lock',
   )
   equal(kept, [])
 })
@@ -168,4 +187,16 @@ test('a key nobody could keep is deleted, or named where it is still live', asyn
       ? Promise.reject(new TypeError('reset'))
       : account.fetch(input, init)
   await throws(() => provision(MASTER, setup, full, stuck), 'still live')
+})
+
+test('a setup that stopped before the lock was set makes no key, and finishes when run again', async () => {
+  let account = b2(), { keep, kept } = keeping()
+  let stops: typeof fetch = (input, init) =>
+    String(input).endsWith('b2_update_bucket')
+      ? Promise.reject(new TypeError('reset'))
+      : account.fetch(input, init)
+  await throws(() => provision(MASTER, setup, keep, stops), 'reset')
+  equal([account.buckets.length, kept], [1, []])
+  await provision(MASTER, setup, keep, account.fetch)
+  equal([account.buckets.length, kept.length], [1, 3])
 })

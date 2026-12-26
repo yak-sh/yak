@@ -1,6 +1,7 @@
 // A Backblaze account in memory: the native calls that set a bucket up, the S3
 // API over its versions, and the daily lifecycle run, as B2's docs describe
 // them. It checks each S3 signature and each key's limits, as the service does.
+import { createHash } from 'node:crypto'
 import { AwsV4Signer } from 'aws4fetch'
 import { system } from '@yaks/fp'
 import { digest } from './objects.ts'
@@ -24,6 +25,7 @@ export type Version = {
   body: Uint8Array
   at: number
   hiddenAt?: number
+  lockedUntil?: number
 }
 type Rule = Record<string, number | string>
 type Bucket = {
@@ -31,6 +33,16 @@ type Bucket = {
   bucketName: string
   bucketType: string
   lifecycleRules: Rule[]
+  fileLockConfiguration: {
+    isClientAuthorizedToRead: boolean
+    value: {
+      isFileLockEnabled: boolean
+      defaultRetention: {
+        mode: string | null
+        period: { duration: number; unit: string } | null
+      }
+    }
+  }
 }
 export type Sent = { method: string; url: URL; headers: Headers }
 
@@ -48,6 +60,8 @@ export let b2 = (start = Date.parse('2026-01-01')) => {
     capabilities: [
       'listBuckets',
       'writeBuckets',
+      'readBucketRetentions',
+      'writeBucketRetentions',
       'writeKeys',
       'deleteKeys',
       'readFiles',
@@ -92,9 +106,26 @@ export let b2 = (start = Date.parse('2026-01-01')) => {
       })
     }
     if (call == 'b2_create_bucket') {
-      let { accountId: _, ...bucket } = body
-      buckets.push({ bucketId: `bucket-${++next}`, ...bucket })
+      let { accountId: _, fileLockEnabled, ...bucket } = body
+      buckets.push({
+        bucketId: `bucket-${++next}`,
+        ...bucket,
+        fileLockConfiguration: {
+          isClientAuthorizedToRead: true,
+          value: {
+            isFileLockEnabled: !!fileLockEnabled,
+            defaultRetention: { mode: null, period: null },
+          },
+        },
+      })
       return json(buckets.at(-1))
+    }
+    if (call == 'b2_update_bucket') {
+      let bucket = buckets.find((b) => b.bucketId == body.bucketId)
+      let lock = bucket?.fileLockConfiguration.value
+      if (!lock?.isFileLockEnabled) return no(400, 'bad_request')
+      lock.defaultRetention = body.defaultRetention
+      return json(bucket)
     }
     if (call == 'b2_create_key') {
       let applicationKeyId = `key-${++next}`, secret = `secret-${next}`
@@ -125,7 +156,12 @@ export let b2 = (start = Date.parse('2026-01-01')) => {
     let signed = await new AwsV4Signer({
       method,
       url: url.href,
-      headers: { 'x-amz-content-sha256': hash },
+      headers: {
+        'x-amz-content-sha256': hash,
+        ...headers.has('content-md5')
+          ? { 'content-md5': headers.get('content-md5')! }
+          : {},
+      },
       accessKeyId: id,
       secretAccessKey: key.secret,
       service: 's3',
@@ -152,8 +188,20 @@ export let b2 = (start = Date.parse('2026-01-01')) => {
       !name.startsWith(key.namePrefix ?? '')
     ) return xml(403, 'AccessDenied')
     if (method == 'PUT') {
+      let { period } = bucket.fileLockConfiguration.value.defaultRetention
+      let md5 = headers.get('content-md5')
+      if (period && !md5) return xml(400, 'InvalidRequest')
+      if (md5 && md5 != createHash('md5').update(body).digest('base64')) {
+        return xml(400, 'BadDigest')
+      }
       hide(name)
-      versions.push({ name, id: `v-${++next}`, body, at: now })
+      versions.push({
+        name,
+        id: `v-${++next}`,
+        body,
+        at: now,
+        lockedUntil: period ? now + period.duration * DAY : undefined,
+      })
       return new Response(null, {
         headers: { 'x-amz-version-id': versions.at(-1)!.id },
       })
@@ -195,7 +243,8 @@ export let b2 = (start = Date.parse('2026-01-01')) => {
     let [rule] = buckets[0].lifecycleRules
     let past = (at: number, days: unknown) => now >= at + Number(days) * DAY
     versions = versions.filter((v) =>
-      v.hiddenAt == null || !past(v.hiddenAt, rule.daysFromHidingToDeleting)
+      now < (v.lockedUntil ?? 0) || v.hiddenAt == null ||
+      !past(v.hiddenAt, rule.daysFromHidingToDeleting)
     )
     for (let v of versions) {
       if (past(v.at, rule.daysFromUploadingToHiding)) v.hiddenAt ??= now

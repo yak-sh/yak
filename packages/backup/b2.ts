@@ -1,12 +1,12 @@
 // Setting up a Backblaze B2 bucket for backups, over B2's native API: a
-// private bucket whose one lifecycle rule expires every version, and a key for
-// each job. It takes a key that can make buckets and keys, so it runs on an
+// private bucket that locks every new version for a time and whose one lifecycle
+// rule then expires it, and a key for each job. It takes a key that can make buckets and keys, so it runs on an
 // owner's machine and never in the process that writes backups.
 //
 // B2 answers with the hosts to call next, and the account's token goes to
 // them, so each is checked before anything is sent there and no redirect is
 // followed.
-import type { Retention, S3, S3Key } from './s3.ts'
+import type { S3, S3Key } from './s3.ts'
 
 /** A pair as Backblaze gives it: `keyID` and `applicationKey`. */
 export type B2Key = { keyId: string; applicationKey: string }
@@ -16,6 +16,16 @@ export type Work = 'write' | 'read'
 
 /** A key to make: its name, its work, and the prefix it is held to. */
 export type Job = { name: string; work: Work; prefix: string }
+
+/** How long the bucket keeps every version. The lock holds it `lockDays` from
+ * its upload, whatever is done to its name. The lifecycle rule hides it
+ * `hideAfterDays` after upload and deletes it `deleteAfterDays` after it was
+ * hidden, or once its lock ends if that is later. */
+export type Retention = {
+  lockDays: number
+  hideAfterDays: number
+  deleteAfterDays: number
+}
 
 export type Setup = {
   bucket: string
@@ -46,6 +56,12 @@ type Bucket = {
   bucketName: string
   bucketType: string
   lifecycleRules?: Rule[]
+  fileLockConfiguration?: {
+    value?: {
+      isFileLockEnabled?: boolean
+      defaultRetention?: { mode: string | null; period?: unknown } | null
+    } | null
+  }
 }
 
 let AUTHORIZE = 'https://api.backblazeb2.com/b2api/v4/b2_authorize_account'
@@ -54,6 +70,8 @@ let S3_HOST = /^https:\/\/s3\.([a-z]+-[a-z]+-\d+)\.backblazeb2\.com$/
 let NEEDS = [
   'listBuckets',
   'writeBuckets',
+  'readBucketRetentions',
+  'writeBucketRetentions',
   'writeKeys',
   'deleteKeys',
 ]
@@ -119,22 +137,48 @@ export let ruleOf = (r: Retention): Rule => ({
   daysFromStartingToCancelingUnfinishedLargeFiles: 1,
 })
 
-let sorted = (o: unknown) => JSON.stringify(Object.entries(o ?? {}).sort())
+/** Every new version locked, in governance mode: only a key allowed to bypass
+ * it, which no job's key is, can end a lock early. */
+export let lockOf = (r: Retention): {
+  mode: string
+  period: { duration: number; unit: string }
+} => ({
+  mode: 'governance',
+  period: { duration: r.lockDays, unit: 'days' },
+})
 
+let sorted = (o: unknown) =>
+  JSON.stringify(
+    Object.entries(o ?? {}).filter(([, v]) => v != null).sort(),
+  )
+
+// Private, expiring by our rule alone, and able to lock: all of a bucket but
+// its default lock, which is set in a call of its own.
 let sound = (bucket: Bucket, r: Retention): Bucket => {
   let rules = bucket.lifecycleRules ?? []
-  if (bucket.bucketType != 'allPrivate') {
-    throw new Error(`the bucket ${bucket.bucketName} is not private`)
+  let refuse = (why: string) => {
+    throw new Error(`the bucket ${bucket.bucketName} ${why}`)
   }
+  if (bucket.bucketType != 'allPrivate') refuse('is not private')
   if (rules.length != 1 || sorted(rules[0]) != sorted(ruleOf(r))) {
-    throw new Error(
-      `the bucket ${bucket.bucketName} has other lifecycle rules`,
-    )
+    refuse('has other lifecycle rules')
+  }
+  if (!bucket.fileLockConfiguration?.value?.isFileLockEnabled) {
+    refuse('has no Object Lock')
   }
   return bucket
 }
 
-let planned = (jobs: Job[]): void => {
+let locks = (bucket: Bucket, r: Retention): boolean => {
+  let is = bucket.fileLockConfiguration?.value?.defaultRetention
+  let want = lockOf(r)
+  return is?.mode == want.mode && sorted(is.period) == sorted(want.period)
+}
+
+let planned = ({ jobs, retention }: Setup): void => {
+  if (!Object.values(retention).every((d) => Number.isInteger(d) && d > 0)) {
+    throw new Error('retention is whole days')
+  }
   for (let { name, prefix } of jobs) {
     if (!/^[\w.-]+\/$/.test(prefix)) {
       throw new Error(`${name} needs a prefix that is one folder, like yaks/`)
@@ -160,14 +204,15 @@ let limited = (a: Account, job: Job, bucket: Bucket, main: Account): void => {
 /** Make the bucket, or check the one there, then make each job's key, sign in
  * with it to see it is limited as asked, and hand it to `keep`. A key that is
  * not kept is deleted. Running it again makes new keys and leaves the old. An
- * existing bucket set up otherwise is refused, never changed. */
+ * existing bucket set up otherwise is refused; one with no default lock yet is
+ * given it. */
 export let provision = async (
   key: B2Key,
   setup: Setup,
   keep: Keep,
   ask: typeof fetch = fetch,
 ): Promise<S3> => {
-  planned(setup.jobs)
+  planned(setup)
   let main = await authorize(key, ask)
   let { allowed } = main
   let missing = NEEDS.filter((c) => !allowed.capabilities.includes(c))
@@ -201,15 +246,30 @@ export let provision = async (
         bucketName: setup.bucket,
         bucketType: 'allPrivate',
         lifecycleRules: [ruleOf(setup.retention)],
+        fileLockEnabled: true,
       }),
     setup.retention,
   )
+  // None yet is a bucket just made, or one whose setup stopped here.
+  if (!bucket.fileLockConfiguration?.value?.defaultRetention?.mode) {
+    bucket = sound(
+      await post<Bucket>('b2_update_bucket', {
+        accountId: main.id,
+        bucketId: bucket.bucketId,
+        defaultRetention: lockOf(setup.retention),
+      }),
+      setup.retention,
+    )
+  }
+  if (!locks(bucket, setup.retention)) {
+    throw new Error(`the bucket ${setup.bucket} locks its files otherwise`)
+  }
   let at = (prefix: string): S3 => ({
     endpoint: main.s3,
     region: main.region,
     bucket: setup.bucket,
     prefix,
-    retention: setup.retention,
+    lockDays: setup.retention.lockDays,
   })
   for (let job of setup.jobs) {
     let made = await post<{ applicationKeyId: string; applicationKey: string }>(

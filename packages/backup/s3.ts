@@ -2,10 +2,11 @@
 // AWS Signature Version 4 is aws4fetch's.
 //
 // A lost upload is never sent again under its own name. The first may still
-// commit, and a later version hides an earlier one, which starts the bucket's
-// deletion of the version that was recorded. So `put` sends once and throws
+// commit, and a later version hides an earlier one, which can expire the one
+// that was recorded early. So `put` sends once and throws
 // `CallFailed` where it can't tell, and the writer (./objects.ts) uploads
 // again under a new name.
+import { createHash } from 'node:crypto'
 import { AwsV4Signer } from 'aws4fetch'
 import { type Clock, system } from '@yaks/fp'
 import { NotAccepted, type Observe } from '@yaks/outside'
@@ -13,10 +14,6 @@ import { backoff, http } from '@yaks/outside/http'
 import { CIPHERTEXT_BYTES, digest } from './objects.ts'
 import { collect } from './streams.ts'
 import type { Destination } from './types.ts'
-
-/** How long the bucket keeps every version, as its lifecycle rule says: hidden
- * this many days after upload, and deleted this many days after it is hidden. */
-export type Retention = { hideAfterDays: number; deleteAfterDays: number }
 
 /** An S3-compatible bucket, as data. */
 export type S3 = {
@@ -26,7 +23,9 @@ export type S3 = {
   bucket: string
   /** put before every name, `yaks/`; a key can be limited to it */
   prefix: string
-  retention: Retention
+  /** how many days the bucket's default Object Lock holds each new version:
+   * nothing this key can do ends one sooner */
+  lockDays: number
 }
 
 /** A key pair for the S3 API. */
@@ -45,25 +44,13 @@ export let DAY = 86_400_000
 let TIMEOUT = 120_000
 let ERROR_BYTES = 64 * 1024
 
-/** How long a version no newer one hides is kept, in milliseconds.
- *
- * ```ts
- * import { equal } from '@yaks/testing'
- * import { keeps } from '@yaks/backup/s3'
- * equal(keeps({ hideAfterDays: 18, deleteAfterDays: 7 }), 25 * 86_400_000)
- * ```
- */
-export let keeps = (r: Retention): number =>
-  (r.hideAfterDays + r.deleteAfterDays) * DAY
-
 let checked = (s3: S3): S3 => {
   let { protocol, origin } = new URL(s3.endpoint)
   if (protocol != 'https:' || origin != s3.endpoint) {
     throw new Error('an S3 endpoint is an https origin')
   }
-  let days = Object.values(s3.retention)
-  if (!days.every((d) => Number.isInteger(d) && d > 0)) {
-    throw new Error('S3 retention is whole days')
+  if (!Number.isInteger(s3.lockDays) || s3.lockDays < 1) {
+    throw new Error('an S3 lock is whole days')
   }
   return s3
 }
@@ -82,7 +69,7 @@ let refusal = async (doing: string, res: Response): Promise<Error> => {
 
 /** The bucket as a backup {@link Destination}. */
 export let s3 = (at: S3, host: S3Host): Destination => {
-  let { endpoint, region, bucket, prefix, retention } = checked(at)
+  let { endpoint, region, bucket, prefix, lockDays } = checked(at)
   let clock = host.clock ?? system
   let ask = host.fetch ?? fetch
   let path = (name: string) =>
@@ -104,6 +91,10 @@ export let s3 = (at: S3, host: S3Host): Destination => {
       // The service hashes what arrives and refuses a body that differs.
       headers: {
         'x-amz-content-sha256': await digest(body ?? new Uint8Array()),
+        // S3 refuses an upload to a bucket that locks by default without it.
+        ...body
+          ? { 'content-md5': createHash('md5').update(body).digest('base64') }
+          : {},
       },
       datetime: new Date(clock.now()).toISOString()
         .replace(/[:-]|\.\d{3}/g, ''),
@@ -125,11 +116,9 @@ export let s3 = (at: S3, host: S3Host): Destination => {
   return {
     async put(name, ciphertext, expiresAt) {
       let until = Date.parse(expiresAt)
-      if (!(until <= clock.now() + keeps(retention))) {
+      if (!(until <= clock.now() + lockDays * DAY)) {
         throw new Error(
-          `the bucket keeps a version ${
-            keeps(retention) / DAY
-          } days, not until ${expiresAt}`,
+          `the bucket locks a version ${lockDays} days, not until ${expiresAt}`,
         )
       }
       if (ciphertext.length > CIPHERTEXT_BYTES) {
