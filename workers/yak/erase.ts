@@ -57,6 +57,12 @@ import {
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { outbox, rowsAt, rowsNamed } from '@yaks/directory/erasure-outbox'
+import {
+  type Credential,
+  eraseCredential,
+  purgeCredential,
+  trashedCredential as credentialKind,
+} from '@yaks/connections/credential-trash'
 import type { Address } from '@yaks/backup/exclusions'
 import type { TrashPiece } from '@yaks/directory/effects'
 import { type Given, VISITS, visits } from '@yaks/visits/visits'
@@ -551,6 +557,33 @@ let leftovers = async (env: Env, dir: Directory, eids: string[]) => {
   }
 }
 
+/** Erasing a saved credential, recorded for a restored backup to leave out. It
+ * is named by its stored bytes, which an older backup may hold as the current
+ * value, before the saved version had an id. */
+export let trashedCredential: Kind<Credential, Env> = {
+  ...credentialKind,
+  act: async (env, dir, _space, one, who) => {
+    let box = excluding(env, dir)
+    if (!box) return eraseCredential(env, dir, one, who)
+    if (!one.digest) {
+      caught(new Error('a saved credential has no digest to record'), {
+        request: 'record a backup erasure',
+      })
+      return eraseCredential(env, dir, one, who)
+    }
+    let gone = [{ kind: 'credential', id: `${one.eid}/${one.digest}` }]
+    let said = await eraseCredential(
+      env,
+      dir,
+      one,
+      who,
+      (work) => box.record(one.id, gone, work, vouched(who)),
+    )
+    await finished(env, dir, one.id)
+    return said
+  },
+}
+
 /** A released number uses the same trash mark and sweep as apps. */
 export let trashNumber = (
   dir: Directory,
@@ -995,6 +1028,12 @@ let piece: Record<TrashPiece['kind'], Doing> = {
         if (!r.ok) throw await answered(r)
         await r.body?.cancel()
       }
+      await box.finish(of)
+      return true
+    }
+    let saved = addresses.find(({ kind }) => kind == 'credential')
+    if (saved) {
+      await purgeCredential(env, dir, { id: of, eid: saved.id.split('/')[0] })
       await box.finish(of)
       return true
     }

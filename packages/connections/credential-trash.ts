@@ -106,6 +106,46 @@ export let restoreCredential = (
     return `${one.integration}'s saved credential is restored. Its connection is available on this page; choose which apps use it.`
   })
 
+/** Purge one saved version, and its connection's history once nothing of it is
+ * left. Safe to run again after it was cut off. */
+export let purgeCredential = (
+  env: Vaulting,
+  dir: Pick<Directory, 'purgeTrashEntities'>,
+  { id, eid }: Pick<Credential, 'id' | 'eid'>,
+): Promise<void> => {
+  let vault = vaultOf(env)
+  return vault.lock(eid, async () => {
+    await vault.purge(id)
+    let [active, saved] = await Promise.all([vault.read(eid), vault.trash()])
+    if (!active && !saved.some((s) => s.eid == eid)) {
+      await dir.purgeTrashEntities([eid])
+    }
+  })
+}
+
+/** Erase one saved version for good. `before` commits what the broker is owed
+ * in place of a plain write, for a host that records the erasure with it. */
+export let eraseCredential = async (
+  env: Vaulting,
+  dir: Directory,
+  one: Credential,
+  who: Who,
+  before: (work: Bundle[]) => Promise<unknown> = async (work) => {
+    if (work.length) await dir.stamp({ entities: work }, vouched(who))
+  },
+): Promise<string> => {
+  let vault = vaultOf(env)
+  await vault.lock(one.eid, async () =>
+    before(purgingCredential(
+      one.eid,
+      one.id,
+      await vault.past(one.id),
+      comp(one.row, 'connection')?.broker,
+    )))
+  await purgeCredential(env, dir, one)
+  return `The saved ${one.integration} credential version is permanently erased.`
+}
+
 export let trashedCredential: Kind<Credential, Vaulting> = {
   kind: 'credentialerase',
   find: (dir, space, target, env, person) =>
@@ -121,25 +161,5 @@ export let trashedCredential: Kind<Credential, Vaulting> = {
     'the chance to restore this saved version; its current connection and other saved versions remain',
   ],
   press: () => 'Erase this saved credential forever',
-  act: async (env, dir, _space, one, who) => {
-    let vault = vaultOf(env)
-    await vault.lock(one.eid, async () => {
-      let work = purgingCredential(
-        one.eid,
-        one.id,
-        await vault.past(one.id),
-        comp(one.row, 'connection')?.broker,
-      )
-      if (work.length) await dir.stamp({ entities: work }, vouched(who))
-      await vault.purge(one.id)
-      let [active, saved] = await Promise.all([
-        vault.read(one.eid),
-        vault.trash(),
-      ])
-      if (!active && !saved.some((s) => s.eid == one.eid)) {
-        await dir.purgeTrashEntities([one.eid])
-      }
-    })
-    return `The saved ${one.integration} credential version is permanently erased.`
-  },
+  act: (env, dir, _space, one, who) => eraseCredential(env, dir, one, who),
 }

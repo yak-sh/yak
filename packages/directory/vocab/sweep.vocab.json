@@ -137,7 +137,7 @@
           "$id": "urn:uuid:a08ec4c0-69fb-495b-a101-db3e2170762d",
           "type": "string",
           "index": true,
-          "description": "what is being erased, by which a retry finds this row: an app's, space's or person's eid, or an app's eid, a hash of the rows erased in it and their store"
+          "description": "what is being erased, by which a retry finds this row: an app's, space's or person's eid, a saved credential's version id, or an app's eid, a hash of the rows erased in it and their store"
         },
         "addresses": {
           "$id": "urn:uuid:3f9199fe-4097-46d4-aa04-cfae602b7414",
@@ -145,7 +145,7 @@
           "items": {
             "type": "object"
           },
-          "description": "what to leave out, as {kind, id}: an app, space or person by its eid, an upload or a row by its app's eid and its own"
+          "description": "what to leave out, as {kind, id}: an app, space or person by its eid, an upload or a row by its app's eid and its own, a saved credential by its connection's eid and the SHA-256 of its encrypted value"
         },
         "sent": {
           "$id": "urn:uuid:abc02397-d0ff-43d8-87c9-a0c3574f5bff",

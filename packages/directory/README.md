@@ -51,7 +51,10 @@ storage or transport; the client does not own either.
   unfinished. The `send_erasures` effect publishes them in order through the
   `erasures` the host lends, with no last try, and reports one still unsent
   after an hour. The day's trash pass finishes one cut off partway. `resume`
-  goes on from the witness's tail in a restored directory.
+  goes on from the witness's tail in a restored directory. A `credential` is
+  named `<connection eid>/<digest>`, the SHA-256 of the value as the vault
+  stores it: a restore deletes the rows of both `yak_vault` and
+  `yak_vault_trash` whose `v` has that digest.
 - `directory-door` serves requests and seeds the directory before its first
   write. `tools` implements space settings, selling and trash, `named` in
   `vocab`. The host lends each tool the actions the caller can perform.

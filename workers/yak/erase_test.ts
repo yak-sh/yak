@@ -3,6 +3,9 @@
 // two spaces that may not be deleted at all — then what the act takes with it
 // outside the graph over SQLite and Builder fixtures (T-34371). The whole act,
 // through the kernel, is erase_kernel_test.ts's.
+import { d1 } from '../../packages/d1/testing.ts'
+import { vaultOf } from '@yaks/connections/vault'
+import { sha256 } from '@yaks/graph/sha256'
 import { PLATFORM_OBJECT } from './machine.ts'
 import { operatorReading } from '@yaks/operator/operator-reading'
 import { asked } from '../../packages/durable-object/testing.ts'
@@ -40,6 +43,7 @@ import {
   ticketed,
   trash,
   trashedAccount,
+  trashedCredential,
   trashSpace,
   untrash,
 } from './erase.ts'
@@ -1176,5 +1180,50 @@ test('an erased account is recorded by its person', async () => {
     heirs: [],
   }, ada)
   assertEquals((await send())!.addresses, [{ kind: 'person', id: person }])
+  assertEquals(await through(), 1)
+})
+
+let secretive = async () => {
+  let set = await recording({
+    BACKUP_ERASURES: '1',
+    VAULT: d1(),
+    VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(42))),
+  } as unknown as Partial<Env>)
+  let vault = vaultOf(set.env), eid = mint()
+  await vault.seal(eid, { handle: 'secret:a', value: 'old' })
+  // The value as a backup taken while it was current holds it.
+  let { results: [{ v }] } = await set.env.VAULT!.prepare(
+    'select v from yak_vault where k = ?',
+  ).bind(eid).all() as { results: { v: string }[] }
+  await vault.seal(eid, { handle: 'secret:a', value: 'new' })
+  let [saved] = await vault.trash()
+  let one = {
+    ...saved,
+    integration: 'Weather',
+    row: { entity: { eid }, connection: { owner: set.space.eid } },
+    deleted: false,
+  }
+  let gone = [{ kind: 'credential', id: `${eid}/${sha256(v)}` }]
+  return { ...set, vault, eid, one, gone }
+}
+
+test('an erased credential is recorded by what an older backup holds of it', async () => {
+  let { env, dir, space, vault, eid, one, gone, send, through } =
+    await secretive()
+  await trashedCredential.act(env, dir, space, one, ada)
+  assertEquals((await send())!.addresses, gone)
+  assertEquals(await through(), 1)
+  assertEquals(await vault.trash(), [])
+  assertEquals((await vault.read(eid))?.value, 'new')
+})
+
+test('a credential erase cut off before its purge is finished by the sweep', async () => {
+  let { env, vault, eid, one, gone, send, through, box } = await secretive()
+  await box.record(one.id, gone)
+  await send()
+  assertEquals(await through(), 0)
+  await collected(env, new Date(Date.now() + 2 * 60 * 60_000))
+  assertEquals(await vault.trash(), [])
+  assertEquals((await vault.read(eid))?.value, 'new')
   assertEquals(await through(), 1)
 })

@@ -35,6 +35,9 @@ export type Trashed = {
   handle: string
   name?: string
   at: number
+  /** SHA-256 of the value as it is stored, from a vault that stores it
+   * encrypted and saves it unchanged (@yaks/d1) */
+  digest?: string
 }
 
 type Maybe<T> = T | Promise<T>

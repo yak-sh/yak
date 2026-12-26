@@ -38,6 +38,7 @@ import {
   val,
 } from '@yaks/sql'
 import { type Clock, locks, sleep, system } from '@yaks/fp'
+import { sha256 } from '@yaks/graph/sha256'
 import { access, type D1Like, type Prepared } from './d1.ts'
 import { Expired, retryFor, transient } from './retry.ts'
 
@@ -57,6 +58,9 @@ export type Trashed = {
   handle: string
   name?: string
   at: number
+  /** SHA-256 of the value as it is stored, encrypted. The same while the value
+   * was current as after it was saved, so it finds it in an older copy. */
+  digest: string
 }
 
 /** A vault in D1, answering with promises. */
@@ -446,6 +450,7 @@ export let d1Vault = <S extends Prepared<S>>(
           id: r.k,
           eid: r.eid,
           at: Number(r.at),
+          digest: sha256(String(r.v)),
           handle: sealed.handle,
           ...sealed.name ? { name: sealed.name } : {},
         }
