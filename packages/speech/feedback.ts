@@ -5,6 +5,9 @@ let PROGRESS = 'I’m still working on that.'
 let WAIT_FOR_AUDIO = 3000
 let PROGRESS_AFTER = 4000
 
+// A model asked to speak can describe what its stream saw before a timeout.
+type SpeechStatus = () => Record<string, boolean>
+
 type Turn = {
   played: boolean
   working: number
@@ -23,7 +26,10 @@ type Turn = {
  * `ends` says when the audio given to the call so far has played, which is
  * later than when it was given wherever it comes faster than it plays. */
 export let voiceFeedback = (
-  say: (text: string, signal: AbortSignal) => void | Promise<void>,
+  say: (
+    text: string,
+    signal: AbortSignal,
+  ) => void | SpeechStatus | Promise<void | SpeechStatus>,
   report: (error: Error) => void,
   time: Clock = system,
   ends: () => number = () => time.now(),
@@ -51,18 +57,23 @@ export let voiceFeedback = (
   }
   let lead = (mine: Turn) => {
     let abort = mine.lead = new AbortController()
+    let status: void | SpeechStatus
     let first = new Promise<void>((resolve) => {
       let cancel = time.after(WAIT_FOR_AUDIO, () => {
         abort.abort()
         resolve()
-        report(new Error('The call did not play its acknowledgement'))
+        report(Object.assign(
+          new Error('The call did not play its acknowledgement'),
+          status?.(),
+        ))
       })
       mine.release = () => {
         cancel()
         resolve()
       }
     })
-    Promise.resolve(say(ACK[ack++ % ACK.length], abort.signal)).catch(
+    Promise.resolve(say(ACK[ack++ % ACK.length], abort.signal)).then(
+      (read) => status = read,
       (error) => {
         if (abort.signal.aborted) return
         mine.release?.()

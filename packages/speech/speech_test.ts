@@ -26,6 +26,7 @@ import {
   unbase64,
   type Words,
 } from './mod.ts'
+import { pageLine, talkingCall } from './testing.ts'
 
 // A provider answering every call with `said`, keeping what it was asked.
 let answering = (
@@ -1740,6 +1741,64 @@ test('GPT-Live upgrades a saved Sol backend and uses the new cache rate', () => 
     }),
   )
   equal(stream.close().dollars.toFixed(6), '0.000400')
+})
+
+test('an acknowledgement timeout on a browser-owned line says whether the request was still waiting for quiet', async () => {
+  for (let quiet of [false, true]) {
+    let time = clock()
+    let s = socket(), errors: unknown[] = []
+    let c = talkingCall(false, {
+      time,
+      talk: (told) =>
+        talk({
+          provider: OPENAI,
+          key: 'k1',
+          model: 'gpt-live-1.2',
+          session: 'live_1',
+          format: pageLine.format,
+          instructions: 'Be brief.',
+          open: s.open,
+          time,
+          told,
+        }),
+      report: (e) => void errors.push(e),
+    }, pageLine)
+    s.fire('open')
+    let event = (e: object) => s.fire('message', JSON.stringify(e))
+    let input = (byte: number) =>
+      event({
+        type: 'session.input_audio.append',
+        audio: base64(new Uint8Array(48_000).fill(byte)),
+      })
+    event({ type: 'session.started' })
+    input(16)
+    event({ type: 'session.input_transcript.delta', delta: 'Do the work.' })
+    event({ type: 'session.delegation.created', delegation: { id: 'd1' } })
+    if (quiet) {
+      input(0)
+      event({ type: 'session.output_transcript.delta', delta: 'One moment.' })
+    }
+    await time.advance(2999)
+    equal(c.asked, [])
+    equal(s.json().some((m) => m.type == 'session.commentary.append'), quiet)
+    await time.advance(1)
+    await until(() => c.asked.length == 1)
+    equal(c.asked, ['Do the work.'])
+    equal(errors.length, 1)
+    equal(
+      (errors[0] as Error).message,
+      'The call did not play its acknowledgement',
+    )
+    equal({ ...(errors[0] as Error) }, {
+      attached: true,
+      waitingForQuiet: !quiet,
+      outputTranscript: quiet,
+      outputAudio: false,
+    })
+    c.call.answered('Done.')
+    c.frame({ stop: true })
+    await c.call.ended
+  }
 })
 
 test('GPT-Live is asked to say what comes while the caller talks once they are quiet', () => {

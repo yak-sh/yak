@@ -1353,8 +1353,16 @@ export type Talked = {
 /** A talk stream: audio in, the model's audio and words out. */
 export type Talk = {
   send: (audio: Uint8Array) => void
-  /** ask the model to say `text` */
-  say: (text: string, from?: string) => void
+  /** Ask the model to say `text`. A duplex stream can describe whether the
+   * request is still waiting for quiet and what output has arrived since. */
+  say: (text: string, from?: string) =>
+    | void
+    | (() => {
+      attached: boolean
+      waitingForQuiet: boolean
+      outputTranscript: boolean
+      outputAudio: boolean
+    })
   /** tell the model something it knows from now on, saying nothing of it */
   tell: (text: string, from?: string) => void
   /** the seconds heard so far, and what the stream cost */
@@ -2086,7 +2094,8 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
   }
   // What the model is asked to say while the caller talks, sent once they
   // are `QUIET`: appended over their words, it can go unsaid.
-  let talking = false, unsaid: string[] = []
+  let talking = false, unsaid: (() => void)[] = []
+  let transcripts = 0, audioFrames = 0
   let cancelHeard: (() => void) | undefined
   let cancelSaid: (() => void) | undefined
   let time = o.time ?? system
@@ -2172,6 +2181,7 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
         }
       }
       if (x.saying) {
+        transcripts++
         saying += x.saying
         saidParts.push(part(x.saying, x.at))
         o.told.saying?.(saying, saidParts[0].start)
@@ -2180,6 +2190,7 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
       if (x.input) took(x.input)
       if (x.seconds) billed = Math.max(billed, x.seconds)
       if (x.audio) {
+        audioFrames++
         let audio = say(x.audio)
         spoken(audio)
         let audible = sounds(audio, format)
@@ -2269,7 +2280,7 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
     }
     if (talking && quiet >= QUIET) {
       talking = false
-      unsaid.splice(0).forEach(send)
+      for (let voice of unsaid.splice(0)) voice()
     }
   }
   let see = (source?: string) => {
@@ -2315,7 +2326,20 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
     },
     say: (text, from) => {
       let m = t.say(wording(text, from))
-      talking ? unsaid.push(...m) : m.forEach(send)
+      let transcript = transcripts, audio = audioFrames
+      let waitingForQuiet = talking
+      let speak = () => {
+        waitingForQuiet = false
+        m.forEach(send)
+      }
+      if (talking) unsaid.push(speak)
+      else speak()
+      return () => ({
+        attached: !!attached,
+        waitingForQuiet,
+        outputTranscript: transcripts > transcript,
+        outputAudio: audioFrames > audio,
+      })
     },
     tell: (text, from) => t.tell(wording(text, from)).forEach(send),
     spent,
