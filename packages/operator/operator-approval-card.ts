@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
-// An approval as a line of its person's conversation (yaks.app's operator-approvals.ts):
-// what its row holds, the digest its link and its card are bound to, and the
-// card the web draws of it. Pure, so the browser's conversation draws it too.
+// An approval as a line of its person's conversation
+// (./operator-approval-answer.ts): what its row holds, the digest its link and
+// its card are bound to, and the card the web draws of it. Pure, so the
+// browser's conversation draws it too.
 import type { Bundle } from '@yaks/graph'
 import { sha256 } from '@yaks/graph/sha256'
 import { Card, ErrorNotice } from '@yaks/ui/parts'
@@ -48,7 +49,7 @@ export let WAS: Record<Was, string> = {
 
 /** Why an approval nobody answered no longer waits: what it acts on is
  * settled, so it leaves Updates, and a press of it says this
- * (`cancelled.reason`, yaks.app's operator-approvals.ts `settling`). */
+ * (`cancelled.reason`, ./operator-settle.ts `settling`). */
 export let SETTLED = {
   /** the Operator asked for the same act again, in a newer approval */
   again: 'It was asked for again, and the newer request is the one to ' +

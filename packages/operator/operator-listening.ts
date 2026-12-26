@@ -107,7 +107,7 @@ export type Asking = {
   onboarding?: { email: string | null }
   // The number the words came from, by text or call: their turn's
   // privileged acts wait for a tap on a link texted to it
-  // (operator-approvals.ts).
+  // (./operator-approval-answer.ts).
   confirm?: string
   // The model that answers these words, where not the Operator's own (a
   // call's, speech.ts `setupOf`); one its provider does not serve is

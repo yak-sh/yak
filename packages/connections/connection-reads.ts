@@ -304,9 +304,10 @@ export let connectionReads = <E extends ConnectionEnv>(
    * act opens the link or keeps it to members, in the person's words: nobody
    * where everyone holding a level on the app, and all the code running with
    * it, is the space's own, and then any of its apps may be given it without
-   * asking (operator-approvals.ts). The act's choice, the link, and the
-   * integration's default determine visitor access. Null where the connection
-   * belongs to another space or the app is missing or trashed. */
+   * asking (@yaks/operator/operator-approval-answer). The act's choice, the
+   * link, and the integration's default determine visitor access. Null where
+   * the connection belongs to another space or the app is missing or trashed.
+   */
   let outsiders = async (
     env: E,
     space: Space,

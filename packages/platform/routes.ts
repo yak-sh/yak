@@ -70,7 +70,7 @@ export let BLOCKER = 'blocker'
 /** The person's Updates from every space's Operator. */
 export let UPDATES = '/updates'
 /** A texted link's page approving one act the Operator was asked for by a
- * number alone (yaks.app's operator-approvals.ts). */
+ * number alone (@yaks/operator/operator-approval-answer). */
 export let APPROVE = '/approve'
 export let ACCOUNT = 'account'
 // The router, headings, sidebar and site search read the same page names.

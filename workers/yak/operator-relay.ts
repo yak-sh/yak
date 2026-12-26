@@ -421,12 +421,16 @@ export let decisionRelay = (
       )
     }
     // Their answer to an approval is their tap: its act runs on Approve
-    // (operator-approvals.ts `answered`), so only words that prove them
-    // answer it, and the system writes it, as it writes their press
+    // (@yaks/operator/operator-approval-answer `answered`), so only words that
+    // prove them answer it, and the system writes it, as it writes their press
     // (@yaks/operator/graph `answering`).
     let approval = !!(row.operator_approval || row.approval_ask)
     if (approval) {
-      let { checkApproval, vouching } = await import('./operator-approvals.ts')
+      let [{ checkApproval }, { vouching }, { needed }] = await Promise.all([
+        import('@yaks/operator/operator-approval-answer'),
+        import('@yaks/operator/operator-approval-policy'),
+        import('./tools.ts'),
+      ])
       if (!vouching(line!)) {
         throw refuse(
           'access',
@@ -439,6 +443,7 @@ export let decisionRelay = (
         ctx.person,
         (space) =>
           (ctx.reopen?.(true) ?? ctx.dir).role({ eid: space }, ctx.person),
+        needed,
       )
     }
     let actor = { by: ctx.person, via: context!.session }

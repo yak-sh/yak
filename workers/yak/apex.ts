@@ -29,7 +29,7 @@ import * as freeSpaces from './free-spaces.ts'
 import * as inviteCredit from './invite-credit.ts'
 import * as browse from './browse.ts'
 import * as dirPart from './directory.ts'
-import { directory } from './directory.ts'
+import { directory, directoryOf } from './directory.ts'
 import { copyOf } from '@yaks/directory/directory-copy'
 import { bound, type Env, type Handler } from './env.ts'
 import * as gallery from './gallery.ts'
@@ -303,11 +303,34 @@ export let routes = (env: Env): Passing[] => {
     // drafts and saves, and every open tab's release check (public/release.js).
     ...on(`${site.HOME_API}api/*`, (req) => homeDoor(req, env, true)),
     // A texted link approving one act its Operator was asked for by a number
-    // alone (operator-approvals.ts).
+    // alone (@yaks/operator/operator-approval-answer).
     ...on(
       APPROVE,
-      async (req) =>
-        (await import('./operator-approvals.ts')).approvalDoor(req, env),
+      async (req) => {
+        let [{ approvalDoor }, { sessionAt }, { page }, { kernelOf }] =
+          await Promise.all([
+            import('@yaks/operator/operator-approval-link'),
+            import('./session.ts'),
+            import('./pages.ts'),
+            import('./build-door.ts'),
+          ])
+        return approvalDoor(req, env, {
+          secret: () => {
+            if (!env.SESSION_SECRET) {
+              throw new Error('SESSION_SECRET is not set')
+            }
+            return env.SESSION_SECRET
+          },
+          person: async (req) => (await sessionAt(req, env))?.person ?? null,
+          space: (eid) => directoryOf(env.STORE).at(eid),
+          page: (at, ...parts) => page(env, at, ...parts),
+          answer: async (eid, asked) => {
+            let answer = await kernelOf(env, eid)('/operator/approval', asked)
+            if (!answer.ok) throw new Error(`approval: ${await answer.text()}`)
+            return await answer.json()
+          },
+        })
+      },
     ),
     // The whole of a text that went cut to fit (text-whole.ts).
     ...on('/text/*', async (req, path) => {

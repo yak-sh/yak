@@ -59,7 +59,8 @@ let browsing = (env: Env) => !!env.LOADER && hasScriptBrowser(env)
 // A host that narrows a turn once it heard words it cannot vouch for says
 // which nested answers brought them (`hears`), by its direct calls' rule,
 // and a host that confirms some calls first keeps them out of scripts
-// (`unscripted`, operator-approvals.ts), so they are only ever called direct.
+// (`unscripted`, @yaks/operator/operator-approval-policy), so they are only
+// ever called direct.
 export let coded = <T extends Options>(
   opts: T & Pick<Coding, 'hears'> & {
     /** The tools this caller keeps in its own graph, under their usual names.

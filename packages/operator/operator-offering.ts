@@ -172,7 +172,7 @@ export let offeringOf = ({
   // conversation. Forking and starting helpers are the conversation's own,
   // so they are left out. What a call's answer brought from someone else
   // (`heard`) is kept for the rest of the call, so a privileged act after it
-  // waits for the person's tap (operator-approvals.ts `steering`).
+  // waits for the person's tap (./operator-steering.ts `steering`).
   let tools: Offers['tools'] = async (held, space, confirm) => {
     let { session, fresh } = await conversing(held, space)
     if (fresh) await g.apply([fresh], { trusted: true })

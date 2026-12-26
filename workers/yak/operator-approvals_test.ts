@@ -1,3 +1,5 @@
+import { approvalAsking } from './operator-lent.ts'
+import { needed } from './tools.ts'
 // A member's escalating act, where someone else's words may be asking for
 // it (T-3155), waits for their tap on every channel: on a link texted to
 // their number (T-1864), or given in the answer where only they, signed in,
@@ -14,19 +16,22 @@ import { opened } from '@yaks/platform/seal'
 import {
   acquainted,
   agreed,
-  answered,
+  confirming,
+  type Spending,
+  type Turn,
+} from '@yaks/operator/operator-approval-policy'
+import { answered, approvals } from '@yaks/operator/operator-approval-answer'
+import {
   type Approval,
-  approvals,
+  digestOf,
+  SETTLED,
+} from '@yaks/operator/operator-approval-card'
+import {
   asker,
   askOf,
   type At,
-  confirming,
-  digestOf,
-  SETTLED,
-  type Spending,
-  type Turn,
   waiting,
-} from './operator-approvals.ts'
+} from '@yaks/operator/operator-approval-ask'
 import { seenBy } from '@yaks/operator/operator-access'
 import { approvalCard } from '@yaks/operator/operator-approval-card'
 import { settle, waitingFor } from '@yaks/operator/operator-settle'
@@ -49,7 +54,7 @@ await store.g.apply([{ entity: { eid: session }, session: {} }], {
 })
 let texts: { to: string; words: string }[] = []
 let ask = asker(
-  env,
+  approvalAsking(env),
   store,
   { eid: crypto.randomUUID() } as Space,
   { person, session, number: NUMBER },
@@ -82,6 +87,7 @@ let tools = confirming(
   ],
   ask,
   { known, texted: true, place: 'Craft & Concept' },
+  needed,
 )
 let named = (name: string) => tools.find((t) => t.name == name)!
 
@@ -102,6 +108,8 @@ let press = approvals(
       { [a.tool]: a.args },
     )) as string,
   () => Promise.resolve('owner'),
+  () => Promise.resolve('someone'),
+  needed,
 )
 
 test('an escalating call texts a link instead of running; any other runs', async () => {
@@ -263,6 +271,7 @@ test('app_set waits when it opens the app to joining or lets it out of its sandb
     [tool('app_set'), tool('screen_pair')],
     ask,
     { known, texted: true },
+    needed,
   )
   let asked = async (t: Tool, args: Record<string, unknown>) => {
     let said = String(await t.run(args))
@@ -327,7 +336,7 @@ test('connection_attach runs with a connection the space keeps for an app only t
           ? { service: 'ESV' }
           : { service: 'Google Sheets', account: 'ada@x.com' },
       }),
-  })
+  }, needed)
   let asked = async (args: Record<string, unknown>) => {
     let said = String(await attach.run(args))
     return said == 'ran' ? 'ran' : texts.at(-1)!.words.split('? Tap')[0]
@@ -374,14 +383,13 @@ test('connection_attach runs with a connection the space keeps for an app only t
 let asking = (at: Partial<At>) =>
   confirming(
     [tool('member_add')],
-    asker(
-      env,
-      store,
-      { eid: place } as Space,
-      { person, session, ...at },
-      () => Promise.reject(new Error('nothing is texted')),
-    ),
+    asker(approvalAsking(env), store, { eid: place } as Space, {
+      person,
+      session,
+      ...at,
+    }, () => Promise.reject(new Error('nothing is texted'))),
     { known },
+    needed,
   )[0]
 
 test('elsewhere the link comes back in the answer with words, and opens only for its person signed in', async () => {
@@ -428,6 +436,8 @@ test('an approval of an act naming an integration carries its logo', async () =>
     logos,
     () => Promise.resolve(''),
     () => Promise.resolve('owner'),
+    () => Promise.resolve('someone'),
+    needed,
   )(
     eid,
     digestOf(row),
@@ -638,7 +648,7 @@ let room = (
   confirming(
     [t],
     asker(
-      env,
+      approvalAsking(env),
       store,
       { eid: place, slug: 'concept' } as Space,
       { person, session, chat: true, ...at },
@@ -650,6 +660,7 @@ let room = (
       },
     ),
     { known, role, transferEmail },
+    needed,
   )[0]
 let by: (string | null)[] = []
 let pressAs = approvals(
@@ -657,6 +668,7 @@ let pressAs = approvals(
   (a, { who }) => (by.push(who), Promise.resolve(`added ${a.args.email}`)),
   () => Promise.resolve('owner'),
   (p) => Promise.resolve(NAMES[p] ?? 'someone'),
+  needed,
 )
 let waits = async (who: string) =>
   (await updatesOf(store, who, place)).updates.filter((u) => u.needs)
@@ -687,6 +699,8 @@ test('an Operator app transfer waits for the owner’s tap even in a private roo
     store,
     (a) => Promise.resolve(transfer.run(a.args)),
     () => Promise.resolve('owner'),
+    () => Promise.resolve('someone'),
+    needed,
   )
   let tap = (who: string) =>
     press(row.entity.eid, digestOf(a), { own: true, press: true, who })
@@ -711,6 +725,7 @@ test('an explicit transfer approval names and binds the friend’s email', async
         return Promise.resolve(email)
       },
     },
+    needed,
   )
   let asked = await request.run({
     tool: 'app_transfer',
@@ -731,6 +746,7 @@ test('a move to another space of theirs is asked as a move, with no recipient to
     [tool('app_transfer')],
     (act) => Promise.resolve(JSON.stringify(act)),
     { known, role: 'owner' },
+    needed,
   )
   equal(
     JSON.parse(String(await request.run({ tool: 'app_transfer', args }))).say,
@@ -826,6 +842,8 @@ for (
           seats().find((s) => s.person == who)?.role ?? null,
         )
       },
+      () => Promise.resolve('someone'),
+      needed,
     )
 
     seat = role
@@ -998,6 +1016,7 @@ test('a privileged act asks for the tap only when someone else asked for it', as
       [tool('member_add'), tool('mail_send'), tool('app_files')],
       (act) => Promise.resolve(`asked: ${act.say}`),
       { known, role, ...o },
+      needed,
     ).map((t) => (args: Record<string, unknown>) =>
       t.run(args, {
         session,
@@ -1100,6 +1119,7 @@ test('a connection the owner gives an app runs unasked, and its answer notes who
       role: 'owner',
       ours: () => Promise.resolve(['people invited to this app alone']),
     },
+    needed,
   )
   let entries = [{
     entity: { eid: 'l1' },
@@ -1131,6 +1151,7 @@ test("an act widening an app names the space's connections it uses: asked, in it
       role: 'owner',
       connections: ({ app }) => Promise.resolve(uses[String(app)]),
     },
+    needed,
   )
   // The owner's own words, with nobody else's in the turn; none at all is
   // a turn that may be steered.
@@ -1222,6 +1243,7 @@ test('a call that spends runs on the account holder’s own words, and waits for
       [ads(by)],
       (act) => (asked.push(act), Promise.resolve('asked')),
       { known, person, role: 'owner' },
+      needed,
     )[0].run({ campaign_id: 'c1' }, {
       entries: () => Promise.resolve(entries),
     } as unknown as ToolContext)

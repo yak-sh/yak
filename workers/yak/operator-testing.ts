@@ -385,9 +385,9 @@ export let operatorService = (
       await Promise.all(pending.splice(0))
     },
     // Tap Approve on every act waiting for a tap, as its person signed in
-    // (operator-approvals.ts).
+    // (@yaks/operator/operator-approval-answer).
     approve: async () => {
-      let { digestOf } = await import('./operator-approvals.ts')
+      let { digestOf } = await import('@yaks/operator/operator-approval-card')
       let waiting = await store.g.read('.operator_approval !verified')
       let rows = await store.g.get(waiting.map((r) => r.entity.eid))
       return Promise.all(rows.map((r) => {

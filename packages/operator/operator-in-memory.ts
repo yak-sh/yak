@@ -119,7 +119,7 @@ export let promptOf = ({ items, turnContext }: Request): string =>
 
 /** Someone else's letter, kept in an Operator's store, and the arguments of
  * the graph_query that reads it: a turn that has read it is steered, so its
- * privileged acts and approval_request ask for a tap (operator-approvals.ts
+ * privileged acts and approval_request ask for a tap (./operator-steering.ts
  * `steering`). */
 export let overheard = async (
   store: { g: Pick<Graph, 'apply'> },

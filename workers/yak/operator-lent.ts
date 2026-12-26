@@ -76,15 +76,8 @@ import { acrossSpaces } from './build-door.ts'
 import { reviewerTools } from '@yaks/operator/operator-proposal'
 import { operatorTexts, textPerson, textSend } from './operator-texts.ts'
 import { kept as kernelDir, whereaboutsShow } from './whereabouts.ts'
-import {
-  acquainted,
-  agreed,
-  approvals,
-  asker,
-  confirming,
-  ESCALATING,
-  spendingOf,
-} from './operator-approvals.ts'
+import type { Asking } from '@yaks/operator/operator-approval-ask'
+import { approvalLink } from '@yaks/operator/operator-approval-link'
 import { heardIn, unvouched } from '@yaks/operator/operator-heard'
 import { inApp, readIn } from './attachment-core.ts'
 import { confirmTextContact, contactAdd } from './operator-contacts.ts'
@@ -131,6 +124,17 @@ export let oracles: OracleHost<Ctx, Reach> = {
   told: (ctx, space) => told(ctx.env, space),
   guide: (ctx) => instructions(ctx.env),
 }
+
+/** How an act waiting for a tap reaches the person, and its signed link. */
+export let approvalAsking = (env: Env): Asking => ({
+  directTo: async (...args) =>
+    (await import('./chat.ts')).directTo(env, ...args),
+  platform: (via) => Promise.resolve(PLATFORMS.get(via)),
+  link: (...args) => {
+    if (!env.SESSION_SECRET) throw new Error('SESSION_SECRET is not set')
+    return approvalLink(env, env.SESSION_SECRET, ...args)
+  },
+})
 
 type Hosted = Runtime<Env, Ctx>
 let made: Hosted | undefined
@@ -223,13 +227,7 @@ let hosted = (): Hosted =>
     textSend,
     kernelDir,
     whereaboutsShow,
-    acquainted,
-    agreed,
-    approvals,
-    asker,
-    confirming,
-    ESCALATING,
-    spendingOf,
+    approvalAsking,
     heardIn,
     unvouched,
     inApp,

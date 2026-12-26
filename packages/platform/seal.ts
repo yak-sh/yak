@@ -72,7 +72,9 @@ export type Use =
   | 'oidc' // a sign-in at another provider, on its way back (oidc.ts)
   | 'passkey' // a passkey ceremony's challenge, between its two posts (passkeys.ts)
   | 'recovery' // a change of a space's recovery keys, until its passkey answers (recovery.ts)
-  | 'approval' // a tap approving one act asked for by text (operator-approvals.ts)
+  // a tap approving one act asked for by text
+  // (@yaks/operator/operator-approval-answer)
+  | 'approval'
   | 'machine' // a linked machine's own token (machine-link.ts)
   | 'pass' // the passes a browser holds on one app (passes.ts)
 

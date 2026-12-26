@@ -2340,7 +2340,7 @@ export let handleChannels = (
       await pointed(env, g, line.connection, row ? undefined : line.number)
     },
     // What came of an approval, said where it was asked
-    // (operator-approvals.ts `outcome`).
+    // (@yaks/operator/operator-approval-answer `outcome`).
     operator_approval_outcome: async (event) => {
       let [row] = await g.get([event.entity.eid])
       let { person, outcome } = part<Comp | undefined>(
@@ -2362,9 +2362,9 @@ export let handleChannels = (
       if (left) await attempt?.defer?.(left)
     },
     // An approval answered from the person's Updates or an alert is
-    // pressed as theirs (operator-approvals.ts `answered`).
+    // pressed as theirs (@yaks/operator/operator-approval-answer `answered`).
     operator_approval_answer: async (event) => {
-      let { answered } = await import('./operator-approvals.ts')
+      let { answered } = await import('@yaks/operator/operator-approval-answer')
       await answered(operator.store, operator.approve, event.entity.eid)
     },
     // What a stranger's conversation raised, answered in their Updates:
@@ -2380,7 +2380,7 @@ export let handleChannels = (
     },
     // Answered by someone else who may answer it, as theirs.
     operator_approval_ask_answer: async (event) => {
-      let { answered } = await import('./operator-approvals.ts')
+      let { answered } = await import('@yaks/operator/operator-approval-answer')
       await answered(operator.store, operator.approve, event.entity.eid)
     },
     // An app's question answered: written on the app's row as theirs

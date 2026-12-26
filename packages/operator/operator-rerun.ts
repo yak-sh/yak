@@ -15,7 +15,7 @@
  * The original approval requirements still apply. A conversation keeps its
  * channel and confirmation number (operator-runtime.ts `carrying`). When someone
  * else's words steered the stopped turn, the rerun is marked `heard` too
- * (operator-approvals.ts `steering`).
+ * (./operator-steering.ts `steering`).
  */
 import { workingAt } from './operator-working.ts'
 import { line as q } from '@yaks/query'

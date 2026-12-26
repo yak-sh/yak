@@ -10,7 +10,7 @@
 // the credential is added at the boundary and only the integration's hosts
 // are reached. Every call runs as asked, a write as much as a read, as the
 // tools made for a service do: only yaks.app's own privileged acts wait for
-// the person's tap (operator-approvals.ts `ESCALATING`).
+// the person's tap (@yaks/operator/operator-approval-policy `ESCALATING`).
 //
 // A chat platform is the same call (operator-rooms.ts `roomApi`): read with
 // GET as the bot of a room the Operator was addressed in, within the servers

@@ -1,3 +1,5 @@
+import { approvalAsking } from './operator-lent.ts'
+import { needed } from './tools.ts'
 // A press on the Operator's message in a chat room is answered for its
 // presser alone (T-2360): a private message's words only to the one it is
 // for, and an approval's Approve or Decline only as the person it asks.
@@ -5,7 +7,8 @@ import { equal, test } from '@yaks/testing'
 import { line } from '@yaks/query'
 import { accountEid, notice, posting, type Press, PRIVATE } from '@yaks/chat'
 import { operatorMemory } from './operator-testing.ts'
-import { approvals, asker, ROOM } from './operator-approvals.ts'
+import { approvals } from '@yaks/operator/operator-approval-answer'
+import { asker, ROOM } from '@yaks/operator/operator-approval-ask'
 import { pressAnswer } from '@yaks/operator/operator-private'
 import { discord } from '@yaks/discord'
 import type { Env } from './env.ts'
@@ -25,6 +28,8 @@ let approve = approvals(
     return Promise.resolve('ran')
   },
   () => Promise.resolve(role),
+  () => Promise.resolve('someone'),
+  needed,
 )
 let press = (control: string, id = 'ann'): Press => ({
   id: 'i1',
@@ -76,7 +81,7 @@ test('a private message is one row, posted as a notice, whose words and buttons 
 
 test("an approval's Approve counts only from the account linked to its person, once; Decline spends it undone", async () => {
   let ask = asker(
-    { SESSION_SECRET: 'secret' } as Env,
+    approvalAsking({ SESSION_SECRET: 'secret' } as Env),
     store,
     { eid: crypto.randomUUID() } as Space,
     { person, session },

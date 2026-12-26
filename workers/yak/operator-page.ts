@@ -787,8 +787,9 @@ export let operatorAnswer = async (
       'x-yak-kernel': '1',
     })
   }
-  // Approve or Decline on an approval's card (operator-approvals.ts
-  // `approvalCard`), pressed by whoever is signed in.
+  // Approve or Decline on an approval's card
+  // (@yaks/operator/operator-approval-card `approvalCard`), pressed by whoever
+  // is signed in.
   if (q.has('approval') && req.method == 'POST') {
     // A page's opened before the press went to the store.
     return Response.json(pressedOf(

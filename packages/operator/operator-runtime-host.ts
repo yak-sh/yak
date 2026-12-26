@@ -545,35 +545,8 @@ export type Host<
     space: string,
     dir: () => Pick<Directory, 'at' | 'appAt'>,
   ) => Tool
-  acquainted: (store: OperatorStore, members: () => Promise<string[]>) => Known
-  agreed: (t: Tool & Spending) => Tool
-  approvals: (
-    store: OperatorStore,
-    run: (
-      a: import('./operator-approval-card.ts').Approval,
-      by: { who: string | null; space: string },
-    ) => Promise<string>,
-    roleAt: (space: string, person: string) => Promise<Role | null>,
-    named?: (person: string) => Promise<string>,
-  ) => (
-    eid: string,
-    digest: string,
-    { press, decline, who, own, updates, room }?: Press,
-  ) => Promise<Standing>
-  asker: (
-    env: Env,
-    store: OperatorStore,
-    space: Space,
-    at: At,
-    text: (number: string, words: string) => Promise<unknown>,
-    others?: Others,
-  ) => AskApproval
-  confirming: (tools: Tool[], ask: AskApproval, turn: ApprovalTurn) => Tool[]
-  ESCALATING: Record<string, unknown>
-  spendingOf: (
-    t: Pick<import('@yaks/graph').Tool, 'meta'>,
-    run: (t: NamedTool) => Tool['run'],
-  ) => Spending
+  /** how an act waiting for a tap reaches the person, and its link */
+  approvalAsking: (env: Env) => import('./operator-approval-ask.ts').Asking
   heardIn: (g: Pick<Graph, 'read'>, out: Bundle[]) => Promise<boolean>
   unvouched: (
     g: Pick<Graph, 'read'>,

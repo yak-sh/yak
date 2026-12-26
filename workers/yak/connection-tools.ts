@@ -10,7 +10,7 @@ import { url } from '@yaks/platform/host'
 import { type Ctx, inApp, inSpace } from './tool.ts'
 import { text } from '@yaks/tools/arguments'
 import { sandboxed } from '@yaks/platform/installs'
-import type { Turn } from './operator-approvals.ts'
+import type { Turn } from '@yaks/operator/operator-approval-policy'
 import { serviceOffer } from './app-services.ts'
 import { addAt, INTEGRATIONS, rated, rating } from './integrations.ts'
 import type { Reach } from '@yaks/connections/reach'
@@ -45,11 +45,12 @@ export let integrationsReach = (ctx: Ctx): Reach['integrations'] => ({
 })
 
 /** What a turn's approvals know of the app and connection a call names
- * (operator-approvals.ts `Turn`), each app found as its tool finds it, by
- * slug, eid, or space/slug: who outside the space a connection given to it
- * would reach, how the person knows both, and the space's connections it
- * already uses, which an act widening it opens further. An update of a copy
- * out of the sandbox brings only code its space vets, so it opens none. */
+ * (@yaks/operator/operator-approval-policy `Turn`), each app found as its tool
+ * finds it, by slug, eid, or space/slug: who outside the space a connection
+ * given to it would reach, how the person knows both, and the space's
+ * connections it already uses, which an act widening it opens further. An
+ * update of a copy out of the sandbox brings only code its space vets, so it
+ * opens none. */
 export let appConnections = (
   ctx: Ctx,
 ): Required<Pick<Turn, 'ours' | 'named' | 'connections'>> => ({

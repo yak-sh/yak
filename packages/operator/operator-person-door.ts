@@ -221,7 +221,7 @@ export let personDoor = (lent: PersonLent): PersonDoor => {
         },
       }),
       // Pressed on an approval's card in the person's conversation
-      // (operator-approvals.ts `approvalCard`): theirs alone.
+      // (./operator-approval-card.ts `approvalCard`): theirs alone.
       press: async ({ approval, digest, act }: Pressing) =>
         (await lent.work()).approve(approval, digest, {
           press: act == 'approve',

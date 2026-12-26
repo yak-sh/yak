@@ -156,12 +156,16 @@ export let updating = async (
     ])
     : []
   if (str('choose') && (row?.operator_approval || row?.approval_ask)) {
-    let { checkApproval } = await import('./operator-approvals.ts')
+    let [{ checkApproval }, { needed }] = await Promise.all([
+      import('@yaks/operator/operator-approval-answer'),
+      import('./tools.ts'),
+    ])
     await checkApproval(
       store,
       row,
       person,
       () => Promise.resolve(held.role ?? null),
+      needed,
     )
   }
   let raised = !!row?.escalation

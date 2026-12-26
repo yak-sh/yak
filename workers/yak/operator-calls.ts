@@ -172,7 +172,7 @@ export type Ticket = {
    * its words are the caller's; any other's are marked unverified, and its
    * answers are texted to `from` rather than said ({@link vouched}). Either
    * way its privileged acts wait for a tap on a link texted to `from`
-   * (operator-approvals.ts) */
+   * (@yaks/operator/operator-approval-answer) */
   attested?: boolean
   /** a chat platform's voice room the call is, rather than a phone's line
    * (chat-voice.ts): the bot's connection, the server and the room. Its
@@ -1451,7 +1451,7 @@ export let calling = async (
   // In a voice room, who spoke last: the words asked of the Operator are
   // theirs, as a room's are their writer's, and the call is told their name.
   // An ask, or a line kept, that may carry someone else's words is `heard`
-  // and steers its turn (operator-approvals.ts `steering`).
+  // and steers its turn (@yaks/operator/operator-steering `steering`).
   let room = ticket.room
     ? speakers({
       identify: (account) => speakingIn(env, ticket.room!, account),

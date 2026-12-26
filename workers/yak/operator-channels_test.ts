@@ -1614,8 +1614,8 @@ test("what others said in a room is heard beside a member's words, and its basic
 })
 
 // A member's turn keeps every tool they hold (T-1902), led by others' words
-// or not, and a privileged act one led by them calls waits for their tap (operator-approvals.ts
-// `steering`).
+// or not, and a privileged act one led by them calls waits for their tap
+// (@yaks/operator/operator-steering `steering`).
 test("a member's turn led by others' words keeps their tools, and member_add waits for their tap", async () => {
   let [led, , own, mixed] = barnAsks
   for (let door of ['mail_send', 'member_add', 'graph_apply']) {

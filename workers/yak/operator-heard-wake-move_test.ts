@@ -9,7 +9,7 @@ import type { Item } from '@yaks/model'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
-import { ESCALATING } from './operator-approvals.ts'
+import { ESCALATING } from '@yaks/operator/operator-approval-policy'
 import { heardWakes } from '@yaks/operator/operator-heard-wake-move'
 import { HEARD_WAKES } from '@yaks/operator/operator-heard-wakes'
 

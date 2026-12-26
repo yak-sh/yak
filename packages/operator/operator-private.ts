@@ -5,7 +5,7 @@
 // - Show me, on a private message (`chat_private{to}`, chat_send's `to`):
 //   its words and buttons, to the one account it is for; anyone else is
 //   told whom it is for, and nothing of it.
-// - Approve or Decline, on an approval sent there (operator-approvals.ts
+// - Approve or Decline, on an approval sent there (./operator-approval-ask.ts
 //   `ROOM`): the approval answered as the person the presser's linked
 //   account is, which the approval's own rule decides (`approvals`), as a
 //   press of its link signed in as them would be.

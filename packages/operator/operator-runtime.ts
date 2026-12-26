@@ -1,4 +1,13 @@
 import { named } from './operator-named.ts'
+import { approvals } from './operator-approval-answer.ts'
+import { asker } from './operator-approval-ask.ts'
+import {
+  acquainted,
+  agreed,
+  confirming,
+  ESCALATING,
+  spendingOf,
+} from './operator-approval-policy.ts'
 import * as personas from './operator-persona.ts'
 import {
   oracleContext,
@@ -365,13 +374,7 @@ export let runtime = <
     textSend,
     kernelDir,
     whereaboutsShow,
-    acquainted,
-    agreed,
-    approvals,
-    asker,
-    confirming,
-    ESCALATING,
-    spendingOf,
+    approvalAsking,
     heardIn,
     unvouched,
     inApp,
@@ -2257,9 +2260,9 @@ export let runtime = <
     // watch, draw, report, and reach their Google are the space's work, offered
     // to someone who writes in it and to nobody else (D-151808).
     // A member's privileged acts wait for their tap where someone else's words
-    // may be asking for them (operator-approvals.ts `steering`): `confirm` names the number its links are texted to, and left out, the
-    // session's own words say (`confirmAt`). An act a tap `approved` asks
-    // nothing again.
+    // may be asking for them (./operator-steering.ts `steering`): `confirm`
+    // names the number its links are texted to, and left out, the session's own
+    // words say (`confirmAt`). An act a tap `approved` asks nothing again.
     let roster = async (
       session: string,
       o: { confirm?: string; approved?: boolean } = {},
@@ -2462,7 +2465,7 @@ export let runtime = <
       let hold = (name: string) =>
         listed.find((t) => t.name == name && !t.withheld)
       // How the words this turn answers came, which with what it read since
-      // says whether someone else's may be steering it (operator-approvals.ts
+      // says whether someone else's may be steering it (./operator-steering.ts
       // `steering`): a wake set in it keeps that (operator-schedules.ts).
       let came = {
         texted: !!confirm,
@@ -2546,7 +2549,7 @@ export let runtime = <
       let listened = (tools: Tool[]) =>
         tools.map((t) => ruled.has(t.name) ? t : attended(t))
       // A member's privileged acts wait for their tap where someone else's
-      // words may be asking for them (operator-approvals.ts `steering`): on a
+      // words may be asking for them (./operator-steering.ts `steering`): on a
       // link texted to their number, on a card in their chat, or on a link
       // given in the answer. In a private room, anyone whose role allows one
       // may vouch for them; one their role does not allow waits for someone's
@@ -2567,7 +2570,7 @@ export let runtime = <
           ? deferred(confirming(
             tools,
             asker(
-              env,
+              approvalAsking(env),
               store,
               space,
               {
@@ -2603,6 +2606,7 @@ export let runtime = <
               place: space.title || space.slug,
               ...appConnections(ctx),
             },
+            needed,
           ))
           : o.approved
           ? tools.map(agreed)
@@ -3127,12 +3131,14 @@ export let runtime = <
     // An approved act, run as a call of the session that asked it, through
     // the person's tools as they stand now and asking nothing again; one
     // their role does not allow, as a call of the conversation of whoever
-    // approved it, through theirs (operator-approvals.ts, operator-route.ts).
+    // approved it, through theirs (./operator-approval-answer.ts,
+    // operator-route.ts).
     let approve = approvals(
       store,
       offering.approved,
       (space, person) => dir().role({ eid: space }, person),
       async (person) => await named(person) ?? 'someone',
+      needed,
     )
 
     return {
@@ -3240,7 +3246,7 @@ export type Operator = Listens & {
     space: Space,
     /** the number the links its privileged acts wait on are texted to;
      * left out, as the conversation's newest words came
-     * (operator-approvals.ts) */
+     * (./operator-approval-answer.ts) */
     confirm?: string,
   ) => Promise<{
     tools: { name: string; description: string; parameters: object }[]
@@ -3272,7 +3278,7 @@ export type Operator = Listens & {
   scheduled: (row: Bundle, at: string) => Promise<void>
   /** Where the act a link approves stands for `who`, signed in, and with
    * `press` the tap that carries it out, or with `decline` the one that
-   * spends it undone (operator-approvals.ts `approvals`). */
+   * spends it undone (./operator-approval-answer.ts `approvals`). */
   approve: (
     approval: string,
     digest: string,

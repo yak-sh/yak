@@ -93,7 +93,7 @@ export let HEARSAY: Set<string> = new Set([
  * Operator handed over, what an app's code or the person's machine told, an
  * event in the space (a buyer's name and address can be in it), and every
  * channel of `HEARSAY`. A privileged act of a turn they start waits for the
- * person's tap (operator-approvals.ts `steering`). */
+ * person's tap (./operator-steering.ts `steering`). */
 export let RELAYED: Set<string> = new Set([
   SUPPORT_CHANNEL,
   'tasks',
@@ -119,9 +119,10 @@ export let UNPROVEN: Set<string> = new Set(['rcs'])
  * A text carries no carrier's mark of who sent it, so anyone can show a
  * member's number; but only the member's phone reads what is texted back. A
  * member's SMS turn holds their tools, and its privileged acts wait for a tap
- * on a link texted to that number ({@link confirmOf}, operator-approvals.ts).
- * SMS only: RCS stays in `UNPROVEN`, and it, iMessage or any channel that
- * comes to carry proof of its sender opts out of both by joining neither. */
+ * on a link texted to that number ({@link confirmOf},
+ * ./operator-approval-answer.ts). SMS only: RCS stays in `UNPROVEN`, and it,
+ * iMessage or any channel that comes to carry proof of its sender opts out of
+ * both by joining neither. */
 export let SMS: Set<string> = new Set(['text', 'texted'])
 
 /** How far a turn's channel holds back its tools: read-only, then each

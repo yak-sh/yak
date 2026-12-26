@@ -4,10 +4,10 @@
 // decision it filed for someone (decision_new). Each is
 // closed with why (`cancelled.reason`), so it leaves everyone's Updates and
 // nothing it would have done runs; a later press of an approval says why
-// (`SETTLED`). The Operator settles its own approvals (yaks.app's
-// operator-approvals.ts); a person settles what was asked of them, and the
-// platform's admin anything (operator_settle), with a note, so an ask a test
-// left behind never waits on the person it was asked of.
+// (`SETTLED`). The Operator settles its own approvals
+// (./operator-approval-answer.ts); a person settles what was asked of them, and
+// the platform's admin anything (operator_settle), with a note, so an ask a
+// test left behind never waits on the person it was asked of.
 import { line } from '@yaks/query'
 import type { Bundle, Graph } from '@yaks/graph'
 import { escalationOf } from '@yaks/session/escalate'

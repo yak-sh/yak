@@ -7,7 +7,7 @@
 // it (`wake.target`, operator-channels.ts `hear`), a call
 // runs with no model turn (@yaks/wake/run), and a brief starts a fresh helper
 // given the call's outcome. A wake set in a turn someone else's words may
-// have steered (operator-approvals.ts `steering`) is `heard`, and so is what
+// have steered (./operator-steering.ts `steering`) is `heard`, and so is what
 // it starts: the run of its call, its helper's turn and the turn its words
 // begin, whose privileged acts then wait for the person's tap. A subscription
 // is a wake that watches a query (`watch`): it fires only when the query's

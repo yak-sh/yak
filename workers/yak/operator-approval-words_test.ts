@@ -10,7 +10,7 @@ import { compiler } from '../../packages/esbuild/testing.ts'
 import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel, overheard } from './operator-testing.ts'
 import { operating } from './operator-lent.ts'
-import { type Approval, digestOf } from './operator-approvals.ts'
+import { type Approval, digestOf } from '@yaks/operator/operator-approval-card'
 
 let { env } = platform('operator-approval-words', {
   CODE_MODE: evaluate,
