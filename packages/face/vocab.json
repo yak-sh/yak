@@ -109,6 +109,9 @@
     },
     "face_detect": {
       "tool": true,
+      "asks": [
+        "With the participants’ permission, mark where faces appear in this fixture photo without saving portrait crops."
+      ],
       "title": "Find faces in a photo",
       "destructive": false,
       "description": "Find faces in an uploaded photo and save a portrait per face. Pass crop=false for detection alone.",
@@ -130,6 +133,9 @@
     },
     "face_crop": {
       "tool": true,
+      "asks": [
+        "Show a cropped headshot for the face we already marked in this fixture photo, with that person’s permission."
+      ],
       "title": "Save a face's portrait",
       "destructive": false,
       "idempotent": true,
@@ -149,6 +155,9 @@
     "face_scan_photo": {
       "$id": "urn:uuid:b5d4c12b-6e02-4478-ab3f-c3774094486f",
       "tool": true,
+      "asks": [
+        "With their permission, find everyone pictured in this imported fixture photo, save crops, and record that the photo was processed."
+      ],
       "title": "Find and crop all faces in a photo",
       "description": "Find and crop faces in an uploaded photo and record its scan. If inference is busy, return a queued job to watch with graph_show.",
       "destructive": false,
@@ -237,6 +246,9 @@
     "face_index_photo": {
       "$id": "urn:uuid:b07aa598-3e41-405a-8b75-612efd3ebec3",
       "tool": true,
+      "asks": [
+        "Our consenting participants enabled matching. Prepare the faces in this one scanned fixture photo for later matching."
+      ],
       "title": "Queue face indexing for a photo",
       "description": "Queue indexing of cropped faces in an imported photo and return the job to watch. An omitted authorization uses the space's instruction to process uploads automatically.",
       "destructive": false,
@@ -263,6 +275,9 @@
     "face_index_photos": {
       "$id": "urn:uuid:c5b15be9-7bea-413a-9149-21bc968adc6f",
       "tool": true,
+      "asks": [
+        "Queue the fixture album’s remaining scanned photos for matching, with the participants’ permission."
+      ],
       "title": "Queue face indexing for the app",
       "description": "Queue all scanned photo imports in this app that still need face indexing. The space must have recognition enabled. Returns the batch to watch and a query for its photo jobs.",
       "destructive": false,
@@ -466,6 +481,9 @@
     },
     "face_match": {
       "tool": true,
+      "asks": [
+        "With that person’s permission, use the confirmed example to suggest only clear matches among unlabelled faces in our fixture album."
+      ],
       "title": "Apply a confident face match",
       "description": "Name an indexed, unnamed face when its best human-confirmed match is clear. With from_tag, find earlier faces that can match a confirmed tag. Leave uncertain faces for review.",
       "destructive": false,
@@ -512,6 +530,9 @@
     "face_embed": {
       "$id": "urn:uuid:6d79dc7a-537a-4175-934f-0ff90472b266",
       "tool": true,
+      "asks": [
+        "With their permission, prepare this specific detected face in our fixture space for similarity matching and tell me if the crop is usable."
+      ],
       "title": "Compute a face's recognition vector",
       "destructive": false,
       "idempotent": true,
@@ -565,6 +586,9 @@
     "face_identify": {
       "$id": "urn:uuid:4ee4335e-133e-40e7-9b66-6b113b5e4177",
       "tool": true,
+      "asks": [
+        "This is me in the fixture group photo. Confirm my label on the face I selected."
+      ],
       "title": "Confirm who a face shows",
       "destructive": false,
       "idempotent": true,
@@ -591,6 +615,9 @@
     "face_unidentify": {
       "$id": "urn:uuid:57265a6f-c095-4b87-8069-d45586c1ed17",
       "tool": true,
+      "asks": [
+        "The label on my face in that photo is wrong. Unlink it without removing the photo."
+      ],
       "title": "Remove who a face shows",
       "destructive": true,
       "idempotent": true,
@@ -610,6 +637,9 @@
     "face_forget": {
       "$id": "urn:uuid:b6031f3b-fe42-49c7-be33-ce1a640e267b",
       "tool": true,
+      "asks": [
+        "Remove the data used to match my face with other photos. Keep the original picture."
+      ],
       "title": "Forget a face's recognition vector",
       "destructive": true,
       "idempotent": true,
@@ -735,6 +765,9 @@
     "face_confirm_group": {
       "$id": "urn:uuid:472ea3dd-1154-4d74-b98d-61b532dcbef9",
       "tool": true,
+      "asks": [
+        "I’ve reviewed these unlabelled pictures of me. Confirm they’re all of the same person without naming me yet."
+      ],
       "title": "Confirm an unnamed person",
       "description": "Confirm that the selected untagged faces show one person.",
       "destructive": false,
@@ -758,6 +791,9 @@
     "face_merge_group": {
       "$id": "urn:uuid:62e9a5a5-c616-4ace-a63b-d8e9d8da964e",
       "tool": true,
+      "asks": [
+        "I confirmed both sets are of me. Put them together under my existing label."
+      ],
       "title": "Merge an unnamed person",
       "description": "Move every confirmed face in the group to one person or unnamed group.",
       "destructive": true,
@@ -891,6 +927,9 @@
     "face_propose_name": {
       "$id": "urn:uuid:872e39c0-f4cb-4cff-9bd8-53158a329519",
       "tool": true,
+      "asks": [
+        "Start a review using the captions and photos our fixture participants have approved to suggest a possible name, without confirming it."
+      ],
       "title": "Ask a vision model for a name",
       "description": "Open a metered model turn from the group’s approved photo and documentary clues.",
       "destructive": false,
@@ -909,6 +948,9 @@
     "face_record_name": {
       "$id": "urn:uuid:330e449d-709b-4fb0-9ff5-3c92f4aa0052",
       "tool": true,
+      "asks": [
+        "Save the suggested label and supporting clues from that reviewed result so a person can decide, without confirming the label."
+      ],
       "title": "Record a proposed name",
       "description": "Record a name and its evidence from the request’s model reply for people to review.",
       "destructive": false,
