@@ -451,6 +451,14 @@ has passed until the filler puts the plain ones in place. `pending(fts)` keeps
 an index still being filled guarded on the next call. @yaks/sqlite's owed work
 (`filler`) is one; returning undefined rebuilds as before.
 
+`merge(db, fields, sizes?)` does one window of merging an index that deletes
+have grown, and answers whether it found one. FTS5 writes a delete as a new
+entry and frees the old one only when the segments holding both merge, so an
+index gives nothing back until then. A merge starts when the pages outside an
+index's largest segment pass both `least` (1,000) and `share` (a quarter) of
+that segment; each window writes about `step` (100) pages. Call it until it
+answers false, each time in a transaction of its own.
+
 A schema installer can use `{ heal: false }` to skip the content census of
 retained indexes. Missing indexes and changed views or writers are still
 rebuilt; unchanged indexes keep their terms without reading their content:

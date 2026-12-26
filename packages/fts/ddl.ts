@@ -422,6 +422,88 @@ let command = (fts: string, word: string, rank?: number): Insert => ({
   rows: [[lit(word), ...(rank == null ? [] : [lit(rank)])]],
 })
 
+/** When {@link merge} starts, and how much one window of it does. */
+export type Merging = {
+  /** pages a window writes */
+  step: number
+  /** pages outside the largest segment, below which an index is left alone */
+  least: number
+  /** those pages as a share of the largest segment's, below which it is too */
+  share: number
+}
+export let MERGING: Merging = { step: 100, least: 1000, share: 0.25 }
+
+// An index's segments, from the one row FTS5 keeps its structure in: how many
+// segments a merge begun is still reading, and the pages of each segment. The
+// row is a 4-byte cookie, a 4-byte mark where the index keeps secure deletes,
+// then varints (SQLite's fts5_index.c, "Structure record").
+let segments = (db: Driver, fts: string) => {
+  let [row] = db.query(select({
+    cols: [col('block')],
+    from: table(`${fts}_data`),
+    where: eq(col('id'), lit(10)),
+  }))
+  let block = row?.block as Uint8Array | undefined
+  if (!block) return { merging: 0, pages: [] }
+  let marked = block[4] == 0xff && block[5] == 0 && block[6] == 0 &&
+    block[7] == 1
+  let at = marked ? 8 : 4
+  let next = () => {
+    let n = 0
+    for (let i = 0; i < 9; i++) {
+      let byte = block[at++]
+      if (i == 8) return n * 256 + byte
+      n = n * 128 + (byte & 127)
+      if (byte < 128) break
+    }
+    return n
+  }
+  let levels = next(), merging = 0
+  let pages: number[] = []
+  next() // segments in all
+  next() // the write counter
+  for (let l = 0; l < levels; l++) {
+    merging += next()
+    for (let left = next(); left > 0; left--) {
+      next() // the segment's id
+      let first = next(), last = next()
+      pages.push(last ? last - first + 1 : 0)
+      if (marked) { for (let i = 0; i < 5; i++) next() }
+    }
+  }
+  return { merging, pages }
+}
+
+/**
+ * Do one window of merging the first index that needs it. FTS5 writes a
+ * delete as a new entry, and drops it and the entry it cancels only when the
+ * segments holding them merge, so an index grows as its text is deleted until
+ * this gives the space back. A merge begun is finished first; one is begun
+ * when the pages outside an index's largest segment pass {@link Merging}'s
+ * bounds. Run it in a unit of its own, as @yaks/sqlite's owed work does
+ * (`Chore`). False when no index needs it.
+ */
+export let merge = (
+  db: Driver,
+  fields: Field[],
+  { step, least, share }: Merging = MERGING,
+): boolean => {
+  for (let ix of standing(db, fields)) {
+    for (let fts of [tableOf(ix), ...ix.trigram ? [tailOf(ix)] : []]) {
+      if (!holds(db, fts)) continue
+      let { merging, pages } = segments(db, fts)
+      let largest = Math.max(0, ...pages)
+      let rest = pages.reduce((sum, n) => sum + n, 0) - largest
+      if (!merging && (rest < least || rest < largest * share)) continue
+      // A negative count begins a merge of every segment; a positive one
+      // goes on with it.
+      db.query(command(fts, 'merge', merging ? step : -step))
+      return true
+    }
+  }
+  return false
+}
+
 // How a substring index tokenizes: every three characters, case folded, and
 // only which rows hold each (`detail=none`), not where. A test then reads
 // the rows holding all of a needle's trigrams (`grammed`). On the box's

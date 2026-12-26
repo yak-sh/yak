@@ -90,6 +90,7 @@ import {
   heal,
   type Hit,
   indexed,
+  merge,
   pieces,
   schema as textSchema,
   search,
@@ -1300,7 +1301,8 @@ let composed = async (
     // file's upkeep: its statistics, and once a day a check that each text
     // index holds every row, refilling in windows one that drifted. Between
     // them it makes the pieces of the texts longer than a substring index
-    // holds (@yaks/fts `pieces`), a window each.
+    // holds (@yaks/fts `pieces`) and merges the indexes deletes have grown
+    // (`merge`), a window each.
     // Beside that it moves deletions nobody is likely to ask for again to packs
     // in the byte store (@yaks/sqlite/archive).
     let upkeep: Served['upkeep'] = async (signal, report) => {
@@ -1314,7 +1316,10 @@ let composed = async (
           }]
           : [],
         chores: text.length
-          ? [{ name: 'pieces', run: (d) => pieces(d, text, schemaDerived) }]
+          ? [
+            { name: 'pieces', run: (d) => pieces(d, text, schemaDerived) },
+            { name: 'merge', run: (d) => merge(d, text) },
+          ]
           : [],
         report,
       })
