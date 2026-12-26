@@ -644,6 +644,9 @@ equal(to.query(select({ cols: [col('body')], from: table('note') })), [
 ])
 ```
 
+`copying(sql, asked)` (`@yaks/durable-object/copy-door`) is an object's answer
+at `COPY`: the plan or the page a copy asks for. The object checks who asks.
+
 ## Rewind pages
 
 `bookmarks(storage, request, tell, before?)` (`@yaks/durable-object/bookmarks`)

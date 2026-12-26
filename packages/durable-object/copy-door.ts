@@ -1,12 +1,11 @@
 // A store's file read out for the platform's admin a page at a time, so a
 // migration is rehearsed on copies before it runs (`yak admin copy`): a
-// space's Operator store, which its Builder's object holds (build.ts), or an
-// app's store, which its Store object holds (graph.ts). A copy is what the
+// space's Operator store or an app's store. A copy is what the
 // file holds, every table under its own rowids (@yaks/durable-object's copy
 // protocol), read while the store serves, so tables read at different
 // moments; it rehearses a migration, it is no backup.
 import type { Driver } from '@yaks/sql'
-import { type CopyAsk, readCopy } from '@yaks/durable-object'
+import { type Asked as CopyAsk, readCopy } from './copy-pages.ts'
 
 /** The path an object answers a copy on, for the kernel alone. */
 export let COPY = '/copy'

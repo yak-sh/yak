@@ -31,6 +31,7 @@
     "./compose": "./compose.ts",
     "./server": "./server.ts",
     "./bookmarks": "./bookmarks.ts",
+    "./copy-door": "./copy-door.ts",
     "./rewind": "./rewind.ts",
     "./answered": "./answered.ts",
     "./wake-refusals": "./wake-refusals.ts"

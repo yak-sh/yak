@@ -9,58 +9,36 @@ import { type Live, living } from '@yaks/operator/operator-live-door'
 import { slices } from '@yaks/operator/operator-slice'
 import type { OperatorStore } from '@yaks/operator/operator-store'
 import type { Lent as Upkeep } from '@yaks/operator/operator-upkeep'
-import {
-  CLAIM,
-  workerAsked,
-  workerDoor,
-} from '@yaks/operator/operator-worker-door'
 import { type Hibernation, queryMemory, type Wire } from '@yaks/durable-object'
-import { type DurableStorage, freely } from '@yaks/durable-object/sql'
+import { type DurableStorage } from '@yaks/durable-object/sql'
 import { type Alarms, tick } from '@yaks/durable-object/alarm'
 import { measuring, phases } from '@yaks/durable-object/measured'
 import { Durable, type Spec } from '@yaks/durable-object/object'
 import { once } from '@yaks/fp'
 import { type Level, writes } from '@yaks/member'
-import { CHECK_ALARM, tellAlarm } from '@yaks/directory/store-alarm'
-import { alarmKept, checkOperatorAlarm } from '@yaks/operator/operator-alarm'
+import { tellAlarm } from '@yaks/directory/store-alarm'
+import { alarmKept } from '@yaks/operator/operator-alarm'
 import { childrenOf } from './machine.ts'
-import { onceRead, restart, type Restartable } from '@yaks/directory/running'
+import { onceRead, type Restartable } from '@yaks/directory/running'
 import * as dirPart from './directory.ts'
 import type { Env } from './env.ts'
-import { caught, refusing, stopped } from '@yaks/workerd/defects'
-import { refuse } from '@yaks/api/refuse'
-import {
-  elapsed,
-  hop,
-  reported,
-  type Tally,
-  tallying,
-} from '@yaks/workerd/hops'
-import { headed } from '@yaks/workerd/upgrade'
+import { caught, stopped } from '@yaks/workerd/defects'
+import { elapsed, hop } from '@yaks/workerd/hops'
 import { type Pages, pages } from '@yaks/operator/operator-pages'
 import { personDoor } from '@yaks/operator/operator-person-door'
+import { objectDoor } from '@yaks/operator/operator-object-door'
 import { managePath } from '@yaks/platform/routes'
-import { WAKE, WARM } from '@yaks/store/door'
-import { COPY, copying } from './store-copy.ts'
-import { GRAPH } from '@yaks/operator/operator-graph'
-import { kernelDoor } from '@yaks/operator/operator-kernel-door'
 import { operatorVectors } from './operator-vectors.ts'
-import {
-  type Bookmarked,
-  bookmarks,
-  RESTORING,
-} from '@yaks/durable-object/bookmarks'
-import { OWED, SPACE } from './build-door.ts'
+import { type Bookmarked } from '@yaks/durable-object/bookmarks'
 import { keyed, keysOn } from './platform-keys.ts'
 
-import { kernelOnly } from '@yaks/operator/operator-seat'
 import {
   alarmed,
   type Incarnation,
   incarnation,
   standing,
 } from '@yaks/operator/operator-incarnation'
-import { emptied, wipedAnswer } from '@yaks/operator/operator-reset'
+import { emptied } from '@yaks/operator/operator-reset'
 
 /**
  * The slice of a `DurableObjectState` this object needs: its SQLite, and its
@@ -161,6 +139,31 @@ export class Builder extends Durable {
       ),
     took: (turn, space, came) => this.#took(turn, space, came),
   })
+  // Every request the object is sent.
+  #door = objectDoor({
+    ctx: () => this.#ctx,
+    space: () => this.ctx.id?.name,
+    opened: () => !!this.#store,
+    open: () => this.#stored(),
+    warm: async () => {
+      let [{ operatorPlan }] = await storeParts()
+      await operatorPlan()
+    },
+    live: (store) => this.#live(store),
+    people: this.#people,
+    reads: this.#reads,
+    life: () => this.#life,
+    stands: () => this.#standing(),
+    armed: () => this.#arming,
+    clock: () => this.clock,
+    ringing: () => this.ringing,
+    alarm: () => this.#alarm,
+    stop: () => this.ceiling.refusal(false),
+    revived: () => void this.#revivals++,
+    wipe: () => this.wipe(),
+    came: (request, came) => void this.#came.set(request, came),
+    version: () => this.#env.CF_VERSION_METADATA?.id,
+  })
   // The pages on its sockets, and the browsers people lend the Operator
   // through them.
   #pages: Pages
@@ -254,187 +257,8 @@ export class Builder extends Durable {
     let { pathname } = new URL(request.url)
     return this.timed(
       `${request.method} ${pathname}`,
-      () => this.#fetch(request),
+      () => this.#door.fetch(request),
     )
-  }
-
-  async #fetch(request: Request): Promise<Response> {
-    let arrived = Date.now()
-    let cold = !this.#store
-    let url = new URL(request.url)
-    let shut = kernelOnly(request, [COPY, GRAPH])
-    if (shut) return shut
-    // A warm start has no answer to protect from the Operator's work.
-    if (url.pathname == WARM) {
-      let [{ operatorPlan }] = await storeParts()
-      await operatorPlan()
-      return new Response(null, { status: 204 })
-    }
-    let tally: Tally = new Map()
-    let leave = this.#life.enter(url.pathname == WAKE)
-    let answer
-    try {
-      answer = await tallying(
-        tally,
-        () => this.#answer(request, url, arrived, cold),
-      )
-    } catch (e) {
-      // An object past the rows it may read or write (@yaks/durable-object
-      // `bounded`) answers how long to wait, at whichever door met it.
-      if (!stopped(e)) {
-        leave()
-        throw e
-      }
-      answer = refuse(e)
-    }
-    let headers = new Headers(answer.headers)
-    for (let [name, value] of Object.entries(reported(tally))) {
-      headers.set(name, value)
-    }
-    if (this.#life.owes()) headers.set(OWED, '1')
-    // Under way until its caller has read it (`onceRead`).
-    return onceRead(headed(answer, headers), leave)
-  }
-
-  async #answer(
-    request: Request,
-    url: URL,
-    arrived: number,
-    cold: boolean,
-  ): Promise<Response> {
-    let kernels = await kernelDoor(request, {
-      open: () => this.#stored(),
-      armed: () => this.#arming,
-      arm: (at) => this.clock.arm(at),
-      reads: this.#reads,
-      version: this.#env.CF_VERSION_METADATA?.id,
-    })
-    if (kernels) return kernels
-    // What the space's workers claim its runs through, and read its rows whole
-    // by: the kernel's alone. A space in the trash starts nothing.
-    if (
-      workerAsked(request)
-    ) {
-      try {
-        if (url.pathname == CLAIM && !await this.#standing()) {
-          return Response.json([])
-        }
-        let { store } = await this.#stored()
-        if (url.pathname != '/apply') {
-          return await workerDoor(store, request, this.#live(store)) ??
-            no(404, 'no route')
-        }
-        // What a write owes before anyone talks with the Operator is paid for
-        // from the space it names (operator-root.ts `spacedAt`), and its alarm
-        // is kept before it is answered.
-        let named = request.headers.get(SPACE)
-        if (named) {
-          let { spacedAt } = await import('@yaks/operator/operator-root')
-          spacedAt(store, named)
-        }
-        let applied = await workerDoor(store, request)
-        await this.#arming
-        return applied ?? no(404, 'no route')
-      } catch (error) {
-        if (stopped(error)) throw error
-        return refuse(error, request)
-      }
-    }
-    if (url.pathname == CHECK_ALARM && request.method == 'POST') {
-      return checkOperatorAlarm(request, {
-        storage: this.ctx.storage,
-        ringing: () => this.ringing,
-        stands: () => this.#standing(),
-        open: async () => (await this.#stored()).store,
-        clock: this.clock,
-        rings: this.#alarm.rings,
-        expected: this.#alarm.expected,
-        report: (error) =>
-          caught(error, {
-            request: 'lost alarm',
-            space: this.ctx.id?.name,
-          }),
-      })
-    }
-    if (url.pathname == WAKE) {
-      // A stopped object answers its wake with how long to wait, as any read
-      // there would (stopped_test.ts), before the 204 claims the work.
-      let stop = this.ceiling.refusal(false)
-      if (stop) throw stop
-      // The store opens behind the answer, so a slow backfill or directory
-      // read holds no 204 (T-11101).
-      return this.#life.wake(() => this.#stored())
-    }
-    if (url.pathname == '/revive') {
-      this.#revivals++
-      // A restore puts back an alarm nothing scheduled.
-      await this.clock.renew()
-      await this.clock.arm(Date.now())
-      return new Response(null, { status: 204 })
-    }
-    if (url.pathname == '/wipe') {
-      // Nobody's but the kernel's, and no person's at all: the space is being
-      // deleted and there may be no membership left to read. The header cannot
-      // arrive from outside — `joining` strips it from the request it carries
-      // over, the way door.ts strips it at a store's door.
-      return wipedAnswer(this.#ctx, () => this.wipe())
-    }
-    // Where the Operator's storage is, and putting it back there
-    // (bookmarks.ts, recover.ts): store_restore with `operator`. The kernel's
-    // alone, as an app store's is.
-    if (url.pathname == '/restore') {
-      let store = `operator ${request.headers.get(SPACE) ?? ''}`
-      return bookmarks(
-        this.#ctx.storage as Bookmarked,
-        request,
-        (e) => caught(e, { request: 'restore', store }),
-      )
-    }
-    // The restart that wakes a restored object at its bookmark: this request
-    // is failed by it, and the caller reads that as done (recover.ts).
-    if (url.pathname == '/restart' && request.method == 'POST') {
-      restart(this.#ctx, RESTORING)
-      return Response.json({ ok: true })
-    }
-    if (url.pathname == COPY) {
-      // The platform's admin's, through the kernel (sweep.ts): a read of the
-      // file as it stands, made by no Operator, counted and never stopped.
-      return copying(freely(this.#ctx.storage), await request.json())
-    }
-    // What the store's plugins answer its kernel by routes of their own
-    // (@yaks/operator/routes says who is asking).
-    if (/^\/(result|operator)\//.test(url.pathname)) {
-      let { store } = await this.#stored()
-      // The space this object is, as its kernel names it, kept by its store:
-      // what the store owes before anyone talks with its Operator is paid for
-      // from it (operator-root.ts `spacedAt`).
-      let named = request.headers.get(SPACE)
-      if (named) {
-        let { spacedAt } = await import('@yaks/operator/operator-root')
-        spacedAt(store, named)
-      }
-      this.#came.set(request, { arrived, cold, awake: Date.now() })
-      return await store.handler!(request)
-    }
-    // The Operator's store as its page reads it, through @yaks/api
-    // (operator-api.ts), asked as a person in the space.
-    if (API.test(url.pathname)) {
-      try {
-        let named = request.headers.get(SPACE)
-        if (named) {
-          let { spacedAt } = await import('@yaks/operator/operator-root')
-          spacedAt((await this.#stored()).store, named)
-        }
-        return await this.#people.answer(request, { arrived, cold })
-      } catch (e) {
-        if (stopped(e)) throw e
-        return no(
-          refusing(e, { request: 'operator' }),
-          e instanceof Error ? e.message : String(e),
-        )
-      }
-    }
-    return no(404, 'no route')
   }
 
   // The directory batches concurrent reads, and a later check sees a seat
@@ -905,14 +729,6 @@ let unstopped = <T>(forget: () => void, make: () => Promise<T>): Promise<T> => {
   made.catch((e) => stopped(e) && forget())
   return made
 }
-
-// The doors of the Operator's store's @yaks/api (operator-api.ts), outside
-// `/operator/`: an object on code from before them reads none of them as an
-// Operator request it would run.
-let API = /^\/api\/(apply|query|vocab|ws|waiting\/ws)$/
-
-let no = (status: number, message: string) =>
-  Response.json({ error: 'Refused', message }, { status })
 
 // The runtime's socket factory, declared structurally so this file needs no
 // Cloudflare dependency to compile (the same declaration @yaks/durable-object

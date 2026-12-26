@@ -7,7 +7,7 @@ import { assertRejects } from '@std/assert'
 import { Interrupted } from '@yaks/tools/errors'
 
 // A source over a file of its own, read out the way the Builder's door reads
-// one (workers/yak/store-copy.ts), a page of two rows at a time.
+// one (@yaks/durable-object/copy-door), a page of two rows at a time.
 let source = open(':memory:')
 source.query({ t: 'create table', name: 'note', cols: [{ name: 'body' }] })
 for (let body of ['a', 'b', 'c']) {

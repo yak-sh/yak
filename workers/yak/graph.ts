@@ -445,7 +445,7 @@ import { appFor, versions } from '@yaks/platform/config'
 import { type AppAbout, copied } from '@yaks/platform/app-letters'
 import { privacyRules } from '@yaks/member/privacy-move'
 import { appConfig } from '@yaks/platform/config'
-import { COPY as READ_OUT, copying } from './store-copy.ts'
+import { COPY as READ_OUT, copying } from '@yaks/durable-object/copy-door'
 import { freely } from '@yaks/durable-object/sql'
 import { load } from './load.ts'
 import { metering } from './metered.ts'
@@ -6930,7 +6930,7 @@ export class Store extends Durable {
       }
     }
     // The platform's admin's, through the kernel (sweep.ts): the file read
-    // out a page at a time as it stands (store-copy.ts), whether or not the
+    // out a page at a time as it stands (@yaks/durable-object/copy-door), whether or not the
     // store is awake, made by no graph, counted and never stopped.
     if (kernel && path == READ_OUT && request.method == 'POST') {
       return copying(freely(this.#ctx.storage), await request.json())

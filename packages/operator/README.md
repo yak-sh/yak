@@ -22,8 +22,9 @@ seat, `operator-incarnation` says when owed work starts and whether an alarm
 rings, `operator-reset` empties and restores the object, `operator-named` names
 the work it runs, `operator-slice` says when it stops starting runs,
 `operator-kernel-door` answers what the kernel alone asks of its store,
-`operator-person-door` what a person asks of it by their seat, and
-`operator-old-door` takes a line posted to `/api/build`.
+`operator-person-door` what a person asks of it by their seat,
+`operator-object-door` every request the object is sent, and `operator-old-door`
+takes a line posted to `/api/build`.
 
 ## The Operator store
 

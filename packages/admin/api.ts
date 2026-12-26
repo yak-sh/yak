@@ -969,7 +969,7 @@ export let operatorRunning = async (
 }
 
 /** A space's Operator store read out a page at a time (workers/yak/sweep.ts
- * `copying`, store-copy.ts): every space there is, and one space's plan or
+ * `copying`, @yaks/durable-object/copy-door): every space there is, and one space's plan or
  * a page of one of its tables. An owner of the `yak` space is answered. */
 export let OPERATOR_COPY = '/api/operator-copy'
 

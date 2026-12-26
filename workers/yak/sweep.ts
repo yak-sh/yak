@@ -20,7 +20,7 @@ import { door as confirmationDoor } from './confirm.ts'
 //   POST /api/account?address=<address>     restore its account record
 //   GET  /api/operator-copy                 every space
 //   POST /api/operator-copy?space=<eid>     a page of that space's Operator
-//                                           store (store-copy.ts)
+//                                           store (@yaks/durable-object/copy-door)
 //   POST /api/operator-graph?space=<slug>  that space's Operator store:
 //                                           {q} queried, or {bundles, check}
 //                                           applied as the admin
@@ -64,7 +64,7 @@ import { visits } from '@yaks/visits/visits'
 import { ledgerOf } from './visit.ts'
 import { builderOf } from './build-door.ts'
 import { type CopyAsk as Asked } from '@yaks/durable-object'
-import { COPY } from './store-copy.ts'
+import { COPY } from '@yaks/durable-object/copy-door'
 import { GRAPH, type Graphed } from '@yaks/operator/operator-graph'
 import { graves } from '@yaks/admin/graves'
 import { inspect } from '@yaks/store/store-inspect'
@@ -288,7 +288,7 @@ let relocating = async (
 let planned = (body: string) =>
   (JSON.parse(body || '{}') as Asked).table == null
 
-// A space's Operator store read out (store-copy.ts), for a rehearsal on
+// A space's Operator store read out (@yaks/durable-object/copy-door), for a rehearsal on
 // a copy: GET lists every space, and a POST naming `space=<eid>` is that
 // space's Builder answering the asked page. A plan asked of a space the
 // directory does not hold wakes no object.
