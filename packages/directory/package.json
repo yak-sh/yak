@@ -84,7 +84,9 @@
     "./trash-browser": "./trash-browser.ts",
     "./lexicon": "./lexicon.ts",
     "./maintenance": "./maintenance.ts",
-    "./trashing": "./trashing.ts"
+    "./trashing": "./trashing.ts",
+    "./whereabouts": "./whereabouts.ts",
+    "./located": "./located.ts"
   },
   "runs": {
     "./views": [

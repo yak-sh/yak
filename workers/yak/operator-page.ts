@@ -55,7 +55,7 @@ export let operatorAnswer = pageRequests<Env>({
   choose: async (...chosen) => (await import('./chat.ts')).choose(...chosen),
   sampled: async (...asked) => (await import('./speech.ts')).sampled(...asked),
   located: async (...asked) =>
-    (await import('./located.ts')).connected(...asked),
+    (await import('./whereabouts.ts')).connected(...asked),
 })
 
 // What the pages read of a person and their space, in this Worker's directory

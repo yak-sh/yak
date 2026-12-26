@@ -8,5 +8,5 @@ export let { unheld, held, keep, end, browsers, endAll } = browserSessionsOf<
 >({
   directory: (env) => directoryAt(env),
   connected: async (env, person, req) =>
-    await (await import('./located.ts')).connected(env, person, req),
+    await (await import('./whereabouts.ts')).connected(env, person, req),
 })

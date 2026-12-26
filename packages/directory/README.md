@@ -62,6 +62,8 @@ storage or transport; the client does not own either.
   zone, the same exclusion includes `domain_zone` by eid. The cut cannot pass it
   until retained trash has been purged. Releases made as part of a space erasure
   use the `space` exclusion.
+- `whereabouts` keeps where each person is available now, and `located` roughly
+  where they are, over the directory its host lends.
 - `trashing` puts an app, a space or a number in the trash and takes it back out
   (`trashingOf`), over the stores and declarations its host lends.
 - `directory-door` serves requests and seeds the directory before its first

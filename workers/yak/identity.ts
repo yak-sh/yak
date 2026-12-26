@@ -1473,7 +1473,7 @@ let begun = async (
       space = opened
       set = await minted(req, env, secret(env), person, null, session)
       background(
-        import('./located.ts').then(({ connected }) =>
+        import('./whereabouts.ts').then(({ connected }) =>
           connected(env, person!, req)
         ).catch((e) => caught(e, { request: 'sign-in located' })),
       )

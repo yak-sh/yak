@@ -30,7 +30,7 @@ export let billingAt = (env: Env): DomainBilling => ({
   named: (person, { name, email }) =>
     keepName(meta(env), person, name, 'stripe', { email }),
   billedAt: async (person, address) =>
-    (await import('./located.ts')).billedTo(env, person, address),
+    (await import('./whereabouts.ts')).billedTo(env, person, address),
 })
 
 let at =
