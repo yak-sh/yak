@@ -775,4 +775,6 @@ account whose Durable Objects have other ids.
   archives no `lent` row accounts for.
 - `restoreWorkbench(entry, bucket, { WORKBENCH, CODER })`: writes a restored
   archive under its owner's id in this account and makes it current through the
-  object's `adopt(head)`, which refuses a workbench that already has files.
+  object's `adopt(head)`, which refuses a workbench that already has files. With
+  a fourth argument, `omit(owner)`, an archive erased since the backup is read
+  through and not kept.

@@ -1060,7 +1060,8 @@ modules import nothing that holds the directory.
   `./connector-upload`: the ticket it carries
 - `./upload-address`: the upload an address names
 - `./upload-client-path`: the module and headers a page's client uploads with
-- `./upload-erase`: erasing uploads for good, with their sizes and posters
+- `./upload-erase`: erasing uploads for good, with their sizes and posters.
+  `erasedUpload(app, sha)` is the id a backup exclusion names one by
 - `./blob-images`: a picture's sizes and crops, made once and kept
 - `./blob-posters`, `./stream-posters`, `./poster-backfill`: a video's preview
   picture, framed on request or queued, and the sweep that queues those without

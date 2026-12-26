@@ -87,6 +87,22 @@ export let erase = async (
   return { erased, uploads, files: uploads.length, bytes }
 }
 
+/** An erased upload as an exclusion names it (@yaks/backup/exclusions, kind
+ * `upload`). An upload's eid is its content's hash, the same in every app that
+ * holds those bytes, so its app is named too. */
+/// erasedUpload('a1', 'ab12') -> 'a1/ab12'
+export let erasedUpload = (app: string, sha: string): string => `${app}/${sha}`
+
+/** Where an upload's bytes and everything made of them are: at each of these
+ * keys, and beneath it. */
+/// uploadRoots('ada/', 'ab') -> ['ada/ab', 'ada/.sizes/v1/ab', 'ada/.posters/v1/ab']
+export let uploadRoots = (prefix: string, sha: string): string[] => [
+  prefix + sha,
+  sizesPrefix(prefix, sha).slice(0, -1),
+  // A poster, and the frame it was cut from beneath it.
+  posterKey(prefix, sha),
+]
+
 /** Remove each upload's bytes from `objects` under the app's `prefix`, and
  * the sizes and posters made of them, answering how many bytes that freed.
  * Bytes already gone free nothing, so dropping again is safe. */
@@ -97,12 +113,9 @@ export let dropUploads = async (
 ): Promise<number> => {
   let bytes = 0
   for (let sha of shas) {
-    let keys = [
-      prefix + sha,
-      ...await objects.list(sizesPrefix(prefix, sha)),
-      // A poster, and the frame it was cut from beneath it.
-      ...await objects.list(posterKey(prefix, sha)),
-    ]
+    let [key, ...made] = uploadRoots(prefix, sha)
+    let keys = [key]
+    for (let root of made) keys.push(...await objects.list(root))
     for (let key of keys) bytes += (await objects.open(key))?.size ?? 0
     await objects.delete(keys)
   }

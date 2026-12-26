@@ -95,17 +95,23 @@ export let workbenchEntries = async function* (
 
 /** Put a restored entry's archive where its owner's container finds it in this
  * account, and make it that container's current one. Answers whose it was, or
- * nothing, its body unread, where the entry is no workbench. */
+ * nothing: an entry that is no workbench is left unread, and one `omit` names
+ * is read through and not kept. */
 export let restoreWorkbench = async (
   entry: Pick<RestoredEntry, 'body'> & { metadata?: Json },
   bucket: Bucket,
   host: Classes,
+  omit: (owner: Owner) => boolean = () => false,
 ): Promise<Owner | undefined> => {
   let { workbench } = (entry.metadata ?? {}) as {
     workbench?: Owner & { size: number; at: string }
   }
   if (!workbench) return
   let { within, to, coder, size, at } = workbench
+  if (omit({ within, to, coder })) {
+    await entry.body.pipeTo(new WritableStream())
+    return
+  }
   let sandboxes = coder ? host.CODER : host.WORKBENCH
   if (!sandboxes) throw new Error('no containers of the class this one was')
   let id = sandboxes.idFromName(named(within, to))

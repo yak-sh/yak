@@ -163,7 +163,8 @@ the other's names. Each is pure. Each name below is `@yaks/platform/<name>`.
   [@yaks/backup](../backup/README.md) entries: the blob bucket, current
   workbenches and private inference receipts. `leftOut(key)` says what it leaves
   out: source maps, the platform's modules, one-day replies, uploads under way
-  and replaced workbench archives. Take them after the stores' entries
+  and replaced workbench archives. Take them after the stores' entries.
+  [Restoring the files](#restoring-the-files) says what a restore leaves out
 - `bots`: which accounts and visitors are nobody's: `BOT`, the domain of the
   platform's own bot accounts, `ADMIN` and `DEMO`, its two addresses that are
   not throwaways, `isTestAddress` and `testIs`
@@ -344,3 +345,44 @@ This package is yaks.app's platform code, not a deployment server or a billing
 system for another host. `@yaks/platform/vocab` is a JSON document with no
 runtime calls. The routes and graph facets act through what a host lends them,
 and the Store's kernel side is [@yaks/store](../store/README.md)'s.
+
+## Restoring the files
+
+`./backup` leaves out of a restore what was erased after the backup's cut (see
+[Erasures](../backup/README.md#erasures)). Four kinds of address name files:
+
+| kind     | id                                                      | leaves out                                                                 |
+| -------- | ------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `app`    | the app's eid                                           | its files, uploads, releases, declarations, receipts and visitors' uploads |
+| `space`  | the space's eid                                         | everything else under the space's handle, and its workbenches              |
+| `upload` | `erasedUpload(app, sha)` from `@yaks/blob/upload-erase` | one upload in one app, with its sizes and posters                          |
+| `person` | the person's eid                                        | the uploads of visits no app took over                                     |
+
+A space's erasure also names every app erased with it. An app with no address of
+its own had moved to another space, and its files come back. An address that
+names nothing in the backup is harmless.
+
+1. `platformFileFilter(directory, exclusions)`: make it from the staged
+   directory before its erased rows are purged, since those rows say whose each
+   file was.
+2. `restoredFiles(entry, filter)`: the files to put back from each entry. Read
+   every entry through it. `restoreWorkbench` takes `filter.workbench`.
+3. Purge the staged directory and clean its Git histories (below).
+4. `filter.content(held)`: the keys under `sha/` that only erased apps named.
+   These files are shared by content, so which ones go is known only after every
+   release's index was read. Delete them from the staged bucket before anyone
+   can reach it. `held` answers which ones a Git history still needs.
+
+What no filter leaves out:
+
+- **Git histories.** A space's packs (`<handle>/.git/`) and the objects under
+  `git/` mix its apps' history, so an app erased from a space that stands is
+  still in them. Remove it with `@yaks/git/app-source` and
+  `@yaks/git/app-collect`, as erasing it live does.
+- **Inference receipts** (`inference/` and `artifacts/` in `MODEL_RECEIPTS`).
+  Erasing an app or a space deletes none of them live, so a restore keeps them.
+
+A backup made after an erasure needs no filter. It copies what the bucket holds,
+and a pack that lost a file is made again without it. Shared files an erased app
+named are copied until the daily sweep deletes them, and the restored
+directory's own sweep deletes them again.

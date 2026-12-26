@@ -75,3 +75,23 @@ test("a workbench's current files reach its owner's container in a new account",
     'new-coder-build-space-bo': 'coder',
   })
 })
+
+test('an erased workbench is read through and put nowhere', async () => {
+  let from = account('old'), to = account('new')
+  await archive(from, 'old-bench-build-space-ann', 'a', 'erased')
+  let read = 0
+  for await (let entry of workbenchEntries(from.bucket, lent, from.host)) {
+    let body = (await entry.open()).pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({ flush: () => void read++ }),
+    )
+    let owner = await restoreWorkbench(
+      { metadata: entry.metadata, body },
+      to.bucket,
+      to.host,
+      ({ within }) => within == 'space',
+    )
+    equal(owner, undefined)
+    if (!entry.metadata) await body.cancel()
+  }
+  equal([read, to.held.size, Object.keys(to.adopted).length], [1, 0, 0])
+})
