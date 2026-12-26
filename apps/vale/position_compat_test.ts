@@ -24,7 +24,7 @@ import { api } from '../../packages/api/route.ts'
 import { type Frame, subscriptions } from '../../packages/api/subs.ts'
 import core from '../../packages/kernel/vocab.json' with { type: 'json' }
 import words from './vocab.json' with { type: 'json' }
-import { lensRule } from '../../workers/yak/lenses.ts'
+import { lensRule } from '@yaks/store/lens-rule'
 import { grew } from '../../workers/yak/vocab.ts'
 
 let app = { ...words, label: '@app/vale-compat' }
