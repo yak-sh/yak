@@ -7,13 +7,24 @@ these journal rows. For December 27, 2026 the backup starts at 05:40 UTC; stop
 the work by 05:35 UTC, with time to stop safely and report. If resuming later,
 agree the new window first. Do not vacuum the live database.
 
+## What the archive holds
+
+The archive has every change and field row the prune deletes. It keeps the
+recorded values: call arguments, transcript text, references, and the addresses
+of packed text. It leaves out command output, which T-11507 deletes:
+`result.value`, `output.value` and `output.images`, with any address they hold.
+A field nobody has classified is left out too, but counted by name. It does not
+hold the packed text itself, only the address.
+
 ## Export and pilot
 
 1. Use the real live graph path, not the tracker or a backup. Hold the pool lock
    for the handoff's window. Check the free-space floor from the handoff (the
-   rehearsal used 50 GiB). Use a mode-0700 work directory on the authorized
-   non-NVMe bulk disk (`umask 077`). Record `df -PB1`, `stat` for the database,
-   WAL and SHM (both apparent size and allocated blocks), and SQLite
+   rehearsal used 50 GiB). Use `~/.yak/scratch/t11489` (mode 0700, `umask 077`)
+   as the work directory. It is on the root disk. `/mnt/yak-bulk` and
+   `/mnt/yak-copies` are both on the `nvme-mirror` pool, so the archive does not
+   go there; `findmnt -T` shows a path's disk. Record `df -PB1`, `stat` for the
+   database, WAL and SHM (both apparent size and allocated blocks), and SQLite
    `page_count`, `page_size`, and `freelist_count`. Used SQLite pages are
    `page_count - freelist_count`. Use read-only SQLite for this accounting.
 2. With `set -o pipefail`, export to a temporary filename:
@@ -28,15 +39,24 @@ agree the new window first. Do not vacuum the live database.
    service latency during reads and writes; stop if the pool floor or service is
    threatened. A failed export is not resumable; discard the partial file.
 3. Run `deno run -A bin/journal-prune-r2.ts check "$work/journal.ndjson.zst"`.
-   Its full decompression validates metadata, redaction, ordered change IDs and
-   counts. Use its `through` (change ID) and `tx` (transaction ID) for the rest
-   of the run. Run
+   Its full decompression validates metadata, omitted output, ordered change IDs
+   and counts. Use its `through` (change ID) and `tx` (transaction ID) for the
+   rest of the run. Run
    `deno run -A bin/journal-prune-export.ts inventory "$db"
    "$through" "$tx"`
    (one shell command), save the JSON and compare its six `counts` pairs exactly
    to `check`. Keep the non-target totals in `kept` and `keptFields`, and the
    `tx` count, as the baseline. If anything disagrees, do not upload or prune;
    resolve it in the coordinated window.
+
+   Then read `named` in the same answer: every field by name with its count, and
+   `omitted` where its value was left out. `output` is command output. `unknown`
+   is a field no list in `bin/journal-prune-export.ts` names, with its longest
+   value's length. Record the unknown names and counts on T-11489. For each one,
+   find out what it holds, add it to `kept` or `output` there, and export again.
+   If you cannot tell, say so on T-11489 and do not delete until that is
+   answered. `credentials` counts kept values shaped like a credential, by
+   field. Record those counts too, never the values.
 4. Run `deno run -A bin/journal-prune-r2.ts put "$work/journal.ndjson.zst"`.
    This validates the local file again, uploads to the private backup bucket
    outside `snapshots/`, then downloads all compressed bytes and compares size

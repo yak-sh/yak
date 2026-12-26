@@ -1,4 +1,4 @@
-// T-11489. Upload an already verified redacted archive to the private backup
+// T-11489. Upload an already verified archive to the private backup
 // bucket, outside the rotating snapshots, then download-verify its SHA-256.
 import { createHash } from 'node:crypto'
 import { createInterface } from 'node:readline'
@@ -67,7 +67,7 @@ if (import.meta.main) {
   let [mode, path, ...rest] = Deno.args
   if (!['check', 'put'].includes(mode) || !path || rest.length) {
     throw new Error(
-      'usage: journal-prune-r2.ts check|put <redacted .ndjson.zst>',
+      'usage: journal-prune-r2.ts check|put <archive .ndjson.zst>',
     )
   }
   // Do not allow a relative option-like path to be interpreted by rclone.

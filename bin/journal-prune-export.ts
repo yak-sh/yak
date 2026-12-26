@@ -1,5 +1,8 @@
-// T-11489. Write only permitted journal after-images. Redaction happens in
-// SQLite before a value or a packed-text reference can leave the query.
+// T-11489. Export the journal history the prune deletes, without command
+// output (T-11507). Every change and field row is kept. A field's value and
+// reference are kept as recorded, packed-text addresses included, unless it
+// holds command output or nobody has said what it holds. Those are left out in
+// SQLite, marked `omitted`, and counted by name in the archive's last line.
 import {
   among,
   and,
@@ -8,6 +11,7 @@ import {
   col,
   type Driver,
   eq,
+  type Expr,
   fn,
   gt,
   iff,
@@ -15,6 +19,7 @@ import {
   le,
   lit,
   not,
+  or,
   type Row,
   select,
   table,
@@ -23,44 +28,92 @@ import {
 import { createInterface } from 'node:readline'
 import { stdin } from 'node:process'
 import { open } from '@yaks/sqlite/db'
+import { scrub } from '../packages/session/scrub.ts'
 import { gone, recorded } from './journal-prune.ts'
 import { meta } from '@yaks/sqlite'
 import tools from '../packages/tools/vocab.json' with { type: 'json' }
+import runtime from '../packages/harness/runtime/vocab.json' with {
+  type: 'json',
+}
 import session from '../packages/session/vocab.json' with { type: 'json' }
 
-// Historical, unrecognized, and arbitrary payload fields fail closed. In
-// particular command arguments are arbitrary objects, and transcript `from`
-// is free text. Do not resolve packed text, even for a permitted reference.
-let safe: Record<string, Record<string, 'number' | 'ref' | 'state'>> = {
-  entry: { session: 'ref', seq: 'number' },
-  call: { to: 'ref', source: 'ref', person: 'ref' },
-  execution: { by: 'ref', state: 'state' },
-  attempt: { by: 'ref', state: 'state' },
+// What each component has declared in any version of its vocabulary, by whether
+// it holds command output. A field in neither list is unknown.
+let kept: Record<string, string[]> = {
+  entry: ['session', 'seq', 'from', 'item', 'mode', 'name'],
+  // No committed vocabulary declares `key`. In a sample of older rows it held
+  // provider ids (`toolu_…`, `call_…`, `msg_…`), 56 characters at most.
+  call: ['to', 'name', 'id', 'key', 'args', 'source', 'actor', 'person'],
+  result: ['call', 'ms', 'waited', 'locked', 'late'],
+  output: ['source', 'id', 'key', 'phase'],
+  execution: ['by', 'state'],
+  // @yaks/trial declared an attempt too: a writer's work and words.
+  attempt: [
+    'by',
+    'state',
+    'at',
+    'case',
+    'model',
+    'ms',
+    'output',
+    'persona',
+    'reply',
+    'round',
+    'run',
+    'variant',
+  ],
 }
-let states = [
-  'running',
-  'done',
-  'failed',
-  'interrupted',
-  'inflight',
-  'completed',
-].map((s) => JSON.stringify(s))
+let output: Record<string, string[]> = {
+  result: ['value'],
+  output: ['value', 'images'],
+}
 
-let vocabulary = { ...tools.$defs, ...session.$defs } as Record<
+type Words = Record<string, { properties?: Record<string, { $id?: string }> }>
+let vocabularies = [tools.$defs, session.$defs, runtime.$defs] as Words[]
+// A row names a field by its label or its identity.
+let spellings = (label: string, keys: string[] = []): [string, string][] =>
+  keys.flatMap((key) => [
+    [key, key] as [string, string],
+    ...vocabularies.flatMap((v): [string, string][] => {
+      let id = v[label]?.properties?.[key]?.$id?.replace(/^urn:uuid:/, '')
+      return id ? [[id, key], [`urn:uuid:${id}`, key]] : []
+    }),
+  ])
+let keeps = Object.fromEntries(
+  gone.map((label) => [label, new Map(spellings(label, kept[label]))]),
+)
+let outputs = Object.fromEntries(
+  gone.map((label) => [label, new Map(spellings(label, output[label]))]),
+)
+
+/** Why a field's value is left out, or null where it is kept. */
+let omits = (label: string, field: string): 'output' | 'unknown' | null =>
+  keeps[label].has(field)
+    ? null
+    : outputs[label].has(field)
+    ? 'output'
+    : 'unknown'
+let nameOf = (label: string, field: string) =>
+  `${label}.${keeps[label].get(field) ?? outputs[label].get(field) ?? field}`
+
+// Each field by name: how many rows, why its value was left out, and the
+// longest value where it is unknown.
+type Named = Record<
   string,
-  { properties?: Record<string, { $id?: string }> }
+  { count: number; omitted: string | null; longest?: number }
 >
-let spellings = (label: string, kind: string) =>
-  Object.entries(safe[label] ?? {}).flatMap(([key, type]) => {
-    if (type != kind) return []
-    let id = vocabulary[label]?.properties?.[key]?.$id?.replace(
-      /^urn:uuid:/,
-      '',
-    )
-    return id ? [key, id, `urn:uuid:${id}`] : [key]
-  })
+let tallied = (named: Named, label: string, f: Row) => {
+  let omitted = omits(label, String(f.field))
+  let at = named[nameOf(label, String(f.field))] ??= {
+    count: 0,
+    omitted,
+    ...omitted == 'unknown' && { longest: 0 },
+  }
+  at.count++
+  if (at.longest != null) at.longest = Math.max(at.longest, Number(f.length))
+}
 
-let schema = 't11489-redacted-journal-v1'
+let schema = 't11489-journal-without-output-v2'
 let changes = ['id', 'tx', 'ordinal', 'entity', 'component', 'operation']
 let fields = ['id', 'change', 'ordinal', 'field', 'present']
 let cols = (a: string[]) => a.map((k) => col(k))
@@ -97,47 +150,25 @@ let take = (d: Driver, b: Bound, words: Map<string, string>, at: number) =>
     limit: val(1024),
   }))
 
-let permitted = (label: string, kind: string) =>
-  among(col('field'), array(spellings(label, kind)))
-
-let values = (
-  d: Driver,
-  label: string,
-  ids: number[],
-) => {
-  let v = col('value'), r = col('ref')
-  // JSON numbers only, without handing malformed strings to json_type().
-  let numeric = iff(
-    fn('json_valid', v),
-    among(fn('json_type', v), array(['integer', 'real'])),
-    lit(false),
-  )
-  let value = iff(
-    permitted(label, 'number'),
-    iff(numeric, v, lit(null)),
-    iff(
-      and(permitted(label, 'state'), among(v, array(states)))!,
-      v,
-      lit(null),
-    ),
-  )
+let values = (d: Driver, label: string, ids: number[]): Row[] => {
+  let named = (m: Map<string, string>) =>
+    among(col('field'), array([...m.keys()]))
+  let only = (e: Expr) => iff(named(keeps[label]), e, lit(null))
+  let known = or(named(keeps[label]), named(outputs[label]))
   return d.query(select({
     cols: [
       ...cols(fields),
-      as(value, 'value'),
+      as(only(col('value')), 'value'),
+      as(only(col('ref')), 'ref'),
       as(
-        iff(
-          and(permitted(label, 'ref'), eq(fn('typeof', r), lit('integer')))!,
-          r,
-          lit(null),
-        ),
-        'ref',
+        iff(known, lit(null), fn('ifnull', fn('length', col('value')), lit(0))),
+        'length',
       ),
     ],
     from: table('journal_field'),
     where: among(col('change'), array(ids)),
     order: [col('change'), col('ordinal'), col('id')],
-  }))
+  })).map((f) => ({ ...f, omitted: omits(label, String(f.field)) }))
 }
 
 export let stream = async (
@@ -151,7 +182,8 @@ export let stream = async (
     }
     let bound = boundary(d),
       words = recorded(d),
-      counts = buckets()
+      counts = buckets(),
+      named: Named = {}
     await write(
       JSON.stringify({ schema, ...bound, words: Object.fromEntries(words) }) +
         '\n',
@@ -176,12 +208,13 @@ export let stream = async (
         let count = counts[words.get(String(r.component))!]
         count.changes++
         count.fields += fs.length
+        for (let f of fs) tallied(named, words.get(String(r.component))!, f)
         lines.push(JSON.stringify({ ...history(changes, r), fields: fs }))
       }
       await write(lines.join('\n') + '\n')
       at = Number(rows.at(-1)!.id)
     }
-    await write(JSON.stringify({ counts }) + '\n')
+    await write(JSON.stringify({ counts, named }) + '\n')
     return bound
   } finally {
     d.query({ t: 'rollback' })
@@ -245,11 +278,14 @@ export let inventory = (d: Driver, b: Bound) => {
   }
 }
 
-// Read the complete decompressed stream. Counts and bounds only go to stdout.
+// Read the complete decompressed stream. Only names, counts and bounds go to
+// stdout, with how many kept values look like a credential (`credentials`).
 export let verify = async (lines: AsyncIterable<string>) => {
   let bound: Bound | undefined,
     words: Record<string, string> = {},
-    counts = buckets()
+    counts = buckets(),
+    named: Named = {},
+    credentials: Record<string, number> = {}
   let last = 0, ended = false, n = 0
   let id = (v: unknown) =>
     typeof v == 'number' && Number.isSafeInteger(v) && v > 0
@@ -257,7 +293,7 @@ export let verify = async (lines: AsyncIterable<string>) => {
   let keys = (r: Row, k: string[]) =>
     Object.keys(r).sort().join(',') == [...k].sort().join(',')
   let require = (valid: unknown) => {
-    if (!valid) throw new Error(`invalid redacted archive at line ${n}`)
+    if (!valid) throw new Error(`invalid archive at line ${n}`)
   }
   for await (let line of lines) {
     n++
@@ -283,8 +319,9 @@ export let verify = async (lines: AsyncIterable<string>) => {
     }
     if (Object.hasOwn(r, 'counts')) {
       require(
-        keys(r, ['counts']) &&
-          JSON.stringify(r.counts) == JSON.stringify(counts),
+        keys(r, ['counts', 'named']) &&
+          JSON.stringify(r.counts) == JSON.stringify(counts) &&
+          JSON.stringify(r.named) == JSON.stringify(named),
       )
       ended = true
       continue
@@ -302,33 +339,36 @@ export let verify = async (lines: AsyncIterable<string>) => {
     let prev = -1
     for (let f of r.fields as Row[]) {
       require(
-        f && keys(f, [...fields, 'value', 'ref']) && f.change === r.id &&
+        f && keys(f, [...fields, 'value', 'ref', 'length', 'omitted']) &&
+          f.change === r.id &&
           id(f.id) && ordinal(f.ordinal) && Number(f.ordinal) > prev &&
           typeof f.field == 'string' && [0, 1].includes(Number(f.present)),
       )
       prev = Number(f.ordinal)
-      let key = String(f.field)
+      let key = String(f.field), omitted = omits(label, key)
       require(
-        f.ref === null || (spellings(label, 'ref').includes(key) && id(f.ref)),
+        f.omitted === omitted &&
+          (omitted == 'unknown'
+            ? Number.isSafeInteger(f.length) && Number(f.length) >= 0
+            : f.length === null),
       )
-      if (f.value !== null) {
-        require(
-          typeof f.value == 'string' && (
-            (spellings(label, 'state').includes(key) &&
-              states.includes(String(f.value))) ||
-            (spellings(label, 'number').includes(key) &&
-              /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(
-                String(f.value),
-              ))
-          ),
-        )
+      require(
+        omitted
+          ? f.value === null && f.ref === null
+          : (f.value === null || typeof f.value == 'string') &&
+            (f.ref === null || id(f.ref)),
+      )
+      if (typeof f.value == 'string' && scrub(f.value) != f.value) {
+        let name = nameOf(label, key)
+        credentials[name] = (credentials[name] ?? 0) + 1
       }
+      tallied(named, label, f)
     }
     counts[label].changes++
     counts[label].fields += (r.fields as Row[]).length
   }
   require(bound && ended)
-  return { ...bound!, counts }
+  return { ...bound!, counts, named, credentials }
 }
 
 if (import.meta.main && Deno.args[0] == 'verify') {

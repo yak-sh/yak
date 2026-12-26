@@ -43,8 +43,14 @@ put('entity', { id: 1, eid: 'fixture' })
 put('journal_tx', { id: 3, ts: '2026-12-26T00:00:00.000Z' })
 let tx = scan(d, 'journal_tx')
 let secret = 'fixture stdout; never put this in the archive'
-let sha = address(secret), blobs = memoryBlobs()
-recordPack(d, await storePack(blobs, new Map([[sha, secret]])), [sha])
+let said = 'fixture words a person said'
+let sha = address(secret), saidSha = address(said), blobs = memoryBlobs()
+recordPack(
+  d,
+  await storePack(blobs, new Map([[sha, secret], [saidSha, said]])),
+  [sha, saidSha],
+)
+let args = JSON.stringify({ command: 'ls -la', token: 'fixture-token' })
 let reads = 0
 ok(packedScalar(d, (address) => {
   reads++
@@ -87,17 +93,20 @@ put(
 )
 put(
   'journal_field',
-  ...['body', 'args', 'value', 'images', 'state', 'stdout'].map((field, i) =>
-    row(i + 1, 0, field, JSON.stringify({ stdout: secret }), 1)
-  ),
+  row(1, 0, 'body', JSON.stringify(secret), 1),
   row(1, 1, vocab.prop('entry', 'seq')!.id!, '27'),
-  row(1, 2, 'from', JSON.stringify(secret)),
-  row(1, 3, 'session', null, 1),
-  row(2, 1, 'name', JSON.stringify(secret)),
+  row(1, 2, 'from', JSON.stringify(saidSha)),
+  row(1, 3, 'session', JSON.stringify('an older row holds its eid')),
+  row(2, 0, 'args', args),
+  row(2, 1, vocab.prop('call', 'to')!.id!, null, 1),
+  row(3, 0, 'value', JSON.stringify({ stdout: secret }), 1),
   row(3, 1, vocab.prop('result', 'value')!.id!, JSON.stringify(sha), 1),
+  row(3, 2, 'ms', '12'),
+  row(4, 0, 'images', JSON.stringify([secret]), 1),
   row(4, 1, 'source', null, 1),
-  row(5, 1, vocab.prop('execution', 'state')!.id!, JSON.stringify('done')),
-  row(7 + 1, 0, 'body', JSON.stringify('kept document')),
+  row(5, 0, vocab.prop('execution', 'state')!.id!, JSON.stringify('done')),
+  row(6, 0, 'stdout', JSON.stringify(secret)),
+  row(8, 0, 'body', JSON.stringify('kept document')),
 )
 let doc = () => [
   scan(d, 'journal_change').find((r) => r.id == 8),
@@ -112,33 +121,74 @@ let all = async function* (lines: string[]) {
   yield* lines
 }
 
-test('archive reader checks all rows and rejects a command-output value', async () => {
-  let read = await verify(all(lines))
-  equal(read.counts, inventory(d, bound).counts)
-  equal(Object.values(read.counts).map((r) => r.changes), [1, 1, 1, 1, 1, 1])
+let held = (i: number) =>
+  JSON.parse(lines[i]).fields.map((
+    f: { value: unknown; ref: unknown; omitted: unknown },
+  ) => [f.value, f.ref, f.omitted])
+let refused = async (changed: string[]) => {
+  try {
+    await verify(all(changed))
+  } catch {
+    return true
+  }
+  return false
+}
+let edited = (i: number, change: Record<string, unknown>) => {
+  let line = JSON.parse(lines[i])
+  Object.assign(line.fields[0], change)
+  return lines.with(i, JSON.stringify(line))
+}
+
+test('the archive keeps arguments, words, addresses and references', () => {
+  equal(held(1).slice(1), [
+    ['27', null, null],
+    [JSON.stringify(saidSha), null, null],
+    [JSON.stringify('an older row holds its eid'), null, null],
+  ])
+  equal(held(2), [[args, null, null], [null, 1, null]])
+  equal(held(5), [['"done"', null, null]])
+})
+
+test('the archive holds no command output, nor the address of any', () => {
+  equal(held(3), [[null, null, 'output'], [null, null, 'output'], [
+    '12',
+    null,
+    null,
+  ]])
+  equal(held(4), [[null, null, 'output'], [null, 1, null]])
   ok(!lines.join('').includes(secret))
   ok(!lines.join('').includes(sha))
   equal(reads, 0)
-  let by = (i: number) => JSON.parse(lines[i]).fields
-  equal(by(1).map((f: { value: unknown; ref: unknown }) => [f.value, f.ref]), [
-    [null, null],
-    ['27', null],
-    [null, null],
-    [null, 1],
-  ])
-  equal(by(5)[1].value, '"done"')
-  let leak = JSON.parse(lines[3])
-  leak.fields[0].value = JSON.stringify(secret)
-  let corrupted = lines.with(3, JSON.stringify(leak))
-  await Promise.all([corrupted, lines.slice(0, -1)].map(async (changed) => {
-    let failed = false
-    try {
-      await verify(all(changed))
-    } catch {
-      failed = true
-    }
-    ok(failed)
-  }))
+})
+
+test('the reader counts every field by name, unknown ones among them', async () => {
+  let read = await verify(all(lines))
+  equal(read.counts, inventory(d, bound).counts)
+  let longest = JSON.stringify(secret).length
+  equal(
+    Object.entries(read.named).filter(([, f]) => f.omitted),
+    [
+      ['entry.body', { count: 1, omitted: 'unknown', longest }],
+      ['result.value', { count: 2, omitted: 'output' }],
+      ['output.images', { count: 1, omitted: 'output' }],
+      ['attempt.stdout', { count: 1, omitted: 'unknown', longest }],
+    ],
+  )
+  equal(read.credentials, { 'call.args': 1 })
+})
+
+test('the reader refuses output, an unlisted unknown value and a cut archive', async () => {
+  let leak = { value: JSON.stringify(secret) }
+  equal(
+    await Promise.all([
+      edited(3, leak),
+      edited(3, { ...leak, omitted: null }),
+      edited(6, leak),
+      edited(6, { omitted: null }),
+      lines.slice(0, -1),
+    ].map(refused)),
+    [true, true, true, true, true],
+  )
 })
 
 test('pilot and resume touch exactly the exported history, not packed text, vectors or other history', async () => {
