@@ -443,6 +443,9 @@ export let lapse = async (
   await store.write([{ entity: { eid: row.entity.eid }, $delete: true }])
 }
 
+// Realtime's answers about a session it holds no more: one that ended is Gone.
+let over = (res: Response) => res.status == 404 || res.status == 410
+
 /** Every track and channel still open on the session of the lease `row`,
  * closed at Realtime. Closing one twice changes nothing. */
 export let close = async (r: Realtime, row: Bundle): Promise<void> => {
@@ -469,11 +472,11 @@ export let close = async (r: Realtime, row: Bundle): Promise<void> => {
           `/apps/${r.app}/sessions/${session}/tracks/close`,
           { tracks: mids, force: true },
         )
-        if (!closed.ok && closed.status != 404) {
+        if (!closed.ok && !over(closed)) {
           throw new Error(`Realtime track close failed (${closed.status})`)
         }
       }
-    } else if (res.status != 404) {
+    } else if (!over(res)) {
       throw new Error(`Realtime session read failed (${res.status})`)
     }
   }

@@ -104,15 +104,19 @@ for (let [status, closing] of [[500, 200], [200, 503]]) {
   })
 }
 
-test('a session Realtime no longer knows is forgotten', async () => {
-  let c = cloud(404)
-  let a = rig(c)
-  await a.write([{ entity: { eid: 'lease' }, sfu, fired }])
-  await a.fx.idle()
-  equal(c.sent.length, 1)
-  equal((await a.g.get(['lease'], ['sfu']))[0]?.sfu, undefined)
-  equal(a.reports, [])
-})
+for (
+  let [status, closing] of [[404, 200], [410, 200], [200, 404], [200, 410]]
+) {
+  test(`a session Realtime holds no more (${status}, ${closing}) is forgotten`, async () => {
+    let c = cloud(status, closing)
+    let a = rig(c)
+    await a.write([{ entity: { eid: 'lease' }, sfu, fired }])
+    await a.fx.idle()
+    equal(c.sent.length, status == 200 ? 2 : 1)
+    equal((await a.g.get(['lease'], ['sfu']))[0]?.sfu, undefined)
+    equal(a.reports, [])
+  })
+}
 
 test('missing credentials report and leave the lease for a later attempt', async () => {
   let a = rig()
