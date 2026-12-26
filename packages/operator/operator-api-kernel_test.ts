@@ -13,7 +13,7 @@ import { operatorMemory } from './testing.ts'
 import { type Asker, operatorApi } from './operator-api.ts'
 import { worked } from './app-working.ts'
 import { line } from '@yaks/query'
-import { pageTasks, taskDetailQuery, taskPageQuery } from './operator-tasks.ts'
+import { taskDetailQuery, taskPageQuery } from './operator-tasks.ts'
 import { conversationRead, historyIn, sentIn } from './operator-host.ts'
 import { handOver } from './operator-handover.ts'
 import { outdated } from './operator-outdated.ts'
@@ -29,13 +29,6 @@ import { foundOf, operatorSearch } from './operator-search.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { operatorSend, type Sending } from './operator-send.ts'
 import { copiedOf, operatorSkillCopy } from './operator-skill-copy.ts'
-import {
-  addedOf,
-  detailOf,
-  operatorTasks,
-  taskAdd,
-  tasksOf,
-} from './operator-tasks-page.ts'
 import type { TaskDetail } from '@yaks/task/page'
 import { taskItem } from '@yaks/task/rows'
 import type { Bundle } from '@yaks/graph'
@@ -55,7 +48,6 @@ let kernel: Asker = {
   said: (s) => keepSaid(store.g, saidFrom(ada, s)),
   call: (c) => Promise.resolve({ ran: c.to }),
   history: (asked) => historyIn(store, held, asked),
-  tasks: pageTasks(store, held, () => undefined),
 }
 
 let post = (who: Asker, path: string, body: unknown, admin = false) =>
@@ -275,26 +267,6 @@ test('what a person said before signing in becomes theirs, by the kernel alone',
   }
 })
 
-let page = async (item?: string, at = space) =>
-  await query(operatorTasks({ space: at, item }))
-
-test('a task is added on the Tasks page once, and nothing is written beside it', async () => {
-  let add = taskAdd({ id: id(), title: 'Print the bulletin' })
-  let added = addedOf(await apply([add]))
-  equal(addedOf(await apply([add])), added)
-  ok(tasksOf(await page()).some((b) => b.entity.eid == added.task))
-  let detail = detailOf(await page(added.task))
-  equal(
-    [detail?.row.entity.eid, detail?.conversation?.request],
-    [added.task, added.request],
-  )
-  equal(detailOf(await page(id())), null)
-  equal(await page(undefined, id()), [])
-  let other = taskAdd({ id: id(), title: 'Hidden' })
-  let change = { entity: { eid: added.task! }, doc: { title: 'Changed' } }
-  equal(await refused([other, change], kernel), 403)
-})
-
 test('the Tasks page runs only the shared queries and one replayable task_new', async () => {
   let reader: Asker = { ...browser, taskSeat: 'viewer' }
   let add = operatorCalling({
@@ -322,6 +294,13 @@ test('the Tasks page runs only the shared queries and one replayable task_new', 
   ok(filed.task)
   equal((arrived.operator_arrival as { about: string }).about, task)
   equal((arrived.doc as { body: string }).body, 'Sort the scores')
+  let ask = async (q: string) =>
+    await (await post(reader, '/query', { q })).json()
+  let { rows } = await ask(taskPageQuery(ada)) as { rows: Bundle[] }
+  equal(rows.filter((b) => b.entity.eid == task).length, 1)
+  let detail = await ask(taskDetailQuery(task)) as TaskDetail
+  equal([detail.row.entity.eid, detail.conversation?.request], [task, request])
+  equal(await ask(taskDetailQuery(id())), null)
 })
 
 test('a task on the Tasks page shows the request behind it, the agent on it and what it released', async () => {

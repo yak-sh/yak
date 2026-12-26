@@ -36,7 +36,6 @@ import { workerAsked, workerDoor } from '@yaks/operator/operator-worker-door'
 import type { Inspecting } from '@yaks/operator/operator-inspect'
 import { activeRepairs } from '@yaks/operator/operator-wait'
 import type { Acting } from '@yaks/dashboard/updates-act'
-import { pageTasks } from '@yaks/operator/operator-tasks'
 import {
   acting as updateActing,
   updating as updatingWith,
@@ -298,7 +297,6 @@ export let operatorService = (
               req.headers.get(INSPECT) == '1'
             ? { whole: true }
             : {},
-          tasks: pageTasks(store, held, () => undefined),
           update: (acting: Acting) =>
             updateActing(
               store,

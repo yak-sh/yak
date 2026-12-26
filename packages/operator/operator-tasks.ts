@@ -32,7 +32,6 @@ import { taskPart, taskWord } from '@yaks/task/rows'
 import { refuse } from '@yaks/tools/arguments'
 import { receive } from './operator-receive.ts'
 import type { OperatorStore } from './operator-store.ts'
-import type { TaskAdded, TaskAdding } from './operator-tasks-page.ts'
 import { askedOf } from './operator-arrival.ts'
 
 let QUEUED = parse(
@@ -425,6 +424,12 @@ export let taskPageDetail = async (
   }
 }
 
+/** A task the form adds: the id it chose, and what needs doing. */
+export type TaskAdding = { id: string; title: string }
+
+/** What an added task became: the request its words are, and the task. */
+export type TaskAdded = { request: string; task: string }
+
 /** File the task and its Operator intake as one replayable write. */
 export let addFromPage = async (
   store: OperatorStore,
@@ -456,26 +461,3 @@ export let addFromPage = async (
   )
   return { request, task }
 }
-
-/** The Tasks page as `who` opens it (./operator-tasks-page.ts): the open tasks
- * and the goals, one `item` with the conversation about it, and a task added
- * there. `armed` settles once the store will give an added one its turn. */
-export let pageTasks = (
-  store: OperatorStore,
-  who: Opener,
-  armed: () => Promise<void> | undefined,
-): {
-  read: (item?: string) => Promise<Bundle[] | TaskDetail | null>
-  add: (adding: TaskAdding) => Promise<TaskAdded>
-} => ({
-  read: async (item) => {
-    if (item != null) return taskPageDetail(store, who, item)
-    return (await taskPageRows(store, who.person, taskPageQuery(who.person)))
-      .rows
-  },
-  add: async (adding) => {
-    let filed = await addFromPage(store, who, adding)
-    await armed()
-    return filed
-  },
-})

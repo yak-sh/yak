@@ -16,6 +16,7 @@
 import { TASKS } from './operator-kernel-marks.ts'
 import {
   addFromPage,
+  type TaskAdding,
   taskDetailItem,
   taskPageDetail,
   taskPageQuery,
@@ -48,15 +49,6 @@ import {
   type Joining,
 } from './operator-join.ts'
 import { searchAsked, searchRow } from './operator-search.ts'
-import {
-  addAsked,
-  addedRow,
-  type TaskAdded,
-  type TaskAdding,
-  tasksAsked,
-  tasksRow,
-} from './operator-tasks-page.ts'
-import type { TaskDetail } from '@yaks/task/page'
 import type { Destination } from '@yaks/ux/jump'
 import { UPDATE_WAITING, waitingBundle } from '@yaks/dashboard/update-waiting'
 import { cardsSpace, updateRows } from '@yaks/dashboard/update-rows'
@@ -168,11 +160,6 @@ export type Asker = {
   conversation?: (asked: Reading) => Promise<Response>
   /** a site search of the space's work as they may open it */
   search?: (q: string) => Promise<Destination[]>
-  /** the Tasks page as they may open it, and a task added there */
-  tasks?: {
-    read: (item?: string) => Promise<Bundle[] | TaskDetail | null>
-    add: (adding: TaskAdding) => Promise<TaskAdded>
-  }
   /** what they bring as they come to the space, on the kernel's own write
    * alone (./operator-kernel-marks.ts `KEPT`) */
   join?: (joining: Joining) => Promise<Joined>
@@ -276,7 +263,7 @@ let pageAdd = (bundles: Bundle[]): TaskAdding | undefined => {
 }
 
 /** Whether a request is one a viewer of the space may make here: a site
- * search, the Tasks page, or a task added on it, and nothing else. */
+ * search, or what the kernel asks for the Tasks page, and nothing else. */
 export let viewing = async (request: Request): Promise<boolean> => {
   let url = new URL(request.url)
   if (
@@ -285,14 +272,11 @@ export let viewing = async (request: Request): Promise<boolean> => {
   ) {
     return url.pathname == '/api/query' || url.pathname == '/api/apply'
   }
-  if (url.pathname == '/api/apply') {
-    return !!addAsked(bundlesIn(await request.clone().text()))
-  }
   if (url.pathname != '/api/query') return false
   let line = request.method == 'POST'
     ? lineIn(await request.clone().text())
     : url.searchParams.get('q') ?? ''
-  return !!(searchAsked(line) || tasksAsked(line))
+  return !!searchAsked(line)
 }
 
 /** The Operator store's door: its `/api` requests, its pages' sockets, and
@@ -624,14 +608,6 @@ export let operatorApi = (
             : [],
         )
       }
-      let tasks = tasksAsked(line)
-      if (tasks) {
-        return Response.json(
-          who.tasks && tasks.space == who.space
-            ? [tasksRow(tasks, await who.tasks.read(tasks.item))]
-            : [],
-        )
-      }
       let read = cardsSpace(line) != undefined
         ? cardsRead
         : fixesSpace(line) != undefined
@@ -782,12 +758,6 @@ export let operatorApi = (
           ? missing(answer.missing)
           : Response.json(answer.rows)
       }
-    }
-    let adding = who.tasks && addAsked(bundles)
-    if (adding) {
-      return Response.json([
-        addedRow(adding.id, await who.tasks!.add(adding)),
-      ])
     }
     let said = who.said && saidAsked(bundles)
     if (said) {

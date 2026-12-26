@@ -4,7 +4,7 @@ import { spacedAt } from '@yaks/operator/operator-root'
 import { SUMMARIES } from '@yaks/operator/operator-summary-move'
 import { ownCommits } from '@yaks/operator/operator-watches'
 import {
-  pageTasks,
+  addFromPage,
   reviewTasks,
   tasksChanged,
 } from '@yaks/operator/operator-tasks'
@@ -125,8 +125,10 @@ let write = (tool: string, args: object) =>
 let make = (title: string) => write('task_new', { title })
 
 await check(at)
-await pageTasks(inbox, { space, person, role: 'owner' }, () => undefined)
-  .add({ id: crypto.randomUUID(), title: 'Already delivered in chat' })
+await addFromPage(inbox, { space, person, role: 'owner' }, {
+  id: crypto.randomUUID(),
+  title: 'Already delivered in chat',
+})
 let direct = await pass()
 let [held] = await write('task_new', {
   title: 'Waiting',

@@ -2,7 +2,6 @@
 // and what a viewer there may ask.
 import { equal, test } from '@yaks/testing'
 import { operatorSearch } from './operator-search.ts'
-import { operatorTasks, taskAdd, tasksAsked } from './operator-tasks-page.ts'
 import { ownTurn } from './operator-arrival.ts'
 import { viewing } from './operator-api.ts'
 import { workerAsked } from './operator-worker-door.ts'
@@ -54,19 +53,13 @@ let asks = (path: string, said: unknown) =>
     body: JSON.stringify(said),
   })
 let q = (line: string) => asks('/api/query', { q: line })
-let add = taskAdd({ id: crypto.randomUUID(), title: 'Print the bulletin' })
 let change = { entity: { eid: 'task' }, doc: { title: 'Changed' } }
 
-test('a viewer searches and uses the Tasks page, and asks nothing else', async () => {
+test('a viewer searches, and asks nothing else for themselves', async () => {
   let search = operatorSearch({ space: 'ada', q: 'bulletin' })
-  let page = operatorTasks({ space: 'ada' })
-  equal(!!tasksAsked(page), true)
   equal(await viewing(q(search)), true)
-  equal(await viewing(q(page)), true)
-  equal(await viewing(asks('/api/apply', [add])), true)
   equal(await viewing(q('.task')), false)
   equal(await viewing(q(search + '; .task')), false)
-  equal(await viewing(asks('/api/apply', [add, change])), false)
   equal(await viewing(asks('/api/apply', [change])), false)
 })
 

@@ -13,7 +13,11 @@ import { operatorStore, operatorVocab } from './operator-store.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { askOf, waiting } from '@yaks/operator/operator-approval-ask'
 import { seenBy } from '@yaks/operator/operator-access'
-import { pageTasks } from '@yaks/operator/operator-tasks'
+import {
+  taskPageDetail,
+  taskPageQuery,
+  taskPageRows,
+} from '@yaks/operator/operator-tasks'
 import { working } from '@yaks/operator/operator-work'
 import { conversationTask } from '@yaks/operator/task-rows'
 import { handedOf, registeredMachines } from '@yaks/spawn/machines'
@@ -70,11 +74,12 @@ test('Tasks leaves conversation anchors in their chats and keeps shared work', a
     { entity: { eid: link }, edge: { from: repair, to: run }, contains: {} },
     { entity: { eid: task }, task: {}, doc: { title: 'Shared work' } },
   ], { trusted: true })
-  let read = (person: string, item?: string) =>
-    pageTasks(work, { person, space, role: 'editor' }, () => undefined)
-      .read(item)
-  equal(titles(await read(other) as Bundle[]), ['Shared work'])
-  equal(titles(await read(person) as Bundle[]), ['Shared work'])
+  let list = async (person: string) =>
+    (await taskPageRows(work, person, taskPageQuery(person))).rows
+  let read = (person: string, item: string) =>
+    taskPageDetail(work, { person, space, role: 'editor' }, item)
+  equal(titles(await list(other)), ['Shared work'])
+  equal(titles(await list(person)), ['Shared work'])
   equal(await read(person, repair), null)
   equal(await read(other, anchor), null)
   equal(!!await read(person, anchor), true)

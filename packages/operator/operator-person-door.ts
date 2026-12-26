@@ -126,7 +126,6 @@ export let personDoor = (lent: PersonLent): PersonDoor => {
         return tooLarge(e)
       }
     }
-    let { pageTasks } = await import('./operator-tasks.ts')
     let asker = {
       person,
       space: spaceId,
@@ -139,7 +138,6 @@ export let personDoor = (lent: PersonLent): PersonDoor => {
         let { operatorJump } = await import('./operator-jump.ts')
         return operatorJump(read.store, space, { person, role }, q)
       },
-      tasks: pageTasks(read.store, held, lent.armed),
       arming: lent.armed,
       ...marked(request.headers, !!administrative, {
         call: async (calling: Calling) => {

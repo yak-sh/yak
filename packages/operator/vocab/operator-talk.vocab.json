@@ -435,53 +435,6 @@
         }
       }
     },
-    "operatorTasks": {
-      "$id": "urn:uuid:470c351a-255e-4d78-a19e-3a734acdd21b",
-      "component": true,
-      "type": "object",
-      "description": "The Tasks page's read of a space's Operator store: its open tasks and goals, or one entity opened with the conversation about it.",
-      "properties": {
-        "space": {
-          "$id": "urn:uuid:d2f80372-f0eb-49f4-820c-730b5f82aeab",
-          "type": "string"
-        },
-        "item": {
-          "$id": "urn:uuid:a453d20b-97a9-428a-866a-794f7253ff57",
-          "type": "string"
-        },
-        "rows": {
-          "$id": "urn:uuid:5a855831-1924-4db1-a97c-07f290afe067",
-          "type": "array",
-          "items": {
-            "type": "object"
-          }
-        },
-        "detail": {
-          "$id": "urn:uuid:8c25188d-dd8f-47a7-9f77-0b8eca81760f",
-          "type": "object"
-        }
-      }
-    },
-    "taskAdd": {
-      "$id": "urn:uuid:18b6e58f-bfc5-40da-b222-400980052b6b",
-      "component": true,
-      "type": "object",
-      "description": "A task added on the Tasks page, written on the id its form chose; answered with the request and the task it became.",
-      "properties": {
-        "title": {
-          "$id": "urn:uuid:fe02b89f-a668-44c6-8e24-ae753526da08",
-          "type": "string"
-        },
-        "request": {
-          "$id": "urn:uuid:8faa6ab7-173a-4f1b-9e23-ad929e1582c5",
-          "type": "string"
-        },
-        "task": {
-          "$id": "urn:uuid:f82accca-d681-4ab3-953c-aa01765a7837",
-          "type": "string"
-        }
-      }
-    },
     "operatorRepairs": {
       "$id": "urn:uuid:0e9f2510-f3bc-4c83-a417-ec8916f92451",
       "component": true,
