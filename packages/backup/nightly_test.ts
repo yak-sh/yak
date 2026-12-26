@@ -267,3 +267,11 @@ test('parts are reused until their 13th day, then copied from the source now', a
   equal(reads, 2)
   equal((await opening(w)).got, { kept: 'kept' })
 })
+
+test('a night expires after 12 days even when every part was newly written', async () => {
+  let w = world([[file('a')]])
+  await through(w)
+  equal(w.told.at(-1)?.expiresAt, new Date(START + 12 * DAY).toISOString())
+  w.pass(12 * DAY)
+  await throws(() => opening(w), 'expired')
+})

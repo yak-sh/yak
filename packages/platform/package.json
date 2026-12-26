@@ -12,6 +12,7 @@
     "./cookie": "./cookie.ts",
     "./bots": "./bots.ts",
     "./backup": "./backup.ts",
+    "./restore": "./restore.ts",
     "./comp": "./comp.ts",
     "./host": "./host.ts",
     "./routes": "./routes.ts",

@@ -16,7 +16,8 @@ import {
   type Versions,
 } from '@yaks/blob/version'
 import { mark } from './marks.ts'
-import { digest, encode } from './objects.ts'
+import { digest, encode, PART_BYTES } from './objects.ts'
+import { collect } from './streams.ts'
 import { Superseded } from './superseded.ts'
 import type { Json, RestoredEntry, SourceEntry } from './types.ts'
 
@@ -179,6 +180,19 @@ export type RestoredFile = {
 
 type About = { bucket?: string; file?: Member; pack?: number }
 
+let checkedMember = (member: Member): Version => {
+  if (
+    !member || typeof member.key !== 'string' || !member.key ||
+    typeof member.etag !== 'string' || !Number.isSafeInteger(member.size) ||
+    member.size < 0 ||
+    typeof member.uploaded !== 'string' ||
+    !Number.isFinite(Date.parse(member.uploaded))
+  ) {
+    throw new Error('invalid backup file metadata')
+  }
+  return versionOf(member)
+}
+
 /** The files in a restored entry; none where it is something else. Read each
  * body before the next. */
 export let filesOf = async function* (
@@ -186,21 +200,33 @@ export let filesOf = async function* (
 ): AsyncGenerator<RestoredFile> {
   let { bucket, file, pack } = (entry.metadata ?? {}) as About
   if (!bucket) return
-  if (file) {
-    return yield { bucket, version: versionOf(file), body: entry.body }
+  if (file && pack === undefined) {
+    return yield { bucket, version: checkedMember(file), body: entry.body }
   }
-  if (!pack) return
-  let bytes = new Uint8Array(await new Response(entry.body).arrayBuffer())
-  let start = 4 + new DataView(bytes.buffer).getUint32(0)
+  if (pack === undefined && !file) return
+  if (file || !Number.isSafeInteger(pack) || pack! < 1 || pack! > PACK_MOST) {
+    throw new Error('invalid backup pack metadata')
+  }
+  let bytes = await collect(entry.body, PART_BYTES + 1024 * 1024)
+  if (bytes.length < 4) throw new Error('truncated backup pack')
+  let start = 4 +
+    new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0)
+  if (start > bytes.length) throw new Error('truncated backup pack header')
   let members: Member[] = JSON.parse(
-    new TextDecoder().decode(bytes.subarray(4, start)),
+    new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(4, start)),
   )
-  let total = members.reduce((sum, { size }) => sum + size, start)
-  if (members.length != pack || total != bytes.length) {
+  if (!Array.isArray(members) || members.length !== pack) {
+    throw new Error('invalid backup pack header')
+  }
+  let versions = members.map(checkedMember)
+  let total = versions.reduce((sum, { size }) => sum + size, start)
+  if (total != bytes.length || versions.some(({ size }) => size > SMALL)) {
     throw new Error('backup pack does not hold the files it lists')
   }
-  for (let member of members) {
-    let body = new Blob([bytes.slice(start, start += member.size)]).stream()
-    yield { bucket, version: versionOf(member), body }
+  for (let version of versions) {
+    let body = new Blob([
+      new Uint8Array(bytes.subarray(start, start += version.size)),
+    ]).stream()
+    yield { bucket, version, body }
   }
 }

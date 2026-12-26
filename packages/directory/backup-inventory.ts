@@ -9,13 +9,8 @@ import directory from '@yaks/platform/vocab/directory.vocab.json' with {
 import { edgeDoc } from '@yaks/edge/vocab'
 import { loadVocab, type Vocab, type VocabDoc } from '@yaks/vocab'
 
-export type StoreAddress = {
-  kind: 'directory' | 'operator' | 'app' | 'sample' | 'visit' | 'git'
-  handle: string
-  space?: string
-  app?: string
-  visit?: string
-}
+import type { StoreAddress } from '@yaks/platform/restore'
+export type { StoreAddress } from '@yaks/platform/restore'
 
 type Row = Record<string, Value>
 let columns = {

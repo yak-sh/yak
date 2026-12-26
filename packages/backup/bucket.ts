@@ -10,7 +10,8 @@ import {
 } from '@yaks/blob/version'
 import { lanes } from '@yaks/fp'
 import { mark, type Marks, marks } from './marks.ts'
-import { encode } from './objects.ts'
+import { decode, encode } from './objects.ts'
+import { collect } from './streams.ts'
 import {
   entriesOf,
   type From,
@@ -151,7 +152,21 @@ export let settledOf = async (
 > => {
   let about = entry.metadata as { settled?: boolean } | undefined
   if (!about?.settled) return
-  let { gone, missing }: Settled = await new Response(entry.body).json()
+  let { gone, missing } = decode<Settled>(
+    await collect(entry.body, 64 * 1024 * 1024),
+  )
+  if (
+    !Array.isArray(gone) ||
+    gone.some((mark) =>
+      typeof mark !== 'string' || !/^[a-f0-9]{1,16}$/.test(mark)
+    ) ||
+    !Array.isArray(missing) ||
+    missing.some((ref) =>
+      typeof ref?.key !== 'string' || typeof ref.by !== 'string'
+    )
+  ) {
+    throw new Error('invalid backup bucket settlement')
+  }
   let left = new Set(gone)
   return {
     missing,
