@@ -11,6 +11,7 @@ import type { Children } from '@yaks/host/children'
 import { type Config, holding, type Options, revealed } from '@yaks/host/config'
 import { type Hired, hired, type Lent } from '@yaks/host/hired'
 import { type Namespace, stubOf } from './door.ts'
+import { jittered, retried, untouched } from './resets.ts'
 import type { Ring } from './rings.ts'
 
 /** The runtime lets work after an answer run 30 seconds, then cuts it without
@@ -143,7 +144,17 @@ export let rung = <Env extends object>(
       let door: typeof child = {
         fetch: async (request, init) => {
           try {
-            return await child.fetch(request, init)
+            // A busy or restarting object refuses calls it never ran, so they
+            // are sent again: one refused claim would end the room's work.
+            return await retried(
+              () => {
+                init?.signal?.throwIfAborted()
+                return child.fetch(request.clone() as Request, init)
+              },
+              true,
+              untouched,
+              jittered(clock),
+            )
           } catch (error) {
             if (error && typeof error == 'object') {
               calls ??= new WeakMap()

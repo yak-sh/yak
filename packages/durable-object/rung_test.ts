@@ -287,7 +287,7 @@ test('a worker rung through a Queue takes the run, and holds its message until i
 
 test('a store its Queue-rung worker cannot reach costs a report, not the message', async () => {
   let s = made(() => {}, true)
-  let gone = Object.assign(new Error('gone'), { overloaded: true })
+  let gone = new Error('gone')
   s.at.object = {
     fetch: () => Promise.reject(gone),
   } as unknown as Durable
@@ -297,6 +297,40 @@ test('a store its Queue-rung worker cannot reach costs a report, not the message
   equal(error === gone, true)
   equal(entry, 'work letters')
   equal(work, { kind: '', store: 'shop', operation: 'POST /effects/claim' })
+})
+
+test('a claim the store refused unserved is sent again, and its run is done', async () => {
+  let time = clock(1_000_000)
+  let s = made(
+    ({ entity }, _tx, write) => write([{ entity, letter: { sent: true } }]),
+    false,
+    0,
+    { clock: time },
+  )
+  s.line.cut = true
+  await s.send('/apply', letter)
+  await s.settled()
+  s.errors.length = 0
+  let store = s.at.object, refused = Promise.withResolvers<void>()
+  let claims = 0
+  s.at.object = {
+    fetch: (request: Request) => {
+      if (!request.url.endsWith('/effects/claim') || ++claims > 1) {
+        return store.fetch(request)
+      }
+      refused.resolve()
+      return Promise.reject(
+        Object.assign(new Error('queued too long'), { overloaded: true }),
+      )
+    },
+  } as unknown as Durable
+  let done = s.consume({ kind: '', name: 'shop' })
+  await refused.promise
+  await time.advance(1000)
+  await done
+  equal(claims > 1, true)
+  equal(await sent(s.read), [true])
+  equal(s.errors, [])
 })
 
 for (let queued of [false, true]) {
