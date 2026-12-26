@@ -1,8 +1,9 @@
 import type { Tool } from '@yaks/session'
 import type { Arrival, Keyword } from '@yaks/phone'
-import { Blocked, keyword } from '@yaks/phone'
+import { Blocked } from '@yaks/phone'
+import { textStopped } from '@yaks/phone/opt-out'
 import { formKeyword } from '@yaks/forms/text'
-import { type Bundle, derivedEid, type Graph } from '@yaks/graph'
+import type { Graph } from '@yaks/graph'
 import { appStore, directoryOf, storeName, url as urlOf } from './directory.ts'
 import type { Role, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
@@ -17,25 +18,6 @@ import { reachOf } from '@yaks/operator/operator-beyond'
 import { writes } from '@yaks/member'
 import { background, caught } from '@yaks/workerd/defects'
 import { wake } from '@yaks/store/starting'
-
-let consentAt = (arrival: Pick<Arrival, 'from' | 'to'>) =>
-  derivedEid(JSON.stringify(['text-consent', arrival.from, arrival.to]))
-
-/** STOP survives without granting a first-time texter any announcement consent. */
-export let textControl = (arrival: Arrival): Bundle[] => {
-  let word = keyword(arrival.text)
-  return word == 'stop' || word == 'start'
-    ? [{
-      entity: { eid: consentAt(arrival) },
-      cancelled: word == 'stop' ? {} : null,
-    }]
-    : []
-}
-
-export let textStopped = async (
-  g: Pick<Graph, 'get'>,
-  arrival: Pick<Arrival, 'from' | 'to'>,
-) => !!(await g.get([consentAt(arrival)], ['cancelled']))[0]?.cancelled
 
 /**
  * Of `numbers`, those the space's number `line` may not text unasked: whoever

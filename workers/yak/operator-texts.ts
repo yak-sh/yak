@@ -55,7 +55,7 @@ import { APPROVE } from '@yaks/platform/routes'
 import { referredBy } from '@yaks/member/referral-link'
 import { countedTexts } from './meter.ts'
 import { charged, costOf, unpaid } from '@yaks/billing/text-spend'
-import { wholeLine } from './text-whole.ts'
+import { wholeLine } from '@yaks/operator/operator-whole'
 
 export { CONSENT }
 
@@ -583,7 +583,7 @@ export let operatorTexts =
     let more = wholeLine(env, space, event.entity.eid)
     if (own) {
       let { from, to } = row.text as { from: string; to: string }
-      let { textStopped } = await import('./operator-signup.ts')
+      let { textStopped } = await import('@yaks/phone/opt-out')
       return await sending({
         agreed: async () =>
           await textStopped(store.g, { from: to, to: from }) ? undefined : to,

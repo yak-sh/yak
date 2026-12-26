@@ -19,7 +19,12 @@ import { declared } from './directory-fixture.ts'
 import { connecting, ctxOf, ended } from './connections.ts'
 import { replies } from '@yaks/phone'
 import { callable, operatorModel, operatorService } from './operator-testing.ts'
-import { signupTools, textControl } from './operator-signup.ts'
+import { chosen } from '@yaks/connections/own-numbers'
+import { textedFor } from '@yaks/operator/operator-line'
+import { lineSender } from '@yaks/phone/number-door'
+import { textControl } from '@yaks/phone/opt-out'
+import { ownPhones as owned } from './phones.ts'
+import { signupTools } from './operator-signup.ts'
 import { rootOf } from '@yaks/operator/operator-root'
 import { conversationOf, workOf } from '@yaks/operator/operator-host'
 import { listed as listing } from '@yaks/operator/operator-view'
@@ -28,15 +33,11 @@ import { parseHTML } from 'linkedom'
 import {
   answerText,
   campaignOf,
-  chosen,
   lineDoor,
-  lineSender,
   numbersOf,
-  owned,
   phoneNumbers,
   phoneSend,
   repliesOf,
-  textedFor,
 } from './operator-line.ts'
 import type { Ctx } from './tool.ts'
 

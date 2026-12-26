@@ -210,6 +210,8 @@
     "./operator-speakers": "./operator-speakers.ts",
     "./operator-owner-move": "./operator-owner-move.ts",
     "./operator-sent": "./operator-sent.ts",
+    "./operator-line": "./operator-line.ts",
+    "./operator-whole": "./operator-whole.ts",
     "./operator-store": "./operator-store.ts",
     "./operator-durable": "./operator-durable.ts",
     "./operator-drain": "./operator-drain.ts",

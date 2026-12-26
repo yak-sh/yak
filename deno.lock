@@ -4286,6 +4286,7 @@
             "npm:@yaks/openai@0.2.43",
             "npm:@yaks/outside@0.2.43",
             "npm:@yaks/passkey@0.2.43",
+            "npm:@yaks/phone@0.2.43",
             "npm:@yaks/platform@0.2.43",
             "npm:@yaks/process@0.2.43",
             "npm:@yaks/provenance@0.2.43",

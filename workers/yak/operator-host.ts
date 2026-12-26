@@ -88,14 +88,16 @@ export let operatorDoors = (
   },
   channels: (space) => ({
     inbound: async (line: Bundle, number) => {
-      let { chosen } = await import('./operator-line.ts')
+      let { chosen } = await import('@yaks/connections/own-numbers')
       return (await chosen(store.g, line)).some((l) =>
         l.number == number && l.inbound
       )
     },
     control: async (arrival) => {
       let { kept } = await import('@yaks/phone')
-      let { textControl, textStopped } = await import('./operator-signup.ts')
+      let { textControl, textStopped } = await import(
+        '@yaks/phone/opt-out'
+      )
       await store.g.apply([...kept(arrival, []), ...textControl(arrival)], {
         trusted: true,
       })

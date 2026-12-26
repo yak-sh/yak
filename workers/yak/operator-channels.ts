@@ -2,7 +2,7 @@ import { ledger } from './model-spend.ts'
 import { type Request } from '@yaks/operator/operator-receive'
 import type { Withholds } from '@yaks/model'
 import { intakeProgress } from '@yaks/operator/operator-replies'
-import { answerTextEid } from './text-whole.ts'
+import { answerTextEid } from '@yaks/operator/operator-whole'
 import {
   replyContext,
   SYSTEM_CHANNELS,
@@ -1568,7 +1568,7 @@ export let channels = (env: Env, g: Source): Record<string, Channel> => {
     if (!space) throw new Error('Operator reply has no space')
     let { DISCLOSURE, signingIn } = await import('./operator-texts.ts')
     let { lineFor } = await import('./operator-line.ts')
-    let { wholeLine } = await import('./text-whole.ts')
+    let { wholeLine } = await import('@yaks/operator/operator-whole')
     let { charged, sentCost, unpaid } = await import('@yaks/billing/text-spend')
     let { phone, paid } = await lineFor(
       env,
@@ -2569,7 +2569,7 @@ export let handleChannels = (
         // A text goes to nobody who replied STOP to the number it is sent
         // from, and to a group only while everyone in it may be texted.
         if (TEXTED.has(request.channel)) {
-          let { textStopped } = await import('./operator-signup.ts')
+          let { textStopped } = await import('@yaks/phone/opt-out')
           if (
             await textStopped(g, {
               from: request.address!,

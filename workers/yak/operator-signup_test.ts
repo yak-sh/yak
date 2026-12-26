@@ -12,13 +12,12 @@ import {
   unwatched,
 } from './operator-testing.ts'
 import { operatorDoors } from './operator-host.ts'
+import { textControl, textStopped } from '@yaks/phone/opt-out'
 import {
   signupArrived,
   signupTools,
   spaceArrived,
-  textControl,
   textRoute,
-  textStopped,
 } from './operator-signup.ts'
 import { drain } from '@yaks/operator/operator-drain'
 import { rootOf } from '@yaks/operator/operator-root'

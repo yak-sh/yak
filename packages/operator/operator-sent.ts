@@ -17,6 +17,7 @@ import { deliveryProgress, withdraw } from '@yaks/mail/delivery'
 import type { Tool, ToolContext } from '@yaks/session'
 import { refuse } from '@yaks/tools/arguments'
 import { short } from '@yaks/id'
+import { lineSender } from '@yaks/phone/number-door'
 import { line as q } from '@yaks/query'
 import {
   type History,
@@ -81,14 +82,6 @@ export let introduced = async (g: Source, number: string): Promise<boolean> =>
  * on its own; none, and the words alone. */
 export let ended = (words: string, ...ends: (string | false)[]): string =>
   [words, ends.filter(Boolean).join('\n')].filter(Boolean).join('\n\n')
-
-// A callback proves no identity beyond its own account and endpoints.
-export let lineSender = (
-  connection: string,
-  number: string,
-  from: string,
-): string =>
-  derivedEid(JSON.stringify(['line-sender', connection, number, from]))
 
 /** Check a pending text against the current account and sending number,
  * including a number the space leases directly. */

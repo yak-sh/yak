@@ -15,6 +15,7 @@
     "./resale": "./resale.ts",
     "./chosen": "./chosen.ts",
     "./pool": "./pool.ts",
+    "./opt-out": "./opt-out.ts",
     "./number-door": "./number-door.ts",
     "./number-host": "./number-host.ts",
     "./number-release": "./number-release.ts",

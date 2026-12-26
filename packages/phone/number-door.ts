@@ -1,6 +1,7 @@
 // The door a number brings its texts through, for a provider that calls a URL
 // with each one, as voip.ms does. Nobody signs the call, so the ticket in the
 // URL, sealed by the host and held only by the provider, says it is ours.
+import { derivedEid } from '@yaks/graph/identity'
 import { Unsent } from '@yaks/host/senders'
 import type { Own } from './provider.ts'
 import type { Arrival, Sender } from './text.ts'
@@ -28,6 +29,15 @@ export let callbackUrl = (
 /** The ticket a call to `via`'s door carries. */
 export let ticketIn = (url: URL, via: string): string =>
   decodeURIComponent(url.pathname.slice(`/${via}/`.length))
+
+/** Who a text to a connected number is from. A callback proves no identity
+ * beyond its own account and endpoints, so the sender is scoped to them. */
+export let lineSender = (
+  connection: string,
+  number: string,
+  from: string,
+): string =>
+  derivedEid(JSON.stringify(['line-sender', connection, number, from]))
 
 /** What a host lends the door of the numbers its spaces bought. */
 export type HeldHost = {
