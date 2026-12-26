@@ -1,3 +1,4 @@
+import { settingsBody } from '@yaks/operator/settings-page'
 import { updatesPages } from '@yaks/operator/updates-pages'
 import { dashboardPages } from '@yaks/operator/dashboard-page'
 import { matchesPages } from '@yaks/operator/matches-page'
@@ -5,8 +6,7 @@ import { versionPages } from '@yaks/operator/version-page'
 import { calls, panelPages } from '@yaks/operator/panel-page'
 import { type Panelled, wordsSent } from '@yaks/operator/chat-form'
 import { waitingWords } from '@yaks/operator/waiting-words'
-import { chatPages, COUNT, pushKey } from '@yaks/operator/chat-page'
-import { html } from '@yaks/operator/talk-page'
+import { chatPages, COUNT } from '@yaks/operator/chat-page'
 import {
   capturedOf,
   SNAPSHOT,
@@ -26,13 +26,10 @@ import { fromOurs } from '@yaks/platform/host'
 import { recording, recordTurn } from '@yaks/operator/operator-measure'
 import { wordsPage } from '@yaks/ui/parts'
 import type { Bundle } from '@yaks/graph'
-import { createElement as h } from 'react'
-import { Stack } from '@yaks/ui/parts'
 import type { Env } from './env.ts'
 import { type Directory, directoryOf, walkTo } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import { chatRows } from './connections.ts'
-import { reachOf } from '@yaks/operator/operator-beyond'
 import { background, caught } from '@yaks/workerd/defects'
 import { attachedOf, type File as Kept } from '@yaks/operator/operator-files'
 import {
@@ -61,23 +58,12 @@ import { aboutPath } from '@yaks/dashboard/side-parts'
 import { BROWSER_ZONE, timeZone } from '@yaks/dashboard/local-time'
 import { SLUG } from '@yaks/platform/names'
 import { attachmentKey } from '@yaks/serving/space-file'
-import { mailFrom, subdomainMail } from '@yaks/platform/host'
 import { parts } from '@yaks/blob/form'
 import { capped } from '@yaks/blob/reader'
 import { fromChunks, holding } from '@yaks/blob'
 import { refuse } from '@yaks/tools/arguments'
 import { emptied } from '@yaks/operator/operator-box'
-import {
-  alertingOf,
-  settingsOf,
-  settingsRow,
-  textingOf,
-} from '@yaks/operator/operator-settings'
-import { ALERTING, TEXTING } from '@yaks/platform/names'
-import type { OperatorView } from '@yaks/operator/operator-settings-view'
-import { ACCOUNT, accountOf } from '@yaks/dashboard/account-rows'
 import { visitDayRows } from './views.ts'
-import { drawnRows } from '@yaks/dashboard/page-graph'
 import { personRows } from './side.ts'
 import { choicesFor } from './operator-settings.ts'
 import { alertsRow, declinedRow, pushRow } from '@yaks/notify/alerts'
@@ -94,7 +80,6 @@ import { type UpdateCounts } from '@yaks/dashboard/offer-rows'
 import { ASKED, ownTurn } from '@yaks/operator/operator-arrival'
 import { and, eq, stringify, want } from '@yaks/query/core'
 
-// What this page draws, as markup: the edge where its parts become text.
 /** The most bytes of words drawn in place as a page (`wordsPage`), which
  * reads them whole. */
 let WORDS = 1024 * 1024
@@ -831,121 +816,6 @@ export let conversationOf = async (
   }
 }
 
-// The Operator's settings, which the dashboard draws beside its side like
-// every other page (pages.ts `desk`), drawn from the rows the browser draws
-// it again from (@yaks/operator/operator-settings-view), which the page
-// carries for its first paint (`data-view`). The normal dashboard leaves
-// the space's persona to the browser's page graph so a paused Builder
-// cannot hold the directory-backed preferences. The full page serves
-// the same controls to a browser without scripts.
-export let operatorBody = async (
-  env: Env,
-  seen: Space,
-  who: Who,
-  dir = directoryOf(env.STORE),
-  full = true,
-  languages: string[] = [],
-) => {
-  let at = managePath('operator', seen.slug)
-  let person = who.person ?? ''
-  let [
-    { operatorSettingsView },
-    settings,
-    { pa, beyond },
-    phone,
-    platform,
-    alerting,
-    texting,
-    account,
-    chats,
-  ] = await Promise.all([
-    import('@yaks/operator/operator-settings-view'),
-    full ? settingsAt(env, seen, who) : undefined,
-    reachOf(dir, walkTo(seen.slug, seen.eid), person),
-    phoneAddress(env, seen.sender),
-    phoneAddress(env),
-    personRows(dir, person, ALERTING, env),
-    personRows(dir, person, TEXTING, env),
-    personRows(dir, person, ACCOUNT, env),
-    // A chat platform that cannot be offered leaves the rest of the page.
-    who.role == 'owner'
-      ? Promise.all([
-        import('./chat.ts'),
-        chatRows(dir, walkTo(seen.slug, seen.eid)),
-      ]).then(([c, rows]) => c.offers(env, seen.eid, rows)).catch(
-        (e) => {
-          caught(e, { request: 'operator settings chat' })
-          return []
-        },
-      )
-      : Promise.resolve([]),
-  ])
-  let space = settings ?? seen
-  let rows = [
-    ...settings
-      ? [settingsRow(space.eid, await choicesFor(env, settings))]
-      : [],
-    ...alerting,
-    ...texting,
-    ...account,
-  ]
-  let view: OperatorView = {
-    person,
-    space: { eid: space.eid, slug: space.slug },
-    at,
-    languages,
-    connections: managePath('connections', seen.slug),
-    operator: space.operator,
-    pa,
-    beyond: beyond.map((r) => ({
-      slug: r.space.slug,
-      title: r.space.title,
-      role: r.role,
-    })),
-    address: mailFrom(space.slug, null, env),
-    sub: subdomainMail(env, space),
-    from: phone?.number,
-    call: platform?.calling ? platform.number : undefined,
-    key: pushKey(env),
-    chats: chats.map(({ platform, bot, user, kept, servers }) => ({
-      platform: {
-        name: platform.name,
-        title: platform.title,
-        place: platform.place,
-        followsReplies: platform.followsReplies,
-      },
-      bot: { name: bot.name, testing: bot.testing },
-      ...user ? { user: { name: user.name, testing: user.testing } } : {},
-      kept,
-      servers: servers.map((s) => ({
-        ...s,
-        rooms: s.rooms?.map(({ id, eid, name }) => ({ id, eid, name })) ??
-          s.rooms,
-      })),
-    })),
-  }
-  return html(
-    h(
-      Stack,
-      {
-        'data-view': 'operator-settings',
-        'data-operator-view': JSON.stringify(view),
-      },
-      operatorSettingsView(view, {
-        settings: settingsOf(rows),
-        alerting: alertingOf(rows)!,
-        texting: textingOf(rows),
-        email: accountOf(rows)?.email || null,
-      }),
-      h('script', {
-        type: 'application/json',
-        'data-page-graph': '',
-        dangerouslySetInnerHTML: { __html: drawnRows(person, rows) },
-      }),
-    ),
-  )
-}
-
 // What the pages read of a person and their space, in this Worker's directory
 // and stores.
 let reads = {
@@ -964,6 +834,23 @@ export let versionPage = versionPages<Env>({
   shipped: async (env, dir, person, space, app, version) =>
     (await import('./preview.ts'))
       .issued({ env, dir, person }, space, app, { version }),
+})
+
+/** The Operator's settings (@yaks/operator/settings-page), which the dashboard
+ * draws beside its side (pages.ts `desk`). */
+export let operatorBody = settingsBody<Env>({
+  directory: (env) => directoryOf(env.STORE),
+  settings: (...asked) => settingsAt(...asked),
+  choices: (...asked) => choicesFor(...asked),
+  rows: reads.rows,
+  phone: (...asked) => phoneAddress(...asked),
+  chats: async (env, dir, space) => {
+    let [c, rows] = await Promise.all([
+      import('./chat.ts'),
+      chatRows(dir, walkTo(space.slug, space.eid)),
+    ])
+    return c.offers(env, space.eid, rows)
+  },
 })
 
 /** The chat's pages (@yaks/operator/chat-page) over this Worker's reads. */

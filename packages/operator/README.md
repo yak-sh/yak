@@ -112,9 +112,9 @@ Each name below is an export of `@yaks/operator`.
 - The chat's page: `chat-page` (a conversation as a page, over the reads its
   host lends), `panel-page` (a conversation in a panel of its own),
   `updates-pages` (a person's Updates, in one space or all of them),
-  `dashboard-page`, `matches-page`, `version-page` (a version of an app),
-  `talk-page` (the frame every Operator page stands in, and what a phone
-  installs), `talk-side` (its side), `talk-beside` (the lists beside a
+  `dashboard-page`, `settings-page`, `matches-page`, `version-page` (a version
+  of an app), `talk-page` (the frame every Operator page stands in, and what a
+  phone installs), `talk-side` (its side), `talk-beside` (the lists beside a
   conversation), `operator-ways` (the card of ways to reach the Operator) and
   `chat-script` (what the page runs). `page-assets` lists the files it loads,
   and `page-words` the words its graph holds.
