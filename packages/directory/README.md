@@ -172,7 +172,9 @@ entries from that same stream. Each names its kind and physical `handle`, with
 owning `space`, `app` and `visit` eids where applicable. It includes recoverable
 trash, uses the current store handle recorded in the cut, and reads adopted
 visits only through their app. Branches are part of their store, not separate
-entries. An `exclude` callback can omit a store before any request to that
+entries. Durable Object classes that an app's own worker declares are not
+copied, whether live or retired, so erasing retired storage records no
+exclusion. An `exclude` callback can omit a store before any request to that
 store. The directory itself is not filtered by that callback. A refused or
 interrupted store throws `StoreNotCopied` with its address and reason; the
 backup cannot publish a complete inventory. Retry with a fresh directory cut if
