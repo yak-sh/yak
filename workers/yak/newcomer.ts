@@ -30,6 +30,8 @@ import {
   NEWCOMER_BUILD,
   tallyEid,
 } from '@yaks/billing/newcomer-builds'
+import { spaceOf } from '@yaks/platform/directory-space'
+import type { SessionSeed } from './browser-sessions.ts'
 import { type Directory, idOf, stamp } from './directory.ts'
 import type { Preview, Space } from '@yaks/platform/directory-types'
 import type { Namespace } from '@yaks/durable-object/door'
@@ -356,17 +358,35 @@ export let opened = async (dir: Pick<Directory, 'read'>, now = new Date()) => {
   return buildsOn((await dir.read(line`.entity.eid=${tallyEid(day)}`))[0], day)
 }
 
-/**
- * Count one more newcomer's space today, from `source` (signin.ts `visitor`,
- * the address as a keyed hash): false when the day's or the address's builds
- * are taken. The directory decides both counts inside the write.
- */
-export let counted = async (env: Env, source: string): Promise<boolean> => {
+/** The visitor's first space and browser session, atomically with admission. */
+export let openBuild = async (
+  env: Env,
+  source: string,
+  person: string,
+  opening: {
+    arrived: NonNullable<Row['arrived']>
+    newcomer: NonNullable<Row['newcomer']>
+    session: SessionSeed
+    site?: string
+  },
+): Promise<Space | 'counted' | null> => {
   let rows = await meta(env).apply([{
-    entity: { eid: NEWCOMER_BUILD },
-    [NEWCOMER_BUILD]: { source },
+    entity: { eid: person },
+    [NEWCOMER_BUILD]: { source, opening },
   }], { ...KERNEL, [IDEMPOTENCY]: mint() })
-  return rows.some((row) => !!row.newcomer_builds)
+  if (!rows.some((row) => row.newcomer_builds)) return null
+  let space = rows.find((row) => row.space) as Row | undefined
+  // A Store still on the previous release counted the build but did not
+  // open it. The caller can finish opening it without counting it twice.
+  if (!space) return 'counted'
+  if (
+    !rows.some((row) =>
+      row.entity.eid == opening.session.eid && row.browser_session
+    )
+  ) {
+    throw new Error('The admitted build has no browser session')
+  }
+  return spaceOf(space)
 }
 
 /** A newcomer's space, held to one build's dollars: its budget is PER_BUILD,

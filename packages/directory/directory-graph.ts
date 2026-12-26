@@ -55,7 +55,12 @@ import {
   countBuild,
   dayOf,
   NEWCOMER_BUILD,
+  PER_BUILD,
 } from '@yaks/billing/newcomer-builds'
+import {
+  sessionRow,
+  type SessionSeed,
+} from '@yaks/identity/browser-session-rows'
 import { directorySeed, SEED_DIRECTORY } from './directory-seed.ts'
 import { idOf } from '@yaks/platform/listing'
 import { inside } from '@yaks/platform/directory-decisions'
@@ -68,6 +73,47 @@ import type { Options } from '@yaks/store/lent'
 import { BOOK_BUILD, bookBuild } from './build-queue.ts'
 
 type Own = { person: string; want?: string }
+
+type NewcomerBuild = {
+  source: string
+  opening?: {
+    arrived: NonNullable<Row['arrived']>
+    newcomer: NonNullable<Row['newcomer']>
+    session: SessionSeed
+    site?: string
+  }
+}
+
+// Open the capped space in the same transaction that admits the build. No
+// person, session or space is written if either daily limit has been reached.
+let openingBuild = (
+  tx: Tx,
+  person: string,
+  opening: NonNullable<NewcomerBuild['opening']>,
+  at: string,
+) => {
+  let row = {
+    entity: { eid: person },
+    person: {},
+    arrived: opening.arrived,
+    newcomer: opening.newcomer,
+  }
+  return after(inside(tx).owning(person, undefined, row), (home) => [
+    row,
+    sessionRow(opening.session, person),
+    ...home.map((b) =>
+      b.space
+        ? {
+          ...b,
+          budget: { dollars: PER_BUILD, newcomer: true },
+          starter: { dollars: 0 },
+          visitor_build: { at },
+          ...opening.site ? { preview: { site: opening.site, at } } : {},
+        }
+        : b
+    ),
+  ])
+}
 
 // The entities a batch deletes.
 let killing = (bundles: Bundle[]) => [
@@ -431,14 +477,17 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => [
       if (!context?.trusted) {
         throw new Refused('only the platform counts newcomer builds')
       }
-      let day = dayOf(new Date((options.store.now ?? Date.now)()))
+      let now = new Date((options.store.now ?? Date.now)())
       return each(bundles, [] as Bundle[], (out, b) => {
         if (!b[NEWCOMER_BUILD]) return [...out, b]
-        let { source } = b[NEWCOMER_BUILD] as { source: string }
-        return after(countBuild(tx, day, source, out), (rows) => [
-          ...out,
-          ...rows,
-        ])
+        let { source, opening } = b[NEWCOMER_BUILD] as NewcomerBuild
+        return after(countBuild(tx, dayOf(now), source, out), (rows) =>
+          after(
+            rows.length && opening
+              ? openingBuild(tx, b.entity.eid, opening, now.toISOString())
+              : [],
+            (opened) => [...out, ...rows, ...opened],
+          ))
       })
     }),
   },

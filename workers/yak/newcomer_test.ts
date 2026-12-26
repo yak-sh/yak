@@ -36,11 +36,11 @@ import {
 import {
   BUILDING,
   confined,
-  counted,
   DAILY,
   FULL,
   KEEP,
   keep as keepNewcomer,
+  openBuild,
   opened,
   PER_BUILD,
   PER_SOURCE,
@@ -634,14 +634,43 @@ test("past an address's builds, the sign-in card says why", () => {
   assert(thirdSaid.includes(FULL), thirdSaid)
 })
 
-test('simultaneous guest openings share the daily and source budgets', async () => {
+test('simultaneous guest openings admit people and sessions only within both budgets', async () => {
+  let at = new Date().toISOString()
+  let site = 'https://example.org/'
+  let open = async (source: string) => {
+    let person = crypto.randomUUID()
+    let eid = crypto.randomUUID()
+    let space = await openBuild(env, source, person, {
+      arrived: { door: 'box', at },
+      newcomer: { at },
+      session: {
+        eid,
+        via: crypto.randomUUID(),
+        until: new Date(Date.now() + day).toISOString(),
+        agent: 'Browser',
+      },
+      site,
+    })
+    let rows = await meta(env).query(line`.entity.eid=${[person, eid]}`)
+    if (!space) {
+      assertEquals(rows, [])
+      return false
+    }
+    assert(space != 'counted')
+    assertEquals(space.budget, PER_BUILD)
+    assertEquals(space.preview?.site, site)
+    assertEquals(await k.dir.owners(space), [person])
+    assert(rows.some((r) => r.entity.eid == person && r.newcomer))
+    assert(rows.some((r) => r.entity.eid == eid && r.browser_session))
+    return true
+  }
   let same = await Promise.all(
-    Array.from({ length: PER_SOURCE + 1 }, () => counted(env, 'burst')),
+    Array.from({ length: PER_SOURCE + 1 }, () => open('burst')),
   )
   assertEquals(same.filter(Boolean).length, PER_SOURCE)
   let remaining = DAILY - await opened(k.dir)
   let distinct = await Promise.all(
-    Array.from({ length: remaining + 1 }, (_, i) => counted(env, `burst-${i}`)),
+    Array.from({ length: remaining + 1 }, (_, i) => open(`burst-${i}`)),
   )
   assertEquals(distinct.filter(Boolean).length, remaining)
   assertEquals(await opened(k.dir), DAILY)

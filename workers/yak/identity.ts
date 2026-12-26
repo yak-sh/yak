@@ -245,10 +245,10 @@ import * as passkeys from '@yaks/identity/passkeys'
 import { woken } from './build-door.ts'
 import { LINK, SLUG } from '@yaks/platform/names'
 import {
-  counted,
   FULL,
   keep,
   oneBuild,
+  openBuild,
   previewed,
   siteOf,
   worded,
@@ -1435,30 +1435,53 @@ let begun = async (
     ? undefined
     : takerOf(req, null, { dir: dirOf(env), secret: secret(env) })
   let set: string | undefined
+  let space: Space
+  let site = siteOf(typed)
   if (!person) {
-    if (!await counted(env, await visitor(secret(env), source(req)))) {
-      return signCard(env, { why: FULL, status: 429 })
-    }
     person = crypto.randomUUID()
-    let from = arrival(req), came = campaign(from)
-    await meta(env).apply([{
-      entity: { eid: person },
-      person: {},
+    let from = arrival(req)
+    let [network, session] = await Promise.all([
+      visitor(secret(env), source(req)),
+      sessionStart(req, env),
+    ])
+    let opening = {
       arrived: arrivedOf(from, 'box', { req }),
-      // A script's newcomer, or an agent's check's, is nobody's
-      // (@yaks/platform/bots `testIs`), whatever it goes on to build.
+      // An agent's check or script opens a test account, not a visitor's.
       newcomer: {
         at: new Date().toISOString(),
-        campaign: came,
+        campaign: campaign(from),
         client: clientOf(req, from),
       },
-    }], KERNEL)
-    set = await minted(req, env, secret(env), person)
+      session,
+      ...site ? { site } : {},
+    }
+    let opened = await openBuild(env, network, person, opening)
+    if (!opened) return signCard(env, { why: FULL, status: 429 })
+    if (opened == 'counted') {
+      await meta(env).apply([{
+        entity: { eid: person },
+        person: {},
+        arrived: opening.arrived,
+        newcomer: opening.newcomer,
+      }], KERNEL)
+      set = await minted(req, env, secret(env), person)
+      space = await settle(env, person)
+      await oneBuild(env, space)
+      if (site) await previewed(env, space, site)
+    } else {
+      space = opened
+      set = await minted(req, env, secret(env), person, null, session)
+      background(
+        import('./located.ts').then(({ connected }) =>
+          connected(env, person!, req)
+        ).catch((e) => caught(e, { request: 'sign-in located' })),
+      )
+      await founding(env, person)
+    }
+  } else {
+    space = await settle(env, person)
+    if (site) await previewed(env, space, site)
   }
-  let space = await settle(env, person)
-  if (set) await oneBuild(env, space)
-  let site = siteOf(typed)
-  if (site) await previewed(env, space, site)
   let request = crypto.randomUUID()
   let chat = hostUrl(env, chatPath(space.slug, request))
   let { storeSend } = await import('./build-door.ts')
