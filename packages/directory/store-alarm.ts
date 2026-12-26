@@ -79,10 +79,10 @@ export let alarmTelling = ({ mark, tell, now }: Telling): {
   }
 }
 
-/** Tell the directory that `app`'s store `store` rings at `at`. */
+/** Tell the directory when an app store or the space’s Operator rings. */
 export let tellAlarm = (
   children: Children,
-  app: string,
+  eid: string,
   store: string,
   at: string | null,
 ): Promise<boolean> =>
@@ -92,16 +92,26 @@ export let tellAlarm = (
       // A directory still on older code has no such route: a failure, never
       // the answer that the app names another store.
       if (!res.ok) throw new Error(`${res.status} ${await res.text()}`)
-      return (await res.json() as { taken: boolean }).taken
+      let { taken, operator } = await res.json() as {
+        taken: boolean
+        operator?: true
+      }
+      if (eid == store && !operator) {
+        throw new Error(
+          'the directory does not take Operator alarm reports yet',
+        )
+      }
+      return taken
     },
-    { method: 'POST', body: JSON.stringify({ eid: app, store, at }) },
+    { method: 'POST', body: JSON.stringify({ eid, store, at }) },
     KERNEL,
   )
 
 let no = (status: number, error: string, message: string) =>
   Response.json({ error, message }, { status })
 
-/** The directory's half. Only the store an app's row names speaks for it. The
+/** The directory's half. Only the store an app's row names speaks for it; an
+ * Operator is named by its space's eid. The
  * host lets only its kernel reach this. */
 export let takeAlarm = async (
   request: Request,
@@ -119,18 +129,25 @@ export let takeAlarm = async (
     return no(
       400,
       'Refused',
-      'an app id, its store and a time, or null, are required',
+      'an app or space id, its store and a time, or null, are required',
     )
   }
-  let [row] = await read(line`.entity.eid=${eid} ?app ?store_alarm`)
-  if ((row?.app as { store?: string } | undefined)?.store != store) {
-    return Response.json({ taken: false })
+  let [row] = await read(line`.entity.eid=${eid} ?app ?space ?store_alarm`)
+  if (
+    !row ||
+    (row.space ? eid : (row.app as { store?: string } | undefined)?.store) !=
+      store
+  ) {
+    return Response.json({
+      taken: false,
+      ...eid == store ? { operator: true } : {},
+    })
   }
   let kept = row.store_alarm as { at?: string | null } | undefined
   if (!kept || (kept.at ?? null) !== at) {
     await write([{ entity: { eid }, store_alarm: { at } }])
   }
-  return Response.json({ taken: true })
+  return Response.json({ taken: true, ...row.space ? { operator: true } : {} })
 }
 
 /** Ask each store whose alarm is past its time to look. One that lost it arms
@@ -148,10 +165,17 @@ export let checkStores = async (
   let rows = await read(
     line`.store_alarm.at<=${before}&.app&!trashed&.app.space.space&!app.space.trashed&.order=store_alarm.at&.limit=${MOST}&.fields=app.store`,
   )
-  let stores = rows.flatMap(({ app }) =>
-    (app as { store?: string } | undefined)?.store ?? []
+  let spaces = await read(
+    line`.store_alarm.at<=${before}&.space&!trashed&.order=store_alarm.at&.limit=${MOST}&.fields=entity.eid`,
   )
-  let ask = async (store: string) => {
+  let stores = [
+    ...rows.flatMap(({ app }) => {
+      let name = (app as { store?: string } | undefined)?.store
+      return name ? [{ kind: 'app', name }] : []
+    }),
+    ...spaces.map(({ entity }) => ({ kind: 'space', name: entity.eid })),
+  ]
+  let ask = async (store: typeof stores[number]) => {
     try {
       let res = await storeOf(children, store)(
         CHECK_ALARM,
@@ -165,7 +189,7 @@ export let checkStores = async (
         throw new Error(`a store's alarm check answered ${res.status} ${said}`)
       }
     } catch (error) {
-      report(error, store)
+      report(error, store.name)
     }
   }
   for (let i = 0; i < stores.length; i += TOGETHER) {

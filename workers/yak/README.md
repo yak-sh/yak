@@ -99,7 +99,7 @@ the kernel does what needs one.
   through the kernel's `AppDispatch`, `ObjectAssets` and `Remakes`.
 - `yak-upkeep` (`upkeep/`, bound as `UPKEEP`) does what the schedules owe: the
   meter, trials and numbers (@yaks/billing/effects), the trash, the kill sweep
-  and the hourly check for stores that lost their alarm
+  and the hourly check for app stores and Operators that lost their alarm
   (@yaks/directory/store-alarm), and what a directory write owes the edge and
   its seats (@yaks/directory/effects), through the kernel's `Upkeep`. It also
   relays (@yaks/directory/relay) trash notices, samples, icons, splashes, member

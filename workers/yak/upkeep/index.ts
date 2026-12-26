@@ -14,10 +14,11 @@ import { type AppUpkeep, lent } from '@yaks/platform/app-upkeep'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { type Bindings, caught } from '@yaks/workerd/defects'
 import { observed } from '../defects-runtime.ts'
-import { childrenOf } from '../machine.ts'
+import { stacksOf } from '../machine.ts'
 
 type Env = Bindings & {
   STORE: Namespace
+  BUILDER: Namespace
   ROOMS: Namespace
   UPKEEP:
     & Upkeep
@@ -32,7 +33,7 @@ type Env = Bindings & {
 }
 
 let worker = upkeepWorker<Env>((env) => ({
-  children: childrenOf(env.STORE),
+  children: stacksOf(env),
   headers: { 'x-yak-kernel': '1', 'x-store': PLATFORM_STORE },
   query: '/query?trusted=1',
   version: env.CF_VERSION_METADATA?.id,

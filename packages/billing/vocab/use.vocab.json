@@ -79,7 +79,7 @@
     },
     "store_alarm": {
       "$id": "urn:uuid:1b91d800-955e-4298-9034-dccf6c6165de",
-      "description": "When this app's store next wakes by its alarm, as the store last said. One in the past is asked by the hourly check whether it still holds an alarm.",
+      "description": "When this app's store or this space's Operator next wakes by its alarm, as last reported. One in the past is asked by the hourly check whether it still holds an alarm.",
       "component": true,
       "fence": "none",
       "type": "object",

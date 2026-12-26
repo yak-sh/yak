@@ -90,6 +90,7 @@ export let bindStaff = (
   } as unknown as Parameters<typeof account.fetch>[1]
   let upkeeps = {
     STORE: env.STORE,
+    BUILDER: env.BUILDER,
     ERRORS: env.ERRORS,
     UPKEEP: {
       ...upkeep(env),

@@ -46,6 +46,11 @@ name = "STORE"
 class_name = "Store"
 script_name = "yak"
 
+[[durable_objects.bindings]]
+name = "BUILDER"
+class_name = "Builder"
+script_name = "yak"
+
 # The objects it works in. An update waits for the runs a room holds.
 [[durable_objects.bindings]]
 name = "ROOMS"
@@ -94,6 +99,11 @@ ENVIRONMENT = "staging"
 [[env.staging.durable_objects.bindings]]
 name = "STORE"
 class_name = "Store"
+script_name = "yak-staging"
+
+[[env.staging.durable_objects.bindings]]
+name = "BUILDER"
+class_name = "Builder"
 script_name = "yak-staging"
 
 [[env.staging.durable_objects.bindings]]

@@ -67,6 +67,8 @@ export type Options = {
   now?: () => number
   /** A work's failure, by the work's name. */
   report?: (error: unknown, work: string) => void
+  /** Observe an alarm set or cleared by the clock, after storage accepts it. */
+  changed?: (at: number | null) => void
   /** Observe a named work for as long as its slice runs. */
   around?: (name: string, run: () => ReturnType<Work>) => ReturnType<Work>
   /** How long until the object may work again: its ceiling's
@@ -131,6 +133,14 @@ export let clock = (
   let retry = opts.retry ?? RETRY
   let report = opts.report ?? ((e) => console.error(e))
   let pause = opts.pause
+  let set = async (at: number) => {
+    await storage.setAlarm(at)
+    opts.changed?.(at)
+  }
+  let drop = async () => {
+    await storage.deleteAlarm?.()
+    opts.changed?.(null)
+  }
   // The alarm a ring took over: the one standing when it began, which the
   // works' answer supersedes even when it is later, or the backstop it set.
   // One armed since, by a write during the slice, stands where it is sooner,
@@ -156,12 +166,12 @@ export let clock = (
   let arm = (at: number) =>
     change(async (held) => {
       if (held != null && held == standing) asked = Math.min(asked, at)
-      if (held == null || at < held) await storage.setAlarm(at)
+      if (held == null || at < held) await set(at)
     })
 
   let renew = () =>
     change(async (held) => {
-      if (held != null) await storage.setAlarm(held - 1)
+      if (held != null) await set(held - 1)
     })
 
   let clear = () => {
@@ -169,7 +179,7 @@ export let clock = (
     let next = serial.then(async () => {
       standing = null
       asked = Infinity
-      await storage.deleteAlarm?.()
+      await drop()
     })
     serial = next.catch(() => {})
     return next
@@ -203,7 +213,7 @@ export let clock = (
     }
     await change(async (held) => {
       if (since != cleared) {
-        if (turned == cleared) await storage.setAlarm(now())
+        if (turned == cleared) await set(now())
         return
       }
       let mine = standing
@@ -212,9 +222,9 @@ export let clock = (
       asked = Infinity
       if (Number.isFinite(next)) {
         if (held == null || held == mine || next < held) {
-          await storage.setAlarm(next)
+          await set(next)
         }
-      } else if (held != null && held == mine) await storage.deleteAlarm?.()
+      } else if (held != null && held == mine) await drop()
     })
   }
 
@@ -224,7 +234,7 @@ export let clock = (
     let mine = now() + backstop, was = standing, since = cleared
     await change(async (held) => {
       if (opts.keep && (held == null || held == was || mine < held)) {
-        await storage.setAlarm(held = mine)
+        await set(held = mine)
       }
       standing = held
     })

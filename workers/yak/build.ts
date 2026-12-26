@@ -34,6 +34,13 @@ import { heaviest, meter } from '@yaks/durable-object/ceiling'
 import { Durable, type Spec } from '@yaks/durable-object/object'
 import { once } from '@yaks/fp'
 import { type Level, writes } from '@yaks/member'
+import {
+  alarmTelling,
+  CHECK_ALARM,
+  tellAlarm,
+} from '@yaks/directory/store-alarm'
+import { checkOperatorAlarm } from '@yaks/operator/operator-alarm'
+import { childrenOf } from './machine.ts'
 import { onceRead, restart, type Restartable } from '@yaks/directory/running'
 import * as dirPart from './directory.ts'
 import type { Env } from './env.ts'
@@ -41,6 +48,7 @@ import { caught, refusing, stopped } from '@yaks/workerd/defects'
 import { constrained } from '@yaks/api/log'
 import { refuse } from '@yaks/api/refuse'
 import {
+  apart,
   elapsed,
   hop,
   reported,
@@ -347,6 +355,22 @@ export class Builder extends Durable {
         if (stopped(error)) throw error
         return refuse(error, request)
       }
+    }
+    if (url.pathname == CHECK_ALARM && request.method == 'POST') {
+      return checkOperatorAlarm(request, {
+        storage: this.ctx.storage,
+        ringing: () => this.ringing,
+        stands: () => this.#standing(),
+        open: async () => (await this.#stored()).store,
+        clock: this.clock,
+        rings: this.#rings,
+        expected: () => this.ctx.storage.kv?.get('alarm-expected') === true,
+        report: (error) =>
+          caught(error, {
+            request: 'lost alarm',
+            space: this.ctx.id?.name,
+          }),
+      })
     }
     if (url.pathname == WAKE) {
       // A stopped object answers its wake with how long to wait, as any read
@@ -1071,13 +1095,45 @@ export class Builder extends Durable {
     })
   }
 
+  #rings = alarmTelling({
+    mark: {
+      get: () => this.ctx.storage.kv?.get('alarm-told') as string ?? null,
+      put: (at) => this.ctx.storage.kv?.put('alarm-told', at),
+    },
+    tell: async (at) => {
+      let eid = this.ctx.id?.name
+      if (!eid && this.#store) {
+        let { spaceOf } = await import('@yaks/operator/operator-root')
+        eid = await spaceOf((await this.#store).store) ?? undefined
+      }
+      return eid
+        ? await tellAlarm(childrenOf(this.#env.STORE), eid, eid, at)
+        : true
+    },
+    now: Date.now,
+  })
+
+  #alarmChanged(at: number | null): void {
+    let kv = this.ctx.storage.kv
+    if (kv && (kv.get('alarm-expected') === true) != (at != null)) {
+      kv.put('alarm-expected', at != null)
+    }
+    if (at != null) {
+      this.#ctx.waitUntil?.(
+        apart(() => this.#rings.arms(at)).catch((error) =>
+          caught(error, { request: 'tell alarm', space: this.ctx.id?.name })
+        ),
+      )
+    }
+  }
+
   override async alarm(): Promise<void> {
     if (this.ceiling.stopped(true)) return await super.alarm()
     await alarmed({
       revivals: () => this.#revivals,
       stands: () => this.#standing(),
       ring: () => super.alarm(),
-      clear: () => this.#ctx.storage.deleteAlarm?.(),
+      clear: () => this.clock.clear(),
     })
   }
 
@@ -1187,6 +1243,7 @@ export class Builder extends Durable {
         ? this.#measured('yak operator socket work', entry, work)
         : work(),
     alarm: {
+      changed: (at) => this.#alarmChanged(at),
       keep: this.#ctx.waitUntil && ((work) => this.#ctx.waitUntil!(work)),
       // A person's tool call waited seconds behind the alarm's works run
       // back to back (bug c02ee7b4), so the Operator yields between them.

@@ -1,0 +1,178 @@
+import { clock } from '@yaks/durable-object/alarm'
+import {
+  alarmTelling,
+  checkStores,
+  GRACE,
+  takeAlarm,
+} from '@yaks/directory/store-alarm'
+import { equal, test } from '@yaks/testing'
+import { tick } from '@yaks/wake'
+import { HOUR, store, T0, woken } from '../wake/testing.ts'
+import type { Bundle } from '@yaks/graph'
+import { loadVocab, type VocabDoc } from '@yaks/vocab'
+import { ram } from '@yaks/ram'
+import { graph } from '@yaks/graph'
+import { checkOperatorAlarm } from './operator-alarm.ts'
+
+let iso = (at: number) => new Date(at).toISOString()
+let directoryWords: VocabDoc = {
+  $defs: {
+    entity: { component: true, type: 'object' },
+    space: { component: true, type: 'object' },
+    app: {
+      component: true,
+      type: 'object',
+      properties: {
+        store: { type: 'string' },
+        space: { type: 'string', ref: 'space' },
+      },
+    },
+    trashed: { component: true, type: 'object' },
+    store_alarm: {
+      component: true,
+      type: 'object',
+      properties: {
+        at: { type: 'string', format: 'date-time' },
+      },
+    },
+  },
+}
+let directoryVocab = loadVocab([directoryWords])
+
+let fixture = () => {
+  let directory = graph({ vocab: directoryVocab, storage: ram(directoryVocab) })
+  let s = store(), g = woken(s)
+  let now = T0, alarm: number | null = null, mark: string | null = null
+  let reports: string[] = [], asked: string[] = [], opens = 0
+  let telling: Promise<void> = Promise.resolve()
+  let storage = {
+    getAlarm: () => Promise.resolve(alarm),
+    setAlarm: (at: number) => Promise.resolve(void (alarm = at)),
+    deleteAlarm: () => Promise.resolve(void (alarm = null)),
+  }
+  let rings = alarmTelling({
+    mark: { get: () => mark, put: (at) => void (mark = at) },
+    now: () => now,
+    tell: async (at) => {
+      let got = await takeAlarm(
+        new Request('https://directory/alarm-at', {
+          method: 'POST',
+          body: JSON.stringify({ eid: 'space', store: 'space', at }),
+        }),
+        { read: directory.read, write: (rows) => directory.apply(rows) },
+      )
+      return (await got.json()).taken
+    },
+  })
+  let timer = clock(storage, {
+    wakes: async () => {
+      await tick(g, now)
+      return null
+    },
+  }, {
+    now: () => now,
+    changed: (at) => {
+      if (at != null) telling = rings.arms(at)
+    },
+  })
+  let ask = (request: Request) =>
+    checkOperatorAlarm(request, {
+      storage,
+      clock: timer,
+      rings,
+      now: () => now,
+      ringing: () => false,
+      stands: () => Promise.resolve(true),
+      open: () => {
+        opens++
+        return Promise.resolve({ g, fx: { next: () => Promise.resolve(null) } })
+      },
+      expected: () => false,
+      report: (error) => reports.push(error.message),
+    })
+  let sweep = () =>
+    checkStores({
+      children: {
+        child: (kind, name) => ({
+          fetch: (request) => {
+            asked.push(`${kind}/${name}`)
+            return ask(request)
+          },
+        }),
+      },
+      read: directory.read,
+      now,
+      report: (error) => reports.push(String(error)),
+    })
+  return {
+    directory,
+    g,
+    s,
+    timer,
+    ask,
+    sweep,
+    asked,
+    reports,
+    told: () => telling,
+    opens: () => opens,
+    held: () => alarm,
+    lose: () => {
+      alarm = null
+    },
+    pass: (ms: number) => {
+      now += ms
+    },
+  }
+}
+
+let f = fixture()
+await f.directory.apply([
+  { entity: { eid: 'space' }, space: {} },
+  {
+    entity: { eid: 'future' },
+    space: {},
+    store_alarm: { at: iso(T0 + 2 * HOUR) },
+  },
+  {
+    entity: { eid: 'trash' },
+    space: {},
+    trashed: {},
+    store_alarm: { at: iso(T0) },
+  },
+  { entity: { eid: 'idle' }, space: {} },
+])
+await f.g.apply([{ entity: { eid: 'schedule' }, wake: { at: iso(T0 + HOUR) } }])
+await f.timer.arm(T0 + HOUR)
+await f.told()
+
+test('the sweep recovers and reports a lost Operator alarm without a visitor', async () => {
+  f.pass(HOUR + GRACE)
+  f.lose()
+  equal(await f.sweep(), 1)
+  equal(f.asked, ['space/space'])
+  equal(f.reports, ['an Operator owed work and had lost its alarm'])
+  equal(f.held(), T0 + HOUR + GRACE)
+  await f.timer.ring()
+  let [fired] = await f.s.read('.wake&.fired.at') as Bundle[]
+  equal(fired?.entity.eid, 'schedule')
+})
+
+let healthy = fixture()
+await healthy.directory.apply([{ entity: { eid: 'space' }, space: {} }])
+await healthy.timer.arm(T0)
+await healthy.told()
+healthy.pass(GRACE)
+
+test('a healthy checked Operator does not open its graph or report a loss', async () => {
+  equal(await healthy.sweep(), 1)
+  equal(healthy.opens(), 0)
+  equal(healthy.reports, [])
+})
+
+test('an Operator alarm check needs the kernel mark', async () => {
+  let res = await healthy.ask(
+    new Request('https://space/alarm/check', { method: 'POST' }),
+  )
+  equal(res.status, 403)
+  equal(healthy.opens(), 0)
+})
