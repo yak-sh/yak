@@ -84,46 +84,46 @@ export let traceControl = (db: string, pid = system.pid, every = 250) => {
   let closed = false
   let timer: ReturnType<typeof system.setInterval> | undefined
   let signature: string | undefined
-  let changing = false
-  let read = (): State => {
+  let changing = false, polling = false, revision = 0
+  let read = async (): Promise<State> => {
     if (memory) return state
     try {
-      return decoded(disk.readTextFileSync(path))
+      return decoded(await disk.readTextFile(path))
     } catch (error) {
       if (error instanceof disk.errors.NotFound) return empty()
       throw error
     }
   }
-  let refresh = () => {
+  // Only a changed sidecar is decoded. Poll asynchronously so a slow name
+  // lookup cannot hold the watched event loop. Do not queue polls behind slow
+  // reads, or let a poll started before a local change replace that change.
+  let fingerprint = async () => {
     try {
-      state = read()
-    } catch {
-      // Broken controls cannot break the work being watched or arm by accident.
-      state = empty()
-    }
-  }
-  // Poll independently of requests. A stat is cheap, and only a changed
-  // sidecar is decoded. Unlike node:fs.watch this owns no fs-event resource
-  // that can interfere with the host's HTTP drain in Deno.
-  let fingerprint = () => {
-    try {
-      let file = disk.statSync(path)
+      let file = await disk.stat(path)
       return JSON.stringify([file.mtime?.getTime(), file.size, file.ino])
     } catch {
       return undefined
     }
   }
-  signature = fingerprint()
-  refresh()
+  let poll = async () => {
+    if (closed || changing || polling) return
+    polling = true
+    let was = revision
+    try {
+      let next = await fingerprint()
+      if (closed || was != revision || next === signature) return
+      // Broken controls cannot break the work being watched or arm by accident.
+      let fresh = await read().catch(empty)
+      if (closed || was != revision) return
+      signature = next
+      state = fresh
+    } finally {
+      polling = false
+    }
+  }
+  let ready = memory ? undefined : poll()
   if (!memory) {
-    timer = system.setInterval(() => {
-      if (changing) return
-      let next = fingerprint()
-      if (next !== signature) {
-        signature = next
-        refresh()
-      }
-    }, every)
+    timer = system.setInterval(() => void poll(), every)
     system.unrefTimer(timer)
   }
   let rate = () => state.processes[String(pid)]?.rate ?? state.rate
@@ -140,7 +140,9 @@ export let traceControl = (db: string, pid = system.pid, every = 250) => {
         await file.lock(true)
         if (closed) throw new Error('trace control is closed')
         changing = true
-        state = read()
+        revision++
+        state = await read()
+        if (closed) throw new Error('trace control is closed')
         let before = JSON.stringify(state)
         let result = change()
         let after = JSON.stringify(state)
@@ -154,7 +156,7 @@ export let traceControl = (db: string, pid = system.pid, every = 250) => {
         } finally {
           await disk.remove(temporary).catch(() => {})
         }
-        signature = fingerprint()
+        signature = await fingerprint()
         return result
       } finally {
         changing = false
@@ -164,9 +166,10 @@ export let traceControl = (db: string, pid = system.pid, every = 250) => {
     })
   }
   return {
-    take: (): Promise<TraceSelection> => {
+    take: async (): Promise<TraceSelection> => {
+      await ready
       if (closed || !armed()) {
-        return Promise.resolve({ requested: false, rate: rate() })
+        return { requested: false, rate: rate() }
       }
       return locked(() => {
         let targeted = state.processes[String(pid)]
@@ -179,6 +182,7 @@ export let traceControl = (db: string, pid = system.pid, every = 250) => {
     /** Write this process's sampled stacks beside the database, where they
      * were asked for: once for each arming. */
     profiled: async (profile: unknown): Promise<void> => {
+      await ready
       if (closed || !state.processes[String(pid)]?.profile) return
       await locked(() => {
         delete state.processes[String(pid)]?.profile

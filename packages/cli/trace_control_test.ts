@@ -98,6 +98,57 @@ test('idle trace controls make no files and notice arming in a newly created par
     }
   }))
 
+test('a slow sidecar poll leaves the last known trace settings available', async () => {
+  let db = `/trace-test-${crypto.randomUUID()}/watched.db`
+  let path = `${db}.trace.json`
+  let slow = Promise.withResolvers<void>()
+  let stats = 0, sync = 0
+  let version = (ino: number) => ({
+    ino,
+    mtime: new Date(0),
+    size: 64,
+    isFile: () => true,
+    isDirectory: () => false,
+    isSymbolicLink: () => false,
+  })
+  let text = (rate: number) => JSON.stringify({ next: 0, rate, processes: {} })
+  io.mount({
+    holds: (target) => target == path,
+    fs: {
+      statSync: () => {
+        sync++
+        return version(1)
+      },
+      readFileSync: () => {
+        sync++
+        return text(0.25)
+      },
+    },
+    fsp: {
+      stat: async () => {
+        if (++stats == 1) return version(1)
+        await slow.promise
+        return version(2)
+      },
+      readFile: () => Promise.resolve(text(stats == 1 ? 0.25 : 0.5)),
+    },
+  })
+  let control = watching(db, 101)
+  try {
+    equal(await control.take(), { requested: false, rate: 0.25 })
+    equal(sync, 0)
+    await until(() => stats >= 2, { poll: 1, label: 'second stat starts' })
+    equal(await control.take(), { requested: false, rate: 0.25 })
+    equal(stats, 2)
+    slow.resolve()
+    await noticed(async () => (await control.take()).rate == 0.5, 'new rate')
+    equal(sync, 0)
+  } finally {
+    slow.resolve()
+    control.close()
+  }
+})
+
 test('trace controls reject invalid probability and capture counts without writing', () =>
   scratch((db) => {
     let control = traceControl(db)
