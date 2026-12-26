@@ -21,6 +21,7 @@
     "./timing": "./timing.ts",
     "./waits": "./waits.ts",
     "./stalls": "./stalls.ts",
+    "./bounded-env": "./bounded-env.ts",
     "./defects-runtime": "./defects-runtime.ts",
     "./worker-version": "./worker-version.ts"
   },

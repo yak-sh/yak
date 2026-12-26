@@ -24,7 +24,7 @@ import { attachmentAt } from '@yaks/operator/operator-attachments'
 import { browserPart, browserParts } from '@yaks/operator/operator-timing'
 import { replyReference } from '@yaks/operator/operator-source'
 import { fromOurs } from '@yaks/platform/host'
-import { recording, recordTurn } from './operator-timing.ts'
+import { recording, recordTurn } from '@yaks/operator/operator-measure'
 import type { Progress } from '@yaks/effects/progress'
 import {
   chatApp,

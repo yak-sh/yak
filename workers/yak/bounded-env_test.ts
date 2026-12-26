@@ -8,7 +8,7 @@ import type { Bundle } from '@yaks/graph'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { clock, equal, test } from '@yaks/testing'
 import { within } from '@yaks/workerd/defects'
-import { boundedEnv, EFFECT_STALL } from './bounded-env.ts'
+import { boundedEnv, EFFECT_STALL } from '@yaks/workerd/bounded-env'
 import type { Env } from './env.ts'
 
 let film = new Uint8Array(PIECE + 1)

@@ -8,7 +8,11 @@ import { copyOf } from '@yaks/directory/directory-copy'
 import { bound, type Env } from './env.ts'
 import { narrowed } from '@yaks/identity/grants'
 import { reachOf } from '@yaks/operator/operator-beyond'
-import { recording, toolCalled, toolStaged } from './operator-timing.ts'
+import {
+  recording,
+  toolCalled,
+  toolStaged,
+} from '@yaks/operator/operator-measure'
 import type { Caller } from './session.ts'
 import type { Ctx } from './tool.ts'
 import { foresee } from './unseen.ts'

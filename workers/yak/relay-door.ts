@@ -3,7 +3,7 @@
 // method.
 import type { Relay, Relays } from '@yaks/directory/relay'
 import type { AppAbout } from '@yaks/platform/app-letters'
-import { boundedEnv } from './bounded-env.ts'
+import { boundedEnv } from '@yaks/workerd/bounded-env'
 import type { Env } from './env.ts'
 import type { SpaceAbout } from './space-relay.ts'
 

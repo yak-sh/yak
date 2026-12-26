@@ -4,6 +4,7 @@ import { inputOf } from '@yaks/session/intake'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Model, Reply } from '@yaks/model'
 import { QUEUED } from '@yaks/tracker/report'
+import { boundedEnv } from '@yaks/workerd/bounded-env'
 import { background, caught } from '@yaks/workerd/defects'
 import {
   ambient,
@@ -196,9 +197,10 @@ export let recordTurns = (
       }
     }
   }
+  let { ERRORS } = boundedEnv(env)
   for (let message of messages([...rows.values()])) {
     background(
-      env.ERRORS!.send(message).catch((error) =>
+      ERRORS!.send(message).catch((error) =>
         caught(error, { request: 'operator turn timing' })
       ),
     )

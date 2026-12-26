@@ -13,7 +13,7 @@ import {
   toolCalled,
   toolStaged,
   waitedSince,
-} from './operator-timing.ts'
+} from '@yaks/operator/operator-measure'
 import { elapsed, type Tally, tallying, traced } from '@yaks/workerd/hops'
 
 let owner = crypto.randomUUID()

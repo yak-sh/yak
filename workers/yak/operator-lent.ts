@@ -17,7 +17,7 @@ import {
   turnAt,
   turnsEnded,
   waitedSince,
-} from './operator-timing.ts'
+} from '@yaks/operator/operator-measure'
 import { fetchable } from './newcomer.ts'
 import { platform, ready, served } from './providers.ts'
 import { advertised } from './provider-names.ts'

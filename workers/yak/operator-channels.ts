@@ -7,7 +7,12 @@ import {
   SYSTEM_CHANNELS,
   UNASKED,
 } from '@yaks/operator/operator-source'
-import { recordTurn, timed, turnAt, turnsEnded } from './operator-timing.ts'
+import {
+  recordTurn,
+  timed,
+  turnAt,
+  turnsEnded,
+} from '@yaks/operator/operator-measure'
 import { possessive } from '@yaks/text'
 import { BROWSER_VOICE } from '@yaks/operator/operator-voice'
 import { line } from '@yaks/query'
