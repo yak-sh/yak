@@ -48,8 +48,9 @@ their author once it signs in.
 Each name is `@yaks/identity/<name>`.
 
 - Signing in: `signin`, `signin-rules`, `signin-page` (an app's own sign-in
-  page), `signin-copy`, `signin-provider`, `identity-routes`, `identity-ui`,
-  `identity-consent`, `link`, `handoff`, `passkeys` and `passkey-browser`.
+  page), `signin-copy`, `signin-provider`, `oidc` (Continue with Google or
+  Apple), `identity-routes`, `identity-ui`, `identity-consent`, `link`,
+  `handoff`, `passkeys` and `passkey-browser`.
 - Callers and credentials: `token`, `grants` (`keyring` is what a sandbox host
   lends @yaks/platform's workbench), `admission`, `authorization` (which
   `Authorization` values must not reach app code), `socket-bearer` and

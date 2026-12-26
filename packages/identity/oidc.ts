@@ -1,11 +1,10 @@
-import type { SigninProvider } from '@yaks/identity/signin-rules'
 // Signing in with an account somewhere else, "Continue with Google" or with
 // Apple: the OpenID Connect authorization-code flow (@yaks/oauth `client`,
 // `identity`) over each provider given as data in PROVIDERS. Nothing here
 // knows Google or Apple but their rows.
 //
 // A sign-in begins at `POST /login/<name>`, or `GET /login/<name>?app=` for a
-// person an app's sign-in page sent (@yaks/identity/signin-page), which sends
+// person an app's sign-in page sent (signin-page.ts), which sends
 // the browser to the provider holding the attempt in a sealed cookie, and
 // returns at `/login/<name>/callback`, where the code is exchanged and the id_token read.
 // A provider that posts its return as a form (`response_mode: 'form_post'`,
@@ -37,12 +36,21 @@ import {
   type Tokens,
 } from '@yaks/oauth'
 import { type Registered, registered } from '@yaks/connections'
-import { url } from '@yaks/platform/host'
+import { type Host, url } from '@yaks/platform/host'
 import { cookieValue } from '@yaks/platform/cookie'
 import { opened, seal } from '@yaks/platform/seal'
-import { vaulted, vaultOf } from '@yaks/connections/vault'
+import { vaulted, type Vaulting, vaultOf } from '@yaks/connections/vault'
 import { caught, observer } from '@yaks/workerd/defects'
-import type { Env } from './env.ts'
+import type { SigninProvider } from './signin-rules.ts'
+import type { Offered } from './signin-provider.ts'
+
+/** What signing in elsewhere asks of its host: the vault holding each
+ * provider's client, the secret an attempt is sealed with, and how a
+ * provider's token endpoint is reached. */
+export type OidcEnv = Host & Vaulting & {
+  SESSION_SECRET?: string
+  SIGNIN_FETCH?: typeof fetch
+}
 
 /** A provider a person signs in with, as data. */
 export type Oidc =
@@ -68,7 +76,7 @@ export type Oidc =
     named?: string
   }
 
-export let PROVIDERS = {
+export let PROVIDERS: Record<SigninProvider, Oidc> = {
   google: {
     title: 'Google',
     logo:
@@ -104,26 +112,25 @@ export let PROVIDERS = {
     named: 'user',
     client: 'apple-signin',
   },
-} satisfies Record<SigninProvider, Oidc>
+}
 
 /** A provider's name, which is also how a person who used it got in
  * (signin.ts `Via`) and where their name came from: a new provider's name
  * joins `signed_in.via` and `person_name.source` in the directory's
  * vocabulary (@yaks/platform vocab/directory.vocab.json). */
-export type Named = keyof typeof PROVIDERS
+export type Named = SigninProvider
 
 /** Where a sign-in at `name` begins. */
-export { beginPath, type Offered } from '@yaks/identity/signin-provider'
-import type { Offered } from '@yaks/identity/signin-provider'
+export { beginPath, type Offered } from './signin-provider.ts'
 
 /** Where a sign-in at `name` returns, as registered with the provider. */
-export let callbackPath = (name: Named) => `/login/${name}/callback`
+export let callbackPath = (name: Named): string => `/login/${name}/callback`
 
 /**
  * The provider a path begins or returns a sign-in at, or null.
  *
  * ```ts
- * import { routed } from './oidc.ts'
+ * import { routed } from '@yaks/identity/oidc'
  * import { assertEquals } from '@std/assert'
  * assertEquals(routed('/login/google'), { name: 'google', at: 'begin' })
  * assertEquals(routed('/login/google/callback'), {
@@ -144,7 +151,7 @@ export let routed = (
 
 // The client a provider signs in as here, or none: no vault, none kept, or
 // a vault that would not answer, which is reported and offers no button.
-let clientOf = (env: Partial<Env>, name: Named) =>
+let clientOf = (env: OidcEnv, name: Named) =>
   vaulted(env)
     ? registered(vaultOf(env), PROVIDERS[name].client).catch((e) => {
       caught(e, { request: 'oidc client', provider: name })
@@ -154,7 +161,7 @@ let clientOf = (env: Partial<Env>, name: Named) =>
 
 /** Each provider this deploy can sign somebody in with, for the sign-in
  * card's buttons. */
-export let offered = async (env: Partial<Env>): Promise<Offered[]> => {
+export let offered = async (env: OidcEnv): Promise<Offered[]> => {
   let names = Object.keys(PROVIDERS) as Named[]
   let held = await Promise.all(names.map((name) => clientOf(env, name)))
   return names.filter((_, i) => held[i]).map((name) => {
@@ -166,7 +173,7 @@ export let offered = async (env: Partial<Env>): Promise<Offered[]> => {
 // The attempt in flight, sealed into a cookie only the callback reads, with
 // what the sign-in card carried: an authorize request's query and the page to
 // hand them back to, or the errand of the app's page that sent them here
-// (@yaks/identity/signin-page).
+// (signin-page.ts).
 let ATTEMPT = 'yak_oidc'
 let AGE = 600
 
@@ -179,7 +186,7 @@ type Held = {
 }
 
 let flow = (
-  env: Partial<Env>,
+  env: OidcEnv,
   name: Named,
   registered: Registered,
   kept: Tokens = {},
@@ -200,7 +207,7 @@ let flow = (
 /** The answer that sends a browser to `name` to sign in, holding the attempt;
  * null when this deploy keeps no client for it. */
 export let begin = async (
-  env: Env,
+  env: OidcEnv,
   name: Named,
   carried: { q?: string; back?: string; app?: string },
 ): Promise<Response | null> => {
@@ -231,7 +238,7 @@ export let begin = async (
 
 /** A return posted as a form, sent on to the same callback as a GET whose
  * query is the form, where the browser's cookies ride with it. */
-export let reposted = (req: Request, form: FormData) => {
+export let reposted = (req: Request, form: FormData): Response => {
   let to = new URL(req.url)
   for (let [k, v] of form) {
     if (typeof v == 'string') to.searchParams.set(k, v)
@@ -243,7 +250,7 @@ export let reposted = (req: Request, form: FormData) => {
 }
 
 /** The cookie that forgets an attempt once it has come back. */
-export let spent = (name: Named) =>
+export let spent = (name: Named): string =>
   `${ATTEMPT}=; Path=${callbackPath(name)}; Max-Age=0; Secure; HttpOnly`
 
 /** What a return from `name` proved: the address it verified and what the
@@ -252,10 +259,10 @@ export type Returned =
   & { q?: string; back?: string; app?: string }
   & ({ address: string; name?: string } | { why: string })
 
-export let NOT_FINISHED = (title: string) =>
+export let NOT_FINISHED = (title: string): string =>
   `The sign-in with ${title} didn't finish. Try again, or get a code by email.`
 
-export let UNVERIFIED = (title: string) =>
+export let UNVERIFIED = (title: string): string =>
   `${title} hasn't confirmed an email address for that account. ` +
   'Sign in with a code by email instead.'
 
@@ -275,11 +282,11 @@ let nameIn = (field: string | null) => {
 /** Read a return from `name`: the attempt this browser holds, the code
  * exchanged for its tokens, and the address the id_token vouches for. */
 export let complete = async (
-  env: Env,
+  env: OidcEnv,
   name: Named,
   req: Request,
 ): Promise<Returned> => {
-  let { title, issuers, cancelled, named } = PROVIDERS[name] as Oidc
+  let { title, issuers, cancelled, named } = PROVIDERS[name]
   let sealed = cookieValue(req.headers.get('cookie'), ATTEMPT)
   let held = sealed && env.SESSION_SECRET
     ? await opened<Held>('oidc', sealed, env.SESSION_SECRET)

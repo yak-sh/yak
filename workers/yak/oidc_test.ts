@@ -16,7 +16,12 @@ import { meta } from './speaks.ts'
 import { COOKIE, cookieValue } from '@yaks/platform/cookie'
 import { verify } from '@yaks/identity/token'
 import * as identity from './identity.ts'
-import { type Named, NOT_FINISHED, PROVIDERS, UNVERIFIED } from './oidc.ts'
+import {
+  type Named,
+  NOT_FINISHED,
+  PROVIDERS,
+  UNVERIFIED,
+} from '@yaks/identity/oidc'
 import { claims } from '@yaks/oauth'
 import { toBase64 } from '@yaks/fp'
 
@@ -117,7 +122,7 @@ let setup = async (kept = true) => {
     let callback = `/login/${name}/callback`
     // Apple posts the return cross-site, which carries no Lax cookie, and is
     // sent on to the same place as a GET that does.
-    let posted = 'response_mode' in provider.params
+    let posted = provider.params?.response_mode
       ? await at(callback, {
         method: 'POST',
         body: new URLSearchParams(fields),

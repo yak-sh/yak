@@ -318,7 +318,7 @@ import { codeIn, codeOf, credit, linkOf } from '@yaks/member/referral'
 import { qr } from '@yaks/dashboard/qr'
 import { asking, unauthorized, withAuth } from './asking.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
-import * as oidc from './oidc.ts'
+import * as oidc from '@yaks/identity/oidc'
 import { REFUSED } from '@yaks/api/headers'
 import { identityRoute } from '@yaks/identity/identity-routes'
 
