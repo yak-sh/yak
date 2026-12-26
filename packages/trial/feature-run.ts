@@ -10,23 +10,36 @@
  */
 import { stateDir, tokenFor } from '@yaks/cli'
 import { connect } from '@yaks/mcp-client'
-import { type Model, ModelError, type Tool } from '@yaks/model'
+import { type Model, ModelError, type Request, type Tool } from '@yaks/model'
 import { CallError } from '@yaks/tools/errors'
 import type { Action } from './behavior.ts'
 import { attempt } from './behavior-run.ts'
 import { type Ask, type Feature, reached } from './feature.ts'
 
 /** What a door hands an agent, and its tools really called. */
-export type Door = {
+export type ConnectedDoor = {
+  kind?: 'connected'
   instructions: string
   tools: (Tool & { readOnly: boolean })[]
   call: (name: string, args: Record<string, unknown>) => Promise<string>
   close: () => Promise<void>
 }
 
+let fingerprint = async (value: unknown): Promise<string> => {
+  let digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(JSON.stringify(value)),
+  )
+  return [...new Uint8Array(digest).slice(0, 8)]
+    .map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
 /** An MCP server as the agent a person connected meets it, signed in as the
  * CLI's saved account `as`. */
-export let connected = async (url: string, as?: string): Promise<Door> => {
+export let connected = async (
+  url: string,
+  as?: string,
+): Promise<ConnectedDoor> => {
   let token = await tokenFor(new URL(url).origin, stateDir(), {
     as,
     agent: true,
@@ -60,7 +73,7 @@ export let connected = async (url: string, as?: string): Promise<Door> => {
 export type ToolLoading = 'upfront' | 'deferred'
 
 /** The connector catalogue, instructions and discovery mode used in a sitting. */
-export type Offer = Pick<Door, 'instructions' | 'tools'> & {
+export type Offer = Pick<ConnectedDoor, 'instructions' | 'tools'> & {
   loading: 'upfront' | 'native-search' | 'tool-load'
   shown: string
 }
@@ -71,7 +84,7 @@ let CLAUDE_INSTRUCTIONS = 4096
 
 /** Deferral changes what the model sees, not which tools it can discover or call. */
 export let offering = async (
-  door: Pick<Door, 'instructions' | 'tools'>,
+  door: Pick<ConnectedDoor, 'instructions' | 'tools'>,
   loading: ToolLoading,
   model: Pick<Model, 'toolSearch'>,
   provider?: string,
@@ -90,18 +103,13 @@ export let offering = async (
       deferred: loading == 'deferred',
     })),
   }
-  let digest = await crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(JSON.stringify(offer)),
-  )
-  let shown = [...new Uint8Array(digest).slice(0, 8)]
-    .map((b) => b.toString(16).padStart(2, '0')).join('')
+  let shown = await fingerprint(offer)
   return { ...offer, shown }
 }
 
 /** The door's tools as features, each with the asks written for it. */
 export let toolFeatures = (
-  door: Pick<Door, 'tools'>,
+  door: Pick<ConnectedDoor, 'tools'>,
   asks: Record<string, readonly string[]>,
 ): Feature[] =>
   door.tools.map((t) => ({
@@ -111,6 +119,66 @@ export let toolFeatures = (
     asks: asks[`tool:${t.name}`] ?? [],
     says: t.description + JSON.stringify(t.parameters),
   }))
+
+/** The instructions and model-visible tool offer recorded beside a sitting. */
+export type Presentation = {
+  instructions: string
+  tools: Request['tools']
+  context?: string[]
+}
+
+export type OperatorDoor = {
+  kind: 'operator'
+  run: (o: RunOperator) => Promise<{
+    opening: Presentation
+    steps: Sat['steps']
+    actions: Action[]
+    reply: string
+    requests: number
+    usage: Record<string, number>
+  }>
+}
+
+export type Door = ConnectedDoor | OperatorDoor
+
+/** The host lends a fresh Operator conversation, never a hosted turn. */
+export type RunOperator = {
+  model: Model
+  name: string
+  say: string
+  effort?: string
+  chosen: (actions: readonly Action[]) => boolean
+  requests: number
+  output: number
+  signal?: AbortSignal
+}
+
+/** The model-visible part of an Operator's opening, with its tool catalogue. */
+export let presentation = (req: Request): Presentation => ({
+  instructions: req.instructions ?? '',
+  tools: req.tools,
+  context: [...req.items, ...req.turnContext ?? []].flatMap((i) =>
+    i.kind == 'instruction' ? [i.text] : []
+  ),
+})
+
+/** The tools of an offer, including the names behind tool_load. */
+export let offeredNames = (offer: Presentation): string[] => [
+  ...new Set([
+    ...offer.tools.map((t) => t.name),
+    ...(offer.context ?? []).filter((text) =>
+      text.includes('Tools you can load with tool_load:')
+    ).flatMap((text) => [...text.matchAll(/^- (\w+):/gm)].map((m) => m[1])),
+  ]),
+]
+
+/** A rehearsal reads tools normally, with writes answered by the recorder. */
+export let rehearse = <Args, Context, Answer>(tool: {
+  name: string
+  readOnly?: boolean
+  run: (args: Args, context?: Context) => Answer
+}): (args: Args, context?: Context) => Answer | string =>
+(args, context) => tool.readOnly ? tool.run(args, context) : 'Done.'
 
 /** What one sitting came to. */
 export type Sat = {
@@ -129,14 +197,16 @@ export type Sat = {
 }
 
 /** Discovery alone is not a connector action, with or without native search. */
-export let choices = (actions: Action[]): Action[] =>
-  actions.filter((a) => a.name != 'tool_load')
+export let choices = (
+  actions: readonly Action[],
+  door: 'connected' | 'operator' = 'connected',
+): Action[] =>
+  actions.filter((a) => door == 'operator' || a.name != 'tool_load')
 
 /** One agent's sitting at an ask. A failure that may pass (a spent plan
  * window) is thrown, never scored. */
 export let sit = async (o: {
   door: Door
-  offer: Offer
   ask: Ask
   features: readonly Feature[]
   model: Model
@@ -149,17 +219,39 @@ export let sit = async (o: {
   window?: number
   output?: number
   signal?: AbortSignal
+  offer?: Offer
+  keep?: (shown: string, opening: Presentation | Offer) => void
 }): Promise<Sat> => {
   let needs = o.features.filter((f) => o.ask.needs.includes(f.key))
+  if (o.door.kind == 'operator') {
+    let { opening, ...result } = await o.door.run({
+      ...o,
+      say: o.ask.say,
+      chosen: (actions) => needs.every((f) => reached(f, actions)),
+      requests: o.requests ?? 6,
+      output: o.output ?? 2000,
+    })
+    let shown = await fingerprint(opening)
+    o.keep?.(shown, opening)
+    let got = needs.filter((f) => reached(f, result.actions)).map((f) => f.key)
+    return {
+      say: o.ask.say,
+      shown,
+      needs: o.ask.needs,
+      ...result,
+      reached: got,
+      missed: o.ask.needs.filter((key) => !got.includes(key)),
+    }
+  }
+  let door = o.door
+  let offer = o.offer ?? await offering(door, 'deferred', o.model, o.provider)
   let actions: Action[] = []
   let chosen = () => needs.every((f) => reached(f, actions))
-  let tools = o.offer.tools.map(({ readOnly, ...tool }) => ({
+  let tools = offer.tools.map(({ readOnly, ...tool }) => ({
     ...tool,
     run: async (args: Action['args']) => {
       actions.push({ name: tool.name, args, ok: true })
-      return chosen() || !readOnly
-        ? 'Done.'
-        : await o.door.call(tool.name, args)
+      return !readOnly ? 'Done.' : await door.call(tool.name, args)
     },
   }))
   let steps: Sat['steps'] = []
@@ -180,7 +272,7 @@ export let sit = async (o: {
   }
   let model: Model = Object.assign(ask, { toolSearch: o.model.toolSearch })
   let said = await attempt({
-    instructions: o.offer.instructions,
+    instructions: offer.instructions,
     prompt: o.ask.say,
     spec: {
       tools: [],
@@ -212,9 +304,10 @@ export let sit = async (o: {
   // its schema does not take), which still show what the agent chose.
   let made = said.trace?.actions.length ? said.trace.actions : actions
   let got = needs.filter((f) => reached(f, choices(made))).map((f) => f.key)
+  o.keep?.(offer.shown, offer)
   return {
     say: o.ask.say,
-    shown: o.offer.shown,
+    shown: offer.shown,
     needs: o.ask.needs,
     reached: got,
     missed: o.ask.needs.filter((key) => !got.includes(key)),

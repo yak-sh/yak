@@ -36,7 +36,7 @@ export type OperatorMemory = (
   options?: Bound['effects'],
   senders?: Bound['senders'],
   chatters?: Bound['chatters'],
-) => Graphed & { storage: Storage }
+) => Graphed & { storage: Storage; close: () => Promise<void> }
 
 /** Stores composed from `plan` as the live one is, over rows in memory,
  * ordered, searched and numbered as its file is. Each is lent `senders`, and
@@ -65,7 +65,14 @@ export let operatorMemories = (plan: Assembly): OperatorMemory => {
       chatters,
       effects: { clock, ...options },
     })
-    return { ...made, storage: storage! }
+    return {
+      ...made,
+      storage: storage!,
+      close: async () => {
+        await made.fx.stop()
+        sql?.close()
+      },
+    }
   }
 }
 

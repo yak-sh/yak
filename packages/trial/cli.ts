@@ -1176,7 +1176,7 @@ export let commands: CliCommand[] = [{
   verb: 'features',
   title: 'Measure feature recall with real agents',
   description:
-    "Give a fresh agent each plain request of a file and score which features it reached for (./feature.ts), with the instructions and tools an MCP server hands a connected agent. Read-only calls are really made as the saved account; a call that would write is recorded and not sent. A sitting ends once its features were reached for, a miss counts the first time, and a hit is sat again (`runs`) before its features are called found. Prints recall and tokens, and writes every sitting's calls and reply to `out`. It asks a model on the host's providers, so it spends plan use.",
+    "Measure which features a fresh agent reaches for on each request: the live connector, the Operator in an in-memory space, or both. Reads run and writes are recorded without being sent. Reports recall and tokens per door. `out` keeps the calls, replies and opening instructions and tool offer. The Operator uses a subscription provider, not a space's hosted budget.",
   inputSchema: {
     type: 'object',
     additionalProperties: false,
@@ -1186,6 +1186,12 @@ export let commands: CliCommand[] = [{
         type: 'string',
         description:
           'a JSON file: {asks: [{say, needs: [feature keys]}], features?: [{key, kind, name, asks}]}',
+      },
+      door: {
+        type: 'string',
+        enum: ['both', 'connected', 'operator'],
+        description:
+          'which agent to sit (default both for yaks.app, connected for another MCP server)',
       },
       url: {
         type: 'string',
@@ -1225,7 +1231,7 @@ export let commands: CliCommand[] = [{
         type: 'string',
         enum: ['deferred', 'upfront'],
         description:
-          'discover tools on demand (default), or offer every definition upfront',
+          'connector only: discover tools on demand (default), or offer every definition upfront',
       },
       out: {
         type: 'string',
@@ -1234,113 +1240,6 @@ export let commands: CliCommand[] = [{
     },
   },
   positional: ['asks'],
-  run: async (args, host, context) => {
-    let { readTextFile, writeTextFile } = await import('@yaks/file/io')
-    let { here, hosted } = await import('@yaks/harness/local')
-    let { choices, connected, offering, sit, toolFeatures } = await import(
-      './feature-run.ts'
-    )
-    let { coverage, featureOf, recall } = await import('./feature.ts')
-    type Ask = import('./feature.ts').Ask
-    type Feature = import('./feature.ts').Feature
-    let file = JSON.parse(await readTextFile(String(args.asks))) as {
-      asks: Ask[]
-      features?: Feature[]
-    }
-    let asks = file.asks.filter((a) =>
-      !args.only || a.say.includes(String(args.only))
-    )
-    let door = await connected(
-      String(args.url ?? 'https://yaks.app/mcp'),
-      String(args.as ?? 'checks'),
-    )
-    let { lent } = await here(hosted(host))
-    try {
-      let model = lent.providers?.[String(args.provider)]
-      if (!model) throw new Error(`no configured provider ${args.provider}`)
-      let offer = await offering(
-        door,
-        args.tool_loading == 'upfront' ? 'upfront' : 'deferred',
-        model,
-        String(args.provider),
-      )
-      context.out(`tool loading: ${offer.loading} (${offer.shown})`)
-      let declared = [...toolFeatures(door, {}), ...file.features ?? []]
-      let known = new Set(declared.map((f) => f.key))
-      let features = [
-        ...declared,
-        ...[...new Set(file.asks.flatMap((a) => a.needs))]
-          .filter((key) => !known.has(key)).map(featureOf),
-      ]
-      let covered = coverage(declared, file.asks)
-      context.out(
-        `coverage: ${covered.asked} of ${covered.total} declared features have a request`,
-      )
-      let sat: import('./feature-run.ts').Sat[] = []
-      let one = (ask: Ask) =>
-        sit({
-          door,
-          offer,
-          ask,
-          features,
-          model,
-          provider: String(args.provider),
-          name: String(args.model),
-          effort: args.effort == null ? undefined : String(args.effort),
-          requests: Number(args.requests ?? 4),
-          signal: host.stopping,
-        })
-      let queue = [...asks]
-      let work = async () => {
-        for (let ask = queue.shift(); ask; ask = queue.shift()) {
-          for (let n = 0; n < Number(args.runs ?? 2); n++) {
-            let s = await one(ask)
-            sat.push(s)
-            context.out(
-              `${s.missed.length ? 'miss' : 'hit '} ${ask.say.slice(0, 70)}${
-                s.missed.length ? `: ${s.missed.join(', ')}` : ''
-              } (${s.actions.map((a) => a.name).join(' ')})`,
-            )
-            if (s.missed.length) break
-          }
-        }
-      }
-      await Promise.all(
-        Array.from({ length: Number(args.jobs ?? 3) }, work),
-      )
-      let tokens = (s: typeof sat[number], key: string) => s.usage[key] ?? 0
-      let r = recall(
-        features,
-        sat.map((s) => ({
-          ask: { say: s.say, needs: s.needs },
-          actions: choices(s.actions),
-          tokens: tokens(s, 'input_tokens') + tokens(s, 'output_tokens'),
-        })),
-      )
-      context.out(
-        `recall ${args.provider}/${args.model}: ${r.reached} of ${r.needed} features reached over ${asks.length} requests, ${sat.length} sittings, ${r.tokens} tokens (${
-          sat.reduce((n, s) => n + tokens(s, 'cached_tokens'), 0)
-        } read from cache)`,
-      )
-      for (let m of r.missed) {
-        context.out(`missed: ${m.keys.join(', ')}: ${m.say}`)
-      }
-      if (args.out) {
-        await writeTextFile(
-          `${args.out}.${offer.shown}.json`,
-          JSON.stringify(offer),
-        )
-        await writeTextFile(
-          String(args.out),
-          sat.map((s) => JSON.stringify({ ...s, model: args.model })).join(
-            '\n',
-          ) + '\n',
-        )
-      }
-      return 0
-    } finally {
-      await door.close()
-      await lent.release?.()
-    }
-  },
+  run: async (...args) =>
+    (await import('./feature-command.ts')).featureCommand(...args),
 }]
