@@ -223,6 +223,25 @@ test('a graph that keeps versions packs old text too', async () => {
   equal(dated.body('a'), old)
 })
 
+let cut = await make()
+await cut.g.apply([row('f', '03', old + 'More.')], { trusted: true })
+test('a step cut short between locks loses nothing, and the next finishes it', async () => {
+  let query = cut.driver.query, deletes = 0
+  cut.driver.query = (s) => {
+    if (s.t == 'delete' && s.from == 'blob_text' && ++deletes == 2) {
+      throw new Error('cut short')
+    }
+    return query(s)
+  }
+  let had = cut.live().length
+  await throws(() => age({ ...cut.o, window: 1 }), /cut short/)
+  cut.driver.query = query
+  equal(cut.live().length, had - 1)
+  equal(['a', 'f'].map(cut.body), [old, old + 'More.'])
+  equal(await drain(cut.o), 1)
+  equal(['a', 'f'].map(cut.body), [old, old + 'More.'])
+})
+
 let shelf = memoryBlobs(), wrote = false
 let forked: Awaited<ReturnType<typeof versioned>>
 forked = await versioned({

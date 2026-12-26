@@ -8,9 +8,9 @@
 // younger row also names goes when that row's own turn comes, so the walk is
 // by age and never returns.
 //
-// The pack is written and read back first. Then one transaction asks again
-// about whatever was written since the scan, records the pack and lets the
-// text go. The cursor moves last, so a step cut short is made again and finds
+// The pack is written, read back and recorded first. Then short transactions
+// each ask again about whatever was written since the scan and let a few texts
+// go. The cursor moves last, so a step cut short is made again and finds
 // what it already moved gone.
 
 import {
@@ -66,10 +66,11 @@ export type Aging = {
   query: string
   days?: number
   now?: () => number
-  /** the most rows one step reads, and characters one pack holds: each pack
-   * is one write lock, 1.4 s at worst for 8 Mi on the box's graph */
+  /** the most rows one step reads, and characters one pack holds */
   rows?: number
   size?: number
+  /** the most live copies let go under one write lock */
+  window?: number
   /** the shortest text worth a pack's entry */
   least?: number
 }
@@ -217,25 +218,31 @@ export let age = async (o: Aging): Promise<Aged | undefined> => {
     }
     let fresh = new Map(going.filter(([sha]) => !known.has(sha)))
     let object = fresh.size ? await storePack(o.store, fresh) : undefined
-    freed += unit(driver, () => {
-      let since = wrote(driver, at)
-      if (!since) {
-        throw new Error('the log no longer says what was written meanwhile')
-      }
-      let mine = going.map(([sha]) => sha)
-      let again = staying(o, before, mine, since)
-      let gone = mine.filter((sha) => !again.has(sha))
-      // A purge may have unlisted what was packed before.
-      let listed = packedAmong(driver, gone.filter((sha) => known.has(sha)))
-      gone = gone.filter((sha) => fresh.has(sha) || listed.has(sha))
-      if (object) recordPack(driver, object, [...fresh.keys()])
-      driver.query({
-        t: 'delete',
-        from: BLOBS,
-        where: among(col('sha'), array(gone)),
+    if (object) {
+      unit(driver, () => recordPack(driver, object, [...fresh.keys()]))
+    }
+    // A text in both places reads the same, so the live copies go a few to a
+    // lock, and a step cut short here is finished by the next.
+    let windows = chunks(going.map(([sha]) => sha), o.window ?? 100)
+    for (let [i, mine] of windows.entries()) {
+      if (i) await sleep(10)
+      freed += unit(driver, () => {
+        let since = wrote(driver, at)
+        if (!since) {
+          throw new Error('the log no longer says what was written meanwhile')
+        }
+        let again = staying(o, before, mine, since)
+        // A purge may have unlisted one since it was packed.
+        let listed = packedAmong(driver, mine)
+        let gone = mine.filter((sha) => !again.has(sha) && listed.has(sha))
+        driver.query({
+          t: 'delete',
+          from: BLOBS,
+          where: among(col('sha'), array(gone)),
+        })
+        return gone.length
       })
-      return gone.length
-    })
+    }
   }
   unit(driver, () => meta(driver).set(CURSOR, last))
   return { read: page.length, freed }
