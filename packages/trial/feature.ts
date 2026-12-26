@@ -292,3 +292,72 @@ export let featureOf = (key: string): Feature => {
     asks: [],
   }
 }
+
+/// lastOf([{ say: 'a', hash: '1', at: '2026-01-01' }, { say: 'a', hash: '2', at: '2026-01-03' }]) -> { a: { hash: '2', at: '2026-01-03' } }
+/** Each ask's newest kept sitting, by its words: what {@link due} reads. */
+export let lastOf = (
+  rows: readonly { say: string; hash: string; at: string }[],
+): Record<string, { hash: string; at: string }> => {
+  let last: Record<string, { hash: string; at: string }> = {}
+  for (let { say, hash, at } of rows) {
+    if (!last[say] || last[say].at < at) last[say] = { hash, at }
+  }
+  return last
+}
+
+/** A sitting as the row kept of it: `sitting{…}` and the `usage` it spent. */
+export let sittingRow = (
+  s: {
+    say: string
+    shown: string
+    needs: readonly string[]
+    missed: readonly string[]
+    pagesRead: readonly string[]
+    actions: readonly Action[]
+    reply: string
+    requests: number
+    usage: Record<string, number>
+  },
+  o: { door: string; model: string; hash: string; at: string },
+): Record<string, Record<string, unknown>> => ({
+  sitting: {
+    say: s.say,
+    door: o.door,
+    model: o.model,
+    shown: s.shown,
+    hash: o.hash,
+    needs: [...s.needs],
+    missed: [...s.missed],
+    pages: [...s.pagesRead],
+    actions: [...s.actions],
+    reply: s.reply,
+    requests: s.requests,
+    at: o.at,
+  },
+  ...Object.keys(s.usage).length ? { usage: s.usage } : {},
+})
+
+/** The task a missed feature becomes, for whatever hid it. */
+export let missTask = (
+  o: {
+    feature: string
+    door: string
+    say: string
+    model: string
+    sitting: string
+    project: string
+  },
+): Record<string, Record<string, unknown>> => ({
+  task: {},
+  doc: {
+    title: `A ${
+      o.door == 'operator' ? "space's Operator" : 'connected agent'
+    } misses ${o.feature}`,
+    body:
+      `Asked "${o.say}", ${o.model} never reached for \`${o.feature}\` (sitting ${o.sitting}: its calls, the pages it read and its reply).\n\nFind what hid the feature (the instructions, the tool's description, a guide's brief) and fix that. Then sit the request again: \`yak trial features plugins/yaks-app/asks.json --provider <provider> --model ${o.model} --door ${o.door} --only '${
+        o.say.slice(0, 40)
+      }'\`.`,
+  },
+  filed: { project: o.project },
+  recall_miss: { feature: o.feature, door: o.door, sitting: o.sitting },
+})

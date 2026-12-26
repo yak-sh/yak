@@ -1654,6 +1654,118 @@
       "properties": {},
       "description": "edge tag: this document says that one in fewer words and stands in for it where a persona carried it. An agent that still reads the original says the summary left a void (@yaks/trial/voids)",
       "embed": false
+    },
+    "sitting": {
+      "$id": "urn:uuid:db6fc06d-912c-491b-ae63-e3ddec7c297c",
+      "component": true,
+      "type": "object",
+      "embed": false,
+      "description": "one agent's run at one feature recall request (./feature.ts): what it was asked, at which door and on which model, what it called and said, and which needed features it never reached for. It wears `usage` for the tokens it spent.",
+      "properties": {
+        "say": {
+          "$id": "urn:uuid:14c4dd90-e6ac-48f3-bbd9-2c432136e1ae",
+          "type": "string",
+          "description": "the request, in the person's words"
+        },
+        "door": {
+          "$id": "urn:uuid:93769832-3679-4e4d-a41d-2ba74b41d745",
+          "type": "string",
+          "enum": [
+            "connected",
+            "operator"
+          ],
+          "description": "whose agent sat: a person's connected agent, or a space's Operator"
+        },
+        "model": {
+          "$id": "urn:uuid:c5866529-b1ab-445e-a482-50b00bf66ace",
+          "type": "string",
+          "description": "the model asked, by name"
+        },
+        "shown": {
+          "$id": "urn:uuid:ac036882-6ede-48f5-9ef7-cd0dc5e76082",
+          "type": "string",
+          "description": "a hash of the exact instructions and tools the agent was given"
+        },
+        "hash": {
+          "$id": "urn:uuid:d8668f0f-4a8b-4f37-8107-2bbf204642f6",
+          "type": "string",
+          "description": "a hash of the request and of what the agent is shown of each feature it needs; a request whose hash differs from its last sitting's is due again"
+        },
+        "needs": {
+          "$id": "urn:uuid:263e2acd-5f79-42bc-a0b0-592fab1cc1d4",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the keys of the features the request needs"
+        },
+        "missed": {
+          "$id": "urn:uuid:90591df4-7e91-480a-a666-d4ed3a755039",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the keys of the needed features the agent never reached for; empty on a hit"
+        },
+        "pages": {
+          "$id": "urn:uuid:0373e8d4-0a54-4259-ae59-8b5fd3dbbbaf",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the guide pages it read"
+        },
+        "actions": {
+          "$id": "urn:uuid:eab5407e-8f4a-4dd7-85d5-10bbe3f7463c",
+          "type": "array",
+          "description": "the calls it made, in order, each `{name, args, ok}`"
+        },
+        "reply": {
+          "$id": "urn:uuid:962e82a9-e426-46ea-9a92-2e2f7e75f28c",
+          "type": "string",
+          "description": "what it said"
+        },
+        "requests": {
+          "$id": "urn:uuid:d2ebdf9d-5bff-42f8-b1a3-5364987d92e0",
+          "type": "integer",
+          "description": "the model requests it made"
+        },
+        "at": {
+          "$id": "urn:uuid:a6c151c8-f3e0-42e7-8afd-470432c1be32",
+          "type": "string",
+          "format": "date-time",
+          "description": "when it sat"
+        }
+      }
+    },
+    "recall_miss": {
+      "$id": "urn:uuid:989d0b3c-8517-4f40-9b7c-a91a267ffdbd",
+      "component": true,
+      "type": "object",
+      "description": "on a task: the feature an agent missed in a recall sitting, which the task is to make findable. One open task per feature and door.",
+      "properties": {
+        "feature": {
+          "$id": "urn:uuid:b197b29e-5cf3-43c5-adb4-fd09d86631ec",
+          "type": "string",
+          "description": "the key of the feature missed, as ./feature.ts names it (`tool:role_set`)"
+        },
+        "door": {
+          "$id": "urn:uuid:645c176f-f04e-4d7a-afef-f9fa9f8fa215",
+          "type": "string",
+          "enum": [
+            "connected",
+            "operator"
+          ],
+          "description": "whose agent missed it"
+        },
+        "sitting": {
+          "$id": "urn:uuid:9983ab31-276c-4f19-9919-220fe35c50a4",
+          "type": "string",
+          "ref": "sitting",
+          "death": "keep",
+          "description": "the sitting that missed it"
+        }
+      }
     }
   },
   "kinds": {

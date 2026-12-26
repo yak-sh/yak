@@ -25,7 +25,8 @@ export type ConnectedDoor = {
   close: () => Promise<void>
 }
 
-let fingerprint = async (value: unknown): Promise<string> => {
+/** A short hash of a value's JSON. */
+export let fingerprint = async (value: unknown): Promise<string> => {
   let digest = await crypto.subtle.digest(
     'SHA-256',
     new TextEncoder().encode(JSON.stringify(value)),

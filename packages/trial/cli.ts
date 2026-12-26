@@ -1237,6 +1237,17 @@ export let commands: CliCommand[] = [{
         minimum: 1,
         description: 'sittings at once (default 3)',
       },
+      due: {
+        type: 'integer',
+        minimum: 0,
+        description:
+          'sit only requests never sat at this door on this model, or whose features read differently than at their last sitting, then this many of the rest, those sat longest ago',
+      },
+      file: {
+        type: 'string',
+        description:
+          'a project: each missed feature with no open task gets one filed there',
+      },
       tool_loading: {
         type: 'string',
         enum: ['deferred', 'upfront'],

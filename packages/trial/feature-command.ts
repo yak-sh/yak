@@ -2,12 +2,15 @@
 import { dirname, join } from 'node:path'
 import type { CliCommand } from '@yaks/cli/host'
 import { isNotFound, readTextFile, writeTextFile } from '@yaks/file/io'
+import { mint } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
+import { line } from '@yaks/query'
 import { here, hosted } from '@yaks/harness/local'
 import {
   choices,
   connected,
   type Door,
+  fingerprint,
   type Offer,
   offeredNames,
   offering,
@@ -19,10 +22,14 @@ import {
 import {
   type Ask,
   type Catalogue,
+  due,
   type Feature,
   featureOf,
   inventory,
+  lastOf,
+  missTask,
   recall,
+  sittingRow,
 } from './feature.ts'
 
 type Run = CliCommand['run']
@@ -75,6 +82,10 @@ let measure = async (
   ) => Promise<Sat>,
   args: Args,
   out: (text: string) => void,
+  hooks: {
+    pick?: (kind: string, asks: Ask[]) => Promise<Ask[]>
+    save?: (kind: string, s: Sat) => Promise<string>
+  } = {},
 ) => {
   let kind = door.kind ?? 'connected'
   let keep = new Map<string, Presentation | Offer>()
@@ -82,13 +93,18 @@ let measure = async (
   let queue = corpus.asks.filter((a) =>
     !args.only || a.say.includes(String(args.only))
   )
+  if (hooks.pick) queue = await hooks.pick(kind, queue)
   let count = queue.length
+  let rows = new Map<Sat, string>()
   let stopped = false
   let work = async () => {
     for (let a = queue.shift(); a && !stopped; a = queue.shift()) {
       for (let n = 0; n < Number(args.runs ?? 2) && !stopped; n++) {
         let s = await ask(door, a, (key, opening) => keep.set(key, opening))
         sat.push(s)
+        // Kept as it returns, so a run stopped part way loses nothing.
+        let row = await hooks.save?.(kind, s)
+        if (row) rows.set(s, row)
         out(
           `${kind} ${s.missed.length ? 'miss' : 'hit'} ${a.say.slice(0, 70)}${
             s.missed.length ? `: ${s.missed.join(', ')}` : ''
@@ -146,7 +162,12 @@ let measure = async (
       await writeTextFile(`${args.out}.${key}.json`, JSON.stringify(opening))
     }
   }
-  return sat.map((s) => ({ ...s, door: kind, model: args.model }))
+  return sat.map((s) => ({
+    ...s,
+    door: kind,
+    model: args.model,
+    row: rows.get(s),
+  }))
 }
 
 let corpusOf = async (args: Args): Promise<ReturnType<typeof inventory>> => {
@@ -231,6 +252,48 @@ export let featureCommand: Run = async (args, host, context) => {
       )
     }
     let results: unknown[] = []
+    let says = new Map(corpus.features.map((f) => [f.key, f.says]))
+    let hashOf = (a: Pick<Ask, 'say' | 'needs'>) =>
+      fingerprint([a.say, a.needs.map((key) => says.get(key) ?? key)])
+    let project = args.file == null
+      ? undefined
+      : (await host.graph.address([String(args.file)])).get(
+        String(args.file),
+      ) ?? String(args.file)
+    let hooks: Parameters<typeof measure>[5] = {
+      // Asks whose features read differently than at their last sitting at
+      // this door on this model, then the ones sat longest ago.
+      pick: async (kind, asks) => {
+        if (args.due == null) return asks
+        let kept = await host.graph.read(
+          line`.sitting.door=${kind}&.sitting.model=${name}`,
+        )
+        let last = lastOf(
+          kept.map((b) =>
+            b.sitting as { say: string; hash: string; at: string }
+          ),
+        )
+        let hashes = Object.fromEntries(
+          await Promise.all(
+            asks.map(async (a) => [a.say, await hashOf(a)] as const),
+          ),
+        )
+        return due(asks, last, hashes, Number(args.due))
+      },
+      save: async (kind, s) => {
+        let eid = mint()
+        await host.graph.apply([{
+          entity: { eid },
+          ...sittingRow(s, {
+            door: kind,
+            model: name,
+            hash: await hashOf(s),
+            at: new Date().toISOString(),
+          }),
+        }])
+        return eid
+      },
+    }
     let doors = [
       ...selected == 'operator' ? [] : [() =>
         connected(
@@ -271,7 +334,30 @@ export let featureCommand: Run = async (args, host, context) => {
             effort: args.effort == null ? undefined : String(args.effort),
             signal: host.stopping,
           })
-        results.push(...await measure(door, corpus, ask, args, context.out))
+        let sat = await measure(door, corpus, ask, args, context.out, hooks)
+        results.push(...sat)
+        // One open task per feature missed at this door.
+        for (let s of project ? sat : []) {
+          for (let feature of s.missed) {
+            let [open] = await host.graph.read(
+              line`.recall_miss.feature=${feature}&.recall_miss.door=${s.door}&!completed`,
+            )
+            if (open) continue
+            let eid = mint()
+            await host.graph.apply([{
+              entity: { eid },
+              ...missTask({
+                feature,
+                door: s.door,
+                say: s.say,
+                model: name,
+                sitting: s.row ?? '',
+                project: project!,
+              }),
+            }])
+            context.out(`${s.door} filed: ${feature}`)
+          }
+        }
       } finally {
         if (door.kind != 'operator') await door.close()
       }
