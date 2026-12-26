@@ -15,6 +15,7 @@ import {
 import { backup, type Payload, restore, type Root } from './mod.ts'
 import type { Version } from '@yaks/blob/version'
 import type { Checkpoints } from './paged-types.ts'
+import { Superseded } from './superseded.ts'
 
 let identity = await generateIdentity()
 let recipient = await identityToRecipient(identity)
@@ -335,4 +336,91 @@ test('a paged copy restores what bucketEntries does, one page at a time', async 
   }
   ok(pages > 5)
   equal(files, texts(held))
+})
+
+// Take a paged copy to its end as the nightly run does: each page's entries
+// opened, a replaced one's remainder in its place. `again` asks for a page a
+// second time, from a new instance, as after a run cut off before it was kept.
+let pagesOf = async (
+  files: Files,
+  { size = 2, again = () => false, before = () => {} }: {
+    size?: number
+    again?: (page: number) => boolean
+    before?: (page: number) => unknown
+  } = {},
+) => {
+  let work = checkpoints()
+  let source = pagedFiles(files, size)
+  let read: [Version, string][] = [], out: Record<string, string> = {}
+  let cursor: string | undefined
+  for (let n = 0;; n++) {
+    if (n > 200) throw new Error('the copy does not end')
+    if (again(n)) {
+      await source.page(cursor, work)
+      source = pagedFiles(files, size)
+    }
+    let page = await source.page(cursor, work)
+    await before(n)
+    for (let entry of page.entries) {
+      let at: typeof entry | undefined = entry
+      while (at) {
+        let one: typeof entry = at
+        at = undefined
+        try {
+          let body = await one.open()
+          let settled = await settledOf({ body, metadata: one.metadata })
+          if (settled) {
+            for (let [version, text] of read) {
+              if (settled.stands(version)) out[version.key] = text
+            }
+            continue
+          }
+          for await (let file of filesOf({ body, metadata: one.metadata })) {
+            read.push([file.version, await new Response(file.body).text()])
+          }
+        } catch (e) {
+          if (!(e instanceof Superseded)) throw e
+          at = e.entry
+        }
+      }
+    }
+    if (!page.next) return out
+    cursor = page.next
+  }
+}
+
+test('every page can be asked for again after a run cut off', async () => {
+  let { bucket, held } = await filled({
+    a: '1',
+    b: '2',
+    c: '3',
+    d: '4',
+    e: '5',
+  })
+  equal(
+    await pagesOf({ name: 'f', bucket }, { again: () => true }),
+    texts(held),
+  )
+})
+
+test('a file replaced before it was read is copied as it now stands', async () => {
+  let { bucket, held } = await filled({ a: '1', b: '2', c: '3' })
+  equal(
+    await pagesOf({ name: 'f', bucket }, {
+      before: (page) => page == 0 && bucket.put('a', 'new'),
+      again: (page) => page == 1,
+    }),
+    texts(held),
+  )
+  equal((await pagesOf({ name: 'f', bucket })).a, 'new')
+})
+
+test('a file that lands behind the listing is copied', async () => {
+  let { bucket, held } = await filled({ b: '2', c: '3', d: '4' })
+  equal(
+    await pagesOf({ name: 'f', bucket }, {
+      before: (page) => page == 1 && bucket.put('a', 'late'),
+    }),
+    texts(held),
+  )
 })

@@ -160,6 +160,13 @@ export let step = async (host: Nightly): Promise<Step> => {
     })
   }
 
+  // One for each source a step, which may keep what it read by it.
+  let works = new Map<string, Checkpoints>()
+  let workOf = (n: Night, source: string) => {
+    let work = works.get(source) ?? host.work(n.night, source)
+    works.set(source, work)
+    return work
+  }
   let late = (n: Night) => {
     try {
       fresh(n.cut, clock.now())
@@ -174,7 +181,7 @@ export let step = async (host: Nightly): Promise<Step> => {
         return await finish(await save({ ...night, ended: 'failed', reason }))
       }
       if (night.source < host.sources.length) {
-        night = await save(await paged(host, clock, night))
+        night = await save(await paged(host, clock, night, workOf))
         if (clock.now() - began >= STEP_MS) {
           return { night: night.night, more: true }
         }
@@ -248,11 +255,12 @@ let paged = async (
   host: Nightly,
   clock: Clock,
   n: Night,
+  workOf: (n: Night, source: string) => Checkpoints,
 ): Promise<Night> => {
   let source = host.sources[n.source]
   let { entries, next } = await source.page(
     n.cursor,
-    host.work(n.night, source.id),
+    workOf(n, source.id),
   )
   if (next !== undefined && next === n.cursor) {
     throw new Error(`${source.id} did not move on`)

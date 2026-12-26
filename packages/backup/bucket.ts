@@ -4,9 +4,11 @@
 import {
   standing,
   type Version,
+  versionPage,
   type Versions,
   versions,
 } from '@yaks/blob/version'
+import { lanes } from '@yaks/fp'
 import { mark, type Marks, marks } from './marks.ts'
 import { encode } from './objects.ts'
 import {
@@ -17,7 +19,6 @@ import {
   memberOf,
   versionOf,
 } from './packs.ts'
-import { patient } from '@yaks/blob/object'
 import type { Checkpoints, PagedSource } from './paged-types.ts'
 import type { Json, RestoredEntry, SourceEntry } from './types.ts'
 export {
@@ -172,10 +173,11 @@ type Progress = {
   stage: Stage
   cursor?: string
   offset: number
-  prefixes: string[]
   prefix: number
   pcursor?: string
   copied: number
+  /** a version listed this turn was gone before it was read */
+  lost?: boolean
   n: Record<Kind, number>
 }
 
@@ -185,6 +187,8 @@ type Run = {
   copied: Marks
   live: Marks
   keys: Marks
+  /** what this turn's heads name, once read */
+  prefixes?: string[]
   pending: Record<'copied' | Kind, string[]>
 }
 
@@ -194,7 +198,6 @@ let initial = (): Progress => ({
   turn: 1,
   stage: 'list',
   offset: 0,
-  prefixes: [],
   prefix: 0,
   copied: 0,
   n: { live: 0, keys: 0, heads: 0, missing: 0 },
@@ -210,28 +213,21 @@ let hexes = (set: Marks, rows: string[]) => {
   for (let row of rows) set.addMark(BigInt(`0x${row}`))
 }
 
-/** A bucket copied the same way as `bucketEntries`, one unit of work per call:
- * one page of listing, one page of references, one page of a prefix, one
- * chunk of heads to verify, or the settled entry. The cursor it returns is
- * the call count; the progress itself lives in `work`, private to one night
- * and source, so a new source instance resumes where the last one stopped.
+// How many prefixes one page lists, and checkpoints read at once.
+let PREFIXES = 20
+let READS = 20
+
+/** A bucket copied the same way as `bucketEntries`, a page at a time: a page of
+ * the listing, of references, of what heads name or of heads to check, then the
+ * settled entry. Each cursor names its own saved progress, so a page asked for
+ * again, because what it gave was never kept, is given again.
  *
- * Cost: a warm call writes one chunk per kind it touched plus the progress
- * record, about 24 bytes per object seen. A cold call replays the logged marks
- * once. Packs are cut per page, so a day's small files spread over N pages
- * make up to N packs where `bucketEntries` makes one. A version lost after
- * it was listed needs no unmarking: the settling sees its replacement, and a
- * copied version that is gone is simply left out of the restore. */
+ * A page writes a chunk of marks for each kind it touched and its progress,
+ * about 24 bytes an object. A new instance reads the chunks back once, so keep
+ * one instance and one `work` for as long as a run lasts. Packs are cut within
+ * a page. */
 export let pagedFiles = (files: Files, pageSize = 1000): PagedSource => {
   let { name, bucket, skip = () => false, names = () => [] } = files
-  // Versions lost after they were listed: the next call starts a new turn,
-  // as `bucketEntries` does with its losses, so their replacements are copied.
-  let lost = new Set<string>()
-  let from: From = {
-    name,
-    bucket,
-    lost: (version) => void lost.add(identity(version)),
-  }
   let key = (...parts: (string | number)[]) =>
     ['files', name, ...parts].join('/')
   let held: Run | undefined
@@ -244,8 +240,13 @@ export let pagedFiles = (files: Files, pageSize = 1000): PagedSource => {
     return value
   }
 
-  let load = async (work: Checkpoints): Promise<Run> => {
-    let state = (await work.get<Progress>(key('state'))) ?? initial()
+  let load = async (
+    work: Checkpoints,
+    cursor: string | undefined,
+  ): Promise<Run> => {
+    let state = cursor === undefined
+      ? initial()
+      : await need<Progress>(work, key('at', cursor))
     let run: Run = {
       work,
       state,
@@ -254,18 +255,19 @@ export let pagedFiles = (files: Files, pageSize = 1000): PagedSource => {
       keys: marks(),
       pending: blank(),
     }
-    for (let i = 0; i < state.copied; i++) {
-      hexes(run.copied, await need<string[]>(work, key('copied', i)))
-    }
-    for (let i = 0; i < state.n.live; i++) {
-      hexes(run.live, await need<string[]>(work, key(state.turn, 'live', i)))
-    }
-    for (let i = 0; i < state.n.keys; i++) {
-      hexes(run.keys, await need<string[]>(work, key(state.turn, 'keys', i)))
-    }
+    let logged = (set: Marks, count: number, ...at: (string | number)[]) =>
+      lanes(READS)(
+        Array.from({ length: count }, (_, i) => i),
+        async (i) => hexes(set, await need<string[]>(work, key(...at, i))),
+      )
+    await logged(run.copied, state.copied, 'copied')
+    await logged(run.live, state.n.live, state.turn, 'live')
+    await logged(run.keys, state.n.keys, state.turn, 'keys')
     return run
   }
 
+  // The chunks first: until the progress naming them is written, the page
+  // before stands and writes them again.
   let flush = async (run: Run) => {
     let { state, pending, work } = run
     if (pending.copied.length) {
@@ -278,7 +280,8 @@ export let pagedFiles = (files: Files, pageSize = 1000): PagedSource => {
       state.n[kind]++
     }
     run.pending = blank()
-    await work.put(key('state'), state)
+    state.seq++
+    await work.put(key('at', state.seq), state)
   }
 
   let note = (run: Run, set: 'copied' | 'live' | 'keys', text: string) => {
@@ -302,8 +305,19 @@ export let pagedFiles = (files: Files, pageSize = 1000): PagedSource => {
     return true
   }
 
-  let entriesFor = async (found: Version[]): Promise<SourceEntry[]> => {
+  // What is lost is noted under the cursor after this page, before the entry
+  // is left out: the page after it is asked for only once these are kept.
+  let entriesFor = async (
+    run: Run,
+    found: Version[],
+  ): Promise<SourceEntry[]> => {
     let entries: SourceEntry[] = []
+    let { work } = run, after = run.state.seq + 1
+    let from: From = {
+      name,
+      bucket,
+      lost: () => work.put(key('lost', after), true),
+    }
     let each = async function* () {
       yield* found
     }
@@ -321,35 +335,41 @@ export let pagedFiles = (files: Files, pageSize = 1000): PagedSource => {
     return rows.map((row) => JSON.parse(row))
   }
 
-  let restart = (run: Run) => {
+  let again = (run: Run) => {
     let s = run.state
-    if (s.turn >= SETTLES) {
+    if (s.turn > SETTLES) {
       throw new Error(`bucket ${name} kept changing under its backup`)
     }
     s.turn++
     s.stage = 'list'
     s.cursor = undefined
     s.offset = 0
-    s.prefixes = []
     s.prefix = 0
     s.pcursor = undefined
+    s.lost = undefined
     s.n = { live: 0, keys: 0, heads: 0, missing: 0 }
     run.live = marks()
     run.keys = marks()
+    run.prefixes = undefined
+    run.pending = { ...blank(), copied: run.pending.copied }
   }
 
   let listing = async (run: Run): Promise<SourceEntry[]> => {
     let s = run.state
-    let page = await patient(() =>
-      bucket.list({ prefix: '', cursor: s.cursor, limit: pageSize })
-    )
-    let found = page.objects.filter((version) => see(run, version))
-    s.cursor = page.truncated ? page.cursor : undefined
-    if (!page.truncated) {
-      s.stage = 'refs'
-      s.offset = 0
-    }
-    return entriesFor(found)
+    let page = await versionPage(bucket, {
+      prefix: '',
+      cursor: s.cursor,
+      limit: pageSize,
+    })
+    let found = page.found.filter((version) => see(run, version))
+    let entries = await entriesFor(run, found)
+    s.cursor = page.next
+    if (page.next) return entries
+    // The first listing only copies: what moved while it did is settled by the
+    // turns after it.
+    if (s.turn == 1) again(run)
+    else s.stage = 'refs'
+    return entries
   }
 
   let referring = async (run: Run): Promise<SourceEntry[]> => {
@@ -375,39 +395,45 @@ export let pagedFiles = (files: Files, pageSize = 1000): PagedSource => {
       s.offset = 0
       s.prefix = 0
       s.pcursor = undefined
-      s.prefixes = [
+      await run.work.put(key(s.turn, 'prefixes'), [
         ...new Set((await headsOf(run)).flatMap(({ key }) => names(key))),
-      ]
+      ])
     }
-    return entriesFor(found)
+    return entriesFor(run, found)
   }
 
   let naming = async (run: Run): Promise<SourceEntry[]> => {
     let s = run.state
-    let prefix = s.prefixes[s.prefix]
-    if (prefix === undefined) {
-      s.stage = 'heads'
-      s.offset = 0
-      return []
-    }
-    let page = await patient(() =>
-      bucket.list({ prefix, cursor: s.pcursor, limit: pageSize })
+    let prefixes = run.prefixes ??= await need<string[]>(
+      run.work,
+      key(s.turn, 'prefixes'),
     )
-    let found = page.objects.filter((version) => see(run, version))
-    if (page.truncated) {
-      s.pcursor = page.cursor
-    } else {
-      s.prefix++
-      s.pcursor = undefined
+    let found: Version[] = []
+    for (let n = 0; n < PREFIXES && found.length < pageSize; n++) {
+      let prefix = prefixes[s.prefix]
+      if (prefix === undefined) {
+        s.stage = 'heads'
+        s.offset = 0
+        break
+      }
+      let page = await versionPage(bucket, {
+        prefix,
+        cursor: s.pcursor,
+        limit: pageSize,
+      })
+      found.push(...page.found.filter((version) => see(run, version)))
+      s.pcursor = page.next
+      if (!page.next) s.prefix++
     }
-    return entriesFor(found)
+    return entriesFor(run, found)
   }
 
   // Each head chunk is checked once; a head that changed starts another turn.
   let checking = async (run: Run): Promise<SourceEntry[]> => {
     let s = run.state
     if (s.offset >= s.n.heads) {
-      s.stage = 'done'
+      if (s.lost) again(run)
+      else s.stage = 'done'
       return []
     }
     let rows = await need<string[]>(run.work, key(s.turn, 'heads', s.offset))
@@ -415,7 +441,7 @@ export let pagedFiles = (files: Files, pageSize = 1000): PagedSource => {
     for (let row of rows) {
       let head = versionOf(JSON.parse(row))
       if (!same(head, await standing(bucket, head.key))) {
-        restart(run)
+        again(run)
         return []
       }
     }
@@ -466,30 +492,20 @@ export let pagedFiles = (files: Files, pageSize = 1000): PagedSource => {
     id: `files:${name}`,
     compatibility: 'files-1',
     page: async (cursor, work) => {
-      let run = held && held.work === work ? held : await load(work)
-      if (cursor !== undefined && cursor !== String(run.state.seq)) {
-        throw new Error(
-          `backup of ${name} resumed at ${cursor}, but its checkpoint is ${run.state.seq}`,
-        )
+      let run = held?.work === work && String(held.state.seq) === cursor
+        ? held
+        : await load(work, cursor)
+      // Progress in memory runs ahead of what is written until it is flushed.
+      held = undefined
+      if (cursor !== undefined && await work.get(key('lost', cursor))) {
+        run.state.lost = true
       }
-      if (lost.size) {
-        for (let id of lost) run.copied.deleteMark(mark(id))
-        lost.clear()
-        restart(run)
-      }
-      try {
-        let entries = await advance(run)
-        run.state.seq++
-        await flush(run)
-        held = run
-        return run.state.stage == 'end'
-          ? { entries }
-          : { entries, next: String(run.state.seq) }
-      } catch (e) {
-        // Progress in memory may run ahead of what was written: read it again.
-        held = undefined
-        throw e
-      }
+      let entries = await advance(run)
+      await flush(run)
+      held = run
+      return run.state.stage == 'end'
+        ? { entries }
+        : { entries, next: String(run.state.seq) }
     },
   }
 }

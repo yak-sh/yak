@@ -57,7 +57,7 @@ let gone = (e: unknown) => e instanceof ObjectChanged || e instanceof ObjectGone
 export type From = {
   name: string
   bucket: Pick<Versions, 'get'>
-  lost(version: Version): void
+  lost(version: Version): unknown
 }
 
 /** An object as an entry of its own, streamed. */
@@ -67,9 +67,9 @@ export let fileEntry = async (
 ): Promise<SourceEntry> => {
   let member = memberOf(version)
   let revision = await digest(encode(member))
-  let lose = (e: unknown) => {
+  let lose = async (e: unknown) => {
     if (!gone(e)) return e
-    from.lost(version)
+    await from.lost(version)
     return new Superseded()
   }
   return {
@@ -77,13 +77,13 @@ export let fileEntry = async (
     revision,
     metadata: { bucket: from.name, file: member },
     open: async () => {
-      let reader = (await readVersion(from.bucket, version).catch((e) => {
-        throw lose(e)
+      let reader = (await readVersion(from.bucket, version).catch(async (e) => {
+        throw await lose(e)
       })).getReader()
       return new ReadableStream<Uint8Array>({
         pull: async (out) => {
-          let chunk = await reader.read().catch((e) => {
-            throw lose(e)
+          let chunk = await reader.read().catch(async (e) => {
+            throw await lose(e)
           })
           if (chunk.done) out.close()
           else out.enqueue(chunk.value)
@@ -124,7 +124,7 @@ let packEntry = async (
           bodies[i] = new Uint8Array(await new Response(body).arrayBuffer())
         } catch (e) {
           if (!gone(e)) throw e
-          from.lost(version)
+          await from.lost(version)
         }
       })
       let read = bodies.filter((body) => body != undefined)

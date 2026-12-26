@@ -25,6 +25,25 @@ export type Versions = Pick<Bucket, 'get'> & {
 
 type Pause = (ms: number) => Promise<void>
 
+/** One page of a listing, each version as it stood then, and where the next
+ * page begins if there is one. */
+export let versionPage = async (
+  bucket: Pick<Versions, 'list'>,
+  options: Parameters<Versions['list']>[0],
+  pause: Pause = sleep,
+): Promise<{ found: Version[]; next?: string }> => {
+  let page = await patient(() => bucket.list(options), pause)
+  return {
+    found: page.objects.map(({ key, size, etag, uploaded }) => ({
+      key,
+      size,
+      etag,
+      uploaded,
+    })),
+    next: page.truncated ? page.cursor : undefined,
+  }
+}
+
 /** Every object under `prefix` in key order, holding one page at a time. */
 export let versions = async function* (
   bucket: Pick<Versions, 'list'>,
@@ -33,11 +52,9 @@ export let versions = async function* (
 ): AsyncGenerator<Version> {
   let cursor: string | undefined
   do {
-    let page = await patient(() => bucket.list({ prefix, cursor }), pause)
-    for (let { key, size, etag, uploaded } of page.objects) {
-      yield { key, size, etag, uploaded }
-    }
-    cursor = page.truncated ? page.cursor : undefined
+    let page = await versionPage(bucket, { prefix, cursor }, pause)
+    yield* page.found
+    cursor = page.next
   } while (cursor)
 }
 
