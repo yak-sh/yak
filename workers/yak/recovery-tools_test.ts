@@ -536,8 +536,8 @@ test('graph_query gives syntax and vocabulary guidance for ordering guesses', as
   for (
     let [guess, mentioned] of [
       ['.order=slug', '.app.slug'],
-      ['.grave', '.grave'],
-      ['.order=is', '.is'],
+      ['.grave', 'called grave'],
+      ['.order=is', 'called is '],
     ]
   ) {
     let { message } = await throws(
