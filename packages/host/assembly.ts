@@ -42,6 +42,7 @@ import {
   type Config,
   type Configured,
   configured,
+  includesFacet,
   type Options,
 } from './config.ts'
 import type { Duty, FacetName, Load, Meaning } from './facets.ts'
@@ -254,7 +255,9 @@ export let prepare = async (
   }
   let observed = opts.observed
   // An effect a worker runs has no code here.
-  let own = plugins.filter(([plugin]) => !away(config, plugin))
+  let selected = (plugin: string, name: FacetName) =>
+    includesFacet(config, plugin, name) &&
+    (name != 'effects' || !away(config, plugin))
   let observedLoad: Load = async (plugin, name) => {
     observed?.attempted(plugin, name)
     let loaded = await load(plugin, name)
@@ -263,7 +266,11 @@ export let prepare = async (
   }
   let take = <F extends FacetName>(role: Role, name: F): Promise<Taken<F>> =>
     roles.includes(role)
-      ? taking(name == 'effects' ? own : plugins, name, observedLoad)
+      ? taking(
+        plugins.filter(([plugin]) => selected(plugin, name)),
+        name,
+        observedLoad,
+      )
       : Promise.resolve([])
   opts.part?.('facets')
   await load.together?.(plugins.flatMap((entry) => {
@@ -272,12 +279,13 @@ export let prepare = async (
       [
         'vocab' as const,
         'graph' as const,
-        ...roles.includes('effects') && own.includes(entry)
-          ? ['effects'] as const
-          : [],
+        ...roles.includes('effects') ? ['effects'] as const : [],
         ...roles.includes('web') ? ['routes', 'ui'] as const : [],
         ...services.includes(plugin) ? ['service'] as const : [],
-      ].filter((name) => facets === undefined || facets.includes(name)).map((
+      ].filter((name) =>
+        (facets === undefined || facets.includes(name)) &&
+        selected(plugin, name)
+      ).map((
         name,
       ) => [plugin, name] as const)
     )
@@ -417,6 +425,7 @@ export let assemble = (
         loaded: Taken<F>,
       ): Taken<F> => {
         for (let [plugin, , , facets] of plugins) {
+          if (!includesFacet(config, plugin, name)) continue
           if (facets !== undefined && !facets.includes(name)) continue
           observed.attempted(plugin, name)
           observed.loaded(plugin, name, loaded.some(([, , p]) => p == plugin))
@@ -604,7 +613,9 @@ export let assemble = (
           value: ui,
         })
       }
-      let authenticate = doorman(graphs, host, self ?? null)
+      let authenticate = config.authenticate === false
+        ? () => self ?? null
+        : doorman(graphs, host, self ?? null)
       let senders = lending(graphs, host, 'senders', lent.senders)
       if (senders) host.senders = senders
       let texters = lending(graphs, host, 'texters', lent.texters)

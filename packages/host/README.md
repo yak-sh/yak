@@ -64,6 +64,14 @@ and a plugin's own role loads its service. Tool implementations load on their
 first call. `Load` supplies modules or `null` for a subpath a plugin does not
 export; an import failure is an error.
 
+`Config.facets` selects the packages a host loads for `routes`, `ui` or
+`effects`, in addition to the role and plugin entry's selections. A list names
+only the packages to load; `{ except: [...] }` leaves out the named packages.
+For example, `facets: { routes: ['@yaks/api', 'shop'], ui: [] }` loads those
+route facets and no UI facets when serving `web`. `authenticate: false` disables
+graph-facet caller attribution; route `arrived` handlers can still identify
+callers.
+
 `assembly(config, roles, load, opts)` loads those facets and builds their
 vocabulary. Its `words` lets the concrete host prepare storage before
 `bind(binding)` builds the graph, effect bindings, tools, runner and routes. The

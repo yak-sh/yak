@@ -21,7 +21,7 @@
  * @module
  */
 import type { FacetName } from '@yaks/host'
-import { type Config, facetsOf, used } from '@yaks/host/config'
+import { type Config, facetsOf, includesFacet, used } from '@yaks/host/config'
 
 /** The module of `config`'s plugins, exported as `config`, and their
  * `./worker` facets, exported as `facets` by plugin. What else the config
@@ -76,16 +76,20 @@ export let imports = (
   facets: FacetName[] = STORE,
 ): string[] => {
   let packages = new Map(manifests.map((m) => [m.name, m.exports]))
-  let entries = configs.flatMap((c) => c.plugins ?? [])
-  return [...new Set(entries.map(used))].sort().flatMap((plugin) => {
-    if (!packages.has(plugin)) throw new Error(`no manifest for ${plugin}`)
-    return facets.filter((facet) =>
-      entries.some((entry) =>
-        used(entry) == plugin &&
-        (facetsOf(entry) === undefined || facetsOf(entry)!.includes(facet))
-      ) && exporting(packages.get(plugin), facet)
-    ).map((facet) => `${plugin}/${facet}`)
-  })
+  let entries = configs.flatMap((c) =>
+    (c.plugins ?? []).map((entry) => [c, entry] as const)
+  )
+  return [...new Set(entries.map(([, entry]) => used(entry)))].sort().flatMap(
+    (plugin) => {
+      if (!packages.has(plugin)) throw new Error(`no manifest for ${plugin}`)
+      return facets.filter((facet) =>
+        entries.some(([config, entry]) =>
+          used(entry) == plugin && includesFacet(config, plugin, facet) &&
+          (facetsOf(entry) === undefined || facetsOf(entry)!.includes(facet))
+        ) && exporting(packages.get(plugin), facet)
+      ).map((facet) => `${plugin}/${facet}`)
+    },
+  )
 }
 
 /** The `facet` of each plugin `config` names, as `<plugin>/<facet>`; a plugin

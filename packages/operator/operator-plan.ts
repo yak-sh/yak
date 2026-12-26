@@ -46,6 +46,8 @@ export let quietAway = (config: Config): Config => ({
  * written as: nothing there reads an address back as its text, and no SQL
  * keeps a vector. */
 export let inMemory = (config: Config): Config => ({
+  facets: config.facets,
+  authenticate: config.authenticate,
   plugins: config.plugins!
     .filter((plug) => used(plug) != '@yaks/embedding')
     .map((plug) =>

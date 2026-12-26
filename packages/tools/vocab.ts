@@ -20,3 +20,17 @@ export const description: string = manifest.description
 export const docs: VocabDoc[] = [toolsDoc]
 
 export { executionDerived as derived } from './state.ts'
+
+/** A host that runs scheduled calls itself can leave out the runner's
+ * `call_woken` declaration without changing its other call handling. */
+export let revise = (
+  docs: VocabDoc[],
+  options: { callWoken?: boolean },
+): VocabDoc[] =>
+  options.callWoken === false
+    ? docs.map((doc) => {
+      if (doc.label != '@yaks/tools' || !doc.$defs?.call_woken) return doc
+      let { call_woken: _, ...$defs } = doc.$defs
+      return { ...doc, $defs }
+    })
+    : docs

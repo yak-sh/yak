@@ -118,3 +118,30 @@ test('a words module holds the vocabularies, and the loader takes its table', ()
   equal(imported(words(specifiers)), ['a/vocab'])
   equal(imported(loader(specifiers, {}, [], './words.ts')), ['./words.ts'])
 })
+
+test('store loaders import only the facets selected by that stack', () => {
+  let shop = {
+    name: 'shop',
+    exports: {
+      './graph': './graph.ts',
+      './routes': './routes.ts',
+      './effects': './effects.ts',
+    },
+  }
+  let stock = { ...shop, name: 'stock' }
+  equal(
+    imports(
+      [{
+        plugins: ['shop', 'stock'],
+        facets: { routes: ['shop'], effects: { except: ['stock'] } },
+      }, { plugins: [{ use: 'stock', facets: ['vocab'] }] }],
+      [shop, stock],
+      [
+        'graph',
+        'routes',
+        'effects',
+      ],
+    ),
+    ['shop/graph', 'shop/routes', 'shop/effects', 'stock/graph'],
+  )
+})

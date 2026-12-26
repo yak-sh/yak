@@ -81,6 +81,14 @@ export type Config = {
    * `words` takes its whole vocabulary; `[]` takes none of its definitions.
    * `facets` restricts which subpaths are imported; omitted takes all. */
   plugins?: Plug[]
+  /** Which packages this host imports for a facet, within the roles it
+   * serves and each entry's selection. Omitted facets keep their usual selection. */
+  facets?: Partial<
+    Record<'routes' | 'ui' | 'effects', string[] | { except: string[] }>
+  >
+  /** Disable graph-facet caller attribution. Route facets can still identify
+   * a request through their `arrived` contribution. */
+  authenticate?: false
   /** the kinds of child stack this one serves, each by its own config: a
    * Worker whose one object class opens a recipe app's store and the
    * platform's directory alike gives each kind its own plugins. A child reads
@@ -170,6 +178,19 @@ export let chosen = (plug: Plug): string[] | undefined =>
 /** The facets selected for this host, or all when omitted. */
 export let facetsOf = (plug: Plug): FacetName[] | undefined =>
   typeof plug == 'string' ? undefined : plug.facets
+
+/** Whether the host includes a plugin when it loads a facet. */
+export let includesFacet = (
+  config: Config,
+  plugin: string,
+  facet: FacetName,
+): boolean => {
+  if (facet != 'routes' && facet != 'ui' && facet != 'effects') return true
+  let selection = config.facets?.[facet]
+  return Array.isArray(selection)
+    ? selection.includes(plugin)
+    : !selection?.except.includes(plugin)
+}
 
 /** How a host reads what a config names without holding: each kind of
  * reference (`secret`, `binding`) it can read, by the name written in it. */

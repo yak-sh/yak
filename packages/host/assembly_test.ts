@@ -1011,3 +1011,46 @@ test('a composed graph checks the schema of a value as its plugins leave it', as
   await throws(() => write('Dunes'))
   equal((await bounded.graph.get(['b']))[0].book, { title: 'Dune!' })
 })
+
+test('a host serves selected routes without taking graph caller attribution', async () => {
+  let loaded: string[] = []
+  let together: string[] = []
+  let load: Load = (plugin, facet) => {
+    loaded.push(`${plugin}/${facet}`)
+    return Promise.resolve(
+      facet == 'routes' && plugin == 'http'
+        ? {
+          arrived: () => () => ({ by: 'kernel' }),
+          handler: (host) => async (req) => Response.json(await host.who(req)),
+        } satisfies Facets['routes']
+        : facet == 'graph' && plugin == 'box'
+        ? {
+          authenticate: () => {
+            throw new Error('box identifies local callers')
+          },
+        }
+        : null,
+    )
+  }
+  load.together = (facets) => {
+    together.push(...facets.map((f) => f.join('/')))
+    return Promise.resolve()
+  }
+  let { host } = (await assembly(
+    {
+      plugins: ['http', 'box'],
+      facets: { routes: ['http'], ui: [], effects: { except: ['box'] } },
+      authenticate: false,
+    },
+    ['graph', 'web', 'effects'],
+    load,
+  )).bind(binding())
+  for (let imports of [loaded, together]) {
+    equal(imports.includes('box/routes'), false)
+    equal(imports.includes('http/ui'), false)
+    equal(imports.includes('box/effects'), false)
+  }
+  equal(await (await host.handler!(new Request('http://host/'))).json(), {
+    by: 'kernel',
+  })
+})
