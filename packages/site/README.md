@@ -32,6 +32,8 @@ which `workers/yak/site/` hands in and `deno task content` draws from into
 - `./page-assets`: the files a page loads, for a host to build or serve: its
   scripts (`pageAssets`), what is kept in `static/` (`pageFiles`) and its
   stylesheets (`pageSheets`).
+- `./friends-pane`: the friends dock's page, framed beside an app, over the
+  sign-in and skin its host reads.
 - `./sheet-assets`, `./ui-guide`: the kit as these pages wear it, and the kit's
   own guide.
 - `./copy`: the props of an element that shows a snippet of the copy (`text`,

@@ -306,7 +306,7 @@ export let saving = (
 
 /** What a settings form saves through in place of posting, set on the form by
  * the script that draws its page from the page graph (@yaks/identity/account-browser)
- * and called by the page's Save bar (yaks.app's settings.ts) with what the
+ * and called by the page's Save bar (@yaks/connections/settings-browser) with what the
  * form holds. What it resolves to is what the bar says, or that and the
  * address the page moves to once saved (`Saved`). */
 export let SAVE_THROUGH = Symbol.for('@yaks/platform/save-through')

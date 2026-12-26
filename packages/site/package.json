@@ -18,7 +18,8 @@
     "./page-imports": "./page-imports.ts",
     "./page-assets": "./page-assets.ts",
     "./sheet-assets": "./sheet-assets.ts",
-    "./ui-guide": "./ui-guide.ts"
+    "./ui-guide": "./ui-guide.ts",
+    "./friends-pane": "./friends-pane.ts"
   },
   "license": "Apache-2.0",
   "description": "yaks.app's public pages and the brand they share.",

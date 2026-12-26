@@ -63,6 +63,7 @@
     "./platform-credentials": "./platform-credentials.ts",
     "./recovery-browser": "./recovery-browser.ts",
     "./recovery": "./recovery.ts",
+    "./settings-browser": "./settings-browser.ts",
     "./settings-drafts-browser": "./settings-drafts-browser.ts",
     "./settings-drafts": "./settings-drafts.ts",
     "./theirs": "./theirs.ts",

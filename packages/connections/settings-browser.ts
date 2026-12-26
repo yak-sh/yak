@@ -1,4 +1,4 @@
-// The hosted settings door: fields use the kit's Save behavior, and write
+// The settings pages' script: fields use the kit's Save behavior, and write
 // through the same forms as the settings pages and their existing tools, or
 // through the page graph where the page drawn from it says so
 // (@yaks/dashboard/page-parts `SAVE_THROUGH`).
@@ -6,7 +6,7 @@ import { inPage } from '@yaks/ui/in-page'
 import { bindSave, type SaveBinding } from '@yaks/ux/save'
 import { tips } from '@yaks/ui/parts'
 import { CallError } from '@yaks/tools/errors'
-import { settingsDrafts } from '@yaks/connections/settings-drafts-browser'
+import { settingsDrafts } from './settings-drafts-browser.ts'
 import { LEAVE, PAGE } from '@yaks/ui/navigate'
 import { SAVE_THROUGH, type SavingForm } from '@yaks/dashboard/page-parts'
 
@@ -32,7 +32,9 @@ let refused = async (response: Response) => {
 }
 
 /** The page's settings, with drafts kept under its signed-in person. */
-export let settings = (root: Document = document) => {
+export let settings = (
+  root: Document = document,
+): SaveBinding | undefined => {
   if (!root.querySelector('form[data-save],[data-bind-save]')) return
   tips(root)
   let by = root.querySelector<HTMLElement>('[data-save-person]')?.dataset
@@ -84,7 +86,7 @@ export let settings = (root: Document = document) => {
       }
       // What the save said, beside the Save bar's button. Renaming a space
       // moves this page: the answer names its new address, and the page
-      // there says it (manage.ts `answered`).
+      // there says it (yaks.app's manage.ts `answered`).
       let answer = response.headers.get('content-type')
           ?.includes('application/json')
         ? await response.json().catch(() => null)

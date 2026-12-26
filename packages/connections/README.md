@@ -1407,7 +1407,8 @@ the space's rows from its host.
 - The catalog and icons: `connection-catalog`, `connection-icons`,
   `integration-icons`.
 - Drafts of what a person typed: `settings-drafts`, `settings-drafts-browser`,
-  `credential-drafts`, `credential-draft-move`.
+  `settings-browser` (the settings pages' script: their Save bar, over those
+  drafts), `credential-drafts`, `credential-draft-move`.
 - Recovery keys: `recovery` (a space's recovery keys and the export they open)
   and `recovery-browser`.
 - A space's Gmail: `gmail-mailbox`, `gmail-mailbox-tool`, `gmail-outbox`, and

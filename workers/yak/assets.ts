@@ -159,7 +159,7 @@ export let ASSETS: Asset[] = [
   { name: '_framed-draft.js', bundle: of('@yaks/serving/framed-draft') },
   {
     name: '_settings.js',
-    bundle: here('./settings.ts'),
+    bundle: of('@yaks/connections/settings-browser'),
     ...paged,
     named: true,
   },
