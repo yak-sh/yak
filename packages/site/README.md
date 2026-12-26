@@ -20,6 +20,13 @@ words is the same drawing. On yaks.app the words are `apps/home/copy.json`,
 which `workers/yak/site/` hands in and `deno task content` draws from into
 `apps/home`.
 
+- `./document`: the document every page of the platform is. `page` renders a
+  tree of parts, `shell` takes markup already drawn, and each loads the scripts
+  its parts call for.
+- `./shell`: the public pages' head, header and footer. `topped` draws the
+  header in a copy's words, and `drawnUnder` a page under it.
+- `./sheets`, `./page-imports`: the head's links, module preloads and import
+  map.
 - `./copy`: the props of an element that shows a snippet of the copy (`text`,
   `attr`, `list`, `voiced`), and `worded`, which draws with a copy's words.
 - `./home`, `./home/sky`: the parts a home page is told with, and the sky over

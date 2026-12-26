@@ -1677,7 +1677,7 @@ export let connectionPress = async (
 // then type the name back.
 
 // The h1 and the paragraph under it, off one of the kernel's own pages
-// (workers/yak/pages.ts `shell`): what the page SAYS, without a parser.
+// (@yaks/site/document `shell`): what the page SAYS, without a parser.
 export let saidOn = (html: string) => {
   let m = /<h1>([^<]*)<\/h1><p>([^<]*)<\/p>/.exec(html)
   return m ? { title: m[1], lead: m[2] } : { title: '', lead: '' }

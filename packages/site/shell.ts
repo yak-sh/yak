@@ -11,12 +11,14 @@ import { createElement as h, type ReactElement } from 'react'
 import { esc } from '@yaks/html/escape'
 import { markup } from '@yaks/html'
 import { apex, type Host } from '@yaks/platform/host'
-import { asset, links, styleHint } from './sheets.ts'
+import { asset } from '@yaks/platform/site-assets'
+import { links, styleHint } from './sheets.ts'
 import { importMap } from './page-imports.ts'
 import { island } from '@yaks/dashboard/site-nav'
 import { SiteHeader } from '@yaks/dashboard/site-header'
-import { COPY, said, worded } from './site/copy.ts'
-import { Idle } from '@yaks/site/mascot'
+import type { Copy } from '@yaks/copy'
+import { said, worded } from './pages/copy.ts'
+import { Idle } from './mascot.ts'
 import { tags as previewTags } from '@yaks/platform/link-preview'
 
 let SHEET = 'style.css'
@@ -53,14 +55,16 @@ ${links(env, SHEET, { beforeSheet: island(asset(env, '_ready.js')) })}
 // The yak at the site's top and foot (mascot.ts `Idle`).
 let yak = markup(h(Idle, { className: 'Yak Yak-small' }))
 
-export let top = worded(COPY, () =>
-  markup(h(SiteHeader, {
-    mark: h(Idle, { className: 'Yak Yak-small' }),
-    text: (key) => ({ children: said(key) }),
-    attr: (name, key) => ({ [name]: said(key) }),
-  })))
+/** The site's header, in the words of `copy`. */
+export let topped = (copy: Copy): string =>
+  worded(copy, () =>
+    markup(h(SiteHeader, {
+      mark: h(Idle, { className: 'Yak Yak-small' }),
+      text: (key) => ({ children: said(key) }),
+      attr: (name, key) => ({ [name]: said(key) }),
+    })))
 
-export let foot = `<footer class="Foot">
+export let foot: string = `<footer class="Foot">
 ${yak}
 <p>yaks.app · Yak Shaving LLC</p>
 <ul class="Foot_Links">
@@ -74,7 +78,7 @@ ${yak}
 </ul>
 </footer>`
 
-export let html = (body: string, status = 200) =>
+export let html = (body: string, status = 200): Response =>
   new Response(`<!doctype html>\n<html lang="en">\n<head>\n${body}\n`, {
     status,
     headers: { 'content-type': 'text/html; charset=utf-8' },
@@ -82,9 +86,10 @@ export let html = (body: string, status = 200) =>
 
 /** A drawn page: its `head` and what the page adds to it, then the site's
  * header, the page's `main` (a tree, rendered here, or its markup) and the
- * footer. `body` is the body's own class. With `preload` (the host used to
+ * footer. `top` is the header (`topped`). `body` is the body's own class. With `preload` (the host used to
  * draw the head), the response asks for the stylesheet before parsing. */
-export let drawn = <P>(
+export let drawnUnder = (top: string) =>
+<P>(
   heads: string,
   main: ReactElement<P> | string,
   { status = 200, body = '', preload }: {
@@ -92,7 +97,7 @@ export let drawn = <P>(
     body?: string
     preload?: Host
   } = {},
-) => {
+): Response => {
   let page = html(
     `${heads}\n</head>\n<body${body ? ` class="${body}"` : ''}>\n${top}\n${
       typeof main == 'string' ? main : markup(main)

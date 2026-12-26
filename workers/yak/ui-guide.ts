@@ -12,7 +12,7 @@ import { gather } from '@yaks/ui/contributions'
 import { dressed, page } from '@yaks/ui/routes'
 import * as base from '@yaks/ui/ui'
 import { ux } from '@yaks/ux/ui'
-import { asset } from './sheets.ts'
+import { asset } from '@yaks/platform/site-assets'
 
 /** What the guide shows: the ./ui facets of the packages yaks.app wears. */
 export let UI = gather([base, member, friends, dashboard, release, { ux }])

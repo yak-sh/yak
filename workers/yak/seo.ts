@@ -377,7 +377,7 @@ export let answer = async (
     })
   }
   // A browser asks every site for /favicon.ico, whether or not a page names an
-  // icon. It gets the file every page wears (sheets.ts `links`).
+  // icon. It gets the file every page wears (@yaks/site/sheets `links`).
   if (path == '/favicon.ico') {
     return new Response(null, {
       status: 302,

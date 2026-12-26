@@ -7913,6 +7913,9 @@ importers:
 
   packages/site:
     dependencies:
+      '@yaks/api':
+        specifier: 0.2.43
+        version: link:../api
       '@yaks/billing':
         specifier: 0.2.43
         version: link:../billing
@@ -7922,12 +7925,24 @@ importers:
       '@yaks/dashboard':
         specifier: 0.2.43
         version: link:../dashboard
+      '@yaks/directory':
+        specifier: 0.2.43
+        version: link:../directory
       '@yaks/html':
         specifier: 0.2.43
         version: link:../html
+      '@yaks/identity':
+        specifier: 0.2.43
+        version: link:../identity
+      '@yaks/markdown':
+        specifier: 0.2.43
+        version: link:../markdown
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform
+      '@yaks/replay':
+        specifier: 0.2.0
+        version: link:../replay
       '@yaks/selling':
         specifier: 0.2.43
         version: link:../selling
@@ -7937,12 +7952,21 @@ importers:
       '@yaks/text':
         specifier: 0.2.43
         version: link:../text
+      '@yaks/timing':
+        specifier: 0.2.43
+        version: link:../timing
+      '@yaks/tracker':
+        specifier: 0.2.43
+        version: link:../tracker
       '@yaks/ui':
         specifier: 0.2.43
         version: link:../ui
       '@yaks/ux':
         specifier: 0.2.43
         version: link:../ux
+      '@yaks/web':
+        specifier: 0.2.43
+        version: link:../web
       lucide:
         specifier: 1.31.0
         version: 1.31.0

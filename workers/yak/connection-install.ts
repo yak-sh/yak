@@ -9,7 +9,7 @@ import { observer } from '@yaks/workerd/defects'
 import { finish, hold, waiting } from './attempts.ts'
 import { ctxOf, dirOf, finishConnection } from './connections.ts'
 import type { Env } from './env.ts'
-import { page } from './pages.ts'
+import { page } from '@yaks/site/document'
 import { whoIs } from './session.ts'
 
 export let { choose, outside }: ConnectionInstall<Env> = connectionInstall<Env>(

@@ -13,7 +13,7 @@ import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { fromOurs } from '@yaks/platform/host'
 import { r2RawObjects } from '@yaks/platform/bucket'
-import { REPLAY } from './sheets.ts'
+import { REPLAY } from '@yaks/site/sheets'
 
 /** The platform store, as the replay package reads and writes it. */
 export let rowsOf = (env: Pick<Env, 'STORE' | 'META' | 'CLOCK'>): Rows => ({

@@ -458,7 +458,7 @@ shown, so the sidebar, the header and every image keep their nodes. Jeff,
 whole page. images reload in, etc. It feels quite glitchy. i expect it to be
 snappy". So a page's script is written for swaps: a file a page names runs once
 in the document's life and binds what each swap brings on `yak-page` (`arrived`
-binds each element once); a script written into the page (pages.ts `run`) runs
+binds each element once); a script written into the page (@yaks/dashboard/page-presentation `run`) runs
 again after every swap onto its page and adds its listeners with the `signal`
 aborted on `yak-leave`. One that holds its page (the chat's socket) is marked
 `data-stays`, and a link away from it loads the next page. So does a link to a
@@ -528,7 +528,7 @@ UX things are considered from now on" (M-28). Each rule carries what he said.
    a same-site file opening in a tab of its own. A server drawing a page with no
    `location` gives its site once at the page's edge (`Site` from
    @yaks/markdown/site, or `site` in Markdown's options), as workers/yak
-   pages.ts `page` and docs.ts do; without one, every absolute address opens in
+   @yaks/site/document `page` and docs.ts do; without one, every absolute address opens in
    a new tab. Jeff, 2026-11-26: "i'm still finding external links that don't
    open in a new tab. it clearly needs some kind of automation".
 2. **Staying put:** an action never navigates away from where the person works;

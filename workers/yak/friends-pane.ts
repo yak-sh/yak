@@ -11,8 +11,8 @@ import {
 } from '@yaks/friends/friends-pane-view'
 import { directoryAt } from './directory.ts'
 import type { Env } from './env.ts'
-import { asset } from './sheets.ts'
-import { page } from './pages.ts'
+import { asset } from '@yaks/platform/site-assets'
+import { page } from '@yaks/site/document'
 import { sessionAt } from './session.ts'
 
 /** The page at the apex's `FRIENDS_PANE`, for a parent on one of the

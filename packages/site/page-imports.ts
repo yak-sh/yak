@@ -1,6 +1,6 @@
 // The modules a platform page loads once for all its scripts: each a bare
-// specifier the scripts leave unbundled (assets.ts), and the file that
-// answers it, which the page's import map names (pages.ts). The page graph's
+// specifier the scripts leave unbundled (workers/yak/assets.ts), and the file that
+// answers it, which the page's import map names (./document.ts). The page graph's
 // client is one, so a tab fetches and runs its code once and every script on
 // the page holds the same graph. React and React DOM are the others, so a page
 // runs one React however many of its scripts draw with it (./page-react.ts).

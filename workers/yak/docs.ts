@@ -1,8 +1,9 @@
 // The site chrome around the yaks.app plugin's documentation.
 import { answer as docsAnswer, type Site } from '../../plugins/yaks-app/docs.ts'
 import { url } from '@yaks/platform/host'
-import { drawn, head } from './shell.ts'
-import { asset } from './sheets.ts'
+import { drawn } from './site/copy.ts'
+import { head } from '@yaks/site/shell'
+import { asset } from '@yaks/platform/site-assets'
 
 export let answer = (
   req: Request,

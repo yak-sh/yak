@@ -128,7 +128,7 @@ let signs: ConnectionSignIn<Env> = connectionSignIn<Env, Directory>({
   mailboxFor: async (env, space) =>
     (await import('./mail-arrivals.ts')).mailboxFor(env, space),
   page: async (env, said, ...parts) =>
-    (await import('./pages.ts')).page(env, said, ...parts),
+    (await import('@yaks/site/document')).page(env, said, ...parts),
   installing: {
     choose: async (req, env) =>
       (await import('./connection-install.ts')).choose(req, env),

@@ -5,7 +5,7 @@ import { assert, assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { stays } from '@yaks/ui/navigate'
-import { page } from './pages.ts'
+import { page } from '@yaks/site/document'
 
 let code = await Deno.readTextFile(
   new URL('./public/deploy.js', import.meta.url),

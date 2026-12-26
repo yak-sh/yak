@@ -50,7 +50,7 @@ import { SHEETS } from './ui-guide.ts'
 import { AGENT, MARKDOWN } from '../../plugins/yaks-app/docs.ts'
 import { docFile } from '../../plugins/yaks-app/files.ts'
 import { pageDocs } from './operator-words.ts'
-import { SHARED } from './page-imports.ts'
+import { SHARED } from '@yaks/site/page-imports'
 import {
   CLIENT_IMPORTS,
   CLIENT_MODULES,
@@ -83,7 +83,7 @@ let classic = (name: string, bundle: URL): Asset => ({
   },
 })
 
-// What the page scripts leave to the page to load once (./page-imports.ts).
+// What the page scripts leave to the page to load once (@yaks/site/page-imports).
 let external = Object.keys(SHARED)
 let paged = { external }
 // The scripts an Operator page loads together (the chat, its views, Updates
@@ -190,7 +190,7 @@ export let ASSETS: Asset[] = [
     ...operator,
     named: true,
   },
-  // React and React DOM, for every platform page (./page-imports.ts).
+  // React and React DOM, for every platform page (@yaks/site/page-imports).
   { name: '_react.js', bundle: here('./page-react.ts'), named: true },
   // The Operator chat's conversation (@yaks/operator/operator-rows), for its page alone.
   { name: '_page-client.js', bundle: of('@yaks/client'), named: true },
@@ -224,7 +224,7 @@ export let ASSETS: Asset[] = [
   { name: 'worker.js', bundle: here('./service-worker.ts') },
   { name: 'push.js', bundle: here('./service-worker.ts') },
   // A signed-in page kept by that worker (@yaks/web/keep), loaded beside
-  // the navigator (pages.ts `documented`).
+  // the navigator (@yaks/site/document).
   { name: '_keep.js', bundle: here('./keep-browser.ts'), named: true },
   { name: '_sort.js', bundle: here('./sort.ts'), ...paged },
   {
@@ -406,7 +406,7 @@ export let ASSETS: Asset[] = [
   { name: '_swipe.js', bundle: of('@yaks/ux/swipe'), named: true },
   // A pane's edge dragged to resize it (frame.ts `grip`).
   { name: '_resize.js', bundle: of('@yaks/ux/resize'), named: true },
-  // A form the browser sends shows it is sending (pages.ts `documented`).
+  // A form the browser sends shows it is sending (@yaks/site/document).
   { name: '_sending.js', bundle: of('@yaks/ux/sending'), named: true },
   {
     name: '_jump.js',
@@ -420,14 +420,14 @@ export let ASSETS: Asset[] = [
     bundle: of('@yaks/ux/composer-browser'),
     named: true,
   },
-  // A Select opens the kit's list of its choices (pages.ts `documented`).
+  // A Select opens the kit's list of its choices (@yaks/site/document).
   { name: '_select.js', bundle: of('@yaks/ux/select-browser'), named: true },
   {
     name: '_image-fallback.js',
     bundle: of('@yaks/ux/image-fallback'),
     named: true,
   },
-  // A signed-in page's links followed in place (pages.ts `documented`).
+  // A signed-in page's links followed in place (@yaks/site/document).
   { name: '_navigate.js', bundle: of('@yaks/web/navigate'), named: true },
   { name: '_ready.js', bundle: of('@yaks/web/ready'), named: true },
   // A link off the page's site opens in a new tab (every page shell).
@@ -439,7 +439,7 @@ export let ASSETS: Asset[] = [
   },
   classic('_install.js', of('@yaks/serving/install-browser')),
   // Session replay (@yaks/replay): the gate every platform page loads
-  // (sheets.ts `replay`), the recorder it loads for a tab it records, and
+  // (@yaks/site/sheets `replay`), the recorder it loads for a tab it records, and
   // the admin's player and heatmap with the player's sheet.
   { name: '_replay.js', bundle: of('@yaks/replay/start'), named: true },
   { name: '_replay-record.js', bundle: of('@yaks/replay/record'), named: true },
@@ -511,8 +511,8 @@ export let planned = (dir: string) => plan(ASSETS, reading(dir), publishedStyle)
 
 /** What each page script imports beside itself, by path from the site's
  * root: its chunks, the shared modules it leaves to the page's import map
- * (./page-imports.ts) at the names their bytes give them (`names`), and what
- * those import in turn. A page naming the script preloads them (sheets.ts
+ * (@yaks/site/page-imports) at the names their bytes give them (`names`), and what
+ * those import in turn. A page naming the script preloads them (@yaks/site/sheets
  * `preloads`), so a phone fetches them at once, not each after the one that
  * imports it. */
 export let scriptImports = (

@@ -21,7 +21,8 @@ import { releaseAssetKey } from '@yaks/web/release-assets'
 import { ASSETS, publishedStyle } from './assets.ts'
 import { PUBLIC, readAsset } from './site-assets-probe.ts'
 import { kit } from './sheet-assets.ts'
-import { asset, client, links, sheeted } from './sheets.ts'
+import { asset, client } from '@yaks/platform/site-assets'
+import { links, sheeted } from '@yaks/site/sheets'
 import { assetFile, dataAsset, named } from '@yaks/serving/web-page'
 
 let disk = reading(PUBLIC.pathname)

@@ -1,5 +1,4 @@
 import { asset, IMPORTS, NAMES } from '@yaks/platform/site-assets'
-export { asset, client } from '@yaks/platform/site-assets'
 // What a page names so it paints without waiting on a chain of sheets or on
 // another site, and so a later page asks for none of it again. The bundle
 // states the content-made names (assets.ts `planned`); without one, in a test or
@@ -159,7 +158,7 @@ export let links = (
     beforeSheet?: string
     skins?: Record<string, string>
   } = {},
-) => {
+): string => {
   // The active link stays when laying a held page over this one. Its
   // server-rendered choice may predate a change made on Profile.
   let choices = skins
@@ -220,7 +219,11 @@ let NAMING = /\b(src|href)=(["'])\/?([\w.-]+)\2/g
  * names at its content-made address. A page the home app served wears the
  * reporter already (`links`), and its island draws the pencil for a person
  * who may write it. The response preloads the sheet before the HTML arrives. */
-export let sheeted = (html: string, env: Host, names = NAMES) => {
+export let sheeted = (
+  html: string,
+  env: Host,
+  names: typeof NAMES = NAMES,
+): { body: string; preload: string | undefined } => {
   let sheet = html.match(SHEET)?.[1]
   let woven = WOVEN.test(html)
   let preload = sheet ? styleHint(asset(env, sheet, names)) : undefined

@@ -34,7 +34,8 @@ import { Card, Logo, Rows } from '@yaks/ui/parts'
 import { type Host, spaceHost, url as siteUrl } from '@yaks/platform/host'
 import { spaceReferralLink } from '@yaks/member/app-referral'
 import { lost } from './pages.ts'
-import { drawn, head } from './shell.ts'
+import { drawn } from './site/copy.ts'
+import { head } from '@yaks/site/shell'
 
 /** A skill as its publisher's page lists it. */
 export type SharedSkill = { skill: SkillOffer; reputation: Reputation }

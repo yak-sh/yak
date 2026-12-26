@@ -91,9 +91,11 @@ import {
   upgrading,
   versionPath,
 } from '@yaks/platform/routes'
-import { type Picked, run, script, shell } from './pages.ts'
+import { type Picked, run } from './pages.ts'
+import { script, shell } from '@yaks/site/document'
 import { esc } from '@yaks/html/escape'
-import { asset, chatPreloads, preloads } from './sheets.ts'
+import { asset } from '@yaks/platform/site-assets'
+import { chatPreloads, preloads } from '@yaks/site/sheets'
 import { aboutPath, talkSide } from './talk-sidebar.ts'
 import { countOf, type Counts } from '@yaks/dashboard/places'
 import { choice } from '@yaks/dashboard/side-parts'

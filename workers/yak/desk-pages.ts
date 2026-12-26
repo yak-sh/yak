@@ -118,10 +118,10 @@ import {
   home,
   type Kids,
   labeled,
-  page,
   type Picked,
   said,
 } from './pages.ts'
+import { page } from '@yaks/site/document'
 
 let picked = (at: DeskPage) =>
   at.spaces?.find((s) => s.slug == at.space) ??

@@ -39,7 +39,8 @@ import * as appPage from './app-page.ts'
 import * as publisherPage from './publisher-page.ts'
 import { isListing, UI_GUIDE } from '@yaks/serving/kept-page'
 import { sprite } from '@yaks/dashboard/icons'
-import { copying, lost, page } from './pages.ts'
+import { copying, lost } from './pages.ts'
+import { page } from '@yaks/site/document'
 import { sessionPerson, sessionReading } from './session.ts'
 import { callback } from './connections.ts'
 import { logoDoor } from '@yaks/connections/connection-catalog'
@@ -323,7 +324,7 @@ export let routes = (env: Env): Passing[] => {
           await Promise.all([
             import('@yaks/operator/operator-approval-link'),
             import('./session.ts'),
-            import('./pages.ts'),
+            import('@yaks/site/document'),
             import('./build-door.ts'),
           ])
         return approvalDoor(req, env, {

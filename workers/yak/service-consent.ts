@@ -10,7 +10,8 @@ import type { App, Space } from '@yaks/platform/directory-types'
 import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { opened, seal } from '@yaks/platform/seal'
-import { held, page, send } from './pages.ts'
+import { held, send } from './pages.ts'
+import { page } from '@yaks/site/document'
 import { type Who, whoIs } from './session.ts'
 import {
   connectService,

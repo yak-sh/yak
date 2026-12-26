@@ -402,7 +402,7 @@ that offers what one allows (the Operator's offer of alerts) shows nothing
 until the visit holds it: `--allow notifications` opens the page as a person
 who allowed them. A headless browser has no on-screen keyboard, so `keyboard`
 shrinks the window by its height, which is what a phone does for our pages:
-they ask for `interactive-widget=resizes-content` (workers/yak/pages.ts).
+they ask for `interactive-widget=resizes-content` (@yaks/site/document).
 
 An app's in-app Operator panel is out of a selector's reach: the corner and
 the panel stand in closed shadow roots, and the panel is a frame on another

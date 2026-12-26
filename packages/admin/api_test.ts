@@ -289,7 +289,7 @@ test('a tool answers its words, and an erring one throws them', () => {
 })
 
 test('a kernel page is read back as the words it says', () => {
-  // The shape workers/yak/pages.ts `shell` renders, with everything it
+  // The shape @yaks/site/document `shell` renders, with everything it
   // interpolated escaped on the way out (T-33166).
   let page =
     '<body><main><h1>That&#39;s done.</h1><p>shoplab.yaks.app is gone: 1 ' +

@@ -75,7 +75,7 @@ import { rootOf } from '@yaks/platform/file-rules'
 import type { Letter } from '@yaks/mail/directory-letter'
 import { INTERNAL } from '@yaks/mail/platform-letter'
 import { createElement as h, Fragment, type ReactNode } from 'react'
-import { asset } from './sheets.ts'
+import { asset } from '@yaks/platform/site-assets'
 import {
   Button,
   Card,
@@ -100,9 +100,10 @@ export {
   type Shown,
   shown,
 } from '@yaks/gallery/gallery-listings'
-import { drawn, head } from './shell.ts'
+import { drawn } from './site/copy.ts'
+import { head } from '@yaks/site/shell'
 import { type Host, hosted, replyTo, url as siteUrl } from '@yaks/platform/host'
-import { sheeted } from './sheets.ts'
+import { sheeted } from '@yaks/site/sheets'
 import { browserOf } from '@yaks/identity/browser-cookie'
 import { caught } from '@yaks/workerd/defects'
 import { DEMO } from './gallery-demo.ts'

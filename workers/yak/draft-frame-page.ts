@@ -7,7 +7,7 @@ import { PRIVATE } from '@yaks/release/preview'
 import { cornerAt } from './apps.ts'
 import type { Env } from './env.ts'
 import { pageScript } from './page-script.ts'
-import { asset } from './sheets.ts'
+import { asset } from '@yaks/platform/site-assets'
 
 /** The frame page for the person `req`'s session names, showing `draft`
  * (an open draft's id) of `app` at the link's `mount`, or null where they

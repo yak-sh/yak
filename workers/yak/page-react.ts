@@ -1,6 +1,6 @@
 // React and React DOM for the platform's pages, as one module their import
 // map names for each of `react`, `react/jsx-runtime`, `react-dom` and
-// `react-dom/client` (./page-imports.ts): each page script leaves them
+// `react-dom/client` (@yaks/site/page-imports): each page script leaves them
 // unbundled, so a page fetches and runs one React however many scripts draw
 // with it. React is CommonJS, whose names an ES module must say
 // (./page-react_test.ts checks each specifier's are all here); a name two of

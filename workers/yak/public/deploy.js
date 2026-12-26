@@ -2,7 +2,7 @@
 // running the code it was drawn with for as long as it stays open (T-147003),
 // and never by reloading under the person (T-3497).
 //
-// The page wears the deploy that drew it (pages.ts `documented`), and asks
+// The page wears the deploy that drew it (@yaks/site/document), and asks
 // /login/who which deploy answers now: as it comes back into view, at most
 // once a minute; as the network comes back; and as its socket opens again
 // (`yak-reconnect`, the Operator's chat), which every deploy makes it do.

@@ -30,8 +30,9 @@ import { type Host, spaceHost, url } from '@yaks/platform/host'
 import { appReferralLink } from '@yaks/member/app-referral'
 import { installAt } from '@yaks/platform/routes'
 import { lost } from './pages.ts'
-import { drawn, head } from './shell.ts'
-import { asset } from './sheets.ts'
+import { drawn } from './site/copy.ts'
+import { head } from '@yaks/site/shell'
+import { asset } from '@yaks/platform/site-assets'
 
 export let page = (a: Shown, env: Host = {}) => {
   // A stranger who cannot open it is offered the copy and nothing to open.

@@ -225,7 +225,7 @@ test('the space’s address carries its referral when a visitor follows either p
   )
 })
 
-// The client by the name of its bytes (sheets.ts `client`) is the same
+// The client by the name of its bytes (@yaks/site/sheets `client`) is the same
 // client, which the browser keeps for good. A page held from before a deploy
 // names one it no longer holds, and is sent to the client it has.
 test('the client by its bytes is kept for good, and an old name finds the client', async () => {
