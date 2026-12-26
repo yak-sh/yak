@@ -298,7 +298,7 @@ test('recognized voice text updates one caller bubble and the final line takes i
   p.talk.hearing([{ ...c, text: 'Move my booking' }])
   equal(bubble()?.textContent, 'Move my booking')
   let final = entry(c.line, 2, {
-    operator_call: { call: c.call, via: c.via },
+    voice_call: { call: c.call, via: c.via },
     content: { body: 'Move my booking, please.' },
     channel: { name: 'browser' },
     notice: {},
@@ -323,11 +323,10 @@ test('words that go on with a turn grow its bubble while the Operator talks, and
     said = false,
   ) =>
     entry(eid, seq, {
-      operator_call: {
+      voice_call: {
         call: 'voice',
         via: 'browser',
         parts: [{ text, start, end: start + 500 }],
-        ...said ? { said } : {},
       },
       content: { body: text.trim() },
       ...said ? {} : { channel: { name: 'browser' } },
@@ -1034,13 +1033,13 @@ test("a reply to a voice request points to the caller's words that contain it", 
   let content = { body: 'Find the recipe' }
   let spoken = entry('heard', 1, {
     notice: {},
-    operator_call: call,
+    voice_call: call,
     channel,
     content,
   })
   let request = entry('request', 2, {
     intake: { item: 'post' },
-    operator_call: { ...call, asked: true },
+    voice_call: call,
     channel,
     content,
   })

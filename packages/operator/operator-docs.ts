@@ -23,6 +23,7 @@ import type { Meta } from '@yaks/sqlite'
 import { derivedEid } from '@yaks/graph/identity'
 import { line, sub } from '@yaks/query'
 import { askedOf, newestFirst } from './operator-arrival.ts'
+import { calledOn } from './operator-source.ts'
 
 /** The doc an answer is kept as, by the answer's eid. */
 export let madeOf = (answer: string): string =>
@@ -151,19 +152,19 @@ export type Called = {
 /** The calls that began among `entries`, by the entry each began at, read
  * from the graph: every line kept of each call and the docs sourced from
  * where it began or from notes requests about it. `title` names a line a
- * call came on (`operator_call.via`). */
+ * call came on (`voice_call.via`). */
 export let callsOf = async (
   g: Pick<Graph, 'read'>,
   entries: Bundle[],
   title: (via: string) => string,
 ): Promise<Record<string, Called>> => {
-  let began = entries.filter((b) => comp(b, 'operator_call')?.began)
+  let began = entries.filter((b) => calledOn(b)?.began)
   if (!began.length) return {}
   let ids = began.map((b) => b.entity.eid)
-  let calls = began.map((b) => String(comp(b, 'operator_call')!.call))
+  let calls = began.map((b) => String(calledOn(b)!.call))
   let [lines, older, arrived] = await Promise.all([
     g.read(
-      line`.operator_call.call=${calls}&.fields=operator_call.call,created.at`,
+      line`(.voice_call.call=${calls}|.operator_call.call=${calls})&.fields=voice_call.call,operator_call.call,created.at`,
     ),
     g.read(
       line`.operator_request.channel=notes&.operator_request.about=${ids}&.fields=entity.eid,operator_request.about,created.at`,
@@ -179,14 +180,14 @@ export let callsOf = async (
   )
   let at = (b: Bundle) => Date.parse(String(comp(b, 'created')?.at ?? ''))
   return Object.fromEntries(began.map((b, i) => {
-    let times = lines.filter((l) => comp(l, 'operator_call')?.call == calls[i])
+    let times = lines.filter((l) => calledOn(l)?.call == calls[i])
       .map(at).filter(Number.isFinite)
     let about = new Set([
       ids[i],
       ...asked.filter((r) => askedOf(r)?.about == ids[i])
         .map((r) => r.entity.eid),
     ])
-    let via = comp(b, 'operator_call')?.via
+    let via = calledOn(b)?.via
     return [ids[i], {
       ...via ? { via: title(String(via)) } : {},
       seconds: times.length

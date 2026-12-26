@@ -9,13 +9,18 @@ for (
   let [channel, more, from] of [
     ['wake', {}, 'the system (your wake-up)'],
     ['subscription', {}, 'the system (your subscription)'],
-    ['voice', { operator_call: { asked: true } }, 'your voice on the call'],
+    ['voice', { voice_call: { call: 'c' } }, 'your voice on the call'],
     [
       'voice',
-      { operator_call: { said: true }, notice: { own: true } },
+      { voice_call: { call: 'c' }, notice: {} },
+      'the person on the phone',
+    ],
+    [
+      'voice',
+      { voice_call: { call: 'c' }, notice: { own: true } },
       'your voice on the call',
     ],
-    ['voice', { operator_call: { began: true }, notice: {} }, 'the system'],
+    ['voice', { voice_call: { began: true }, notice: {} }, 'the system'],
   ] as const
 ) {
   test(`persisted ${channel} input names ${from} rather than its member actor`, () => {

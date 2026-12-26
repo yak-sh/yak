@@ -24,7 +24,6 @@ import { spaceNow } from '@yaks/billing/model-spend'
 import { authorOf } from '@yaks/chat'
 import { voice, voicedIn } from '@yaks/chat/bots'
 import { guestId, guestOf } from '@yaks/chat/people'
-import type { Comp } from '@yaks/graph'
 import type { Space } from '@yaks/platform/directory-types'
 import { apex } from '@yaks/platform/host'
 import { seal } from '@yaks/platform/seal'
@@ -38,6 +37,7 @@ import type { CallsHost } from './operator-calls-host.ts'
 import { roomAt, roomsOf } from './operator-rooms.ts'
 import type { Operator } from './operator-runtime.ts'
 import type { OperatorStore } from './operator-store.ts'
+import { calledOn } from './operator-source.ts'
 
 /** How long the Operator stays in a voice room at most, in minutes. */
 export let MINUTES: number = 60
@@ -181,10 +181,10 @@ export let voiceJoin = (
  * `<via>:<room>:<when>` (`roomCall`), and kept under the room's guest. */
 let lastCall = async (store: Store, via: string, room?: string) => {
   let began = await store.g.read(
-    line`.operator_call.began=true .order=-created.at .limit=50 .fields=operator_call`,
+    line`(.voice_call.began=true|.operator_call.began=true) .order=-created.at .limit=50 .fields=voice_call,operator_call`,
   )
   let prefix = room ? `${via}:${room}:` : `${via}:`
-  let call = began.map((b) => String((b.operator_call as Comp).call))
+  let call = began.map((b) => String(calledOn(b)?.call))
     .find((c) => c.startsWith(prefix))
   if (!call) return undefined
   let to = call.slice(via.length + 1, call.lastIndexOf(':'))

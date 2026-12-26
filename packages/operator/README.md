@@ -66,9 +66,9 @@ host lends.
   was sent and where a space keeps them (`drawnFiles`, `attachmentKey`); a
   turn's checkpoints and spend for an administrator (`metadata`, `spent`);
   removing what a person asks (`remove`); and the passes that move each line's
-  channel, and what it keeps of phones, to one shape (`channeled`,
-  `phoneBackfill`); a person's Updates read and answered in the store
-  (`updatesOf`, `updating`, `notification`)
+  channel, what it keeps of phones, and the lines of its calls, to one shape
+  (`channeled`, `phoneBackfill`, `callBackfill`); a person's Updates read and
+  answered in the store (`updatesOf`, `updating`, `notification`)
 - `operator-durable`, `operator-owing`, `operator-drain`: the store in its
   object's own SQLite. `operatorStores` takes a host's config, loader and
   embedder and answers its words, its plans and `open`, which fits the file once

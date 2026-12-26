@@ -62,7 +62,7 @@ import { held as wakesFor } from '@yaks/wake'
 import { type Level, writes } from '@yaks/member'
 import { eids } from '@yaks/markdown/structural'
 import { chatOwner, inChat, owns, placed, seenBy } from './operator-access.ts'
-import { scheduledText, SYSTEM_CHANNELS } from './operator-source.ts'
+import { calledOn, scheduledText, SYSTEM_CHANNELS } from './operator-source.ts'
 import type { Request } from './operator-receive.ts'
 import { rootAt, rootOf, spaceOf, titleAt } from './operator-root.ts'
 import { inputOf } from '@yaks/session/intake'
@@ -666,7 +666,7 @@ let drawnCalls = async (
   entries: Bundle[],
   channels: ChannelPictures,
 ) => {
-  if (!entries.some((b) => comp(b, 'operator_call')?.began)) return {}
+  if (!entries.some((b) => calledOn(b)?.began)) return {}
   let [{ callsOf }, title, { BROWSER_VOICE }] = await Promise.all([
     import('./operator-docs.ts'),
     channels.callTitle?.(),
@@ -1810,7 +1810,7 @@ export let frameOf = async (
         files: await drawnFiles(store, changed),
         ...(threaded || workingFrom(row)?.person) &&
             changed.some((b) =>
-              b.intake || b.operator_call || b.call || b.output && !b.reasoning
+              b.intake || calledOn(b) || b.call || b.output && !b.reasoning
             )
           ? { chat: await chatMarks(store.g, rows, appLabels(store.chatApps)) }
           : {},

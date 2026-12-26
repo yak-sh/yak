@@ -120,6 +120,7 @@ The components beside `entry` say what kind of entry it is:
 | `web_read{source, tool, asked}`       | a provider's web read, `heard`             |
 | `using{provider, model, effort, …}`   | model selection on an input or ask         |
 | `usage` and `cost` beside an ask      | what the request used and cost             |
+| `voice_call{call, via, parts, …}`     | a line of a voice call                     |
 | `questions{asked}`                    | typed questions for the next ask           |
 | `answer{question, …}` with `output`   | a model's answer to one question           |
 | `stop`                                | no further transcript work                 |

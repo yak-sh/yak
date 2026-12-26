@@ -375,9 +375,7 @@ export let takingIn = (
           files: files.map(attachedOf),
           system: SYSTEM_CHANNELS.has(request.channel),
           with: {
-            ...request.call
-              ? { operator_call: { call: request.call, asked: true } }
-              : {},
+            ...request.call ? { voice_call: { call: request.call } } : {},
             ...unverified ? { unverified: { number: unverified } } : {},
             ...row.heard ? { heard: {} } : {},
           },

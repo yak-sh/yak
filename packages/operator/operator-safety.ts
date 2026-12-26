@@ -9,7 +9,7 @@ import type { Space } from '@yaks/platform/directory-types'
 import { KERNEL, type Meta } from '@yaks/store/meta'
 import type { Store } from './operator-root.ts'
 import { ASKED, askedOf } from './operator-arrival.ts'
-import { cameBy, sourceWords } from './operator-source.ts'
+import { calledOn, cameBy, sourceWords } from './operator-source.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 
 export let safetyStance =
@@ -21,7 +21,7 @@ export let safetyRoute =
 /** Find the original input, so the report uses its words and identity. */
 export let safetyInput = (rows: Bundle[], quote: string): Bundle | undefined =>
   rows.findLast((row) => {
-    let call = row.operator_call as Comp | undefined
+    let call = calledOn(row)
     if (row.system || row.notice && (!call?.call || call.began || call.notes)) {
       return false
     }

@@ -107,7 +107,7 @@ let rows: Bundle[] = CALL.map(([said, pieces], i) => {
     entry: { session: 's', seq: i + 1 },
     content: { body: parts.map((p) => p.text).join('').trim() },
     notice: said ? { own: true } : {},
-    operator_call: { call: 'c', via: 'browser', parts, ...said && { said } },
+    voice_call: { call: 'c', via: 'browser', parts },
     ...said ? {} : { channel: { name: 'browser' } },
   }
 })

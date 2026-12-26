@@ -13,6 +13,9 @@ export let BOUNDARIES = [
   // How an Operator uses a person's own numbers, and whom each text was sent
   // for, in @yaks/phone's words (@yaks/operator/phone-move, T-11479).
   'yak/store/operator-phones/1',
+  // The lines of an Operator's voice calls in @yaks/session's `voice_call`
+  // (@yaks/operator/call-move, T-11518).
+  'yak/store/operator-calls/1',
   'yak/store/operator-chat-words/1',
   'yak/store/directory-phone/1',
   'yak/store/phone-provider/1',

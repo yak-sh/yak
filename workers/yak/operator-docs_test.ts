@@ -79,7 +79,7 @@ test("a phone call's notes are a doc of the caller's, found by their search, whi
   let [began] = await store.g.get([
     String(comp(asked, 'operator_arrival')?.about),
   ])
-  equal(comp(began, 'operator_call'), {
+  equal(comp(began, 'voice_call'), {
     call: 'c1',
     began: true,
     via: 'telnyx',
@@ -183,7 +183,7 @@ test('recovered notes sourced from a call line open at that call', async () => {
     via: 'discord',
   })
   let [began] = await store.g.read(
-    '.operator_call.call=c1&.operator_call.began=true',
+    '.voice_call.call=c1&.voice_call.began=true',
   )
   await store.g.apply([{
     entity: { eid: crypto.randomUUID() },

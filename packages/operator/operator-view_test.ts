@@ -192,7 +192,7 @@ test('a person sees only their words, marked with the channel they came by, unle
   let heard = entry('h', 9, {
     content: { body: `${HEARD}How are you?` },
     notice: {},
-    operator_call: { call: 'x' },
+    voice_call: { call: 'x' },
   })
   assertEquals(shown([{ ...heard, ...channelMove(heard)[0] }]), [
     { said: 'How are you?', via: 'By phone' },
@@ -246,12 +246,12 @@ test("a call's turn draws the caller's words, whose phone mark opens the Operato
   let words = entry('h', 1, {
     content: { body: `${HEARD}[sigh ]Any errors?` },
     notice: {},
-    operator_call: { call: 'c' },
+    voice_call: { call: 'c' },
     channel: { name: 'voice', framing: HEARD },
   })
   let request = entry('r', 2, {
     content: { body: 'User asks: any errors?' },
-    operator_call: { call: 'c', asked: true },
+    voice_call: { call: 'c' },
   })
   let turn = [
     words,
@@ -263,7 +263,7 @@ test("a call's turn draws the caller's words, whose phone mark opens the Operato
     entry('s', 7, {
       content: { body: 'No errors at all.' },
       notice: { own: true },
-      operator_call: { call: 'c', said: true },
+      voice_call: { call: 'c' },
     }),
     entry('next', 8, { content: { body: 'Thanks' } }),
   ]
@@ -340,12 +340,12 @@ test('each folded line keeps its row id and menu under the shared date', () => {
           entry('h', 1, {
             content: { body: `${HEARD}Any errors?` },
             notice: {},
-            operator_call: { call: 'c' },
+            voice_call: { call: 'c' },
             channel: { name: 'voice', framing: HEARD },
           }),
           entry('r', 2, {
             content: { body: 'User asks: any errors?' },
-            operator_call: { call: 'c', asked: true },
+            voice_call: { call: 'c' },
           }),
           entry('call', 3, { call: { to: 'tool', args: {} } }),
           entry('back', 4, {

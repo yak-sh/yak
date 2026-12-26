@@ -55,7 +55,8 @@ let FIND = line`.entry&!channel&!operator_channel&!output&!result&(${
   ))
 })`
 
-let OLD = line`.operator_call.said=true&(.channel|.operator_channel)&?content`
+let OLD =
+  line`(.voice_call&.notice|.operator_call.said=true)&(.channel|.operator_channel)&?content`
 
 // A task's first words are its row as JSON (operator-runtime.ts `ask`).
 let wordsOf = (body: string) => {

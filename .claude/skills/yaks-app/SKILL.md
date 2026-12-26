@@ -787,7 +787,7 @@ to put it back. The model that answers is every Operator's, the platform's
 choice: read it with `admin_calls`, set the one you are checking
 (`gpt-realtime-2.1-mini`, `gpt-live-1.1`, `claude-haiku-5-5`), and put it back
 at once, as every call on yaks.app takes it meanwhile. What it said and heard is
-in its conversation (`admin_copy` of `checks`, the `operator_call` rows), and
+in its conversation (`admin_copy` of `checks`, the `voice_call` rows), and
 @yaks/speech `hear` reads the recording. A talking model's opening is checked
 without a phone by `talk()` against OpenAI with μ-law clips at real time, which
 is how T-161675 measured 80 of them.

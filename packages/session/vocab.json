@@ -894,6 +894,58 @@
         }
       }
     },
+    "voice_call": {
+      "$id": "urn:uuid:34a6d4f1-2695-4d22-a322-c6fb437be9d3",
+      "component": true,
+      "type": "object",
+      "description": "a line of a voice call kept in a transcript, beside what says whose words it is: a `notice` holds what was said aloud, the caller's words or, where `notice.own`, this session's voice's; an input with no notice is what that voice asked the session to do for the caller",
+      "properties": {
+        "call": {
+          "$id": "urn:uuid:777c3486-f950-4e78-903d-d5f86d6aabd8",
+          "type": "string",
+          "description": "the call's id, which every line kept of it names"
+        },
+        "via": {
+          "$id": "urn:uuid:d1839b84-7439-4c34-a743-74c180ccc181",
+          "type": "string",
+          "description": "the browser, voice room or phone line the call came on"
+        },
+        "app": {
+          "$id": "urn:uuid:95883e22-7d52-4bfd-bf00-b5ac2f7e8c7e",
+          "type": "string",
+          "description": "the slug of the app shown beside the conversation when this line was spoken"
+        },
+        "began": {
+          "$id": "urn:uuid:ac972e4f-52fc-43d6-be4a-9546bbf047d4",
+          "type": "boolean",
+          "description": "that the call began here, rather than words said on it"
+        },
+        "notes": {
+          "$id": "urn:uuid:2c000e90-8f16-46c1-95aa-0ee4b78595b5",
+          "type": "boolean",
+          "description": "that notes of the call were asked for here, rather than words said on it"
+        },
+        "parts": {
+          "$id": "urn:uuid:221fbcc8-a9f9-4168-b231-a12a1f592a5f",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "start": {
+                "type": "integer"
+              },
+              "end": {
+                "type": "integer"
+              }
+            }
+          },
+          "description": "the pieces the line's words came in, each as the talking model sent it, never merged: its text and, where the model says, where it falls on the call's timeline in milliseconds from the stream's start (@yaks/speech `Fragment`)"
+        }
+      }
+    },
     "reasoning": {
       "$id": "urn:uuid:f736debe-ea2d-40a3-abf0-953ba382a4fc",
       "component": true,

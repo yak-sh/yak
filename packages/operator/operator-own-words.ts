@@ -28,7 +28,7 @@ let comp = (b: Bundle, name: string) => b[name] as Comp | undefined
  * equal(ownWords(line({ system: {} }), 'ada'), undefined)
  * equal(ownWords(line({ output: { source: 'a' } }), 'ada'), undefined)
  * equal(ownWords(line({ entry: { session: 's', from: 'an outside agent' } }), 'ada'), undefined)
- * equal(ownWords(line({ operator_call: { call: 'c', asked: true } }), 'ada'), undefined)
+ * equal(ownWords(line({ voice_call: { call: 'c' } }), 'ada'), undefined)
  * ```
  */
 export let ownWords = (
@@ -37,7 +37,9 @@ export let ownWords = (
 ): string | undefined =>
   line && person && comp(line, 'created')?.by == person &&
     kindOf(line) == 'input' &&
-    !['system', 'notice', 'operator_call'].some((c) => c in line) &&
+    !['system', 'notice', 'voice_call', 'operator_call'].some((c) =>
+      c in line
+    ) &&
     !comp(line, 'entry')?.from
     ? spoken(line, textOf(line)).trim() || undefined
     : undefined

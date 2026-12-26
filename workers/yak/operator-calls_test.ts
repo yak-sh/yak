@@ -393,7 +393,7 @@ test("a call's lines say yaks.app however they sounded, heard or said", async ()
   phone.fire('message', { event: 'stop' })
   await call.ended
   let rows = await operator.store.g.read(
-    q`.operator_call.call=${request.call}&*`,
+    q`.voice_call.call=${request.call}&*`,
   )
   equal(transcriptOf(rows, 'Ember'), [
     'Did you tell yaks.app, or ana.yaks.app?',

@@ -10,7 +10,7 @@ import {
 } from '@yaks/speech'
 import { PLATFORM_WORDS, SLUG } from '@yaks/platform/names'
 import { type PageContext, pageContext } from './operator-panel.ts'
-import { cameBy } from './operator-source.ts'
+import { calledOn, cameBy } from './operator-source.ts'
 
 export let BROWSER_VOICE = 'browser'
 export let VOICE_RATE = 24_000
@@ -51,7 +51,7 @@ export let transcribed = (
   channel?: unknown,
 ): string => {
   let via = channel ?? cameBy(entry).name
-  return entry.operator_call || via == 'voice' || via == BROWSER_VOICE
+  return calledOn(entry) || via == 'voice' || via == BROWSER_VOICE
     ? spokenProse(text)
     : text
 }
@@ -60,7 +60,7 @@ export let transcribed = (
 // A line that names its speaker, as a voice room's do, is more than its
 // pieces: the timeline does not say who spoke, so it stays a line.
 let pieces = (b: Bundle): Fragment[] | undefined => {
-  let called = b.operator_call as Comp | undefined
+  let called = calledOn(b)
   let parts = called?.parts as Fragment[] | undefined
   if (!parts?.length || parts[0].start == null) return
   let body = String((b.content as Comp | undefined)?.body ?? '')
@@ -86,8 +86,8 @@ export let turns = (
       out.push(b)
       continue
     }
-    let called = b.operator_call as Comp
-    let side = `${called.call}|${!!called.said}`
+    let called = calledOn(b)!
+    let side = `${called.call}|${called.said}`
     let turn = open.get(side)
     let first = turn && out[turn.at]
     if (
@@ -107,11 +107,12 @@ export let turns = (
       ...rest,
     ]
     let eid = first.entity.eid
+    let word = first.voice_call ? 'voice_call' : 'operator_call'
     of.set(eid, [...of.get(eid) ?? [eid], b.entity.eid])
     out[turn.at] = {
       ...first,
       content: { ...first.content as Comp, body: joined(turn.parts) },
-      operator_call: { ...first.operator_call as Comp, parts: turn.parts },
+      [word]: { ...first[word] as Comp, parts: turn.parts },
     }
   }
   return { entries: out, of }

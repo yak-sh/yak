@@ -215,6 +215,7 @@
     "./operator-conversation-picture": "./operator-conversation-picture.ts",
     "./operator-view": "./operator-view.ts",
     "./attachment-move": "./attachment-move.ts",
+    "./call-move": "./call-move.ts",
     "./channel-move": "./channel-move.ts",
     "./operator-upkeep": "./operator-upkeep.ts",
     "./operator-metadata": "./operator-metadata.ts",

@@ -88,8 +88,8 @@ test('a saved voice reply reads as prose in the transcript', () => {
     'Hi, Elihu here. How can I help? [clear throat]The gospel chapters are live with notes and echoes.Card Box now uses FSRS scheduling and shares packs.'
   let entries = [entry('voice', 1, {
     content: { body },
-    notice: {},
-    operator_call: { call: 'v', via: 'browser', said: true },
+    notice: { own: true },
+    voice_call: { call: 'v', via: 'browser' },
   })]
   let [row] = rows(entries, namer({}))
   let { document } = parseHTML(`<main>${row.html}</main>`)
@@ -122,12 +122,12 @@ let conversation = [
   entry('h', 7, {
     content: { body: `${HEARD}Is it done?` },
     notice: {},
-    operator_call: { call: 'v' },
+    voice_call: { call: 'v' },
     channel: { name: 'voice', framing: HEARD },
   }),
   entry('q', 8, {
     content: { body: 'Is the notes app done?' },
-    operator_call: { call: 'v', asked: true },
+    voice_call: { call: 'v' },
   }),
   entry('c9', 9, { call: { to: 'files', args: { app: 'notes' } } }),
   entry('a', 10, { content: { body: 'Yes.' }, output: { source: 'ask' } }),

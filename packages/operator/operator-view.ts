@@ -1,7 +1,7 @@
 import type { Lines } from './operator-draw.ts'
 import type { ReactNode } from 'react'
 import { BROWSER_VOICE } from './operator-voice.ts'
-import { scheduledNotice } from './operator-source.ts'
+import { calledOn, scheduledNotice } from './operator-source.ts'
 // What the Operator's chat app shows of its work (yaks.app's operator-page.ts
 // `chatPage`): each task as one conversation, its lines drawn by
 // operator-draw.ts in @yaks/ux's Conversation (operator-talk.ts `Talk`) under
@@ -234,17 +234,17 @@ export let rows = (
  *   }),
  *   line(2, { output: {}, content: { body: 'On it.' } }),
  *   line(3, {
- *     notice: {}, operator_call: { call: 'c' },
+ *     notice: {}, voice_call: { call: 'c' },
  *     channel: { name: 'voice', framing: HEARD },
  *     content: { body: HEARD + 'Is it done?' },
  *   }),
  *   line(4, {
- *     operator_call: { call: 'c', asked: true },
+ *     voice_call: { call: 'c' },
  *     content: { body: 'Is the recipe box done?' },
  *   }),
  *   line(5, { output: {}, content: { body: 'Nearly.' } }),
  *   line(6, {
- *     notice: { own: true }, operator_call: { call: 'c', said: true },
+ *     notice: { own: true }, voice_call: { call: 'c' },
  *     content: { body: 'Nearly there.' },
  *   }),
  * ]), [
@@ -262,7 +262,7 @@ export let wordsOf = (entries: Bundle[]): string[] => {
   let inside = asked(sorted)
   return sorted.flatMap((b) => {
     let body = String(comp(b, 'content')?.body ?? '')
-    let called = comp(b, 'operator_call')
+    let called = calledOn(b)
     if (!body || inside.has(b.entity.eid) || called?.began || called?.notes) {
       return []
     }

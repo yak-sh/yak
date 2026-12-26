@@ -5,9 +5,9 @@ import type { Bundle } from '@yaks/graph'
 import { spoken } from './operator-draw.ts'
 
 export let MESSAGES =
-  line`!prompt&!ask&!system&!call&!result&!reasoning&!tool_progress&.channel.name!=wake,subscription&.operator_channel.channel!=wake,subscription&(!notice|.output|.operator_call)`
+  line`!prompt&!ask&!system&!call&!result&!reasoning&!tool_progress&.channel.name!=wake,subscription&.operator_channel.channel!=wake,subscription&(!notice|.output|.voice_call|.operator_call)`
 export let MESSAGE_FIELDS =
-  line`.fields=entry.session,entry.seq,content.body,created.at,intake.source,channel.name,channel.framing,operator_channel.channel,operator_channel.framing,operator_call.call`
+  line`.fields=entry.session,entry.seq,content.body,created.at,intake.source,channel.name,channel.framing,operator_channel.channel,operator_channel.framing,voice_call.call,operator_call.call`
 
 export let saved = (row: Bundle) => ({
   id: row.entity.eid,

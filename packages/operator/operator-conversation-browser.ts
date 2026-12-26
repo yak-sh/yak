@@ -700,17 +700,16 @@ export let mountTalk = (
             ...c.said
               ? {
                 notice: { own: true },
-                operator_call: {
+                voice_call: {
                   call: c.call,
                   via: c.via,
                   app: c.app,
-                  said: true,
                   ...timed(c),
                 },
               }
               : {
                 notice: {},
-                operator_call: {
+                voice_call: {
                   call: c.call,
                   via: c.via,
                   app: c.app,

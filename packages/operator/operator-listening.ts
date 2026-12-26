@@ -883,9 +883,8 @@ export let listeningOf = ({
             : 'the person on the phone',
         },
         ...line,
-        operator_call: {
+        voice_call: {
           call: o.call,
-          ...o.said ? { said: true } : {},
           ...o.began ? { began: true } : {},
           ...o.via ? { via: o.via } : {},
           ...o.app ? { app: o.app } : {},

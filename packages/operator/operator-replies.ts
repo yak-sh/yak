@@ -12,7 +12,7 @@ import { monogram } from '@yaks/dashboard/monogram'
 import { transcribed } from './operator-voice.ts'
 import { appMark, type MarkedApp } from '@yaks/platform/routes'
 import { aboutPath } from '@yaks/dashboard/space-switch'
-import { scheduledNotice } from './operator-source.ts'
+import { calledOn, scheduledNotice } from './operator-source.ts'
 import { CONTENT_CHAT } from './operator-panel.ts'
 import { ASKED, askedOf, newestFirst } from './operator-arrival.ts'
 
@@ -158,7 +158,7 @@ export let recentAppCalls = async (
   count: number,
 ): Promise<string[]> =>
   (await g.read(
-    line`.entry.session=${session}&.operator_call.app=${app}&.order=-entry.seq&.limit=${count}&.fields=entity.eid`,
+    line`.entry.session=${session}&(.voice_call.app=${app}|.operator_call.app=${app})&.order=-entry.seq&.limit=${count}&.fields=entity.eid`,
   )).map((row) => row.entity.eid)
 
 /** The most recent chat inputs about an app in the person's conversation. */
@@ -266,13 +266,21 @@ export let personalMarks = async (
     !byId.has(id)
   )
   if (missing.length) {
-    for (let b of await g.get(missing, ['entry', 'intake', 'operator_call'])) {
+    for (
+      let b of await g.get(missing, [
+        'entry',
+        'intake',
+        'notice',
+        'voice_call',
+        'operator_call',
+      ])
+    ) {
       byId.set(b.entity.eid, b)
     }
   }
   for (let { b, to, quote } of written) {
     let target = byId.get(to)
-    let call = part(target, 'operator_call')
+    let call = calledOn(target)
     let own = !!target?.intake || !!call && !call.said
     let mark: ChatMark = {
       replyTo: { id: to, text: replyPreview(quote), own },
@@ -300,6 +308,7 @@ let entryFields = [
   'content',
   'channel',
   'operator_channel',
+  'voice_call',
   'operator_call',
   'system',
   'notice',
@@ -449,7 +458,7 @@ export let chatMarks = async (
   for (let b of inputs) {
     let asked = requests.get(String(part(b, 'intake')?.item))
     let request = askedOf(asked)
-    let call = part(b, 'operator_call')
+    let call = calledOn(b)
     if (typeof call?.app == 'string') {
       marks[b.entity.eid] = { app: call.app }
       continue

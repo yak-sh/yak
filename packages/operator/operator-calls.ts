@@ -110,6 +110,7 @@ import {
   callWords,
   type VoiceState,
 } from './operator-voice.ts'
+import { calledOn } from './operator-source.ts'
 
 let CALL = { request: 'operator call' }
 
@@ -616,16 +617,16 @@ let part = (b: Bundle, name: string) => b[name] as Comp | undefined
  * ```ts
  * import { equal } from '@yaks/testing'
  * import { transcriptOf } from '@yaks/operator/operator-calls'
- * let row = (seq: number, call: object, body = '') => ({
+ * let row = (seq: number, call: object, body = '', more: object = { notice: {} }) => ({
  *   entity: { eid: `e${seq}` }, entry: { session: 's', seq },
- *   operator_call: { call: 'c', ...call }, content: { body },
+ *   voice_call: { call: 'c', ...call }, content: { body }, ...more,
  * })
  * equal(transcriptOf([
  *   row(3, {}, 'Ann: Ship it Friday.'),
  *   row(1, { began: true }, 'They called you.'),
- *   row(2, { said: true }, 'Hello.'),
+ *   row(2, {}, 'Hello.', { notice: { own: true } }),
  *   row(4, { notes: true }, 'Notes were asked for.'),
- *   row(5, { asked: true }, 'Book the hall'),
+ *   row(5, {}, 'Book the hall', {}),
  * ], 'Ember'), ['Ember: Hello.', 'Ann: Ship it Friday.'])
  * ```
  */
@@ -633,7 +634,7 @@ export let transcriptOf = (rows: Bundle[], name: string): string[] =>
   rows.toSorted((a, b) =>
     Number(part(a, 'entry')?.seq) - Number(part(b, 'entry')?.seq)
   ).flatMap((b) => {
-    let called = part(b, 'operator_call')
+    let called = calledOn(b)
     let body = String(part(b, 'content')?.body ?? '').trim()
     if (!called || called.began || called.notes || called.asked || !body) {
       return []
@@ -658,13 +659,15 @@ export let notesOf = async (
   call: string,
   always = false,
 ): Promise<boolean> => {
-  let rows = await store.g.read(q`.operator_call.call=${call}&*`)
-  if (!always && !rows.some((r) => part(r, 'operator_call')?.notes)) {
+  let rows = await store.g.read(
+    q`(.voice_call.call=${call}|.operator_call.call=${call})&*`,
+  )
+  if (!always && !rows.some((r) => calledOn(r)?.notes)) {
     return false
   }
   let lines = transcriptOf(rows, space.operator ?? 'the Operator')
   if (!lines.length) return false
-  let began = rows.find((r) => part(r, 'operator_call')?.began)
+  let began = rows.find((r) => calledOn(r)?.began)
   await receive(
     store as Operator['store'],
     {

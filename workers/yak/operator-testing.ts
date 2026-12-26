@@ -149,7 +149,7 @@ export let askOperator = async (
     ...channel
       ? { channel: { name: channel }, system: SYSTEM_CHANNELS.has(channel) }
       : {},
-    ...call ? { with: { operator_call: { call, asked: true } } } : {},
+    ...call ? { with: { voice_call: { call } } } : {},
   }, { files, said: say })
   return { task, session: open.session, input }
 }

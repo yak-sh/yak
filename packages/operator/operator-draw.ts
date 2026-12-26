@@ -89,6 +89,7 @@ import type { Called as Call } from './operator-docs.ts'
 import { type IconName, icons } from '@yaks/dashboard/icons'
 import { PART } from '@yaks/persona/part'
 import {
+  calledOn,
   cameBy,
   scheduledNotice,
   sourceOf,
@@ -1077,10 +1078,10 @@ let drawing = (
       // voice said since and the notes kept beside the request (`recall`);
       // with none since the last turn or the person's own words, its own
       // words stand for them.
-      let call = comp(b, 'operator_call')?.call
+      let call = calledOn(b)?.call
       let caller = (l: Line | Fold) => {
         let words = 'nodes' in l ? undefined : heard(byId.get(l.id))
-        return comp(words?.b, 'operator_call')?.call == call ? words : undefined
+        return calledOn(words?.b)?.call == call ? words : undefined
       }
       let back = drawn.findLastIndex((l) =>
         'nodes' in l || !!caller(l) || theirs(byId.get(l.id)!)
@@ -1140,7 +1141,7 @@ let drawing = (
   }
 }
 
-// What a call's talking model asked the Operator (`operator_call.asked`)
+// What a call's talking model asked the Operator (`calledOn`'s `asked`)
 // through the Operator's written answer, by the request each entry belongs
 // to: the exchange inside a turn of the call. The lines said aloud on it are
 // not part of it, and the next words given end it, answered or not.
@@ -1149,9 +1150,9 @@ export let asked = (entries: Bundle[]): Map<string, string> => {
   let open: string | undefined
   for (let b of entries) {
     let id = b.entity.eid
-    if (comp(b, 'operator_call')?.asked) {
+    if (calledOn(b)?.asked) {
       open = id
-    } else if (!open || b.notice && b.operator_call) continue
+    } else if (!open || b.notice && calledOn(b)) continue
     else if (theirs(b)) {
       open = undefined
       continue
@@ -1177,7 +1178,7 @@ type Fold = {
 
 // The caller's words on a call, as they were heard.
 let heard = (b?: Bundle) => {
-  let called = comp(b, 'operator_call')
+  let called = calledOn(b)
   if (
     !b || !called || called.said || called.began || called.notes || !b.notice
   ) return
@@ -1191,7 +1192,7 @@ let heard = (b?: Bundle) => {
 let Called = ({ b, said, nodes }: Fold) => {
   let fold = useFold()
   let did = 'What the Operator did with it'
-  let browser = comp(b, 'operator_call')?.via == BROWSER_VOICE
+  let browser = calledOn(b)?.via == BROWSER_VOICE
   let by = browser
     ? 'What the Operator did with your voice message'
     : 'By phone: what the Operator did with it'
@@ -1345,7 +1346,7 @@ let theirLine = (b: Bundle, { files, roomNames }: Heard) => {
 // (`callLine`); that notes of it were asked for is the model's to read; what
 // it asked of the Operator is the person's words.
 let onCall = (b: Bundle, heard: Heard): Said | null | undefined => {
-  let called = comp(b, 'operator_call')!
+  let called = calledOn(b)!
   let call = called.began ? heard.calls?.[b.entity.eid] : undefined
   if (call) return callLine(call)
   if (called.began || called.notes) return null
@@ -1492,6 +1493,7 @@ let own = (summary: boolean): Kind<Heard>[] => [
   }),
   kind('.operator_approval', (b) => ({ node: approvalCard(b) })),
   kind('.operator_contact', contact),
+  kind('.voice_call&!output', onCall),
   kind('.operator_call&!output', onCall),
   kind('.operator_stopped&!result', (b, heard) => {
     let helper = comp(b, 'operator_stopped')?.helper

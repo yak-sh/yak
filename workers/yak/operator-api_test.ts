@@ -469,7 +469,7 @@ test('voice words stream privately, and only their own final line settles their 
       entry: { session: adas.root },
       notice: {},
       channel: { name: 'browser' },
-      operator_call: { call: line.call, via: line.via },
+      voice_call: { call: line.call, via: line.via },
       content: { body: 'Move my booking, please.' },
     }])
     await frames.tell(adas.root, line.line)

@@ -94,12 +94,55 @@ export let cameBy = (entry: Bundle): { name?: string; framing?: string } => {
   }
 }
 
+/** A line of a voice call, with whose words it is. */
+export type CallLine = Comp & {
+  /** the talking model's words, which the Operator reads as its own */
+  said: boolean
+  /** what the talking model asked the Operator for the caller */
+  asked: boolean
+}
+
+/** What a line kept of a voice call says of it, from @yaks/session's
+ * `voice_call` or, in a store its pass has yet to reach (call-move.ts), the
+ * older `operator_call`. Whose words they are is said by the line's `notice`,
+ * so a read of some components names that one too.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { calledOn } from './operator-source.ts'
+ * let line = (more: object) => ({ entity: { eid: 'l' }, ...more })
+ * let kept = [
+ *   { voice_call: { call: 'c' }, notice: {} },
+ *   { voice_call: { call: 'c' }, notice: { own: true } },
+ *   { voice_call: { call: 'c' } },
+ *   { operator_call: { call: 'c', said: true }, notice: { own: true } },
+ *   { operator_call: { call: 'c', asked: true } },
+ * ].map((b) => calledOn(line(b))!)
+ * equal(kept.map((c) => [c.said, c.asked]), [
+ *   [false, false],
+ *   [true, false],
+ *   [false, true],
+ *   [true, false],
+ *   [false, true],
+ * ])
+ * ```
+ */
+export let calledOn = (entry?: Bundle): CallLine | undefined => {
+  let call = entry?.voice_call as Comp | undefined
+  let old = entry?.operator_call as Comp | undefined
+  if (call) {
+    let notice = entry!.notice as Comp | undefined
+    return { ...call, said: !!notice?.own, asked: !notice }
+  }
+  return old && { ...old, said: !!old.said, asked: !!old.asked }
+}
+
 /** Channel provenance is separate from the member whose permissions apply.
  * Older wakes and voice requests carry the member's actor stamp, although
  * their words were written by the platform or its voice model. */
 export let inputSource = (entry: Bundle): string | undefined => {
   let channel = cameBy(entry).name
-  let call = entry.operator_call as Comp | undefined
+  let call = calledOn(entry)
   if (channel == 'wake' || channel == 'subscription') {
     return `the system (your ${channel == 'wake' ? 'wake-up' : channel})`
   }
