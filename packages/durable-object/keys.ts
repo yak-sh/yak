@@ -32,9 +32,6 @@
 
 import { bounded } from './ceiling.ts'
 
-// How long a key-value call may stay open before it is named in the logs.
-let OPEN = 5000
-
 /** The async key-value methods of a Durable Object's storage, single keys
  * at a time. */
 export type Keys = {
@@ -59,17 +56,10 @@ export let keys = (storage: Keys): Keys => {
     rows: (answer?: T) => number,
   ): Promise<T> => {
     bound.admit(writing)
-    // Named while it waits, so a stalled write shows its name (T-11101).
-    let open = setTimeout(
-      () =>
-        console.info('yak storage open', { op: name, writing, after: OPEN }),
-      OPEN,
-    )
     let answer: T | undefined
     try {
       return answer = await run()
     } finally {
-      clearTimeout(open)
       let n = rows(answer)
       bound.count({
         shape: () => `kv ${name}`,
