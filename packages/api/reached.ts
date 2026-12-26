@@ -123,6 +123,25 @@ export let reached = (
   let held = new Map<Sink, Map<string, Watch>>()
   let clock = opts.clock ?? system
   let reader = opts.readBatch ?? (() => opts.read!)
+  // A reader for watches asked together, where those asking the same line as
+  // the same reader share the read under way: a woken host's every tab asks
+  // its person's Updates. A page's load is its own, and so is a line opened
+  // alone, which could join a read begun before a commit it must see.
+  let together = (): Read => {
+    let read = reader()
+    let under = new Map<string, ReturnType<Read>>()
+    return (line, as, writer, load) => {
+      if (load) return read(line, as, writer, load)
+      let key = JSON.stringify([line, as ?? null, writer ?? null])
+      let answer = under.get(key)
+      if (!answer) {
+        under.set(key, answer = read(line, as, writer))
+        let over = () => void under.delete(key)
+        answer.then(over, over)
+      }
+      return answer
+    }
+  }
   // The lines opened in one burst share a reader, as those a change asks
   // again do: a restart's sockets all subscribe at once, and each tab's
   // Updates, sidebar and Friends lines read the same person's seats
@@ -212,7 +231,7 @@ export let reached = (
   let resuming: Promise<void> | undefined
   let resume = () => {
     if (resuming) return resuming
-    let batch = reader()
+    let batch = together()
     let turn = opts.yieldRecovery
     if (turn) {
       let watches = [...unasked()]
@@ -240,7 +259,7 @@ export let reached = (
       void open(sink, id, line, read, writer, false, opening())
     },
     restore: (openings, quiet) => {
-      let batch = quiet ? undefined : reader()
+      let batch = quiet ? undefined : together()
       let work: Promise<void>[] = []
       for (let { sink, id, query, opts: read, writer } of openings) {
         if (query === true) continue
@@ -262,7 +281,7 @@ export let reached = (
       held.delete(sink)
     },
     hear: async (only) => {
-      let batch = reader()
+      let batch = together()
       let chosen = [...held].flatMap(([sink, mine]) =>
         [...mine].flatMap(([id, watch]) =>
           !only || only(watch.line, watch.opts) ? [{ sink, id, watch }] : []

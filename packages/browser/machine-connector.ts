@@ -12,6 +12,8 @@ import {
   MAX_FRAME,
   type Packet,
   packet,
+  redial,
+  refusedBy,
 } from './machine-wire.ts'
 import { machinePool } from './machine-pool.ts'
 import { extensionFiles, MAX_EXTENSION } from './machine-extension.ts'
@@ -189,8 +191,10 @@ let launch = (
   return { send, close: stop, ready: () => ready }
 }
 
+// Answers whether the server refused the connection.
 let oneConnection = (ready: () => void) =>
-  new Promise<void>((done) => {
+  new Promise<boolean>((done) => {
+    let refused = false
     let opened = performance.now()
     let socket = new WebSocket(url, [MACHINE_BROWSER_PROTOCOL, credential])
     let last = Date.now()
@@ -235,18 +239,22 @@ let oneConnection = (ready: () => void) =>
       } else if (message.kind == 'data') pool.send(id, message.data)
       else pool.close(id)
     }
+    socket.onerror = (event) => {
+      refused = refusedBy((event as ErrorEvent).message ?? '')
+      if (refused) console.error('yaks.app refused this browser machine')
+    }
     socket.onclose = () => {
       clearInterval(ping)
       pool.stop()
-      done()
+      done(refused)
     }
   })
 
 let delay = 1_000
 while (true) {
-  await oneConnection(() => {
+  let refused = await oneConnection(() => {
     delay = 1_000
   })
   await new Promise((done) => setTimeout(done, delay))
-  delay = Math.min(30_000, delay * 2)
+  delay = redial(delay, refused)
 }

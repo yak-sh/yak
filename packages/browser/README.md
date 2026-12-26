@@ -178,10 +178,12 @@ configuration is for a Proxmox guest with IPv4 internet access and a resolver at
 `10.10.1.1`. It blocks inbound connections and restricts outbound traffic to
 public web addresses and that resolver. Enable nftables, then enable and start
 `yak-browser@<instance>.service` for each registration. Each connector dials out
-to its space over a separate connection. An idle Chromium starts with a blank
-profile in that instance's private runtime directory. Each process and profile
-is used for one run and discarded when it closes. Chromium's DevTools protocol
-travels over a pipe inside the guest.
+to its space over a separate connection. One that yaks.app refuses waits longer
+after each try, up to an hour; restart its service once the registration is
+fixed. An idle Chromium starts with a blank profile in that instance's private
+runtime directory. Each process and profile is used for one run and discarded
+when it closes. Chromium's DevTools protocol travels over a pipe inside the
+guest.
 
 A machine run can load an extension. `browser_start` takes `extension`, an https
 address of a ZIP of the unpacked build, with `manifest.json` at its root or in

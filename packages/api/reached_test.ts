@@ -139,6 +139,23 @@ test('restored quiet, a line is held unasked until resumed', async () => {
   equal(r.taken(), [{ id: 'all', bundles: [book('dune')], reset: true }])
 })
 
+test('watches restored together share a read of the same line by the same reader', async () => {
+  let r = reach([book('dune')])
+  let ada = { person: 'ada' }, bob = { person: 'bob' }
+  r.subs.restore([
+    { sink: r.sink, id: 'one', query: '.book', opts: ada },
+    { sink: r.sink, id: 'two', query: '.book', opts: ada },
+    { sink: r.sink, id: 'other', query: '.book', opts: bob },
+  ])
+  await tick()
+  equal(r.taken().map((f) => f.id), ['one', 'two', 'other'])
+  equal(r.state.reads, 2)
+  r.state.answer = []
+  await r.subs.hear()
+  equal(r.taken().map((f) => f.bundles), [[], [], []])
+  equal(r.state.reads, 4)
+})
+
 test('paced recovery yields between watches and skips a closed watch', async () => {
   let turns = Array.from({ length: 2 }, () => Promise.withResolvers<void>())
   let frames: Frame[] = []
