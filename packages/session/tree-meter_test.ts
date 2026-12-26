@@ -10,6 +10,7 @@ import { accountEid, modelDoc } from '@yaks/model'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { provenanceDoc } from '@yaks/provenance'
 import { sessionDoc } from './comp.ts'
+import { treeLine } from './meter.ts'
 import { measuredOf, treeMeter } from './tree-meter.ts'
 
 let vocab = loadVocab([sessionDoc, modelDoc, toolsDoc, provenanceDoc])
@@ -18,6 +19,7 @@ s.install()
 let g = graph({ vocab, storage: s })
 let claude = identityEid('provider', ['claude'])
 let haiku = identityEid('model', ['claude-haiku-5-5'])
+let fable = identityEid('model', ['fable'])
 let provider = identityEid('provider', ['other'])
 let plan = accountEid('/u/.claude-plan')
 let elsewhere = accountEid('/u/elsewhere')
@@ -45,6 +47,7 @@ await g.apply([
   { entity: { eid: claude }, provider: { name: 'claude' } },
   { entity: { eid: provider }, provider: { name: 'other' } },
   { entity: { eid: haiku }, model: { name: 'claude-haiku-5-5' } },
+  { entity: { eid: fable }, model: { name: 'fable' } },
   {
     entity: { eid: elsewhere },
     account: { home: '/u/elsewhere', provider: claude },
@@ -73,9 +76,20 @@ await g.apply([
     rate_limit: {
       account: plan,
       provider: claude,
-      used: 58,
+      used: 32,
       window: 10080,
-      resets: '2026-12-24T00:00:00Z',
+      resets: '2026-12-26T00:57:36Z',
+    },
+  },
+  {
+    entity: { eid: 'fable-cap' },
+    rate_limit: {
+      account: plan,
+      provider: claude,
+      model: fable,
+      used: 9,
+      window: 10080,
+      resets: '2026-12-26T00:57:36Z',
     },
   },
   {
@@ -86,7 +100,7 @@ await g.apply([
       used: 91,
       window: 10080,
       at: '2026-12-21T01:00:00Z',
-      resets: '2026-12-24T00:00:00Z',
+      resets: '2026-12-26T00:57:36Z',
     },
   },
 ], { trusted: true })
@@ -101,11 +115,15 @@ test('a fork sees its position and owned spend, including each child and its des
   ])
   assertEquals(t.plan, {
     account: '.claude-plan',
-    used: 58,
-    paced: 57,
+    used: 32,
+    paced: 28,
     points: 2,
     other: 0,
   })
+  assertEquals(
+    treeLine(t).includes('.claude-plan: 32 points used; weekly pace 28 points'),
+    true,
+  )
 })
 
 test('a meter says when the account holds a reset', async () => {

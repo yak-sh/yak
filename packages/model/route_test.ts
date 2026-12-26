@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { subscriptionDecision } from './route.ts'
+import { freest, subscriptionDecision } from './route.ts'
 
 let now = Date.parse('2026-12-24T06:55:00Z')
 let at = '2026-12-24T06:52:00Z'
@@ -76,4 +76,55 @@ test('no route names a reason for each account and keeps Claude overage disabled
     { account: codex.account, why: '17.9 points over its weekly pace' },
     { account: claude.account, why: 'paid overage is enabled' },
   ])
+})
+
+let fableOffer = {
+  ...offers[1],
+  model: 'fable',
+  name: 'fable',
+  grade: 'frontier',
+}
+let fableWeek = {
+  ...week,
+  provider: 'claude',
+  account: claude.account,
+  used: 32,
+  resets: '2026-12-29T07:53:24Z',
+  overage: false,
+}
+let fableCap = { ...fableWeek, used: 9, model: 'fable' }
+
+test('subscriptions count the full week, adding a held reset only once', () => {
+  let choose = (resets?: string[]) =>
+    subscriptionDecision({
+      offers: [...offers, fableOffer],
+      readings: [fableWeek, fableCap],
+      accounts: [{ ...claude, resets }],
+      grade: 'strong',
+      work: 'code',
+      now,
+    })
+  equal(choose(), {
+    skipped: [{
+      account: claude.account,
+      why: '4.0 points over its weekly pace',
+    }],
+  })
+  equal(choose(['2026-12-25T00:00:00Z']).chosen?.under, 96)
+})
+
+test('automatic account choice counts Fable use with and without a held reset', () => {
+  let choose = (resets?: string[]) =>
+    freest({
+      accounts: [{ ...claude, resets }],
+      readings: [fableWeek, fableCap],
+      now,
+    })
+  equal(choose(), {
+    account: claude.account,
+    why: '.claude is 4 points over its weekly pace',
+    under: -4,
+    full: true,
+  })
+  equal(choose(['2026-12-25T00:00:00Z'])?.under, 96)
 })

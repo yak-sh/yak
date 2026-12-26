@@ -312,7 +312,7 @@ const HOURS = 300
 export type Pace = {
   /** the share of the window gone, rounded */
   gone: number
-  /** the points used that its reset does not give back */
+  /** the points used, as read */
   spent: number
   /** `gone` and any weeks a held reset adds, less `spent`: below zero, over
    * pace */
@@ -323,12 +323,9 @@ let elapsed = (window: number, resets: number, now: number): number =>
   100 * Math.min(1, Math.max(0, 1 - (resets - now) / (window * 60_000)))
 
 /**
- * A window's usage against the share of it gone: `used` less the points
- * `back` a reset gives back (Fable's share of Claude's week), set against the
- * share of the window gone by `now`. A window that resets at an unknown time
- * is taken as all gone. The pace `claude-budget` prints (`bin/pace.ts`) and
- * the one {@link freest} picks an account by. `more` is the points held
- * resets add ({@link weeks}).
+ * A window's usage as read, set against the share of the window gone by `now`.
+ * A window with an unknown reset time is taken as all gone. `more` is the
+ * points held resets add ({@link weeks}).
  *
  * ```ts
  * import { pace } from './route.ts'
@@ -337,21 +334,18 @@ let elapsed = (window: number, resets: number, now: number): number =>
  * let now = Date.parse('2026-11-14T00:00:00Z') // three days into the week
  * let week = { window: 10080, used: 40, resets: '2026-11-18T00:00:00Z' }
  * equal(pace(week, now), { gone: 43, spent: 40, under: 3 })
- * equal(pace(week, now, 7), { gone: 43, spent: 33, under: 10 })
- * equal(pace({ ...week, used: 5 }, now, 7).spent, 0)
  * equal(pace({ window: 10080, used: 40 }, now).gone, 100)
- * equal(pace(week, now, 0, 100).under, 103)
+ * equal(pace(week, now, 100).under, 103)
  * ```
  */
 export let pace = (
   window: { window: number; used: number; resets?: string },
   now: number,
-  back = 0,
   more = 0,
 ): Pace => {
   let ends = window.resets ? Date.parse(window.resets) : NaN
   let gone = isNaN(ends) ? 100 : Math.round(elapsed(window.window, ends, now))
-  let spent = Math.max(0, window.used - back)
+  let spent = window.used
   return { gone, spent, under: gone + more - spent }
 }
 
@@ -461,8 +455,6 @@ let inReserve = (a: Account, used: number, now: number) =>
   !!a.paced && used >= 100 - RESERVE && heldUntil(a.resets, now).length > 0
 
 // The points of the week a plan's limit on one model holds: Claude's cap on
-// Fable is half the week, and a Fable reset gives its share back.
-const CAP = 0.5
 
 // Five hours are spent from this share on: an account whose five hours read
 // this much used has no room for a run until they reset. A week is spent only
@@ -508,8 +500,7 @@ let windowsOf = (readings: Reading[], account: Eid) => {
 }
 
 // Whether a reading is of a window its account has spent: its five hours
-// nearly used, or its week used up, however far under pace a Fable reset
-// would put it.
+// nearly used, or its week used up.
 let spends = (r: Reading, now: number, staying = false) =>
   !(r.resets && Date.parse(r.resets) <= now) &&
   r.used >= (r.window != HOURS ? 100 : staying ? LAST : FULL)
@@ -921,10 +912,9 @@ export let subscriptionDecision = ({
         if (capped && !(claude && fable == 100)) {
           return []
         }
-        let used = Math.max(0, week.used - (fable ?? 0) * CAP)
         let more = weeks(a, week.used, now)
         let ends = Date.parse(week.resets!)
-        let under = elapsed(week.window, ends, now) + more - used
+        let under = elapsed(week.window, ends, now) + more - week.used
         let left = ends - now
         // A held reset is not lost with the week.
         let soon = expiring(under - more, left)
@@ -1106,9 +1096,9 @@ export let freed = (
  *     '.claude-teams is 7 points over its weekly pace',
  *   under: 23,
  * })
- * // Fable's share, half its cap's reading, is not held against the week.
+ * // The Fable cap does not change how much of the week has been used.
  * let fable = { ...week('b', 80), model: 'fable' }
- * equal(freest({ accounts, readings: [week('a', 20), week('b', 50), fable], now, realtime: true })?.account, 'b')
+ * equal(freest({ accounts, readings: [week('a', 20), week('b', 50), fable], now, realtime: true })?.account, 'a')
  * equal(freest({ accounts, readings: [week('a', 20)], now, realtime: true })?.account, 'b')
  * equal(freest({ accounts, readings: [week('a', 20), week('b', 90, '2026-11-13T00:00:00Z')], now, realtime: true })?.account, 'b')
  * // Five hours used up put an account last, until they reset.
@@ -1208,8 +1198,8 @@ export let freest = (
   let { readings, now } = asked
   let kept = new Set(asked.kept)
   let current = (r: Reading) => !(r.resets && Date.parse(r.resets) <= now)
-  let newest = (a: Account, window: number, capped = false) =>
-    newestOf(readings, a.account, window, capped)
+  let newest = (a: Account, window: number) =>
+    newestOf(readings, a.account, window)
   // Points under pace, and what the reason says where it is not a number.
   let weigh = (
     a: Account,
@@ -1219,14 +1209,7 @@ export let freest = (
     let under = 100 + more
     if (!r) return { under, more, fresh: 'has no reading of its week' }
     if (!current(r)) return { under, more, fresh: 'has a fresh week' }
-    let cap = newest(a, WEEK, true)
-    let running = cap && current(cap)
-    return {
-      more,
-      under: Math.round(
-        pace(r, now, running ? cap.used * CAP : 0, more).under,
-      ),
-    }
+    return { more, under: Math.round(pace(r, now, more).under) }
   }
   let weighed = asked.accounts.map((a) => {
     let week = newest(a, WEEK)

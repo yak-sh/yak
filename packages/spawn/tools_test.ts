@@ -238,7 +238,7 @@ test('work names a grade, and the plan with room runs its newest model of it', a
         created: { at },
       },
     ]),
-    ...[[claude, '/u/.claude', 65], [codex, '/u/.codex', 10]].flatMap((
+    ...[[claude, '/u/.claude', 45], [codex, '/u/.codex', 10]].flatMap((
       [provider, home, used],
     ) => [
       {

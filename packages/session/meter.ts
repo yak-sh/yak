@@ -113,11 +113,7 @@ let spend = (s: TreeMeter['own']) =>
 let planLine = (p: NonNullable<TreeMeter['plan']>) => {
   let use = p.used == null
     ? 'weekly pace unavailable'
-    : `${points(p.used)} points used${
-      p.adjusted == null
-        ? ''
-        : ` (${points(p.adjusted)} after model reset credit)`
-    }; weekly pace ${points(p.paced!)} points${
+    : `${points(p.used)} points used; weekly pace ${points(p.paced!)} points${
       p.reset
         ? `, and a reset held until ${p.reset} is one more week of room, so spending toward 100 is on pace`
         : ''

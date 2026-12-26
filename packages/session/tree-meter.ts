@@ -31,7 +31,6 @@ export type TreeMeter = {
   plan?: {
     account: string
     used?: number
-    adjusted?: number
     paced?: number
     /** when the first reset it holds expires */
     reset?: string
@@ -43,10 +42,9 @@ export type TreeMeter = {
 let weekOf = (
   rows: Bundle[],
   now: number,
-  model: boolean,
 ): Reading | undefined =>
   rows.map((b) => b.rate_limit as Reading).filter((r) =>
-    !!r.model == model && Date.parse(r.resets ?? '') > now &&
+    !r.model && Date.parse(r.resets ?? '') > now &&
     Number.isFinite(r.used)
   ).sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''))[0]
 
@@ -88,12 +86,11 @@ let planOf = (
 ): TreeMeter['plan'] => {
   let provider = comp(account, 'account')?.provider
   let same = readings.filter((b) => comp(b, 'rate_limit')?.provider == provider)
-  let week = weekOf(same, now, false)
+  let week = weekOf(same, now)
   let label = String(comp(account, 'account')?.home ?? account.entity.eid)
     .split('/').at(-1)!
   if (!week) return { account: label, other: 0 }
-  let cap = weekOf(same, now, true)
-  let p = pace(week, now, (cap?.used ?? 0) / 2)
+  let p = pace(week, now)
   let start = Date.parse(week.resets!) - 10080 * 60_000
   let own = rows.filter((b) =>
     comp(b, 'using')?.account == account.entity.eid &&
@@ -103,8 +100,7 @@ let planOf = (
   let output = provider === CLAUDE ? haikuOutput(own) : []
   return {
     account: label,
-    used: week.used,
-    ...p.spent != week.used ? { adjusted: p.spent } : {},
+    used: p.spent,
     paced: p.gone,
     ...weeks({ resets }, week.used, now) ? { reset: resets[0] } : {},
     points: output.length ? pointsFor(output) : undefined,

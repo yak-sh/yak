@@ -419,26 +419,24 @@ none takes every kind but `security`, which goes only to a model that names it.
 `newest(served, grade)` is each provider's newest model of a grade, the one
 whose `serves` edge it began last, so a new model joins its tier by its row.
 
-`pace(window, now, back)` is a window's usage against its pace: the share of it
-gone, the points used less `back`, the points a reset gives back, and the
-difference (`{gone, spent, under}`). `freest({accounts, readings, now})` chooses
-which account a run signs in with. It starts with half the points under weekly
-pace, then subtracts five-hour usage and 20 points per assigned run. A fresh or
-unread week starts with full headroom. Weekly pace credits the share a reset
-gives back (for example, Fable's share of Claude's week). An account whose five
-hours read 90% used or more, or whose week reads 100%, and have not reset, goes
-after every account with room, however near its reset or far under pace a Fable
-reset would put it. Over its weekly pace an account has no room for anything
-automatic; only `realtime` work (a person waiting on it) may start over pace,
-and never on a `paced` account. A five-hour window nothing has used yet reports
-no reset, and is room. Work `continuing` on its account may tip a few points
-over pace to finish, and goes on to 98% of its five hours, never on a `paced`
-one: a move leaves its prompt cache behind. A `last` account goes after every
-other with room. The caller marks the operator's account, the one a person's
-live session runs on, `paced` and `last` (@yaks/session/accounts `reserved`). It
-answers `{account, why, under}`, `under` the chosen account's points under
-weekly pace (below zero, over it), and `full` where even the chosen account has
-no room.
+`pace(window, now, more)` is a window's usage against its pace: the share of it
+gone, the points used as read, and the difference including any `more` points
+from held resets (`{gone, spent, under}`). `freest({accounts, readings, now})`
+chooses which account a run signs in with. It starts with half the points under
+weekly pace, then subtracts five-hour usage and 20 points per assigned run. A
+fresh or unread week starts with full headroom. Weekly pace counts all usage,
+including Fable usage. An account whose five hours read 90% used or more, or
+whose week reads 100%, and have not reset, goes after every account with room.
+Over its weekly pace an account has no room for anything automatic; only
+`realtime` work (a person waiting on it) may start over pace, and never on a
+`paced` account. A five-hour window nothing has used yet reports no reset, and
+is room. Work `continuing` on its account may tip a few points over pace to
+finish, and goes on to 98% of its five hours, never on a `paced` one: a move
+leaves its prompt cache behind. A `last` account goes after every other with
+room. The caller marks the operator's account, the one a person's live session
+runs on, `paced` and `last` (@yaks/session/accounts `reserved`). It answers
+`{account, why, under}`, `under` the chosen account's points under weekly pace
+(below zero, over it), and `full` where even the chosen account has no room.
 
 An account may hold resets of its week, each a
 `plan_reset{account, expires,

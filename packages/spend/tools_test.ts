@@ -13,7 +13,7 @@ test('the plans report is each limit against its pace, a line each', async () =>
     person: 'owner',
     plugins: ['@yaks/kernel', '@yaks/id', '@yaks/model', '@yaks/spend'],
   }, ['graph'])
-  let now = Date.parse('2026-11-10T12:00:00Z')
+  let now = Date.parse('2026-12-24T06:55:00Z')
   equal(
     await report(graph, { plans: true, now }),
     'No plan limit has been read.',
@@ -23,19 +23,30 @@ test('the plans report is each limit against its pace, a line each', async () =>
     window: number,
     used: number,
     resets: string,
+    model?: string,
   ) => ({
     entity: { eid: alias },
-    rate_limit: { provider: '$p', account: '$a', window, used, resets },
+    rate_limit: {
+      provider: '$p',
+      account: '$a',
+      window,
+      used,
+      resets,
+      ...model ? { model } : {},
+    },
   })
   await graph.apply([
     { entity: { eid: '$p' }, provider: { name: 'claude' } },
     { entity: { eid: '$a' }, account: { home: '/h/.claude', provider: '$p' } },
-    limit('week', 10080, 17.4, '2026-11-17T12:00:00Z'),
-    limit('five', 300, 40, '2026-11-10T14:30:00Z'),
+    { entity: { eid: '$f' }, model: { name: 'fable' } },
+    limit('week', 10080, 32, '2026-12-29T07:53:24Z'),
+    limit('five', 300, 40, '2026-12-24T09:25:00Z'),
+    limit('cap', 10080, 9, '2026-12-29T07:53:24Z', '$f'),
   ])
   equal((await report(graph, { plans: true, now })).split('\n'), [
-    'claude week: 17% used, 0% of it gone, resets 2026-11-17 12:00 UTC',
-    'claude five hours: 40% used, 50% of it gone, resets 2026-11-10 14:30 UTC',
+    'claude week: 32% used, 28% of it gone, resets 2026-12-29 07:53 UTC',
+    'claude five hours: 40% used, 50% of it gone, resets 2026-12-24 09:25 UTC',
+    'fable week: 9% used, 28% of it gone, resets 2026-12-29 07:53 UTC',
   ])
 })
 
