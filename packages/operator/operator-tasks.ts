@@ -119,7 +119,9 @@ export let taskPageQuery = (person: string): string => {
   return [needs, goals, tasks, count].join('; ')
 }
 
-/** The Tasks view's answers as a space member, including a read-only seat. */
+/** The Tasks view's answers as a space member, including a read-only seat. The
+ * kernel's `query` is run as sent, however many lists it asks, since a store
+ * can be on older code than the page that asks it. */
 export let taskPageRows = async (
   store: OperatorStore,
   person: string,
@@ -139,14 +141,17 @@ export let taskPageRows = async (
       },
     }
     : { visibility }
-  let [needs, goals, tasks, count] = await answers(store.g, batch(query), opts)
-  let rows = taskRows(needs as Bundle[], goals as Bundle[], tasks as Bundle[])
+  let found = await answers(store.g, batch(query), opts)
+  let rows = taskRows(
+    ...found.filter((a): a is Bundle[] => Array.isArray(a)),
+  )
+  let count = found.flatMap((a) => 'count' in a ? [Number(a.count)] : [])[0] ??
+    0
   return {
     rows: await agentNames(store.g, rows),
     more: Math.max(
       0,
-      (count as { count: number }).count -
-        rows.filter((b) => b.task && !b.goal).length,
+      count - rows.filter((b) => b.task && !b.goal).length,
     ),
   }
 }
@@ -373,12 +378,10 @@ let DETAIL = [
 export let taskDetailQuery = (item: string): string =>
   stringify(and(eq('entity.eid', item), fields(...DETAIL)))
 
-/** The eid named by exactly the detail query; no extra clauses are allowed. */
+/** The eid a detail query opens, whichever components it asks for. */
 export let taskDetailItem = (query: string): string | undefined => {
   let item = /^\.entity\.eid=([a-f0-9-]+)&/.exec(query)?.[1]
-  return item && minted(item) && query == taskDetailQuery(item)
-    ? item
-    : undefined
+  return item && minted(item) ? item : undefined
 }
 
 /** The visible entity and the public work facts attached to it. */

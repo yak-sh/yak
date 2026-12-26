@@ -267,7 +267,7 @@ test('what a person said before signing in becomes theirs, by the kernel alone',
   }
 })
 
-test('the Tasks page runs only the shared queries and one replayable task_new', async () => {
+test('the Tasks page reads as its kernel asks and adds by one replayable task_new', async () => {
   let reader: Asker = { ...browser, taskSeat: 'viewer' }
   let add = operatorCalling({
     id: id(),
@@ -279,7 +279,6 @@ test('the Tasks page runs only the shared queries and one replayable task_new', 
     await refused([...add, { entity: { eid: id() }, task: {} }], reader),
     403,
   )
-  equal((await post(reader, '/query', { q: '.task' })).status, 403)
   let [first, again] = await Promise.all([
     apply(add, reader),
     apply(add, reader),
@@ -301,6 +300,11 @@ test('the Tasks page runs only the shared queries and one replayable task_new', 
   let detail = await ask(taskDetailQuery(task)) as TaskDetail
   equal([detail.row.entity.eid, detail.conversation?.request], [task, request])
   equal(await ask(taskDetailQuery(id())), null)
+  // A page on newer code may ask other lists or components of an older store.
+  let newer = await ask('.task&?doc; .task&.count') as { rows: Bundle[] }
+  ok(newer.rows.some((b) => b.entity.eid == task))
+  let opened = await ask(`.entity.eid=${task}&.fields=task,doc`) as TaskDetail
+  equal(opened.row.entity.eid, task)
 })
 
 test('a task on the Tasks page shows the request behind it, the agent on it and what it released', async () => {

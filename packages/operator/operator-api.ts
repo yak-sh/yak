@@ -19,7 +19,6 @@ import {
   type TaskAdding,
   taskDetailItem,
   taskPageDetail,
-  taskPageQuery,
   taskPageRows,
 } from './operator-tasks.ts'
 import { minted } from '@yaks/graph/identity'
@@ -555,12 +554,7 @@ export let operatorApi = (
           }, item),
         )
       }
-      if (line == taskPageQuery(who.person)) {
-        return Response.json(await taskPageRows(store, who.person, line))
-      }
-      return Response.json({ message: 'Not a Tasks page query.' }, {
-        status: 403,
-      })
+      return Response.json(await taskPageRows(store, who.person, line))
     }
     let reading = readingAsked(line)
     if (reading) return conversed(reading, who)
