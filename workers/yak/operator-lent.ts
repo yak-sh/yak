@@ -84,7 +84,7 @@ import { approvalLink } from '@yaks/operator/operator-approval-link'
 import { heardIn, unvouched } from '@yaks/operator/operator-heard'
 import { inApp, readIn } from './attachment-core.ts'
 import { confirmTextContact, contactAdd } from './operator-contacts.ts'
-import { SIGNUP, signupTools } from './operator-signup.ts'
+import { signupTools } from './operator-signup.ts'
 import { notificationSend, updatesDismiss } from './operator-alerts.ts'
 import {
   chatRead,
@@ -235,7 +235,6 @@ let hosted = (): Hosted =>
     readIn,
     confirmTextContact,
     contactAdd,
-    SIGNUP,
     signupTools,
     notificationSend,
     updatesDismiss,

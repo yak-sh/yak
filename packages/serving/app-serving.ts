@@ -306,14 +306,6 @@ export type ServingHost<E extends ServingEnv> =
       env: E,
       at: { space: Space; app: App; mount: string },
     ) => Promise<Response>
-    calendarOut: (
-      req: Request,
-      env: E,
-      space: Space,
-      app: App,
-      token?: string,
-      mayRead?: boolean,
-    ) => Promise<Response>
     pageRan: (
       env: E,
       req: Request,
@@ -1277,11 +1269,11 @@ export let appServing = <E extends ServingEnv>(
         return restricted ? reporting(own, req, bare, app) : own
       }
       await own?.body?.cancel()
+      let { calendarOut } = await import('./app-calendar.ts')
       return reporting(
-        await host.calendarOut(
+        await calendarOut(
           req,
-          env,
-          space,
+          host.store(env, space, app),
           app,
           calendarToken,
           !!restricted,

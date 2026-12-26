@@ -1599,15 +1599,15 @@ Every tool outside an app is one pool, each source named by an address
 `service:<service app>/<app>` (declared.ts `SOURCES`). A connection offers
 `request` through its credential (@yaks/connections `request`), and an
 integration built in here offers its own tools beside it (declared.ts `BUILT`:
-Google Calendar's and Gmail's, operator-google.ts `connectionTools`). What an
-MCP server or a connection answers is `heard`. The Operator and the connector
-list and call the pool with `commands` and `command`; an app's code does at its
-own `./api/commands?at=` and `./api/command` with `at`, as the person using it,
-reaching only the sources that person granted the app (@yaks/connections
-`grant`, a `uses` link naming no binding, read on every call). `./api/allow`
-sends them to their connections page, which asks them (connected-mcp.ts
-`mcpPage` `ask`, `sourceActed`): only that page grants, since its forms are
-refused from any other address.
+Google Calendar's and Gmail's, @yaks/connections/google-tools
+`connectionTools`). What an MCP server or a connection answers is `heard`. The
+Operator and the connector list and call the pool with `commands` and `command`;
+an app's code does at its own `./api/commands?at=` and `./api/command` with
+`at`, as the person using it, reaching only the sources that person granted the
+app (@yaks/connections `grant`, a `uses` link naming no binding, read on every
+call). `./api/allow` sends them to their connections page, which asks them
+(connected-mcp.ts `mcpPage` `ask`, `sourceActed`): only that page grants, since
+its forms are refused from any other address.
 
 A server with `machine` runs on the machine a space's tunnel goes to: `machine`
 is that space, `url` the server's path on the machine, and `mcp_connect` takes

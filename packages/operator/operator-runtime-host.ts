@@ -562,7 +562,6 @@ export type Host<
     space: Space,
     store: OperatorStore,
   ) => Tool & import('./operator-route.ts').Routed
-  SIGNUP: string
   signupTools: (env: Env, space: Space, person: string, phone: string) => Tool[]
   notificationSend: (
     ctx: Ctx,

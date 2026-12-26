@@ -70,6 +70,7 @@ import {
   type NotifyingFor,
   updatesDismiss as dismissing,
 } from './operator-alerts.ts'
+import { waitingContact } from './operator-contacts.ts'
 import { type ListsReader, needCount } from './operator-lists.ts'
 import { letterFor } from './operator-letters.ts'
 import { chatShowing } from './operator-panel.ts'
@@ -107,13 +108,6 @@ export type AlertLetter = {
 /** What a host lends the Operator's alerts. */
 export type AlertsHost<E> = {
   directory: (env: E) => Directory
-  /** how long, in milliseconds, before asking again whether `row` can be
-   * told: it waits for a contact to be confirmed. Infinity when only the
-   * confirmation ends the wait, undefined when nothing holds it */
-  waitingContact: (
-    store: Pick<Store, 'g'>,
-    row: Bundle,
-  ) => Promise<number | undefined>
   /** where the person is now, as `space`'s Operator sees them */
   seen: (env: E, person: string, space: string) => Promise<Glance | undefined>
   directTo: (
@@ -281,7 +275,7 @@ export let operatorAlerts = <E extends AlertsEnv, C extends AlertsCtx<E>>(
   ) => {
     let [row, letter] = await store.g.get([eid, letterFor(eid)])
     if (!row || row.delivered || row.bounced || letter?.mail) return
-    let waiting = await host.waitingContact(store, row)
+    let waiting = await waitingContact(store, row)
     if (waiting) {
       if (Number.isFinite(waiting)) await defer?.(waiting)
       return
@@ -666,7 +660,7 @@ export let operatorAlerts = <E extends AlertsEnv, C extends AlertsCtx<E>>(
       }
       await store.g.apply([row], { trusted: true })
       let [kept] = await store.g.get([row.entity.eid])
-      if (kept && await host.waitingContact(store, kept)) {
+      if (kept && await waitingContact(store, kept)) {
         return {
           notification: row.entity.eid,
           reaches: 'pending contact confirmation',

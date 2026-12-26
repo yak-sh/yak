@@ -613,7 +613,7 @@ export let operatorAnswer = async (
     )
   }
   // A number a contact card in the chat agrees to texts at
-  // (operator-contacts.ts); the settings page writes its own through the
+  // (@yaks/operator/operator-contacts); the settings page writes its own through the
   // page graph (@yaks/operator/operator-settings).
   if (q.has('texts') && req.method == 'POST') {
     let form = await req.formData()

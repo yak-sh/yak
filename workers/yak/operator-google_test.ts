@@ -19,14 +19,13 @@ import { apiCall, integrationsTold } from './operator-rooms.ts'
 import { spansOf, tallying, traced } from '@yaks/workerd/hops'
 import {
   eventBody,
-  googleTold,
-  googleTools,
   labelIds,
   letterOf,
   mailedFor,
   messageOf,
   READS,
-} from './operator-google.ts'
+} from '@yaks/connections/google-tools'
+import { googleTold, googleTools } from './operator-google.ts'
 
 // A person connects their Google Calendar and Gmail from their connections
 // page, and their Operator reads their calendar, adds to it and sends mail

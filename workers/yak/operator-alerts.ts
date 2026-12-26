@@ -17,8 +17,6 @@ export let {
   updatesDismiss,
 } = operatorAlerts<Env, Ctx>({
   directory: (env) => directoryOf(env.STORE),
-  waitingContact: async (...asked) =>
-    (await import('./operator-contacts.ts')).waitingContact(...asked),
   seen: async (...asked) => (await import('./whereabouts.ts')).seen(...asked),
   directTo: async (...asked) => (await import('./chat.ts')).directTo(...asked),
   sayDirect: async (...said) => (await import('./chat.ts')).sayDirect(...said),

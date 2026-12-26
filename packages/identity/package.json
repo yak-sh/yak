@@ -38,7 +38,8 @@
     "./token": "./token.ts",
     "./browser-cookie": "./browser-cookie.ts",
     "./consent": "./consent.ts",
-    "./browser-session-rows": "./browser-session-rows.ts"
+    "./browser-session-rows": "./browser-session-rows.ts",
+    "./confirm": "./confirm.ts"
   },
   "runs": {
     "./vocab": [

@@ -10,7 +10,9 @@
     "./graph": "./graph.ts",
     "./effects": "./effects.ts",
     "./text": "./text.ts",
-    "./routes": "./routes.ts"
+    "./routes": "./routes.ts",
+    "./signup": "./signup.ts",
+    "./feed": "./feed.ts"
   },
   "runs": {
     ".": [
@@ -39,7 +41,9 @@
     "@yaks/ui": "0.2.43",
     "@yaks/ux": "0.2.43",
     "@yaks/vocab": "0.2.43",
-    "preact": "10.29.7"
+    "preact": "10.29.7",
+    "@yaks/events": "0.2.33",
+    "@yaks/query": "0.2.43"
   },
   "devDependencies": {
     "@yaks/doc": "0.2.43",

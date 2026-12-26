@@ -262,7 +262,9 @@
     "./operator-room-lines": "./operator-room-lines.ts",
     "./operator-room-tools": "./operator-room-tools.ts",
     "./operator-room-api": "./operator-room-api.ts",
-    "./operator-integrations": "./operator-integrations.ts"
+    "./operator-integrations": "./operator-integrations.ts",
+    "./operator-contacts": "./operator-contacts.ts",
+    "./operator-signup": "./operator-signup.ts"
   },
   "runs": {
     "./operator-chat": [
@@ -362,7 +364,8 @@
     "@yaks/workflow": "0.2.43",
     "lucide": "1.31.0",
     "react-dom": "19.3.0",
-    "@yaks/mcp-client": "0.2.43"
+    "@yaks/mcp-client": "0.2.43",
+    "@yaks/forms": "0.2.33"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

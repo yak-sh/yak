@@ -374,6 +374,15 @@ another wraps its forward in `native` and answers the rest with `door`.
 `noFile(form, question)` says why a form as its door showed it takes no file for
 a question now.
 
+## Signing up in a conversation
+
+`signupIn` from `@yaks/forms/signup` answers one step of a sign-up held in a
+conversation, such as by text: it lists the open `forms`, `start`s or resumes a
+registration, takes an `answer`, lists a person's own (`mine`) and gives their
+`calendar` link. The host vouches for the person and lends their proved number
+and their row among the app's people. `@yaks/forms/feed` keeps each person's
+private calendar of the events they registered for, and answers its token.
+
 ## Filling forms
 
 `fill()` adapts form `question` rows to the kit's `Submit` and `Fields`,

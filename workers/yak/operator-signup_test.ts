@@ -13,12 +13,8 @@ import {
 } from './operator-testing.ts'
 import { operatorDoors } from './operator-host.ts'
 import { textControl, textStopped } from '@yaks/phone/opt-out'
-import {
-  signupArrived,
-  signupTools,
-  spaceArrived,
-  textRoute,
-} from './operator-signup.ts'
+import { textRoute } from '@yaks/operator/operator-signup'
+import { signupArrived, signupTools, spaceArrived } from './operator-signup.ts'
 import { drain } from '@yaks/operator/operator-drain'
 import { rootOf } from '@yaks/operator/operator-root'
 import { declared } from './directory-fixture.ts'

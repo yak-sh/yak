@@ -221,7 +221,7 @@ export type AppInfo = {
   // request of the deploy, before any app of it is answered for.
   store: string | null
   // Whether its store holds a form (@yaks/forms `form_held`): the sign-up
-  // tools ask only the apps that do (operator-signup.ts).
+  // tools ask only the apps that do (@yaks/operator/operator-signup).
   forms?: boolean
   // The app's own number, its row's `phone{number}`: what its texts leave
   // from and arrive at (@yaks/phone/app-texts). An admin writes it once the number is

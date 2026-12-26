@@ -1,5 +1,5 @@
 import { audit } from '@yaks/admin/action'
-import { door as confirmationDoor } from './confirm.ts'
+import { door as confirmationDoor } from '@yaks/identity/confirm'
 // The mover's sweep door (mover.ts, D-45640): every store the platform has,
 // and one store at a time asked to rehearse its rules or to move what it owes.
 // `yak admin move` walks the list and paces the asking; this door never loops

@@ -1,6 +1,10 @@
 // The form conversation keeps its progress in the registration, in the app.
 // Only the kernel brings a vouched submitter to this door.
+import { type Bundle, type Comp, mint, signed } from '@yaks/graph'
+import { Refused } from '@yaks/graph/errors'
+import { consentEid } from '@yaks/phone'
 import { line, sub } from '@yaks/query'
+import { calendarScope, type FeedHost, personalFeed } from './feed.ts'
 import {
   accepted,
   type Answers,
@@ -11,14 +15,17 @@ import {
   prefilled,
   step,
   texterEid,
-} from '@yaks/forms'
-import { type Bundle, type Comp, mint, signed } from '@yaks/graph'
-import { consentEid } from '@yaks/phone'
-import { withPhone } from '@yaks/people'
-import { Refused } from '@yaks/graph/errors'
-import type { Stored } from './graph.ts'
-import { calendarScope, personalFeed } from './calendar.ts'
-import { proved, recognized } from './recognized.ts'
+} from './mod.ts'
+
+/** What a store lends the sign-up conversation held in it. */
+export type SignupHost = FeedHost & {
+  now: () => number
+  /** the number the host proved is the person's */
+  proved: (person: string) => Promise<{ phone?: string | null }>
+  /** what a new registration's answers start from: the person's own row, with
+   * the number proved, or nothing */
+  known: (person: string) => Promise<Comp>
+}
 
 let comp = (row: Bundle | undefined, name: string): Comp =>
   row?.[name] as Comp ?? {}
@@ -27,7 +34,7 @@ let fields = (row: Comp, keys: string[]) =>
     keys.filter((k) => row[k] !== undefined).map((k) => [k, row[k]]),
   )
 
-let definition = async (at: Stored, id: string) => {
+let definition = async (at: SignupHost, id: string) => {
   let named = await at.graph.address([id], 'form')
   let [row] = await at.graph.get([named.get(id) ?? id], [
     'form',
@@ -44,7 +51,7 @@ let definition = async (at: Stored, id: string) => {
   return { row, form }
 }
 
-let available = async (at: Stored, row: Bundle) => {
+let available = async (at: SignupHost, row: Bundle) => {
   let form = comp(row, 'form')
   let held = form.capacity == null
     ? []
@@ -52,11 +59,11 @@ let available = async (at: Stored, row: Bundle) => {
   return open({ form }, at.now(), held.length)
 }
 
-let link = async (at: Stored, person: string, replace = false) =>
+let link = async (at: SignupHost, person: string, replace = false) =>
   `calendar/${(await personalFeed(at, person, replace)).feed.token}.ics`
 
 let progress = async (
-  at: Stored,
+  at: SignupHost,
   row: Bundle,
   form: Form,
   person: string,
@@ -70,16 +77,11 @@ let progress = async (
   calendar: await link(at, person),
 })
 
-// Customer callbacks claim a phone; only platform proof joins app people.
-let initial = async (at: Stored, form: Form, person: string) => {
-  let [known, proof] = await Promise.all([
-    recognized(at, person),
-    proved(at, person),
-  ])
-  return prefilled(form, proof.phone ? withPhone(known, proof.phone) : {})
-}
-
-export let signupIn = async (req: Request, at: Stored): Promise<Response> => {
+/** One step of a sign-up, asked by a host that vouches for the person. */
+export let signupIn = async (
+  req: Request,
+  at: SignupHost,
+): Promise<Response> => {
   let args = await req.json() as {
     op: string
     person: string
@@ -136,7 +138,7 @@ export let signupIn = async (req: Request, at: Stored): Promise<Response> => {
       if (!await available(at, source)) {
         throw new Refused('This form is closed or full.')
       }
-      let answers = await initial(at, form, args.person)
+      let answers = prefilled(form, await at.known(args.person))
       let id = mint()
       await at.graph.apply(signed([{
         entity: { eid: id },
@@ -181,7 +183,7 @@ export let signupIn = async (req: Request, at: Stored): Promise<Response> => {
     if (!took) return Response.json(await progress(at, row, form, args.person))
     let updated = took.answers
     let question = took.question.question
-    let proof = await proved(at, args.person)
+    let proof = await at.proved(args.person)
     let agreed = proof.phone == args.phone &&
       question.fills == 'sms_consent.consent' &&
       (args.value === true ||

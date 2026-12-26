@@ -344,8 +344,6 @@ export let { fetch, query, edged, index, closed, shut }: AppServing<Env> =
         .sidecarFold(req, dir, person, env.CLOCK),
     appSignInPage: async (...asked) =>
       (await import('./identity.ts')).appSignInPage(...asked),
-    calendarOut: async (...asked) =>
-      (await import('./calendar.ts')).calendarOut(...asked),
     pageRan: async (env, req, at) =>
       (await import('./views.ts')).pageRan(env, req, at),
     interactions: async (...asked) =>

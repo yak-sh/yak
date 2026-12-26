@@ -8,7 +8,8 @@ import { loadVocab } from '@yaks/vocab'
 import { ram } from '@yaks/ram'
 import { memberKeywords, personal } from '@yaks/member'
 import { equal, ok, test } from '@yaks/testing'
-import { signupIn } from './signup.ts'
+import { signupIn } from '@yaks/forms/signup'
+import { signupHost } from './forms-host.ts'
 import { formRules } from '@yaks/forms/graph'
 import { plugins as people } from '@yaks/people/graph'
 import type { Stored } from './graph.ts'
@@ -75,7 +76,9 @@ let fixture = async (questions: Bundle[], extras: Bundle[] = []) => {
           ...args,
         }),
       }),
-      { graph: reopen(), app: 'app', env, now: () => 1000 } as Stored,
+      signupHost(
+        { graph: reopen(), app: 'app', env, now: () => 1000 } as Stored,
+      ),
     )
     return { status: r.status, value: await r.json() }
   }

@@ -569,7 +569,7 @@ let pages = (page: Page, { sky, yak }: Scenery): IdentityPages => {
   // Erasing one app from the trash (identity.ts `erasing`): the page the
   // letter's link opens. One button with the ticket, the app's slug typed back
   // without one, and no form at all when it cannot happen (`stop`).
-  // An act only a person may confirm (confirm.ts, identity.ts `confirming`):
+  // An act only a person may confirm (./confirm.ts):
   // what it destroys, where things stand until they press, and the press, with
   // the letter's ticket held or the target's name to type back.
   let askConfirm: IdentityPages['askConfirm'] = (at, env = {}) =>

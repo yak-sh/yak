@@ -89,7 +89,8 @@ grouped approximately by function, **not** by dependency order.
   visibility, validation and form transport. Its `./graph` and `./effects` are
   the plugin a store runs forms with: the rules a registration is accepted by,
   and `form_post`, the letters a completed one owes, on a clock and a writer its
-  host gives.
+  host gives. Its `./signup` answers a sign-up held in a conversation, and
+  `./feed` keeps each person's private calendar of what they registered for.
 - **[@yaks/print](./print)** — Printing a book through Lulu for any yaks app:
   `print_document`, `print_quote`, `print_order`, `print_receipt` and the
   seller's `print_review`, with products as data, preflight, layout to print

@@ -37,7 +37,7 @@ export let SUPPORT_CHANNEL: string = 'support'
 /** The channels someone who does not write in the space arrives on: a letter
  * or a text of theirs (`letter`, `texted`), answering one the Operator sent
  * them, which it names (`about`), or written to the space's own address or
- * number (./operator-letters.ts, operator-signup.ts `textRoute`); a sign-up by
+ * number (./operator-letters.ts, ./operator-signup.ts `textRoute`); a sign-up by
  * text; and a group text, whose conversation is the guest's who stands for
  * the group. Their conversation has only their permissions (operator-runtime.ts
  * `roster`), and the space's guest helper answers it (./operator-telling.ts `outside`). */

@@ -35,7 +35,7 @@ import {
   untrashSpace,
 } from './erase.ts'
 import { collected } from './erase-testing.ts'
-import { door, ticket } from './confirm.ts'
+import { door, ticket } from '@yaks/identity/confirm'
 import { managePath } from '@yaks/platform/routes'
 import { arrived } from './operator-texts.ts'
 import { appTexter } from './app-texts.ts'

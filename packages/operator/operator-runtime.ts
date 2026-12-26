@@ -1,4 +1,5 @@
 import { named } from './operator-named.ts'
+import { SIGNUP } from './operator-signup.ts'
 import { approvals } from './operator-approval-answer.ts'
 import { asker } from './operator-approval-ask.ts'
 import {
@@ -380,7 +381,6 @@ export let runtime = <
     readIn,
     confirmTextContact,
     contactAdd,
-    SIGNUP,
     signupTools,
     notificationSend,
     updatesDismiss,

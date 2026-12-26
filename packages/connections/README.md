@@ -1409,6 +1409,9 @@ the space's rows from its host.
   and `recovery-browser`.
 - A space's Gmail: `gmail-mailbox`, `gmail-mailbox-tool`, `gmail-outbox`, and
   `gmail-post`, which chooses, sends from and polls the mailbox.
+- `google-tools`: the tools a person's Google Calendar and Gmail connections
+  give their Operator (`calendar_events`, `calendar_add`, `gmail_read`,
+  `gmail_draft`, `gmail_label`).
 - A person's own phone numbers: `own-numbers`, which lists an account's numbers,
   points their callbacks and opens the account that sends from one, and
   `own-number-door`, which hears their texts.

@@ -1,5 +1,6 @@
 // Hostnames are shared names: keep the provider's claim and mail while trashed.
-import type { Kind } from './confirm.ts'
+import type { Kind } from '@yaks/dashboard/confirm-kind'
+import type { Env } from './env.ts'
 import type { Directory, Host } from './directory.ts'
 import { release } from './domains.ts'
 import { domainMail } from './mail-domains.ts'
@@ -24,7 +25,7 @@ export let binnedDomain = async (dir: Directory, host: Host, who: Who) => {
 /** A hostname to release, and the zone here that holds its DNS, if any. */
 export type Releasing = Host & { zone: Awaited<ReturnType<typeof zoneHeld>> }
 
-export let trashedDomain: Kind<Releasing> = {
+export let trashedDomain: Kind<Releasing, Env> = {
   kind: 'domainerase',
   find: async (dir, space, target, env) => {
     let h = (await dir.hosts(space)).find((h) => h.eid == target)

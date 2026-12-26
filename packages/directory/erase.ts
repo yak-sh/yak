@@ -16,6 +16,7 @@ import {
 } from '@yaks/domains/erasure'
 import { erasureHost, keeping as homes } from '@yaks/platform/domain-host'
 import { apex, appUrl, type Host as HostEnv } from '@yaks/platform/host'
+import { LIFE } from '@yaks/identity/confirm'
 import { confirmation } from '@yaks/mail/letters'
 import { envelope } from '@yaks/platform/host'
 import { platformSpace, protectedSpace } from '@yaks/platform/names'
@@ -36,8 +37,7 @@ export type Directory = Owning<Space> & {
   lines: (space: Space) => Promise<Doomed['lines']>
 }
 
-/** How long a confirmation link can authorize its named action. */
-export let LIFE: number = 60 * 60_000
+export { LIFE }
 
 // What the letter carries: the space, the person it was mailed to, the unix
 // second it dies, and whether the button under it trashes or erases. The kernel signs

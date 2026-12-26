@@ -5,6 +5,7 @@
 // hands on (@yaks/visits/arrival).
 import { type Bundle, signed } from '@yaks/graph'
 import type { Options } from '@yaks/forms/graph'
+import type { SignupHost } from '@yaks/forms/signup'
 import { emailOf } from '@yaks/people/row'
 import type { Namespace } from '@yaks/durable-object/door'
 import type { Stored } from './graph.ts'
@@ -32,13 +33,41 @@ export let formsOptions = (
   known: async (person) =>
     (await import('./recognized.ts')).recognized(at, person),
   // The app's directory row says it holds a form, so the sign-up tools ask
-  // only the apps that do (operator-signup.ts) and wake no other store.
+  // only the apps that do (@yaks/operator/operator-signup) and wake no other store.
   held: async () => {
     let { STORE } = at.env
     if (!STORE || !at.app || at.context) return
     await formed({ STORE }, at.app, at.now())
   },
 })
+
+/** What the store `at` lends a sign-up held in it by text, and its people's
+ * private calendars (@yaks/forms/signup, @yaks/forms/feed). */
+export let signupHost = (
+  at: Pick<Stored, 'app' | 'env' | 'graph' | 'now'>,
+): SignupHost => {
+  let people = () => import('./recognized.ts')
+  let recognized = async (person: string) =>
+    (await people()).recognized(at, person)
+  let proved = async (person: string) => (await people()).proved(at, person)
+  return {
+    graph: at.graph,
+    app: at.app,
+    now: at.now,
+    recognized,
+    proved,
+    // A text claims a phone; only what the platform proved joins the app's own
+    // people.
+    known: async (person) => {
+      let [row, { phone }, { withPhone }] = await Promise.all([
+        recognized(person),
+        proved(person),
+        import('@yaks/people'),
+      ])
+      return phone ? withPhone(row, phone) : {}
+    },
+  }
+}
 
 /** Mark in the directory that the app `app` holds a form. */
 export let formed = (

@@ -59,7 +59,7 @@ import { meta } from './speaks.ts'
 import type { TrashPiece } from '@yaks/directory/effects'
 import { type Given, VISITS, visits } from '@yaks/visits/visits'
 import { ledgerOf } from './visit.ts'
-import type { Kind } from './confirm.ts'
+import type { Kind } from '@yaks/dashboard/confirm-kind'
 import { purgeTunnel } from './tunnel.ts'
 import { wiped } from './build-door.ts'
 import { reachChanged, toolsOf, viewsMoved } from './declared.ts'
@@ -129,10 +129,10 @@ export let refused = (space: Space, env: HostEnv): Promise<string> =>
   blocked(space, env, plans)
 
 // Erasing one app from retained trash, as a person
-// confirms it (confirm.ts). Two steps, and an agent takes at most the first:
+// confirms it (@yaks/identity/confirm). Two steps, and an agent takes at most the first:
 // app_delete puts it in the trash, and app_erase asks. The door names the app
 // by eid, because a trashed app's slug may already be another app's.
-export let trashedApp: Kind<App> = {
+export let trashedApp: Kind<App, Env> = {
   kind: 'app',
   find: async (dir, space, eid) => {
     let found = await dir.binned(space, eid)
@@ -1104,7 +1104,7 @@ export let closed = async (
 export let untrashAccount = (dir: Directory, person: string, who: Who) =>
   mark(dir, person, who, null)
 
-export let trashedAccount: Kind<Closing> = {
+export let trashedAccount: Kind<Closing, Env> = {
   kind: 'account',
   find: async (dir, space, target, env) =>
     platformSpace(space) && await account(env, target)

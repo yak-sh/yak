@@ -393,7 +393,7 @@ import { posting } from '@yaks/mail/posting'
 import { subscription } from '@yaks/mail/notices'
 import { noticing } from './notices.ts'
 import { door as formDoor, FORM } from '@yaks/forms/routes'
-import { formsOptions } from './forms-host.ts'
+import { formsOptions, signupHost } from './forms-host.ts'
 import {
   Denied,
   type Level,
@@ -7811,12 +7811,12 @@ export class Store extends Durable {
       }
     }
     if (path == '/signup' && kernel) {
-      let { signupIn } = await import('./signup.ts')
-      return signupIn(request, this.#stored(this.#graph))
+      let { signupIn } = await import('@yaks/forms/signup')
+      return signupIn(request, signupHost(this.#stored(this.#graph)))
     }
     if (path == '/calendar' && kernel) {
-      let { calendarIn } = await import('./calendar.ts')
-      return calendarIn(request, this.#stored(this.#graph))
+      let { calendarIn } = await import('@yaks/forms/feed')
+      return calendarIn(request, signupHost(this.#stored(this.#graph)))
     }
     // An app's form, whoever asks (@yaks/forms/routes): the edge vouches the
     // person and answers the browser (forms.ts).

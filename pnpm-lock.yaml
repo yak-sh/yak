@@ -3465,6 +3465,9 @@ importers:
       '@yaks/effects':
         specifier: 0.2.43
         version: link:../effects
+      '@yaks/events':
+        specifier: 0.2.33
+        version: link:../events
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
@@ -3474,6 +3477,9 @@ importers:
       '@yaks/phone':
         specifier: 0.2.43
         version: link:../phone
+      '@yaks/query':
+        specifier: 0.2.43
+        version: link:../query
       '@yaks/ui':
         specifier: 0.2.43
         version: link:../ui
@@ -5822,6 +5828,9 @@ importers:
       '@yaks/feedback':
         specifier: 0.2.43
         version: link:../feedback
+      '@yaks/forms':
+        specifier: 0.2.33
+        version: link:../forms
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp

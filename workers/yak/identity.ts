@@ -152,7 +152,7 @@ import {
   trashSpace,
   went,
 } from './erase.ts'
-import { type Kind, ticketed as confirmed } from './confirm.ts'
+import { ticketed as confirmed } from '@yaks/identity/confirm'
 import { heldNumber, trashedNumber } from './number-trash.ts'
 import { trashedTunnel } from './tunnel.ts'
 import { retiredStorage } from './durable-retirement.ts'
@@ -291,7 +291,7 @@ import {
 import { browserOf } from '@yaks/identity/browser-cookie'
 import { domainOf } from '@yaks/platform/routes'
 import type { SessionSeed } from './browser-sessions.ts'
-import { confirmDoor } from '@yaks/dashboard/confirm-kind'
+import { confirmDoor, type Kind } from '@yaks/dashboard/confirm-kind'
 import { DASHBOARD, PENCIL } from '@yaks/dashboard/site-nav'
 import { versionOf } from '@yaks/directory/running'
 import {
@@ -685,7 +685,7 @@ let closing = async (
 }
 
 // Every act only a person may confirm, by the name its door carries
-// (confirm.ts): one door, and the kinds as data.
+// (@yaks/identity/confirm): one door, and the kinds as data.
 let KINDS = Object.fromEntries(
   [
     trashedApp,
@@ -698,7 +698,7 @@ let KINDS = Object.fromEntries(
     trashedTunnel,
   ].map((
     k,
-  ) => [k.kind, k as Kind<unknown>]),
+  ) => [k.kind, k as Kind<unknown, Env>]),
 )
 
 // `/space/<slug>/confirm/<kind>/<target>`, the only door an act that cannot

@@ -63,7 +63,7 @@ export type Request = {
   // group's (./operator-text-arrivals.ts `textedOperator`).
   group?: string[]
   // In a group text, those in `group` the number it reached may not text:
-  // they have not agreed to its texts or replied STOP to it (operator-signup.ts
+  // they have not agreed to its texts or replied STOP to it (./operator-signup.ts
   // `unagreed`). While any are, the answer goes to its sender alone.
   withheld?: string[]
   // In a group text or a shared chat or voice room, the speaker whose words
