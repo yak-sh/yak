@@ -150,7 +150,8 @@ let phoneDoor = async (
     return streamDoor(req, env)
   }
   if (phone && phone.own) {
-    let { heldDoor, slowly } = await import('./number-door.ts')
+    let { heldDoor } = await import('./number-door.ts')
+    let { slowly } = await import('@yaks/phone/number-door')
     let { lineDoor } = await import('./operator-line.ts')
     return await slowly(
       async () =>

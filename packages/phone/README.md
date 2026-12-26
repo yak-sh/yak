@@ -637,6 +637,9 @@ equal(JSON.parse(line.clear()), { event: 'clear' })
 | `@yaks/phone/plugin`         | `lent`, `texters`, `routes`: what a provider plugin is built from                                          |
 | `@yaks/phone/tools`          | `runs()`: `text_send`, and with a `reach` the number tools                                                 |
 | `@yaks/phone/number-tools`   | `runs()`: the tools for a space's own numbers                                                              |
+| `@yaks/phone/chosen`         | `chosenPhones(host)`: which lent phone a text or call goes through, its number checked before each send    |
+| `@yaks/phone/pool`           | `pooled`, `pick`, `pairedApp`: a shared pool of numbers, each texting one person for one app               |
+| `@yaks/phone/number-door`    | `callbackUrl`, `heldDoor`, `slowly`: the URL a provider calls with each text to a number                   |
 | `@yaks/phone/number-host`    | `Keeping`: what a host lends the three below                                                               |
 | `@yaks/phone/number-voice`   | `claimVoice`, `syncVoice`, `revealVoice`, `ownersLeft`: softphone sign-ins and which ways calls go         |
 | `@yaks/phone/number-release` | `returnNumber`, `finishRelease`, `releaseStatus`: giving a number back, retried until the carrier confirms |

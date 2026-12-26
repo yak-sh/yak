@@ -7,7 +7,7 @@
 // The app's number is its directory row's `phone{number}`, which an owner
 // writes by putting a number the space bought on the app (numbers.ts
 // `number_assign`). Until then an app in a paid space texts from the
-// platform's shared pool of numbers (text-pool.ts), and one in a free space
+// platform's shared pool of numbers (@yaks/phone/pool), and one in a free space
 // is in its pilot: its texts leave from the platform's toll-free number
 // (operator-texts.ts `texter`), and only to someone who agreed to the
 // platform's own texts.
@@ -42,7 +42,7 @@ import {
   type Sender,
   type Text,
 } from '@yaks/phone'
-import { appStore, directoryOf } from './directory.ts'
+import { appStore, directoryOf, stamp } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { KERNEL, type Meta, metaOf } from '@yaks/store/meta'
@@ -50,7 +50,7 @@ import { countedTexts } from './meter.ts'
 import { charged, costOf, unpaid } from '@yaks/billing/text-spend'
 import { Undeliverable, Unsent } from '@yaks/host/senders'
 import { paid as paidFor } from '@yaks/platform/plans'
-import { pooled } from './text-pool.ts'
+import { pooled } from '@yaks/phone/pool'
 import { writes } from '@yaks/member'
 
 let DAY = 86_400_000
@@ -90,7 +90,7 @@ export let sentBy = async (
  * The texter an app's store sends through: from the app's own number, as
  * the store last heard it from the directory (`number`, empty for none);
  * else, in a paid space, from a number in the platform's shared pool
- * (text-pool.ts); else in its pilot from the platform's. Counted against the
+ * (@yaks/phone/pool); else in its pilot from the platform's. Counted against the
  * space it stands in (`space`, its eid). `app` is the app's eid.
  */
 export let appTexter = (
@@ -106,7 +106,19 @@ export let appTexter = (
     let at = await dir.at(space() ?? '')
     if (!at) throw new Error('this store cannot name its space')
     let { from, via } = await sentBy(text, number(), paidFor(at.tier), {
-      pooled: (to) => pooled(env, app() ?? '', to),
+      pooled: (to) =>
+        pooled(
+          {
+            pool: dir.pool,
+            pairs: dir.pairs,
+            pair: (pool_pair) =>
+              stamp(env, {
+                entities: [{ entity: { eid: '$pair' }, pool_pair }],
+              }),
+          },
+          app() ?? '',
+          to,
+        ),
       agreed: async (to) => {
         let person = await dir.phoned(to)
         return person ? (await dir.texting(person))?.number : undefined

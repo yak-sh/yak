@@ -256,7 +256,7 @@ let signedUp = async (env: Env, arrival: Arrival, person?: string) => {
 /**
  * A text that arrived. One at an app's own number is that app's
  * (app-texts.ts), and one at a number in the shared pool is the app that
- * number texts its sender for (text-pool.ts). At the platform's: STOP takes
+ * number texts its sender for (@yaks/phone/pool). At the platform's: STOP takes
  * back the sender's consent, START (or YES, from someone whose consent is
  * gone) gives it again, and both and HELP are answered in the campaign's
  * words; anything else from a person who agreed to texts is a request to
@@ -279,8 +279,12 @@ export let arrived = async (
   let platform = !arrival.rcs && await platformAt(env, arrival.from)
   if (held?.line.pool) {
     if (platform) return
-    let { poolArrived } = await import('./text-pool.ts')
-    return await poolArrived(env, arrival)
+    let { pairedApp } = await import('@yaks/phone/pool')
+    let app = await pairedApp(dir, arrival)
+    let at = app ? await dir.appAt(app) : null
+    if (!at) return
+    let { appArrived } = await import('./app-texts.ts')
+    return await appArrived(env, at, arrival)
   }
   let line = arrival.rcs ? null : await dir.lined(arrival.to)
   if (line) {

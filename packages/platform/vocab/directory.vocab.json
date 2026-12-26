@@ -1865,7 +1865,7 @@
           "stamped": true
         }
       },
-      "$comment": "workers/yak/text-pool.ts."
+      "$comment": "@yaks/phone/pool."
     },
     "phone_login": {
       "$id": "urn:uuid:82f7fa04-6d1a-40b3-9d33-b15fda960e02",

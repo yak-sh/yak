@@ -4099,7 +4099,7 @@ export let directoryRows = (rows: {
       let space = await self.at(held.space)
       return space ? { space, line: held } : null
     },
-    // The numbers in the platform's shared pool (text-pool.ts), held and in
+    // The numbers in the platform's shared pool (@yaks/phone/pool), held and in
     // no trash, in the order a pool number is chosen.
     pool: async (): Promise<PhoneLine[]> =>
       (await query(

@@ -1,5 +1,5 @@
 // An app of a paid space with no number of its own texts from yaks.app's
-// shared pool (text-pool.ts): each pool number texts one person for one app,
+// shared pool (@yaks/phone/pool): each pool number texts one person for one app,
 // so two apps texting the same person go from different numbers, and what
 // the person texts back reaches the app that texted them from it. Telnyx is
 // in memory at its HTTP boundary.
@@ -10,7 +10,7 @@ import { META, stamp, storeName } from './directory.ts'
 import { declared } from './directory-fixture.ts'
 import { endpoints } from './endpoints.ts'
 import { arrived } from './operator-texts.ts'
-import { FULL } from './text-pool.ts'
+import { FULL } from '@yaks/phone/pool'
 import { ADA, ADA_OWNS, as, platform, seeded, visit } from './serving-probe.ts'
 
 let POOL = ['+18005550001', '+18005550002']
