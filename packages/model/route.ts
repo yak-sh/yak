@@ -627,7 +627,10 @@ type SubscriptionAsked = {
 
 type SubscriptionChoice = Routed & { account: Eid; under: number }
 
-let starts = (r: Reading) => Date.parse(r.resets!) - r.window * 60_000
+// The earliest a reading of its window could be. A reset is reported to the
+// whole second and by the provider's clock, so the first reading of a new week
+// can seem to come just before that week starts.
+let starts = (r: Reading) => Date.parse(r.resets!) - r.window * 60_000 - LATE
 let fresh = (at: number, start: number, now: number) =>
   at >= start && at <= now + LATE && now - at < HOURS * 60_000
 

@@ -54,6 +54,22 @@ test('a weekly-only Codex plan can route with a credit balance', () => {
   }])
 })
 
+test('the first reading of a new week counts, though its reset is rounded up', () => {
+  let at = '2026-12-26T22:57:26.703Z'
+  let fresh = { at, overage_at: at, used: 0, resets: '2027-01-02T22:57:27Z' }
+  equal(
+    subscriptionDecision({
+      offers,
+      readings: [{ ...week, ...fresh }],
+      accounts: [codex],
+      grade: 'strong',
+      work: 'code',
+      now: Date.parse('2026-12-26T23:06:00Z'),
+    }).chosen?.account,
+    codex.account,
+  )
+})
+
 test('Codex does not route past its weekly or reported secondary window, even in realtime', () => {
   for (
     let readings of [[{ ...week, used: 100 }], [week, hours], [week, {
