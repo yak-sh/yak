@@ -6,13 +6,15 @@
     ".": "./mod.ts",
     "./s3": "./s3.ts",
     "./b2": "./b2.ts",
-    "./bucket": "./bucket.ts"
+    "./bucket": "./bucket.ts",
+    "./exclusions": "./exclusions.ts"
   },
   "runs": {
     ".": ["node", "worker"],
     "./s3": ["node", "worker"],
     "./b2": ["node"],
-    "./bucket": ["node", "worker"]
+    "./bucket": ["node", "worker"],
+    "./exclusions": ["node", "worker"]
   },
   "license": "Apache-2.0",
   "description": "Bounded, encrypted, versioned backup streams with verified restore.",

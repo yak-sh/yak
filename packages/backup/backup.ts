@@ -9,6 +9,7 @@ import { planting } from './tree.ts'
 import type {
   Anchor,
   Compression,
+  Cut,
   Destination,
   Options,
   Payload,
@@ -16,6 +17,22 @@ import type {
   Source,
   SourceEntry,
 } from './types.ts'
+
+/** How long after its cut a backup may still be written, so a retry never
+ * finishes a run from an old checkpoint. */
+export let RUN_MS: number = 86_400_000
+
+// Asked before each entry, so a run that is too old stops early.
+let fresh = (cut: Cut | undefined, now: number) => {
+  if (!cut) return
+  if (
+    !cut.ledger || !Number.isSafeInteger(cut.through) || cut.through < 0 ||
+    !(cut.at <= now)
+  ) throw new Error('invalid backup cut')
+  if (now - cut.at > RUN_MS) {
+    throw new Error('the backup ran more than a day past its cut')
+  }
+}
 
 let instant = (text: string): string => new Date(text).toISOString()
 
@@ -93,6 +110,8 @@ export let backup = async (
   if (expiresAt <= createdAt || retainUntil < expiresAt) {
     throw new Error('invalid backup retention')
   }
+  let { cut } = options
+  fresh(cut, clock.now())
   let age = sealer(to)
   let write = writing(age, destination, retainUntil, clock)
   let list = settling(
@@ -103,6 +122,7 @@ export let backup = async (
     bytes = 0,
     minimum = retainUntil
   for await (let entry of source.entries) {
+    fresh(cut, clock.now())
     let row = await list(entry)
     if (!row) continue
     await page.add(row)
@@ -110,6 +130,7 @@ export let backup = async (
     entries = counted(entries + 1)
     bytes = counted(bytes + row.bytes)
   }
+  fresh(cut, clock.now())
   let root = await writing(age, destination, minimum, clock)(encode(
     {
       format: 2,
@@ -119,6 +140,7 @@ export let backup = async (
       expiresAt: minimum,
       entries,
       bytes,
+      ...cut ? { cut } : {},
       pages: await page.finish(),
     } satisfies Catalog,
   ))

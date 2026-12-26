@@ -243,4 +243,74 @@ inventory order. Inventory traversal holds one page and a bounded branch per
 tree level; a body is read and decompressed one part at a time. Earlier entries
 can be delivered before a later failure: stage output and commit it only after
 every body and the inventory iterator have reached EOF. The caller owns checks
-of logical counts, restore targets, erasures and recipient authorization.
+of logical counts, restore targets and recipient authorization, and leaves out
+what `exclusions` names.
+
+## Erasures
+
+A locked part can't be rewritten, so something erased at the source stays in
+older backups until they expire. `@yaks/backup/exclusions` records what a
+restore must leave out:
+
+- An **exclusion** is one committed erasure:
+  `{ seq, id, at, addresses: [{ kind, id }] }`. `seq` counts up from 1 with no
+  gaps. An address uses an id that outlives renames and moves.
+- A **ledger** is the name of one source's sequence of exclusions.
+- The **witness** records the exact version of each uploaded exclusion and the
+  ledger's last sequence number. Keep it outside both the source account and the
+  destination account. It holds no addresses.
+- The **cut** is `{ ledger, through, at }`, read before a backup's first entry.
+  `through` is the last sequence number that, with every one before it, was both
+  sent and finished deleting. An erasure still under way at the cut comes after
+  it, since its data may be in the backup.
+
+```ts
+import { omitting, publishing, type Receipt } from '@yaks/backup/exclusions'
+import { equal } from '@yaks/testing'
+import { generateIdentity, identityToRecipient } from 'age-encryption'
+
+let recipient = await identityToRecipient(await generateIdentity())
+let receipts: Receipt[] = []
+let publish = publishing(
+  'example',
+  { put: () => Promise.resolve(crypto.randomUUID()) },
+  {
+    through: () => Promise.resolve(receipts.length),
+    get: (_ledger, seq) => Promise.resolve(receipts[seq - 1]),
+    record: (_ledger, receipt) => {
+      receipts.push(receipt)
+      return Promise.resolve()
+    },
+  },
+  [recipient],
+)
+let addresses = [{ kind: 'app', id: 'a1' }]
+await publish({ seq: 1, id: 'e1', at: Date.now(), addresses })
+equal(receipts.map((receipt) => receipt.seq), [1])
+equal(omitting(addresses)('app', 'a1'), true)
+```
+
+The source stores the exclusion in the same write that commits the erasure, and
+publishes it afterwards with retries, so an erasure never waits for the
+destination. `publish` resolves once the witness has the receipt. A repeat of
+the same `seq` and `id` is safe, and a later exclusion is refused while an
+earlier one is unsent.
+
+Pass the cut as `options.cut` and `backup` keeps it in the root. A run more than
+`RUN_MS` (one day) past its cut fails without anchoring. `restore` refuses a
+backup with a cut unless its last argument, `{ destination, witness }`, supplies
+every exclusion from the cut to the witness's last one.
+`exclusions.omits(kind,
+id)` then answers whether to leave something out.
+Exclusions can keep arriving until the source stops, so read them after it has.
+
+An exclusion is kept for `HOLD_MS` (24 days) from its upload. A root that
+expires 12 days after its run starts is at most 13 days past its cut, which
+leaves 11 days for an erasure that was sent before the cut and was still
+deleting. One that takes longer makes the restore fail, not pass without it. The
+destination's lock must be at least as long as `HOLD_MS`. The witness never
+loses its last sequence number.
+
+If the source account is lost while an exclusion is still unsent, a restore
+can't know of it and brings that data back. Send exclusions as they are
+committed, and report one that stays unsent.

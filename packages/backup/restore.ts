@@ -1,4 +1,5 @@
 // An owner restores from the independent anchor, without the writer's index.
+import { type Evidence, exclusionsSince } from './exclusions.ts'
 import { type Catalog, counted, type Listed, rowsOf } from './inventory.ts'
 import { decode, type Read, reading, same } from './objects.ts'
 import { decompress, restoring } from './streams.ts'
@@ -49,13 +50,15 @@ let entriesOf = async function* (
   }
 }
 
-/** Open the anchored root. Consume each body through EOF before taking the next entry. */
+/** Open the anchored root. A backup with a cut needs `evidence` of what was
+ * erased since, and is refused unless all of it can be read. Consume each body through EOF before taking the next entry. */
 export let restore = async (
   root: Root,
   expected: { source: string; compatibility?: string },
   destination: Pick<Destination, 'get'>,
   anchor: Pick<Anchor, 'read'>,
   identity: string,
+  evidence?: Evidence,
 ): Promise<Restored> => {
   let pinned = await anchor.read()
   if (!pinned || !same(pinned, root)) {
@@ -73,5 +76,19 @@ export let restore = async (
   let { pages: _, ...inventory } = catalog
   counted(inventory.entries)
   counted(inventory.bytes)
-  return { inventory, entries: entriesOf(read, catalog) }
+  let { cut } = inventory
+  if (!cut != !evidence) {
+    throw new Error(
+      cut
+        ? 'this backup needs the exclusions recorded since its cut'
+        : 'this backup records no cut to read exclusions from',
+    )
+  }
+  let exclusions = cut && evidence &&
+    await exclusionsSince(cut, evidence, identity)
+  return {
+    inventory,
+    ...exclusions ? { exclusions } : {},
+    entries: entriesOf(read, catalog),
+  }
 }

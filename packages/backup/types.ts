@@ -1,6 +1,7 @@
 // Portable contracts for sources, exact destination versions and independent anchors.
 
 import type { Clock } from '@yaks/fp'
+import type { Exclusions } from './exclusions.ts'
 
 export type Json = null | boolean | number | string | Json[] | {
   [key: string]: Json
@@ -40,8 +41,16 @@ export type Reuse = {
   get(key: string): Promise<Payload | undefined>
   put(key: string, payload: Payload): Promise<void>
 }
+/** Where a backup stands among its source's erasures. Read it before the first
+ * entry. `through` is the last sequence number that, with every one before it,
+ * was both sent and finished: nothing it names can be in the backup. `at` is
+ * when it was read, in epoch milliseconds. */
+export type Cut = { ledger: string; through: number; at: number }
 export type Options = {
   clock?: Partial<Clock>
+  /** For a source that records erasures: a restore then requires every
+   * exclusion after this cut. */
+  cut?: Cut
   expiresAt: string
   retainUntil?: string
   reuse?: Reuse
@@ -54,6 +63,7 @@ export type Inventory = {
   expiresAt: string
   entries: number
   bytes: number
+  cut?: Cut
 }
 export type RestoredEntry = {
   name: string
@@ -64,5 +74,7 @@ export type RestoredEntry = {
 }
 export type Restored = {
   inventory: Inventory
+  /** What was erased since the cut, which the caller must leave out. */
+  exclusions?: Exclusions
   entries: AsyncIterable<RestoredEntry>
 }
