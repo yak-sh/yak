@@ -882,6 +882,9 @@ is how T-161675 measured 80 of them.
   retry (packages/api/save.ts) rather than repeated close callbacks. In a save
   query, an entity waiting on time and one missing its non-time eligibility look
   alike; only the former owns a clock retry.
+  The directory logs its own as `yak store rows`, at most a line a minute: rows
+  by route and, under each, its costliest statements. Read those lines in
+  Workers Logs to name what the directory reads.
 - The examples to look at live in the `yourname` space (M-37804).
 
 ## Tests
