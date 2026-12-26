@@ -303,6 +303,9 @@ export type Served = Host & {
 export type ComposeOpts = {
   /** Runner lent by an app-serving host. */
   appRunner?: Host['appRunner']
+  /** the HTTP transport the host lends its plugins; a new connection for each
+   * request where absent */
+  fetch?: typeof fetch
   /** The config file this host was read from, which a restart it is asked
    * for reads the box's roles from. */
   path?: string
@@ -875,7 +878,7 @@ let composed = async (
         // Past the declared facets, which name only what a role imports.
         load: <M>(plugin: string, name: string) =>
           load(plugin, name as keyof Facets) as Promise<M | null>,
-        fetch: freshFetch(),
+        fetch: opts.fetch ?? freshFetch(),
         notice: (call) =>
           remoteKnocks(
             who(call)?.via,

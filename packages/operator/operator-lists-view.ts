@@ -103,8 +103,8 @@ let row = (
 
 /**
  * One list under its title: the first `SHOWN` rows, the rest folded under
- * one line that says how many, or the lines it said, or that their machine
- * did not answer; null where it holds nothing. `action` is where a choice is
+ * one line that says how many, or the lines it said, or why it could not be
+ * read; null where it holds nothing. `action` is where a choice is
  * sent, and `back` the page it returns to.
  */
 export let listOf = (listed: Listed, action: string, back: string): Node => {
@@ -132,7 +132,7 @@ export let listOf = (listed: Listed, action: string, back: string): Node => {
     ? h(
       Empty,
       { className: 'Talk_List' },
-      h('p', null, `Your machine is off, so ${title} can’t be read now.`),
+      h('p', null, `${title} can’t be read now.`),
       h('p', { className: 'Talk_List_Why' }, off),
     )
     : asks.length

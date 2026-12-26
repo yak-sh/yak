@@ -1296,50 +1296,6 @@
       },
       "$comment": "@yaks/dashboard/dashboard"
     },
-    "mcp_list": {
-      "$id": "urn:uuid:efa91fd0-5143-499c-9d8b-d4973166f643",
-      "component": true,
-      "type": "object",
-      "description": "One list an MCP server a person connected offers their Operator's page, drawn beside the conversation with no model turn, on an entity of its own whose `doc{title}` heads it: the `server`'s `tool` called with `args` (a JSON object, read whole), whose rows are drawn in its order. `waits` says its rows wait on the person, so the bar and the installed page's icon count them; `ord` is its place among the server's lists.",
-      "properties": {
-        "server": {
-          "$id": "urn:uuid:49048993-1b6a-4b80-8281-47dc3b0738a6",
-          "type": "string",
-          "ref": "entity",
-          "death": "cascade"
-        },
-        "tool": {
-          "$id": "urn:uuid:3a235c4b-3896-4431-aeaf-975025e884b1",
-          "type": "string"
-        },
-        "args": {
-          "$id": "urn:uuid:eba24652-433b-4118-b280-690cdb6a404b",
-          "type": "string"
-        },
-        "waits": {
-          "$id": "urn:uuid:b3624980-a318-4920-9b67-b510e9502659",
-          "type": "boolean"
-        },
-        "ord": {
-          "$id": "urn:uuid:e60bc00e-f6dd-4e34-9d28-ef51fc70fbc9",
-          "type": "number"
-        }
-      },
-      "$comment": "operator-lists.ts"
-    },
-    "mentions": {
-      "$id": "urn:uuid:afd68ea5-1a1c-4cae-af3b-884df8b92fc0",
-      "component": true,
-      "type": "object",
-      "description": "On an `mcp_server` row: where an id that server's rows carry (such as T-123) opens, as `url` with `{id}` where the id goes. The Operator page links each such id in a reply there.",
-      "properties": {
-        "url": {
-          "$id": "urn:uuid:0cdbe93f-4513-4d12-80c6-89cea3b3e6d0",
-          "type": "string"
-        }
-      },
-      "$comment": "operator-draw.ts `opening`"
-    },
     "oauth_grant": {
       "$id": "urn:uuid:7fecc1c7-0031-4929-8119-ec4280990c69",
       "component": true,

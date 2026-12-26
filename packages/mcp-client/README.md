@@ -245,6 +245,25 @@ is the entity whose tunnel reaches it, and `url` is the server's path there
 the tunnel can ask it, so `connect` refuses such a server without the host's
 `fetch`, and a 401 from it asks for no sign-in.
 
+An `mcp_list{server, tool, args, waits, ord}` row, titled by its `doc{title}`,
+is one list a server offers beside its person's conversation (@yaks/operator):
+the tool it calls, with `args` as JSON text. `mentions{url}` on a server's row
+says where an id its rows carry opens.
+
+```json
+{
+  "entity": { "eid": "$list" },
+  "doc": { "title": "What needs you" },
+  "mcp_list": {
+    "server": "<mcp_server eid>",
+    "tool": "task_list",
+    "args": "{}",
+    "waits": true,
+    "ord": 0
+  }
+}
+```
+
 `graphToolName` creates the displayed tool name, which is also the tool's
 identity in a graph: a `tool` entity's id is derived from its name. Renaming the
 label changes future exposed tool names.

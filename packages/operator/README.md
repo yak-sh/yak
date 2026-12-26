@@ -289,6 +289,10 @@ own harness (`@yaks/harness`) answers, with its tools, helpers and schedules.
 The same session opens in `yak session tui`. The page hears each step from the
 host's commits, whichever process made them.
 
+`box-lists` lends `lists-reader` that host's own `mcp_server` rows, called with
+the sign-ins `yak auth` made. A server offers the page a list by an `mcp_list`
+row ([@yaks/mcp-client](../mcp-client/README.md#graph-server-definitions)).
+
 ## App Operator API
 
 `app-operator` handles app requests to `/api/operator/`: visitor chat, page

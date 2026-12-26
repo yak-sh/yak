@@ -36,6 +36,7 @@ export const fixture = (instructions?: string) => {
       required: ['html'],
     },
   }]
+  let structured: unknown
   let failCall = false, toolError = false
   const fetcher = edge(async (input, init) => {
     const req = new Request(input, init)
@@ -59,7 +60,8 @@ export const fixture = (instructions?: string) => {
       ? { tools }
       : {
         content: [{ type: 'text', text: 'https://example.test/mockup/1' }],
-        structuredContent: { saved: body.params.arguments.html },
+        structuredContent: structured ??
+          { saved: body.params.arguments.html },
         isError: toolError,
       }
     return Response.json({ jsonrpc: '2.0', id: body.id, result }, {
@@ -78,6 +80,10 @@ export const fixture = (instructions?: string) => {
     },
     describe: (description = 'Publish a mockup', title?: string) => {
       tools = tools.map((t) => ({ ...t, title, description }))
+    },
+    /** what each call answers as its structured content */
+    answer: (said: unknown) => {
+      structured = said
     },
     fail: () => {
       failCall = true

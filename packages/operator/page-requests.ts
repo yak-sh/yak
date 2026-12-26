@@ -18,7 +18,7 @@ import { background, caught } from '@yaks/workerd/defects'
 import { attachedOf, type File as Kept } from './operator-files.ts'
 import { type Who } from '@yaks/platform/caller'
 import { vouched } from '@yaks/platform/caller'
-import { backTo, chatPath, managePath, upgrading } from '@yaks/platform/routes'
+import { chatPath, managePath, upgrading } from '@yaks/platform/routes'
 import { aboutPath } from '@yaks/dashboard/side-parts'
 import { BROWSER_ZONE, timeZone } from '@yaks/dashboard/local-time'
 import { SLUG } from '@yaks/platform/names'
@@ -38,7 +38,7 @@ import type { Host } from '@yaks/platform/host'
 import type { Directory } from '@yaks/platform/directory-client'
 import type { Calling } from './operator-calling.ts'
 import type { ConversationRead } from './conversation-read.ts'
-import type { ListsReads } from './lists-reader.ts'
+import { choicePressed, type ListsReads } from './lists-reader.ts'
 import type { Sending } from './operator-send.ts'
 import type { StoreAnswers } from './store-answer.ts'
 
@@ -259,33 +259,9 @@ async (
       ? Response.json({ message: standing.refused }, { status: 400 })
       : Response.json(standing)
   }
-  // A choice pressed beside a row of their lists (operator-lists.ts), sent on as
-  // their own answer; the page it was pressed on is drawn again without it.
+  // A choice pressed beside a row of their lists (operator-lists.ts).
   if (q.has('asks') && req.method == 'POST') {
-    let form = await req.formData()
-    let said = (k: string) => String(form.get(k) ?? '')
-    try {
-      await host.answered(
-        env,
-        who.person ?? '',
-        space.eid,
-        said('server'),
-        said('ask'),
-        said('choice'),
-      )
-    } catch (e) {
-      if (!(e instanceof CallError)) throw e
-      return new Response(`Your answer could not be saved: ${e.message}`, {
-        status: 409,
-        headers: { 'content-type': 'text/plain; charset=utf-8' },
-      })
-    }
-    return new Response(null, {
-      status: 303,
-      headers: {
-        location: backTo(env, said('back'), chatPath(space.slug)),
-      },
-    })
+    return await choicePressed(host.answered, req, env, space, who.person ?? '')
   }
   if (q.has('alerts') && req.method == 'POST') {
     let form = await req.formData()

@@ -17,6 +17,8 @@ import type {
 } from '@yaks/connections/connected-mcp'
 import type { ConnectionEnv } from '@yaks/connections/connection-reads'
 import type { Directory } from '@yaks/platform/directory-client'
+import type { Space } from '@yaks/platform/directory-types'
+import { backTo, chatPath } from '@yaks/platform/routes'
 import { caught } from '@yaks/workerd/defects'
 import { CallError } from '@yaks/tools/errors'
 import { refuse } from '@yaks/tools/arguments'
@@ -143,7 +145,7 @@ let said = (rows: Bundle[]) =>
  * reads, and the person's servers. */
 export type ListsHost<E extends ConnectionEnv> =
   & {
-    directory: (env: E) => Directory
+    directory: (env: E) => Pick<Directory, 'listings'>
     reading: (env: E) => Pick<Directory, 'mentionServers'>
   }
   & Pick<ConnectedServers<E>, 'runConnectedCommand' | 'runConnectedCommands'>
@@ -314,4 +316,37 @@ export let listsReads = <E extends ConnectionEnv>(
     )
 
   return { mentionsOf, listingOf, listsOf, answered }
+}
+
+/** A choice pressed beside a row of `person`'s lists, sent on as their own
+ * answer; the page it was pressed on is drawn again without it. */
+export let choicePressed = async <E extends ConnectionEnv>(
+  answered: ListsReads<E>['answered'],
+  req: Request,
+  env: E,
+  space: Pick<Space, 'eid' | 'slug'>,
+  person: string,
+): Promise<Response> => {
+  let form = await req.formData()
+  let said = (k: string) => String(form.get(k) ?? '')
+  try {
+    await answered(
+      env,
+      person,
+      space.eid,
+      said('server'),
+      said('ask'),
+      said('choice'),
+    )
+  } catch (e) {
+    if (!(e instanceof CallError)) throw e
+    return new Response(`Your answer could not be saved: ${e.message}`, {
+      status: 409,
+      headers: { 'content-type': 'text/plain; charset=utf-8' },
+    })
+  }
+  return new Response(null, {
+    status: 303,
+    headers: { location: backTo(env, said('back'), chatPath(space.slug)) },
+  })
 }

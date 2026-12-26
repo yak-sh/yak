@@ -5,9 +5,13 @@ import { at } from '@yaks/harness/testing'
 import { equal, ok, test } from '@yaks/testing'
 import { operatorTalk } from './operator-talk.ts'
 import { derivedEid } from '@yaks/graph/identity'
+import { fixture } from '../mcp-client/testing.ts'
+import { type Listed, listsIn, operatorLists } from './operator-lists.ts'
 
 let person = crypto.randomUUID()
 let config = at()
+let remote = fixture()
+let going: typeof fetch = remote.fetcher
 let host = await compose(
   {
     ...config,
@@ -15,12 +19,48 @@ let host = await compose(
     plugins: [...config.plugins!, '@yaks/api', '@yaks/operator/page'],
   } as never,
   ['graph', 'web'] as never,
+  undefined,
+  { fetch: (input, init) => going(input, init) },
 )
 await host.graph.apply([{
   entity: { eid: person },
   person: {},
   doc: { title: 'Ada' },
 }])
+// The person's own server, and one list it offers.
+let server = crypto.randomUUID(), decision = crypto.randomUUID()
+remote.answer({
+  result: [{
+    entity: { eid: decision },
+    doc: { title: 'Which tea?' },
+    decision: { question: 'Which tea?', choices: [{ label: 'Oolong' }] },
+  }],
+})
+await host.graph.apply([
+  {
+    entity: { eid: server },
+    mcp_server: { name: 'kitchen', url: 'https://kitchen.test/mcp' },
+  },
+  {
+    entity: { eid: crypto.randomUUID() },
+    doc: { title: 'What needs you' },
+    mcp_list: {
+      server,
+      tool: 'task_list',
+      args: '{"q":".task"}',
+      waits: true,
+      ord: 0,
+    },
+  },
+])
+let space = derivedEid(`operator-space|${person}`)
+let lists = async (): Promise<Listed[]> => {
+  let q = encodeURIComponent(operatorLists(space))
+  return listsIn(
+    await (await ask(`/manage/account/reach/query?q=${q}`)).json(),
+    space,
+  )
+}
 let ask = (path: string, init?: RequestInit) =>
   host.handler!(new Request('http://box.test' + path, init))
 
@@ -91,4 +131,61 @@ test('a page of another site, or a tab of another person, is refused', async () 
   equal(cross.status, 401)
   await cross.body?.cancel()
   await tab.body?.cancel()
+})
+
+test('the page offers the lists of the person’s own servers', async () => {
+  let html = await (await ask('/box/operator')).text()
+  ok(html.includes('data-operator-lists'))
+  let [list, ...rest] = await lists()
+  equal(rest, [])
+  equal([list.title, list.off, list.asks.map((a) => a.title)], [
+    'What needs you',
+    undefined,
+    ['Which tea?'],
+  ])
+  let { params } = remote.calls.findLast((c) => c.method == 'tools/call')!
+  equal([params.name, params.arguments], ['task_list', { q: '.task' }])
+})
+
+test('a choice pressed beside a list is sent to its server', async () => {
+  let form = new FormData()
+  form.set('server', `mcp:${server}`)
+  form.set('ask', decision)
+  form.set('choice', 'Oolong')
+  form.set('back', '/box/operator')
+  let sent = await ask('/manage/box/operator?asks=1', {
+    method: 'POST',
+    body: form,
+  })
+  equal(
+    [sent.status, sent.headers.get('location')],
+    [303, 'http://box.test/box/operator'],
+  )
+  let { params } = remote.calls.findLast((c) =>
+    c.params?.name == 'decision_answer'
+  )!
+  equal(params.arguments, { decision, choice: 'Oolong' })
+})
+
+test('a server that is away is said to be, on a page still drawn', async () => {
+  going = () => Promise.resolve(new Response('no', { status: 503 }))
+  try {
+    let [list] = await lists()
+    ok(list.off?.startsWith('kitchen: '), list.off)
+    equal((await ask('/box/operator')).status, 200)
+  } finally {
+    going = remote.fetcher
+  }
+})
+
+test('a server that wants a sign-in says how to give it', async () => {
+  going = () => Promise.resolve(new Response(null, { status: 401 }))
+  try {
+    equal(
+      (await lists())[0].off,
+      'Run yak auth on this computer to sign in to kitchen.',
+    )
+  } finally {
+    going = remote.fetcher
+  }
 })

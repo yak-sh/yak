@@ -63,6 +63,18 @@ let refuse = (code: string, text: string) => new CallError(code, text)
 
 /** What one command answers: its words, and the rest of its reply. */
 export type Out = { text: string; value?: Record<string, unknown> }
+/** A server's reply as an answer: its text blocks are the words, and the value
+ * keeps the rest (its structured answer, isError, images), so the words ride
+ * once. */
+export let outOf = (
+  reply: Awaited<ReturnType<Connection['call']>>,
+): Out => {
+  let blocks = reply.content as { type: string; text?: string }[]
+  let words = blocks.filter((b) => b.type == 'text')
+  let text = words.map((b) => b.text).join('\n') || unsaid(reply) || ''
+  let content = blocks.filter((b) => b.type != 'text')
+  return { text, value: { ...reply, content } }
+}
 /** One remote command, as a host lists it: `at` is its server's address,
  * `mcp:<server eid>`, and `name` its exact remote name. */
 export type Command = {
@@ -1014,13 +1026,7 @@ export let remoteCommands = (
       }
       throw e
     }
-    // The reply's text blocks are its words; the value keeps the rest of the
-    // reply (its structured answer, isError, images) so the words ride once.
-    let blocks = reply.content as { type: string; text?: string }[]
-    let words = blocks.filter((b) => b.type == 'text')
-    let text = words.map((b) => b.text).join('\n') || unsaid(reply) || ''
-    let content = blocks.filter((b) => b.type != 'text')
-    return { text, value: { ...reply, content } }
+    return outOf(reply)
   }
   // What an ask that failed answers: a sign-in, a server that is away, or
   // the failure itself.

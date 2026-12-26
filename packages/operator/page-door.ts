@@ -3,7 +3,13 @@
 // doors and its tab's page graph are answered to the person the host's config
 // names, and to nobody else. What the kernel vouches for on yaks.app is said
 // here by the host itself, to the same doors (./operator-person-door.ts).
-import { attach, denoUpgrade, type Listening, type Passing } from '@yaks/api'
+import {
+  attach,
+  denoUpgrade,
+  type Listening,
+  type Passing,
+  refusal,
+} from '@yaks/api'
 import { queryMemory } from '@yaks/durable-object'
 import { openedIn, type Put, stage } from '@yaks/blob'
 import { attachedTo } from '@yaks/blob/attachment'
@@ -18,8 +24,11 @@ import { calledOf, REACH, TAB_PERSON } from '@yaks/platform/names'
 import { chatPath, managePath, manifestPath } from '@yaks/platform/routes'
 import { BROWSER_ZONE, timeZone } from '@yaks/dashboard/local-time'
 import { cardsSpace } from '@yaks/dashboard/update-rows'
+import { boxLists } from './box-lists.ts'
 import { boxSpace, boxStore, heeding } from './box-conversation.ts'
 import { fileAnswer, formSent } from './chat-files.ts'
+import { choicePressed } from './lists-reader.ts'
+import { listRows, listsSpace } from './operator-lists.ts'
 import { wordsSent } from './chat-form.ts'
 import { chatPages, type Conversation } from './chat-page.ts'
 import { storeDoor } from './operator-api.ts'
@@ -45,6 +54,8 @@ let refused = (status: number, message: string) =>
 // nothing below it, so a page opened at one names them below `localhost`.
 let apexOf = ({ hostname, host, port }: URL): string =>
   /^[\d.]+$|^\[/.test(hostname) ? `localhost${port && ':' + port}` : host
+
+let envOf = (url: URL): Env => ({ ORIGIN: url.origin, APEX: apexOf(url) })
 
 /** The lines of a tab's page graph the Operator's store answers. */
 let ours = (line: string) =>
@@ -100,6 +111,7 @@ export let pageDoor = (
   let door = storeDoor(store, { talks: frames.talks })
   let unheed = heeding(host, frames)
   if (unheed) host.defer(unheed)
+  let lists = boxLists(host)
   let memory = {}
   let later = () =>
     Promise.reject(new Error('No Operator is at work on this host'))
@@ -124,7 +136,7 @@ export let pageDoor = (
         ...asked,
         () => Promise.resolve(() => undefined),
       ),
-    mentions: () => Promise.resolve(undefined),
+    mentions: (person, at) => lists.mentionsOf({}, person, at),
     took: () => {},
   })
 
@@ -162,7 +174,7 @@ export let pageDoor = (
       body: JSON.stringify({
         q: operatorReading({
           ...asked,
-          mentions: undefined,
+          mentions: asked.mentions as string | undefined,
           open,
           space: eid,
           page: true,
@@ -189,28 +201,40 @@ export let pageDoor = (
   let pages = chatPages<Env>({
     conversation: (_env, _space, who, open, asked) =>
       conversation(who, open, asked),
-    lists: () => Promise.resolve({ size: 0, read: () => Promise.resolve([]) }),
+    lists: lists.listingOf,
     standing: () =>
       Promise.resolve({ newcomer: false, alerting: null, declined: false }),
   })
 
-  let listening: Listening = {
+  // The person's lists, where a page asks for them after it is drawn.
+  let listed = async (person: string) =>
+    listRows(person, eid, (await lists.listsOf({}, person, eid)).lists)
+
+  let listening = (person: string): Listening => ({
     open: (sink, id, query, read, writer) =>
-      typeof query == 'string' && ours(query) == eid
+      typeof query == 'string' && listsSpace(query) == eid
+        ? void listed(person).then(
+          (bundles) => sink({ id, bundles, reset: true }),
+          (error) => {
+            void host.report?.(error, { tags: { request: 'lists' } })
+            sink({ id, refused: refusal(error) })
+          },
+        )
+        : typeof query == 'string' && ours(query) == eid
         ? door.subs.open(sink, id, query, read, writer)
         // What a directory answers on yaks.app, this host has none of.
         : sink({ id, bundles: [], reset: true }),
     close: (sink, id) => door.subs.close(sink, id),
     drop: (sink) => door.subs.drop(sink),
     relay: () => {},
-  }
+  })
   let live = (req: Request, who: Who) => {
     if (req.headers.get('upgrade')?.toLowerCase() != 'websocket') {
       return refused(426, 'This is a WebSocket.')
     }
     let { socket, response } = upgrade(req)
     let read = door.sees({ person: who.person!, space: eid })
-    attach(listening, socket, undefined, undefined, read)
+    attach(listening(who.person!), socket, undefined, undefined, read)
     return response
   }
 
@@ -294,10 +318,9 @@ export let pageDoor = (
     if (url.searchParams.has('attachment')) return attachment(url)
     let base = chatPath(slug)
     let open = decodeURIComponent(url.pathname.slice(base.length + 1)) || 'new'
-    let env: Env = { ORIGIN: url.origin, APEX: apexOf(url) }
     let from = Number(url.searchParams.get('from') ?? NaN)
     return await pages.chatPage(
-      env,
+      envOf(url),
       space,
       who,
       open,
@@ -326,6 +349,8 @@ export let pageDoor = (
       handle: theirs((req, who, url) =>
         url.searchParams.has('turn-timing')
           ? new Response(null, { status: 204 })
+          : url.searchParams.has('asks')
+          ? choicePressed(lists.answered, req, envOf(url), space, who.person!)
           : url.search
           ? refused(404, 'Not here.')
           : sent(req, who, url)
@@ -338,11 +363,14 @@ export let pageDoor = (
     {
       method: 'GET',
       path: `${REACH}/query`,
-      handle: theirs((req, who, url) =>
-        ours(url.searchParams.get('q') ?? '') == eid
+      handle: theirs(async (req, who, url) => {
+        let q = url.searchParams.get('q') ?? ''
+        return listsSpace(q) == eid
+          ? Response.json(await listed(who.person!))
+          : ours(q) == eid
           ? carried('query')(req, who)
           : Response.json([])
-      ),
+      }),
     },
     {
       method: 'POST',
