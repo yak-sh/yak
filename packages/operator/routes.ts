@@ -31,13 +31,21 @@ import {
 import type { OperatorStore } from './operator-store.ts'
 import type { Carried } from './operator-support.ts'
 
-/** A request without the kernel's word reaches no route. */
-export let filter = (): Filter => (request) => {
-  if (request.headers.get('x-yak-kernel') != '1') throw rejected(403, NOBODY)
-}
+type Lending = { lent?: () => Lent | undefined }
 
-/** Whom the kernel says it asks for. */
-export let arrived = (): Arrived => (request) => writer(request)
+/** Where a kernel asks, a request without its word reaches no route. A host
+ * that lends no Operator is asked by people, whom it names itself. */
+export let filter =
+  (_host?: unknown, { lent }: Lending = {}): Filter => (request) => {
+    if (lent && request.headers.get('x-yak-kernel') != '1') {
+      throw rejected(403, NOBODY)
+    }
+  }
+
+/** Whom the kernel says it asks for: nobody's word where none asks. */
+export let arrived =
+  (_host?: unknown, { lent }: Lending = {}): Arrived => (request) =>
+    lent ? writer(request) : null
 
 /** A person let in by their seat, as the Operator is asked by them. */
 export type Asker = {

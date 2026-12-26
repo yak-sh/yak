@@ -291,13 +291,29 @@ export type OperatorApi =
     ) => Response | Promise<Response>
   }
 
-/** @yaks/api over `store`, its sockets among the object's (`ctx`). */
-export let operatorApi = (
+/** The store's door on any machine: its requests, and what a socket watches. */
+export type StoreDoor = {
+  /** what a socket's lines are watched in, each read as its opener reads */
+  subs: Parameters<typeof seated>[0]
+  /** `/api/apply`, `/api/query` or `/api/vocab`, asked by `who` */
+  answer: (
+    request: Request,
+    who: Asker,
+    administrative?: boolean,
+  ) => Response | Promise<Response>
+  /** what a socket `who` opened reads */
+  sees: (who: Asker, administrative?: boolean) => ReadOpts
+  renewals?: ReturnType<typeof socketRenewals>
+}
+
+/** @yaks/api over `store`, whatever holds its sockets. */
+export let storeDoor = (
   store: OperatorStore,
-  ctx: Hibernation,
-  { seat, report, clock = system, hold, arm, talks, settings: choices }:
+  { clock = system, hold, arm, talks, settings: choices }: Omit<
     Seating,
-): OperatorApi => {
+    'seat' | 'report'
+  >,
+): StoreDoor => {
   let subs = subscriptions(store.g)
   let renewals = arm && socketRenewals(arm, { now: clock.now, keep: hold })
   // What a person's Dashboard asks of the store, on its socket and its
@@ -442,35 +458,11 @@ export let operatorApi = (
     (asked) => repairsSpace(asked) != undefined,
   )
   let shown = beside(active, fixes, (asked) => fixesSpace(asked) != undefined)
-  let live = seated(
-    // Its chat pages' conversations, each socket carrying where its tab is
-    // (./operator-object.ts).
-    talks
-      ? beside(shown, talks, (asked) => talkAsked(asked) != undefined)
-      : shown,
-    {
-      acceptWebSocket: (ws) => ctx.acceptWebSocket(ws),
-      getWebSockets: () =>
-        ctx.getWebSockets().filter((ws) => paged(ws.deserializeAttachment())),
-      storage: ctx.storage,
-      waitUntil: (work) => ctx.waitUntil?.(work),
-    },
-    report,
-    {
-      renewals,
-      protocol: (request) => protocolled(request) ? PROTOCOL : undefined,
-      // A socket keeps who opened it, and is read as their seat stands.
-      read: (read) => reads(read ?? {}),
-      seat: (read) =>
-        seat(
-          String(read.person),
-          !!read.administrative,
-          (read as Opened).contentApp,
-        ),
-      admits: (level) => writes(level as Level | null),
-      clock,
-    },
-  )
+  // Its chat pages' conversations, each socket carrying where its tab is
+  // (./operator-object.ts).
+  let heard = talks
+    ? beside(shown, talks, (asked) => talkAsked(asked) != undefined)
+    : shown
   // Until a kept store's owners are all written, a file's bytes are hidden
   // from everyone (operator-owner-move.ts), its own person too. So a query of files
   // finishes that first, or where the store may write no more for now, is
@@ -820,6 +812,64 @@ export let operatorApi = (
         return rows
       },
     })
+  let answer: StoreDoor['answer'] = (request, who, administrative = false) => {
+    let url = new URL(request.url)
+    url.pathname = url.pathname.slice('/api'.length)
+    let asked = new Request(url, request)
+    return url.pathname == '/query'
+      ? query(asked, who, administrative)
+      : url.pathname == '/apply'
+      ? apply(asked, who, administrative)
+      : as(who)(asked)
+  }
+  return {
+    subs: heard,
+    renewals,
+    answer,
+    sees: (who, administrative = false) =>
+      reads({ ...opened(who, administrative), level: 'editor' }),
+  }
+}
+
+let opened = (who: Asker, administrative: boolean): Opened => ({
+  person: who.person,
+  administrative,
+  contentApp: who.contentApp,
+  ...who.whole ? { whole: true } : {},
+})
+
+/** @yaks/api over `store`, its sockets among the object's (`ctx`). */
+export let operatorApi = (
+  store: OperatorStore,
+  ctx: Hibernation,
+  { seat, report, clock = system, ...seating }: Seating,
+): OperatorApi => {
+  let { subs, renewals, answer } = storeDoor(store, { clock, ...seating })
+  let live = seated(
+    subs,
+    {
+      acceptWebSocket: (ws) => ctx.acceptWebSocket(ws),
+      getWebSockets: () =>
+        ctx.getWebSockets().filter((ws) => paged(ws.deserializeAttachment())),
+      storage: ctx.storage,
+      waitUntil: (work) => ctx.waitUntil?.(work),
+    },
+    report,
+    {
+      renewals,
+      protocol: (request) => protocolled(request) ? PROTOCOL : undefined,
+      // A socket keeps who opened it, and is read as their seat stands.
+      read: (read) => reads(read ?? {}),
+      seat: (read) =>
+        seat(
+          String(read.person),
+          !!read.administrative,
+          (read as Opened).contentApp,
+        ),
+      admits: (level) => writes(level as Level | null),
+      clock,
+    },
+  )
   return {
     /** `/api/apply`, `/api/query`, `/api/vocab` or `/api/ws`, asked by
      * `who`. */
@@ -829,22 +879,11 @@ export let operatorApi = (
       administrative = false,
       level?: Level | null,
     ): Response | Promise<Response> => {
-      let url = new URL(request.url)
-      url.pathname = url.pathname.slice('/api'.length)
-      let read: Opened = {
-        person: who.person,
-        administrative,
-        contentApp: who.contentApp,
-        ...who.whole ? { whole: true } : {},
+      let { pathname } = new URL(request.url)
+      if (pathname != '/api/ws' && pathname != '/api/waiting/ws') {
+        return answer(request, who, administrative)
       }
-      if (url.pathname != '/ws' && url.pathname != '/waiting/ws') {
-        let asked = new Request(url, request)
-        return url.pathname == '/query'
-          ? query(asked, who, administrative)
-          : url.pathname == '/apply'
-          ? apply(asked, who, administrative)
-          : as(who)(asked)
-      }
+      let read = opened(who, administrative)
       return live.accept(
         request,
         level === undefined ? read : { ...read, level },

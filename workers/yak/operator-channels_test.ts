@@ -72,7 +72,8 @@ let operatorOf = (
     tools: attachmentTools(env),
   })
 import { TOOLS } from './tools.ts'
-import { conversation, operatorAnswer, operatorBody } from './operator-page.ts'
+import { operatorAnswer, operatorBody } from './operator-page.ts'
+import { waitingWords } from '@yaks/operator/waiting-words'
 import { reachedApply } from './reached-writes.ts'
 import { CallError } from '@yaks/tools/errors'
 import { textingOf } from '@yaks/operator/operator-settings'
@@ -325,11 +326,11 @@ test('the operator page says once where else it works and what it may do there',
 test('the operator page names its email address and the chat draws kept answers', () => {
   assertStringIncludes(html, 'clerk@yaks.app')
   assertStringIncludes(
-    conversation([result]),
+    waitingWords([result]),
     'The road millage notice is posted.',
   )
   assertEquals(
-    conversation([{
+    waitingWords([{
       ...result,
       operator_answer: null,
       failed: { reason: 'interrupted' },
@@ -337,7 +338,7 @@ test('the operator page names its email address and the chat draws kept answers'
     false,
   )
   // A failed request has a plain retry message, including under its fold.
-  let { document } = parseHTML(conversation([{
+  let { document } = parseHTML(waitingWords([{
     ...result,
     operator_answer: null,
     failed: { reason: 'TypeError: x is undefined' },

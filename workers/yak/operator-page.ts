@@ -1,3 +1,5 @@
+import { type Panelled, wordsSent } from '@yaks/operator/chat-form'
+import { waitingWords } from '@yaks/operator/waiting-words'
 import {
   askingAt,
   chatPages,
@@ -19,7 +21,6 @@ import {
 import type { Beside } from '@yaks/operator/talk-side'
 import {
   capturedOf,
-  pageContext,
   PANEL,
   PANEL_MESSAGE,
   type PanelProblem,
@@ -41,22 +42,13 @@ import { operatorRetry, retryOf } from '@yaks/operator/operator-retry'
 import { operatorStop } from '@yaks/operator/operator-stop'
 import { attachmentAt } from '@yaks/operator/operator-attachments'
 import { browserPart, browserParts } from '@yaks/operator/operator-timing'
-import { replyReference } from '@yaks/operator/operator-source'
 import { fromOurs } from '@yaks/platform/host'
 import { recording, recordTurn } from '@yaks/operator/operator-measure'
-import type { Progress } from '@yaks/effects/progress'
-import { intakeProgress } from '@yaks/operator/operator-replies'
 import { VoiceControls } from '@yaks/operator/operator-voice-view'
 import { writes } from '@yaks/member'
-import { Notice, Transcript } from '@yaks/ui/parts'
 import { wordsPage } from '@yaks/ui/parts'
 import type { Bundle } from '@yaks/graph'
-import {
-  buildPosition,
-  type BuildSlot,
-  buildWait,
-} from '@yaks/directory/build-queue'
-import { createElement as h, Fragment } from 'react'
+import { createElement as h } from 'react'
 import { Stack } from '@yaks/ui/parts'
 import type { Env } from './env.ts'
 import {
@@ -90,7 +82,6 @@ import {
   backTo,
   chatPath,
   logoPath,
-  MANAGE,
   managePath,
   type StoreDoor,
   talkPath,
@@ -106,10 +97,7 @@ import { aboutPath } from '@yaks/dashboard/side-parts'
 import { choice } from '@yaks/dashboard/side-parts'
 import { url } from '@yaks/platform/host'
 import { BROWSER_ZONE, timeZone } from '@yaks/dashboard/local-time'
-import { platformSpace, SLUG } from '@yaks/platform/names'
-import { connectAsk } from '@yaks/domains/settings'
-import { OPERATOR_CONTEXT_LIMIT } from '@yaks/operator/operator-door'
-import type { Request as Intake } from '@yaks/operator/operator-receive'
+import { SLUG } from '@yaks/platform/names'
 import { type Clock, clock } from '@yaks/workerd/timing'
 import { attachmentKey } from '@yaks/serving/space-file'
 import { mailFrom, subdomainMail } from '@yaks/platform/host'
@@ -164,18 +152,7 @@ import { choicesFor } from './operator-settings.ts'
 import { alertsRow, declinedRow, pushRow } from '@yaks/notify/alerts'
 import { ModelError } from '@yaks/model'
 import { CallError } from '@yaks/tools/errors'
-import { paneOf } from '@yaks/operator/operator-view'
 import type { HelperPage } from '@yaks/operator/operator-host'
-import { outcomeOf } from '@yaks/operator/operator-root'
-import { inputOf } from '@yaks/session/intake'
-import {
-  framed,
-  input,
-  intakeStopped,
-  type Line,
-  row,
-} from '@yaks/operator/operator-draw'
-import { reply, trouble } from '@yaks/session/conversation'
 import { PICTURES, textual } from '@yaks/session/conversation-data'
 import { phoneAddress } from './phones.ts'
 import { updatesDesk } from './updates.ts'
@@ -210,7 +187,7 @@ import {
   archiveUnavailable,
   updatesPage as updatesColumn,
 } from '@yaks/dashboard/updates-page'
-import { ASKED, askedOf, ownTurn } from '@yaks/operator/operator-arrival'
+import { ASKED, ownTurn } from '@yaks/operator/operator-arrival'
 import { and, eq, stringify, want } from '@yaks/query/core'
 
 // What this page draws, as markup: the edge where its parts become text.
@@ -218,113 +195,10 @@ import { and, eq, stringify, want } from '@yaks/query/core'
  * reads them whole. */
 let WORDS = 1024 * 1024
 
-/** A request no session has taken yet, as its conversation draws it, with
- * the lines a settled one is drawn with: what was asked with the files sent
- * with it, under the id its line will have once taken, and what became of it
- * in plain words, never the error. */
-export let conversation = (rows: Bundle[], now = Date.now()) =>
-  html(rows.map((asked) => {
-    let request = askedOf(asked) as Intake
-    let doc = asked.doc as { title?: string; body?: string }
-    let answer = asked.operator_answer as { text?: string } | undefined
-    let status = asked.progress as Progress | undefined
-    let failed = asked.failed ?? asked.bounced ??
-      (status?.state == 'failed' ? {} : undefined)
-    let files = request.files ??
-      (asked.sent as Pick<Intake, 'files'> | undefined)?.files ?? []
-    let id = inputOf(asked.entity.eid)
-    let words: Bundle = {
-      entity: { eid: id },
-      content: { body: doc.body ?? '' },
-      created: asked.created,
-    }
-    let sent = files.length ? { message: asked.entity.eid, files } : undefined
-    let kept = intakeProgress({ state: 'failed' }).message
-    let unsent =
-      'The Operator’s answer could not be delivered. A copy is saved in the conversation.'
-    let slot = status?.state == 'retrying'
-      ? undefined
-      : asked.build_slot as BuildSlot | undefined
-    let saved = slot
-      ? buildWait(buildPosition(slot, now))
-      : status?.message ?? intakeProgress({}).message
-    let [node, text] = asked.failed && answer?.text
-      ? asked.refusal ? [trouble(answer.text), answer.text] : [
-        request.channel == 'chat'
-          ? intakeStopped(kept, asked.entity.eid)
-          : trouble(kept),
-        kept,
-      ]
-      : answer?.text
-      ? [
-        h(
-          Fragment,
-          null,
-          reply(answer.text),
-          failed ? trouble(unsent) : null,
-        ),
-        answer.text,
-      ]
-      : failed
-      ? [trouble(kept), kept]
-      : [
-        h(
-          Notice,
-          {},
-          slot
-            ? h('span', {
-              'data-build-at': slot.at,
-              'data-build-interval': slot.interval,
-            }, saved)
-            : saved,
-        ),
-        saved,
-      ]
-    let lines: Line[] = [
-      {
-        id,
-        uses: [id],
-        node: input(words, doc.body ?? '', sent),
-        is: 'theirs',
-      },
-      { id: outcomeOf(asked.entity.eid), uses: [id], node, text },
-    ]
-    return h(
-      Transcript,
-      { 'data-pending': answer || failed ? undefined : '' },
-      h(
-        Transcript.Lines,
-        { 'data-rows': '' },
-        lines.map((l) => row(framed(l, [words]))),
-      ),
-    )
-  }))
-
-// What an app's page gave for the corner's note (`?about=`, public/edit.js):
-// a JSON object within the Operator's context limit, or
-// none.
-let aboutOf = (said: string | null) => {
-  if (!said || said.length > OPERATOR_CONTEXT_LIMIT) return undefined
-  try {
-    let about = JSON.parse(said)
-    return about && typeof about == 'object' && !Array.isArray(about)
-      ? about as Record<string, unknown>
-      : undefined
-  } catch {
-    return undefined
-  }
-}
-
 // What the Operator's requests are answered: an attachment, a texts choice,
 // a draft, Stop, a request sent, and its conversations read again. A plain
 // read of its settings is none of these; it is the dashboard's to draw,
 // around `operatorBody`.
-/** A panel's frame the request comes from: the app whose thread it shows,
- * none for the person's whole conversation, and the origin its parent is on,
- * whose pages ride with its messages, or any web page's for a parent that
- * is a browser extension (`lent`). */
-export type Panelled = { app?: string; origin: string; lent?: true }
-
 /** Whether `who` may call the Operator by voice: a signed-in writer of the
  * space, not a guest's or a visit's. */
 let calls = (who: Who) =>
@@ -768,19 +642,15 @@ export let operatorAnswer = async (
         return Response.json({ message: e.message }, { status: 400 })
       }
     }
-    // The app open beside the chat, which the words are about, and the page
-    // of yaks.app they were written on, which its box names (operator-box.ts `Ask`).
-    let app = panel ? panel.app ?? '' : String(form.get('app') ?? '')
+    // The browser's clock rides with the words, and the directory keeps it
+    // beside the answer, never before it (located.ts `connected`).
+    let { app, attached, sending } = wordsSent(form, {
+      space,
+      url,
+      zone: timeZone(req.headers.get(BROWSER_ZONE)),
+      panel,
+    })
     let thread = panel ? '' : String(form.get('thread') ?? '')
-    // The tab of that app in front of them (operator-view.ts `paneOf`).
-    let pane = paneOf(
-      String(form.get('made') ?? ''),
-      String(form.get('preview') ?? ''),
-    )
-    let given = aboutOf(String(form.get('context') ?? ''))
-    let said = String(form.get('page') ?? '')
-    let attached = panel &&
-      pageContext({ ...given, page: said }, panel.lent ? null : panel.origin)
     // The picture the page took of itself rides last, marked as the page it
     // shows, apart from the files the person chose (operator-files.ts `File`).
     if (snapshot?.length && attached && attached.screenshot) {
@@ -796,49 +666,14 @@ export let operatorAnswer = async (
       })
       stage('picture')
     }
-    let context = panel
-      ? attached && Object.fromEntries(
-        Object.entries(attached).filter(([name]) => name != 'page'),
-      )
-      : given
-    let page = new URL(
-      panel
-        ? attached && attached.page ||
-          (app ? aboutPath(space.slug, app) : chatPath(space.slug))
-        : said.startsWith(MANAGE + '/') || context && /^https:\/\//.test(said)
-        ? said
-        : chatPath(space.slug),
-      url,
-    )
-    // The browser's clock rides with the words, so even the first turn
-    // answering them has it, and the directory keeps it beside the answer,
-    // never before it (located.ts `connected`).
-    let zone = timeZone(req.headers.get(BROWSER_ZONE))
     // Whichever page it is sent from, it goes to the person's conversation.
     let sent = Date.now()
-    let [, ...spent] = await storeSend(env, space, who, {
-      id: request,
-      // A domain typed on Domains is the person's request to connect it
-      // (@yaks/domains/pages `CONNECT`).
-      say: form.has('connect_domain')
-        ? connectAsk(String(form.get('connect_domain')), platformSpace(space))
-        : String(form.get('say') ?? ''),
-      request: {
-        channel: 'chat',
-        page: page.href,
-        ...thread ? { resume: thread } : {},
-        ...SLUG.test(app) ? { app, ...pane ? { pane } : {} } : {},
-        ...context ? { context } : {},
-        ...zone ? { zone } : {},
-        // Sent from the New app screen (desk-pages.ts `asking`).
-        ...form.has('new_app') ? { new_app: true } : {},
-      },
-      files: files.map(attachedOf),
-      replyTo: replyReference(String(form.get('replyTo') ?? '')),
-      ...(form.has('draft')
-        ? { draft: JSON.parse(String(form.get('draft'))) }
-        : {}),
-    })
+    let [, ...spent] = await storeSend(
+      env,
+      space,
+      who,
+      sending(request, files),
+    )
     recordTurn(env, { turn: request, space: space.eid }, {
       phase: 'edge intake',
       at: arrived,
@@ -1086,7 +921,7 @@ export let conversationOf = async (
     task: read.task,
     begun: read.begun,
     title: read.title,
-    html: read.html + conversation(read.waiting),
+    html: read.html + waitingWords(read.waiting),
     lines: read.lines,
     now: read.now,
     standing: read.standing,

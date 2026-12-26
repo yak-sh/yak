@@ -291,7 +291,9 @@
     "./chat-page": "./chat-page.ts",
     "./chat-script": "./chat-script.ts",
     "./page-assets": "./page-assets.ts",
-    "./page-words": "./page-words.ts"
+    "./page-words": "./page-words.ts",
+    "./chat-form": "./chat-form.ts",
+    "./waiting-words": "./waiting-words.ts"
   },
   "runs": {
     "./operator-chat": [
