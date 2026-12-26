@@ -105,7 +105,7 @@ export type Request = {
   // than the caller's own (@yaks/speech/talking).
   call?: string
   // On the `voice` channel, that the carriers vouched the caller holds the
-  // number they called from (operator-calls.ts `Ticket`).
+  // number they called from (operator-call-words.ts `Ticket`).
   attested?: boolean
   // On a chat platform, that the writer's account there is linked to a
   // person here (@yaks/chat/people `linked`), not a guest's (`guestOf`).

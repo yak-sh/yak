@@ -1,6 +1,7 @@
 // A WebSocket a Worker opens to an outside service, and a socket's events run
 // in the invocation it belongs to.
 import { bound } from './defects.ts'
+import { paired as pair } from './upgrade.ts'
 
 /** What a socket's event carries: a message's `data`, or the `code` and
  * `reason` it closed or failed with, `status` the HTTP status answered in
@@ -85,3 +86,19 @@ export let upgrading =
       addEventListener: (type, f) => void (on[type] ??= []).push(f),
     }, tags)
   }
+
+/** The 101 that hands a client its half of a new socket pair, once `start`
+ * has the other half, already accepted. One `start` fails on is closed. */
+export let paired = async (
+  start: (wire: Socket) => void | Promise<void>,
+): Promise<Response> => {
+  let { socket, response } = pair()
+  let wire = socket as unknown as Socket
+  try {
+    await start(wire)
+  } catch (error) {
+    wire.close(1011)
+    throw error
+  }
+  return response
+}

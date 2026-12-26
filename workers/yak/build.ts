@@ -71,7 +71,9 @@ let lending = (env: Env): SpaceHost => {
     give: async (operator) =>
       (await import('./channels-host.ts')).giving(operator, env),
     calls: async (store) => {
-      let { stepped, typed } = await import('./operator-calls.ts')
+      let { stepped, typed } = await import(
+        '@yaks/operator/operator-calls'
+      )
       return {
         typed: (session, text) => typed(store, session, text),
         stepped: (session, willCall) => stepped(store, session, willCall),

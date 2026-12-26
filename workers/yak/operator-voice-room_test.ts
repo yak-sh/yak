@@ -5,13 +5,15 @@ import type { Socket, Talked } from '@yaks/speech'
 import type { Comp } from '@yaks/graph'
 import { inputOf } from '@yaks/session/intake'
 import { guestOf, linked } from './chat.ts'
-import { roomCall } from './chat-voice.ts'
+import { roomCall } from '@yaks/operator/operator-voice-rooms'
 import { owned } from './directory-fixture.ts'
 import { platform } from './directory-rows-probe.ts'
 import { opened } from '@yaks/platform/seal'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
-import { calling, type Ticket } from './operator-calls.ts'
+import { calling } from '@yaks/operator/operator-calls'
+import type { Ticket } from '@yaks/operator/operator-call-words'
+import { callsHost } from './calls-host.ts'
 import { setupOf } from '@yaks/speech/choices'
 import { onHere } from '@yaks/serving/speech-account'
 import { handleChannels } from './channels-host.ts'
@@ -44,7 +46,7 @@ let fixture = async () => {
     server: 'barn',
     room: 'lounge',
   }
-  let stream = new URL(await roomCall(env, space, room, 'ann'))
+  let stream = new URL(await roomCall(callsHost(env), space, room, 'ann'))
   let ticket = (await opened<Ticket>(
     'call',
     stream.searchParams.get('call')!,
@@ -177,7 +179,7 @@ test('a linked Discord voice turn steered by others asks the member to tap', asy
 })
 
 // A stranger who speaks while the Operator works on the member's own ask is
-// heard (operator-calls.ts `voices`), and steers the rest of that turn.
+// heard (@yaks/operator/operator-calls), and steers the rest of that turn.
 let interrupted = await fixture()
 test("a stranger's voice heard during a member's turn asks the member to tap", async () => {
   let approvals = await interrupted.ask('ann', { stranger: true })
@@ -228,7 +230,7 @@ test("a talking call's model knows the conversation as its session opens, and is
     server: 'barn',
     room: 'lounge',
   }
-  let stream = new URL(await roomCall(env, space, room, 'ann'))
+  let stream = new URL(await roomCall(callsHost(env), space, room, 'ann'))
   let ticket = (await opened<Ticket>(
     'call',
     stream.searchParams.get('call')!,
@@ -240,7 +242,7 @@ test("a talking call's model knows the conversation as its session opens, and is
     addEventListener: () => {},
   }
   let c = await calling(
-    env,
+    callsHost(env),
     operating(operatorMemory(), env),
     space,
     ticket,
@@ -284,7 +286,7 @@ test('a voice room call with lines and a notes request yields notes when it ends
     server: 'barn',
     room: 'lounge',
   }
-  let stream = new URL(await roomCall(env, space, room, 'ann'))
+  let stream = new URL(await roomCall(callsHost(env), space, room, 'ann'))
   let ticket = (await opened<Ticket>(
     'call',
     stream.searchParams.get('call')!,
@@ -312,12 +314,19 @@ test('a voice room call with lines and a notes request yields notes when it ends
     close: () => {},
     addEventListener: (type, f) => void (type == 'message' && on.push(f)),
   }
-  let c = await calling(env, operator, space, ticket, () => undefined, {
-    setup: setupOf(onHere(env), space),
-    perMinute: 0,
-    hangup: () => Promise.resolve(),
-    line: 'discord',
-  })
+  let c = await calling(
+    callsHost(env),
+    operator,
+    space,
+    ticket,
+    () => undefined,
+    {
+      setup: setupOf(onHere(env), space),
+      perMinute: 0,
+      hangup: () => Promise.resolve(),
+      line: 'discord',
+    },
+  )
   let told!: Talked
   let call = c.talks({ stream: { wire, line: roomLine } }, (t) => {
     told = t

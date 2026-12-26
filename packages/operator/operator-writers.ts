@@ -79,7 +79,7 @@ export let proofOf = (
 }
 
 /** The chat platform whose voice room words were said in, on the `voice`
- * channel (operator-calls.ts `Ticket.room`), or whose call's notes these
+ * channel (operator-call-words.ts `Ticket.room`), or whose call's notes these
  * are; none for a phone's. */
 export let roomOf = (
   platforms: Platforms,

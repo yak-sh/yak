@@ -1,9 +1,9 @@
 import { receive } from '@yaks/operator/operator-receive'
 import { askOperator } from './operator-testing.ts'
 import { pageWords } from '@yaks/operator/operator-voice'
-// Calling the Operator (operator-calls.ts): whom a ring on the platform's
-// number answers, the stream door's refusals, the `voice` channel, and one
-// call's conversation with its line, speech and Operator stood in for.
+// Calling the Operator (@yaks/operator/operator-calls): whom a ring on the
+// platform's number answers, the stream door's refusals, the `voice` channel,
+// and one call's conversation with its line, speech and Operator stood in for.
 import { cleanup, clock, equal, test, until } from '@yaks/testing'
 import { line } from '@yaks/telnyx'
 import { consentEid } from '@yaks/phone'
@@ -16,18 +16,21 @@ import { stamp } from './directory.ts'
 import { endpoints } from './endpoints.ts'
 import { textDoor } from './operator-texts.ts'
 import { within } from '@yaks/workerd/defects'
+import { callsHost } from './calls-host.ts'
 import {
   APART,
-  calling as callOn,
-  callOf,
   instructed,
   paged,
-  saying,
-  streamDoor,
   type Ticket,
+} from '@yaks/operator/operator-call-words'
+import { streamDoor } from '@yaks/operator/operator-call-doors'
+import {
+  calling as callOn,
+  callOf,
+  saying,
   transcriptOf,
   voiced,
-} from './operator-calls.ts'
+} from '@yaks/operator/operator-calls'
 import { type Call, MINUTES } from '@yaks/speech/call'
 import { opened, seal } from '@yaks/platform/seal'
 import { directoryOf } from './directory.ts'
@@ -198,7 +201,7 @@ test('the stream door opens nothing without a ticket sealed here for a call that
       new Request(`https://yaks.app/telnyx/stream?call=${call}`, {
         headers: upgrade ? { upgrade: 'websocket' } : {},
       }),
-      p.env,
+      callsHost(p.env),
     ).then((r) => r.status)
   let ticket = {
     space: own,
@@ -244,7 +247,7 @@ test('a stream reopened on a ticket too old for its call is refused and reported
         `https://yaks.app/telnyx/stream?call=${encodeURIComponent(sealed)}`,
         { headers: { upgrade: 'websocket' } },
       ),
-      env,
+      callsHost(env),
     ), clock())
   equal(refused.status, 404)
   await until(() => rows.length == 1)
@@ -262,7 +265,10 @@ test('an answer is texted once the call is over, to a caller who agreed to texts
   let { p, ana, own } = await fixture()
   let texts = 0
   let texted = () => Promise.resolve({ id: String(++texts) })
-  equal(await voiced(p.env, { space: own, person: ana }, 'Done', texted), {})
+  equal(
+    await voiced(callsHost(p.env), { space: own, person: ana }, 'Done', texted),
+    {},
+  )
   equal(texts, 0)
   await stamp(p.env, {
     entities: [{
@@ -270,9 +276,12 @@ test('an answer is texted once the call is over, to a caller who agreed to texts
       sms_consent: { person: ana, consent: 'yes', at: '2026-11-05T00:00:00Z' },
     }],
   })
-  equal(await voiced(p.env, { space: own, person: ana }, 'Done', texted), {
-    id: '1',
-  })
+  equal(
+    await voiced(callsHost(p.env), { space: own, person: ana }, 'Done', texted),
+    {
+      id: '1',
+    },
+  )
 })
 
 // A call to Ana's Operator, whose conversation holds something private.
@@ -297,12 +306,19 @@ let held = async (attested: boolean) => {
     first: 'Ana',
     ...attested ? { attested } : {},
   }
-  let c = await callOn(p.env, operator, space, ticket, () => undefined, {
-    setup: { ...setupOf(onHere(p.env), space), talks: true },
-    perMinute: 0,
-    hangup: () => Promise.resolve(),
-    line: 'telnyx',
-  })
+  let c = await callOn(
+    callsHost(p.env),
+    operator,
+    space,
+    ticket,
+    () => undefined,
+    {
+      setup: { ...setupOf(onHere(p.env), space), talks: true },
+      perMinute: 0,
+      hangup: () => Promise.resolve(),
+      line: 'telnyx',
+    },
+  )
   let said: string[] = []
   let call: Call = {
     typed: (text) => void said.push(text),
@@ -400,7 +416,7 @@ test('an answer on an unvouched call is texted to the number and never said', as
   let { p, ana, own, said, request } = await held(false)
   let texts = 0
   let texted = () => Promise.resolve({ id: String(++texts) })
-  equal(await voiced(p.env, request, SECRET, texted), {})
+  equal(await voiced(callsHost(p.env), request, SECRET, texted), {})
   equal([texts, said.splice(0)], [0, [APART.kept]])
   await stamp(p.env, {
     entities: [{
@@ -408,13 +424,13 @@ test('an answer on an unvouched call is texted to the number and never said', as
       sms_consent: { person: ana, consent: 'yes', at: '2026-11-05T00:00:00Z' },
     }],
   })
-  equal(await voiced(p.env, request, SECRET, texted), { id: '1' })
+  equal(await voiced(callsHost(p.env), request, SECRET, texted), { id: '1' })
   equal(said.splice(0), [APART.texted])
   // What the Operator writes as it works is not said either.
   callOf(own, ana)!.typed(SECRET)
   equal(said, [])
   let failed = await voiced(
-    p.env,
+    callsHost(p.env),
     request,
     SECRET,
     () => Promise.reject(new Error('down')),
@@ -424,7 +440,12 @@ test('an answer on an unvouched call is texted to the number and never said', as
 
 test('an answer on a vouched call is said on it', async () => {
   let { p, said, request } = await held(true)
-  await voiced(p.env, request, SECRET, () => Promise.resolve({ id: '1' }))
+  await voiced(
+    callsHost(p.env),
+    request,
+    SECRET,
+    () => Promise.resolve({ id: '1' }),
+  )
   equal(said, [SECRET])
 })
 
@@ -460,7 +481,7 @@ test('a voice the Operator sets on its persona during a call is heard on its nex
     time,
     wait: 20,
     say: saying(
-      p.env,
+      callsHost(p.env),
       space,
       store.g,
       line.format,
@@ -550,7 +571,7 @@ test("a recorded call is the caller's conversation: their words theirs, its voic
       })
     }),
   )
-  // As operator-calls.ts `answering` keeps a talking model's call.
+  // As operator-calls `answering` keeps a talking model's call.
   let noted = Promise.resolve()
   let note = (text: string, o: { said?: boolean; began?: boolean }) =>
     noted = noted.then(() =>

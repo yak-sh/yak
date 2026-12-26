@@ -16,57 +16,49 @@
 // (operator-calls.ts `notesOf`); asked of a call that is over, at once.
 //
 // A worker cannot hold UDP, which a platform's voice needs, so the relay is
-// a small process elsewhere, at VOICE_RELAY (env.ts); unset, the tool says
-// voice is not set up.
+// a small process elsewhere, the one the chat host names (`relay`); with
+// none, the tool says voice is not set up.
 
-import type { Comp } from '@yaks/graph'
-import { messageEid } from '@yaks/chat'
-import type { Tool } from '@yaks/session'
-import { apex } from '@yaks/platform/host'
-import { line } from '@yaks/query'
-import { guestId } from '@yaks/chat/people'
-import { guestOf, PLATFORMS, voice, voicedIn } from './chat.ts'
-import type { Env } from './env.ts'
-import type { Space } from '@yaks/platform/directory-types'
-import { seal } from '@yaks/platform/seal'
-import { callOf, notesOf, type Ticket } from './operator-calls.ts'
-import type { Operator } from './operator-lent.ts'
-import { spaceNow } from './model-spend.ts'
 import { refusedSpend } from '@yaks/billing/standing'
-import { roomAt, roomsOf } from '@yaks/operator/operator-rooms'
-import type { OperatorStore } from '@yaks/operator/operator-store'
+import { spaceNow } from '@yaks/billing/model-spend'
+import { authorOf } from '@yaks/chat'
+import { voice, voicedIn } from '@yaks/chat/bots'
+import { guestId, guestOf } from '@yaks/chat/people'
+import type { Comp } from '@yaks/graph'
+import type { Space } from '@yaks/platform/directory-types'
+import { apex } from '@yaks/platform/host'
+import { seal } from '@yaks/platform/seal'
+import { line } from '@yaks/query'
+import type { Tool } from '@yaks/session'
 import { refuse } from '@yaks/tools/arguments'
+import { secretOf } from './operator-call-doors.ts'
+import type { Ticket } from './operator-call-words.ts'
+import { callOf, notesOf } from './operator-calls.ts'
+import type { CallsHost } from './operator-calls-host.ts'
+import { roomAt, roomsOf } from './operator-rooms.ts'
+import type { Operator } from './operator-runtime.ts'
+import type { OperatorStore } from './operator-store.ts'
 
 /** How long the Operator stays in a voice room at most, in minutes. */
-export let MINUTES = 60
+export let MINUTES: number = 60
 
 type Store = Pick<OperatorStore, 'g'>
-
-// The account that wrote message `id` heard on `via`, as kept beside it.
-let authorOf = async (store: Store, via: string, id: string) => {
-  let [message] = await store.g.get([messageEid(via, id)], ['chat_message'])
-  let author = (message?.chat_message as Comp | undefined)?.author
-  if (!author) return undefined
-  let [account] = await store.g.get([String(author)], ['chat_account'])
-  let held = (account?.chat_account as Comp | undefined)?.id
-  return held ? String(held) : undefined
-}
 
 /**
  * The call a voice room is, sealed into the address its audio streams to:
  * the room's one conversation, as a room heard in full has one, under the
- * guest who stands for it (chat.ts `guestOf`).
+ * guest who stands for it (@yaks/chat/people `guestOf`).
  */
 export let roomCall = async (
-  env: Env,
+  host: CallsHost,
   space: Space,
   room: NonNullable<Ticket['room']>,
   asker: string,
-  now = Date.now(),
-) => {
+  now: number = Date.now(),
+): Promise<string> => {
   let ticket: Ticket = {
     space: space.eid,
-    person: await guestOf(env, room.via, `room:${room.room}`),
+    person: await guestOf(host.chat, room.via, `room:${room.room}`),
     call: `${room.via}:${room.room}:${now}`,
     from: asker,
     to: room.room,
@@ -75,25 +67,24 @@ export let roomCall = async (
     room,
     minutes: MINUTES,
   }
-  if (!env.SESSION_SECRET) throw new Error('SESSION_SECRET is not set')
-  let sealed = await seal('call', ticket, env.SESSION_SECRET)
-  return `wss://${apex(env)}/${room.via}/stream?call=${
+  let sealed = await seal('call', ticket, secretOf(host))
+  return `wss://${apex(host.env)}/${room.via}/stream?call=${
     encodeURIComponent(sealed)
   }`
 }
 
 // Its bot into the voice room `at`, asked by `message` of account `asker`.
 let enter = async (
-  env: Env,
+  host: CallsHost,
   space: Space,
   at: NonNullable<Ticket['room']>,
   asker: string,
   message: string,
 ) =>
-  await voice(env, at.connection, {
+  await voice(host.chat, at.connection, {
     server: at.server,
     room: at.room,
-    stream: await roomCall(env, space, at, asker),
+    stream: await roomCall(host, space, at, asker),
     message,
   })
 
@@ -101,24 +92,28 @@ let enter = async (
  * the turn that answers it: nothing where they are in none, voice is not set
  * up, or the space's budget is spent, which the turn says. */
 export let joinedEarly = async (
-  env: Env,
+  host: CallsHost,
   space: Space,
   at: { via: string; connection: string; server: string },
   asker: string,
   message: string,
-) => {
-  if (!env.VOICE_RELAY || !PLATFORMS.get(at.via)?.voice) return
+): Promise<void> => {
+  if (!host.chat.relay || !host.chat.platforms.get(at.via)?.voice) return
   let [room, paying] = await Promise.all([
-    voicedIn(env, at.connection, at.server, asker),
-    spaceNow(env, space.eid),
+    voicedIn(host.chat, at.connection, at.server, asker),
+    spaceNow(host.ledger(), space.eid),
   ])
-  if (!room || refusedSpend(paying, 'models', env)) return
-  await enter(env, space, { ...at, room }, asker, message)
+  if (!room || refusedSpend(paying, 'models', host.env)) return
+  await enter(host, space, { ...at, room }, asker, message)
 }
 
 /** The Operator's `voice_join`, on a turn in a chat room of a platform whose
  * bot talks in voice rooms. */
-export let voiceJoin = (env: Env, store: Store, space: Space): Tool => ({
+export let voiceJoin = (
+  host: CallsHost,
+  store: Store,
+  space: Space,
+): Tool => ({
   name: 'voice_join',
   title: 'Join a voice room',
   step: {
@@ -144,23 +139,25 @@ export let voiceJoin = (env: Env, store: Store, space: Space): Tool => ({
   },
   run: async (args, context) => {
     let at = roomAt(
-      context?.session ? await roomsOf(store, PLATFORMS, context.session) : [],
+      context?.session
+        ? await roomsOf(store, host.chat.platforms, context.session)
+        : [],
       args.room,
     )
-    let platform = PLATFORMS.get(at.via)
+    let platform = host.chat.platforms.get(at.via)
     if (!platform?.voice || !at.server || !at.connection) {
       throw refuse('arguments', `There is no voice room to join from there.`)
     }
     if (args.leave) {
-      await voice(env, at.connection, { server: at.server, room: null })
+      await voice(host.chat, at.connection, { server: at.server, room: null })
       return 'Left the voice room.'
     }
-    if (!env.VOICE_RELAY) {
+    if (!host.chat.relay) {
       throw refuse('missing', 'Voice rooms are not set up on yaks.app yet.')
     }
-    let asker = await authorOf(store, at.via, at.message)
+    let asker = await authorOf(store.g, at.via, at.message)
     let room = asker &&
-      await voicedIn(env, at.connection, at.server, asker)
+      await voicedIn(host.chat, at.connection, at.server, asker)
     if (!asker || !room) {
       throw refuse(
         'missing',
@@ -173,7 +170,7 @@ export let voiceJoin = (env: Env, store: Store, space: Space): Tool => ({
       server: at.server,
       room,
     }
-    let said = await enter(env, space, where, asker, at.message)
+    let said = await enter(host, space, where, asker, at.message)
     if (said != 'joined') throw refuse('missing', said)
     return `Joined voice room ${room}. You are speaking there now: what you say aloud there is your voice's.`
   },
@@ -197,10 +194,10 @@ let lastCall = async (store: Store, via: string, room?: string) => {
 /** The Operator's `voice_notes`, beside `voice_join`: notes of a voice
  * room's call, written from what was said on it, never its audio. */
 export let voiceNotes = (
+  host: CallsHost,
   store: Store,
   space: Space,
   note: Operator['note'],
-  env: Env,
 ): Tool => ({
   name: 'voice_notes',
   title: 'Take notes of a voice call',
@@ -228,17 +225,19 @@ export let voiceNotes = (
   },
   run: async (args, context) => {
     let at = roomAt(
-      context?.session ? await roomsOf(store, PLATFORMS, context.session) : [],
+      context?.session
+        ? await roomsOf(store, host.chat.platforms, context.session)
+        : [],
       args.room,
     )
-    let platform = PLATFORMS.get(at.via)
+    let platform = host.chat.platforms.get(at.via)
     if (!platform?.voice || !at.server || !at.connection) {
       throw refuse('arguments', `There is no voice room there.`)
     }
     // The asker's voice room where they are in one, else the call last on.
-    let asker = await authorOf(store, at.via, at.message)
+    let asker = await authorOf(store.g, at.via, at.message)
     let room = asker
-      ? await voicedIn(env, at.connection, at.server, asker)
+      ? await voicedIn(host.chat, at.connection, at.server, asker)
       : undefined
     let call = await lastCall(store, at.via, room ?? undefined) ??
       await lastCall(store, at.via)

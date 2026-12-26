@@ -3,6 +3,7 @@
 // rest of @yaks/phone (a sender's statuses, a received text) never loads it.
 
 import { parsePhoneNumberFromString } from 'libphonenumber-js/mobile'
+import { addressed } from './call.ts'
 
 /** A directory number in E.164 form, including landlines and other countries.
  * Unqualified numbers are interpreted in the US. */
@@ -70,3 +71,11 @@ export let dialing = (number: string): { country?: string; area?: string } => {
     ? { country, area: parsed.nationalNumber.slice(0, 3) }
     : { country }
 }
+
+/** The number a SIP header names: `"Ana" <sip:+12695550142@host>;tag=…`. */
+/// numberIn('"Ana" <sip:+12695550142@sip.telnyx.com>;tag=1') -> '+12695550142'
+/// numberIn('<sip:12695550142@10.0.0.1>') -> '+12695550142'
+/// numberIn('<sip:anonymous@x>') -> null
+/// numberIn('"sip:+12695550142@x" <sip:+12695550199@x>') -> '+12695550199'
+export let numberIn = (header = ''): string | null =>
+  mobile(/^sips?:([+\d]+)@/i.exec(addressed(header) ?? '')?.[1] ?? '')

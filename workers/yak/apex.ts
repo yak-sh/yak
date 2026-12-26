@@ -117,11 +117,12 @@ let stepping = (env: Env): funnel.StepDoor => ({
 
 // A phone's doors, for any provider config.ts `phoneConfig` lends as `via`
 // (phones.ts): its texts, their outcomes and its calls ringing, as it
-// posts them (@yaks/operator/operator-text-arrivals); a call's audio, streamed to the Operator
-// it reached (operator-calls.ts); and the texts to a number a space bought
-// (number-door.ts) or to a person's own number, as its callback sends them
-// under the ticket it was given (@yaks/connections/own-number-door). A speech provider whose own line carries calls
-// rings `/<provider>/calls` (operator-carried.ts).
+// posts them (@yaks/operator/operator-text-arrivals); a call's audio, streamed
+// to the Operator it reached (@yaks/operator/operator-call-doors); and the
+// texts to a number a space bought (number-door.ts) or to a person's own
+// number, as its callback sends them under the ticket it was given
+// (@yaks/connections/own-number-door). A speech provider whose own line
+// carries calls rings `/<provider>/calls` (@yaks/operator/operator-carried).
 let phoneDoor = async (
   req: Request,
   env: Env,
@@ -133,9 +134,14 @@ let phoneDoor = async (
     if (event) return event
   }
   if (via && door == 'calls') {
-    let { carriedDoor, carrierNamed } = await import('./operator-carried.ts')
+    let { carriedDoor, carrierNamed } = await import(
+      '@yaks/operator/operator-carried'
+    )
     let carrier = carrierNamed(via)
-    if (carrier) return carriedDoor(req, env, carrier)
+    if (carrier) {
+      let { callsHost } = await import('./calls-host.ts')
+      return carriedDoor(req, callsHost(env), carrier)
+    }
   }
   let phone = via &&
     await import('./phones.ts').then((p) => p.phoneNamed(env, via))
@@ -143,12 +149,16 @@ let phoneDoor = async (
     let { textDoor } = await import('./operator-texts.ts')
     return textDoor(req, env, via)
   }
-  // A chat platform's voice room streams the way a call does (chat-voice.ts).
+  // A chat platform's voice room streams the way a call does
+  // (@yaks/operator/operator-voice-rooms).
   let voiced = via && door == 'stream' &&
     (await import('./chat.ts')).PLATFORMS.get(via)?.voice
   if ((phone || voiced) && door == 'stream') {
-    let { streamDoor } = await import('./operator-calls.ts')
-    return streamDoor(req, env)
+    let [{ streamDoor }, { callsHost }] = await Promise.all([
+      import('@yaks/operator/operator-call-doors'),
+      import('./calls-host.ts'),
+    ])
+    return streamDoor(req, callsHost(env))
   }
   if (phone && phone.own) {
     let { heldDoor } = await import('./number-door.ts')

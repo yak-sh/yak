@@ -4,7 +4,7 @@
 // what a platform heard as `Said`, keeps it as rows, and says it to whoever
 // answers it, so a host wires every platform the same way.
 
-import type { Bundle } from '@yaks/graph'
+import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import {
   type Chat,
@@ -423,6 +423,21 @@ export let showing = async (
     })
     await wait(working.every)
   }
+}
+
+/** The account that wrote message `id` heard on `via`, by the platform's id
+ * for it, as `g` keeps it beside the message. */
+export let authorOf = async (
+  g: Pick<Graph, 'get'>,
+  via: string,
+  id: string,
+): Promise<string | undefined> => {
+  let [message] = await g.get([messageEid(via, id)], ['chat_message'])
+  let author = (message?.chat_message as Comp | undefined)?.author
+  if (!author) return undefined
+  let [account] = await g.get([String(author)], ['chat_account'])
+  let held = (account?.chat_account as Comp | undefined)?.id
+  return held ? String(held) : undefined
 }
 
 /** Platforms by name, as a host lists the ones it loads. */

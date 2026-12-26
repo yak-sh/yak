@@ -104,7 +104,7 @@ export let actorOf = async (
 // The member whose words an input is, said in a chat or voice room by
 // someone other than the conversation's person, or nothing. A voice room's
 // words are said on the `voice` channel by whoever spoke last
-// (operator-calls.ts `Ticket.room`): a phone call's writer is its person.
+// (operator-call-words.ts `Ticket.room`): a phone call's writer is its person.
 let seatedWriter = async (
   input: Bundle | undefined,
   o: Acting,

@@ -8,7 +8,7 @@ import type { OperatorStore } from '@yaks/operator/operator-store'
 import type { Lent } from '@yaks/operator/routes'
 import { directory, directoryOf, fetch as dirFetch } from './directory.ts'
 import type { Env } from './env.ts'
-import type { Ticket } from './operator-calls.ts'
+import type { Ticket } from '@yaks/operator/operator-call-words'
 import type { Operator } from './operator-lent.ts'
 
 /** The rooms and call names a conversation's drawing asks this Worker for. */
@@ -19,6 +19,15 @@ export let channels: ChannelPictures = {
     let { PLATFORMS } = await import('./chat.ts')
     return (via) => PLATFORMS.get(via)?.title
   },
+}
+
+// A call's module and what it is lent, loaded as one comes.
+let calls = async (env: Env) => {
+  let [calls, { callsHost }] = await Promise.all([
+    import('@yaks/operator/operator-calls'),
+    import('./calls-host.ts'),
+  ])
+  return { ...calls, host: callsHost(env) }
 }
 
 /** What a space's object lends its store's `/operator/*` routes
@@ -75,16 +84,19 @@ export let operatorDoors = (
     )
   },
   call: async (space, ticket) => {
-    let { answering } = await import('./operator-calls.ts')
-    return answering(env, await work(), space, ticket as Ticket, armed)
+    let { answering, host } = await calls(env)
+    return answering(host, await work(), space, ticket as Ticket, armed)
   },
   carried: async (space, ticket) => {
-    let { carrying } = await import('./operator-carried.ts')
-    return carrying(env, await work(), space, ticket as Ticket, armed)
+    let [{ carrying }, { host }] = await Promise.all([
+      import('@yaks/operator/operator-carried'),
+      calls(env),
+    ])
+    return carrying(host, await work(), space, ticket as Ticket, armed)
   },
   voice: async (space, person, request) => {
-    let { browserCall } = await import('./operator-calls.ts')
-    return browserCall(env, await work(), space, person, request, armed)
+    let { browserCall, host } = await calls(env)
+    return browserCall(host, await work(), space, person, request, armed)
   },
   channels: (space) => ({
     inbound: async (line: Bundle, number) => {

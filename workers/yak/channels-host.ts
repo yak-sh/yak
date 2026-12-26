@@ -60,8 +60,13 @@ export let channelsHost = (env: Env): ChannelsHost => ({
   unagreed: async (...asked) =>
     (await import('./operator-signup.ts')).unagreed(env, ...asked),
   pointed: async (...at) => (await lines()).pointed(env, ...at),
-  voiced: async (...said) =>
-    (await import('./operator-calls.ts')).voiced(env, ...said),
+  voiced: async (...said) => {
+    let [{ voiced }, { callsHost }] = await Promise.all([
+      import('@yaks/operator/operator-calls'),
+      import('./calls-host.ts'),
+    ])
+    return voiced(callsHost(env), ...said)
+  },
   decisionAnswered: async (...answered) =>
     (await import('./app-operator-host.ts')).decisionAnswered(env, ...answered),
   merges: async () => (await doors()).merges(env),

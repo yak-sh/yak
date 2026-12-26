@@ -114,9 +114,13 @@ export let chatHost = (env: Env): ChatHost => ({
         { person, role: role as Who['role'] },
         { act: 'linked', from, name },
       ),
-    joinedEarly: async (space, ...asked) =>
-      (await import('./chat-voice.ts'))
-        .joinedEarly(env, space as Space, ...asked),
+    joinedEarly: async (space, ...asked) => {
+      let [{ joinedEarly }, { callsHost }] = await Promise.all([
+        import('@yaks/operator/operator-voice-rooms'),
+        import('./calls-host.ts'),
+      ])
+      return joinedEarly(callsHost(env), space as Space, ...asked)
+    },
   },
 })
 
@@ -127,12 +131,8 @@ let over =
 export let chatters = over(posting.chatters)
 export let appChatters = over(posting.appChatters)
 export let recent = over(reads.recent)
-export let basicsOf = over(reads.basicsOf)
 export let apiRead = over(reads.apiRead)
 export let keptAhead = over(bots.keptAhead)
-export let voice = over(bots.voice)
-export let voicedIn = over(bots.voicedIn)
-export let leaveVoice = over(bots.leaveVoice)
 export let botFor = over(bots.botFor)
 export let connected = over(bots.connected)
 export let renamed = over(bots.renamed)

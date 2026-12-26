@@ -2423,7 +2423,7 @@ export let runtime = <
       // Where it holds none, tool_load says why, since the persona names it in
       // every space.
       // Asked in a room of a server whose bot talks in voice rooms, it joins
-      // the asker's (chat-voice.ts).
+      // the asker's (operator-voice-rooms.ts).
       let voiced = rooms.some((r) => r.server && PLATFORMS.get(r.via)?.voice)
       let chat = [
         ...rooms.length

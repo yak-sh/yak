@@ -67,7 +67,9 @@ export type Use =
   | 'approving' // an account's answer to a brokered connect held for it (connections.ts)
   | 'line' // a person's own number's SMS callback (@yaks/connections/own-numbers)
   | 'held' // a number a space bought's SMS callback (numbers.ts)
-  | 'call' // a call's audio stream, from its ring to its space (operator-calls.ts)
+  // a call's audio stream, from its ring to its space
+  // (@yaks/operator/operator-call-doors)
+  | 'call'
   | 'screen' // a TV's code and the pairing it finds by it (screen.ts)
   | 'oidc' // a sign-in at another provider, on its way back (oidc.ts)
   | 'passkey' // a passkey ceremony's challenge, between its two posts (passkeys.ts)

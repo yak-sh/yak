@@ -108,6 +108,12 @@ Each name below is an export of `@yaks/operator`.
   `operator-timing-browser`, `operator-activity`, `operator-activity-view`,
   `operator-reply-view`, `operator-approval-card`, `operator-contact-card`,
   `operator-copy-browser`, `entry-actions`, `entry-actions-browser`.
+- Calls: `operator-call-doors` (a ring on the host's number, and the stream its
+  provider opens with a sealed ticket), `operator-calls` (the call itself, by
+  phone, browser or voice room), `operator-call-words` (its ticket, greeting,
+  instructions and tools), `operator-carried` (calls on a speech provider's own
+  line), `operator-voice-rooms` (`voice_join` and `voice_notes`), and
+  `operator-calls-host` (what a host lends them).
 - `operator-voices`: the tools that list, speak in, design and clone ElevenLabs
   voices, over the speech account and files a host lends (`VoicesHost`).
 - Operator tools and turns: `operator-api-page`, `operator-door`,

@@ -270,7 +270,17 @@ let hosted = (): Hosted =>
     connections: () => import('./connections.ts'),
     support: () => import('./feedback.ts'),
     tunnel: () => import('./tunnel.ts'),
-    voice: () => import('./chat-voice.ts'),
+    voice: async () => {
+      let [{ voiceJoin, voiceNotes }, { callsHost }] = await Promise.all([
+        import('@yaks/operator/operator-voice-rooms'),
+        import('./calls-host.ts'),
+      ])
+      return {
+        voiceJoin: (env, ...asked) => voiceJoin(callsHost(env), ...asked),
+        voiceNotes: (store, space, note, env) =>
+          voiceNotes(callsHost(env), store, space, note),
+      }
+    },
     whereabouts: () => import('./whereabouts.ts'),
   })
 

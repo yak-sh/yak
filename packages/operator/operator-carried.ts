@@ -14,7 +14,7 @@
 // up by hand, once:
 //
 // 1. The speech provider's project gets a webhook at
-//    `https://yaks.app/<provider>/calls` for its incoming-call event, its
+//    `https://<host>/<provider>/calls` for its incoming-call event, its
 //    signing secret the Worker secret LINES names (OPENAI_CALLS_SECRET).
 // 2. The phone provider's number gets a SIP trunk connection to the
 //    provider's SIP address (OpenAI's `sip:<project>@sip.api.openai.com`,
@@ -25,35 +25,28 @@
 // whatever headers reach its SIP address. Those headers are untrusted: the
 // project id in that address is not a lock, and OpenAI calls the headers
 // untrusted caller metadata. So nothing is vouched from them until the
-// line's config says its attestation is proven (@yaks/serving/speech-account LINES). The project
-// id is kept as a secret is: never in this repo, a log or a page.
+// line's config says its attestation is proven (@yaks/serving/speech-account
+// LINES). The project id is kept as a secret is: never in this repo, a log or a
+// page.
 import { ours, refusal } from '@yaks/hook'
-import { addressed } from '@yaks/phone'
-import { mobile } from '@yaks/phone/mobile'
+import { mobile, numberIn } from '@yaks/phone/mobile'
 import { accept, hangup, type Provider, reject, talk } from '@yaks/speech'
-import { directoryOf } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
-import type { Env } from './env.ts'
 import { defect } from '@yaks/workerd/defects'
-import { phoneAt } from './phones.ts'
 import { setupOf } from '@yaks/speech/choices'
 import { LINES, onHere, passed, speechOf } from '@yaks/serving/speech-account'
-import type { Operator } from './operator-lent.ts'
-import {
-  calling,
-  callOf,
-  reached,
-  type Ticket,
-  upgraded,
-} from './operator-calls.ts'
-import { meta } from './speaks.ts'
-import { bases, settled } from '@yaks/operator/operator-persona'
-import { keyed } from './platform-keys.ts'
+import { reached } from './operator-call-doors.ts'
+import type { Ticket } from './operator-call-words.ts'
+import { calling, callOf, upgraded } from './operator-calls.ts'
+import type { CallsHost } from './operator-calls-host.ts'
+import { bases, settled } from './operator-persona.ts'
+import type { Operator } from './operator-runtime.ts'
+import { kernelAsk } from './operator-seat.ts'
 
 /** What a minute of a call on a provider's own line costs on the phone
  * provider's side: Telnyx's inbound toll-free minute on a SIP trunk, which
  * carries no media stream (telnyx.com/pricing/elastic-sip, 2026-11-06). */
-export let LINE = 0.015
+export let LINE: number = 0.015
 
 let CALL = { request: 'operator carried call' }
 
@@ -62,19 +55,11 @@ let CALL = { request: 'operator carried call' }
 let joined = new Set<string>()
 
 /** The provider named `name` whose own line carries calls, if any. */
-export let carrierNamed = (name: string) =>
+export let carrierNamed = (name: string): Provider | undefined =>
   [...LINES.keys()].find((p) => p.name == name && lined(p))
 
 // The talking models of `provider`'s whose calls its own line carries.
 let lined = (provider: Provider) => provider.talk?.find((t) => t.calls)
-
-/** The number a SIP header names: `"Ana" <sip:+12695550142@host>;tag=…`. */
-/// numberIn('"Ana" <sip:+12695550142@sip.telnyx.com>;tag=1') -> '+12695550142'
-/// numberIn('<sip:12695550142@10.0.0.1>') -> '+12695550142'
-/// numberIn('<sip:anonymous@x>') -> null
-/// numberIn('"sip:+12695550142@x" <sip:+12695550199@x>') -> '+12695550199'
-export let numberIn = (header = '') =>
-  mobile(/^sips?:([+\d]+)@/i.exec(addressed(header) ?? '')?.[1] ?? '')
 
 /**
  * `POST /<provider>/calls`: the provider's webhook, signed as LINES says.
@@ -85,11 +70,11 @@ export let numberIn = (header = '') =>
  */
 export let carriedDoor = async (
   req: Request,
-  env: Env,
+  host: CallsHost,
   provider: Provider,
 ): Promise<Response> => {
   if (req.method != 'POST') return new Response(null, { status: 405 })
-  env = await keyed(env)
+  let env = await host.keyed()
   let line = LINES.get(provider)!
   let secret = env[line.secret]
   let speech = await speechOf(env, provider)
@@ -107,14 +92,14 @@ export let carriedDoor = async (
   let rang = lined(provider)!.calls!.rang(JSON.parse(raw))
   if (!rang) return new Response(null, { status: 204 })
   let to = numberIn(rang.headers.to)
-  let held = to ? await directoryOf(env.STORE).heldLine(to) : null
+  let held = to ? await host.directory().heldLine(to) : null
   if (held?.line.trashed || held?.space.trashed) {
     await reject({ ...speech, call: rang.id })
     return new Response(null, { status: 204 })
   }
   let from = numberIn(rang.headers.from)
-  let who = from ? await reached(env, { from }, provider) : null
-  let phone = await phoneAt(env)
+  let who = from ? await reached(host, { from }, provider) : null
+  let phone = await host.phoneAt()
   let platform = phone?.transport()
   if (!who || !from || !platform) {
     await reject({ ...speech, call: rang.id })
@@ -136,11 +121,14 @@ export let carriedDoor = async (
     carried: provider.name,
     ...attested ? { attested } : {},
   }
-  let { kernelOf } = await import('./build-door.ts')
-  return kernelOf(env, ticket.space)('/operator/carried', {}, {
-    'x-yak-person': ticket.person,
-    'x-yak-call': JSON.stringify(ticket),
-  })
+  return kernelAsk(host.builder(ticket.space), ticket.space)(
+    '/operator/carried',
+    {},
+    {
+      'x-yak-person': ticket.person,
+      'x-yak-call': JSON.stringify(ticket),
+    },
+  )
 }
 
 /**
@@ -150,13 +138,13 @@ export let carriedDoor = async (
  * A call already joined here, rung again, is left as it is.
  */
 export let carrying = async (
-  env: Env,
+  host: CallsHost,
   operator: Operator,
   space: Space,
   ticket: Ticket,
   armed: () => Promise<void> | undefined,
 ): Promise<Response> => {
-  env = await keyed(env)
+  let env = await host.keyed()
   let provider = carrierNamed(ticket.carried ?? '')
   let speech = provider && await speechOf(env, provider)
   if (!provider || !speech) {
@@ -170,7 +158,7 @@ export let carrying = async (
     return new Response(null, { status: 204 })
   }
   joined.add(ticket.call)
-  space = await settled(operator.store.g, bases(meta(env)), space)
+  space = await settled(operator.store.g, bases(host.meta()), space)
   let setup = setupOf(onHere(env), space)
   let t = lined(provider)!
   let own = setup.provider == provider && t.models.includes(setup.model)
@@ -181,7 +169,7 @@ export let carrying = async (
   }
   passed(ticket.at, provider)
   let call = { ...speech, call: ticket.call }
-  let c = await calling(env, operator, space, ticket, armed, {
+  let c = await calling(host, operator, space, ticket, armed, {
     setup: { ...setup, ...how, provider, talks: true, duplex: !!t.duplex },
     perMinute: LINE,
     hangup: () => hangup(call),

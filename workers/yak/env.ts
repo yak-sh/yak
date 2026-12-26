@@ -330,14 +330,17 @@ export type Env = AdSettings & AiBindings & {
   OPENAI_VOICE_KEY?: string
   ELEVENLABS_API_KEY?: string
   // The signing secret of the webhook a provider whose own line carries
-  // calls rings when one comes in (@yaks/serving/speech-account LINES, operator-carried.ts).
+  // calls rings when one comes in (@yaks/serving/speech-account LINES,
+  // @yaks/operator/operator-carried).
   OPENAI_CALLS_SECRET?: string
   // `true` once a call from outside the trunk that forges its SIP headers is
   // refused (T-9003). Until then a call on the line vouches nobody from its
-  // headers (@yaks/serving/speech-account LINES, operator-carried.ts).
+  // headers (@yaks/serving/speech-account LINES,
+  // @yaks/operator/operator-carried).
   OPENAI_CALLS_ATTESTS?: string
   // The relay that holds a chat platform's voice rooms (@yaks/discord-voice,
-  // chat-voice.ts): its `https://` address and the bearer its joins carry,
+  // @yaks/operator/operator-voice-rooms): its `https://` address and the
+  // bearer its joins carry,
   // both secrets its deploy puts (packages/discord-voice/deploy.sh). Unset,
   // the Operator joins no voice room.
   VOICE_RELAY?: string

@@ -56,5 +56,11 @@ export let {
   present: async (env, person) =>
     (await import('./whereabouts.ts'))
       .present(env, { person, channel: 'text', state: 'used' }),
-  rang: async (...ring) => (await import('./operator-calls.ts')).rang(...ring),
+  rang: async (env, ...ring) => {
+    let [{ rang }, { callsHost }] = await Promise.all([
+      import('@yaks/operator/operator-call-doors'),
+      import('./calls-host.ts'),
+    ])
+    return rang(callsHost(env), ...ring)
+  },
 })

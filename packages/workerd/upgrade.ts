@@ -40,6 +40,20 @@ let found = (): Pair | null => {
 let handing = (client: unknown): ResponseInit =>
   ({ status: 101, webSocket: client }) as ResponseInit
 
+/** A new socket pair: the server's half, accepted, and the 101 that hands the
+ * client the other. It throws outside the Workers runtime. */
+export let paired = (): { socket: Accepting; response: Response } => {
+  let Pair = found()
+  if (!Pair) {
+    throw new Error(
+      '@yaks/workerd: no WebSocketPair here — this needs a Worker',
+    )
+  }
+  let [client, server] = Object.values(new Pair())
+  server.accept()
+  return { socket: server, response: new Response(null, handing(client)) }
+}
+
 /**
  * Cloudflare's WebSocket upgrade, as an
  * {@link https://jsr.io/@yaks/api/doc/~/Upgrade | Upgrade}: create a
@@ -55,17 +69,7 @@ let handing = (client: unknown): ResponseInit =>
  *
  * It throws outside the Workers runtime, where `WebSocketPair` does not exist.
  */
-export let workerUpgrade: Upgrade<Frame> = (_request) => {
-  let Pair = found()
-  if (!Pair) {
-    throw new Error(
-      '@yaks/workerd: no WebSocketPair here — this needs a Worker',
-    )
-  }
-  let [client, server] = Object.values(new Pair())
-  server.accept()
-  return { socket: server, response: new Response(null, handing(client)) }
-}
+export let workerUpgrade: Upgrade<Frame> = (_request) => paired()
 
 /** The answer again under other headers, carrying its WebSocket if present. */
 export let headed = (res: Response, headers: Headers): Response => {

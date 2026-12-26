@@ -1,12 +1,13 @@
-// Calls a talking model's own line carries (operator-carried.ts): its
-// webhook door's refusals.
+// Calls a talking model's own line carries (@yaks/operator/operator-carried):
+// its webhook door's refusals.
 import { equal, test } from '@yaks/testing'
 import { OPENAI } from '@yaks/speech'
 import { platform } from './directory-rows-probe.ts'
 import { stamp } from './directory.ts'
 import { endpoints } from './endpoints.ts'
-import type { Ticket } from './operator-calls.ts'
-import { carriedDoor } from './operator-carried.ts'
+import type { Ticket } from '@yaks/operator/operator-call-words'
+import { carriedDoor } from '@yaks/operator/operator-carried'
+import { callsHost } from './calls-host.ts'
 
 let KEY = 'a probe key'
 let enc = new TextEncoder()
@@ -67,7 +68,7 @@ test('the door takes only a signed webhook, and refuses a call from anyone the p
     entities: [{ entity: { eid: crypto.randomUUID() }, person: {} }],
   })
   let door = async (req: Request) =>
-    (await carriedDoor(req, p.env, OPENAI)).status
+    (await carriedDoor(req, callsHost(p.env), OPENAI)).status
   asked.length = 0
   equal(await door(await rung(incoming('+12695550199'), 'another key')), 401)
   equal(await door(await rung({ type: 'realtime.call.ended' })), 204)
@@ -125,7 +126,7 @@ let vouching = (attests?: string) => async () => {
   for (let [asserted, attested] of cases) {
     tickets.length = 0
     let req = await rung(incoming(ANA, asserted))
-    equal((await carriedDoor(req, p.env, OPENAI)).status, 204)
+    equal((await carriedDoor(req, callsHost(p.env), OPENAI)).status, 204)
     equal(
       tickets.map((t) => [t.from, t.attested]),
       [[ANA, attests ? attested : undefined]],

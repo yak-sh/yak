@@ -40,7 +40,8 @@ import { managePath } from '@yaks/platform/routes'
 import { arrived } from './operator-texts.ts'
 import { appTexter } from './app-texts.ts'
 import { phoneOf } from './phones.ts'
-import { rang } from './operator-calls.ts'
+import { rang } from '@yaks/operator/operator-call-doors'
+import { callsHost } from './calls-host.ts'
 import { monthly } from '@yaks/phone/number-tools'
 import { returnNumber } from '@yaks/phone/number-release'
 import { released } from '@yaks/phone/number-tools'
@@ -301,7 +302,7 @@ test('a space finds, buys, verifies, assigns and releases a toll-free number of 
       })
     }
     assertEquals(calls.length, before)
-    await rang(env, 'telnyx', {
+    await rang(callsHost(env), 'telnyx', {
       id: 'retired',
       from: '+12695550142',
       to: FREE,

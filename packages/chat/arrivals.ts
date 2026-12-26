@@ -241,7 +241,7 @@ let toApps = async (
  * edit that adds a mention is answered and any other is not; in a room heard in
  * full, where it took the message unaddressed, one that adds a mention is
  * answered unless it was already. One that asks for nothing but to join voice
- * takes the bot in at once, beside the turn that answers it (chat-voice.ts
+ * takes the bot in at once, beside the turn that answers it (@yaks/operator/operator-voice-rooms
  * `joinedEarly`).
  */
 export let arrived = async (

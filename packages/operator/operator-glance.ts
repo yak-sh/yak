@@ -4,7 +4,7 @@
 // apps. It is told the newest of the conversation as the call starts
 // (@yaks/speech/talking), and looks up any of it with its status tools
 // (`looks`). All of it is read: every action stays with the Operator,
-// which the voice asks (operator-calls.ts `ASK`).
+// which the voice asks (operator-call-words.ts `ASK`).
 import { line } from '@yaks/query'
 import { clockItem } from '@yaks/dashboard/local-time'
 import type { Directory } from '@yaks/directory/directory'

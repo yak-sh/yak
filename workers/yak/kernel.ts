@@ -52,7 +52,7 @@
 //                             /stripe/connect)
 //     /<via>/webhook          operator-texts.ts: texts and calls to the
 //                             Operator, for each phone phones.ts lends
-//     /<via>/stream           operator-calls.ts: a call's audio
+//     /<via>/stream           @yaks/operator/operator-call-doors: a call's audio
 //     /mcp, /api/*            mcp.ts (T-32329; a JSON 404 until then)
 //     /robots.txt, /sitemap.xml, /llms.txt, /llms-full.txt,
 //     /.well-known/security.txt
