@@ -8,7 +8,10 @@ import {
   type Sender,
   Undeliverable,
   Unsent,
+  Unsure,
 } from '@yaks/host/senders'
+import { unconnected } from '@yaks/outside/http'
+import { CallError } from '@yaks/tools/errors'
 
 /** The integration a Gmail account connects through. */
 export let GMAIL = 'gmail'
@@ -146,6 +149,19 @@ let ask = async <T>(
   return await res.json() as T
 }
 
+// What a send with no answer from Gmail means for the letter: unless the
+// connection was never made, it may have left. A refusal to send it at all is
+// thrown as it is.
+let unanswered = (error: unknown) =>
+  error instanceof CallError || error instanceof Unsent ||
+    error instanceof Undeliverable
+    ? error
+    : unconnected(error)
+    ? new Unsent('Waiting for Gmail.', 60_000, undefined, { cause: error })
+    : new Unsure('Gmail did not say whether it took the letter', 60_000, {
+      cause: error,
+    })
+
 let gone = (error: unknown) =>
   error instanceof GmailError && error.status == 404
 
@@ -214,9 +230,9 @@ export let gmailSend = async (
       }
       if (e.status == 400) throw new Undeliverable(REFUSED, e.message)
       // The letter did not leave. Gmail's own words stay on the cause.
-      throw new Error(NOT_SENT, { cause: e })
+      if (e.status < 500) throw new Error(NOT_SENT, { cause: e })
     }
-    throw e
+    throw unanswered(e)
   }
 }
 
@@ -248,11 +264,11 @@ export let gmailSender = (call: Call, expected: string): Sender => ({
       if (error instanceof GmailError && error.status == 400) {
         throw new Undeliverable(REFUSED, error.message)
       }
-      if (error instanceof GmailError) {
+      if (error instanceof GmailError && error.status < 500) {
         // The letter did not leave. Gmail's own words stay on the cause.
         throw new Error(NOT_SENT, { cause: error })
       }
-      throw error
+      throw unanswered(error)
     }
     return { id }
   },

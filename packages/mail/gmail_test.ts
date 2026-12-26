@@ -136,6 +136,36 @@ test('Gmail waits for reconnection when a personal grant is refused', async () =
   )
 })
 
+test('a Gmail send with no answer may have left', async () => {
+  let message = {
+    from: primary,
+    to: mailFrom,
+    subject: 'Hello',
+    text: 'Body',
+    html: '<p>Body</p>',
+  }
+  let dropped = () => Promise.reject(new TypeError('connection closed'))
+  let refused = () =>
+    Promise.reject(new TypeError('client error (Connect): refused'))
+  let status = (n: number) => () =>
+    Promise.resolve(new Response(null, { status: n }))
+  let failed = (error: Error) => error.name
+  let mailbox = (post: () => Promise<Response>) =>
+    gmailSender(
+      (req) =>
+        req.method == 'POST' ? post() : Promise.resolve(Response.json(as)),
+      primary,
+    ).send(message).catch(failed)
+  let connection = (post: () => Promise<Response>) =>
+    gmailSend(post, message).catch(failed)
+  for (let send of [mailbox, connection]) {
+    assertEquals(
+      await Promise.all([dropped, status(503), refused, status(403)].map(send)),
+      ['Unsure', 'Unsure', 'Unsent', 'Error'],
+    )
+  }
+})
+
 test('Gmail carries files beside the words', async () => {
   let bytes = new Uint8Array(200).map((_, i) => i)
   let read = await PostalMime.parse(fromBase64url(gmailLetter({
