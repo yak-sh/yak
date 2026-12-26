@@ -92,6 +92,7 @@ import { MACHINE } from '@yaks/model/machine'
 import { machineFor, machinesOf, machineSteps } from './operator-machine.ts'
 import { activitySource, missing } from './operator-activity.ts'
 import type { Calling } from '@yaks/tunnel/hosted'
+import { decisionRelay, relayTools, waitingOn } from './operator-relay.ts'
 import { artifactsOf } from '@yaks/blob/attachment'
 import { inputSchemaOf } from '@yaks/tools/schema'
 import {
@@ -339,9 +340,7 @@ export let runtime = <
     coded,
     connectedCatalogue,
     connectedTools,
-    decisionRelay,
-    relayTools,
-    waitingOn,
+    runConnectedCommand,
     listsOf,
     ledger,
     inSpace,
@@ -1391,8 +1390,15 @@ export let runtime = <
       // they answer is a receipt of the relay, in the platform's words.
       ...member
         ? [
-          ...relayTools(ctx, work, remote, (s) => topOf(work.g, s), asking),
-          decisionRelay(ctx, work, (s) => topOf(work.g, s)),
+          ...relayTools(
+            runConnectedCommand,
+            ctx,
+            work,
+            remote,
+            (s) => topOf(work.g, s),
+            asking,
+          ),
+          decisionRelay(ctx, work, (s) => topOf(work.g, s), needed),
         ]
         : [],
       ...apps.map((t): Tool => {

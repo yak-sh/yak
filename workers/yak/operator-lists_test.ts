@@ -27,7 +27,7 @@ import {
   operatorModel,
   operatorService,
 } from './operator-testing.ts'
-import { waitingOn } from './operator-relay.ts'
+import { waitingOn } from '@yaks/operator/operator-relay'
 
 let { box, env, dir, space, ada, bob, person } = await machineOf(
   'operator-lists',

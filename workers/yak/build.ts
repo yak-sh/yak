@@ -96,7 +96,10 @@ let lending = (env: Env): SpaceHost => {
     mentions: async (person, space) =>
       (await import('./operator-lists.ts')).mentionsOf(env, person, space),
     update: async (...acting) =>
-      (await import('./operator-updates.ts')).acting(...acting),
+      (await import('@yaks/operator/operator-updates-act')).acting(
+        ...acting,
+        async () => (await import('./tools.ts')).needed,
+      ),
     // As the platform keeps them (@yaks/connections/connection-reads).
     logos: async (named) => {
       let { ctxOf, logosOf } = await import('./connections.ts')

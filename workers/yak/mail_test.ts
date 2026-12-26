@@ -28,7 +28,11 @@ import { type Namespace } from '@yaks/durable-object/door'
 import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 import { bellsOf } from './bells-probe.ts'
 import { PLATFORM_OBJECT } from './machine.ts'
-import { bounce, FROM, mail, mailable, REPLY_TO } from './mail.ts'
+import { bounce, mail, mailable } from './mail.ts'
+import { FROM } from '@yaks/mail/platform-letter'
+import { replyTo } from '@yaks/platform/host'
+
+let REPLY_TO = replyTo()
 import { posts } from './config.ts'
 import { setMailSender } from './mail-sender.ts'
 import { directoryOf } from './directory.ts'

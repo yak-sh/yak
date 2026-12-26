@@ -16,7 +16,8 @@ import { caught } from '@yaks/workerd/defects'
 import { type Ask, type Listed, waitsOf } from '@yaks/operator/operator-lists'
 import { directoryAt, directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
-import { answerAsTheirs } from './operator-relay.ts'
+import { answerAsTheirs } from '@yaks/operator/operator-relay'
+import { runConnectedCommand } from './connected-mcp.ts'
 import { CallError } from '@yaks/tools/errors'
 import { type Ctx } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
@@ -300,4 +301,12 @@ export let answered = (
   server: string,
   ask: string,
   choice: string,
-) => answerAsTheirs(theirs(env, person), space, server, ask, choice)
+) =>
+  answerAsTheirs(
+    runConnectedCommand,
+    theirs(env, person),
+    space,
+    server,
+    ask,
+    choice,
+  )

@@ -18,7 +18,7 @@ import * as publisherPage from './publisher-page.ts'
 import { publisherAt, skillPageAt, SKILLS } from '@yaks/platform/routes'
 import { KEPT, SPACE } from './build-door.ts'
 import { replyTo } from '@yaks/platform/host'
-import { INTERNAL } from './mail-config.ts'
+import { INTERNAL } from '@yaks/mail/platform-letter'
 import type { Letter } from './mail.ts'
 import { call, type Ctx } from './tools.ts'
 

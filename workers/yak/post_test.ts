@@ -2,7 +2,7 @@ import { equal, test, throws } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import type { Binding } from '@yaks/cloudflare-mail'
 import { posts } from './config.ts'
-import { FROM } from './mail-config.ts'
+import { FROM } from '@yaks/mail/platform-letter'
 import { outgoing, sink, transport } from './post.ts'
 
 // A platform letter as the directory's pool hands it to its sender.

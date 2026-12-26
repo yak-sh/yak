@@ -42,7 +42,7 @@ export let allow = async (
   key: string,
   at: string,
   waiting?: () => void,
-) => {
+): Promise<void> => {
   let sub = await subscribe(key, { worker: '/worker.js', waiting }).catch(
     (error) => {
       throw error instanceof Unallowed
@@ -66,7 +66,7 @@ export let allow = async (
 /** Takes away the notifications this device shows of things the person
  * read or answered since, asking the page's Operator at `at` which
  * (operator-page.ts `?handled`). */
-export let tidied = (at: string) =>
+export let tidied = (at: string): ReturnType<typeof tidy> =>
   tidy(async (tags) => {
     let response = await fetch(`${at}?handled=1`, {
       method: 'POST',

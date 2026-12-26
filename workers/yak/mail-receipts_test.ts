@@ -8,7 +8,7 @@ import { operatorMemory } from './operator-testing.ts'
 import { workerDoor } from '@yaks/operator/operator-worker-door'
 import { letterFor } from './operator-channels.ts'
 import { notification } from '@yaks/operator/operator-updates'
-import { updating } from './operator-updates.ts'
+import { updating } from './operator-testing.ts'
 import { assertRejects } from '@std/assert'
 import type { Comp } from '@yaks/graph'
 

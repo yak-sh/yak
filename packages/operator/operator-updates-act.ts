@@ -1,8 +1,6 @@
 // A person's Updates in their space's Operator store, as its `/query` and
-// `/apply` answer them (operator-api.ts): the reads are
-// @yaks/operator/operator-updates'; a press, which answers an approval or
-// takes words into the conversation, reaches this Worker's approvals and
-// channels.
+// `/apply` answer them (operator-api.ts): the reads are operator-updates.ts's,
+// and a press answers an approval or takes words into the conversation.
 import { markAttention, onSubscription } from '@yaks/notify/attention'
 import { snooze, unsnooze } from '@yaks/wake/snooze'
 import { answerAs } from '@yaks/task'
@@ -10,8 +8,9 @@ import { refuse } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
 import type { Acted, Acting } from '@yaks/dashboard/updates-act'
 import type { Role } from '@yaks/platform/directory-types'
-import { rootAt } from '@yaks/operator/operator-root'
-import type { OperatorStore as Store } from '@yaks/operator/operator-store'
+import type { Needed } from './operator-approval-policy.ts'
+import { rootAt } from './operator-root.ts'
+import type { OperatorStore as Store } from './operator-store.ts'
 import {
   filtered,
   opening,
@@ -20,7 +19,7 @@ import {
   updateCounts,
   updatesOf,
   waitingOf,
-} from '@yaks/operator/operator-updates'
+} from './operator-updates.ts'
 
 /** An act on an update (@yaks/dashboard/updates-act), done as theirs, and what
  * came of it. */
@@ -28,6 +27,7 @@ export let acting = async (
   store: Store,
   held: Parameters<typeof updating>[1],
   { update, act, seen, ...said }: Acting,
+  needed: () => Promise<Needed>,
 ): Promise<Acted> => {
   if (act == 'opened') {
     let { person, space } = held
@@ -39,6 +39,7 @@ export let acting = async (
       store,
       held,
       act == 'seen' ? { seen: seen ?? [] } : { ...said, [act]: update },
+      needed,
     )
     return 'request' in done ? { request: String(done.request) } : {}
   } catch (e) {
@@ -48,6 +49,19 @@ export let acting = async (
   }
 }
 
+/** What {@link updating} answers, by what was asked of it. */
+export type Updated =
+  | Awaited<ReturnType<typeof updatesOf>>
+  | Awaited<ReturnType<typeof filtered>>
+  | Awaited<ReturnType<typeof shownFile>>
+  | { waiting: Awaited<ReturnType<typeof waitingOf>> }
+  | { dismissed: string }
+  | { snoozed: string }
+  | { unsnoozed: string }
+  | { opened: string }
+  | { answered: string }
+  | { request: string }
+
 /**
  * What a person does in their Updates: reads them (`{}`, or `{seen}` to
  * mark what they read now as read, `{seen: [eid…]}` to mark only those of
@@ -56,7 +70,8 @@ export let acting = async (
  * a file one of their questions shows (`{shown, eid}`: its address and
  * media type), answers a question with a choice (`{choose, choice}`), or
  * sends words about one (`{reply, say}`), which opens the chat; words on
- * what a stranger's conversation raised answer it.
+ * what a stranger's conversation raised answer it. `needed` loads what each
+ * tool asks of a role, which only a press on an approval reads.
  */
 export let updating = async (
   store: Store,
@@ -67,7 +82,8 @@ export let updating = async (
     administrative?: boolean
   },
   args: Record<string, unknown>,
-) => {
+  needed: () => Promise<Needed>,
+): Promise<Updated> => {
   let { person, space } = held
   let str = (k: string) => typeof args[k] == 'string' ? args[k] as string : ''
   // A file one of their questions shows, by its address in the space.
@@ -147,7 +163,7 @@ export let updating = async (
   let opened = await opening(store, person, about)
   // Words on what a stranger's conversation raised answer it, in their own
   // words: only an answer starts their conversation on it
-  // (yaks.app's operator-escalate.ts `taken`).
+  // (operator-escalate.ts `taken`).
   let [row] = found.lane == 'Needs you'
     ? await store.g.get([about], [
       'escalation',
@@ -156,16 +172,13 @@ export let updating = async (
     ])
     : []
   if (str('choose') && (row?.operator_approval || row?.approval_ask)) {
-    let [{ checkApproval }, { needed }] = await Promise.all([
-      import('@yaks/operator/operator-approval-answer'),
-      import('./tools.ts'),
-    ])
+    let { checkApproval } = await import('./operator-approval-answer.ts')
     await checkApproval(
       store,
       row,
       person,
       () => Promise.resolve(held.role ?? null),
-      needed,
+      await needed(),
     )
   }
   let raised = !!row?.escalation
@@ -180,7 +193,7 @@ export let updating = async (
     return { answered: about }
   }
   // The channels load with the words a person sends, not with every read.
-  let { receive } = await import('@yaks/operator/operator-receive')
+  let { receive } = await import('./operator-receive.ts')
   let request = await receive(
     store,
     {

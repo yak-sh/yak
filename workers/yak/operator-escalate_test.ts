@@ -47,7 +47,7 @@ import { conversationOf } from '@yaks/operator/operator-host'
 import { mailFrom } from '@yaks/platform/host'
 import { arrived, reading } from './inbox.ts'
 import { updatesOf } from '@yaks/operator/operator-updates'
-import { updating } from './operator-updates.ts'
+import { updating } from './operator-testing.ts'
 import type { Inbound } from './env.ts'
 import { intake } from '@yaks/session/intake'
 

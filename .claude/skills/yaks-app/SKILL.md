@@ -819,7 +819,7 @@ is how T-161675 measured 80 of them.
   `refusal{code}` and its cause as `content{body}`, values taken out
   (refusals.ts). The directory's hourly `yak-refusals` wake counts what no
   report has (`counted{report}`) into one `refusal_report{}`, grouped by tool,
-  code and cause, which is its own platform letter to Shep (mail-config.ts
+  code and cause, which is its own platform letter to Shep (@yaks/mail/platform-letter
   `toPlatform`), sent by the pool and marked `delivered{at}`. The letter is kept
   as the record; the same firing moves the occurrences a delivered one counted
   into recoverable graph trash once they are 30 days old (`forgotten`). Their
@@ -829,7 +829,7 @@ is how T-161675 measured 80 of them.
   tool). Its owner gets a copy of every letter there. Internal mail never goes
   there: whatever the platform writes for its agents, with no person writing
   (the refusal report, the usage alert, the gallery's code review), goes to
-  mail-config.ts `INTERNAL`, hello@bot.yak.sh, the yaks.app project's own
+  @yaks/mail/platform-letter `INTERNAL`, hello@bot.yak.sh, the yaks.app project's own
   address. Only yak.sh pulls it (yak.sh's Email Routing catch-all to
   holdco-inbox, no owner copy), and @yaks/mail `mail_task` files each letter on
   the project's board.

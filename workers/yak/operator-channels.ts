@@ -140,7 +140,7 @@ import {
 import { cue, passes } from '@yaks/session/turn'
 import type { Routed } from '@yaks/operator/operator-route'
 import { reportSafety } from '@yaks/operator/operator-safety'
-import { toPlatform } from './mail-config.ts'
+import { toPlatform } from '@yaks/mail/platform-letter'
 import { CHANNEL as PLATFORM, SPEAKS } from '@yaks/mail/platform-news'
 import {
   EVENT,

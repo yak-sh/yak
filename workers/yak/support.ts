@@ -43,7 +43,12 @@ import { type Bundle, mint, minted } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { link as linked } from '@yaks/edge'
 import { KERNEL, type Meta } from '@yaks/store/meta'
-import { FEEDBACK, NOREPLY, OWNER, toPlatform } from './mail-config.ts'
+import {
+  FEEDBACK,
+  NOREPLY,
+  OWNER,
+  toPlatform,
+} from '@yaks/mail/platform-letter'
 import { subjects } from '@yaks/mail'
 import { type Host, url as hostUrl } from '@yaks/platform/host'
 import { isFleetAddress } from '@yaks/platform/bots'
@@ -85,7 +90,7 @@ export type Standing = {
 }
 
 /** The letter a message owes Shep: its subject and the lines under the
- * words. Every one goes to the feedback address (mail-config.ts
+ * words. Every one goes to the feedback address (@yaks/mail/platform-letter
  * `FEEDBACK`), which only the box reads and hands to Shep's own session:
  * a person's, a test account's (@yaks/platform/bots) and the platform
  * owner's alike, so the fleet's own checks travel the same way and reach
@@ -438,7 +443,7 @@ export let answer = async (
 
 /** The platform's answer `m` (none: the thread was only marked completed),
  * or the completion `eid` names, as a letter to Shep for a thread its
- * owner opened (mail-config.ts `OWNER`): his signal reaches Shep even
+ * owner opened (@yaks/mail/platform-letter `OWNER`): his signal reaches Shep even
  * when another session answers and closes the thread. Derived from `eid`, so
  * carrying it again writes the same letter. */
 export let relayed = (

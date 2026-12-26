@@ -82,8 +82,6 @@ export type Carrying<R extends Rows = Rows> = {
 export type Numbering<R extends Rows = Rows> = Carrying<R> & {
   person: string
   phones: () => Promise<Record<string, Phone>>
-  /** a provider's search, its slowness noted */
-  searched: (via: string, find: () => Promise<Offer[]>) => Promise<Offer[]>
   /** hold an order's cost on the space's budget, refused past it */
   reserved: (
     space: R['space'],
@@ -138,6 +136,16 @@ export let slowPhone = (cause?: unknown): Unsent =>
     undefined,
     { cause },
   )
+
+// A provider's search, which says plainly when the provider is slow rather
+// than report a fault: @yaks/outside counts each failure.
+let searched = async (find: () => Promise<Offer[]>) => {
+  try {
+    return await find()
+  } catch (error) {
+    throw error instanceof Unsent ? slowPhone(error) : error
+  }
+}
 
 /** Who files a space's toll-free verification for it: the platform, as the
  * reseller carriers ask about. */
@@ -420,7 +428,7 @@ let finding = async <R extends Rows>(
   if (args.city != null && args.state == null) {
     throw refuse('arguments', 'Name the state the city is in (state).')
   }
-  let { numbers, via } = await sellerOf(host, tollFree ? 'toll_free' : 'local')
+  let { numbers } = await sellerOf(host, tollFree ? 'toll_free' : 'local')
   let asked = {
     area: maybe('area'),
     region: maybe('state')?.toUpperCase(),
@@ -432,13 +440,14 @@ let finding = async <R extends Rows>(
     ? undefined
     : await nearPerson(host)
   let find = (where: Partial<typeof asked>) =>
-    host.searched(via, () =>
+    searched(() =>
       numbers.find({
         tollFree,
         ...where,
         contains: maybe('contains'),
         limit: Math.min(Number(args.limit ?? 5) || 5, 20),
-      }))
+      })
+    )
   // A city with nothing on offer, or that the provider is slow to
   // search, widens to its state.
   let why = close?.why
@@ -507,8 +516,7 @@ let buying = async <R extends Rows>(
         : `The phone company is still confirming ${shown(number)}.`,
     }
   }
-  let [found] = await host.searched(
-    via,
+  let [found] = await searched(
     () => numbers.find({ number, tollFree: free(number) }),
   )
   let offer = found && priceOf(found)

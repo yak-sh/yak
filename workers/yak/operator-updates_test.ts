@@ -33,7 +33,7 @@ import { rootOf } from '@yaks/operator/operator-root'
 import { line } from '@yaks/query'
 import { entryAt, notification } from '@yaks/operator/operator-updates'
 import { type Update } from '@yaks/dashboard/offer-rows'
-import { updating } from './operator-updates.ts'
+import { updating } from './operator-testing.ts'
 import { parseHTML } from 'linkedom'
 import { allUpdatesPage, chatPage, updatesPage } from './operator-page.ts'
 import {

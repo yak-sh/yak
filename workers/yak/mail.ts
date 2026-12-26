@@ -1,7 +1,7 @@
 import type { Letter } from '@yaks/mail/directory-letter'
 export type { Letter } from '@yaks/mail/directory-letter'
 // Platform letters are rows, as every letter is (@yaks/mail): `mail` writes
-// each address its own letter into the directory (mail-config.ts
+// each address its own letter into the directory (@yaks/mail/platform-letter
 // `toPlatform`), and the directory's pool sends it once the write commits,
 // through the platform's own sender (config.ts, graph.ts `senders`), waiting
 // out a mail outage rather than losing the letter. The commit arms the pool
@@ -17,12 +17,11 @@ import { type Clock, system } from '@yaks/fp'
 import { replyTo } from '@yaks/platform/host'
 import type { Env } from './env.ts'
 import type { Owed, Signing } from './operator-channels.ts'
-import { FROM, toPlatform } from './mail-config.ts'
+import { FROM, toPlatform } from '@yaks/mail/platform-letter'
 import { KERNEL, type Meta } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { type Delivery, transport } from './post.ts'
 import { posts } from './config.ts'
-export { FROM, INTERNAL, REPLY_TO } from './mail-config.ts'
 
 type Posting = Pick<Env, 'STORE'> & Partial<Pick<Env, 'META' | 'APEX'>>
 

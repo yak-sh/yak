@@ -12,7 +12,7 @@ import { operatorModel, operatorService } from './operator-testing.ts'
 import { operatorContext } from './operator-lent.ts'
 import { letterFor, textSigned } from './operator-channels.ts'
 import { notification, updatesOf } from '@yaks/operator/operator-updates'
-import { updating } from './operator-updates.ts'
+import { updating } from './operator-testing.ts'
 import {
   notificationSend,
   pushed,

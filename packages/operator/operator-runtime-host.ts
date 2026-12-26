@@ -57,7 +57,7 @@ export type Context<Env> = {
   remote?: boolean
   contentApp?: string
   surface?: 'operator'
-  reopen?: () => Directory
+  reopen?: (fresh?: boolean) => Directory
   own?: ReturnType<typeof import('./operator-holding.ts').holdingOwn>
   proposalReview?: { space: string; app: string; proposal: string }
 }
@@ -394,23 +394,7 @@ export type Host<
     ctx: Ctx,
     asking?: Calling,
   ) => Promise<import('@yaks/graph').Tool[]>
-  decisionRelay: (
-    ctx: Ctx,
-    work: OperatorStore,
-    conversation: (session: string) => Promise<string>,
-  ) => Tool
-  relayTools: (
-    ctx: Ctx,
-    work: OperatorStore,
-    remote: import('@yaks/graph').Tool[],
-    conversation: (session: string) => Promise<string>,
-    asking: Calling,
-  ) => Tool[]
-  waitingOn: (
-    work: OperatorStore,
-    person: string,
-    lists?: import('./operator-lists.ts').Listed[],
-  ) => Promise<string>
+  runConnectedCommand: import('./operator-relay.ts').RunCommand<Ctx>
   listsOf: (
     env: Env,
     person: string | null | undefined,

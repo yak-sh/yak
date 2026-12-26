@@ -54,7 +54,7 @@ import { mail } from './mail.ts'
 import { SLUG } from '@yaks/platform/names'
 import { reputation, reputed, standing } from './gallery-row.ts'
 import type { Letter } from './mail.ts'
-import { INTERNAL } from './mail-config.ts'
+import { INTERNAL } from '@yaks/mail/platform-letter'
 import {
   type Copy,
   skillAt,

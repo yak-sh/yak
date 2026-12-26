@@ -2,7 +2,7 @@ import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { renderToStaticMarkup as render } from 'react-dom/server'
-import { LONG_WORK, offer } from './alerts-browser.ts'
+import { LONG_WORK, offer } from '@yaks/operator/alerts-browser'
 import { alertsOffer } from './operator-page.ts'
 
 // The offer in the conversation, on a linkedom page, with a browser that can

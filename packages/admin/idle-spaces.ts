@@ -90,7 +90,7 @@ export let idleAccounts = (rows: Row[], now = Date.now()): string[] => {
       return seated.every((r) => test(r.member!.person))
     }),
   )
-  // A person, not the address a platform letter was for (mail-config.ts
+  // A person, not the address a platform letter was for (@yaks/mail/platform-letter
   // `toPlatform`), which wears `email` alone.
   return rows.filter((r) =>
     r.person && r.email && expendable(r.email.address) &&

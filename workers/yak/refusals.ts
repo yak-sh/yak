@@ -8,7 +8,7 @@ import {
   type Where,
 } from '@yaks/tracker/refusals'
 import type { Env } from './env.ts'
-import { INTERNAL, NOREPLY, toPlatform } from './mail-config.ts'
+import { INTERNAL, NOREPLY, toPlatform } from '@yaks/mail/platform-letter'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { running, VERSION } from '@yaks/directory/running'

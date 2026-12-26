@@ -214,7 +214,11 @@ export let ASSETS: Asset[] = [
     ...paged,
     named: true,
   },
-  { name: '_alerts.js', bundle: here('./alerts-browser.ts'), named: true },
+  {
+    name: '_alerts.js',
+    bundle: of('@yaks/operator/alerts-browser'),
+    named: true,
+  },
   // The service worker (./service-worker.ts), at the root it serves, and
   // again at the address browsers that allowed notifications registered.
   { name: 'worker.js', bundle: here('./service-worker.ts') },

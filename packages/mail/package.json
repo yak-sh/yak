@@ -38,7 +38,8 @@
     "./owner-news": "./owner-news.ts",
     "./platform-news": "./platform-news.ts",
     "./notices": "./notices.ts",
-    "./notice-post": "./notice-post.ts"
+    "./notice-post": "./notice-post.ts",
+    "./platform-letter": "./platform-letter.ts"
   },
   "runs": {
     ".": [

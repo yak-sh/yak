@@ -246,7 +246,10 @@
     "./operator-session-send": "./operator-session-send.ts",
     "./operator-glance": "./operator-glance.ts",
     "./operator-staff": "./operator-staff.ts",
-    "./operator-called": "./operator-called.ts"
+    "./operator-called": "./operator-called.ts",
+    "./alerts-browser": "./alerts-browser.ts",
+    "./operator-updates-act": "./operator-updates-act.ts",
+    "./operator-relay": "./operator-relay.ts"
   },
   "runs": {
     "./operator-chat": [
@@ -344,7 +347,8 @@
     "@yaks/yaml": "0.2.43",
     "@yaks/workflow": "0.2.43",
     "lucide": "1.31.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "@yaks/mcp-client": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

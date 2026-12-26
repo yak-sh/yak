@@ -27,11 +27,11 @@ import { answerAs, asked, waiting } from '@yaks/task'
 import { nameOf } from '@yaks/mcp-client'
 import type { Tool } from '@yaks/session'
 import type { Calling } from '@yaks/tunnel/hosted'
-import { runConnectedCommand } from './connected-mcp.ts'
-import type { Listed } from '@yaks/operator/operator-lists'
-import { ownWords } from '@yaks/operator/operator-own-words'
-import type { OperatorStore } from '@yaks/operator/operator-store'
-import { type Ctx } from './tool.ts'
+import type { Listed } from './operator-lists.ts'
+import { ownWords } from './operator-own-words.ts'
+import type { OperatorStore } from './operator-store.ts'
+import type { Needed } from './operator-approval-policy.ts'
+import type { Context } from './operator-runtime-host.ts'
 import { refuse } from '@yaks/tools/arguments'
 
 let comp = (b: Bundle | undefined, name: string) =>
@@ -40,6 +40,19 @@ let comp = (b: Bundle | undefined, name: string) =>
     | undefined
 
 type Store = OperatorStore
+
+/** Runs one command of a person's connected server
+ * (@yaks/connections/connected-mcp `runConnectedCommand`). */
+export type RunCommand<C> = (
+  ctx: C,
+  at: string,
+  name: string,
+  args: Record<string, unknown>,
+  asking?: Calling,
+) => Promise<{
+  text: string
+  value?: { isError?: boolean; structuredContent?: unknown }
+}>
 
 // How far back the newest of their messages is looked for.
 let RECENT = 64
@@ -81,14 +94,15 @@ let COMMENT = 'comment_new', ANSWER = 'decision_answer', SHOW = 'graph_show'
  * through `at`, their server there, as their own act, the way a message of
  * theirs is.
  */
-export let answerAsTheirs = async (
-  ctx: Ctx,
+export let answerAsTheirs = async <C>(
+  run: RunCommand<C>,
+  ctx: C,
   space: string,
   at: string,
   decision: string,
   choice: string,
-) => {
-  let out = await runConnectedCommand(ctx, at, ANSWER, { decision, choice }, {
+): Promise<void> => {
+  let out = await run(ctx, at, ANSWER, { decision, choice }, {
     caller: 'operator',
     space,
     own: true,
@@ -103,8 +117,9 @@ export let answerAsTheirs = async (
  * decision their answer. `conversation` names the conversation a session
  * works for, and `asking` is what each request to the machine says of it.
  */
-export let relayTools = (
-  ctx: Ctx,
+export let relayTools = <C extends { person: string }>(
+  run: RunCommand<C>,
+  ctx: C,
   work: Store,
   remote: GraphTool[],
   conversation: (session: string) => Promise<string>,
@@ -122,7 +137,7 @@ export let relayTools = (
       let has = offered(at)
       let decides = has.has(ANSWER) && has.has(SHOW)
       let own = (name: string, args: Record<string, unknown>) =>
-        runConnectedCommand(ctx, at, name, args, { ...asking, own: true })
+        run(ctx, at, name, args, { ...asking, own: true })
       // Whatever the machine refused is the call's refusal, in its words.
       let done = (out: Awaited<ReturnType<typeof own>>) => {
         if (out.value?.isError) throw refuse('mcp_tool', out.text)
@@ -133,7 +148,7 @@ export let relayTools = (
       // model's words recorded as the person's answer.
       let listed = async (decision: string, said: string) => {
         let shown = done(
-          await runConnectedCommand(ctx, at, SHOW, { ids: [decision] }, asking),
+          await run(ctx, at, SHOW, { ids: [decision] }, asking),
         ).value?.structuredContent as { result?: Bundle[] } | undefined
         let choices = comp(shown?.result?.[0], 'decision')?.choices as
           | { label: string }[]
@@ -262,7 +277,7 @@ export let relayTools = (
 
 /**
  * The decisions waiting on the person, as a note beside their words: each
- * one their Operator asked them (@yaks/operator/operator-runtime `ASKING`), and each one the
+ * one their Operator asked them (operator-runtime.ts `ASKING`), and each one the
  * lists their machine offers hold (operator-lists.ts), so a message of theirs
  * that answers one is read as its answer (`decisionRelay`, or the machine's
  * `message_relay`). None where nothing waits.
@@ -271,7 +286,7 @@ export let waitingOn = async (
   work: Store,
   person: string,
   lists: Listed[] = [],
-) => {
+): Promise<string> => {
   let rows = await work.g.read(line`${sub(waiting(person))}&*`)
   let there = [
     ...new Map(
@@ -297,10 +312,12 @@ export let waitingOn = async (
   ].filter(Boolean).join('\n\n')
 }
 
+type Asked = Pick<Context<unknown>, 'dir' | 'person' | 'reopen'>
+
 // Why a decision `decision_relay` was named is not the person's to answer,
 // and what is: a decision waiting on someone else is answered by their words
 // in their own conversation, and the ones waiting on this person are listed.
-let notTheirs = async (ctx: Ctx, work: Store, assignee: unknown) => {
+let notTheirs = async (ctx: Asked, work: Store, assignee: unknown) => {
   let who = typeof assignee == 'string'
     ? (await ctx.dir.persons([assignee])).get(assignee)?.name || 'someone else'
     : undefined
@@ -322,9 +339,10 @@ let notTheirs = async (ctx: Ctx, work: Store, assignee: unknown) => {
  * source. `conversation` names the conversation a session works for.
  */
 export let decisionRelay = (
-  ctx: Ctx,
+  ctx: Asked,
   work: Store,
   conversation: (session: string) => Promise<string>,
+  needed: Needed,
 ): Tool => ({
   name: 'decision_relay',
   title: 'Record their answer',
@@ -421,15 +439,14 @@ export let decisionRelay = (
       )
     }
     // Their answer to an approval is their tap: its act runs on Approve
-    // (@yaks/operator/operator-approval-answer `answered`), so only words that
+    // (operator-approval-answer.ts `answered`), so only words that
     // prove them answer it, and the system writes it, as it writes their press
-    // (@yaks/operator/graph `answering`).
+    // (./graph.ts `answering`).
     let approval = !!(row.operator_approval || row.approval_ask)
     if (approval) {
-      let [{ checkApproval }, { vouching }, { needed }] = await Promise.all([
-        import('@yaks/operator/operator-approval-answer'),
-        import('@yaks/operator/operator-approval-policy'),
-        import('./tools.ts'),
+      let [{ checkApproval }, { vouching }] = await Promise.all([
+        import('./operator-approval-answer.ts'),
+        import('./operator-approval-policy.ts'),
       ])
       if (!vouching(line!)) {
         throw refuse(

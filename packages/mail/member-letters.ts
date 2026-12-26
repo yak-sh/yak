@@ -354,7 +354,7 @@ export let sentTo = (letter: string, person: string): string =>
   derivedEid(JSON.stringify(['member_letter', letter, person]))
 
 /** The row a platform letter to an address nobody holds is delivered to: the
- * same one the platform's other letters to it are (workers/yak mail-config.ts
+ * same one the platform's other letters to it are (platform-letter.ts
  * `toPlatform`). */
 export let addressRow = (address: string): Bundle => ({
   entity: {

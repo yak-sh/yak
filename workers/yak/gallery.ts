@@ -73,7 +73,7 @@ import { configOf } from '@yaks/serving/file-reads'
 import { keyed } from '@yaks/serving/release-file'
 import { rootOf } from '@yaks/platform/file-rules'
 import { type Letter } from './mail.ts'
-import { INTERNAL } from './mail-config.ts'
+import { INTERNAL } from '@yaks/mail/platform-letter'
 import { createElement as h, Fragment, type ReactNode } from 'react'
 import { asset } from './sheets.ts'
 import {

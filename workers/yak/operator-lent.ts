@@ -41,8 +41,11 @@ import { inReach } from './declared.ts'
 import { appEntry, described, holds, listed } from './standing.ts'
 import { connected, reaching } from './agent.ts'
 import { coded } from './agent-code.ts'
-import { connectedCatalogue, connectedTools } from './connected-mcp.ts'
-import { decisionRelay, relayTools, waitingOn } from './operator-relay.ts'
+import {
+  connectedCatalogue,
+  connectedTools,
+  runConnectedCommand,
+} from './connected-mcp.ts'
 import { listsOf } from './operator-lists.ts'
 import { ledger } from './ledger.ts'
 import type { Env } from './env.ts'
@@ -187,9 +190,7 @@ let hosted = (): Hosted =>
     coded,
     connectedCatalogue,
     connectedTools,
-    decisionRelay,
-    relayTools,
-    waitingOn,
+    runConnectedCommand,
     listsOf,
     ledger,
     inSpace,

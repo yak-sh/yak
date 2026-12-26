@@ -10,7 +10,7 @@ import { docDoc } from '@yaks/doc'
 import { mailDoc } from '@yaks/mail'
 import { platformDoc } from '@yaks/platform/vocab'
 import { identityEid } from '@yaks/graph/identity'
-import { FROM, INTERNAL, NOREPLY } from './mail-config.ts'
+import { FROM, INTERNAL, NOREPLY } from '@yaks/mail/platform-letter'
 import {
   cause,
   countedIn,

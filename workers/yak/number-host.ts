@@ -11,7 +11,6 @@ import { requested } from './confirm.ts'
 import { reserved } from './model-spend.ts'
 import { callbackOf } from './number-door.ts'
 import { releaseStatus } from './number-release.ts'
-import { searched } from './number-search.ts'
 import { binnedNumber, trashedNumber } from './number-trash.ts'
 import { claimVoice } from './number-voice.ts'
 import { carrier } from './numbers.ts'
@@ -36,7 +35,6 @@ export let numberHost = (ctx: Ctx): Numbering<NumberRows> => {
     settings: (space) => manageAt(space.slug, 'settings', env),
     pools: platformSpace,
     phones: () => phones(env),
-    searched: (_via, find) => searched(find),
     reserved: (space, dollars, order) =>
       reserved(
         env,

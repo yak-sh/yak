@@ -37,7 +37,10 @@ import type { Inspecting } from '@yaks/operator/operator-inspect'
 import { activeRepairs } from '@yaks/operator/operator-wait'
 import type { Acting } from '@yaks/dashboard/updates-act'
 import { pageTasks } from '@yaks/operator/operator-tasks'
-import { acting as updateActing } from './operator-updates.ts'
+import {
+  acting as updateActing,
+  updating as updatingWith,
+} from '@yaks/operator/operator-updates-act'
 import { type Asker, operatorApi } from '@yaks/operator/operator-api'
 import { managePath } from '@yaks/platform/routes'
 import { state } from './testing.ts'
@@ -77,6 +80,15 @@ export {
   overheard,
   promptOf,
 } from '@yaks/operator/operator-in-memory'
+
+let needed = async () => (await import('./tools.ts')).needed
+
+/** What a person does in their Updates, by this Worker's own tools. */
+export let updating = (
+  store: Parameters<typeof updatingWith>[0],
+  held: Parameters<typeof updatingWith>[1],
+  args: Parameters<typeof updatingWith>[2],
+) => updatingWith(store, held, args, needed)
 
 /** operator_chat as the Builder answers it, with the store worked while
  * it waits, as its alarm would, for up to the Builder's wait on `clock`.
@@ -292,6 +304,7 @@ export let operatorService = (
               store,
               { ...held, ...askedBy(req.headers, held.person) },
               acting,
+              needed,
             ),
           conversation: conversing(operator, {
             ...held,

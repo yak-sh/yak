@@ -19,7 +19,9 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import { parseHTML } from 'linkedom'
-import { REPLY_TO } from './mail.ts'
+import { replyTo } from '@yaks/platform/host'
+
+let REPLY_TO = replyTo()
 import {
   AWAKE,
   BUDGET,
