@@ -15,26 +15,36 @@
 
 import {
   among,
+  and,
   array,
   as,
   col,
   type Driver,
   eq,
+  type Expr,
   field,
   join,
   select,
   table,
 } from '@yaks/sql'
-import { type And, and, type Built, line, parse } from '@yaks/query'
+import { type And, and as both, type Built, line, parse } from '@yaks/query'
 import { sleep } from '@yaks/fp'
 import { packedAmong, recordPack, storePack } from '@yaks/blob/packs'
 import type { Blobs } from '@yaks/blob/store'
 import type { ArchivedText } from '@yaks/sql'
-import { BLOBS, type Holder, standing, texts } from './archive.ts'
+import {
+  BLOBS,
+  branches,
+  type Holder,
+  logs,
+  ofBranch,
+  standing,
+  texts,
+} from './archive.ts'
 import { meta } from './meta.ts'
 import type { Store } from './mod.ts'
 import { unit } from './unit.ts'
-import { follows, newest, wrote } from './written.ts'
+import { newest, wrote } from './written.ts'
 
 let CURSOR = 'archive:live'
 let DAY = 24 * 60 * 60 * 1000
@@ -69,7 +79,7 @@ export type Aged = { read: number; freed: number }
 // The rows that may go, narrowed. The host's query is joined as a tree, so an
 // `|` in it stays its own.
 let old = (o: Aging, more: Built): And =>
-  and(parse(o.query), ...parse(more).clauses)
+  both(parse(o.query), ...parse(more).clauses)
 
 type Found = { eid: string; 'created.at': string }
 
@@ -79,35 +89,51 @@ let chunks = <T>(list: T[], n: number): T[][] =>
     (_, i) => list.slice(i * n, (i + 1) * n),
   )
 
-// The rows naming any of these addresses, asked of every row or of some.
+// The rows naming any of these addresses that `where` finds.
 let naming = (
-  { driver, holders }: Aging,
-  shas: string[],
-  entities?: number[],
+  driver: Driver,
+  columns: Holder[],
+  where: (stored: Expr) => Expr,
 ) =>
-  standing(driver, holders).flatMap(({ comp, prop }) =>
+  columns.flatMap(({ comp, prop }) =>
     driver.query(select({
       cols: [as(col('eid', 'e'), 'eid'), as(col(field(prop), 'h'), 'sha')],
       from: table(comp, 'h'),
       joins: [
         join(table('entity', 'e'), eq(col('id', 'e'), col('entity', 'h'))),
       ],
-      where: entities
-        ? among(col('entity', 'h'), array(entities))
-        : among(col(field(prop), 'h'), array(shas)),
+      where: where(col(field(prop), 'h')),
     })).map((r) => ({ eid: String(r.eid), sha: String(r.sha) }))
   )
 
 // Which of these addresses a row that stays names: one the query leaves out,
-// or one still too young.
+// or one still too young. With `since`, only what may name one since every row
+// was asked: the entities the log says were written, and branches' rows.
 let staying = (
   o: Aging,
   before: string,
   shas: string[],
-  entities?: number[],
+  since?: Set<number>,
 ): Set<string> => {
-  let asked = new Set(shas)
-  let rows = naming(o, shas, entities).filter((r) => asked.has(r.sha))
+  let asked = new Set(shas), columns = standing(o.driver, o.holders)
+  let holds = (stored: Expr) => among(stored, array(shas))
+  let found = since
+    ? [
+      ...naming(
+        o.driver,
+        branches(columns),
+        (stored) => and(ofBranch('h'), holds(stored)),
+      ),
+      ...since.size
+        ? naming(
+          o.driver,
+          columns,
+          () => among(col('entity', 'h'), array([...since])),
+        )
+        : [],
+    ]
+    : naming(o.driver, columns, holds)
+  let rows = found.filter((r) => asked.has(r.sha))
   let going = new Set(
     chunks([...new Set(rows.map((r) => r.eid))], 500).flatMap((eids) =>
       o.db.rows(
@@ -149,7 +175,7 @@ export let age = async (o: Aging): Promise<Aged | undefined> => {
   } else last = new Date(Date.parse(last) + 1).toISOString()
 
   let columns = standing(driver, o.holders)
-  if (!follows(driver, columns.map((c) => c.comp))) {
+  if (!logs(driver, columns)) {
     throw new Error('archiving live text needs the log of written entities')
   }
   let at = newest(driver)
@@ -196,9 +222,7 @@ export let age = async (o: Aging): Promise<Aged | undefined> => {
         throw new Error('the log no longer says what was written meanwhile')
       }
       let mine = going.map(([sha]) => sha)
-      let again = since.size
-        ? staying(o, before, mine, [...since])
-        : new Set<string>()
+      let again = staying(o, before, mine, since)
       let gone = mine.filter((sha) => !again.has(sha))
       // A purge may have unlisted what was packed before.
       let listed = packedAmong(driver, gone.filter((sha) => known.has(sha)))

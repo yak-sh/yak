@@ -1662,6 +1662,10 @@ back before it changes the database. One transaction then leaves a stub in the
 row's place and deletes each packed text that no live row names from the blob
 table. `archive(o)` is one step of it.
 
+A text named while its pack is written stays. The log of written entities tells
+of rows on main, versions included, and a branch's rows are looked up
+themselves.
+
 Trash, restore, `history` and undo read a packed text as they read any other. A
 `_change` queried from a journal that records values shows the text's address
 instead, because SQL cannot open a pack. A pack that is missing fails the read.

@@ -5,10 +5,13 @@ import { blobKeywords, blobs, blobSchema, memoryBlobs } from '@yaks/blob'
 import { blobRead, sqliteBlobs } from '@yaks/blob/sqlite'
 import { packedScalar, packedText, packSchema } from '@yaks/blob/packs'
 import { address, type Blobs } from '@yaks/blob/store'
+import { ddl } from '@yaks/journal'
+import { history } from '@yaks/journal/graph'
 import { loadVocab } from '@yaks/vocab'
 import { age, type Aging } from './archive-live.ts'
 import { open } from './db.ts'
-import { storage } from './mod.ts'
+import { branchOf } from './branches.ts'
+import { moded, storage } from './mod.ts'
 import { writtenDdl } from './written.ts'
 
 let vocab = loadVocab([{
@@ -148,4 +151,90 @@ test('text a new row names while its pack is written stays', async () => {
   equal(await drain(raced.o), 0)
   equal(raced.live().includes(address(old)), true)
   equal(raced.body('late'), old)
+})
+
+// A graph that keeps versions, as the box's does: the log follows a
+// component's own table, never its versions.
+let versioned = async (store: Blobs = memoryBlobs()) => {
+  let driver = open(':memory:')
+  packedScalar(driver, store.now!)
+  let kept = packedText(driver, store.now!)
+  let opts = {
+    derived: blobRead(vocab, {}, true),
+    kept,
+    history: history({ versions: true })!,
+  }
+  let db = storage(driver, vocab, opts)
+  db.install()
+  for (
+    let s of [
+      ...blobSchema(),
+      ...packSchema(),
+      ...ddl(vocab),
+    ]
+  ) driver.query(s)
+  let over = (on: typeof db) =>
+    graph({
+      storage: on,
+      vocab,
+      plugins: [
+        blobs(
+          vocab,
+          sqliteBlobs(on.statements, {}, undefined, {
+            read: true,
+            write: true,
+          }),
+        ),
+      ],
+    })
+  let g = over(db)
+  await g.apply([
+    row('a', '01', old),
+    row('b', '02', 'x'.repeat(50)),
+    row('reply', '02', 'ok', false),
+  ], {
+    trusted: true,
+  })
+  // The first write made the table these triggers stand on.
+  for (let s of writtenDdl(['said'])) driver.query(s)
+  let { id } = await db.branches!.make()
+  let side = over(moded(driver, vocab, opts, branchOf(driver, id)!))
+  let o: Aging = {
+    driver,
+    db,
+    store,
+    kept,
+    holders: [{ comp: 'said', prop: 'body' }],
+    query: '.answer',
+    now: () => now,
+    least: 10,
+  }
+  let live = () =>
+    scan(driver, 'blob_text', undefined, ['sha']).map((r) => String(r.sha))
+  let body = (eid: string) =>
+    (db.get([eid], ['said'])[0]?.said as Comp | undefined)?.body
+  return { o, side, live, body }
+}
+
+let dated = await versioned()
+test('a graph that keeps versions packs old text too', async () => {
+  equal(await drain(dated.o), 2)
+  equal(dated.live(), [address('ok')])
+  equal(dated.body('a'), old)
+})
+
+let shelf = memoryBlobs(), wrote = false
+let forked: Awaited<ReturnType<typeof versioned>>
+forked = await versioned({
+  ...shelf,
+  put: async (sha, b) => {
+    await shelf.put(sha, b)
+    wrote = true
+    // An entity main already has: only its version row tells of this.
+    await forked.side.apply([{ entity: { eid: 'reply' }, said: { body: old } }])
+  },
+})
+test('text a branch names while its pack is written stays', async () => {
+  equal(await drain(forked.o), 1)
+  equal([wrote, forked.live().sort()], [true, shas(old, 'ok')])
 })

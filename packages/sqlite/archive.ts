@@ -22,7 +22,10 @@ import {
   col,
   type Derived,
   type Driver,
+  type Expr,
   field,
+  lit,
+  ne,
   select,
   table,
 } from '@yaks/sql'
@@ -79,12 +82,32 @@ export let standing = (driver: Driver, holders: Holder[]): Holder[] => {
   )
 }
 
+let BESIDE = '$versions'
+
+/** Whether the log of written entities (./written.ts) tells of every write to
+ * these columns' rows on main: a version is written in the unit that writes
+ * its component's own row, which the log follows. A branch's rows are not
+ * followed, so they are asked for themselves ({@link branches}). */
+export let logs = (driver: Driver, columns: Holder[]): boolean =>
+  follows(
+    driver,
+    new Set(columns.map(({ comp }) =>
+      comp.endsWith(BESIDE) ? comp.slice(0, -BESIDE.length) : comp
+    )),
+  )
+
+/** The columns whose rows a branch may write, and the test for its rows. An
+ * index holds just those, so asking is cheap under the write lock. */
+export let branches = (columns: Holder[]): Holder[] =>
+  columns.filter(({ comp }) => comp.endsWith(BESIDE))
+export let ofBranch = (of?: string): Expr => ne(col('$branch', of), lit(0))
+
 // Which of these addresses a live row names, asked of every row or of some.
 let named = (
   driver: Driver,
   holders: Holder[],
   shas: string[],
-  entities?: number[],
+  only?: Expr,
 ): Set<string> =>
   new Set(holders.flatMap(({ comp, prop }) =>
     driver.query(select({
@@ -93,7 +116,7 @@ let named = (
       distinct: true,
       where: and(
         among(col(field(prop)), array(shas)),
-        ...entities ? [among(col('entity'), array(entities))] : [],
+        ...only ? [only] : [],
       ),
     })).map((r) => String(r.sha))
   ))
@@ -120,7 +143,7 @@ export let release = (
   body: () => void,
 ): number => {
   let columns = standing(driver, holders)
-  let logged = follows(driver, columns.map((c) => c.comp))
+  let logged = logs(driver, columns)
   let at = logged ? newest(driver) : 0
   let live = named(driver, columns, shas)
   let free = shas.filter((sha) => !live.has(sha))
@@ -128,9 +151,11 @@ export let release = (
     body()
     let since = logged ? wrote(driver, at) : undefined
     if (!since || !free.length) return 0
-    let again = since.size
-      ? named(driver, columns, free, [...since])
-      : new Set<string>()
+    let again = named(driver, branches(columns), free, ofBranch())
+    if (since.size) {
+      let wrote = among(col('entity'), array([...since]))
+      for (let sha of named(driver, columns, free, wrote)) again.add(sha)
+    }
     let gone = free.filter((sha) => !again.has(sha))
     let held = texts(driver, gone)
     driver.query({
