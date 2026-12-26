@@ -11,6 +11,7 @@ export let {
   numbers: NUMBERS,
   plan: operatorPlan,
   memory: memoryPlan,
+  compose: operatorCompose,
   open: operatorStore,
 } = operatorStores({
   config: operatorConfig,

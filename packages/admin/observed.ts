@@ -136,8 +136,9 @@ let short = (v: unknown, size: number) => text(v).slice(0, size)
 
 // A console line's own fields: what code logged beside its message. A field
 // holding a list or a record is shown as its JSON: a heavy frame's
-// `statements` (workers/yak/build.ts `#measured`) were dropped, so the shapes
-// that read a reset Builder's rows never reached the reader (bug 39d70e26).
+// `statements` (@yaks/durable-object/measured `measuring`) were dropped, so
+// the shapes that read a reset Builder's rows never reached the reader (bug
+// 39d70e26).
 // Each string in it is cut on its own: cut as one text, a long first statement
 // hid the others and what every one of them read.
 let nested = (v: unknown) =>

@@ -39,7 +39,7 @@ export let objectHosts = {
     binding: 'BUILDER',
     entry: 'builder-entry.ts',
     update: { mode: 'deferred', max_delay: 1800 },
-    methods: ['wipe', 'alarm', 'fetch', ...websocketMethods, ...durableMethods],
+    methods: ['alarm', 'fetch', ...websocketMethods, ...durableMethods],
   },
 } as const
 

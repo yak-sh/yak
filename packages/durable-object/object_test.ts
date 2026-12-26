@@ -11,7 +11,7 @@ import { Durable, type Opened, running, type Spec } from './object.ts'
 import type { Bill } from './bill.ts'
 import { Stopped } from './ceiling.ts'
 import { driver } from './sql.ts'
-import { durable } from './testing.ts'
+import { durable, state } from './testing.ts'
 
 // An object at instant 1000 over the stand-in's storage, whose spec is
 // `spec` with what it reported kept.
@@ -436,3 +436,42 @@ test('a store waits for the previous snapshot without blocking its ACK', async (
   await Promise.all([first, second, other])
   assertEquals(messages, ['ack', 'open', 'close', 'other'])
 })
+
+test('a front answers unopened, and opens only when it asks to', async () => {
+  let opens = 0
+  let made = new Durable(state(), (object) => ({
+    kind: 'space',
+    report: () => {},
+    open: () => {
+      opens++
+      return Promise.resolve({})
+    },
+    front: async (request) => {
+      if (new URL(request.url).pathname == '/open') await object.open()
+      return new Response(object.kind)
+    },
+  }))
+  let ask = async (
+    path: string,
+  ) => [
+    await (await made.fetch(new Request(`https://do${path}`))).text(),
+    opens,
+  ]
+  assertEquals(await ask('/shut'), ['space', 0])
+  assertEquals(await ask('/open'), ['space', 1])
+  made.reopen()
+  assertEquals(await ask('/open'), ['space', 2])
+})
+
+for (let rings of [true, false]) {
+  test(`a gated alarm ${rings ? 'rings' : 'is dropped unopened'}`, async () => {
+    let worked = 0
+    let made = new Durable(state(), {
+      report: () => {},
+      open: () => Promise.resolve({ works: { one: () => (worked++, null) } }),
+      alarm: { gate: (ring) => rings ? ring() : Promise.resolve() },
+    })
+    await made.alarm()
+    assertEquals(worked, rings ? 1 : 0)
+  })
+}

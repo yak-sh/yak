@@ -471,9 +471,9 @@ A query that works on yak.sh can be refused in a store.
   graph.ts `#stood`; the Operator's store once a schema print, operator-store.ts
   `FITTED`), a migration that finished says so once (channel-move.ts
   `CHANNELED`), and the rest starts in a timer once the answer has returned
-  (build.ts `#behind`). An object's clock stands still while its code runs and
-  reads a timer's own deadline when it fires, so no time read inside an object
-  shows how long its code ran (T-150377).
+  (@yaks/operator/operator-incarnation `wake`). An object's clock stands still
+  while its code runs and reads a timer's own deadline when it fires, so no time
+  read inside an object shows how long its code ran (T-150377).
 - **128 MB per isolate**, shared by every object in it (`HELD` in
   packages/embedding/held.ts caps vector copies at 48 MB; the vectors are
   `search-and-embeddings`). The kernel Worker has the same 128 MB, so a body
@@ -521,15 +521,13 @@ A query that works on yak.sh can be refused in a store.
   (`#failed`), an effect that meets one runs again as the same attempt
   (@yaks/effects `deferral`), and the pool writes how a run ended inside the
   ceiling's `free` (@yaks/effects `PoolOpts.free`), so a run that finished never
-  runs again. A Builder answers 429 the same way and its alarm comes back then;
-  a chat line said to it is kept in its own write log and taken up as a turn
-  once the window ends (build.ts `#hold`, `#replay`). The directory is spared
-  (`#start`): every door reads it. A relocation runs on `freely` drivers: it
-  never stops half way, nor leaves either end stopped. A page's outbox and
-  socket wait as long as `retry-after` says (client.js). The tracker's objects
-  refuse too: a report that meets a stop goes back on `yak-errors` delayed until
-  the window ends, a new message that spends no delivery
-  (workers/tracker/README.md). A stop thrown across a stub arrives without its
+  runs again. A Builder answers 429 the same way and its alarm comes back then.
+  The directory is spared (`#start`): every door reads it. A relocation runs on
+  `freely` drivers: it never stops half way, nor leaves either end stopped. A
+  page's outbox and socket wait as long as `retry-after` says (client.js). The
+  tracker's objects refuse too: a report that meets a stop goes back on
+  `yak-errors` delayed until the window ends, a new message that spends no
+  delivery (workers/tracker/README.md). A stop thrown across a stub arrives without its
   class, so a caller asks @yaks/durable-object `stopped`, never
   `instanceof Stopped`.
 - **A boot is all or nothing.** It runs in one transaction. A schema that won't

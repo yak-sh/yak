@@ -1895,7 +1895,7 @@ let standsOf = async (store: Store, session: string) =>
   (await import('@yaks/session')).statusEntries(store.g, session, ['created'])
 
 /** Where the Operator's conversations are drawn from: its name, and where a
- * conversation opens by its id (build.ts). */
+ * conversation opens by its id (./operator-object.ts). */
 export type Opens = {
   called?: string
   opens?: string
@@ -2785,7 +2785,7 @@ export let conversationRead = async (
 
 /** A person's request of the Operator, answered from its store; only `stop`
  * asks the Operator itself, which its object makes for what it runs
- * (build.ts `#work`). */
+ * (./operator-object.ts `work`). */
 export let operatorRequest = async (
   operator: Pick<Reader, 'store'>,
   held: Held,

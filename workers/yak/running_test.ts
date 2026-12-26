@@ -236,7 +236,7 @@ let builder = () => {
   }
 }
 let idle = builder(), operating = builder()
-// A page watching the Operator (build.ts `#accept`).
+// A page watching the Operator (@yaks/operator/operator-pages).
 let socket = (held: unknown) => ({ deserializeAttachment: () => held })
 operating.sockets.push(socket({ person: 'ada', operator: true }))
 let ask = () => new Request('http://builder/nowhere')

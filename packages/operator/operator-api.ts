@@ -5,7 +5,7 @@
 // `sighted`), a reply's text as it is written included. Each writes only what
 // is theirs to write (`mayWrite`).
 //
-// The object the store stands in (build.ts) hands this its `/api/*` requests
+// The object the store stands in (./operator-object.ts) hands this its `/api/*` requests
 // from people who write in the space, and only theirs, and the sockets it
 // accepted; its other sockets (a build's page, a lent browser) are not this
 // door's. A person's chat page watches its conversation here too
@@ -166,7 +166,7 @@ export type Asker = {
   /** what they bring as they come to the space, on the kernel's own write
    * alone (./operator-kernel-marks.ts `KEPT`) */
   join?: (joining: Joining) => Promise<Joined>
-  /** the object's alarm, once what a write owes has armed it (build.ts) */
+  /** the object's alarm, once what a write owes has armed it (./operator-object.ts) */
   arming?: () => Promise<void> | undefined
   /** which of these repairs are underway, whoever they run for, on the
    * kernel's own read alone (./operator-kernel-marks.ts `KEPT`) */
@@ -193,7 +193,7 @@ export type Asker = {
   /** Approve or Decline on an approval's card, pressed as theirs */
   press?: (pressing: Pressing) => Promise<Pressed>
   /** a contact card's number agreed to or its code given, as theirs
-   * (build.ts) */
+   * (./operator-object.ts) */
   confirm?: (confirming: Confirming) => Promise<Confirmed>
   /** what they do with an update of theirs */
   update?: (acting: Acting) => Promise<Acted>
@@ -430,7 +430,7 @@ export let operatorApi = (
   let shown = beside(active, fixes, (asked) => fixesSpace(asked) != undefined)
   let live = seated(
     // Its chat pages' conversations, each socket carrying where its tab is
-    // (build.ts).
+    // (./operator-object.ts).
     talks
       ? beside(shown, talks, (asked) => talkAsked(asked) != undefined)
       : shown,
@@ -824,7 +824,7 @@ export let operatorApi = (
         level === undefined ? read : { ...read, level },
       )
     },
-    /** A seat in the space moved (build.ts `SEATED`). */
+    /** A seat in the space moved (./operator-kernel-door.ts `SEATED`). */
     reseat: live.reseat,
     /** A frame from one of its sockets: the object's `webSocketMessage`. */
     message: live.message,

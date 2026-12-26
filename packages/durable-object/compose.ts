@@ -149,11 +149,13 @@ export type Composing = {
   artifacts?: Blobs
   /** Bound one alarm invocation by passes and candidates per pass. */
   work?: { passes?: number; page?: number }
-  /** Serve the application's own routes instead of the graph's raw API. */
-  door?: (
-    host: Host,
-    object: Durable,
-  ) => Promise<Pick<Opened, 'serve' | 'subs'>>
+  /** Serve the application's own routes instead of the graph's raw API, and
+   * its sockets as it keeps them. A door that answers `works` works its graph
+   * itself: they stand in place of the wakes and the effects pool. */
+  door?: (host: Host, object: Durable, store: Kept) => Promise<Opened>
+  /** How this stack binds its plan to the object's SQLite, beside what every
+   * object's has ({@link kept}). */
+  keeping?: Partial<Omit<Keeping, 'storage'>>
   /** Which requests the graph's own door trusts, and the graph each writes
    * through. Only these claim runs through it (@yaks/effects `doors`), so a
    * stack with `workers` names theirs: by a header its public door scrubs. */
@@ -199,11 +201,14 @@ export let composed = (
     open: async (object) => {
       let plan = planned(stackOf(config, object), load, options.roles)
       let assembly = (await plan())(options.words)
-      let { host } = bound(object, assembly, report, options)
+      let { host, store } = bound(object, assembly, report, options)
       let g = host.graph, fx = host.fx
       let wakes = !!host.vocab.comp('wake'), runs = !!host.vocab.comp('effect')
+      let door = options.door ?? graphDoor(options.trust)
+      let opened: Opened = await door(host, object, store)
+      if (opened.works) return opened
       return {
-        ...await (options.door ?? graphDoor(options.trust))(host, object),
+        ...opened,
         works: {
           ...wakes
             ? {
@@ -337,22 +342,26 @@ let bound = (
   object.ceiling
   let arm = (at: number) =>
     void object.clock.arm(at).catch((e) => report(e, 'arm'))
+  let own = options.keeping ?? {}
   let made = kept(assembly, {
-    storage: ctx.storage,
     me: name ?? 'object',
+    options: options.options,
+    ...own,
+    storage: ctx.storage,
     host: {
       ...options.artifacts ? { artifacts: options.artifacts } : {},
       ...name ? { stack: { kind: object.kind ?? '', name } } : {},
       report: (error, context) => {
         report(error, context?.request ? 'request' : 'plugin')
       },
+      ...own.host,
     },
-    options: options.options,
     effects: {
       page: options.work?.page,
       nudge: () => arm(Date.now()),
       keep: (work) => ctx.waitUntil?.(work),
       report: (error, { handler }) => report(error, `effect ${handler}`),
+      ...own.effects,
     },
   })
   if (made.host.vocab.comp('wake')) {

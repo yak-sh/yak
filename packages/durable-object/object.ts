@@ -120,6 +120,13 @@ export type Opened = {
 
 /** What makes one kind of object. */
 export type Spec = {
+  /** The kind every object of this spec is, where its parent never says. */
+  kind?: string
+  /** The object's own front, which answers every request in the door's place
+   * and opens only what an answer needs ({@link Durable.open}): for an object
+   * asked things it answers unopened, such as to be emptied or copied. What it
+   * throws is thrown on to the caller. */
+  front?(request: Request): Promise<Response>
   /** Compose what the object holds, once an instance, given the object: its
    * state, its clock and its ceiling; nothing by default. */
   open?(object: Durable): Promise<Opened>
@@ -130,17 +137,23 @@ export type Spec = {
    * first, or one that reports and refuses nothing. */
   ceiling?: Limits
   /** The alarm's timing (`./alarm.ts`). */
-  alarm?: Pick<
-    Timing,
-    | 'slice'
-    | 'backstop'
-    | 'retry'
-    | 'keep'
-    | 'now'
-    | 'around'
-    | 'pause'
-    | 'changed'
-  >
+  alarm?:
+    & Pick<
+      Timing,
+      | 'slice'
+      | 'backstop'
+      | 'retry'
+      | 'keep'
+      | 'now'
+      | 'around'
+      | 'pause'
+      | 'changed'
+    >
+    & {
+      /** Rings an alarm the runtime set off, or drops it. An object past its
+       * ceiling is not asked: its alarm only comes back later. */
+      gate?(ring: () => Promise<void>): Promise<void>
+    }
   /** The deploy the object runs, whose first entry arms the alarm. */
   version?: string
   /** Concurrent subscription changes before entering the socket runtime. */
@@ -224,6 +237,7 @@ export class Durable {
   /** The object's own state: its storage and its sockets. */
   readonly ctx: State
   #spec?: Spec
+  #make?: (object: Durable) => Spec
   #ceiling?: Ceiling
   #clock?: Clock
   #keys?: Keys
@@ -257,10 +271,12 @@ export class Durable {
     }
   })
 
-  /** Without a `spec`, the object asks its `specify()` for one. */
-  constructor(ctx: State, spec?: Spec) {
+  /** A `spec` that reaches the object's own clock or ceiling is made from
+   * the object, once. Without one, the object asks its `specify()`. */
+  constructor(ctx: State, spec?: Spec | ((object: Durable) => Spec)) {
     this.ctx = ctx
-    this.#spec = spec
+    if (typeof spec == 'function') this.#make = spec
+    else this.#spec = spec
   }
 
   /** What makes this kind of object, asked once, at the object's first
@@ -272,13 +288,14 @@ export class Durable {
 
   /** What makes this object. */
   get spec(): Spec {
-    return this.#spec ??= this.specify()
+    return this.#spec ??= this.#make?.(this) ?? this.specify()
   }
 
   /** Which of its parent's `stacks` the object is: the kind it keeps, or the
    * one its first request says, kept from then on (`./kind.ts`). None where
    * nobody has said. */
   get kind(): string | undefined {
+    if (this.spec.kind) return this.spec.kind
     let { kv } = this.ctx.storage
     return settled(this.#said, {
       read: () => kv?.get(KEPT) as string | undefined,
@@ -356,6 +373,12 @@ export class Durable {
     return opened
   }
 
+  /** Drops what the object opened, for the next entry to open again: its
+   * storage was emptied under it. A field, as {@link timed} is. */
+  reopen: () => void = () => {
+    this.#opened = this.#held = this.#live = undefined
+  }
+
   // The first entry on a new deploy arms the alarm, once an instance.
   async #restart() {
     let { version } = this.spec, kv = this.ctx.storage.kv
@@ -367,13 +390,13 @@ export class Durable {
   }
 
   /** `work`, timed as one of the object's entries is, named `name` (`Lag`):
-   * for a subclass whose own door or socket handler stands in for the
+   * for a spec or subclass whose own door or socket handler stands in for the
    * object's, so a hold is still heard as it starts and ends. A field, not a
    * method: it is part of whichever entry calls it, and a method would be an
    * entry of its own to a tracker that wraps each one (@yaks/tracker
    * `instrument`), which would file a failure its caller expects, such as a
    * step its pool tries again. */
-  protected timed: <T>(name: string, work: () => Promise<T>) => Promise<T> = (
+  timed: <T>(name: string, work: () => Promise<T>) => Promise<T> = (
     name,
     work,
   ) => this.#around(name, work)
@@ -471,8 +494,10 @@ export class Durable {
   async fetch(request: Request): Promise<Response> {
     let { pathname } = new URL(request.url)
     this.#said ??= request.headers.get(KIND)
+    let name = `${request.method} ${pathname}`, { front } = this.spec
+    if (front) return await this.#around(name, () => front(request))
     return await this.#enter(
-      `${request.method} ${pathname}`,
+      name,
       'fetch',
       (opened) =>
         opened.serve
@@ -540,6 +565,13 @@ export class Durable {
 
   /** The runtime's clock going off: one slice of every work. */
   alarm(): Promise<void> {
+    let gate = this.spec.alarm?.gate
+    return gate && !this.ceiling.stopped(true)
+      ? gate(() => this.#ring())
+      : this.#ring()
+  }
+
+  #ring(): Promise<void> {
     for (let go of this.#turns) go()
     this.#ringing++
     return this.#around('alarm', async () => {

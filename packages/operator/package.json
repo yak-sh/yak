@@ -183,6 +183,7 @@
     "./operator-graph": "./operator-graph.ts",
     "./operator-kernel-door": "./operator-kernel-door.ts",
     "./operator-person-door": "./operator-person-door.ts",
+    "./operator-object": "./operator-object.ts",
     "./operator-object-door": "./operator-object-door.ts",
     "./operator-old-door": "./operator-old-door.ts",
     "./operator-consent": "./operator-consent.ts",

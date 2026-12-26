@@ -22,7 +22,7 @@ export let wordsFor = (
 // What the store serves: its graph, its plugins' routes, and the effects of the packages whose
 // config names that facet, but those it leaves to its workers. The rest are
 // the Operator's own code's to handle.
-let ROLES = ['graph', 'effects', 'web'] as const
+export let ROLES = ['graph', 'effects', 'web'] as const
 
 /** `config`'s plan speaking `words`, made once it is first asked for. */
 export let planFor =

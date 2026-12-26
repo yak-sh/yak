@@ -16,11 +16,13 @@ catalog, signing secret, chat accounts and access to the space store.
 
 ## The Operator's object
 
-A space's Operator runs in one Durable Object, and the object's decisions live
-here: `operator-seat` admits a request by the kernel's word or the person's
-seat, `operator-incarnation` says when owed work starts and whether an alarm
-rings, `operator-reset` empties and restores the object, `operator-named` names
-the work it runs, `operator-slice` says when it stops starting runs,
+A space's Operator runs in one Durable Object. `operator-object` is its spec
+(`spaceObject`): `@yaks/durable-object`'s one class, composed from the space's
+config, given what a deploy lends (`SpaceHost`). Its decisions live here too:
+`operator-seat` admits a request by the kernel's word or the person's seat,
+`operator-incarnation` says when owed work starts and whether an alarm rings,
+`operator-reset` empties and restores the object, `operator-named` names the
+work it runs, `operator-slice` says when it stops starting runs,
 `operator-kernel-door` answers what the kernel alone asks of its store,
 `operator-person-door` what a person asks of it by their seat,
 `operator-object-door` every request the object is sent, and `operator-old-door`

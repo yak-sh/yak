@@ -14,7 +14,7 @@ import { add, bindStorage, statements } from '@yaks/sqlite'
 import type { ReadOpts } from '@yaks/graph'
 import { driver, type DurableStorage } from '@yaks/durable-object/sql'
 import { bounded } from '@yaks/durable-object/ceiling'
-import { kept } from '@yaks/durable-object/compose'
+import { type Composing, type Kept, kept } from '@yaks/durable-object/compose'
 import type { effects } from '@yaks/effects'
 import { blobSchema } from '@yaks/blob'
 import { prefixes } from '@yaks/id'
@@ -57,10 +57,11 @@ import {
   inMemory,
   planFor,
   quietAway,
+  ROLES,
   stepsAway,
   wordsFor,
 } from './operator-plan.ts'
-import type { Load, VocabFacet } from '@yaks/host'
+import type { Host, Load, VocabFacet } from '@yaks/host'
 import type { Config } from '@yaks/host/config'
 import type { Assembly } from '@yaks/host/assembly'
 import type { Vocab } from '@yaks/vocab'
@@ -88,8 +89,8 @@ export type Vectors = {
   hold?: (work: Promise<unknown>) => void
 }
 
-/** Opens the Operator's store over an object's storage. */
-export type Opening = (
+/** What the Operator's store is opened with, over an object's storage. */
+export type Opened = [
   durable: DurableStorage,
   options?: Parameters<typeof effects>[1],
   lends?: Pick<Bound, 'senders' | 'chatters' | 'chatter' | 'bells'> & {
@@ -99,7 +100,19 @@ export type Opening = (
     steps?: boolean
   },
   vectors?: Vectors,
-) => Promise<OperatorStore>
+]
+
+/** Opens the Operator's store over an object's storage. */
+export type Opening = (...opened: Opened) => Promise<OperatorStore>
+
+/** What @yaks/durable-object `composed` composes a space's object from, and
+ * what its door makes of the graph that is bound. */
+export type Composed = {
+  config: Config
+  load: Load
+  composing: Pick<Composing, 'roles' | 'words' | 'keeping'>
+  made: (host: Host, store: Kept) => OperatorStore
+}
 
 /** What one config's stores share, made once an isolate. */
 export type Stores = {
@@ -110,6 +123,8 @@ export type Stores = {
   plan: () => Promise<Assembly>
   /** the same composition over rows in memory (./operator-plan.ts) */
   memory: () => Promise<Assembly>
+  /** how an object composes the store */
+  compose: (...opened: Opened) => Composed
   open: Opening
 }
 
@@ -165,8 +180,7 @@ export let operatorStores = ({ config, load, vocabFacets, embedder }: {
 
   // The same store where a bell is lent for its `model` worker: left what nobody
   // waits on, or its conversations' steps too.
-  let quietPlan = planFor(quietAway(config), load, words)
-  let steppedPlan = planFor(stepsAway(config), load, words)
+  let quietConfig = quietAway(config), steppedConfig = stepsAway(config)
 
   /** The same composition over rows in memory (./operator-plan.ts
    * `inMemory`). */
@@ -182,7 +196,7 @@ export let operatorStores = ({ config, load, vocabFacets, embedder }: {
    * its answer, though the Operator's words rarely change. The print is
    * rendered once an isolate, about 12 ms.
    */
-  let operatorStore = async (
+  let compose = (
     durable: DurableStorage,
     options: Parameters<typeof effects>[1] = {},
     // `space` is the object's own name, where the runtime gave it.
@@ -192,13 +206,12 @@ export let operatorStores = ({ config, load, vocabFacets, embedder }: {
       steps?: boolean
     } = {},
     vectors?: Vectors,
-  ): Promise<OperatorStore> => {
-    let plan =
-      await (!lends.bells?.model
-        ? operatorPlan
-        : lends.steps
-        ? steppedPlan
-        : quietPlan)()
+  ) => {
+    let stack = !lends.bells?.model
+      ? config
+      : lends.steps
+      ? steppedConfig
+      : quietConfig
     let sql = driver(durable)
     let layout = bindStorage(sql, operatorVocab)
     let stood = false, fitted = false
@@ -242,20 +255,20 @@ export let operatorStores = ({ config, load, vocabFacets, embedder }: {
         },
       },
     })
-    let { host, store } = kept(plan, {
+    let keeping = {
       ...binding,
-      storage: durable,
       me: 'operator',
       store: {
         deferred: true,
         derived,
         number: NUMBERS,
         over: searchSchema,
-        report: (error) => caught(error, { request: 'operator store' }),
+        report: (error: unknown) =>
+          caught(error, { request: 'operator store' }),
         schemaReady: () => stood,
       },
-      extend: (sql) => [search(text, sql)],
-      fit: (store) => {
+      extend: (sql: ReturnType<typeof driver>) => [search(text, sql)],
+      fit: (store: Kept) => {
         let print = prints.get(layout)
         if (!print) {
           prints.set(
@@ -303,31 +316,47 @@ export let operatorStores = ({ config, load, vocabFacets, embedder }: {
           })
         } else if (!left.length) marks.set(FITTED, print)
       },
-    })
-    let made = graphed(host)
-    return {
-      ...made,
-      ...swept ? { vectors: swept } : {},
-      meaningFor: vectors && ((reader: Reader, share): Meaning => {
-        let seen: ReadOpts = sight({ marks }, reader)
-        let find = meaning({
-          storage: {
-            statements: store.statements,
-            screen: (line) => store.screen(line, seen),
-          },
-          vocab: operatorVocab,
-          derived,
-          graph: made.g,
-          embedders: embedders(share),
-        }, { embedder })
-        return (words, opts) =>
-          find(words, { ...opts, within: opts?.within || '*' })
-      }),
-      marks,
-      upkeep: store.upkeep,
-      lettered: () => !sole(sql),
-      waiting: () => bounded(durable).under(0.5),
     }
+    let made = (host: Host, store: Kept): OperatorStore => {
+      let made = graphed(host)
+      return {
+        ...made,
+        ...swept ? { vectors: swept } : {},
+        meaningFor: vectors && ((reader: Reader, share): Meaning => {
+          let seen: ReadOpts = sight({ marks }, reader)
+          let find = meaning({
+            storage: {
+              statements: store.statements,
+              screen: (line) => store.screen(line, seen),
+            },
+            vocab: operatorVocab,
+            derived,
+            graph: made.g,
+            embedders: embedders(share),
+          }, { embedder })
+          return (words, opts) =>
+            find(words, { ...opts, within: opts?.within || '*' })
+        }),
+        marks,
+        upkeep: store.upkeep,
+        lettered: () => !sole(sql),
+        waiting: () => bounded(durable).under(0.5),
+      }
+    }
+    return {
+      config: stack,
+      load,
+      composing: { roles: ROLES, words, keeping },
+      made,
+    }
+  }
+
+  // The same store with no object around it.
+  let operatorStore: Opening = async (durable, ...opened) => {
+    let { config, composing, made } = compose(durable, ...opened)
+    let plan = await planFor(config, load, words)()
+    let { host, store } = kept(plan, { ...composing.keeping, storage: durable })
+    return made(host, store)
   }
 
   return {
@@ -335,6 +364,7 @@ export let operatorStores = ({ config, load, vocabFacets, embedder }: {
     numbers: NUMBERS,
     plan: operatorPlan,
     memory: memoryPlan,
+    compose,
     open: operatorStore,
   }
 }

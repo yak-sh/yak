@@ -410,8 +410,9 @@ application schema migrations still require coordination.
 ## One class, one alarm
 
 `Durable` is the object as a class, for every kind of object a Worker serves.
-What differs between kinds is its spec, which a subclass hands to `super`, or
-answers from `specify()` where the spec names the subclass's own members:
+What differs between kinds is its spec, which a subclass hands to `super`, as
+data or made from the object (`(object) => spec`), or answers from `specify()`
+where the spec names the subclass's own members:
 
 - `open(object)` composes what the object holds, once an instance, given the
   object (its `ctx`, `clock` and `ceiling`): its door (`serve`), the
@@ -419,6 +420,11 @@ answers from `specify()` where the spec names the subclass's own members:
   (`works`). An open that fails is tried again by the next entry. An object that
   holds nothing to open names none, and one with no door answers every
   request 404.
+- `front(request)` answers every request in the door's place without opening the
+  object, for one asked things it answers unopened, such as to be emptied. It
+  opens the object itself (`object.open()`) where an answer needs that.
+- `kind` is the kind of every object of the spec, where no parent says one.
+- `alarm.gate(ring)` rings an alarm the runtime set off, or drops it.
 - `report(error, entry)` takes every failure the object catches.
 - `ceiling` is the row ceiling's options, refusing by default; `version` is the
   deploy the object runs.
@@ -698,6 +704,10 @@ differs from another only by its plugins, so its spec is data:
 - Its door is `api({graph, subs})`, which hands `/ws` to its sockets.
 - Its works are the wakes due (@yaks/wake `tick`) and the effects pool, and a
   write that moves a wake or owes a run arms the alarm.
+- `options.door` serves routes and sockets of the object's own instead. One that
+  answers `works` works its graph itself, in place of the wakes and the pool.
+- `options.keeping` is how a stack binds its plan to the object's SQLite beside
+  what every object's has (`kept`), such as how its file is fitted.
 
 A config whose `stacks` name kinds of child makes each object of one kind. The
 parent says the kind on the request that opens the child, in the `KIND` header

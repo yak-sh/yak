@@ -164,7 +164,7 @@ export let ACROSS = 'x-yak-across'
 export let HEED = 'x-yak-heed'
 /** The header a space's Operator's read of an app names its space with,
  * while a subscription of its watches the app: the app tells it of each
- * commit (graph.ts `#heed`, build.ts `HEARD`). */
+ * commit (graph.ts `#heed`, @yaks/operator/operator-kernel-door `HEARD`). */
 export let HEED_OPERATOR = 'x-yak-heed-operator'
 /** The store path a home tells a store that borrows from it of a commit at,
  * kernel only: 204 while its pages watch, 410 once none does. */

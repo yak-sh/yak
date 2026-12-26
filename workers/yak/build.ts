@@ -1,736 +1,142 @@
-import { recordTurn } from './operator-timing.ts'
-// A space's Operator's object: one Durable Object per space, named by its
-// eid, holding the Operator's store (operator-store.ts) and running its work
-// (@yaks/operator/operator-runtime), with the pages watching it on WebSockets. The class keeps
-// its first name, Builder, which the Worker's binding and every object
-// already made are known by.
-import { chatApp, threadChat } from '@yaks/operator/operator-replies'
-import { type Live, living } from '@yaks/operator/operator-live-door'
-import { slices } from '@yaks/operator/operator-slice'
-import type { OperatorStore } from '@yaks/operator/operator-store'
-import type { Lent as Upkeep } from '@yaks/operator/operator-upkeep'
-import { type Hibernation, queryMemory, type Wire } from '@yaks/durable-object'
-import { type DurableStorage } from '@yaks/durable-object/sql'
-import { type Alarms, tick } from '@yaks/durable-object/alarm'
-import { measuring, phases } from '@yaks/durable-object/measured'
-import { Durable, type Spec } from '@yaks/durable-object/object'
-import { once } from '@yaks/fp'
-import { type Level, writes } from '@yaks/member'
+// A space's object as yaks.app hosts it: @yaks/durable-object's class given
+// the space's spec (@yaks/operator/operator-object), lent this Worker's
+// directory, models and channels. The class keeps its first name, Builder,
+// which the Worker's binding and every object already made are known by.
+import { Durable } from '@yaks/durable-object/object'
 import { tellAlarm } from '@yaks/directory/store-alarm'
-import { alarmKept } from '@yaks/operator/operator-alarm'
-import { childrenOf } from './machine.ts'
-import { onceRead, type Restartable } from '@yaks/directory/running'
+import { once } from '@yaks/fp'
+import {
+  type SpaceHost,
+  spaceObject,
+  type State,
+} from '@yaks/operator/operator-object'
+import { chatApp, threadChat } from '@yaks/operator/operator-replies'
 import * as dirPart from './directory.ts'
 import type { Env } from './env.ts'
-import { caught, stopped } from '@yaks/workerd/defects'
-import { elapsed, hop } from '@yaks/workerd/hops'
-import { type Pages, pages } from '@yaks/operator/operator-pages'
-import { personDoor } from '@yaks/operator/operator-person-door'
-import { objectDoor } from '@yaks/operator/operator-object-door'
-import { managePath } from '@yaks/platform/routes'
+import { childrenOf } from './machine.ts'
+import { recordTurn } from './operator-timing.ts'
 import { operatorVectors } from './operator-vectors.ts'
-import { type Bookmarked } from '@yaks/durable-object/bookmarks'
 import { keyed, keysOn } from './platform-keys.ts'
 
-import {
-  alarmed,
-  type Incarnation,
-  incarnation,
-  standing,
-} from '@yaks/operator/operator-incarnation'
-import { emptied } from '@yaks/operator/operator-reset'
+export type { State } from '@yaks/operator/operator-object'
 
-/**
- * The slice of a `DurableObjectState` this object needs: its SQLite, and its
- * hibernatable sockets. A Worker's own `DurableObjectState` satisfies it —
- * both halves are @yaks/durable-object's own types, and its `conform.ts` is
- * where they are held to the runtime's.
- *
- * This class is NOT in workers/yak/conform.ts beside the Store, and cannot be:
- * it runs the Operator, so the whole kernel is in its module graph, and that gate
- * is checked with no Deno anywhere in scope (door.ts). What is Cloudflare's
- * here is the socket slice above, which is checked where it is declared.
- */
-export type State = Hibernation & Restartable & {
-  storage: DurableStorage & {
-    // The one way to empty an object: dropping the tables leaves metadata
-    // behind, and an object whose storage is empty ceases to exist. It is what
-    // a deleted space's conversation goes through ({@link Builder.wipe}), the
-    // same call the Store makes for the same reason (graph.ts).
-    deleteAll(): Promise<void>
-  } & Alarms
-  // Work still going after an answer or an alarm returns: an object's own
-  // keeps it running, and a test's platform waits on it (`settled`).
-  waitUntil?(work: Promise<unknown>): void
-}
+// Whether a list of spaces in a variable names this one.
+let among = (spaces: string | undefined, name?: string) =>
+  !!spaces?.split(',').some((space) => space.trim() == name)
 
-let storeParts = () =>
-  Promise.all([
-    import('./operator-store.ts'),
-    import('@yaks/operator/operator-owing'),
-    import('@yaks/durable-object/alarm'),
-    import('./operator-host.ts'),
-    import('@yaks/operator/operator-api'),
-    import('@yaks/operator/operator-watches'),
-    import('@yaks/operator/operator-tasks'),
-    import('@yaks/operator/operator-upkeep'),
-  ])
-
-type Came = { arrived: number; cold: boolean; awake: number }
-
-export class Builder extends Durable {
-  #ctx: State
-  #env: Env
-  #operator?: Promise<import('./operator-lent.ts').Operator>
-  // What a read of the Operator needs, made without it (`#stored`), and its
-  // store's @yaks/api door (operator-api.ts).
-  #store?: Promise<
-    Pick<import('./operator-lent.ts').Operator, 'store' | 'named'> & {
-      door: ReturnType<typeof import('@yaks/operator/operator-api').operatorApi>
-    }
-  >
-  // What the pages watching the Operator are told, once it is at work.
-  #frames?: ReturnType<typeof import('./operator-host.ts').operatorFrames>
-  #arming?: Promise<void>
-  // When each request its store's routes answer came, for what it cost.
-  #came = new WeakMap<Request, Came>()
-  #revivals = 0
-  // The alarm's works and each frame a page's socket sends, named when they
-  // held the object (bug 39d70e26).
-  #measured = measuring(() => this.ceiling)
-  // When the Operator's work stops starting runs.
-  #slices = slices({
-    ready: () => this.#work(),
-    arm: (at) => this.clock.arm(at),
-    hold: (work) => this.#ctx.waitUntil?.(work),
-    report: (e) => caught(e, { request: 'operator effects' }),
-  })
-  // What this incarnation takes up from the one before it (`#stored`), and
-  // the answers it is giving meanwhile.
-  #life: Incarnation
-  // What the object's large reads hold together, through body delivery: a
-  // conversation, which can retain transcript rows, helper histories and its
-  // rendered reply at once, and the admin's queries (`GRAPH`), whose answer
-  // has no bound of its own. An unbounded one read whole was more than the
-  // isolate could hold, and it was reset with every request it served.
-  #reads = queryMemory(() => this.#ctx.storage, onceRead, {
-    admitting: (wait) => elapsed('admission_wait', wait),
-  })
-  // What people ask of the Operator through its store's `/api`.
-  #people = personDoor({
-    open: () => this.#stored(),
-    work: () => this.#work(),
-    armed: () => this.#arming,
-    seat: (space, person, administrative) =>
-      this.#seat(space, person, administrative),
-    reads: this.#reads,
-    threaded: (space) => threadChat(this.#env.OPERATOR_THREAD_SPACES, space),
-    draw: async (...asked) =>
-      (await import('./operator-host.ts')).conversationRead(...asked),
-    assets: { fetch: (request) => this.#env.ASSETS.fetch(request) },
-    give: () => this.#kept().give(),
+let lending = (env: Env): SpaceHost => {
+  let dir = () => dirPart.directoryOf(env.STORE)
+  let chat = once(async () =>
+    (await import('./chat.ts')).chatters(env, 'operator')
+  )
+  return {
+    version: env.CF_VERSION_METADATA?.id,
+    clock: env.CLOCK,
+    parts: async () => {
+      let [{ operatorCompose, operatorPlan }, { channels, operatorDoors }] =
+        await Promise.all([
+          import('./operator-store.ts'),
+          import('./operator-host.ts'),
+        ])
+      return {
+        stores: { compose: operatorCompose, plan: operatorPlan },
+        doors: (...lent) => operatorDoors(env, ...lent),
+        channels,
+      }
+    },
+    lends: (space) => ({
+      bells: {
+        ...env.LETTERS ? { letters: env.LETTERS } : {},
+        ...env.SPACE_STEPS ? { model: env.SPACE_STEPS } : {},
+      },
+      steps: among(env.OPERATOR_STEPS_SPACES, space),
+      chatter: async (via) => (await chat())[via],
+    }),
+    vectors: (o) => operatorVectors(env, o),
+    ready: () => keyed(env),
+    operating: async (store, live, space) => {
+      let [{ attachmentTools, handleChannels }, { operating }] = await Promise
+        .all([
+          import('./operator-channels.ts'),
+          import('./operator-lent.ts'),
+        ])
+      let operator = operating(store, env, {
+        latencyTrial: among(env.OPERATOR_LATENCY_TRIAL_SPACES, space),
+        tools: attachmentTools(env),
+        ...live,
+      })
+      handleChannels(operator, env)
+      return operator
+    },
+    give: async (operator) =>
+      (await import('./operator-channels.ts')).giving(operator, env),
+    calls: async (store) => {
+      let { stepped, typed } = await import('./operator-calls.ts')
+      return {
+        typed: (session, text) => typed(store, session, text),
+        stepped: (session, willCall) => stepped(store, session, willCall),
+      }
+    },
+    assets: { fetch: (request) => env.ASSETS.fetch(request) },
+    threaded: (space) => threadChat(env.OPERATOR_THREAD_SPACES, space),
+    at: (eid) => dir().at(eid),
+    stands: (eid) => dirPart.directoryAt(env).at(eid),
+    // The directory batches concurrent reads, and a later check sees a seat
+    // removed before it was asked.
+    seat: (eid, person, administrative) =>
+      dir().seat(eid, person, administrative),
+    named: (person) => dir().nameAt(person),
+    contentAccess: async (space, app, person) =>
+      !!await (await import('./operator-panel.ts'))
+        .contentAccess(env, space, app, person),
+    present: async (said) =>
+      (await import('./whereabouts.ts'))
+        .present(env, { ...said, channel: 'operator' }),
+    tellAlarm: (eid, at) => tellAlarm(childrenOf(env.STORE), eid, eid, at),
+    mentions: async (person, space) =>
+      (await import('./operator-lists.ts')).mentionsOf(env, person, space),
     update: async (...acting) =>
       (await import('./operator-updates.ts')).acting(...acting),
-    mentions: async (person, space) =>
-      (await import('./operator-lists.ts')).mentionsOf(
-        this.#env,
-        person,
-        space,
-      ),
-    took: (turn, space, came) => this.#took(turn, space, came),
-  })
-  // Every request the object is sent.
-  #door = objectDoor({
-    ctx: () => this.#ctx,
-    space: () => this.ctx.id?.name,
-    opened: () => !!this.#store,
-    open: () => this.#stored(),
-    warm: async () => {
-      let [{ operatorPlan }] = await storeParts()
-      await operatorPlan()
+    // As the platform keeps them (@yaks/connections/connection-reads).
+    logos: async (named) => {
+      let { ctxOf, logosOf } = await import('./connections.ts')
+      return logosOf(ctxOf(env).graph.read, env, named)
     },
-    live: (store) => this.#live(store),
-    people: this.#people,
-    reads: this.#reads,
-    life: () => this.#life,
-    stands: () => this.#standing(),
-    armed: () => this.#arming,
-    clock: () => this.clock,
-    ringing: () => this.ringing,
-    alarm: () => this.#alarm,
-    stop: () => this.ceiling.refusal(false),
-    revived: () => void this.#revivals++,
-    wipe: () => this.wipe(),
-    came: (request, came) => void this.#came.set(request, came),
-    version: () => this.#env.CF_VERSION_METADATA?.id,
-  })
-  // The pages on its sockets, and the browsers people lend the Operator
-  // through them.
-  #pages: Pages
-
-  constructor(ctx: State, env: Env) {
-    // What it opens is the Operator, whose works its alarm runs; what its
-    // statements may cost before it stops until a window ends is its
-    // storage's ceiling.
-    super(ctx)
-    this.#ctx = ctx
-    this.#life = incarnation({
-      stands: () => this.#standing(),
-      hold: (work) => this.#ctx.waitUntil?.(work),
-      report: (e, during) => caught(e, { request: `operator ${during}` }),
-    })
-    this.ceiling
-    // The Operator holds the overlay while it works so it sees refreshed
-    // provider keys. Reads of its store need only the Worker bindings.
-    this.#env = keysOn(env)
-    this.#pages = pages({
-      sockets: () => ctx.getWebSockets(),
-      space: () => this.#space(),
-      stands: (held) => this.#writes(held),
-      present: async (said) =>
-        (await import('./whereabouts.ts')).present(this.#env, {
-          ...said,
-          channel: 'operator',
-        }),
-      working: () => !!this.#operator,
-      warm: async (person) => (await this.#work()).warm(person),
-      run: (name, work) =>
-        this.#measured(
-          'yak operator socket work',
-          name,
-          () => this.timed(name, work),
-        ),
-      hold: (work) => ctx.waitUntil?.(work),
-      report: (e) => caught(e, { request: 'operator warm' }),
-      clock: env.CLOCK,
-    })
-  }
-
-  /** The class serves one kind of the Worker's `stacks`, so none is kept. */
-  override get kind() {
-    return 'space'
-  }
-
-  /**
-   * The Operator's store, gone, and the object born again on the spot
-   * (T-34371). This is what a deleted space takes with it: what its Operator
-   * keeps lives in this object's own SQLite and nowhere else, so the directory
-   * tombstone that buries every app, deploy and membership of the space
-   * cannot reach it — `/privacy` says a closed space takes its things with it,
-   * and erase.ts calls this so the sentence is true.
-   *
-   * Idempotent, because a delete that died halfway is finished by asking
-   * again (erase.ts order): emptying an empty object empties it again.
-   *
-   * The incarnation ends with it once `/wipe` has answered: what it opened
-   * (the Operator's store, the alarm's works, a step under way) holds a
-   * driver that knew the file before `deleteAll`, and would go on reading
-   * tables that are gone ("no such table: server_meta", T-222). Its alarm
-   * goes too, so no incarnation wakes to plant a store for a space that no
-   * longer exists. A stand-in that cannot restart forgets what it opened here
-   * instead.
-   *
-   * The sockets are left where they are: a page still holding one is watching
-   * a space that no longer exists, and its next request is refused there.
-   */
-  async wipe() {
-    let ctx = this.#ctx
-    this.#life.forget()
-    await emptied(ctx.storage)
-    this.#operator = undefined
-    this.#store = undefined
-    this.#frames = undefined
-  }
-
-  /**
-   * The object's door: the Operator's requests, its pages' sockets, and the
-   * wipe a space's death asks for. Who is asking is the kernel's word (the
-   * kernel vouches it the way it vouches a store request): this object is
-   * never reached from the internet. An answer carries what its work cost the
-   * caller's Server-Timing: the round trips and waits behind it, as a store's
-   * carries them (hops.ts `reported`, door.ts `metered`).
-   */
-  override fetch(request: Request): Promise<Response> {
-    // Timed as the object's own entries are (@yaks/durable-object `Lag`), so
-    // a hold that began before this request is heard as it starts, and one
-    // it computes is heard with it running (bug c02ee7b4).
-    let { pathname } = new URL(request.url)
-    return this.timed(
-      `${request.method} ${pathname}`,
-      () => this.#door.fetch(request),
-    )
-  }
-
-  // The directory batches concurrent reads, and a later check sees a seat
-  // removed before it was asked.
-  #seat(eid: string, person: string, administrative: boolean) {
-    return dirPart.directoryOf(this.#env.STORE).seat(
-      eid,
-      person,
-      administrative,
-    )
-  }
-
-  // The level `person`'s seat in the space `eid` gives them now, an
-  // administrator's read as an owner's: null for none.
-  async #level(
-    eid: string,
-    person: string,
-    administrative: boolean,
-  ): Promise<Level | null> {
-    let access = await this.#seat(eid, person, administrative)
-    if (!access.space) return null
-    return administrative ? 'owner' : access.role ?? null
-  }
-
-  // Whether the person a socket was opened for still writes in its space: a
-  // socket outlives the seat it was opened with, so each of the Operator's
-  // stands by the seat as it is now.
-  async #writes(
-    held: { person: string; space: string; administrative?: boolean },
-  ) {
-    return writes(
-      await this.#level(held.space, held.person, !!held.administrative),
-    )
-  }
-
-  // What taking in the words of `turn` cost.
-  #took(turn: string, space: string, { arrived, cold, awake }: Came) {
-    recordTurn(this.#env, { turn, space }, {
-      phase: 'wake store',
-      at: arrived,
-      ms: awake - arrived,
-      name: cold ? 'cold' : 'warm',
-    }, {
-      phase: 'store intake',
-      at: awake,
-      ms: Date.now() - awake,
-    })
-  }
-
-  // The Operator's store, what to call a person, and what the pages watching
-  // it are told: all a read needs, made without the Operator, whose code
-  // (its model, its tools, its harness) is loaded and made for what it runs
-  // (`#work`). A chat page's first visit made both before its answer.
-  #stored() {
-    return this.#store ??= unstopped(
-      () => this.#store = undefined,
-      async () => {
-        let starting = Date.now()
-        let [
-          { operatorStore },
-          { owing },
-          { SLICE },
-          { operatorDoors, operatorFrames },
-          { operatorApi },
-          { ownCommits },
-          { tasksChanged },
-          { opening },
-        ] = await elapsed('operator_modules_wait', storeParts)
-        let drive = () => this.#slices.drive(store)
-        // A running Operator takes new words beside its step. When a cold
-        // write starts the Operator, the caller wakes it after receiving the
-        // receipt. Keep a durable alarm in case that caller disappears.
-        let nudge = () => {
-          this.#arming = this.#life.nudge({
-            working: !!this.#operator,
-            drive,
-            arm: (at) => this.clock.arm(at),
-            slice: SLICE,
-          })
-        }
-        let chat = once(async () =>
-          (await import('./chat.ts')).chatters(this.#env, 'operator')
-        )
-        let steps = !!this.#env.OPERATOR_STEPS_SPACES?.split(',')
-          .some((space) => space.trim() == this.ctx.id?.name)
-        let store: OperatorStore = await elapsed(
-          'operator_open_wait',
-          () =>
-            operatorStore(
-              this.#ctx.storage,
-              {
-                version: this.#env.CF_VERSION_METADATA?.id,
-                report: (e, where) =>
-                  caught(e, {
-                    request: 'operator effects',
-                    handler: where.handler,
-                  }),
-                nudge,
-                keep: (work) => this.#ctx.waitUntil?.(work),
-              },
-              {
-                space: this.ctx.id?.name,
-                bells: {
-                  ...this.#env.LETTERS ? { letters: this.#env.LETTERS } : {},
-                  ...this.#env.SPACE_STEPS
-                    ? { model: this.#env.SPACE_STEPS }
-                    : {},
-                },
-                steps,
-                chatter: async (via) => (await chat())[via],
-              },
-              operatorVectors(this.#env, {
-                space: () => store,
-                arm: (at) => this.clock.arm(at),
-                hold: (work) => this.#ctx.waitUntil?.(work),
-                ready: () => store.vectors?.run(),
-              }),
-            ),
-        )
-        // The logos of integrations its lines and approvals name, as the
-        // platform keeps them (@yaks/connections/connection-reads `logosOf`).
-        store.logos = async (named) => {
-          let { ctxOf, logosOf } = await import('./connections.ts')
-          return logosOf(ctxOf(this.#env).graph.read, this.#env, named)
-        }
-        owing(store.fx, () => this.#work())
-        store.lend(operatorDoors(
-          this.#env,
-          store,
-          () => this.#work(),
-          () => this.#arming,
-          {
-            took: (request, turn, space) => {
-              let came = this.#came.get(request)
-              if (came) this.#took(turn, space, came)
-            },
-          },
-        ))
-        await opening(store)
-        // A commit here wakes those waiting on this store's commits, and
-        // stirs the subscriptions over it, one stir at a time: one under way
-        // already looks after the commit.
-        let stirring = false
-        store.g.use(ownCommits((changes) => {
-          let due = tasksChanged(store, changes)
-          if (due) this.#ctx.waitUntil?.(this.clock.arm(due))
-          this.#people.stirred()
-          if (stirring) return
-          stirring = true
-          this.#ctx.waitUntil?.(
-            import('@yaks/operator/operator-schedules')
-              .then(({ heard }) => heard(store, true))
-              .then((at) => at == null ? undefined : this.clock.arm(at))
-              .catch((e) => caught(e, { request: 'operator subscriptions' }))
-              .finally(() => stirring = false),
-          )
-        }))
-        // What a person is called, as the Operator asks it (@yaks/operator/operator-runtime
-        // `named`).
-        let named = (person: string) =>
-          dirPart.directoryOf(this.#env.STORE).nameAt(person)
-        let { spaceOf } = await import('@yaks/operator/operator-root')
-        let spaceId = () => this.ctx.id?.name ?? spaceOf(store)
-        store.chatApps = async () => {
-          let eid = await spaceId()
-          let dir = dirPart.directoryOf(this.#env.STORE)
-          let space = eid ? await dir.at(eid) : null
-          if (!space) return new Map()
-          let { appsFor } = await import('./side.ts')
-          let apps = await appsFor(dir, space, {
-            person: null,
-            role: 'editor',
-          })
-          return new Map(apps.map((app) => [
-            app.slug,
-            chatApp(this.#env, space.slug, app),
-          ]))
-        }
-        // Its conversations as their pages watch them, drawn with the
-        // Operator's name and where a conversation opens.
-        let opens = async () => {
-          let eid = await spaceId()
-          let space = eid
-            ? await dirPart.directoryOf(this.#env.STORE).at(eid)
-            : null
-          return space
-            ? {
-              called: space.operator,
-              slug: space.slug,
-              opens: managePath('operator', space.slug),
-              threaded: threadChat(this.#env.OPERATOR_THREAD_SPACES, space.eid),
-            }
-            : {}
-        }
-        let { paintWith } = await import('@yaks/operator/operator-render')
-        this.#frames = operatorFrames(
-          store,
-          named,
-          opens,
-          paintWith(this.#env.ASSETS),
-        )
-        // Its pages' reads and writes through @yaks/api, whose sockets the
-        // runtime kept while the object was away are watching again.
-        let door = operatorApi(store, this.#ctx, {
-          talks: this.#frames.talks,
-          settings: async (eid) => {
-            let [space, { held }, { heldBases }, { choicesFor }] = await Promise
-              .all([
-                dirPart.directoryAt(this.#env).at(eid),
-                import('@yaks/operator/operator-persona'),
-                import('./operator-persona.ts'),
-                import('./operator-settings.ts'),
-              ])
-            if (!space) return
-            let { space: worn } = await held(
-              store.g.storage,
-              heldBases(this.#env),
-              space,
-            )
-            return choicesFor(this.#env, worn)
-          },
-          clock: this.#env.CLOCK,
-          hold: (work) => this.#ctx.waitUntil?.(work),
-          arm: this.clock.arm,
-          // A page's socket stands by its person's seat in the space as it is
-          // now, an administrator's read as an owner's.
-          seat: async (person, administrative, contentApp) => {
-            let space = await spaceOf(store)
-            if (!space) return null
-            if (contentApp) {
-              let { contentAccess } = await import('./operator-panel.ts')
-              return await contentAccess(this.#env, space, contentApp, person)
-                ? 'editor'
-                : null
-            }
-            return this.#level(space, person, administrative)
-          },
-          report: (e) => caught(e, { request: 'operator socket' }),
-        })
-        let woke = door.wake()
-        if (woke) woke.catch((e) => caught(e, { request: 'operator socket' }))
-        // An incarnation takes up what the one before it left: a step a deploy
-        // reset under its reply runs again at once, on the wake its first
-        // request's caller sends once it has the answer (a page reconnecting,
-        // build-door.ts `builderOf`), rather than whenever the person next says
-        // something. Worked, not only armed: an alarm the reset cut off can hold
-        // the next one back for minutes.
-        this.#life.owe(() => {
-          this.#arming = this.clock.arm(Date.now())
-          drive()
-        })
-        hop('operator_boot_wait', Date.now() - starting)
-        return {
-          store,
-          named,
-          door,
-        }
-      },
-    )
-  }
-
-  // What a step tells this object, and the browsers it asks: the Operator's
-  // here, and a worker's over the door.
-  #live(store: OperatorStore): Live {
-    return living({
-      frames: this.#frames!,
-      browsers: this.#pages.browsers,
-      calls: async () => {
-        let { stepped, typed } = await import('./operator-calls.ts')
-        return {
-          typed: (session, text) => typed(store, session, text),
-          stepped: (session, willCall) => stepped(store, session, willCall),
-        }
-      },
-      // A frame is drawn behind its step, outside the drain's own meter
-      // (bug 39d70e26).
-      draw: (session, work) =>
-        this.#measured(
-          'yak operator socket work',
-          `frame ${session}`,
-          () => this.timed('frame', work),
-        ),
-      replied: (turn, session, frame) =>
-        recordTurn(this.#env, { turn, session, space: this.ctx.id?.name }, {
-          phase: 'first reply frame',
-          key: `reply frame|${session}|${frame.at}`,
-          ...frame,
-        }),
-      report: (e, to) => caught(e, { request: `operator ${to}` }),
-    })
-  }
-
-  async #work() {
-    await keyed(this.#env)
-    return this.#operator ??= unstopped(
-      () => this.#operator = undefined,
-      async () => {
-        let { store } = await this.#stored()
-        let { attachmentTools, handleChannels } = await import(
-          './operator-channels.ts'
-        )
-        let { operating } = await import('./operator-lent.ts')
-        let operator = operating(store, this.#env, {
-          latencyTrial: this.#env.OPERATOR_LATENCY_TRIAL_SPACES?.split(',')
-            .some((space) => space.trim() == this.ctx.id?.name),
-          tools: attachmentTools(this.#env),
-          timed: (name, work) => this.timed(name, work),
-          ...this.#live(store),
-        })
-        handleChannels(operator, this.#env)
-        return operator
-      },
-    )
-  }
-
-  // Whether the space stands (@yaks/operator/operator-incarnation).
-  #standing(): Promise<boolean | undefined> {
-    return standing({
-      name: this.ctx.id?.name,
-      // An older alarm can arrive without the object's name.
-      kept: () => this.#space(),
-      at: (eid) => dirPart.directoryAt(this.#env).at(eid),
-      arm: (at) => this.clock.arm(at),
-      report: (error) => caught(error, { request: 'operator admission' }),
-    })
-  }
-
-  #alarm = alarmKept({
-    kv: () => this.ctx.storage.kv,
-    // Never opens the store only to say when its alarm is due.
-    space: async () =>
-      this.ctx.id?.name ?? (this.#store && await this.#space()),
-    tell: (eid, at) => tellAlarm(childrenOf(this.#env.STORE), eid, eid, at),
-    hold: (work) => this.#ctx.waitUntil?.(work),
-    report: (error) =>
-      caught(error, { request: 'tell alarm', space: this.ctx.id?.name }),
-  })
-
-  override async alarm(): Promise<void> {
-    if (this.ceiling.stopped(true)) return await super.alarm()
-    await alarmed({
-      revivals: () => this.#revivals,
-      stands: () => this.#standing(),
-      ring: () => super.alarm(),
-      clear: () => this.clock.clear(),
-    })
-  }
-
-  // What this Worker lends the store's own passes
-  // (@yaks/operator/operator-upkeep).
-  #kept(): Upkeep {
-    let env = this.#env
-    let dir = () => dirPart.directoryOf(env.STORE)
-    return {
-      at: (eid) => dir().at(eid),
+    chatApps: async (space) => {
+      let { appsFor } = await import('./side.ts')
+      let apps = await appsFor(dir(), space, { person: null, role: 'editor' })
+      return new Map(
+        apps.map((app) => [app.slug, chatApp(env, space.slug, app)]),
+      )
+    },
+    settings: async (store, eid) => {
+      let [space, { held }, { heldBases }, { choicesFor }] = await Promise.all([
+        dirPart.directoryAt(env).at(eid),
+        import('@yaks/operator/operator-persona'),
+        import('./operator-persona.ts'),
+        import('./operator-settings.ts'),
+      ])
+      if (!space) return
+      let worn = await held(store.g.storage, heldBases(env), space)
+      return choicesFor(env, worn.space)
+    },
+    upkeep: () => ({
       owner: (eid) => dir().asked({ eid }),
       personAt: (email) => dir().personAt(email),
       directory: async () => (await import('./speaks.ts')).meta(env),
-      give: async () =>
-        (await import('./operator-channels.ts'))
-          .giving(await this.#work(), env),
       objects: env.BLOBS,
       attached: async (space, sha) =>
         (await import('./attachments.ts')).attached(env, space, sha),
-      bookmark: () => (this.#ctx.storage as Bookmarked).getCurrentBookmark!(),
-    }
-  }
-
-  // What the package's object opens: the store, its pages' sockets, and what
-  // its alarm works, which makes the Operator as it first needs it
-  // (@yaks/durable-object `clock`). The alarm answers once its slice is
-  // under way, held by the object (`waitUntil`): one still open when its
-  // object is reset holds back every alarm after it until Cloudflare gives
-  // up on it, fourteen minutes for Jeff's (T-145428). A stopped object's
-  // alarm comes back when its window ends.
-  protected override specify = (): Spec => ({
-    open: async () => {
-      let { store } = await this.#stored()
-      let { upkeep } = await import('@yaks/operator/operator-upkeep')
-      return {
-        serve: (request) => this.fetch(request),
-        admit: this.#pages.admit,
-        live: async () => (await this.#stored()).door,
-        frame: this.#pages.frame,
-        closed: this.#pages.closed,
-        works: {
-          // The alarm drains owed work in this slice. A wake's extra arm is
-          // for the caller that starts work outside an alarm.
-          owed: () => {
-            this.#life.forget()
-            return null
-          },
-          // The runs its workers have not come for, rung for again.
-          workers: () => store.fx.ring(),
-          sockets: async () => (await this.#stored()).door.renew(),
-          ...upkeep(store, this.#kept()),
-          // The vectors its recall ranks by meaning, drained behind the
-          // object's own work (@yaks/embedding `sleeper`).
-          vectors: () => {
-            store.vectors?.run()
-            return store.vectors?.retry() ?? null
-          },
-          drain: async (until) => {
-            let [{ drain }, operator] = await Promise.all([
-              import('@yaks/operator/operator-drain'),
-              this.#work(),
-            ])
-            // The rows each phase read, summed by name over the drain: a
-            // drain whose own rows were 394k logged no phase past HEAVY (bug
-            // 39d70e26), so many light passes (a child's report each) add up
-            // somewhere this names.
-            let read = phases()
-            try {
-              return await drain(
-                store,
-                this.#slices.open(until),
-                operator.watching,
-                (phase, run) =>
-                  this.#measured(
-                    'yak operator drain phase',
-                    phase,
-                    () => this.timed(`drain ${phase}`, async () => await run()),
-                    (rows) => read.add(phase, rows),
-                  ),
-                (run) => this.#slices.beside(store, run),
-              )
-            } finally {
-              read.end('yak operator drain phases')
-            }
-          },
-        },
-      }
-    },
-    report: (e, entry) => caught(e, { request: `operator ${entry}` }),
-    // What each frame a page's socket sends read, by its kind.
-    around: (entry, work) =>
-      entry.startsWith('ws ')
-        ? this.#measured('yak operator socket work', entry, work)
-        : work(),
-    alarm: {
-      changed: this.#alarm.changed,
-      keep: this.#ctx.waitUntil && ((work) => this.#ctx.waitUntil!(work)),
-      // A person's tool call waited seconds behind the alarm's works run
-      // back to back (bug c02ee7b4), so the Operator yields between them.
-      pause: tick,
-      // Which work held the object (bug c02ee7b4): by what it awaited, and
-      // by the rows it read. The clock moves only on I/O, so a work that only
-      // computed over the object's own SQLite measures 0 ms here, and its
-      // rows are what name it.
-      around: (name, run) =>
-        this.#measured('yak operator alarm work', name, run),
-    },
-  })
-
-  // The space this object is: its own name, or what its store says.
-  async #space(): Promise<string | undefined> {
-    if (this.ctx.id?.name) return this.ctx.id.name
-    let { spaceOf } = await import('@yaks/operator/operator-root')
-    return await spaceOf((await this.#stored()).store)
+    }),
+    record: (turn, ...parts) => recordTurn(env, turn, ...parts),
   }
 }
 
-// What `make` makes, held by the caller, unless the object was stopped
-// (@yaks/durable-object `Stopped`) making it: then `forget` drops it, so the
-// first call after the window makes it again. Any other failure stands.
-let unstopped = <T>(forget: () => void, make: () => Promise<T>): Promise<T> => {
-  let made = make()
-  made.catch((e) => stopped(e) && forget())
-  return made
+export class Builder extends Durable {
+  constructor(ctx: State, env: Env) {
+    // The Operator holds the overlay while it works so it sees refreshed
+    // provider keys. Reads of its store need only the Worker bindings.
+    super(ctx, spaceObject(lending(keysOn(env))))
+    this.ceiling
+  }
 }
-
-// The runtime's socket factory, declared structurally so this file needs no
-// Cloudflare dependency to compile (the same declaration @yaks/durable-object
-// makes for the same reason).
-declare let WebSocketPair: { new (): { 0: unknown; 1: Wire } }

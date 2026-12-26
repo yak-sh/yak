@@ -13,7 +13,7 @@
 // is a wake that watches a query (`watch`): it fires only when the query's
 // rows changed, and its note comes with what changed. It keeps no cadence:
 // each commit to what it reads stirs it (@yaks/wake `stir`), the space's apps
-// telling the Operator of theirs (graph.ts `#herald`, build.ts `HEARD`) and
+// telling the Operator of theirs (graph.ts `#herald`, ./operator-kernel-door.ts `HEARD`) and
 // this store hearing its own (`ownCommits`), so it looks a beat later and
 // rests until the next. The tools that set, list
 // and cancel them are @yaks/wake's, lent what is the turn's (operator-runtime.ts
@@ -37,7 +37,7 @@ type Store = Pick<OperatorStore, 'g'>
 let wakeOf = (b: Bundle) => b.wake as Wake
 
 /** Something the subscriptions of this store read committed: over the space
- * (an app told the Operator, build.ts `HEARD`), or with `mine` over this store
+ * (an app told the Operator, ./operator-kernel-door.ts `HEARD`), or with `mine` over this store
  * itself (`ownCommits`). Each such subscription looks again a beat later
  * (@yaks/wake `stir`). Answers when the soonest looks, in epoch ms, or null
  * when none watches there. */

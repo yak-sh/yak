@@ -63,7 +63,7 @@ export let whoseOf = async (
 }
 
 /** Where the file keeps the space it is the Operator's store for, as the
- * object's requests name it (build.ts `#answer`). */
+ * object's requests name it (./operator-object-door.ts `spaced`). */
 export let SPACED = 'operator:space'
 
 // The space each store's sessions name, once read, or a store kept nowhere was

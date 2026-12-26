@@ -197,8 +197,9 @@ alarm once it serves, fifty rows to a transaction. workers/yak/README.md,
   its store, so it counts them and changes nothing. A store moves only once it is
   opened: `admin_query` with `operator: true` and the filter
   `.<word>&.count` opens one, trashed or not, and a trashed space's Operator
-  starts none of its pending work when it does (build.ts `#standing`). Open one,
-  copy it again and compare before opening the rest.
+  starts none of its pending work when it does
+  (@yaks/operator/operator-incarnation `standing`). Open one, copy it again and
+  compare before opening the rest.
 - A write through `g.apply` owes the effects its components trigger, with `stamp:
   false` too. A pass that must start nothing patches inside `g.storage.tx`
   (@yaks/operator/operator-request-move), which also skips the graph's rules, so

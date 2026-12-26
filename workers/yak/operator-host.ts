@@ -19,7 +19,7 @@ import type { Operator } from './operator-lent.ts'
 
 export * from '@yaks/operator/operator-host'
 
-let channels: ChannelPictures = {
+export let channels: ChannelPictures = {
   rooms: async (store, entries) =>
     (await import('./operator-rooms.ts')).roomsBy(store, entries),
   callTitle: async () => {
