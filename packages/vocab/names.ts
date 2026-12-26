@@ -29,7 +29,7 @@ export let missingComponent = (message: string): string | undefined =>
  * no table for. `prop` is the name, unadorned. */
 export class Unknown extends Error {
   prop: string
-  constructor(prop: string, message = noComponent(prop)) {
+  constructor(prop: string, message: string = noComponent(prop)) {
     super(message)
     this.prop = prop
     this.name = 'Unknown'
