@@ -12,7 +12,7 @@ import type { Bundle } from '@yaks/graph'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { ram } from '@yaks/ram'
 import { graph } from '@yaks/graph'
-import { checkOperatorAlarm } from './operator-alarm.ts'
+import { alarmKept, checkOperatorAlarm } from './operator-alarm.ts'
 
 let iso = (at: number) => new Date(at).toISOString()
 let directoryWords: VocabDoc = {
@@ -175,4 +175,32 @@ test('an Operator alarm check needs the kernel mark', async () => {
   )
   equal(res.status, 403)
   equal(healthy.opens(), 0)
+})
+
+test('an object keeps whether its alarm is set, and tells its space when one is', async () => {
+  let kept = new Map<string, unknown>()
+  let told: unknown[] = [], work: Promise<unknown>[] = []
+  let named: string | undefined
+  let alarm = alarmKept({
+    kv: () =>
+      ({
+        get: (key: string) => kept.get(key),
+        put: (key: string, value: unknown) => void kept.set(key, value),
+      }) as never,
+    space: () => Promise.resolve(named),
+    tell: (space, at) => Promise.resolve(!!told.push([space, at])),
+    hold: (w) => void work.push(w),
+    report: (e) => told.push(e),
+    now: () => T0,
+  })
+  equal(alarm.expected(), false)
+  named = 'sp'
+  alarm.changed(T0 + HOUR)
+  await Promise.all(work)
+  equal([alarm.expected(), told], [true, [['sp', iso(T0 + HOUR)]]])
+  // A later time is no news: the directory asks by the sooner one.
+  alarm.changed(T0 + 2 * HOUR)
+  alarm.changed(null)
+  await Promise.all(work)
+  equal([alarm.expected(), told.length], [false, 1])
 })
