@@ -26,6 +26,7 @@ let modelFor = async (env: Env, space: Space) => {
   let [
     { BASE, namedBy },
     { heldBases },
+    { meta },
     { agents, serving },
     { ready },
     { keyed },
@@ -34,7 +35,8 @@ let modelFor = async (env: Env, space: Space) => {
     { listPrice },
   ] = await Promise.all([
     import('@yaks/model/app-models'),
-    import('./operator-persona.ts'),
+    import('@yaks/operator/operator-persona'),
+    import('./speaks.ts'),
     import('./config.ts'),
     import('./providers.ts'),
     import('./platform-keys.ts'),
@@ -42,7 +44,7 @@ let modelFor = async (env: Env, space: Space) => {
     import('@yaks/platform/plans'),
     import('@yaks/model'),
   ])
-  let base = await namedBy(heldBases(env), BASE)
+  let base = await namedBy(heldBases(meta(env), env.CLOCK), BASE)
   let keys = await keyed(env)
   // The chat asks on yaks.app's key, so it asks a model the space's plan
   // pays for rather than be refused one.

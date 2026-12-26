@@ -8,7 +8,8 @@
 import { receive } from '@yaks/operator/operator-receive'
 import type { Bundle } from '@yaks/graph'
 import { settingsAt } from './build-door.ts'
-import { checked } from './operator-persona.ts'
+import { checked } from '@yaks/operator/operator-persona'
+import { paceOf, voiceOf } from './speech.ts'
 import type { Settings } from '@yaks/operator/operator-worn'
 import { CallError } from '@yaks/tools/errors'
 import { clock, test } from '@yaks/testing'
@@ -1047,7 +1048,12 @@ test("a new Operator wears the name it was given, unless another of its people's
 // the settings asked for, checked, on the Operator's persona.
 let setting = async (set: Settings) => {
   try {
-    let now = await settingsAt(p.env, (await dir.at(eid))!, who, checked(set))
+    let now = await settingsAt(
+      p.env,
+      (await dir.at(eid))!,
+      who,
+      checked(set, { voiceOf, paceOf }),
+    )
     return { status: 200, json: { name: now.operator } }
   } catch (e) {
     if (!(e instanceof CallError)) throw e

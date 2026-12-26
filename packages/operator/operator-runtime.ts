@@ -1,4 +1,5 @@
 import { named } from './operator-named.ts'
+import * as personas from './operator-persona.ts'
 import {
   oracleContext,
   oracleMap,
@@ -400,10 +401,8 @@ export let runtime = <
     fired,
     browserTools,
     PICTURE,
-    based,
-    bases,
-    heldBases,
-    spaced,
+    shippedPersona,
+    choices,
     oracles,
     appConnections,
     phones,
@@ -413,6 +412,8 @@ export let runtime = <
     voice,
     whereabouts,
   } = host
+  let bases = (env: Env) => personas.bases(meta(env))
+  let heldBases = (env: Env) => personas.heldBases(meta(env), env.CLOCK)
   let alone = (): NonNullable<Options<Ctx>['holding']> => {
     let me = mint()
     return { me, gone: (holder) => holder != me }
@@ -1901,7 +1902,10 @@ export let runtime = <
           return undefined
         },
       )
-      return spaced(g.storage, heldBases(env), space, env, shared)
+      return personas.spaced(g.storage, heldBases(env), space, {
+        env,
+        choices: (space) => choices(env, space),
+      }, shared)
     }
     let reader = options.reader ?? readerOf(env)
     let clients = connectedClients()
@@ -2120,7 +2124,12 @@ export let runtime = <
     // directory holds.
     let basing: Promise<void> | undefined
     let base = () =>
-      basing ??= based(env).catch((e) => {
+      basing ??= personas.based(
+        meta(env),
+        shippedPersona.files,
+        shippedPersona.culture,
+        env,
+      ).catch((e) => {
         basing = undefined
         caught(e, { request: 'operator base persona' })
       })

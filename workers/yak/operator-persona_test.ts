@@ -17,11 +17,14 @@ import {
 } from './operator-testing.ts'
 import { drain } from '@yaks/operator/operator-drain'
 import { operating } from './operator-lent.ts'
-import { bases, heldBases } from './operator-persona.ts'
 import { BASE } from '@yaks/model/app-models'
-import { BASE_HELD } from '@yaks/operator/operator-persona'
+import {
+  BASE_HELD,
+  bases,
+  heldBases,
+  spaced,
+} from '@yaks/operator/operator-persona'
 import { personaFor } from '@yaks/operator/operator-model'
-import { spaced } from './operator-persona.ts'
 import { link } from '@yaks/edge'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
@@ -160,7 +163,7 @@ test('what only some turns need is named under Reads, by id and when to open it,
 })
 
 test("the base's files say the platform's own numbers", async () => {
-  let [starting] = await bases(env).get([
+  let [starting] = await bases(meta(env)).get([
     derivedEid('operator-persona|starting'),
   ])
   assertStringIncludes(
@@ -184,7 +187,7 @@ test('each Operator receives a public share link for its own space owner', async
 })
 
 test('the base drops what an Operator has replied past', async () => {
-  let [base] = await bases(env).get([BASE])
+  let [base] = await bases(meta(env)).get([BASE])
   assertEquals(base.drops, {})
 })
 
@@ -253,12 +256,12 @@ await legacy.g.apply([
   link(space.eid, 'contains', note, 3),
   { entity: { eid: session }, session: { persona: space.eid } },
 ])
-await legacy.g.apply(await spaced(legacy.g.storage, bases(env), space))
+await legacy.g.apply(await spaced(legacy.g.storage, bases(meta(env)), space))
 let moved = await legacy.g.get([space.eid, personaFor(space.eid), session])
 let holdings = await legacy.g.read(
   line`.contains .edge.from=${personaFor(space.eid)}`,
 )
-let again = await spaced(legacy.g.storage, bases(env), space)
+let again = await spaced(legacy.g.storage, bases(meta(env)), space)
 
 test('separating a space topic from its Operator persona preserves authored text, holdings and sessions once', async () => {
   assertEquals(moved[0].persona, undefined)
@@ -361,7 +364,9 @@ test("one directory's base is never answered from another's on the same clock", 
     await meta(env).apply([{ entity: { eid: BASE }, doc: { body } }], KERNEL)
   }
   let body = async (env: typeof a) =>
-    ((await heldBases(env).get([BASE]))[0]?.doc as { body?: string })?.body
+    ((await heldBases(meta(env), env.CLOCK).get([BASE]))[0]?.doc as {
+      body?: string
+    })?.body
   assertEquals(await body(a), 'From a.')
   assertEquals(await body(b), 'From b.')
 })

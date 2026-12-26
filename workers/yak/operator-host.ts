@@ -85,7 +85,13 @@ export let operatorDoors = (
   seat: (space, person, administrative) =>
     directoryOf(env.STORE).seat(space, person, administrative),
   across: async () => (await import('./build-door.ts')).acrossSpaces(env),
-  bases: async () => (await import('./operator-persona.ts')).bases(env),
+  bases: async () => {
+    let [{ bases }, { meta }] = await Promise.all([
+      import('@yaks/operator/operator-persona'),
+      import('./speaks.ts'),
+    ])
+    return bases(meta(env))
+  },
   copy: (entities) =>
     directory({ fetch: (req: Request) => dirFetch(req, env) }).apply({
       entities,

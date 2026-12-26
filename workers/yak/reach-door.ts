@@ -648,8 +648,13 @@ export let reachDoor = async (
             { status: 403 },
           )
         }
-        let { checked } = await import('./operator-persona.ts')
-        return Response.json([await settingsOf(seat, checked(setting.set))])
+        let [{ checked }, voices] = await Promise.all([
+          import('@yaks/operator/operator-persona'),
+          import('./speech.ts'),
+        ])
+        return Response.json([
+          await settingsOf(seat, checked(setting.set, voices)),
+        ])
       }
       // A suggestion dismissed on a space's Dashboard, kept for good on the
       // person's row; the page graph holds the dismissal it wrote.

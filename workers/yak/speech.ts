@@ -432,13 +432,16 @@ export let calls = (
 }
 
 /** How every Operator's calls are answered now: the base persona's
- * `speech{model, backend}` in the directory (operator-persona.ts), none
+ * `speech{model, backend}` in the directory (@yaks/operator/operator-persona), none
  * being the quickest on here and the Operator itself. */
 export let platformCalls = async (
   env: Pick<Env, 'STORE' | 'META' | 'CLOCK'>,
 ): Promise<Pick<Space, 'voice_model' | 'voice_backend' | 'voice_speaker'>> => {
-  let { bases } = await import('./operator-persona.ts')
-  let said = speechFrom((await bases(env).get([BASE]))[0])
+  let [{ bases }, { meta }] = await Promise.all([
+    import('@yaks/operator/operator-persona'),
+    import('./speaks.ts'),
+  ])
+  let said = speechFrom((await bases(meta(env)).get([BASE]))[0])
   return {
     voice_model: said.model ?? null,
     voice_backend: said.backend ?? null,

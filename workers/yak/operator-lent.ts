@@ -108,7 +108,9 @@ import {
   fired as fireWith,
 } from '@yaks/operator/operator-schedules'
 import { browserTools, PICTURE } from './operator-browser.ts'
-import { based, bases, heldBases, spaced } from './operator-persona.ts'
+import { APP_CULTURE } from '../../plugins/yaks-app/content.ts'
+import { PERSONA } from './content.ts'
+import { choices } from './speech.ts'
 import type { OracleHost } from '@yaks/operator/operator-oracles'
 import { instructions } from '../../plugins/yaks-app/guide.ts'
 import { told } from './memory.ts'
@@ -258,10 +260,8 @@ let hosted = (): Hosted =>
       fireWith(store, space, row, at, { ...capabilities, fire }),
     browserTools,
     PICTURE,
-    based,
-    bases,
-    heldBases,
-    spaced,
+    shippedPersona: { files: PERSONA, culture: APP_CULTURE },
+    choices,
     oracles,
     appConnections,
     phones: () => import('./phones.ts'),

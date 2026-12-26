@@ -1,6 +1,6 @@
 ---
 # The yaks.app Operator: the persona every space's Operator persona is worn
-# on, kept in the directory (workers/yak/operator-persona.ts `based`). Its own
+# on, kept in the directory (@yaks/operator/operator-persona `based`). Its own
 # text is under this; `contains` lists the docs it says in full on every turn,
 # in order, and `reads` the ones it names by id and title for a turn to open
 # with read_open (@yaks/harness `readOpen`), each the file of that name.

@@ -114,8 +114,8 @@ import { ownerOf } from '@yaks/operator/operator-access'
 import { NOTES, requestId } from './operator-channels.ts'
 import { type Look, looks, recentText } from '@yaks/operator/operator-glance'
 import { settingsAt, SPACE } from './build-door.ts'
-import { bases } from './operator-persona.ts'
-import { settled } from '@yaks/operator/operator-persona'
+import { meta } from './speaks.ts'
+import { bases, settled } from '@yaks/operator/operator-persona'
 import { keyed } from './platform-keys.ts'
 
 /** The longest a call lasts, in minutes. */
@@ -1917,7 +1917,7 @@ export let answering = async (
 ): Promise<Response> => {
   let seen = space
   env = await keyed(env)
-  space = await settled(operator.store.g, bases(env), seen)
+  space = await settled(operator.store.g, bases(meta(env)), seen)
   let browser = ticket.browser
   let setup = browser
     ? realtimeSetup(env, space, ticket.languages)
@@ -2197,7 +2197,7 @@ export let saying = (
 async (text: string, signal?: AbortSignal) => {
   env = await keyed(env)
   let now = setupOf(env, {
-    ...await settled(g, bases(env), space),
+    ...await settled(g, bases(meta(env)), space),
     voice_model: first.model,
   })
   let setup = isOn(env, now.provider) ? now : first

@@ -110,14 +110,19 @@ let lending = (env: Env): SpaceHost => {
       )
     },
     settings: async (store, eid) => {
-      let [space, { held }, { heldBases }, { choicesFor }] = await Promise.all([
-        dirPart.directoryAt(env).at(eid),
-        import('@yaks/operator/operator-persona'),
-        import('./operator-persona.ts'),
-        import('./operator-settings.ts'),
-      ])
+      let [space, { held, heldBases }, { meta }, { choicesFor }] = await Promise
+        .all([
+          dirPart.directoryAt(env).at(eid),
+          import('@yaks/operator/operator-persona'),
+          import('./speaks.ts'),
+          import('./operator-settings.ts'),
+        ])
       if (!space) return
-      let worn = await held(store.g.storage, heldBases(env), space)
+      let worn = await held(
+        store.g.storage,
+        heldBases(meta(env), env.CLOCK),
+        space,
+      )
       return choicesFor(env, worn.space)
     },
     upkeep: () => ({

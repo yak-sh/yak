@@ -12,9 +12,8 @@ import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from '@yaks/operator/operator-drain'
 import { operating } from './operator-lent.ts'
-import { bases } from './operator-persona.ts'
 import { BASE } from '@yaks/model/app-models'
-import { held, setting } from '@yaks/operator/operator-persona'
+import { bases, held, setting } from '@yaks/operator/operator-persona'
 import { KERNEL } from '@yaks/store/meta'
 import {
   DESIGN_MODEL,
@@ -123,7 +122,9 @@ test('asked, the Operator opens its settings Read, then renames itself and chang
 
 test('its page writes the same persona, as the person asked', async () => {
   assertEquals(
-    await setting(store.g, bases(env), space, owner, { voice_speed: 'brisk' }),
+    await setting(store.g, bases(meta(env)), space, owner, {
+      voice_speed: 'brisk',
+    }),
     {
       name: renamed,
       voice: 'aura-2-pandora-en',
@@ -140,7 +141,7 @@ test('its page writes the same persona, as the person asked', async () => {
 })
 
 test('the settings page uses the base read that already found its voice', async () => {
-  let dir = bases(env)
+  let dir = bases(meta(env))
   let read = dir.get([BASE])
   let referred = false
   let settings = await setting(
@@ -194,7 +195,7 @@ let kept = (b: Bundle) => ({
 test("a space's directory settings are copied onto its persona once, never over its own", async () => {
   let fresh = operatorMemory()
   let old = { ...space, voice: 'aura-2-draco-en', cache_retention: 3600 }
-  let first = await held(fresh.g.storage, bases(env), old)
+  let first = await held(fresh.g.storage, bases(meta(env)), old)
   assertEquals(first.copy.map(kept), [{
     doc: { title: space.operator },
     speech: { voice: 'aura-2-draco-en' },
@@ -202,7 +203,7 @@ test("a space's directory settings are copied onto its persona once, never over 
     operator: undefined,
   }])
   await fresh.g.apply(first.copy, { trusted: true })
-  let again = await held(fresh.g.storage, bases(env), {
+  let again = await held(fresh.g.storage, bases(meta(env)), {
     ...old,
     voice: 'aura-2-luna-en',
   })
@@ -219,7 +220,7 @@ test('a persona holding the retired operator{} moves onto its title, speech{} an
     persona: { base: BASE, home: space.eid },
     operator: { name: 'Kit', voice_speed: 'relaxed', cache_retention: 600 },
   }], { trusted: true })
-  let first = await held(fresh.g.storage, bases(env), space)
+  let first = await held(fresh.g.storage, bases(meta(env)), space)
   assertEquals(first.space.operator, 'Kit')
   await fresh.g.apply(first.copy, { trusted: true })
   let [row] = await fresh.g.get([persona])
@@ -229,7 +230,7 @@ test('a persona holding the retired operator{} moves onto its title, speech{} an
     cache: { retention: 600 },
     operator: undefined,
   })
-  assertEquals((await held(fresh.g.storage, bases(env), space)).copy, [])
+  assertEquals((await held(fresh.g.storage, bases(meta(env)), space)).copy, [])
 })
 
 test("how a call is answered is the platform's: a space's own model and backend are taken off once, and the base persona's worn", async () => {
@@ -244,7 +245,7 @@ test("how a call is answered is the platform's: a space's own model and backend 
     persona: { base: BASE, home: space.eid },
     speech: { voice: 'ash', model: 'claude-sonnet-5-5', backend: 'gpt-6-luna' },
   }], { trusted: true })
-  let first = await held(fresh.g.storage, bases(env), space)
+  let first = await held(fresh.g.storage, bases(meta(env)), space)
   assertEquals(
     [first.space.voice, first.space.voice_model, first.space.voice_backend],
     ['ash', 'gpt-live-1', 'operator'],
@@ -252,10 +253,10 @@ test("how a call is answered is the platform's: a space's own model and backend 
   await fresh.g.apply(first.copy, { trusted: true })
   let [row] = await fresh.g.get([persona])
   assertEquals(row.speech, { voice: 'ash' })
-  assertEquals((await held(fresh.g.storage, bases(env), space)).copy, [])
+  assertEquals((await held(fresh.g.storage, bases(meta(env)), space)).copy, [])
   // A page posting a model or backend changes nothing of them.
   assertEquals(
-    await setting(fresh.g, bases(env), space, owner, {
+    await setting(fresh.g, bases(meta(env)), space, owner, {
       voice: 'ash',
       voice_model: 'claude-haiku-5-5',
     }).then((s) => s.voice_model),

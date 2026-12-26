@@ -15,7 +15,6 @@ import type {
   Tool as GraphTool,
 } from '@yaks/graph'
 import type { Model, Withholds } from '@yaks/model'
-import type { Reads } from '@yaks/persona'
 import type { Host as Site } from '@yaks/platform/host'
 import type {
   Meta,
@@ -689,16 +688,11 @@ export type Host<
     turn?: Parameters<typeof import('./operator-browser.ts').browserTools>[3],
   ) => Tool[]
   PICTURE: RegExp
-  based: (env: Env) => Promise<void>
-  bases: (env: Env) => Reads
-  heldBases: (env: Env) => Reads
-  spaced: (
-    g: import('@yaks/persona').Reads,
-    dir: import('@yaks/persona').Reads,
-    from: Space,
-    env: Env,
-    share?: Promise<string | undefined>,
-  ) => Promise<Bundle[]>
+  /** the base persona as it is shipped: its files, and the culture they
+   * quote */
+  shippedPersona: { files: Record<string, string>; culture: string }
+  /** the voices and paces a call in the space can take, in words */
+  choices: (env: Env, space: Space) => string
   /** what the topics of spaces and apps are read from */
   oracles: import('./operator-oracles.ts').OracleHost<Ctx, Reach>
   appConnections: (
