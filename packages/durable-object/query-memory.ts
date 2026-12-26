@@ -52,7 +52,7 @@ export let queryRows = (
 /** Read a member's response under the enclosing Store's query allowance. */
 export let queryJson = async (answer: Response): Promise<unknown> => {
   let page = spending.getStore()
-  if (!page || !answer.body) return await answer.json()
+  if (!page?.active || !answer.body) return await answer.json()
   let reader = answer.body.getReader()
   let decode = new TextDecoder()
   let text = ''
@@ -60,7 +60,9 @@ export let queryJson = async (answer: Response): Promise<unknown> => {
     while (true) {
       let { done, value } = await reader.read()
       if (done || !value) return JSON.parse(text + decode.decode())
-      page.spend(8 * value.byteLength)
+      // Async work can inherit a read's context and outlive its allowance,
+      // including while this reader is waiting for the next chunk.
+      if (page.active) page.spend(8 * value.byteLength)
       text += decode.decode(value, { stream: true })
     }
   } catch (error) {

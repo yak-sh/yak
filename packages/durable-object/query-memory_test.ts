@@ -1,6 +1,6 @@
 import { resolvers } from '@yaks/fp'
 import { equal, test, throws } from '@yaks/testing'
-import { queryMemory } from './query-memory.ts'
+import { queryJson, queryMemory } from './query-memory.ts'
 
 test('queued reads get page space and a wide read can use it for its subpages', async () => {
   let connection = {}
@@ -187,4 +187,51 @@ test('a read admitted by its own size waits only for the room it needs', async (
   gates.get('b')!()
   gates.get('c')!()
   await Promise.all(runs)
+})
+
+test('a member’s empty result reads after its inherited allowance was released', async () => {
+  let connection = {}
+  let read = queryMemory(() => connection, (answer) => answer)
+  let resume = resolvers<void>()
+  let member!: Promise<unknown>
+  await read.value(() => {
+    member = resume.promise.then(() => queryJson(new Response('[]')))
+  }, { admission: 'wide' })
+  resume.resolve()
+  equal(await member, [])
+})
+
+test('a member’s body can resume after its inherited allowance was released', async () => {
+  let connection = {}
+  let read = queryMemory(() => connection, (answer) => answer)
+  let pulling = resolvers<void>()
+  let resume = resolvers<void>()
+  let body = new ReadableStream<Uint8Array>({
+    async pull(stream) {
+      pulling.resolve()
+      await resume.promise
+      stream.enqueue(new TextEncoder().encode('[]'))
+      stream.close()
+    },
+  }, { highWaterMark: 0 })
+  let member!: Promise<unknown>
+  await read.value(() => {
+    member = queryJson(new Response(body))
+    return pulling.promise
+  }, { admission: 'wide' })
+  resume.resolve()
+  equal(await member, [])
+})
+
+test('a member’s body still counts against a live allowance', async () => {
+  let connection = {}
+  let read = queryMemory(() => connection, (answer) => answer, {
+    page: 16,
+    store: 16,
+  })
+  await throws(
+    () =>
+      read.value(() => queryJson(new Response('[1]')), { admission: 'wide' }),
+    'The request reached 24 estimated bytes',
+  )
 })
