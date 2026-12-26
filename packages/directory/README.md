@@ -174,11 +174,14 @@ trash, uses the current store handle recorded in the cut, and reads adopted
 visits only through their app. Branches are part of their store, not separate
 entries. Durable Object classes that an app's own worker declares are not
 copied, whether live or retired, so erasing retired storage records no
-exclusion. An `exclude` callback can omit a store before any request to that
-store. The directory itself is not filtered by that callback. A refused or
-interrupted store throws `StoreNotCopied` with its address and reason; the
-backup cannot publish a complete inventory. Retry with a fresh directory cut if
-a store moved between enumeration and export.
+exclusion. Nor are the platform's other classes: `Tracker` (bug records), `Wire`
+(connector streams and recent activity), `Chats`, `Outlast`, `Repl`, `Room`, and
+the serving copies and search index, which are made again from the stores. An
+`exclude` callback can omit a store before any request to that store. The
+directory itself is not filtered by that callback. A refused or interrupted
+store throws `StoreNotCopied` with its address and reason; the backup cannot
+publish a complete inventory. Retry with a fresh directory cut if a store moved
+between enumeration and export.
 
 `bookmarks` defaults off. Enable it only for a backend proved to take stable
 bookmarks covering SQL, KV and alarm state. The directory always streams so that
