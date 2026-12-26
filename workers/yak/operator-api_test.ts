@@ -118,7 +118,7 @@ let socket = async (
   who: Asker,
   q = '.entry&?content',
   host = door,
-  // The seat its handshake read (build.ts `#operate`), or `unheld`, as a
+  // The seat its handshake read (@yaks/operator/operator-person-door), or `unheld`, as a
   // socket accepted before sockets held theirs.
   level: Level | null | 'unheld' = seats.get(who.person) ?? null,
 ) => {

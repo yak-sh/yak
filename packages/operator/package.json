@@ -182,6 +182,7 @@
     "./operator-slice": "./operator-slice.ts",
     "./operator-graph": "./operator-graph.ts",
     "./operator-kernel-door": "./operator-kernel-door.ts",
+    "./operator-person-door": "./operator-person-door.ts",
     "./operator-old-door": "./operator-old-door.ts",
     "./operator-consent": "./operator-consent.ts",
     "./operator-conversation": "./operator-conversation.ts",

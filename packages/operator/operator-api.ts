@@ -145,7 +145,7 @@ let reads = ({ person, level, contentApp, whole }: Opened): ReadOpts =>
     : { person, level }
 
 /** Who a request is from, as the kernel said: a person who writes in a
- * space (build.ts `#operate`). */
+ * space (./operator-person-door.ts). */
 export type Asker = {
   person: string
   space: string
@@ -153,25 +153,25 @@ export type Asker = {
   /** the platform's admin inspecting the store, on the kernel's own word
    * (build-door.ts `INSPECT`): every row is read, whoever's it is */
   whole?: boolean
-  /** a conversation read as they read it (build.ts), which shares and bounds
+  /** a conversation read as they read it (./operator-person-door.ts), which shares and bounds
    * such reads; none are answered without */
   conversation?: (asked: Reading) => Promise<Response>
-  /** a site search of the space's work as they may open it (build.ts) */
+  /** a site search of the space's work as they may open it */
   search?: (q: string) => Promise<Destination[]>
-  /** the Tasks page as they may open it, and a task added there (build.ts) */
+  /** the Tasks page as they may open it, and a task added there */
   tasks?: {
     read: (item?: string) => Promise<Bundle[] | TaskDetail | null>
     add: (adding: TaskAdding) => Promise<TaskAdded>
   }
   /** what they bring as they come to the space, on the kernel's own write
-   * alone (build.ts `KEPT`) */
+   * alone (./operator-kernel-marks.ts `KEPT`) */
   join?: (joining: Joining) => Promise<Joined>
   /** the object's alarm, once what a write owes has armed it (build.ts) */
   arming?: () => Promise<void> | undefined
   /** which of these repairs are underway, whoever they run for, on the
-   * kernel's own read alone (build.ts `KEPT`) */
+   * kernel's own read alone (./operator-kernel-marks.ts `KEPT`) */
   repairs?: (ids: string[]) => Promise<string[]>
-  /** asked by the kernel itself (build.ts `KEPT`), which alone removes and
+  /** asked by the kernel itself (./operator-kernel-marks.ts `KEPT`), which alone removes and
    * settles what is here and files a support request */
   kept?: boolean
   /** a tool of the Operator's called as theirs, on the kernel's own write
@@ -180,22 +180,22 @@ export type Asker = {
   /** what operator_read reads as theirs, on the kernel's own read alone */
   history?: (asked: HistoryAsked) => Promise<OperatorRead>
   /** every person's work here, on the kernel's own read for
-   * the platform's admin alone (build.ts `KEPT`) */
+   * the platform's admin alone (./operator-kernel-marks.ts `KEPT`) */
   inspect?: (asked: Inspecting) => Promise<Inspected>
   /** what they said to an assistant elsewhere, on the kernel's own write
    * alone */
   said?: (said: Omit<Said, 'person'>) => Promise<Kept>
-  /** words sent as theirs, on the kernel's own write alone (build.ts `KEPT`);
+  /** words sent as theirs, on the kernel's own write alone (./operator-kernel-marks.ts `KEPT`);
    * nothing where they name what is not theirs */
   send?: (
     sending: Sending,
   ) => Promise<{ request: string; bundles?: Bundle[] } | undefined>
-  /** Approve or Decline on an approval's card, pressed as theirs (build.ts) */
+  /** Approve or Decline on an approval's card, pressed as theirs */
   press?: (pressing: Pressing) => Promise<Pressed>
   /** a contact card's number agreed to or its code given, as theirs
    * (build.ts) */
   confirm?: (confirming: Confirming) => Promise<Confirmed>
-  /** what they do with an update of theirs (build.ts) */
+  /** what they do with an update of theirs */
   update?: (acting: Acting) => Promise<Acted>
 }
 
@@ -780,7 +780,7 @@ export let operatorApi = (
       subs,
       authenticate: () => ({ by: who.person }),
       read: () =>
-        // Only people who write in the space ask here (build.ts `#operate`).
+        // Only people who write in the space ask here (./operator-person-door.ts).
         reads({
           person: who.person,
           level: 'editor',

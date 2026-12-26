@@ -371,8 +371,7 @@ export let send: Answer<AppOperator> = async (
   if (path != '/operator/send') return null
   if (req.method != 'POST') return json(405, 'method_not_allowed')
   if (!who.person) return await refuse('sign_in')
-  // The space's Operator talks with the members who may change it (build.ts
-  // `#operate`), on a seat in the space, not a grant on this one app.
+  // The space's Operator talks with the members who may change it (./operator-person-door.ts), on a seat in the space, not a grant on this one app.
   if (!writes(who.role) || who.guest || who.visit) {
     return await refuse('not_a_writer')
   }
