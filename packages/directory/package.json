@@ -82,7 +82,8 @@
     "./trash-view": "./trash-view.ts",
     "./trash-browser": "./trash-browser.ts",
     "./lexicon": "./lexicon.ts",
-    "./maintenance": "./maintenance.ts"
+    "./maintenance": "./maintenance.ts",
+    "./trashing": "./trashing.ts"
   },
   "runs": {
     "./views": [

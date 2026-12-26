@@ -10,7 +10,7 @@ import type { Space } from '@yaks/platform/directory-types'
 import { goes, goesOn } from '@yaks/store/trash-expiry'
 import type { Directory, PhoneLine } from './directory.ts'
 import type { Env } from './env.ts'
-import { trashNumber, untrashNumber } from './erase.ts'
+import { trashNumber, untrashNumber } from '@yaks/directory/trashing'
 import { keeping } from './numbers.ts'
 import type { Who } from '@yaks/platform/caller'
 
