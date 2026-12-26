@@ -367,13 +367,18 @@ let eids = (rows: Bundle[]) => rows.map((b) => b.entity.eid)
 // is in the checkout are asked.
 let holding = async (g: Graph, sessions: string[]): Promise<boolean> => {
   if (!sessions.length) return false
-  let comps = ['session', 'process', 'exit'].filter((c) => g.vocab.comp(c))
+  let comps = ['session', 'process', 'exit', 'room_wait'].filter((c) =>
+    g.vocab.comp(c)
+  )
   return (await g.get([...new Set(sessions)], comps)).some((b) => {
     let session = b.session as Comp | undefined
     // `ended` says a session is over whatever its transcript reads: one that
     // never wrote an entry stays `empty` (T-10236).
-    let over = session?.ended ||
-      ['settled', 'stopped', 'failed'].includes(String(session?.status))
+    // The capacity queue can still owe a step after the transcript's last
+    // reply. A settled-looking transcript is not enough to release its home.
+    let over = session?.ended || session?.status == 'stopped' ||
+      session?.status == 'failed' ||
+      session?.status == 'settled' && !b.room_wait
     return !over || Boolean(b.process && !b.exit)
   })
 }

@@ -128,6 +128,7 @@ let homes = fixture({
         type: 'object',
         properties: { status: { type: 'string' }, ended: { type: 'boolean' } },
       },
+      room_wait: { component: true, type: 'object' },
       home: {
         component: true,
         type: 'object',
@@ -143,11 +144,17 @@ await homes.apply([
 ])
 // Whether a session of this status, at home in the checkout by its workspace
 // or by its cwd, keeps it.
-let homed = async (status: string, ended: boolean, home: Comp) => {
+let homed = async (
+  status: string,
+  ended: boolean,
+  home: Comp,
+  waiting = false,
+) => {
   await homes.apply([{
     entity: { eid: 's' },
     session: { status, ended },
     home,
+    room_wait: waiting ? {} : null,
   }])
   return retained(homes, 'tree')
 }
@@ -173,6 +180,14 @@ for (
     )
   })
 }
+
+test('capacity wait keeps a checkout until the wait clears or the session ends', async () => {
+  let home = { workspace: 'tree', cwd: '/repo' }
+  equal(await homed('settled', false, home, true), true)
+  equal(await homed('settled', false, home), false)
+  equal(await homed('settled', true, home, true), false)
+  equal(await homed('stopped', false, home, true), false)
+})
 
 let hands = fixture({
   docs: [{
