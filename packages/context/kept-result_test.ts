@@ -375,3 +375,20 @@ test('custom answer keys survive accompanying text and image content', () => {
     },
   )
 })
+
+let gone = await keepResult(g, { rows: ['old listing'] }, {
+  entity: { eid: crypto.randomUUID() },
+}, person)
+await g.apply([{
+  entity: { eid: gone.id },
+  context_output: { body: null },
+  expired: { days: 30, size: 24 },
+}], { trusted: true })
+
+test('a kept result deleted for its age says so', async () => {
+  await assertRejects(
+    () => readResult(g, gone.id, person),
+    CallError,
+    'deleted after 30 days',
+  )
+})

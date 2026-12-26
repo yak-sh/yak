@@ -5,6 +5,7 @@ import { starting } from '@yaks/id/graph'
 import { structured, texts } from '@yaks/tools/result'
 import { imagesIn, valueIn } from '@yaks/tools/value'
 import type { CallError } from '@yaks/tools/errors'
+import { expiredNote } from '@yaks/tools/expired'
 import { refuse } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { RESULT_MAX, type ResultSummary, resultSummary } from './result.ts'
@@ -118,7 +119,10 @@ let bare = (id: string) =>
 let alike = async (g: Graph, id: string, reader: string) => {
   let hex = bare(id)
   if (!/^[0-9a-f]{8,}$/.test(hex)) return []
-  let rows = await g.get(await starting(g, hex.slice(0, 8)), ['context_output'])
+  let rows = await g.get(await starting(g, hex.slice(0, 8)), [
+    'context_output',
+    ...g.vocab.comp('expired') ? ['expired'] : [],
+  ])
   return rows.filter((r) =>
     (r.context_output as Output | undefined)?.reader == reader
   )
@@ -145,7 +149,8 @@ export let readResult = async (
   id: string,
   person: string,
 ): Promise<unknown> => {
-  let [row] = await g.get([id], ['context_output', 'call'])
+  let marks = g.vocab.comp('expired') ? ['expired'] : []
+  let [row] = await g.get([id], ['context_output', 'call', ...marks])
   let held = row?.context_output || row?.call ? row : await near(g, id, person)
   let output = held?.context_output as Output | undefined
   // A public result scope cannot discover results kept for another reader.
@@ -163,6 +168,8 @@ export let readResult = async (
         'that made it, using the same account.',
     )
   }
+  let gone = expiredNote(held!)
+  if (gone) throw refuse('missing', gone)
   return JSON.parse(output.body)
 }
 

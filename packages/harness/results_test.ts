@@ -110,3 +110,21 @@ test('a result is read by the id of its call, in the transcript asking', async (
   await throws(() => ask('toolu_1', 'other'), 'unavailable')
   await throws(() => ask('toolu_2', 's'), 'no result yet')
 })
+
+test('a result deleted for its age says so, by its id or its call', async () => {
+  await g.apply([
+    {
+      entity: { eid: 'ran' },
+      entry: { session: 's', seq: 5 },
+      call: { id: 'toolu_3' },
+    },
+    {
+      entity: { eid: 'emptied' },
+      entry: { session: 's', seq: 6 },
+      result: { call: 'ran' },
+      expired: { days: 30, size: 9 },
+    },
+  ], { trusted: true })
+  await throws(() => query('emptied', '.'), 'deleted after 30 days')
+  await throws(() => query('ran', '.'), 'deleted after 30 days')
+})

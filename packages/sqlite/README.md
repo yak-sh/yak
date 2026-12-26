@@ -1681,6 +1681,21 @@ and addresses, so a connection with the packed reader answers the same text.
 Texts under 512 characters stay. So does text on a row added later with a date
 the walk has already passed. `age(o)` is one step of it.
 
+#### Erasing old values
+
+`erase(o, eids, fields, mark, clear)` from `@yaks/sqlite/erase` takes named
+fields of these entities out of every copy the file keeps, in one transaction,
+and leaves the rest of each row. `clear` writes the live rows. The versions,
+saved deletions and any `Keeper` lent as `also`, such as a journal, are emptied
+beside them, and `mark` says what a saved deletion carries in the values' place.
+`eraseTrash(o, {before, goes, fields, mark})` does the same for entities already
+deleted. With `check` it only counts.
+
+An erased address goes into `blob_loose`. `sweep(driver, holders, {also})` then
+lets go of each text there that no row, version, branch, saved deletion or
+keeper names, and `repack` rewrites the packs without them. This can't be
+undone, except from a backup.
+
 `store.trash(eids, {after, id, limit})` reads complete retained transactions as
 `{id, at, bundles}`; `restoreTrash(graph, entry, options)` from
 `@yaks/graph/trash` restores them through ordinary graph writes.

@@ -22,6 +22,7 @@
 
 import type { Bundle, Comp } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
+import { expiredNote } from '@yaks/tools/expired'
 import { address } from './store.ts'
 
 export const VALUE_LIMIT = 8192
@@ -124,7 +125,10 @@ const load = async (read: ValueReader, args: Record<string, unknown>) => {
     ? component[args.property as string]
     : undefined
   if (typeof value != 'string') {
-    throw new CallError('value', 'Value unavailable or not text')
+    throw new CallError(
+      'value',
+      (row && expiredNote(row)) ?? 'Value unavailable or not text',
+    )
   }
   const revision = address(value)
   if (args.revision != null && args.revision !== revision) {

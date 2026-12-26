@@ -1,0 +1,233 @@
+import { type Comp, graph, type Storage } from '@yaks/graph'
+import { equal, test } from '@yaks/testing'
+import { scan } from '@yaks/sql'
+import { blobKeywords, blobs, blobSchema, memoryBlobs } from '@yaks/blob'
+import { blobRead, sqliteBlobs } from '@yaks/blob/sqlite'
+import { packedScalar, packedText, packSchema, repack } from '@yaks/blob/packs'
+import { address } from '@yaks/blob/store'
+import { ddl } from '@yaks/journal'
+import { history } from '@yaks/journal/graph'
+import { loadVocab } from '@yaks/vocab'
+import { age } from './archive-live.ts'
+import { open } from './db.ts'
+import { erase, eraseTrash, type Erasing, type Keeper, sweep } from './erase.ts'
+import { storage } from './mod.ts'
+import { unit } from './unit.ts'
+import { writtenDdl } from './written.ts'
+
+let vocab = loadVocab([{
+  $defs: {
+    entity: { component: true, type: 'object', properties: {} },
+    created: {
+      component: true,
+      type: 'object',
+      properties: { at: { type: 'string', format: 'date-time' } },
+    },
+    answer: {
+      component: true,
+      type: 'object',
+      properties: { ms: { type: 'number' }, value: { type: 'object' } },
+    },
+    said: {
+      component: true,
+      type: 'object',
+      properties: { body: { type: 'string', store: 'blob' } },
+    },
+    aside: {
+      component: true,
+      journal: false,
+      type: 'object',
+      properties: { body: { type: 'string', store: 'blob' } },
+    },
+    gone: {
+      component: true,
+      type: 'object',
+      properties: { size: { type: 'number' } },
+    },
+  },
+}], [blobKeywords])
+
+let holders = [
+  { comp: 'said', prop: 'body' },
+  { comp: 'aside', prop: 'body' },
+]
+let fields = [...holders, { comp: 'answer', prop: 'value' }]
+let own = 'What a command printed long ago. '.repeat(5)
+let quoted = 'What a document quotes as well. '.repeat(5)
+let dead = 'What a deleted command printed. '.repeat(5)
+let unkept = 'What a row without versions held. '.repeat(5)
+let value = { rows: 'as data '.repeat(20) }
+let deadValue = { rows: 'deleted rows '.repeat(20) }
+
+let make = async () => {
+  let store = memoryBlobs()
+  let driver = open(':memory:')
+  packedScalar(driver, store.now!)
+  let kept = packedText(driver, store.now!)
+  let opts = {
+    derived: blobRead(vocab, {}, true),
+    kept,
+    history: history({ versions: true })!,
+  }
+  let db = storage(driver, vocab, opts)
+  db.install()
+  for (let s of [...blobSchema(), ...packSchema(), ...ddl(vocab)]) {
+    driver.query(s)
+  }
+  let g = graph({
+    storage: db,
+    vocab,
+    plugins: [
+      blobs(
+        vocab,
+        sqliteBlobs(db.statements, {}, undefined, { read: true, write: true }),
+      ),
+    ],
+  })
+  let row = (eid: string, body: string, answer?: Comp) => ({
+    entity: { eid },
+    created: { at: '2026-11-01T00:00:00.000Z' },
+    said: { body },
+    ...answer && { answer },
+  })
+  await g.apply([
+    row('a', own, { ms: 5, value }),
+    { ...row('b', quoted, { ms: 6 }), aside: { body: unkept } },
+    row('d', dead, { ms: 7, value: deadValue }),
+    row('doc', quoted),
+  ], { trusted: true })
+  for (let s of writtenDdl(['said', 'answer', 'aside'])) driver.query(s)
+  await g.apply([{ entity: { eid: 'd' }, $delete: true }])
+  let packing = {
+    driver,
+    db,
+    store,
+    kept,
+    holders,
+    query: '.answer',
+    now: () => Date.parse('2026-12-20T00:00:00.000Z'),
+    least: 10,
+  }
+  while (await age(packing));
+  let o: Erasing = { driver, vocab, opts }
+  let expire = async (eids: string[]) => {
+    let live = eids.filter((eid) => eid != 'd')
+    let patches = live.map((eid) => ({
+      entity: { eid },
+      said: { body: null },
+      answer: { value: null },
+      ...eid == 'b' && { aside: { body: null } },
+      gone: { size: 1 },
+    }))
+    await (db as Storage).tx((tx) =>
+      erase(
+        o,
+        eids,
+        fields,
+        (sizes) => ({
+          entity: { eid: '' },
+          gone: { size: sizes['said.body'] },
+        }),
+        () => void tx.book!(patches),
+      )
+    )
+  }
+  let addresses = () =>
+    ['blob_text', 'blob_packed'].flatMap((t) =>
+      scan(driver, t, undefined, ['sha']).map((r) => String(r.sha))
+    )
+  // Everything the file and its packs still hold, as one text.
+  let everything = () =>
+    JSON.stringify(
+      ['blob_text', '_yaks_trash', 'said$versions', 'answer$versions'].map(
+        (t) => scan(driver, t),
+      ),
+    ) + scan(driver, 'blob_packed').map((r) => kept(String(r.sha))).join()
+  return { driver, store, db, g, o, expire, addresses, everything }
+}
+
+let one = await make()
+await one.expire(['a', 'b', 'd'])
+let swept = await sweep(one.driver, holders)
+while (
+  await repack(one.driver, one.store, (body) => unit(one.driver, body))
+);
+test('erased values leave the row, its versions, its saved deletions and packs', async () => {
+  equal(swept?.freed, 3)
+  equal(
+    [own, dead, unkept].map((t) => one.addresses().includes(address(t))),
+    [false, false, false],
+  )
+  let left = one.everything()
+  equal(
+    [own, dead, 'as data as data'].map((t) => left.includes(t)),
+    [false, false, false],
+  )
+  equal(await sweep(one.driver, holders), undefined)
+})
+
+test('the rest of each row stays, and a text something else names stays', () => {
+  let [a, doc] = one.db.get(['a', 'doc'], ['answer', 'said'])
+  equal((a.answer as Comp).ms, 5)
+  equal((doc.said as Comp).body, quoted)
+})
+
+test('clearing an old value saves no copy of it, and the row reads as marked', () => {
+  equal(one.db.trash(['a', 'b']), [])
+  equal(one.db.get(['a'], ['gone'])[0].gone, { size: 1 })
+  equal(one.db.rows('.gone .fields=entity.eid').length, 2)
+})
+
+test('a saved deletion reads back without the value, saying how long it was', () => {
+  let [saved] = one.db.trash(['d']).flatMap((t) => t.bundles)
+  equal((saved.answer as Comp).ms, 7)
+  equal((saved.said as Comp | undefined)?.body, undefined)
+  equal((saved.gone as Comp).size, dead.length)
+})
+
+let raced = await make()
+await raced.expire(['a'])
+await raced.g.apply([{ entity: { eid: 'late' }, said: { body: own } }])
+test('a text named again before the sweep stays', async () => {
+  equal((await sweep(raced.driver, holders))?.freed, 0)
+  let [late] = raced.db.get(['late'], ['said'])
+  equal((late.said as Comp).body, own)
+})
+
+let kept = await make()
+await kept.expire(['a'])
+let journal: Keeper = { erase: () => [], naming: () => [address(own)] }
+test('a text another keeper names stays', async () => {
+  equal((await sweep(kept.driver, holders, { also: [journal] }))?.freed, 0)
+  equal(kept.addresses().includes(address(own)), true)
+})
+
+let trashed = await make()
+let walk = (before: string, check = false) =>
+  eraseTrash(trashed.o, {
+    before,
+    check,
+    goes: (saved) => !!saved.answer && !saved.gone,
+    fields,
+    mark: (sizes) => ({ gone: { size: Math.max(...Object.values(sizes)) } }),
+  })
+test('a saved deletion loses its value once old, in its versions too', async () => {
+  equal((await walk('2026-10-01')).rows, 0)
+  let counted = await walk('2026-12-01', true)
+  equal(counted.rows, 1)
+  equal(trashed.everything().includes(dead), true)
+  // The first walk stopped short of a row still too young, so this finds it.
+  equal(await walk('2026-12-01'), counted)
+  await sweep(trashed.driver, holders)
+  while (
+    await repack(trashed.driver, trashed.store, (b) => unit(trashed.driver, b))
+  );
+  let left = trashed.everything()
+  equal([dead, 'deleted rows deleted'].map((t) => left.includes(t)), [
+    false,
+    false,
+  ])
+  equal(left.includes(own), true)
+  let [saved] = trashed.db.trash(['d']).flatMap((t) => t.bundles)
+  equal((saved.answer as Comp).ms, 7)
+})

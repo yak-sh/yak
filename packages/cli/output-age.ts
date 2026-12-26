@@ -1,0 +1,118 @@
+// A tool's output leaves this host's graph once it is old enough: the rule is
+// @yaks/tools/expire's, the erasing @yaks/sqlite/erase's, and this lends the
+// one to the other. Upkeep runs it where the config gives @yaks/tools
+// `expire: {days}`; without that nothing is ever deleted.
+import type { Bundle, Graph } from '@yaks/graph'
+import type { BindOpts, Driver } from '@yaks/sql'
+import { erase, eraseTrash, type Keeper, sweep } from '@yaks/sqlite/erase'
+import type { Holder } from '@yaks/sqlite/archive'
+import {
+  answeredRow,
+  expire,
+  type Expired,
+  type Field,
+  marking,
+  outputFields,
+} from '@yaks/tools/expire'
+import { sleep } from '@yaks/fp'
+
+/** Runs a body when no other body given to it is running. */
+export type Turn = <T>(body: () => Promise<T>) => Promise<T>
+
+/** One turn shared by whatever writes packs and whatever empties them. */
+export let turns = (): Turn => {
+  let last: Promise<unknown> = Promise.resolve()
+  return (body) => {
+    let mine = last.then(body)
+    last = mine.catch(() => {})
+    return mine
+  }
+}
+
+export type OutputAge = {
+  graph: Graph
+  driver: Driver
+  opts: BindOpts
+  /** every column that may name a text (@yaks/blob `holders`) */
+  holders: Holder[]
+  days: number
+  turn?: Turn
+  now?: () => number
+}
+
+/** What a pass did: live rows, saved deletions, and texts let go of. */
+export type Aged = { live: Expired; saved: Expired; freed: number }
+
+/** One pass over live rows and saved deletions, then the texts only they
+ * named. With `check` it counts and writes nothing. */
+export let expireOutput = async (
+  o: OutputAge,
+  { signal, check }: { signal?: AbortSignal; check?: boolean } = {},
+): Promise<Aged> => {
+  let { graph: g, driver, days } = o
+  let now = (o.now ?? Date.now)()
+  let also = g.plugins.flatMap((p): Keeper[] =>
+    p.erase && p.naming
+      ? [{
+        erase: (eids, fields) => p.erase!(g, eids, fields),
+        naming: (values, ids) => p.naming!(g, values, ids),
+      }]
+      : []
+  )
+  let on = { driver, vocab: g.vocab, opts: o.opts, also }
+  let mark = marking(days, new Date(now).toISOString())
+  let marked = (sizes: Record<string, number>) => ({ expired: mark(sizes) })
+  let live = await expire({
+    graph: g,
+    days,
+    now: () => now,
+    erase: (patches: Bundle[], fields: Field[]) =>
+      g.storage.tx((tx) =>
+        erase(
+          on,
+          patches.map((b) => b.entity.eid),
+          fields,
+          marked,
+          () => void (tx.book ?? tx.patch)(patches),
+        )
+      ),
+  }, { signal, check })
+  let saved = await eraseTrash(on, {
+    before: new Date(now - days * 864e5).toISOString(),
+    goes: answeredRow,
+    fields: outputFields(g.vocab),
+    mark: marked,
+    signal,
+    check,
+  })
+  let freed = 0
+  let turn = o.turn ?? ((body) => body())
+  while (!check && !signal?.aborted) {
+    let did = await turn(() => sweep(driver, o.holders, { also, signal }))
+    if (!did) break
+    freed += did.freed
+  }
+  return { live, saved, freed }
+}
+
+let DAY = 24 * 60 * 60 * 1000
+
+/** A pass a day until `signal` aborts. One that fails is told, and the next
+ * carries on from what is left. */
+export let outputAging = async (
+  o: OutputAge,
+  { signal, report, idle = DAY }: {
+    signal: AbortSignal
+    report?: (error: unknown, work: string) => void
+    idle?: number
+  },
+): Promise<void> => {
+  while (!signal.aborted) {
+    try {
+      await expireOutput(o, { signal })
+    } catch (error) {
+      report?.(error, 'expire tool output')
+    }
+    await sleep(idle, signal)
+  }
+}

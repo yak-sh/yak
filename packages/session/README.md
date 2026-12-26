@@ -2110,11 +2110,13 @@ version that writes another shape reads as nothing, and the fix is the reader.
 The duty scans sessions one at a time, starting another scan an hour after the
 last finishes. `stale()` yields pages of at most 50 imported entry identities
 from sessions whose newest entry is older than `full`, checking that age before
-each page. `strip()` deletes one page between looks: calls, results, thoughts,
-notices and a turn's ending go; what a person typed and what the model said
-stay. Provider/model selections and compaction summaries stay too, so an older
-transcript can still resume, and so does an entry that records what a turn cost,
-since the session's cost is their sum.
+each page. `strip()` deletes one page between looks: thoughts, notices and a
+turn's ending go; what a person typed, what the model said, and each call with
+its result stay. What a result said is deleted by its age instead, where the
+host's config says so ([@yaks/tools](../tools/README.md)). Provider/model
+selections and compaction summaries stay too, so an older transcript can still
+resume, and so does an entry that records what a turn cost, since the session's
+cost is their sum.
 
 A stripped entry is in the trash like any deleted row. Imported entries wear
 `lines`, whose vocabulary declares `archive: true`, so their saved copies and

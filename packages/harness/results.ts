@@ -4,6 +4,7 @@ import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { outputBody, outputValue } from '@yaks/context'
 import { jqOver, jqRegex } from '@yaks/context/result'
 import { line, sub } from '@yaks/query'
+import { expiredNote } from '@yaks/tools/expired'
 import type { Tool } from '@yaks/session'
 import { ToolError, transcriptSegments, within } from '@yaks/session'
 
@@ -33,7 +34,11 @@ let answerOf = async (g: Graph, call: Eid): Promise<Bundle | undefined> => {
     line`.result.call=${call}&.limit=1&.fields=result.call`,
   )
   return found &&
-    (await g.get([found.entity.eid], ['result', 'content']))[0]
+    (await g.get([found.entity.eid], [
+      'result',
+      'content',
+      ...g.vocab.comp('expired') ? ['expired'] : [],
+    ]))[0]
 }
 
 /** What `id` names to the session asking: an entity, or a call of its
@@ -57,6 +62,7 @@ export let namedRow = async (
     ? {
       ...row,
       result: result.result,
+      ...result.expired ? { expired: result.expired } : {},
       context_output: { source: result.entity.eid, body: outputBody(result) },
     }
     : row
@@ -92,6 +98,8 @@ export let resultTool = (g: Graph): Tool => ({
   readOnly: true,
   run: async ({ id, query }, context) => {
     let row = await namedRow(g, String(id), context?.session)
+    let gone = row && expiredNote(row)
+    if (gone) throw new ToolError('result', gone)
     let output = comp(row ?? { entity: { eid: '' } }, 'context_output')
     if (!output || output.reader) {
       throw new ToolError(

@@ -10,6 +10,8 @@
     "./declared": "./declared.ts",
     "./returned": "./returned.ts",
     "./errors": "./errors.ts",
+    "./expired": "./expired.ts",
+    "./expire": "./expire.ts",
     "./routes": "./routes.ts",
     "./vocab": "./vocab.ts",
     "./value": "./value.ts",

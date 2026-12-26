@@ -255,8 +255,10 @@ let HOUR = 60 * 60 * 1000
  * fails is told, and the next look tries it again. */
 export let aging = async (
   o: Aging,
-  { signal, report, idle = HOUR }: {
+  { signal, report, idle = HOUR, turn = (body) => body() }: {
     signal: AbortSignal
+    /** runs each step apart from others that write or empty packs */
+    turn?: <T>(body: () => Promise<T>) => Promise<T>
     report?: (error: unknown, work: string) => void
     idle?: number
   },
@@ -265,7 +267,7 @@ export let aging = async (
     let at = performance.now()
     let did: Aged | undefined
     try {
-      did = await age(o)
+      did = await turn(() => age(o))
     } catch (error) {
       report?.(error, 'archive live text')
     }

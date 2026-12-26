@@ -121,6 +121,26 @@ let pending = async (answer: string) => {
   return { session, deps, body: String((result.content as Comp).body) }
 }
 
+test('a resumed session tells the model its old tool output was deleted', async () => {
+  let { session, deps, body } = await pending('An expired listing.')
+  let [result] = (await transcript(g, session)).filter((row) => row.result)
+  await g.apply([{
+    entity: result.entity,
+    content: { body: null },
+    expired: { days: 30, size: body.length },
+  }], { trusted: true })
+  let sent = ''
+  await react(g, session, {
+    ...deps,
+    model: (req) => {
+      sent = JSON.stringify(req.items)
+      return Promise.resolve({ id: 'resumed', model: req.model, items: [] })
+    },
+  })
+  ok(sent.includes('This output was deleted after 30 days.'))
+  equal(sent.includes('An expired listing.'), false)
+})
+
 test('a native session sends the same model request after its tool result is packed', async () => {
   try {
     let answer = 'The old listing.'

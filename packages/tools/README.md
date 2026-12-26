@@ -218,6 +218,28 @@ answer and writes them nowhere, neither as a row nor in the result's
 `content.body`. Only the caller that ran the call hears them; recalling the call
 later, or a call a rule ran, finds the rest of the answer without them.
 
+### Deleting old output
+
+A host can delete what tools returned once it is old enough:
+
+```json
+{ "use": "@yaks/tools", "with": { "expire": { "days": 30 } } }
+```
+
+Without `expire` nothing is deleted. It needs `packed: true` on
+[@yaks/blob](../blob/README.md), and the process doing upkeep makes a pass a
+day. A pass takes the output from the row, its history, its saved deletions, the
+search indexes and packs. Only a backup can bring it back.
+
+The call stays with its arguments, when it ran, how it ended and how long it
+took. The row that held the output wears `expired{at, days, size}`, and
+`expiredNote(row)` from `@yaks/tools/expired` is what a reader or a resumed
+session is given instead. Text that anything else holds, such as a document
+quoting it, stays there. So do rows marked as feedback and attached files.
+
+`expire(o, {check: true})` from `@yaks/tools/expire` counts what would go and
+writes nothing.
+
 ## Reads, rehearsals, and failures
 
 A `readOnly` tool returns bundles without writing them again; the runner still

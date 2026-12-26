@@ -1303,6 +1303,11 @@ let composed = async (
         // Text live rows name goes only where the config says which rows, and
         // only once the stored triggers and views can read a pack.
         let old = blob?.archive as { query: string; days?: number } | undefined
+        // What tools returned goes for good only where the config says when.
+        let ends = plugins.find(([name]) => name == '@yaks/tools')?.[1]
+          ?.expire as { days: number } | undefined
+        let { outputAging, turns } = await import('./output-age.ts')
+        let turn = turns()
         await Promise.all([
           archiving({
             driver: sql,
@@ -1311,7 +1316,7 @@ let composed = async (
             store: artifacts,
             holders: named,
             goes: archivable(vocab),
-          }, { signal, report }),
+          }, { signal, report, turn }),
           old && cutover && kept &&
           (await import('@yaks/sqlite/archive-live')).aging({
             driver: sql,
@@ -1321,6 +1326,14 @@ let composed = async (
             holders: named,
             query: old.query,
             days: old.days,
+          }, { signal, report, turn }),
+          ends && cutover && kept && outputAging({
+            graph: host.graph,
+            driver: sql,
+            opts: { derived, kept },
+            holders: named,
+            days: ends.days,
+            turn,
           }, { signal, report }),
         ])
       }

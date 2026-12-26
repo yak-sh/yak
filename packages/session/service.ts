@@ -580,13 +580,14 @@ export let look = async (
 }
 
 // What a strip takes from an imported entry: all of it where there is no
-// prose (a call), and each whose prose sits beside a kind the prose-only read
-// leaves out (`prose` in ./tail.ts), of the kinds the vocabulary has. An entry
-// that records what a turn cost stays, since the session's `cost` is its sum.
+// prose, and each whose prose sits beside a kind the prose-only read leaves out
+// (`prose` in ./tail.ts), of the kinds the vocabulary has. A call and its
+// result stay as the record of what ran; what the result said goes by its age
+// (@yaks/tools/expire). An entry that records what a turn cost stays, since the
+// session's `cost` is its sum.
 let STRIPPED = [
   'reasoning',
   'notice',
-  'result',
   'error',
   'refusal',
   'exception',
@@ -598,9 +599,11 @@ let stripped = (g: Graph): Built => {
   let charges = g.vocab.comp('usage') ? line`!usage` : line``
   let receipt = g.vocab.comp('ask') ? line`(!stop | !ask.through)` : line``
   let cost = g.vocab.comp('cost') ? line`!cost` : line``
-  return line`.lines !using ${sub(cost)} ${sub(charges)} ${sub(receipt)} (${
-    sub(kept)
-  })`
+  let ran = ['call', 'result'].filter((c) => g.vocab.comp(c))
+    .reduce<Built>((q, c) => line`${sub(q)} !${c}`, line``)
+  return line`.lines !using ${sub(ran)} ${sub(cost)} ${sub(charges)} ${
+    sub(receipt)
+  } (${sub(kept)})`
 }
 
 /**

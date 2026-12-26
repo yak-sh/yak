@@ -373,6 +373,17 @@ export type Plugin = {
     graph: Graph,
     eids: Eid[],
   ) => Bundle[] | void | Promise<Bundle[] | void>
+  /** Empty these fields in this plugin's history of these entities, for values
+   * whose life ended, answering what it held there. The record that they were
+   * written stays. */
+  erase?: (
+    graph: Graph,
+    eids: Eid[],
+    fields: { comp: string; prop: string }[],
+  ) => unknown[]
+  /** Which of these strings this plugin's history holds as a whole value, of
+   * every entity or of those with these spine ids. */
+  naming?: (graph: Graph, values: string[], ids?: number[]) => string[]
   /** Candidate strings still referenced by this plugin's surviving history. */
   retained?: (graph: Graph, values: string[]) => string[] | Promise<string[]>
   /** Release orphaned content after an explicit purge removed its references. */

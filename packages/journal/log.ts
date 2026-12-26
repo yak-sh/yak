@@ -300,6 +300,12 @@ export type Log = {
   /** Deliberately erase exact entities' recorded values, keeping other
    * subjects in the same transaction. Returns removed logical values. */
   purge: (eids: Eid[]) => Bundle[]
+  /** Empty these fields in everything recorded about these entities, leaving
+   * that they were written, and answer the values they held. */
+  erase: (eids: Eid[], fields: { comp: string; prop: string }[]) => unknown[]
+  /** Which of these strings a recorded value is exactly, of every entity or
+   * of those with these spine ids. Without ids it reads every value. */
+  naming: (values: string[], ids?: number[]) => string[]
   /** Candidate strings still named by surviving recorded values. */
   retained: (values: string[]) => string[]
   /** the host this log writes as ({@link LogOpts.host}) */
@@ -1125,6 +1131,58 @@ export let log = (opts: LogOpts): Log => {
     })
     return removed
   }
+  let erase = (
+    eids: Eid[],
+    fields: { comp: string; prop: string }[],
+  ): unknown[] =>
+    fields.flatMap(({ comp, prop }) => {
+      let where = and(
+        among(
+          col('change'),
+          select({
+            cols: [jc('id')],
+            from: table('journal_change', 'jc'),
+            where: and(
+              among(jc('entity'), targets(eids)),
+              among(jc('component'), array(named.comps(comp))),
+            ),
+          }),
+        ),
+        among(col('field'), array(named.props(comp, prop))),
+        eq(col('present'), lit(1)),
+      )
+      let held = rows(select({
+        cols: [col('value')],
+        from: table('journal_field'),
+        where,
+      })).map((r) => dec(r.value)).filter((v) => v != null)
+      rows({
+        t: 'update',
+        table: 'journal_field',
+        set: { value: val('null'), ref: val(null) },
+        where,
+      })
+      return held
+    })
+  let naming = (values: string[], ids?: number[]): string[] =>
+    rows(select({
+      cols: [col('value')],
+      from: table('journal_field'),
+      distinct: true,
+      where: and(
+        among(col('value'), array(values.map((v) => JSON.stringify(v)))),
+        ...ids
+          ? [among(
+            col('change'),
+            select({
+              cols: [jc('id')],
+              from: table('journal_change', 'jc'),
+              where: among(jc('entity'), array(ids)),
+            }),
+          )]
+          : [],
+      ),
+    })).map((r) => String(dec(r.value)))
   let retained = (values: string[]): string[] => {
     let candidates = new Set(values), found = new Set<string>()
     let visit = (value: unknown): void => {
@@ -1158,6 +1216,8 @@ export let log = (opts: LogOpts): Log => {
   return {
     host,
     purge,
+    erase,
+    naming,
     retained,
     write,
     patches,
@@ -1240,6 +1300,8 @@ export let journal = (
     name: opts.name ?? '@yaks/journal',
     namespace: null,
     purge: (_graph, eids) => n.purge(eids),
+    erase: (_graph, eids, fields) => n.erase(eids, fields),
+    naming: (_graph, values, ids) => n.naming(values, ids),
     retained: (_graph, values) => n.retained(values),
     admission: () => true,
     requests: ['$journal_from'],

@@ -478,3 +478,18 @@ test('purging the last journal subject keeps its sequence anchor', async () => {
   await g.apply([{ entity: { eid: 'later' }, page: { title: 'public' } }])
   assert(j.tip() > tip)
 })
+
+test('erasing a field empties it in the log and leaves the rest', async () => {
+  let { g, j } = wikiGraph()
+  await g.apply([
+    { entity: { eid: 'p1' }, page: { title: 'secret one', text: 'kept' } },
+    { entity: { eid: 'p2' }, page: { title: 'secret one' } },
+  ])
+  await g.apply([{ entity: { eid: 'p1' }, page: { title: 'secret two' } }])
+  let held = j.erase(['p1'], [{ comp: 'page', prop: 'title' }])
+  assertEquals(held.toSorted(), ['secret one', 'secret two'])
+  assertEquals(j.naming(['secret one', 'secret two']), ['secret one'])
+  assertEquals(j.seek('secret two'), [])
+  assertEquals(j.history('p1').length, 2)
+  assert(lines({ j }, 'p1').some((l) => l.includes('page.text null→"kept"')))
+})

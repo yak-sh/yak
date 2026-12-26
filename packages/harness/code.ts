@@ -1,5 +1,6 @@
 // code_mode for a session here: a script over the host's tools, which filters,
 // joins, repeats and waits where a shell command would pipe, loop and sleep.
+import { expiredNote } from '@yaks/tools/expired'
 import { type Evaluate, LOCAL_LIMITS, type Strip, tool } from '@yaks/code-mode'
 import { evaluator } from '@yaks/code-mode/deno'
 import { outputValue } from '@yaks/context'
@@ -58,6 +59,8 @@ export let codeTool = (
           keep: (value) => Promise.resolve(value),
           read: async (id) => {
             let row = await namedRow(g, id, ctx?.session)
+            let gone = row && expiredNote(row)
+            if (gone) throw new ToolError('result', gone)
             let output = row?.context_output as Comp | undefined
             if (!output || output.reader) {
               throw new ToolError('result', `No kept result has the id ${id}`)

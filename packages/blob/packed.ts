@@ -29,6 +29,9 @@ type Run = Pick<Driver, 'query'>
 export let PACKS = 'blob_pack'
 /** The packed texts, each an address and the number of its pack. */
 export let PACKED = 'blob_packed'
+/** Addresses an erased value named, until a sweep has asked whether anything
+ * else names them (@yaks/sqlite/erase). */
+export let LOOSE = 'blob_loose'
 
 /** The tables beside the blob table that say where packed texts are. A pack
  * is `stale` while its object still holds a text that was unlisted. */
@@ -49,6 +52,12 @@ export let packSchema = (): Stmt[] => [{
     { name: 'sha', type: 'text', pk: true, notNull: true },
     { name: 'pack', type: 'integer', notNull: true },
   ],
+  withoutRowid: true,
+}, {
+  t: 'create table',
+  name: LOOSE,
+  ifNot: true,
+  cols: [{ name: 'sha', type: 'text', pk: true, notNull: true }],
   withoutRowid: true,
 }]
 
@@ -181,3 +190,35 @@ export let repointed = (
       : { t: 'delete', from: PACKS, where },
   )
 }
+
+/** Write down addresses an erased value named. Runs in the erasure's
+ * transaction, so none is forgotten. */
+export let loosen = (driver: Run, shas: string[]): void => {
+  for (let i = 0; i < shas.length; i += 500) {
+    driver.query({
+      t: 'insert',
+      or: 'ignore',
+      into: LOOSE,
+      cols: ['sha'],
+      rows: shas.slice(i, i + 500).map((sha) => [val(sha)]),
+    })
+  }
+}
+
+/** The next addresses written down, at most `limit`. */
+export let loose = (driver: Run, limit: number): string[] =>
+  catalogue(driver as Driver).some((o) => o.name == LOOSE)
+    ? driver.query(select({
+      cols: [col('sha')],
+      from: table(LOOSE),
+      limit: lit(limit),
+    })).map((r) => String(r.sha))
+    : []
+
+/** Strike addresses a sweep has asked about. */
+export let settled = (driver: Run, shas: string[]): void =>
+  void driver.query({
+    t: 'delete',
+    from: LOOSE,
+    where: among(col('sha'), array(shas)),
+  })

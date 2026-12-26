@@ -102,8 +102,8 @@ export let branches = (columns: Holder[]): Holder[] =>
   columns.filter(({ comp }) => comp.endsWith(BESIDE))
 export let ofBranch = (of?: string): Expr => ne(col('$branch', of), lit(0))
 
-// Which of these addresses a live row names, asked of every row or of some.
-let named = (
+/** Which of these addresses a live row names, asked of every row or of some. */
+export let named = (
   driver: Driver,
   holders: Holder[],
   shas: string[],
@@ -253,8 +253,10 @@ let HOUR = 60 * 60 * 1000
  */
 export let archiving = async (
   o: Archiving,
-  { signal, report, idle = HOUR }: {
+  { signal, report, idle = HOUR, turn = (body) => body() }: {
     signal: AbortSignal
+    /** runs each step apart from others that write or empty packs */
+    turn?: <T>(body: () => Promise<T>) => Promise<T>
     report?: (error: unknown, work: string) => void
     idle?: number
   },
@@ -263,8 +265,10 @@ export let archiving = async (
     let at = performance.now()
     let did = false
     try {
-      did = await repack(o.driver, o.store, (body) => unit(o.driver, body)) ||
+      did = await turn(async () =>
+        await repack(o.driver, o.store, (body) => unit(o.driver, body)) ||
         !!await archive(o)
+      )
     } catch (error) {
       report?.(error, 'archive')
     }

@@ -4,6 +4,7 @@ import { snapshot } from './mod.ts'
 import { derivedEid } from '@yaks/graph/identity'
 import { resultBytes, resultSummary } from './result.ts'
 import { trim } from './trim.ts'
+import { expiredNote } from '@yaks/tools/expired'
 
 export const OUTPUT_LIMIT = 16_384
 
@@ -38,6 +39,8 @@ let valued = async (g: Graph, entry: Bundle): Promise<Comp> => {
  * tool answered one (`result{value}`, or `output{value}` before it lands), else
  * its words. */
 export let outputBody = (entry: Bundle): string => {
+  let gone = expiredNote(entry)
+  if (gone) return gone
   let text = String((entry.content as Comp | undefined)?.body ?? '')
   let kept = (entry.result as Comp | undefined)?.value ??
     (entry.output as Comp | undefined)?.value
@@ -62,6 +65,8 @@ export const outputView = async (
   if (!Number.isSafeInteger(limit) || limit < 512) {
     throw new Error('output limit must be an integer >= 512')
   }
+  let gone = expiredNote(entry)
+  if (gone) return gone
   let text = String((entry.content as Comp | undefined)?.body ?? '')
   // The model receives the tool's prose. A concise view (search hits, for
   // example) stays useful even when its backing rows carry large bodies, so

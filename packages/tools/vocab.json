@@ -239,6 +239,34 @@
         }
       }
     },
+    "expired": {
+      "$id": "urn:uuid:74b2619f-2c99-4b40-ba0d-8854e3860758",
+      "component": true,
+      "fence": "own",
+      "embed": false,
+      "journal": false,
+      "type": "object",
+      "description": "On a tool's answer or a kept copy of one: what the tool returned was deleted once it was old enough. The call, when it ran, how it ended and how long it took stay.",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:f547d0b3-299d-487f-9d28-bc67dc3967a4",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when the output was deleted"
+        },
+        "days": {
+          "$id": "urn:uuid:6a02b995-013f-408f-8af4-3cde3858a68d",
+          "type": "number",
+          "description": "how many days old output had to be to go"
+        },
+        "size": {
+          "$id": "urn:uuid:dae92edd-fae0-48c9-9218-2b7efae7e629",
+          "type": "number",
+          "description": "how long the output was, in characters"
+        }
+      }
+    },
     "returned": {
       "$id": "urn:uuid:b3772435-3fe8-4347-b298-41c45c101fac",
       "component": true,

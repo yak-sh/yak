@@ -471,11 +471,18 @@ test('a session quiet past its full depth is stripped to its prose and its cost'
       person: ids.ada,
     })
     await trim(g)
-    assertEquals(await told(g, 'past'), ['long ago', 'said 0', '(call)'])
+    // What ran stays, answered or not; the thought beside it goes.
+    assertEquals(await told(g, 'past'), [
+      'long ago',
+      'said 0',
+      '(call)',
+      'a.txt',
+      '(call)',
+    ])
     let [past] = await g.read('.session.id=past')
     let [spent] = await g.read(line`.entry.session=${past.entity.eid}&.cost&*`)
     assertEquals(spent.cost, { dollars: 0.25, reported: false })
-    assertEquals(await told(g, 'p'), [])
+    assertEquals(await told(g, 'p'), ['(call)', 'a.txt'])
     assertEquals(await told(g, 'today'), [
       'hello',
       'thought 0',
@@ -519,8 +526,8 @@ for (let revived of [false, true]) {
       entity: { eid: `old-${String(seq).padStart(3, '0')}` },
       entry: { session: ids.run1, seq },
       lines: { file: fileOf('disk', 'old.jsonl'), start: seq + 1 },
-      result: {},
-      content: { body: 'old tool output' },
+      reasoning: {},
+      content: { body: 'an old thought' },
       created: { at: old },
     }))
     seed(s, ...entries)

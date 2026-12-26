@@ -4,6 +4,7 @@ import { type Built, line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Computed } from '@yaks/match'
 import { cachedPrefixExpires } from '@yaks/model/cache'
+import { expiredNote } from '@yaks/tools/expired'
 import { dispatchStatus } from './place.ts'
 import { stoppedNotice } from './claude-control.ts'
 import {
@@ -103,8 +104,10 @@ export let kindOf = (b: Bundle): Kind | undefined =>
 /** The seq of an entry bundle. */
 export let seqOf = (b: Bundle): number => Number((b.entry as Comp)?.seq ?? 0)
 
-/** The prose of an entry: its `content.body`, or nothing. */
-export let textOf = (b: Bundle): string => String(content(b)?.body ?? '')
+/** The prose of an entry: its `content.body`, what stands in for output that
+ * was deleted for its age, or nothing. */
+export let textOf = (b: Bundle): string =>
+  String(content(b)?.body ?? expiredNote(b) ?? '')
 
 /** Entries in transcript order. */
 export let ordered = (entries: Bundle[]): Bundle[] =>
