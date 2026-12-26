@@ -9,6 +9,8 @@ import { detectGeometry, type Geometry } from './yunet.ts'
 export let aura: Model = {
   url: new URL('./auraface.onnx', import.meta.url).href,
   sha256: 'a7933ea5330113b01c9b60351d8f4c33003f145d8470ac5f0e52ee2effe25c60',
+  // As many as packages/onnx/Dockerfile splits it into, a layer each.
+  pieces: 8,
 }
 
 let window = (image: Pixels, { x, y, w, h }: Rect): Pixels => {

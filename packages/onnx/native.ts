@@ -46,10 +46,18 @@ let downloaded = async (url: URL, signal: AbortSignal, go: typeof fetch) => {
   })
 }
 
-let opened = async (url: URL) => {
-  let { size } = await stat(url)
+let joined = async function* (files: URL[]) {
+  for (let file of files) yield* createReadStream(file)
+}
+
+let opened = async (url: URL, pieces?: number) => {
+  let files = pieces
+    ? Array.from({ length: pieces }, (_, i) => new URL(`${url.href}.${i}`))
+    : [url]
+  let sizes = await Promise.all(files.map(async (f) => (await stat(f)).size))
+  let size = sizes.reduce((a, b) => a + b, 0)
   if (!sizeOf(size)) throw new Error('ONNX model file exceeds its size limit')
-  return { size, stream: createReadStream(url) }
+  return { size, stream: joined(files) }
 }
 
 let verified = async (
@@ -72,7 +80,9 @@ let verified = async (
 
 let read = async (model: Model, go: typeof fetch, outside: Options) => {
   let url = new URL(model.url)
-  if (url.protocol == 'file:') return await verified(model, await opened(url))
+  if (url.protocol == 'file:') {
+    return await verified(model, await opened(url, model.pieces))
+  }
   return await call(
     {
       service: 'onnx-model-host',

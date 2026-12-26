@@ -1,6 +1,7 @@
 /** An immutable model source. The owner of the input preprocessing supplies
- * the model and its input names and shapes. */
-export type Model = { url: string; sha256: string }
+ * the model and its input names and shapes. A `file:` model kept in `pieces`
+ * is that many files read as one, in order: its URL then `.0`, `.1` and on. */
+export type Model = { url: string; sha256: string; pieces?: number }
 
 type Data =
   | Float32Array

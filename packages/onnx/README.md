@@ -5,8 +5,9 @@ for a model decides how to prepare its inputs and interpret its outputs;
 [@yaks/face](../face/README.md) is one.
 
 A **model** is `{url, sha256}`: where its weights are and the digest they must
-match. A **tensor** is `{type, data, dims}`, and models take and return them by
-name.
+match. A large `file:` model can be kept in `pieces`: `{url, sha256, pieces: 3}`
+reads the files `url.0`, `url.1` and `url.2` as one. A **tensor** is
+`{type, data, dims}`, and models take and return them by name.
 
 | Export              | What it offers                                  |
 | ------------------- | ----------------------------------------------- |
@@ -70,3 +71,5 @@ yaks.app runs this code in a private Cloudflare Container. Its image
 (`Dockerfile`) keeps ONNX Runtime and libvips outside the app Worker. Its `base`
 stage holds the models and npm packages; the stage over it names each file of
 ours the server loads, so a module it starts to import is added there.
+Cloudflare's registry times out on a layer as large as the recognition model, so
+the image keeps that model in pieces, a layer each.

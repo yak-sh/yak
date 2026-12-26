@@ -81,12 +81,17 @@ test('an image push is sent again, three times at most', async () => {
         Promise.resolve({
           ok: cmd[1] != 'push' || answers[pushes++],
           out: cmd[0] == 'wrangler' ? credentials : '',
+          err:
+            'failed commit on ref "layer": Put "https://r.test/u": net/http: timeout awaiting response headers\n',
         }),
-    }).then(() => 'pushed', (e) => /failed three times/.test(e.message))
+    }).then(() => 'pushed', (e) => e.message.split(' failed ')[1])
     return [pushes, got]
   }
   equal(await push(false, false, true), [3, 'pushed'])
-  equal(await push(false, false, false, true), [3, true])
+  equal(await push(false, false, false, true), [
+    3,
+    'three times: timeout awaiting response headers',
+  ])
 })
 
 test('a base stage is pushed once under its own name, then stands in for the stage', async () => {

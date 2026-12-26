@@ -84,6 +84,16 @@ let BUILD = [
   '--provenance=false',
 ]
 
+/** A known push failure, without the upload URL or arbitrary command output. */
+let why = (err = ''): string => {
+  let reason = err.match(
+    /\b(?:timeout awaiting response headers|connection reset by peer|unexpected EOF)\b/g,
+  )?.at(-1)
+  return reason ? `: ${reason}` : ''
+}
+
+class PushFailed extends Error {}
+
 let must = async (go: Run, cmd: string[], input?: string) => {
   let r = await go(cmd, input)
   if (!r.ok) throw new Error(`${cmd.slice(0, 3).join(' ')} failed`)
@@ -189,9 +199,13 @@ export let imaged = async (
       replay: { kind: 'idempotent' },
       attempts: 3,
       transient: () => true,
-    }, async () => void await must(go, ['docker', 'push', tag])).catch((e) => {
+    }, async () => {
+      let { ok, err } = await go(['docker', 'push', tag])
+      if (!ok) throw new PushFailed(why(err))
+    }).catch((e) => {
       if (!(e instanceof CallFailed)) throw e
-      throw new Error(`docker push ${tag} failed three times`)
+      let reason = e.raw instanceof PushFailed ? e.raw.message : ''
+      throw new Error(`docker push ${tag} failed three times${reason}`)
     })
   let under = base && `${REGISTRY}/${account_id}/${base}`
   let stands = !!under && await has(under, password)
