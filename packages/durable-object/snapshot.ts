@@ -72,7 +72,7 @@ export type Value =
 export type Line =
   | { snapshot: 1; at: number; plan: Plan; beside?: unknown }
   | { table: string; rows: Value[][] }
-  | { end: Record<string, number> }
+  | { end: Record<string, number>; revision?: string }
 
 /** What a snapshot may cost its store. */
 export type Bounds = {
@@ -293,7 +293,7 @@ let lines = function* (
     } while (after !== undefined)
   }
   // The last look: nothing moved while the final table was read.
-  return read(() => line({ end }))
+  return read(() => end)
 }
 
 let planned = (driver: Driver): Plan => {
@@ -319,11 +319,20 @@ let planned = (driver: Driver): Plan => {
  */
 export let snapshot = async (
   driver: Driver,
-  { beside, outside, finished, cleanup = driver, bounds, clock = system }: {
+  {
+    beside,
+    outside,
+    finished,
+    cleanup = driver,
+    tablesLast,
+    bounds,
+    clock = system,
+  }: {
     beside?: () => unknown
     outside?: () => Promise<unknown>
     cleanup?: Driver
-    finished?: (whole: boolean) => void
+    tablesLast?: readonly string[]
+    finished?: (clean: () => void) => Promise<string | undefined>
     bounds?: Partial<Bounds>
     clock?: Clock
   } = {},
@@ -338,21 +347,32 @@ export let snapshot = async (
       ? also.then((beside) => line({ snapshot: 1, at, plan: p, beside }))
       : line({ snapshot: 1, at, plan: p, beside: local })
   }
+  let plannedCut = () => {
+    let p = planned(driver)
+    if (tablesLast) {
+      p.tables.sort((a, b) =>
+        tablesLast.indexOf(a.name) - tablesLast.indexOf(b.name)
+      )
+    }
+    return p
+  }
   let room = (most: number) => sized(driver) + most + b.spare <= b.limit
 
   // The whole file, or nothing when it is more than one turn should hold.
   let whole = () =>
     unit(driver, () => {
-      let p = planned(driver)
+      let p = plannedCut()
       let first = head(p), held: Uint8Array[] = [], n = 0
       let all = lines(driver, p, undefined, b.page, (read) => read())
       for (let l = all.next();; l = all.next()) {
+        if (l.done) {
+          return { first, held, end: l.value, mark: finished?.(() => {}) }
+        }
         held.push(l.value)
-        if ((n += l.value.length) > 2 * b.whole) return
-        if (l.done) break
+        if ((n += l.value.length) > 2 * b.whole) {
+          return
+        }
       }
-      finished?.(true)
-      return { first, held }
     }, 'read')
 
   // The triggers go on a few tables a turn, keeping nothing, with the store's
@@ -360,7 +380,7 @@ export let snapshot = async (
   let begin = async () => {
     let done = new Set<number>()
     let p = unit(driver, () => {
-      let p = planned(driver)
+      let p = plannedCut()
       following(driver, p, id, at + b.ms)
       return p
     })
@@ -384,12 +404,20 @@ export let snapshot = async (
         if (!all) return
         at = clock.now()
         opened(driver, at + b.ms)
-        return head({ ...p, sequences: plan(driver).sequences })
+        return { header: head({ ...p, sequences: plan(driver).sequences }) }
       })
-      if (first) return { p, first, done, was: catalogue(driver) }
+      if (first) return { p, first: first.header, done, was: catalogue(driver) }
     }
   }
-  let over = () => unit(cleanup, () => swept(cleanup, id))
+  let over = () => {
+    if (!id) return
+    unit(cleanup, () => swept(cleanup, id))
+    id = ''
+  }
+  let finish = async (end: Record<string, number>) => {
+    let revision = finished ? await finished(over) : (over(), undefined)
+    return line({ end, ...revision ? { revision } : {} })
+  }
 
   try {
     let held = standing(driver)
@@ -399,8 +427,17 @@ export let snapshot = async (
     if (held) unit(cleanup, () => swept(cleanup))
     let small = sized(driver) <= b.whole ? whole() : undefined
     if (small) {
-      let first = await small.first
-      return { at, body: streamed([first, ...small.held].values()) }
+      let [first, revision] = await Promise.all([small.first, small.mark])
+      return {
+        at,
+        body: streamed(
+          [
+            first,
+            ...small.held,
+            line({ end: small.end, ...revision ? { revision } : {} }),
+          ].values(),
+        ),
+      }
     }
     if (!room(SPREAD * b.originals)) {
       return { refused: FULL }
@@ -431,9 +468,7 @@ export let snapshot = async (
       yield header
       let last = yield* lines(driver, p, done, b.page, read)
       // Swept before the last line goes out: a reader may stop at it.
-      over()
-      finished?.(false)
-      yield last
+      yield finish(last)
     }
     return { at, body: streamed(all(), over) }
   } catch (e) {
@@ -445,14 +480,14 @@ export let snapshot = async (
 
 // Each line as it is asked for, so nothing is read ahead of who takes it.
 let streamed = (
-  all: Iterator<Uint8Array>,
+  all: Iterator<Uint8Array | Promise<Uint8Array>>,
   over: () => void = () => {},
 ): ReadableStream<Uint8Array> =>
   new ReadableStream({
-    pull: (to) => {
+    pull: async (to) => {
       try {
         let { done, value } = all.next()
-        if (value) return to.enqueue(value)
+        if (value) return to.enqueue(await value)
         if (done) over()
         to.close()
       } catch (e) {
@@ -472,14 +507,32 @@ let streamed = (
 export let snapshotLines = async function* (
   body: ReadableStream<Uint8Array>,
 ): AsyncGenerator<Line> {
-  let utf8 = new TextDecoder(), held: string[] = []
-  for await (let chunk of body) {
-    let [first, ...rest] = utf8.decode(chunk, { stream: true }).split('\n')
-    held.push(first)
-    for (let next of rest) {
-      yield JSON.parse(held.join('')) as Line
-      held = [next]
-    }
+  let reading = snapshotReader()
+  for await (let chunk of body) yield* reading.read(chunk)
+  reading.close()
+}
+
+/** Incremental decoder for a stream that also has to be passed through; one
+ * consumer advances both sides, rather than a tee that queues the slower side. */
+export let snapshotReader = (): {
+  read(chunk: Uint8Array): Iterable<Line>
+  close(): void
+} => {
+  let utf8 = new TextDecoder('utf-8', { fatal: true }), held: string[] = []
+  return {
+    *read(chunk) {
+      let [first, ...rest] = utf8.decode(chunk, { stream: true }).split('\n')
+      held.push(first)
+      for (let next of rest) {
+        yield JSON.parse(held.join('')) as Line
+        held = [next]
+      }
+    },
+    close() {
+      if (utf8.decode() || held.some(Boolean)) {
+        throw new Error('snapshot has a partial final line')
+      }
+    },
   }
 }
 

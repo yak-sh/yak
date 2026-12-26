@@ -16,6 +16,9 @@ export type SourceEntry = {
   count?: number
   metadata?: Json
   open(): Bytes | Promise<Bytes>
+  /** For a live source that can take a fresh cut on a cache miss: the
+   * revision of the stream actually read to completion, if proven. */
+  copiedRevision?(): string | undefined
 }
 export type Source = {
   id: string

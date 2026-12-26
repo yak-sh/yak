@@ -60,14 +60,15 @@ let listing = (
   let scope = digest(encode([2, source.id, source.compatibility, recipients]))
   return async (entry) => {
     let compression = entry.compression ?? 'none'
-    let key = options.reuse && entry.revision !== undefined
-      ? await digest(
-        encode([await scope, entry.name, entry.revision, compression]),
-      )
-      : undefined
+    let keyOf = async (revision?: string) =>
+      options.reuse && revision !== undefined
+        ? await digest(encode([await scope, entry.name, revision, compression]))
+        : undefined
+    let key = await keyOf(entry.revision)
     let payload = key ? await options.reuse?.get(key) : undefined
     if (!payload || payload.expiresAt < options.expiresAt) {
       payload = await copy(entry, compression, write, retainUntil)
+      if (entry.copiedRevision) key = await keyOf(entry.copiedRevision())
       if (key) await options.reuse?.put(key, payload)
     }
     return {

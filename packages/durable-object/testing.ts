@@ -148,7 +148,11 @@ type StandIn = DurableStorage & {
   put(key: string, value: unknown): Promise<void>
   delete(key: string): Promise<boolean>
   list<T>(options?: { prefix?: string }): Promise<Map<string, T>>
-  kv: Kv
+  kv: Kv & {
+    list(
+      options: { limit: number; startAfter?: string },
+    ): Iterable<[string, unknown]>
+  }
   getAlarm(): Promise<number | null>
   setAlarm(at: number): Promise<void>
   deleteAlarm(): Promise<void>
@@ -293,10 +297,29 @@ let restored = (
     // table the runtime keeps it in, so a transaction that unwinds takes back
     // what it put, as the runtime's does.
     kv: {
+      list: ({ limit, startAfter }) => {
+        let values = new Map(kept)
+        try {
+          for (
+            let row of said(
+              select({ cols: [col('key'), col('value')], from: table(KV) }),
+            )
+          ) {
+            values.set(String(row.key), JSON.parse(String(row.value)))
+          }
+        } catch (error) {
+          if (!/no such table/.test(String(error))) throw error
+        }
+        return [...values].filter(([k]) =>
+          startAfter === undefined || k > startAfter
+        )
+          .sort(([a], [b]) => a < b ? -1 : 1).slice(0, limit)
+      },
       delete: (key) => {
         said({ t: 'delete', from: KV, where: eq(col('key'), val(key)) })
       },
       get: (key) => {
+        if (kept.has(key)) return structuredClone(kept.get(key))
         try {
           let [row] = said(select({
             cols: [col('value')],

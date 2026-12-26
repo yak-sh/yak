@@ -1313,3 +1313,24 @@ deno task check:types packages/durable-object/conform.ts
 ## License
 
 Apache-2.0
+
+## Object storage export
+
+`objectBackup(storage, ask)` in `@yaks/durable-object/backup` returns a physical
+snapshot stream or a refusal. It does not open the app graph or schedule alarms.
+The snapshot's `beside` contains the shared SQLite KV keyspace and the alarm
+time sampled in the same synchronous cut, including values written through the
+async KV API. `backupState(beside)` decodes these values and returns
+`{ kv, alarm }`; apply them to empty storage, and arm the alarm only when
+restored effects are allowed to run. An export refuses a KV encoding larger than
+2 MiB or a value it cannot encode. Its SQL pages and cleanup follow the snapshot
+bounds above.
+
+A host may supply a bookmark implementation that samples the current committed
+state at invocation and changes whenever SQL, KV or alarms change. With that
+contract, the closing line carries a post-cleanup bookmark only when the
+bookmarks at the cut and immediately before cleanup agree. A host with no proof
+of that contract must leave bookmarks disabled. Metering reports the runtime SQL
+cursor counters where available, KV keys read, one request, and elapsed time.
+Use Workers Observability for actual CPU and provider billing; elapsed time
+reported by the method is not CPU time.

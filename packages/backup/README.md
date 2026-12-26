@@ -314,3 +314,8 @@ loses its last sequence number.
 If the source account is lost while an exclusion is still unsent, a restore
 can't know of it and brings that data back. Send exclusions as they are
 committed, and report one that stays unsent.
+
+A live source that takes a fresh cut on a cache miss supplies
+`copiedRevision()`. Its initial `revision` is used only for lookup. The callback
+returns the revision proved by the stream after successful consumption, or
+`undefined` to prevent reuse of that copy. Immutable sources need no callback.

@@ -157,3 +157,28 @@ let { unfenced } = fences(vocab)
 equal(unfenced([{ entity: { eid: 'a' }, tally: { text: 'x' } }]), true)
 equal(unfenced([{ entity: { eid: 'b' }, seat: { text: 'x' } }]), false)
 ```
+
+## Physical store backups
+
+`storeBackup(namespaces, options)` (`@yaks/directory/backup-source`) provides an
+`@yaks/backup` source over private `STORE` and `BUILDER` namespace bindings. Set
+`id` to a stable identifier for both namespaces and `directory` to the physical
+directory name. Pass `git: GIT_STORE` if the Git index shares the namespace and
+is part of the restore. No route, schedule or credential is installed. Object
+hosts refuse backup calls unless `STORE_BACKUP=on`.
+
+The first entry streams the directory at one instant and derives the remaining
+entries from that same stream. Each names its kind and physical `handle`, with
+owning `space`, `app` and `visit` eids where applicable. It includes recoverable
+trash, uses the current store handle recorded in the cut, and reads adopted
+visits only through their app. Branches are part of their store, not separate
+entries. An `exclude` callback can omit a store before any request to that
+store. The directory itself is not filtered by that callback. A refused or
+interrupted store throws `StoreNotCopied` with its address and reason; the
+backup cannot publish a complete inventory. Retry with a fresh directory cut if
+a store moved between enumeration and export.
+
+`bookmarks` defaults off. Enable it only for a backend proved to take stable
+bookmarks covering SQL, KV and alarm state. The directory always streams so that
+its inventory and its bytes agree. A changed store streams a new cut on cache
+miss; a quiet store can cache that copy under its post-cleanup bookmark.

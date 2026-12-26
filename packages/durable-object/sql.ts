@@ -204,12 +204,14 @@ export let driver = (
   durable: DurableStorage,
   observe?: Observe,
   measure?: Measure,
+  physical = false,
 ): Driver => {
   let reported = false
   // What this object's statements may cost together (./ceiling.ts).
   let bound = bounded(durable)
-  let stored = connections.get(durable)
-  if (!stored) connections.set(durable, stored = {})
+  let shared = connections.get(durable)
+  if (!shared) connections.set(durable, shared = {})
+  let stored: typeof shared = physical ? {} : shared
   // The cursor is lazy: draining it is what runs the statement.
   let execute = (s: Stmt, counts?: Record<string, number>): Row[] => {
     // A stopped object's refusal is the caller's to wait out, not the
@@ -304,7 +306,7 @@ export let driver = (
       () => counts,
     )
   }
-  query({ t: 'pragma', name: 'foreign_keys', value: 'on' })
+  if (!physical) query({ t: 'pragma', name: 'foreign_keys', value: 'on' })
   // Its transactions are the runtime's, not statements, so the revision every
   // snapshot is held at must hear them from the first one (@yaks/sql
   // `tracked`): a store's first act after a wake can be a transaction that
@@ -327,7 +329,7 @@ export let driver = (
     statistics: durable.sql.databaseSize == null
       ? undefined
       : { bytes: () => durable.sql.databaseSize! },
-    connection: stored,
+    connection: shared,
   })
 }
 
@@ -345,9 +347,10 @@ export let freely = (
   durable: DurableStorage,
   observe?: Observe,
   measure?: Measure,
+  physical = false,
 ): Driver => {
   let { free } = bounded(durable)
-  let d = free(() => driver(durable, observe, measure))
+  let d = free(() => driver(durable, observe, measure, physical))
   return {
     ...d,
     query: (s) => free(() => d.query(s)),

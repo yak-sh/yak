@@ -1,3 +1,5 @@
+import { DurableObject } from 'cloudflare:workers'
+import { beforeBackup } from '@yaks/directory/object-backup'
 import type { Deferred } from '@yaks/workerd'
 import { objectHosts } from '@yaks/directory/object-hosts'
 import { filed, instrumented, made } from './object-runtime.ts'
@@ -8,7 +10,8 @@ import { filed, instrumented, made } from './object-runtime.ts'
 // object is wrapped for tracker reporting (defects.ts): what one throws
 // past its own catch, and what it reports itself, is a defect we hear about.
 export let storeWorker = (prepare = filed): Deferred => ({
-  base: Object,
+  base: DurableObject,
+  before: beforeBackup,
   methods: objectHosts.Store.methods,
   load: async () =>
     made(

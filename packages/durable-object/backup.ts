@@ -10,7 +10,9 @@ export { backupState } from './backup-state.ts'
 export type BackupStorage = DurableStorage & Bookmarked & {
   kv?: {
     get(key: string): unknown
-    list(options: { limit: number; startAfter?: string }): Map<string, unknown>
+    list(
+      options: { limit: number; startAfter?: string },
+    ): Iterable<[string, unknown]>
   }
   getAlarm(): Promise<number | null>
 }
@@ -20,6 +22,7 @@ export type BackupAsk = {
   /** Opt in only on a backend proved to cover SQL, KV and alarms, with a
    * stable bookmark while none changed. Local workerd isn't that backend. */
   bookmarks?: boolean
+  tablesLast?: readonly string[]
 }
 
 export type BackupBill = {
@@ -28,21 +31,21 @@ export type BackupBill = {
   rowsWritten: number
   kvRead: number
   requests: number
+  sqlMetered: boolean
   elapsedMs: number
 }
 
 export let BOOKMARK_HEADER: string = 'x-yak-backup-bookmark'
-export let BACKUP_METHOD: string = 'backupStorage'
 
 let kept = (kv: NonNullable<BackupStorage['kv']>, read: (n: number) => void) =>
   backupValues(function* () {
     let after: string | undefined
     while (true) {
-      let page = kv.list({ limit: 16, startAfter: after })
-      read(page.size)
+      let page = [...kv.list({ limit: 16, startAfter: after })]
+      read(page.length)
       yield* page
-      if (page.size < 16) return
-      after = [...page.keys()].at(-1)
+      if (page.length < 16) return
+      after = page.at(-1)![0]
     }
   }())
 
@@ -53,24 +56,22 @@ let sideAt = (
   if (!s.kv) throw new Error('synchronous KV is unavailable')
   // A directory cut naming a departure must not back up a handoff marker or
   // a cleared source in place of the store. Retry the whole directory cut.
-  let kv = kept(s.kv, read)
   if (
-    kv.some(([key, value]) =>
-      value &&
-      ['relocated', 'relocating', 'arriving', 'moving'].includes(key)
-    )
-  ) {
-    throw new Error('store is moving or has moved since the directory cut')
-  }
+    ['relocated', 'relocating', 'arriving', 'moving'].some((key) => {
+      read(1)
+      return !!s.kv!.get(key)
+    })
+  ) throw new Error('store is moving or has moved since the directory cut')
   // SQLite-backed storage samples the alarm synchronously at invocation.
   // Only delivery of that value to JS is async. Call inside snapshot's cut.
+  let kv = kept(s.kv, read)
   return s.getAlarm().then((alarm) => ({ format: 1, kv, alarm }))
 }
 
 /** Remove interrupted work on an opted-in host's first ordinary call, or
  * expired work on a natural alarm. Never schedules an alarm of its own. */
 export let cleanBackup = (s: BackupStorage, first: boolean): void => {
-  let sql = freely(s)
+  let sql = freely(s, undefined, undefined, true)
   s.transactionSync(() => first ? swept(sql) : expired(sql))
 }
 
@@ -81,18 +82,24 @@ export let objectBackup = async (
   ask: BackupAsk,
   options: { bounds?: Partial<Bounds>; bill?: (bill: BackupBill) => void } = {},
 ): Promise<Response> => {
-  let bill = { op: ask.op, rowsRead: 0, rowsWritten: 0, kvRead: 0, requests: 1 }
+  let bill = {
+    op: ask.op,
+    rowsRead: 0,
+    rowsWritten: 0,
+    kvRead: 0,
+    requests: 1,
+    sqlMetered: true,
+  }
   let began = performance.now(), reported = false
   let report = () => {
     if (reported) return
     reported = true
     options.bill?.({ ...bill, elapsedMs: performance.now() - began })
   }
-  let measure = (
-    { rowsRead, rowsWritten }: Pick<BackupBill, 'rowsRead' | 'rowsWritten'>,
-  ) => {
-    bill.rowsRead += rowsRead
-    bill.rowsWritten += rowsWritten
+  let meter = (reads?: number, writes?: number) => {
+    if (reads === undefined || writes === undefined) bill.sqlMetered = false
+    bill.rowsRead += reads ?? 0
+    bill.rowsWritten += writes ?? 0
   }
   let mark = () =>
     ask.bookmarks ? currentBookmark(s) : Promise.resolve(undefined)
@@ -101,26 +108,35 @@ export let objectBackup = async (
     'content-type': 'application/x-ndjson',
   })
   try {
-    let before = await mark()
-    if (ask.op === 'bookmark') {
-      report()
-      return new Response(null, { status: 204, headers: headers(before) })
+    if (ask.op !== 'bookmark' && ask.op !== 'copy') {
+      throw new Error('invalid backup operation')
     }
-    let after: Promise<string | undefined> | undefined
-    let take = await snapshot(driver(s, measure), {
+    if (ask.op === 'bookmark') {
+      let revision = await mark()
+      report()
+      return new Response(null, { status: 204, headers: headers(revision) })
+    }
+    let cut: Promise<string | undefined> | undefined
+    let take = await snapshot(driver(s, undefined, meter, true), {
       bounds: options.bounds,
-      cleanup: freely(s, measure),
-      outside: () => sideAt(s, (n) => bill.kvRead += n),
-      finished: (whole) => {
-        // A paged cut writes housekeeping of its own. Equal bookmarks before
-        // and after it cannot prove a quiet source; never label it reusable.
-        if (whole) after = mark()
+      tablesLast: ask.tablesLast,
+      cleanup: freely(s, undefined, meter, true),
+      outside: () => {
+        cut = mark()
+        cut.catch(() => {})
+        return sideAt(s, (n) => bill.kvRead += n)
+      },
+      finished: async (clean) => {
+        let before = mark()
+        before.catch(() => {})
+        clean()
+        let [start, end, after] = await Promise.all([cut, before, mark()])
+        return start !== undefined && start === end ? after : undefined
       },
     })
-    if (!take.body) throw new Error(take.refused)
-    let revision = after && await after
+    if (take.refused != null) throw new Error(take.refused)
     return new Response(reportedBody(take.body, report), {
-      headers: headers(revision === before ? revision : undefined),
+      headers: headers(),
     })
   } catch (error) {
     report()

@@ -6,6 +6,8 @@
   "description": "The directory store for spaces, apps and their shared state: storage configuration, reads, writes and tools.",
   "exports": {
     "./tools": "./space-mutations-tools.ts",
+    "./object-backup": "./object-backup.ts",
+    "./backup-source": "./backup-source.ts",
     "./build": "./build.ts",
     "./kills": "./kills.ts",
     "./publishing-graph": "./publishing-graph.ts",
@@ -100,6 +102,7 @@
     "@yaks/connector": "0.2.43",
     "@yaks/dashboard": "0.2.43",
     "@yaks/domains": "0.2.43",
+    "@yaks/backup": "0.2.43",
     "@yaks/durable-object": "0.2.43",
     "@yaks/edge": "0.2.43",
     "@yaks/effects": "0.2.43",

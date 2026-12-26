@@ -20,6 +20,14 @@ export type Around = (
   given: unknown[],
 ) => Promise<unknown>
 
+/** A call supplied by the runtime boundary before loading the application. */
+export type Before = (
+  args: unknown[],
+  method: string,
+  given: unknown[],
+  next: () => Promise<unknown>,
+) => Promise<unknown> | undefined
+
 type Answering = Record<string, (...args: unknown[]) => unknown>
 
 /** `Base` with `methods`, each of which loads what `load` gives, makes one
@@ -31,6 +39,7 @@ export let deferred = (
   load: () => Promise<Made>,
   methods: readonly string[],
   around?: Around,
+  before?: Before,
 ): new (...args: unknown[]) => object => {
   let loaded = lazy(load)
   let args = new WeakMap<object, unknown[]>()
@@ -55,7 +64,9 @@ export let deferred = (
   for (let method of methods) {
     Object.defineProperty(Lazy.prototype, method, {
       value(this: object, ...given: unknown[]) {
-        let call = async () => (await object(this))[method](...given)
+        let next = async () => (await object(this))[method](...given)
+        let call = () =>
+          before?.(args.get(this)!, method, given, next) ?? next()
         return around ? around(args.get(this)!, method, call, given) : call()
       },
     })

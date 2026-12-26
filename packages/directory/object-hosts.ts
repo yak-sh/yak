@@ -1,3 +1,5 @@
+export let BACKUP_METHOD = 'backupStorage'
+
 /** Object hosts keep the class names and bindings used by the kernel, Site
  * and query Workers. The update policy travels with the owning Worker. Each
  * host defers, since an immediate update restarts every live object at once
@@ -33,13 +35,26 @@ export let objectHosts = {
     binding: 'STORE',
     entry: 'store-entry.ts',
     update: { mode: 'deferred', max_delay: 5 },
-    methods: ['tick', 'alarm', 'fetch', ...websocketMethods, ...durableMethods],
+    methods: [
+      BACKUP_METHOD,
+      'tick',
+      'alarm',
+      'fetch',
+      ...websocketMethods,
+      ...durableMethods,
+    ],
   },
   Builder: {
     binding: 'BUILDER',
     entry: 'builder-entry.ts',
     update: { mode: 'deferred', max_delay: 1800 },
-    methods: ['alarm', 'fetch', ...websocketMethods, ...durableMethods],
+    methods: [
+      BACKUP_METHOD,
+      'alarm',
+      'fetch',
+      ...websocketMethods,
+      ...durableMethods,
+    ],
   },
 } as const
 

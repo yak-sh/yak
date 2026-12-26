@@ -312,3 +312,23 @@ test('a failed source never replaces the current anchored root', async () => {
   )
   equal(await f.anchor.read(), root)
 })
+
+test('a live store reuses only a revision proved by its completed copy', async () => {
+  let f = memory(), reads = 0
+  let live = (at: string, after?: string) =>
+    source({
+      name: 'store',
+      revision: at,
+      copiedRevision: () => after,
+      open() {
+        reads++
+        return new Blob([`copy ${reads}`]).stream()
+      },
+    })
+  await saving(f, live('pre-cleanup', 'post-cleanup'))
+  let second = await saving(f, live('post-cleanup'))
+  equal((await texts(f, second))[0][3], 'copy 1')
+  await saving(f, live('pre-cleanup'))
+  await saving(f, live('pre-cleanup'))
+  equal(reads, 3)
+})

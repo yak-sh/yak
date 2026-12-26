@@ -24,7 +24,7 @@ import {
   revealed,
   used,
 } from '@yaks/host/config'
-import { deferred, type Made } from './deferred.ts'
+import { type Before, deferred, type Made } from './deferred.ts'
 import type { Context, Env } from './worker.ts'
 
 /** The boundary every invocation enters: the Worker's own handlers, and each
@@ -54,6 +54,7 @@ export type Deferred = {
   load: () => Promise<Made>
   /** whether each call enters {@link Entry} as `<Name> <method>` */
   entered?: boolean
+  before?: Before
 }
 
 /** A route a plugin adds to a Worker, which may pass (@yaks/api/routed). */
@@ -186,6 +187,7 @@ export let compose = (
               args[0],
             )
           : undefined,
+        c.before,
       )
     }
   }
