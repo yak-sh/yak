@@ -13,14 +13,11 @@ import { directoryOf, META, stamp } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import { operatorModel, operatorService, promptOf } from './operator-testing.ts'
 import { conversationOf } from '@yaks/operator/operator-host'
-import { textSigned } from './operator-channels.ts'
+import { textSigned } from '@yaks/operator/operator-text-words'
 import { rootOf } from '@yaks/operator/operator-root'
 import { arrived, reading, Refused } from './mail-arrivals.ts'
-import {
-  arrived as textArrived,
-  DISCLOSURE,
-  REPLIES,
-} from './operator-texts.ts'
+import { arrived as textArrived } from './operator-texts.ts'
+import { DISCLOSURE, REPLIES } from '@yaks/operator/operator-text-words'
 import { endpoints } from './endpoints.ts'
 import { codeOf } from '@yaks/member/referral'
 import type { Env, Inbound } from './env.ts'

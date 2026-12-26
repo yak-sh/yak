@@ -97,7 +97,7 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     mail,
     // A person's mobile number beside their address, the words they agreed
     // to before being texted, and the numbers their own connected phone
-    // account holds (operator-line.ts), with the words each answers carrier
+    // account holds (@yaks/connections/own-numbers), with the words each answers carrier
     // keywords in. The directory sends platform notices using the same text
     // queue an app uses. The Operator keeps its own conversations.
     phone,

@@ -3,6 +3,7 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./app-line": "./app-line.ts",
     "./upload-permission": "./upload-permission.ts",
     "./web-page": "./web-page.ts",
     "./answers": "./answers.ts",
@@ -86,6 +87,7 @@
   "license": "Apache-2.0",
   "description": "Answering a request for a hosted app: which file answers, what is woven into its page, what a cache may keep, and the scripts its pages carry.",
   "dependencies": {
+    "@yaks/phone": "0.2.43",
     "@yaks/api": "0.2.43",
     "@yaks/billing": "0.2.43",
     "@yaks/blob": "0.2.43",

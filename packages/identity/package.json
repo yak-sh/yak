@@ -3,6 +3,7 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./phone-contact": "./phone-contact.ts",
     "./account-browser": "./account-browser.ts",
     "./account-view": "./account-view.ts",
     "./admission": "./admission.ts",

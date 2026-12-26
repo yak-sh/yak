@@ -248,7 +248,7 @@ export type Served = {
    * a store asleep in the trash names when it says how to bring it back
    * (graph.ts `#missing`) */
   at?: string
-  /** the app's own number, empty when it has none (app-texts.ts) */
+  /** the app's own number, empty when it has none (@yaks/phone/app-texts) */
   phone?: string
   /** where the owner's copy of its mail goes, empty unless they turned it
    * on (graph.ts lends it @yaks/mail as `bcc`) */

@@ -213,10 +213,10 @@ export let controlText = async (
 /**
  * Who a text to a space's own number or inbound line is for (D-151808). A
  * text to an app's own number never gets here: it is that app's
- * (operator-texts.ts `arrived`, app-texts.ts). Here a carrier keyword (STOP,
+ * (@yaks/operator/operator-text-arrivals `arrived`, app-texts.ts). Here a carrier keyword (STOP,
  * START, HELP) is answered in the campaign's words, from anyone; nothing else
  * from a number that said STOP reaches a model; a group text is the group's
- * conversation (`group`, operator-texts.ts `textedOperator`); someone who
+ * conversation (`group`, @yaks/operator/operator-text-arrivals `textedOperator`); someone who
  * writes in the space writes in their own conversation with its Operator,
  * which has their reach (`own`). A stranger signs up, with only the form
  * tools, where the line `signs` people up: its campaign or verification
@@ -326,7 +326,7 @@ export let ownersTold = async (
 }
 
 /** The carrier's required keyword answer, outside the model's conversation,
- * in the words of the number it reached (operator-line.ts `repliesOf`). */
+ * in the words of the number it reached (@yaks/connections/own-numbers `repliesOf`). */
 export let controlReply = async (
   env: Env,
   space: Space,

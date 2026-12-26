@@ -20,7 +20,7 @@
 // The two passes die differently, and that difference is the design:
 //
 //   Once      the link every code letter carries, and every link to our zone
-//             in the Operator's texts (operator-texts.ts `signingIn`). It
+//             in the Operator's texts (@yaks/operator/operator-texts `signingIn`). It
 //             seals the address and the code, so it is that code said another
 //             way — spending the link spends the code (signin.ts `spend`),
 //             which makes it single use,

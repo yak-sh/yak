@@ -248,10 +248,11 @@ change to what a Builder answers goes in steps: the answer gains the field in
 one deploy, and a reader reads that field in a later deploy, once the Builders
 have updated. A reader that finds its field missing reads what the older code
 answers, and throws a fault only when that is missing too (`wholeDoor`, in
-text-whole.ts, reads `words` where there is no `whole`). The expected difference
-between the two is served, and any other answer is reported rather than read as
-a missing text. A field is removed only once no deploy you would roll back to
-reads it: a rolled-back kernel reads a Builder still running the newer code.
+@yaks/operator/operator-whole, reads `words` where there is no `whole`). The
+expected difference between the two is served, and any other answer is reported
+rather than read as a missing text. A field is removed only once no deploy you
+would roll back to reads it: a rolled-back kernel reads a Builder still running
+the newer code.
 
 A tool call is the exception. When a Builder refuses a tool, or an argument,
 that the kernel's own declarations take, its code is older (`outdated`, in

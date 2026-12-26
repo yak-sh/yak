@@ -4115,7 +4115,7 @@ export let directoryRows = (rows: {
         app: idOf(r.pool_pair!.app),
       })),
     // The app whose own number this is (an app row's `phone{number}`), with
-    // its space: where a text that arrived at it is kept (app-texts.ts).
+    // its space: where a text that arrived at it is kept (@yaks/phone/app-texts).
     lined: async (number: string) => {
       let row = await one(line`.app&.phone.number=${number}`)
       return row ? await self.appAt(row.entity.eid) : null

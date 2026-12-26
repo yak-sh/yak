@@ -639,6 +639,9 @@ equal(JSON.parse(line.clear()), { event: 'clear' })
 | `@yaks/phone/number-tools`   | `runs()`: the tools for a space's own numbers                                                              |
 | `@yaks/phone/chosen`         | `chosenPhones(host)`: which lent phone a text or call goes through, its number checked before each send    |
 | `@yaks/phone/pool`           | `pooled`, `pick`, `pairedApp`: a shared pool of numbers, each texting one person for one app               |
+| `@yaks/phone/app-texts`      | `appTexter`, `appArrived`: an app's texts, out and in                                                      |
+| `@yaks/phone/opt-out`        | `textControl`, `textStopped`: STOP said to one number                                                      |
+| `@yaks/phone/number-trash`   | `binnedNumber`, `restoredNumber`, `numberActs`: a number's trash and its confirmed acts                    |
 | `@yaks/phone/number-door`    | `callbackUrl`, `heldDoor`, `slowly`: the URL a provider calls with each text to a number                   |
 | `@yaks/phone/number-host`    | `Keeping`: what a host lends the three below                                                               |
 | `@yaks/phone/number-voice`   | `claimVoice`, `syncVoice`, `revealVoice`, `ownersLeft`: softphone sign-ins and which ways calls go         |

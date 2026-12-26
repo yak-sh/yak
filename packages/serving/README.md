@@ -74,6 +74,7 @@ in the timings it takes (`interaction`, `interaction-browser`).
 - `release-doors`: the doors under `/api/` that answer from an app's release:
   its files by address, splash images, which release is live, and a member's
   files drafted or published.
+- `app-line`: an app's `./api/line`, the number it texts from.
 - `api-answers`: what the doors under an app's `/api/` are asked, and their
   refusals.
 - `store-api`: an app's rows read and written, who is asking, its page reports

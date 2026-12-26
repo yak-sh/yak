@@ -21,7 +21,7 @@ import { operatorDoors } from './operator-host.ts'
 import { textControl } from '@yaks/phone/opt-out'
 import { spaceArrived } from './operator-signup.ts'
 import { drain } from '@yaks/operator/operator-drain'
-import { texts } from './operator-texts.ts'
+import { texts } from '@yaks/operator/operator-text-words'
 import { costOf } from '@yaks/billing/text-spend'
 
 let { env, dir } = platform('group-operator')

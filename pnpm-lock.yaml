@@ -2209,6 +2209,9 @@ importers:
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
+      '@yaks/host':
+        specifier: 0.2.43
+        version: link:../host
       '@yaks/html':
         specifier: 0.2.43
         version: link:../html
@@ -2221,6 +2224,9 @@ importers:
       '@yaks/notify':
         specifier: 0.2.43
         version: link:../notify
+      '@yaks/phone':
+        specifier: 0.2.43
+        version: link:../phone
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform
@@ -5882,6 +5888,9 @@ importers:
       '@yaks/openai':
         specifier: 0.2.43
         version: link:../openai
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/persona':
         specifier: 0.2.43
         version: link:../persona
@@ -7601,6 +7610,9 @@ importers:
       '@yaks/outside':
         specifier: 0.2.43
         version: link:../outside
+      '@yaks/phone':
+        specifier: 0.2.43
+        version: link:../phone
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform

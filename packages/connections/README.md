@@ -1409,6 +1409,9 @@ the space's rows from its host.
   and `recovery-browser`.
 - A space's Gmail: `gmail-mailbox`, `gmail-mailbox-tool`, `gmail-outbox`, and
   `gmail-post`, which chooses, sends from and polls the mailbox.
+- A person's own phone numbers: `own-numbers`, which lists an account's numbers,
+  points their callbacks and opens the account that sends from one, and
+  `own-number-door`, which hears their texts.
 - `machine`: the rows that let the machine linked to a space send through a
   connection. The door it calls is `@yaks/serving/machine-link`.
 - `calls`: how many calls went out through a `uses` link this month, and the

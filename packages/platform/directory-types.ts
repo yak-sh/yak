@@ -224,7 +224,7 @@ export type AppInfo = {
   // tools ask only the apps that do (operator-signup.ts).
   forms?: boolean
   // The app's own number, its row's `phone{number}`: what its texts leave
-  // from and arrive at (app-texts.ts). An admin writes it once the number is
+  // from and arrive at (@yaks/phone/app-texts). An admin writes it once the number is
   // registered to text; null for every app without one, which texts only in
   // its pilot.
   phone?: string | null
@@ -448,7 +448,7 @@ export type Meter = {
   // Realtime's egress, weighed at each renewal of a session's lease. It spends
   // the same space budget as `models` (`budget`).
   realtime: number
-  // Dollars an app's texts cost this month (app-texts.ts), the same budget.
+  // Dollars an app's texts cost this month (@yaks/phone/app-texts), the same budget.
   texts?: number
   // Dollars this month's photos and files past the plan's allowance cost,
   // charged by the hour (`storedDollars`), the same budget.

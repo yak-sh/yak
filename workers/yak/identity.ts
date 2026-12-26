@@ -1199,7 +1199,7 @@ let arrivedBy = (
 /**
  * Signing up by a text to the platform's number (operator-texts.ts,
  * D-136811): the same sign-up, for a number nobody wears, or worn by someone
- * who has no space and agreed to no texts (operator-texts.ts `phonedIn`).
+ * who has no space and agreed to no texts (@yaks/operator/operator-text-arrivals `phonedIn`).
  * The person is minted wearing it where nobody does, with the words they sent
  * kept as their consent to be texted back (`sms_consent`, in one write with them, so no person is left with a
  * number and no consent), whoever's invite those words carry credited, and

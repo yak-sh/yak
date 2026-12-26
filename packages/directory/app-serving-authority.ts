@@ -323,7 +323,7 @@ export let servingAuthority = (host: Host): ServingAuthority => {
         ['app', req.headers.get('x-yak-app')],
         // The space it is in, the directory's word as well: whose connections
         // its chat messages may be posted by (chat.ts `appChatters`) and whose
-        // number its texts leave from (app-texts.ts).
+        // number its texts leave from (@yaks/phone/app-texts).
         ['space', req.headers.get('x-yak-space')],
         ['access', req.headers.get('x-yak-access')],
         // The address this app's letters leave from (directory.ts `mailbox`).
@@ -333,7 +333,7 @@ export let servingAuthority = (host: Host): ServingAuthority => {
         // is rebuilt for it: `#posting` reads the word at write time.
         ['mail', req.headers.get('x-yak-mail')],
         // The app's own number, the same way: the directory's word, read at
-        // send time (app-texts.ts). Empty is a word too, the number taken
+        // send time (@yaks/phone/app-texts). Empty is a word too, the number taken
         // away, which sends the app's texts back to its pilot.
         ['phone', req.headers.get('x-yak-phone')],
         // Where the owner's copy of its mail goes, the same way, empty when

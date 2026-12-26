@@ -1235,8 +1235,8 @@ export let linkedNow = async (
 
 /** The guest who speaks as `id` on `via`: a person with no seat and no
  * address, minted the first time they speak, as a stranger's number is
- * (operator-texts.ts `phonedIn`); or who stands for a group text's thread
- * (operator-texts.ts `textedOperator`). */
+ * (@yaks/operator/operator-text-arrivals `phonedIn`); or who stands for a group text's thread
+ * (@yaks/operator/operator-text-arrivals `textedOperator`). */
 export let guestOf = async (env: Env, via: string, id: string) => {
   let person = guestId(via, id)
   let [had] = await read(env, line`.entity.eid=${person}&.person`)
@@ -1288,7 +1288,7 @@ let toApps = async (
  * kept in each app that uses that connection ({@link toApps}). In a server,
  * one said in the room the connection's space chose for its Operator to hear
  * in full (`chat_hears`) goes to that room's one conversation, as a group
- * text goes to its group's (operator-texts.ts `textedOperator`): the
+ * text goes to its group's (@yaks/operator/operator-text-arrivals `textedOperator`): the
  * conversation of a guest who stands for the room, the words kept as their
  * writer's. A turn there acts for a member whose linked account wrote the
  * newest words, with that member's tools, and for anyone else has only what

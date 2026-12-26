@@ -58,7 +58,8 @@ Each name is `@yaks/identity/<name>`.
   signed-in browser in a person's words), and `site-data` (whose storage a
   hostname holds).
 - Directory rows and words: `browser-session-rows`, which hold or cancel a
-  person's browser sessions, and `consent`, the words of the consent box.
+  person's browser sessions, `phone-contact`, which proves a new number by a
+  texted code, and `consent`, the words of the consent box.
 - Account and profile pages: `account-view`, `account-browser`, `customer-view`,
   `profile-view`, `profile-browser`, `skins` and `skin-assets`. Their rows are
   `@yaks/dashboard/account-rows`.

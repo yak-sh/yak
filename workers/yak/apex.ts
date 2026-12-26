@@ -333,7 +333,7 @@ export let routes = (env: Env): Passing[] => {
         })
       },
     ),
-    // The whole of a text that went cut to fit (text-whole.ts).
+    // The whole of a text that went cut to fit (@yaks/operator/operator-whole).
     ...on('/text/*', async (req, path) => {
       let whole = wholed(path)
       return whole &&

@@ -92,7 +92,7 @@ export let countedRealtime = async (
   await spending(write, space, { realtime: cost }, now)
 }
 
-/** The dollars an app's texts cost (app-texts.ts), on the space's month. */
+/** The dollars an app's texts cost (@yaks/phone/app-texts), on the space's month. */
 export let countedTexts = async (
   write: SpendWrite,
   space: Pick<Space, 'eid'>,

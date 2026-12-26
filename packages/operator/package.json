@@ -3,6 +3,9 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./operator-texts": "./operator-texts.ts",
+    "./operator-text-words": "./operator-text-words.ts",
+    "./operator-text-arrivals": "./operator-text-arrivals.ts",
     "./operator-kernel-marks": "./operator-kernel-marks.ts",
     "./operator-handover": "./operator-handover.ts",
     "./operator-api": "./operator-api.ts",
@@ -261,6 +264,7 @@
   "license": "Apache-2.0",
   "description": "A space's Operator, the agent that answers its people: the channels words reach it by, whose authority they carry, its tools, its settings and the chat beside an app.",
   "dependencies": {
+    "@yaks/outside": "0.2.43",
     "@yaks/alias": "0.2.43",
     "@yaks/anthropic": "0.2.43",
     "@yaks/api": "0.2.43",

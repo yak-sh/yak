@@ -3,6 +3,7 @@ import { type Request } from '@yaks/operator/operator-receive'
 import type { Withholds } from '@yaks/model'
 import { intakeProgress } from '@yaks/operator/operator-replies'
 import { answerTextEid } from '@yaks/operator/operator-whole'
+import { DISCLOSURE, textSigned } from '@yaks/operator/operator-text-words'
 import {
   replyContext,
   SYSTEM_CHANNELS,
@@ -1276,9 +1277,6 @@ export let fire = async (
   )
 }
 
-/** A text's sign-off: the Operator's name, and the brand. */
-export let textSigned = (space: Space) => `— ${space.operator}, yaks.app`
-
 // How a person's words came, said before them in their conversation, which
 // every channel shares: by email, text or phone, in their Updates, or on the
 // page of yaks.app they wrote them on (`onPage`). A reply to a
@@ -1566,7 +1564,7 @@ export let channels = (env: Env, g: Source): Record<string, Channel> => {
   ) => {
     let space = await directoryOf(env.STORE).at(request.space)
     if (!space) throw new Error('Operator reply has no space')
-    let { DISCLOSURE, signingIn } = await import('./operator-texts.ts')
+    let { signingIn } = await import('./operator-texts.ts')
     let { lineFor } = await import('./operator-line.ts')
     let { wholeLine } = await import('@yaks/operator/operator-whole')
     let { charged, sentCost, unpaid } = await import('@yaks/billing/text-spend')

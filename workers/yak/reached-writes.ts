@@ -10,7 +10,7 @@ import { CallError } from '@yaks/tools/errors'
 import type { Directory } from './directory.ts'
 import type { Env } from './env.ts'
 import { alertsRow, pushRow } from '@yaks/notify/alerts'
-import { stopping } from './operator-texts.ts'
+import { consentRemoved } from '@yaks/phone'
 import { provePhone } from './phone-contact.ts'
 import { type Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
@@ -42,7 +42,7 @@ export let reachedApply = async (
       moved.add(ALERTING)
       answered.push(b)
     } else if (b.stopTexts) {
-      await dir.apply({ entities: stopping(person) }, vouched(who))
+      await dir.apply({ entities: consentRemoved(person) }, vouched(who))
       moved.add(TEXTING).add(ALERTING)
       answered.push(b)
     } else if (b.agreeTexts) {

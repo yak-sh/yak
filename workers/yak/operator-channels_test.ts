@@ -80,8 +80,9 @@ import { elsewhere } from '@yaks/operator/operator-settings-view'
 import { arrived, reading, Refused } from './mail-arrivals.ts'
 import type { Env, Inbound } from './env.ts'
 import { endpoints } from './endpoints.ts'
-import { REPLIES, textDoor, textSend } from './operator-texts.ts'
-import { textSigned } from './operator-channels.ts'
+import { textDoor, textSend } from './operator-texts.ts'
+import { REPLIES } from '@yaks/operator/operator-text-words'
+import { textSigned } from '@yaks/operator/operator-text-words'
 import { embeds } from './testing.ts'
 import { PER_SEGMENT } from '@yaks/billing/text-spend'
 import { draftEid } from '@yaks/draft'
@@ -1434,7 +1435,7 @@ Object.assign(pf.env, {
   PINNACLE_API: pinnacleApi.url,
   PINNACLE_SIGNING_SECRET: 'pss_test',
 })
-let { texts } = await import('./operator-texts.ts')
+let { texts } = await import('@yaks/operator/operator-text-words')
 await pf.dir.apply({
   entities: texts(pf.person, ANA, true, undefined, pf.space.eid),
 }, {

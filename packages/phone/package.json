@@ -3,6 +3,8 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./app-texts": "./app-texts.ts",
+    "./number-trash": "./number-trash.ts",
     ".": "./mod.ts",
     "./mobile": "./mobile.ts",
     "./vocab": "./vocab.ts",

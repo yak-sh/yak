@@ -1,6 +1,6 @@
 import { equal, ok, test } from '@yaks/testing'
 import type { Arrival } from '@yaks/phone'
-import { lineArrived } from './operator-line.ts'
+import { lineArrived } from './operator-texts.ts'
 import { memoryBucket } from '@yaks/blob/memory'
 import { space } from './directory-fixture.ts'
 import { attached } from './attachments.ts'

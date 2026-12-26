@@ -768,7 +768,7 @@ export let connectionActs = <E extends ActsEnv>({
         ))
       await timing.time('connection_ready', () => ready(env, eid))
       // A person's own number is set up once its key is kept, where a phone
-      // connects one through this integration (operator-line.ts).
+      // connects one through this integration (./own-numbers.ts).
       let [number] = login ? [] : await Promise.all([
         timing.time('connection_check', async () => {
           return await lined(env, integration, eid)

@@ -60,7 +60,7 @@ export type Request = {
   // In a group text, everyone else in it besides its sender (`address`) and
   // the number it reached (`reply_to`), who all read the answer; `person`
   // is the guest who stands for the group, whose one conversation is the
-  // group's (operator-texts.ts `textedOperator`).
+  // group's (./operator-text-arrivals.ts `textedOperator`).
   group?: string[]
   // In a group text, those in `group` the number it reached may not text:
   // they have not agreed to its texts or replied STOP to it (operator-signup.ts
@@ -72,7 +72,7 @@ export type Request = {
   // In a group text, whether the words named the Operator (@yaks/session/turn
   // `named`).
   addressed?: boolean
-  // Sent to sign up (./operator-letters.ts, operator-texts.ts `arrived`): their
+  // Sent to sign up (./operator-letters.ts, ./operator-text-arrivals.ts `arrived`): their
   // first words to yaks.app, unless they had signed up before.
   signup?: boolean
   // The model that answers it, where not the Operator's own (a call's,

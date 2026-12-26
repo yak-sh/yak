@@ -345,7 +345,7 @@ export type Env = AdSettings & AiBindings & {
   SPEECH_FLOOR?: string
   SPEECH_API?: string
   // `on` signs up a stranger who texts the platform's number
-  // (operator-texts.ts `signedUp`); anything else leaves their text unread.
+  // (@yaks/operator/operator-text-arrivals `signedUp`); anything else leaves their text unread.
   // Off until the toll-free verification covers it (T-138775). Read per text,
   // so it is one `wrangler secret put` and no deploy, as CIMD is.
   TEXT_SIGNUP?: string

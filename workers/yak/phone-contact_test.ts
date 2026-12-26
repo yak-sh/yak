@@ -15,7 +15,7 @@ import {
 } from '@yaks/identity/signin'
 import { costOf } from '@yaks/billing/text-spend'
 import { consentEid } from '@yaks/phone'
-import { REPLIES } from './operator-texts.ts'
+import { REPLIES } from '@yaks/operator/operator-text-words'
 
 let setup = async (name: string, old?: string) => {
   let { env, dir } = platform('phone-proof-' + name)

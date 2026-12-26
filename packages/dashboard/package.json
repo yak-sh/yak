@@ -3,6 +3,7 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./number-login": "./number-login.ts",
     "./places": "./places.ts",
     "./update-rows": "./update-rows.ts",
     "./vocab": "./vocab.ts",
@@ -114,6 +115,8 @@
   "license": "Apache-2.0",
   "description": "The signed-in app around a person's work: the places an app offers in its sidebar, the Updates that wait on them, and yaks.app's signed-in pages.",
   "dependencies": {
+    "@yaks/host": "0.2.43",
+    "@yaks/phone": "0.2.43",
     "@yaks/api": "0.2.43",
     "@yaks/blob": "0.2.43",
     "@yaks/client": "0.2.43",
