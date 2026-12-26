@@ -145,7 +145,7 @@ let receipt = (row: Bundle) => {
     id,
     to,
     ...(row.text as Comp).cut ? { cut: CUT } : {},
-    ...row.operator_text ? { text: id, from } : {},
+    ...row.operator_text ? { from } : {},
     delivery: deliveryProgress(row, 'the texting service'),
     ...(row.deliver as Comp).withdrawn ? { draft: row.doc } : {},
   })

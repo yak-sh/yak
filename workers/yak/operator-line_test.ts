@@ -331,6 +331,7 @@ let status = async (id: string, unsend = false, author = person) =>
 let draftCall = crypto.randomUUID()
 let draft = JSON.parse(String(await send(draftCall)))
 let replay = JSON.parse(String(await send(draftCall)))
+let pendingStatus = await status(draft.id)
 let otherWriter = await assertRejects(
   () => status(draft.id, true, victim),
   Error,
@@ -513,6 +514,15 @@ test('a voip.ms connection is checked and lists every number on the account, cha
       ['+12695550122', 'Fax', false, undefined],
     ],
   )
+})
+
+test('phone_send and text_status identify the message by id, without a misleading text field', () => {
+  assertEquals(pendingStatus, draft)
+  assertEquals(completed.id, JSON.parse(String(resumed)).id)
+  for (let receipt of [draft, pendingStatus, completed]) {
+    assertEquals(receipt.from, '+12695550111')
+    assertEquals('text' in receipt, false)
+  }
 })
 
 test('the author can withdraw a queued phone_send as a draft before the carrier is contacted', () => {
