@@ -2,7 +2,7 @@
 // in the pane at the page's right (frame.ts `Aside`), under what the
 // conversation is doing now, the lists their servers offer that do not wait
 // on them (what is working now, spending). What waits on them lives in
-// Updates from <Operator> (operator-page.ts `updatesPage`), counted on the
+// Updates from <Operator> (./updates-pages.ts `updatesPage`), counted on the
 // side's one bell. The lists stand hidden until one has something in it
 // (@yaks/operator/operator-lists-browser); on a phone, or beside an app, the pane is
 // one press away, from the bar's button.

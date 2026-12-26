@@ -1182,7 +1182,7 @@ let sentFrom = (req: Request, env: Env) => {
 }
 
 // The person's Updates from every space's Operator they talk with, at
-// `/updates` (operator-page.ts `allUpdatesPage`), beside the side of
+// `/updates` (@yaks/operator/updates-pages `allUpdatesPage`), beside the side of
 // the space they came from (`?in=`), else their own. An address from before the space was in
 // the path (`?space=`) still goes to that space's Updates.
 let everyUpdate = async (

@@ -485,7 +485,7 @@ export let storeDoor = (
     if (asked.space != who.space || !who.conversation) return Response.json([])
     let answer = await who.conversation(asked)
     // One that is missing, or not theirs, is no row, as any query's is: a 404
-    // from here says the object has no such door (operator-page.ts
+    // from here says the object has no such door (./store-answer.ts
     // `storeAnswer`).
     if (answer.status == 404) return Response.json([])
     if (!answer.ok) return answer
@@ -697,7 +697,7 @@ export let storeDoor = (
   ): Promise<Response> => {
     let bundles = bundlesIn(await request.clone().text())
     // Refused alike whether what it names is missing or another's. A 404 from
-    // here says the object has no such door (operator-page.ts `storeAnswer`).
+    // here says the object has no such door (./store-answer.ts `storeAnswer`).
     let missing = (message: string) =>
       Response.json({ error: 'Denied', message }, { status: 403 })
     if (who.taskSeat) {

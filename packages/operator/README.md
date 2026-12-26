@@ -119,6 +119,9 @@ Each name below is an export of `@yaks/operator`.
   ways to reach the Operator) and `chat-script` (what the page runs).
   `page-assets` lists the files it loads, and `page-words` the words its graph
   holds.
+- What the page asks: `page-requests` (words sent, files, settings and
+  attachments), `store-answer` (its store's doors and sockets) and
+  `conversation-read` (the conversation it opens on), each over its host.
 - A TV paired by a code: `screen-pair` (the code and its row), `screen-door`
   (the TV's doors and the phone's, over the host's directory, sign-in and
   preview links), `screen-view` (their pages).

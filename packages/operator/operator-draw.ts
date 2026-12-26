@@ -190,7 +190,7 @@ export type Read = {
 }
 
 /** The files a person sent, or a step brought back, each opening the
- * original (yaks.app's operator-page.ts `?attachment=`, answered on either page). `row`
+ * original (./page-requests.ts `?attachment=`, answered on either page). `row`
  * is the request or the step's result the files came with. */
 export let attached = (
   row: string,

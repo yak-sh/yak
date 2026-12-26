@@ -327,7 +327,7 @@ let shipped = (space: string, [app, n]: string[]) =>
   SLUG.test(app) && /^[1-9][0-9]*$/.test(n)
     ? { space, view: 'versions' as const, version: { app, version: +n } }
     : null
-/** A version of an app's own page (operator-page.ts `versionPage`): what it
+/** A version of an app's own page (@yaks/operator/version-page): what it
  * changed, as its release says, and the way to it as it shipped.
  *
  * ```ts

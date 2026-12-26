@@ -35,7 +35,7 @@ let refusal = async (response: Response, otherwise: string) => {
 
 /** Allows notifications on this browser: subscribes it with yaks.app's
  * public VAPID `key` (@yaks/push/browser `subscribe`, the worker at
- * /worker.js) and keeps the subscription at `at` (operator-page.ts `?push`).
+ * /worker.js) and keeps the subscription at `at` (./page-requests.ts `?push`).
  * Call it from the press itself: a browser asks only then. While the push
  * service refuses, it tries again later, calling `waiting` once. */
 export let allow = async (
@@ -65,7 +65,7 @@ export let allow = async (
 
 /** Takes away the notifications this device shows of things the person
  * read or answered since, asking the page's Operator at `at` which
- * (operator-page.ts `?handled`). */
+ * (./page-requests.ts `?handled`). */
 export let tidied = (at: string): ReturnType<typeof tidy> =>
   tidy(async (tags) => {
     let response = await fetch(`${at}?handled=1`, {
@@ -101,7 +101,7 @@ let due = (root: Document, box: HTMLElement, signal?: AbortSignal) =>
  * now, is offered nothing; an iPhone's browser says to add the page to the
  * Home Screen; one that can be allowed offers the press, which allows it and
  * chooses notifications as the way the person is alerted. Not now is kept on
- * the person (operator-page.ts `?alerts`), and the offer says where alerts
+ * the person (./page-requests.ts `?alerts`), and the offer says where alerts
  * are turned on instead. */
 export let offer = async (root: Document = document, signal?: AbortSignal) => {
   let box = root.querySelector<HTMLElement>('[data-alerts-offer]')

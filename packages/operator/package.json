@@ -304,7 +304,10 @@
     "./screen-door": "./screen-door.ts",
     "./screen-view": "./screen-view.ts",
     "./settings-page": "./settings-page.ts",
-    "./tasks-page": "./tasks-page.ts"
+    "./tasks-page": "./tasks-page.ts",
+    "./page-requests": "./page-requests.ts",
+    "./store-answer": "./store-answer.ts",
+    "./conversation-read": "./conversation-read.ts"
   },
   "runs": {
     "./operator-chat": [
