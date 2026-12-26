@@ -377,6 +377,14 @@ export let queryRefusal = (
       " lists one app's.",
     ))
   }
+  if (at == PLATFORM_STORE && word == 'app_role') {
+    return explain(words(
+      `.app_role rows are in each app's own store, not in ${PLATFORM_STORE}. `,
+      'List an app’s roles with ',
+      call('app_roles', { space: '<space>', app: '<app>' }),
+      ' (app_roles, the tool that reads them).',
+    ))
+  }
   if (word == 'expand') {
     let fields = at == PLATFORM_STORE
       ? '.member&.fields=member.space.space.slug'
