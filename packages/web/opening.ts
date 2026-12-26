@@ -106,11 +106,11 @@ let SCRIPT = `(o, pages, forgot) => {
     line: ["Part of this page didn't load, so it may not work."],
   }
   let reported = false
-  let report = (message, cause) => {
+  let report = (message, cause, stack) => {
     if (reported || checked) return
     reported = true
     try {
-      let body = JSON.stringify({ message, cause, stack: 'Error: ' + message + '\\n    at ' + location.href, page: location.href, deployment: o.deployment, mechanism: 'onerror' })
+      let body = JSON.stringify({ message, cause, stack: stack || 'Error: ' + message + '\\n    at ' + location.href, page: location.href, deployment: o.deployment, mechanism: 'onerror' })
       if (!navigator.sendBeacon?.(o.report, body)) {
         fetch(o.report, { method: 'POST', body, keepalive: true }).catch(() => {})
       }
@@ -281,7 +281,13 @@ let SCRIPT = `(o, pages, forgot) => {
     let own = !broke && file && ownFile(file)
     if (!own) return
     if (t == window) {
-      broke = { message: (e.message || 'A script failed') + ' at ' + file }
+      let text = e.message || 'A script failed'
+      let at = file + (e.lineno ? ':' + e.lineno + (e.colno ? ':' + e.colno : '') : '')
+      let stack = e.error?.stack
+      if (typeof stack != 'string' || !stack) stack = 'Error: ' + text
+      // Some browser errors have no frames. Keep the event's own location too.
+      if (!stack.split('\\n').slice(1).join('\\n').includes(at)) stack += '\\n    at ' + at
+      broke = { message: text + ' at ' + file, stack }
       return
     }
     let load = missed(e, own)
@@ -335,7 +341,7 @@ let SCRIPT = `(o, pages, forgot) => {
   let reportMiss = (event) => {
     if (!broke || !window[early]) return
     let miss = broke
-    if (!miss.file) return report(miss.message)
+    if (!miss.file) return report(miss.message, undefined, miss.stack)
     telling ??= refuses(miss.file)
       .then((news) => { if (news) report(miss.message, miss.cause) })
     event?.detail?.waitUntil?.(telling)

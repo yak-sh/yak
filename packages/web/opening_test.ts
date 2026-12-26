@@ -49,6 +49,7 @@ let opening = (
     message: string
     page: string
     cause?: string
+    stack?: string
     deployment?: string
   }[] = []
   let resources = new Map<string, object>()
@@ -372,6 +373,30 @@ test('a failed script is reported here only where the page reporter never ran', 
   equal(failed(false), [
     'TypeError: x is undefined at https://yaks.app/_yak/chat.js',
   ])
+})
+
+test('the fallback keeps the stack and location of an early script exception', () => {
+  let file = 'https://yaks.app/ada'
+  let at = `    at ${file}:42:15`
+  let frame = '    at open (https://yaks.app/_yak/chat.js:5:7)'
+  let reported = (stack?: string) => {
+    let p = opening(undefined, { reporter: false })
+    p.parsed()
+    p.fire('error', {
+      target: p.window,
+      message: 'Uncaught TypeError: setup is not a function',
+      filename: file,
+      lineno: 42,
+      colno: 15,
+      error: stack ? { stack } : null,
+    })
+    p.loaded()
+    return p.reports[0]?.stack
+  }
+  let stack = `TypeError: setup is not a function\n${frame}`
+  equal(reported(`${stack}\n${at}`), `${stack}\n${at}`)
+  equal(reported(stack), `${stack}\n${at}`)
+  equal(reported(), `Error: Uncaught TypeError: setup is not a function\n${at}`)
 })
 
 let failedLoad = (page: ReturnType<typeof opening>) => {
