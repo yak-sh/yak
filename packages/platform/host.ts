@@ -16,6 +16,7 @@
 import type { Naming } from '@yaks/mail/mailboxes'
 import type { Site } from '@yaks/mail/member-letters'
 import { INVITED, PLATFORM, SLUG } from './names.ts'
+import type { ManageView } from './routes.ts'
 
 /** A deployment: its addresses, and which deploy of it is running, read
  * from its bindings, so a Worker's env is one. */
@@ -30,6 +31,9 @@ export type Host = {
   /** the path of its Connections page, on a server whose one person keeps
    * them all; a space's settings page when unset */
   CONNECTIONS_PAGE?: string
+  /** the pages it draws beside a space's conversation, on a server that has
+   * only some of them; every one when unset */
+  pages?: readonly ManageView[]
   /** `1` on a local run, where `x-yak-host` may name the hostname */
   LOCAL_DEV?: string
   /** which deploy is running */

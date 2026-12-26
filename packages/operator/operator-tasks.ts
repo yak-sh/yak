@@ -112,11 +112,18 @@ let agentNames = async (store: Pick<Graph, 'read'>, shown: Bundle[]) => {
   })
 }
 
-/** The shared Tasks view's ordinary queries, in order. App groups are
- * already read by the space frame; the store's projects aren't shown here. */
-export let taskPageQuery = (person: string): string => {
-  let { needs, goals, tasks, count } = asksOf(() => true, person)
-  return [needs, goals, tasks, count].join('; ')
+/** Whether a store's vocabulary has a component. */
+type Has = (name: string) => boolean
+
+/** The shared Tasks view's ordinary queries, in order, of a store that `has`
+ * their components. App groups are already read by the space frame; the
+ * store's projects aren't shown here. */
+export let taskPageQuery = (
+  person: string,
+  has: Has = () => true,
+): string => {
+  let { needs, goals, tasks, count } = asksOf(has, person)
+  return [needs, goals, tasks, count].filter(Boolean).join('; ')
 }
 
 /** The Tasks view's answers as a space member, including a read-only seat. The
@@ -375,8 +382,8 @@ let DETAIL = [
 ]
 
 /** The ordinary query for a task or other entity opened from the page. */
-export let taskDetailQuery = (item: string): string =>
-  stringify(and(eq('entity.eid', item), fields(...DETAIL)))
+export let taskDetailQuery = (item: string, has: Has = () => true): string =>
+  stringify(and(eq('entity.eid', item), fields(...DETAIL.filter(has))))
 
 /** The eid a detail query opens, whichever components it asks for. */
 export let taskDetailItem = (query: string): string | undefined => {
@@ -392,7 +399,9 @@ export let taskPageDetail = async (
 ): Promise<TaskDetail | null> => {
   if (!minted(item)) return null
   let graph = seenBy(store, { person: who.person, member: true })
-  let [row] = await graph.read(whole(taskDetailQuery(item)))
+  let [row] = await graph.read(
+    whole(taskDetailQuery(item, (name) => !!store.vocab.comp(name))),
+  )
   if (!row || !await opensItem(store, who, row)) return null
   if (!row.task) return { row: (await store.readable([row]))[0] }
   let [[old], [arrived], [carried]] = await Promise.all([

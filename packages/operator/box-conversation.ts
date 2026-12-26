@@ -16,6 +16,12 @@ import { conversed } from './operator-acting.ts'
 import { askedOf } from './operator-arrival.ts'
 import { CHANNELED } from './channel-move.ts'
 import { ESCALATIONS } from './operator-escalation-move.ts'
+import { MEMORY_OWNERS } from './operator-memory.ts'
+import { HUNG_OWNERS, OWNERS } from './operator-owner.ts'
+import { HUNG_REPAIR } from './operator-owner-move.ts'
+import type { Request } from './operator-receive.ts'
+import { SUMMARIES } from './operator-summary-move.ts'
+import { ORACLES } from './oracle-move.ts'
 import type { OperatorFrames } from './operator-host.ts'
 import { intakeFailure } from './operator-intake.ts'
 import { rootAt, SPACED } from './operator-root.ts'
@@ -33,12 +39,21 @@ export let boxSpace = (person: string): string =>
 
 /** The host's graph as the Operator's readers take it. It never kept the rows
  * an older Operator store did, so the passes that move them are marked done:
- * one would read every transcript line the host holds. */
+ * one would read every transcript line the host holds. Its rows are its
+ * person's, and one naming no owner is in their sight. */
 export let boxStore = (host: Host, space: string): OperatorStore => {
   let marks = new Map([
     [SPACED, space],
     [CHANNELED, '1'],
-    [ESCALATIONS, 'done'],
+    ...[
+      ESCALATIONS,
+      OWNERS,
+      HUNG_OWNERS,
+      HUNG_REPAIR,
+      MEMORY_OWNERS,
+      ORACLES,
+      SUMMARIES,
+    ].map((key): [string, string] => [key, 'done']),
   ])
   return {
     ...graphedOver(host),
@@ -60,6 +75,17 @@ let wearing = async (
   if (!row?.persona) throw new Error(`The page names no persona: ${said}`)
   let project = part(row, 'persona')?.home as string | undefined
   return { persona, ...project ? { project } : {} }
+}
+
+// What is said before words about something: the update or task they answer,
+// as yaks.app's Operator is told it.
+let aboutWords = async (g: Graph, request: Request, item: string) => {
+  if (!request.about) return ''
+  let { framings } = await import('./operator-framings.ts')
+  let [about] = await g.get([request.about])
+  // No chat bot and no site's address reach this page.
+  let by = framings({ chat: { platforms: {} }, rebuilding: '' } as never)
+  return by[request.channel]?.(request, item, about) ?? ''
 }
 
 /** Gives the words that arrived as `item` to their person's conversation,
@@ -96,7 +122,8 @@ export let takeIn = async (
     let [chosen] = await g.read(
       line`.entry.session=${session}&.using&.limit=1&.fields=entity.eid`,
     )
-    let framing = replyContext(row)
+    let framing = replyContext(row) +
+      await aboutWords(g, asked as unknown as Request, item)
     let words = {
       session,
       item,

@@ -3,13 +3,6 @@
 // directory's offers, requests and messages, and a space's files and drafts,
 // which a choice on a card shows. The host lends how each is reached.
 import type { Desk } from '@yaks/dashboard/updates-across'
-import { UPDATE_WAITING, waitingFrom } from '@yaks/dashboard/update-waiting'
-import { actedOf, updateAct } from '@yaks/dashboard/updates-act'
-import {
-  type UpdatesAsked,
-  updatesFound,
-  updatesRead,
-} from '@yaks/dashboard/updates-read'
 import {
   answerTransfer,
   transferUpdates,
@@ -35,6 +28,7 @@ import {
 import { type AppDraft, draftsOf, theirs } from '@yaks/release/written'
 import { fileAnswer } from '@yaks/serving/space-file'
 import { CallError } from '@yaks/tools/errors'
+import { storeDesk } from './store-desk.ts'
 
 /** What Updates read of a deploy's env. */
 export type DeskEnv = Host & {
@@ -91,21 +85,11 @@ export type UpdatesDesks<E> = {
 export let updatesDesks = <E extends DeskEnv>(
   host: DeskHost<E>,
 ): UpdatesDesks<E> => {
-  // One read of their Updates, asked of the space's Operator store.
-  let readOf = async (
-    env: E,
-    space: Space,
-    who: Who,
-    asked: Omit<UpdatesAsked, 'space'>,
-  ) =>
-    updatesFound(
-      await host.query(
-        env,
-        space,
-        who,
-        updatesRead({ ...asked, space: space.eid }),
-      ) as Bundle[],
-    )
+  let kept = (env: E) =>
+    storeDesk({
+      query: (...asked) => host.query(env, ...asked),
+      apply: (...written) => host.apply(env, ...written),
+    })
 
   let updatesDesk = (env: E, held?: Directory): Desk<Who> => {
     let opened = held
@@ -113,29 +97,7 @@ export let updatesDesks = <E extends DeskEnv>(
     return {
       host: env,
       clock: env.CLOCK,
-      read: async (space, who, filter) => {
-        let read = await readOf(env, space, who, filter)
-        if (!read?.updates) throw new Error('The Operator answered no Updates')
-        return { updates: read.updates, waiting: read.waiting ?? 0 }
-      },
-      count: async (space, who) => {
-        let [row] = await host.query(
-          env,
-          space,
-          who,
-          UPDATE_WAITING,
-        ) as Bundle[]
-        if (!row) throw new Error('The Operator answered no Updates count')
-        return waitingFrom(row).count
-      },
-      act: async (space, who, acting) => {
-        let acted = actedOf(
-          await host.apply(env, space, who, [updateAct(acting)]),
-        )
-        let { refused } = acted
-        if (refused) throw new CallError(refused.code, refused.message)
-        return acted
-      },
+      ...kept(env).desk,
       requests: async (space, who, history, files) =>
         (await Promise.all([
           transferUpdates(dir(), space, who, history),
@@ -184,10 +146,7 @@ export let updatesDesks = <E extends DeskEnv>(
     let missing = (what: string) =>
       new Response(`That ${what} is missing.`, { status: 404 })
     if (q.has('shown')) {
-      let file = (await readOf(env, space, who, {
-        shown: q.get('shown') ?? '',
-        eid: q.get('eid') ?? '',
-      }))?.file
+      let file = await kept(env).shown(space, who, q)
       return file ? fileAnswer(env.BLOBS, space, file, req) : missing('file')
     }
     if (!q.has('draft')) return undefined

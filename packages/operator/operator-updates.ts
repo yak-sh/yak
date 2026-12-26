@@ -589,6 +589,8 @@ let keptOf = async (
 }
 
 let snoozedOf = async (store: Store, person: string) => {
+  // A store with no @yaks/wake holds nothing snoozed.
+  if (!store.vocab.comp('snoozed')) return []
   let [mine, roots] = await Promise.all([
     store.g.read(
       line`.subscription.actor=${person}&.snoozed&.fields=subscription.target`,

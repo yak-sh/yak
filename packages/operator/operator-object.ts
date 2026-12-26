@@ -321,7 +321,8 @@ export let spaceObject = (host: SpaceHost) => (object: Durable): Spec => {
 
   let people = personDoor({
     open,
-    work,
+    press: work,
+    kernel: { work, give },
     armed: () => arming,
     seat: host.seat,
     reads,
@@ -334,7 +335,6 @@ export let spaceObject = (host: SpaceHost) => (object: Durable): Spec => {
       return conversationRead(read, held, args, threaded, paint, channels)
     },
     assets: host.assets,
-    give,
     update: host.update,
     mentions: host.mentions,
     took,

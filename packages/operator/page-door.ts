@@ -17,13 +17,36 @@ import { contentType } from '@yaks/blob/identify'
 import { sentType } from '@yaks/blob/upload'
 import type { Host as Machine } from '@yaks/host'
 import type { Bundle } from '@yaks/graph'
+import { whole } from '@yaks/query'
 import { nobody, type Who } from '@yaks/platform/caller'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Host } from '@yaks/platform/host'
 import { calledOf, REACH, TAB_PERSON } from '@yaks/platform/names'
-import { chatPath, managePath, manifestPath } from '@yaks/platform/routes'
+import {
+  chatPath,
+  managePath,
+  type ManageView,
+  manifestPath,
+  talkPath,
+} from '@yaks/platform/routes'
 import { BROWSER_ZONE, timeZone } from '@yaks/dashboard/local-time'
-import { cardsSpace } from '@yaks/dashboard/update-rows'
+import { cardsSpace, updateFilter } from '@yaks/dashboard/update-rows'
+import {
+  UPDATE_WAITING,
+  type UpdateWaiting,
+} from '@yaks/dashboard/update-waiting'
+import {
+  acting,
+  type Desk,
+  updatesAnswer,
+  updatesApply,
+} from '@yaks/dashboard/updates-across'
+import { fileShown } from '@yaks/serving/space-file'
+import { asksOf } from '@yaks/task/queries'
+import { CallError } from '@yaks/tools/errors'
+import { lookingAhead } from '@yaks/ui/ahead'
+import { caught } from '@yaks/workerd/defects'
+import { clock } from '@yaks/workerd/timing'
 import { boxLists } from './box-lists.ts'
 import { boxSpace, boxStore, heeding } from './box-conversation.ts'
 import { fileAnswer, formSent } from './chat-files.ts'
@@ -31,21 +54,31 @@ import { choicePressed } from './lists-reader.ts'
 import { listRows, listsSpace } from './operator-lists.ts'
 import { wordsSent } from './chat-form.ts'
 import { chatPages, type Conversation } from './chat-page.ts'
+import { inChat } from './operator-access.ts'
 import { storeDoor } from './operator-api.ts'
 import { draftsSpace, operatorWrite } from './operator-drafts.ts'
 import type { File as Kept } from './operator-files.ts'
 import { conversationRead, operatorFrames } from './operator-host.ts'
-import { KEPT } from './operator-kernel-marks.ts'
+import { KEPT, TASKS } from './operator-kernel-marks.ts'
 import { personDoor } from './operator-person-door.ts'
 import { operatorReading, readingOf } from './operator-reading.ts'
 import { seated } from './operator-seat.ts'
 import { operatorSend } from './operator-send.ts'
 import { talkAsked } from './operator-talk.ts'
+import { storeDesk } from './store-desk.ts'
 import { installing } from './talk-page.ts'
+import type { Beside } from './talk-side.ts'
+import { tasksPages } from './tasks-page.ts'
+import { updatesPages } from './updates-pages.ts'
 import { BOX, type PageOptions } from './page-options.ts'
 import { waitingWords } from './waiting-words.ts'
 
 type Env = Host
+
+// The pages this host draws beside the conversation. A Dashboard shows a
+// space's apps and their releases, and the Manage pages its people, plan and
+// domains, none of which a host keeps in its own graph.
+let PAGES: ManageView[] = ['tasks', 'updates']
 
 let refused = (status: number, message: string) =>
   Response.json({ error: 'Refused', message }, { status })
@@ -55,7 +88,11 @@ let refused = (status: number, message: string) =>
 let apexOf = ({ hostname, host, port }: URL): string =>
   /^[\d.]+$|^\[/.test(hostname) ? `localhost${port && ':' + port}` : host
 
-let envOf = (url: URL): Env => ({ ORIGIN: url.origin, APEX: apexOf(url) })
+let envOf = (url: URL): Env => ({
+  ORIGIN: url.origin,
+  APEX: apexOf(url),
+  pages: PAGES,
+})
 
 /** The lines of a tab's page graph the Operator's store answers. */
 let ours = (line: string) =>
@@ -113,12 +150,10 @@ export let pageDoor = (
   if (unheed) host.defer(unheed)
   let lists = boxLists(host)
   let memory = {}
-  let later = () =>
-    Promise.reject(new Error('No Operator is at work on this host'))
   let people = personDoor({
     open: () => Promise.resolve({ store, named, door }),
-    work: later,
-    give: later,
+    press: async () =>
+      (await import('./box-approvals.ts')).boxPress(host, store, named),
     armed: () => undefined,
     seat: () => ({ space, role: 'owner' }),
     reads: queryMemory(() => memory, (answer, release) => {
@@ -206,13 +241,99 @@ export let pageDoor = (
       Promise.resolve({ newcomer: false, alerting: null, declined: false }),
   })
 
+  let read = async (who: Who, q: string, marks = {}) => {
+    let answer = await ask(who, 'query', {
+      method: 'POST',
+      body: JSON.stringify({ q }),
+    }, marks)
+    if (!answer.ok) throw new Error(`The store: ${await answer.text()}`)
+    return await answer.json()
+  }
+  let updates = storeDesk({
+    query: (_space, who, q) => read(who, q),
+    apply: async (_space, who, rows) => {
+      let answer = await written(who, rows)
+      if (!answer.ok) throw new Error(`The store: ${await answer.text()}`)
+      return await answer.json()
+    },
+  })
+  // Offers, friends and proposed changes are a directory's, and this host has
+  // none to answer.
+  let none = () =>
+    Promise.reject(new CallError('missing', 'This server keeps no such row.'))
+  let desk = (env: Env): Desk<Who> => ({
+    host: env,
+    ...updates.desk,
+    requests: () => Promise.resolve([]),
+    messages: () => Promise.resolve([]),
+    seated: () => Promise.resolve([{ space, role: 'owner' }]),
+    seat: (at) => Promise.resolve(at == eid ? { space, role: 'owner' } : {}),
+    proposal: none,
+    transfer: none,
+    friend: none,
+    message: none,
+  })
+  let { updatesPage } = updatesPages<Env>({
+    desk,
+    lists: lists.listingOf,
+    rows: () => Promise.resolve([]),
+    visits: () => Promise.resolve([]),
+  })
+  let tasksPage = tasksPages<Env>({
+    query: (_env, _space, who, q) =>
+      read(who, q, { [TASKS]: '1', 'x-yak-kernel': '1' }),
+    has: (name) => !!host.vocab.comp(name),
+    groups: async () => {
+      let { projects } = asksOf((name) => !!host.vocab.comp(name))
+      let rows = projects ? await graph.read(whole(projects)) : []
+      return rows.map((b) => ({
+        eid: b.entity.eid,
+        title: (b.doc as { title?: string } | undefined)?.title ?? 'Project',
+      }))
+    },
+    nothingHere: () => refused(404, 'Not here.'),
+  })
+  let beside = async (who: Who): Promise<Beside> => {
+    let [name, waiting] = await Promise.all([
+      named(who.person!),
+      updates.desk.count(space, who).catch((error) => {
+        caught(error, { request: 'Updates count', space: slug })
+        return undefined
+      }),
+    ])
+    return {
+      name,
+      ...waiting == null ? {} : { waiting: new Map([[slug, waiting]]) },
+    }
+  }
+
+  // The store counts Updates without knowing what its space is called.
+  let slugged = (bundles: Bundle[]) =>
+    bundles.map((b) =>
+      b.updateWaiting
+        ? { ...b, updateWaiting: { ...b.updateWaiting as UpdateWaiting, slug } }
+        : b
+    )
   // The person's lists, where a page asks for them after it is drawn.
   let listed = async (person: string) =>
     listRows(person, eid, (await lists.listsOf({}, person, eid)).lists)
 
   let listening = (person: string): Listening => ({
     open: (sink, id, query, read, writer) =>
-      typeof query == 'string' && listsSpace(query) == eid
+      query == UPDATE_WAITING
+        ? door.subs.open(
+          (frame) =>
+            sink(
+              frame.bundles
+                ? { ...frame, bundles: slugged(frame.bundles) }
+                : frame,
+            ),
+          id,
+          query,
+          read,
+          writer,
+        )
+        : typeof query == 'string' && listsSpace(query) == eid
         ? void listed(person).then(
           (bundles) => sink({ id, bundles, reset: true }),
           (error) => {
@@ -318,15 +439,48 @@ export let pageDoor = (
     if (url.searchParams.has('attachment')) return attachment(url)
     let base = chatPath(slug)
     let open = decodeURIComponent(url.pathname.slice(base.length + 1)) || 'new'
+    // Another session's words open on that session's own page.
+    if (
+      open != 'new' &&
+      !await inChat(store, open, { person: who.person!, space: eid })
+    ) {
+      return new Response(null, {
+        status: 303,
+        headers: { location: `/${encodeURIComponent(open)}` },
+      })
+    }
     let from = Number(url.searchParams.get('from') ?? NaN)
     return await pages.chatPage(
       envOf(url),
       space,
       who,
       open,
-      { name: await named(who.person!) },
+      beside(who),
       undefined,
       Number.isFinite(from) ? from : undefined,
+    )
+  }
+  let updated = async (req: Request, who: Who, url: URL) => {
+    let env = envOf(url)
+    if (req.method == 'POST') {
+      return await updatesAnswer(desk(env), req, space, who).catch((error) => {
+        if (error instanceof CallError) return refused(400, error.message)
+        throw error
+      })
+    }
+    if (url.searchParams.has('shown')) {
+      let file = await updates.shown(space, who, url.searchParams)
+      if (!file) return refused(404, 'That file is missing.')
+      let kept = await openedIn(host.artifacts, file.address)
+      return fileShown(await kept?.read(), file, req)
+    }
+    return await updatesPage(
+      env,
+      space,
+      who,
+      beside(who),
+      updateFilter(url.searchParams),
+      !lookingAhead(req),
     )
   }
   let carried = (path: 'query' | 'apply') => async (req: Request, who: Who) =>
@@ -341,7 +495,22 @@ export let pageDoor = (
     {
       method: 'GET',
       path: manifestPath(slug),
-      handle: theirs(() => installing(space)),
+      handle: theirs((_req, _who, url) => installing(space, envOf(url))),
+    },
+    { method: '*', path: talkPath('updates', slug), handle: theirs(updated) },
+    {
+      method: '*',
+      path: talkPath('tasks', slug),
+      handle: theirs((req, who, url) =>
+        tasksPage(
+          req,
+          envOf(url),
+          space,
+          { ...who, person: who.person! },
+          () => beside(who),
+          url,
+        )
+      ),
     },
     {
       method: 'POST',
@@ -365,18 +534,31 @@ export let pageDoor = (
       path: `${REACH}/query`,
       handle: theirs(async (req, who, url) => {
         let q = url.searchParams.get('q') ?? ''
-        return listsSpace(q) == eid
+        return q == UPDATE_WAITING
+          ? Response.json(slugged(await read(who, q)))
+          : listsSpace(q) == eid
           ? Response.json(await listed(who.person!))
           : ours(q) == eid
-          ? carried('query')(req, who)
+          ? await carried('query')(req, who)
           : Response.json([])
       }),
     },
     {
       method: 'POST',
       path: `${REACH}/apply`,
-      handle: theirs(async (req, who) => {
-        let write = operatorWrite(await req.json())
+      handle: theirs(async (req, who, url) => {
+        let rows = await req.json()
+        if (acting(rows)) {
+          let c = clock()
+          return updatesApply(
+            desk(envOf(url)),
+            rows,
+            who.person!,
+            undefined,
+            c,
+          )
+        }
+        let write = operatorWrite(rows)
         return write?.space == eid
           ? written(who, write.bundles)
           : refused(403, 'This host keeps no such row.')

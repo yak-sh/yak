@@ -14,7 +14,10 @@ import {
   chatPath,
   dashboardPath,
   managePath,
+  type ManageView,
+  serves,
   type Setting,
+  single,
   talkPath,
   viewTitles,
 } from '@yaks/platform/routes'
@@ -118,12 +121,13 @@ export let sideTree = (
   let view: SideView = {
     person: facts.person ?? '',
     here,
+    ...single(env) ? { single: true } : {},
     talk: {
       space,
       open: current.find((c) => c && !VIEWS.includes(c)) ?? 'new',
       app,
       all: current.includes('all'),
-      at: `https://${spaceHost(env, slug)}`,
+      at: serves(env, 'apps') ? `https://${spaceHost(env, slug)}` : '',
       here: at,
     },
     ...facts.waiting ? { counts: Object.fromEntries(facts.waiting) } : {},
@@ -138,7 +142,9 @@ export let sideTree = (
     label: viewTitles[key],
     names: viewTitles[key],
   })
-  let pages = managing({ ...facts, owner }).map((key): Item => ({
+  let drawn = (view: ManageView, item: Item) => serves(env, view) ? [item] : []
+  let managed = managing({ ...facts, owner }).filter((key) => serves(env, key))
+  let pages = managed.map((key): Item => ({
     href: managePath(key, slug),
     label: viewTitles[key],
     names: viewTitles[key],
@@ -159,7 +165,7 @@ export let sideTree = (
           id: 'side-operator',
           label: here.title || slug,
           items: [
-            talk('dashboard', icons['layout-grid']),
+            ...drawn('dashboard', talk('dashboard', icons['layout-grid'])),
             {
               href: chatPath(slug),
               current: !setting && !app &&
@@ -167,36 +173,40 @@ export let sideTree = (
               icon: icons['message-circle'],
               label: here.operator || 'Operator',
             },
-            talk('tasks', icons['list-checks']),
-            {
+            ...drawn('tasks', talk('tasks', icons['list-checks'])),
+            ...drawn('updates', {
               ...talk('updates', icons.bell),
               across: { slug, count: countOf(facts.waiting, slug), plus },
-            },
-            {
-              href: pages[0].href,
-              names: pages[0].names,
-              icon: icons['sliders-horizontal'],
-              label: 'Manage',
-              items: pages,
-            },
+            }),
+            ...pages.length
+              ? [{
+                href: pages[0].href,
+                names: pages[0].names,
+                icon: icons['sliders-horizontal'],
+                label: 'Manage',
+                items: pages,
+              }]
+              : [],
           ],
         },
-        {
-          ...parts.apps!,
-          all: owner
-            ? { href: managePath('apps', slug), label: 'Manage apps' }
-            : undefined,
-        },
+        ...parts.apps
+          ? [{
+            ...parts.apps,
+            all: owner
+              ? { href: managePath('apps', slug), label: 'Manage apps' }
+              : undefined,
+          }]
+          : [],
       ],
     },
-    footer: [{
+    footer: !facts.admin && !serves(env, 'account') ? [] : [{
       id: 'side-account',
       label: 'Account',
       items: [
         ...facts.admin
           ? [{ href: ADMIN, icon: icons.shield, label: 'Admin' }]
           : [],
-        {
+        ...drawn('account', {
           href: managePath('account'),
           label: viewTitles.account,
           names: viewTitles.account,
@@ -205,7 +215,7 @@ export let sideTree = (
             ? { person: facts.person, name: facts.name.trim() }
             : undefined,
           current: mine,
-        },
+        }),
       ],
     }],
   }

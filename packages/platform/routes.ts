@@ -321,6 +321,36 @@ export let chatPath = (space: string, open = 'new'): string =>
     : open == 'new'
     ? home(space)
     : `${managePath('operator', space)}/${open}`
+/** Whether a deployment draws the page `view` (`Host.pages`), so a link to it
+ * leads somewhere.
+ *
+ * ```ts
+ * import { serves } from '@yaks/platform/routes'
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(serves({}, 'people'), true)
+ * assertEquals(serves({ pages: ['tasks'] }, 'people'), false)
+ * ```
+ */
+export let serves = (env: Host, view: ManageView): boolean =>
+  !env.pages || env.pages.includes(view)
+
+/** Whether a deployment keeps one space and makes no other: a server of a
+ * person's own. */
+export let single = (env: Host): boolean => !serves(env, 'space')
+
+/** Where a space opens: its Dashboard, or its Operator's conversation where
+ * the deployment draws none.
+ *
+ * ```ts
+ * import { homePath } from '@yaks/platform/routes'
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(homePath({}, 'ada'), '/ada')
+ * assertEquals(homePath({ pages: [] }, 'ada'), '/ada/operator')
+ * ```
+ */
+export let homePath = (env: Host, space: string): string =>
+  serves(env, 'dashboard') ? dashboardPath(space) : chatPath(space)
+
 // A version's own page, under its space's: `versions/<app>/<version>`.
 let VERSIONS = 'versions'
 let shipped = (space: string, [app, n]: string[]) =>

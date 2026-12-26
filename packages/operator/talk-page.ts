@@ -9,6 +9,7 @@ import { possessive } from '@yaks/text'
 import {
   chatPath,
   dashboardPath,
+  homePath,
   logoPath,
   MANAGE,
   managePath,
@@ -16,6 +17,8 @@ import {
   type MarkedApp,
   OPERATOR_ICON,
   rooted,
+  serves,
+  single,
   talkPath,
 } from '@yaks/platform/routes'
 import {
@@ -101,8 +104,8 @@ let installable = (space: Space): string =>
 /** A space's Operator page as a web app: what a phone installs from, and the
  * space's brand a white-labelled shell wears (native/brand.ts): its name, its
  * Operator's, and its logo as the icon where it has one. */
-export let installing = (space: Space): Response => {
-  let at = dashboardPath(space.slug)
+export let installing = (space: Space, env: Host = {}): Response => {
+  let at = homePath(env, space.slug)
   return Response.json({
     // What it was installed as before the chat moved under `/operator`, so
     // a home screen's app stays the same one.
@@ -213,10 +216,10 @@ export let talkPage = (
   if (!held(talkPath('updates', space.slug))) {
     views.push(updatesBeside(env, space, who, beside, listed))
   }
-  if (!held(allAt(space))) {
+  if (!single(env) && !held(allAt(space))) {
     views.push(allBeside(env, space, who, beside))
   }
-  if (!held(dashboardPath(space.slug))) {
+  if (serves(env, 'dashboard') && !held(dashboardPath(space.slug))) {
     views.push(dashboardOn(dashboardAt(env, space, who), null))
   }
   let slot = views.find((v) => v.canvasSlot)?.canvasSlot
@@ -262,7 +265,7 @@ export let talkPage = (
     null,
     page.status,
     html(frame({
-      corner: who.person && !who.visit
+      corner: who.person && !who.visit && serves(env, 'friends')
         ? corner({
           person: who.person,
           apex: apex(env),

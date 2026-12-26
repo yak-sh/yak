@@ -148,7 +148,8 @@ export type SideView = {
   here: Picked
   /** The space's eid, whose apps it lists, the conversation open, the app
    * beside it, whether every space's Updates is the page, where the space's
-   * apps answer, and the page's address, which switching space keeps. */
+   * apps answer (empty on a host that keeps none), and the page's address,
+   * which switching space keeps. */
   talk?: {
     space: string
     open: string
@@ -157,6 +158,8 @@ export type SideView = {
     at: string
     here?: string
   }
+  /** Whether the host keeps this one space and makes no other. */
+  single?: boolean
   /** How many of the person's Updates waited on them in each space, by
    * slug, where the page read them to draw its badges: the side draws them
    * so until the page graph says them, rather than hiding them meanwhile. */
@@ -221,7 +224,9 @@ export let sideParts = (
       all,
       (s) => switchPage({ href: talk?.here ?? chatPath(here.slug) }, s),
       [
-        { href: managePath('space'), label: 'New space', icon: Plus },
+        ...view.single
+          ? []
+          : [{ href: managePath('space'), label: 'New space', icon: Plus }],
         ...talk?.at
           ? [{
             href: `${talk.at}/`,
@@ -252,7 +257,7 @@ export let sideParts = (
         ],
       }
       : undefined,
-    apps: {
+    apps: talk && !talk.at ? undefined : {
       id: 'side-apps',
       label: 'Edit apps',
       heading: true,

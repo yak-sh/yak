@@ -13,7 +13,7 @@ import type { Panes, Space } from '@yaks/platform/directory-types'
 import type { Who } from '@yaks/platform/caller'
 import { type Host, url } from '@yaks/platform/host'
 import {
-  dashboardPath,
+  homePath,
   logoPath,
   managePath,
   type MarkedApp,
@@ -52,7 +52,7 @@ export let talkSide = (
 ): El =>
   h(Sidebar, {
     brand: brand(url(env)),
-    home: dashboardPath(space.slug),
+    home: homePath(env, space.slug),
     label: 'Menu',
     fold: {
       collapsed: !!beside.panes?.collapsed,

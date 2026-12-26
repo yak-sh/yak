@@ -9,13 +9,19 @@ import { type TaskPaths, tasksSearch } from '@yaks/task/page'
 import { PRIVATE, tasksAt } from '@yaks/task/door'
 import { updateAnchor } from '@yaks/dashboard/update-rows'
 import { breakTask } from './task-rows.ts'
-import { chatPath, talkPath, taskEntityPath } from '@yaks/platform/routes'
+import {
+  chatPath,
+  serves,
+  talkPath,
+  taskEntityPath,
+} from '@yaks/platform/routes'
 import { apex, type Host, url } from '@yaks/platform/host'
 import {
   type TaskAdded,
   taskDetailQuery,
   taskPageQuery,
 } from './operator-tasks.ts'
+import type { TaskGroup } from '@yaks/task/rows'
 import { calledOf } from './operator-calling.ts'
 import type { TaskDetail } from '@yaks/task/page'
 import { deskFrame, FRAMED } from '@yaks/dashboard/frame'
@@ -45,8 +51,13 @@ let pathsIn = (space: string, chats: boolean): TaskPaths => ({
 export type TasksHost<E> = {
   /** the Tasks query of the space's Operator store, as `who` */
   query: (env: E, space: Space, who: Who, q: string) => Promise<unknown>
-  /** the task its form adds, under the form's `id` */
-  add: (
+  /** whether its store has a component; all of them where it lends none */
+  has?: (name: string) => boolean
+  /** what its tasks are listed under, where not the space's apps */
+  groups?: (env: E) => Promise<TaskGroup[]>
+  /** the task its form adds, under the form's `id`; a host that lends none
+   * draws no form */
+  add?: (
     env: E,
     space: Space,
     who: Who,
@@ -77,7 +88,12 @@ export let tasksPages =
       person: who.person,
       paths: pathsIn(space.slug, writes(who.role)),
       list: () =>
-        host.query(env, space, who, taskPageQuery(who.person)) as Promise<
+        host.query(
+          env,
+          space,
+          who,
+          taskPageQuery(who.person, host.has),
+        ) as Promise<
           { rows: Bundle[]; more: number }
         >,
       detail: async (item) => {
@@ -87,9 +103,9 @@ export let tasksPages =
           | TaskDetail
           | null
       },
-      add: who.administrative ? undefined : async (adding) => {
+      add: who.administrative || !host.add ? undefined : async (adding) => {
         let { request, task } = calledOf(
-          await host.add(env, space, who, adding.id, adding.title),
+          await host.add!(env, space, who, adding.id, adding.title),
         ) as TaskAdded
         return url(
           env,
@@ -99,10 +115,11 @@ export let tasksPages =
         )
       },
       groups: async () =>
-        ((await beside()).apps ?? []).map((app) => ({
-          ...app,
-          also: [breakTask(app.eid)],
-        })),
+        await host.groups?.(env) ??
+          ((await beside()).apps ?? []).map((app) => ({
+            ...app,
+            also: [breakTask(app.eid)],
+          })),
       rest: 'Space tasks',
       missing: () => host.nothingHere(env),
       frame: async ({ title, item, status, content }) => {
@@ -126,7 +143,7 @@ export let tasksPages =
             sub: space.title,
             search: item ? null : tasksSearch(),
             person: who.person,
-            corner: who.person && corner({
+            corner: serves(env, 'friends') && corner({
               person: who.person,
               apex: apex(env),
               fold: at.panes?.sidecar,

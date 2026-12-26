@@ -7,6 +7,7 @@ import { operatorTalk } from './operator-talk.ts'
 import { derivedEid } from '@yaks/graph/identity'
 import { fixture } from '../mcp-client/testing.ts'
 import { type Listed, listsIn, operatorLists } from './operator-lists.ts'
+import { type Approval, digestOf } from './operator-approval-card.ts'
 
 let person = crypto.randomUUID()
 let config = at()
@@ -188,4 +189,75 @@ test('a server that wants a sign-in says how to give it', async () => {
   } finally {
     going = remote.fetcher
   }
+})
+
+test('every link the page draws answers with a page', async () => {
+  for (let path of ['/box/operator', '/box/updates', '/box/tasks']) {
+    let page = await ask(path)
+    let html = await page.text()
+    equal(page.status, 200, path + html.slice(0, 500))
+    let links = new Set(
+      [...html.matchAll(/<a\b[^>]*\shref="(\/[^"#]*)/g)].map((m) =>
+        m[1].replaceAll('&amp;', '&')
+      ),
+    )
+    ok(links.has('/box/updates') && links.has('/box/tasks'))
+    for (let link of links) {
+      let answer = await ask(link)
+      await answer.body?.cancel()
+      equal(answer.status, 200, `${link} on ${path}`)
+    }
+  }
+})
+
+test('a question for the person is asked in Updates, and answered there', async () => {
+  let eid = crypto.randomUUID()
+  await host.graph.apply([{
+    entity: { eid },
+    task: {},
+    doc: { title: 'Which kettle?' },
+    decision: {
+      question: 'Which kettle?',
+      choices: [{ label: 'Copper' }, { label: 'Steel' }],
+    },
+    filed: { assignee: person },
+  }])
+  ok((await (await ask('/box/updates')).text()).includes('Which kettle?'))
+  ok((await (await ask('/box/tasks')).text()).includes('Which kettle?'))
+  let form = new FormData()
+  form.set('choose', eid)
+  form.set('choice', 'Steel')
+  let answer = await ask('/box/updates', { method: 'POST', body: form })
+  equal(answer.status, 303, await answer.text())
+  let [row] = await host.graph.get([eid])
+  equal((row.decided as { choice?: string }).choice, 'Steel')
+})
+
+test('Approve on a card carries its act out', async () => {
+  let eid = crypto.randomUUID()
+  let session = crypto.randomUUID()
+  let made = crypto.randomUUID()
+  let approval: Approval = {
+    person,
+    session,
+    tool: 'graph_apply',
+    args: { bundles: [{ entity: { eid: made }, doc: { title: 'Descaled' } }] },
+    say: 'Note the kettle is descaled',
+  }
+  await host.graph.apply([
+    { entity: { eid: session }, session: {} },
+    { entity: { eid }, operator_approval: approval },
+  ], { trusted: true })
+  let answer = await ask('/manage/box/operator/apply', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify([{
+      entity: { eid },
+      approvalPress: { digest: digestOf(approval), act: 'approve' },
+    }]),
+  })
+  let said = await answer.json()
+  equal(said[0]?.approvalPress?.state, 'done', JSON.stringify(said))
+  let [row] = await host.graph.get([made])
+  equal((row.doc as { title?: string }).title, 'Descaled')
 })

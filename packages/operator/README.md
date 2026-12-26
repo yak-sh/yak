@@ -293,6 +293,13 @@ host's commits, whichever process made them.
 the sign-ins `yak auth` made. A server offers the page a list by an `mcp_list`
 row ([@yaks/mcp-client](../mcp-client/README.md#graph-server-definitions)).
 
+Beside it the page draws the person's Updates (`/box/updates`) and the graph's
+tasks by project (`/box/tasks`). It names the pages it has in `Host.pages`
+(`@yaks/platform/host`), and a link to any other, such as the Dashboard or a
+Manage page, is not drawn. `box-approvals` carries out an act the person
+approves, on its card or in Updates, through the host's own tool runner, and
+tells the conversation what came of it.
+
 ## App Operator API
 
 `app-operator` handles app requests to `/api/operator/`: visitor chat, page

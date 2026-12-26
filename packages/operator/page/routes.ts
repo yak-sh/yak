@@ -7,7 +7,12 @@ import { answering, type Passing } from '@yaks/api/routed'
 import { once } from '@yaks/fp'
 import type { Host } from '@yaks/host'
 import { REACH } from '@yaks/platform/names'
-import { chatPath, managePath, manifestPath } from '@yaks/platform/routes'
+import {
+  chatPath,
+  managePath,
+  manifestPath,
+  talkPath,
+} from '@yaks/platform/routes'
 import { pageAssets, pageFiles, pageSheets } from '@yaks/site/page-assets'
 import { type Asset, made, served } from '@yaks/web/assets'
 import { chatAssets } from '../page-assets.ts'
@@ -52,6 +57,8 @@ export let routes = (host: Host, options: PageOptions = {}): Passing[] => {
       chatPath(slug),
       chatPath(slug) + '/*',
       manifestPath(slug),
+      talkPath('updates', slug),
+      talkPath('tasks', slug),
       at,
       at + '/*',
       REACH + '/*',

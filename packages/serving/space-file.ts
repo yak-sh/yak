@@ -18,12 +18,22 @@ export let fileAnswer = async (
   req?: Request,
 ): Promise<Response> => {
   let kept = await bucket.get(attachmentKey(space, file.address))
-  if (!kept) {
+  return fileShown(kept?.body, file, req)
+}
+
+/** The answer that shows `body`, the bytes of `file`, wherever its host keeps
+ * them, or that says they are missing. */
+export let fileShown = (
+  body: BodyInit | null | undefined,
+  file: { address: string; media_type: string },
+  req?: Request,
+): Response => {
+  if (!body) {
     return new Response('The requested file is missing.', { status: 404 })
   }
   let shows = PICTURES.includes(file.media_type)
   let named = !!req && new URL(req.url).searchParams.get('sha') == file.address
-  return new Response(kept.body, {
+  return new Response(body, {
     headers: {
       'content-type': shows ? file.media_type : 'application/octet-stream',
       'content-disposition': shows ? 'inline' : 'attachment',

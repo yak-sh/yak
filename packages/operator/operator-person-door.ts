@@ -40,8 +40,12 @@ export type PersonLent = {
   open: () => Promise<
     Pick<Stored, 'store' | 'named'> & { door: Pick<OperatorApi, 'answer'> }
   >
-  /** the Operator at work, made when it is first asked for */
-  work: () => Promise<Operator>
+  /** what a press on a card needs of the Operator, made when it is first
+   * asked for */
+  press: () => Promise<Pick<Operator, 'approve' | 'confirmContact'>>
+  /** what the kernel's own calls work with: the Operator at work, and the way
+   * to give a person words. A host with no kernel before it lends none. */
+  kernel?: { work: () => Promise<Operator>; give: Upkeep['give'] }
   /** the alarm a write armed */
   armed: () => Promise<void> | undefined
   seat: (
@@ -55,7 +59,6 @@ export type PersonLent = {
   threaded: (space: string) => boolean
   draw: typeof conversationRead
   assets: Parameters<typeof paintWith>[0]
-  give: Upkeep['give']
   update: (store: OperatorStore, held: Asker, acting: Acting) => Promise<Acted>
   /** the link a mention in the person's words opens */
   mentions: (person: string, space: string) => Promise<string | undefined>
@@ -128,6 +131,7 @@ export let personDoor = (lent: PersonLent): PersonDoor => {
         return tooLarge(e)
       }
     }
+    let { kernel } = lent
     let asker = {
       person,
       space: spaceId,
@@ -142,34 +146,36 @@ export let personDoor = (lent: PersonLent): PersonDoor => {
       },
       arming: lent.armed,
       ...marked(request.headers, !!administrative, {
-        call: async (calling: Calling) => {
-          let [{ calledIn }, { chat, settled }] = await Promise.all([
-            import('./operator-called.ts'),
-            import('./operator-conversations.ts'),
-          ])
-          // A chat's words are worked by the store's own alarm, and its
-          // answer read once it ends or the wait does.
-          let heard = (stirred: () => void) => {
-            waiting.add(stirred)
-            return () => waiting.delete(stirred)
-          }
-          return calledIn(
-            {
-              store: read.store,
-              work: lent.work,
-              chat: (operator, held, args) =>
-                chat(
-                  operator,
-                  held,
-                  space,
-                  args,
-                  (s) => settled(operator.store.g, s, { heard }),
-                ),
-            },
-            held,
-            space,
-            calling,
-          )
+        ...kernel && {
+          call: async (calling: Calling) => {
+            let [{ calledIn }, { chat, settled }] = await Promise.all([
+              import('./operator-called.ts'),
+              import('./operator-conversations.ts'),
+            ])
+            // A chat's words are worked by the store's own alarm, and its
+            // answer read once it ends or the wait does.
+            let heard = (stirred: () => void) => {
+              waiting.add(stirred)
+              return () => waiting.delete(stirred)
+            }
+            return calledIn(
+              {
+                store: read.store,
+                work: kernel.work,
+                chat: (operator, held, args) =>
+                  chat(
+                    operator,
+                    held,
+                    space,
+                    args,
+                    (s) => settled(operator.store.g, s, { heard }),
+                  ),
+              },
+              held,
+              space,
+              calling,
+            )
+          },
         },
         history: async (asked: HistoryAsked) => {
           let { historyIn } = await import('./operator-host.ts')
@@ -202,21 +208,23 @@ export let personDoor = (lent: PersonLent): PersonDoor => {
           )
           return keepSaid(read.store.g, saidFrom(person, said))
         },
-        join: async (joining: Joining) => {
-          if (joining.act == 'handover') {
-            let { handOver } = await import(
-              './operator-handover.ts'
-            )
-            await handOver(read.store, spaceId, joining.from, person)
+        ...kernel && {
+          join: async (joining: Joining) => {
+            if (joining.act == 'handover') {
+              let { handOver } = await import(
+                './operator-handover.ts'
+              )
+              await handOver(read.store, spaceId, joining.from, person)
+              return {}
+            }
+            let { linkedTo } = await import('./operator-escalate.ts')
+            await linkedTo(read.store, space, joining.from, {
+              person,
+              role,
+              name: joining.name || 'the person',
+            }, await kernel.give())
             return {}
-          }
-          let { linkedTo } = await import('./operator-escalate.ts')
-          await linkedTo(read.store, space, joining.from, {
-            person,
-            role,
-            name: joining.name || 'the person',
-          }, await lent.give())
-          return {}
+          },
         },
       }, {
         inspect: async (asked: Inspecting) => {
@@ -227,7 +235,7 @@ export let personDoor = (lent: PersonLent): PersonDoor => {
       // Pressed on an approval's card in the person's conversation
       // (./operator-approval-card.ts `approvalCard`): theirs alone.
       press: async ({ approval, digest, act }: Pressing) =>
-        (await lent.work()).approve(approval, digest, {
+        (await lent.press()).approve(approval, digest, {
           press: act == 'approve',
           decline: act == 'decline',
           who: person,
@@ -235,7 +243,7 @@ export let personDoor = (lent: PersonLent): PersonDoor => {
         }),
       // Its contact card's form (@yaks/operator/operator-contact-card).
       confirm: async ({ contact, number, agreed, code }: Confirming) =>
-        (await lent.work()).confirmContact(
+        (await lent.press()).confirmContact(
           held,
           contact,
           number,
