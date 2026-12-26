@@ -299,7 +299,8 @@
     "./updates-pages": "./updates-pages.ts",
     "./dashboard-page": "./dashboard-page.ts",
     "./matches-page": "./matches-page.ts",
-    "./version-page": "./version-page.ts"
+    "./version-page": "./version-page.ts",
+    "./lists-reader": "./lists-reader.ts"
   },
   "runs": {
     "./operator-chat": [

@@ -100,14 +100,15 @@ Each name below is an export of `@yaks/operator`.
   `operator-conversation-picture`, `operator-opening-browser`, `operator-box`,
   `operator-box-browser`, `operator-box-lift`, `operator-draw`,
   `operator-render`, `operator-rows`, `operator-aside`,
-  `operator-aside-browser`, `operator-lists`, `operator-lists-view`,
-  `operator-lists-browser`, `operator-early-draft`, `operator-drafts`,
-  `operator-drafts-browser`, `operator-panel`, `operator-panel-view`,
-  `operator-panel-browser`, `operator-voice`, `operator-voice-view`,
-  `operator-speakers`, `operator-timing`, `operator-timing-view`,
-  `operator-timing-browser`, `operator-activity`, `operator-activity-view`,
-  `operator-reply-view`, `operator-approval-card`, `operator-contact-card`,
-  `operator-copy-browser`, `entry-actions`, `entry-actions-browser`.
+  `operator-aside-browser`, `operator-lists`, `lists-reader` (reads them from a
+  person's servers), `operator-lists-view`, `operator-lists-browser`,
+  `operator-early-draft`, `operator-drafts`, `operator-drafts-browser`,
+  `operator-panel`, `operator-panel-view`, `operator-panel-browser`,
+  `operator-voice`, `operator-voice-view`, `operator-speakers`,
+  `operator-timing`, `operator-timing-view`, `operator-timing-browser`,
+  `operator-activity`, `operator-activity-view`, `operator-reply-view`,
+  `operator-approval-card`, `operator-contact-card`, `operator-copy-browser`,
+  `entry-actions`, `entry-actions-browser`.
 - The chat's page: `chat-page` (a conversation as a page, over the reads its
   host lends), `panel-page` (a conversation in a panel of its own),
   `updates-pages` (a person's Updates, in one space or all of them),
