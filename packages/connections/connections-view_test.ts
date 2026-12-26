@@ -466,3 +466,53 @@ test('a service reached only through its own server offers that sign-in alone', 
   let acts = [...root.querySelectorAll('dialog[open] button[name=do]')]
   equal(acts.map((b) => b.getAttribute('value')), ['mcp-add'])
 })
+
+test('a built service’s catalog link opens its saved connection by name, with its access and disconnect controls', () => {
+  let service = offered('x-ads')
+  let face = {
+    ...service.face,
+    title: 'X Ads',
+    tagline: 'Ads drafted and measured',
+    mcp: 'https://ads-api.x.com/mcp',
+    logo: '<svg xmlns="http://www.w3.org/2000/svg"/>',
+  }
+  let root = page(
+    undefined,
+    connections({
+      open: 'x-ads',
+      built: [{ ...service, keyed: false, face }],
+      mcp: {
+        servers: [notes, {
+          ...notes,
+          id: 'ads',
+          name: 'Old name',
+          url: face.mcp,
+          service: face,
+        }],
+      },
+    }),
+  )
+  let group = (name: string) =>
+    [...root.querySelectorAll('.Group')]
+      .find((g) => g.textContent == name)?.nextElementSibling
+  let ads = group('Connected')?.querySelector('a[href$="mcp%3Aads"]')
+  equal(ads?.querySelector('h2')?.textContent, 'X Ads')
+  equal(ads?.querySelector('.Card_Sub')?.textContent, face.tagline)
+  equal(!!ads?.querySelector('img.Card_Mark'), true)
+  equal(group('MCP servers')?.querySelectorAll('.Card').length, 1)
+  equal(dialog(root), {
+    open: true,
+    key: 'mcp:ads',
+    title: 'X Ads',
+    said: '',
+  })
+  let body = root.querySelector('dialog .Modal_Body:not([hidden])')!
+  equal(body.querySelector('.State')?.textContent, 'Connected')
+  equal(
+    body.querySelector('[value=mcp-everyone]')?.textContent,
+    'Share with everyone',
+  )
+  equal(body.querySelector('[value=mcp-remove]')?.textContent, 'Disconnect')
+  equal(body.querySelector('[value=mcp-add], [value=signin]'), null)
+  equal(group('Available connections'), undefined)
+})

@@ -39,7 +39,9 @@ export let connectionLinks = (
     ),
     ...page.services.map((s) => link(serviceKey(s.name), s.name)),
     ...(page.mcp?.servers ?? []).map((s) =>
-      link(mcpKey(s), s.name, 'MCP server')
+      s.service
+        ? link(mcpKey(s), s.service.title, s.service.name, s.service.tagline)
+        : link(mcpKey(s), s.name, 'MCP server')
     ),
   ]
 }

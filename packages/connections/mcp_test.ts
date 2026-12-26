@@ -1226,6 +1226,13 @@ test('X Ads signs in as the client yaks.app holds, and a call that spends runs o
     attempt: attempt!,
     callback: `${host.redirect}?state=${attempt!.state}&code=granted`,
   })
+  let [shown] = await remote.shown()
+  assertEquals([shown.id, shown.status, shown.service?.title], [
+    made.server,
+    'connected',
+    'X Ads',
+  ])
+  assertEquals(shown.service?.logo?.startsWith('<svg'), true)
   let sent = () => x.calls.filter((c) => c.method == 'tools/call').length
   let start = { campaign_id: 'c1' }
   for (

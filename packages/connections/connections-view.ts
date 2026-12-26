@@ -523,7 +523,9 @@ export let serverActions = (
       : s.everyone
       ? acting(key, 'mcp-mine', 'Use only with me')
       : acting(key, 'mcp-everyone', 'Share with everyone'),
-    remove: acting(key, 'mcp-remove', 'Remove', { danger: true }),
+    remove: acting(key, 'mcp-remove', s.service ? 'Disconnect' : 'Remove', {
+      danger: true,
+    }),
   },
 })
 
@@ -1581,7 +1583,11 @@ let mcpCredential = (
         ConnectionForm,
         { method: 'post', action },
         held('connection', s.connection),
-        h(Form.Actions, null, press('signin', `Sign in to ${s.name}`, false)),
+        h(
+          Form.Actions,
+          null,
+          press('signin', `Sign in to ${s.service?.title ?? s.name}`, false),
+        ),
       ),
       on ? mcpClient(s, action, redirect) : null,
     ]
@@ -1657,8 +1663,11 @@ let mcpStatus = (s: McpPage['servers'][number]) =>
 // A tool a server offers, which a person may allow.
 type Tool = NonNullable<NonNullable<McpPage['tools']>['list']>[number]
 
+let serverFace = (s: McpPage['servers'][number]) =>
+  s.service ?? serviceFace(s.name)
+
 let mcpLine = (s: McpPage['servers'][number]) =>
-  s.machine ? `${s.url} on your machine` : s.url
+  s.service ? s.service.tagline : s.machine ? `${s.url} on your machine` : s.url
 
 let mcpDetails = (
   env: Host,
@@ -1679,7 +1688,7 @@ let mcpDetails = (
   let tools = () => {
     let t = m.tools?.server == s.id ? m.tools : undefined
     if (!t) {
-      return h(Button, { href: chooseTools, mod: 'quiet' }, 'Choose its tools')
+      return h(Button, { href: chooseTools, mod: 'quiet' }, 'Choose tools')
     }
     return h(Answer<Tool>, {
       answered: {
@@ -1711,9 +1720,10 @@ let mcpDetails = (
       ),
       h(Form.Actions, null, press('mcp-tools', 'Save tools', false)),
     ])
+  let face = serverFace(s)
   let head = h(Modal.Head, {
-    title: s.name,
-    mark: logo(s),
+    title: face.title,
+    mark: logo(face, env),
     status: mcpStatus(s),
     close,
   })
@@ -1746,14 +1756,16 @@ let mcpDetails = (
         remove ? sending(remove, pressed(remove), 'Card_Form') : null,
       ),
       h(Card.Sub, null, mcpLine(s)),
-      s.machine || solo(env) ? null : h(
-        Card.Sub,
-        { as: 'div' },
-        s.everyone
-          ? 'The space Operator uses your sign-in or key when working with anyone in the space. '
-          : 'The space Operator uses the MCP server only when working with you. ',
-        share ? sending(share, pressed(share), 'Card_Form') : null,
-      ),
+      s.machine || solo(env) ? null : [
+        h(
+          Card.Sub,
+          null,
+          s.everyone
+            ? `The space Operator can use ${face.title} with everyone in the space.`
+            : `The space Operator can use ${face.title} only with you.`,
+        ),
+        sending(share, share && pressed(share), 'Card_Form'),
+      ],
       s.header
         ? h(Card.Sub, null, `Its key goes in the ${s.header} header.`)
         : null,
@@ -1772,7 +1784,7 @@ let mcpDetails = (
         : s.enabled
         ? tools()
         : null,
-      h(
+      s.service ? null : h(
         More,
         null,
         h(More.Summary, null, 'Rename'),
@@ -1815,9 +1827,14 @@ let mcpDetails = (
 let solo = (env: Host) => !!env.CONNECTIONS_PAGE
 
 let whoUses = (env: Host, at: string, title?: string) =>
-  solo(env) ? null : labeled(
-    `${at}-for-everyone`,
-    `Who can use ${title ?? 'the server'} through the space Operator`,
+  solo(env) ? null : h(
+    Form.Field,
+    { as: 'fieldset', 'aria-describedby': `${at}-scope` },
+    h(
+      Form.Label,
+      { as: 'legend' },
+      `Who can use ${title ?? 'the server'} through the space Operator`,
+    ),
     [
       [
         'everyone',
@@ -1840,9 +1857,13 @@ let whoUses = (env: Host, at: string, title?: string) =>
         label,
       )
     ),
-    title
-      ? undefined
-      : 'Left unchosen: only you for a server you sign in to, everyone for one that takes a key or nothing.',
+    h(
+      Form.Hint,
+      { id: `${at}-scope` },
+      title
+        ? 'If an agent requested this connection for the space, choose Everyone. Only me limits the Operator to using the connection with you.'
+        : 'Left unchosen: only you for a server you sign in to, everyone for one that takes a key or nothing.',
+    ),
   )
 
 let addMcp = (
@@ -1972,7 +1993,7 @@ export let holds = (c: Connections, opened: string): boolean => {
     name == RECOVERY && !!c.recovery ||
     c.list.some((one) => one.eid == name || one.integration == name) ||
     c.borrowed.some((b) => b.eid == name) ||
-    !!c.mcp?.servers.some((s) => mcpKey(s) == name) ||
+    !!c.mcp?.servers.some((s) => mcpKey(s) == name) || !!serverFor(c, name) ||
     c.services.some((s) => serviceKey(s.name) == name) ||
     !!c.trash?.some((one) => retainedKey(one) == name) ||
     [c.asked, ...c.built].some((i) => i?.name == name)
@@ -1984,12 +2005,17 @@ let keyIn = (integrations: Shown[], one: Shown) =>
   integrations.filter((c) => c.integration == one.integration).length > 1
     ? one.eid
     : one.integration
+// The service's catalog link opens the saved connection instead of starting
+// another sign-in. A service that also accepts a key keeps that option.
+let serverFor = (c: Connections, name: string) =>
+  c.mcp?.servers.find((s) => !s.trashed && s.service?.name == name)
+
 // A detail read can carry a catalog description of a service the page
 // already holds. Its link opens the connection with its own controls.
 let offersOf = (c: Connections) => {
   let names = new Set(c.list.map((one) => one.integration))
   return [c.asked, ...c.built].filter((i): i is Offer =>
-    !!i && !names.has(i.name)
+    !!i && !names.has(i.name) && (i.keyed || !serverFor(c, i.name))
   )
 }
 
@@ -2008,7 +2034,8 @@ export let chosen = (
     : undefined
   let offered = opened ? offersOf(c).find((i) => i.name == opened) : undefined
   let server = c.mcp?.servers.find((s) => mcpKey(s) == opened) ??
-    (open && serverOf(c, open))
+    (open && serverOf(c, open)) ??
+    (opened && !open && !offered ? serverFor(c, opened) : undefined)
   let key = server
     ? mcpKey(server)
     : offered?.name ?? (open && keyIn(integrations, open)) ??
@@ -2112,8 +2139,9 @@ export let connectionsView = (
     'data-modal-close': '',
     autofocus: true,
   }
-  let offer = (i: Offer) =>
-    h(Modal.Body, null, [
+  let offer = (i: Offer) => {
+    let saved = serverFor(c, i.name)
+    return h(Modal.Body, null, [
       h(Modal.Head, {
         title: `Connect ${i.face.title}`,
         mark: logo(i.face, env),
@@ -2164,24 +2192,31 @@ export let connectionsView = (
       // A service with its own MCP server is signed in to there, as a server
       // this space connects (@yaks/connections/mcp), its tools the person's.
       i.face.mcp && i.available !== false
-        ? h(
-          ConnectionForm,
-          { method: 'post', action },
-          held('url', i.face.mcp),
-          i.keyed ? null : whoUses(env, `add-${i.name}`, i.face.title),
-          h(
-            Form.Actions,
-            null,
-            signingIn(
-              i.face,
-              `Sign in with your ${i.face.title} account`,
-              'mcp-add',
-              i.keyed,
+        ? saved
+          ? h(
+            Button,
+            { href: opening(action, mcpKey(saved)) },
+            'Manage sign-in',
+          )
+          : h(
+            ConnectionForm,
+            { method: 'post', action },
+            held('url', i.face.mcp),
+            i.keyed ? null : whoUses(env, `add-${i.name}`, i.face.title),
+            h(
+              Form.Actions,
+              null,
+              signingIn(
+                i.face,
+                `Sign in with your ${i.face.title} account`,
+                'mcp-add',
+                i.keyed,
+              ),
             ),
-          ),
-        )
+          )
         : null,
     ])
+  }
   let add = h(
     ConnectionForm,
     {
@@ -2456,7 +2491,7 @@ export let connectionsView = (
   let serverTile = (s: McpPage['servers'][number]) =>
     card(
       env,
-      { ...serviceFace(s.name), eid: s.id },
+      { ...serverFace(s), eid: s.id },
       mcpLine(s),
       mcpKey(s),
       ofServer(s),
@@ -2635,7 +2670,9 @@ export let connectionsView = (
   let catalog = h(
     Stack,
     { id: availableSection.id },
-    h(Group, null, availableSection.title),
+    found && (q || cat?.featured.length || cat?.kinds.length)
+      ? h(Group, null, availableSection.title)
+      : null,
     q ? results : null,
     c.on
       ? group(
@@ -2661,10 +2698,30 @@ export let connectionsView = (
     q ? null : results,
   )
   let matchingServers = servers.filter((s) =>
-    matches(q, s.name, ...s.apps.map((a) => a.title))
+    matches(
+      q,
+      s.name,
+      s.service?.name,
+      s.service?.title,
+      s.service?.tagline,
+      ...s.apps.map((a) => a.title),
+    )
   )
   let liveServers = matchingServers.filter((s) => !s.trashed)
   let trashedServers = matchingServers.filter((s) => s.trashed)
+  let trashOf = (title: string, cards: Kids[]) =>
+    cards.length
+      ? h(
+        More,
+        null,
+        h(More.Summary, null, title),
+        h(More.Body, null, grid(cards)),
+      )
+      : null
+  let connected = [
+    ...here,
+    ...liveServers.filter((s) => s.service).map(serverTile),
+  ]
   let content = h(
     Inspection.Provider,
     { value: !!inspection },
@@ -2706,17 +2763,23 @@ export let connectionsView = (
       group('Requested by agents', grid(asks.map(shown))),
       group('Finish connecting', grid(pending.map(shown))),
       group('Yours', grid(yours)),
-      group(yours.length ? `Connected for ${host}` : 'Connected', grid(here)),
-      group('MCP servers', grid(liveServers.map(serverTile))),
+      group(
+        yours.length ? `Connected for ${host}` : 'Connected',
+        grid(connected),
+      ),
+      group(
+        'MCP servers',
+        grid(liveServers.filter((s) => !s.service).map(serverTile)),
+      ),
       catalog,
-      trashedServers.length
-        ? h(
-          More,
-          null,
-          h(More.Summary, null, 'MCP servers in the trash'),
-          h(More.Body, null, grid(trashedServers.map(serverTile))),
-        )
-        : null,
+      trashOf(
+        'Disconnected services',
+        trashedServers.filter((s) => s.service).map(serverTile),
+      ),
+      trashOf(
+        'MCP servers in the trash',
+        trashedServers.filter((s) => !s.service).map(serverTile),
+      ),
       recovery
         ? group(
           'Recovery',

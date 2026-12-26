@@ -363,7 +363,17 @@ export let connectionActs = <E extends ActsEnv>({
               headers: { location: to.href },
             })
           }
-          return await signingIn(req, env, c, space, who, said.signIn)
+          let back = new URL(enabling(pageOf(env, space.slug), enabled(req)))
+          back.searchParams.set('detail', `mcp:${said.server}`)
+          return await signingIn(
+            req,
+            env,
+            c,
+            space,
+            who,
+            said.signIn,
+            back.href,
+          )
         }
         if (said != null) return { say: said, no: false }
       } catch (e) {

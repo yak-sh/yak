@@ -1556,10 +1556,23 @@ export let remoteCommands = (
             : 'connected'
           let alternative = !c.machine && status != 'connected' &&
             !c.header && (!i || !keyed(i)) && mcpAlternative(String(c.url))
+          let url = String(c.url)
+          let service = !c.machine && servedAt(url)
           return {
             id: row.entity.eid,
             name: String(c.name),
-            url: String(c.url),
+            url,
+            ...service
+              ? {
+                service: {
+                  name: service.name,
+                  title: service.title || service.name,
+                  tagline: service.tagline ?? '',
+                  logo: service.logo ?? '',
+                  image: service.image ?? '',
+                },
+              }
+              : {},
             ...c.machine ? { machine: String(c.machine) } : {},
             enabled: c.enabled !== false,
             everyone: c.everyone === true,
@@ -1609,7 +1622,7 @@ let addedAs = (name: string, one: Shown | undefined) =>
 
 /** What a page form did: what the page says, and the connection whose
  * sign-in it goes straight to, where adding a server found it takes one. */
-export type Acted = string | { say: string; signIn: string } | {
+export type Acted = string | { say: string; signIn: string; server: string } | {
   alternative: NonNullable<Shown['alternative']>
 }
 
@@ -1656,7 +1669,7 @@ export let acted = async (
     )
     let say = addedAs(made.name, one)
     return !field('key') && made.needs == 'sign-in' && one?.connection
-      ? { say, signIn: one.connection }
+      ? { say, signIn: one.connection, server: made.server }
       : say
   }
   if (act == 'mcp-key') {

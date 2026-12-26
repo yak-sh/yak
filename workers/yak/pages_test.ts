@@ -325,7 +325,6 @@ test('connections: first a grid of cards, theirs on their own space and then the
     'Finish connecting',
     'Yours',
     'Connected for ada.yaks.fyi',
-    'Available connections',
     'Other connections',
   ])
   // Each group's cards, and the one link each card's button follows.
@@ -368,7 +367,6 @@ test('connections: first a grid of cards, theirs on their own space and then the
       'Requested by agents',
       'Finish connecting',
       'Connected',
-      'Available connections',
       'Other connections',
     ],
   )
