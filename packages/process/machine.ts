@@ -4,6 +4,7 @@
 import type { Eid, Graph } from '@yaks/graph'
 import { socketClient } from './http.ts'
 import {
+  ask,
   dirOf,
   launch,
   type Opts,
@@ -40,6 +41,7 @@ export type Machine = {
   ) => Promise<void>
   /** whether the child's last known pid still runs */
   alive: (eid: Eid, pid: number) => Promise<boolean>
+  /** TERM asks the child alone to finish; KILL ends it and all it started */
   signal: (eid: Eid, pid: number, sig: 'TERM' | 'KILL') => Promise<unknown>
   /** whether the child takes a connection */
   reached: (eid: Eid) => Promise<boolean>
@@ -100,7 +102,8 @@ export let machine = (o: Opts = {}): Machine => {
       run.done.catch((error) => console.error(`stack ${eid} —`, error))
     },
     alive: async (eid, pid) => !await rebooted(eid, opts) && await runs(pid),
-    signal: (eid, pid, sig) => signal(eid, pid, sig, opts),
+    signal: (eid, pid, sig) =>
+      sig == 'TERM' ? ask(pid) : signal(eid, pid, sig, opts),
     reached: async (eid) => {
       try {
         let wire = await connect({ transport: 'unix', path: socket(eid) })

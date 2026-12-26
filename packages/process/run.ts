@@ -516,6 +516,13 @@ export let signal = async (
   return kill(group ? -group : pid, sig)
 }
 
+/** Ask one process to finish, and nothing it started: it winds down itself
+ * (./wind.ts), and what it is running is its own to finish or stop. Its group
+ * would hear too: a shell it has only just forked dies of the signal, and a
+ * launcher that passes the signal on makes it two, which forces. */
+export let ask = (pid: number): Promise<boolean> =>
+  Promise.resolve(kill(pid, 'TERM'))
+
 // Delete a file the previous attempt left behind, so this attempt is not
 // handed the previous attempt's result.
 let clear = async (path: string) => {
