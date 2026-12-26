@@ -1,7 +1,7 @@
+import { calls, panelPages } from '@yaks/operator/panel-page'
 import { type Panelled, wordsSent } from '@yaks/operator/chat-form'
 import { waitingWords } from '@yaks/operator/waiting-words'
 import {
-  askingAt,
   chatPages,
   COUNT,
   openingParts,
@@ -21,17 +21,9 @@ import {
 import type { Beside } from '@yaks/operator/talk-side'
 import {
   capturedOf,
-  PANEL,
-  PANEL_MESSAGE,
-  type PanelProblem,
   SNAPSHOT,
   SNAPSHOT_BYTES,
 } from '@yaks/operator/operator-panel'
-import {
-  panelProblem,
-  panelStyles,
-  panelView,
-} from '@yaks/operator/operator-panel-view'
 import {
   approvalPress,
   pressedOf,
@@ -44,8 +36,6 @@ import { attachmentAt } from '@yaks/operator/operator-attachments'
 import { browserPart, browserParts } from '@yaks/operator/operator-timing'
 import { fromOurs } from '@yaks/platform/host'
 import { recording, recordTurn } from '@yaks/operator/operator-measure'
-import { VoiceControls } from '@yaks/operator/operator-voice-view'
-import { writes } from '@yaks/member'
 import { wordsPage } from '@yaks/ui/parts'
 import type { Bundle } from '@yaks/graph'
 import { createElement as h } from 'react'
@@ -57,7 +47,7 @@ import {
   url as appUrl,
   walkTo,
 } from './directory.ts'
-import type { App, Space } from '@yaks/platform/directory-types'
+import type { Space } from '@yaks/platform/directory-types'
 import { chatRows } from './connections.ts'
 import { reachOf } from '@yaks/operator/operator-beyond'
 import { background, caught } from '@yaks/workerd/defects'
@@ -81,7 +71,6 @@ import { protocolled } from '@yaks/identity/socket-door'
 import {
   backTo,
   chatPath,
-  logoPath,
   managePath,
   type StoreDoor,
   talkPath,
@@ -89,13 +78,7 @@ import {
   versionPath,
 } from '@yaks/platform/routes'
 import { run } from './pages.ts'
-import { script, shell } from '@yaks/site/document'
-import { esc } from '@yaks/html/escape'
-import { asset } from '@yaks/platform/site-assets'
-import { chatPreloads } from '@yaks/site/sheets'
 import { aboutPath } from '@yaks/dashboard/side-parts'
-import { choice } from '@yaks/dashboard/side-parts'
-import { url } from '@yaks/platform/host'
 import { BROWSER_ZONE, timeZone } from '@yaks/dashboard/local-time'
 import { SLUG } from '@yaks/platform/names'
 import { type Clock, clock } from '@yaks/workerd/timing'
@@ -105,7 +88,7 @@ import { parts } from '@yaks/blob/form'
 import { capped } from '@yaks/blob/reader'
 import { fromChunks, holding } from '@yaks/blob'
 import { refuse } from '@yaks/tools/arguments'
-import { Ask, emptied } from '@yaks/operator/operator-box'
+import { emptied } from '@yaks/operator/operator-box'
 import {
   alertingOf,
   settingsOf,
@@ -199,11 +182,6 @@ let WORDS = 1024 * 1024
 // a draft, Stop, a request sent, and its conversations read again. A plain
 // read of its settings is none of these; it is the dashboard's to draw,
 // around `operatorBody`.
-/** Whether `who` may call the Operator by voice: a signed-in writer of the
- * space, not a guest's or a visit's. */
-let calls = (who: Who) =>
-  !!who.person && writes(who.role) && !who.guest && !who.visit
-
 export let operatorAnswer = async (
   req: globalThis.Request,
   env: Env,
@@ -1049,182 +1027,6 @@ export let operatorBody = async (
 
 /** A frame restored from history can have lost its scrubbed ticket. Its
  * parent can start it again using the app's browser session. */
-export let panelProblemPage = (env: Env, why: PanelProblem): Response =>
-  shell(
-    env,
-    'Operator chat',
-    null,
-    200,
-    html(panelProblem(why == 'restore' ? 'connect' : why)) +
-      `<script type="module">
-import { layer } from ${script(asset(env, '_overlays.js'))}
-const name = ${script(PANEL_MESSAGE)}
-const why = ${script(why)}
-const post = (type) => parent.postMessage({ name, type }, '*')
-document.querySelector('[data-panel-retry]').onclick = () => post(why == 'signin' || why == 'signedout' ? 'signin' : 'renew')
-// The page is a layer over its parent's: Escape asks the parent to close it.
-layer(document.documentElement, () => post('escape'), { opener: null, shown: () => true })
-addEventListener('message', (event) => {
-  if (event.source != parent || event.data?.name != name || event.data.type != 'view') return
-  const link = document.querySelector('[data-panel-fallback]')
-  const chat = URL.parse(event.data.chat)
-  if (link && chat?.origin == location.origin && chat.searchParams.has('app') &&
-    /^\\/(?:[a-z0-9-]+\\/operator|manage\\/[a-z0-9-]+)$/.test(chat.pathname)) {
-    link.href = chat.href
-    link.hidden = false
-  }
-})
-post(why == 'restore' ? 'restore' : 'problem')
-</script>`,
-    {
-      'cache-control': 'private, no-store',
-      'referrer-policy': 'no-referrer',
-      'content-security-policy': "form-action 'none'; base-uri 'none'",
-      'x-robots-tag': 'noindex',
-    },
-    'OperatorPanel',
-    `<style>${panelStyles}</style>`,
-  )
-
-// The spaces the person may talk in beside a tab in the yaks.app extension,
-// holding `here`: each opens the panel again in that space, for the
-// extension at `parent`.
-let lentSpaces = async (
-  env: Env,
-  here: Space,
-  person: string,
-  parent: string,
-) => {
-  let seats = (await directoryOf(env.STORE).seated(person))
-    .filter((s) => !s.space.trashed && writes(s.role))
-    .sort((a, b) => Number(b.own) - Number(a.own))
-  let picked = seats.map(({ space, role, own }) => ({
-    slug: space.slug,
-    title: space.title ?? '',
-    owner: role == 'owner',
-    own: !!own,
-    operator: space.operator,
-    logo: logoPath(space),
-  }))
-  let at = picked.find((s) => s.slug == here.slug) ?? {
-    slug: here.slug,
-    title: here.title ?? '',
-    owner: false,
-    own: false,
-    logo: logoPath(here),
-  }
-  return choice(
-    at,
-    picked,
-    (s) => `${PANEL}?${new URLSearchParams({ parent, space: s.slug })}`,
-    [],
-    (s) => s.operator ?? '',
-    'Which space do you want to talk in?',
-  )
-}
-
-/** An Operator conversation drawn in a frame without the dashboard around
- * it: the person's conversation, with the current app as context, or beside
- * a tab their browser lends (`lent`, @yaks/extension). */
-export let panelPage = async (
-  env: Env,
-  space: Space,
-  who: Who,
-  app: App | null,
-  ticket: string,
-  parentOrigin: string,
-  lent = false,
-): Promise<Response> => {
-  let talked = await conversationOf(env, space, who, '')
-  let here = app ? aboutPath(space.slug, app.slug) : chatPath(space.slug)
-  let asking = {
-    ...askingAt(env, space, here),
-    at: PANEL,
-    inline: true,
-    voice: calls(who),
-    ...app
-      ? {
-        app: { slug: app.slug, title: app.title },
-        about: app.title || app.slug,
-      }
-      : { about: 'this page' },
-  }
-  let place = 'operator:' +
-    (talked.begun || (talked.title ? talked.root : 'new'))
-  let given = {
-    at: PANEL,
-    ticket,
-    ...asking.app ? { app: asking.app } : {},
-    parentOrigin,
-    ...lent ? { lent: true } : {},
-    root: talked.root,
-    person: who.person!,
-    space: space.eid,
-    slug: space.slug,
-    standing: talked.standing,
-    until: who.until!,
-    asking,
-    place,
-  }
-  return shell(
-    env,
-    esc(space.operator),
-    null,
-    200,
-    html(panelView({
-      empty: `Ask ${space.operator} about the page you’re on.`,
-      chat: here,
-      composer: asking.voice
-        ? [
-          h(Ask, { asking, place }),
-          h(VoiceControls, { operator: space.operator }),
-        ]
-        : h(Ask, { asking, place }),
-      conversation: talked.html,
-      closable: !lent,
-      ...lent
-        ? { space: await lentSpaces(env, space, who.person!, parentOrigin) }
-        : {},
-    })) + `<script type="module">
-// Each line's menu (@yaks/ux/context-menu), drawn before a line may be.
-import ${script(asset(env, '_overlays.js'))}
-import { mountPanel } from ${script(asset(env, '_operator-panel.js'))}
-import { browserDrafts, dates, mountAsk, mountTalk } from ${
-      script(asset(env, '_talk.js'))
-    }
-import words from ${script(asset(env, '_words.js'))}
-${
-      asking.voice
-        ? `import { mountVoice, voicePage } from ${
-          script(asset(env, 'voice.js'))
-        }`
-        : ''
-    }
-history.replaceState(null, '', ${script(PANEL)})
-mountPanel(${
-      script(given)
-    }, { browserDrafts, dates, mountAsk, mountTalk, words, ${
-      asking.voice
-        ? `voice: { mount: mountVoice, page: voicePage, worklet: ${
-          script(asset(env, '_operator-mic.js'))
-        }, style: ${script(asset(env, '_operator-voice.css'))} }`
-        : ''
-    } })
-</script>`,
-    {
-      'cache-control': 'private, no-store',
-      'referrer-policy': 'no-referrer',
-      'content-security-policy': `frame-ancestors ${parentOrigin} ${
-        url(env)
-      }; form-action 'none'; base-uri 'none'`,
-      'x-robots-tag': 'noindex',
-    },
-    'OperatorPanel',
-    `<style>${panelStyles}</style>` + chatPreloads(env),
-    { skin: who.skin },
-  )
-}
-
 type Seat = SeatOf<Who>
 
 /** Updates from the Operator (@yaks/dashboard/updates-page), beside the chat app's side.
@@ -1705,4 +1507,9 @@ export let { chatPage, chatFrame, openingChat } = chatPages<Env>({
     ])
     return { newcomer: !!newcomer, alerting, declined: !!declined }
   },
+})
+
+export let panelPage = panelPages<Env>({
+  conversation: (...asked) => conversationOf(...asked),
+  seated: (env, person) => directoryOf(env.STORE).seated(person),
 })

@@ -294,7 +294,8 @@
     "./page-words": "./page-words.ts",
     "./chat-form": "./chat-form.ts",
     "./waiting-words": "./waiting-words.ts",
-    "./page/routes": "./page/routes.ts"
+    "./page/routes": "./page/routes.ts",
+    "./panel-page": "./panel-page.ts"
   },
   "runs": {
     "./operator-chat": [

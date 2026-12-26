@@ -135,7 +135,7 @@ let lendPanel = async (
   env: Env,
   q: URLSearchParams,
 ): Promise<Response> => {
-  let { panelProblemPage } = await import('./operator-page.ts')
+  let { panelProblemPage } = await import('@yaks/operator/panel-page')
   let parent = q.get('parent') ?? ''
   if (!EXTENSION.test(parent)) return denied()
   if (!env.SESSION_SECRET) {
@@ -196,7 +196,7 @@ export let answerPanel = async (
   }
   let problem = async (why: PanelProblem, status = 403) =>
     opening
-      ? (await import('./operator-page.ts')).panelProblemPage(env, why)
+      ? (await import('@yaks/operator/panel-page')).panelProblemPage(env, why)
       : denied(status)
   let origin = req.headers.get('origin')
   if (!opening && origin && origin != url(env)) return denied()
