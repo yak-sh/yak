@@ -190,6 +190,19 @@ store throws `StoreNotCopied` with its address and reason; the backup cannot
 publish a complete inventory. Retry with a fresh directory cut if a store moved
 between enumeration and export.
 
+`pagedStoreBackup` gives the same stores a page at a time. A store it can't copy
+is left out with its reason instead of failing the backup, but a directory it
+can't copy fails it.
+
+`nightlyBackup(host)` (`@yaks/directory/nightly-backup`) puts the platform's
+night together for `step`
+([@yaks/backup](../backup/README.md#one-backup-a-night)): the stores, the
+vault's sealed rows with the export that opens them, the workbenches, then the
+files, which therefore include whatever a store's copy names.
+`publisher(target)` sends one recorded erasure. The daily `run_backup` effect
+takes the steps through the `backup` its host lends, one run for the whole
+night.
+
 `bookmarks` defaults off. Enable it only for a backend proved to take stable
 bookmarks covering SQL, KV and alarm state. The directory always streams so that
 its inventory and its bytes agree. A changed store streams a new cut on cache

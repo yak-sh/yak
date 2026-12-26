@@ -226,6 +226,34 @@ entries may be dropped; a miss writes a new copy. Do not put it in the backup
 destination or the anchor. It may contain references to completed payloads from
 an unanchored run, but not to partial payloads.
 
+## One backup a night
+
+`step(host)` in `@yaks/backup/nightly` makes one backup each UTC night in short
+steps. Call it again while it answers `more`. Each step takes pages from the
+host's sources for about a minute (`STEP_MS`) and saves where it got to after
+every page, so a step that is cut off costs the page it was on. The root is
+saved before it is anchored, so a night cut off between the two anchors that
+same root.
+
+- A `PagedSource` (`@yaks/backup/paged-types`) gives its entries a page at a
+  time and must give a page again when asked. `pagedFiles` (`./bucket`) pages a
+  bucket, and `pagedEntries` (`./paged`) pages a short list.
+- Only today's night is begun. Nights missed while it was off are not made up.
+- Two runs can't advance one night: each save replaces only what was read, and
+  the later one throws `Overtaken`.
+- An entry whose `unavailable(error)` gives a reason is left out. The night ends
+  `incomplete`, and the entry `backup/missing` lists each name and reason. Any
+  other failure is thrown, and the next step tries again from what was saved.
+- A night still unfinished a day after its cut ends `failed`, with no root.
+- `tell` receives how each night ended, without naming any entry. It is also
+  told when a night can't begin, and once after `TRIES` failures in a row.
+
+A night can be restored for 12 days (`USABLE_MS`). Its parts are locked for 25
+(`RETAIN_MS`), so a part is reused until its 13th day and then written again.
+
+`stateIn(objects, prefix)` in `@yaks/backup/state` keeps the progress and the
+reuse index in a bucket. Give it a private bucket that no backup copies.
+
 ## Anchor and restore
 
 An **anchor** records `{ name, version, digest }` independently of the versioned
