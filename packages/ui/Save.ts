@@ -62,18 +62,23 @@ export let specimens = (): Specimen[] => [[
   ),
 ], [
   'Save beside a field in a dialog',
+  // A dialog's form, so Enter in the example sends nothing.
   h(
-    Form.Line,
-    null,
-    h(Field, {
-      'aria-label': 'Key',
-      type: 'password',
-      placeholder: '••••••••',
-    }),
+    Form,
+    { method: 'dialog' },
     h(
-      Save,
-      { mod: 'inline' },
-      h(Save.Actions, null, h(Button, { type: 'button', mod: 'go' }, 'Save')),
+      Form.Line,
+      null,
+      h(Field, {
+        'aria-label': 'Key',
+        type: 'password',
+        placeholder: '••••••••',
+      }),
+      h(
+        Save,
+        { mod: 'inline' },
+        h(Save.Actions, null, h(Button, { type: 'button', mod: 'go' }, 'Save')),
+      ),
     ),
   ),
 ], [

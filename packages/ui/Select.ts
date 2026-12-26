@@ -167,7 +167,6 @@ let spaces = [
 // A box's name holds the words it shows (WCAG 2.5.3): what it chooses,
 // then what is chosen.
 let open = (
-  scheme?: 'light' | 'dark',
   button: unknown[] = [h(Select.Value, {}, 'Recent')],
   options: unknown[] = sorts,
   label = 'Sort: Recent',
@@ -177,7 +176,6 @@ let open = (
     'div',
     {
       style: {
-        colorScheme: scheme,
         inlineSize: '18rem',
         maxInlineSize: '100%',
         paddingBottom: '10rem',
@@ -235,7 +233,8 @@ let controls = (height?: string) =>
   )
 
 /** Closed and open, beside every other control at each size, as the space
- * switcher, bare, and light and dark. */
+ * switcher, and bare. None forces a colour scheme: the guide's own switch does,
+ * and an app's theme may have only one. */
 export let specimens = (): Specimen[] => [
   [
     'Select',
@@ -269,11 +268,9 @@ export let specimens = (): Specimen[] => [
     ),
   ],
   ['Select, open', open()],
-  ['Select, open, dark', open('dark')],
   [
     'Select, open, spaces',
     open(
-      'light',
       [logo, h(Select.Value, {}, 'Studio')],
       spaces,
       'Change space: Studio',
@@ -307,21 +304,6 @@ export let specimens = (): Specimen[] => [
               space(name, ''),
             )
           ),
-      ),
-    ),
-  ],
-  [
-    'Select, closed, dark',
-    h(
-      'div',
-      { style: { colorScheme: 'dark' } } as HTMLAttributes<HTMLDivElement>,
-      h(
-        Select,
-        { defaultValue: 'name', 'aria-label': 'Sort' },
-        options(
-          'Recent',
-          'Name',
-        ),
       ),
     ),
   ],

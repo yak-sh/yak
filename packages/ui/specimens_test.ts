@@ -25,6 +25,23 @@ test('no specimen in the kit paints a fill or the texture in an inline style', (
   }
 })
 
+// An app's guide draws these over the app's own theme, which may set colours
+// for one scheme only: a specimen that forces the other mixes the two.
+test("specimens take the page's colour scheme, and a password field has its form", () => {
+  for (let [part, { specimens }] of Object.entries(kit)) {
+    for (let [label, node] of specimens?.() ?? []) {
+      let { document } = parseHTML(`<body>${draw(node)}</body>`)
+      assert(
+        !document.querySelector('[style*="color-scheme"]'),
+        `${part}, ${label} forces a colour scheme`,
+      )
+      for (let field of document.querySelectorAll('input[type=password]')) {
+        assert(field.closest('form'), `${part}, ${label}: no form`)
+      }
+    }
+  }
+})
+
 // The guide is drawn from specimens, so a class a part's sheet styles, in the
 // kit or under a skin, is seen there only when a specimen wears it.
 let looks = {
