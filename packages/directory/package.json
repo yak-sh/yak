@@ -10,6 +10,7 @@
   "exports": {
     "./tools": "./space-mutations-tools.ts",
     "./object-backup": "./object-backup.ts",
+    "./backup-inventory": "./backup-inventory.ts",
     "./backup-source": "./backup-source.ts",
     "./nightly-backup": "./nightly-backup.ts",
     "./build": "./build.ts",
