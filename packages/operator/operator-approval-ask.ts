@@ -146,7 +146,7 @@ export let waiting = async (
       entity: { eid },
       operator_approval: row,
       // What it asks of them, in their Updates and alerted to them wherever
-      // they are (operator-alerts.ts), so it waits for nobody to watch.
+      // they are (operator-alerting.ts), so it waits for nobody to watch.
       ...may.includes(row.person) ? asking(row, space) : {},
       // A line of the conversation the web draws as its card
       // (`approvalCard`), holding no words, so the model hears of it only

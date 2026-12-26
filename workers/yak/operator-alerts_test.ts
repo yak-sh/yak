@@ -10,15 +10,13 @@ import { platform } from './directory-rows-probe.ts'
 import { directoryOf, stamp } from './directory.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { operatorContext } from './operator-lent.ts'
-import { letterFor } from './operator-channels.ts'
+import { letterFor } from '@yaks/operator/operator-letters'
 import { textSigned } from '@yaks/operator/operator-text-words'
 import { notification, updatesOf } from '@yaks/operator/operator-updates'
 import { updating } from './operator-testing.ts'
 import {
   notificationSend,
   pushed,
-  type PushTicket,
-  RECEIPT,
   receipted,
   updatesDismiss,
 } from './operator-alerts.ts'
@@ -36,6 +34,7 @@ import {
   targetEid,
   vapidKey,
 } from '@yaks/push'
+import { type PushTicket, RECEIPT } from '@yaks/push/delivery'
 import { browser } from '@yaks/push/testing'
 import { chatPath } from '@yaks/platform/routes'
 

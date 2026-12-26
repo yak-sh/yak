@@ -15,7 +15,7 @@ export let CHOICE = { approve: 'Approve', decline: 'Decline' }
 
 /** An approval as what it asks of its person, a decision assigned to them
  * in the space: Needs you in their Updates and alerted the way they chose
- * (yaks.app's operator-alerts.ts), answered by Approve or Decline from any of them. */
+ * (operator-alerting.ts), answered by Approve or Decline from any of them. */
 export let asking = (a: Pick<Approval, 'person' | 'say'>, space: string) => ({
   task: {},
   doc: { title: `${a.say}?` },

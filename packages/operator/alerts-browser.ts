@@ -1,4 +1,4 @@
-// Alerts on the device a person is holding (operator-alerts.ts): allowing a
+// Alerts on the device a person is holding (operator-alerting.ts): allowing a
 // browser's notifications (@yaks/push/browser), the offer in the conversation
 // that does it in one press once the Operator starts long work
 // (operator-page.ts `alertsOffer`), the installed page's icon showing how

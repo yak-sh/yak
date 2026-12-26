@@ -254,7 +254,9 @@
     "./operator-called": "./operator-called.ts",
     "./alerts-browser": "./alerts-browser.ts",
     "./operator-updates-act": "./operator-updates-act.ts",
-    "./operator-relay": "./operator-relay.ts"
+    "./operator-relay": "./operator-relay.ts",
+    "./operator-alerting": "./operator-alerting.ts",
+    "./updates-desk": "./updates-desk.ts"
   },
   "runs": {
     "./operator-chat": [

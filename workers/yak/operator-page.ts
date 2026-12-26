@@ -174,7 +174,7 @@ import {
 } from '@yaks/release/version-view'
 import { personRows } from './side.ts'
 import { choicesFor } from './operator-settings.ts'
-import { vapidOf } from './operator-alerts.ts'
+import { vapidOf } from '@yaks/operator/operator-alerting'
 import { alertsRow, declinedRow, pushRow } from '@yaks/notify/alerts'
 import { publicKey } from '@yaks/push'
 import { ModelError } from '@yaks/model'

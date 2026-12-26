@@ -8,7 +8,8 @@
     "./browser": "./browser.ts",
     "./worker": "./worker.js",
     "./vocab": "./vocab.ts",
-    "./testing": "./testing.ts"
+    "./testing": "./testing.ts",
+    "./delivery": "./delivery.ts"
   },
   "runs": {
     ".": [

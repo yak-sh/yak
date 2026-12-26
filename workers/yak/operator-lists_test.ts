@@ -130,7 +130,7 @@ test('the list is what the server answers, in its order, the first ten shown and
   assertEquals([rows.length, count], [13, 13])
   // A choice comes back to the page it was pressed on.
   assertEquals(back, '/manage/here')
-  // An alert about one opens the page at its row (operator-alerts.ts).
+  // An alert about one opens the page at its row (@yaks/operator/operator-alerting).
   assertEquals(ids.at(-1), `ask-${decision}`)
   assertEquals(text.includes('3 more'), true)
   assertEquals(rows.at(-1), [

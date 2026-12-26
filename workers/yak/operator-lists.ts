@@ -13,7 +13,11 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { runConnectedCommands } from './connected-mcp.ts'
 import { type Asked, reachedIn } from '@yaks/connections/mcp'
 import { caught } from '@yaks/workerd/defects'
-import { type Ask, type Listed, waitsOf } from '@yaks/operator/operator-lists'
+import {
+  type Ask,
+  type Beside,
+  type Listed,
+} from '@yaks/operator/operator-lists'
 import { directoryAt, directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
 import { answerAsTheirs } from '@yaks/operator/operator-relay'
@@ -21,11 +25,6 @@ import { runConnectedCommand } from './connected-mcp.ts'
 import { CallError } from '@yaks/tools/errors'
 import { type Ctx } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
-
-/** What the person's servers offer the page beside the conversation: their
- * lists, and where an id their rows carry opens, `{id}` where it goes
- * (`mentions{url}` on the first server's row that says). */
-export type Beside = { lists: Listed[]; mentions?: string }
 
 /** How long the page waits on the server before saying it did not answer. */
 export let WAIT = 3000
@@ -266,31 +265,6 @@ export let listsOf = async (
   let { mentions, read } = await listingOf(env, person, space)
   return { lists: await read(wait), ...mentions ? { mentions } : {} }
 }
-
-/** Where one of a person's Updates is on their Updates page, which an
- * alert of it opens at. */
-export { updateAnchor } from '@yaks/dashboard/update-rows'
-
-/**
- * How many things need the person, as the installed page's icon counts
- * them: the rows of the lists that wait on them, then their Updates that ask
- * them something.
- *
- * ```ts
- * import { equal } from '@yaks/testing'
- * import { needCount } from './operator-lists.ts'
- * let ask = { eid: 'e', title: 'T', ask: '', choices: [] }
- * let list = { server: 's', title: 'L', waits: true, asks: [ask, ask], lines: [] }
- * let updates = [{ needs: true }, { needs: false }]
- * equal(needCount([list, { ...list, waits: false }], updates), 3)
- * equal(needCount([{ ...list, asks: [], off: 'it is off' }], updates), 1)
- * equal(needCount([], []), 0)
- * ```
- */
-export let needCount = (
-  lists: Listed[],
-  updates: { needs: boolean }[],
-) => waitsOf(lists) + updates.filter((u) => u.needs).length
 
 /** The person's press of a choice beside a row on `space`'s Operator page:
  * their answer, as theirs. */

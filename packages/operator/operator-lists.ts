@@ -88,3 +88,36 @@ export let listsIn = (rows: Bundle[], space: string): Listed[] =>
       lines: lines ?? [],
       ...off ? { off } : {},
     }))
+
+/** What the person's servers offer the page beside the conversation: their
+ * lists, and where an id their rows carry opens, `{id}` where it goes
+ * (`mentions{url}` on the first server's row that says). */
+export type Beside = { lists: Listed[]; mentions?: string }
+
+/** How a host reads what a person's servers offer a space's Operator page. */
+export type ListsReader<E> = (
+  env: E,
+  person: string,
+  space: string,
+) => Promise<Beside>
+
+/**
+ * How many things need the person, as the installed page's icon counts
+ * them: the rows of the lists that wait on them, then their Updates that ask
+ * them something.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { needCount } from '@yaks/operator/operator-lists'
+ * let ask = { eid: 'e', title: 'T', ask: '', choices: [] }
+ * let list = { server: 's', title: 'L', waits: true, asks: [ask, ask], lines: [] }
+ * let updates = [{ needs: true }, { needs: false }]
+ * equal(needCount([list, { ...list, waits: false }], updates), 3)
+ * equal(needCount([{ ...list, asks: [], off: 'it is off' }], updates), 1)
+ * equal(needCount([], []), 0)
+ * ```
+ */
+export let needCount = (
+  lists: Listed[],
+  updates: { needs: boolean }[],
+): number => waitsOf(lists) + updates.filter((u) => u.needs).length

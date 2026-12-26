@@ -225,7 +225,7 @@ let threadsOf = async (
  * Updates as they stood, as notice `operator-told|<request>`: a run's report
  * for the chat, which their Updates leave out, as they leave out a scheduled
  * run's outcome, once written about its occurrence. A run now writes what it
- * means them to read itself (yaks.app's operator-alerts.ts `notificationSend`). */
+ * means them to read itself (operator-alerting.ts `notificationSend`). */
 let REPORTED = ['error', 'wake', 'subscription', 'escalated', 'fixed']
 
 // How long before its report a run's request can have been made (ms).

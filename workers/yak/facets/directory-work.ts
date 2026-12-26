@@ -36,7 +36,7 @@ import { connectionWork } from '../connection-work.ts'
 import { ledgerOf } from '../visit.ts'
 import { url } from '@yaks/platform/host'
 import { joined, namedOf } from '@yaks/mail/owner-news'
-import type { PushTicket } from '../operator-alerts.ts'
+import type { PushTicket } from '@yaks/push/delivery'
 
 /** What the directory is born holding: a schedule for each sweep. */
 export let schedules: Wake[] = [{
@@ -278,7 +278,7 @@ export let owned = (at: Options['store']): Handlers => {
       let [wrap] = await at.graph.read(line`.entity.eid=${ROW} ?wake`)
       await at.graph.apply([...forward(wrap, now), toolkit(now)])
     },
-    // A phone message Expo took, until its receipt is read (operator-alerts.ts
+    // A phone message Expo took, until its receipt is read (@yaks/push/delivery
     // `receipted`): waited for, then let go.
     push_receipts: async ({ entity }, tx, write, attempt) => {
       let [row] = await tx.get([entity.eid], ['push_ticket'])

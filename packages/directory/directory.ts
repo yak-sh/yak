@@ -4150,7 +4150,7 @@ export let directoryRows = (rows: {
         : null
     },
     // How this person chose to be told what their Operators tell them, or
-    // null when they have not chosen (operator-alerts.ts `routeOf`).
+    // null when they have not chosen (@yaks/notify/alerts `routeOf`).
     alerts: async (person: string): Promise<Alerting | null> =>
       (await one(line`.entity.eid=${person}`))?.operator_alerts?.channel ??
         null,

@@ -106,7 +106,7 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     { use: '@yaks/maps', facets: ['vocab'], words: ['geocode'] },
     // The browsers and phone apps a person allowed notifications on, and
     // each phone message Expo took until its receipt is read
-    // (operator-alerts.ts).
+    // (@yaks/operator/operator-alerting).
     '@yaks/push',
     // The passkeys a person signs in with (@yaks/identity/passkeys).
     '@yaks/passkey',

@@ -367,3 +367,8 @@ export let operatorLetters = (host: LettersHost): OperatorLetters => {
     },
   }
 }
+
+/** The letter that carries `eid` (an answer, a notification) by email: one
+ * each, so writing it again writes the same letter. */
+export let letterFor = (eid: string): string =>
+  derivedEid('operator-letter|' + eid)

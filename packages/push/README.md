@@ -171,6 +171,17 @@ let heard = await receipts(
 equal(heard.get('r1'), 'ok')
 ```
 
+## Keeping what came of it
+
+`@yaks/push/delivery` pushes to one person's targets and keeps the outcome in
+the host's store. `pushed(host, targets, payload, { person, sender, every })`
+answers whether any took it. It replaces each lost target with its `push_loss`
+in one write with the rows of the host's `notice(loss)`, and keeps each ticket
+as a `push_ticket`. It throws a refusal when none took the message, or when any
+refused with `every`. `receipted(host, ticket, now?)` is the work of the
+`push_receipts` effect: it reads the receipt, records a lost phone, and answers
+how long to wait when there is no receipt yet (`RECEIPT` at first).
+
 ## Notifications
 
 `@yaks/push/notice` draws a notification as a view of a row. A host's renderer
@@ -292,7 +303,8 @@ arrives. The worker closes the old copy itself when re-showing a notification
 - `push_ticket{person, sender, token, id, at}` is a ticket kept until its
   receipt is read: whose phone, and who sent the message (named when the person
   is told the phone stopped). Its creation owes the `push_receipts`
-  [effect](../effects/README.md), which a host handles.
+  [effect](../effects/README.md), which a host handles with `receipted`
+  ([Keeping what came of it](#keeping-what-came-of-it)).
 
 `targetEid(target)` is the eid of the row either kind of target is kept on:
 
@@ -318,7 +330,7 @@ the payload and the token's claims. [Sending a push](#sending-a-push) uses it.
 
 ## Limits
 
-The package sends one push and reports how it went. It does not decide who is
-told what, keep a queue, retry, or serve the routes a page posts its
-subscription to: a host does. Sending and encryption use only Web Crypto and
-`fetch`, so they run in Deno, Node, browsers and Workers.
+The package sends one push and keeps how it went. It does not decide who is told
+what, keep a queue, retry, or serve the routes a page posts its subscription to:
+a host does. Sending and encryption use only Web Crypto and `fetch`, so they run
+in Deno, Node, browsers and Workers.

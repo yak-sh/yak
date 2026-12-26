@@ -164,7 +164,7 @@ export type Env = AdSettings & AiBindings & {
   VAULT?: D1Like
   VAULT_KEY?: string
   // yaks.app's VAPID key, the JWK of a P-256 private key that signs every
-  // browser notification (operator-alerts.ts `vapidOf`, @yaks/push). Unset,
+  // browser notification (@yaks/operator/operator-alerting `vapidOf`, @yaks/push). Unset,
   // the Operator page offers no browser notifications.
   PUSH_VAPID_KEY?: string
   // Whether we claim Client ID Metadata Documents (identity.ts `cimd`). On

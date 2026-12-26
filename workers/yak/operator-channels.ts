@@ -1,3 +1,4 @@
+import { letterFor } from '@yaks/operator/operator-letters'
 import { ledger } from './model-spend.ts'
 import { type Request } from '@yaks/operator/operator-receive'
 import type { Withholds } from '@yaks/model'
@@ -1207,10 +1208,6 @@ export let owedRows = (
     ...owed.invite ? { operator_invite: owed.invite } : {},
   }]
 }
-
-/** The letter that carries `eid` (an answer, a notification) by email: one
- * each, so writing it again writes the same letter. */
-export let letterFor = (eid: string) => derivedEid('operator-letter|' + eid)
 
 /** The channels answered by a letter in the thread of the one the words came
  * as: a member's letter to the space, and the letter of someone who does not
@@ -2433,7 +2430,7 @@ export let handleChannels = (
       await (await import('./chat.ts')).renamed(env, copy[0].entity.eid)
     },
     // What the Operator tells a person reaches them the way they chose
-    // (operator-alerts.ts).
+    // (@yaks/operator/operator-alerting).
     operator_alert: async (event, _g, _mark, attempt) => {
       let { alert } = await import('./operator-alerts.ts')
       await alert(
