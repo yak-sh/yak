@@ -39,7 +39,8 @@
     "./referral.vocab.json": "./referral.vocab.json",
     "./ui": "./ui.ts",
     "./person-location": "./person-location.ts",
-    "./person-naming": "./person-naming.ts"
+    "./person-naming": "./person-naming.ts",
+    "./people-writes": "./people-writes.ts"
   },
   "runs": {
     ".": [

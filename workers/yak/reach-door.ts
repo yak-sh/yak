@@ -160,7 +160,8 @@ import {
   updatesApply,
   waitingRows,
 } from '@yaks/dashboard/updates-across'
-import { accountApply, accountWrites } from './account-writes.ts'
+import { accountWrites } from '@yaks/friends/account-writes'
+import { accountApply } from './account-writes.ts'
 import { reachedApply } from './reached-writes.ts'
 import { peopleWrites } from '@yaks/member/people-rows'
 import { peopleApply } from './people-writes.ts'

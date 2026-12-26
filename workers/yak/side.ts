@@ -1,3 +1,4 @@
+import { ownedBy } from '@yaks/member/people-writes'
 import { joinLink } from '@yaks/member/referral'
 import type { Recall } from '@yaks/api/recall'
 import { caught } from '@yaks/workerd/defects'
@@ -479,11 +480,6 @@ let suggestionsFor = async (dir: Directory, space: Space, who: Who) => {
     dismissed,
   })
 }
-
-/** The space `eid` when `person` owns it, out of the trash. */
-export let ownedBy = async (dir: Directory, person: string, eid: string) =>
-  (await dir.seatedIn(person, [eid], 'owner')).find((s) => !s.space.trashed)
-    ?.space
 
 // Who is in a space and the Operators let into it (People page,
 // @yaks/member/people-rows), by the walk to its address, which the page

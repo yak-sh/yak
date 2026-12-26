@@ -23,7 +23,8 @@
     "./presence": "./presence.ts",
     "./friends-at": "./friends-at.ts",
     "./friends": "./friends.ts",
-    "./located": "./located.ts"
+    "./located": "./located.ts",
+    "./account-writes": "./account-writes.ts"
   },
   "runs": {
     "./ui": [

@@ -811,9 +811,11 @@ invitation handler.
 
 What a hosting platform shows people about who has a place in a space. A page is
 split by what runs where: `./people-rows` is the rows it is drawn from,
-`./people-view` draws them and `./people-browser` runs it in the browser.
-`./space-people` reads a space's roster from the directory the host lends it.
-`./shared-view` and `./shared-browser` are the Shared with you page.
+`./people-writes` does an owner's acts on it over the tools and letters a host
+lends (`PeopleHost`), `./people-view` draws them and `./people-browser` runs it
+in the browser. `./space-people` reads a space's roster from the directory the
+host lends it. `./shared-view` and `./shared-browser` are the Shared with you
+page.
 
 `./invite` writes an invitation and answers its link, `./invite-view`,
 `./invite-binding` and `./invite-browser` are the invite pane, and `./ui` is
