@@ -37,6 +37,7 @@ import { checked } from '@yaks/tools/check'
 import { land, type LandOps, run as git } from './land.ts'
 import { editing, editingLines } from './editing.ts'
 import { localFilesystem, locate, repositoryEid } from './host.ts'
+import { landedOn, PATH_WATCH } from './path-watch.ts'
 import {
   type Checkout,
   CITES,
@@ -161,6 +162,21 @@ let changedBy = async (cwd: string, shas: string[]): Promise<string[]> => {
     cwd,
   )
   return [...new Set(shown.out.split('\0').filter(Boolean))]
+}
+
+// What a landing writes on each watch of the paths it changed (./path-watch.ts).
+let watching = async (
+  graph: Graph,
+  cwd: string,
+  shas: string[],
+  landed: string,
+): Promise<Bundle[]> => {
+  if (!shas.length || !graph.vocab.comp(PATH_WATCH)) return []
+  let checkout = await checkoutOf(graph, cwd)
+  if (!checkout) return []
+  let paths = await changedBy(checkout.cwd, shas)
+  let at = new Date().toISOString()
+  return await landedOn(graph, checkout.repository, paths, landed, at)
 }
 
 // Who else has unlanded edits at `paths`, a line each, asked from `cwd`.
@@ -301,8 +317,9 @@ let verdict = (
  * agent that changed the code reads it in the same answer and updates the
  * document; `cites check` keeps reading it as moved until someone verifies
  * it. Last it names each other session with unlanded edits to the files that
- * landed (./editing.ts). Neither writes or refuses anything, and a failure
- * reading either goes to `report` without touching the landing. */
+ * landed (./editing.ts). Neither writes or refuses anything. What watches a
+ * path that landed is told (./path-watch.ts). A failure reading any of them
+ * goes to `report` without touching the landing. */
 export let landing = (
   run: typeof land,
   report?: LandOps['report'],
@@ -364,6 +381,11 @@ async (call: Bundle, graph?: Graph): Promise<Bundle[]> => {
         (error) => (report?.(error, { tags: { step: 'editing' } }), []),
       )
     : []
+  let marks = graph
+    ? await watching(graph, outcome.root, shas, outcome.landed).catch(
+      (error) => (report?.(error, { tags: { step: 'path watch' } }), []),
+    )
+    : []
   let beside = others.length
     ? ['Also changing files this landed, not landed yet:', ...others]
     : []
@@ -392,6 +414,7 @@ async (call: Bundle, graph?: Graph): Promise<Bundle[]> => {
         commit: { message: c.message, ...target ? { target } : {} },
       }
     }),
+    ...marks,
   ]
 }
 

@@ -818,6 +818,13 @@ a restore can leave one without a repository for a while. Git reads no
 repository there, so it names no edits in it. Git's refusal in a checkout it
 still reads is reported.
 
+Anything can wait on paths of a repository by wearing `path_watch{root, paths}`:
+the repository, and globs from its root. Each landing that changes a file under
+one writes `path_landed{commit, at}` on it. A
+[wake](../wake/README.md#repeating-while-something-holds) with a `while` on that
+row runs once for all the landings since its last run. A push made without the
+`land` tool writes nothing.
+
 `@yaks/git/land` is a plain Git operation with no graph in it, and
 `@yaks/git/tools` exposes that operation as a tool, so `yak land` works in a Git
 checkout. The CLI opens the configured graph and merges the checkout at the

@@ -2,6 +2,7 @@
 // requests in the instructions or the tool schemas a sitting receives.
 import { docs as results } from '@yaks/context/result-tools-vocab'
 import { declared } from '@yaks/graph/vocab'
+import { sha256 } from '@yaks/graph/sha256'
 import type { Toolkit } from '@yaks/esbuild/toolkit'
 import type { VocabFacet } from '@yaks/host'
 import { chosen, type Config, facetsOf, used } from '@yaks/host/config'
@@ -14,7 +15,7 @@ import { definition } from '@yaks/code-mode'
 import { mailList } from '@yaks/mail/list-tool'
 
 type Ask = { say: string; needs: string[] }
-type Page = { slug: string; brief: string; asks?: Ask[] }
+type Page = { slug: string; brief: string; body: string; asks?: Ask[] }
 type Feature = { key: string; asks: readonly string[]; says?: string }
 
 let feature = (
@@ -50,14 +51,23 @@ let tools = (
     shared,
     load: () => Promise.resolve(null),
   })
-  let defs: Pick<ToolDefinition, 'name' | 'asks'>[] = [
+  let defs: Pick<
+    ToolDefinition,
+    'name' | 'asks' | 'description' | 'inputSchema'
+  >[] = [
     ...declared({ search: true }),
     ...plugTools,
     ...stores.tools(noCall),
     ...toolsSaid(results),
     ...outside(),
   ]
-  return defs.map((d) => feature(`tool:${d.name}`, d.asks))
+  return defs.map((d) =>
+    feature(
+      `tool:${d.name}`,
+      d.asks,
+      d.description + JSON.stringify(d.inputSchema ?? {}),
+    )
+  )
 }
 
 let options = (kind: string, component: string, prop: string): Feature[] => {
@@ -69,12 +79,19 @@ let options = (kind: string, component: string, prop: string): Feature[] => {
 }
 
 /** Trials count every listed tool, guide, toolkit package and part, plus the
- * permissions and custom roles declared in the membership vocabulary. */
+ * permissions and custom roles declared in the membership vocabulary. `texts`
+ * is a digest of each page an agent can read, `map` the overview's text, so a
+ * trial can tell when a page it read has changed. */
 export let catalogue = (
   kit: Toolkit,
   pages: Page[],
+  map: string,
   ...roster: Parameters<typeof tools>
-): { features: Feature[]; guideAsks: (Ask & { page: string })[] } => ({
+): {
+  features: Feature[]
+  guideAsks: (Ask & { page: string })[]
+  texts: Record<string, string>
+} => ({
   features: [
     ...tools(...roster),
     ...pages.map((p) => feature(`guide:${p.slug}`, [], p.brief)),
@@ -94,5 +111,9 @@ export let catalogue = (
   ],
   guideAsks: pages.flatMap((p) =>
     (p.asks ?? []).map((a) => ({ ...a, page: p.slug }))
+  ),
+  texts: Object.fromEntries(
+    [['overview', map], ...pages.map((p) => [p.slug, p.body])]
+      .map(([slug, text]) => [slug, sha256(text)]),
   ),
 })

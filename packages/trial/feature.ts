@@ -41,6 +41,8 @@ export type Ask = { say: string; needs: readonly string[]; page?: string }
 export type Catalogue = {
   features: readonly { key: string; asks: readonly string[]; says?: string }[]
   guideAsks: readonly Ask[]
+  /** a digest of each guide page's text, by the name it is read by */
+  texts?: Readonly<Record<string, string>>
 }
 
 /** Every ask: each feature's own, then those needing several at once. */
@@ -198,6 +200,7 @@ export let inventory = (
   features: Feature[]
   asks: Ask[]
   covered: ReturnType<typeof coverage>
+  texts: Readonly<Record<string, string>>
 } => {
   let declared = catalogue.features.map((f) => ({ ...featureOf(f.key), ...f }))
   let cases = [...catalogue.guideAsks, ...several]
@@ -219,7 +222,28 @@ export let inventory = (
     features: [...by.values()],
     asks,
     covered: coverage(declared, cases),
+    texts: catalogue.texts ?? {},
   }
+}
+
+/// shownOf({ say: 'a', needs: ['tool:x'] }, ['mail'], { features: [{ key: 'tool:x', says: 'X.' }], texts: { mail: '1' } }) -> ['a', ['X.'], [['mail', '1']]]
+/** What an ask's answer rests on: its words, what an agent is shown of each
+ * feature it needs, and the guide pages it is written beside or `read` at its
+ * last sitting. A sitting is stale once any of it differs. */
+export let shownOf = (
+  ask: Ask,
+  read: readonly string[],
+  { features, texts }: {
+    features: readonly Pick<Feature, 'key' | 'says'>[]
+    texts: Readonly<Record<string, string>>
+  },
+): unknown[] => {
+  let pages = [...new Set([...ask.page ? [ask.page] : [], ...read])].sort()
+  return [
+    ask.say,
+    ask.needs.map((key) => features.find((f) => f.key == key)?.says ?? key),
+    pages.map((page) => [page, texts[page] ?? '']),
+  ]
 }
 
 /** One agent's run at an ask: the calls it made and the tokens it spent. */
@@ -293,14 +317,14 @@ export let featureOf = (key: string): Feature => {
   }
 }
 
-/// lastOf([{ say: 'a', hash: '1', at: '2026-01-01' }, { say: 'a', hash: '2', at: '2026-01-03' }]) -> { a: { hash: '2', at: '2026-01-03' } }
+/// lastOf([{ say: 'a', hash: '1', at: '2026-01-01' }, { say: 'a', hash: '2', at: '2026-01-03' }]) -> { a: { hash: '2', at: '2026-01-03', pages: [] } }
 /** Each ask's newest kept sitting, by its words: what {@link due} reads. */
 export let lastOf = (
-  rows: readonly { say: string; hash: string; at: string }[],
-): Record<string, { hash: string; at: string }> => {
-  let last: Record<string, { hash: string; at: string }> = {}
-  for (let { say, hash, at } of rows) {
-    if (!last[say] || last[say].at < at) last[say] = { hash, at }
+  rows: readonly { say: string; hash: string; at: string; pages?: string[] }[],
+): Record<string, { hash: string; at: string; pages: string[] }> => {
+  let last: ReturnType<typeof lastOf> = {}
+  for (let { say, hash, at, pages = [] } of rows) {
+    if (!last[say] || last[say].at < at) last[say] = { hash, at, pages }
   }
   return last
 }

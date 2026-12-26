@@ -188,7 +188,7 @@ import type { Said } from './prompts.ts'
 import type { Toolkit } from '@yaks/esbuild/toolkit'
 `
 
-let guideContent = (recall: string) =>
+let guideContent = () =>
   [
     HEAD,
     "/** Every guide page's row, by slug. */",
@@ -204,7 +204,6 @@ let guideContent = (recall: string) =>
     }\n`,
     '/** What every app builds with: the kit, packages an app imports. */',
     `export let TOOLKIT: Toolkit = ${JSON.stringify(TOOLKIT, null, 2)}\n`,
-    `export let RECALL = ${recall}\n`,
   ].join('\n')
 
 let body = () =>
@@ -502,11 +501,18 @@ let TOOLKIT: toolkit.Toolkit = toolkit.declared(manifests, {
 GUIDES = guides()
 await put(TARGET, body())
 let recall = JSON.stringify(
-  catalogue(TOOLKIT, GUIDES, connector, worker.stacks, vocabFacets),
+  catalogue(
+    TOOLKIT,
+    GUIDES,
+    io.readTextFileSync(new URL('public/docs.md', PLUGIN)),
+    connector,
+    worker.stacks,
+    vocabFacets,
+  ),
   null,
   2,
 )
-await put(GUIDE_CONTENT, guideContent(recall))
+await put(GUIDE_CONTENT, guideContent())
 await put(RECALL_JSON, recall + '\n')
 
 if (!system.args.includes('--modules')) {
@@ -576,7 +582,7 @@ if (!system.args.includes('--modules')) {
 
   // ---- the plugin package -------------------------------------------------
   GUIDES = guides()
-  await put(GUIDE_CONTENT, guideContent(recall))
+  await put(GUIDE_CONTENT, guideContent())
   let files = await packaged()
   if (stale(files)) {
     pack(files)

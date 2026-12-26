@@ -341,6 +341,49 @@
       },
       "description": "the commit a citation was last checked against; the verify step moves it to the commit checked out then"
     },
+    "path_watch": {
+      "$id": "urn:uuid:55b7fe51-a111-42c2-b63d-5e974fc85906",
+      "component": true,
+      "type": "object",
+      "description": "paths of a repository this entity waits on: a landing that changes a file under one writes `path_landed` on it",
+      "properties": {
+        "root": {
+          "$id": "urn:uuid:2ea4ad73-440b-44bc-a88e-4db380e2b44d",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "description": "the repository the paths are read in"
+        },
+        "paths": {
+          "$id": "urn:uuid:023b3b59-980d-4417-8e86-ca80b48f293d",
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "globs from the repository's root, where `*` stays in one directory and `**` crosses them (`packages/*/vocab.json`, `docs/**`)"
+        }
+      }
+    },
+    "path_landed": {
+      "$id": "urn:uuid:5b170e47-dc6b-412c-90c6-d6b64565c8fd",
+      "component": true,
+      "journal": false,
+      "type": "object",
+      "description": "the last landing that changed a file under this entity's `path_watch`",
+      "properties": {
+        "commit": {
+          "$id": "urn:uuid:7206f931-66e6-4fee-84d0-f56364f7b892",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "the last commit of that landing, whose id is its sha"
+        },
+        "at": {
+          "$id": "urn:uuid:6b068c97-1c2d-42cb-8cb2-5412c6d27b57",
+          "type": "string",
+          "format": "date-time",
+          "description": "when it landed; each landing writes it afresh"
+        }
+      }
+    },
     "cites_check": {
       "tool": true,
       "noun": "cites",
@@ -424,7 +467,7 @@
     "land": {
       "tool": true,
       "title": "Land a branch",
-      "description": "Land the branch the current checkout is on. Fast-forwards it into the base branch (the one the shared checkout has checked out) and pushes if the base has an upstream. If the base has moved, rebases the branch onto it, prints what the rebase pulled in, and lands when the branch changes none of those files. When both sides changed a file, or the rebase conflicts, returns without merging so the caller can re-run its tests or resolve the conflict and land again; that counts as a failure, because nothing landed. Refuses to land when a file would end up with content no commit on the branch wrote, unless allow-revert names that file. With `branch`, lands that branch as pushed to the base's upstream remote (work done on another machine, such as a sandbox) from any checkout of the repository: its commits land exactly as pushed, and if the base has moved it refuses, so rebase the branch where it was made, push it and land again. Runs no tests: everything comes from Git, in the checkout explicitly named by cwd. Records each commit it lands as `commit{target, message}`, its id the sha, created through the caller's session, its target the task its first line names (T-12), or else the one open task the caller's session holds. The CLI supplies its current directory; MCP callers must name their own checkout, including sub-agents sharing a connection. Returns Git\u2019s output and the landed commit SHA in content.body, then the citations it moved and the other sessions with unlanded edits to the files it changed.",
+      "description": "Land the branch the current checkout is on. Fast-forwards it into the base branch (the one the shared checkout has checked out) and pushes if the base has an upstream. If the base has moved, rebases the branch onto it, prints what the rebase pulled in, and lands when the branch changes none of those files. When both sides changed a file, or the rebase conflicts, returns without merging so the caller can re-run its tests or resolve the conflict and land again; that counts as a failure, because nothing landed. Refuses to land when a file would end up with content no commit on the branch wrote, unless allow-revert names that file. With `branch`, lands that branch as pushed to the base's upstream remote (work done on another machine, such as a sandbox) from any checkout of the repository: its commits land exactly as pushed, and if the base has moved it refuses, so rebase the branch where it was made, push it and land again. Runs no tests: everything comes from Git, in the checkout explicitly named by cwd. Records each commit it lands as `commit{target, message}`, its id the sha, created through the caller's session, its target the task its first line names (T-12), or else the one open task the caller's session holds. The CLI supplies its current directory; MCP callers must name their own checkout, including sub-agents sharing a connection. Returns Git\u2019s output and the landed commit SHA in content.body, then the citations it moved and the other sessions with unlanded edits to the files it changed. Writes `path_landed{commit, at}` on every `path_watch{root, paths}` whose paths it changed.",
       "required": ["cwd"],
       "input": {
         "cwd": {

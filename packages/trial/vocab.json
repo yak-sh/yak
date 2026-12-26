@@ -1689,7 +1689,7 @@
         "hash": {
           "$id": "urn:uuid:d8668f0f-4a8b-4f37-8107-2bbf204642f6",
           "type": "string",
-          "description": "a hash of the request and of what the agent is shown of each feature it needs; a request whose hash differs from its last sitting's is due again"
+          "description": "a hash of the request, what the agent is shown of each feature it needs, the guide pages it read or the request is written beside, and a connected agent's instructions; a request whose hash differs from its last sitting's is due again"
         },
         "needs": {
           "$id": "urn:uuid:263e2acd-5f79-42bc-a0b0-592fab1cc1d4",

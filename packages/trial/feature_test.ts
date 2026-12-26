@@ -1,6 +1,13 @@
 import { equal, test, throws } from '@yaks/testing'
 import type { Action } from './behavior.ts'
-import { featureOf, inventory, pagesRead, reached, recall } from './feature.ts'
+import {
+  featureOf,
+  inventory,
+  pagesRead,
+  reached,
+  recall,
+  shownOf,
+} from './feature.ts'
 
 let call = (name: string, args: Action['args'] = {}, ok = true): Action => ({
   name,
@@ -141,7 +148,9 @@ test('a kept sitting is read back as the last run of its ask, and a changed hash
   }])
   let kept = await g.read('.sitting.door=connected&.sitting.model=m')
   let last = lastOf(kept.map((b) => b.sitting as never))
-  equal(last, { [ask.say]: { hash: 'h1', at: '2026-12-26T00:00:00.000Z' } })
+  equal(last, {
+    [ask.say]: { hash: 'h1', at: '2026-12-26T00:00:00.000Z', pages: [] },
+  })
   let said = (asks: { say: string }[]) => asks.map((a) => a.say)
   equal(
     said(due([ask, other], last, { [ask.say]: 'h1', [other.say]: 'x' }, 0)),
@@ -151,4 +160,25 @@ test('a kept sitting is read back as the last run of its ask, and a changed hash
     said(due([ask, other], last, { [ask.say]: 'h2', [other.say]: 'x' }, 0)),
     [ask.say, other.say],
   )
+})
+
+test('a sitting rests on the tool it needed and the pages it read, not on others', () => {
+  let ask = {
+    say: 'Email me each order',
+    needs: ['tool:mail_send'],
+    page: 'mail',
+  }
+  let shown = (says: string, texts: Record<string, string>) =>
+    JSON.stringify(
+      shownOf(ask, ['overview'], {
+        features: [{ key: 'tool:mail_send', says }],
+        texts,
+      }),
+    )
+  let texts = { mail: '1', overview: '1', maps: '1' }
+  let was = shown('Sends.', texts)
+  equal(shown('Sends.', { ...texts, maps: '2' }), was)
+  equal(shown('Sends mail.', texts) == was, false)
+  equal(shown('Sends.', { ...texts, mail: '2' }) == was, false)
+  equal(shown('Sends.', { ...texts, overview: '2' }) == was, false)
 })

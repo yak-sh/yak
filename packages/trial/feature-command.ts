@@ -29,6 +29,7 @@ import {
   lastOf,
   missTask,
   recall,
+  shownOf,
   sittingRow,
 } from './feature.ts'
 
@@ -252,21 +253,41 @@ export let featureCommand: Run = async (args, host, context) => {
       )
     }
     let results: unknown[] = []
-    let says = new Map(corpus.features.map((f) => [f.key, f.says]))
+    let asked = new Map(corpus.asks.map((a) => [a.say, a]))
     // What every sitting at the open door is shown before its request: the
     // connector's instructions. A change there makes every request due.
     let opening = ''
-    let hashOf = (a: Pick<Ask, 'say' | 'needs'>) =>
-      fingerprint([
-        opening,
-        a.say,
-        a.needs.map((key) => says.get(key) ?? key),
-      ])
+    let hashOf = (a: Ask, read: readonly string[]) =>
+      fingerprint([opening, ...shownOf(a, read, corpus)])
     let project = args.file == null
       ? undefined
       : (await host.graph.address([String(args.file)])).get(
         String(args.file),
       ) ?? String(args.file)
+    // One open task per feature missed at a door, filed as its sitting
+    // returns: a run a plan limit stops has still told of what it saw.
+    let file = async (door: string, s: Sat, sitting: string) => {
+      if (!project) return
+      for (let feature of s.missed) {
+        let [open] = await host.graph.read(
+          line`.recall_miss.feature=${feature}&.recall_miss.door=${door}&!completed`,
+        )
+        if (open) continue
+        await host.graph.apply([{
+          entity: { eid: mint() },
+          ...missTask({
+            feature,
+            door,
+            say: s.say,
+            model: name,
+            sitting,
+            project,
+          }),
+        }])
+        context.out(`${door} filed: ${feature}`)
+      }
+    }
+    let filing = Promise.resolve()
     let hooks: Parameters<typeof measure>[5] = {
       // Asks whose features read differently than at their last sitting at
       // this door on this model, then the ones sat longest ago.
@@ -276,13 +297,13 @@ export let featureCommand: Run = async (args, host, context) => {
           line`.sitting.door=${kind}&.sitting.model=${name}`,
         )
         let last = lastOf(
-          kept.map((b) =>
-            b.sitting as { say: string; hash: string; at: string }
-          ),
+          kept.map((b) => b.sitting as Parameters<typeof lastOf>[0][number]),
         )
         let hashes = Object.fromEntries(
           await Promise.all(
-            asks.map(async (a) => [a.say, await hashOf(a)] as const),
+            asks.map(async (a) =>
+              [a.say, await hashOf(a, last[a.say]?.pages ?? [])] as const
+            ),
           ),
         )
         return due(asks, last, hashes, Number(args.due))
@@ -294,10 +315,12 @@ export let featureCommand: Run = async (args, host, context) => {
           ...sittingRow(s, {
             door: kind,
             model: name,
-            hash: await hashOf(s),
+            hash: await hashOf(asked.get(s.say) ?? s, s.pagesRead),
             at: new Date().toISOString(),
           }),
         }])
+        // One at a time, so two misses of one feature file one task.
+        await (filing = filing.then(() => file(kind, s, eid)))
         return eid
       },
     }
@@ -344,28 +367,6 @@ export let featureCommand: Run = async (args, host, context) => {
           })
         let sat = await measure(door, corpus, ask, args, context.out, hooks)
         results.push(...sat)
-        // One open task per feature missed at this door.
-        for (let s of project ? sat : []) {
-          for (let feature of s.missed) {
-            let [open] = await host.graph.read(
-              line`.recall_miss.feature=${feature}&.recall_miss.door=${s.door}&!completed`,
-            )
-            if (open) continue
-            let eid = mint()
-            await host.graph.apply([{
-              entity: { eid },
-              ...missTask({
-                feature,
-                door: s.door,
-                say: s.say,
-                model: name,
-                sitting: s.row ?? '',
-                project: project!,
-              }),
-            }])
-            context.out(`${s.door} filed: ${feature}`)
-          }
-        }
       } finally {
         if (door.kind != 'operator') await door.close()
       }
