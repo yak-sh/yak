@@ -74,7 +74,7 @@ import type { Direct } from './chat.ts'
 import type { OperatorStore } from '@yaks/operator/operator-store'
 import { rootAt, spaceOf } from '@yaks/operator/operator-root'
 import { KERNEL } from '@yaks/store/meta'
-import { letterRows as platformLetter } from './mail.ts'
+import { letterRows as platformLetter } from './mail-host.ts'
 
 type Store = OperatorStore
 
@@ -284,7 +284,7 @@ let senders = (
       target: id,
     })
     // Written for the person it alerts, so a reply finds it from any address
-    // (inbox.ts `replied`), not only the one a member writes from.
+    // (@yaks/operator/operator-letters), not only the one a member writes from.
     return [recipient, { ...letter, operator_letter: { person } }]
   },
 })

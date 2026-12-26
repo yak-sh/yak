@@ -24,7 +24,7 @@ import { conversationOf } from '@yaks/operator/operator-host'
 import { operatorDoors } from './operator-host.ts'
 import { operatorReply } from '@yaks/operator/operator-reply-door'
 import { mailFrom } from '@yaks/platform/host'
-import { arrived, reading, Refused } from './inbox.ts'
+import { arrived, reading, Refused } from './mail-arrivals.ts'
 import type { Inbound } from './env.ts'
 
 // A person asks their Operator to write to someone for them: a fork sends the

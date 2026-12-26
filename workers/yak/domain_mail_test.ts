@@ -23,7 +23,7 @@ import {
   seed,
   unique,
 } from './probe.ts'
-import { boxMail } from './resend-box.ts'
+import { boxMail } from './mail-receipts.ts'
 
 test('a domain takes mail at itself, or at mail.<domain> when it already takes mail', async () => {
   let k = await kernel()

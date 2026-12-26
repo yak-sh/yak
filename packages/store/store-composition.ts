@@ -889,7 +889,7 @@ export let compositionOf = <E extends ComposingEnv, C extends Composing<E>>(
     let vocab = await spoken(ctx, reach)
     let fresh = renewing(ctx, reach)
     let storage = held(ctx, reach, fresh)
-    // The post room is a person's own mailbox work (letters.ts), and it is
+    // The post room is a person's own mailbox work (@yaks/mail/list-tool), and it is
     // listed for everybody: a caller who has not signed in has no letters to
     // list, and hears that as the sign-in challenge rather than as a tool that
     // is not there. One roster, one order, whoever is asking (`platform`,

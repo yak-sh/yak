@@ -15,7 +15,7 @@ import { operatorModel, operatorService, promptOf } from './operator-testing.ts'
 import { conversationOf } from '@yaks/operator/operator-host'
 import { textSigned } from './operator-channels.ts'
 import { rootOf } from '@yaks/operator/operator-root'
-import { arrived, reading, Refused } from './inbox.ts'
+import { arrived, reading, Refused } from './mail-arrivals.ts'
 import {
   arrived as textArrived,
   DISCLOSURE,

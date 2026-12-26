@@ -72,7 +72,7 @@ export type Request = {
   // In a group text, whether the words named the Operator (@yaks/session/turn
   // `named`).
   addressed?: boolean
-  // Sent to sign up (inbox.ts `signingUp`, operator-texts.ts `arrived`): their
+  // Sent to sign up (./operator-letters.ts, operator-texts.ts `arrived`): their
   // first words to yaks.app, unless they had signed up before.
   signup?: boolean
   // The model that answers it, where not the Operator's own (a call's,

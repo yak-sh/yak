@@ -647,9 +647,9 @@ the mail providers `config.ts` names (`posts`) lend: `@yaks/cloudflare-mail` and
 `@yaks/resend`, each a plugin whose options name the Worker's secrets and
 bindings, and no other module of the Worker names a provider. The same plugins
 lend the reader of a provider's signed notices at `POST /mail/<via>` and the
-arrival `inbox.ts` reads Email Routing's letters with (`ARRIVAL`). When unset,
-platform letters use Cloudflare's REST sender and apps and Operators use the
-`MAIL` binding. `MAIL_VIA=resend` selects Resend for each. The platform
+arrival `mail-arrivals.ts` reads Email Routing's letters with (`ARRIVAL`). When
+unset, platform letters use Cloudflare's REST sender and apps and Operators use
+the `MAIL` binding. `MAIL_VIA=resend` selects Resend for each. The platform
 connections hold a `sending_access` key for `yaks.app` as `RESEND_TOKEN` and a
 separate key for `bot.yak.sh` as `RESEND_PLATFORM_TOKEN`.
 `RESEND_WEBHOOK_SECRET` authenticates signed receipts at `POST /mail/resend`;
@@ -667,8 +667,8 @@ and `MAIL_FETCH` replace only the HTTP boundary in probes. Staging's `MAIL_SINK`
 redirects every recipient and removes copies for either provider. Missing Resend
 credentials never fall back to Cloudflare. Every platform letter (a sign-in
 code, an invitation, a review request) is a letter row in the directory, one for
-each reader (`mail.ts`), which the directory's `mail_post` sends as an app's
-letter is sent; the sign-in door reads the letter's bounce back for a few
+each reader (`mail-host.ts`), which the directory's `mail_post` sends as an
+app's letter is sent; the sign-in door reads the letter's bounce back for a few
 seconds to say it on the card.
 
 Production selects Resend (`MAIL_VIA = "resend"` in wrangler.toml); staging

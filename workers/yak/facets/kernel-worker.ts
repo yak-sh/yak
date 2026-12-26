@@ -184,7 +184,7 @@ export let classes: Record<string, Deferred> = {
   Mail: entered(WorkerEntrypoint, ['send', 'once'], async (_ctx, env) => {
     let [{ handing }, { platformPost }] = await Promise.all([
       import('@yaks/mail/handed'),
-      import('../post.ts'),
+      import('../mail-host.ts'),
     ])
     return handing(platformPost(env))
   }),

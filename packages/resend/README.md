@@ -226,11 +226,13 @@ A Worker that holds no `full_access` key can leave that work to a machine that
 does, **yak.sh**. `queue(bucket)` (`./box-queue`) is the Worker's side: mail
 domains and arriving letters that wait in an object bucket as **jobs**. `setup`
 and `read` reject with `MailPending` until yak.sh has answered; `remove` is done
-once its job is kept, and a later setup of that name waits for it. yak.sh's side
-is `./service` with `box: {url, secret, token}`: it polls the Worker at
-`/mail/resend-box` (`./box-wire` signs each request), does each job with `token`
-and posts the result back. It also mints a sending key for a domain whose
-records have arrived (`sendingKeys()` from `./domains`).
+once its job is kept, and a later setup of that name waits for it. `door`
+(`./box-door`) answers yak.sh's requests over that queue, given the host's
+sending keys, DNS and inbox. yak.sh's side is `./service` with
+`box: {url, secret, token}`: it polls the Worker at `/mail/resend-box`
+(`./box-wire` signs each request), does each job with `token` and posts the
+result back. It also mints a sending key for a domain whose records have arrived
+(`sendingKeys()` from `./domains`).
 
 ```ts
 import { MailPending } from '@yaks/host/senders'

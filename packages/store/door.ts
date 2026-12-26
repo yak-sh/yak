@@ -229,7 +229,7 @@ let VOUCH = [
 
 /** Which app this door serves, as the directory has it: the entity the
  * @yaks/member guard asks about, the access mode that is the last word on a
- * caller holding no level, and the address its letters leave from (post.ts
+ * caller holding no level, and the address its letters leave from (host.ts
  * `mailFrom`). The store remembers all three (graph.ts `#learn`), so a door
  * that cannot name its app simply says nothing about it.
  *

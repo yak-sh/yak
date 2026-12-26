@@ -374,7 +374,7 @@ export let textedOperator = async (
   arrival: Arrival & { via: string },
   { signup = false, guest = false } = {},
 ) => {
-  let { requestId } = await import('./operator-channels.ts')
+  let { requestId } = await import('@yaks/operator/operator-letters')
   let { kernelOf } = await import('./build-door.ts')
   let { files, say } = await pictures(env, space, arrival)
   let group = !arrival.rcs && arrival.group?.length ? arrival.group : null

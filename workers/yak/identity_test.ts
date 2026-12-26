@@ -618,7 +618,7 @@ test('a person signs in by mail, and an agent by OAuth', async () => {
     assertMatch(held, /^[0-9a-f]{64}$/)
     assert(!held.includes(live), 'the digits are nowhere in the row')
     // Its letter is the directory's row, as every platform letter is
-    // (mail.ts), which its pool sent; the meta space's door is the only one
+    // (mail-host.ts), which its pool sent; the meta space's door is the only one
     // into it, so no app and nobody else who signs in reads the code there.
     let letter = `.mail.to=${encodeURIComponent(waiting)}`
     assertEquals((await dir.query(letter)).length, 1)

@@ -92,7 +92,7 @@ export let GREETING = {
  * for: the code in the subject and first, then the one click that spends it
  * (link.ts), then an invitation to reply. A reply goes to the sign-up
  * address, which signs its sender up, or finds them, and hands the reply to
- * their Operator (inbox.ts `signingUp`).
+ * their Operator (@yaks/operator/operator-letters).
  */
 export let codeLetter = (
   to: string,

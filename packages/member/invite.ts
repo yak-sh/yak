@@ -518,7 +518,7 @@ export let invitations = <E extends Host>({
 
   /**
    * The letter for an invitation standing: the first, or another for somebody
-   * who has not accepted yet. The space's Operator writes it (mail.ts `owe`),
+   * who has not accepted yet. The space's Operator writes it (mail-host.ts `owe`),
    * uncounted, under a fixed subject; what the inviter chose (their name, the
    * app's title, their note) is in the body, marked as theirs. A reply from the
    * invited reaches the Operator, which answers them in their own conversation

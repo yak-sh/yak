@@ -1,9 +1,7 @@
-// The mail domains of this platform's spaces (@yaks/mail/domains), wired to its
-// providers, its DNS and its directory: the providers config.ts `mailDomains`
-// lends, each under its name (lent.ts), its key read from the Worker's
-// environment at its use; and the yaks.app zone (CF_ZONE), written with the
-// platform's own token (CF_DNS_TOKEN: Zone → DNS → Edit there and nothing
-// else).
+// The mail domains of this Worker's spaces: @yaks/mail/domains over the
+// providers config.ts `mailDomains` names, DNS and the directory. A subdomain's
+// records are written in the zone CF_ZONE with a token that edits DNS there
+// and nothing else.
 import { subdomains as zoneOf } from '@yaks/cloudflare/subdomains'
 import { doh } from '@yaks/domains/doh'
 import { lent } from '@yaks/host/lending'
@@ -23,25 +21,22 @@ import { mailDomains as config } from './config.ts'
 import { type Directory, directoryOf, stamp } from './directory.ts'
 import type { Env } from './env.ts'
 
-let lending = lent(
+let providers = lent(
   'mailDomains',
   config,
   async (env, kind, from) => (await import('./lent.ts')).lent(env, kind, from),
   sharing,
 )
 
-/** The mail domains lent as `via`: config.ts `mailDomains`'s own by
- * default, which is the provider a new mail domain is set up with. Resend's
- * run on the box where the deploy leaves them to it. */
+/** The mail domains lent as `via`: config.ts `mailDomains`'s own by default.
+ * Resend's run on the box where the deploy leaves them to it. */
 export let mailDomains = async (
   env: object,
   via: string = config.via,
 ): Promise<MailDomains> => {
-  let box = env as Partial<Env>
-  if (via === 'resend' && box.RESEND_BOX_BRIDGE_SECRET && box.BLOBS) {
-    return (await import('./resend-box.ts')).boxMail(box as Env).domains
-  }
-  return await lending(env, via)
+  let { RESEND_BOX_BRIDGE_SECRET: secret, BLOBS } = env as Partial<Env>
+  if (via != 'resend' || !secret || !BLOBS) return await providers(env, via)
+  return (await import('@yaks/resend/box-queue')).queue(BLOBS).domains
 }
 
 let ports = (env: object) => ({

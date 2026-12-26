@@ -3,9 +3,12 @@
 // platform's own post sends from: sign-in codes, and what it writes for its
 // agents. A letter to a person they might answer comes from their space's
 // Operator instead, at the space's own address (./letters.ts),
-// which the apps' post sends from yaks.app (post.ts `platformPost`), signed
+// which the apps' post sends from yaks.app (./sending.ts `platformPost`), signed
 // and authorized for that domain the same way.
-import type { Bundle } from '@yaks/graph'
+import { type Clock, system } from '@yaks/fp'
+import { type Bundle, mint } from '@yaks/graph'
+import { type Built, line } from '@yaks/query'
+import type { Letter } from './directory-letter.ts'
 import { addressRow } from './member-letters.ts'
 
 export let FROM: string = 'hello@bot.yak.sh'
@@ -88,4 +91,89 @@ export let toPlatform = (
     },
     deliver: { to: to.entity.eid },
   }]
+}
+
+/** What a host lends its own letters: where an answer to one goes, and the
+ * write that lands them in its directory. */
+export type PlatformMail<E> = {
+  reply: (env: E) => string
+  apply: (env: E, rows: Bundle[]) => Promise<unknown>
+}
+
+/** The host's own letters, over an environment `E`. */
+export type PlatformLetters<E, R = E> = {
+  /** The rows a letter writes: an address and a letter for each reader, for a
+   * caller that writes them beside rows of its own, in one transaction. */
+  letterRows: (l: Letter, env: R, at?: string) => Bundle[]
+  /** Write a letter, one for each address it is to; the letters' eids. */
+  mail: (env: E) => (l: Letter) => Promise<string[]>
+}
+
+/** The host's own letters as rows, over what it lends. `R` is as much of the
+ * environment as naming the reply address reads. */
+export let platformLetters = <E extends R, R = E>(
+  { reply, apply }: {
+    reply: PlatformMail<R>['reply']
+    apply: PlatformMail<E>['apply']
+  },
+): PlatformLetters<E, R> => {
+  let letterRows = (l: Letter, env: R, at = new Date().toISOString()) =>
+    [...new Set([l.to].flat())].flatMap((to) =>
+      toPlatform(to, mint(), {
+        subject: l.subject,
+        body: l.body,
+        about: l.about,
+        name: l.name ?? 'yaks.app',
+        reply: l.replyTo ?? (l.from ? undefined : reply(env)),
+        from: l.from ?? FROM,
+        at,
+      })
+    )
+  return {
+    letterRows,
+    mail: (env) => async (l) => {
+      let rows = letterRows(l, env)
+      await apply(env, rows)
+      return rows.filter((b) => b.deliver).map((b) => b.entity.eid)
+    },
+  }
+}
+
+/** Why a letter bounced, and whether the provider refused its address. */
+export type Bounce = { reason: string; refused: boolean }
+
+// How long each look back at a letter waits after the last: about six seconds
+// in all, the first at once, since the pool sends as the write commits.
+let LOOKS = [0, 25, 50, 100, 200, 400, 800, 1600, 3200]
+
+/** What became of a letter, read back for a few seconds: its bounce, or null
+ * once it left, or while it is still on its way. One nothing can say left, and
+ * no longer looked for (`deliver.unsure` and `stopped`), reads as a bounce
+ * that was not the address's own. */
+export let bounce = async (
+  store: { query: (query: Built) => Promise<Bundle[]> },
+  eid: string,
+  clock: Clock = system,
+): Promise<Bounce | null> => {
+  for (let wait of LOOKS) {
+    await new Promise<void>((done) => clock.after(wait, done))
+    let [row] = await store.query(
+      line`.entity.eid=${eid}&.mail ?deliver ?delivered ?bounced`,
+    ) as {
+      deliver?: { unsure?: string; stopped?: string }
+      delivered?: object
+      bounced?: Partial<Bounce>
+    }[]
+    if (row?.bounced) {
+      return {
+        reason: String(row.bounced.reason ?? ''),
+        refused: !!row.bounced.refused,
+      }
+    }
+    if (!row || row.delivered) return null
+    if (row.deliver?.unsure && row.deliver.stopped) {
+      return { reason: '', refused: false }
+    }
+  }
+  return null
 }

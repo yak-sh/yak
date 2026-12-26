@@ -20,7 +20,7 @@ import { ended } from '@yaks/workerd/ended'
 import { ctxOf, rebind } from './connections.ts'
 import { directory, fetch } from './directory.ts'
 import type { Env } from './env.ts'
-import { letterRows } from './mail.ts'
+import { letterRows } from './mail-host.ts'
 import { meta } from './speaks.ts'
 import { waits } from '@yaks/directory/maintenance'
 
@@ -54,7 +54,7 @@ let handlers = (env: Env): Handlers => {
     ),
     // It writes for itself: a checkpoint another poll has passed is let go.
     gmail_poll: async ({ entity }) => {
-      let { pollMailbox } = await import('./gmail-mailbox.ts')
+      let { pollMailbox } = await import('./mail-arrivals.ts')
       await pollMailbox(
         env,
         dir,

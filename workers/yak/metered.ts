@@ -11,8 +11,8 @@ import type { Env } from './env.ts'
 import { heldBy, mailedTo } from '@yaks/mail/mailboxes'
 import type { Handing } from '@yaks/store/app-letters-handed'
 import type { Handing as Spaces } from '@yaks/store/space-letters-handed'
-import { mailTags, outgoing } from './post.ts'
-import { customFrom } from './mail-sender.ts'
+import { mailTags } from '@yaks/mail/sending'
+import { customFrom, outgoing } from './mail-host.ts'
 import { defect } from '@yaks/workerd/defects'
 import { ledger } from './model-spend.ts'
 import { tabbed } from '@yaks/billing/model-spend'
@@ -46,7 +46,7 @@ export let metering = (
     let ns = bind.STORE
     if (m.connection && ns) {
       let at = app?.()
-      let { mailboxFor, mailboxSender } = await import('./gmail-mailbox.ts')
+      let { mailboxFor, mailboxSender } = await import('./mail-arrivals.ts')
       let box = at?.space && await mailboxFor({ ...bind, STORE: ns }, at.space)
       if (!box || box.app != at?.app) {
         throw new Undeliverable(
@@ -82,7 +82,7 @@ export let metering = (
  * The sender a space's Operator store lends @yaks/mail as `operator`
  * (operator-store.ts): a letter leaves from its space's own address, counted
  * against that space ({@link charging}), and its provider's notices about it
- * come back to that space's Operator (mail-receipts.ts). A letter from any
+ * come back to that space's Operator (@yaks/mail/noticed). A letter from any
  * other address is not the Operator's to send, and bounces. A letter
  * yaks.app owes the person (`owed`, the letter's `operator_letter.platform`:
  * an invitation, a contact code) is sent in the Operator's name and never
@@ -99,7 +99,7 @@ export let operatorPost = (
       if (!spaceId) {
         throw new Undeliverable('This Operator has no Gmail mailbox.')
       }
-      let { mailboxFor, mailboxSender } = await import('./gmail-mailbox.ts')
+      let { mailboxFor, mailboxSender } = await import('./mail-arrivals.ts')
       let box = await mailboxFor(env, spaceId)
       let space = box && await directoryOf(env.STORE).at(spaceId)
       if (!box || !space || space.trashed) {

@@ -50,10 +50,10 @@ import {
   type Verdict,
 } from '@yaks/gallery/gallery-review'
 import { door, ticket } from './gallery.ts'
-import { mail } from './mail.ts'
+import { mail } from './mail-host.ts'
 import { SLUG } from '@yaks/platform/names'
 import { reputation, reputed, standing } from './gallery-row.ts'
-import type { Letter } from './mail.ts'
+import type { Letter } from '@yaks/mail/directory-letter'
 import { INTERNAL } from '@yaks/mail/platform-letter'
 import {
   type Copy,

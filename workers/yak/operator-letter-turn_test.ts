@@ -16,7 +16,7 @@ import {
   overheard,
   promptOf,
 } from './operator-testing.ts'
-import { arrived, reading } from './inbox.ts'
+import { arrived, reading } from './mail-arrivals.ts'
 import type { Inbound } from './env.ts'
 
 let { env } = platform('operator-letter-turn')

@@ -28,13 +28,14 @@ import { type Namespace } from '@yaks/durable-object/door'
 import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 import { bellsOf } from './bells-probe.ts'
 import { PLATFORM_OBJECT } from './machine.ts'
-import { bounce, mail, mailable } from './mail.ts'
+import { mail, mailable } from './mail-host.ts'
+import { bounce } from '@yaks/mail/platform-letter'
 import { FROM } from '@yaks/mail/platform-letter'
 import { replyTo } from '@yaks/platform/host'
 
 let REPLY_TO = replyTo()
 import { posts } from './config.ts'
-import { setMailSender } from './mail-sender.ts'
+import { setMailSender } from './mail-host.ts'
 import { directoryOf } from './directory.ts'
 import { operatorPost } from './metered.ts'
 import { letterRows as operatorLetter } from './operator-channels.ts'
@@ -44,7 +45,7 @@ import { Store } from './graph.ts'
 import { KERNEL, type Meta, metaOf } from '@yaks/store/meta'
 import { monthOf } from '@yaks/billing/meter'
 import { heldBy, type Reads } from '@yaks/mail/mailboxes'
-import { outgoing, transport } from './post.ts'
+import { outgoing, transport } from './mail-host.ts'
 import { mailFrom, mailNaming } from '@yaks/platform/host'
 import { type Host, seeding } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
@@ -835,7 +836,7 @@ test('platform mail uses the selected Resend sender without the Cloudflare accou
   )
 })
 
-// ---- the platform's own letters (mail.ts) -----------------------------------
+// ---- the platform's own letters (mail-host.ts) -----------------------------------
 //
 // A platform letter is rows in the directory, a letter for each reader, which
 // the directory's pool sends from the bot address (the only one Email Sending

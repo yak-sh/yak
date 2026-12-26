@@ -1226,14 +1226,14 @@ test('the terms leave every price to the pricing page', () => {
 
 // "This policy lists all of it", so everything the code sends off this box is
 // named on it (T-34352). Each line below is one recipient in the code, and the
-// address is read out of mail.ts rather than typed here.
+// address is read out of mail-host.ts rather than typed here.
 test('the privacy policy names everywhere the code sends something', () => {
   let html = flat(read('privacy.html')).toLowerCase()
   // The feedback tool's letter: the words, who sent them, and where it goes
-  // (tools.ts `feedback` → mail.ts REPLY_TO and graph).
+  // (tools.ts `feedback` → @yaks/platform/host `replyTo` and graph).
   assertStringIncludes(html, 'feedback you send us')
   assertStringIncludes(html, REPLY_TO)
-  // An app's own address, out and in (post.ts, inbox.ts).
+  // An app's own address, out and in (mail-host.ts, mail-arrivals.ts).
   assertStringIncludes(html, '@yaks.app</b>')
   // The model that reads what a person types to the builder (builder.ts), and
   // the container a build compiles in (sandbox.ts).

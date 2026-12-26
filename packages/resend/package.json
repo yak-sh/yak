@@ -8,6 +8,7 @@
     "./domains": "./domains.ts",
     "./box-wire": "./box-wire.ts",
     "./box-queue": "./box-queue.ts",
+    "./box-door": "./box-door.ts",
     "./graph": "./graph.ts",
     "./routes": "./routes.ts",
     "./service": "./service.ts"

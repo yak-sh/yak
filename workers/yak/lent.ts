@@ -1,6 +1,6 @@
 // What the providers config.ts names lend the Worker's own layers: the
-// senders post.ts selects from, the notice readers mail-receipts.ts asks, the
-// arrival inbox.ts reads a letter with, the phones phones.ts texts and calls
+// senders mail-host.ts selects from, the notice readers mail-receipts.ts asks, the
+// arrival mail-arrivals.ts reads a letter with, the phones phones.ts texts and calls
 // through and the payments payments.ts takes money through. Each provider is
 // a plugin whose graph facet lends by name (@yaks/host/loans), its options
 // read from the Worker's env as they are accessed.

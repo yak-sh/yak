@@ -1631,7 +1631,7 @@ export let cloudflare = (
   })
   return {
     url: service.url,
-    // The same product as a Worker binding (post.ts `Binding`), which is how
+    // The same product as a Worker binding (@yaks/cloudflare-mail `Binding`), which is how
     // an app's own letters leave.
     binding: {
       send: (l: {

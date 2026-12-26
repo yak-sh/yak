@@ -532,7 +532,7 @@ test('a visitor gets NETWORK_SENDS codes nobody spent an hour, at any address', 
 
 // The code is what a person opens the letter for, so it leads the letter,
 // which is the Operator's and answers to the sign-up address, whose reply
-// signs them up (inbox.ts `signingUp`). Only the greeting knows who is back.
+// signs them up (@yaks/operator/operator-letters). Only the greeting knows who is back.
 test('a code letter leads with the code, and the Operator invites a reply', () => {
   let link = 'https://yaks.app/login/link?t=x'
   let fresh = codeLetter('dana@example.com', '123456', link)

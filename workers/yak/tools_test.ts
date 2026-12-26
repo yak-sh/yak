@@ -35,7 +35,6 @@ import { inApp } from './tool.ts'
 import { accept } from '@yaks/member/invite'
 import { narrowed } from '@yaks/identity/grants'
 import type { Address, Binding } from '@yaks/cloudflare-mail'
-import { letters } from './letters.ts'
 import { invokePackage } from './package-tools.ts'
 import { type Graph, mint } from '@yaks/graph'
 import { cleanup } from '@yaks/testing'
@@ -44,7 +43,7 @@ import type { Env } from './env.ts'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { stages } from '../../bin/app-deploy-time.ts'
-import { running } from './agent.ts'
+import { post, running } from './agent.ts'
 import { copyOf, type ServingCopyDoor } from '@yaks/directory/directory-copy'
 import { ServingCopy } from '@yaks/durable-object/serving-copy'
 import { within } from '@yaks/workerd/defects'
@@ -142,7 +141,7 @@ test('staging tool URLs and app mail use the same configured host', async () => 
     'test.yaks.fyi is on yaks.fyi',
   )
 
-  let [listing] = letters(ctx)
+  let [listing] = post(ctx).tools!
   assertStringIncludes(listing.description!, '<space>.<app>@yaks.fyi')
   let out = await invokePackage(ctx, 'mail_send', {
     space: 'ada',

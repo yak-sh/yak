@@ -33,7 +33,7 @@ import { directory, type MeteredSpace, stamp } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import { bound, type Env } from './env.ts'
 import { meta } from './speaks.ts'
-import { owe } from './mail.ts'
+import { owe } from './mail-host.ts'
 import { step } from '@yaks/visits/funnel-step'
 import { caught } from '@yaks/workerd/defects'
 

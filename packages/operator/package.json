@@ -107,6 +107,7 @@
     "./operator-notes": "./operator-notes.ts",
     "./operator-source": "./operator-source.ts",
     "./operator-receive": "./operator-receive.ts",
+    "./operator-letters": "./operator-letters.ts",
     "./operator-models": "./operator-models.ts",
     "./operator-answering": "./operator-answering.ts",
     "./operator-listening": "./operator-listening.ts",

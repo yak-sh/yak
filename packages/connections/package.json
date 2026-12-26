@@ -56,6 +56,7 @@
     "./gmail-mailbox-tool": "./gmail-mailbox-tool.ts",
     "./gmail-mailbox": "./gmail-mailbox.ts",
     "./gmail-outbox": "./gmail-outbox.ts",
+    "./gmail-post": "./gmail-post.ts",
     "./integration-icons": "./integration-icons.ts",
     "./platform-credentials": "./platform-credentials.ts",
     "./recovery-browser": "./recovery-browser.ts",

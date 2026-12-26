@@ -19,7 +19,7 @@ import { publisherAt, skillPageAt, SKILLS } from '@yaks/platform/routes'
 import { KEPT, SPACE } from './build-door.ts'
 import { replyTo } from '@yaks/platform/host'
 import { INTERNAL } from '@yaks/mail/platform-letter'
-import type { Letter } from './mail.ts'
+import type { Letter } from '@yaks/mail/directory-letter'
 import { call, type Ctx } from './tools.ts'
 
 // Each space's Operator store, answered at its routes as the Builder does.

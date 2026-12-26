@@ -239,7 +239,7 @@ export let wrap = (
 
 // The third entry point, and the one no URL names: a letter (T-33684,
 // T-33687). Email Routing's catch-all on the yaks.app zone points every
-// address the specific rules did not claim at this Worker, and inbox.ts
+// address the specific rules did not claim at this Worker, and mail-arrivals.ts
 // files it in the store its local part named.
 //
 // Three outcomes, and they are not interchangeable. A letter that lands is
@@ -258,7 +258,7 @@ export let email = async (
   env: Env,
   _ctx?: Lent,
 ): Promise<void> => {
-  let { arrived, reading, Refused } = await import('./inbox.ts')
+  let { arrived, reading, Refused } = await import('./mail-arrivals.ts')
   try {
     await arrived(await reading(message, env), env)
   } catch (e) {

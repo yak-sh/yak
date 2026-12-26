@@ -70,7 +70,7 @@ export let appUrl = (
 // The address a reader answers. It lives here, with the deployment's other
 // addresses.
 export let replyTo = (env: Host = {}) => `hello@${apex(env)}`
-// The address a stranger writes to sign up (D-136811, inbox.ts `signingUp`). Its
+// The address a stranger writes to sign up (D-136811, @yaks/operator/operator-letters). Its
 // local part is RESERVED (directory.ts), so no space answers to it.
 export let signupAddress = (env: Host = {}) => `signup@${apex(env)}`
 

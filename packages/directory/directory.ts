@@ -989,7 +989,7 @@ export let storeAt = (
 })
 
 // The other address a (space, app) has, beside {@link url}: what its letters
-// leave from, and what a reader writes back to (post.ts `mailFrom`, T-33686).
+// leave from, and what a reader writes back to (@yaks/platform/host `mailFrom`, T-33686).
 // The home app's is the bare space name, for the same reason its page is the
 // bare hostname. Derived here and carried to the store on every request,
 // because the store is named at birth and knows neither the app's current slug
@@ -2315,7 +2315,7 @@ export let directoryRows = (rows: {
     formerly: async (slug: string) => await decided.formerly(slug),
     // The space an address reaches: the one living there, else the one that
     // left it and still answers there. What a letter, a webhook and a clone
-    // aimed at an old address follow (inbox.ts, connection-doors.ts `hook`,
+    // aimed at an old address follow (@yaks/mail/mailboxes, connection-doors.ts `hook`,
     // @yaks/release/git-door) and are served by where they land, since none of their
     // senders follows a redirect — the hostname's pages redirect instead
     // (apps.ts `served`). Asked in that order, so a space living at the name

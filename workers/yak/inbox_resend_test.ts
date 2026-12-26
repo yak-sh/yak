@@ -1,7 +1,7 @@
 // A letter Resend received, through the whole kernel: its signed
-// `email.received` posted at `/mail/resend` (mail-receipts.ts), read in full
+// `email.received` posted at `/mail/resend` (@yaks/mail/noticed), read in full
 // on the box with the full-access key, and filed by the path
-// a letter from Email Routing takes (inbox.ts `arrived`).
+// a letter from Email Routing takes (mail-arrivals.ts `arrived`).
 import { events } from './operator-event-probe.ts'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { cleanup, clock, test, until } from '@yaks/testing'
@@ -24,7 +24,7 @@ import {
   seed,
   unique,
 } from './probe.ts'
-import { boxMail } from './resend-box.ts'
+import { boxMail } from './mail-receipts.ts'
 
 let secret = 'whsec_' + btoa('the inbox webhook key')
 let bridge = 'the box bridge key'
@@ -163,7 +163,7 @@ test('a letter Resend received files once in the app its address named, attachme
   }
 })
 
-// A letter its domain vouches for is the guest helper's to answer (inbox.ts
+// A letter its domain vouches for is the guest helper's to answer (@yaks/operator/operator-letters
 // `guestMail`); one nobody answers is told to the owner's Operator.
 test('a space’s custom alias reaches the home inbox, and an unanswered letter is told to the Operator', async () => {
   let slug = unique('shared-mail')

@@ -41,7 +41,7 @@ export type { Fetcher }
 
 // One inbound message, as Email Routing hands it to `email()` (facets/kernel-worker.ts).
 // The slice we read: who the envelope said it was from and for, the letter's
-// own headers and bytes (inbox.ts parses the MIME), and the one way to refuse
+// own headers and bytes (@yaks/cloudflare-mail parses the MIME), and the one way to refuse
 // it — a refusal bounces to the sender, where a drop is silence.
 //
 // `setReject` is awaited: across the runtime's own RPC boundary it answers a
@@ -171,7 +171,7 @@ export type Env = AdSettings & AiBindings & {
   // unless it says `off`; read per request, so dropping the claim is one
   // `wrangler secret put` and no deploy of new code.
   CIMD?: string
-  // The mail seam (post.ts `transport`). MAIL_DEV=1 prints each letter on
+  // The mail seam (mail-host.ts `transport`). MAIL_DEV=1 prints each letter on
   // the log instead of sending it — local runs only. Unset credentials for
   // the selected sender: `mailable` says no and the sign-in door answers 503
   // in one sentence.
@@ -199,7 +199,7 @@ export type Env = AdSettings & AiBindings & {
   // The same Email Sending, reached the other way: a binding rather than the
   // REST API (wrangler.toml `[[send_email]]`, T-33684). No token rides with
   // it — the deploy is the authorization — so it is what an app's own address
-  // sends on by default (post.ts, T-33686). The Worker never calls it; it
+  // sends on by default (mail-host.ts, T-33686). The Worker never calls it; it
   // lends it to the provider config.ts names. Absent under `wrangler dev`
   // without `remote = true` and in the workerd probes, where no `binding`
   // sender is lent.

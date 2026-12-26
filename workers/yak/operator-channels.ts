@@ -50,7 +50,7 @@ import { toBase64 } from '@yaks/fp'
 import { derivedEid } from '@yaks/graph/identity'
 import { directoryOf } from './directory.ts'
 import type { Role, Space } from '@yaks/platform/directory-types'
-import { customFrom, mailSenderToken, operatorAddress } from './mail-sender.ts'
+import { customFrom, mailSenderToken, operatorAddress } from './mail-host.ts'
 import { mailedTo } from '@yaks/mail/mailboxes'
 import { mailNaming } from '@yaks/platform/host'
 import type { Env } from './env.ts'
@@ -1155,7 +1155,7 @@ let operatorSender = async (
   chosen?: string,
   replyFrom?: unknown,
 ) => {
-  let { operatorFrom } = await import('./gmail-mailbox.ts')
+  let { operatorFrom } = await import('./mail-arrivals.ts')
   let mailbox = await operatorFrom(env, space.eid, chosen)
   if (mailbox) return mailbox
   let custom = await operatorReplyAddress(env, space, chosen ?? replyFrom)
@@ -1171,7 +1171,7 @@ let operatorSender = async (
 }
 
 /** What a letter yaks.app owes a person says: whom it is to and for, its
- * words, and for an invitation what it invites its reader to (mail.ts
+ * words, and for an invitation what it invites its reader to (mail-host.ts
  * `owe`). */
 export type Owed = {
   to: string
@@ -1188,7 +1188,7 @@ export type Invited = { invite: string; place: string; role: string }
  * Operator ({@link letterRows}): marked `platform`, so the space's monthly
  * emails never count or refuse it (metered.ts `operatorPost`), and naming
  * the person it is for, so a reply to it from anyone comes back to the
- * Operator (inbox.ts `replied`). */
+ * Operator (@yaks/operator/operator-letters). */
 export let owedRows = (
   env: Env,
   space: Signing,
@@ -1275,11 +1275,6 @@ export let fire = async (
     },
   )
 }
-
-export let requestId = (space: string, message: string) =>
-  message
-    ? derivedEid(`operator-email|${space}|${message}`)
-    : crypto.randomUUID()
 
 /** A text's sign-off: the Operator's name, and the brand. */
 export let textSigned = (space: Space) => `— ${space.operator}, yaks.app`
@@ -1713,7 +1708,7 @@ export let channels = (env: Env, g: Source): Record<string, Channel> => {
  * works for, from the space's mailbox or the Operator's own address, with
  * the person copied. It is kept in its store
  * (`operator_letter`), so a reply naming it comes back into their
- * conversation (inbox.ts).
+ * conversation (@yaks/operator/operator-letters).
  */
 export let mailSend = (
   env: Env,

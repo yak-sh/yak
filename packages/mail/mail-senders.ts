@@ -10,6 +10,7 @@ export type SenderKeys = {
   has: (domain: string) => Promise<boolean>
   token: (domain: string) => Promise<string | undefined>
   keep: (domain: string, verified: boolean, token?: string) => Promise<void>
+  drop: (domain: string) => Promise<void>
 }
 
 export let senderKeys = (vault: Vault): SenderKeys => {
@@ -36,6 +37,10 @@ export let senderKeys = (vault: Vault): SenderKeys => {
           })
         }
       })
+    },
+    drop: (domain: string) => {
+      let eid = keyId(domain)
+      return vault.lock(eid, async () => await vault.drop(eid))
     },
   }
 }

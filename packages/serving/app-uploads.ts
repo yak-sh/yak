@@ -4,7 +4,7 @@
 // the bucket the app keeps its bytes, the room its space has, what the
 // release serving the app takes, whom its rows are written as, and Files'
 // cache of what it serves. Bytes arrive by many doors (`blobDoor`, a page's
-// `./api/blob`; inbox.ts, a letter's attachments; connector-tools.ts, a fetched
+// `./api/blob`; mail-arrivals.ts, a letter's attachments; connector-tools.ts, a fetched
 // document), and each keeps them through here.
 
 import { type Line } from '@yaks/query'
@@ -274,7 +274,7 @@ export let appUploads = <E extends UploadEnv>(
   /**
    * Bytes into the app's bucket, and the rows that name them there — the
    * write half of an upload, without a request anywhere in it, because bytes
-   * arrive by other doors too (inbox.ts: a letter's attachments). Bytes the app
+   * arrive by other doors too (mail-arrivals.ts: a letter's attachments). Bytes the app
    * does not take (`accepts`), or a space with no room, throw @yaks/blob/upload
    * `Untaken` before any are kept. The caller applies the bundles, as whoever
    * it decided is writing.

@@ -1407,7 +1407,8 @@ the space's rows from its host.
   `credential-drafts`, `credential-draft-move`.
 - Recovery keys: `recovery` (a space's recovery keys and the export they open)
   and `recovery-browser`.
-- A space's Gmail: `gmail-mailbox`, `gmail-mailbox-tool`, `gmail-outbox`.
+- A space's Gmail: `gmail-mailbox`, `gmail-mailbox-tool`, `gmail-outbox`, and
+  `gmail-post`, which chooses, sends from and polls the mailbox.
 - `machine`: the rows that let the machine linked to a space send through a
   connection. The door it calls is `@yaks/serving/machine-link`.
 - `calls`: how many calls went out through a `uses` link this month, and the

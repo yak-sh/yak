@@ -234,6 +234,23 @@ A message's `to` accepts an address or a list, and `replyAddress` chooses where
 replies arrive. `replyTo` remains the RFC Message-ID being answered. A sender
 preserves those fields, `cc` and `bcc`.
 
+## Sending for many places
+
+A host that gives its spaces and apps addresses of their own sends through
+`sending(host)` (`@yaks/mail/sending`). It picks each letter's provider: the
+host's own letters and its places' letters are two kinds, and a letter from a
+domain somebody attached leaves through the provider carrying that domain. It
+also says which address a place writes from, and sends every letter to one
+address on a deployment that must not write to people. The host lends its vault,
+its directory's reads and its providers' senders, so this package depends on
+none of them.
+
+`noticed` (`@yaks/mail/noticed`) answers a provider's signed notice for such a
+host: a receipt goes to the graph named by the tags the letter was sent with,
+and letters the provider received go to the host. `platformLetters` and `bounce`
+(`@yaks/mail/platform-letter`) write the host's own letters as rows and read
+back what became of one.
+
 ## The owner's copy
 
 `"bcc": ["owner@example.com"]` beside `sender` Bcc's every letter the graph
@@ -341,6 +358,15 @@ The author comes from the `From` header, falling back to the envelope sender.
 The subject, Message-ID, and date come from headers. `Arrival` options can
 supply an entity id, timestamp, target, reply entity, and verification result.
 Defaults use a new UUID and, when no date is supplied, the current time.
+
+### Filing in a mailbox
+
+`deposit(mailbox, mail)` (`@yaks/mail/arrivals`) files a letter a provider has
+read, with its attachments, in the mailbox its host lends. The same letter files
+once. `received` does so for letters a provider has already accepted, and writes
+to the sender when nobody took any of them. A host refuses an address by
+throwing `Refused`. `mailList` (`@yaks/mail/list-tool`) is the tool that reads
+an app's letters back.
 
 ### Routing, replies and authors
 
@@ -940,6 +966,13 @@ the invite and unsubscribe links are [@yaks/directory](../directory/README.md)'s
   `noticeEffects`, the effects an app that keeps them runs
 - `mail-request`: an HTTP request sent as a letter from the app's own mailbox
 - `mail-senders`: the sending keys of attached domains, kept in the vault
+- `sending`: which provider a letter leaves through and which address a place
+  writes from, over what a host lends
+- `arrivals`: `deposit` and `received`, letters filed in a lent mailbox, and
+  `Refused`, thrown for an address that is nobody's
+- `noticed`: a provider's signed notice, answered for a host of many graphs
+- `list-tool`: `mailList`, the `mail_list` tool
+- `platform-letter`: the host's own letters as rows, and `bounce`
 
 A letter is signed by the Operator that writes it:
 

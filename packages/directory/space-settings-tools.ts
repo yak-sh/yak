@@ -153,7 +153,7 @@ let set = async (reach: SpaceReach, args: Comp) => {
   // domain (which names an eid), memberships, grants and analytics. The
   // address it leaves keeps answering, as a permanent redirect with the
   // path kept (apps.ts `served`), letters to `<was>.<app>@yaks.app` still
-  // arrive (inbox.ts `opened`), and hooks and clones aimed there are
+  // arrive (@yaks/mail/mailboxes), and hooks and clones aimed there are
   // served — until another space takes the name, which is anyone's to
   // take, or the owner forgets it.
   let now = to == null && title == null && drop == null

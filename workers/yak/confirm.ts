@@ -21,7 +21,7 @@ import type { Directory } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { opened, seal } from '@yaks/platform/seal'
-import { mail } from './mail.ts'
+import { mail } from './mail-host.ts'
 import { refuse } from '@yaks/tools/arguments'
 
 import type { Kind as Confirmed } from '@yaks/dashboard/confirm-kind'
@@ -97,7 +97,7 @@ export let door = (
  * /letters `confirmation`): mechanical, since its link and its list are the
  * point. The directory sends it, so neither the space's monthly emails nor
  * its trash ever hold it back; only its owner is sent one, so a reply reaches
- * the Operator as any member's letter does (inbox.ts `operatorMail`).
+ * the Operator as any member's letter does (@yaks/operator/operator-letters).
  */
 export let letter = <T>(
   k: Kind<T>,

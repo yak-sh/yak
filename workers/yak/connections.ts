@@ -29,7 +29,7 @@ import type { Space } from '@yaks/platform/directory-types'
 import type { Who } from '@yaks/platform/caller'
 import { workerKeys } from './platform-keys.ts'
 import { meta } from './speaks.ts'
-import { letterRows, mail } from './mail.ts'
+import { letterRows, mail } from './mail-host.ts'
 import { lapsed, whoIs } from './session.ts'
 import { held as live } from './browser-sessions.ts'
 import { EID } from '@yaks/tools/arguments'
@@ -126,7 +126,7 @@ let signs: ConnectionSignIn<Env> = connectionSignIn<Env, Directory>({
   listen: async (env, connection) =>
     (await import('./chat.ts')).connected(env, connection),
   mailboxFor: async (env, space) =>
-    (await import('./gmail-mailbox.ts')).mailboxFor(env, space),
+    (await import('./mail-arrivals.ts')).mailboxFor(env, space),
   page: async (env, said, ...parts) =>
     (await import('./pages.ts')).page(env, said, ...parts),
   installing: {
@@ -154,9 +154,9 @@ export let { connecting, ended } = connectionActs<Env>({
   sourceActed: async (env, dir, who, act, field) =>
     (await import('./connected-mcp.ts')).sourceActed(env, dir, who, act, field),
   mailboxFor: async (env, space) =>
-    (await import('./gmail-mailbox.ts')).mailboxFor(env, space),
+    (await import('./mail-arrivals.ts')).mailboxFor(env, space),
   chooseMailbox: async (env, dir, space, connection) =>
-    (await import('./gmail-mailbox.ts'))
+    (await import('./mail-arrivals.ts'))
       .chooseMailbox(env, dir, space, connection),
   lined: async (env, integration, connection) =>
     (await import('./operator-line.ts')).lined(env, integration, connection),

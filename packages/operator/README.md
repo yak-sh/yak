@@ -124,14 +124,14 @@ Each name below is an export of `@yaks/operator`.
   `operator-heard-wakes`, `operator-machine`, `operator-machine-helper`,
   `operator-answering`, `operator-listening`, `operator-models`,
   `operator-offering`, `operator-reads`, `operator-telling`, `operator-receive`,
-  `operator-trust`, `operator-acting`, `operator-chat-fork`,
-  `operator-chat-move`, `operator-helpers`, `operator-skills`,
-  `operator-skill-copy`, `operator-decisions`, `operator-alerts`,
-  `operator-push`, `operator-schedule-move`, `operator-escalation-move`,
-  `attachment-move`, and `operator-upkeep`, which runs every such pass and the
-  task review from the store's alarm, in order (`upkeep`), and those a reader
-  needs as the store opens (`opening`). The shared build queue is
-  `@yaks/platform/build-queue`.
+  `operator-letters` (where a letter that arrived goes), `operator-trust`,
+  `operator-acting`, `operator-chat-fork`, `operator-chat-move`,
+  `operator-helpers`, `operator-skills`, `operator-skill-copy`,
+  `operator-decisions`, `operator-alerts`, `operator-push`,
+  `operator-schedule-move`, `operator-escalation-move`, `attachment-move`, and
+  `operator-upkeep`, which runs every such pass and the task review from the
+  store's alarm, in order (`upkeep`), and those a reader needs as the store
+  opens (`opening`). The shared build queue is `@yaks/platform/build-queue`.
 
 ## Operator screen tools
 

@@ -1,6 +1,6 @@
 // A letter, all the way in, through the whole kernel (T-33687): the runtime's own email
 // door hands the message to `email()` (index.ts), which files it in the store
-// its address named (inbox.ts). The probe posts raw RFC 5322 the way Cloudflare
+// its address named (mail-arrivals.ts). The probe posts raw RFC 5322 the way Cloudflare
 // hands one over — the envelope on the query string, the letter in the body —
 // so what is exercised here is the whole path, address to row.
 //

@@ -13,7 +13,7 @@ import { mode, reads } from '@yaks/member'
 // six-digit code (signin.ts) — up to three an hour for any one address, and
 // over that it mints nothing and mails nothing while answering the same card,
 // so the ceiling says nothing about the address (T-33020) — and hands it to
-// the mail seam (mail.ts); or a text, when the address is a US mobile number
+// the mail seam (mail-host.ts); or a text, when the address is a US mobile number
 // and the platform texts strangers (T-136826);
 // `POST /login/code` spends it, finds or mints the person, and sets the
 // platform session cookie (lib/token.ts). No password exists to lose. Those
@@ -175,7 +175,8 @@ import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { door, joining, taken } from './invite.ts'
 import { joinCode } from '@yaks/member/referral'
-import { bounce, letterRows, mailable } from './mail.ts'
+import { letterRows, mailable } from './mail-host.ts'
+import { bounce } from '@yaks/mail/platform-letter'
 import { type Clock, clock, timed } from '@yaks/workerd/timing'
 import { apart, elapsed, recall, writing } from '@yaks/workerd/hops'
 
@@ -954,7 +955,7 @@ let owed = async (env: Env, person: string) => {
 
 // Whether the person at an address already has a space of their own, which
 // is who the Operator's letter greets as met (signin.ts `GREETING`) and whose
-// letter to the sign-up address is no sign-up (inbox.ts `signingUp`).
+// letter to the sign-up address is no sign-up (@yaks/operator/operator-letters).
 export let met = async (env: Env, email: string) => {
   let dir = dirOf(env)
   let person = await dir.personAt(canon(email))
@@ -1143,7 +1144,7 @@ let askedFor = async (
 }
 
 /**
- * Signing up by a letter whose domain vouched for its sender (inbox.ts,
+ * Signing up by a letter whose domain vouched for its sender (@yaks/operator/operator-letters,
  * D-136811): the same sign-up a code gives, for someone who never opened the
  * page. The person behind the address, found or minted and called what the
  * letter called them, else the front of their address; whoever's invite the

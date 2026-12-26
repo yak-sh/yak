@@ -615,8 +615,8 @@ export let connector: Config = {
 }
 
 /** The mail providers the kernel Worker itself lends to its layers: letters
- * it sends (post.ts), the notices a provider posts about them
- * (mail-receipts.ts) and the letters that arrive (inbox.ts). An option names
+ * it sends (mail-host.ts), the notices a provider posts about them
+ * (@yaks/mail/noticed) and the letters that arrive (mail-arrivals.ts). An option names
  * the Worker's env it is read from when accessed: `{"secret": NAME}` a secret
  * or var, `{"binding": NAME}` a binding the Worker holds. */
 export type Post = Config & {
@@ -681,7 +681,7 @@ export let mailDomains: Config & { via: string } = {
   }],
 }
 
-/** The arrival that reads a letter Email Routing hands `email()` (inbox.ts). */
+/** The arrival that reads a letter Email Routing hands `email()` (mail-arrivals.ts). */
 export let ARRIVAL = 'cloudflare'
 
 /** Worker domains export the same store facets as packages: @yaks/platform's

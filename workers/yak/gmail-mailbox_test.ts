@@ -20,7 +20,7 @@ import { directoryOf } from './directory.ts'
 import { platform } from './testing.ts'
 import { call } from './tools.ts'
 import { packageTools } from './package-tools.ts'
-import { letters as mailboxTools } from './letters.ts'
+import { post } from './agent.ts'
 import {
   operatorMemory,
   operatorModel,
@@ -228,7 +228,7 @@ let connected = async () => {
   env.BUILDER = service.binding
   let appMail = (name: string, args: Record<string, unknown>, who = person) => {
     let ctx = { env, dir, person: who }
-    let tool = [...mailboxTools(ctx), ...packageTools(ctx)]
+    let tool = [...post(ctx).tools!, ...packageTools(ctx)]
       .find((entry) => entry.name == name)!
     return tool.run!({
       entity: { eid: crypto.randomUUID() },

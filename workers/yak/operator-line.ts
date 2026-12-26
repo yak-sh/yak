@@ -1035,7 +1035,7 @@ export let lineArrived = async (
   arrival: import('@yaks/phone').Arrival & { via: string },
   person: string,
 ) => {
-  let { requestId } = await import('./operator-channels.ts')
+  let { requestId } = await import('@yaks/operator/operator-letters')
   let { kernelOf } = await import('./build-door.ts')
   let texted = { from: arrival.from, to: arrival.to }
   let asked = (space: Space, path: string, body: unknown, person = '') =>

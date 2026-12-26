@@ -34,7 +34,7 @@ let staff: Record<Bell, {
         { phoneAt },
         { Unsent },
       ] = await Promise.all([
-        import('./post.ts'),
+        import('./mail-host.ts'),
         import('./metered.ts'),
         import('./phones.ts'),
         import('@yaks/host/senders'),

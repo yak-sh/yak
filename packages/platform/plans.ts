@@ -248,7 +248,7 @@ export let ceilings = (
 // allowance both tiers carry, because a letter costs money to carry however
 // the plan is paid for, and the pricing page sells a number on each
 // (site/pricing.tsx). Counted at the two mail doors as they happen:
-// workers/yak meter.ts `counted` for a letter that left, inbox.ts for one
+// workers/yak meter.ts `counted` for a letter that left, mail-arrivals.ts for one
 // that arrived.
 export let LETTERS: Record<Tier, number> = {
   free: 100,

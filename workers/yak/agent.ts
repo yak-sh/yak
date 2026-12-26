@@ -2,10 +2,12 @@ import { callsOf } from '@yaks/connector/connector-calls'
 export { looks } from '@yaks/connector/connector-calls'
 import {
   defaultSpace,
+  inApp,
   inAppRows,
   inSpace,
   reacquire,
   runOf,
+  SPACE,
   timedFor,
   unavailable,
 } from './tool.ts'
@@ -19,7 +21,7 @@ import { type Plugin, type Tool } from '@yaks/graph'
 // per tool, so nothing here writes a bundle by hand. What it cannot bring is
 // the platform: space_new, the app_* family, domain_*, member_*, feedback and
 // about are this place's own verbs, and a plugin is how a graph grows verbs.
-// mail_list is a second such plugin (letters.ts) — an app's own mailbox, said
+// mail_list is a second such plugin (@yaks/mail/list-tool) — an app's own mailbox, said
 // in the tool list so nobody confuses it with a person's.
 // One server lists every tier because all of them are `Tool`s.
 //
@@ -40,7 +42,9 @@ import { r2RawObjects } from '@yaks/platform/bucket'
 import { at } from '@yaks/store/store-reach'
 import { barred, openly } from '@yaks/connector/anon'
 import { confined } from './newcomer.ts'
-import { letters } from './letters.ts'
+import { mailList } from '@yaks/mail/list-tool'
+import { apex } from '@yaks/platform/host'
+import { mailbox } from '@yaks/platform/platform-helpers'
 import { packageTools } from './package-tools.ts'
 import { connectorRows } from './connector-tools.ts'
 import {
@@ -111,14 +115,24 @@ export let platform = (ctx: Ctx): Plugin => {
 }
 
 /**
- * The post room's own verb, as a second plugin (letters.ts): `mail_list`. It
- * is apart from the table above because it answers the letters themselves as
- * bundles, where every other verb there answers words. Sending is @yaks/mail's
- * `mail_send`, among the package tools.
+ * `mail_list` (@yaks/mail/list-tool), as a second plugin. It is apart from
+ * the table above because it answers the letters themselves as bundles, where
+ * every other verb there answers words. Sending is @yaks/mail's `mail_send`,
+ * among the package tools.
  */
 export let post = (ctx: Ctx): Plugin => ({
   name: 'yak/mail',
-  tools: letters(ctx),
+  tools: [mailList({
+    domain: apex(ctx.env),
+    space: SPACE,
+    open: async (args) => {
+      let { space, app, who } = await inApp(ctx, args)
+      return {
+        address: mailbox(space, app, ctx.env),
+        read: (query) => read(ctx.env, [{ space, app, who }], query),
+      }
+    },
+  })],
 })
 
 // The caller's reach as one graph (@yaks/store/store-composition). Each

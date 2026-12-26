@@ -242,7 +242,7 @@ export let routes = (env: Env): Passing[] => {
     ),
     ...on(
       '/mail/resend-box',
-      async (req) => (await import('./resend-box.ts')).box(req, env),
+      async (req) => (await import('./mail-receipts.ts')).box(req, env),
     ),
     ...on('/mail/*', async (req, path) => {
       let noticed = path.match(/^\/mail\/([a-z0-9-]+)$/)

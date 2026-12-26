@@ -457,8 +457,8 @@ import { load } from './load.ts'
 import { metering } from './metered.ts'
 import { directoryDelivery } from './directory-delivery.ts'
 import { expireDirect, nextDirect } from '@yaks/chat'
-import { mailTags, outgoing, platformPost } from './post.ts'
-import { appAddress, sendsFrom } from './mail-sender.ts'
+import { mailTags } from '@yaks/mail/sending'
+import { appAddress, outgoing, platformPost, sendsFrom } from './mail-host.ts'
 import { realtimeOf } from './rtc.ts'
 import type { Env } from './env.ts'
 import {
@@ -3917,7 +3917,7 @@ export class Store extends Durable {
         return {
           account: async () => {
             if (!space) return
-            let { activeMailboxFor } = await import('./gmail-mailbox.ts')
+            let { activeMailboxFor } = await import('./mail-arrivals.ts')
             let box = await activeMailboxFor({ ...this.#bind, STORE }, space)
             return box?.app == app ? box : undefined
           },

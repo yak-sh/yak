@@ -1,4 +1,4 @@
-// An app's texts (T-138037), the way its mail goes (post.ts, inbox.ts): a
+// An app's texts (T-138037), the way its mail goes (mail-host.ts, mail-arrivals.ts): a
 // text is a row the app writes, `text{}` + `doc{body}` + `deliver{to}`, and
 // @yaks/phone's `text_post` hands it to the texter here; a text that arrives
 // at the app's number is a row it reads, written at the kernel's door with

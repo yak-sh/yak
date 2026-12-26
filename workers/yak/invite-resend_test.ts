@@ -55,7 +55,7 @@ let resending = () => {
       apply: (b: Bundle[]) => (wrote.push(...b), Promise.resolve(b)),
     },
     // The space's Operator, which writes an invitation's letter in its
-    // store (mail.ts `owe`).
+    // store (mail-host.ts `owe`).
     BUILDER: {
       idFromName: (name: string) => name,
       get: () => ({

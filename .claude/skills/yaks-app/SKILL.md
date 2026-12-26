@@ -711,9 +711,9 @@ from that:
   person that they might answer is from the Operator of the space it concerns:
   its name, the space's own address (`<space>@yaks.app`), its first person, and
   what a reply can ask for (@yaks/mail/letters). A letter the Operator
-  writes lives in its store (operator-channels.ts `letterRows`, and mail.ts
+  writes lives in its store (operator-channels.ts `letterRows`, and mail-host.ts
   `owe` from the kernel for one yaks.app owes the person, uncounted), so a reply
-  from anyone finds it (inbox.ts `replied`). A confirmation link goes through
+  from anyone finds it (@yaks/operator/operator-letters). A confirmation link goes through
   the directory, from the same address, so the space's trash or allowance never
   holds it back. Only the sign-in code (from bot.yak.sh, Reply-To `signup@`,
   which reaches the person's own Operator) and the "Not delivered" answer to a
