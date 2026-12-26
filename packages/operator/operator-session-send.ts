@@ -8,7 +8,7 @@
 // - another person's conversation in this space, such as their thread in a
 //   room (operator-threads.ts): words on the `thread` channel, which
 //   wake it with the note as the sender's thread's words, never its
-//   person's (operator-channels.ts `BY`); its turn holds what a turn on
+//   person's (operator-framings.ts `framings`); its turn holds what a turn on
 //   words from outside does, reads and telling its person, so a note carries
 //   no authority over their tools;
 // - another space's Operator conversation this person handed work to

@@ -73,7 +73,7 @@ let host = (env: Env): AppOperator => ({
   send: async (space, who, words) =>
     (await import('./build-door.ts')).storeSend(env, space, who, words),
   keep: async (space, name, mime, sent) =>
-    (await import('./operator-channels.ts')).keepFile(
+    (await import('./channels-host.ts')).keepFile(
       env,
       space,
       name,

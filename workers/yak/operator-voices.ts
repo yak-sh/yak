@@ -8,7 +8,7 @@
 // take their own account only (`making`).
 //
 // What it makes is kept as Operator files in the space's files
-// (operator-channels.ts `keepFile`) and attached beside the call that made
+// (@yaks/operator/operator-kept `keepFile`) and attached beside the call that made
 // them (`madeFiles`), as an image made is (operator-images.ts): shown to the
 // person, listed among their files, and put in an app by library_add.
 import type { Put } from '@yaks/blob'
@@ -25,8 +25,9 @@ import {
 import type { Tool } from '@yaks/session'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { attachmentBytes } from './attachments.ts'
-import { keepFile, madeFiles } from './operator-channels.ts'
+import { attachmentBytes } from './build-door.ts'
+import { keepFile } from './channels-host.ts'
+import { madeFiles } from '@yaks/operator/operator-kept'
 import { type File } from '@yaks/operator/operator-files'
 import { attachmentId } from '@yaks/serving/space-file'
 import type { OperatorStore } from '@yaks/operator/operator-store'

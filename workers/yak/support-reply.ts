@@ -223,9 +223,10 @@ export let heard = async (
   space: string,
   work: () => Promise<Pick<Operator, 'store' | 'listening'>>,
 ): Promise<{ session: string | null }> => {
-  let [{ heard }, { ANSWERED, hear }] = await Promise.all([
+  let [{ heard }, { ANSWERED }, { hear }] = await Promise.all([
     import('@yaks/operator/operator-support'),
-    import('./operator-channels.ts'),
+    import('@yaks/operator/operator-framings'),
+    import('./channels-host.ts'),
   ])
   return heard(
     {

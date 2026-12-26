@@ -46,7 +46,7 @@ import {
   handleChannels,
   hear,
   keepFile,
-} from './operator-channels.ts'
+} from './channels-host.ts'
 import { operating, operatorContext } from './operator-lent.ts'
 import {
   answering,

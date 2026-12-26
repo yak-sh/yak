@@ -273,7 +273,7 @@ export let spaceTunnels = <E extends TunnelEnv>(
    * The knock (`key`) names the request, so a knock told again is one request.
    * What it tells of (`about`) rides with the request, so an alert about it
    * opens at its row. The Operator decides whether they hear of it
-   * (operator-channels.ts).
+   * (@yaks/operator/operator-hearing).
    */
   let tell = async (
     env: E,

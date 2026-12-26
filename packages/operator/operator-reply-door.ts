@@ -44,7 +44,7 @@ let comp = (b: Bundle | undefined, name: string) =>
  * are taken in the same way, in the sender's own conversation: a sign-up by
  * text (`/operator/signup`), and on `/operator/guest` a viewer's or a
  * stranger's letter or text to the space's own address or number and a group
- * text, on the channel the kernel names (operator-channels.ts `ANSWERING`).
+ * text, on the channel the kernel names (operator-trust.ts `ANSWERING`).
  */
 export let operatorReply = async (
   store: OperatorStore,
@@ -160,7 +160,7 @@ export let operatorReply = async (
 }
 
 /** A person's conversation, with the row that begins it where it has not
- * begun (operator-channels.ts `beginning`). */
+ * begun (operator-hearing.ts `beginning`). */
 type Conversing = (
   person: string,
 ) => Promise<{ session: string; fresh?: Bundle }>

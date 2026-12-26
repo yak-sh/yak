@@ -23,7 +23,7 @@ import {
 import { frameOf } from '@yaks/operator/operator-host'
 import { drain } from '@yaks/operator/operator-drain'
 import { operating } from './operator-lent.ts'
-import { giving, handleChannels } from './operator-channels.ts'
+import { giving, handleChannels } from './channels-host.ts'
 import { endpoints } from './endpoints.ts'
 import { opened } from '@yaks/platform/seal'
 import { line } from '@yaks/query'

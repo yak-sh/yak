@@ -21,7 +21,7 @@ import {
   personaFor,
 } from '@yaks/operator/operator-model'
 import { meta } from './speaks.ts'
-import { handleChannels } from './operator-channels.ts'
+import { handleChannels } from './channels-host.ts'
 
 let owner = crypto.randomUUID()
 let { env } = platform('operator-settings', { DEEPGRAM_API_KEY: 'a-key' })

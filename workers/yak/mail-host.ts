@@ -12,7 +12,7 @@ import { KERNEL } from '@yaks/store/meta'
 import { type Post, posts } from './config.ts'
 import { directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
-import type { Owed, Signing } from './operator-channels.ts'
+import type { Owed, Signing } from '@yaks/operator/operator-mail'
 import { keyed } from './platform-keys.ts'
 import { meta } from './speaks.ts'
 
@@ -71,7 +71,7 @@ export let { letterRows, mail } = platformLetters<Posting, Pick<Env, 'APEX'>>({
 /**
  * A letter yaks.app owes a person (an invitation, a contact code), written
  * by the Operator of the space it concerns into its own store, whose pool
- * sends it from the space's address, uncounted (operator-channels.ts
+ * sends it from the space's address, uncounted (@yaks/operator/operator-mail
  * `owedRows`). A reply to it from anyone reaches the Operator. The letter's
  * eid.
  */
@@ -82,7 +82,7 @@ export let owe = async (
 ): Promise<string> => {
   let [{ spaceGraph }, { owedRows }] = await Promise.all([
     import('./build-door.ts'),
-    import('./operator-channels.ts'),
+    import('./channels-host.ts'),
   ])
   let rows = owedRows(env, space, owed)
   await spaceGraph(env, space.eid, space.eid).apply(rows)

@@ -141,7 +141,7 @@ const RULE =
 
 // A call as two lines: whose call it is and what it does, then the tool with
 // its arguments as JSON, the way sandbox_write's refusal names its graph_query
-// (workers/yak/attachments.ts).
+// (@yaks/serving/space-attachments).
 let saying = (s: Step, slug: string): string => {
   let who = {
     owner: `The owner of ${slug}`,

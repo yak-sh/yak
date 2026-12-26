@@ -7,7 +7,7 @@ import { seenBy } from '@yaks/operator/operator-access'
 import { phoneBackfill, PHONES } from '@yaks/operator/phone-move'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { operatorStore } from './operator-store.ts'
-import { textOf } from './operator-channels.ts'
+import { textOf } from '@yaks/operator/operator-hearing'
 
 let id = () => crypto.randomUUID()
 let [ada, bea, connection, sent] = Array.from({ length: 4 }, id)

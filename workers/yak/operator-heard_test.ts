@@ -7,7 +7,7 @@ import { platform } from './directory-rows-probe.ts'
 import { callable, operatorModel, operatorService } from './operator-testing.ts'
 import { heardIn, unvouched } from '@yaks/operator/operator-heard'
 import { ledger } from './ledger.ts'
-import { readIn } from './attachment-core.ts'
+import { readIn } from '@yaks/operator/operator-graph-tools'
 import type { Graph } from '@yaks/graph'
 
 // A member's own turn reads a letter a stranger wrote, through a tool that

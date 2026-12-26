@@ -10,7 +10,7 @@ import { directoryOf } from './directory.ts'
 import { callable, operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from '@yaks/operator/operator-drain'
 import { operating } from './operator-lent.ts'
-import { handleChannels } from './operator-channels.ts'
+import { handleChannels } from './channels-host.ts'
 
 // Whatever a person's own agent can do through the yaks.app connector, their
 // Operator can do: the conversation and its forks are offered every tool the

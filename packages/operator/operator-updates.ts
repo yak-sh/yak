@@ -14,7 +14,7 @@ import type { Eid, Entity, Was } from '@yaks/graph/bundle'
  * reported stay in the chat it was done in, which each Update links to: the
  * conversation it came from, its `created.via`. An answer continues that
  * conversation. Words about an update go to the Operator on the `update`
- * channel (yaks.app's operator-channels.ts `BY`). A notice they
+ * channel (operator-framings.ts `framings`). A notice they
  * dismiss is archived (@yaks/inbox), and comes back when something happens
  * on it.
  *

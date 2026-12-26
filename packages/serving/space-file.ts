@@ -68,6 +68,6 @@ export type KeptFile = {
 }
 
 /** The id a file attached to the Operator goes by: the digest its key ends
- * in (yaks.app's attachments.ts). */
+ * in (@yaks/serving/space-attachments). */
 export let attachmentId = (file: KeptFile): string =>
   file.key.split('/').at(-1)!

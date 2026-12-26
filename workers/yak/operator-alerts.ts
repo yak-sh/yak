@@ -24,7 +24,7 @@ export let {
   textPerson: async (...said) =>
     (await import('./operator-texts.ts')).textPerson(...said),
   letterRows: async (...letter) =>
-    (await import('./operator-channels.ts')).letterRows(...letter),
+    (await import('./channels-host.ts')).letterRows(...letter),
   platformLetter: (...letter) => platformLetter(...letter),
   listsOf: (...asked) => listsOf(...asked),
 })

@@ -73,7 +73,7 @@ export let heardIn = async (
 /** Whether an app answer includes words whose writers cannot all be vouched
  * for. A projected row may omit its stamps, so read them again by identity,
  * each row's distinct writers rather than its spans (a delivered row's spans),
- * in the one app the answer was read from (`within`, attachment-core.ts
+ * in the one app the answer was read from (`within`, operator-graph-tools.ts
  * `readIn`) when it was: asked of every store in reach, the read woke each
  * cold store to answer nothing, 3 s after a script's reads of one app had
  * answered in 0.2 s (bug bdf40021). */

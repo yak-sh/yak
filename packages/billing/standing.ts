@@ -572,7 +572,7 @@ export let atCeiling = (
     // The Operator's texts and an app's broadcast stop here; the answers to
     // STOP and HELP a carrier requires go regardless (@yaks/phone/app-texts), and so
     // does the text telling a person their Operator's answer did not
-    // (operator-channels.ts `texted`).
+    // (@yaks/operator/operator-channel-answers `texted`).
     texts: () =>
       `${space.slug}'s model and voice budget for this month is spent, and ` +
       `texts spend it too — texts go again on the 1st`,

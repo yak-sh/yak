@@ -8,7 +8,7 @@ import type { Env } from './env.ts'
 import { callable, operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from '@yaks/operator/operator-drain'
 import { operating } from './operator-lent.ts'
-import { handleChannels } from './operator-channels.ts'
+import { handleChannels } from './channels-host.ts'
 
 // The platform admin's Operator reads the platform; nobody else's does
 // (T-146331). Each person asks their own Operator in their own space; the

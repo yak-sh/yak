@@ -57,7 +57,7 @@ let lending = (env: Env): SpaceHost => {
     operating: async (store, live, space) => {
       let [{ attachmentTools, handleChannels }, { operating }] = await Promise
         .all([
-          import('./operator-channels.ts'),
+          import('./channels-host.ts'),
           import('./operator-lent.ts'),
         ])
       let operator = operating(store, env, {
@@ -69,7 +69,7 @@ let lending = (env: Env): SpaceHost => {
       return operator
     },
     give: async (operator) =>
-      (await import('./operator-channels.ts')).giving(operator, env),
+      (await import('./channels-host.ts')).giving(operator, env),
     calls: async (store) => {
       let { stepped, typed } = await import('./operator-calls.ts')
       return {
@@ -134,7 +134,8 @@ let lending = (env: Env): SpaceHost => {
       directory: async () => (await import('./speaks.ts')).meta(env),
       objects: env.BLOBS,
       attached: async (space, sha) =>
-        (await import('./attachments.ts')).attached(env, space, sha),
+        (await import('@yaks/serving/space-attachments'))
+          .attached(env.BLOBS, space, sha),
     }),
     record: (turn, ...parts) => recordTurn(env, turn, ...parts),
   }

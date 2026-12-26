@@ -4,7 +4,7 @@
 // it fires, and only they list and cancel it. The store's alarm fires them
 // (operator-drain.ts). What a firing asks is @yaks/wake's `wake_run`,
 // run here: the wake's note reaches the conversation that set
-// it (`wake.target`, operator-channels.ts `hear`), a call
+// it (`wake.target`, operator-hearing.ts `hear`), a call
 // runs with no model turn (@yaks/wake/run), and a brief starts a fresh helper
 // given the call's outcome. A wake set in a turn someone else's words may
 // have steered (./operator-steering.ts `steering`) is `heard`, and so is what

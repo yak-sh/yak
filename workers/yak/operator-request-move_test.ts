@@ -14,7 +14,7 @@ import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from '@yaks/operator/operator-drain'
 import { operatorStore } from './operator-store.ts'
 import { operating } from './operator-lent.ts'
-import { handleChannels } from './operator-channels.ts'
+import { handleChannels } from './channels-host.ts'
 import { answering } from '@yaks/operator/operator-host'
 import type { Ctx } from './tools.ts'
 

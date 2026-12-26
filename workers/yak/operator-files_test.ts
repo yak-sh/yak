@@ -395,7 +395,7 @@ let { operating } = await import('./operator-lent.ts')
 let { askOperator, chatted, operatorMemory } = await import(
   './operator-testing.ts'
 )
-let { keepFile } = await import('./operator-channels.ts')
+let { keepFile } = await import('./channels-host.ts')
 let { drain } = await import('@yaks/operator/operator-drain')
 let store = operatorMemory()
 let nativeAsks: Ask[] = []

@@ -16,8 +16,8 @@
 // a step removed from the writer's words. What comes back is only what the
 // first of them to answer chooses to say (`escalation_answer`), a note in the
 // writer's conversation that starts no turn, and the rest are told it is
-// answered. Each side's words say where they came from (operator-channels.ts
-// `BY`, operator-draw.ts `VIA`).
+// answered. Each side's words say where they came from (operator-framings.ts
+// `framings`, operator-draw.ts `VIA`).
 import { owns } from './operator-access.ts'
 import { addressed, type Bundle, type Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
@@ -70,7 +70,7 @@ let part = <T>(b: Bundle | undefined, name: string) => b?.[name] as T
 /** What an outsider's letter or text answers of the Operator's, and the
  * address it came from: a letter by what it replies to, a text by what its
  * item is about, as a letter's request was before its door took it in itself
- * (operator-channels.ts `TAKING`). Nothing for a row that answers none. */
+ * (operator-hearing.ts `taking`). Nothing for a row that answers none. */
 let replyOf = (
   row?: Bundle,
 ): { about: string; address?: string } | undefined => {
@@ -227,7 +227,7 @@ let copyNamed = async (store: Store, id: string) => {
 /** The request a session's conversation is answering: the one its newest words
  * came in, whose page it may ask and whose escalation an approval it asks is
  * part of. Words about their copy of an escalation answer that; words that came
- * by any other channel that keeps no request (operator-channels.ts `hear`)
+ * by any other channel that keeps no request (operator-hearing.ts `hear`)
  * answer none, though an older request is here. */
 export let answeringAt = async (
   store: Store,

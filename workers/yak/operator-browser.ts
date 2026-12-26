@@ -32,7 +32,8 @@ let told = async (
   if (!PICTURE.test(a.image.mime)) {
     throw new Error(`A browser sent a screenshot as ${a.image.mime}`)
   }
-  let { keepFile, madeFiles } = await import('./operator-channels.ts')
+  let { keepFile } = await import('./channels-host.ts')
+  let { madeFiles } = await import('@yaks/operator/operator-kept')
   let file = await keepFile(
     env,
     space,

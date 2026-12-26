@@ -95,7 +95,7 @@ export let browserHost = (ctx: Ctx): Browsing<Space> => {
       )
     },
     keep: async (space, { name, type, base64 }) => {
-      let { keepFile } = await import('./operator-channels.ts')
+      let { keepFile } = await import('./channels-host.ts')
       let { resultFile } = await import('./build-door.ts')
       let file = await keepFile(env, space, name, type, fromBase64(base64))
       await resultFile(env, space, ctx.person, file, ctx.call)

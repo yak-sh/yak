@@ -800,7 +800,7 @@ let REQUESTS = [
  * reached them, as one row each: an answer is its own row
  * (`operator_answer{request}`), or, from before, kept on its request. One
  * carried by another (`with`) reached them as that one did, and one carried
- * by a letter (`mail.target`, operator-channels.ts `LETTERED`) as its letter
+ * by a letter (`mail.target`, operator-writers.ts `LETTERED`) as its letter
  * did. */
 export let answering = async (
   store: Store,

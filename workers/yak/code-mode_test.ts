@@ -42,7 +42,7 @@ import {
 } from './operator-testing.ts'
 import { operating } from './operator-lent.ts'
 import { sandboxes } from '../../packages/sandbox/testing.ts'
-import { attachmentBytes } from './attachments.ts'
+import { attachmentBytes } from './build-door.ts'
 import { attachmentKey } from '@yaks/serving/space-file'
 import { attachmentRows } from '@yaks/blob/attachment'
 import { digest } from '@yaks/graph/sha256'

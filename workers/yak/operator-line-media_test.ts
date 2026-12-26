@@ -3,7 +3,7 @@ import type { Arrival } from '@yaks/phone'
 import { lineArrived } from './operator-texts.ts'
 import { memoryBucket } from '@yaks/blob/memory'
 import { space } from './directory-fixture.ts'
-import { attached } from './attachments.ts'
+import { attached } from '@yaks/serving/space-attachments'
 import type { Env } from './env.ts'
 import type { File } from '@yaks/operator/operator-files'
 
@@ -62,7 +62,7 @@ let result = await lineArrived(kept.env, [other, mine], arrival, sender)
 let [reply] = kept.replies
 let bytes = await Promise.all(
   reply.files.map((file) =>
-    attached(kept.env, mine, file.key.split('/').at(-1)!)
+    attached(kept.env.BLOBS, mine, file.key.split('/').at(-1)!)
   ),
 )
 

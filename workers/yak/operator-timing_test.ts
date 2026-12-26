@@ -6,7 +6,7 @@ import { platform } from './directory-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operatorMemory } from './operator-testing.ts'
 import { operating } from './operator-lent.ts'
-import { handleChannels } from './operator-channels.ts'
+import { handleChannels } from './channels-host.ts'
 import { drain } from '@yaks/operator/operator-drain'
 import {
   calledFor,

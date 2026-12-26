@@ -10,7 +10,7 @@
  * entrypoint ({@link reruns}) to the space's Operator ({@link rerun}).
  * Each stalled conversation resumes once per bug. App repairs stay on their
  * `error` channel with the same app and occurrence. Other conversations use
- * `fixed`, whose turn tells the person how it ended (operator-channels.ts
+ * `fixed`, whose turn tells the person how it ended (operator-framings.ts
  * `FIXED`).
  * The original approval requirements still apply. A conversation keeps its
  * channel and confirmation number (operator-runtime.ts `carrying`). When someone
@@ -74,7 +74,7 @@ export let rerun = async (
     let top = await topOf(store.g, session)
     // Whose words it carried on, as its newest request says, or the
     // conversation where each came by a channel that keeps none
-    // (operator-channels.ts `TAKING`), and the task it works on, where it has
+    // (operator-hearing.ts `taking`), and the task it works on, where it has
     // one.
     let [[had], newest, held, [link], lines] = await Promise.all([
       store.g.get([id]),

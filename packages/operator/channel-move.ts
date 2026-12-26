@@ -18,7 +18,7 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { Meta } from '@yaks/sqlite'
 import { channelOf } from './operator-view.ts'
 
-// Each channel's framing as yaks.app's operator-channels.ts `BY` and operator-runtime.ts `note`
+// Each channel's framing as operator-framings.ts `framings` and operator-runtime.ts `note`
 // wrote it, the person's words after it.
 let FRAMED: [string, RegExp][] = [
   ['voice', /^By phone, spoken aloud \([^)]*\): /],

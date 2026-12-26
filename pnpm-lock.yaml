@@ -5804,6 +5804,9 @@ importers:
       '@yaks/doc':
         specifier: 0.2.43
         version: link:../doc
+      '@yaks/documents':
+        specifier: 0.2.43
+        version: link:../documents
       '@yaks/draft':
         specifier: 0.2.43
         version: link:../draft

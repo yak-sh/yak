@@ -17,7 +17,7 @@ import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from '@yaks/operator/operator-drain'
 import { operating } from './operator-lent.ts'
-import { handleChannels } from './operator-channels.ts'
+import { handleChannels } from './channels-host.ts'
 import { rootOf } from '@yaks/operator/operator-root'
 import { conversationOf, frameOf, workOf } from '@yaks/operator/operator-host'
 

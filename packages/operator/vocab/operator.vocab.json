@@ -996,7 +996,7 @@
         "conversation": {
           "$id": "urn:uuid:391ca627-8044-420c-9cfa-59dbf44364fd",
           "type": "boolean",
-          "description": "The person's one conversation with the Operator (operator-channels.ts `rootAt`), whoever's it was begun as."
+          "description": "The person's one conversation with the Operator (operator-root.ts `rootAt`), whoever's it was begun as."
         },
         "record_app": {
           "$id": "urn:uuid:4e80d8fa-fa83-4053-b9e3-1d9b80051433",

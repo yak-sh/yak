@@ -7,7 +7,8 @@ import { platform } from './directory-rows-probe.ts'
 import { owned } from './directory-fixture.ts'
 import { directoryOf } from './directory.ts'
 import { operatorMemory } from './operator-testing.ts'
-import { hear, itemOf } from './operator-channels.ts'
+import { hear } from './channels-host.ts'
+import { itemOf } from '@yaks/operator/operator-hearing'
 import type { Ctx } from './tools.ts'
 
 let store = operatorMemory()

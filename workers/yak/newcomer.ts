@@ -99,7 +99,7 @@ export let worded = (words: string, org = ''): string => {
 
 /** What the Operator is told before the first message of a conversation
  * begun from a box given the web address of a site (`worded`), and on no
- * other turn (operator-channels.ts `BY`, a request's `rebuild`). It reads
+ * other turn (@yaks/operator/operator-framings `framings`, a request's `rebuild`). It reads
  * with the API's page fetch, four uses a request (@yaks/anthropic web.ts),
  * held to that site's domain for a newcomer (`fetchable`), and builds within
  * PER_BUILD. What it builds is a private preview (`previewing`). */
@@ -394,7 +394,7 @@ export let oneBuild = (env: Env, space: Space, now = new Date()) =>
  * theirs, and the browsers the newcomer held, so the guest work and the
  * visits made on them are theirs (attribution.ts, visit.ts); and in each
  * space's Operator store their chat, its requests and asks
- * (operator-channels.ts `handOver`). Each space is lifted to its plan's
+ * (@yaks/operator/operator-handover `handOver`). Each space is lifted to its plan's
  * budget, and to the starter too when this is the first space `person` has
  * started. A space is their own only when they own none yet. The newcomer
  * then holds nothing and goes, with every credential minted for them

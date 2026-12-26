@@ -56,7 +56,7 @@ import { drain } from '@yaks/operator/operator-drain'
 import { line as q } from '@yaks/query'
 import { operating } from './operator-lent.ts'
 import { requestId } from '@yaks/operator/operator-letters'
-import { handleChannels } from './operator-channels.ts'
+import { handleChannels } from './channels-host.ts'
 import { rootOf } from '@yaks/operator/operator-root'
 import { answering, conversationOf, workOf } from '@yaks/operator/operator-host'
 import {

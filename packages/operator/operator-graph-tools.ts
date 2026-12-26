@@ -14,12 +14,31 @@ import { core, type CoreOpts, inputSchemaOf } from '@yaks/mcp'
 import { queryGuided } from '@yaks/mcp/tools'
 import { refusalOf } from '@yaks/tools'
 import type { Vocab } from '@yaks/vocab'
-import { attachmentsOf } from '@yaks/operator/operator-attachments'
-import { NOT_A_WRITER, storeApply, storeQuery } from './build-door.ts'
-import { writeSpace } from './reach.ts'
+import { apart } from '@yaks/identity/admission'
+import { SPACE as SPACE_AIM } from '@yaks/platform/aim'
+import type { Space } from '@yaks/platform/directory-types'
+import { writeSpace } from '@yaks/store/store-reach'
 import { addressOf, firstQueryPage, scope } from '@yaks/store/query-line'
-import { apart, type Ctx, inSpace, SPACE } from './tool.ts'
 import { refuse, str } from '@yaks/tools/arguments'
+import { attachmentsOf } from './operator-attachments.ts'
+import { NOT_A_WRITER } from './operator-seat.ts'
+
+let SPACE = str(SPACE_AIM)
+
+/** What a host lends the graph tools of one caller. */
+export type GraphToolsHost = {
+  /** whether an Operator is calling, which reads its own store on a miss */
+  operating: boolean
+  /** the space a call names, and the caller's own Operator store there */
+  own: (args: Record<string, unknown>) => Promise<{
+    space: Space
+    who: { person?: string | null; contentApp?: string }
+    query: (q: string) => Promise<unknown>
+    apply: (bundles: Bundle[]) => Promise<Bundle[]>
+  }>
+  /** the words an Operator's store speaks */
+  vocab: () => Promise<Vocab>
+}
 
 type SpaceAt = (slug: unknown) => Promise<{ eid: string }>
 
@@ -88,7 +107,10 @@ let named = (space: unknown, app: unknown): string | undefined => {
 
 /** A read's app as an `.in=` clause, before the connector picks its reach:
  * graph_query's filter, and an `in=` among graph_show's ids. */
-export let inApp = (name: string, args: Record<string, unknown>) => {
+export let inApp = (
+  name: string,
+  args: Record<string, unknown>,
+): Record<string, unknown> => {
   if (args.self || (name != 'graph_query' && name != 'graph_show')) return args
   let { space, app, ...rest } = args
   let at = named(space, app)
@@ -105,7 +127,7 @@ export let inApp = (name: string, args: Record<string, unknown>) => {
  * Nothing for a read of every app in reach, or of the caller's own store.
  *
  * ```ts
- * import { readIn } from './attachment-core.ts'
+ * import { readIn } from './operator-graph-tools.ts'
  * import { assertEquals } from '@std/assert'
  *
  * assertEquals(readIn('graph_query', { app: 'railway', space: 'jeff' }), 'jeff/railway')
@@ -115,7 +137,10 @@ export let inApp = (name: string, args: Record<string, unknown>) => {
  * assertEquals(readIn('graph_apply', { app: 'railway' }), undefined)
  * ```
  */
-export let readIn = (name: string, args: Record<string, unknown>) => {
+export let readIn = (
+  name: string,
+  args: Record<string, unknown>,
+): string | undefined => {
   if (args.self) return
   let at = named(args.space, args.app)
   let said = (seg: unknown) =>
@@ -226,7 +251,7 @@ let selfQuery = (name: Scoped, args: Record<string, unknown>) =>
   )
 
 let spaceSchema = (
-  ctx: Ctx,
+  host: GraphToolsHost,
   tool: Tool,
   vocabIn: (space: string) => Promise<Vocab>,
   vocabAt: (app: string) => Promise<Vocab>,
@@ -253,7 +278,7 @@ let spaceSchema = (
       if (!at && slug == null) return tool.run(call, graph)
       let vocab = at
         ? await vocabAt(at)
-        : await vocabIn((await inSpace(ctx, { space: slug })).space.eid)
+        : await vocabIn((await host.own({ space: slug })).space.eid)
       return tool.run(
         { ...call, call: { ...call.call as object, args } },
         { ...graph, vocab },
@@ -268,7 +293,7 @@ let spaceSchema = (
  * store, so its answer is the batch as applied there, in words the runner
  * keeps beside the call rather than bundles it would write to the apps. */
 export let attachmentCore = (
-  ctx: Ctx,
+  host: GraphToolsHost,
   { queryGuide, ...opts }: CoreOpts,
   spaceAt: SpaceAt,
   vocabIn: (space: string) => Promise<Vocab>,
@@ -277,7 +302,7 @@ export let attachmentCore = (
 ): Tool[] =>
   core(opts).map((tool): Tool => {
     let name = tool.name ?? ''
-    if (name == 'graph_schema') return spaceSchema(ctx, tool, vocabIn, vocabAt)
+    if (name == 'graph_schema') return spaceSchema(host, tool, vocabIn, vocabAt)
     if (!scoped(name)) return tool
     let schema = inputSchemaOf(tool)
     let writes = name == 'graph_apply'
@@ -297,7 +322,7 @@ export let attachmentCore = (
         if (!said.self) {
           let { space: _, app: __, self: ___, ...args } = inApp(name, said)
           if (name == 'graph_show') {
-            return located(graph, call, args, !!ctx.operatorScope)
+            return located(graph, call, args, host.operating)
           }
           let locatedCall = { ...call, call: { ...call.call as object, args } }
           if (name == 'graph_query') {
@@ -326,25 +351,24 @@ export let attachmentCore = (
           return targeted(spaceAt, said, await tool.run(locatedCall, source))
         }
         let { space: _, app: __, self: ___, ...args } = said
-        let { space, who } = await inSpace(ctx, said)
+        let { who, query, apply } = await host.own(said)
         // The store's own door also answers a content panel, for its page.
         if (!who.person || who.contentApp) throw refuse('access', NOT_A_WRITER)
         if (writes) {
           if (!Array.isArray(args.bundles) || !args.bundles.length) {
             throw refuse('arguments', 'Name the bundles to write.')
           }
-          let wrote = await storeApply(ctx.env, space, who, args.bundles)
+          let wrote = await apply(args.bundles)
           return [{
             entity: { eid: '$applied' },
             content: { body: JSON.stringify(wrote) },
             output: { source: call.entity.eid, value: { bundles: wrote } },
           }]
         }
-        let { operatorVocab } = await import('./operator-store.ts')
         return await attachmentsOf(
-          (q) => storeQuery(ctx.env, space, who, q),
+          query,
           who.person,
-          operatorVocab,
+          await host.vocab(),
           selfQuery(name, args),
           call.entity.eid,
         )

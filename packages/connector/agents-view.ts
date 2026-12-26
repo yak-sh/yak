@@ -153,7 +153,7 @@ export let agentsPage = (
 
 // The New app screen's own way to ask: the person's words, sent to their
 // Operator's door as a request for a new app (yaks.app's
-// operator-channels.ts `new_app`), which sends them on to that conversation,
+// @yaks/operator/operator-framings `new_app`), which sends them on to that conversation,
 // where the app opens beside the chat as it is made. The dashboard's page is
 // at the apex, as that door is.
 let asking = (space: string) =>

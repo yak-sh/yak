@@ -151,7 +151,7 @@ test('a property both changed waits for the person, and their pick merges the re
       $actor: { by: ADA },
     }], { trusted: true })
     // The answer owes the Operator store's draft_merge run on it, which
-    // its pool works (operator-channels.ts `handleChannels`).
+    // its pool works (@yaks/operator/operator-channels `handleChannels`).
     await store.fx.work(store.g, undefined, { passes: 1 })
   }
   // Before the answer reaches the merge, the person writes the live value

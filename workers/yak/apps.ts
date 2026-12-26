@@ -174,7 +174,7 @@ export let acting = appActing<Env>({
   queried: (...asked) => queried(...asked),
   uploads: () => import('./uploads.ts'),
   attachment: async (...asked) =>
-    (await import('./attachments.ts')).attachmentStream(...asked),
+    (await import('./build-door.ts')).attachmentStream(...asked),
 })
 
 let appDoor = appDoors<Env, Acts>({

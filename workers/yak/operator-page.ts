@@ -271,7 +271,7 @@ import { and, eq, stringify, want } from '@yaks/query/core'
 let html = (node: Node) => renderToString(h(Fragment, null, node))
 
 // What the message box takes: up to COUNT files at a time, and the kinds
-// the Operator reads (operator-channels.ts
+// the Operator reads (@yaks/operator/operator-kept
 // `fileText`, and Claude's own); a file of another kind is kept with the
 // message, and the box says the Operator can't read it.
 let COUNT = 10
@@ -851,7 +851,7 @@ export let operatorAnswer = async (
         // A file's bytes stream from the request, so it is kept before the
         // next part is read.
         files.push(
-          await (await import('./operator-channels.ts')).keepFile(
+          await (await import('./channels-host.ts')).keepFile(
             env,
             space,
             part.filename,
@@ -932,7 +932,7 @@ export let operatorAnswer = async (
     // shows, apart from the files the person chose (operator-files.ts `File`).
     if (snapshot?.length && attached && attached.screenshot) {
       files.push({
-        ...await (await import('./operator-channels.ts')).keepFile(
+        ...await (await import('./channels-host.ts')).keepFile(
           env,
           space,
           SNAPSHOT,

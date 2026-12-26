@@ -41,7 +41,7 @@ export let scope = (line: string) => {
 
 // An app named with its space, `jeff/hollow-dice`, reads as the two it names:
 // the address an `app` argument may carry, from a top-level call or a nested
-// read (attachment-core's `named()` writes the `.in=` clause from it). Undefined
+// read (@yaks/operator/operator-graph-tools's `named()` writes the `.in=` clause from it). Undefined
 // where `app` is not such an address. A space named twice and differently is
 // the caller's own contradiction, so it is refused.
 export let addressOf = (

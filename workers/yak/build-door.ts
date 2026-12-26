@@ -1,5 +1,6 @@
 // The kernel's door to a space's Builder, the object its Operator runs in:
 // its request protocol, independent of the Durable Object itself.
+import { attachmentReads } from '@yaks/operator/operator-attachment-reads'
 import {
   carried,
   INSPECT,
@@ -452,6 +453,12 @@ let storeDoor = async (
 /** What `q` answers in the space's Operator store, as `who` reads it. */
 export let storeQuery = (env: Env, space: Space, who: Who, q: string) =>
   storeDoor(env, space, who, 'query', { q }, { readOnly: true })
+
+/** A person's Operator attachments by id (@yaks/operator/operator-attachment-reads). */
+export let { attachmentBytes, attachmentStream } = attachmentReads<Env, Who>({
+  bucket: (env) => env.BLOBS,
+  query: (...asked) => storeQuery(...asked),
+})
 
 /** The shared Tasks query, at the kernel's word about the page and seat. */
 export let storeTaskQuery = (env: Env, space: Space, who: Who, q: string) =>

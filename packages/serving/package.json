@@ -75,6 +75,7 @@
     "./machine-link": "./machine-link.ts",
     "./outbound": "./outbound.ts",
     "./space-file": "./space-file.ts",
+    "./space-attachments": "./space-attachments.ts",
     "./agent-page": "./agent-page.ts",
     "./interaction": "./interaction.ts",
     "./interaction-browser": "./interaction-browser.ts"

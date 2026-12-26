@@ -1,6 +1,6 @@
 // Where a person's talk with a space's Operator is: what a chat page reads
 // first, apart from the channels that take in what they send
-// (operator-channels.ts).
+// (operator-hearing.ts).
 import { sessionTitle } from '@yaks/session'
 import { workingAt, workingFrom, WORKS } from './operator-working.ts'
 import type { Withholds } from '@yaks/model'
@@ -106,7 +106,7 @@ export let spaceOf = (
 
 /** The person's one conversation in `store`: the one said to be theirs
  * (`main_conversation`), as a conversation handed to them is
- * (operator-channels.ts `handOver`), else the one `rootOf` begins for them. */
+ * (operator-handover.ts `handOver`), else the one `rootOf` begins for them. */
 export let rootAt = async (
   store: Store,
   space: string,

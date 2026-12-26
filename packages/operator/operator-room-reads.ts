@@ -50,7 +50,7 @@ export let comp = (b: { [k: string]: unknown } | undefined, name: string) =>
   (b?.[name] ?? {}) as Comp
 
 /** Who wrote each of a room's messages on `via`, by their account's id
- * there, as the Operator reads a speaker (operator-channels.ts
+ * there, as the Operator reads a speaker (operator-writers.ts
  * `speakersOf`). */
 export type Speakers = (
   via: string,

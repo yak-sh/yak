@@ -686,7 +686,7 @@ made:
 - build-door.ts loads pages.ts in `posting`, the gateway's, and every door to
   the Builder imports its words from build-door.ts rather than build.ts.
 - The conversation's root is operator-root.ts; operator-host.ts and
-  operator-updates.ts load operator-channels.ts with the words a person sends.
+  operator-updates.ts load channels-host.ts with the words a person sends.
 - Narrower facets: `@yaks/session/transcript`, `@yaks/session/vocab` and
   `/graph`, `@yaks/session/status`; `@yaks/tools/errors` `refused`;
   `@yaks/durable-object/sql`, `/store` and `/resets` without its sockets;

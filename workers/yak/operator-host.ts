@@ -50,14 +50,14 @@ export let operatorDoors = (
       entities,
     }),
   takes: async (channel) =>
-    (await import('./operator-channels.ts')).TAKING.has(channel),
+    (await import('./channels-host.ts')).TAKING.has(channel),
   threaded: (space) => threadChat(env.OPERATOR_THREAD_SPACES, space),
   heard: async (held, space, args) => {
-    let { heardAt } = await import('./operator-channels.ts')
+    let { heardAt } = await import('./channels-host.ts')
     return heardAt(await work(), env, held, space, args)
   },
   tell: async (space, event) => {
-    let { told } = await import('./operator-channels.ts')
+    let { told } = await import('./channels-host.ts')
     await told(store, env, space, event, work)
   },
   support: async (space, answer) => {
@@ -65,7 +65,7 @@ export let operatorDoors = (
     return heard(env, store, answer, space, work)
   },
   chat: async (space, person, args) => {
-    let { chatHeard } = await import('./operator-channels.ts')
+    let { chatHeard } = await import('./channels-host.ts')
     return chatHeard(
       await work(),
       env,
@@ -104,9 +104,9 @@ export let operatorDoors = (
       return textStopped(store.g, arrival)
     },
     replies: async () => {
-      let { beginning, hear, itemOf, letterOf, textOf } = await import(
-        './operator-channels.ts'
-      )
+      let { beginning, hear } = await import('./channels-host.ts')
+      let { itemOf, textOf } = await import('@yaks/operator/operator-hearing')
+      let { letterOf } = await import('@yaks/operator/operator-mail')
       return {
         begin: beginning(env, space, work),
         hear: async (request, say, id, options) => {

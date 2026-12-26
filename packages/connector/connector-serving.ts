@@ -183,7 +183,7 @@ let reads = (exchange: Exchange | undefined, kind: string) =>
 //
 // On a query the app and space become an `.in=` filter here so the door
 // reads only that app's reach. On a write they stay on the call until it
-// has produced its bundles (attachment-core.ts `targeted`).
+// has produced its bundles (@yaks/operator/operator-graph-tools `targeted`).
 // Signed out the pair is the call's scope,
 // read off the arguments before any graph exists (anon.ts `opened`), so
 // `scoped` tells us whether this caller has a reach for an app to be narrowed

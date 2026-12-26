@@ -62,7 +62,7 @@ import type { Frame } from '@yaks/api'
 import { SYSTEM_CHANNELS } from '@yaks/operator/operator-source'
 import { attachedOf, type File } from '@yaks/operator/operator-files'
 import { operatorTalk, type Told } from '@yaks/operator/operator-talk'
-import { attachmentTools, handleChannels } from './operator-channels.ts'
+import { attachmentTools, handleChannels } from './channels-host.ts'
 import { drain } from '@yaks/operator/operator-drain'
 import { type Ctx, TOOLS } from './tools.ts'
 import { createElement as h } from 'react'
@@ -119,7 +119,7 @@ export let chatted = (
     ]).finally(() => cancel())
   })
 
-/** Words given an Operator as its channels give them (operator-channels.ts
+/** Words given an Operator as its channels give them (@yaks/operator/operator-receive
  * `receive`), without a door: to the person's conversation, or to a task. */
 export let askOperator = async (
   operator: Pick<Operator, 'listening' | 'tasking'>,

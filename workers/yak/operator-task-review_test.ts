@@ -17,7 +17,7 @@ import {
   operatorService,
   promptOf,
 } from './operator-testing.ts'
-import { giving } from './operator-channels.ts'
+import { giving } from './channels-host.ts'
 import { answerFor } from '@yaks/session/answer'
 import { working } from '@yaks/operator/operator-work'
 

@@ -133,16 +133,27 @@ Each name below is an export of `@yaks/operator`.
   `operator-text-arrivals` (where a text that arrived goes), `operator-line`
   (texts from a person's own number), `operator-signup` (signing up by text, and
   where a text to a space's number goes), `operator-contacts` (`contact_add`),
-  `operator-whole` (the page of a text cut to fit), `operator-trust`,
-  `operator-acting`, `operator-chat-fork`, `operator-chat-move`,
-  `operator-helpers`, `operator-skills`, `operator-skill-copy`,
-  `operator-decisions`, `operator-alerts`, `operator-alerting` (how an alert is
-  sent, and taken away once read), `updates-desk` (what Updates are read from
-  and answered in), `operator-push`, `operator-schedule-move`,
-  `operator-escalation-move`, `attachment-move`, and `operator-upkeep`, which
-  runs every such pass and the task review from the store's alarm, in order
-  (`upkeep`), and those a reader needs as the store opens (`opening`). The
-  shared build queue is `@yaks/platform/build-queue`.
+  `operator-whole` (the page of a text cut to fit), `operator-hearing` (words
+  given to a conversation by the door they came to), `operator-take-in` (words
+  saved at their door, taken in later), `operator-framings` (what the Operator
+  is told before words, by channel), `operator-writers` (who wrote them and what
+  proves it), `operator-channel-answers` (how an answer goes back on each
+  channel), `operator-channels` (the effects that run these),
+  `operator-channels-host` (what a host lends them), `operator-mail`
+  (`mail_send` and the letters a space's Operator writes), `operator-kept`
+  (files kept for a conversation, and the words read from them),
+  `operator-attachment-tool` (`operator_attachment`),
+  `operator-attachment-reads` (a kept file read by whoever it is theirs),
+  `operator-graph-tools` (the connector's graph tools, with `space`, `app` and
+  `self`), `operator-trust`, `operator-acting`, `operator-chat-fork`,
+  `operator-chat-move`, `operator-helpers`, `operator-skills`,
+  `operator-skill-copy`, `operator-decisions`, `operator-alerts`,
+  `operator-alerting` (how an alert is sent, and taken away once read),
+  `updates-desk` (what Updates are read from and answered in), `operator-push`,
+  `operator-schedule-move`, `operator-escalation-move`, `attachment-move`, and
+  `operator-upkeep`, which runs every such pass and the task review from the
+  store's alarm, in order (`upkeep`), and those a reader needs as the store
+  opens (`opening`). The shared build queue is `@yaks/platform/build-queue`.
 
 ## Operator screen tools
 

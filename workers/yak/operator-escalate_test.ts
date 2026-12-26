@@ -17,7 +17,7 @@ import {
   operatorService,
 } from './operator-testing.ts'
 import { operatorContext } from './operator-lent.ts'
-import { safetyOf } from './operator-channels.ts'
+import { safetyOf } from './channels-host.ts'
 import {
   answeringAt,
   escalate,
@@ -25,7 +25,7 @@ import {
   linkedTo,
 } from '@yaks/operator/operator-escalate'
 import { PLATFORMS } from './chat.ts'
-import { giving } from './operator-channels.ts'
+import { giving } from './channels-host.ts'
 import {
   investigatorOf,
   ODD_REPORTS,

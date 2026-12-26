@@ -13,7 +13,7 @@ import { directoryOf } from './directory.ts'
 import { callable, operatorMemory, operatorModel } from './operator-testing.ts'
 import { operating } from './operator-lent.ts'
 import { drain } from '@yaks/operator/operator-drain'
-import { handleChannels } from './operator-channels.ts'
+import { handleChannels } from './channels-host.ts'
 import { rootOf } from '@yaks/operator/operator-root'
 
 // A REPL's cells run in their own object, which the test evaluator stands in

@@ -13,7 +13,7 @@ import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from '@yaks/operator/operator-drain'
 import { operating } from './operator-lent.ts'
 import { personaFor } from '@yaks/operator/operator-model'
-import { handleChannels } from './operator-channels.ts'
+import { handleChannels } from './channels-host.ts'
 import { rootOf } from '@yaks/operator/operator-root'
 
 // The Operator finds what it was told after it has left its context: its own

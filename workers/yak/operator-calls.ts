@@ -112,7 +112,7 @@ import {
 import type { Operator } from './operator-lent.ts'
 import { ownerOf } from '@yaks/operator/operator-access'
 import { requestId } from '@yaks/operator/operator-letters'
-import { NOTES } from './operator-channels.ts'
+import { NOTES } from '@yaks/operator/operator-framings'
 import { type Look, looks, recentText } from '@yaks/operator/operator-glance'
 import { settingsAt, SPACE } from './build-door.ts'
 import { meta } from './speaks.ts'
@@ -1847,7 +1847,7 @@ export let transcriptOf = (rows: Bundle[], name: string) =>
  * `voice_notes`), or `always`: the call's lines go to the Operator in that
  * conversation on the `notes` channel, about the line where the call began,
  * whose answer is kept as a doc their conversation names
- * (operator-channels.ts, @yaks/operator/operator-docs). Lines written into notes once are not
+ * (@yaks/operator/operator-channels, operator-docs). Lines written into notes once are not
  * again: the request is named by the call and how many lines it had. Answers
  * whether a request was written.
  */

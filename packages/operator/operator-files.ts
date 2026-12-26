@@ -2,7 +2,7 @@
 // brought back: the attachments (@yaks/blob/attachment) beside the item a
 // person's words came in (@yaks/session `intake{item}`), beside the line
 // itself where no item brought them, or beside the call a result answers
-// (yaks.app's operator-channels.ts `madeFiles`).
+// (operator-kept.ts `madeFiles`).
 import type { Bundle, Comp } from '@yaks/graph'
 import { type Attached, attachedTo, attachmentOf } from '@yaks/blob/attachment'
 import { and, eq, fields, list } from '@yaks/query/core'
@@ -77,7 +77,7 @@ export let drawnFiles = async (
   return out
 }
 
-// The 64 hex digits an attachment's bytes are kept by (yaks.app's attachments.ts).
+// The 64 hex digits an attachment's bytes are kept by (@yaks/serving/space-attachments).
 let ADDRESS = /^[0-9a-f]{64}$/
 
 let argsOf = (b: Bundle | undefined): Record<string, unknown> => {

@@ -28,7 +28,7 @@ import {
 } from './operator-testing.ts'
 import type { Binding } from '@yaks/cloudflare-mail'
 import { CallError } from '@yaks/tools/errors'
-import { mailSend } from './operator-channels.ts'
+import { mailSend } from './channels-host.ts'
 import { markOf } from '@yaks/mail/sent'
 import { operatorContext } from './operator-lent.ts'
 import { metering, operatorPost } from './metered.ts'

@@ -95,7 +95,7 @@ let letters = (env: Env) =>
       (await import('./build-door.ts')).kernelOf(env, space),
     keep: keep(env),
     keepFile: async (space, { name, type, bytes }) =>
-      (await import('./operator-channels.ts')).keepFile(
+      (await import('./channels-host.ts')).keepFile(
         env,
         space,
         name || 'attachment',

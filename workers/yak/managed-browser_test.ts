@@ -21,7 +21,7 @@ import {
   viewerRef,
 } from './managed-browser.ts'
 import { ctxOf } from './connections.ts'
-import { attachmentBytes } from './attachments.ts'
+import { attachmentBytes } from './build-door.ts'
 import { kv } from '../../packages/workerd/testing.ts'
 import { platform, signedInAs } from './testing.ts'
 

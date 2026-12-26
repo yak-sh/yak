@@ -17,7 +17,7 @@ let over = <A extends unknown[], R>(
     secret: env.SESSION_SECRET,
     alert: (store, note) => alert(env, store, note),
     owedRows: async (space, letter) =>
-      (await import('./operator-channels.ts')).owedRows(env, space, letter),
+      (await import('./channels-host.ts')).owedRows(env, space, letter),
     provePhone: (...proof) => provePhone(env, ...proof),
   }, ...args)
 

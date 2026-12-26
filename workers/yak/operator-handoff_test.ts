@@ -11,7 +11,7 @@ import {
 import { line } from '@yaks/query'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
-import { handleChannels } from './operator-channels.ts'
+import { handleChannels } from './channels-host.ts'
 import {
   acceptHandoff,
   acceptHandoffReport,

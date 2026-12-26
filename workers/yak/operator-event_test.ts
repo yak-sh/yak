@@ -12,7 +12,7 @@ import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { operating } from './operator-lent.ts'
 import { drain } from '@yaks/operator/operator-drain'
-import { giving, handleChannels, told } from './operator-channels.ts'
+import { giving, handleChannels, told } from './channels-host.ts'
 import { seenBy } from '@yaks/operator/operator-access'
 import { inputOf } from '@yaks/session/intake'
 

@@ -14,7 +14,7 @@ import { drain } from '@yaks/operator/operator-drain'
 import { operating } from './operator-lent.ts'
 import { spaceSkills } from '@yaks/operator/operator-skills'
 import { SPACE, storeSkills } from './build-door.ts'
-import { handleChannels } from './operator-channels.ts'
+import { handleChannels } from './channels-host.ts'
 import type { Ctx } from './tools.ts'
 
 let store = operatorMemory()

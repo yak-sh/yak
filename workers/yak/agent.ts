@@ -76,11 +76,11 @@ import { outlasted } from './outlast.ts'
 import { runKey } from './outlast-home.ts'
 import { type Target } from '@yaks/feedback/session'
 import { rememberApp } from '@yaks/connector/person-wire'
-import { attachmentCore } from './attachment-core.ts'
+import { attachmentCore } from '@yaks/operator/operator-graph-tools'
 import { writes } from '@yaks/member'
 import { holding } from '@yaks/operator/operator-holding'
 import { asCaller } from '@yaks/platform/caller'
-import { storeQuery } from './build-door.ts'
+import { storeApply, storeQuery } from './build-door.ts'
 import { operatorsHost } from './operator-tools.ts'
 
 /**
@@ -194,7 +194,20 @@ export let { named, searching, connected, renewing, reachWrite, reaching } =
     narrowed: (...args) => narrowed(...args),
     titling: (dir, person) => titling(dir, person),
     declarationsFor: (env, apps, person) => declarationsFor(env, apps, person),
-    core: (...args) => attachmentCore(...args),
+    core: (ctx, ...args) =>
+      attachmentCore({
+        operating: !!ctx.operatorScope,
+        own: async (named) => {
+          let { space, who } = await inSpace(ctx, named)
+          return {
+            space,
+            who,
+            query: (q) => storeQuery(ctx.env, space, who, q),
+            apply: (rows) => storeApply(ctx.env, space, who, rows),
+          }
+        },
+        vocab: async () => (await import('./operator-store.ts')).operatorVocab,
+      }, ...args),
     plugins: (ctx) => [platform(ctx), post(ctx)],
     guide: () => ({ aim: AIM, undo: UNDO, narrow: NARROW }),
     page: (comp, env) => pageFor(comp, env),

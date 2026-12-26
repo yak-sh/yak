@@ -20,7 +20,7 @@ import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { WINDOW } from '../../packages/workers-ai/testing.ts'
 import { operating } from './operator-lent.ts'
 import { drain } from '@yaks/operator/operator-drain'
-import { handleChannels } from './operator-channels.ts'
+import { handleChannels } from './channels-host.ts'
 import { rootOf } from '@yaks/operator/operator-root'
 import { seenBy } from '@yaks/operator/operator-access'
 

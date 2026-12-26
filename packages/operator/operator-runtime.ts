@@ -579,7 +579,7 @@ export let runtime = <
     'app_errors',
   ])
 
-  // Why a turn whose words came from outside the space (operator-channels.ts
+  // Why a turn whose words came from outside the space (operator-trust.ts
   // `HEARSAY`) holds only some of the Operator's tools, as `tool_load` tells it
   // of the rest (@yaks/session `withheld`).
   let OUTSIDE =
@@ -2304,7 +2304,7 @@ export let runtime = <
         channelAt(store, session, work),
         o.confirm ?? confirmAt(store, session, PLATFORMS, work),
       ])
-      // A turn started by words nobody in the space wrote (operator-channels.ts
+      // A turn started by words nobody in the space wrote (operator-trust.ts
       // `HEARSAY`) holds only what keeps the space's data with its person. A
       // turn the person started keeps every tool they hold: what others said in
       // the room, or a tool's answer, is marked `heard` and read as information,

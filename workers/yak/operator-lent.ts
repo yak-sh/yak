@@ -57,24 +57,21 @@ import { accountOf } from './meter.ts'
 import { hearing } from './refusals.ts'
 import { embedder, FLOORS, withheld } from './embedding.ts'
 import { embeddings } from './metered.ts'
+import { asIs, madeFiles } from '@yaks/operator/operator-kept'
 import {
-  asIs,
   beginning,
   fileText,
-  fire,
-  fromWhom,
   giving,
   keepFile,
-  madeFiles,
   mailSend,
   proofOf,
   replyRows,
   safetyOf,
-  speaker,
   speakersOf,
   TAKING,
-  tellAnswer,
-} from './operator-channels.ts'
+} from './channels-host.ts'
+import { fire, tellAnswer } from '@yaks/operator/operator-hearing'
+import { fromWhom, speaker } from '@yaks/operator/operator-writers'
 import { acrossSpaces } from './build-door.ts'
 import { reviewerTools } from '@yaks/operator/operator-proposal'
 import { operatorTexts, textPerson, textSend } from './operator-texts.ts'
@@ -82,7 +79,7 @@ import { kept as kernelDir, whereaboutsShow } from './whereabouts.ts'
 import type { Asking } from '@yaks/operator/operator-approval-ask'
 import { approvalLink } from '@yaks/operator/operator-approval-link'
 import { heardIn, unvouched } from '@yaks/operator/operator-heard'
-import { inApp, readIn } from './attachment-core.ts'
+import { inApp, readIn } from '@yaks/operator/operator-graph-tools'
 import { confirmTextContact, contactAdd } from './operator-contacts.ts'
 import { signupTools } from './operator-signup.ts'
 import { notificationSend, updatesDismiss } from './operator-alerts.ts'

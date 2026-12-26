@@ -42,7 +42,7 @@ export let {
   ask: (env, space) => async (...asked) =>
     (await import('./build-door.ts')).kernelOf(env, space)(...asked),
   keepFile: async (...sent) =>
-    (await import('./operator-channels.ts')).keepFile(...sent),
+    (await import('./channels-host.ts')).keepFile(...sent),
   guestOf: async (env, thread) =>
     (await import('./chat.ts')).guestOf(env, 'text', thread),
   app: async (...came) => (await import('./app-texts.ts')).appArrived(...came),
