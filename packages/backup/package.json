@@ -1,0 +1,11 @@
+{
+  "name": "@yaks/backup",
+  "version": "0.2.43",
+  "type": "module",
+  "exports": { ".": "./mod.ts" },
+  "runs": { ".": ["node", "worker"] },
+  "license": "Apache-2.0",
+  "description": "Bounded, encrypted, versioned backup streams with verified restore.",
+  "dependencies": { "@yaks/fp": "0.2.43", "age-encryption": "0.4.0" },
+  "devDependencies": { "@yaks/testing": "0.2.43" }
+}

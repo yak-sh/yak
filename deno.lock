@@ -3817,6 +3817,15 @@
           ]
         }
       },
+      "packages/backup": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@yaks/fp@0.2.43",
+            "npm:@yaks/testing@0.2.43",
+            "npm:age-encryption@0.4.0"
+          ]
+        }
+      },
       "packages/benchmark": {
         "packageJson": {
           "dependencies": [

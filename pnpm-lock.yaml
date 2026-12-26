@@ -732,6 +732,19 @@ importers:
         specifier: 0.2.43
         version: link:../testing
 
+  packages/backup:
+    dependencies:
+      '@yaks/fp':
+        specifier: 0.2.43
+        version: link:../fp
+      age-encryption:
+        specifier: 0.4.0
+        version: 0.4.0
+    devDependencies:
+      '@yaks/testing':
+        specifier: 0.2.43
+        version: link:../testing
+
   packages/benchmark:
     dependencies:
       '@yaks/file':
