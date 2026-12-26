@@ -14,7 +14,7 @@ import { recordTurn } from './operator-timing.ts'
 // its first name, Builder, which the Worker's binding and every object
 // already made are known by.
 import { chatApp, threadChat } from '@yaks/operator/operator-replies'
-import type { Live } from '@yaks/operator/operator-live-door'
+import { type Live, living } from '@yaks/operator/operator-live-door'
 import type { OperatorStore } from '@yaks/operator/operator-store'
 import type { Lent as Upkeep } from '@yaks/operator/operator-upkeep'
 import {
@@ -999,50 +999,32 @@ export class Builder extends Durable {
   // What a step tells this object, and the browsers it asks: the Operator's
   // here, and a worker's over the door.
   #live(store: OperatorStore): Live {
-    let frames = this.#frames!
-    return {
+    return living({
+      frames: this.#frames!,
       browsers: this.#pages.browsers,
-      tell: (session, caption) => {
-        // A step's frame is drawn behind the step, outside the drain's own
-        // meter: 3.2M rows were read beside a `steps` phase that read 4,
-        // and no line named their reader or session (bug 39d70e26).
-        void this.#measured(
+      calls: async () => {
+        let { stepped, typed } = await import('./operator-calls.ts')
+        return {
+          typed: (session, text) => typed(store, session, text),
+          stepped: (session, willCall) => stepped(store, session, willCall),
+        }
+      },
+      // A frame is drawn behind its step, outside the drain's own meter
+      // (bug 39d70e26).
+      draw: (session, work) =>
+        this.#measured(
           'yak operator socket work',
           `frame ${session}`,
-          () =>
-            this.timed('frame', async () => {
-              await frames.tell(session, caption)
-            }),
-        ).catch((e) => caught(e, { request: 'operator socket' }))
-      },
-      hearing: (session, line, text) => {
-        void frames.hearing(session, line, text).catch((e) =>
-          caught(e, { request: 'operator socket' })
-        )
-      },
-      typing: (session, text, turns) => {
-        void frames.typing(session, text, turns, (frame) => {
-          for (let turn of turns ?? []) {
-            recordTurn(this.#env, {
-              turn,
-              session,
-              space: this.ctx.id?.name,
-            }, {
-              phase: 'first reply frame',
-              key: `reply frame|${session}|${frame.at}`,
-              ...frame,
-            })
-          }
-        }).catch((e) => caught(e, { request: 'operator socket' }))
-        void import('./operator-calls.ts').then(({ typed }) =>
-          typed(store, session, text)
-        ).catch((e) => caught(e, { request: 'operator call' }))
-      },
-      stepped: (session, willCall) =>
-        import('./operator-calls.ts').then(({ stepped }) =>
-          stepped(store, session, willCall)
-        ).catch((e) => caught(e, { request: 'operator call' })),
-    }
+          () => this.timed('frame', work),
+        ),
+      replied: (turn, session, frame) =>
+        recordTurn(this.#env, { turn, session, space: this.ctx.id?.name }, {
+          phase: 'first reply frame',
+          key: `reply frame|${session}|${frame.at}`,
+          ...frame,
+        }),
+      report: (e, to) => caught(e, { request: `operator ${to}` }),
+    })
   }
 
   async #work() {

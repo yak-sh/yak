@@ -3,7 +3,7 @@
 import { equal, ok, test } from '@yaks/testing'
 import { CallError } from '@yaks/tools/errors'
 import { CLOSED, type Said } from './operator-browser.ts'
-import { type Live, liveOver } from './operator-live-door.ts'
+import { type Live, liveOver, living } from './operator-live-door.ts'
 import { workerDoor } from './operator-worker-door.ts'
 
 let made = async (lose = (_n: number) => false) => {
@@ -85,4 +85,42 @@ test('a lent browser answers a step outside, or refuses as it does inside', asyn
     .then(() => undefined, (e) => e)
   ok(err instanceof CallError, `expected CallError, got ${err}`)
   equal(err.message, CLOSED)
+})
+
+test('what a step tells reaches pages and calls, and a failure is only reported', async () => {
+  let heard: unknown[] = []
+  let frame = { at: 1, ms: 2, stages: '' }
+  let live = living({
+    frames: {
+      tell: () => Promise.reject(new Error('gone')),
+      hearing: () => Promise.resolve(),
+      typing: (_session, _text, _turns, measured) =>
+        Promise.resolve(measured?.(frame)),
+    },
+    browsers: {} as Live['browsers'],
+    calls: () =>
+      Promise.resolve({
+        typed: (session, text) => heard.push(['typed', session, text]),
+        stepped: () => {
+          throw new Error('hung up')
+        },
+      }),
+    draw: (session, work) => (heard.push(['draw', session]), work()),
+    replied: (turn, session) => heard.push(['replied', turn, session]),
+    report: (e, to) => heard.push([to, (e as Error).message]),
+  })
+  live.typing('s', 'One', ['t1'])
+  live.tell('s')
+  await live.stepped('s', false)
+  await new Promise((done) => setTimeout(done))
+  equal(
+    new Set(heard.map((h) => JSON.stringify(h))),
+    new Set([
+      '["replied","t1","s"]',
+      '["draw","s"]',
+      '["typed","s","One"]',
+      '["socket","gone"]',
+      '["call","hung up"]',
+    ]),
+  )
 })

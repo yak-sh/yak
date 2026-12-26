@@ -6,6 +6,7 @@
 import { answered } from '@yaks/effects/work'
 import { CallError } from '@yaks/tools/errors'
 import type { BrowsersLent, Said } from './operator-browser.ts'
+import type { OperatorFrames } from './operator-host.ts'
 import type { VoiceLine } from './operator-talk.ts'
 
 /** Where an object answers for what it holds live. */
@@ -28,6 +29,57 @@ export type Live = Tells & {
   browsers: BrowsersLent & {
     /** who lends a browser through the extension now */
     lenders: () => string[]
+  }
+}
+
+/** What an object lends what its steps tell. */
+export type LiveHost = {
+  /** what the pages watching a conversation are sent */
+  frames: Pick<OperatorFrames, 'tell' | 'hearing' | 'typing'>
+  browsers: Live['browsers']
+  /** the phone calls waiting on a session's words */
+  calls: () => Promise<{
+    typed: (session: string, text: string) => unknown
+    stepped: (session: string, willCall: boolean) => unknown
+  }>
+  /** draws a session's frame, measured apart from the step that told it */
+  draw: (session: string, work: () => Promise<void>) => Promise<unknown>
+  /** hears that the first words of a reply to `turn` reached a page */
+  replied: (
+    turn: string,
+    session: string,
+    frame: { at: number; ms: number; stages: string },
+  ) => void
+  report: (error: unknown, to: 'socket' | 'call') => void
+}
+
+/** The object's half over what it holds. A step waits on no page: only a
+ * call's own `stepped` is awaited, and what fails is reported. */
+export let living = (
+  { frames, browsers, calls, draw, replied, report }: LiveHost,
+): Live => {
+  let socket = (work: Promise<unknown>) =>
+    void work.catch((e) => report(e, 'socket'))
+  return {
+    browsers,
+    tell: (session, caption) =>
+      socket(draw(session, () => frames.tell(session, caption))),
+    hearing: (session, line, text) =>
+      socket(frames.hearing(session, line, text)),
+    typing: (session, text, turns) => {
+      socket(frames.typing(session, text, turns, (frame) => {
+        for (let turn of turns ?? []) replied(turn, session, frame)
+      }))
+      void calls().then((c) => c.typed(session, text))
+        .catch((e) => report(e, 'call'))
+    },
+    stepped: async (session, willCall) => {
+      try {
+        await (await calls()).stepped(session, willCall)
+      } catch (e) {
+        report(e, 'call')
+      }
+    },
   }
 }
 
