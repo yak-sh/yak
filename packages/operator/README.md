@@ -112,7 +112,8 @@ Each name below is an export of `@yaks/operator`.
   host lends), `talk-page` (the frame every Operator page stands in, and what a
   phone installs), `talk-side` (its side), `talk-beside` (the lists beside a
   conversation), `operator-ways` (the card of ways to reach the Operator) and
-  `chat-script` (what the page runs).
+  `chat-script` (what the page runs). `page-assets` lists the files it loads,
+  and `page-words` the words its graph holds.
 - Calls: `operator-call-doors` (a ring on the host's number, and the stream its
   provider opens with a sealed ticket), `operator-calls` (the call itself, by
   phone, browser or voice room), `operator-call-words` (its ticket, greeting,

@@ -6,7 +6,7 @@ import { operatorMemory, sentRows } from './operator-testing.ts'
 import { conversationOf } from '@yaks/operator/operator-host'
 import { mountTalk } from '@yaks/operator/operator-conversation-browser'
 import { operatorVocab } from './operator-store.ts'
-import { pageDocs } from './operator-words.ts'
+import { pageDocs } from '@yaks/operator/page-words'
 
 let store = operatorMemory()
 let session = crypto.randomUUID()

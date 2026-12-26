@@ -1,12 +1,12 @@
 // The chat page's place in its conversation under a layer over it
-// (public/follow.js), over a linkedom page with an independently scrolling
+// (./follow.js), over a linkedom page with an independently scrolling
 // conversation pane. As in a browser, scrolling is clamped to its content,
 // and a fragment naming nothing (a link to `#`) sends the window to its top.
 // Following the newest line is @yaks/ux Conversation's (its own tests).
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { parseHTML } from 'linkedom'
-import { follow } from './public/follow.js'
+import { follow } from './follow.js'
 
 let page = (hash = '') => {
   let { document, Event } = parseHTML(

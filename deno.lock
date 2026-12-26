@@ -6802,6 +6802,7 @@
             "npm:@jsr/std__assert@1",
             "npm:@yaks/api@0.2.43",
             "npm:@yaks/billing@0.2.43",
+            "npm:@yaks/client@0.2.43",
             "npm:@yaks/copy@0.2.43",
             "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/directory@0.2.43",

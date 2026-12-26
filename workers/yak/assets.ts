@@ -6,7 +6,7 @@
 // `./api/client.js`. The page can draw its HTTP result before loading the live
 // replica. Feature modules load when the app uses them. The browser modules of packages and of
 // this Worker the platform's pages load, each with all it imports. The
-// Operator chat page's words (`_words.js`, operator-words.ts). The site's own
+// Operator chat page's words (`_words.js`, @yaks/operator/page-words). The site's own
 // pages (site/mod.ts) and the documentation's (docs.ts `DRAWINGS`). And the
 // kit's share of the look (sheet-assets.ts `kit`), with what it points at
 // under `_ui/`. Those last three are drawn
@@ -49,7 +49,9 @@ import { kit } from './sheet-assets.ts'
 import { SHEETS } from './ui-guide.ts'
 import { AGENT, MARKDOWN } from '../../plugins/yaks-app/docs.ts'
 import { docFile } from '../../plugins/yaks-app/files.ts'
-import { pageDocs } from './operator-words.ts'
+import { pageDocs } from '@yaks/operator/page-words'
+import { chatAssets } from '@yaks/operator/page-assets'
+import { pageAssets } from '@yaks/site/page-assets'
 import { SHARED } from '@yaks/site/page-imports'
 import {
   CLIENT_IMPORTS,
@@ -86,15 +88,10 @@ let classic = (name: string, bundle: URL): Asset => ({
 // What the page scripts leave to the page to load once (@yaks/site/page-imports).
 let external = Object.keys(SHARED)
 let paged = { external }
-// The scripts an Operator page loads together (the chat, its views, Updates
-// and its actions, Matches, its settings) and the Friends dock beside them on
-// every signed-in page, made together so what they share is one chunk the page
-// runs once (@yaks/web/assets `split`): the views' parts and the graph's words
-// load once. A script more in the group cuts what they share into more pieces,
-// and a phone on a slow network waits on each one.
-let operator = { external, split: 'operator' }
 /** The files of the site but those it draws (`drawn`). */
 export let ASSETS: Asset[] = [
+  ...pageAssets,
+  ...chatAssets,
   ...[...MARKDOWN, `${AGENT.path}.md`].map((path) => ({
     name: path.slice(1),
     file: docFile(path),
@@ -123,31 +120,8 @@ export let ASSETS: Asset[] = [
     bundle: of('@yaks/selling/embedded-payment'),
     named: true,
   },
-  { name: '_overlays.js', bundle: here('./overlay-browser.ts'), named: true },
-  { name: '_drop.js', bundle: of('@yaks/ui/drop-page'), named: true },
   { name: 'chart.js', bundle: here('./chart.js'), named: true },
   { name: 'data.js', bundle: of('@yaks/data-editor/editor') },
-  {
-    name: '_dates.js',
-    bundle: of('@yaks/dashboard/dates-browser'),
-    named: true,
-  },
-  {
-    name: 'voice.js',
-    bundle: here('../../packages/operator/operator-voice-browser.ts'),
-    ...paged,
-    named: true,
-  },
-  {
-    name: '_operator-mic.js',
-    bundle: here('../../packages/operator/operator-mic.ts'),
-    named: true,
-  },
-  {
-    name: '_operator-voice.css',
-    file: here('../../packages/operator/operator-voice.css'),
-    named: true,
-  },
   classic('release.js', here('../../packages/serving/release-entry.js')),
   cornerPiece('badge.js'),
   cornerPiece('edit.js'),
@@ -185,82 +159,21 @@ export let ASSETS: Asset[] = [
   // the frame page around it (public/location.js).
   { name: '_framed-draft.js', bundle: of('@yaks/serving/framed-draft') },
   {
-    name: '_operator-panel.js',
-    bundle: of('@yaks/operator/operator-panel-browser'),
-    ...operator,
-    named: true,
-  },
-  // React and React DOM, for every platform page (@yaks/site/page-imports).
-  { name: '_react.js', bundle: here('./page-react.ts'), named: true },
-  // The Operator chat's conversation (@yaks/operator/operator-rows), for its page alone.
-  { name: '_page-client.js', bundle: of('@yaks/client'), named: true },
-  {
-    name: '_talk.js',
-    bundle: of('@yaks/operator/operator-rows'),
-    ...operator,
-    named: true,
-  },
-  {
-    name: '_operator-opening.js',
-    bundle: of('@yaks/operator/operator-opening-browser'),
-    ...paged,
-    named: true,
-  },
-  // Drawn (`drawn`), and named by its bytes here once it is written.
-  { name: '_words.js', named: true },
-  {
     name: '_settings.js',
     bundle: here('./settings.ts'),
     ...paged,
-    named: true,
-  },
-  {
-    name: '_alerts.js',
-    bundle: of('@yaks/operator/alerts-browser'),
     named: true,
   },
   // The service worker (./service-worker.ts), at the root it serves, and
   // again at the address browsers that allowed notifications registered.
   { name: 'worker.js', bundle: here('./service-worker.ts') },
   { name: 'push.js', bundle: here('./service-worker.ts') },
-  // A signed-in page kept by that worker (@yaks/web/keep), loaded beside
-  // the navigator (@yaks/site/document).
-  { name: '_keep.js', bundle: here('./keep-browser.ts'), named: true },
   { name: '_sort.js', bundle: here('./sort.ts'), ...paged },
-  {
-    name: '_inbox-actions.js',
-    bundle: of('@yaks/operator/updates-browser'),
-    ...operator,
-    named: true,
-  },
   // The Friends page kept current (@yaks/platform/friends-browser).
   {
     name: '_friends.js',
     bundle: of('@yaks/friends/friends-browser'),
     ...paged,
-    named: true,
-  },
-  // What an owner must still set up in the space a page is of
-  // (@yaks/connections/blockers-browser).
-  {
-    name: '_blockers.js',
-    bundle: of('@yaks/connections/blockers-browser'),
-    ...operator,
-    named: true,
-  },
-  // Friends over every signed-in page (@yaks/platform/friends-dock-browser).
-  {
-    name: '_dock.js',
-    bundle: of('@yaks/friends/friends-dock-browser'),
-    ...operator,
-    named: true,
-  },
-  // The friends dock framed in an app's side-car, its half of their talk
-  // (@yaks/platform/friends-pane-browser).
-  {
-    name: '_friends-pane.js',
-    bundle: of('@yaks/friends/friends-pane-browser'),
-    ...operator,
     named: true,
   },
   // The Profile page kept current (@yaks/identity/profile-browser).
@@ -319,21 +232,6 @@ export let ASSETS: Asset[] = [
     name: '_recovery.js',
     bundle: of('@yaks/connections/recovery-browser'),
   },
-  // A space's Operator settings kept current
-  // (@yaks/operator/operator-settings-browser).
-  {
-    name: '_operator-settings.js',
-    bundle: of('@yaks/operator/operator-settings-browser'),
-    ...operator,
-    named: true,
-  },
-  // A space's Matches kept current (@yaks/operator/operator-matches-browser).
-  {
-    name: '_matches.js',
-    bundle: of('@yaks/operator/operator-matches-browser'),
-    ...operator,
-    named: true,
-  },
   // A space's People page kept current (@yaks/member/people-browser).
   {
     name: '_people.js',
@@ -378,71 +276,7 @@ export let ASSETS: Asset[] = [
     ...paged,
     named: true,
   },
-  // A space's Updates cards kept current
-  // (@yaks/operator/updates-list-browser).
-  {
-    name: '_updates.js',
-    bundle: of('@yaks/operator/updates-list-browser'),
-    ...operator,
-    named: true,
-  },
-  // A space's Dashboard kept current (@yaks/dashboard/dashboard-browser).
-  {
-    name: '_dashboard.js',
-    bundle: of('@yaks/dashboard/dashboard-browser'),
-    ...operator,
-    named: true,
-  },
-  // An Operator page's views shown in place (@yaks/operator/talk-views).
-  {
-    name: '_talk-views.js',
-    bundle: of('@yaks/operator/talk-views-browser'),
-    ...operator,
-    named: true,
-  },
-  { name: '_contents.js', bundle: of('@yaks/ui/contents'), named: true },
-  { name: '_fit-list.js', bundle: of('@yaks/ux/fit-list'), named: true },
-  // A swipe sideways on a phone opens the page's sidebar (pages.ts).
-  { name: '_swipe.js', bundle: of('@yaks/ux/swipe'), named: true },
-  // A pane's edge dragged to resize it (frame.ts `grip`).
-  { name: '_resize.js', bundle: of('@yaks/ux/resize'), named: true },
-  // A form the browser sends shows it is sending (@yaks/site/document).
-  { name: '_sending.js', bundle: of('@yaks/ux/sending'), named: true },
-  {
-    name: '_jump.js',
-    bundle: of('@yaks/dashboard/jump-browser'),
-    named: true,
-    ...paged,
-  },
-  { name: '_search.js', bundle: of('@yaks/ux/search-browser'), named: true },
-  {
-    name: '_composer.js',
-    bundle: of('@yaks/ux/composer-browser'),
-    named: true,
-  },
-  // A Select opens the kit's list of its choices (@yaks/site/document).
-  { name: '_select.js', bundle: of('@yaks/ux/select-browser'), named: true },
-  {
-    name: '_image-fallback.js',
-    bundle: of('@yaks/ux/image-fallback'),
-    named: true,
-  },
-  // A signed-in page's links followed in place (@yaks/site/document).
-  { name: '_navigate.js', bundle: of('@yaks/web/navigate'), named: true },
-  { name: '_ready.js', bundle: of('@yaks/web/ready'), named: true },
-  // A link off the page's site opens in a new tab (every page shell).
-  { name: 'away.js', bundle: of('@yaks/web/away'), named: true },
-  {
-    name: '_interaction.js',
-    bundle: of('@yaks/serving/interaction-browser'),
-    named: true,
-  },
   classic('_install.js', of('@yaks/serving/install-browser')),
-  // Session replay (@yaks/replay): the gate every platform page loads
-  // (@yaks/site/sheets `replay`), the recorder it loads for a tab it records, and
-  // the admin's player and heatmap with the player's sheet.
-  { name: '_replay.js', bundle: of('@yaks/replay/start'), named: true },
-  { name: '_replay-record.js', bundle: of('@yaks/replay/record'), named: true },
   { name: '_replay-view.js', bundle: of('@yaks/replay/view'), named: true },
   { name: '_replay-view.css', file: playerStyle, named: true },
   { name: '_home.css', file: homeStyle, named: true },
@@ -485,8 +319,6 @@ export let ASSETS: Asset[] = [
   ...[
     'report.js',
     'deploy.js',
-    'follow.js',
-    'frames.js',
     'idle.js',
     'note.js',
     'cta.js',

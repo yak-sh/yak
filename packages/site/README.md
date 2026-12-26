@@ -27,6 +27,8 @@ which `workers/yak/site/` hands in and `deno task content` draws from into
   header in a copy's words, and `drawnUnder` a page under it.
 - `./sheets`, `./page-imports`: the head's links, module preloads and import
   map.
+- `./page-assets`: the files that document loads, as data for whoever builds or
+  serves them (@yaks/web/assets).
 - `./copy`: the props of an element that shows a snippet of the copy (`text`,
   `attr`, `list`, `voiced`), and `worded`, which draws with a copy's words.
 - `./home`, `./home/sky`: the parts a home page is told with, and the sky over

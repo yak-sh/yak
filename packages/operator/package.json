@@ -289,7 +289,9 @@
     "./talk-beside": "./talk-beside.ts",
     "./operator-ways": "./operator-ways.ts",
     "./chat-page": "./chat-page.ts",
-    "./chat-script": "./chat-script.ts"
+    "./chat-script": "./chat-script.ts",
+    "./page-assets": "./page-assets.ts",
+    "./page-words": "./page-words.ts"
   },
   "runs": {
     "./operator-chat": [

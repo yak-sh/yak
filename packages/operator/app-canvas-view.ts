@@ -121,7 +121,7 @@ export let canvasTab = (tab?: string | null): string => {
 
 // Its preview: the draft while it differs from what is live, named for when
 // it was last written, and the app itself once released, each in a frame
-// that keeps where its page has gone (`data-at`, public/frames.js) and fills
+// that keeps where its page has gone (`data-at`, ./frames.js) and fills
 // the panel. While both are there a pair of radios switches them (pages.css
 // shows the frame of the checked one, and the other loads once shown), the
 // draft first, since it is what is changing.

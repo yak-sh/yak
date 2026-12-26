@@ -107,7 +107,7 @@ let mentions = ${JSON.stringify(mentions ?? '')}
 // stays at the newest line until the person scrolls up to read, when Newest
 // shows and takes them back; earlier lines than the page holds are read when
 // they ask for them. Where the page keeps a layer over it (the side's
-// \`#menu\`, the app's \`#app\` on a phone) is public/follow.js's.
+// \`#menu\`, the app's \`#app\` on a phone) is ./follow.js's.
 let content = document.getElementById('content')
 follow(globalThis, box, content, signal)
 // How long the page waits on its door before giving up and asking again, so

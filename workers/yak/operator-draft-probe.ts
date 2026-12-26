@@ -26,7 +26,7 @@ import type { Who } from './session.ts'
 import { pageModule } from './page-module-probe.ts'
 import { sourceModules } from './page-source-probe.ts'
 import { operatorVocab } from './operator-store.ts'
-import { pageDocs } from './operator-words.ts'
+import { pageDocs } from '@yaks/operator/page-words'
 import { released } from './operator-testing.ts'
 import { LEAVE, sources, swap } from '@yaks/ui/navigate'
 import { TOOLS } from './tools.ts'
@@ -178,8 +178,8 @@ export let operatorPages = async (name: string) => {
   // thousand times faster.
   let scripts = sourceModules(base, {
     yaml,
-    '/follow.js': new URL('./public/follow.js', import.meta.url),
-    '/frames.js': new URL('./public/frames.js', import.meta.url),
+    '/follow.js': new URL('../../packages/operator/follow.js', import.meta.url),
+    '/frames.js': new URL('../../packages/operator/frames.js', import.meta.url),
     '/voice.js': new URL(
       '../../packages/operator/operator-voice-browser.ts',
       import.meta.url,

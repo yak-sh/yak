@@ -80,7 +80,7 @@ let framesIn = (root: Element) => [
   ...root.querySelectorAll<HTMLIFrameElement>('iframe[data-frame]'),
 ]
 
-// Where each frame's page has gone (public/frames.js keeps it as `data-at`),
+// Where each frame's page has gone (./frames.js keeps it as `data-at`),
 // by which frame, with the address the frame was opened at.
 let addresses = (root: Element) =>
   new Map(
@@ -242,7 +242,7 @@ export let bindCanvas = (
       | null
     if (!link) return
     check(root, 'made', 'preview')
-    // Open follows the preview on show (public/frames.js).
+    // Open follows the preview on show (./frames.js).
     let win =
       (root.ownerDocument.defaultView ?? globalThis) as typeof globalThis
     check(root, 'preview', link.dataset.shows)
