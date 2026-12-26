@@ -824,7 +824,10 @@ test("an app's erased upload is recorded in the directory by its app", async () 
   let store = open({
     ...testVersion('listing'),
     BACKUP_ERASURES: '1',
-    STORE: namespace((req: Request) => dir.fetch(req)),
+    STORE: {
+      idFromName: (name: string) => name,
+      get: () => ({ fetch: dir.fetch }),
+    },
     BLOBS: memoryBucket().bucket,
   } as unknown as ReturnType<typeof testVersion>)
   let kernel = { 'x-yak-kernel': '1' }

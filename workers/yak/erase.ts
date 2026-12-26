@@ -844,7 +844,8 @@ let ownerOf = async (
 
 /** What the day's trash pass has to do at `now`, a piece at a time: each
  * expired space, number and app to erase, each abandoned space to trash, each
- * recorded erasure left unfinished, and the bytes nothing names. What is in a space that goes is the space's. */
+ * recorded erasure left unfinished, and the bytes nothing names. What is in a
+ * space that goes is the space's. */
 export let trashDue = async (
   env: Env,
   now = new Date(),

@@ -44,6 +44,14 @@ storage or transport; the client does not own either.
   kept as `store_alarm{at}` on its app or space row. The hourly `check_alarms`
   effect asks each store whose time has passed (`checkStores`). One that holds
   no alarm starts, sets it again for the work it owes and reports the loss.
+- `erasure-outbox` records what is erased for good, for a restored backup to
+  leave out ([@yaks/backup](../backup/README.md#erasures)). `record` writes a
+  numbered exclusion in the commit that claims the erasure, `finish` marks its
+  rows, history and bytes gone, and `cut` stops before the oldest one unsent or
+  unfinished. The `send_erasures` effect publishes them in order through the
+  `erasures` the host lends, with no last try, and reports one still unsent
+  after an hour. The day's trash pass finishes one cut off partway. `resume`
+  goes on from the witness's tail in a restored directory.
 - `directory-door` serves requests and seeds the directory before its first
   write. `tools` implements space settings, selling and trash, `named` in
   `vocab`. The host lends each tool the actions the caller can perform.
