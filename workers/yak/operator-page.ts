@@ -1,24 +1,12 @@
+import { updatesPages } from '@yaks/operator/updates-pages'
+import { dashboardPages } from '@yaks/operator/dashboard-page'
+import { matchesPages } from '@yaks/operator/matches-page'
+import { versionPages } from '@yaks/operator/version-page'
 import { calls, panelPages } from '@yaks/operator/panel-page'
 import { type Panelled, wordsSent } from '@yaks/operator/chat-form'
 import { waitingWords } from '@yaks/operator/waiting-words'
-import {
-  chatPages,
-  COUNT,
-  openingParts,
-  pushKey,
-} from '@yaks/operator/chat-page'
-import {
-  allAt,
-  besides,
-  dashboardAt,
-  dashboardOn,
-  html,
-  iconCount,
-  ownSpace,
-  talkPage,
-  updatesFor,
-} from '@yaks/operator/talk-page'
-import type { Beside } from '@yaks/operator/talk-side'
+import { chatPages, COUNT, pushKey } from '@yaks/operator/chat-page'
+import { html } from '@yaks/operator/talk-page'
 import {
   capturedOf,
   SNAPSHOT,
@@ -41,18 +29,12 @@ import type { Bundle } from '@yaks/graph'
 import { createElement as h } from 'react'
 import { Stack } from '@yaks/ui/parts'
 import type { Env } from './env.ts'
-import {
-  type Directory,
-  directoryOf,
-  url as appUrl,
-  walkTo,
-} from './directory.ts'
+import { type Directory, directoryOf, walkTo } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import { chatRows } from './connections.ts'
 import { reachOf } from '@yaks/operator/operator-beyond'
 import { background, caught } from '@yaks/workerd/defects'
 import { attachedOf, type File as Kept } from '@yaks/operator/operator-files'
-import { reached } from '@yaks/workerd/hops'
 import {
   builderOf,
   carried,
@@ -73,15 +55,11 @@ import {
   chatPath,
   managePath,
   type StoreDoor,
-  talkPath,
   upgrading,
-  versionPath,
 } from '@yaks/platform/routes'
-import { run } from './pages.ts'
 import { aboutPath } from '@yaks/dashboard/side-parts'
 import { BROWSER_ZONE, timeZone } from '@yaks/dashboard/local-time'
 import { SLUG } from '@yaks/platform/names'
-import { type Clock, clock } from '@yaks/workerd/timing'
 import { attachmentKey } from '@yaks/serving/space-file'
 import { mailFrom, subdomainMail } from '@yaks/platform/host'
 import { parts } from '@yaks/blob/form'
@@ -97,39 +75,9 @@ import {
 } from '@yaks/operator/operator-settings'
 import { ALERTING, TEXTING } from '@yaks/platform/names'
 import type { OperatorView } from '@yaks/operator/operator-settings-view'
-import {
-  ACCOUNT,
-  accountOf,
-  FRIENDS,
-  friendsOf,
-} from '@yaks/dashboard/account-rows'
-import {
-  DAY_WAIT,
-  dayLine,
-  daySlot,
-  friendsLine,
-  type Said,
-} from '@yaks/dashboard/updates-day'
-import { dayOf } from '@yaks/dashboard/visit-counts'
-import { within } from '@yaks/fp'
+import { ACCOUNT, accountOf } from '@yaks/dashboard/account-rows'
 import { visitDayRows } from './views.ts'
 import { drawnRows } from '@yaks/dashboard/page-graph'
-import {
-  matchesOf,
-  matchesPage as matchesLine,
-  matchesRow,
-} from '@yaks/operator/operator-matches'
-import {
-  matchesAt,
-  matchesSearch,
-  type MatchesView,
-  matchesView,
-} from '@yaks/operator/operator-matches-view'
-import {
-  versionTitle,
-  type VersionView,
-  versionView,
-} from '@yaks/release/version-view'
 import { personRows } from './side.ts'
 import { choicesFor } from './operator-settings.ts'
 import { alertsRow, declinedRow, pushRow } from '@yaks/notify/alerts'
@@ -139,37 +87,10 @@ import type { HelperPage } from '@yaks/operator/operator-host'
 import { PICTURES, textual } from '@yaks/session/conversation-data'
 import { phoneAddress } from './phones.ts'
 import { updatesDesk } from './updates.ts'
-import {
-  ALL,
-  archiveRead,
-  type Seat as SeatOf,
-  updatesAcross,
-  updatesDrawn,
-  updatesOf,
-} from '@yaks/dashboard/updates-across'
+import { updatesOf } from '@yaks/dashboard/updates-across'
 import { answered, listingOf, mentionsOf } from './operator-lists.ts'
 import { handledIn } from '@yaks/operator/operator-updates'
 import { type UpdateCounts } from '@yaks/dashboard/offer-rows'
-import {
-  agentWork,
-  operatorFixes,
-  suggestions,
-} from '@yaks/dashboard/dashboard'
-import {
-  dashboardActivity,
-  dashboardOf,
-  dashboardOpening,
-  dashboardSuggestions,
-} from '@yaks/dashboard/dashboard-view'
-import { offerRows } from '@yaks/dashboard/offer-rows'
-import { type UpdateFilter, updateRows } from '@yaks/dashboard/update-rows'
-import { type Apps, updatesAt } from '@yaks/dashboard/updates-view'
-import {
-  allUpdatesCards,
-  allUpdatesPage as allUpdatesColumn,
-  archiveUnavailable,
-  updatesPage as updatesColumn,
-} from '@yaks/dashboard/updates-page'
 import { ASKED, ownTurn } from '@yaks/operator/operator-arrival'
 import { and, eq, stringify, want } from '@yaks/query/core'
 
@@ -1025,479 +946,30 @@ export let operatorBody = async (
   )
 }
 
-/** A frame restored from history can have lost its scrubbed ticket. Its
- * parent can start it again using the app's browser session. */
-type Seat = SeatOf<Who>
-
-/** Updates from the Operator (@yaks/dashboard/updates-page), beside the chat app's side.
- * Opening the inbox reads it. Looking through history leaves it unread. */
-export let updatesPage = async (
-  env: Env,
-  space: Space,
-  who: Who,
-  side: Beside | Promise<Beside> = {},
-  filter: UpdateFilter = {},
-  opened = true,
-  c: Clock = clock(),
-  dir?: Directory,
-) => {
-  // Opening the visible Updates reads them. The other view and the day's
-  // cards fetch through their usual browser doors when shown.
-  let base = talkPath('updates', space.slug)
-  let here = updatesAt(base, filter)
-  // History reads only what it draws: the inbox, the directory's offers and
-  // the day's lines are the visible Updates', never drawn here.
-  if (filter.q || filter.archived || filter.snoozed) {
-    let [found, beside] = await Promise.all([
-      updatesAcross(updatesDesk(env, dir), [{ space, who }], { filter }),
-      filter.archived
-        ? archiveRead(
-          env.CLOCK,
-          Promise.resolve(side),
-          'Archived updates sidebar',
-          space.slug,
-        )
-        : side,
-    ])
-    if (!filter.archived && found.missed.length) throw found.missed[0].error
-    return c.measure('render', () =>
-      talkPage(env, space, who, beside ?? {}, {
-        title: 'Updates',
-        status: 200,
-        listed: null,
-        current: ['updates'],
-        here,
-        snapshot: true,
-        skip: ['#content', 'Skip to content'],
-        ...updatesColumn(updatesFor(env, space, who), {
-          base,
-          filter,
-          updates: found.updates,
-          missed: !!found.missed.length,
-          apps: () => beside?.apps ?? [],
-        }),
-      }))
-  }
-  // The rows of their lists that wait on them stand above their Updates, so
-  // the page waits for them: drawn after, they would push every Update down.
-  let [news, beside, day, listed] = await Promise.all([
-    updatesOf(updatesDesk(env, dir), space, who, opened),
-    side,
-    opened
-      ? Promise.resolve(side).then((b) => dayIn(env, space, who, b, dir))
-      : undefined,
-    listingOf(env, who.person, space.eid).then((l) => l.read()),
-  ])
-  let chat = openingParts(env, space, who, 'new', beside)
-  return c.measure('render', () =>
-    talkPage(env, space, who, beside, {
-      title: 'Updates',
-      status: 200,
-      listed,
-      current: ['updates'],
-      here,
-      skip: ['#content', 'Skip to content'],
-      ...updatesColumn(updatesFor(env, space, who), {
-        base,
-        updates: news.updates,
-        apps: () => beside.apps ?? [],
-        carried: updatesDrawn(
-          who.person ?? '',
-          news,
-          () => beside.apps ?? [],
-        ),
-        day: daySlot({
-          person: who.person ?? '',
-          space: space.eid,
-          friends: ownSpace(space, who, beside),
-        }, day),
-        lists: besides(space, who, listed, 'waits', here),
-      }),
-    }, [chat]))
+// What the pages read of a person and their space, in this Worker's directory
+// and stores.
+let reads = {
+  desk: (env: Env, dir?: Directory) => updatesDesk(env, dir),
+  lists: (...asked: Parameters<typeof listingOf>) => listingOf(...asked),
+  rows: (env: Env, dir: Directory, person: string, line: string) =>
+    personRows(dir, person, line, env),
+  query: (...asked: Parameters<typeof storeQuery>) => storeQuery(...asked),
+  visits: (...asked: Parameters<typeof visitDayRows>) => visitDayRows(...asked),
 }
 
-// The day's lines of a space's Updates (@yaks/dashboard/updates-day), read
-// from the rows the page graph answers them from (side.ts `personRows`), so
-// the page draws them and the browser's read says them the same: the last
-// day's visits to the apps beside it and, in the person's own space, their
-// friends on yaks.app now. A line not read within `DAY_WAIT` is left for the
-// browser.
-let dayIn = async (
-  env: Env,
-  space: Space,
-  who: Who,
-  beside: Beside,
-  dir?: Directory,
-): Promise<Said> => {
-  let apps = beside.apps ?? []
-  let mates = ownSpace(space, who, beside) && who.person && dir
-    ? personRows(dir, who.person, FRIENDS, env)
-    : undefined
-  try {
-    let [visits, friends] = await Promise.all([
-      within(visitDayRows(env, space.eid, apps.map((a) => a.eid)), DAY_WAIT),
-      mates && within(mates, DAY_WAIT),
-    ])
-    return {
-      visits: visits ? dayLine(apps, dayOf(visits, space.eid)) : undefined,
-      friends: friends ? friendsLine(friendsOf(friends)) : undefined,
-    }
-  } catch (e) {
-    caught(e, { request: 'updates day', space: space.eid })
-    return {}
-  }
-}
-
-/** The person's Updates from every space's Operator together
- * (@yaks/dashboard/updates-page `allUpdatesCards`), sent in the same response as the opening
- * frame beside the side of `home`, the space they came from. Opening them reads
- * them in every space, where
- * `opened` says the person did. `apps` are each space's the person may
- * open, by slug. */
-export let allUpdatesPage = async (
-  env: Env,
-  home: Seat,
-  seats: Seat[],
-  side: Beside | Promise<Beside>,
-  apps: Promise<Map<string, Apps>>,
-  opened = true,
-  c: Clock = clock(),
-  dir?: Directory,
-  filter: UpdateFilter = {},
-) => {
-  let { space, who } = home
-  let base = allAt(space)
-  let here = updatesAt(base, filter)
-  let history = filter.q || filter.archived || filter.snoozed
-    ? { here, filter }
-    : undefined
-  let cards = Promise.all([
-    updatesAcross(updatesDesk(env, dir), seats, { seen: opened, filter }),
-    filter.archived
-      ? archiveRead(env.CLOCK, apps, 'Archived updates app links', space.slug)
-      : apps,
-  ]).then(([news, shelves]) => {
-    if (!filter.archived) {
-      for (let { space, error } of news.missed) {
-        caught(error, { request: 'all updates', space: space.slug })
-      }
-    }
-    // History draws no inbox, so it adds nothing to the installed page's
-    // icon, as one space's history does (`updatesPage`).
-    let waiting = history
-      ? 0
-      : news.updates.filter((u) => u.needs && u.space.eid == space.eid).length
-    let shelf = (s: { slug: string }) => shelves?.get(s.slug) ?? []
-    return html([
-      allUpdatesCards(updatesFor(env, space, who), {
-        spaces: news.read.map((r) => r.space),
-        updates: news.updates,
-        apps: shelf,
-        missed: news.missed.map((m) => m.space),
-        back: ALL,
-        filtered: history,
-        carried: history
-          ? undefined
-          : updatesDrawn(who.person ?? '', news, shelf),
-      }),
-      waiting ? run(iconCount(String(waiting))) : null,
-    ])
-  }).catch((error) => {
-    caught(error, {
-      request: filter.archived ? 'Archived updates cards' : 'all updates cards',
-      space: space.slug,
-    })
-    return filter.archived ? html(archiveUnavailable()) : html(h(
-      'p',
-      { className: 'Note', role: 'status', 'data-updates-unavailable': '' },
-      'Updates could not be loaded. Reload Updates to try again.',
-    ))
-  })
-  let beside = filter.archived
-    ? await archiveRead(
-      env.CLOCK,
-      Promise.resolve(side),
-      'Archived updates sidebar',
-      space.slug,
-    ) ?? {}
-    : await side
-  let chat = openingParts(env, space, who, 'new', beside)
-  let slot = h('template', { 'data-update-cards': '' })
-  return c.measure('render', () =>
-    talkPage(
-      env,
-      space,
-      who,
-      beside,
-      {
-        title: 'All updates',
-        status: 200,
-        listed: null,
-        current: ['all'],
-        here,
-        snapshot: !!history,
-        skip: ['#content', 'Skip to content'],
-        ...allUpdatesColumn(updatesFor(env, space, who), {
-          base,
-          back: ALL,
-          filter,
-          slot,
-        }),
-      },
-      [chat],
-      { marker: html(slot), contents: cards },
-    ))
-}
-
-/** How long a Dashboard's document waits on its Operator's part, its fixes
- * and Updates, before it is sent without them. */
-export let ACTIVITY_WAIT = 500
-
-/** A space's Dashboard (@yaks/dashboard/dashboard-view), at its own address,
- * beside the chat app's side: its apps to open, what it could use next, what
- * its agents did and its Updates, drawn from the rows the page carries for
- * the browser to draw again as they move. A part that could not be read is
- * drawn empty, reported, and filled as its watch answers. */
-export let dashboardPage = async (
-  env: Env,
-  space: Space,
-  who: Who,
-  dir: Directory,
-  apps: Bundle[],
-  side: Beside | Promise<Beside> = {},
-  c: Clock = clock(),
-  stream = true,
-) => {
-  let person = who.person ?? ''
-  // Each part read, or none where it failed, its answer marked on the
-  // request's timing (`at_dashboard_<part>`, timing.ts) to say which one the
-  // page stood on.
-  let spared = <T>(part: string, read: Promise<T>, none: T) =>
-    read.then(
-      (out) => reached(`dashboard_${part}`, out),
-      (error) => {
-        caught(error, { request: `dashboard ${part}`, space: space.slug })
-        return none
-      },
-    )
-  let recent: Bundle[] = []
-  let activity = stream
-    ? Promise.all([
-      spared('work', personRows(dir, person, agentWork(space.eid), env), [])
-        .then((rows) => recent = rows),
-      spared(
-        'fixes',
-        storeQuery(env, space, who, operatorFixes(space.eid)) as Promise<
-          Bundle[]
-        >,
-        [],
-      ),
-      spared(
-        'updates',
-        updatesOf(updatesDesk(env, dir), space, who, false),
-        null,
-      ),
-    ])
-    : null
-  reached('dashboard_apps', apps)
-  let beside = reached('dashboard_side', await side)
-  let view = dashboardAt(env, space, who)
-  let chat = openingParts(env, space, who, 'new', beside)
-  let snapshot = (rows: Bundle[]) =>
-    h('script', {
-      type: 'application/json',
-      'data-page-graph': '',
-      dangerouslySetInnerHTML: { __html: drawnRows(person, rows) },
-    })
-  // The in-place navigator and the kept-picture bootstrap read through the
-  // last byte before drawing. Give them a complete frame and let the same
-  // Dashboard watches that handle live changes fill in the secondary panels.
-  if (!activity) {
-    let pending = dashboardActivity(view, dashboardOf(view, apps, true))
-    return c.measure('render', () =>
-      talkPage(
-        env,
-        space,
-        who,
-        beside,
-        dashboardOn(view, apps, [...pending, snapshot(apps)], undefined, true),
-        [chat],
-      ))
-  }
-  let offered = within(
-    spared(
-      'suggestions',
-      personRows(dir, person, suggestions(space.eid), env),
-      [],
-    ),
-    ACTIVITY_WAIT,
-    env.CLOCK,
-  ).then((rows) => rows ?? [])
-  let offerSlot = h('template', { 'data-dashboard-suggestions': '' })
-  let offerContents = offered.then((rows) =>
-    html(dashboardSuggestions(view, dashboardOpening(view, rows).suggestions))
-  )
-  let finish = (all: Bundle[], waiting = 0, pending = false) =>
-    html([
-      dashboardActivity(view, dashboardOf(view, all, pending)),
-      snapshot(all),
-      waiting ? run(iconCount(String(waiting))) : null,
-    ])
-  // The rest of the document, its scripts too, waits on the activity, which
-  // waits on the Operator: a phone's open stood 7 s on it with its apps sent
-  // and nothing it could press.
-  // Past `ACTIVITY_WAIT` the page is finished with the activity still
-  // pending, and the browser's watches (dashboard-browser.ts) fill it in.
-  let workReady = within(activity, ACTIVITY_WAIT, env.CLOCK)
-  let contents = offered.then((ideas) => {
-    let rows = [...apps, ...ideas]
-    return workReady.then((read) => {
-      if (!read) return finish([...rows, ...recent], 0, true)
-      let [work, fixes, news] = read
-      return finish([
-        ...rows,
-        ...work,
-        ...fixes,
-        ...(news?.read ?? []).flatMap((r) => [
-          ...updateRows(person, r.space.eid, r.cards),
-          ...offerRows(person, r.space.eid, r.offers),
-        ]),
-      ], news?.updates.filter((u) => u.needs).length)
-    }).catch((error) => {
-      caught(error, { request: 'dashboard activity', space: space.slug })
-      return finish(rows)
-    })
-  })
-  let slot = h('template', { 'data-dashboard-activity': '' })
-  return c.measure('render', () =>
-    talkPage(
-      env,
-      space,
-      who,
-      beside,
-      dashboardOn(view, apps, slot, offerSlot),
-      [chat],
-      [
-        { marker: html(offerSlot), contents: offerContents },
-        { marker: html(slot), contents },
-      ],
-    ))
-}
-
-/** A space's Matches (@yaks/operator/operator-matches-view), beside the
- * chat app's side: the rounds to pick in, or with `?round=` one round's next
- * pair. The view is drawn from the row the Operator's store answers, which
- * the page carries for the browser to draw again as it moves. */
-export let matchesPage = async (
-  req: Request,
-  env: Env,
-  space: Space,
-  who: Who,
-  beside: Beside = {},
-) => {
-  let round = new URL(req.url).searchParams.get('round') ?? ''
-  let read = matchesOf(
-    await storeQuery(
-      env,
-      space,
-      who,
-      matchesLine(space.eid, round),
-    ) as Bundle[],
-  ) ?? { rounds: [] }
-  let person = who.person ?? ''
-  let view: MatchesView = {
-    person,
-    space: { eid: space.eid, slug: space.slug, operator: space.operator },
-    round,
-  }
-  return talkPage(env, space, who, beside, {
-    title: 'Pick between drafts',
-    status: 200,
-    // The shared side watches Updates counts, and loads its lists after paint.
-    listed: null,
-    current: ['updates'],
-    here: matchesAt(space, round),
-    search: matchesSearch(),
-    skip: ['#content', 'Skip to content'],
-    main: h(
-      'div',
-      { className: 'Talk_Column Updates' },
-      h(
-        'div',
-        {
-          id: 'matches',
-          'data-view': 'matches',
-          'data-matches-view': JSON.stringify(view),
-        },
-        matchesView(view, read),
-        h('script', {
-          type: 'application/json',
-          'data-page-graph': '',
-          dangerouslySetInnerHTML: {
-            __html: drawnRows(person, [matchesRow(space.eid, round, read)]),
-          },
-        }),
-      ),
-    ),
-  })
-}
-
-/** A version of one of the space's apps (@yaks/release/version-view),
- * beside the chat app's side: who put it out and when, what its release says
- * it changed, the live app, and a link of the person's own to the version as
- * it shipped (preview.ts `issued`) where it is no longer live. Null where the
- * space has no such app or version. */
-export let versionPage = async (
-  env: Env,
-  space: Space,
-  who: Who,
-  dir: Directory,
-  asked: { app: string; version: number },
-  beside: Beside = {},
-) => {
-  let app = await dir.app(space, asked.app)
-  let release = app && await dir.deployAt(app, asked.version)
-  if (!app || !release) return null
-  let person = who.person ?? ''
-  let by = release.by
-  let [named, link] = await Promise.all([
-    by && by != space.eid ? dir.writers([by]) : null,
-    release.version == app.version ? null : import('./preview.ts').then((
-      { issued },
-    ) =>
-      issued({ env, dir, person }, space, app, { version: release.version })
-    ),
-  ])
-  let at = (n: number) => versionPath(space.slug, app.slug, n)
-  let view: VersionView = {
-    app: app.title || app.slug,
-    version: release.version,
-    live: app.version ?? null,
-    at: release.at,
-    by: by == space.eid ? space.operator : (by && named?.get(by)) || 'Someone',
-    message: release.message,
-    open: appUrl(space, app, env),
-    shipped: link?.at ?? null,
-    before: release.version > 1 ? at(release.version - 1) : null,
-    after: release.version < (app.version ?? 0)
-      ? at(release.version + 1)
-      : null,
-  }
-  return talkPage(env, space, who, beside, {
-    title: versionTitle(view),
-    status: 200,
-    listed: null,
-    current: ['dashboard'],
-    here: at(release.version),
-    skip: ['#content', 'Skip to content'],
-    main: versionView(view),
-  })
-}
+export let { updatesPage, allUpdatesPage } = updatesPages<Env>(reads)
+export let dashboardPage = dashboardPages<Env>(reads)
+export let matchesPage = matchesPages<Env>(reads)
+export let versionPage = versionPages<Env>({
+  shipped: async (env, dir, person, space, app, version) =>
+    (await import('./preview.ts'))
+      .issued({ env, dir, person }, space, app, { version }),
+})
 
 /** The chat's pages (@yaks/operator/chat-page) over this Worker's reads. */
 export let { chatPage, chatFrame, openingChat } = chatPages<Env>({
   conversation: (...asked) => conversationOf(...asked),
-  lists: (...asked) => listingOf(...asked),
+  lists: reads.lists,
   standing: async (env, person) => {
     let dir = directoryOf(env.STORE)
     let [newcomer, alerting, declined] = await Promise.all([

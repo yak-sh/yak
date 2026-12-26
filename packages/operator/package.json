@@ -295,7 +295,11 @@
     "./chat-form": "./chat-form.ts",
     "./waiting-words": "./waiting-words.ts",
     "./page/routes": "./page/routes.ts",
-    "./panel-page": "./panel-page.ts"
+    "./panel-page": "./panel-page.ts",
+    "./updates-pages": "./updates-pages.ts",
+    "./dashboard-page": "./dashboard-page.ts",
+    "./matches-page": "./matches-page.ts",
+    "./version-page": "./version-page.ts"
   },
   "runs": {
     "./operator-chat": [

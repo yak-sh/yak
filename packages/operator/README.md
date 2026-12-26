@@ -109,12 +109,14 @@ Each name below is an export of `@yaks/operator`.
   `operator-reply-view`, `operator-approval-card`, `operator-contact-card`,
   `operator-copy-browser`, `entry-actions`, `entry-actions-browser`.
 - The chat's page: `chat-page` (a conversation as a page, over the reads its
-  host lends), `panel-page` (a conversation in a panel of its own), `talk-page`
-  (the frame every Operator page stands in, and what a phone installs),
-  `talk-side` (its side), `talk-beside` (the lists beside a conversation),
-  `operator-ways` (the card of ways to reach the Operator) and `chat-script`
-  (what the page runs). `page-assets` lists the files it loads, and `page-words`
-  the words its graph holds.
+  host lends), `panel-page` (a conversation in a panel of its own),
+  `updates-pages` (a person's Updates, in one space or all of them),
+  `dashboard-page`, `matches-page`, `version-page` (a version of an app),
+  `talk-page` (the frame every Operator page stands in, and what a phone
+  installs), `talk-side` (its side), `talk-beside` (the lists beside a
+  conversation), `operator-ways` (the card of ways to reach the Operator) and
+  `chat-script` (what the page runs). `page-assets` lists the files it loads,
+  and `page-words` the words its graph holds.
 - Calls: `operator-call-doors` (a ring on the host's number, and the stream its
   provider opens with a sealed ticket), `operator-calls` (the call itself, by
   phone, browser or voice room), `operator-call-words` (its ticket, greeting,
@@ -255,6 +257,10 @@ equal(destination({ kind: 'manage', tab: 'nowhere' }), undefined)
 first. The host reads three things for it (`ChatHost`): the conversation, the
 lists the person's own servers offer, and whether the person is new and how they
 are alerted.
+
+`updatesPages`, `dashboardPages`, `matchesPages` and `versionPages` draw the
+pages beside it the same way, each over the reads its own host type names
+(`UpdatesHost`, `DashboardHost`, `MatchesHost`, `VersionHost`).
 
 A host of a person's own (`yak serve`) lists `@yaks/operator/page` beside
 `@yaks/operator` in its config, and adds it to `facets.routes` where the config
