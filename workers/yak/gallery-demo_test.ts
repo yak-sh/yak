@@ -220,8 +220,9 @@ test('a copy follows an unpublished app its owner owns', async () => {
     await agent.tool('app_update', { space: 'yourname', app: 'skip' }),
     'to v3 of home/skip',
   )
-  // Strangers are shown what the copy offers, so it is published again.
+  // Visitors keep seeing the previous sample until republishing stages the new one.
   await agent.tool('app_publish', { space: 'yourname', app: 'skip' })
+  await k.settled()
   let demo = await k.at('yourname.yaks.app', '/skip/')
   assertStringIncludes(await demo.text(), 'Unpublished manual')
   assertStringIncludes(
