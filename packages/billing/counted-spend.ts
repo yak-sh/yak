@@ -81,7 +81,7 @@ export let countedSpend = async (
 }
 
 /** The dollars an app's voices received, weighed at a lease's renewal
- * (rtc.ts), on the space's month. */
+ * (@yaks/serving/app-rtc), on the space's month. */
 export let countedRealtime = async (
   write: SpendWrite,
   space: Pick<Space, 'eid'>,

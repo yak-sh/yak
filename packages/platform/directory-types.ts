@@ -444,7 +444,7 @@ export type Meter = {
   // Dollars spent on models this month: the Operator's and the apps' calls,
   // each weighed by its model's price (models.ts).
   models: number
-  // Dollars an app's voices received this month (rtc.ts): Cloudflare
+  // Dollars an app's voices received this month (@yaks/serving/app-rtc): Cloudflare
   // Realtime's egress, weighed at each renewal of a session's lease. It spends
   // the same space budget as `models` (`budget`).
   realtime: number

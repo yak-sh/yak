@@ -76,6 +76,10 @@ the timings it takes (`interaction`, `interaction-browser`).
   its files by address, splash images, which release is live, and a member's
   files drafted or published.
 - `app-line`: an app's `./api/line`, the number it texts from.
+- `app-rtc`: an app's voice rooms door, `./api/rtc/`: who may open a call, what
+  it costs the space, and the close of a call whose lease lapsed, over a host
+  that lends its directory, stores and spend ledger. The calls to Cloudflare
+  Realtime are @yaks/rtc's.
 - `api-answers`: what the doors under an app's `/api/` are asked, and their
   refusals.
 - `store-api`: an app's rows read and written, who is asking, its page reports

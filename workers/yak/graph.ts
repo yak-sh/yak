@@ -459,7 +459,6 @@ import { directoryDelivery } from './directory-delivery.ts'
 import { expireDirect, nextDirect } from '@yaks/chat'
 import { mailTags } from '@yaks/mail/sending'
 import { appAddress, outgoing, platformPost, sendsFrom } from './mail-host.ts'
-import { realtimeOf } from './rtc.ts'
 import type { Env } from './env.ts'
 import {
   pageWhereabouts,
@@ -2315,9 +2314,6 @@ export class Store extends Durable {
             access: this.#faces,
             clock: clockOf(this.#time),
           }
-        }
-        if (plugin == '@yaks/rtc') {
-          return { ...options, realtime: realtimeOf(this.#bind) }
         }
         return options
       }

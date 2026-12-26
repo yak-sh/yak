@@ -138,12 +138,7 @@ export let appUpkeep = (env: Env): AppUpkeep => ({
     }, waits),
   closed: (row) =>
     ended(async () => {
-      let [{ close }, { realtimeOf }] = await Promise.all([
-        import('@yaks/rtc/door'),
-        import('./rtc.ts'),
-      ])
-      let realtime = realtimeOf(env)
-      if (!realtime) throw new Error('waiting for Realtime credentials')
-      await close(realtime, row)
+      let { closeCall } = await import('@yaks/serving/app-rtc')
+      await closeCall(env, row)
     }, waits),
 })

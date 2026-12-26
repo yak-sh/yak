@@ -230,7 +230,7 @@ export type Env = AdSettings & AiBindings & {
   // (@yaks/workerd/rate, wrangler.toml `[[ratelimits]]`): sign-in code
   // requests, OAuth client registration, anonymous connector calls, anonymous
   // feedback, and anonymous requests for an app's data (its `/api/` doors), and
-  // a visitor's knocks on an app's voice door (rtc.ts), and a stranger's first
+  // a visitor's knocks on an app's voice door (@yaks/serving/app-rtc), and a stranger's first
   // write at a published app, which makes them a store (@yaks/visits/visits).
   // Absent in the in-process harness, where nothing is limited.
   SIGNIN_RATE?: Limiter
@@ -506,7 +506,7 @@ export type Env = AdSettings & AiBindings & {
   // commas. Absent, an Operator runs its own.
   SPACE_STEPS?: Fetcher
   OPERATOR_STEPS_SPACES?: string
-  // Voice (rtc.ts): the platform's one Cloudflare Realtime SFU app, its id and
+  // Voice (@yaks/serving/app-rtc): the platform's one Cloudflare Realtime SFU app, its id and
   // its secret, and one TURN key and its token. All four are secrets, kept in
   // 1Password beside each other. REALTIME_API is a probe's door to somewhere
   // other than rtc.live.cloudflare.com. Unset, every app's ./api/rtc/ answers

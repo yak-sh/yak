@@ -1,4 +1,4 @@
-// Voice through an app's own door (rtc.ts, D-40615), with Cloudflare Realtime
+// Voice through an app's own door (@yaks/serving/app-rtc, D-40615), with Cloudflare Realtime
 // stood in for (probe.ts `cloudflare`): whom the door lets call, that a
 // renewal counts what a call hears on the space's meter, that a spent
 // allowance refuses a new call, and that a lease nobody renewed closes its

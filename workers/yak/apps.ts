@@ -137,7 +137,17 @@ let DOORS = /* @__PURE__ */ new Map<string, () => Promise<Answer>>([
     ])
     return async (asked) => await listenDoor(asked) ?? await speechDoor(asked)
   }],
-  ['rtc', async () => (await import('./rtc.ts')).voice],
+  ['rtc', async () => {
+    let [{ rtcDoor }, { ledger }] = await Promise.all([
+      import('@yaks/serving/app-rtc'),
+      import('./model-spend.ts'),
+    ])
+    return rtcDoor<Env>({
+      store: (env, space, app) => appStore(env.STORE, space, app, env),
+      directory: (env) => dirPart.directoryOf(env.STORE),
+      ledger,
+    })
+  }],
   ['notices', async () => (await import('./notices.ts')).notices],
   ['operator', async () => {
     let [{ chat, record, send, tell }, { startPanel }] = await Promise.all([

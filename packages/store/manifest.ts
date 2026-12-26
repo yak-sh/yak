@@ -137,7 +137,8 @@ let kindOf = (decl: KindDecl): KindDecl =>
  * The manifest words that open a spend to the app's visitors, each with what
  * it lets them do: `"open"` lets anyone who may write the app do it, where only
  * its members may otherwise. `models` is asking the app's models (graph.ts
- * `FLOORS`, D-40545); `rtc` is its voice door (rtc.ts, D-40615).
+ * `FLOORS`, D-40545); `rtc` is its voice door (@yaks/serving/app-rtc,
+ * D-40615).
  */
 export let OPENS: Record<string, string> = {
   models: 'ask its models',
