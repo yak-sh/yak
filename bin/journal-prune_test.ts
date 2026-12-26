@@ -14,7 +14,13 @@ let create = (name: string, key: string, ...cols: string[]) =>
     ],
   })
 create('journal_word', 'recorded', 'label', 'row')
-create('journal_change', 'id', 'entity', 'component')
+create('journal_change', 'id', 'entity', 'component', 'tx')
+d.query({
+  t: 'create index',
+  name: 'journal_change_comp',
+  on: 'journal_change',
+  cols: [col('component')],
+})
 create('journal_field', 'id', 'change', 'value')
 create('server_meta', 'k', 'v')
 d.query(
@@ -31,6 +37,7 @@ d.query(
     ...rows.map((id) => ({
       id,
       entity: id,
+      tx: 1,
       component: id == 52 ? 'doc' : 'call',
     })),
   ),
