@@ -12,7 +12,11 @@
     "./tools": "./tools.ts",
     "./consent-rows": "./consent-rows.ts",
     "./number-tools": "./number-tools.ts",
-    "./resale": "./resale.ts"
+    "./resale": "./resale.ts",
+    "./number-host": "./number-host.ts",
+    "./number-release": "./number-release.ts",
+    "./number-upkeep": "./number-upkeep.ts",
+    "./number-voice": "./number-voice.ts"
   },
   "license": "Apache-2.0",
   "description": "Phone numbers, provider selection, consent, texts and delivery outcomes in the graph, through a provider supplied at the transport boundary.",

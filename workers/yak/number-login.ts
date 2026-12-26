@@ -5,7 +5,8 @@ import { Unsent } from '@yaks/host/senders'
 import type { Directory } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { revealVoice } from './number-voice.ts'
+import { revealVoice } from '@yaks/phone/number-voice'
+import { keeping } from './numbers.ts'
 import { nothingHere, page } from './pages.ts'
 
 /** The browser owner can reveal only their own softphone sign-in. */
@@ -41,7 +42,7 @@ export let numberLogin = async (
   }
   if (req.method != 'POST') return nothingHere(env)
   let pending = Symbol('pending sign-in')
-  let login = await revealVoice(env, line, person).catch((error) => {
+  let login = await revealVoice(keeping(env), line, person).catch((error) => {
     if (error instanceof Unsent) return pending
     throw error
   })

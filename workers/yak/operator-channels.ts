@@ -1,3 +1,4 @@
+import { ledger } from './model-spend.ts'
 import { type Request } from '@yaks/operator/operator-receive'
 import type { Withholds } from '@yaks/model'
 import { intakeProgress } from '@yaks/operator/operator-replies'
@@ -1573,7 +1574,7 @@ export let channels = (env: Env, g: Source): Record<string, Channel> => {
     let { DISCLOSURE, signingIn } = await import('./operator-texts.ts')
     let { lineFor } = await import('./operator-line.ts')
     let { wholeLine } = await import('./text-whole.ts')
-    let { charged, sentCost, unpaid } = await import('./text-spend.ts')
+    let { charged, sentCost, unpaid } = await import('@yaks/billing/text-spend')
     let { phone, paid } = await lineFor(
       env,
       space,
@@ -1599,7 +1600,9 @@ export let channels = (env: Env, g: Source): Record<string, Channel> => {
     try {
       // A group's conversation is everyone's in it, so its links sign nobody
       // in, even in an answer to its sender alone.
-      return await (paid ? charged(env, space, phone, request.person) : phone)
+      return await (paid
+        ? charged(ledger(env), space, phone, request.person)
+        : phone)
         .send(
           text(
             request.channel == 'group'

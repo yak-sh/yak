@@ -13,7 +13,7 @@ import {
   spend,
   TRIES,
 } from '@yaks/identity/signin'
-import { costOf } from './text-spend.ts'
+import { costOf } from '@yaks/billing/text-spend'
 import { consentEid } from '@yaks/phone'
 import { REPLIES } from './operator-texts.ts'
 

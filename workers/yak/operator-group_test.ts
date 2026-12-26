@@ -21,7 +21,7 @@ import { operatorDoors } from './operator-host.ts'
 import { spaceArrived, textControl } from './operator-signup.ts'
 import { drain } from '@yaks/operator/operator-drain'
 import { texts } from './operator-texts.ts'
-import { costOf } from './text-spend.ts'
+import { costOf } from '@yaks/billing/text-spend'
 
 let { env, dir } = platform('group-operator')
 let spaceId = crypto.randomUUID(), member = crypto.randomUUID()

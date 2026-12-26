@@ -303,7 +303,7 @@ export let spaceArrived = async (
   if (route == 'signup') {
     if (await signupArrived(env, space, arrival, person)) {
       let { countedTexts } = await import('./meter.ts')
-      let { costOf } = await import('./text-spend.ts')
+      let { costOf } = await import('@yaks/billing/text-spend')
       await countedTexts(env, space, costOf(arrival.text))
     }
     return
@@ -339,7 +339,7 @@ export let ownersTold = async (
     })
   }
   let { countedTexts } = await import('./meter.ts')
-  let { costOf } = await import('./text-spend.ts')
+  let { costOf } = await import('@yaks/billing/text-spend')
   await countedTexts(env, space, costOf(arrival.text))
 }
 

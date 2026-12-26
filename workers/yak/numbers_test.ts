@@ -42,13 +42,20 @@ import { appTexter } from './app-texts.ts'
 import { phoneOf } from './phones.ts'
 import { rang } from './operator-calls.ts'
 import { monthly } from '@yaks/phone/number-tools'
-import { returnNumber } from './number-release.ts'
-import { released } from './numbers.ts'
-import { allowed, minutes, month, orders, pointed } from './number-upkeep.ts'
+import { returnNumber } from '@yaks/phone/number-release'
+import { released } from '@yaks/phone/number-tools'
+import { keeping } from './numbers.ts'
+import {
+  allowed,
+  minutes,
+  month,
+  orders,
+  pointed,
+} from '@yaks/phone/number-upkeep'
 import { restoredNumber } from './number-trash.ts'
 import { stamp } from './directory.ts'
 import { GRACE } from '@yaks/store/trash-expiry'
-import { finishRelease } from './number-release.ts'
+import { finishRelease } from '@yaks/phone/number-release'
 import { usage } from '@yaks/phone/resale'
 import { locatedEid } from '@yaks/friends/located'
 import type { Env } from './env.ts'
@@ -401,7 +408,7 @@ test('a space finds, buys, verifies, assigns and releases a toll-free number of 
     let [after] = await k.dir.read(q`.phone_line.number=${FREE} ?wake ?fired`)
     // The same firing run again charges nothing more.
     let fired = new Date((after.fired as { at: string }).at)
-    assertEquals(await month(env, line.entity.eid, fired), false)
+    assertEquals(await month(keeping(env), line.entity.eid, fired), false)
     assertEquals((await k.dir.at(eids[slug]))?.meter?.texts, 8)
     assertEquals(
       (after.wake as { at: string }).at,
@@ -459,7 +466,7 @@ test('a space finds, buys, verifies, assigns and releases a toll-free number of 
     assertEquals(await k.dir.space(slug), null)
     // The return is owed in the commit that buried the space, and finished by
     // its own wake.
-    assert(await returnNumber(env, last.eid))
+    assert(await returnNumber(keeping(env), last.eid))
     assertEquals(held.size, 0)
   } finally {
     await k.stop()
@@ -647,11 +654,11 @@ test('a Telnyx order with no answer keeps its line and budget hold until the num
       unansweredTelnyx = false
     }
     assertEquals(placed() - before, 1)
-    await orders(env, new Date())
+    await orders(keeping(env), new Date())
     let [waiting] = await k.dir.lines({ eid: eids[slug] })
     assert(waiting.ordering)
     held.add(FREE)
-    await orders(env, new Date())
+    await orders(keeping(env), new Date())
     let [bought] = await k.dir.lines({ eid: eids[slug] })
     assertEquals(bought.eid, waiting.eid)
     assert(!bought.ordering)
@@ -761,7 +768,7 @@ test('a space buys a local voip.ms number by area code at its price and our marg
       'arrive once it has, within the hour',
     )
     assertEquals(vms.held.get('2692015487')?.callback, undefined)
-    assertEquals(await pointed(env), 1)
+    assertEquals(await pointed(keeping(env)), 1)
     assert(vms.held.get('2692015487')?.callback)
     assertEquals((await k.dir.textSpace(LOCAL))?.sender, {
       via: 'voipms',
@@ -907,8 +914,8 @@ test('a space buys a local voip.ms number by area code at its price and our marg
       seconds: '60',
       date: soon.slice(0, 19).replace('T', ' '),
     }))
-    assertEquals(await minutes(env, new Date()), 3)
-    assertEquals(await minutes(env, new Date()), 0)
+    assertEquals(await minutes(keeping(env), new Date()), 3)
+    assertEquals(await minutes(keeping(env), new Date()), 0)
     assertEquals(
       Number((await spent() - before).toFixed(6)),
       usage(0.0072) + 2 * usage(0.01),
@@ -916,7 +923,7 @@ test('a space buys a local voip.ms number by area code at its price and our marg
 
     let space = (await k.dir.space(slug))!
     await tool('number_release', { number: LOCAL })
-    await released(env, (await k.dir.lines(space))[0])
+    await released(keeping(env), (await k.dir.lines(space))[0])
     assertEquals(vms.held.size, 0)
     assertEquals(vms.accounts.size, 0)
   } finally {
@@ -1110,7 +1117,7 @@ test('space erasure queues a number return without asking the carrier', async ()
     assertEquals(vms.held.size, 1)
 
     let [job] = await k.dir.read(q`.phone_release.line=${line.eid}&?wake`)
-    assertEquals(await finishRelease(env, job.entity.eid), false)
+    assertEquals(await finishRelease(keeping(env), job.entity.eid), false)
     assertEquals(vms.held.get('2692015487')?.routing, 'sys:hangup')
     assertEquals([...vms.accounts.values()][0]?.only, '192.0.2.1')
     let spent = async () => (await k.dir.space('yak'))?.meter?.texts ?? 0
@@ -1206,16 +1213,16 @@ test('a spent budget and the trash both keep the sign-in a softphone holds', asy
     } finally {
       vms.unansweredOrder = false
     }
-    await orders(env, new Date())
+    await orders(keeping(env), new Date())
     let [ordering] = await k.dir.lines({ eid: eids[slug] })
     assert(ordering.ordering)
     vms.held.set('2692015487', { routing: 'sys:hangup' })
-    await orders(env, new Date())
+    await orders(keeping(env), new Date())
     let [ordered] = await k.dir.lines({ eid: eids[slug] })
     assert(!ordered.ordering)
     assertEquals((await k.dir.at(eids[slug]))?.meter?.texts, 2.5)
     // An order and a reveal share the provider submission window.
-    await allowed(env, new Date())
+    await allowed(keeping(env), new Date())
     assertEquals(vms.accounts.size, 0)
     let [attempt] = await k.dir.read(q`.phone_login.line=${ordered.eid}`)
     await stamp(env, {
@@ -1237,8 +1244,8 @@ test('a spent budget and the trash both keep the sign-in a softphone holds', asy
       }
     }
     let hour = async () => {
-      await minutes(env, new Date())
-      await allowed(env, new Date())
+      await minutes(keeping(env), new Date())
+      await allowed(keeping(env), new Date())
       return ways()
     }
     assertEquals(await hour(), { in: true, out: true })

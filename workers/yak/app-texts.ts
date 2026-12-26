@@ -18,9 +18,10 @@
 // group send; it never refuses one, since a reply to one person goes the
 // same way.
 //
-// Every text that leaves spends from the space's one budget (text-spend.ts).
+// Every text that leaves spends from the space's one budget (@yaks/billing/text-spend).
 // One the budget cannot pay is `Undeliverable` in the budget's words, as a
 // letter over the month's allowance is: the outcome on the text, no fault.
+import { ledger } from './model-spend.ts'
 import { appReads } from '@yaks/member/app-authority'
 import { line } from '@yaks/query'
 import { part } from '@yaks/effects/progress'
@@ -46,7 +47,7 @@ import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { KERNEL, type Meta, metaOf } from '@yaks/store/meta'
 import { countedTexts } from './meter.ts'
-import { charged, costOf, unpaid } from './text-spend.ts'
+import { charged, costOf, unpaid } from '@yaks/billing/text-spend'
 import { Undeliverable, Unsent } from '@yaks/host/senders'
 import { paid as paidFor } from '@yaks/platform/plans'
 import { pooled } from './text-pool.ts'
@@ -137,7 +138,9 @@ export let appTexter = (
       from,
       asked,
       count,
-      phone: paid && !text.confirmation ? charged(env, at, phone) : phone,
+      phone: paid && !text.confirmation
+        ? charged(ledger(env), at, phone)
+        : phone,
     }
   }
   return {

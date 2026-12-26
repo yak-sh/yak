@@ -27,7 +27,7 @@ import { rootAt } from '@yaks/operator/operator-root'
 import { chatPage, operatorAnswer, operatorBody } from './operator-page.ts'
 import { reachedApply } from './reached-writes.ts'
 import { endpoints } from './endpoints.ts'
-import { PER_SEGMENT } from './text-spend.ts'
+import { PER_SEGMENT } from '@yaks/billing/text-spend'
 import {
   EXPO,
   RECEIPTS,

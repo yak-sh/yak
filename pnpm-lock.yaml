@@ -795,6 +795,9 @@ importers:
       '@yaks/model':
         specifier: 0.2.43
         version: link:../model
+      '@yaks/phone':
+        specifier: 0.2.43
+        version: link:../phone
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform

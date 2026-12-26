@@ -104,7 +104,8 @@ import {
   retiringPrefix,
 } from '@yaks/blob/retirement'
 import { refuse } from '@yaks/tools/arguments'
-import { returnNumber, returnWork } from './number-release.ts'
+import { returnNumber, returnWork } from '@yaks/phone/number-release'
+import { keeping } from './numbers.ts'
 import { caught } from '@yaks/workerd/defects'
 import { delivered, type Rows } from '@yaks/directory/trash'
 import { eraseAppGit, heldInGit } from '@yaks/git/app-source'
@@ -338,8 +339,9 @@ export let erase = async (
   // unique across the platform and now belongs to nobody.
   // Keep the carrier work in the same commit as the space's death. A line
   // stays held until the carrier confirms its return, even past its space.
-  let returns = (await Promise.all(d.lines.map((l) => returnWork(env, l.eid))))
-    .flat()
+  let returns =
+    (await Promise.all(d.lines.map((l) => returnWork(keeping(env), l.eid))))
+      .flat()
   let at = new Date().toISOString()
   let commits = await commitsOf(
     held(meta(env), true),
@@ -882,7 +884,7 @@ let piece: Record<TrashPiece['kind'], Doing> = {
     ) return false
     let who = await ownerOf(dir, space, held.trashed)
     await claimed(env, dir, eid, held.trashed, who)
-    return await returnNumber(env, eid)
+    return await returnNumber(keeping(env), eid)
   },
   app: async (env, dir, eid, now) => {
     let at = await dir.appAt(eid)

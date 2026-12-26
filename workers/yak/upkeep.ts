@@ -15,13 +15,15 @@ import { waits } from '@yaks/directory/maintenance'
 export let upkeep = (env: Env): Upkeep => ({
   month: (line, at) =>
     ended(async () => {
-      let { month } = await import('./number-upkeep.ts')
-      await month(env, line, new Date(at))
+      let { month } = await import('@yaks/phone/number-upkeep')
+      let { keeping } = await import('./numbers.ts')
+      await month(keeping(env), line, new Date(at))
     }, waits),
   release: (row, at) =>
     ended(async () => {
-      let { finishRelease } = await import('./number-release.ts')
-      await finishRelease(env, row, new Date(at))
+      let { finishRelease } = await import('@yaks/phone/number-release')
+      let { keeping } = await import('./numbers.ts')
+      await finishRelease(keeping(env), row, new Date(at))
     }, waits),
   trials: (at) =>
     ended(async () => {
@@ -48,12 +50,14 @@ export let upkeep = (env: Env): Upkeep => ({
       let n = await expired(env, now)
       if (n) console.log(`yak-meter: ${n} expired model holds released`)
       let { allowed, minutes, orders, pointed } = await import(
-        './number-upkeep.ts'
+        '@yaks/phone/number-upkeep'
       )
-      await orders(env, now)
-      await minutes(env, now)
-      await allowed(env, now)
-      await pointed(env)
+      let { keeping } = await import('./numbers.ts')
+      let host = keeping(env)
+      await orders(host, now)
+      await minutes(host, now)
+      await allowed(host, now)
+      await pointed(host)
       let { expireReferences } = await import('@yaks/selling/reference-files')
       await expireReferences(env.BLOBS, now.getTime())
       let { forgotten } = await import('@yaks/visits/arrivals')
@@ -101,8 +105,9 @@ export let seats = (env: Env): Seats => ({
     }, waits),
   ownersLeft: (space, left) =>
     ended(async () => {
-      let { ownersLeft } = await import('./number-voice.ts')
-      await ownersLeft(env, space, left)
+      let { ownersLeft } = await import('@yaks/phone/number-voice')
+      let { keeping } = await import('./numbers.ts')
+      await ownersLeft(keeping(env), space, left)
     }, waits),
 })
 

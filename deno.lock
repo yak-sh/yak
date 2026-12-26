@@ -3845,6 +3845,7 @@
             "npm:@yaks/mail@0.2.43",
             "npm:@yaks/member@0.2.43",
             "npm:@yaks/model@0.2.43",
+            "npm:@yaks/phone@0.2.43",
             "npm:@yaks/platform@0.2.43",
             "npm:@yaks/query@0.2.43",
             "npm:@yaks/ram@0.2.43",

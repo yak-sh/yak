@@ -3,6 +3,7 @@
 // directory (@yaks/phone); the provider webhook door; and the campaign's
 // replies (T-134538). The Operator answers by text as one of its channels
 // (operator-channels.ts).
+import { ledger } from './model-spend.ts'
 import { bodyOf } from '@yaks/blob'
 import { type Comp } from '@yaks/graph'
 import type { Handler } from '@yaks/effects'
@@ -53,7 +54,7 @@ import { apex } from '@yaks/platform/host'
 import { APPROVE } from '@yaks/platform/routes'
 import { referredBy } from '@yaks/member/referral-link'
 import { countedTexts } from './meter.ts'
-import { charged, costOf, unpaid } from './text-spend.ts'
+import { charged, costOf, unpaid } from '@yaks/billing/text-spend'
 import { wholeLine } from './text-whole.ts'
 
 export { CONSENT }
@@ -588,7 +589,7 @@ export let operatorTexts =
         },
       })(event, tx, write, attempt)
     }
-    let phone = charged(env, space, provider, String(ask.to))
+    let phone = charged(ledger(env), space, provider, String(ask.to))
     return await sending({
       agreed: async (person) => (await dir.texting(person))?.number,
       sender: {
@@ -623,7 +624,12 @@ export let textPerson = async (
   store: OperatorStore,
 ) => {
   let { textSigned } = await import('./operator-channels.ts')
-  let phone = charged(env, space, await phoneOf(env, space.sender), person)
+  let phone = charged(
+    ledger(env),
+    space,
+    await phoneOf(env, space.sender),
+    person,
+  )
   let eid = crypto.randomUUID()
   let receipt = await phone.send({
     to: number,

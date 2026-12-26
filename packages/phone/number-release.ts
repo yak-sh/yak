@@ -1,18 +1,15 @@
-// Carrier work stays in the directory through timeouts and worker restarts.
-import { type Row } from '@yaks/platform/directory-row'
+// Giving a number back: carrier work stays in the graph through timeouts and
+// restarts, and a wake tries it again until the carrier confirms.
 import { type Bundle, token } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
-import { CallStopError, type Ways } from '@yaks/phone'
 import { Unsent } from '@yaks/host/senders'
 import { line as q } from '@yaks/query'
 import { caught } from '@yaks/workerd/defects'
-import { directoryOf, idOf, lineOf, stamp } from './directory.ts'
-import type { Env } from './env.ts'
-import { meta } from './speaks.ts'
-import { syncVoice, voiceOf } from './number-voice.ts'
-import { spaceNow } from './model-spend.ts'
-import { released } from './numbers.ts'
+import { idOf, type Keeping } from './number-host.ts'
+import { released } from './number-tools.ts'
+import { SHUT, syncVoice } from './number-voice.ts'
+import { CallStopError, type Ways } from './numbers.ts'
 
 type Release = {
   line: string
@@ -24,9 +21,13 @@ type Release = {
 }
 
 let eidOf = (line: string) => derivedEid(`phone-release|${line}`)
-let nowOf = (env: Env) => new Date(env.CLOCK?.now() ?? Date.now())
+let nowOf = (host: Keeping): Date => new Date(host.clock?.now() ?? Date.now())
 
-export let releaseWork = (line: string, permanent: boolean, now: Date) => ({
+export let releaseWork = (
+  line: string,
+  permanent: boolean,
+  now: Date,
+): Bundle => ({
   entity: { eid: eidOf(line) },
   phone_release: {
     line,
@@ -42,15 +43,13 @@ export let releaseWork = (line: string, permanent: boolean, now: Date) => ({
   },
 })
 
-let read = async (env: Env, eid: string) => {
-  let [row] = await meta(env).query(q`.entity.eid=${eid}&?phone_release`, {
-    live: true,
-  })
+let read = async (host: Keeping, eid: string) => {
+  let [row] = await host.query(q`.entity.eid=${eid}&?phone_release`)
   return row?.phone_release as Release | undefined
 }
 
-export let returning = async (env: Env, line: string) =>
-  !!(await read(env, eidOf(line)))?.permanent
+export let returning = async (host: Keeping, line: string): Promise<boolean> =>
+  !!(await read(host, eidOf(line)))?.permanent
 
 let bothStopped = (work: Release) => work.stopped_in && work.stopped_out
 
@@ -67,35 +66,33 @@ let describeCalls = (work?: Release) => {
   return `${incoming} ${outgoing} We will retry automatically.`
 }
 
-export let releaseStatus = async (env: Env, line: string) => {
-  let work = await read(env, eidOf(line))
+export let releaseStatus = async (
+  host: Keeping,
+  line: string,
+): Promise<{ calls: string; returning: boolean }> => {
+  let work = await read(host, eidOf(line))
   return { calls: describeCalls(work), returning: !!work?.permanent }
 }
 
-let held = async (env: Env, id: string) => {
-  let [row] = await meta(env).query(q`.entity.eid=${id}&?phone_line&?trashed`, {
-    live: true,
-  })
-  return row?.phone_line ? lineOf(row as Row) : undefined
-}
-
-let retire = async (env: Env, work: Release) => {
+let retire = async (host: Keeping, work: Release) => {
   let id = idOf(work.line)
-  let line = await held(env, id)
-  let dir = directoryOf(env.STORE)
+  let line = await host.line(id)
   if (work.permanent) {
-    if (line) await released(env, line)
-    await dir.purgeTrashEntities([id])
+    if (line) await released(host, line)
+    await host.purge([id])
     return
   }
   if (!line?.trashed) return
   try {
-    await syncVoice(env, line, { in: false, out: false })
+    await syncVoice(host, line, SHUT)
   } finally {
-    let standing = await dir.heldLine(line.number)
+    let standing = await host.directory.heldLine(line.number)
     if (standing?.line.eid == id && !standing.line.trashed) {
-      let space = await spaceNow(env, line.space)
-      await syncVoice(env, standing.line, voiceOf(false, space, nowOf(env)))
+      await syncVoice(
+        host,
+        standing.line,
+        await host.ways(line.space, nowOf(host)),
+      )
     }
   }
 }
@@ -105,13 +102,13 @@ let current = (work: Release) => ({
 })
 
 let patch = async (
-  env: Env,
+  host: Keeping,
   eid: string,
   work: Release,
   change: Partial<Bundle>,
 ) => {
   try {
-    await stamp(env, {
+    await host.stamp({
       entities: [{ entity: { eid }, $was: current(work), ...change }],
     })
   } catch (error) {
@@ -124,14 +121,14 @@ let failures = (error: unknown): unknown[] =>
 
 // A permanent return can take over a trash retry before calls have stopped.
 // Keep restricting them if the carrier still holds the DID after cancellation.
-let stillStopping = async (env: Env, work: Release): Promise<{
+let stillStopping = async (host: Keeping, work: Release): Promise<{
   stopped?: Ways
   errors?: unknown[]
 }> => {
   if (!work.permanent || bothStopped(work)) return {}
-  let line = await held(env, idOf(work.line))
+  let line = await host.line(idOf(work.line))
   if (!line || line.returned) return {}
-  return await syncVoice(env, line, { in: false, out: false }).then(
+  return await syncVoice(host, line, SHUT).then(
     () => ({ stopped: { in: true, out: true } }),
     (error) => ({
       stopped: error instanceof CallStopError ? error.stopped : undefined,
@@ -141,7 +138,7 @@ let stillStopping = async (env: Env, work: Release): Promise<{
 }
 
 let retrying = async (
-  env: Env,
+  host: Keeping,
   eid: string,
   work: Release,
   error: unknown,
@@ -150,12 +147,12 @@ let retrying = async (
   if (error instanceof Stale) return
   let { stopped, errors = [] } = error instanceof CallStopError
     ? { stopped: error.stopped }
-    : await stillStopping(env, work)
+    : await stillStopping(host, work)
   let reasons = [...failures(error), ...errors]
   let slow = reasons.every((e) => e instanceof Unsent)
   let due = now.getTime() - Date.parse(work.at) >= 3_600_000
   let report = !work.reported && (due || !slow)
-  let at = nowOf(env).toISOString()
+  let at = nowOf(host).toISOString()
   let progress = {
     ...stopped?.in && !work.stopped_in ? { stopped_in: at } : {},
     ...stopped?.out && !work.stopped_out ? { stopped_out: at } : {},
@@ -178,40 +175,46 @@ let retrying = async (
     )
   }
   if (Object.keys(progress).length) {
-    await patch(env, eid, work, { phone_release: progress })
+    await patch(host, eid, work, { phone_release: progress })
   }
 }
 
 export let finishRelease = async (
-  env: Env,
+  host: Keeping,
   eid: string,
-  now = nowOf(env),
+  now: Date = nowOf(host),
 ): Promise<boolean> => {
-  let work = await read(env, eid)
+  let work = await read(host, eid)
   if (!work) return true
   try {
-    await retire(env, work)
+    await retire(host, work)
   } catch (error) {
-    await retrying(env, eid, work, error, now)
+    await retrying(host, eid, work, error, now)
     return false
   }
-  await patch(env, eid, work, { tombstone: {} })
+  await patch(host, eid, work, { tombstone: {} })
   return true
 }
 
-export let stopCalls = (env: Env, line: string) =>
-  finishRelease(env, eidOf(line))
+export let stopCalls = (host: Keeping, line: string): Promise<boolean> =>
+  finishRelease(host, eidOf(line))
 
 /** Keep a permanent return for the wake, carrying over any work to stop calls. */
-export let returnWork = async (env: Env, line: string): Promise<Bundle[]> => {
-  let work = await read(env, eidOf(line))
-  return work?.permanent ? [] : [releaseWork(line, true, nowOf(env))]
+export let returnWork = async (
+  host: Keeping,
+  line: string,
+): Promise<Bundle[]> => {
+  let work = await read(host, eidOf(line))
+  return work?.permanent ? [] : [releaseWork(line, true, nowOf(host))]
 }
 
-export let returnNumber = async (env: Env, line: string) => {
-  let entities = await returnWork(env, line)
-  if (entities.length) await stamp(env, { entities })
-  if (await stopCalls(env, line)) return true
-  let standing = await held(env, line)
+export let returnNumber = async (
+  host: Keeping,
+  line: string,
+): Promise<boolean> => {
+  let entities = await returnWork(host, line)
+  if (entities.length) await host.stamp({ entities })
+  if (await stopCalls(host, line)) return true
+  let standing = await host.line(line)
   return !standing || !!standing.returned
 }

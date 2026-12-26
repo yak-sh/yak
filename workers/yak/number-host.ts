@@ -10,10 +10,10 @@ import { manageAt } from '@yaks/platform/routes'
 import { requested } from './confirm.ts'
 import { reserved } from './model-spend.ts'
 import { callbackOf } from './number-door.ts'
-import { releaseStatus } from './number-release.ts'
+import { releaseStatus } from '@yaks/phone/number-release'
 import { binnedNumber, trashedNumber } from './number-trash.ts'
-import { claimVoice } from './number-voice.ts'
-import { carrier } from './numbers.ts'
+import { claimVoice } from '@yaks/phone/number-voice'
+import { carrier, keeping } from './numbers.ts'
 import { phones } from './phones.ts'
 import { type Ctx, noApp } from './tool.ts'
 import { kept } from './whereabouts.ts'
@@ -43,7 +43,7 @@ export let numberHost = (ctx: Ctx): Numbering<NumberRows> => {
         order,
         { what: 'texts' },
       ),
-    claimVoice: (line, seat) => claimVoice(env, line)(seat),
+    claimVoice: (line, seat) => claimVoice(keeping(env), line)(seat),
     callback: (via, own, number) => callbackOf(env, via, own, number),
     near: async () =>
       ctx.person
@@ -61,6 +61,6 @@ export let numberHost = (ctx: Ctx): Numbering<NumberRows> => {
         line.eid,
         line,
       ),
-    releasing: (line) => releaseStatus(env, line),
+    releasing: (line) => releaseStatus(keeping(env), line),
   }
 }

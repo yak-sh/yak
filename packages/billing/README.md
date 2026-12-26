@@ -54,6 +54,11 @@ measured usage. A completed call with no measurement releases its reservation;
 its estimate does not count against the budget. A recovered result uses the same
 receipt as the original call.
 
+`@yaks/billing/text-spend` holds a text's cost on the same budget before it goes
+and charges it once it went (`charged`). `@yaks/billing/line-spend` charges a
+space for a phone line and moves the line's mark in the same write, so a charge
+asked for twice is made once (`spendLine`).
+
 `@yaks/billing/billing` derives plan entitlement and billing terms from provider
 subscriptions. `@yaks/billing/plan-billing` opens a plan's checkout, portal and
 invoice, applies what a subscription changing does to the plan, and bills use

@@ -628,17 +628,21 @@ equal(JSON.parse(line.clear()), { event: 'clear' })
 
 ## Exports
 
-| export                     | provides                                                           |
-| -------------------------- | ------------------------------------------------------------------ |
-| `@yaks/phone`              | consent, keywords, segments, senders, providers, numbers and calls |
-| `@yaks/phone/mobile`       | `mobile`, `e164`, `dialing`                                        |
-| `@yaks/phone/vocab`        | the component declarations                                         |
-| `@yaks/phone/effects`      | `effects(host, options)`: sending texts and the owner's copy       |
-| `@yaks/phone/plugin`       | `lent`, `texters`, `routes`: what a provider plugin is built from  |
-| `@yaks/phone/tools`        | `runs()`: `text_send`, and with a `reach` the number tools         |
-| `@yaks/phone/number-tools` | `runs()`: the tools for a space's own numbers                      |
-| `@yaks/phone/resale`       | `MARKUP`, `numberPrice`, `usage`, `uses`, `many`                   |
-| `@yaks/phone/consent-rows` | `agreeing(words)`: the rows that agree to texts                    |
+| export                       | provides                                                                                                   |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `@yaks/phone`                | consent, keywords, segments, senders, providers, numbers and calls                                         |
+| `@yaks/phone/mobile`         | `mobile`, `e164`, `dialing`                                                                                |
+| `@yaks/phone/vocab`          | the component declarations                                                                                 |
+| `@yaks/phone/effects`        | `effects(host, options)`: sending texts and the owner's copy                                               |
+| `@yaks/phone/plugin`         | `lent`, `texters`, `routes`: what a provider plugin is built from                                          |
+| `@yaks/phone/tools`          | `runs()`: `text_send`, and with a `reach` the number tools                                                 |
+| `@yaks/phone/number-tools`   | `runs()`: the tools for a space's own numbers                                                              |
+| `@yaks/phone/number-host`    | `Keeping`: what a host lends the three below                                                               |
+| `@yaks/phone/number-voice`   | `claimVoice`, `syncVoice`, `revealVoice`, `ownersLeft`: softphone sign-ins and which ways calls go         |
+| `@yaks/phone/number-release` | `returnNumber`, `finishRelease`, `releaseStatus`: giving a number back, retried until the carrier confirms |
+| `@yaks/phone/number-upkeep`  | `month`, `orders`, `minutes`, `allowed`, `pointed`: the monthly and hourly work on held numbers            |
+| `@yaks/phone/resale`         | `MARKUP`, `numberPrice`, `usage`, `uses`, `many`                                                           |
+| `@yaks/phone/consent-rows`   | `agreeing(words)`: the rows that agree to texts                                                            |
 
 ## Limits
 

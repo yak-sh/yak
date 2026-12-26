@@ -14,7 +14,7 @@ import {
 import * as apps from './apps.ts'
 import { stamp, storeName } from './directory.ts'
 import { endpoints } from './endpoints.ts'
-import { PER_SEGMENT } from './text-spend.ts'
+import { PER_SEGMENT } from '@yaks/billing/text-spend'
 import { ADA, ADA_OWNS, as, platform, seeded, visit } from './serving-probe.ts'
 
 let NUMBER = '+12695550100'

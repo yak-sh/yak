@@ -1,11 +1,12 @@
 // A paid text is charged once it went: at once when its provider answers the
 // send, or when `went` later finds a send its provider did not answer, which
-// is never refused, since it already went (text-spend.ts `charged`).
+// is never refused, since it already went (@yaks/billing/text-spend `charged`).
+import { ledger } from './model-spend.ts'
 import { equal, test } from '@yaks/testing'
 import { assertAlmostEquals } from '@std/assert'
 import { type Texter, Unsure } from '@yaks/host/senders'
 import { stamp } from './directory.ts'
-import { charged, PER_SEGMENT } from './text-spend.ts'
+import { charged, PER_SEGMENT } from '@yaks/billing/text-spend'
 import { platform, seeded } from './serving-probe.ts'
 
 await using p = platform()
@@ -15,7 +16,7 @@ let spent = async () => (await dir.at(space.eid))?.meter?.texts ?? 0
 
 let listed = false
 let phone = charged(
-  env,
+  ledger(env),
   space,
   {
     send: () => Promise.reject(new Unsure('voip.ms did not answer sendSMS')),
@@ -25,7 +26,7 @@ let phone = charged(
 let text = { to: '+12695550142', text: 'Your album closes in 1 day.' }
 let look = () => phone.went!(text, new Date().toISOString())
 
-let cutting = charged(env, space, {
+let cutting = charged(ledger(env), space, {
   send: () => Promise.resolve({ sent: 'Short.' }),
 })
 // Read before the budget is taken away below.

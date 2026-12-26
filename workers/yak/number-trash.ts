@@ -6,15 +6,15 @@ import { type Kind } from './confirm.ts'
 import { type Directory, type PhoneLine } from './directory.ts'
 import type { Env } from './env.ts'
 import { trashNumber, untrashNumber } from './erase.ts'
-import { spaceNow } from './model-spend.ts'
 import {
   releaseStatus,
   releaseWork,
   returning,
   returnNumber,
   stopCalls,
-} from './number-release.ts'
-import { syncVoice, voiceOf } from './number-voice.ts'
+} from '@yaks/phone/number-release'
+import { syncVoice } from '@yaks/phone/number-voice'
+import { keeping } from './numbers.ts'
 import { perUnit } from '@yaks/text/money'
 import { dollars } from '@yaks/text/money'
 import type { Who } from './session.ts'
@@ -32,9 +32,9 @@ export let binnedNumber = async (
   await trashNumber(dir, line, who, now.getTime(), [
     releaseWork(line.eid, false, now),
   ])
-  await stopCalls(env, line.eid)
+  await stopCalls(keeping(env), line.eid)
   return `${shown(line.number)} is in the trash. Texts have stopped. ` +
-    `${(await releaseStatus(env, line.eid)).calls} ` +
+    `${(await releaseStatus(keeping(env), line.eid)).calls} ` +
     `It still costs ${perUnit(dollars(line.monthly), 'month')}. ` +
     'Restore it on the manage page to bring its assignment back. ' +
     `On ${goesOn({ until: goes(now.getTime()) })} it goes back to the phone ` +
@@ -42,17 +42,17 @@ export let binnedNumber = async (
 }
 
 /** Bring a number back from the trash, its calls going again the ways its
- * space allows (number-voice.ts `voiceOf`). */
+ * space allows (numbers.ts `keeping`). */
 export let restoredNumber = async (
   env: Env,
   dir: Directory,
   line: PhoneLine,
   who: Who,
 ) => {
-  if (await returning(env, line.eid)) return
+  if (await returning(keeping(env), line.eid)) return
   await untrashNumber(dir, line, who)
-  let space = await spaceNow(env, line.space)
-  await syncVoice(env, line, voiceOf(false, space, new Date()))
+  let host = keeping(env)
+  await syncVoice(host, line, await host.ways(line.space, new Date()))
 }
 
 // Keep the number door carried by existing letters: its press puts a number
@@ -103,7 +103,7 @@ export let trashedNumber: Kind<PhoneLine> = {
   ],
   press: (l) => `Return ${shown(l.number)} forever`,
   act: async (env, _dir, _space, l) => {
-    let done = await returnNumber(env, l.eid)
+    let done = await returnNumber(keeping(env), l.eid)
     return done
       ? `${
         shown(l.number)

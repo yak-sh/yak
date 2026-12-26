@@ -33,6 +33,7 @@
 // voip.ms's API answers only addresses its allowlist names, and a Worker
 // calls from Cloudflare's, which change: the person enters 0.0.0.0 there,
 // which lets any address call with the API password.
+import { ledger } from './model-spend.ts'
 import { answerTextEid, wholeLine } from './text-whole.ts'
 import { line as q } from '@yaks/query'
 import { type Bundle, type Comp, identityEid } from '@yaks/graph'
@@ -58,7 +59,7 @@ import {
 import { caught, observer } from '@yaks/workerd/defects'
 import { mobile } from '@yaks/phone/mobile'
 import { ownPhones as owned, phoneAt, phoneOf } from './phones.ts'
-import { charged, unpaid } from './text-spend.ts'
+import { charged, unpaid } from '@yaks/billing/text-spend'
 import { AwaitingSender, type Texter, Undeliverable } from '@yaks/host/senders'
 import type { Tool } from '@yaks/session'
 import type { Env } from './env.ts'
@@ -606,7 +607,7 @@ export let outboundPhone = async (
     if (!route.assigned(space.sender)) return changed
     let phone = await phoneAt(env, space.sender)
     if (!phone) return
-    let paid = charged(env, space, phone, person)
+    let paid = charged(ledger(env), space, phone, person)
     return {
       ...paid,
       send: (message) =>
@@ -682,7 +683,7 @@ export let accountFor = async (env: Env, number: string, space?: Space) => {
  * The line that texts for `space` from `from`: a number its owners connected
  * from their own provider (`accountFor`), which they pay, else the platform's
  * phone, through `via` where given, paid from the space's budget
- * (text-spend.ts). The platform's phone texts from the space's own number and
+ * (@yaks/billing/text-spend). The platform's phone texts from the space's own number and
  * from every number bought for its apps.
  */
 export let lineFor = async (
@@ -737,7 +738,7 @@ export let answerText = async (
     : `${text}\n\n${textedFor(space, me?.name || 'the sender')}`
   try {
     let receipt = await (paid && !control
-      ? charged(env, space, phone, person || undefined)
+      ? charged(ledger(env), space, phone, person || undefined)
       : phone)
       .send({
         to,
@@ -747,7 +748,7 @@ export let answerText = async (
       })
     if (paid && control) {
       let { countedTexts } = await import('./meter.ts')
-      let { costOf } = await import('./text-spend.ts')
+      let { costOf } = await import('@yaks/billing/text-spend')
       await countedTexts(env, space, costOf(body))
     }
     return receipt

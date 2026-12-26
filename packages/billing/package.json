@@ -36,7 +36,9 @@
     "./plan-rows": "./plan-rows.ts",
     "./plan-view": "./plan-view.ts",
     "./plan-browser": "./plan-browser.ts",
-    "./vocab/plan.vocab.json": "./vocab/plan.vocab.json"
+    "./vocab/plan.vocab.json": "./vocab/plan.vocab.json",
+    "./line-spend": "./line-spend.ts",
+    "./text-spend": "./text-spend.ts"
   },
   "runs": {
     "./vocab": [
@@ -60,6 +62,7 @@
     "@yaks/mail": "0.2.43",
     "@yaks/member": "0.2.43",
     "@yaks/model": "0.2.43",
+    "@yaks/phone": "0.2.43",
     "@yaks/platform": "0.2.43",
     "@yaks/query": "0.2.43",
     "@yaks/store": "0.2.43",

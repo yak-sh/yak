@@ -1,5 +1,6 @@
 // Proving a new number is shared by settings and conversation contacts.
 // Existing holders keep their number; only a texted code can replace it.
+import { ledger } from './model-spend.ts'
 import type { Env } from './env.ts'
 import { directoryOf } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
@@ -7,7 +8,7 @@ import { meta } from './speaks.ts'
 import { codeText, mayText, mint, spend, visitor } from '@yaks/identity/signin'
 import { REPLIES, texts } from './operator-texts.ts'
 import { phoneOf } from './phones.ts'
-import { charged } from './text-spend.ts'
+import { charged } from '@yaks/billing/text-spend'
 import { refuse, rejected } from '@yaks/tools/arguments'
 import { status } from '@yaks/graph/errors'
 import type { Arrival } from '@yaks/identity/signin'
@@ -83,7 +84,7 @@ export let provePhone = async (
       'That number has had three codes this hour. Use one already sent or try later.',
     )
   }
-  await charged(env, space, await phoneOf(env), person).send({
+  await charged(ledger(env), space, await phoneOf(env), person).send({
     to: address,
     text: codeText(digits),
   })
@@ -101,7 +102,7 @@ let welcome = async (
   number: string,
   person: string,
 ) =>
-  await charged(env, space, await phoneOf(env), person).send({
+  await charged(ledger(env), space, await phoneOf(env), person).send({
     to: number,
     text: REPLIES.welcome,
   })
