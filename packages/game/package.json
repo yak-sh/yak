@@ -59,6 +59,9 @@
     "screen.css"
   ],
   "license": "Apache-2.0",
+  "asks": [
+    "Give our browser game controls, heads-up information and live rooms without choosing a world for us."
+  ],
   "description": "Game rules, browser controls, HUD parts and live rooms over values, without a game world.",
   "dependencies": {
     "@yaks/client": "0.2.43",

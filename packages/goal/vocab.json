@@ -40,6 +40,9 @@
     },
     "goal_new": {
       "tool": true,
+      "asks": [
+        "Keep “fewer missed pickups” as a standing aim for the team, not a job that can be ticked off."
+      ],
       "destructive": false,
       "noun": "goal",
       "verb": "new",
@@ -89,6 +92,9 @@
     },
     "goal_list": {
       "tool": true,
+      "asks": [
+        "What standing aims are we working toward in the bakery workspace?"
+      ],
       "noun": "goal",
       "verb": "list",
       "title": "List goals",
@@ -117,6 +123,9 @@
     },
     "goal_update": {
       "tool": true,
+      "asks": [
+        "Change the measure for fewer missed pickups to the weekly count, and link the reminder work that helped."
+      ],
       "destructive": true,
       "noun": "goal",
       "verb": "update",

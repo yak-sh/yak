@@ -55,6 +55,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Make an explorable block landscape, generating chunks of terrain in the background as people move."
+  ],
   "description": "Worker-safe voxel geometry, heightfield ground and its mesher, a worker pool, chunk streaming, baked lamp light and charts, with Three.js materials and box rigs at /three.",
   "dependencies": {
     "@yaks/fp": "0.2.43",

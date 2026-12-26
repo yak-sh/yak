@@ -1180,12 +1180,22 @@ export let commands: CliCommand[] = [{
   inputSchema: {
     type: 'object',
     additionalProperties: false,
-    required: ['asks', 'provider', 'model'],
+    required: ['asks'],
     properties: {
       asks: {
         type: 'string',
         description:
-          'a JSON file: {asks: [{say, needs: [feature keys]}], features?: [{key, kind, name, asks}]}',
+          'a JSON file of multi-feature requests; looks for its sibling recall.generated.json',
+      },
+      catalogue: {
+        type: 'string',
+        description:
+          'a declaration catalogue, overriding recall.generated.json',
+      },
+      coverage: {
+        type: 'boolean',
+        description:
+          'list declared coverage without connecting or asking a model',
       },
       door: {
         type: 'string',

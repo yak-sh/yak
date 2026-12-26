@@ -1,4 +1,5 @@
 // Run the same requests at each door, keeping their reports independent.
+import { dirname, join } from 'node:path'
 import type { CliCommand } from '@yaks/cli/host'
 import { isNotFound, readTextFile, writeTextFile } from '@yaks/file/io'
 import { identityEid } from '@yaks/graph/identity'
@@ -17,9 +18,10 @@ import {
 } from './feature-run.ts'
 import {
   type Ask,
-  coverage,
+  type Catalogue,
   type Feature,
   featureOf,
+  inventory,
   recall,
 } from './feature.ts'
 
@@ -52,18 +54,20 @@ let operator = async (): Promise<OperatorDoor> => {
   return fixture.operator()
 }
 
-/** Coverage is measured against the offer of this door, not another door's. */
-let doorCoverage = (file: Corpus, names: readonly string[]) => {
-  let declared = new Map(
-    names.map((name) => [`tool:${name}`, featureOf(`tool:${name}`)]),
+let report = (
+  label: string,
+  covered: ReturnType<typeof inventory>['covered'],
+  out: (text: string) => void,
+) => {
+  out(
+    `${label}coverage: ${covered.asked} of ${covered.total} declared features have a request`,
   )
-  for (let feature of file.features ?? []) declared.set(feature.key, feature)
-  return coverage([...declared.values()], file.asks)
+  for (let key of covered.missing) out(`${label}no request: ${key}`)
 }
 
 let measure = async (
   door: Door,
-  file: Corpus,
+  corpus: ReturnType<typeof inventory>,
   ask: (
     door: Door,
     ask: Ask,
@@ -75,7 +79,7 @@ let measure = async (
   let kind = door.kind ?? 'connected'
   let keep = new Map<string, Presentation | Offer>()
   let sat: Sat[] = []
-  let queue = file.asks.filter((a) =>
+  let queue = corpus.asks.filter((a) =>
     !args.only || a.say.includes(String(args.only))
   )
   let count = queue.length
@@ -110,15 +114,14 @@ let measure = async (
   let names = door.kind == 'operator'
     ? [...keep.values()].flatMap(offeredNames)
     : door.tools.map((t) => t.name)
-  let covered = doorCoverage(file, names)
-  if (sat.length || kind == 'connected') {
-    out(
-      `${kind} coverage: ${covered.asked} of ${covered.total} declared features have a request`,
-    )
+  // If the serving roster is ahead of this checkout, report its additions.
+  let known = new Set(corpus.features.map((f) => f.key))
+  for (let name of new Set(names)) {
+    if (!known.has(`tool:${name}`)) out(`${kind} no request: tool:${name}`)
   }
   let tokens = (s: Sat, key: string) => s.usage[key] ?? 0
   let r = recall(
-    featuresOf(file),
+    corpus.features,
     sat.map((s) => ({
       ask: { say: s.say, needs: s.needs },
       actions: choices(s.actions, kind),
@@ -129,6 +132,11 @@ let measure = async (
     `${kind} recall ${args.provider}/${args.model}: ${r.reached} of ${r.needed} features reached over ${count} requests, ${sat.length} sittings, ${r.tokens} tokens (${
       sat.reduce((n, s) => n + tokens(s, 'cached_tokens'), 0)
     } read from cache)`,
+  )
+  out(
+    `${kind} guide reads: ${
+      sat.reduce((n, s) => n + s.pagesRead.length, 0)
+    } distinct pages per sitting, summed`,
   )
   for (let m of r.missed) {
     out(`${kind} missed: ${m.keys.join(', ')}: ${m.say}`)
@@ -141,16 +149,40 @@ let measure = async (
   return sat.map((s) => ({ ...s, door: kind, model: args.model }))
 }
 
-let featuresOf = (file: Corpus) => {
-  let features = new Map(
-    file.asks.flatMap((a) => a.needs).map((key) => [key, featureOf(key)]),
+let corpusOf = async (args: Args): Promise<ReturnType<typeof inventory>> => {
+  let path = String(args.asks)
+  let file = JSON.parse(await readTextFile(path)) as Corpus
+  let at = String(
+    args.catalogue ?? join(dirname(path), 'recall.generated.json'),
   )
-  for (let feature of file.features ?? []) features.set(feature.key, feature)
-  return [...features.values()]
+  let source = await readTextFile(at).catch((error: unknown) => {
+    if (args.catalogue || !isNotFound(error)) throw error
+    return undefined
+  })
+  if (source) return inventory(JSON.parse(source) as Catalogue, file.asks)
+  if (!args.url || new URL(String(args.url)).hostname == 'yaks.app') {
+    throw new Error(`No declaration catalogue at ${at}. Run deno task content.`)
+  }
+  // Standalone corpus files can still describe another host's own features.
+  let features = new Map((file.features ?? []).map((f) => [f.key, f]))
+  for (let key of file.asks.flatMap((a) => a.needs)) {
+    if (!features.has(key)) features.set(key, featureOf(key))
+  }
+  return inventory(
+    { features: [...features.values()], guideAsks: [] },
+    file.asks,
+  )
 }
 
 export let featureCommand: Run = async (args, host, context) => {
-  let file = JSON.parse(await readTextFile(String(args.asks))) as Corpus
+  let corpus = await corpusOf(args)
+  report('', corpus.covered, context.out)
+  if (args.coverage) return 0
+  if (!args.provider || !args.model) {
+    throw new Error(
+      'Name --provider and --model to run sittings, or use --coverage',
+    )
+  }
   let provider = String(args.provider)
   let name = String(args.model)
   let selected = args.door ??
@@ -198,7 +230,6 @@ export let featureCommand: Run = async (args, host, context) => {
         { toolSearch: subscription.model.toolSearch },
       )
     }
-    let features = featuresOf(file)
     let results: unknown[] = []
     let doors = [
       ...selected == 'operator' ? [] : [() =>
@@ -232,7 +263,7 @@ export let featureCommand: Run = async (args, host, context) => {
             offer,
             ask,
             keep,
-            features,
+            features: corpus.features,
             provider,
             name,
             model,
@@ -240,7 +271,7 @@ export let featureCommand: Run = async (args, host, context) => {
             effort: args.effort == null ? undefined : String(args.effort),
             signal: host.stopping,
           })
-        results.push(...await measure(door, file, ask, args, context.out))
+        results.push(...await measure(door, corpus, ask, args, context.out))
       } finally {
         if (door.kind != 'operator') await door.close()
       }

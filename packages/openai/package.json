@@ -20,6 +20,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Stream the answer from our OpenAI account and handle the response items as they arrive."
+  ],
   "description": "Implements the model interface over OpenAI's streaming Responses API using fetch, with API-key or Codex sign-in authentication.",
   "dependencies": {
     "@yaks/blob": "0.2.43",

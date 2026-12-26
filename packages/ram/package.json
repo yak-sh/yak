@@ -9,6 +9,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Run our graph tests entirely in memory, with no database file to create or clear."
+  ],
   "description": "Synchronous in-memory graph storage over a Map of bundles, with queries evaluated by @yaks/match.",
   "dependencies": {
     "@yaks/fp": "0.2.43",

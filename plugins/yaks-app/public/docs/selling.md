@@ -3,6 +3,9 @@ doc:
   title: Payments
 guide:
   slug: selling
+  asks:
+    - say: 'Set the bakery up to take card payments in the shop we already built.'
+      needs: ['tool:space_sell']
   brief: accepting payments by card, Apple Pay and Google Pay through Stripe, on its checkout page or a form in your app (a paid plan; no PayPal or Venmo)
   description: >-
     Accepting payments with Stripe: which ways to pay work (cards, Apple Pay,

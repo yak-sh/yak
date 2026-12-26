@@ -3,6 +3,9 @@ doc:
   title: Scheduling
 guide:
   slug: wakes
+  asks:
+    - say: 'Run the weekly summary at nine on Monday even if nobody has the app open.'
+      needs: ['component:wake']
   brief: scheduling with a wake row, recurrence, cron lines, and rules that run on firing
   description: >-
     Scheduling, timers and recurring jobs as data: a `wake` on any entity

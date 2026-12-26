@@ -22,6 +22,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Have the app stream an answer from our Claude account, and report how many tokens came from the cached prompt."
+  ],
   "description": "Implements the model interface over Anthropic's Messages API, spoken over fetch: streamed text, tool use, automatic prompt caching and cancellation, with usage that names what the cache read and wrote.",
   "dependencies": {
     "@yaks/fp": "0.2.43",

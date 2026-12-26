@@ -79,6 +79,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Store each assistant turn in a conversation that we can resume, including the calls it made."
+  ],
   "description": "Represents sessions as graph transcripts, derives status from their entries, manages claims, and runs a transcript wherever its effects are worked.",
   "dependencies": {
     "@yaks/api": "0.2.43",

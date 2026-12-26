@@ -579,57 +579,52 @@ for the feature that answers it. It asks real models and a live MCP server, so
 it is run by hand or on a schedule and never by `deno task test` or CI. A miss
 informs whoever writes the docs and tool descriptions; it blocks nothing.
 
-A **feature** is something a host declares: a tool, a guide page, a package an
-app imports, a kit part. Its key is `<kind>:<name>` (`tool:role_set`,
-`guide:mail`, `package:@yaks/maps`, `part:@yaks/ui/Table`). An **ask** is one
-request in a person's words and the keys of the features it needs, one or
-several. A **sitting** is one agent's run at one ask.
+An **ask** is a request in a person's words, with the keys of the features it
+needs. A **sitting** is one agent's run at one ask. Coverage counts the
+**declared features** with at least one ask. On yaks.app, declarations come from
+the connector and its stores' tools (`tool:`), guide pages (`guide:`), browser
+toolkit packages and kit exports (`package:` and `part:`), and the membership
+vocabulary (`role:`, `ability:` and `component:app_role`).
 
-`./feature` is the pure half: `coverage` (features with at least one ask),
-`reached` (whether a sitting's calls reached for a feature), `recall` (over
-sittings: a feature missed in any sitting is missed, since a miss counts the
-first time and a hit is what is sat again before it is trusted) and `due` (which
-asks to run now: those whose features read differently than at their last run,
-then the ones run longest ago).
+- Write tool requests in the tool definition's `asks` array. Put package
+  requests in `package.json` and kit requests in `// @ask Name "..."` comments
+  next to the export.
+- Write guide requests in the page's frontmatter, in `guide.asks` as
+  `[{say, needs}]`. `needs` describes what the agent uses, never the guide page
+  itself. It can name a tool, package, part, role or ability, or evidence such
+  as `component:wake`, `file:worker.js` or `api:./api/blob`.
+- Keep only requests spanning several features in `plugins/yaks-app/asks.json`.
 
-`./feature-run` is the half that asks. `connected(url, as)` opens an MCP server
-as a connected agent meets it: the instructions its `initialize` answers and its
-`tools/list`. `sit` runs a native session on them. A read-only tool runs
-normally. Writes are recorded and answered `Done.`, without being sent. A
-sitting ends when it reaches for everything the ask needs or hits its request
-limit.
+Generate the catalogue and check coverage without a model or remote calls:
 
-`--door both` (the default for yaks.app) runs the same asks twice, once per
-door, and reports coverage, recall, and tokens separately. `--door connected`
-uses the live MCP server. Its `--tool_loading deferred` default uses Claude
-Code's `ToolSearch` on the Claude provider and `tool_load` on other providers.
-The Claude arm uses Claude Code's default 4,096-character MCP instruction limit.
-Use `--tool_loading upfront` for the full instructions and all tool schemas.
-Loading a tool without calling it does not count as a connected-agent hit.
+```sh
+deno task content
+yak trial features plugins/yaks-app/asks.json --coverage
+```
 
-`--door operator` uses the shipped Operator persona and tool roster in a fresh
-in-memory space owned by a fixture person. It uses a subscription provider
-(`codex` or `claude`), not a hosted space's budget. The Operator's catalogue and
-loading behavior are unchanged, and naming a tool in `tool_load` counts toward
-Operator recall. A fork stays in the fixture and shares the sitting's request
-limit. This door requires a yaks checkout.
+The command lists each feature without a request. For a sitting, it gives an
+agent the connected server's instructions and tools. It records writes without
+sending them, and forwards read-only calls until the ask is answered or it
+reaches its request limit. A selected feature counts even if its call was
+refused. Reading a guide page is reported separately from using a feature.
 
 ```sh
 yak trial features plugins/yaks-app/asks.json --provider claude \
-  --model claude-haiku-5-5 --out .scratch/recall.jsonl
+  --model claude-haiku-5-5 --only 'payment account' --out .scratch/recall.jsonl
 ```
 
-The file is `{asks: [{say, needs}], features?: [...]}`. The server's tools are
-features without being listed. The command prints coverage, each sitting's hit
-or miss with the tools it called, and recall with the tokens spent. `--out`
-keeps every sitting's calls and reply, a JSON line each, so a miss shows what
-the agent did instead. Each names `shown`, a hash of the instructions, tool
-catalogue and loading mode given to the harness, written beside it as
-`<out>.<shown>.json`. Operator snapshots instead hold the instructions, tool
-schemas, and instruction context of its first model request. Each JSONL row
-names its `door`. Each step records inline and deferred definition counts at the
-provider boundary and input tokens reported by the provider. A step may include
-the provider's own search and follow-up calls.
+`--door both` (the default for yaks.app) runs the same requests separately
+against the connector and an in-memory Operator. The Operator uses a
+subscription provider (`codex` or `claude`), not a hosted space’s budget. For
+the connector, `--tool_loading deferred` discovers schemas on demand;
+`--tool_loading upfront` supplies all tool schemas and full instructions.
+Discovery alone is not a hit on either door.
+
+Each JSON line contains the sitting's calls, pages read, reply and scores.
+`shown` names the exact instructions and tools sent to its agent, saved in
+`<out>.<shown>.json`. A miss in any sitting counts as a miss for the ask;
+`--runs` sets how many times to repeat an ask that hits. Coverage measures
+whether a request exists, not whether an agent passed it.
 
 ## Behavior map and ablation
 

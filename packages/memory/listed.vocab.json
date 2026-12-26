@@ -7,6 +7,9 @@
   "$defs": {
     "memory_save": {
       "tool": true,
+      "asks": [
+        "Remember this for anyone working on the bakery apps: “Use grams, never cups.”"
+      ],
       "destructive": false,
       "title": "Save a memory",
       "step": {
@@ -38,6 +41,9 @@
     },
     "memory_recall": {
       "tool": true,
+      "asks": [
+        "What did I tell the bakery team about units when we first set up the recipes?"
+      ],
       "readOnly": true,
       "title": "Recall memories",
       "step": {

@@ -3,6 +3,9 @@ doc:
   title: Multiplayer Games
 guide:
   slug: games
+  asks:
+    - say: "Let our club play a browser game together where each person's moves show up on everyone else's screen."
+      needs: ['package:@yaks/game']
   brief: game components for a 3D, voxel or 2D game, its page graph, fullscreen play and live rooms
   description: >-
     Design the whole game first.

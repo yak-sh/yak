@@ -28,6 +28,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Render our handbook’s formatted text in both the browser and terminal without turning it into an HTML string first."
+  ],
   "description": "Parses GitHub Flavored Markdown into structural renderer nodes rather than HTML strings or terminal escape sequences.",
   "dependencies": {
     "@yaks/fp": "0.2.43",

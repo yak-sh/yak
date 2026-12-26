@@ -3,6 +3,9 @@ doc:
   title: Components and vocab.json
 guide:
   slug: components
+  asks:
+    - say: 'Store pickup windows with a start time and a maximum number of orders for each window.'
+      needs: ['file:vocab.json']
   brief: the platform's built-in components, and declaring your own in vocab.json
   description: >-
     Every built-in component an app already has (doc, task, filed, comment,

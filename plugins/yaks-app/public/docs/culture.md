@@ -3,6 +3,9 @@ doc:
   title: The yaks app standard
 guide:
   slug: culture
+  asks:
+    - say: 'Build a real registration app our volunteers can use from a phone, not a mockup, and check a draft before you replace the live version.'
+      needs: ['tool:app_files', 'tool:app_preview']
   brief: the standard for every yaks app, including custom builds
   description: >-
     Read before designing, building or changing a yaks app. Jeff's words on

@@ -3,6 +3,9 @@ doc:
   title: Voice Calls
 guide:
   slug: voice
+  asks:
+    - say: 'Let players in the same room talk to one another through their microphones without leaving the game.'
+      needs: ['package:@yaks/rtc']
   brief: voice calls between the people in an app, over WebRTC
   description: >-
     Voice calls (WebRTC audio) between the people in an app: a page joins a

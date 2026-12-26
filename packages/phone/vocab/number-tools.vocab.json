@@ -7,6 +7,9 @@
   "$defs": {
     "number_find": {
       "tool": true,
+      "asks": [
+        "What local numbers could our club get in the 312 area code, and what would each cost?"
+      ],
       "readOnly": true,
       "openWorld": true,
       "title": "Find a phone number",
@@ -48,6 +51,9 @@
     },
     "number_buy": {
       "tool": true,
+      "asks": [
+        "Get the local number we just selected for the club, at the price you showed me."
+      ],
       "destructive": false,
       "openWorld": true,
       "role": "owner",
@@ -73,6 +79,9 @@
     },
     "number_assign": {
       "tool": true,
+      "asks": [
+        "Put the number our workspace already owns on the registration app so replies go there."
+      ],
       "destructive": true,
       "idempotent": true,
       "role": "owner",
@@ -109,6 +118,9 @@
     },
     "number_release": {
       "tool": true,
+      "asks": [
+        "Give back the test number we bought so it stops receiving messages and we stop paying for it."
+      ],
       "destructive": true,
       "role": "owner",
       "title": "Release a phone number",
@@ -133,6 +145,9 @@
     },
     "number_verify": {
       "tool": true,
+      "asks": [
+        "Submit the carrier paperwork needed to send texts from our existing toll-free number. I have the organization details ready."
+      ],
       "destructive": false,
       "openWorld": true,
       "role": "owner",
@@ -307,6 +322,9 @@
     },
     "number_status": {
       "tool": true,
+      "asks": [
+        "Which numbers does the club already own, where do replies go, and are they ready to send messages?"
+      ],
       "readOnly": true,
       "openWorld": true,
       "title": "Check phone numbers",

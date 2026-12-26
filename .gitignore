@@ -131,6 +131,7 @@ node_modules
 # their sources wherever the Worker is built or tested (bin/workspace-dependencies).
 /workers/yak/content.ts
 /plugins/yaks-app/content.ts
+/plugins/yaks-app/recall.generated.json
 /plugins/yaks-app/guide-text.ts
 /workers/yak/load.ts
 /workers/yak/vocab-load.ts

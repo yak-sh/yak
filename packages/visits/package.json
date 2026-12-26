@@ -40,6 +40,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Show how many visitors reached the signup page from the newsletter, separate from automated traffic."
+  ],
   "description": "Who came to a site: visitors and bots, where a visit came from, the funnel, visit counts and telling ad networks of conversions.",
   "dependencies": {
     "@yaks/blob": "0.2.43",

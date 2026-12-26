@@ -3,6 +3,9 @@ doc:
   title: Front Page and Routing
 guide:
   slug: home
+  asks:
+    - say: "Make the bakery's existing storefront open at the workspace's bare address instead of requiring its own path."
+      needs: ['tool:app_set']
   brief: the app at a space's root address, and how a space routes requests
   description: >-
     The front page (homepage) app served at <space>.yaks.app/ and how requests

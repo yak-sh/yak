@@ -31,6 +31,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Give this hosting workspace a number it can assign to an app, and track its carrier approval."
+  ],
   "description": "Phone numbers, provider selection, consent, texts and delivery outcomes in the graph, through a provider supplied at the transport boundary.",
   "dependencies": {
     "@yaks/api": "0.2.43",

@@ -147,6 +147,9 @@
     },
     "memory_save": {
       "tool": true,
+      "asks": [
+        "In the app’s own records, keep the reviewer’s exact note together with the context it came from."
+      ],
       "destructive": false,
       "noun": "memory",
       "verb": "save",
@@ -207,6 +210,9 @@
     },
     "memory_recall": {
       "tool": true,
+      "asks": [
+        "Search the notes kept in this app for what we wrote about the first inventory import, not the workspace assistant’s preferences."
+      ],
       "noun": "memory",
       "verb": "recall",
       "title": "Recall memories",
@@ -265,6 +271,9 @@
     },
     "memory_forget": {
       "tool": true,
+      "asks": [
+        "Forget the incorrect note saved in this app’s own store, not my shared workspace preference."
+      ],
       "destructive": true,
       "noun": "memory",
       "verb": "forget",

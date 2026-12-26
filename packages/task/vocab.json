@@ -153,6 +153,9 @@
     },
     "task_new": {
       "tool": true,
+      "asks": [
+        "Put “Check the pickup instructions” on our work list for Friday and assign it to Sam."
+      ],
       "destructive": false,
       "noun": "task",
       "verb": "new",
@@ -397,6 +400,7 @@
     },
     "task_list": {
       "tool": true,
+      "asks": ["What’s still open on the bakery’s launch checklist?"],
       "noun": "task",
       "verb": "list",
       "title": "List tasks",
@@ -430,6 +434,9 @@
     },
     "task_update": {
       "tool": true,
+      "asks": [
+        "Mark the pickup-instructions item done; Sam checked it this morning."
+      ],
       "destructive": true,
       "noun": "task",
       "verb": "update",

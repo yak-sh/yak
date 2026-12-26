@@ -19,6 +19,9 @@
     "./thread-view": "./thread-view.ts"
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Let the visitor report trouble and follow the conversation about their report."
+  ],
   "description": "The feedback tool and support thread workflow for yak and yaks.app.",
   "dependencies": {
     "@yaks/api": "0.2.43",

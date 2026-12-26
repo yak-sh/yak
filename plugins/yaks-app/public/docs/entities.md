@@ -3,6 +3,9 @@ doc:
   title: Cross-App Data
 guide:
   slug: entities
+  asks:
+    - say: 'Let the back office use the same orders the shop already has, so changes appear in both places.'
+      needs: ['tool:store_attach']
   brief: one entity shared by several apps, and reading across apps
   description: >-
     Sharing data between apps: two of the person's apps writing components on

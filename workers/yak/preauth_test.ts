@@ -7,6 +7,7 @@
 // mcp_test.ts holds the rest: the tools a stranger
 // may call, which do read data (anon.ts), and the 401 and its challenge for
 // everything neither surface answers.
+import { front } from '@yaks/yaml'
 import { test } from '@yaks/testing'
 import * as io from '@yaks/file/io'
 import { hosted } from '@yaks/platform/host'
@@ -58,7 +59,12 @@ test('every public method answers, out of its words and the guide alone', async 
   let file = await io.readTextFile(
     new URL('../../plugins/yaks-app/public/docs/querying.md', import.meta.url),
   )
-  assertEquals(read.contents[0].text, hosted(file, fyi))
+  let served = front(read.contents[0].text)
+  let source = front(hosted(file, fyi))
+  let { asks, ...guide } = source.meta.guide as Record<string, unknown>
+  assert(Array.isArray(asks))
+  assertEquals(served.meta, { ...source.meta, guide })
+  assertEquals(served.body, source.body)
   assert(file.includes('https://yaks.app/'))
   assert(!read.contents[0].text.includes('https://yaks.app/'))
 })

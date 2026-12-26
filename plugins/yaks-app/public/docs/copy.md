@@ -3,6 +3,9 @@ doc:
   title: Copy and On-Page Editing
 guide:
   slug: copy
+  asks:
+    - say: 'Let me change the welcome wording on the page without opening the code editor.'
+      needs: ['file:copy.json']
   brief: copy.json, translations, and on-page editing
   description: >-
     An app's default copy kept in copy.json and translations in copy.<lang>.json, a

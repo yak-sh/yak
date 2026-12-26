@@ -71,6 +71,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Keep track of the operating-system command we launched, including its process number and how it exited."
+  ],
   "description": "Starts, adopts and supervises operating-system processes, recording each one as a graph entity with its pid and exit code.",
   "dependencies": {
     "@yaks/api": "0.2.43",

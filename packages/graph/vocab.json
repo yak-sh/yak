@@ -11,6 +11,9 @@
   "$defs": {
     "graph_apply": {
       "tool": true,
+      "asks": [
+        "Mark the order for pickup and set its ready time without touching its other details."
+      ],
       "noun": "graph",
       "verb": "apply",
       "example": "--check '$new .doc.title=\"Example\"'",
@@ -190,6 +193,9 @@
     },
     "graph_query": {
       "tool": true,
+      "asks": [
+        "List the orders in our shop that were still unpaid on Friday, oldest first."
+      ],
       "noun": "graph",
       "verb": "query",
       "example": "'.task.status=open .limit=10'",
@@ -245,6 +251,9 @@
     },
     "graph_show": {
       "tool": true,
+      "asks": [
+        "Here’s the record ID from the last step. Show me everything saved on that one record."
+      ],
       "page": true,
       "noun": "graph",
       "verb": "show",
@@ -283,6 +292,9 @@
     },
     "graph_trash": {
       "tool": true,
+      "asks": [
+        "I accidentally removed a batch of registrations. Can you show me what’s still recoverable?"
+      ],
       "noun": "graph",
       "verb": "trash",
       "title": "Read graph trash",
@@ -322,6 +334,9 @@
     },
     "graph_schema": {
       "tool": true,
+      "asks": [
+        "Before we import these orders, tell me which columns the app already knows how to store."
+      ],
       "noun": "graph",
       "verb": "schema",
       "example": "--component doc",
@@ -367,6 +382,9 @@
     },
     "search": {
       "tool": true,
+      "asks": [
+        "Find the note where we talked about letting grandparents pick up the kids."
+      ],
       "verb": "search",
       "example": "'release notes'",
       "title": "Search text",
@@ -398,6 +416,9 @@
     },
     "graph_restore": {
       "tool": true,
+      "asks": [
+        "Bring back the signup I deleted a minute ago, including the responses that went with it."
+      ],
       "noun": "graph",
       "verb": "restore",
       "example": "--ids T-12",

@@ -3,6 +3,9 @@ doc:
   title: App Notes (NOTES.md)
 guide:
   slug: notes
+  asks:
+    - say: 'Keep a short file with the decisions we made about pickup so the next developer sees it when they open this app.'
+      needs: ['file:NOTES.md']
   brief: NOTES.md, the notes an app keeps for the agents that work on it
   description: >-
     NOTES.md beside index.html: what the person wants written down about how

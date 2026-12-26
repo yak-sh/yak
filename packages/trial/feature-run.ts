@@ -14,7 +14,7 @@ import { type Model, ModelError, type Request, type Tool } from '@yaks/model'
 import { CallError } from '@yaks/tools/errors'
 import type { Action } from './behavior.ts'
 import { attempt } from './behavior-run.ts'
-import { type Ask, type Feature, reached } from './feature.ts'
+import { type Ask, type Feature, pagesRead, reached } from './feature.ts'
 
 /** What a door hands an agent, and its tools really called. */
 export type ConnectedDoor = {
@@ -189,6 +189,7 @@ export type Sat = {
   reached: string[]
   missed: string[]
   actions: Action[]
+  pagesRead: string[]
   reply: string
   requests: number
   usage: Record<string, number>
@@ -239,6 +240,7 @@ export let sit = async (o: {
       shown,
       needs: o.ask.needs,
       ...result,
+      pagesRead: pagesRead(result.actions),
       reached: got,
       missed: o.ask.needs.filter((key) => !got.includes(key)),
     }
@@ -312,6 +314,7 @@ export let sit = async (o: {
     reached: got,
     missed: o.ask.needs.filter((key) => !got.includes(key)),
     actions: made,
+    pagesRead: pagesRead(made),
     reply: said.reply,
     requests: said.trace?.requests ?? 0,
     usage: (said.usage ?? {}) as Record<string, number>,

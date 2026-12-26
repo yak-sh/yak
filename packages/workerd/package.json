@@ -36,6 +36,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Serve this graph in a Cloudflare Worker and forward the persistent store requests to its Durable Object."
+  ],
   "description": "Makes a Cloudflare Worker from a plugin config, and serves the graph API from one with WebSocket upgrades, request authentication, and forwarding to Durable Objects.",
   "dependencies": {
     "@yaks/api": "0.2.43",

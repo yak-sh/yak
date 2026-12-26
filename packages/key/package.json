@@ -16,6 +16,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Ensure no two supplier records claim the same external account number."
+  ],
   "description": "Represents an entity's identifying values as separate graph entities, with ids derived from each value and its kind to enforce uniqueness.",
   "dependencies": {
     "@yaks/fp": "0.2.43",

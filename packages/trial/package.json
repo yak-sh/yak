@@ -59,6 +59,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Record the competing prompts, each attempt, and which answer people preferred so we can compare them."
+  ],
   "description": "Trials as rows. Scores a way of assembling an agent's context on the corrections it missed, and develops a skill by rounds: candidate texts, cases, attempts, a person's taps between pairs and a judge's guesses, loaded from a file and tallied.",
   "dependencies": {
     "@yaks/alias": "0.2.43",

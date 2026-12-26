@@ -30,6 +30,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Let the same assistant receive a message and reply in its original room, whether it came from Discord or Slack."
+  ],
   "description": "Chat platforms as plugins: a message said in a room, who said it, and the reply, for any platform (Discord, Slack, …) that gives itself as data.",
   "dependencies": {
     "@yaks/graph": "0.2.43",

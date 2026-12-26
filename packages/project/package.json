@@ -18,6 +18,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Give our team a portfolio with boards that show only the work matching each saved filter."
+  ],
   "description": "A portfolio: the projects work is filed under, the boards that are saved filters over it, the ventures being built, and where a project lands its source.",
   "dependencies": {
     "@yaks/fp": "0.2.43",

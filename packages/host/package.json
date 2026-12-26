@@ -35,6 +35,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Let the app swap between local and hosted services without its business code knowing which one is running."
+  ],
   "description": "The portable capabilities a host lends the plugins it composes.",
   "dependencies": {
     "@yaks/api": "0.2.43",

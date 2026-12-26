@@ -7,6 +7,9 @@
   "$defs": {
     "space_gmail_mailbox": {
       "tool": true,
+      "asks": [
+        "Use the Google mailbox this workspace has connected to send and receive the front desk’s messages."
+      ],
       "destructive": true,
       "idempotent": true,
       "openWorld": true,

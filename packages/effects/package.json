@@ -31,6 +31,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Send the receipt only after the order has saved; retry just the receipt if the mail service is down."
+  ],
   "description": "Runs application code after graph changes commit, with isolated failures, an optional pool for persisted runs, and leases for work held by one process.",
   "dependencies": {
     "@yaks/fp": "0.2.43",

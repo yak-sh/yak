@@ -37,6 +37,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Show which packages, routes and effects the running platform composed without reading private rows."
+  ],
   "description": "Shows what a serving platform is composed of and the activity running through it, on /visualize and through agent tools, without reading stored values.",
   "dependencies": {
     "@yaks/api": "0.2.43",

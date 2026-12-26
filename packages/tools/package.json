@@ -46,6 +46,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Register typed actions once so the runner can check their arguments and capture what each did."
+  ],
   "description": "Provides a shared tool registry and schemas, executes recorded graph tool calls, and keeps their answers, duration, and execution state; parses app-declared commands and provides their HTTP route and answer rendering.",
   "dependencies": {
     "@yaks/fp": "0.2.43",

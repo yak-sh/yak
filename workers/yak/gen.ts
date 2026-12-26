@@ -37,7 +37,7 @@
 import * as io from '@yaks/file/io'
 import * as system from '@yaks/process/system'
 import { command as spawnCommand } from '@yaks/process/command'
-import { front } from '@yaks/yaml'
+import { front, stringify } from '@yaks/yaml'
 import { contentIdentity } from '../../plugins/yaks-app/content-identity.ts'
 import { fileURLToPath } from 'node:url'
 import { members } from '@yaks/cli/dependencies'
@@ -68,6 +68,7 @@ import type { FacetName } from '@yaks/host'
 import { vocabs } from './load-gen.ts'
 import { operatorConfig as stack } from '@yaks/operator/operator-config'
 import * as toolkit from '@yaks/esbuild/toolkit'
+import { catalogue } from '../../plugins/yaks-app/recall.ts'
 
 let HERE = new URL('.', import.meta.url)
 let TARGET = new URL('content.ts', HERE)
@@ -81,6 +82,7 @@ let WORKER = new URL('worker-facets.ts', HERE)
 let PLUGIN = new URL('../../plugins/yaks-app/', HERE)
 let GUIDE_CONTENT = new URL('content.ts', PLUGIN)
 let GUIDE_TEXT = new URL('guide-text.ts', PLUGIN)
+let RECALL_JSON = new URL('recall.generated.json', PLUGIN)
 
 let refuse = (why: string): never => {
   console.error(why)
@@ -124,6 +126,7 @@ let guides = () =>
       title: said(doc.title, `${file} doc.title`),
       description: said(guide.description, `${file} guide.description`),
       brief: said(guide.brief, `${file} guide.brief`),
+      asks: guide.asks as Parameters<typeof catalogue>[1][number]['asks'],
       body,
     }]
   })
@@ -185,7 +188,7 @@ import type { Said } from './prompts.ts'
 import type { Toolkit } from '@yaks/esbuild/toolkit'
 `
 
-let guideContent = () =>
+let guideContent = (recall: string) =>
   [
     HEAD,
     "/** Every guide page's row, by slug. */",
@@ -201,6 +204,7 @@ let guideContent = () =>
     }\n`,
     '/** What every app builds with: the kit, packages an app imports. */',
     `export let TOOLKIT: Toolkit = ${JSON.stringify(TOOLKIT, null, 2)}\n`,
+    `export let RECALL = ${recall}\n`,
   ].join('\n')
 
 let body = () =>
@@ -216,10 +220,17 @@ let body = () =>
 /** The guide's files whole, by the path the web serves each at (preauth.ts
  * `guideText`): the map and every page that says a `guide` row. */
 let guideText = () => {
-  let file = (path: string) => [
-    path,
-    io.readTextFileSync(new URL(`public${path}`, PLUGIN)),
-  ]
+  let file = (path: string) => {
+    let text = io.readTextFileSync(new URL(`public${path}`, PLUGIN))
+    if (!path.startsWith('/docs/')) return [path, text]
+    let { meta, body } = front(text, path)
+    let guide = meta.guide as Record<string, unknown> | undefined
+    if (!guide || !Object.hasOwn(guide, 'asks')) return [path, text]
+    // A trial must not read the answer key with the guide. Preserve the
+    // document and other frontmatter for connector resource clients.
+    let { asks: _, ...listed } = guide
+    return [path, `---\n${stringify({ ...meta, guide: listed })}---\n${body}`]
+  }
   let text = Object.fromEntries([
     file('/docs.md'),
     ...guides().map(({ slug }) => file(`/docs/${slug}.md`)),
@@ -425,6 +436,7 @@ let loaded = [
   ]),
 ]
 await put(WORDS, words(loaded, local))
+let { vocabFacets } = await import('./vocab-load.ts')
 await put(
   LOAD,
   loader(
@@ -489,7 +501,13 @@ let TOOLKIT: toolkit.Toolkit = toolkit.declared(manifests, {
 })
 GUIDES = guides()
 await put(TARGET, body())
-await put(GUIDE_CONTENT, guideContent())
+let recall = JSON.stringify(
+  catalogue(TOOLKIT, GUIDES, connector, worker.stacks, vocabFacets),
+  null,
+  2,
+)
+await put(GUIDE_CONTENT, guideContent(recall))
+await put(RECALL_JSON, recall + '\n')
 
 if (!system.args.includes('--modules')) {
   // ---- the home app's pages ----------------------------------------------
@@ -558,7 +576,7 @@ if (!system.args.includes('--modules')) {
 
   // ---- the plugin package -------------------------------------------------
   GUIDES = guides()
-  await put(GUIDE_CONTENT, guideContent())
+  await put(GUIDE_CONTENT, guideContent(recall))
   let files = await packaged()
   if (stale(files)) {
     pack(files)

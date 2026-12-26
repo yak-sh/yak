@@ -7,6 +7,9 @@
   "$defs": {
     "app_preview": {
       "tool": true,
+      "asks": [
+        "Give me a private link where I can try the changes to the checkout screen before customers see them."
+      ],
       "destructive": false,
       "openWorld": true,
       "title": "Preview an app",
@@ -150,6 +153,9 @@
     },
     "app_test": {
       "tool": true,
+      "asks": [
+        "Run the draft’s automated checks against temporary data before we put it live."
+      ],
       "destructive": false,
       "role": "editor",
       "title": "Run app tests",
@@ -190,6 +196,9 @@
     },
     "app_new": {
       "tool": true,
+      "asks": [
+        "Start a separate, private recipe box for my family. Don’t change the old one."
+      ],
       "destructive": false,
       "title": "Create an app",
       "step": {
@@ -234,6 +243,9 @@
     },
     "app_files": {
       "tool": true,
+      "asks": [
+        "Change the heading in the draft of our sign-up page to “Fall Retreat”. Don’t put it live yet."
+      ],
       "destructive": true,
       "openWorld": true,
       "title": "Read or write app files",
@@ -500,6 +512,9 @@
     },
     "attachment_read": {
       "tool": true,
+      "asks": [
+        "Open the text file attached to my earlier message and show me the exact words it contains."
+      ],
       "readOnly": true,
       "title": "Read source text",
       "step": {
@@ -532,6 +547,9 @@
     },
     "sandbox_ship": {
       "tool": true,
+      "asks": [
+        "The isolated command environment has finished building the site. Copy its output folder into the app’s draft."
+      ],
       "destructive": true,
       "openWorld": true,
       "title": "Copy sandbox files into the app",
@@ -581,6 +599,9 @@
     },
     "app_deploy": {
       "tool": true,
+      "asks": [
+        "The private draft looks right. Make that version of the sign-up page live."
+      ],
       "destructive": true,
       "openWorld": true,
       "title": "Release a version",
@@ -687,6 +708,9 @@
     },
     "app_versions": {
       "tool": true,
+      "asks": [
+        "Show me when the last few versions of the sign-up page went live and what changed in each."
+      ],
       "readOnly": true,
       "title": "List app versions",
       "step": {
@@ -711,6 +735,9 @@
     },
     "app_rollback": {
       "tool": true,
+      "asks": [
+        "Yesterday’s live version worked. Put it back instead of the one we released this morning."
+      ],
       "destructive": true,
       "openWorld": true,
       "title": "Roll back to an earlier version",
@@ -740,6 +767,9 @@
     },
     "store_restore": {
       "tool": true,
+      "asks": [
+        "Restore the app’s saved records to the recovery point I picked. Keep its current pages and code."
+      ],
       "destructive": true,
       "idempotent": true,
       "title": "Restore the store to a point in time",
@@ -770,6 +800,9 @@
     },
     "app_set": {
       "tool": true,
+      "asks": [
+        "Make the recipe box invitation-only, without changing its pages."
+      ],
       "destructive": true,
       "idempotent": true,
       "title": "Rename, move or reshare an app",
@@ -913,6 +946,9 @@
     },
     "app_delete": {
       "tool": true,
+      "asks": [
+        "Take the old recipe box off the site and put it in the trash, but keep its records recoverable."
+      ],
       "destructive": true,
       "idempotent": true,
       "title": "Move an app to trash",
@@ -938,6 +974,9 @@
     },
     "app_restore": {
       "tool": true,
+      "asks": [
+        "Bring back the recipe box from the trash with its records and uploads."
+      ],
       "destructive": false,
       "idempotent": true,
       "title": "Restore an app from trash",
@@ -967,6 +1006,9 @@
     },
     "app_erase": {
       "tool": true,
+      "asks": [
+        "Start the permanent removal process for the empty demo app already in my trash. Let me confirm it myself."
+      ],
       "destructive": false,
       "title": "Ask to erase an app from the trash",
       "step": {
@@ -991,6 +1033,9 @@
     },
     "app_errors": {
       "tool": true,
+      "asks": [
+        "What crashed in the checkout page last night? Show me the browser and server reports."
+      ],
       "destructive": false,
       "idempotent": true,
       "title": "List open errors",
@@ -1030,6 +1075,9 @@
     },
     "app_list": {
       "tool": true,
+      "asks": [
+        "Which apps are in my bakery’s workspace, including the ones in the trash?"
+      ],
       "readOnly": true,
       "title": "List the person's apps",
       "step": {
@@ -1063,6 +1111,9 @@
     },
     "sandbox_shell": {
       "tool": true,
+      "asks": [
+        "Run the compiler in an isolated terminal for the app, not on my computer."
+      ],
       "destructive": true,
       "openWorld": true,
       "title": "Run a sandbox command",
@@ -1105,6 +1156,9 @@
     },
     "sandbox_wait": {
       "tool": true,
+      "asks": [
+        "The build is still running in the isolated terminal. Wait for that command and show me how it ended."
+      ],
       "readOnly": true,
       "title": "Wait for a sandbox command",
       "step": {
@@ -1135,6 +1189,9 @@
     },
     "sandbox_stop": {
       "tool": true,
+      "asks": [
+        "Cancel the runaway build command in the isolated terminal; it’s no longer needed."
+      ],
       "destructive": true,
       "idempotent": true,
       "title": "Stop a sandbox command",
@@ -1166,6 +1223,9 @@
     },
     "sandbox_write": {
       "tool": true,
+      "asks": [
+        "Put this configuration text in the isolated build workspace without putting it in the app draft."
+      ],
       "destructive": true,
       "idempotent": true,
       "title": "Write a sandbox file",
@@ -1203,6 +1263,9 @@
     },
     "sandbox_read": {
       "tool": true,
+      "asks": [
+        "Show me the text of the compiler’s log file in the isolated build workspace."
+      ],
       "readOnly": true,
       "title": "Read a sandbox file",
       "step": {
@@ -1230,6 +1293,9 @@
     },
     "sandbox_exec": {
       "tool": true,
+      "asks": [
+        "Run the compiler for this draft with the external command runner we registered, and capture its result."
+      ],
       "destructive": true,
       "openWorld": true,
       "title": "Run a sandbox command (listed name)",
@@ -1267,6 +1333,9 @@
     },
     "app_transfer": {
       "tool": true,
+      "asks": [
+        "Move the recipe box and its saved data to the family’s workspace instead of copying it."
+      ],
       "destructive": true,
       "idempotent": true,
       "role": "owner",
@@ -1307,6 +1376,9 @@
     },
     "app_propose": {
       "tool": true,
+      "asks": [
+        "Send my draft changes to the app’s maintainers for review instead of putting them live."
+      ],
       "destructive": false,
       "title": "Propose an app change",
       "description": "Send a requested app change and optional text files to the role’s reviewer. The proposal leaves the live app unchanged until approved.",
@@ -1354,6 +1426,9 @@
     },
     "app_proposals": {
       "tool": true,
+      "asks": [
+        "Are there changes from contributors waiting on my review for the handbook app?"
+      ],
       "readOnly": true,
       "title": "Read app proposals",
       "description": "Read your app proposals and proposals you can review. Pass a proposal id to see its requested change, files, and outcome.",
@@ -1375,6 +1450,9 @@
     },
     "app_proposal_review": {
       "tool": true,
+      "asks": [
+        "Approve the typography changes Sam submitted for the handbook app."
+      ],
       "destructive": true,
       "title": "Review an app proposal",
       "description": "The assigned reviewer publishes the reviewed file changes or returns the proposal with a reason. A proposal is tied to the app version it was made against.",

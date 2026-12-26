@@ -588,6 +588,9 @@ export let sets = (registry: Registry): string => pathsOf(registry.providers())
 
 let fields = {
   name: 'code_mode',
+  asks: [
+    'Compare the two lists in place and return only unmatched names; don’t pull both complete lists into the conversation.',
+  ],
   title: 'Run code',
   step: {
     doing: 'Working through several steps…',

@@ -7,6 +7,9 @@
   "$defs": {
     "screen_pair": {
       "tool": true,
+      "asks": [
+        "Let my TV follow the draft as we build it without letting anyone edit from the TV."
+      ],
       "destructive": false,
       "idempotent": true,
       "account": true,

@@ -44,6 +44,12 @@
  * @module
  */
 
+// @ask useDraft "Recover the unsent text for this one editor after I close and reopen its screen."
+// @ask useDrafts "Give the form’s editors shared access to saved unsent work across its fields."
+// @ask useFollowed "Let a component follow the page’s state for the item being focused as it changes."
+// @ask useHost "Read the page’s provided graph and UI services from inside a nested control."
+// @ask useOwner "Put editor state in the graph under a stable ID tied to this UI owner."
+// @ask Ux "Give all the controls in this page one shared source of graph and draft services."
 export {
   type Bundle,
   type Drafts,
@@ -58,6 +64,9 @@ export {
   useOwner,
   Ux,
 } from './host.ts'
+// @ask Edit "Let staff edit the title where it stands, with its editing state kept in the page graph."
+// @ask TimeVal "Display a time value through the editable-field system rather than printing its raw stored value."
+// @ask UrlVal "Show web address values as useful links in the row editor."
 export {
   type ControlOwnProps,
   type ControlProps,
@@ -69,8 +78,13 @@ export {
   UrlVal,
   views,
 } from './Edit.ts'
+// @ask Text "Let people edit the saved field through a controlled text input that emits changes in the same format."
 export { Text, type TextProps } from './Text.ts'
+// @ask Save "Let the name field persist its edits and show whether that save was accepted."
 export { Save, type SaveFieldProps, type SaveProps } from './Save.ts'
+// @ask Disclosure "Give the shipping section a summary that users can expand, and remember whether it is open in the page state."
+// @ask DisclosureMark "Give the sidebar heading a second visual toggle for the same expanded section."
+// @ask Loading "Show the kit’s waiting state inside a section whose contents load only after opening it."
 export {
   type Disclosed,
   disclosed,
@@ -81,6 +95,10 @@ export {
   isOpen,
   Loading,
 } from './Disclosure.ts'
+// @ask Conversation "Let me open and fold past exchanges while keeping the conversation state with the page data."
+// @ask Fold "In the conversation, put one answer’s extra details behind an expandable summary."
+// @ask Folds "Group the conversation’s expandable sections and keep their open states together."
+// @ask useFold "From a custom conversation header, read or toggle the expanded state of one exchange."
 export {
   type BoxProps,
   Conversation,
@@ -97,6 +115,11 @@ export {
   TAKE,
   useFold,
 } from './Conversation.ts'
+// @ask useAnswered "Drive the orders panel from the query’s current loading, failure, or result state, and keep it updated."
+// @ask useObserved "Draw updates to an existing observed result without starting a new independent query."
+// @ask useRows "Watch the active orders and redraw the list when the matching records change."
+// @ask useStoreEdit "Tie the in-place customer-name editor to the store so the change actually saves there."
+// @ask useWatch "Have a component subscribe to graph changes and clean up when it leaves the page."
 export {
   useAnswered,
   useObserved,
@@ -104,6 +127,8 @@ export {
   useStoreEdit,
   useWatch,
 } from './rows.ts'
+// @ask Answer "Use one consistent result view for a query that is waiting, empty, failed, or returning rows."
+// @ask Refused "Explain why a selected record couldn’t be read without treating it as an empty list."
 export {
   Answer,
   type Answered,
@@ -111,7 +136,9 @@ export {
   Refused,
   type RefusedProps,
 } from './Answer.ts'
+// @ask Fields "Generate controlled signup inputs from our field descriptions, including repeating guest details."
 export { Fields, type FieldSpec, type FieldsProps } from './Fields.ts'
+// @ask Submit "Keep what people type in the signup between visits and show the result of sending it."
 export {
   type Feedback,
   type Read,
@@ -128,6 +155,7 @@ export { SENT } from './sent-frame.ts'
 export { type Path, put as putValue, type Values } from './field-values.ts'
 
 export { drag, DRAGGED, dragged, drags } from './drag.ts'
+// @ask Order "Let people rearrange the saved list by dragging an item between two others."
 export {
   among,
   landed,
@@ -137,6 +165,7 @@ export {
   type OrderProps,
   placing,
 } from './Order.ts'
+// @ask useEdit "Let a parent component read and update the in-place editor’s graph-backed state."
 export { type Editing, useEdit } from './live.ts'
 export {
   at,
@@ -150,6 +179,7 @@ export {
 } from './state.ts'
 export { emit, type OnChange, reading } from './emit.ts'
 export { canEdit, formatProp, isBody, wellOf } from './read.ts'
+// @ask useHits "Fill the entity picker with live matches from the graph as someone types."
 export { type Find, pickLine, useHits } from './hits.ts'
 export { label } from './suggest.ts'
 
@@ -167,6 +197,7 @@ export {
   type FieldProps,
 } from './completion.ts'
 
+// @ask Sort "Let users change which way a set of records is sorted by using the heading control."
 export {
   Sort,
   sortAt,
@@ -179,6 +210,7 @@ export {
   type SortValue,
 } from './Sort.ts'
 
+// @ask useConversation "Read and update the UI state for a conversation from the page’s graph."
 export {
   type Chat,
   type ChatInput,

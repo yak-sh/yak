@@ -3,6 +3,9 @@ doc:
   title: Sandbox
 guide:
   slug: sandbox
+  asks:
+    - say: 'Compile the spreadsheet converter in an isolated build environment and copy its output to the app draft.'
+      needs: ['tool:sandbox_shell', 'tool:sandbox_ship']
   brief: the sandbox, a private Linux container for running commands and keeping files
   description: >-
     The sandbox: a private Linux container in the space where an agent runs

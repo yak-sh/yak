@@ -3,6 +3,9 @@ doc:
   title: Document Q&A
 guide:
   slug: library
+  asks:
+    - say: 'Let staff ask questions about the handbook PDF and show them which pages the answers came from.'
+      needs: ['tool:library_add', 'api:./api/documents/ask']
   brief: a public app that answers questions from a library of documents
   description: >-
     Document Q&A, a public app where anyone with the link asks questions and

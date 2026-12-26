@@ -19,6 +19,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Give administrators a simple screen to add or edit any row, with one input per field it declares."
+  ],
   "description": "A store's rows as forms, from the words it declares: the kinds it keeps and a field per property, the row form a row is added, edited and deleted with, what a row holds shown as words, and the data editor page drawn from them.",
   "dependencies": {
     "@yaks/ui": "0.2.43",

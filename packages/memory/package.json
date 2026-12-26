@@ -28,6 +28,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Keep the team's wording preferences with the context they were said in and find them again by subject."
+  ],
   "description": "Stores a person's words with context as graph entities and retrieves them for subsequent conversations.",
   "dependencies": {
     "@yaks/doc": "0.2.43",

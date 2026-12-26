@@ -28,6 +28,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Show how a slow request spent its time in each step and how many rows each step read."
+  ],
   "description": "Timing summaries, stored span-entity traces and trace views for insight into request time and rows in tracker stores.",
   "dependencies": {
     "@yaks/graph": "0.2.43",

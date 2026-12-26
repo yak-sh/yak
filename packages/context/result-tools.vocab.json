@@ -4,6 +4,9 @@
   "$defs": {
     "result_query": {
       "tool": true,
+      "asks": [
+        "The previous tool call kept a long result. From that saved answer, show me only the three records with missing prices."
+      ],
       "title": "Query kept result",
       "step": {
         "doing": "Looking through an earlier answer…",
@@ -45,6 +48,9 @@
     },
     "result_wait": {
       "tool": true,
+      "asks": [
+        "The last call gave me a handle and said it’s still running. Get its answer when it’s ready."
+      ],
       "title": "Get a pending tool result",
       "description": "Get the answer to a tool call that said it is still running, by the result_handle in the pending reply's first JSON block and structuredContent. It waits up to {{patience}} seconds for the answer, so call it at once, without waiting first; if the call is still running then, call result_wait again with the same handle. The same handle can retrieve a completed answer for {{kept}} minutes without running the tool again.",
       "slots": [

@@ -17,6 +17,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Let staff register a device-backed sign-in using the browser’s security prompt instead of a password."
+  ],
   "description": "Passkeys (WebAuthn): the options a browser makes or uses one with, the checks on its answers with Web Crypto, the forms that run each ceremony in the browser, and passkey{person, credential, key, alg, signs} kept in the graph.",
   "dependencies": {
     "@yaks/vocab": "0.2.43"

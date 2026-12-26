@@ -475,3 +475,17 @@ test('a vocabulary may mark a tool input secret', () => {
     { type: 'string', secret: true },
   )
 })
+
+test('a tool carries its recall requests from the vocabulary through validation', () => {
+  let [tool] = toolsIn({
+    $defs: {
+      print: {
+        tool: true,
+        description: 'Print a page.',
+        asks: ['Put this on paper.'],
+      },
+    },
+  })
+  assertEquals(tool.asks, ['Put this on paper.'])
+  assertThrows(() => toolDefinition({ description: 'Print.', asks: [''] }))
+})

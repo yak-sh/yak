@@ -3,6 +3,9 @@ doc:
   title: Realtime Sync and Persistence
 guide:
   slug: storage
+  asks:
+    - say: 'Keep my draft text after a reload and share updates to the saved rows when another person edits them.'
+      needs: ['package:@yaks/client']
   brief: sync, durable, pace and save for multiplayer state
   description: >-
     Choose which component values stay in one page, reach the store, or are

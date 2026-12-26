@@ -136,6 +136,9 @@
     },
     "place_find": {
       "tool": true,
+      "asks": [
+        "Find the coordinates for the bakery’s address so I can put a marker on the map."
+      ],
       "readOnly": true,
       "openWorld": true,
       "title": "Find where a place is",

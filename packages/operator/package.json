@@ -318,6 +318,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Let people ask their workspace’s assistant for help from inside the app they’re using."
+  ],
   "description": "A space's Operator, the agent that answers its people: the channels words reach it by, whose authority they carry, its tools, its settings and the chat beside an app.",
   "dependencies": {
     "@yaks/alias": "0.2.43",

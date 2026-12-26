@@ -3,6 +3,9 @@ doc:
   title: Access, Publishing and Installing
 guide:
   slug: sharing
+  asks:
+    - say: 'Let Sam read the registration app without being able to change it or open the other apps in the workspace.'
+      needs: ['role:viewer']
   brief: access settings, inviting people, custom roles that limit a team to its own rows and files, building installable apps, publishing and installing
   description: >-
     Who may read and write an app (the public, open, private and friends

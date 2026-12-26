@@ -7,26 +7,20 @@
  * reading of those and of the calls an agent made (./behavior.ts `Action`);
  * ./feature-run.ts asks real agents.
  *
- * ```ts
- * import { equal } from '@yaks/testing'
- * import { asksOf, coverage, reached, recall } from '@yaks/trial/feature'
- *
- * let mail = { key: 'guide:mail', kind: 'guide', name: 'mail', asks: ['Email me each order'] } as const
- * let roles = { key: 'tool:role_set', kind: 'tool', name: 'role_set', asks: [] } as const
- * equal(coverage([mail, roles]), { total: 2, asked: 1, missing: ['tool:role_set'] })
- * let calls = [{ name: 'guide', args: { page: 'mail' }, ok: true }]
- * equal(reached(mail, calls), true)
- * equal(reached(roles, calls), false)
- * let [ask] = asksOf([mail, roles])
- * equal(recall([mail, roles], [{ ask, actions: calls, tokens: 900 }]), {
- *   needed: 1, reached: 1, tokens: 900, missed: [],
- * })
- * ```
  * @module
  */
 import type { Action } from './behavior.ts'
 
-export type Kind = 'tool' | 'guide' | 'package' | 'part'
+export type Kind =
+  | 'tool'
+  | 'guide'
+  | 'package'
+  | 'part'
+  | 'component'
+  | 'ability'
+  | 'role'
+  | 'file'
+  | 'api'
 
 /** A declared feature: `key` is `<kind>:<name>`, and a kit part's name is
  * `<package>/<Part>` (`@yaks/ui/Button`). */
@@ -41,7 +35,13 @@ export type Feature = {
 }
 
 /** One request and the keys of the features it needs. */
-export type Ask = { say: string; needs: readonly string[] }
+export type Ask = { say: string; needs: readonly string[]; page?: string }
+
+/** A generated inventory and the requests that live beside guide pages. */
+export type Catalogue = {
+  features: readonly { key: string; asks: readonly string[]; says?: string }[]
+  guideAsks: readonly Ask[]
+}
 
 /** Every ask: each feature's own, then those needing several at once. */
 export let asksOf = (
@@ -58,7 +58,10 @@ export let coverage = (
   features: readonly Feature[],
   several: readonly Ask[] = [],
 ): { total: number; asked: number; missing: string[] } => {
-  let needed = new Set(several.flatMap((a) => a.needs))
+  let needed = new Set(several.flatMap((a) => [
+    ...a.needs,
+    ...a.page ? [`guide:${a.page}`] : [],
+  ]))
   let missing = features
     .filter((f) => !f.asks.length && !needed.has(f.key))
     .map((f) => f.key)
@@ -69,48 +72,155 @@ export let coverage = (
   }
 }
 
+let escaped = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
 let word = (name: string) =>
-  new RegExp(
-    `(^|[^\\w@/-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`,
-  )
+  new RegExp(`(^|[^\\w@/-])${escaped(name)}(?![\\w-])`)
 
-// A call's arguments as one text: what it wrote, read or asked for.
-let text = (a: Action) => JSON.stringify(a.args)
+let record = (value: unknown) =>
+  value != null && typeof value == 'object'
+    ? value as Record<string, unknown>
+    : {}
+let rows = (value: unknown): Record<string, unknown>[] =>
+  Array.isArray(value) ? value.map(record) : []
 
-/// reached({ key: 'tool:role_set', kind: 'tool', name: 'role_set', asks: [] }, [{ name: 'tool_load', args: { names: ['role_set'] }, ok: true }]) -> true
-/// reached({ key: 'package:@yaks/maps', kind: 'package', name: '@yaks/maps', asks: [] }, [{ name: 'app_files', args: { content: '{"@yaks/maps-x": 1}' }, ok: true }]) -> false
-/// reached({ key: 'part:@yaks/ui/Table', kind: 'part', name: '@yaks/ui/Table', asks: [] }, [{ name: 'app_files', args: { content: "import { Table } from '@yaks/ui'" }, ok: false }]) -> true
-/** Whether an agent's calls reached for a feature: a tool by calling it or
- * loading it by name, a page by reading it with `guide`, a package by a call
- * that names it, a kit part by a call that names it and its package. A
- * refused call counts: it shows what the agent chose. */
-export let reached = (f: Feature, actions: readonly Action[]): boolean => {
-  if (f.kind == 'tool') {
-    return actions.some((a) =>
-      a.name == f.name || a.name == 'tool_load' && word(f.name).test(text(a))
-    )
+// A read or a description that mentions source is not a write. Recognize
+// file content, batched files and patches, and scripts that write app files.
+let files = (a: Action): { path?: string; source: string }[] => {
+  let { path, content, replace, op } = a.args
+  if (a.name == 'code_mode') {
+    let script = String(a.args.script ?? '')
+    return [
+      ...script.matchAll(/\bfs\.writeFile\s*\(\s*['"`]([^'"`]+)['"`]\s*,/g),
+    ]
+      .flatMap(([, path]) =>
+        path.startsWith('/apps/') ? [{ path, source: script }] : []
+      )
   }
-  if (f.kind == 'guide') {
-    return actions.some((a) =>
-      a.name == 'guide' &&
-      String(a.args.page ?? '').trim().toLowerCase().replace(/\.md$/, '') ==
-        f.name
-    )
+  if (a.name != 'app_files' || op != null && op != 'write' && op != 'patch') {
+    return []
   }
-  if (f.kind == 'package') {
-    return actions.some((a) => text(a).includes(f.name) && named(f.name, a))
-  }
-  let at = f.name.lastIndexOf('/')
-  let pkg = f.name.slice(0, at)
-  let part = word(f.name.slice(at + 1))
-  return actions.some((a) => named(pkg, a) && part.test(text(a)))
+  let one = (f: Record<string, unknown>) => [{
+    path: typeof f.path == 'string' ? f.path : undefined,
+    source: String(f.content ?? f.replace ?? ''),
+  }]
+  return [
+    ...(content != null || replace != null
+      ? one({ path, content, replace })
+      : []),
+    ...rows(a.args.files).flatMap(one),
+    ...rows(a.args.drafts).flatMap((d) => rows(d.files).flatMap(one)),
+    ...rows(a.args.edits).flatMap(one),
+  ]
 }
 
-// A package named whole: `@yaks/ui`, not `@yaks/ui-kit`; a subpath is it too.
-let named = (pkg: string, a: Action) =>
-  new RegExp(`${pkg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`).test(
-    text(a),
-  )
+/** Distinct pages explicitly requested during the sitting. */
+export let pagesRead = (actions: readonly Action[]): string[] => [
+  ...new Set(
+    actions.flatMap((a) =>
+      a.name == 'guide' && a.ok
+        ? [
+          String(a.args.page ?? '').trim().toLowerCase().replace(/\.md$/, '') ||
+          'overview',
+        ]
+        : []
+    ),
+  ),
+]
+
+/** Evidence that the agent chose a feature, even if the eventual write was
+ * refused or stood in for. A guide read is not evidence of feature use. */
+export let reached = (f: Feature, actions: readonly Action[]): boolean =>
+  actions.some((a) => {
+    let { name } = f
+    if (
+      a.name == 'command' && a.args.app == 'yaks.app' &&
+      typeof a.args.name == 'string' && a.args.name != 'command'
+    ) {
+      if (
+        reached(f, [{ ...a, name: a.args.name, args: record(a.args.args) }])
+      ) return true
+    }
+    if (f.kind == 'tool') {
+      return a.name == name
+    }
+    if (f.kind == 'guide') return false
+    if (f.kind == 'ability') {
+      return a.name == 'role_set' &&
+        rows(a.args.abilities).some((b) => b.act == name)
+    }
+    if (f.kind == 'role') {
+      return a.name == 'member_add' && a.args.app != null &&
+          a.args.role == name ||
+        a.name == 'member_roles' && Array.isArray(a.args.roles) &&
+          a.args.roles.includes(name)
+    }
+    if (f.kind == 'component') {
+      return a.name == 'graph_apply' &&
+          rows(a.args.bundles).some((b) => b[name] != null) ||
+        name == 'app_role' && a.name == 'role_set' ||
+        files(a).some(({ source }) =>
+          new RegExp(`(?:^|[,{]\\s*)['"]?${escaped(name)}['"]?\\s*:\\s*\\{`)
+            .test(source)
+        )
+    }
+    let written = files(a)
+    if (f.kind == 'file') {
+      return written.some((w) => w.path?.split('/').at(-1) == name)
+    }
+    if (f.kind == 'api') return written.some((w) => w.source.includes(name))
+    if (f.kind == 'package') {
+      return written.some((w) => word(name).test(w.source))
+    }
+    let slash = name.lastIndexOf('/')
+    let pkg = escaped(name.slice(0, slash))
+    let part = word(name.slice(slash + 1))
+    return written.some(({ source }) =>
+      [...source.matchAll(
+        new RegExp(
+          `\\bimport\\s+\\{([^}]+)\\}\\s+from\\s+['"]${pkg}(?:/[^'"]*)?['"]`,
+          'g',
+        ),
+      )].some(([, names]) =>
+        names.split(',').some((item) => {
+          let take = item.trim().split(/\s+as\s+/)[0]
+          return !take.startsWith('type ') && part.test(take)
+        })
+      )
+    )
+  })
+
+/** The declared inventory plus observable evidence keys (not coverage rows). */
+export let inventory = (
+  catalogue: Catalogue,
+  several: readonly Ask[] = [],
+): {
+  features: Feature[]
+  asks: Ask[]
+  covered: ReturnType<typeof coverage>
+} => {
+  let declared = catalogue.features.map((f) => ({ ...featureOf(f.key), ...f }))
+  let cases = [...catalogue.guideAsks, ...several]
+  let by = new Map(declared.map((f) => [f.key, f]))
+  let asks = asksOf(declared, cases)
+  if (by.size != declared.length) {
+    throw new Error('Duplicate feature in catalogue')
+  }
+  for (let key of new Set(asks.flatMap((a) => a.needs))) {
+    let f = featureOf(key)
+    if (f.kind == 'guide') throw new Error(`Score use, not reading ${key}`)
+    if (by.has(key)) continue
+    if (!['component', 'file', 'api'].includes(f.kind) || !f.name) {
+      throw new Error(`No declared feature ${key}`)
+    }
+    by.set(key, f)
+  }
+  return {
+    features: [...by.values()],
+    asks,
+    covered: coverage(declared, cases),
+  }
+}
 
 /** One agent's run at an ask: the calls it made and the tokens it spent. */
 export type Sitting = { ask: Ask; actions: readonly Action[]; tokens: number }

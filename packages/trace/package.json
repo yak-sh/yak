@@ -13,6 +13,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Capture what ran after the test write without recording any of the app’s private field values."
+  ],
   "description": "Subscriber-only, bounded, value-free causal runtime activity for graphs and their consumers.",
   "dependencies": {
     "@yaks/fp": "0.2.43"

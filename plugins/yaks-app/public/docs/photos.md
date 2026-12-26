@@ -3,6 +3,9 @@ doc:
   title: Photo Import, Face Tagging and Filters
 guide:
   slug: photos
+  asks:
+    - say: 'Let me try a warmer look on my own uploaded photo while preserving its original bytes.'
+      needs: ['package:@yaks/photo-filter']
   brief: folder uploads, face boxes, portrait crops, optional face recognition, confirmation, and photo filters on a camera preview and stored photos
   description: >-
     Add a resumable photo-folder drop zone and a live face tagger to an app.

@@ -3,6 +3,9 @@ doc:
   title: Visitor Analytics
 guide:
   slug: stats
+  asks:
+    - say: 'Tell me which signup pages visitors got to from our newsletter last week.'
+      needs: ['tool:app_stats']
   brief: page view counts for an app, by page, referrer, first arrival and country, people apart from bots, and how a customer first came
   description: >-
     Visitor analytics for an app: what counts as a visit (a page view), the

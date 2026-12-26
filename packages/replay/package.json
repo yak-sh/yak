@@ -33,6 +33,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Help us see where visitors get stuck on our own site while masking typed input and honoring Do Not Track."
+  ],
   "description": "Session replay and heatmaps for a site's own pages: an rrweb recorder that masks what people type and blocks what they mark private, honors Do Not Track and sends its events in chunks; the chunk a door admits, kept as blobs beside one row per page view and one per click; and the viewer that plays a session and draws a page's clicks and scroll depth.",
   "dependencies": {
     "@rrweb/record": "2.3.1",

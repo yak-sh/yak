@@ -51,6 +51,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Store references to the exact source file and lines each note describes."
+  ],
   "description": "Files as entities: a path read in a root (a repository's tree, or a volume a machine mounts), the lines of a file an entity sits at, and what fills each volume of a machine, day by day.",
   "dependencies": {
     "@yaks/blob": "0.2.43",

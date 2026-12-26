@@ -24,6 +24,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Keep our workspace assistant in the Chrome side panel while I look at the page I'm asking about."
+  ],
   "description": "The yaks.app browser extension: yaks.app's Operator chat in Chrome's side panel, signed in as the person is on yaks.app, with a small bridge that lets the Operator read and act on the tab beside it.",
   "dependencies": {
     "esbuild": "0.28.1",

@@ -7,6 +7,9 @@
   "$defs": {
     "member_add": {
       "tool": true,
+      "asks": [
+        "Invite Sam to see only the potluck planner; they shouldn’t be able to change any entries."
+      ],
       "role": "owner",
       "destructive": false,
       "openWorld": true,
@@ -73,6 +76,9 @@
     },
     "member_remove": {
       "tool": true,
+      "asks": [
+        "Sam has left the group. Revoke their invitation to the recipe box without changing anyone else’s access."
+      ],
       "role": "owner",
       "destructive": true,
       "idempotent": true,
@@ -103,6 +109,9 @@
     },
     "grant": {
       "tool": true,
+      "asks": [
+        "I need a short-lived sign-in for a script on my laptop that reaches only the bakery workspace."
+      ],
       "role": "self",
       "destructive": false,
       "title": "Create a CLI token",

@@ -3,6 +3,9 @@ doc:
   title: Custom Domains
 guide:
   slug: domains
+  asks:
+    - say: 'I bought grovebakery.com elsewhere. Make it open our existing bakery site and tell me what I need to change at the registrar.'
+      needs: ['tool:domain_attach']
   brief: serving a space or an app at a custom domain, with mail (nameservers, DNS)
   description: >-
     Serving a space or one of its apps at a domain the person already owns, and

@@ -7,6 +7,9 @@
   "$defs": {
     "space_new": {
       "tool": true,
+      "asks": [
+        "Give our book club its own place here, with its own address and people, separate from my personal apps."
+      ],
       "title": "Create a space",
       "step": {
         "doing": "Creating the space %{slug}…",
@@ -37,6 +40,9 @@
     },
     "space_set": {
       "tool": true,
+      "asks": [
+        "Rename our workspace to Grove Bakery but keep its current address."
+      ],
       "title": "Name, address, logo or visitor spending",
       "step": {
         "doing": "Changing your space's settings…",
@@ -104,6 +110,9 @@
     },
     "space_delete": {
       "tool": true,
+      "asks": [
+        "Take my old test workspace and its apps offline. Keep them recoverable in case I change my mind."
+      ],
       "title": "Delete a space",
       "step": {
         "doing": "Moving a space to the trash…",
@@ -128,6 +137,9 @@
     },
     "space_restore": {
       "tool": true,
+      "asks": [
+        "My test workspace is in the trash. Put all its apps back at their original addresses."
+      ],
       "title": "Restore a deleted space",
       "step": {
         "doing": "Bringing back a deleted space…",
@@ -149,6 +161,9 @@
     },
     "space_sell": {
       "tool": true,
+      "asks": [
+        "Set up the bakery’s payment account so the apps in this workspace can accept cards."
+      ],
       "title": "Connect Stripe to a space",
       "step": {
         "doing": "Setting up payments for your space…",
@@ -173,6 +188,9 @@
     },
     "space_donation_account": {
       "tool": true,
+      "asks": [
+        "Let the youth group’s separate workspace collect its donations through our church’s existing payment account."
+      ],
       "title": "Share a donation account",
       "step": {
         "doing": "Sharing a donation account…",

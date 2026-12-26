@@ -140,6 +140,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Make the app's controls match each other and support a shared theme rather than styling every screen separately."
+  ],
   "description": "UI parts with semantic variants, CSS and terminal sheet entries; compose kits with themes and skins, and inspect their specimens in the style guide.",
   "dependencies": {
     "@yaks/api": "0.2.43",

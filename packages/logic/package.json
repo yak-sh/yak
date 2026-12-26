@@ -9,6 +9,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Describe the matching conditions as relations and bind unknown values from facts before doing any writes."
+  ],
   "description": "A relational runtime in the miniKanren manner: unification over lists and objects, constraints deferred until their variables are bound, relations with facts, and effects kept as data and performed by a separate pass.",
   "dependencies": {
     "@yaks/fp": "0.2.43"

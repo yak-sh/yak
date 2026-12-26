@@ -7,6 +7,9 @@
   "$defs": {
     "library_add": {
       "tool": true,
+      "asks": [
+        "Put the PDF I just uploaded into the handbook so our staff can ask questions about it and see the source."
+      ],
       "destructive": false,
       "openWorld": true,
       "title": "Add documents to an app's library",
@@ -61,6 +64,9 @@
     },
     "library_list": {
       "tool": true,
+      "asks": [
+        "Which files in the handbook are still being read, and which ones are ready to answer questions?"
+      ],
       "readOnly": true,
       "title": "List an app's library",
       "step": {
@@ -83,6 +89,9 @@
     },
     "library_read": {
       "tool": true,
+      "asks": [
+        "Show me the extracted text of page seven of the handbook PDF, not an answer about it."
+      ],
       "readOnly": true,
       "title": "Read a document from an app's library",
       "step": {
@@ -116,6 +125,9 @@
     },
     "library_remove": {
       "tool": true,
+      "asks": [
+        "Take last year’s handbook out of the documents people can ask questions about; leave the new one alone."
+      ],
       "destructive": true,
       "title": "Remove documents from an app's library",
       "step": {

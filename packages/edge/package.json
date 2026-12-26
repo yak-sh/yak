@@ -19,6 +19,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Link each supplier to its products with a relationship we can query in either direction."
+  ],
   "description": "Creates directed links as graph entities with content-derived eids, validates writes, and follows links through storage reads and SQL queries.",
   "dependencies": {
     "@yaks/fp": "0.2.43",

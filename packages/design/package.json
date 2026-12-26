@@ -16,6 +16,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Keep a proposal and its review together, and record which option we adopted."
+  ],
   "description": "A proposal, the review it gets, and the architecture that stands once it is decided.",
   "dependencies": {
     "@yaks/edge": "0.2.43",

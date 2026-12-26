@@ -40,6 +40,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Let us switch which provider answers the app without rewriting the request or parsing a different reply shape."
+  ],
   "description": "Defines provider-neutral model request and reply types, vocabulary for providers and models, and helpers for billing and recovering generated media. Implements no provider's transport, but decodes the server-sent events providers stream and carries one model step from one host to another's providers.",
   "dependencies": {
     "@resvg/resvg-wasm": "2.6.2",

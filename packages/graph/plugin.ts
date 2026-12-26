@@ -224,6 +224,8 @@ export type Tool<R = Bundle[]> = {
   positional?: ToolDefinition['positional']
   forward?: ToolDefinition['forward']
   example?: ToolDefinition['example']
+  /** Plain requests used to measure recall, omitted from transport listings. */
+  asks?: ToolDefinition['asks']
   scope?: ToolDefinition['scope']
   /** a short human-readable title */
   title?: string

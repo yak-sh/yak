@@ -3,6 +3,9 @@
   "version": "0.2.43",
   "type": "module",
   "license": "Apache-2.0",
+  "asks": [
+    "Let our club collect card payments or donations and keep the associated orders and refunds."
+  ],
   "description": "Selling through yaks.app: seller accounts, sales, purchases of priced apps, giving and fundraising, quotes and refunds.",
   "exports": {
     "./reference-files": "./reference-files.ts",

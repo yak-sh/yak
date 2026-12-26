@@ -3,6 +3,9 @@ doc:
   title: Frontend Data
 guide:
   slug: store
+  asks:
+    - say: 'Make the list redraw when another staff member changes an order, without reloading the page.'
+      needs: ['api:./api/client.js']
   brief: live data and collaboration with the app's store client, and signing people in, an app's own customers included
   description: >-
     The @yaks/client frontend data API at ./api/client.js. Live reads with

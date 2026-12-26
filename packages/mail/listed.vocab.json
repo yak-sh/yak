@@ -7,6 +7,9 @@
   "$defs": {
     "mail_send": {
       "tool": true,
+      "asks": [
+        "Send one email from the registrations app to sam@example.com with the subject “Pickup instructions”."
+      ],
       "destructive": true,
       "openWorld": true,
       "applied": true,

@@ -532,6 +532,9 @@
     },
     "comment_new": {
       "tool": true,
+      "asks": [
+        "Leave Sam a note on the checkout task: “Please test a pickup order too.”"
+      ],
       "destructive": false,
       "noun": "comment",
       "verb": "new",

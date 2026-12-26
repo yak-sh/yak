@@ -38,6 +38,9 @@ let num = (v: unknown): number | undefined =>
 /** The tool, bound to one caller. */
 export let mailList = ({ domain, space, open }: Listing): Tool => ({
   name: 'mail_list',
+  asks: [
+    'Show me the most recent messages that came into the retreat app’s inbox.',
+  ],
   readOnly: true,
   title: "List an app's email",
   step: {

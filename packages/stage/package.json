@@ -71,6 +71,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Give the 3D viewer an orbit camera and let someone select a model by clicking on it."
+  ],
   "description": "Three.js scenes, skies, effects, instancing, orbit cameras, picking and positional sound over caller-supplied values.",
   "dependencies": {
     "@types/three": "^0.186.0",

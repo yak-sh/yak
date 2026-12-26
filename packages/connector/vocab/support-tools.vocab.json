@@ -7,6 +7,9 @@
   "$defs": {
     "feedback": {
       "tool": true,
+      "asks": [
+        "The site says my draft is saved but reopening it shows yesterday’s version. Please report that to the people who run the site."
+      ],
       "destructive": false,
       "openWorld": true,
       "title": "Send feedback or reply to a visitor",
@@ -43,6 +46,9 @@
     },
     "about": {
       "tool": true,
+      "asks": [
+        "What can I build here, and what does an app hosted here come with by default?"
+      ],
       "readOnly": true,
       "title": "Read what yaks.app is",
       "step": {

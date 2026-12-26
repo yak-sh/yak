@@ -34,6 +34,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Let confirmed friends see when I'm around and talk with me privately in the workspace."
+  ],
   "description": "Friends, presence and conversations on yaks.app.",
   "dependencies": {
     "@yaks/client": "0.2.43",

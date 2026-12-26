@@ -7,6 +7,9 @@
   "$defs": {
     "store_attach": {
       "tool": true,
+      "asks": [
+        "Let the back office look up and change the shop app’s current orders directly. I don’t want a second copy."
+      ],
       "role": "owner",
       "destructive": false,
       "idempotent": true,
@@ -44,6 +47,9 @@
     },
     "store_merge": {
       "tool": true,
+      "asks": [
+        "Move all the records and uploaded pictures from the old recipe box into the new one in the same space."
+      ],
       "role": "owner",
       "destructive": true,
       "idempotent": true,
@@ -86,6 +92,9 @@
     },
     "store_trace": {
       "tool": true,
+      "asks": [
+        "On the test platform, record the next five requests to the fixture’s datastore so I can see where they stalled."
+      ],
       "readOnly": false,
       "destructive": false,
       "title": "Record the next Store requests",
@@ -122,6 +131,9 @@
     },
     "store_inspect": {
       "tool": true,
+      "asks": [
+        "Tell me how many physical rows and which indexes are in my app’s datastore. Don’t read the values."
+      ],
       "readOnly": true,
       "title": "Inspect store size and dry-run cost",
       "step": {
@@ -172,6 +184,9 @@
     },
     "admin_store_inspect": {
       "tool": true,
+      "asks": [
+        "As platform admin, inspect the fixture app’s physical tables even though I don’t have a seat in that space."
+      ],
       "readOnly": true,
       "title": "Inspect a store as platform admin",
       "step": {
@@ -229,6 +244,9 @@
     },
     "admin_directory_restore": {
       "tool": true,
+      "asks": [
+        "In our isolated test environment, put the platform’s account and app directory back to the recovery bookmark I supplied."
+      ],
       "destructive": true,
       "title": "Restore the platform directory",
       "step": {
@@ -253,6 +271,9 @@
     },
     "store_writes": {
       "tool": true,
+      "asks": [
+        "Show me the saved request and final outcome for interrupted datastore write number 43 in the test app."
+      ],
       "readOnly": true,
       "title": "Inspect kept store writes",
       "step": {
@@ -286,6 +307,9 @@
     },
     "store_retry": {
       "tool": true,
+      "asks": [
+        "I’ve fixed why saved write 43 was interrupted. Please try that same write once more."
+      ],
       "destructive": false,
       "title": "Retry an interrupted store write",
       "step": {
@@ -315,6 +339,9 @@
     },
     "store_effect_retry": {
       "tool": true,
+      "asks": [
+        "The problem blocking document extraction is fixed. Retry the extraction jobs that gave up, without uploading the documents again."
+      ],
       "destructive": false,
       "title": "Retry an app store's failed effect runs",
       "step": {
@@ -343,6 +370,9 @@
     },
     "store_load": {
       "tool": true,
+      "asks": [
+        "The draft already has data/cities.csv. Load those rows into the app’s datastore."
+      ],
       "destructive": true,
       "title": "Load a data file into the store",
       "step": {

@@ -124,6 +124,7 @@ if (!agreed) {
 /** The generated modules, which `generate` writes. */
 export let MODULES: string[] = [
   'plugins/yaks-app/content.ts',
+  'plugins/yaks-app/recall.generated.json',
   'plugins/yaks-app/guide-text.ts',
   'packages/operator/testing-load.ts',
   'workers/yak/content.ts',

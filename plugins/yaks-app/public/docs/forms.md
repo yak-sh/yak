@@ -3,6 +3,9 @@ doc:
   title: Forms and Sign-ups
 guide:
   slug: forms
+  asks:
+    - say: 'Give visitors a retreat signup they can submit without an account, and keep the submitted answers.'
+      needs: ['api:./api/form']
   brief: forms anyone can fill in, whose sign-ups email the person and the app's own people
   description: >-
     Forms and sign-up sheets as rows: a `form` with its `question` rows, the

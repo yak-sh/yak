@@ -2,6 +2,9 @@
   "name": "@yaks/store",
   "version": "0.2.43",
   "type": "module",
+  "asks": [
+    "Give the app’s backend a way to read and save its hosted records without connecting directly to a database."
+  ],
   "description": "An app's Store on yaks.app: the client its Worker reaches it with, and what a host composes to serve it: its plugins, door, query and wire, seeds, trash and page client.",
   "exports": {
     "./lens-rule": "./lens-rule.ts",

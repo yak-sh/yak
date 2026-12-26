@@ -3,6 +3,9 @@ doc:
   title: App Commands
 guide:
   slug: tools
+  asks:
+    - say: 'Make an action staff assistants can run to close out the day’s orders directly from our app.'
+      needs: ['file:vocab.json']
   brief: commands an app declares for an agent to call
   description: >-
     Tool entries in vocab.json that let the person's agent act on an app with

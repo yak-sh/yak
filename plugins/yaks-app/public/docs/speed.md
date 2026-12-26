@@ -3,6 +3,9 @@ doc:
   title: Performance
 guide:
   slug: speed
+  asks:
+    - say: 'Make the order page load the signed-in customer and their order list without separate network requests.'
+      needs: ['api:./api/client.js']
   brief: loading a page in one round trip, and measuring a slow page
   description: >-
     Frontend performance for a yaks app: loading a page's data in one round

@@ -35,6 +35,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Represent each order as one identity with separate aspects for payment and pickup, saved together when needed."
+  ],
   "description": "The entity-component data model, the bundle write format, and the phased, pluggable transaction pipeline the yaks packages share.",
   "dependencies": {
     "@yaks/fp": "0.2.43",

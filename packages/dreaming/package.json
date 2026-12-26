@@ -16,6 +16,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Keep standing intentions under a project and periodically bring back the ones that merit attention."
+  ],
   "description": "Standing intentions filed under a project, which @yaks/builders builds on a schedule, a record of how often each memory has been recalled, and the `.order=hot` ranking that record decays along.",
   "dependencies": {
     "@yaks/sql": "0.2.43",

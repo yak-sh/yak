@@ -524,6 +524,9 @@
     },
     "step_list": {
       "tool": true,
+      "asks": [
+        "Which steps in the catalog process are waiting for my own assistant rather than running on the site?"
+      ],
       "readOnly": true,
       "noun": "step",
       "verb": "list",
@@ -546,6 +549,9 @@
     },
     "step_answer": {
       "tool": true,
+      "asks": [
+        "Give the waiting cover step the file we just finished so the book workflow can carry on."
+      ],
       "destructive": false,
       "noun": "step",
       "verb": "answer",
@@ -580,6 +586,9 @@
     },
     "builder_build": {
       "tool": true,
+      "asks": [
+        "Run the staged generator against this app’s records that changed, even though it isn’t enabled to run on its own."
+      ],
       "destructive": false,
       "noun": "builder",
       "verb": "build",
@@ -736,6 +745,9 @@
     },
     "builder_supply": {
       "tool": true,
+      "asks": [
+        "Provide the already-stored file as a staged build’s output for this particular record instead of running the generator."
+      ],
       "destructive": false,
       "noun": "builder",
       "verb": "supply",
@@ -820,6 +832,9 @@
     },
     "builder_choose": {
       "tool": true,
+      "asks": [
+        "In the app’s build records, switch the selected take for this one output slot and leave the other slots as they are."
+      ],
       "destructive": false,
       "noun": "builder",
       "verb": "choose",

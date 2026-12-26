@@ -3,6 +3,9 @@ doc:
   title: AI Models
 guide:
   slug: models
+  asks:
+    - say: 'Write a short product description from each uploaded photo, once per photo.'
+      needs: ['component:builder']
   brief: calling AI models by family or version from an app
   description: >-
     Calling AI models (LLMs) from an app with no API key: a page writes a

@@ -16,6 +16,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Show the team's ongoing aims beside the work that contributed to them, without marking the aims done."
+  ],
   "description": "A standing purpose that work satisfies, and the link recording which work satisfied it.",
   "dependencies": {
     "@yaks/graph": "0.2.43",

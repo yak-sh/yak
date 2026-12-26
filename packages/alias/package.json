@@ -16,6 +16,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Give important records stable nicknames that links can still look up when their titles change."
+  ],
   "description": "Assigns persistent, unique names to graph entities and resolves those names wherever an entity id is accepted.",
   "dependencies": {
     "@yaks/fp": "0.2.43",

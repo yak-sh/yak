@@ -3,6 +3,9 @@ doc:
   title: Embedded Operator Chat
 guide:
   slug: chat
+  asks:
+    - say: 'Put a box in the staff portal where people can ask our workspace assistant about their work.'
+      needs: ['api:./api/operator-chat.js']
   brief: visitor chat with a script tag, kit component, hook or streaming API
   description: >-
     Add the space's Operator or a named agent to a yaks app. Choose who

@@ -23,6 +23,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Keep who committed each change, so we can see history and undo an accidental edit."
+  ],
   "description": "Records every committed graph transaction, and who wrote it, inside that same transaction: entity history and undo, and a short-lived feed that carries every commit to the other processes on the store.",
   "dependencies": {
     "@yaks/file": "0.2.43",

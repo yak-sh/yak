@@ -24,6 +24,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Let a developer connect their own computer as the place commands and durable working files live."
+  ],
   "description": "Computers, explicit connection transports and durable file-and-command workspaces, separate from sandbox provisioning.",
   "dependencies": {
     "@yaks/effects": "0.2.43",

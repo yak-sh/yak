@@ -82,6 +82,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Keep the public site serving while staff edit a draft, preview it, and choose when to put it live."
+  ],
   "description": "Drafts, previews and releases of hosted apps.",
   "dependencies": {
     "@yaks/api": "0.2.43",

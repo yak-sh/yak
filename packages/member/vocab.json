@@ -67,6 +67,17 @@
             "editor",
             "viewer"
           ],
+          "asks": {
+            "owner": [
+              "Give Sam full control of the app, including who it is shared with."
+            ],
+            "editor": [
+              "Let Sam change signup entries without letting them manage access to the app."
+            ],
+            "viewer": [
+              "Let Sam see the signups without being able to change them."
+            ]
+          },
           "default": "viewer",
           "description": "owner shares and deletes, editor writes, viewer reads"
         }
@@ -244,6 +255,9 @@
       "component": true,
       "type": "object",
       "description": "A named role in this app.",
+      "asks": [
+        "Set up a separate finance group in our budget app so we can assign its own permissions."
+      ],
       "unique": [
         [
           "name"
@@ -291,7 +305,15 @@
           "enum": [
             "read",
             "write"
-          ]
+          ],
+          "asks": {
+            "read": [
+              "Let our payroll team see the salary records, but not the rest of the budget app."
+            ],
+            "write": [
+              "Let each delivery driver update only the stops assigned to them."
+            ]
+          }
         },
         "query": {
           "$id": "urn:uuid:484e5102-eb6f-45fc-b1ad-f8fa306963bc",

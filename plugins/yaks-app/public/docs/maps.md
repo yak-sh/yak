@@ -3,6 +3,9 @@ doc:
   title: Maps
 guide:
   slug: maps
+  asks:
+    - say: 'Put our bakery’s pickup locations on a map visitors can use from their phones.'
+      needs: ['package:@yaks/maps']
   brief: a map of a place or of an app's rows from @yaks/maps, in the app's own colours, and place_find for where a place is
   description: >-
     Drawing maps in an app with @yaks/maps, a platform dependency: <Place> for

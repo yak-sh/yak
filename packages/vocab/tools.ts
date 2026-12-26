@@ -448,6 +448,8 @@ export type ToolDefinition = {
   forward?: string
   /** Example arguments as typed at the CLI, without the command name. */
   example?: string
+  /** Plain requests used to measure recall; not part of the tool listing. */
+  asks?: readonly string[]
   readOnly?: boolean
   /** It may wait on remote work; its completion time is not short-command latency. */
   longRunning?: boolean
@@ -647,6 +649,7 @@ export const toolDefinitionSchema: Record<string, unknown> = {
     outputSchema: { type: 'object' },
     ...GRAMMAR.properties,
     example: { type: 'string', minLength: 1 },
+    asks: { ...NAMES, items: { type: 'string', minLength: 1 } },
     readOnly: { type: 'boolean' },
     longRunning: { type: 'boolean' },
     applied: { type: 'boolean' },
@@ -818,6 +821,7 @@ let HINTS = [
   'positional',
   'forward',
   'example',
+  'asks',
   'readOnly',
   'longRunning',
   'applied',

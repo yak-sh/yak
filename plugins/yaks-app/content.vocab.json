@@ -15,6 +15,24 @@
           "identity": true,
           "description": "The page's name, in its address and in its file's: public/docs/<slug>.md. It is the page — gen.ts refuses a file whose frontmatter and filename disagree."
         },
+        "asks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "say": { "type": "string", "minLength": 1 },
+              "needs": {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1 },
+                "minItems": 1,
+                "uniqueItems": true
+              }
+            },
+            "required": ["say", "needs"],
+            "additionalProperties": false
+          },
+          "description": "Plain requests this page helps answer, and the observable features each request needs. Reading the page is measured separately."
+        },
         "brief": {
           "type": "string",
           "description": "A few words, for the `guide` tool's own description, which names every page at once."

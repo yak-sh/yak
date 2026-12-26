@@ -16,6 +16,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Have a restricted administrator handle only the named actions we’ve configured, with checked inputs and recorded answers."
+  ],
   "description": "Requests for administrative acts, each a configured act and arguments checked against its JSON Schema, and the steward's answer.",
   "dependencies": {
     "@yaks/graph": "0.2.43",

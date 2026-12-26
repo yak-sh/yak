@@ -3,6 +3,9 @@ doc:
   title: Backend Code
 guide:
   slug: code
+  asks:
+    - say: 'Let our app accept a delivery status update from the shipping company even when nobody has a page open.'
+      needs: ['file:worker.js']
   brief: backend code in worker.js, who is signed in, env bindings, API keys; TypeScript, npm
   description: >-
     Backend code for an app: worker.js, the server module that answers an

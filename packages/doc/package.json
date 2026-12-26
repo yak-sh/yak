@@ -23,6 +23,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Store each handbook entry with a title and formatted long text and render it for readers."
+  ],
   "description": "A shared doc component for an entity's title and Markdown body, with portable views for displaying both.",
   "dependencies": {
     "@yaks/graph": "0.2.43",

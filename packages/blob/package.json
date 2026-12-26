@@ -65,6 +65,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Keep the original PDF bytes once even when two records refer to the same file."
+  ],
   "description": "Stores text and binary content under SHA-256 addresses, with transparent graph text reads and writes, verified artifacts and HTTP responses.",
   "dependencies": {
     "@yaks/api": "0.2.43",

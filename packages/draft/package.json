@@ -27,6 +27,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Keep what someone has typed but not sent so they can pick it up from another device."
+  ],
   "description": "What a person has typed and not yet sent, kept in the graph per person and place, synced to every interface they use, and merged when two type at once.",
   "dependencies": {
     "@yaks/fp": "0.2.43",

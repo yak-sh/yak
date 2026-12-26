@@ -30,6 +30,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Run the report at nine every Monday, even when nobody has the app open."
+  ],
   "description": "Stores one-shot and recurring schedules as graph components, marking due wakes as fired and advancing their next scheduled times.",
   "dependencies": {
     "@yaks/fp": "0.2.43",

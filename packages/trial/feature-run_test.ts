@@ -49,18 +49,20 @@ test('discovery is recorded but not counted as using the tool', () => {
   )
 })
 
-test('the Operator counts a deferred tool named in its catalogue', async () => {
+test('the Operator must use the tool, not just load it from its catalogue', async () => {
   let opening = {
     instructions: 'Operator persona',
     tools: [{ name: 'tool_load', description: 'Load tools', parameters: {} }],
     context: ['Tools you can load with tool_load:\n- role_set: Define a role'],
   }
-  let actions = [{ name: 'tool_load', args: { names: ['role_set'] }, ok: true }]
+  let discovery = { name: 'tool_load', args: { names: ['role_set'] }, ok: true }
+  let actions = [discovery, { name: 'role_set', args: {}, ok: false }]
   let kept = new Map()
   let sat = await sit({
     door: {
       kind: 'operator',
       run: ({ chosen }) => {
+        equal(chosen([discovery]), false)
         equal(chosen(actions), true)
         return Promise.resolve({
           opening,

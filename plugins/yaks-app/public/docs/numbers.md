@@ -3,6 +3,9 @@ doc:
   title: Phone Numbers
 guide:
   slug: numbers
+  asks:
+    - say: 'Let me choose and buy a local number the club can use for messages.'
+      needs: ['tool:number_find', 'tool:number_buy']
   brief: a space's own phone numbers, bought, assigned to the space or an app, approved for texting, and released
   description: >-
     Phone numbers a space buys and holds (number_find, number_buy,

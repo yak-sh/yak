@@ -22,6 +22,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Organize the handbook into subjects that can contain other subjects and point to relevant notes."
+  ],
   "description": "A knowledge graph of topics: each a cover, contents and edges to what it holds, needs, reads and cites, found and made under one name per subject.",
   "dependencies": {
     "@yaks/edge": "0.2.43",

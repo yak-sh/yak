@@ -19,6 +19,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Give staff a general-purpose browser for the graph, with the ability to open and edit a record in place."
+  ],
   "description": "The graph browsing app: domain views, editing and navigation, painted through @yaks/ui in browsers and terminals.",
   "dependencies": {
     "@preact/signals-core": "1.14.5",

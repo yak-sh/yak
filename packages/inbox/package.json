@@ -37,6 +37,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Show the threads that still need my attention first, and only open the messages when I pick one."
+  ],
   "description": "Exact person and thread attention policy, with server-owned summaries and lazy conversation reads shared by inbox doors.",
   "dependencies": {
     "@yaks/archetype": "0.2.43",

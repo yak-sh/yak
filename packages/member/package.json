@@ -53,6 +53,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Keep the staff roster separate from each person’s permission to see or edit a particular app."
+  ],
   "description": "Access control for a graph: space membership, per-app permission grants and access modes, with the checks that enforce them on reads and writes, and a space's invitations, People page, passes and referrals.",
   "dependencies": {
     "@yaks/api": "0.2.43",

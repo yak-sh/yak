@@ -7,6 +7,9 @@
   "$defs": {
     "mcp_connect": {
       "tool": true,
+      "asks": [
+        "Add our team’s remote assistant-tool server to my account using its own sign-in flow."
+      ],
       "destructive": false,
       "idempotent": true,
       "openWorld": true,
@@ -108,6 +111,9 @@
     },
     "mcp_remove": {
       "tool": true,
+      "asks": [
+        "Disconnect the team’s remote assistant-tool server from my account, not from other people’s accounts."
+      ],
       "destructive": true,
       "idempotent": true,
       "openWorld": false,

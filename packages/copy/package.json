@@ -9,6 +9,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Let me edit the wording beside the photo without editing markup or asking a developer."
+  ],
   "description": "An app's copy as a file of keyed snippets: read by key, filled by slot, set by key, one snippet per line.",
   "devDependencies": {
     "@yaks/testing": "0.2.43"

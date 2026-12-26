@@ -3,6 +3,9 @@ doc:
   title: Texts
 guide:
   slug: texts
+  asks:
+    - say: 'Have the registration app send a confirmation to the mobile number people agreed we could text.'
+      needs: ['component:text', 'component:sms_consent']
   brief: texting an app's customers a code or a reminder, from yaks.app's shared numbers or its own, with their consent
   description: >-
     Sending text messages from an app to the people who gave it their phone

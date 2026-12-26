@@ -182,6 +182,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Use shared editing and submission behavior that keeps state in our page data instead of inside each control."
+  ],
   "description": "Controlled components for editing, navigation, fields and submissions. Page state lives in graph bundles; durable drafts belong to the host.",
   "dependencies": {
     "@yaks/client": "0.2.43",

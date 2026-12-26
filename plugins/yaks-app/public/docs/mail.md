@@ -3,6 +3,9 @@ doc:
   title: Email
 guide:
   slug: mail
+  asks:
+    - say: 'When an email arrives for a retreat signup, show it in that app’s inbox without setting up a second mailbox.'
+      needs: ['tool:mail_list']
   brief: sending and receiving email at an app's own address, running the app's own code when an email arrives, and who can read email
   description: >-
     Sending and receiving email from an app: the app's email address

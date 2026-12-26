@@ -22,6 +22,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Record exactly what the assistant was told at the start of each attempt so we can compare its inputs later."
+  ],
   "description": "Constructs instruction snapshots and prompt entries for graph transcripts, leaving admission, storage, and execution to the caller.",
   "dependencies": {
     "@gabrielbryk/jq-ts": "1.8.0",

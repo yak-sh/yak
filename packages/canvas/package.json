@@ -19,6 +19,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Give each project a freeform board with movable notes whose positions are saved in its records."
+  ],
   "description": "Represents canvases, cards, viewports, and split layouts as graph components and supplies geometry functions for rendering them.",
   "dependencies": {
     "@yaks/graph": "0.2.43",

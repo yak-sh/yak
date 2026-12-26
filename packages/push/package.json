@@ -30,6 +30,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Send a browser notification to the signed-in person even when our page isn't open."
+  ],
   "description": "Web Push: a browser's subscription, kept on its person; a message pushed to it, encrypted for that browser and signed with the site's VAPID key; a notification as a view of a row, and the service worker that shows it and takes it away.",
   "dependencies": {
     "@yaks/outside": "0.2.43",

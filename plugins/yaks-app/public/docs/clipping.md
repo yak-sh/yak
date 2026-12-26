@@ -3,6 +3,9 @@ doc:
   title: Web Clipping
 guide:
   slug: clipping
+  asks:
+    - say: 'Let me save the address and title of a page from another site to my reading list from a bookmark in my browser.'
+      needs: ['file:worker.js', 'file:clip.html']
   brief: web clipping, saving a page from another site
   description: >-
     Web clipping, saving a page somebody is reading on another site into the

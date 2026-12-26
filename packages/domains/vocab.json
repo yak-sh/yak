@@ -382,6 +382,9 @@
     },
     "domain_connect": {
       "tool": true,
+      "asks": [
+        "Register grovebakery.com for our bakery and make the site use it."
+      ],
       "role": "owner",
       "destructive": false,
       "idempotent": true,
@@ -411,6 +414,9 @@
     },
     "domain_attach": {
       "tool": true,
+      "asks": [
+        "I already own grovebakery.com. Point it at the bakery site and tell me which DNS records I need."
+      ],
       "destructive": false,
       "idempotent": true,
       "openWorld": true,
@@ -443,6 +449,9 @@
     },
     "domain_status": {
       "tool": true,
+      "asks": [
+        "I changed the DNS yesterday. Is grovebakery.com ready to serve the site with HTTPS?"
+      ],
       "readOnly": true,
       "openWorld": true,
       "title": "Check a domain",
@@ -464,6 +473,9 @@
     },
     "domain_detach": {
       "tool": true,
+      "asks": [
+        "Stop serving the site at grovebakery.com, but leave the app and my registration in place."
+      ],
       "role": "owner",
       "destructive": true,
       "idempotent": true,
@@ -494,6 +506,9 @@
     },
     "domain_search": {
       "tool": true,
+      "asks": [
+        "Is grovebakery.com available to buy, and how much would it cost?"
+      ],
       "readOnly": true,
       "openWorld": true,
       "title": "Search for a domain to buy",

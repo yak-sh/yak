@@ -1839,6 +1839,9 @@
     },
     "session_peek": {
       "tool": true,
+      "asks": [
+        "Show me the end of the background agent’s transcript and whether it’s still working."
+      ],
       "page": true,
       "noun": "session",
       "verb": "peek",

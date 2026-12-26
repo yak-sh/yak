@@ -34,6 +34,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Keep each delivered set of source files as a commit and let the developer clone it."
+  ],
   "description": "Builds Git trees and commits from a file manifest, stores the objects as graph entities, and serves clones and pushes over Git smart HTTP.",
   "dependencies": {
     "@yaks/blob": "0.2.43",

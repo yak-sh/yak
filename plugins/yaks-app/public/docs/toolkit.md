@@ -3,6 +3,9 @@ doc:
   title: The Toolkit
 guide:
   slug: toolkit
+  asks:
+    - say: 'Use the platform’s built-in controls for the order page instead of writing another set of controls from scratch.'
+      needs: ['package:@yaks/ui']
   brief: everything an app builds with, a line each — the kit's parts, every @yaks package, the platform's features
   description: >-
     Everything a yaks app builds with, whichever starter it began from or

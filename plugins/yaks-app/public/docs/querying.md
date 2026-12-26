@@ -3,6 +3,9 @@ doc:
   title: Query Syntax
 guide:
   slug: querying
+  asks:
+    - say: 'Show the five most recent unpaid orders and only the details needed to follow up.'
+      needs: ['tool:graph_query']
   brief: the query filter grammar, with examples
   description: >-
     The filter grammar used everywhere a store is read (watch(), readOnce(),

@@ -7,6 +7,9 @@
   "$defs": {
     "operator_chat": {
       "tool": true,
+      "asks": [
+        "Give our workspace assistant the approved plan and ask it to build the registration page."
+      ],
       "destructive": true,
       "title": "Ask your space's operator",
       "step": {
@@ -57,6 +60,9 @@
     },
     "operator_run": {
       "tool": true,
+      "asks": [
+        "Our older automation needs to pass a build request to the workspace assistant using the same interface it used before."
+      ],
       "destructive": true,
       "title": "Ask your space's operator (alias)",
       "step": {
@@ -107,6 +113,9 @@
     },
     "conversation_projects": {
       "tool": true,
+      "asks": [
+        "Which of my workspaces have an assistant I can ask to work on their apps?"
+      ],
       "readOnly": true,
       "title": "List the spaces you can talk in",
       "step": {
@@ -119,6 +128,9 @@
     },
     "conversation_start": {
       "tool": true,
+      "asks": [
+        "Start a separate conversation with the bakery’s assistant about the menu and return its ID right away."
+      ],
       "destructive": true,
       "title": "Start talking with your operator",
       "step": {
@@ -175,6 +187,9 @@
     },
     "conversation_send": {
       "tool": true,
+      "asks": [
+        "In that conversation, add “Don’t include prices yet.” I don’t need to wait for a reply."
+      ],
       "destructive": true,
       "title": "Say more to your operator",
       "step": {
@@ -237,6 +252,9 @@
     },
     "conversation_read": {
       "tool": true,
+      "asks": [
+        "Show me the recent messages in my menu conversation with the workspace assistant, including any reply in progress."
+      ],
       "readOnly": true,
       "title": "Read a conversation",
       "step": {
@@ -286,6 +304,9 @@
     },
     "conversation_recent": {
       "tool": true,
+      "asks": [
+        "Which conversations have I had recently with the bakery’s assistant?"
+      ],
       "readOnly": true,
       "title": "List your operator conversations",
       "step": {
@@ -312,6 +333,9 @@
     },
     "helper_spawn": {
       "tool": true,
+      "asks": [
+        "Our older chat integration needs to start a helper on the existing task and send progress back to the same chat."
+      ],
       "destructive": true,
       "title": "Start a helper in your operator chat",
       "step": {
@@ -365,6 +389,9 @@
     },
     "operator_read": {
       "tool": true,
+      "asks": [
+        "Show me the detailed work the workspace assistant did on the menu task, including which files it changed."
+      ],
       "readOnly": true,
       "title": "Read your operator's work",
       "step": {
@@ -415,6 +442,9 @@
     },
     "operator_remove": {
       "tool": true,
+      "asks": [
+        "Put the fixture conversation and its private work history in the trash. Don’t change the app."
+      ],
       "destructive": true,
       "title": "Remove your operator's work",
       "step": {
@@ -441,6 +471,9 @@
     },
     "operator_settle": {
       "tool": true,
+      "asks": [
+        "Close the unanswered approval request left behind by our test, without approving it."
+      ],
       "destructive": true,
       "title": "Settle what your operator asked",
       "step": {
@@ -468,6 +501,9 @@
     },
     "operator_stop": {
       "tool": true,
+      "asks": [
+        "Stop the workspace assistant’s current menu build and any helpers it started."
+      ],
       "destructive": true,
       "title": "Stop an operator conversation",
       "step": {
@@ -491,6 +527,9 @@
     },
     "operator_retry": {
       "tool": true,
+      "asks": [
+        "The receipt request failed when its connection was down. Re-run that exact request now that I’ve fixed the connection."
+      ],
       "destructive": false,
       "title": "Retry an operator request",
       "step": {

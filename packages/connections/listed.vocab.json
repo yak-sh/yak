@@ -7,6 +7,9 @@
   "$defs": {
     "connection_need": {
       "tool": true,
+      "asks": [
+        "The app will call an outside API. Ask me to connect my account securely instead of pasting a key in chat."
+      ],
       "destructive": false,
       "idempotent": true,
       "title": "Say an app needs a key or a sign-in",
@@ -107,6 +110,9 @@
     },
     "connection_list": {
       "tool": true,
+      "asks": [
+        "Which outside accounts does this workspace already have set up, and which apps use each one?"
+      ],
       "readOnly": true,
       "title": "List connections",
       "step": {
@@ -123,6 +129,9 @@
     },
     "app_secret_set": {
       "tool": true,
+      "asks": [
+        "Keep the old deployed automation working when it stores a new worker environment key through its older connector interface."
+      ],
       "destructive": true,
       "idempotent": true,
       "title": "Set a worker secret (listed name)",
@@ -156,6 +165,9 @@
     },
     "app_secret_list": {
       "tool": true,
+      "asks": [
+        "Our older automation needs to check which environment keys the worker can read, without seeing any values."
+      ],
       "readOnly": true,
       "title": "List worker secrets (listed name)",
       "step": {
@@ -178,6 +190,9 @@
     },
     "app_secret_remove": {
       "tool": true,
+      "asks": [
+        "Use the older connector interface our automation already supports to detach an environment key from the app."
+      ],
       "destructive": true,
       "idempotent": true,
       "title": "Remove a worker secret (listed name)",

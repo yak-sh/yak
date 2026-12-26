@@ -3,6 +3,9 @@ doc:
   title: Errors and Rollback
 guide:
   slug: errors
+  asks:
+    - say: 'The checkout screen started crashing after this morning’s release. Find the error reports before changing anything.'
+      needs: ['tool:app_errors']
   brief: error codes, error reports, rollback and the trash
   description: >-
     The error codes an ./api/ endpoint refuses with and how a page shows them,

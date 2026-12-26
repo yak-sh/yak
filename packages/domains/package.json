@@ -19,6 +19,9 @@
     "./transfer": "./transfer.ts"
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Let each site owner look up an available web address, register it and attach it to their site."
+  ],
   "description": "Search, price, register and renew domains for a space and attach them to an app with its DNS records.",
   "dependencies": {
     "@yaks/outside": "0.2.43",

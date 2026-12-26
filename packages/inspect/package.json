@@ -19,6 +19,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Let a maintainer see which schema, packages and record relationships the app is working with from one page."
+  ],
   "description": "Inspect views: graph entities, vocabulary components, packages, properties, query rows and the map, drawn through the host’s shared renderer registry.",
   "dependencies": {
     "@yaks/edge": "0.2.43",

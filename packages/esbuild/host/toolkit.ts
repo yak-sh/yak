@@ -33,7 +33,9 @@ export type Toolkit = {
   ux: string[]
   /** Every @yaks package an app names as a "platform" dependency, with the
    * first sentence of what it says it is. */
-  packages: { name: string; says: string }[]
+  packages: { name: string; says: string; asks?: readonly string[] }[]
+  /** Recall requests by the exact exported name, not shown in the guide. */
+  partAsks?: Record<string, string[]>
 }
 
 /** A guide page, as the guide tool lists it. */
@@ -44,6 +46,7 @@ export type Manifest = {
   name?: string
   description?: string
   runs?: Record<string, string[]>
+  asks?: readonly string[]
 }
 
 // A page compiled by app_deploy reaches the packages with exports that run in
@@ -76,19 +79,48 @@ export let exported = (source: string): string[] => [
 // helper (drag) are module detail.
 let part = (name: string) => /^[A-Z][a-z]|^use[A-Z]/.test(name)
 
+// The export list determines which parts exist. A comment only supplies asks
+// for a name that exports; deleting an export cannot leave a phantom part.
+let asksIn = (source: string, names: string[], pkg: string) => {
+  let asks: Record<string, string[]> = {}
+  for (
+    let [, name, said] of source.matchAll(
+      /^\s*\/\/ @ask (\w+) ("[^\n]+")\s*$/gm,
+    )
+  ) {
+    if (names.includes(name)) {
+      ;(asks[`${pkg}/${name}`] ??= []).push(JSON.parse(said))
+    }
+  }
+  return asks
+}
+
 /** The toolkit, from every workspace package's manifest and the source of
  * the modules the kit's parts are exported from. */
 export let declared = (
   manifests: Manifest[],
   kit: { ui: string; ux: string },
-): Toolkit => ({
-  ui: exported(kit.ui).filter(part).sort(),
-  ux: exported(kit.ux).filter(part).sort(),
-  packages: manifests
-    .filter((m) => m.name?.startsWith('@yaks/') && browser(m))
-    .map((m) => ({ name: m.name!, says: sentence(m.description ?? '') }))
-    .sort((a, b) => a.name.localeCompare(b.name)),
-})
+): Toolkit => {
+  let ui = exported(kit.ui).filter(part).sort()
+  let ux = exported(kit.ux).filter(part).sort()
+  let partAsks = {
+    ...asksIn(kit.ui, ui, '@yaks/ui'),
+    ...asksIn(kit.ux, ux, '@yaks/ux'),
+  }
+  return {
+    ui,
+    ux,
+    packages: manifests
+      .filter((m) => m.name?.startsWith('@yaks/') && browser(m))
+      .map((m) => ({
+        name: m.name!,
+        says: sentence(m.description ?? ''),
+        ...m.asks ? { asks: m.asks } : {},
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    ...Object.keys(partAsks).length ? { partAsks } : {},
+  }
+}
 
 let and = (words: string[]) =>
   words.length < 2

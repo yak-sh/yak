@@ -32,6 +32,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Let the page read our graph, remember data locally and update when someone edits a record elsewhere."
+  ],
   "description": "Assembles a browser graph with server synchronization, reactive queries, and IndexedDB persistence for local components and retained server data.",
   "dependencies": {
     "@yaks/alias": "0.2.43",

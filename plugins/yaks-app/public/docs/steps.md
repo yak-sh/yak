@@ -3,6 +3,9 @@ doc:
   title: Workflow Steps From Claude Code
 guide:
   slug: steps
+  asks:
+    - say: 'Find the work our separate coding assistant is expected to finish for the book and submit the result it produces.'
+      needs: ['tool:step_list', 'tool:step_answer']
   brief: workflow steps your own agent does, such as Claude Code on your own subscription
   description: >-
     A workflow step done by the person's own agent: Claude Code, or any agent

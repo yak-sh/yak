@@ -21,6 +21,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "When the error tracker records a new recurring failure, open a repair task and hand it to a fixer."
+  ],
   "description": "Follows tracker bugs to file tasks and request fixers.",
   "dependencies": {
     "@yaks/api": "0.2.43",

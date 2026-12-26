@@ -3,6 +3,9 @@ doc:
   title: Files and Uploads
 guide:
   slug: files
+  asks:
+    - say: 'Let people attach a photo when they add a recipe, and show it beside the recipe later.'
+      needs: ['api:./api/blob']
   brief: private draft previews, files, releases, uploads, guest album links, erasing uploads for good, photos of other people and children, searchable PDFs and web pages, scanned documents, document questions and page citations
   description: >-
     Build and check a private draft with app_preview before app_deploy: phone

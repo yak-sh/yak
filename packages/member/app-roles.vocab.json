@@ -7,6 +7,9 @@
   "$defs": {
     "app_roles": {
       "tool": true,
+      "asks": [
+        "For the budget app, who can see which records today, and who reviews their proposed code changes?"
+      ],
       "role": "owner",
       "readOnly": true,
       "title": "App roles",
@@ -31,6 +34,9 @@
     },
     "role_set": {
       "tool": true,
+      "asks": [
+        "Give the finance team a named permission on the budget app that lets them see salary records and nothing else."
+      ],
       "role": "owner",
       "destructive": true,
       "title": "Define app role",
@@ -108,6 +114,9 @@
     },
     "role_remove": {
       "tool": true,
+      "asks": [
+        "Remove the old bookkeeper permission from the budget app; nobody should be assigned it anymore."
+      ],
       "role": "owner",
       "destructive": true,
       "title": "Remove app role",
@@ -137,6 +146,9 @@
     },
     "member_roles": {
       "tool": true,
+      "asks": [
+        "Sam already has an account. Give them the finance team’s permission on this app and remove their old permission."
+      ],
       "role": "owner",
       "destructive": true,
       "idempotent": true,

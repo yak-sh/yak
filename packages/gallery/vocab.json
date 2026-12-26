@@ -7,6 +7,9 @@
   "$defs": {
     "app_publish": {
       "tool": true,
+      "asks": [
+        "Offer my retreat registration app as a template other people can take a copy of."
+      ],
       "destructive": false,
       "idempotent": true,
       "openWorld": true,
@@ -93,6 +96,9 @@
     },
     "app_unpublish": {
       "tool": true,
+      "asks": [
+        "Stop offering my retreat app for new installs. Leave people’s copies and my original working."
+      ],
       "destructive": true,
       "idempotent": true,
       "openWorld": true,
@@ -120,6 +126,9 @@
     },
     "app_published": {
       "tool": true,
+      "asks": [
+        "Show me the latest apps people have made available for others to install, with their installation names."
+      ],
       "readOnly": true,
       "title": "List published apps",
       "step": {
@@ -154,6 +163,9 @@
     },
     "app_install": {
       "tool": true,
+      "asks": [
+        "Give our club its own copy of that published potluck planner, separate from the original."
+      ],
       "destructive": false,
       "title": "Install a published app",
       "step": {
@@ -194,6 +206,9 @@
     },
     "app_update": {
       "tool": true,
+      "asks": [
+        "Move the installed potluck planner to the version its author is currently offering."
+      ],
       "destructive": true,
       "idempotent": true,
       "title": "Update an installed app",
@@ -224,6 +239,9 @@
     },
     "gallery_review": {
       "tool": true,
+      "asks": [
+        "As platform owner, approve this reviewed template for the public showcase."
+      ],
       "idempotent": true,
       "destructive": false,
       "title": "Review a gallery listing",
@@ -291,6 +309,9 @@
     },
     "gallery_feature": {
       "tool": true,
+      "asks": [
+        "As platform owner, give the recipe box a featured spot in the public showcase."
+      ],
       "idempotent": true,
       "destructive": false,
       "title": "Feature something shared on yaks.app",
@@ -336,6 +357,9 @@
     },
     "app_rate": {
       "tool": true,
+      "asks": [
+        "Give the published potluck planner four stars from our club. Say that it handled sign-ups well."
+      ],
       "idempotent": false,
       "destructive": false,
       "title": "Rate something your space installed",
@@ -375,6 +399,9 @@
     },
     "gallery_code_review": {
       "tool": true,
+      "asks": [
+        "Record the assigned source review of this gallery submission for the platform owner, without approving the public listing yourself."
+      ],
       "idempotent": false,
       "destructive": false,
       "title": "Review a gallery app's code",
@@ -443,6 +470,9 @@
     },
     "gallery_search": {
       "tool": true,
+      "asks": [
+        "Find something someone has already built that we could use for a neighborhood potluck."
+      ],
       "readOnly": true,
       "title": "Search the gallery",
       "step": {

@@ -19,6 +19,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Let a background worker ask the graph owner for reads over a message port instead of sharing its state."
+  ],
   "description": "Threads serving a graph's roles, by their own connection or over a MessagePort to the graph that owns the data.",
   "dependencies": {
     "@yaks/effects": "0.2.43",

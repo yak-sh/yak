@@ -3,6 +3,9 @@ doc:
   title: Memories
 guide:
   slug: memory
+  asks:
+    - say: 'Remember for anyone who works on these apps that our recipe amounts should always use grams.'
+      needs: ['tool:memory_save']
   brief: store_memory_save and store_memory_recall, the person's words verbatim
   description: >-
     store_memory_save and store_memory_recall: keeping what the person said

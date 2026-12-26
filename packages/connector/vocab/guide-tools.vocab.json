@@ -4,6 +4,9 @@
   "$defs": {
     "guide": {
       "tool": true,
+      "asks": [
+        "Show me the platform’s official instructions for letting customers sign in to an app."
+      ],
       "title": "Read the guide",
       "step": {
         "doing": "Checking the yaks.app guide…",

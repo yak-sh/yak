@@ -3,6 +3,9 @@ doc:
   title: UI Kits
 guide:
   slug: kits
+  asks:
+    - say: 'Make the order screen use shared page and form controls so it matches the rest of the app.'
+      needs: ['package:@yaks/ui', 'package:@yaks/ux']
   brief: the interactive app starter and shared controls, including menus, popovers, autocomplete, dialogs and tabs
   description: >-
     Every app starts on the UI kit starter app_new stages. Build

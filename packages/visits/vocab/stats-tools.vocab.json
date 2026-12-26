@@ -7,6 +7,9 @@
   "$defs": {
     "app_stats": {
       "tool": true,
+      "asks": [
+        "How many people visited the shop’s site this week, and where did they come from?"
+      ],
       "readOnly": true,
       "openWorld": true,
       "title": "Read app traffic",

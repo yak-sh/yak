@@ -7,6 +7,9 @@
   "$defs": {
     "connection_attach": {
       "tool": true,
+      "asks": [
+        "The workspace already signed into the email service. Let this app use that same sign-in without asking me for another key."
+      ],
       "role": "owner",
       "destructive": false,
       "idempotent": true,
@@ -48,6 +51,9 @@
     },
     "connection_lend": {
       "tool": true,
+      "asks": [
+        "Let people who install a copy of my app use our shared service account, but cap how many calls each copy can make."
+      ],
       "role": "owner",
       "destructive": false,
       "idempotent": true,
@@ -90,6 +96,9 @@
     },
     "secret_set": {
       "tool": true,
+      "asks": [
+        "The worker needs to read the key I’ve supplied securely under the environment name CATALOG_KEY."
+      ],
       "destructive": true,
       "idempotent": true,
       "title": "Set a worker secret",
@@ -124,6 +133,9 @@
     },
     "secret_list": {
       "tool": true,
+      "asks": [
+        "Which environment names can the app’s worker use for keys? Don’t show the values."
+      ],
       "readOnly": true,
       "title": "List worker secrets",
       "step": {
@@ -146,6 +158,9 @@
     },
     "secret_remove": {
       "tool": true,
+      "asks": [
+        "Stop the test app from reading CATALOG_KEY. Keep the workspace’s existing sign-in for the other apps."
+      ],
       "destructive": true,
       "idempotent": true,
       "title": "Remove a worker secret",
@@ -174,6 +189,9 @@
     },
     "search_stats": {
       "tool": true,
+      "asks": [
+        "How often did our site appear in Google search, and which search phrases brought people in?"
+      ],
       "readOnly": true,
       "openWorld": true,
       "title": "Read Google Search numbers",
@@ -215,6 +233,9 @@
     },
     "search_inspect": {
       "tool": true,
+      "asks": [
+        "Check whether Google has indexed the bakery’s menu page, and tell me what Google says about that specific URL."
+      ],
       "readOnly": true,
       "openWorld": true,
       "title": "Ask Google whether a page is indexed",
@@ -244,6 +265,9 @@
     },
     "search_sitemap": {
       "tool": true,
+      "asks": [
+        "Submit the bakery site’s new sitemap to Google so it can find the new menu pages."
+      ],
       "destructive": false,
       "openWorld": true,
       "title": "Submit a sitemap to Google",
@@ -272,6 +296,9 @@
     },
     "service_connect": {
       "tool": true,
+      "asks": [
+        "Connect the outside tool service at this HTTPS address to our workspace so my assistant can use its actions."
+      ],
       "role": "viewer",
       "destructive": false,
       "idempotent": true,
@@ -309,6 +336,9 @@
     },
     "integration_publish": {
       "tool": true,
+      "asks": [
+        "Let other workspaces find and connect to the service we’ve already set up for our inventory API."
+      ],
       "destructive": true,
       "idempotent": true,
       "title": "Publish an app service",
@@ -349,6 +379,9 @@
     },
     "integration_set": {
       "tool": true,
+      "asks": [
+        "Update the instructions people see when they connect to our inventory service; the key now comes from its account settings."
+      ],
       "destructive": true,
       "idempotent": true,
       "title": "Describe or list a custom integration",
@@ -405,6 +438,9 @@
     },
     "integration_list": {
       "tool": true,
+      "asks": [
+        "Which outside services can our workspace connect to, including the one we defined ourselves?"
+      ],
       "readOnly": true,
       "title": "Search the integration directory",
       "step": {

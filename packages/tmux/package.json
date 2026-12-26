@@ -15,6 +15,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Let me reopen the terminal pane a background job is already writing to rather than starting another."
+  ],
   "description": "A tmux pane as an entity: what is running in the terminal somebody is watching, and the target string tmux accepts.",
   "dependencies": {
     "@yaks/vocab": "0.2.43"

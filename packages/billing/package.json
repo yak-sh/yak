@@ -46,6 +46,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Show each workspace what its plan includes and how much of this month's allowance it has used."
+  ],
   "description": "What a space on a hosting platform pays and uses: plans, trials, comps, the month's meter, budgets and where a space stands against them.",
   "dependencies": {
     "@yaks/blob": "0.2.43",

@@ -15,6 +15,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "As staff enter a data search expression, offer matching field names and valid completions."
+  ],
   "description": "The query field: completion wherever a query is typed, in a browser and in a terminal, its state a component in the page's own graph and its parts @yaks/ui's.",
   "dependencies": {
     "@yaks/query": "0.2.43",

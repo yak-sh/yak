@@ -3,6 +3,9 @@ doc:
   title: Visual Design
 guide:
   slug: design
+  asks:
+    - say: 'Make the signup page much easier to scan on a phone, with stronger contrast and space between the form sections.'
+      needs: ['file:theme.css']
   brief: layout, type, color, motion, wording and the look of a page that was made by default
   description: >-
     How a yaks app's pages should look and read. Settling on a subject,

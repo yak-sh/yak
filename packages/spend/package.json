@@ -28,6 +28,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Show which assistant sessions and tools accounted for the most model tokens this week."
+  ],
   "description": "Where model tokens go: each day's requests tallied by part of the context, session, task, model and large entry, at the price paid, beside each plan limit's pace, and a page that reads the tallies so looking costs nothing.",
   "dependencies": {
     "@yaks/api": "0.2.43",

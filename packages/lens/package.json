@@ -16,6 +16,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Let the same JSON change move records forward and back between two shapes without losing information."
+  ],
   "description": "Compiles reversible JSON document changes, with graph bundle, query, and migration adapters.",
   "dependencies": {
     "@yaks/fp": "0.2.43",

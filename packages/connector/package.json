@@ -58,6 +58,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Give people's own assistants a place to discover and use the actions our workspace makes available."
+  ],
   "description": "The MCP connector: a person's connected agents, the guide they read, commands, and what a host lends tools that work across a person's spaces.",
   "dependencies": {
     "@yaks/api": "0.2.43",

@@ -17,6 +17,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Let people in the same room talk through their microphones while the app keeps the account key on the server."
+  ],
   "description": "Voice between pages over Cloudflare Realtime: a page joins a session, publishes its microphone and hears the tracks it asks for, and a host answers the door that keeps the secret, the sessions and the meter.",
   "dependencies": {
     "@yaks/effects": "0.2.43",

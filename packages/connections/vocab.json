@@ -851,6 +851,9 @@
     },
     "connection_need": {
       "tool": true,
+      "asks": [
+        "Create the request in the selected store for its owner to connect the outside account. It should appear with their outstanding work."
+      ],
       "destructive": false,
       "noun": "connection",
       "verb": "need",
@@ -1081,6 +1084,9 @@
     },
     "connection_list": {
       "tool": true,
+      "asks": [
+        "From this space’s connection records, list the connections owned by me personally rather than ones the workspace owns."
+      ],
       "noun": "connection",
       "verb": "list",
       "title": "List connections",

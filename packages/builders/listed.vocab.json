@@ -7,6 +7,9 @@
   "$defs": {
     "builder_choose": {
       "tool": true,
+      "asks": [
+        "Use the second generated cover you kept for this book. Don’t generate another image."
+      ],
       "destructive": false,
       "idempotent": true,
       "title": "Choose an output take",
@@ -35,6 +38,9 @@
     },
     "builder_build": {
       "tool": true,
+      "asks": [
+        "Generate the missing catalog captions now, but keep any current captions whose inputs haven’t changed."
+      ],
       "destructive": false,
       "openWorld": true,
       "title": "Run an app's builder now",
@@ -99,6 +105,9 @@
     },
     "builder_supply": {
       "tool": true,
+      "asks": [
+        "Use the cover PDF I already uploaded as the current build’s cover output instead of asking a model for one."
+      ],
       "destructive": false,
       "idempotent": true,
       "title": "Supply a builder artifact",

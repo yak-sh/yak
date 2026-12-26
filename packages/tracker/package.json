@@ -74,6 +74,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Group repeated errors as one bug and preserve individual reports without interrupting visitors."
+  ],
   "description": "Groups tracked errors into bugs, reports without interrupting callers, and retains their occurrences.",
   "dependencies": {
     "@jridgewell/trace-mapping": "^0.3.31",

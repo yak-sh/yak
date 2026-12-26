@@ -293,6 +293,9 @@
     },
     "mail_show": {
       "tool": true,
+      "asks": [
+        "Open the full message I selected, with its headers and the other messages in the same thread."
+      ],
       "page": true,
       "destructive": false,
       "noun": "mail",
@@ -321,6 +324,9 @@
     },
     "mail_reply": {
       "tool": true,
+      "asks": [
+        "Reply in the same thread to the person who wrote to the app: “Your application is complete.”"
+      ],
       "noun": "mail",
       "verb": "reply",
       "title": "Reply to a mail message",
@@ -366,6 +372,9 @@
     },
     "mail_send": {
       "tool": true,
+      "asks": [
+        "Send a new email from the app’s configured address and attach the PDF that’s already in its store."
+      ],
       "noun": "mail",
       "verb": "send",
       "title": "Send a mail message",
@@ -424,6 +433,9 @@
     },
     "mail_check": {
       "tool": true,
+      "asks": [
+        "Check the app’s received email records for messages without a sender; I’m trying to find why they can’t be answered."
+      ],
       "noun": "mail",
       "verb": "check",
       "title": "Check the mail",

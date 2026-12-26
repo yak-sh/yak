@@ -139,3 +139,21 @@ test('an app without the kit is told what it gave up and what its own files star
     said,
   )
 })
+
+test('recall requests belong to actual exports and browser packages', () => {
+  let kit = declared(
+    [{
+      name: '@yaks/ui',
+      runs: { '.': ['browser'] },
+      asks: ['Make the controls match.'],
+    }],
+    {
+      ui: `// @ask Button "Give me a way to open this."
+export { Button } from './Button.ts'
+// @ask Removed "This export no longer exists."`,
+      ux: '',
+    },
+  )
+  equal(kit.packages[0].asks, ['Make the controls match.'])
+  equal(kit.partAsks, { '@yaks/ui/Button': ['Give me a way to open this.'] })
+})

@@ -3,6 +3,9 @@
   "type": "module",
   "license": "Apache-2.0",
   "name": "@yaks/directory",
+  "asks": [
+    "Give the host a central record of each workspace, its apps, and which address belongs to each."
+  ],
   "description": "The directory store for spaces, apps and their shared state: storage configuration, reads, writes and tools.",
   "exports": {
     "./tools": "./space-mutations-tools.ts",

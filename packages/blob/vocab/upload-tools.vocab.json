@@ -7,6 +7,9 @@
   "$defs": {
     "app_upload": {
       "tool": true,
+      "asks": [
+        "Save the original PDF attached to this ChatGPT message in the handbook app’s uploads, not in its source files."
+      ],
       "destructive": false,
       "openWorld": true,
       "meta": {
@@ -67,6 +70,9 @@
     },
     "app_upload_link": {
       "tool": true,
+      "asks": [
+        "I have a large archive on my computer. Give this assistant an authorized place to upload the bytes directly to my app."
+      ],
       "destructive": false,
       "title": "Binary upload link",
       "step": {

@@ -7,6 +7,9 @@
   "$defs": {
     "friend_list": {
       "tool": true,
+      "asks": [
+        "Who’s waiting for me to accept their invitation to connect, and who am I already connected to?"
+      ],
       "destructive": false,
       "idempotent": true,
       "role": "self",
@@ -21,6 +24,7 @@
     },
     "friend_add": {
       "tool": true,
+      "asks": ["Add Sam as a friend here. They sign in as sam@example.com."],
       "destructive": false,
       "idempotent": true,
       "role": "self",
@@ -44,6 +48,9 @@
     },
     "friend_remove": {
       "tool": true,
+      "asks": [
+        "Remove Sam from my friends here without sending them a message."
+      ],
       "destructive": true,
       "idempotent": true,
       "role": "self",
@@ -67,6 +74,9 @@
     },
     "friend_presence": {
       "tool": true,
+      "asks": [
+        "I’d rather my friends not see whether I’m online or what page I have open."
+      ],
       "destructive": false,
       "idempotent": true,
       "role": "self",
@@ -89,6 +99,9 @@
     },
     "friend_message": {
       "tool": true,
+      "asks": [
+        "Send Sam a private note here: “I found the list. I’ll bring it on Saturday.”"
+      ],
       "destructive": true,
       "role": "self",
       "title": "Message a friend",
@@ -115,6 +128,7 @@
     },
     "friend_messages": {
       "tool": true,
+      "asks": ["Show me what Sam and I last said to each other here."],
       "destructive": false,
       "idempotent": true,
       "role": "self",

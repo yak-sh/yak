@@ -27,6 +27,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Let people watch an order or mute it, and bring updates to them only where they are available."
+  ],
   "description": "How somebody is notified: a knock aimed at an entity, what they watch or mute, an open conversation, and where they are available right now.",
   "dependencies": {
     "@yaks/graph": "0.2.43",

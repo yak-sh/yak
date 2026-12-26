@@ -7,6 +7,9 @@
   "$defs": {
     "browser_connections": {
       "tool": true,
+      "asks": [
+        "Which website sign-ins has this workspace saved for its managed browser? Don’t show passwords."
+      ],
       "readOnly": true,
       "title": "Browser connections",
       "step": {
@@ -24,6 +27,9 @@
     },
     "browser_start": {
       "tool": true,
+      "asks": [
+        "Open a separate browser and sign in to the test order portal with the sign-in we’ve already saved."
+      ],
       "destructive": false,
       "openWorld": true,
       "title": "Start a managed browser",
@@ -54,6 +60,9 @@
     },
     "browser_act": {
       "tool": true,
+      "asks": [
+        "In the browser you already opened, press the “Orders” tab and tell me what shows up."
+      ],
       "destructive": true,
       "openWorld": true,
       "title": "Use a managed browser",

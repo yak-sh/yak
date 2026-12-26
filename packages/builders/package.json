@@ -25,6 +25,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Whenever a product photo changes, produce a named caption for that product and keep the existing captions for the rest."
+  ],
   "description": "Build query-selected graph inputs into stable, named output entities.",
   "dependencies": {
     "@yaks/edge": "0.2.43",

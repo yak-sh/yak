@@ -26,6 +26,9 @@
     ]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Run an isolated fresh assistant with just the instructions, model, and actions supplied for the exercise."
+  ],
   "description": "Runs agent sessions over a yak graph: what the session runner is lent (models, tools, skills and a machine, where the host has one) and the terminal app.",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",

@@ -7,6 +7,9 @@
   "$defs": {
     "session_spawn": {
       "tool": true,
+      "asks": [
+        "Start an agent on the existing checkout task with the assistant provider we configured."
+      ],
       "destructive": false,
       "noun": "session",
       "verb": "spawn",
@@ -152,6 +155,9 @@
     },
     "session_stop": {
       "tool": true,
+      "asks": [
+        "Stop the background agent working on the old checkout task and its helpers."
+      ],
       "destructive": true,
       "noun": "session",
       "verb": "stop",
@@ -173,6 +179,9 @@
     },
     "machine_register": {
       "tool": true,
+      "asks": [
+        "Register my own build computer so assistants in this space can use the coding CLI installed there."
+      ],
       "destructive": false,
       "noun": "machine",
       "verb": "register",
@@ -203,6 +212,9 @@
     },
     "machine_remove": {
       "tool": true,
+      "asks": [
+        "Retire my old build computer and take its coding providers off the available list."
+      ],
       "noun": "machine",
       "verb": "remove",
       "title": "Remove a registered machine",
@@ -227,6 +239,9 @@
     },
     "session_take": {
       "tool": true,
+      "asks": [
+        "I’m setting up our own registered runner. Fetch its oldest unclaimed job so it can begin running it."
+      ],
       "applied": true,
       "destructive": false,
       "noun": "session",
@@ -245,6 +260,9 @@
     },
     "session_log": {
       "tool": true,
+      "asks": [
+        "Send the latest output and exit code from the registered runner back to the job’s transcript."
+      ],
       "destructive": false,
       "noun": "session",
       "verb": "log",
