@@ -141,6 +141,19 @@ export let toolkits = (catalog: Catalog): Toolkits =>
     }]),
   )
 
+/** Where a deploy keeps the catalog whose {@link Toolkits}, as JSON, have the
+ * SHA-256 `made`. It is put there before the version it belongs to serves, so
+ * a compile that read those digests finds their catalog whichever version
+ * answers it next.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(catalogKey('ab12'), '.platform-assets/_compiler/ab12.json')
+ * ```
+ */
+export let catalogKey = (made: string): string =>
+  `.platform-assets/_compiler/${made}.json`
+
 /** The compiler's own entry among the toolkit's digests, where a host keeps
  * one: the source of this package, which makes what pages compile to, as a
  * toolkit package's source makes what they import. No package can be named

@@ -20,6 +20,9 @@ import {
   objectScript,
 } from '@yaks/directory/object-hosts'
 import { DASHBOARD_WARM_VERSION } from '@yaks/platform/routes'
+import { catalogKey } from '@yaks/esbuild/plan'
+import { digest } from '@yaks/graph/sha256'
+import { readTextFile } from '@yaks/file/io'
 import { releaseAssetKey, releaseScript } from '@yaks/web/release-assets'
 import { run as publishModel } from '../model/wrangler.ts'
 
@@ -147,6 +150,16 @@ export let warmDashboard = async (
   }
 }
 
+/** The compiler's catalog among the assets in `dir`, by the digest of the
+ * toolkit.json beside it, which a compile asks for it by
+ * (@yaks/esbuild/app-compiler `serving`). */
+export let keptCatalog = async (
+  dir: string,
+): Promise<Record<string, string>> => {
+  let kit = await readTextFile(join(dir, '_compiler/toolkit.json'))
+  return { [catalogKey(await digest(kit))]: '_compiler/packages.json' }
+}
+
 // The Workers this one is a contract with, deployed from the same commit and
 // to the same environment, so no Worker is ever deployed by hand: yak-out
 // (outbound/) is this Worker's dispatch namespace's outbound Worker, handing
@@ -192,6 +205,7 @@ export let door: Door = {
     first: /^(pages|style)\.[0-9a-f]{10}\.css$/,
     modules: releaseScript,
     key: releaseAssetKey,
+    beside: keptCatalog,
     bucket: 'BLOBS',
   },
   hosts,

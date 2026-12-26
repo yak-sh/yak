@@ -16,7 +16,7 @@ import {
 } from '@std/assert'
 import type { Answer, Ask } from '@yaks/esbuild'
 import { compile as compiler } from '@yaks/esbuild/compile'
-import { toolkits } from '@yaks/esbuild/plan'
+import { catalogKey, toolkits } from '@yaks/esbuild/plan'
 import { compiled, compiled as compiledFile, strip } from '@yaks/esbuild/strip'
 import {
   APP_MODULES,
@@ -1309,6 +1309,40 @@ test('a compile that reads the toolkit of the kernel a deploy replaces reads bot
   await s.tool('app_deploy')
   assert(replaced)
   assertEquals(s.asks.length, 1)
+})
+
+test('a compile between two kernels that go on disagreeing takes the catalog its toolkit names', async () => {
+  await using s = await scenario(compiles)
+  await s.write({ 'index.html': PAGE, 'main.ts': 'let n: number = 1' })
+  let assets = s.env.ASSETS
+  let before = structuredClone(catalog)
+  before['@yaks/client'].version = 'client-source-sha-before'
+  // As a deploy leaves it in the bucket before its kernel serves.
+  let back = later(s)
+  let kit = JSON.stringify(toolkits(catalog))
+  await s.env.BLOBS.put(
+    catalogKey(await digest(kit)),
+    JSON.stringify(catalog),
+  )
+  // toolkit.json always from the kernel after, packages.json from the one
+  // before, as for 17 s in bug 8e64e994.
+  let reads = 0
+  s.env.ASSETS = {
+    fetch: (req: Request) => {
+      if (new URL(req.url).pathname != '/_compiler/packages.json') {
+        return assets.fetch(req)
+      }
+      reads++
+      return Promise.resolve(Response.json(before))
+    },
+  } as Env['ASSETS']
+  try {
+    // The scenario's compiler asserts it is handed `catalog`.
+    await s.tool('app_deploy')
+  } finally {
+    back()
+  }
+  assertEquals([s.asks.length, reads], [1, 1])
 })
 
 test('the walk reads TypeScript through the compiler, and one out of reach refuses in a sentence', async () => {

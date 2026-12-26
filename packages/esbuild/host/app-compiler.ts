@@ -41,7 +41,7 @@ import { keptPack, pagePacks, Unpacked } from './packs.ts'
 import { type Catalog, pins, plan, Unplanned } from '../mod.ts'
 import { resolved } from '../resolve.ts'
 import { asked as registered } from './registry.ts'
-import { toolkits } from '../plan.ts'
+import { catalogKey, type Toolkits, toolkits } from '../plan.ts'
 import type { CompiledPackage, Toolkit } from '../compile.ts'
 import { type Compile, type KeptPackage, PACKER, Unexported } from '../file.ts'
 import {
@@ -165,9 +165,8 @@ let MODULE = `${BUILT}.worker.js`
 // each invocation: a Store's isolate outlives the kernel deploy whose assets it
 // read, and compiles with the catalog of the kernel serving now. A catalog
 // that is not the toolkit it was asked for came from the other kernel of a
-// deploy rolling out, and is kept by nobody: the compiler is `Unsent` for
-// now, as when a deploy replaces it mid-answer (`asked`), so a job's alarm
-// tries again (@yaks/effects `patient`) and a deploy is answered, not reported.
+// deploy rolling out, and is kept by nobody: the one asked for is read from
+// the bucket, where its deploy kept it (`catalogKey`).
 //
 // Only the parsed catalog is kept, and one of them: a compile shares its
 // isolate's 128 MB with every other request there. Its text beside it was at
@@ -175,23 +174,23 @@ let MODULE = `${BUILT}.worker.js`
 // 27e2aa3e). A compile that sends the catalog writes it out again, in about
 // 100 ms.
 let catalogs = new Map<string, Catalog>()
-// The two kernels of a deploy answer the assets side by side for a few
-// seconds: a compile read toolkit.json from the kernel before and
-// packages.json from the one after, 400 ms apart (bug 4116e0b6). Both are
-// read again, a few times, before the compile is `Unsent`.
+// The two kernels of a deploy answer the assets side by side, each path from
+// a kernel of its own for 17 s and more (bugs 4116e0b6, 8e64e994). A toolkit
+// whose catalog the bucket does not hold (kept 30 days, workers/yak/README.md)
+// is read again with its catalog, a few times, before the compile is `Unsent`.
 let AGREE = { tries: 4, wait: 5_000 }
 class Disagree extends Unsent {}
-let serving = async (env: Env): Promise<Catalog> => {
+let serving = async (host: CompileHost, env: Env): Promise<Catalog> => {
   for (let tries = 1;; tries++) {
     try {
-      return await agreed(env)
+      return await agreed(host, env)
     } catch (e) {
       if (!(e instanceof Disagree)) {
         throw e instanceof Unsent ? unsent('', e) : e
       }
       if (tries >= AGREE.tries) {
-        // Two kernels agree again within the tries, so this is ours to fix: a
-        // bug, where an `Unsent` alone is a warning (T-10870).
+        // No kept catalog and no agreement is ours to fix: a bug, where an
+        // `Unsent` alone is a warning (T-10870).
         defect(e, { request: 'compiler catalog' }, { level: 'error' })
         throw e
       }
@@ -200,7 +199,11 @@ let serving = async (env: Env): Promise<Catalog> => {
     }
   }
 }
-let agreed = async (env: Env) => {
+let agrees = (catalog: Catalog, kit: Toolkits) =>
+  Object.entries(toolkits(catalog)).every(([name, { version }]) =>
+    !kit[name] || kit[name].version == version
+  )
+let agreed = async (host: CompileHost, env: Env) => {
   let kit = await current(env)
   let made = await maker(env)
   for (let old of catalogs.keys()) if (old != made) catalogs.delete(old)
@@ -209,17 +212,14 @@ let agreed = async (env: Env) => {
       | Catalog
       | null
     if (!catalog) throw new Error('no compiler catalog among the assets')
-    let other = Object.entries(toolkits(catalog)).some(([name, { version }]) =>
-      !!kit[name] && kit[name].version != version
+    if (agrees(catalog, kit)) return catalog
+    let kept = await host.objects(env.BLOBS).read(catalogKey(made))
+    if (kept) return JSON.parse(decode(kept)) as Catalog
+    throw new Disagree(
+      'yaks.app is between two versions while this compiles; try again ' +
+        'in a minute',
+      60_000,
     )
-    if (other) {
-      throw new Disagree(
-        'yaks.app is between two versions while this compiles; try again ' +
-          'in a minute',
-        60_000,
-      )
-    }
-    return catalog
   }, 1)
 }
 
@@ -437,7 +437,7 @@ let asked = async (
       env,
       JSON.stringify({
         ask,
-        catalog: await serving(env),
+        catalog: await serving(host, env),
         shared: true,
         origin: host.origin(env),
       }),
@@ -596,7 +596,7 @@ export let compiling =
         () => packedIn(host, env, name, version, toolkit, subpath),
         `${subpath ?? name}@${version}`,
       ),
-    catalog: () => serving(env),
+    catalog: () => serving(host, env),
     bundle: async (pack) => {
       let r = await job(env, JSON.stringify({ pack }))
       // A container older or newer than this kernel, while a deploy rolls
@@ -701,7 +701,7 @@ let releasePackages = async (
   imported: Set<string>,
 ) => {
   if (!env.ESBUILD) return
-  let catalog = Object.keys(record).length ? await serving(env) : {}
+  let catalog = Object.keys(record).length ? await serving(host, env) : {}
   await packagesNamed(host, env, [
     ...Object.entries(pins(lock)),
     ...Object.entries(record).flatMap(([name, version]) =>
@@ -719,7 +719,7 @@ let releasePackages = async (
 export let toolkitCompiled =
   (host: CompileHost) => async (env: Env): Promise<void> => {
     if (!env.ESBUILD) return
-    let catalog = await serving(env)
+    let catalog = await serving(host, env)
     await packagesNamed(
       host,
       env,

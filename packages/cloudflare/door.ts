@@ -51,6 +51,9 @@ export type Assets = {
   modules: RegExp
   /** Where a path is kept in that bucket. */
   key: (path: string) => string
+  /** Other files each deploy keeps in that bucket before it goes live, found
+   * in the uploaded directory `dir`: the key of each, and its path there. */
+  beside?: (dir: string) => Promise<Record<string, string>>
   /** The bucket's binding in wrangler.toml. */
   bucket: string
 }

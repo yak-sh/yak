@@ -122,25 +122,29 @@ let bucketOf = async (
   })
 }
 
-/** Keep the browser modules a release's pages may still need after it leaves.
+/** Keep the browser modules a release's pages may still need after it leaves,
+ * and what the door keeps beside them.
  * A module is named by its bytes, so one already kept stays as it is: only the
  * missing are put, since each call spends the account API's rate limit, which
  * builds landing minutes apart share. */
 let archiveModules = async (door: Door, args: string[], headers: Headers) => {
-  let { dir, under, modules, key } = door.assets
+  let { dir, under, modules, key, beside } = door.assets
   let folder = join(door.root, dir, under)
   let blobs = await bucketOf(door, named(args), headers)
   let kept = await blobs.keys(key(`/${under}/`))
-  let files = assetFiles(folder).filter((file) =>
-    modules.test(`/${under}/${file}`) && !kept.has(key(`/${under}/${file}`))
-  )
+  let files = assetFiles(folder)
+    .filter((file) => modules.test(`/${under}/${file}`))
+    .map((file) => [key(`/${under}/${file}`), join(folder, file)])
+    .filter(([at]) => !kept.has(at))
+  let root = join(door.root, dir)
+  for (let [at, file] of Object.entries(await beside?.(root) ?? {})) {
+    if (!(await blobs.keys(at)).has(at)) files.push([at, join(root, file)])
+  }
   await settled(
     Array.from({ length: 8 }, async () => {
       for (let file; (file = files.pop());) {
-        await blobs.put(
-          key(`/${under}/${file}`),
-          await openAsBlob(join(folder, file)),
-        )
+        let [at, path] = file
+        await blobs.put(at, await openAsBlob(path))
       }
     }),
   )
