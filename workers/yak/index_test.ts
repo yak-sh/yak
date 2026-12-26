@@ -13,7 +13,7 @@ import {
   REPL,
   WIRE,
 } from './facets/kernel-worker.ts'
-import { objectHosts } from '@yaks/directory/object-hosts'
+import { BACKUP_METHOD, objectHosts } from '@yaks/directory/object-hosts'
 import { Store } from './graph.ts'
 import { Wire } from './stream.ts'
 import { Builder } from './build.ts'
@@ -28,7 +28,7 @@ import { Repl } from './repl-object.ts'
 let methods = (C: { prototype: object }) =>
   answered(C.prototype).map(([name]) => name).sort()
 
-test('each deferred object answers every method its class has', () => {
+test('each deferred object answers its class and host methods', () => {
   equal(
     [
       objectHosts.Store.methods,
@@ -52,9 +52,22 @@ test('each deferred object answers every method its class has', () => {
       LexiconStore,
       Listening,
       Repl,
-    ]
-      .map(methods),
+    ].map((C) =>
+      C == Store || C == Builder
+        ? [...methods(C), BACKUP_METHOD].sort()
+        : methods(C)
+    ),
   )
+})
+
+test('both private backup methods refuse before the store is loaded when disabled', async () => {
+  for (let C of [entry.Store, entry.Builder]) {
+    let store = new C({}, {}) as Record<
+      typeof BACKUP_METHOD,
+      (ask: unknown) => Promise<Response>
+    >
+    equal((await store[BACKUP_METHOD]({ op: 'copy' })).status, 403)
+  }
 })
 
 // The entry as the runtime loads it: its classes, and its default export.
