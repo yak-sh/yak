@@ -1,5 +1,5 @@
 // deno-lint-ignore-file no-explicit-any -- upstream @db/sqlite (./mod.ts)
-import ffi from './ffi.ts'
+import ffi, { reentrant } from './ffi.ts'
 import { fileURLToPath as fromFileUrl } from 'node:url'
 import {
   SQLITE3_OPEN_CREATE,
@@ -195,8 +195,13 @@ export class Database {
     return this.#handle
   }
 
+  /** Whether SQL run here can call back into JavaScript (./ffi.ts
+   * `reentrant`). */
+  reenters = false
+
   /** Retain a native callback installed on this connection until it closes. */
   keepCallback(callback: Deno.UnsafeCallback): void {
+    this.reenters = true
     this.#callbacks.add(callback)
   }
 
@@ -362,13 +367,21 @@ export class Database {
   exec(sql: string, ...params: RestBindParameters): number {
     if (params.length === 0) {
       const pErr = new BigUint64Array(1)
-      sqlite3_exec(
-        this.#handle,
-        toCString(sql),
-        null,
-        null,
-        new Uint8Array(pErr.buffer),
-      )
+      this.reenters
+        ? reentrant.exec.call(
+          this.#handle,
+          toCString(sql),
+          null,
+          null,
+          new Uint8Array(pErr.buffer),
+        )
+        : sqlite3_exec(
+          this.#handle,
+          toCString(sql),
+          null,
+          null,
+          new Uint8Array(pErr.buffer),
+        )
       const errPtr = Deno.UnsafePointer.create(pErr[0])
       if (errPtr !== null) {
         const err = caused(this.#handle, readCstr(errPtr))

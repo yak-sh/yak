@@ -1,3 +1,4 @@
+// deno-lint-ignore-file no-explicit-any -- a pointer's type is its caller's
 import { sqlitePath } from '../sqlitepath.ts'
 
 const symbols = {
@@ -596,6 +597,10 @@ const symbols = {
     ],
     result: 'pointer',
   },
+
+  // The addresses `reentrant` calls through.
+  step_at: { name: 'sqlite3_step', type: 'pointer' },
+  exec_at: { name: 'sqlite3_exec', type: 'pointer' },
 } as const satisfies Deno.ForeignLibraryInterface
 
 let lib: Deno.DynamicLibrary<typeof symbols>['symbols']
@@ -613,6 +618,22 @@ try {
 const init = lib.sqlite3_initialize()
 if (init !== 0) {
   throw new Error(`Failed to initialize SQLite3: ${init}`)
+}
+
+/** The calls that run SQL, for a connection whose SQL can call back into
+ * JavaScript. V8 calls a library's symbol straight from optimized code, and
+ * aborts the process ("Lazy deopt after a fast API call") when a callback made
+ * during that call invalidates the caller's code. A call through a pointer is
+ * never made that way. It costs about a microsecond more. */
+export const reentrant = {
+  step: new Deno.UnsafeFnPointer(
+    lib.step_at as Deno.PointerObject<any>,
+    symbols.sqlite3_step,
+  ),
+  exec: new Deno.UnsafeFnPointer(
+    lib.exec_at as Deno.PointerObject<any>,
+    symbols.sqlite3_exec,
+  ),
 }
 
 export default lib
