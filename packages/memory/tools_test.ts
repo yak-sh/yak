@@ -717,24 +717,14 @@ test('around reads an entry as grep -C reads a line', async () => {
   )
 })
 
-test('around says what to pass when the id names nothing', async () => {
+test('around says what to pass when the id is nothing or no entry', async () => {
   let g = fresh()
-  await transcript(g)
-  await assertRejects(
-    () => ask('memory_around', { id: 'nope' }, g),
-    Refused,
-    'search finds one by its words',
-  )
-  await assertRejects(
-    () => ask('memory_around', { id: 'S-12' }, g),
-    Refused,
-    'that is a session, not an entry',
-  )
-  await assertRejects(
-    () => ask('memory_around', { id: 'T-12' }, g),
-    Refused,
-    'a short number is not an id here',
-  )
+  await writers(g)
+  let around = (id: string, why: string) =>
+    assertRejects(() => ask('memory_around', { id }, g), Refused, why)
+  await around('nope', 'search finds one by its words')
+  await around('s1', 'it is a session, so pass the id of one entry in it')
+  await around('jeff', 'is no transcript entry: pass the id of one')
 })
 
 test('around says who said what, and each tool call, result or notice in a line, never a request', async () => {
