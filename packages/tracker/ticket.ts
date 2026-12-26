@@ -10,6 +10,8 @@ export type Access = {
   admin?: boolean
   ingest?: boolean
   mark?: boolean
+  /** posts a backup's nightly receipt (./backup.ts) */
+  backup?: boolean
 }
 
 let LABEL = 'yaks.app/tracker'

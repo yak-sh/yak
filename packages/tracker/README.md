@@ -138,6 +138,7 @@ equal((await bugs('open')).length, 1)
 | Export         | Owns                                                                                                         |
 | -------------- | ------------------------------------------------------------------------------------------------------------ |
 | `.`            | Fault keys, grouping patches, regression and retention                                                       |
+| `./backup`     | A nightly backup's receipt and the client that posts it                                                      |
 | `./vocab`      | Tracker words, RAM computations and SQL-derived expressions; `admin_errors`, only for a config that names it |
 | `./report`     | Capture, transport, `coalesce` and a page's reports                                                          |
 | `./instrument` | A class whose construction and every method run inside a given reporting boundary                            |
@@ -1680,6 +1681,43 @@ For a bounded recovery check, copy at most the selected complete segments into
 an isolated spool and use a scratch graph and transport. Do not rename, delete,
 or manually replay the live backlog to infer unattended health. Prove the live
 path with a fresh reporter occurrence and read back its remote bug receipt.
+
+## Backup receipts
+
+The platform's tracker watches the nightly backup by what the backup tells it.
+`@yaks/tracker/backup` posts one receipt per UTC night, over a binding to the
+tracker Worker and signed with its secret:
+
+```ts
+import { receipts } from '@yaks/tracker/backup'
+import { equal } from '@yaks/testing'
+
+let said: unknown[] = []
+let tracker = {
+  fetch: async (request: Request) => {
+    said.push(await request.json())
+    return Response.json({ ok: true })
+  },
+}
+let post = receipts(tracker, 'the tracker secret')
+await post({
+  night: '2027-01-05',
+  status: 'incomplete',
+  expiresAt: '2027-01-09T03:00:00.000Z',
+  missing: 1,
+  reason: 'one store is too full to snapshot',
+})
+equal(said.length, 1)
+```
+
+A `failed` or `incomplete` receipt files its bug at once, and a `complete` one
+resolves nothing. The minute monitor reports what no receipt says: a night with
+none once the day after it has ended, and a newest restorable root within two
+days of expiring. Nights that passed while the tracker was down, forty at most,
+are looked at when it is back. Nothing is reported until `BACKUP_EPOCH` names
+the first night expected. The monitor keeps its own clock, so a copy that never
+started is reported, but it runs on Cloudflare: losing the account takes it with
+the stores it watches, so it can witness nothing for a restore.
 
 ## Hosted in a Worker
 

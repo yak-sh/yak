@@ -62,6 +62,10 @@ name = "MAIL"
 # above is what a deployment without MAIL_VIA sends on.
 [vars]
 MAIL_VIA = "resend"
+# The nightly backup is switched off: no night's receipt is expected and none
+# is reported (@yaks/tracker "Backup receipts"). Switching it on sets the first
+# night expected, a UTC date:
+# BACKUP_EPOCH = "YYYY-MM-DD"
 
 [triggers]
 crons = ["* * * * *"]

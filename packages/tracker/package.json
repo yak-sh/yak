@@ -23,6 +23,7 @@
     "./views": "./views.ts",
     "./routes": "./routes.ts",
     "./ticket": "./ticket.ts",
+    "./backup": "./backup.ts",
     "./remote": "./remote.ts",
     "./poll": "./poll.ts",
     "./fixtime": "./fixtime.ts",

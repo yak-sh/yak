@@ -2,7 +2,13 @@
 // or heartbeat that is healthy again resolves nothing: a failure stays open,
 // and keeps reaching agents, until one fixes its cause and resolves it
 // (M-37965). Its last occurrence says when it stopped.
+//
+// The nightly backup is watched from here by the receipts it posts
+// (../backup.ts), so a copy that never started is noticed by what it did not
+// say, on a clock that is not its scheduler's.
 
+import { sha256 } from '@yaks/graph/sha256'
+import { dated, type Receipt } from '../backup.ts'
 import type { TrackerStore } from './core.ts'
 import { capture, type Context, origin } from '../report.ts'
 
@@ -65,6 +71,142 @@ let down = async (send: typeof fetch, door: Probe) =>
  * no store, and an app's asks the directory, so they fail for different
  * reasons. */
 export let uptime = (door: Probe) => `tracker|platform-uptime|${door.name}`
+
+/** What the monitor keeps about the backup: the key-value storage its
+ * receipts live in, and `epoch`, the first night (`YYYY-MM-DD`) one is
+ * expected of. Without an epoch nothing about the backup is reported. */
+export type Backup = {
+  storage: {
+    get: <T>(key: string) => Promise<T | undefined>
+    put: (key: string, value: unknown) => Promise<void>
+  }
+  epoch?: string
+}
+
+// The receipts door writes `backup-receipts` and the monitor's pass writes the
+// other two keys, so neither overwrites what the other just wrote.
+type Nights = Record<string, Receipt>
+let RECEIPTS = 'backup-receipts'
+// Every night up to this one has been looked at.
+let CHECKED = 'backup-checked'
+// The day the root's expiry was last reported.
+let WARNED = 'backup-warned'
+// Roots expire within weeks: an older night says nothing to act on.
+let KEPT = 40
+let DAY = 86_400_000
+// How close to its end the newest root is reported: a copy has had at least
+// one night in which to replace it.
+let NOTICE = 2 * DAY
+// A night's better ending stands: a later attempt that did worse takes no
+// root away.
+let RANK = { failed: 0, incomplete: 1, complete: 2 }
+
+let day = (time: number) => new Date(time).toISOString().slice(0, 10)
+let next = (night: string) => day(Date.parse(night) + DAY)
+let latest = (nights: Nights): Nights =>
+  Object.fromEntries(Object.entries(nights).sort().slice(-KEPT))
+
+// One fatal occurrence on the bug `fault` names. Its eid says what happened,
+// so what is told twice is counted once.
+let failing = (
+  tracker: Pick<TrackerStore, 'ingest'>,
+  context: Pick<Context, 'tags' | 'commit' | 'during' | 'request'>,
+  now: number,
+) =>
+(fault: string, reason: string, eid?: string) =>
+  tracker.ingest(capture(Error(reason), {
+    sink: () => {},
+    ...context,
+    ...eid ? { eid: sha256(eid) } : {},
+    level: 'fatal',
+    fault,
+    at: new Date(now).toISOString(),
+  }))
+
+/** Takes one night's receipt, and reports a night that did not copy
+ * everything at once. A complete receipt resolves nothing. */
+export let received = async (
+  tracker: Pick<TrackerStore, 'ingest'>,
+  { storage, epoch }: Backup,
+  receipt: Receipt,
+  now = Date.now(),
+  context: Pick<Context, 'tags' | 'commit' | 'during' | 'request'> = origin(
+    'yak-tracker',
+    undefined,
+    'Tracker.backup',
+  ),
+) => {
+  let { night, status, missing, reason } = receipt
+  // Told before it is kept: a night whose failure the tracker could not take
+  // stays without a receipt, so it is still reported as missing.
+  if (status != 'complete' && epoch && night >= epoch) {
+    await failing(tracker, context, now)(
+      `tracker|backup|${status}`,
+      `Backup of the night of ${night} ${status}` +
+        (missing ? `, ${missing} missing` : '') +
+        (reason ? `: ${reason}` : ''),
+      `tracker|backup-receipt|${night}|${status}|${missing}|${reason}`,
+    )
+  }
+  let nights = await storage.get<Nights>(RECEIPTS) ?? {}
+  let held = nights[night]
+  if (!held || RANK[status] >= RANK[held.status]) {
+    await storage.put(RECEIPTS, latest({ ...nights, [night]: receipt }))
+  }
+}
+
+// What the receipts leave unsaid: a night past its deadline with none, and a
+// newest root about to expire. Its place among the nights is kept, so the
+// nights that passed while the tracker was down are looked at once it is back.
+let overdue = async (
+  failed: ReturnType<typeof failing>,
+  { storage, epoch }: Backup,
+  now: number,
+) => {
+  if (!epoch) return
+  if (!dated(epoch)) {
+    return await failed(
+      'tracker|backup|epoch',
+      `BACKUP_EPOCH is not a UTC date: ${epoch}`,
+      `tracker|backup-epoch|${epoch}`,
+    )
+  }
+  let nights = await storage.get<Nights>(RECEIPTS) ?? {}
+  // A copy has a day from its cut, which falls somewhere in its night, so its
+  // receipt is due once the day after that night has ended.
+  let due = day(now - 2 * DAY)
+  let checked = await storage.get<string>(CHECKED)
+  let from = [
+    epoch,
+    checked ? next(checked) : epoch,
+    day(Date.parse(due) - (KEPT - 1) * DAY),
+  ].sort().at(-1)!
+  for (let night = from; night <= due; night = next(night)) {
+    if (nights[night]) continue
+    await failed(
+      'tracker|backup|missing',
+      `No backup receipt for the night of ${night}`,
+      `tracker|backup-missing|${night}`,
+    )
+  }
+  if (from <= due) await storage.put(CHECKED, due)
+  let until = Object.values(nights)
+    .filter((r) => r.status != 'failed' && r.night >= epoch)
+    .map((r) => r.expiresAt!).sort().at(-1)
+  let today = day(now)
+  if (
+    !until || Date.parse(until) - now >= NOTICE ||
+    await storage.get<string>(WARNED) == today
+  ) return
+  await failed(
+    'tracker|backup|expiry',
+    Date.parse(until) > now
+      ? `The newest restorable backup expires at ${until}`
+      : `The newest restorable backup expired at ${until}`,
+    `tracker|backup-expiry|${today}`,
+  )
+  await storage.put(WARNED, today)
+}
 export let monitor = async (
   tracker: Pick<TrackerStore, 'ingest'>,
   last: number | undefined,
@@ -75,15 +217,9 @@ export let monitor = async (
     undefined,
     'Tracker.monitor',
   ),
+  backup?: Backup,
 ) => {
-  let failed = (fault: string, reason: string) =>
-    tracker.ingest(capture(Error(reason), {
-      sink: () => {},
-      ...context,
-      level: 'fatal',
-      fault,
-      at: new Date(now).toISOString(),
-    }))
+  let failed = failing(tracker, context, now)
   let reasons = await Promise.all(PROBES.map((door) => down(send, door)))
   for (let [i, reason] of reasons.entries()) {
     if (reason) await failed(uptime(PROBES[i]), reason)
@@ -92,4 +228,5 @@ export let monitor = async (
   if (last != null && now - last > 300_000) {
     await failed('tracker|box-heartbeat', 'Box heartbeat overdue')
   }
+  if (backup) await overdue(failed, backup, now)
 }

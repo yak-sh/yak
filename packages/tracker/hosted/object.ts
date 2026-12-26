@@ -31,7 +31,8 @@ import { billing } from './bill.ts'
 import { door, json, marking } from './door.ts'
 import { authorize } from './auth.ts'
 import { recovery } from './recovery.ts'
-import { monitor } from './monitor.ts'
+import { monitor, received } from './monitor.ts'
+import { receiptOf } from '../backup.ts'
 import { directory } from './changes.ts'
 import { calling } from './rpc.ts'
 import { activate, type Mailbox, none, type Post, sender } from './mail.ts'
@@ -107,6 +108,9 @@ export type Settings = {
     trials?: (now: number) => Promise<string[]>
   }
   TRACKER_SECRET?: string
+  /** the first night, `YYYY-MM-DD`, a backup receipt is expected of; unset,
+   * the monitor reports nothing about the backup (./monitor.ts) */
+  BACKUP_EPOCH?: string
   ERRORS?: {
     send: (
       rows: Bundle[],
@@ -710,6 +714,27 @@ export class Tracker extends Durable {
         await this.ctx.storage.put('heartbeat', Date.now())
         return json({ ok: true })
       }
+      if (
+        new URL(request.url).pathname == '/backup/receipt' &&
+        request.method == 'POST'
+      ) {
+        if (
+          this.scope != platform || !access.admin || access.backup !== true
+        ) return json({ error: 'backup receipt denied' }, 403)
+        let receipt = receiptOf(
+          await request.json().catch(() => null),
+          this.now(),
+        )
+        if (typeof receipt == 'string') return json({ error: receipt }, 400)
+        await received(
+          this,
+          this.#backup(),
+          receipt,
+          this.now(),
+          this.#origin('Tracker.backup'),
+        )
+        return json({ ok: true })
+      }
       // The bundle this object runs, which a deploy waits on: objects move to
       // a new version eventually, minutes after the Worker in front of them.
       if (new URL(request.url).pathname == '/bundle') {
@@ -817,6 +842,10 @@ export class Tracker extends Durable {
   ): Promise<unknown> => this.rpc(ticket, '/archive', { bug, reason })
   unseen = (ticket: string, app: string): Promise<Bundle[]> =>
     this.rpc(ticket, `/unseen?app=${encodeURIComponent(app)}`)
+  #backup = () => ({
+    storage: this.ctx.storage,
+    epoch: this.env.BACKUP_EPOCH,
+  })
   monitor = (): Promise<void> => this.#run('monitor', this.#monitor)
   #monitor = async () => {
     try {
@@ -827,6 +856,7 @@ export class Tracker extends Durable {
         undefined,
         this.now(),
         this.#origin('Tracker.monitor'),
+        this.#backup(),
       )
       await this.#arm()
     } catch (error) {
