@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <base href="https://yaks.app/">
-    <meta name="yak-drawing" content="b65ec81702">
+    <meta name="yak-drawing" content="342119fac0">
     <meta charSet="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="preload" as="image"
@@ -1538,28 +1538,10 @@ Check changes against the tests, and say which test catches each one.
                 </figure>
                 <figure class="Gallery_Figure">
                   <figcaption
-                    class="Gallery_Caption">Select, open, dark</figcaption>
-                  <div class="Gallery_Stage">
-                    <div
-                      style="color-scheme:dark;inline-size:18rem;max-inline-size:100%;padding-bottom:10rem;position:relative">
-                      <details open="" class="Menu_Fold">
-                        <summary aria-label="Sort: Recent"
-                          class="Surface_Press Select_Button"><span class="Select_Value">Recent</span><span aria-hidden="true" class="Select_Caret"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" width="1em" height="1em" class="Icon"><path d="m7 15 5 5 5-5"></path><path d="m7 9 5-5 5 5"></path></svg></span></summary>
-                        <div role="listbox" aria-label="Sort"
-                          class="Surface_Raised Menu Menu-below Select_List">
-                          <div data-arrive=""
-                            class="Menu_List"><button role="option" tabindex="-1" aria-selected="true" class="Menu_Item Select_Option">Recent</button><button role="option" tabindex="-1" class="Menu_Item Menu_Item-hover Select_Option">Name</button><button role="option" tabindex="-1" class="Menu_Item Select_Option">Most used</button></div>
-                        </div>
-                      </details>
-                    </div>
-                  </div>
-                </figure>
-                <figure class="Gallery_Figure">
-                  <figcaption
                     class="Gallery_Caption">Select, open, spaces</figcaption>
                   <div class="Gallery_Stage">
                     <div
-                      style="color-scheme:light;inline-size:18rem;max-inline-size:100%;padding-bottom:10rem;position:relative">
+                      style="inline-size:18rem;max-inline-size:100%;padding-bottom:10rem;position:relative">
                       <details open="" class="Menu_Fold">
                         <summary aria-label="Change space: Studio"
                           class="Surface_Press Select_Button"><img src="data:image/svg+xml,%3Csvg xmlns=&#x27;http://www.w3.org/2000/svg&#x27; viewBox=&#x27;0 0 32 32&#x27;%3E%3Crect width=&#x27;32&#x27; height=&#x27;32&#x27; fill=&#x27;%23e8b04a&#x27;/%3E%3Ccircle cx=&#x27;16&#x27; cy=&#x27;16&#x27; r=&#x27;9&#x27; fill=&#x27;%23b4462b&#x27;/%3E%3C/svg%3E" alt="" class="Identity_Avatar Identity_Avatar-small"/><span class="Select_Value">Studio</span><span aria-hidden="true" class="Select_Caret"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" width="1em" height="1em" class="Icon"><path d="m7 15 5 5 5-5"></path><path d="m7 9 5-5 5 5"></path></svg></span></summary>
@@ -1587,14 +1569,6 @@ Check changes against the tests, and say which test catches each one.
                           class="Menu_List"><button role="option" tabindex="-1" aria-selected="true" class="Menu_Item Select_Option"><div class="Identity"><span aria-hidden="true" class="Identity_Avatar">H</span><span class="Identity_Text"><b class="Identity_Name">Home</b><small class="Identity_Note"></small></span></div></button><button role="option" tabindex="-1" aria-selected="false" class="Menu_Item Select_Option"><div class="Identity"><span aria-hidden="true" class="Identity_Avatar">C</span><span class="Identity_Text"><b class="Identity_Name">Craft &amp; Concept</b><small class="Identity_Note"></small></span></div></button><button role="option" tabindex="-1" aria-selected="false" class="Menu_Item Select_Option"><div class="Identity"><span aria-hidden="true" class="Identity_Avatar">R</span><span class="Identity_Text"><b class="Identity_Name">Recipes</b><small class="Identity_Note"></small></span></div></button><button role="option" tabindex="-1" aria-selected="false" class="Menu_Item Select_Option"><div class="Identity"><span aria-hidden="true" class="Identity_Avatar">S</span><span class="Identity_Text"><b class="Identity_Name">Studio</b><small class="Identity_Note"></small></span></div></button><button role="option" tabindex="-1" aria-selected="false" class="Menu_Item Select_Option"><div class="Identity"><span aria-hidden="true" class="Identity_Avatar">W</span><span class="Identity_Text"><b class="Identity_Name">Workshop</b><small class="Identity_Note"></small></span></div></button><button role="option" tabindex="-1" aria-selected="false" class="Menu_Item Select_Option"><div class="Identity"><span aria-hidden="true" class="Identity_Avatar">G</span><span class="Identity_Text"><b class="Identity_Name">Garden</b><small class="Identity_Note"></small></span></div></button></div>
                       </div>
                     </details>
-                  </div>
-                </figure>
-                <figure class="Gallery_Figure">
-                  <figcaption
-                    class="Gallery_Caption">Select, closed, dark</figcaption>
-                  <div class="Gallery_Stage">
-                    <div
-                      style="color-scheme:dark"><span class="Surface_Press Select"><select aria-label="Sort" class="Select_Native"><option value="recent">Recent</option><option value="name" selected="">Name</option></select><span aria-hidden="true" class="Select_Caret Select_Caret-native"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" width="1em" height="1em" class="Icon"><path d="m7 15 5 5 5-5"></path><path d="m7 9 5-5 5 5"></path></svg></span></span></div>
                   </div>
                 </figure>
                 <figure class="Gallery_Figure">
@@ -2211,8 +2185,10 @@ until its ceiling, where it scrolls.</p>
                   <figcaption
                     class="Gallery_Caption">Save beside a field in a dialog</figcaption>
                   <div class="Gallery_Stage">
-                    <div
-                      class="Form_Line"><input aria-label="Key" type="password" placeholder="••••••••" class="Surface_Well Field"/><aside class="Surface_Raised Save Save-inline"><div class="Save_Actions"><button type="button" class="Surface_Press Button Button-go">Save</button></div></aside></div>
+                    <form class="Form" method="dialog">
+                      <div
+                        class="Form_Line"><input aria-label="Key" type="password" placeholder="••••••••" class="Surface_Well Field"/><aside class="Surface_Raised Save Save-inline"><div class="Save_Actions"><button type="button" class="Surface_Press Button Button-go">Save</button></div></aside></div>
+                    </form>
                   </div>
                 </figure>
                 <figure class="Gallery_Figure">

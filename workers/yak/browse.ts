@@ -32,7 +32,7 @@ import {
   onZone,
 } from '@yaks/platform/routes'
 import * as dirPart from './directory.ts'
-import { type Directory, directory } from './directory.ts'
+import { type Directory, directory, stamping } from './directory.ts'
 import { copyOf } from '@yaks/directory/directory-copy'
 import { bound, type Env } from './env.ts'
 import { sessionAt } from './session.ts'
@@ -252,14 +252,14 @@ let callerOf = (
     waitingOn,
   )
 
-// A look's sign-in for the admin bot, sealed and recorded (look.ts), or the
+// A look's sign-in for the admin bot, sealed and recorded (@yaks/admin/look), or the
 // refusal: only the admin's door asks for one.
 let lookOf = async (env: Env, path: string, person: string) => {
   if (path != ADMIN_PATH) {
     return json(403, 'look', "A look is the platform admin bot's to ask for.")
   }
-  let { lookFor } = await import('./look.ts')
-  let looked = await lookFor(env, dirOf(env), person)
+  let { lookFor } = await import('@yaks/admin/look')
+  let looked = await lookFor(env, dirOf(env), person, stamping(env))
   return looked?.token ?? json(
     403,
     'look',

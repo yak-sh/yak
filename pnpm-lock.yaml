@@ -501,6 +501,9 @@ importers:
       '@yaks/id':
         specifier: 0.2.43
         version: link:../id
+      '@yaks/identity':
+        specifier: 0.2.43
+        version: link:../identity
       '@yaks/mail':
         specifier: 0.2.43
         version: link:../mail
@@ -7734,6 +7737,9 @@ importers:
       '@yaks/outside':
         specifier: 0.2.43
         version: link:../outside
+      '@yaks/people':
+        specifier: 0.2.33
+        version: link:../people
       '@yaks/phone':
         specifier: 0.2.43
         version: link:../phone

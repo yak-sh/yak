@@ -1,34 +1,12 @@
-import type { Directory } from './directory.ts'
-import type { App, Role, Space } from '@yaks/platform/directory-types'
+// Joining an app (@yaks/serving/join) over this Worker's stores and Operators.
+import { joiningOf } from '@yaks/serving/join'
+import { declarationOf } from './declaration.ts'
+import { appStore } from './directory.ts'
 import type { Env } from './env.ts'
 
-/** Pressing Join: the grant written, and the space's Operator told who joined,
- * as an accepted invitation tells it. */
-export let join = async (
-  env: Env,
-  dir: Directory,
-  space: Space,
-  app: App,
-  person: string,
-  role: Role,
-) => {
-  let grant = await (await import('@yaks/member/invite')).holding(
-    dir,
-    { space, app },
-    person,
-    role,
-  )
-  await dir.apply(
-    { entities: [grant] },
-    { 'x-yak-person': person, 'x-yak-role': 'owner' },
-  )
-  await (await import('./build-door.ts')).tell(env, space, {
-    to: space.eid,
-    words: `${await dir.nameAt(person) ?? 'Someone'} joined ${
-      app.title || app.slug
-    }.`,
-    about: app.eid,
-    by: person,
-    id: grant.entity.eid,
-  })
-}
+export let { joinable, join } = joiningOf<Env>({
+  store: (env, space, app) => appStore(env.STORE, space, app, env),
+  declarationOf: (...asked) => declarationOf(...asked),
+  tell: async (...told) =>
+    await (await import('./build-door.ts')).tell(...told),
+})

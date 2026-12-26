@@ -66,7 +66,7 @@ export let { appRows, queried, queryStore, storeApi }: StoreApi<Env> =
       ),
     lineAnswer: async (ask) => (await import('./app-texts.ts')).lineAnswer(ask),
     joinable: async (...asked) =>
-      (await import('./join-eligibility.ts')).joinable(...asked),
+      (await import('./join.ts')).joinable(...asked),
     join: async (...asked) => (await import('./join.ts')).join(...asked),
     formUpload: async (req, store) =>
       (await import('./forms.ts')).formUpload(req, store),

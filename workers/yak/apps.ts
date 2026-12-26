@@ -318,7 +318,7 @@ export let { fetch, query, edged, index, closed, shut }: AppServing<Env> =
     storing,
     browsing,
     joinable: async (...asked) =>
-      (await import('./join-eligibility.ts')).joinable(...asked),
+      (await import('./join.ts')).joinable(...asked),
     isMcp: isDoor,
     mcp: (req, env, space, app, path, base) =>
       appMcp(

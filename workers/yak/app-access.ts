@@ -64,8 +64,7 @@ export let { routeApp, appAccess, queryAnswer }: AppAccess<Env> = appAccesses<
   verifyService: async (env, dir, service) =>
     (await import('./service-authority.ts')).verifyService(env, dir, service),
   appRoleStanding,
-  joinable: async (...asked) =>
-    (await import('./join-eligibility.ts')).joinable(...asked),
+  joinable: async (...asked) => (await import('./join.ts')).joinable(...asked),
   ledgerOf,
   urlOf: (space, app, env) => urlOf(space, app, env),
   used: (env, who, app) => scheduleBy(lentStore(env), who, app),

@@ -18,9 +18,9 @@ import { apex } from '@yaks/platform/host'
 import { ADMIN, HANDOFF, hostOf, LOGOUT, MANAGE } from '@yaks/platform/routes'
 import { SLUG } from '@yaks/platform/names'
 import { sign } from '@yaks/identity/token'
-import { recorded } from '@yaks/admin/action'
-import { type Directory, stamping } from './directory.ts'
-import type { Env } from './env.ts'
+import type { Directory } from '@yaks/platform/directory-client'
+import type { Keeping } from '@yaks/identity/browser-cookie'
+import { recorded } from './action.ts'
 
 /** What a look asks of the directory. */
 export type LookDirectory = Pick<
@@ -29,7 +29,7 @@ export type LookDirectory = Pick<
 >
 
 /** How long a look's sign-in lasts, in seconds: one visit's worth. */
-export let LOOK = 10 * 60
+export let LOOK: number = 10 * 60
 
 /** Whom a look shows a page to: the platform space's one owner who is a
  * person, never a bot, or null when the platform has none or several. */
@@ -47,17 +47,18 @@ export let lookedAt = async (dir: LookDirectory): Promise<string | null> => {
 }
 
 /** A look's sign-in, sealed for the admin bot `by` and recorded as theirs
- * before it is handed over; null when the record could not be written. */
+ * through `write` before it is handed over; null when the record could not be written. */
 export let lookFor = async (
-  env: Env,
+  env: Keeping,
   dir: LookDirectory,
   by: string,
-  record = recorded,
+  write: Parameters<typeof recorded>[0],
+  record: typeof recorded = recorded,
 ): Promise<{ person: string; token: string } | null> => {
   if (by != await dir.personAt(ADMIN_BOT)) return null
   let person = await lookedAt(dir)
   if (!person || !env.SESSION_SECRET) return null
-  let wrote = await record(stamping(env), { person: by }, {
+  let wrote = await record(write, { person: by }, {
     operation: 'look',
     target: person,
   })
@@ -118,7 +119,7 @@ let refused = (message: string) =>
  * when it is a read the look may make. */
 export let refusal = async (
   req: Request,
-  env: Env,
+  env: Keeping,
   dir: LookDirectory,
   person: string,
 ): Promise<Response | null> => {

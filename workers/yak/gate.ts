@@ -12,7 +12,7 @@ export let gateOf = (env: Env): Gate => ({
   slid: (req, res) => slid(req, env, res),
   look: async (req, person) => {
     let [{ refusal }, { directoryAt }] = await Promise.all([
-      import('./look.ts'),
+      import('@yaks/admin/look'),
       import('./directory.ts'),
     ])
     return refusal(req, env, directoryAt(env), person)

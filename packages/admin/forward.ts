@@ -143,7 +143,7 @@ let asked = (body: ArrayBuffer): Visit | null => {
 }
 
 // An /admin page, or a look at the platform owner's own pages, which the
-// kernel opens read-only and only in spaces they own (workers/yak/look.ts).
+// kernel opens read-only and only in spaces they own (look.ts).
 let admitted = (visit: Visit | null) =>
   visit?.look === true || adminPage(visit?.url)
 

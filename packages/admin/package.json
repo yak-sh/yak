@@ -24,7 +24,8 @@
     "./idle-spaces": "./idle-spaces.ts",
     "./mover": "./mover.ts",
     "./rates": "./rates.ts",
-    "./calls": "./calls.ts"
+    "./calls": "./calls.ts",
+    "./look": "./look.ts"
   },
   "description": "Platform operations on yaks.app as a selected connection: sign-in links, fee, stores, deploys, logs, rollback and revert, and the platform admin's reads of every space. Unpublished: installed into the box's own yak.",
   "dependencies": {
@@ -74,7 +75,8 @@
     "@yaks/vocab": "0.2.43",
     "@yaks/workerd": "0.2.43",
     "node-diff3": "4.0.0",
-    "react": "19.3.0"
+    "react": "19.3.0",
+    "@yaks/identity": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

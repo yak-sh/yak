@@ -375,9 +375,9 @@ paths, including browser visits to `/admin` on the apex and looks at the
 platform owner's pages (`yak admin browse --look`). The private service
 authorizes those visits with its OAuth grant. The remote browser receives a
 short-lived cookie scoped to `/admin`, or for a look, the owner's ten-minute
-read-only sign-in that the kernel records (workers/yak/look.ts). The service
-never follows redirects and strips credential headers and plaintext credential
-echoes from responses.
+read-only sign-in that the kernel records (look.ts). The service never follows
+redirects and strips credential headers and plaintext credential echoes from
+responses.
 
 The forwarder does not check who calls it. Any process on the box, a test run or
 a package's install script included, can send a request through `127.0.0.1:5176`
@@ -1049,6 +1049,7 @@ yak admin app-icons --queue --as admin@bot.yak.sh
 | `@yaks/admin/routes`  | `GET /bot/work`                                                                      |
 | `@yaks/admin/watched` | `WATCHED`                                                                            |
 | `@yaks/admin/action`  | `audit` and `recorded`, which write an `admin_action`                                |
+| `@yaks/admin/look`    | a look: the platform admin's ten-minute, read-only sign-in as the platform owner     |
 
 ## Limits
 

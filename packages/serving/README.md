@@ -30,6 +30,9 @@ the timings it takes (`interaction`, `interaction-browser`).
   to the next route. In a child stack lent a release it answers that app's files
   and worker (`worker-routes`), and names its callers as the parent vouched
   them. A config with neither gets no route
+- `join`: offering Join to somebody an app's own data lists, and writing their
+  grant when they press it. Its host lends the app's store, its declaration and
+  how the space's Operator is told (`JoinHost`)
 - `answers`: `moved`, a permanent redirect, and `carrying`, the headers an
   error's answer tells its page
 - `web-page`: the @yaks/web page mounted over one store, an app's or an
