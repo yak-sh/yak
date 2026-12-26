@@ -1,0 +1,108 @@
+// Build one complete inventory. Publish its root only after every referenced
+// version was written or found in the writer's private reuse index.
+import { system } from '@yaks/fp'
+import { type Catalog, counted, type Listed, paging } from './inventory.ts'
+import { digest, encode, sealer, type Write, writing } from './objects.ts'
+import { compress, inputLimit, parts } from './streams.ts'
+import { planting } from './tree.ts'
+import type {
+  Anchor,
+  Compression,
+  Destination,
+  Options,
+  Payload,
+  Root,
+  Source,
+  SourceEntry,
+} from './types.ts'
+
+let instant = (text: string): string => new Date(text).toISOString()
+
+let copy = async (
+  entry: SourceEntry,
+  compression: Compression,
+  write: Write,
+  expiresAt: string,
+): Promise<Payload> => {
+  let tree = planting(write), bytes = 0
+  for await (let part of parts(await entry.open(), inputLimit(compression))) {
+    bytes = counted(bytes + part.length)
+    await tree.leaf(await compress(compression, part))
+  }
+  return { tree: await tree.finish(), bytes, expiresAt }
+}
+
+let listing = (
+  source: Source,
+  recipients: string[],
+  options: Options,
+  write: Write,
+  retainUntil: string,
+): (entry: SourceEntry) => Promise<Listed> => {
+  let scope = digest(encode([2, source.id, source.compatibility, recipients]))
+  return async (entry) => {
+    let compression = entry.compression ?? 'none'
+    let key = options.reuse && entry.revision !== undefined
+      ? await digest(
+        encode([await scope, entry.name, entry.revision, compression]),
+      )
+      : undefined
+    let payload = key ? await options.reuse?.get(key) : undefined
+    if (!payload || payload.expiresAt < options.expiresAt) {
+      payload = await copy(entry, compression, write, retainUntil)
+      if (key) await options.reuse?.put(key, payload)
+    }
+    return {
+      ...payload,
+      name: entry.name,
+      count: counted(entry.count ?? payload.bytes),
+      compression,
+      metadata: entry.metadata,
+    }
+  }
+}
+
+/** Seal a complete inventory to age recipients, then publish its root to an independent anchor. */
+export let backup = async (
+  source: Source,
+  destination: Pick<Destination, 'put'>,
+  anchor: Pick<Anchor, 'record'>,
+  recipients: readonly string[],
+  options: Options,
+): Promise<Root> => {
+  let to = [...new Set(recipients)].sort()
+  let createdAt = new Date((options.clock ?? system).now()).toISOString()
+  let expiresAt = instant(options.expiresAt),
+    retainUntil = instant(options.retainUntil ?? expiresAt)
+  if (expiresAt <= createdAt || retainUntil < expiresAt) {
+    throw new Error('invalid backup retention')
+  }
+  let age = sealer(to)
+  let write = writing(age, destination, retainUntil)
+  let list = listing(source, to, { ...options, expiresAt }, write, retainUntil)
+  let page = paging(planting(write)),
+    entries = 0,
+    bytes = 0,
+    minimum = retainUntil
+  for await (let entry of source.entries) {
+    let row = await list(entry)
+    await page.add(row)
+    if (row.expiresAt < minimum) minimum = row.expiresAt
+    entries = counted(entries + 1)
+    bytes = counted(bytes + row.bytes)
+  }
+  let root = await writing(age, destination, minimum)(encode(
+    {
+      format: 2,
+      source: source.id,
+      compatibility: source.compatibility,
+      createdAt,
+      expiresAt: minimum,
+      entries,
+      bytes,
+      pages: await page.finish(),
+    } satisfies Catalog,
+  ))
+  await anchor.record(root)
+  return root
+}
