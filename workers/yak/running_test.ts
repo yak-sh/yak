@@ -305,7 +305,7 @@ test('a refusal from a store behind its caller is sent again, and reports nothin
 
 test("a refusal the newer code repeats is the caller's own, answered plainly and reported as nothing", async () => {
   let { status, reports } = await behind(
-    Response.json({ error: 'Refused', message: 'unknown prop: .zzqx' }, {
+    Response.json({ error: 'Refused', message: 'no component called zzqx' }, {
       status: 400,
     }),
   )
@@ -353,7 +353,7 @@ test('an older directory’s query refusal is returned without retrying when the
   for (
     let [query, code, words] of [
       ['.comped&.order=comped', 'Unsupported', '.order=comped.until'],
-      ['.operator_request', 'Unknown', '.operator_request'],
+      ['.operator_request', 'Unknown', 'called operator_request'],
     ]
   ) {
     let { sends, status, body, reports } = await directoryBehind(

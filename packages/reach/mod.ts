@@ -10,7 +10,7 @@
 // filter needs, the merge, and the routing of a write.
 //
 // The split is here and not in a member: a member refuses a word it never
-// planted ("unknown prop: .book"), so `.recipe&.book` cannot be asked of
+// planted ("no component called book"), so `.recipe&.book` cannot be asked of
 // either whole. The line is cut on its own `&` seams, one part per component
 // named, each part asked of every member that speaks it, and the eids in
 // common are the answer. For a disjunction, the alternatives contribute

@@ -37,6 +37,8 @@ import type { CoreOpts, Search } from '@yaks/mcp'
 import { answerWith } from '@yaks/tools/schema'
 import {
   type KindDecl,
+  missingComponent,
+  noComponent,
   type PropSchema,
   Unknown,
   type Vocab,
@@ -437,11 +439,11 @@ export let compositionOf = <E extends ComposingEnv, C extends Composing<E>>(
           words().operatorDoc,
         )
         let word = e instanceof Error && e.name == 'Unknown' &&
-          /^unknown prop: \.(\w+)(?= |$)/.exec(e.message)?.[1]
+          missingComponent(e.message)
         let elsewhere = !hint && word && location != META_STORE &&
           words().directoryAdvice(word)
-        if (elsewhere) {
-          throw new CallError('Unknown', `unknown prop: .${word}`, elsewhere)
+        if (word && elsewhere) {
+          throw new CallError('Unknown', noComponent(word), elsewhere)
         }
         if (!hint && word) {
           let drafts = where.filter(({ app, who }) =>

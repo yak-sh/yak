@@ -114,7 +114,7 @@ test('a break starts one Operator run that fixes the app', async () => {
     await answered(4)
     assertStringIncludes(
       JSON.stringify(model.asked[3].input),
-      'unknown prop: .nothing',
+      'no component called nothing',
     )
     // It is taken up in the app's one task, where the first fix is in view,
     // never a second run of its own beside it (T-3724).
@@ -167,7 +167,7 @@ test('a break starts one Operator run that fixes the app', async () => {
     await answered(asked + 1)
     assertStringIncludes(
       JSON.stringify(model.asked.at(-1)!.input),
-      'unknown prop: .spent',
+      'no component called spent',
     )
     assertEquals(model.asked.length, asked + 1)
 

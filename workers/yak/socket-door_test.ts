@@ -211,7 +211,7 @@ let unreleased = await mistaking({ version: 0 })
 let drafted = await mistaking({ version: 0, draft: true })
 test("a page's watch its store refuses in its own words is filed once as the app's break", () => {
   let said = String(mistook.refused[0]?.[1])
-  assert(said.startsWith('unknown prop: .nope'), said)
+  assert(said.startsWith('no component called nope'), said)
   equal(mistook, {
     refused: [['a', said], ['b', said]],
     breaks: [[said, 'subscribe .nope', true]],
@@ -222,7 +222,7 @@ test('a watch refused before the first release files no break, for no page asked
 })
 test("a draft's preview files its page's refused watch before the first release", () => {
   let said = String(drafted.refused[0]?.[1])
-  assert(said.startsWith('unknown prop: .nope'), said)
+  assert(said.startsWith('no component called nope'), said)
   equal(drafted.breaks, [[said, 'subscribe .nope', true]])
 })
 

@@ -1,7 +1,13 @@
 // What an app store says when a query names a word its app does not declare:
 // the refusal in the app's own words, pointing at the app's components and at
 // where the platform keeps what a caller guessed.
-import { placeholder, unknownName, unqualified } from '@yaks/vocab'
+import {
+  missingComponent,
+  noComponent,
+  placeholder,
+  unknownName,
+  unqualified,
+} from '@yaks/vocab'
 
 import {
   commandRef as call,
@@ -57,9 +63,9 @@ export let ELSEWHERE: Record<string, string | RefusalText> = {
 
 /** Store advice that has command references. */
 export let appWordAdvice = (message: string): RefusalText | undefined => {
-  let word = /^unknown prop: \.(\w+)/.exec(message)?.[1]
+  let word = missingComponent(message)
   let meaning = word && Object.hasOwn(ELSEWHERE, word) && ELSEWHERE[word]
-  if (word && meaning) return words(`unknown prop: .${word} — `, meaning)
+  if (word && meaning) return words(`${noComponent(word)} — `, meaning)
 }
 
 /** An app store's refusal of a word, said in the words the app speaks: a
@@ -77,33 +83,33 @@ export let appWordAdvice = (message: string): RefusalText | undefined => {
  * )
  * assertEquals(
  *   inAppWords('.note is a property, not a component — name it .wake.note', ['item'], props),
- *   'unknown prop: .note — no component is named note, and none has a property of that name; the nearest declared: .item',
+ *   'no component called note — no property has that name either; the nearest declared: .item',
  * )
  * assertEquals(
- *   inAppWords('unknown prop: ._tx', ['recipe'], props).startsWith('unknown prop: ._tx — an app'),
+ *   inAppWords('no component called _tx', ['recipe'], props).startsWith('no component called _tx — an app'),
  *   true,
  * )
  * assertEquals(
- *   inAppWords('unknown prop: .release (closest declared: .lease)', ['lease'], props)
+ *   inAppWords('no component called release (closest declared: .lease)', ['lease'], props)
  *     .includes('app_versions('),
  *   true,
  * )
  * assertEquals(
- *   inAppWords('unknown prop: .file (closest declared: .filed)', ['filed'], props)
+ *   inAppWords('no component called file (closest declared: .filed)', ['filed'], props)
  *     .includes('app_files('),
  *   true,
  * )
  * assertEquals(
- *   inAppWords('unknown prop: .timing', ['page'], props).endsWith('call guide with page speed'),
+ *   inAppWords('no component called timing', ['page'], props).endsWith('call guide with page speed'),
  *   true,
  * )
  * assertEquals(
- *   inAppWords('unknown prop: .comp — comp stands for a name', ['check'], props),
- *   'unknown prop: .comp — comp stands for a name: a filter names a component this store declares and one of its properties, as .check.note=value (graph_schema lists them)',
+ *   inAppWords('no component called comp — comp stands for a name', ['check'], props),
+ *   'no component called comp — comp stands for a name: a filter names a component this store declares and one of its properties, as .check.note=value (graph_schema lists them)',
  * )
  * assertEquals(
- *   inAppWords('unknown prop: .entity', ['recipe'], props),
- *   'unknown prop: .entity — every row is an entity, so none is named by it: name the components its rows carry (.recipe), or read one by id with graph_show',
+ *   inAppWords('no component called entity', ['recipe'], props),
+ *   'no component called entity — every row is an entity, so none is named by it: name the components its rows carry (.recipe), or read one by id with graph_show',
  * )
  * ```
  */
@@ -112,7 +118,7 @@ export let inAppWords = (
   own: string[],
   props: (comp: string) => string[],
 ): string => {
-  let word = /^unknown prop: \.(\w+)/.exec(message)?.[1]
+  let word = missingComponent(message)
   let advice = appWordAdvice(message)
   if (advice) return advice.text
   // A template's placeholder is shown its form on the app's own components.
@@ -120,7 +126,7 @@ export let inAppWords = (
     return unknownName(word, own, props)
   }
   if (word == 'entity') {
-    return 'unknown prop: .entity — every row is an entity, so none is ' +
+    return `${noComponent(word)} — every row is an entity, so none is ` +
       `named by it: name the components its rows carry (${
         own.map((c) => `.${c}`).join(', ') || 'none declared yet'
       }), or read one by id with graph_show`

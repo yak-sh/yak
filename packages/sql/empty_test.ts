@@ -91,7 +91,7 @@ for (let [query, answer] of unworn) {
 // A word the vocabulary refuses is refused beside an arm that selects nothing,
 // as the lowering refuses it in a store that holds the arm's component.
 let refused: [string, string][] = [
-  ['.link&.group', 'unknown prop: .group'],
+  ['.link&.group', 'no component called group'],
   ['.link&.link.nope', 'unknown property: link.nope'],
   ['.link&.to', '.to is a property, not a component'],
   ['.link&.link="x"', 'compares a component'],

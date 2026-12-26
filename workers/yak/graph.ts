@@ -8866,7 +8866,7 @@ export class Store extends Durable {
       (said) => named(rows as Row[], said) as Bundle[],
     )
 
-  // The read door's half of the graph's `teach`: `unknown prop: .recipe` is true and
+  // The read door's half of the graph's `teach`: `no component called recipe` is true and
   // useless on its own, so the store that holds the vocabulary adds where a
   // word of your own comes from, and which words the app declares. The
   // directory says nothing of the kind — its callers are the kernel's own —

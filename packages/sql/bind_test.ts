@@ -632,7 +632,7 @@ test('a request for a word this vocabulary never planted asks, and passes', () =
   assertThrows(
     () => compile(parse('.loan'), v),
     Unknown,
-    'unknown prop: .loan',
+    'no component called loan',
   )
   // And so does a request that is not a bare component name.
   assertThrows(() => compile(parse('?loan.to'), v))

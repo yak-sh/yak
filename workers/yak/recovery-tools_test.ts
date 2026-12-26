@@ -599,7 +599,7 @@ test('graph_query keeps the vocabulary’s guidance for uses', async () => {
       (e: Error) => e.message,
     )
   let unknown = await refused(`${other}/shelf`, '.uses')
-  ok(unknown.startsWith('graph_query: unknown prop: .uses'), unknown)
+  ok(unknown.startsWith('graph_query: no component called uses'), unknown)
   ok(unknown.includes('vocab.json'), unknown)
   let property = await refused('yak/platform', '.uses.connection')
   ok(property.includes('a component is no property of another'), property)

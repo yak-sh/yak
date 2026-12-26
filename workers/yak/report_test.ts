@@ -229,7 +229,7 @@ test('a refusal the door meant is not a break', async () => {
       headers: { 'x-yak-version': '1' },
     })
     assertEquals(query.status, 400)
-    assertStringIncludes(await query.text(), 'unknown prop: .book')
+    assertStringIncludes(await query.text(), 'no component called book')
     // The door filed it, so the page's reporter files it no second time.
     assertEquals(query.headers.get('x-yak-filed'), '1')
     // Replays can carry a release header. A malformed request still answers
@@ -263,7 +263,7 @@ test('a refusal the door meant is not a break', async () => {
     assertMatch(told, /boom is not a function/)
     assertStringIncludes(
       told,
-      'GET /runs/api/query?.book — unknown prop: .book',
+      'GET /runs/api/query?.book — no component called book',
     )
     assertEquals(
       told.split('\n').filter((l) => l.startsWith('- ')).length,
@@ -384,7 +384,7 @@ test('a break names the page version that ran, not the newest release', async ()
     )
     assertStringIncludes(
       told,
-      `recipes v${version}: GET /recipes/api/query?.book — unknown prop: .book`,
+      `recipes v${version}: GET /recipes/api/query?.book — no component called book`,
     )
     let afterFirst = await agent.tool('app_errors', {
       space: jeff64,

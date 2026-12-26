@@ -1,6 +1,24 @@
 // The refusals for a name a reader writes: one that means no word here, and
 // a bare label that means several.
 
+/** The refusal's words for a name no component declares. */
+export let noComponent = (word: string): string => `no component called ${word}`
+
+/** The name a refusal in `noComponent`'s words refused, also where a caller's
+ * name stands before it.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { missingComponent, noComponent } from '@yaks/vocab'
+ *
+ * equal(missingComponent(noComponent('push')), 'push')
+ * equal(missingComponent('graph_query: no component called push (closest …)'), 'push')
+ * equal(missingComponent('unknown property: doc.name'), undefined)
+ * ```
+ */
+export let missingComponent = (message: string): string | undefined =>
+  /(?:^|: )no component called (\w+)(?= |$)/.exec(message)?.[1]
+
 /** A name this vocabulary does not know. One error for every caller, raised
  * here because the vocabulary is what decides: `aim()` raises it for a name no
  * component declares (naming the closest that are, `unknownName`), for a
@@ -11,7 +29,7 @@
  * no table for. `prop` is the name, unadorned. */
 export class Unknown extends Error {
   prop: string
-  constructor(prop: string, message = `unknown prop: .${prop}`) {
+  constructor(prop: string, message = noComponent(prop)) {
     super(message)
     this.prop = prop
     this.name = 'Unknown'

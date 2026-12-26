@@ -250,7 +250,7 @@ test('a report does not treat a different Worker version as older than its Store
       heard('command', 'arguments', 'title is required', {
         release: 'gateway',
       }),
-      heard('graph_query', 'Unknown', 'unknown prop: .budget', {
+      heard('graph_query', 'Unknown', 'no component called budget', {
         release: 'store',
       }),
     ),

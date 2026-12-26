@@ -405,9 +405,9 @@ export type Naming = { host?: string; name?: string }
  *   content: { body: "clerk's model and voice budget for this month is spent" },
  * })]), { text: "clerk's model and voice budget for this month is spent" })
  * equal(replyOf([line(3, {
- *   exception: { type: 'Unknown', value: 'unknown prop: .presence' },
- *   content: { body: 'Unknown: unknown prop: .presence' },
- * })]).fault, 'Unknown: unknown prop: .presence')
+ *   exception: { type: 'Unknown', value: 'no component called presence' },
+ *   content: { body: 'Unknown: no component called presence' },
+ * })]).fault, 'Unknown: no component called presence')
  * equal(replyOf([]).fault, 'ended without an answer')
  * let quiet = line(5, { output: { source: 'a' }, content: { body: '' } })
  * let report = line(4, { delivery: { child: 'h' }, content: { body: 'Done' } })

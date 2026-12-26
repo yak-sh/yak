@@ -3,7 +3,7 @@ import { queryRefusal } from './query-refusal.ts'
 
 test('asking an app store for .connection points to connection_list and store_connection_list', async () => {
   let advice = await queryRefusal(
-    new Error('unknown prop: .connection'),
+    new Error('no component called connection'),
     '.connection',
     'acme/recipes',
   )
@@ -18,7 +18,7 @@ test('asking an app store for .connection points to connection_list and store_co
 
 test('asking the directory for .chat_account names the stores that hold it', async () => {
   let advice = await queryRefusal(
-    new Error('unknown prop: .chat_account'),
+    new Error('no component called chat_account'),
     '.chat_account',
     'yak/platform',
   )
@@ -29,7 +29,7 @@ test('asking the directory for .chat_account names the stores that hold it', asy
 test('query advice describes reads without a transport-specific tool name', async () => {
   for (let word of ['face_index_batch', 'is', 'id', 'app']) {
     let advice = await queryRefusal(
-      new Error(`unknown prop: .${word}`),
+      new Error(`no component called ${word}`),
       `.${word}`,
       'acme/recipes',
     )
@@ -42,7 +42,7 @@ test('query advice describes reads without a transport-specific tool name', asyn
 test('Operator query advice does not embed the MCP query tool name', async () => {
   for (let word of ['chat', 'session']) {
     let advice = await queryRefusal(
-      new Error(`unknown prop: .${word}`),
+      new Error(`no component called ${word}`),
       `.${word}`,
       'acme/recipes',
     )
@@ -54,7 +54,7 @@ test('Operator query advice does not embed the MCP query tool name', async () =>
 test('sort advice follows an order that names the unknown word, not any order', async () => {
   let advised = async (line: string) =>
     (await queryRefusal(
-      new Error('unknown prop: .deployed'),
+      new Error('no component called deployed'),
       line,
       'yak/platform',
     ))?.message.includes('To sort by a property') ?? false
@@ -64,7 +64,7 @@ test('sort advice follows an order that names the unknown word, not any order', 
 
 test('.deployed in the platform store points at deploy rows and their time', async () => {
   let advice = await queryRefusal(
-    new Error('unknown prop: .deployed (closest declared: .deploy)'),
+    new Error('no component called deployed (closest declared: .deploy)'),
     '.app&.deployed',
     'yak/platform',
   )
@@ -73,7 +73,7 @@ test('.deployed in the platform store points at deploy rows and their time', asy
 
 test('asking an app for .claim points to the Operator store, not vocab.json', async () => {
   let advice = await queryRefusal(
-    Object.assign(new Error('unknown prop: .claim'), { name: 'Unknown' }),
+    Object.assign(new Error('no component called claim'), { name: 'Unknown' }),
     '.task .claim',
     'checks/notes',
   )
@@ -85,8 +85,7 @@ test('asking an app for .claim points to the Operator store, not vocab.json', as
 test('asking the directory for .bug says the trackers hold it and what reads them', async () => {
   let advice = await queryRefusal(
     new Error(
-      'unknown prop: .bug — no component is named bug, and none has a ' +
-        'property of that name; the nearest declared: .bcc',
+      'no component called bug — no property has that name either; the nearest declared: .bcc',
     ),
     '.bug.last>2026-12-25T09:20:00Z',
     'yak/platform',

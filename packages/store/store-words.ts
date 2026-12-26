@@ -11,6 +11,7 @@ import {
   grammarWord,
   type KindDecl,
   metaDoc,
+  missingComponent,
   type PropSchema,
   rulesIn,
   same,
@@ -309,7 +310,7 @@ export let storesOf = ({ stacks, facets }: StoreHost): StoreWords => {
   let directoryWord = (word: string): string | undefined =>
     directoryAdvice(word)?.text
 
-  /** A refusal of an undeclared word, `unknown prop: .recipe`, ended with where
+  /** A refusal of an undeclared word, `no component called recipe`, ended with where
    * a word of the caller's own comes from (`teach`): true and useless on its
    * own otherwise. A word the platform says elsewhere, a word of the query
    * grammar, any other refusal, and one already taught are left as they are. */
@@ -319,15 +320,15 @@ export let storesOf = ({ stacks, facets }: StoreHost): StoreWords => {
     own?: string[],
     released = true,
   ): string => {
-    let word = /^unknown prop: \.(\w+)/.exec(message)?.[1]
+    let word = missingComponent(message)
     let elsewhere = word && directoryWord(word)
     if (elsewhere) return `${message.replace(/ — .*$/s, '')} — ${elsewhere}`
-    let teaches = /^unknown (prop: \.\w|component)/.test(message) &&
+    let teaches = /^(no component called \w|unknown component)/.test(message) &&
       !(word && (ELSEWHERE[word] || grammarWord(word))) &&
       !message.includes(url(env, '/docs.md'))
     return teaches
       ? message.replace(
-        / — no component is named \w+, and none has a property of that name.*$/s,
+        / — no property has that name either.*$/s,
         '',
       ) + teach(env, own, released)
       : message

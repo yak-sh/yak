@@ -7,8 +7,10 @@ import { comp, str, title } from './model.ts'
 
 // A refusal of a name the vocabulary does not know quotes the caller's word,
 // then teaches about that word (@yaks/vocab `unknownName`): one fault,
-// whichever word a caller guessed.
-let UNKNOWN = /\b(unknown (?:prop: \.|component ))[\w$-]+[^\n]*/g
+// whichever word a caller guessed. A store on an older deploy still says
+// `unknown prop: .name`.
+let UNKNOWN =
+  /\b(no component called |unknown (?:prop: \.|component ))[\w$-]+[^\n]*/g
 
 // Cloudflare names each of its runtime's internal failures with a reference.
 let REFERENCE = /(;\s*reference\s*=\s*)[a-z0-9]+\b/gi
@@ -29,8 +31,8 @@ export let stablePlace = (text: string): string =>
  *
  * normalize('T-42 failed at /srv/app.ts:10:3 after 300 tries')
  * // '# failed at # after # tries'
- * normalize('unknown prop: .recipy (closest declared: .recipe)')
- * // 'unknown prop: .#'
+ * normalize('no component called recipy (closest declared: .recipe)')
+ * // 'no component called #'
  * ```
  */
 export let normalize = (text: string): string =>

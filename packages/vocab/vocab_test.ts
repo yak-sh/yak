@@ -118,7 +118,7 @@ test('a property is named with its component', () => {
   assertEquals(v.aim('board.query'), [{ comp: 'board', prop: 'query' }])
   // a name alone is a component
   assertEquals(v.aim('task'), [{ comp: 'task', prop: '' }])
-  assertThrows(() => v.aim('nonsense'), Error, 'unknown prop')
+  assertThrows(() => v.aim('nonsense'), Error, 'no component called')
 })
 
 test('a property named alone is refused with the forms that name it', () => {
@@ -263,8 +263,8 @@ test('a name both a component and a property is the component', () => {
 test('presence can name an undeclared component, comparisons cannot', () => {
   assertEquals(v.aim('invoice', true), [{ comp: 'invoice', prop: '' }])
   assertEquals(v.aim('entity', true), [{ comp: 'entity', prop: '' }])
-  assertThrows(() => v.aim('invoice'), Error, 'unknown prop')
-  assertThrows(() => v.aim('invoice.total', true), Error, 'unknown prop')
+  assertThrows(() => v.aim('invoice'), Error, 'no component called')
+  assertThrows(() => v.aim('invoice.total', true), Error, 'no component called')
 })
 
 test('the spine routes its own identity, declared or not', () => {
@@ -1647,26 +1647,27 @@ test('a name alone that names no component says what it is closest to', () => {
     Unknown,
     'closest declared: .second.title, .first.tattle',
   )
-  assertEquals(said('seet'), 'unknown prop: .seet (closest declared: .seat)')
+  assertEquals(
+    said('seet'),
+    'no component called seet (closest declared: .seat)',
+  )
   assertEquals(
     said('rows'),
-    'unknown prop: .rows (closest declared: .seat.row)',
+    'no component called rows (closest declared: .seat.row)',
   )
   assertEquals(
     said('seat.row.in'),
-    'unknown prop: .in — a query has no in: a list value is membership, so ' +
+    'no component called in — a query has no in: a list value is membership, so ' +
       '.seat.row=a,b,c equals any of a, b and c',
   )
   assertEquals(
     said('on'), // one edit is half a two-letter word: no slip of .seat.row
-    'unknown prop: .on — no component is named on, ' +
-      'and none has a property of that name; the nearest declared: ' +
+    'no component called on — no property has that name either; the nearest declared: ' +
       '.seat.row, .seat, .venue',
   )
   assertEquals(
     said('sandwich'),
-    'unknown prop: .sandwich — no component is named sandwich, and none has ' +
-      'a property of that name; the nearest declared: .seat.booking, ' +
+    'no component called sandwich — no property has that name either; the nearest declared: .seat.booking, ' +
       '.seat.row, .seat',
   )
 })

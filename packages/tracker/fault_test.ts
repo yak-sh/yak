@@ -13,12 +13,11 @@ let failures = [
   ],
   [
     'Durable Object on an older deploy refused a caller on a newer one: ' +
-    'unknown prop: .opening (closest declared: .pending)',
+    'no component called opening (closest declared: .pending)',
     'Durable Object on an older deploy refused a caller on a newer one: ' +
-    'unknown prop: .parish_key — no component is named parish_key, and none ' +
-    'has a property of that name. Declare it, like https://yaks.app/docs/a',
+    'no component called parish_key — no property has that name either. Declare it, like https://yaks.app/docs/a',
     'durable object on an older deploy refused a caller on a newer one: ' +
-    'unknown prop: .#',
+    'no component called #',
   ],
   [
     'unknown component release_remake',

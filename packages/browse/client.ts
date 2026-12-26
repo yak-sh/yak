@@ -160,7 +160,7 @@ export type ComponentPatches = Record<
 // property named alone is refused with the forms that name it (@yaks/vocab
 // `aim`).
 // A hyphen is admitted into the NAME so a hyphenated spelling reaches
-// aim() and earns the same `unknown prop` error as any other unknown.
+// aim() and earns the same `no component called` error as any other unknown.
 // No column is hyphenated, so nothing new routes — but before this, a
 // name the pattern rejected returned null, and cli.ts's split() files
 // every non-param token under `words`: `.blocked-by=T-1` became part of

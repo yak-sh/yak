@@ -149,8 +149,10 @@ let refusalOf = (answer: Response): Promise<Partial<RefusalBody> | null> =>
     Partial<RefusalBody> | null
   >
 
-// Older write doors report an undeclared name as a plain Refused.
-let UNKNOWN = /^unknown (?:prop: \.|property: |component:? )([\w$-]+)/
+// Older write doors report an undeclared name as a plain Refused, and older
+// readers say `unknown prop: .name` for a missing component.
+let UNKNOWN =
+  /^(?:no component called |unknown (?:prop: \.|property: |component:? ))([\w$-]+)/
 
 /** Whether the older code names a compiler refusal or a missing route. */
 export let refuses = (
@@ -302,7 +304,7 @@ export type Refusal = { status: number; body: unknown }
  * import { assertEquals } from '@std/assert'
  * let mine = { id: 'a', timestamp: '2026-10-12T16:00:00Z' }
  * let newer = new Headers({ [WORKER_VERSION]: 'b', [WORKER_VERSION_AT]: '2026-10-12T16:30:00Z' })
- * let body = { error: 'Refused', message: 'unknown prop: .zzqx' }
+ * let body = { error: 'Refused', message: 'no component called zzqx' }
  * let e = (await skewed(newer, mine, Response.json(body, { status: 400 })))!
  * // What the caller's door holds of the store's 503: its words and its body.
  * let said = { message: e.message, refusal: e.refusal }
@@ -345,7 +347,7 @@ export let settled = (
  * import { assertEquals } from '@std/assert'
  * let failure = (why: string) => new Error(`Durable Object on an older deploy refused a caller on a newer one: ${why}`)
  * assertEquals(
- *   behind(failure('unknown prop: .reconnecting (closest declared: .connection)'), '/query?q=1'),
+ *   behind(failure('no component called reconnecting (closest declared: .connection)'), '/query?q=1'),
  *   'behind:/query .reconnecting',
  * )
  * assertEquals(behind(failure('unknown component: release_remake — the app has not been deployed'), '/apply'), 'behind:/apply .release_remake')

@@ -98,7 +98,7 @@ that:
 one is refused, and all the rows are in one store:
 
     graph_query { app: 'lending', q: '.book' }
-    → unknown prop: .book
+    → no component called book
 
     graph_query { app: 'reading-list', q: '.book' }
     → both books, however they were written
@@ -233,7 +233,7 @@ every space they belong to), and the answer is one bundle per entity.
 - `.distinct` and `.tally` read one app at a time, and refuse when no app is
   named: name one with `app`, or ask for the rows and reduce them yourself.
 - A component nobody in reach declared is a refusal, not an empty answer:
-  `unknown prop: .sandwich`.
+  `no component called sandwich`.
 - `search` with no app named merges every app's ranked hits, best first.
 
 ## Example: a reading list and a lending app

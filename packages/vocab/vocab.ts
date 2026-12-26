@@ -40,10 +40,10 @@ import {
   namespaces,
   restates,
 } from './namespace.ts'
-import { Ambiguous, Unknown } from './names.ts'
+import { Ambiguous, noComponent, Unknown } from './names.ts'
 import { type Named, type Reader, reading } from './reading.ts'
 
-export { Ambiguous, Unknown } from './names.ts'
+export { Ambiguous, missingComponent, noComponent, Unknown } from './names.ts'
 
 /**
  * The refusal for a property named alone. A name alone is a component; a
@@ -962,21 +962,19 @@ let example = (names: string[], props: (comp: string) => string[]) => {
  * import { unknownName } from '@yaks/vocab'
  * assertEquals(
  *   unknownName('recipy', ['recipe', 'doc']),
- *   'unknown prop: .recipy (closest declared: .recipe)',
+ *   'no component called recipy (closest declared: .recipe)',
  * )
  * assertEquals(
  *   unknownName('sandwich', []),
- *   'unknown prop: .sandwich — no component is named sandwich, and none has ' +
- *     'a property of that name',
+ *   'no component called sandwich — no property has that name either',
  * )
  * assertEquals(
  *   unknownName('turn_part', ['recipe', 'part_of'], (c) => c == 'recipe' ? ['title'] : []),
- *   'unknown prop: .turn_part — no component is named turn_part, and none ' +
- *     'has a property of that name; the nearest declared: .part_of, .recipe, .recipe.title',
+ *   'no component called turn_part — no property has that name either; the nearest declared: .part_of, .recipe, .recipe.title',
  * )
  * assertEquals(
  *   unknownName('spend', ['trend'], (c) => c == 'trend' ? ['spend'] : []),
- *   'unknown prop: .spend (closest declared: .trend.spend)',
+ *   'no component called spend (closest declared: .trend.spend)',
  * )
  * assertStringIncludes(unknownName('$was', []), '.updated.at and .created.at')
  * assertStringIncludes(unknownName('refs', []), '.refs=<id>')
@@ -985,14 +983,14 @@ let example = (names: string[], props: (comp: string) => string[]) => {
  * assertStringIncludes(unknownName('history', ['_change']), '._tx')
  * assertEquals(
  *   unknownName('comp', ['recipe'], (c) => c == 'recipe' ? ['title'] : []),
- *   'unknown prop: .comp — comp stands for a name: a filter names a ' +
+ *   'no component called comp — comp stands for a name: a filter names a ' +
  *     'component this store declares and one of its properties, as ' +
  *     '.recipe.title=value (graph_schema lists them)',
  * )
  * assertStringIncludes(unknownName('like', ['doc'], () => ['title']), '.doc.title~=cake')
  * assertEquals(
  *   unknownName('in', ['blocked'], () => ['on'], 'task.status'),
- *   'unknown prop: .in — a query has no in: a list value is membership, so ' +
+ *   'no component called in — a query has no in: a list value is membership, so ' +
  *     '.task.status=a,b,c equals any of a, b and c',
  * )
  * ```
@@ -1003,7 +1001,7 @@ export let unknownName = (
   props: (comp: string) => string[] = () => [],
   at?: string,
 ): string => {
-  let said = `unknown prop: .${word}`
+  let said = noComponent(word)
   if (WRITTEN[word]) return `${said} — ${WRITTEN[word]}`
   let op = OPERATORS[word.toLowerCase()]
   if (op) return `${said} — ${op(at ?? example(names, props))}`
@@ -1045,10 +1043,9 @@ export let unknownName = (
   let closest = nearest(word, pool, pool.length, { fallback: true })
     .toSorted((a, b) => Number(shares(b)) - Number(shares(a)))
     .slice(0, 3).map(path)
-  return `${said} — no component is named ${word}, and none has a property ` +
-    `of that name${
-      closest.length ? `; the nearest declared: ${closest.join(', ')}` : ''
-    }`
+  return `${said} — no property has that name either${
+    closest.length ? `; the nearest declared: ${closest.join(', ')}` : ''
+  }`
 }
 
 /**

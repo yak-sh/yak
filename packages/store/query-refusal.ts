@@ -10,7 +10,7 @@ import {
   tokens,
 } from '@yaks/query/core'
 import type { Correction } from '@yaks/query/corrections'
-import type { Vocab } from '@yaks/vocab'
+import { missingComponent, type Vocab } from '@yaks/vocab'
 import { REFUSAL_READ } from '@yaks/tracker/refusals'
 import {
   commandRef as call,
@@ -293,7 +293,7 @@ export let queryRefusal = (
     ...advise(message),
     code: error.name,
   })
-  let word = /(?:^|: )unknown prop: \.(\w+)(?= |$)/.exec(message)?.[1]
+  let word = missingComponent(message)
   let space = at?.split('/')[0]
   if (word == '_privacy') {
     let read = '._privacy is internal row visibility metadata. ' +

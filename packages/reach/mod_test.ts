@@ -287,7 +287,7 @@ test('an exclusion narrows what the other parts select, in every member, and is 
   await assertRejects(
     () => fan.read(both, '.book&!blocker'),
     Error,
-    'unknown prop: .blocker',
+    'no component called blocker',
   )
 })
 
@@ -353,7 +353,7 @@ test('.refs= finds what points at an entity from every member', async () => {
   await assertRejects(
     () => fan.read(both, '.blocker&.refs=goal'),
     Error,
-    'unknown prop: .blocker',
+    'no component called blocker',
   )
   // A reference made in one member moves a watch of the other's word.
   let watch = watching(fan, both, '.job&.refs=goal')
@@ -606,11 +606,14 @@ test('a word no member declares is refused once, and no member is asked it', asy
     await assertRejects(
       () => fan.read(both, line),
       Error,
-      'unknown prop: .blocker',
+      'no component called blocker',
     )
     let watch = watching(fan, both, line)
     await until(() => watch.frames.length)
-    assertEquals(String(watch.frames[0].refused).includes('.blocker'), true)
+    assertEquals(
+      String(watch.frames[0].refused).includes('called blocker'),
+      true,
+    )
     watch.stop()
   }
   assertEquals(asked, [])

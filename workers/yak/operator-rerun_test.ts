@@ -202,7 +202,7 @@ test('an interrupted app repair resumes privately with the same app and error', 
 })
 
 test("a turn that threw is filed under its conversation, even with a refusal's status, and stalls until its fix", async () => {
-  let presence = 'unknown prop: .presence (closest declared: .ref.present)'
+  let presence = 'no component called presence (closest declared: .ref.present)'
   threw = Object.assign(new Error(presence), { status: 400 })
   await run(async () => {
     await receive(store, { space, person: owner, channel: 'chat' }, 'Hi')

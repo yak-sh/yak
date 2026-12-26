@@ -121,7 +121,7 @@ test('an outside caller writes no page break, even for a malformed query', async
   await mistaken(outside, wrong!.error, 'apply', reporter)
   await mistaken(
     foreign,
-    new Refused('unknown prop'),
+    new Refused('no component called loan'),
     'query',
     reporter,
   )
@@ -140,7 +140,7 @@ test("a plain fetch from the page's origin writes no page break", async () => {
   for (let headers of plain) {
     await mistaken(
       page('guests', headers),
-      new Refused('unknown prop'),
+      new Refused('no component called loan'),
       'query',
       reporter,
     )

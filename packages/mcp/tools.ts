@@ -130,7 +130,7 @@ export let queryGuided =
  * the far side of a network hop and only its message comes back.
  */
 export let pointer = (said: string): RefusalText | undefined =>
-  /unknown (prop:|propert(y|ies)\b|components?:)|is a property, not a component/
+  /no component called |unknown (propert(y|ies)\b|components?:)|is a property, not a component/
       .test(said)
     ? refusalWords(
       commandRef('graph_schema'),

@@ -2688,7 +2688,9 @@ for (let typed of [true, false]) {
   test(`a refused query ${typed ? 'the person typed is its answer' : 'code holds is a failure'}`, async () => {
     let wire = host((a) =>
       a.subscribe.startsWith('.doc.title=nosuch')
-        ? { refused: { error: 'Unknown', message: 'unknown prop: .letter' } }
+        ? {
+          refused: { error: 'Unknown', message: 'no component called letter' },
+        }
         : undefined
     )
     let preds = resolveRefs(parseQuery('.doc.title=nosuch'), findEid)
@@ -2704,7 +2706,7 @@ for (let typed of [true, false]) {
       })
       assertEquals(
         heard,
-        typed ? [] : ['live client — Unknown: unknown prop: .letter'],
+        typed ? [] : ['live client — Unknown: no component called letter'],
       )
     } finally {
       free()

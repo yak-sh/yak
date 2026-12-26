@@ -169,7 +169,7 @@ test('presence reads plugin components without a declared schema', () => {
   assert(filter('.entity.eid', shop)(e))
   assert(filter('.doc.title', shop)(e))
   assertFalse(filter('.doc.title', shop)({ ...e, doc: {} }))
-  assertThrows(() => filter('.invoice=1', shop), Error, 'unknown prop')
+  assertThrows(() => filter('.invoice=1', shop), Error, 'no component called')
 })
 
 test('a property named alone is refused with the forms that name it', () => {
@@ -371,7 +371,7 @@ test('what it cannot answer exactly, it declines', () => {
   // a path whose root is no reference
   assertThrows(() => matcher('.book.price.doc.title=x', shop), Unsupported)
   // and a property the vocabulary does not declare is a routing error, as ever
-  assertThrows(() => matcher('.nonesuch=1', shop), Error, 'unknown prop')
+  assertThrows(() => matcher('.nonesuch=1', shop), Error, 'no component called')
 })
 
 test('reverse NONE and a builder child conjunction keep quantifier semantics', () => {

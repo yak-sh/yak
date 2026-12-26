@@ -446,7 +446,7 @@ test("a fitted listing explains an unknown query word in the app's vocabulary", 
   )
   equal([status, started], [400, false], body)
   let { message } = JSON.parse(body)
-  ok(message.includes('unknown prop: .unplanted'), message)
+  ok(message.includes('no component called unplanted'), message)
   ok(message.includes('.recipe'), message)
   await ctx.settled()
 })

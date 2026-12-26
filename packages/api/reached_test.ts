@@ -96,12 +96,12 @@ test('a change can refresh only selected readers of the same line', async () => 
 })
 
 test('a refusal is said under its id, told once, and the next change asks again', async () => {
-  let r = reach(new Refused('unknown prop: .loan'))
+  let r = reach(new Refused('no component called loan'))
   r.subs.open(r.sink, 'all', '.book')
   await tick()
   equal(r.taken(), [{
     id: 'all',
-    refused: { error: 'Refused', message: 'unknown prop: .loan' },
+    refused: { error: 'Refused', message: 'no component called loan' },
   }])
   equal(r.refused, ['.book'])
   r.state.answer = [book('dune')]
