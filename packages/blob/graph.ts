@@ -18,5 +18,9 @@ export let plugins = (host: { vocab: Vocab; blobs: Blobs }): Plugin[] => [
 
 /** A store this plugin wrote keeps an address where each body's text was,
  * which only this plugin reads back as text and writes in its place: from
- * then on the store requires it (@yaks/host `GraphFacet.required`). */
-export let required = (): boolean => true
+ * then on the store requires it (@yaks/host `GraphFacet.required`). With
+ * `packed` on, its triggers call this package's packed reader, and code or a
+ * config without that would break them or read packed text as missing. */
+export let required = (
+  options?: Record<string, unknown>,
+): boolean | string[] => options?.packed === true ? ['packed'] : true

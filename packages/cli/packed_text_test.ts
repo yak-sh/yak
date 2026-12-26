@@ -1,4 +1,4 @@
-import { equal, test } from '@yaks/testing'
+import { equal, test, throws } from '@yaks/testing'
 import { type Comp, mint } from '@yaks/graph'
 import { artifactsAt } from '@yaks/file/blobs'
 import { recordPack, storePack } from '@yaks/blob/packs'
@@ -96,6 +96,10 @@ test('the local reader ships before the FTS cutover; packed updates and deletes 
       await writer.graph.apply([{ entity: { eid }, $delete: true }])
       equal(hits('_fts', 'magpie'), 0)
       equal(hits('_trigram', 'mag'), 0)
+      await throws(
+        () => compose(config, ['graph'], undefined, options),
+        /requires @yaks\/blob#packed,/,
+      )
       let check = open(path, { readOnly: true })
       try {
         equal(check.query({ t: 'pragma', name: 'quick_check' }), [{

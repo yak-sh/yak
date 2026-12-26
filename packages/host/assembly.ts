@@ -399,8 +399,13 @@ export let assemble = (
 
   let required = [
     ...new Set(
-      imported.graph.filter(([r, options]) => r.required?.(options))
-        .map(([, , plugin]) => plugin),
+      imported.graph.flatMap(([r, options, plugin]) => {
+        let needs = r.required?.(options)
+        if (!needs) return []
+        return needs === true
+          ? [plugin]
+          : [plugin, ...needs.map((option) => `${plugin}#${option}`)]
+      }),
     ),
   ]
 

@@ -123,8 +123,9 @@ export type GraphFacet = {
   /** Whether a store this plugin writes to, configured with `options`, is
    * shaped so that only this plugin reads or writes it correctly from then
    * on. A writing host records it in the store, and a host whose config leaves
-   * the plugin out refuses to open the store (./config.ts `meet`). */
-  required?: (options: Options) => boolean
+   * the plugin out refuses to open the store (./config.ts `meet`). Names of
+   * options say it also needs each of those set to true. */
+  required?: (options: Options) => boolean | string[]
   /** What the store keeps every version a write replaces with, where this
    * plugin's options ask it to (@yaks/journal's versions). Asked before the
    * store is opened; at most one plugin answers. */

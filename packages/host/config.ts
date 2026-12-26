@@ -299,7 +299,8 @@ export let configured = (config: Config, reveal: Reveal = {}): Configured[] =>
 /**
  * Refuse a store whose data requires a plugin this config does not compose:
  * one it does not list, or lists with its graph facet left out, which is where
- * a plugin's writes are shaped. `requirements` is what the store recorded
+ * a plugin's writes are shaped. A requirement `<plugin>#<option>` also needs
+ * that option set to true. `requirements` is what the store recorded
  * (@yaks/sqlite `requirements`), and the error names every one missing.
  *
  * ```ts
@@ -311,12 +312,23 @@ export let configured = (config: Config, reveal: Reveal = {}): Configured[] =>
  *   () => meet({ plugins: ['@yaks/doc'] }, ['@yaks/blob', '@yaks/journal']),
  *   'requires @yaks/blob and @yaks/journal,',
  * )
+ * let packed = { use: '@yaks/blob', with: { packed: true } }
+ * meet({ plugins: [packed] }, ['@yaks/blob', '@yaks/blob#packed'])
+ * await throws(
+ *   () => meet({ plugins: ['@yaks/blob'] }, ['@yaks/blob#packed']),
+ *   'requires @yaks/blob#packed,',
+ * )
  * ```
  */
 export let meet = (config: Config, requirements: readonly string[]): void => {
   let composed = new Set(
     (config.plugins ?? []).filter((p) => facetsOf(p)?.includes('graph') ?? true)
-      .map(used),
+      .flatMap((p) => [
+        used(p),
+        ...Object.entries(given(p)).flatMap(([option, on]) =>
+          on === true ? [`${used(p)}#${option}`] : []
+        ),
+      ]),
   )
   let missing = requirements.filter((p) => !composed.has(p))
   if (missing.length) throw new Unmet(missing)
@@ -335,7 +347,8 @@ export class Unmet extends CallError {
     super(
       'config',
       `this store requires ${listed(plugins)}, which this config does not ` +
-        `compose: list ${one ? 'it' : 'them'} in plugins or, if ` +
+        `compose: list ${one ? 'it' : 'them'} in plugins, with the option ` +
+        'after any `#` set to true, or, if ' +
         `${one ? 'it was' : 'they were'} removed on purpose, drop the ` +
         `store's ${one ? 'requirement' : 'requirements'} (@yaks/sqlite ` +
         'REQUIRED)',
