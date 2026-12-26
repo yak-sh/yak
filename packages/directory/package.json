@@ -48,6 +48,7 @@
     "./effects": "./effects.ts",
     "./eid-keeper": "./eid-keeper.ts",
     "./erase": "./erase.ts",
+    "./erasure-outbox": "./erasure-outbox.ts",
     "./fence": "./fence.ts",
     "./graph": "./graph.ts",
     "./named": "./named.ts",
@@ -87,6 +88,7 @@
   },
   "dependencies": {
     "@yaks/api": "0.2.43",
+    "@yaks/backup": "0.2.43",
     "@yaks/billing": "0.2.43",
     "@yaks/blob": "0.2.43",
     "@yaks/builders": "0.2.43",

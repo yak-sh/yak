@@ -14,11 +14,14 @@ import {
 } from '@yaks/effects'
 import { asked, type Ended } from '@yaks/workerd/ended'
 import { unheard } from '@yaks/graph/errors'
+import { type Clock, system } from '@yaks/fp'
+import type { Exclusion } from '@yaks/backup/exclusions'
 import { Unavailable } from '@yaks/cloudflare/api'
 import type { Children } from '@yaks/host/children'
 import type { Options } from '@yaks/store/lent'
 import { type Lexicons, telling } from './lexicon.ts'
 import { delivered } from './trash.ts'
+import { outbox } from './erasure-outbox.ts'
 import { checkStores } from './store-alarm.ts'
 import { type Pages, purging } from './pages-effects.ts'
 import { seating, type Seats } from './seats-effects.ts'
@@ -35,6 +38,8 @@ export type Lent = {
   alarms?: Alarms
   /** the directory's daily trash pass */
   trash?: Trash
+  /** where the erasures a backup must leave out are published */
+  erasures?: Erasures
   /** the edge purge a write owes */
   pages?: Pages
   /** what a seat moving asks for */
@@ -44,9 +49,10 @@ export type Lent = {
 }
 
 /** One piece of the trash pass: an expired thing to erase, an abandoned
- * (`idle`) space to trash, or the bytes nothing names (`pins`). */
+ * (`idle`) space to trash, an `erasure` recorded for a backup and left
+ * unfinished, or the bytes nothing names (`pins`). */
 export type TrashPiece = {
-  kind: 'space' | 'number' | 'app' | 'idle' | 'pins'
+  kind: 'space' | 'number' | 'app' | 'idle' | 'erasure' | 'pins'
   eid?: Eid
 }
 
@@ -56,6 +62,15 @@ export type Trash = {
   due(at: string): Promise<Ended<TrashPiece[]>>
   /** do one, if it is still due */
   collect(piece: TrashPiece, at: string): Promise<Ended>
+}
+
+/** Where a recorded erasure is published, as its host does it. */
+export type Erasures = {
+  /** resolves once a restore can read it */
+  exclude(event: Exclusion): Promise<Ended>
+  /** told of one still unsent after an hour */
+  report?: (error: unknown) => void
+  clock?: Pick<Clock, 'now'>
 }
 
 /** What the alarm check asks the stores through. */
@@ -88,7 +103,18 @@ let told = (run: (eid: Eid) => Promise<unknown>, after: number) =>
 /** Each effect whose loan the host gives. */
 export let effects = (
   _host: unknown,
-  { store, mourn, withdraw, kills, alarms, trash, pages, seats, lexicon }:
+  {
+    store,
+    mourn,
+    withdraw,
+    kills,
+    alarms,
+    trash,
+    erasures,
+    pages,
+    seats,
+    lexicon,
+  }:
     & Partial<Options>
     & Lent = {},
 ): Handlers => ({
@@ -98,6 +124,7 @@ export let effects = (
   ...kills ? { report_kills: killing(kills) } : {},
   ...alarms ? { check_alarms: checking(alarms) } : {},
   ...trash ? { collect_trash: collecting(trash) } : {},
+  ...erasures ? { send_erasures: excluding(erasures) } : {},
   ...lexicon ? telling(lexicon) : {},
   // A death is the whole space's. Retried until every sibling takes it: a
   // sibling still on older code answers it missing for a while.
@@ -134,6 +161,41 @@ let collecting = (trash: Trash) =>
       ),
     )
   }, silent))
+
+let HOUR = 60 * 60_000
+
+// In order, since a later one is refused while an earlier one is unsent. There
+// is no last try: an exclusion given up on would bring erased data back.
+let excluding = (
+  { exclude, report = console.error, clock = system }: Erasures,
+) =>
+  maintenance(async (_event, tx, write, attempt) => {
+    let box = outbox({
+      read: async (q) => await tx.read(q) as Bundle[],
+      apply: async (rows) => await write(rows),
+    }, { now: clock.now })
+    for (let event = await box.next(); event; event = await box.next()) {
+      let { at, seq, id } = event
+      try {
+        await asked(() => exclude(event!))
+      } catch (error) {
+        let late = clock.now() - at > HOUR
+        if (late) {
+          report(
+            new Error(`backup erasure ${seq} is still unsent`, {
+              cause: error,
+            }),
+          )
+        }
+        await attempt?.progressed()
+        throw Object.assign(
+          error instanceof Error ? error : new Error(String(error)),
+          { retry: { after: late ? 600_000 : 60_000 } },
+        )
+      }
+      await box.sent(id)
+    }
+  })
 
 let killing = (kills: Kills) =>
   maintenance(patient(async ({ entity }, tx, write) => {

@@ -296,3 +296,45 @@ test('app restore admits original server-owned values through ordinary writes', 
   equal(r.status, 200)
   equal((await provenance.get([provenanceEid]))[0].code, { value: 'original' })
 })
+
+// An erase through the door, its host recording what goes.
+let erasing = async () => {
+  let { g, eid } = await fixture()
+  let heard: unknown[] = []
+  let ask = (body: object, headers: Record<string, string>) =>
+    trashDoor(
+      new Request('http://store/trash/erase', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+      }),
+      g,
+      false,
+      undefined,
+      undefined,
+      () => ({
+        record: async (erased) => {
+          let left = (await g.storage.trash!([eid])).length
+          heard.push(['record', erased, left])
+        },
+        finish: async () => {
+          heard.push(['finish', (await g.storage.trash!([eid])).length])
+        },
+      }),
+    )
+  return { g, eid, heard, ask }
+}
+
+test('an erase is recorded while its copies stand and finished once they are gone', async () => {
+  let { eid, heard, ask } = await erasing()
+  equal((await ask({ eids: [eid] }, owner)).status, 200)
+  equal(heard, [['record', [eid], 1], ['finish', 0]])
+})
+
+test('an erase taken up again leaves what was put back since', async () => {
+  let { g, eid, heard, ask } = await erasing()
+  await g.apply([{ entity: { eid }, note: { body: 'back' } }])
+  equal((await ask({ eids: [eid], resumed: true }, kernel)).status, 200)
+  equal((await g.read('.note')).length, 1)
+  equal(heard, [])
+})

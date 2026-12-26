@@ -3,7 +3,7 @@
 // including in apps whose ordinary writes are open to visitors. An app's
 // editors may also erase what they name for good (`/trash/erase`), an
 // upload's bytes with it, through `drop`.
-import { type Graph, signed } from '@yaks/graph'
+import { dead, type Graph, signed } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import {
   purgeEntities,
@@ -25,6 +25,13 @@ export let TRASH_DOORS = [
   '/trash/purge-entities',
 ]
 
+/** What a host records of an erase of these entities: what is about to go,
+ * then that it is gone. */
+export type Erasing = (eids: string[]) => {
+  record: (erased: string[], uploads: string[]) => unknown
+  finish: () => unknown
+}
+
 let eidsOf = (value: unknown): string[] => {
   if (
     !Array.isArray(value) || !value.length ||
@@ -41,6 +48,7 @@ export let trashDoor = async (
   purge: (write: () => void | Promise<void>) => void | Promise<void> = (
     write,
   ) => write(),
+  erasing?: Erasing,
 ): Promise<Response> => {
   let url = new URL(request.url)
   let kernel = request.headers.get('x-yak-kernel') == '1'
@@ -70,7 +78,7 @@ export let trashDoor = async (
   if (!body || typeof body != 'object' || Array.isArray(body)) {
     throw new Refused('trash takes a JSON object with id and eids')
   }
-  let { id, eids, groups } = body as Record<string, unknown>
+  let { id, eids, groups, resumed } = body as Record<string, unknown>
   let retained = async (id: unknown, eids: unknown): Promise<Trash> => {
     if (typeof id != 'string' || !id) {
       throw new Refused('a retained transaction id is required')
@@ -91,7 +99,21 @@ export let trashDoor = async (
       throw new Refused('this store cannot erase')
     }
     let { erase } = await import('@yaks/blob/upload-erase')
-    return json(await erase(graph, eidsOf(eids), as, drop))
+    let asked = eidsOf(eids)
+    // The platform finishing an erase cut off partway, recorded already. What
+    // stands again was put back since, so it stays.
+    if (kernel && resumed) {
+      let back = new Set(
+        (await graph.get(asked)).filter((b) => !dead(b))
+          .map((b) => b.entity.eid),
+      )
+      let left = asked.filter((eid) => !back.has(eid))
+      return json(await erase(graph, left, as, drop))
+    }
+    let kept = erasing?.(asked)
+    let freed = await erase(graph, asked, as, drop, kept?.record)
+    await kept?.finish()
+    return json(freed)
   }
   if (url.pathname == '/trash/purge-entities') {
     if (!graph.storage.purgeTrash) {

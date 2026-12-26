@@ -15,6 +15,10 @@ import { Store } from './graph.ts'
 import { KV, slotsOf } from './store-schema.ts'
 import { requires } from '@yaks/sqlite'
 import { state } from './testing.ts'
+import { rows as directoryRows } from './directory-rows-probe.ts'
+import { outbox } from '@yaks/directory/erasure-outbox'
+import { erasedUpload } from '@yaks/blob/upload-erase'
+import { memoryBucket } from '@yaks/blob/memory'
 import { namespace } from '../../packages/workerd/testing.ts'
 import { KIND } from '@yaks/durable-object/kind'
 
@@ -803,4 +807,46 @@ test('a store keeps the kind it was opened as, whatever its name', async () => {
   equal(await kindOf(ctx, 'ada/objects', 'git'), 'git')
   equal(await kindOf(ctx, 'ada/objects', 'app'), 'git')
   equal(await kindOf(ctx, 'ada/objects'), 'git')
+})
+
+test("an app's erased upload is recorded in the directory by its app", async () => {
+  let { ctx, open, request, app } = await cookbook()
+  using _db = ctx.storage
+  let dir = directoryRows()
+  let space = mint(), photo = 'a'.repeat(64), note = mint()
+  await dir.graph.apply([
+    { entity: { eid: space }, space: { slug: 'ada', store: 'ada' } },
+    {
+      entity: { eid: app },
+      app: { space, slug: 'cookbook', store: name, access: 'public' },
+    },
+  ], { trusted: true })
+  let store = open({
+    ...testVersion('listing'),
+    BACKUP_ERASURES: '1',
+    STORE: namespace((req: Request) => dir.fetch(req)),
+    BLOBS: memoryBucket().bucket,
+  } as unknown as ReturnType<typeof testVersion>)
+  let kernel = { 'x-yak-kernel': '1' }
+  let kept = await store.fetch(request('/apply', kernel, [
+    { entity: { eid: photo }, blob: { bytes: 4 } },
+    { entity: { eid: note }, recipe: {} },
+  ]))
+  equal(kept.status, 200, await kept.text())
+  let gone = await store.fetch(
+    request('/trash/erase', kernel, { eids: [photo, note] }),
+  )
+  equal(gone.status, 200, await gone.text())
+  let box = outbox({
+    read: (q) => dir.graph.read(q),
+    apply: (rows) => dir.graph.apply(rows, { trusted: true }),
+  })
+  let event = (await box.next())!
+  equal(event.addresses, [
+    { kind: 'upload', id: erasedUpload(app, photo) },
+    { kind: 'row', id: erasedUpload(app, note) },
+  ])
+  await box.sent(event.id)
+  equal((await box.cut('d')).through, 1)
+  await ctx.settled()
 })

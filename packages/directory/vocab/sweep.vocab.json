@@ -97,6 +97,81 @@
         }
       }
     },
+    "backup_erasure_head": {
+      "$id": "urn:uuid:9c788b85-33b7-44f9-a118-7891954d6927",
+      "component": true,
+      "fence": "keep",
+      "type": "object",
+      "wire": false,
+      "journal": false,
+      "description": "The last number given to an erasure a restored backup must leave out. It never goes down.",
+      "properties": {
+        "through": {
+          "$id": "urn:uuid:aa038a45-92e3-4008-9954-99ec67c4a8d7",
+          "type": "integer"
+        }
+      }
+    },
+    "backup_erasure": {
+      "$id": "urn:uuid:bcb7fe90-7a00-4b0a-b8cf-a226bbd22e58",
+      "component": true,
+      "fence": "keep",
+      "type": "object",
+      "wire": false,
+      "journal": false,
+      "description": "Something erased that a restored backup must leave out. The row goes once it is both sent and done.",
+      "properties": {
+        "seq": {
+          "$id": "urn:uuid:5b315cf7-a36a-4f8d-b72e-5af3e269c37b",
+          "type": "integer",
+          "index": true,
+          "description": "its number, counting up from 1 with no gaps"
+        },
+        "at": {
+          "$id": "urn:uuid:a2c33b27-f6bd-4e0f-b1e3-6e864f97c756",
+          "type": "string",
+          "format": "date-time",
+          "description": "when it was recorded, before anything was gone"
+        },
+        "of": {
+          "$id": "urn:uuid:a08ec4c0-69fb-495b-a101-db3e2170762d",
+          "type": "string",
+          "index": true,
+          "description": "what is being erased, by which a retry finds this row: an app's, space's or person's eid, or an app's eid, a hash of the rows erased in it and their store"
+        },
+        "addresses": {
+          "$id": "urn:uuid:3f9199fe-4097-46d4-aa04-cfae602b7414",
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "what to leave out, as {kind, id}: an app, space or person by its eid, an upload or a row by its app's eid and its own"
+        },
+        "sent": {
+          "$id": "urn:uuid:abc02397-d0ff-43d8-87c9-a0c3574f5bff",
+          "type": "string",
+          "format": "date-time",
+          "description": "when it was published where a restore reads it"
+        },
+        "done": {
+          "$id": "urn:uuid:06af8a04-20be-432c-b2f5-014ff80cfa0b",
+          "type": "string",
+          "format": "date-time",
+          "description": "when its rows, history and bytes were gone"
+        }
+      }
+    },
+    "send_erasures": {
+      "effect": true,
+      "created": [
+        "backup_erasure"
+      ],
+      "resource": {
+        "key": "backup_erasures",
+        "slots": 1
+      },
+      "description": "Publish the recorded erasures a restored backup must leave out, oldest first, until each is taken."
+    },
     "collect_trash": {
       "effect": true,
       "created": [
@@ -110,7 +185,7 @@
         "key": "erasures",
         "slots": 4
       },
-      "description": "Each day, list what the trash is due and owe a run for each, which names it in its arguments: an expired space, number or app to erase, an abandoned space to trash, or the bytes nothing names."
+      "description": "Each day, list what the trash is due and owe a run for each, which names it in its arguments: an expired space, number or app to erase, an abandoned space to trash, an erasure left unfinished, or the bytes nothing names."
     },
     "report_kills": {
       "effect": true,

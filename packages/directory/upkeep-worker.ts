@@ -17,6 +17,7 @@ import { type Rung, rung, type Working } from '@yaks/durable-object/rung'
 let billing: Plug = { use: '@yaks/billing', facets: ['vocab', 'effects'] }
 let OWN = [
   'collect_trash',
+  'send_erasures',
   'report_kills',
   'check_alarms',
   'purge_pages',
@@ -143,7 +144,10 @@ let load: Load =
 export let upkeepWorker = <Env extends object>(
   given: (env: Env) => Omit<Rung, 'options'> & {
     billing: Billing
-    directory: Pick<Directory, 'trash' | 'kills' | 'pages' | 'seats'>
+    directory: Pick<
+      Directory,
+      'trash' | 'erasures' | 'kills' | 'pages' | 'seats'
+    >
     relay: Relay
   },
 ): Working<Env> =>
@@ -165,6 +169,13 @@ export let upkeepWorker = <Env extends object>(
         '@yaks/billing': billing,
         '@yaks/directory': {
           ...directory,
+          ...directory.erasures && {
+            erasures: {
+              exclude: (event) => directory.erasures!.exclude(event),
+              report: (error) =>
+                (rest.report ?? console.error)(error, 'backup erasure'),
+            } satisfies Directory['erasures'],
+          },
           alarms: {
             children: rest.children,
             report: (error: unknown, store: string) =>

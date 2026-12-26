@@ -30,6 +30,7 @@ import {
   doomed as census,
   door,
   erase,
+  erased,
   keeping,
   letter,
   LIFE,
@@ -38,10 +39,14 @@ import {
   ticket,
   ticketed,
   trash,
+  trashedAccount,
   trashSpace,
   untrash,
 } from './erase.ts'
 import { collected } from './erase-testing.ts'
+import { outbox } from '@yaks/directory/erasure-outbox'
+import { omitting } from '@yaks/backup/exclusions'
+import { platformFileFilter } from '@yaks/platform/backup'
 import { directory, ranked } from './directory.ts'
 import { daysLeft, due, goes, GRACE } from '@yaks/store/trash-expiry'
 import * as dirPart from './directory.ts'
@@ -1005,4 +1010,171 @@ test('the sweep trashes an idle space nobody is seated in', async () => {
   assert(await dir.space('seatless'))
   await collected(env, new Date(Date.now() + 8 * day))
   assert((await dir.space('seatless'))?.trashed)
+})
+
+// What an erase records for a restored backup to leave out (`BACKUP_ERASURES`).
+let recording = async (vars: Partial<Env> = { BACKUP_ERASURES: '1' }) => {
+  let { env } = platform('a probe secret', vars)
+  let { dir, space } = await owned(env)
+  let box = outbox({
+    read: (q) => meta(env).query(q),
+    apply: (rows) => meta(env).apply(rows, KERNEL),
+  })
+  let make = async (slug: string) => {
+    await dir.apply({
+      entities: [{
+        entity: { eid: '$app' },
+        doc: { title: slug },
+        app: {
+          slug,
+          space: space.eid,
+          version: 1,
+          access: 'public',
+          store: `ada/${slug}.aaa111`,
+        },
+        former: { slug },
+      }],
+    }, by)
+    let app = (await dir.app(space, slug))!
+    await declared(env, space, app)
+    for (
+      let key of [
+        `${blobPrefix(space, app)}${'0'.repeat(64)}`,
+        receiptPrefix(app) + 'call',
+      ]
+    ) await r2Objects(env.BLOBS).put(key, new TextEncoder().encode(slug))
+    return app
+  }
+  let send = async () => {
+    let event = await box.next()
+    if (event) await box.sent(event.id)
+    return event
+  }
+  let through = async () => (await box.cut('d')).through
+  // The directory's rows as a backup taken now would hold them.
+  let night = async () => {
+    let all = await dir.all(), allApps = await dir.allApps(all)
+    let pins = new Map(), marks = new Map()
+    for (let app of allApps) {
+      pins.set(app.eid, await dir.pins(app))
+      marks.set(app.eid, await dir.marks(app))
+    }
+    return {
+      all: () => Promise.resolve(all),
+      allApps: () => Promise.resolve(allApps),
+      pins: ({ eid }: { eid: string }) => Promise.resolve(pins.get(eid)),
+      marks: ({ eid }: { eid: string }) => Promise.resolve(marks.get(eid)),
+      visits: () => Promise.resolve([]),
+    }
+  }
+  return { env, dir, space, make, send, through, night, box }
+}
+let ada: Who = { person: ADA, role: 'owner' }
+let owns = (key: string) => !key.startsWith('sha/')
+
+test('an erase records nothing until recording is on', async () => {
+  let { env, dir, space, make } = await recording({})
+  let app = await make('notes')
+  await trash(env, dir, space, app, ada)
+  await erased(env, dir, space, (await dir.binned(space, app.eid))!, ada)
+  assertEquals(await dir.binned(space, app.eid), null)
+  assertEquals(await meta(env).query('.backup_erasure'), [])
+  assertEquals(await meta(env).query('.backup_erasure_head'), [])
+})
+
+test('a cut taken while an erased app is still being deleted comes before it', async () => {
+  let { env, dir, space, make, send, through } = await recording()
+  let app = await make('notes')
+  await trash(env, dir, space, app, ada)
+  let on = new Date(
+    (await dir.binned(space, app.eid))!.trashed!.until!,
+  )
+  let blobs = env.BLOBS
+  env.BLOBS = new Proxy(blobs, {
+    get: (to, name) => {
+      let held = Reflect.get(to, name)
+      return name == 'delete'
+        ? () => Promise.reject(new Error('the bucket is down'))
+        : typeof held == 'function'
+        ? held.bind(to)
+        : held
+    },
+  })
+  await collected(env, on).catch(() => {})
+  env.BLOBS = blobs
+  assert((await dir.binned(space, app.eid))!.trashed!.erasing)
+  assertEquals((await send())!.addresses, [{ kind: 'app', id: app.eid }])
+  assertEquals(await through(), 0)
+  await collected(env, on)
+  assertEquals(await dir.binned(space, app.eid), null)
+  assertEquals(await through(), 1)
+  assertEquals(await send(), undefined)
+})
+
+test('an erase cut off once its row had died is finished by the sweep', async () => {
+  let { env, dir, space, make, send, through } = await recording()
+  let app = await make('notes')
+  await trash(env, dir, space, app, ada)
+  let held = (await dir.binned(space, app.eid))!
+  let dying = new Proxy(dir, {
+    get: (to, name) =>
+      name == 'purgeTrashEntities'
+        ? () => Promise.reject(new Error('cut off'))
+        : Reflect.get(to, name),
+  })
+  await assertRejects(
+    () => erased(env, dying, space, held, ada),
+    Error,
+    'cut off',
+  )
+  await send()
+  assertEquals(await through(), 0)
+  assert((await dir.trash([app.eid])).length)
+  await collected(env, new Date(Date.now() + 2 * 60 * 60_000))
+  assertEquals(await dir.trash([app.eid]), [])
+  assertEquals(await through(), 1)
+})
+
+test("a restore leaves out the files an erased space's apps lost, and no others", async () => {
+  let { env, dir, space, make, send, night } = await recording()
+  let apps = [await make('notes'), await make('cart')]
+  let bob = await makes(dir, 'bob')
+  let bytes = r2Objects(env.BLOBS)
+  await bytes.put('bob/kept', new TextEncoder().encode('kept'))
+  let backup = await night()
+  let before = (await bytes.list('')).filter(owns)
+  await trashSpace(env, dir, space, ada)
+  await erase(env, dir, await census(dir, (await dir.space('ada'))!), ada)
+  let { addresses } = (await send())!
+  assertEquals(
+    addresses.map(({ kind, id }) => `${kind} ${id}`).toSorted(),
+    [`space ${space.eid}`, ...apps.map((a) => `app ${a.eid}`)].toSorted(),
+  )
+  let filter = await platformFileFilter(backup, {
+    addresses,
+    omits: omitting(addresses),
+  })
+  let after = new Set(await bytes.list(''))
+  assert(before.some((key) => !after.has(key)))
+  assertEquals(
+    before.filter((key) => filter.file('blobs', key)),
+    before.filter((key) => !after.has(key)),
+  )
+  assert(await dir.at(bob.eid))
+})
+
+test('an erased account is recorded by its person', async () => {
+  let { env, dir, space, send, through } = await recording()
+  let person = mint()
+  await meta(env).apply([{ entity: { eid: person }, person: {} }], KERNEL)
+  await trashedAccount.act(env, dir, space, {
+    person,
+    address: person,
+    trashed: true,
+    spaces: [],
+    seats: [],
+    heirs: [],
+  }, ada)
+  assertEquals((await send())!.addresses, [{ kind: 'person', id: person }])
+  assertEquals(await through(), 1)
 })

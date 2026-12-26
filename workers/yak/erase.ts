@@ -56,6 +56,8 @@ import {
 } from '@yaks/admin/idle-spaces'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
+import { outbox, rowsAt, rowsNamed } from '@yaks/directory/erasure-outbox'
+import type { Address } from '@yaks/backup/exclusions'
 import type { TrashPiece } from '@yaks/directory/effects'
 import { type Given, VISITS, visits } from '@yaks/visits/visits'
 import { ledgerOf } from './visit.ts'
@@ -295,7 +297,10 @@ export let erase = async (
     await trashSpace(env, dir, d.space, who)
     return { files: 0, apps: 0, hosts: 0, trashed: true }
   }
-  await claimed(env, dir, d.space.eid, d.space.trashed, who)
+  await claimed(env, dir, d.space.eid, d.space.trashed, who, [
+    { kind: 'space', id: d.space.eid },
+    ...d.apps.map(({ eid }) => ({ kind: 'app', id: eid })),
+  ])
   // Cloudflare before anything else, and only if it can be reached: a domain
   // whose row we buried and whose custom hostname we did not is a billable
   // hostname nothing here remembers (T-33038 domain_detach holds the same
@@ -392,6 +397,7 @@ export let erase = async (
     await reachChanged(env, m.person)
     await vacated(env, dir, m.person, who)
   }
+  await finished(env, dir, d.space.eid)
   return {
     files,
     apps: d.apps.length,
@@ -478,22 +484,71 @@ let nowOf = (env: Pick<Env, 'CLOCK'>) => env.CLOCK?.now() ?? Date.now()
 
 // Take a trashed thing for erasure before anything of it goes. A restore that
 // lands first wins, and one that comes later is refused. The claim stands
-// through a failure, so the next sweep finishes the erasure.
+// through a failure, so the next sweep finishes the erasure. What a restored
+// backup must leave out (`gone`) is recorded in the same commit.
 let claimed = async (
   env: Env,
   dir: Directory,
   eid: string,
-  trashed: Trashed,
+  trashed: Trashed | null | undefined,
   who: Who,
+  gone: Address[] = [],
 ) => {
-  if (trashed.erasing) return
-  await dir.stamp({
-    entities: [{
+  let claim: Bundle[] = trashed && !trashed.erasing
+    ? [{
       entity: { eid },
       trashed: { erasing: new Date(nowOf(env)).toISOString() },
       $was: { trashed: { at: token(trashed.at), erasing: null } },
-    }],
-  }, vouched(who))
+    }]
+    : []
+  let box = gone.length ? excluding(env, dir) : undefined
+  if (box) await box.record(eid, gone, claim, vouched(who))
+  else if (claim.length) await dir.stamp({ entities: claim }, vouched(who))
+}
+
+// Where erasures are recorded for a restored backup to leave out, when they are.
+let excluding = (env: Env, dir: Directory) =>
+  env.BACKUP_ERASURES == '1'
+    ? outbox({
+      read: (query) => meta(env).query(query, { live: true }),
+      apply: (entities, headers) => dir.stamp({ entities }, headers),
+    }, { now: () => nowOf(env) })
+    : undefined
+
+// The erasure itself is over, so failing to say so fails nobody: the day's
+// sweep says it again.
+let finished = async (env: Env, dir: Directory, of: string) => {
+  try {
+    await excluding(env, dir)?.finish(of)
+  } catch (why) {
+    caught(why, { request: 'finish a backup erasure' })
+  }
+}
+
+// The saved copies an erasure cut off after its row died left behind: every row
+// that died in the same commit and has not come back.
+let leftovers = async (env: Env, dir: Directory, eids: string[]) => {
+  let died = new Set(eids)
+  for (let after: string | undefined;;) {
+    let page = await dir.trash(eids, { limit: 100, after })
+    for (let { bundles } of page) {
+      let whole = bundles.some((b) =>
+        eids.includes(b.entity.eid) && (b.app || b.space || b.person)
+      )
+      if (whole) { for (let b of bundles) died.add(b.entity.eid) }
+    }
+    if (page.length < 100) break
+    after = page.at(-1)!.id
+  }
+  let all = [...died]
+  for (let n = 0; n < all.length; n += 50) {
+    let some = all.slice(n, n + 50)
+    let back = new Set(
+      (await meta(env).query(line`.entity.eid=${some}`, { live: true }))
+        .filter((b) => !dead(b)).map((b) => b.entity.eid),
+    )
+    await dir.purgeTrashEntities(some.filter((eid) => !back.has(eid)))
+  }
 }
 
 /** A released number uses the same trash mark and sweep as apps. */
@@ -730,7 +785,9 @@ export let erased = async (
   app: App,
   who: Who,
 ) => {
-  if (app.trashed) await claimed(env, dir, app.eid, app.trashed, who)
+  await claimed(env, dir, app.eid, app.trashed, who, [
+    { kind: 'app', id: app.eid },
+  ])
   let declarations = await rehoming(env, dir, space, app, who)
   if (declarations.length) {
     await dir.stamp({ entities: declarations }, vouched(who))
@@ -764,6 +821,7 @@ export let erased = async (
       }, vouched(who)),
   )
   await purgedRows(dir, gone, [app.eid])
+  await finished(env, dir, app.eid)
   return files.length
 }
 
@@ -785,8 +843,8 @@ let ownerOf = async (
 }
 
 /** What the day's trash pass has to do at `now`, a piece at a time: each
- * expired space, number and app to erase, each abandoned space to trash, and
- * the bytes nothing names. What is in a space that goes is the space's. */
+ * expired space, number and app to erase, each abandoned space to trash, each
+ * recorded erasure left unfinished, and the bytes nothing names. What is in a space that goes is the space's. */
 export let trashDue = async (
   env: Env,
   now = new Date(),
@@ -821,6 +879,7 @@ export let trashDue = async (
     let space = standing.get(eid)
     return space && !protectedSpace(space)
   })
+  let cutOff = await excluding(env, dir)?.unfinished(at - 60 * 60_000) ?? []
   let pieces = (kind: TrashPiece['kind'], eids: string[]) =>
     eids.map((eid): TrashPiece => ({ kind, eid }))
   return [
@@ -828,6 +887,7 @@ export let trashDue = async (
     ...pieces('number', lines.map((l) => l.eid)),
     ...pieces('app', apps.map((a) => a.eid)),
     ...pieces('idle', idle),
+    ...pieces('erasure', cutOff.map((e) => e.eid)),
     { kind: 'pins' },
   ]
 }
@@ -916,6 +976,36 @@ let piece: Record<TrashPiece['kind'], Doing> = {
       person: d.members[0]?.person ?? null,
       role: 'owner',
     }, true)
+    return true
+  },
+  // One whose app or space still stands is finished by that piece.
+  erasure: async (env, dir, eid) => {
+    let box = excluding(env, dir)
+    let left = await box?.at(eid)
+    if (!box || !left) return false
+    let { of, addresses } = left
+    let rows = rowsAt(of)
+    if (rows) {
+      if (await dir.appAt(rows.app)) {
+        let r = await storeOf(env.STORE, rows.store)('/trash/erase', {
+          method: 'POST',
+          body: JSON.stringify({ eids: rowsNamed(addresses), resumed: true }),
+        }, { 'x-yak-kernel': '1' })
+        if (!r.ok) throw await answered(r)
+        await r.body?.cancel()
+      }
+      await box.finish(of)
+      return true
+    }
+    let person = addresses.some(({ kind }) => kind == 'person')
+    let [standing] = await meta(env).query(
+      line`.entity.eid=${of}&(.app|.space|.person)`,
+      { live: true },
+    )
+    if (standing && !person) return false
+    if (!standing) await leftovers(env, dir, addresses.map(({ id }) => id))
+    if (person) await buried(env, dir, of, { person: of, role: 'owner' })
+    else await box.finish(of)
     return true
   },
   pins: async (env, dir, _eid, now) => {
@@ -1151,6 +1241,12 @@ export let trashedAccount: Kind<Closing, Env> = {
 // grant and invite naming them, then the stores their browsers were given
 // and they never installed, which nobody else can reach.
 let buried = async (env: Env, dir: Directory, person: string, who: Who) => {
+  if (env.BACKUP_ERASURES == '1') {
+    let row = await accountRow(env, person)
+    await claimed(env, dir, person, row?.trashed as Trashed | undefined, who, [
+      { kind: 'person', id: person },
+    ])
+  }
   let held = await dir.read(
     line`(.browser_session.person=${person} | .oauth_grant.person=${person} | .cli_grant.person=${person} | .standing_link.person=${person} | .grant.person=${person} | .app_customer.person=${person})`,
   )
@@ -1169,6 +1265,7 @@ let buried = async (env: Env, dir: Directory, person: string, who: Who) => {
   for (let given of await visits(ledgerOf(env), { by: person })) {
     await unvisited(env, given, true)
   }
+  await finished(env, dir, person)
 }
 
 /**

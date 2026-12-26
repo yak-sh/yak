@@ -49,12 +49,14 @@ let blobOf = (b: Bundle) =>
  * (@yaks/graph/trash `purgeEntities`). Unrelated rows deleted beside them stay
  * recoverable. The uploads' bytes are the host's to `drop` ({@link dropUploads}),
  * answering how many that freed. They go while the trash still names the
- * uploads, so an erase cut off there finds them again when it is retried. */
+ * uploads, so an erase cut off there finds them again when it is retried.
+ * `before` hears what is about to go, while all of it can still come back. */
 export let erase = async (
   graph: Graph,
   eids: string[],
   write: Write,
   drop: (shas: string[]) => number | Promise<number> = () => 0,
+  before: (erased: string[], uploads: string[]) => unknown = () => {},
 ): Promise<Freed> => {
   let ids = [...new Set(eids)]
   if (!ids.length) return { erased: [], uploads: [], files: 0, bytes: 0 }
@@ -82,6 +84,7 @@ export let erase = async (
         .map((b) => b.entity.eid),
     ]),
   ]
+  await before(erased, uploads)
   let bytes = uploads.length ? await drop(uploads) : 0
   await purgeEntities(graph, erased)
   return { erased, uploads, files: uploads.length, bytes }

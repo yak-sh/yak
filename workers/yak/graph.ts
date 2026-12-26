@@ -3,7 +3,8 @@ import { gitLoan } from '@yaks/directory/directory-git'
 import { reset } from '@yaks/durable-object/door'
 import { type Row as DirectoryRow } from '@yaks/platform/directory-row'
 import { builtIn, PASS, passOpen, roleLevel, roleRows } from '@yaks/member'
-import { TRASH_DOORS, trashDoor } from '@yaks/store/graph-trash'
+import { type Erasing, TRASH_DOORS, trashDoor } from '@yaks/store/graph-trash'
+import { outbox, rowsErased, rowsKey } from '@yaks/directory/erasure-outbox'
 import { marked } from '@yaks/cloudflare/alarm-logs'
 import { formatted } from '@yaks/query/corrections'
 import { servingAuthority, told } from '@yaks/directory/app-serving-authority'
@@ -490,7 +491,7 @@ import {
   WHOLE,
 } from '@yaks/store/door'
 import { DIRECTORY_STALL, STORE_TIMEOUT } from '@yaks/workerd/defects-runtime'
-import { storeOf } from './speaks.ts'
+import { meta as directoryMeta, storeOf } from './speaks.ts'
 import {
   type Door as StoreDoor,
   doorOf as opened,
@@ -3710,6 +3711,33 @@ export class Store extends Durable {
       blobPrefix(held.space, held.app),
       shas,
     )
+  }
+
+  // What this app erases for good, recorded for a restored backup to leave out.
+  #erasing(): Erasing | undefined {
+    let app = this.#get('app'), ns = this.#bind.STORE
+    if (
+      this.#bind.BACKUP_ERASURES != '1' || this.kind != 'app' || !app || !ns
+    ) return
+    let store = this.#name() ?? ''
+    let box = outbox({
+      read: (query) =>
+        directoryMeta({ STORE: ns }).query(query, { live: true }),
+      apply: (entities, headers) =>
+        this.#directory().stamp({ entities }, headers),
+    }, { now: () => this.#now() })
+    return (eids) => {
+      let of = rowsKey(app, store, eids)
+      return {
+        record: (erased, uploads) =>
+          box.record(of, rowsErased(app, erased, uploads)),
+        // It is gone either way: the day's trash sweep says so again.
+        finish: () =>
+          box.finish(of).catch((why) =>
+            caught(why, { request: 'finish a backup erasure', store })
+          ),
+      }
+    }
   }
 
   #directory() {
@@ -7774,6 +7802,7 @@ export class Store extends Durable {
             }
           })
         },
+        this.#erasing(),
       )
     }
     // The directory's bookkeeping, written from the kernel (@yaks/graph `book`).

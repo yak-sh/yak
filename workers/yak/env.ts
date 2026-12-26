@@ -117,6 +117,9 @@ export type Env = AdSettings & AiBindings & {
   // When yaks.app began giving trials of the Plus plan (trial.ts, D-476),
   // an ISO time; unset, it gives none and every space keeps the terms it had.
   TRIALS?: string
+  // '1' records each permanent erasure for a restored backup to leave out
+  // (@yaks/directory/erasure-outbox); unset, none is recorded.
+  BACKUP_ERASURES?: string
   // Local loopback probes may supply x-yak-host; never set on a deploy.
   LOCAL_DEV?: string
   // The time the kernel keeps and its waits (@yaks/fp `Clock`); unset, the

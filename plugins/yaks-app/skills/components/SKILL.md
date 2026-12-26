@@ -925,46 +925,46 @@ The complete list of reserved names:
     app_proposal_published app_proposal_referred app_proposal_returned
     app_role app_role_review app_splash app_splash_draw app_transfer
     app_transfer_answer approving archetype archived arrived artifact ask
-    asks attachment attempt attribute_writes authorship badge_hidden bcc
-    belief bind_connections binding blob bounced browser browser_clock
-    browser_login browser_run browser_session budget build build_of
-    build_slot builder builder_answer builder_dep builder_edit
-    builder_model_answer builder_open builder_ring builder_shell_cut built
-    byline call call_ready call_woken called calls cancel cancelled
-    charge_number_month chat_account chat_hears chat_message chat_post
-    chat_private chat_room chat_serves check_alarms checkout chosen cites
-    clear_face_templates cli_grant code_review collect_trash comment commit
-    comp compat completed compute_allowance connection connection_binding
-    connection_given connection_gone connection_hold_lapse connection_holds
-    connection_limited connection_linked connection_owner_gone
-    connection_sealed contains content conversation cost counted created
-    credential_purge credential_purged decided decision decision_ask
-    delegates delete_upload deliver delivered demo deploy desk_aside
-    desk_sidebar desk_sidecar desk_skin directions directory_indexed
-    directory_order dismissed_suggestions dispatch doc document_extract
-    document_page document_text domain_choice domain_courtesy
-    domain_credit_used domain_order domain_refunded domain_refused
-    domain_registered domain_renewal domain_renewal_failing
-    domain_renewal_paid domain_renewal_refused domain_renewals_due
-    domain_transfer domain_transfer_answer domain_unplaced domain_zone
-    donation_loan done draft draft_rows draft_writer drops
-    durable_retirement edge effect effect_hour email embed_texts entity
-    entry erasure error event exception execution exit face face_copy
-    face_embed_request face_embed_work face_embedded face_group face_import
-    face_index_batch face_index_expand face_index_request face_index_work
-    face_merged face_name_request face_name_suggestion face_note
-    face_recognition face_rejection face_review face_scan_request
-    face_scan_work faces_set_aside failed favorite featured fee feed
-    feedback feedback_page fetch file file_retirement filed files_extra
-    finding finish_phone_release fired forget_replays form form_guest
-    form_held form_mail form_phone form_post former forms free_ai_budget
-    free_spaces friend_invite fund fund_receipt fundraiser_confirmed
-    fundraiser_offer fundraiser_page fundraiser_published
-    fundraiser_purchase fundraiser_released fundraiser_revision gallery
-    geocode gift git_retirement gitobj gmail_cursor gmail_mailbox
-    gmail_outbox gmail_poll grant grants_listed handoff_spent heard
-    heard_turn hearing held history_pruned holds home hook hostname
-    identified image inference install installed integration
+    asks attachment attempt attribute_writes authorship backup_erasure
+    backup_erasure_head badge_hidden bcc belief bind_connections binding
+    blob bounced browser browser_clock browser_login browser_run
+    browser_session budget build build_of build_slot builder builder_answer
+    builder_dep builder_edit builder_model_answer builder_open builder_ring
+    builder_shell_cut built byline call call_ready call_woken called calls
+    cancel cancelled charge_number_month chat_account chat_hears
+    chat_message chat_post chat_private chat_room chat_serves check_alarms
+    checkout chosen cites clear_face_templates cli_grant code_review
+    collect_trash comment commit comp compat completed compute_allowance
+    connection connection_binding connection_given connection_gone
+    connection_hold_lapse connection_holds connection_limited
+    connection_linked connection_owner_gone connection_sealed contains
+    content conversation cost counted created credential_purge
+    credential_purged decided decision decision_ask delegates delete_upload
+    deliver delivered demo deploy desk_aside desk_sidebar desk_sidecar
+    desk_skin directions directory_indexed directory_order
+    dismissed_suggestions dispatch doc document_extract document_page
+    document_text domain_choice domain_courtesy domain_credit_used
+    domain_order domain_refunded domain_refused domain_registered
+    domain_renewal domain_renewal_failing domain_renewal_paid
+    domain_renewal_refused domain_renewals_due domain_transfer
+    domain_transfer_answer domain_unplaced domain_zone donation_loan done
+    draft draft_rows draft_writer drops durable_retirement edge effect
+    effect_hour email embed_texts entity entry erasure error event exception
+    execution exit face face_copy face_embed_request face_embed_work
+    face_embedded face_group face_import face_index_batch face_index_expand
+    face_index_request face_index_work face_merged face_name_request
+    face_name_suggestion face_note face_recognition face_rejection
+    face_review face_scan_request face_scan_work faces_set_aside failed
+    favorite featured fee feed feedback feedback_page fetch file
+    file_retirement filed files_extra finding finish_phone_release fired
+    forget_replays form form_guest form_held form_mail form_phone form_post
+    former forms free_ai_budget free_spaces friend_invite fund fund_receipt
+    fundraiser_confirmed fundraiser_offer fundraiser_page
+    fundraiser_published fundraiser_purchase fundraiser_released
+    fundraiser_revision gallery geocode gift git_retirement gitobj
+    gmail_cursor gmail_mailbox gmail_outbox gmail_poll grant grants_listed
+    handoff_spent heard heard_turn hearing held history_pruned holds home
+    hook hostname identified image inference install installed integration
     integration_install interrupted invite invite_link invite_used inviting
     invoice_attempt issue_plan_invoice keep_domain_zones keep_toolkit
     keep_trials key keyword_replies knock last_deploy lease lent lent_turn
@@ -996,23 +996,24 @@ The complete list of reserved names:
     representation requires restored result resurfaced retired returned
     revision revoke_softphones role_free_spaces rtc rtc_lapse runtime
     sale_access sale_artifact satisfies screen screenshot search_choices
-    secret seeded seller sender sending sent serves service_checkout
-    service_quote session session_access session_input session_result
-    session_resume session_run sessions_ended sfu shared shell shell_job
-    sign_up signed_in signed_up signin signin_miss signin_page signup_source
-    skill sms_consent snoozed softphone_revocation space space_logo
-    space_name_public speech speech_hear spend staged standing_link started
-    starter step step_due step_fire step_run stop stream_item submitted
-    subscribed subscription supersedes supervises support support_contract
-    support_contract_billing support_contract_pending support_contract_time
-    sweep sweep_live_domains sweep_waiting_domains switched task
-    tell_lexicon tell_seats tend_numbers test text text_post theme told tool
-    tool_refusal topic trashed tree_entry trend tunnel tunnel_trashed typed
-    unchecked unreached unsubscribed untrashed updated upstream usage uses
-    using verified visit visitor_build visitor_calls visitor_share volume
-    wait waitlisted wake wake_brief wake_run wants watch web whereabouts why
-    withdrawn withholds work_review_send work_spend worked workflow
-    workflow_case workspace worktree wrap_scripts write written yaks_account
+    secret seeded seller send_erasures sender sending sent serves
+    service_checkout service_quote session session_access session_input
+    session_result session_resume session_run sessions_ended sfu shared
+    shell shell_job sign_up signed_in signed_up signin signin_miss
+    signin_page signup_source skill sms_consent snoozed softphone_revocation
+    space space_logo space_name_public speech speech_hear spend staged
+    standing_link started starter step step_due step_fire step_run stop
+    stream_item submitted subscribed subscription supersedes supervises
+    support support_contract support_contract_billing
+    support_contract_pending support_contract_time sweep sweep_live_domains
+    sweep_waiting_domains switched task tell_lexicon tell_seats tend_numbers
+    test text text_post theme told tool tool_refusal topic trashed
+    tree_entry trend tunnel tunnel_trashed typed unchecked unreached
+    unsubscribed untrashed updated upstream usage uses using verified visit
+    visitor_build visitor_calls visitor_share volume wait waitlisted wake
+    wake_brief wake_run wants watch web whereabouts why withdrawn withholds
+    work_review_send work_spend worked workflow workflow_case workspace
+    worktree wrap_scripts write written yaks_account
 
 A reserved name listed under Platform components above is in your store already,
 and the refusal names its properties: when it means what you meant, such as
