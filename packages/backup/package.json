@@ -11,7 +11,8 @@
     "./paged-types": "./paged-types.ts",
     "./paged": "./paged.ts",
     "./nightly": "./nightly.ts",
-    "./state": "./state.ts"
+    "./state": "./state.ts",
+    "./github": "./github.ts"
   },
   "runs": {
     ".": ["node", "worker"],
@@ -21,7 +22,8 @@
     "./exclusions": ["node", "worker"],
     "./paged": ["node", "worker"],
     "./nightly": ["node", "worker"],
-    "./state": ["node", "worker"]
+    "./state": ["node", "worker"],
+    "./github": ["node", "worker"]
   },
   "license": "Apache-2.0",
   "description": "Bounded, encrypted, versioned backup streams with verified restore.",

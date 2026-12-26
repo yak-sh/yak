@@ -83,7 +83,9 @@ let world = async (refused?: string) => {
         get: (_: string, seq: number) => Promise.resolve(sent[seq - 1]),
         record: (_: string, one: Sent) => Promise.resolve(void sent.push(one)),
       },
-      roots: { record: (root: Root) => Promise.resolve(void roots.push(root)) },
+      anchor: () => ({
+        record: (root: Root) => Promise.resolve(void roots.push(root)),
+      }),
     },
     clock: { ...system, now: () => now },
     stores: { STORE: ns, BUILDER: ns },

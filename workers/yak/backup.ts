@@ -1,6 +1,7 @@
 // What this Worker lends the nightly backup (@yaks/directory/nightly-backup):
 // its buckets, stores and vault, the platform space's recovery keys, and the
 // destination's key from the platform app's own connection.
+import { type GitHub, github } from '@yaks/backup/github'
 import type { S3 } from '@yaks/backup/s3'
 import { bucketObjects } from '@yaks/blob'
 import type { Versions } from '@yaks/blob/version'
@@ -29,7 +30,9 @@ export let backupTarget = async (env: Env): Promise<Target> => {
   let keys = await keyed(env) as Env & {
     BACKUP_B2_KEY_ID?: string
     BACKUP_B2_APPLICATION_KEY?: string
+    BACKUP_GITHUB?: string
   }
+  let witnessKey = need(keys.BACKUP_GITHUB, 'connection (BACKUP_GITHUB)')
   return {
     to: JSON.parse(need(env.BACKUP_TO, 'destination (BACKUP_TO)')) as S3,
     key: () => ({
@@ -40,7 +43,12 @@ export let backupTarget = async (env: Env): Promise<Target> => {
       ),
     }),
     recipients: async () => await recipientsOf(env, await platform(env)),
-    witness: need(env.BACKUP_WITNESS, 'witness (BACKUP_WITNESS)'),
+    witness: github(
+      JSON.parse(
+        need(env.BACKUP_WITNESS, 'witness (BACKUP_WITNESS)'),
+      ) as GitHub,
+      { key: () => witnessKey },
+    ),
     clock: env.CLOCK,
   }
 }

@@ -33,7 +33,10 @@ export type Target = {
   /** the recovery keys in effect */
   recipients(): Promise<readonly string[]>
   /** the record kept apart from both the source and the destination */
-  witness: { exclusions: Witness; roots: Pick<Anchor, 'record'> }
+  witness: {
+    exclusions: Witness
+    anchor(night: string): Pick<Anchor, 'record'>
+  }
   clock?: Clock
   fetch?: typeof fetch
 }
@@ -85,7 +88,7 @@ export let nightlyBackup = (host: BackupHost): Nightly => ({
     ...platformBuckets(host.files).map((files) => pagedFiles(files)),
   ],
   destination: s3(under(host.to, 'nights'), host),
-  anchor: host.witness.roots,
+  anchor: host.witness.anchor,
   recipients: host.recipients,
   cut: () => host.erasures.cut(LEDGER),
   ...stateIn(host.state),

@@ -62,12 +62,12 @@ let world = (pages: SourceEntry[][], slow = false) => {
           return Promise.resolve(version)
         },
       },
-      anchor: {
+      anchor: () => ({
         record: (root) => {
           roots.push(root)
           return Promise.resolve()
         },
-      },
+      }),
       recipients: () => Promise.resolve([recipient]),
       cut: () => Promise.resolve({ ledger: 'fleet', through: 0, at: now }),
       saved: {
@@ -178,13 +178,19 @@ test('a run cut off before the root goes on from its last page', async () => {
 
 test('a run cut off after the root anchors that same root', async () => {
   let w = world([[file('a')]])
-  let { record } = w.host.anchor
-  w.host.anchor.record = () => Promise.reject(new Error('cut'))
+  let { anchor } = w.host
+  w.host.anchor = () => ({ record: () => Promise.reject(new Error('cut')) })
   await throws(() => step(w.host), 'cut')
   let root = w.night() && (w.night() as Night).root
   ok(root)
-  w.host.anchor.record = record
-  await through(w)
+  let anchored: string[] = []
+  w.host.anchor = (night) => {
+    anchored.push(night)
+    return anchor(night)
+  }
+  w.pass(86_400_000)
+  await step(w.host)
+  equal(anchored, ['2026-03-01'])
   equal(w.roots, [root])
 })
 

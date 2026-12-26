@@ -795,7 +795,7 @@ already hold them (staging: the `[env.staging]` copies, `yak-*-staging` names).
 | `STORE_BACKUP`                                                                                                                                | `on` lets each store and Operator object answer a copy, set on every Worker that hosts them (@yaks/directory/object-backup)                                                                                                                                                       | an object refuses to be copied                                                                                                                                           |
 | `BACKUP_TO`                                                                                                                                   | the destination as JSON (@yaks/backup/s3 `S3`); its key is the `platform` app's `backblaze-b2` connection bound as `BACKUP_B2`                                                                                                                                                    | the night fails to begin                                                                                                                                                 |
 | `BACKUP_STATE`                                                                                                                                | a private R2 bucket for the night's progress, which the backup never copies                                                                                                                                                                                                       | the night fails to begin                                                                                                                                                 |
-| `BACKUP_WITNESS`                                                                                                                              | the record of sent erasures and finished roots, kept off Cloudflare and Backblaze (T-11624)                                                                                                                                                                                       | the night fails to begin, and a recorded erasure stays unsent                                                                                                            |
+| `BACKUP_WITNESS`                                                                                                                              | `{"repository":"yak-sh/backup-witness","branch":"main"}` as JSON. Its key is the `platform` app’s `backup-github` connection bound as `BACKUP_GITHUB`. See [Witness recovery](#backup-witness-recovery).                                                                          | the night fails to begin, and a recorded erasure stays unsent                                                                                                            |
 | `STRIPE_PRICE_PRO`, `STRIPE_PRICE_PRO_YEAR`                                                                                                   | `[vars]`, the Pro plan's $49 monthly and $490 yearly price ids, which config.ts `payments` hands @yaks/stripe as `prices.pro.month` and `.year`                                                                                                                                   | the Pro plan is not offered, and checkout refuses it                                                                                                                     |
 | `STRIPE_PRICE_PAST`, `STRIPE_PRICE_PAST_YEAR`, `STRIPE_METER`                                                                                 | `[vars]`, the metered price use past a plan is billed at, by plans paid monthly and yearly (the same monthly price for both is fine), and the event name of the Billing Meter it is metered by; config.ts `payments` hands @yaks/stripe them as `past.month`, `.year` and `meter` | use past a plan cannot be billed on the invoice                                                                                                                          |
 | R2 bucket `yak-blobs`                                                                                                                         | `wrangler r2 bucket create <name>` once                                                                                                                                                                                                                                           | no app files                                                                                                                                                             |
@@ -2289,3 +2289,36 @@ After a confirmed purge removes the live entities,
 every transaction while keeping other entities in those transactions. This runs
 after the last destructive write so that the purge itself does not leave another
 recoverable copy.
+
+## Backup witness recovery
+
+The witness is the private `yak-sh/backup-witness` repository on GitHub. The
+nightly backup and erasure publisher send directly to GitHub; the box does not
+relay either write. The GitHub key is scoped to that repository, not the coding
+repository. The GitHub Free organization plan does not provide rulesets for this
+private repository. A Contents write key can change past records in new commits,
+and without branch protection can also force-push or delete refs (other than
+GitHub's restriction on deleting the default branch). Do not enable the backup
+until the witness's write permissions and recovery procedure have been reviewed.
+
+1. Stop the source and its erasure publisher, if either is still serving. On a
+   trusted machine, sign in to GitHub independently of Cloudflare and obtain
+   read access to `yak-sh/backup-witness`. Check the repository's Activity for
+   unexpected commits, force pushes or branch changes. If a trusted earlier head
+   is available, verify it is in the current head's history and inspect changes
+   since it. If the witness may have been altered, stop and recover verified
+   receipts before restoring. A consistent rewind can still look valid if the
+   tail has not gone below the backup's cut.
+2. Select a retained UTC date. Read `roots/run-YYYY-MM-DD.json` from `main` for
+   that date; do not select a root from a Backblaze bucket listing. Read the
+   erasure tail in `erasures/ledger-yak%2Fplatform/through.json` (`0` if no
+   receipt has ever been recorded). `%2F` is literal in the directory name.
+3. Use [`@yaks/backup/github`](../../packages/backup/README.md#github-witness)
+   with the selected repository and branch and a GitHub Contents read-only key.
+   Pass `anchor(date)` to `restore` and pass `exclusions` as its evidence
+   `witness`. Supply the age recovery identity and a Backblaze read-only key
+   independently of Cloudflare. Use the `nights/` destination prefix for the
+   root and `erasures/` for the evidence destination, both under the backup's
+   configured prefix. Expect source `yaks.app`, compatibility `yaks.app-1`, and
+   ledger `yak/platform`. Verify every receipt through the witness tail; do not
+   resume the directory's erasure ledger below that number.

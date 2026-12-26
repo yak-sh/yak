@@ -347,3 +347,31 @@ A live source that takes a fresh cut on a cache miss supplies
 `copiedRevision()`. Its initial `revision` is used only for lookup. The callback
 returns the revision proved by the stream after successful consumption, or
 `undefined` to prevent reuse of that copy. Immutable sources need no callback.
+
+## GitHub witness
+
+`github(at, host)` in `@yaks/backup/github` provides `exclusions` (a `Witness`)
+and `anchor(run)` (an `Anchor` for one backup). Use a private repository
+separate from the source and destination, with an existing branch. Give the
+writer a repository-scoped GitHub token with Contents read and write. For
+restores, read with a separate Contents read-only token obtained outside the
+source account. `host.key()` supplies the key at request time. No redirect is
+followed.
+
+One GitHub `createCommitOnBranch` call adds a receipt and advances its tail on
+the expected branch head. A refused or lost write answer is checked by reading
+the branch again. Retrying a receipt with the same sequence number and ID does
+not replace the first receipt. Each run has its own root file; retries accept
+exactly the same root and refuse another. The nightly runner uses the saved UTC
+date as `run`, even on a retry the next day.
+
+The record at a branch head is trusted. Block force pushes and branch deletion
+and restrict who can write to the repository. A token with Contents write is not
+intrinsically append-only, and branch protection alone cannot stop it from
+changing a file in a new commit. A restore detects a missing branch, missing
+receipt below the reported tail, tail behind the selected backup's cut, or
+mismatched exclusion contents. It cannot detect an otherwise consistent rewind
+to a tail at or above the cut from the branch contents alone. Review repository
+activity and compare to any recorded heads kept independently of the writer
+before trusting a restored branch. Do not treat losing access as an empty
+witness, or fall back to roots listed by the backup destination.

@@ -81,7 +81,7 @@ export type Nightly = {
   /** Copied in order. What names a file comes before the files. */
   sources: PagedSource[]
   destination: Pick<Destination, 'put'>
-  anchor: Pick<Anchor, 'record'>
+  anchor(night: string): Pick<Anchor, 'record'>
   /** The recovery keys in effect, resolved by the host and never by a caller. */
   recipients(): Promise<readonly string[]>
   /** Read before a night's first entry. */
@@ -194,7 +194,7 @@ export let step = async (host: Nightly): Promise<Step> => {
         }
       } else night = await save(await rooting(host, clock, night))
     }
-    await host.anchor.record(night.root)
+    await host.anchor(night.night).record(night.root)
     return await finish(
       await save({
         ...night,

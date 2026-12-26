@@ -1,4 +1,3 @@
-import type { Target } from '@yaks/directory/nightly-backup'
 import type { AiBindings } from '@yaks/workers-ai/bindings'
 import type { CodeEvaluate, Loader, Repls } from '@yaks/code-mode/worker-loader'
 import type { ScriptBill } from './script-spend.ts'
@@ -130,8 +129,9 @@ export type Env = AdSettings & AiBindings & {
   BACKUP_TO?: string
   // Progress, in a private bucket the backup never copies.
   BACKUP_STATE?: Bucket
-  // What was erased and the last root, kept off Cloudflare and Backblaze.
-  BACKUP_WITNESS?: Target['witness']
+  // The witness repository and branch as JSON (@yaks/backup/github `GitHub`).
+  // Its key is the platform app's connection bound as BACKUP_GITHUB.
+  BACKUP_WITNESS?: string
   // Local loopback probes may supply x-yak-host; never set on a deploy.
   LOCAL_DEV?: string
   // The time the kernel keeps and its waits (@yaks/fp `Clock`); unset, the
