@@ -265,14 +265,17 @@ public recipients can encrypt an object. The anchor never receives inventory
 pages or their digests.
 
 `restore` verifies the anchor and opens the root before it returns the inventory
-summary and an async iterable of entries. Consume each `body` through EOF before
-advancing. Reads verify the ciphertext digest for each exact version in
+summary and an async iterable of entries. It refuses a night past its
+`expiresAt` and rejects duplicate entry names. Consume each `body` through EOF
+before advancing. Reads verify the ciphertext digest for each exact version in
 inventory order. Inventory traversal holds one page and a bounded branch per
 tree level; a body is read and decompressed one part at a time. Earlier entries
 can be delivered before a later failure: stage output and commit it only after
 every body and the inventory iterator have reached EOF. The caller owns checks
 of logical counts, restore targets and recipient authorization, and leaves out
-what `exclusions` names.
+what `exclusions` names. `recover` tries independently anchored candidates in
+order, discards failed staging attempts and rechecks the exclusion tail before
+returning a fully staged candidate. It does not promote a target.
 
 ## Erasures
 
