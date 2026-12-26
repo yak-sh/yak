@@ -1658,7 +1658,7 @@ export let channels = (env: Env, g: Source): Record<string, Channel> => {
     // An event's turn tells its person itself, when they need to know.
     [EVENT]: () => Promise.resolve({}),
     // Someone replying to the Operator's text is answered from the number
-    // they texted, signed as it was (operator-line.ts `phoneSend`).
+    // they texted, signed as it was (@yaks/operator/operator-line `phoneSend`).
     texted: async (request, answer, _, sent) => {
       let space = await directoryOf(env.STORE).at(request.space)
       if (!space) throw new Error('Operator reply has no space')
@@ -2324,7 +2324,7 @@ export let handleChannels = (
   }
   fx.handle(counted({
     // How the Operator uses one of the person's own numbers changed: their
-    // callbacks follow it (operator-line.ts `pointed`).
+    // callbacks follow it (@yaks/connections/own-numbers `pointed`).
     operator_line_point: async (event) => {
       let [row] = await g.get([event.entity.eid])
       let line = part<{ connection?: string; number?: string } | undefined>(

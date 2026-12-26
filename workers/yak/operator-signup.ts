@@ -213,7 +213,7 @@ export let controlText = async (
 /**
  * Who a text to a space's own number or inbound line is for (D-151808). A
  * text to an app's own number never gets here: it is that app's
- * (@yaks/operator/operator-text-arrivals `arrived`, app-texts.ts). Here a carrier keyword (STOP,
+ * (@yaks/operator/operator-text-arrivals `arrived`, @yaks/phone/app-texts). Here a carrier keyword (STOP,
  * START, HELP) is answered in the campaign's words, from anyone; nothing else
  * from a number that said STOP reaches a model; a group text is the group's
  * conversation (`group`, @yaks/operator/operator-text-arrivals `textedOperator`); someone who
@@ -222,7 +222,7 @@ export let controlText = async (
  * tools, where the line `signs` people up: its campaign or verification
  * stands and the space holds a form. On a line connected from someone's own
  * account, whose senders are known only by a number scoped to it (`scoped`,
- * operator-line.ts `lineSender`) and may be its owner, a stranger's text is
+ * @yaks/phone/number-door `lineSender`) and may be its owner, a stranger's text is
  * told to the space's owners (`told`). Anyone else, a viewer or a stranger,
  * is answered by the space's guest helper in their own conversation, with
  * only their permissions (`guest`, @yaks/operator/operator-telling `outside`), the sign-up tools
@@ -251,7 +251,7 @@ export let textRoute = (
     : 'guest'
 
 /** A text to a space's own number or inbound line, sent where `textRoute`
- * says. `sender` is a connected line's scoped sender (operator-line.ts
+ * says. `sender` is a connected line's scoped sender (@yaks/phone/number-door
  * `lineSender`), and a `personal` number one approved only for texts to people
  * who know it (@yaks/phone/resale `many`), which signs nobody up. */
 export let spaceArrived = async (

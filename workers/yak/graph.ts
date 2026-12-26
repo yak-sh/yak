@@ -1005,7 +1005,7 @@ type Word =
   | 'space'
   | 'access'
   | 'mail'
-  // The app's own number (app-texts.ts), empty when it has none.
+  // The app's own number (@yaks/phone/app-texts), empty when it has none.
   | 'phone'
   // Where the owner's copy of its mail goes, empty unless they turned it on.
   | 'bcc'

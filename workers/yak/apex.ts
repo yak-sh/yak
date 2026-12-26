@@ -116,10 +116,10 @@ let stepping = (env: Env): funnel.StepDoor => ({
 
 // A phone's doors, for any provider config.ts `phoneConfig` lends as `via`
 // (phones.ts): its texts, their outcomes and its calls ringing, as it
-// posts them (operator-texts.ts); a call's audio, streamed to the Operator
+// posts them (@yaks/operator/operator-text-arrivals); a call's audio, streamed to the Operator
 // it reached (operator-calls.ts); and the texts to a number a space bought
 // (number-door.ts) or to a person's own number, as its callback sends them
-// under the ticket it was given (operator-line.ts). A speech provider whose own line carries calls
+// under the ticket it was given (@yaks/connections/own-number-door). A speech provider whose own line carries calls
 // rings `/<provider>/calls` (operator-carried.ts).
 let phoneDoor = async (
   req: Request,

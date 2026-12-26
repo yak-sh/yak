@@ -400,7 +400,7 @@ export let oneBuild = (env: Env, space: Space, now = new Date()) =>
  * then holds nothing and goes, with every credential minted for them
  * (erase.ts `vacated`), and the browser is signed in as `person`.
  *
- * A newcomer who proved a number of their own on the way (phone-contact.ts)
+ * A newcomer who proved a number of their own on the way (@yaks/identity/phone-contact)
  * is no newcomer to hand over: signing in with it, they are `person`, and
  * they only stop being a newcomer. Nothing happens for anyone who was not a
  * newcomer.

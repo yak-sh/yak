@@ -163,7 +163,7 @@ export let textArrivals = <E>(host: ArrivalsHost<E>): TextArrivals<E> => {
 
   /**
    * The person wearing `number`, minted wearing it when nobody does: someone
-   * answering a text an Operator sent for a person (operator-line.ts
+   * answering a text an Operator sent for a person (./operator-line.ts
    * `lineArrived`), talked with in their own conversation with only their
    * permissions (D-151808). They agreed to no texts from yaks.app and are given
    * no space; texting the platform's number signs them up as it would anyone
@@ -256,7 +256,7 @@ export let textArrivals = <E>(host: ArrivalsHost<E>): TextArrivals<E> => {
 
   /**
    * A text that arrived. One at an app's own number is that app's
-   * (app-texts.ts), and one at a number in the shared pool is the app that
+   * (@yaks/phone/app-texts), and one at a number in the shared pool is the app that
    * number texts its sender for (@yaks/phone/pool). At the platform's: STOP takes
    * back the sender's consent, START (or YES, from someone whose consent is
    * gone) gives it again, and both and HELP are answered in the campaign's
