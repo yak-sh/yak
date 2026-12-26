@@ -12,7 +12,7 @@ import { children } from './children.ts'
 import { composed } from './compose.ts'
 import * as machine from './graph.ts'
 import { Durable } from './object.ts'
-import { type Rung, rung, type Working } from './rung.ts'
+import { type Rung, rung, type WorkFailure, type Working } from './rung.ts'
 import { durable } from './testing.ts'
 
 let vocab = {
@@ -66,7 +66,7 @@ let made = (
   let settled = async () => {
     while (pending.size) await Promise.allSettled([...pending])
   }
-  let errors: string[] = []
+  let errors: string[] = [], failed: [unknown, string, WorkFailure?][] = []
   let line = { cut: false }
   let service = {
     fetch: (request: Request): Promise<Response> =>
@@ -168,7 +168,10 @@ let made = (
     ...lent,
     children: children({ binding: e.STORE }),
     headers: TRUST,
-    report: (e) => void errors.push((e as Error).message),
+    report: (e, entry, work) => {
+      errors.push((e as Error).message)
+      failed.push([e, entry, work])
+    },
   }))
   let send = (path: string, body: unknown, headers = {}) =>
     arrive(
@@ -190,6 +193,7 @@ let made = (
     restart,
     line,
     errors,
+    failed,
     storage,
     service,
     consume,
@@ -283,11 +287,16 @@ test('a worker rung through a Queue takes the run, and holds its message until i
 
 test('a store its Queue-rung worker cannot reach costs a report, not the message', async () => {
   let s = made(() => {}, true)
+  let gone = Object.assign(new Error('gone'), { overloaded: true })
   s.at.object = {
-    fetch: () => Promise.reject(new Error('gone')),
+    fetch: () => Promise.reject(gone),
   } as unknown as Durable
   await s.consume({ kind: '', name: 'shop' })
   equal(s.errors, ['gone'])
+  let [[error, entry, work]] = s.failed
+  equal(error === gone, true)
+  equal(entry, 'work letters')
+  equal(work, { kind: '', store: 'shop', operation: 'POST /effects/claim' })
 })
 
 for (let queued of [false, true]) {

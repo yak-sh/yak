@@ -55,7 +55,7 @@ let worker = upkeepWorker<Env>((env) => ({
       options: (plugin, said) => ({ ...said, ...own[plugin], relay }),
     }
   },
-  report: (error, request) => caught(error, { request }),
+  report: (error, request, work) => caught(error, { request, ...work }),
 }))
 
 export class Room extends worker.Room {

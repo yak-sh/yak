@@ -22,6 +22,10 @@ export let TAKING = 15_000
  * has at least ten, unless its Worker says otherwise (`Rung.staying`). */
 export let STAYING = 5 * 60_000
 
+/** The stack a failed worker was taking runs from, and the call that failed
+ * when the error came from that stack's door. Never carries a query or body. */
+export type WorkFailure = { kind: string; store: string; operation?: string }
+
 /** What a rung Worker is given of its environment. */
 export type Rung = Omit<Lent, 'report'> & {
   /** the stacks that ring it (`./children.ts`) */
@@ -38,7 +42,7 @@ export type Rung = Omit<Lent, 'report'> & {
    * where every stack of the kind is lent the same. */
   of?: (ring: Ring) => Omit<Lent, 'report'> | undefined
   /** A failure nobody else hears, by what it was in (default: the console). */
-  report?: (error: unknown, entry: string) => unknown
+  report?: (error: unknown, entry: string, work?: WorkFailure) => unknown
 }
 
 // The slice of `DurableObjectState` a room uses.
@@ -122,7 +126,7 @@ export let rung = <Env extends object>(
     return made
   }
   let told = (report: Rung['report']) =>
-    report ?? ((error: unknown, entry: string) => console.error(entry, error))
+    report ?? ((error, entry, work) => console.error(entry, error, work ?? ''))
 
   let work = async (
     env: Env,
@@ -131,8 +135,27 @@ export let rung = <Env extends object>(
     more?: Parameters<Hired['work']>[2],
   ) => {
     let { children, report, clock = system } = holds(env)
+    // A room's runs share this door. Only name the call that threw the error
+    // we report, not a concurrent call or one a handler already recovered from.
+    let calls: WeakMap<object, string> | undefined
     try {
-      let door = children.child(ring.kind, ring.name)
+      let child = children.child(ring.kind, ring.name)
+      let door: typeof child = {
+        fetch: async (request, init) => {
+          try {
+            return await child.fetch(request, init)
+          } catch (error) {
+            if (error && typeof error == 'object') {
+              calls ??= new WeakMap()
+              calls.set(
+                error,
+                `${request.method} ${new URL(request.url).pathname}`,
+              )
+            }
+            throw error
+          }
+        },
+      }
       await within(
         clock,
         taking,
@@ -140,7 +163,14 @@ export let rung = <Env extends object>(
           await (await composed(env, ring)).work(door, signal, more),
       )
     } catch (error) {
-      await told(report)(error, `work ${name}`)
+      let operation = error && typeof error == 'object'
+        ? calls?.get(error)
+        : undefined
+      await told(report)(error, `work ${name}`, {
+        kind: ring.kind,
+        store: ring.name,
+        ...operation ? { operation } : {},
+      })
     }
   }
   // Settled once the room heard, never once it has worked.
