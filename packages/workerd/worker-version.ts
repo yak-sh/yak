@@ -43,7 +43,7 @@ export type Version = { id: string; at: string; worker?: string }
 type Meta = { id?: string; timestamp?: string }
 
 /** The headers a request to a store says its caller's version in. Not
- * `x-yak-version`, which is a page's own version (client.js, lenses.ts). */
+ * `x-yak-version`, which is a page's own version (client.js, @yaks/serving/page-speaks). */
 export let WORKER_VERSION = 'x-yak-worker-version'
 export let WORKER_VERSION_AT = 'x-yak-worker-version-at'
 let WORKER_NAME = 'x-yak-worker-name'

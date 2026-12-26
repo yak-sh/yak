@@ -91,6 +91,7 @@ the timings it takes (`interaction`, `interaction-browser`).
 - `app-hearing`: a recording the app keeps, heard whole in its store
 - `api-answers`: what the doors under an app's `/api/` are asked, and their
   refusals.
+- `page-speaks`: the words a page of an older release speaks, from its deploy.
 - `store-api`: an app's rows read and written, who is asking, its page reports
   and its trash, over a host that lends the store and the other doors.
 - `public-files`: the files an app publishes to anyone at its own address, and

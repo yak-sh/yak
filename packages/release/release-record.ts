@@ -287,7 +287,7 @@ export let versions = (
 // version (T-40726). Another deploy racing for the same number mints another
 // eid, and the unique version refuses it.
 //
-// The row says what the release's pages speak (lenses.ts `ownSpeaks`), so a
+// The row says what the release's pages speak (@yaks/store/lenses `ownSpeaks`), so a
 // page's request reads that and never the release's vocabulary file.
 type CommitHead = Awaited<ReturnType<Directory['deployHead']>>
 type Stamp = {

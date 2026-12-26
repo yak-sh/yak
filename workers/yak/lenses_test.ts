@@ -16,7 +16,8 @@ import { state } from './testing.ts'
 import { socketDirectory } from './socket-fixture.ts'
 import { latestSpeaks, ownSpeaks } from '@yaks/store/lenses'
 import { sessionPackage } from '@yaks/session/lens'
-import { lensRule, pageSpeaks } from './lenses.ts'
+import { lensRule } from '@yaks/store/lens-rule'
+import { pageSpeaks } from '@yaks/serving/page-speaks'
 
 let name = 'throwaway/lens-recipes'
 let old = {

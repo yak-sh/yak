@@ -55,7 +55,7 @@ export let { appRows, queried, queryStore, storeApi }: StoreApi<Env> =
     inviteFriend,
     full: (env, space, bytes) => full(env, space, bytes),
     pageSpeaks: async (env, req, dir, space, app) =>
-      (await import('./lenses.ts')).pageSpeaks(
+      (await import('@yaks/serving/page-speaks')).pageSpeaks(
         req,
         dir,
         r2Objects(env.BLOBS),

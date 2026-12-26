@@ -180,6 +180,7 @@ work on whole stores, and `routes`, the client an app's pages import.
   options that give each of a store's plugins the store. `Kernel` is what a
   child tells it: the bytes it holds and that its data changed
   (@yaks/directory/graph), and the words it holds (@yaks/fts/graph)
+- `lens-rule`: the move of an app's stored rows to the words its lenses declare.
 - `lenses`: the lens versions a hosted page speaks, its app's own and the
   session's (`ownSpeaks`, `latestSpeaks`), and the header a store is told them
   in (`spoken`); the lenses themselves are @yaks/lens's and @yaks/session/lens's

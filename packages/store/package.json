@@ -4,6 +4,7 @@
   "type": "module",
   "description": "An app's Store on yaks.app: the client its Worker reaches it with, and what a host composes to serve it: its plugins, door, query and wire, seeds, trash and page client.",
   "exports": {
+    "./lens-rule": "./lens-rule.ts",
     ".": "./mod.ts",
     "./caller": "./caller.ts",
     "./request": "./request.ts",

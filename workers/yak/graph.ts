@@ -152,7 +152,7 @@ import {
   lensesIn,
   packageEid,
 } from '@yaks/lens'
-import { lensRule } from './lenses.ts'
+import { lensRule } from '@yaks/store/lens-rule'
 // The Store Durable Object, built out of the packages (T-33810, D-33490): one
 // app's graph, and nothing of the fleet's. It is composition, not code —
 //
