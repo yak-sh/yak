@@ -4,7 +4,7 @@
 import * as io from '@yaks/file/io'
 import { equal, ok, test, throws } from '@yaks/testing'
 import { capture, spool } from './report.ts'
-import { files } from './file.ts'
+import { files, standingIn } from './file.ts'
 import { intake, service } from './service.ts'
 import { fixture } from './fixture_test.ts'
 import { comp } from './model.ts'
@@ -229,4 +229,20 @@ test('a refused spool record never holds back the records behind it', async () =
   } finally {
     await Deno.remove(poisoned, { recursive: true })
   }
+})
+
+let standingDir = await Deno.makeTempDir()
+let standingKept = standingIn(standingDir)
+let standingBefore = await standingKept.read()
+await standingKept.write({ url: 'https://tracker.example', tag: '"t1"' })
+let standingAfter = await standingIn(standingDir).read()
+await Deno.writeTextFile(`${standingDir}/standing.json`, '{"tag":')
+let standingTorn = await standingKept.read()
+await Deno.remove(standingDir, { recursive: true })
+test('a standing is kept beside the spool, and a torn one reads as none', () => {
+  equal([standingBefore, standingAfter, standingTorn], [
+    {},
+    { url: 'https://tracker.example', tag: '"t1"' },
+    {},
+  ])
 })

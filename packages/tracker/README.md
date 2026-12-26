@@ -401,7 +401,10 @@ equal(entered, ['Shelf constructor', 'Shelf find'])
 ```
 
 `@yaks/tracker/file` is a spool in a directory: `files(dir)` gives the `append`
-for a spool sink and the `source` intake reads.
+for a spool sink and the `source` intake reads. `standingIn(dir)` keeps beside
+it the tag the service's reconciliation reached, so a restart reads only the
+bugs that moved since. A start a day after the last full read reads every bug
+again.
 
 ```ts
 import { files } from '@yaks/tracker/file'

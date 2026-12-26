@@ -7,7 +7,7 @@ import type { Bundle, Graph } from '@yaks/graph'
 import { each, intake, type Record, type Source } from './intake.ts'
 export { intake, type Record, type Source } from './intake.ts'
 import { sleep } from '@yaks/effects'
-import { files } from './file.ts'
+import { files, type Kept, type Standing, standingIn } from './file.ts'
 import { caught, type Context, spool } from './report.ts'
 import { delivery, type Remote, Unavailable } from './remote.ts'
 import { reconcile } from './reconcile.ts'
@@ -35,7 +35,15 @@ export type Options = {
    * (default: `console.warn`) */
   log?: (line: string) => void
   reconcileEvery?: number
+  /** where the reconciliation's tag is kept across restarts (default: beside
+   * the spool) */
+  standing?: Kept
 }
+
+// How long a kept tag spares a starting service the read of every bug. That
+// read also finds a mark whose local group was admitted after it, which the
+// tag alone would pass over, so a start a day after the last one does it again.
+let WHOLE = 24 * 60 * 60_000
 
 let errors = (record: Record) =>
   record.rows.filter((row) => row.error || row.request || row.outside)
@@ -136,8 +144,12 @@ export let service = async (
     })
   let outward = health('delivery', every)
   let inward = health('standing', reconcileEvery)
-  // The tag of the remote standing the last reconciliation applied in full.
-  let seen: { tag?: string } = {}
+  // The tag of the remote standing the last reconciliation applied in full,
+  // taken up from the process before this one: reading every bug at each
+  // restart was most of what the platform's tracker read (T-11430).
+  let kept = options.standing ?? (dir ? standingIn(dir) : undefined)
+  let seen: Standing | undefined
+  let now = () => (options.clock ?? clock).now()
 
   // A failed intake pass is reported, each record's failure for itself, so a
   // refused capture files under its refusal and a locked database under its
@@ -177,9 +189,19 @@ export let service = async (
     } while (!signal.aborted)
   }
   let standing = () =>
-    inward((signal) =>
-      reconcile(host.graph, options.remote!, options.fetch, signal, seen)
-    )
+    inward(async (signal) => {
+      let { url } = options.remote!
+      if (!seen) {
+        let held = await kept?.read() ?? {}
+        seen = held.url == url && now() - (held.whole ?? 0) < WHOLE ? held : {}
+      }
+      let { tag } = seen, started = now()
+      await reconcile(host.graph, options.remote!, options.fetch, signal, seen)
+      if (seen.tag == tag) return
+      if (!tag) seen.whole = started
+      seen.url = url
+      await kept?.write(seen)
+    })
   // Intake, delivery, then the standing sync. One pass (an aborted signal)
   // runs each in turn, so delivery sends what intake just admitted; a live
   // service runs them side by side, so neither remote refusal nor a minute of

@@ -129,3 +129,35 @@ export let files = (
     }
   },
 })
+
+/** Where a reconciliation stood: the tag of the last remote standing it
+ * applied in full, whose tracker that was, and when it last read every bug. */
+export type Standing = { url?: string; tag?: string; whole?: number }
+
+/** Keeps a {@link Standing} past the process that reached it. */
+export type Kept = {
+  read: () => Promise<Standing>
+  write: (standing: Standing) => Promise<void>
+}
+
+/** The standing kept beside the spool in `dir`. One that is missing or cannot
+ * be parsed reads as none, so the next pass reads every bug. */
+export let standingIn = (dir: string): Kept => {
+  let path = `${dir}/standing.json`
+  return {
+    read: async () => {
+      try {
+        return JSON.parse(await io.readTextFile(path)) ?? {}
+      } catch (error) {
+        if (io.isNotFound(error) || error instanceof SyntaxError) return {}
+        throw error
+      }
+    },
+    write: async (standing) => {
+      await io.mkdir(dir, { recursive: true, mode: 0o700 })
+      let next = `${path}.${crypto.randomUUID()}`
+      await io.writeTextFile(next, JSON.stringify(standing))
+      await io.rename(next, path)
+    },
+  }
+}

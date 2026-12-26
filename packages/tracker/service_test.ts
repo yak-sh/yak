@@ -4,6 +4,7 @@
 import { clock, equal, test, throws, until } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { type Record, service } from './service.ts'
+import type { Standing } from './file.ts'
 import { capture } from './report.ts'
 import { fixture } from './fixture_test.ts'
 import { group } from './group.ts'
@@ -320,6 +321,51 @@ let cancelled = await (async () => {
 })()
 test('stopping a standing read settles the service without a tracker outage', () => {
   equal(cancelled, { notices: [], failure: '' })
+})
+
+// Each start is a service of its own over what the one before it kept.
+let restarted = await (async () => {
+  let time = clock(), asked: string[] = []
+  let kept: Standing = {}
+  let start = async (url = remote.url) => {
+    await service({ graph: fixture() }, {
+      source: async function* () {},
+      remote: { ...remote, url },
+      clock: time,
+      notice: async () => {},
+      standing: {
+        read: () => Promise.resolve({ ...kept }),
+        write: (standing) => {
+          kept = { ...standing }
+          return Promise.resolve()
+        },
+      },
+      fetch: ((_url, init) => {
+        let held = new Headers(init?.headers).get('if-none-match')
+        asked.push(held ?? 'whole')
+        let headers = { etag: '"t1"' }
+        return Promise.resolve(
+          held
+            ? new Response(null, { status: 304, headers })
+            : Response.json([], { headers }),
+        )
+      }) as typeof fetch,
+    })
+    return asked.splice(0)
+  }
+  let first = await start(), again = await start()
+  let elsewhere = await start('https://other.example')
+  await time.advance(25 * 60 * 60_000)
+  let nextDay = await start('https://other.example')
+  return { first, again, elsewhere, nextDay }
+})()
+test('a restart asks what moved since the kept tag, and reads every bug for another tracker or a day later', () => {
+  equal(restarted, {
+    first: ['whole'],
+    again: ['"t1"'],
+    elsewhere: ['whole'],
+    nextDay: ['whole'],
+  })
 })
 
 // A delivery the tracker cannot answer stops at that batch, and the rest
