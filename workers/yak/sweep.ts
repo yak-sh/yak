@@ -72,7 +72,8 @@ import { ICONS } from '@yaks/model/app-icon'
 import { backfill, VIDEO_POSTERS } from '@yaks/blob/poster-backfill'
 import { queuePoster } from '@yaks/blob/stream-posters'
 import { r2RawObjects } from '@yaks/platform/bucket'
-import { caught } from '@yaks/workerd/defects'
+import { opaque } from '@yaks/durable-object/resets'
+import { caught, defect } from '@yaks/workerd/defects'
 export { ICONS, VIDEO_POSTERS }
 
 export let PATH = '/api/move'
@@ -611,11 +612,28 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
     url.searchParams.get('rule') == GIT_COLLECT
   ) return await queueGitRehearsal(env)
   let store = storeOf(env.STORE, { kind: named.kind ?? 'app', name })
+  let move = async (path: string) => {
+    try {
+      return await store(path, { method: 'POST' }, KERNEL)
+    } catch (error) {
+      // An opaque failure can leave no invocation at the Store. The
+      // gateway's report has no query string, so record what was sent here.
+      if (opaque(error)) {
+        let sent = new URL(path, 'http://store')
+        let rule = sent.searchParams.get('rule')
+        defect(error, {
+          request: 'store /move',
+          store: name,
+          move: rehearse ? 'rehearsal' : 'wake',
+          rule: rule && /^yak\/store\/[a-z0-9/_-]{1,128}$/i.test(rule)
+            ? rule
+            : undefined,
+        })
+      }
+      throw error
+    }
+  }
   return rehearse
-    ? await rehearsal(
-      (path) => store(path, { method: 'POST' }, KERNEL),
-      url.searchParams.get('rule'),
-      past,
-    )
-    : await store('/move', { method: 'POST' }, KERNEL)
+    ? await rehearsal(move, url.searchParams.get('rule'), past)
+    : await move('/move')
 }

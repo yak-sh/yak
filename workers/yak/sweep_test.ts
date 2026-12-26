@@ -5,7 +5,7 @@ import { meta, storeOf } from './speaks.ts'
 // the platform's space lists every store and reaches one at a time; nobody
 // else does, and a name the directory does not hold wakes nothing.
 import { test } from '@yaks/testing'
-import { assertEquals, assertStringIncludes } from '@std/assert'
+import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { appStore, directory, stamp } from './directory.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import * as dirPart from './directory.ts'
@@ -113,6 +113,54 @@ test('the platform’s owner sweeps every store, one at a time', async () => {
     (await door(JEFF, '?store=ada/nothing', 'POST')).body.error.code,
     'no_store',
   )
+})
+
+test('an opaque move failure names the Store and the rehearsal page sent', async () => {
+  let { scenario, door } = await spaces()
+  await using _ = scenario
+  let env = scenario.env
+  let namespace = env.STORE
+  let failure = new Error('internal error; reference = oil3v8m45n2t19s6k0qzxrb')
+  let sent: string[] = []
+  env.STORE = {
+    idFromName: (name) => namespace.idFromName(name),
+    get: (id, options) => {
+      let stub = namespace.get(id, options)
+      return {
+        fetch: (req, init) => {
+          let url = new URL(req.url)
+          if (url.pathname != '/move') return stub.fetch(req, init)
+          let mark = url.searchParams.get('rule')
+          sent.push(mark ?? '')
+          if (mark) return Promise.reject(failure)
+          return Promise.resolve(
+            Response.json({ rules: [], next: 'yak/store/next/1' }),
+          )
+        },
+      }
+    },
+  }
+  let reports: unknown[] = []
+  await assertRejects(() =>
+    within(
+      {},
+      {},
+      () => door(JEFF, '?store=ada/notes.abc123&rehearse=1', 'POST'),
+      undefined,
+      {
+        report: (error, tags) => {
+          if (error === failure) reports.push(tags)
+        },
+      },
+    )
+  )
+  assertEquals(sent, ['', 'yak/store/next/1'])
+  assertEquals(reports, [{
+    request: 'store /move',
+    store: 'ada/notes.abc123',
+    move: 'rehearsal',
+    rule: 'yak/store/next/1',
+  }])
 })
 
 test('the Git rehearsal is queued for the platform owner alone, and logs its counts', async () => {
