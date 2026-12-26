@@ -1,0 +1,151 @@
+import { type Comp, graph } from '@yaks/graph'
+import { equal, test, throws } from '@yaks/testing'
+import { scan } from '@yaks/sql'
+import { blobKeywords, blobs, blobSchema, memoryBlobs } from '@yaks/blob'
+import { blobRead, sqliteBlobs } from '@yaks/blob/sqlite'
+import { packedScalar, packedText, packSchema } from '@yaks/blob/packs'
+import { address, type Blobs } from '@yaks/blob/store'
+import { loadVocab } from '@yaks/vocab'
+import { age, type Aging } from './archive-live.ts'
+import { open } from './db.ts'
+import { storage } from './mod.ts'
+import { writtenDdl } from './written.ts'
+
+let vocab = loadVocab([{
+  $defs: {
+    entity: { component: true, type: 'object', properties: {} },
+    created: {
+      component: true,
+      type: 'object',
+      properties: { at: { type: 'string', format: 'date-time' } },
+    },
+    nothing: { component: true, type: 'object', properties: {} },
+    answer: { component: true, type: 'object', properties: {} },
+    said: {
+      component: true,
+      type: 'object',
+      properties: { body: { type: 'string', store: 'blob' } },
+    },
+  },
+}], [blobKeywords])
+
+let old = 'What a tool answered long ago. '.repeat(5)
+let shared = 'What a reply quotes as well. '.repeat(5)
+let young = 'What a recent call answered too. '.repeat(5)
+let now = Date.parse('2026-12-20T00:00:00.000Z')
+let row = (eid: string, day: string, body: string, answer = true) => ({
+  entity: { eid },
+  created: { at: `2026-12-${day}T00:00:00.000Z` },
+  said: { body },
+  ...answer && { answer: {} },
+})
+
+let make = async (store: Blobs = memoryBlobs()) => {
+  let driver = open(':memory:')
+  packedScalar(driver, store.now!)
+  let kept = packedText(driver, store.now!)
+  let db = storage(driver, vocab, { derived: blobRead(vocab, {}, true), kept })
+  for (
+    let s of [
+      ...db.ddl(),
+      ...blobSchema(),
+      ...packSchema(),
+      ...writtenDdl(['said']),
+    ]
+  ) driver.query(s)
+  let g = graph({
+    storage: db,
+    vocab,
+    plugins: [
+      blobs(
+        vocab,
+        sqliteBlobs(db.statements, {}, undefined, { read: true, write: true }),
+      ),
+    ],
+  })
+  await g.apply([
+    row('a', '01', old),
+    row('b', '01', shared),
+    row('c', '02', young),
+    row('d', '02', 'ok'),
+    row('reply', '02', shared, false),
+    row('recent', '18', young),
+  ], { trusted: true })
+  let o: Aging = {
+    driver,
+    db,
+    store,
+    kept,
+    holders: [{ comp: 'said', prop: 'body' }],
+    query: '.answer|.nothing',
+    now: () => now,
+    least: 10,
+  }
+  let live = () =>
+    scan(driver, 'blob_text', undefined, ['sha']).map((r) => String(r.sha))
+      .sort()
+  let body = (eid: string) =>
+    (db.get([eid], ['said'])[0]?.said as Comp | undefined)?.body
+  return { driver, g, o, live, body }
+}
+let shas = (...of: string[]) => of.map(address).sort()
+let drain = async (o: Aging) => {
+  let freed = 0, did = await age(o)
+  while (did) {
+    freed += did.freed
+    did = await age(o)
+  }
+  return freed
+}
+
+let one = await make()
+let freed = await drain(one.o)
+test('only text that nothing but old answers name leaves, and it reads the same', () => {
+  equal(freed, 1)
+  equal(one.live(), shas(shared, young, 'ok'))
+  equal(['a', 'b', 'c', 'reply'].map(one.body), [old, shared, young, shared])
+})
+
+let later = await make()
+await drain(later.o)
+test('text a younger answer also named leaves once that one is old', async () => {
+  equal(await age(later.o), undefined)
+  equal(await drain({ ...later.o, now: () => now + 7 * 864e5 }), 1)
+  equal(later.live(), shas(shared, 'ok'))
+  equal(later.body('recent'), young)
+})
+
+let paged = await make()
+test('pages that end among rows of one moment miss none', async () => {
+  equal(await drain({ ...paged.o, rows: 1 }), 1)
+  equal(paged.body('a'), old)
+})
+
+let files = memoryBlobs(), broken = true
+let retried = await make({
+  ...files,
+  now: (sha) => broken ? undefined : files.now!(sha),
+})
+test('a pack that does not read back moves nothing, and the next try does', async () => {
+  let before = retried.live()
+  await throws(() => age(retried.o), /does not read back/)
+  equal(retried.live(), before)
+  broken = false
+  equal(await drain(retried.o), 1)
+  equal(retried.body('a'), old)
+})
+
+let bytes = memoryBlobs()
+let raced: Awaited<ReturnType<typeof make>>
+raced = await make({
+  ...bytes,
+  put: async (sha, b) => {
+    await bytes.put(sha, b)
+    await raced.g.apply([row('late', '19', old, false)], { trusted: true })
+  },
+})
+test('text a new row names while its pack is written stays', async () => {
+  equal(await drain(raced.o), 0)
+  equal(raced.live().includes(address(old)), true)
+  equal(raced.body('late'), old)
+})

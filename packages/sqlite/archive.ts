@@ -43,7 +43,7 @@ import { unit } from './unit.ts'
 import { sleep } from '@yaks/fp'
 import { follows, newest, wrote } from './written.ts'
 
-let BLOBS = 'blob_text'
+export let BLOBS = 'blob_text'
 let TEXT = '$text'
 let CURSOR = 'archive:trash'
 
@@ -71,7 +71,7 @@ export type Archiving = {
 export type Archived = { read: number; packed: number; freed: number }
 
 // The tables standing in this file that name texts, versions among them.
-let standing = (driver: Driver, holders: Holder[]): Holder[] => {
+export let standing = (driver: Driver, holders: Holder[]): Holder[] => {
   let tables = new Set(catalogue(driver).map((o) => o.name))
   return holders.flatMap(({ comp, prop }) =>
     [comp, `${comp}$versions`].filter((t) => tables.has(t))
@@ -99,7 +99,7 @@ let named = (
   ))
 
 // The texts these addresses name in the blob table.
-let texts = (driver: Driver, shas: string[]): Map<string, string> =>
+export let texts = (driver: Driver, shas: string[]): Map<string, string> =>
   new Map(
     driver.query(select({
       cols: [col('sha'), col('value')],

@@ -1670,6 +1670,13 @@ A confirmed purge unlists what it erases in its own transaction. The archiver's
 next look rewrites the pack without it and removes the old object. A backup that
 already copied that object keeps its copy.
 
+`aging(o, {signal})` from `@yaks/sqlite/archive-live` moves text that live rows
+still name. It walks the rows its `query` matches from the oldest to those
+`days` old, and packs each text that no other row names. The rows keep their ids
+and addresses, so a connection with the packed reader answers the same text.
+Texts under 512 characters stay. So does text on a row added later with a date
+the walk has already passed. `age(o)` is one step of it.
+
 `store.trash(eids, {after, id, limit})` reads complete retained transactions as
 `{id, at, bundles}`; `restoreTrash(graph, entry, options)` from
 `@yaks/graph/trash` restores them through ordinary graph writes.

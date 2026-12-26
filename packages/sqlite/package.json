@@ -15,6 +15,7 @@
     "./error": "./error.ts",
     "./trash": "./trash.ts",
     "./archive": "./archive.ts",
+    "./archive-live": "./archive-live.ts",
     "./reader": "./reader.ts",
     "./read-db": "./read-db.ts",
     "./budget": "./budget.ts",

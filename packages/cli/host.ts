@@ -1297,14 +1297,30 @@ let composed = async (
           import('@yaks/sqlite/archive'),
           import('@yaks/blob'),
         ])
-        await archiving({
-          driver: sql,
-          vocab,
-          derived,
-          store: artifacts,
-          holders: holders(vocab),
-          goes: archivable(vocab),
-        }, { signal, report })
+        let named = holders(vocab)
+        // Text live rows name goes only where the config says which rows, and
+        // only once the stored triggers and views can read a pack.
+        let old = blob?.archive as { query: string; days?: number } | undefined
+        await Promise.all([
+          archiving({
+            driver: sql,
+            vocab,
+            derived,
+            store: artifacts,
+            holders: named,
+            goes: archivable(vocab),
+          }, { signal, report }),
+          old && cutover && kept &&
+          (await import('@yaks/sqlite/archive-live')).aging({
+            driver: sql,
+            db: store!,
+            store: artifacts,
+            kept,
+            holders: named,
+            query: old.query,
+            days: old.days,
+          }, { signal, report }),
+        ])
       }
       await Promise.all([tended, sql.file && artifacts.now && packs()])
     }

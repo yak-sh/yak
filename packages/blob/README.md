@@ -330,6 +330,11 @@ table refits have finished. Bun and older binaries cannot write through these
 triggers. Enabling the option does not move data; a live move must wait until
 the pack-aware schema stands.
 
+With `packed: true`, the option `archive: {query, days}` moves text that live
+rows still name: `query` says which rows, and `days` how old they must be (7
+when left out). Without `packed: true` it does nothing. The process doing upkeep
+runs it (@yaks/sqlite's [archive](../sqlite/README.md#archive)).
+
 ## Streaming files
 
 A file is never read whole into memory to be kept or served. Its bytes pass as a
