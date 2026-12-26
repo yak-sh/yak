@@ -8,6 +8,8 @@ import type { Who } from './session.ts'
 import { releaseZone, zoneHeld } from './domain-zone.ts'
 import { unanswered } from '@yaks/domains/zone'
 import { vouched } from '@yaks/platform/caller'
+import { type Bundle, token } from '@yaks/graph'
+import { excluding, finished } from './speaks.ts'
 
 export let binnedDomain = async (dir: Directory, host: Host, who: Who) => {
   if (!host.trashed) {
@@ -53,20 +55,49 @@ export let trashedDomain: Kind<Releasing, Env> = {
   ],
   press: (h) => `Release ${h.name} forever`,
   act: async (env, dir, space, h, who) => {
+    let box = excluding(env, dir)
+    let zones: string[] = []
     await release(env, h.name)
-    let dns = await releaseZone(env, space.eid, h)
+    let dns = await releaseZone(
+      env,
+      space.eid,
+      h,
+      box ? (eid) => zones.push(eid) : undefined,
+    )
     await domainMail(env).remove(h.mail)
     let senders = (await dir.hosts(space)).filter((s) => s.to == h.name)
-    await dir.apply({
-      entities: [
-        { entity: { eid: h.eid }, tombstone: {} },
-        ...senders.map((s) => ({
-          entity: { eid: s.eid },
-          hostname: { to: null },
-        })),
-      ],
-    }, vouched(who))
-    await dir.purgeTrashEntities([h.eid])
+    let entities: Bundle[] = [
+      {
+        entity: { eid: h.eid },
+        tombstone: {},
+        ...box
+          ? {
+            $was: {
+              trashed: { at: token(h.trashed?.at) },
+              tombstone: { '': null },
+            },
+          }
+          : {},
+      },
+      ...zones.map((eid) => ({ entity: { eid }, domain_zone: null })),
+      ...senders.map((s) => ({
+        entity: { eid: s.eid },
+        hostname: { to: null },
+      })),
+    ]
+    if (box) {
+      await box.record(
+        h.eid,
+        [
+          { kind: 'hostname', id: h.eid },
+          ...zones.map((id) => ({ kind: 'domain_zone', id })),
+        ],
+        entities,
+        vouched(who),
+      )
+    } else await dir.apply({ entities }, vouched(who))
+    await dir.purgeTrashEntities([h.eid, ...zones])
+    if (box) await finished(env, dir, h.eid)
     return `${h.name} is permanently released. ` + (
       !dns
         ? 'Remove its DNS records wherever its DNS is managed.'

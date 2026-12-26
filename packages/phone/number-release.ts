@@ -80,6 +80,7 @@ let retire = async (host: Keeping, work: Release) => {
   if (work.permanent) {
     if (line) await released(host, line)
     await host.purge([id])
+    await host.finishLine?.(id)
     return
   }
   if (!line?.trashed) return

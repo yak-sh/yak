@@ -46,6 +46,7 @@ import { monthly } from '@yaks/phone/number-tools'
 import { returnNumber } from '@yaks/phone/number-release'
 import { released } from '@yaks/phone/number-tools'
 import { keeping } from './numbers.ts'
+import { excluding } from './speaks.ts'
 import {
   allowed,
   minutes,
@@ -951,9 +952,9 @@ let retryRelease = async (
   )
 }
 
-let localLine = async () => {
+let localLine = async (vars: Partial<Env> = {}) => {
   let env!: Env
-  let k = await fresh({}, (e) => {
+  let k = await fresh(vars, (e) => {
     env = e
     Object.assign(e, {
       VOIPMS_API: voipmsApi.url,
@@ -1035,7 +1036,8 @@ test('a slow outbound shut is reported in the trash and retried by the release w
 
 test('a carrier-confirmed return leaves the trash and stops monthly billing even while SIP cleanup retries', async () => {
   let { k, env, space, line, release, tool, cookie, person, stop } =
-    await localLine()
+    await localLine({ BACKUP_ERASURES: '1' })
+  let box = excluding(env, k.dir)!
   try {
     // A line bought at the previous rate keeps that price until returned.
     await stamp(env, {
@@ -1065,6 +1067,7 @@ test('a carrier-confirmed return leaves the trash and stops monthly billing even
     vms.slowCancel = 'held'
     assertStringIncludes(await (await press()).text(), 'still returning')
     assertEquals(vms.held.size, 1)
+    assertEquals(await box.next(), undefined)
     assertEquals(sub.only, '192.0.2.1')
     assertStringIncludes(await tool('number_status'), '$4.10 per month')
 
@@ -1083,7 +1086,13 @@ test('a carrier-confirmed return leaves the trash and stops monthly billing even
     assertStringIncludes(answer, 'costs nothing from now on')
     assertEquals(await k.dir.read(q`.entity.eid=${line.eid}&.wake`), [])
 
+    let event = (await box.next())!
+    assertEquals(event.addresses, [{ kind: 'number', id: line.eid }])
+    await box.sent(event.id)
+    assertEquals((await box.cut('probe')).through, 0)
     await retryRelease(k, env, line.eid)
+    assertEquals((await box.cut('probe')).through, 1)
+    assertEquals(await box.next(), undefined)
     assertEquals(cancellations(), before + 1)
     assertEquals(vms.groups.size, 0)
     assertEquals(vms.accounts.size, 0)
@@ -1094,7 +1103,9 @@ test('a carrier-confirmed return leaves the trash and stops monthly billing even
 })
 
 test('space erasure queues a number return without asking the carrier', async () => {
-  let { k, env, space, line, cookie, person, stop } = await localLine()
+  let { k, env, space, line, cookie, person, stop } = await localLine({
+    BACKUP_ERASURES: '1',
+  })
   try {
     await stamp(env, {
       entities: [{ entity: { eid: space.eid }, trashed: {} }],
@@ -1141,6 +1152,11 @@ test('space erasure queues a number return without asking the carrier', async ()
     assertEquals(vms.accounts.size, 0)
     assertEquals(await k.dir.read(q`.entity.eid=${line.eid}`), [])
     assertEquals(await k.dir.trash([line.eid]), [])
+    let box = excluding(env, k.dir)!
+    let event = (await box.next())!
+    assertEquals(event.addresses, [{ kind: 'space', id: space.eid }])
+    await box.sent(event.id)
+    assertEquals(await box.next(), undefined)
   } finally {
     await stop()
   }

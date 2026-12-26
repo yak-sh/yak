@@ -22,7 +22,9 @@ import {
   zoneState,
 } from './probe.ts'
 import { stamp } from './directory.ts'
-import { door, ticket, trashSpace } from './erase.ts'
+import { excluding } from './speaks.ts'
+import { trashedDomain } from './domain-trash.ts'
+import { door, ticket, trashed, trashSpace } from './erase.ts'
 import { previewed } from './newcomer.ts'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Env } from './env.ts'
@@ -30,6 +32,7 @@ import { staffed } from './staff-probe.ts'
 
 let env!: Env
 let k = await staffed({
+  BACKUP_ERASURES: '1',
   CF_REGISTRAR_TOKEN: 'a-token',
   CF_TENANT_UNIT: 'unit',
   CF_TENANT_TOKEN: 'tenant-token',
@@ -331,6 +334,50 @@ test('domain_connect leaves a zone another space bought as it was', async () => 
   )
   equal(await zoneRecords(k), before)
   equal(await meta(k).query(`.domain_zone.name=${bought}`), [])
+})
+
+test('a domain exclusion is committed on release and finished after retained trash is purged', async () => {
+  let name = `${unique('released')}.com`
+  let space = (await k.dir.space(mine))!
+  let who = { person: us.person, role: 'owner' } as const
+  let box = excluding(env, k.dir)!
+  await ours.tool('domain_attach', { space: mine, hostname: name })
+  let zone = crypto.randomUUID()
+  await stamp(env, {
+    entities: [{
+      entity: { eid: zone },
+      domain_zone: { name, space: space.eid },
+    }],
+  })
+  await ours.tool('domain_detach', { space: mine, hostname: name })
+  let { eid } = (await k.dir.hosts(space)).find((h) => h.name == name)!
+  let h = (await trashedDomain.find(k.dir, space, eid, env))!
+  await assertRejects(
+    () =>
+      trashedDomain.act({ ...env, CF_ZONE: undefined }, k.dir, space, h, who),
+  )
+  equal(await box.next(), undefined)
+  ok(await trashedDomain.find(k.dir, space, eid, env))
+  let dir = {
+    ...k.dir,
+    purgeTrashEntities: () => Promise.reject(new Error('cut off')),
+  }
+  await assertRejects(
+    () => trashedDomain.act(env, dir, space, h, who),
+    Error,
+    'cut off',
+  )
+  let event = (await box.next())!
+  equal(event.addresses, [{ kind: 'hostname', id: eid }, {
+    kind: 'domain_zone',
+    id: zone,
+  }])
+  equal(await trashedDomain.find(k.dir, space, eid, env), null)
+  await box.sent(event.id)
+  equal((await box.cut('probe')).through, 0)
+  ok(await trashed(env, { kind: 'erasure', eid: event.id }))
+  equal(await k.dir.trash([eid]), [])
+  equal((await box.cut('probe')).through, event.seq)
 })
 
 test('a confirmed purge leaves a zone another space connected', async () => {

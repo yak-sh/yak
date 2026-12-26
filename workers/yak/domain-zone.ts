@@ -382,11 +382,25 @@ export let zoneHeld = async (env: Env, space: string, name: string) => {
  * good, and the zone too once no other name uses it (@yaks/domains/zone
  * `unzoned`). It reads the mail domain's records, so it runs before the mail
  * domain is removed. A platform with no zones has none. */
-export let releaseZone = async (env: Env, space: string, h: Host) => {
+export let releaseZone = async (
+  env: Env,
+  space: string,
+  h: Host,
+  released?: (eid: string) => void,
+): Promise<{ domain: string; gone: boolean } | null> => {
   let at = await zoneHeld(env, space, h.name)
   if (!at) return null
   let mail = h.mail ? await domainMail(env).read(h.mail) : { records: [] }
-  return await unzoned(zonePorts(env, graphOf(env), space, at.domain), {
+  let ports = zonePorts(env, graphOf(env), space, at.domain)
+  // A standalone release can commit the zone removal alongside its hostname.
+  if (released) {
+    ports.graph = {
+      ...ports.graph,
+      apply: (rows) =>
+        Promise.resolve(rows.forEach((row) => released(row.entity.eid))),
+    }
+  }
+  return await unzoned(ports, {
     name: h.name,
     space,
     records: given(env, h.name, h.verification, mail),

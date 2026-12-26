@@ -55,8 +55,8 @@ import {
   type Row,
 } from '@yaks/admin/idle-spaces'
 import { KERNEL } from '@yaks/store/meta'
-import { meta } from './speaks.ts'
-import { outbox, rowsAt, rowsNamed } from '@yaks/directory/erasure-outbox'
+import { excluding, finished, meta } from './speaks.ts'
+import { rowsAt, rowsNamed } from '@yaks/directory/erasure-outbox'
 import {
   type Credential,
   eraseCredential,
@@ -510,25 +510,6 @@ let claimed = async (
   let box = gone.length ? excluding(env, dir) : undefined
   if (box) await box.record(eid, gone, claim, vouched(who))
   else if (claim.length) await dir.stamp({ entities: claim }, vouched(who))
-}
-
-// Where erasures are recorded for a restored backup to leave out, when they are.
-let excluding = (env: Env, dir: Directory) =>
-  env.BACKUP_ERASURES == '1'
-    ? outbox({
-      read: (query) => meta(env).query(query, { live: true }),
-      apply: (entities, headers) => dir.stamp({ entities }, headers),
-    }, { now: () => nowOf(env) })
-    : undefined
-
-// The erasure itself is over, so failing to say so fails nobody: the day's
-// sweep says it again.
-let finished = async (env: Env, dir: Directory, of: string) => {
-  try {
-    await excluding(env, dir)?.finish(of)
-  } catch (why) {
-    caught(why, { request: 'finish a backup erasure' })
-  }
 }
 
 // The saved copies an erasure cut off after its row died left behind: every row
@@ -1034,6 +1015,25 @@ let piece: Record<TrashPiece['kind'], Doing> = {
     let saved = addresses.find(({ kind }) => kind == 'credential')
     if (saved) {
       await purgeCredential(env, dir, { id: of, eid: saved.id.split('/')[0] })
+      await box.finish(of)
+      return true
+    }
+    let name = addresses.find(({ kind }) =>
+      kind == 'number' || kind == 'hostname'
+    )
+    if (name) {
+      // A returned number may still owe carrier cleanup. Its own wake retries.
+      if (
+        name.kind == 'number' &&
+        (await meta(env).query(line`.entity.eid=${name.id}&.phone_line`, {
+          live: true,
+        })).length
+      ) return false
+      await dir.purgeTrashEntities(
+        addresses.filter((a) => a == name || a.kind == 'domain_zone').map((a) =>
+          a.id
+        ),
+      )
       await box.finish(of)
       return true
     }

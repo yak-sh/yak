@@ -5,6 +5,10 @@
 // against it. It loads only when a refusal is checked, so a cold start composes
 // no vocabulary it never reads (T-37974).
 import type { Clock } from '@yaks/fp'
+import { type Outbox, outbox } from '@yaks/directory/erasure-outbox'
+import type { Directory } from '@yaks/platform/directory-client'
+import { caught } from '@yaks/workerd/defects'
+import type { Env } from './env.ts'
 import type { Door, Namespace } from '@yaks/durable-object/door'
 import type { Stored } from '@yaks/workerd/cache'
 import {
@@ -34,6 +38,28 @@ export let meta = (
     META: env.META,
     CLOCK: env.CLOCK,
   }, speaks)
+
+/** The directory's backup erasure ledger, when recording is enabled. */
+export let excluding = (env: Env, dir: Directory): Outbox | undefined =>
+  env.BACKUP_ERASURES == '1'
+    ? outbox({
+      read: (query) => meta(env).query(query, { live: true }),
+      apply: (entities, headers) => dir.stamp({ entities }, headers),
+    }, { now: () => env.CLOCK?.now() ?? Date.now() })
+    : undefined
+
+/** Mark an erasure complete. The trash sweep retries if the write fails. */
+export let finished = async (
+  env: Env,
+  dir: Directory,
+  of: string,
+): Promise<void> => {
+  try {
+    await excluding(env, dir)?.finish(of)
+  } catch (why) {
+    caught(why, { request: 'finish a backup erasure' })
+  }
+}
 
 /** The directory's transport (@yaks/store/meta `directoryStore`). */
 export let directoryStore = (

@@ -76,6 +76,8 @@ export type Carrying<R extends Rows = Rows> = {
   settled: (order: string, dollars: number) => Promise<unknown>
   /** what a host keeps of a number erased at `now` */
   erased: (line: PhoneLine, now: number) => Bundle
+  /** Commit a carrier-confirmed return, optionally recording its backup exclusion. */
+  returnLine?: (line: PhoneLine, entities: Bundle[]) => Promise<unknown>
 }
 
 /** What a host lends the number tools, as one person. */
@@ -216,16 +218,19 @@ let returned = async (host: Carrying, line: PhoneLine, carrier: Numbers) => {
   }
   await carrier.release(line.number)
   let on = await wearer(host.directory, line.number)
-  await host.stamp({
-    entities: [{
-      entity: { eid: line.eid },
-      $was: { phone_line: { number: token(line.number), returned: null } },
-      phone_line: {
-        returned: new Date(host.clock?.now() ?? Date.now()).toISOString(),
-      },
-      wake: null,
-    }, ...on ? [unwear(on)] : []],
-  })
+  let entities: Bundle[] = [{
+    entity: { eid: line.eid },
+    $was: {
+      phone_line: { number: token(line.number), returned: null },
+      ...host.returnLine ? { tombstone: { '': null } } : {},
+    },
+    phone_line: {
+      returned: new Date(host.clock?.now() ?? Date.now()).toISOString(),
+    },
+    wake: null,
+  }, ...on ? [unwear(on)] : []]
+  if (host.returnLine) await host.returnLine(line, entities)
+  else await host.stamp({ entities })
 }
 
 /** Stop charging once the carrier takes the number back, then finish cleanup. */

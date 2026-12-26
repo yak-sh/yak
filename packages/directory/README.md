@@ -54,7 +54,14 @@ storage or transport; the client does not own either.
   goes on from the witness's tail in a restored directory. A `credential` is
   named `<connection eid>/<digest>`, the SHA-256 of the value as the vault
   stores it: a restore deletes the rows of both `yak_vault` and
-  `yak_vault_trash` whose `v` has that digest.
+  `yak_vault_trash` whose `v` has that digest. A standalone `number` or
+  `hostname` exclusion names the released `phone_line` or `hostname` entity by
+  eid, not the reusable number or hostname. The exclusion is recorded in the
+  transaction that marks the line returned or tombstones the hostname, after
+  provider confirmation. If releasing the last hostname also removes its DNS
+  zone, the same exclusion includes `domain_zone` by eid. The cut cannot pass it
+  until retained trash has been purged. Releases made as part of a space erasure
+  use the `space` exclusion.
 - `directory-door` serves requests and seeds the directory before its first
   write. `tools` implements space settings, selling and trash, `named` in
   `vocab`. The host lends each tool the actions the caller can perform.

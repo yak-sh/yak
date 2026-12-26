@@ -42,6 +42,8 @@ export type Keeping = Omit<Carrying, 'directory'> & {
   ) => Promise<boolean>
   /** forget what is in the trash for good */
   purge: (eids: string[]) => Promise<unknown>
+  /** Mark the backup exclusion finished once the retained line is purged. */
+  finishLine?: (eid: string) => Promise<void>
   /** where a provider sends a number's texts */
   callback: (via: string, own: Own, number: string) => Promise<string>
 }

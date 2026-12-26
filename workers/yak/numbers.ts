@@ -13,7 +13,7 @@ import type { Env } from './env.ts'
 import { ledger, settled, spaceNow } from './model-spend.ts'
 import { callbackOf } from './number-door.ts'
 import { phoneNamed } from './phones.ts'
-import { meta } from './speaks.ts'
+import { excluding, finished, meta } from './speaks.ts'
 
 /** All of {@link carrying} but the directory, for a caller who has one. */
 export let carrier = (env: Env): Omit<Carrying, 'directory'> => ({
@@ -30,8 +30,19 @@ export let keeping = (env: Env): Keeping => {
   let query: Keeping['query'] = (query) =>
     meta(env).query(query, { live: true })
   let dir = directoryOf(env.STORE)
+  let box = excluding(env, dir)
   return {
     ...carrier(env),
+    ...box && {
+      returnLine: async (line, entities) => {
+        // A line being returned after its space was erased is already covered.
+        if (!(await query(q`.entity.eid=${line.space}&.space`)).length) {
+          return await stamp(env, { entities })
+        }
+        await box.record(line.eid, [{ kind: 'number', id: line.eid }], entities)
+      },
+      finishLine: (eid) => finished(env, dir, eid),
+    },
     directory: dir,
     query,
     line: async (eid) => {
