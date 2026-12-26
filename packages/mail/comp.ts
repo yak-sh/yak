@@ -37,8 +37,9 @@
 // dropped, because dropping it is silence and the reader is the one who decides
 // what an unsigned letter is worth.
 //
-// `delivered` and `bounced` are the two ends of one outcome, and exactly one of
-// them lands on a letter. Both are stamped: they are the sender's report of
+// `delivered` and `bounced` are the two ends of one outcome, and at most one of
+// them lands on a letter: one whose send was cut off with no safe repeat gets
+// neither (`deliver.unsure` and `stopped`, ./delivery.ts). Both are stamped: they are the sender's report of
 // what happened, written by the effect, never by a client claiming its own mail
 // arrived.
 //

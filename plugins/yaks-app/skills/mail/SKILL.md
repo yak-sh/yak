@@ -343,7 +343,7 @@ write another.
 
 Subscribe to the whole outgoing row, including
 `deliver{to, at, waiting, tried,
-stopped, withdrawn}`. With
+unsure, stopped, withdrawn}`. With
 `"@yaks/mail": "platform"` in the app's `package.json`, use the shared helper
 for either an email or a text.
 

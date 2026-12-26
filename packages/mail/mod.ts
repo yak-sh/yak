@@ -36,7 +36,8 @@
  * `created(mail)` handler on {@link https://jsr.io/@yaks/effects | @yaks/effects}:
  * it runs after the transaction commits, hands the letter to the
  * {@link Sender} the caller supplied, and writes back what happened —
- * `delivered{at}` or `bounced{at, reason}`. So the write cannot fail
+ * `delivered{at}`, `bounced{at, reason}`, or `deliver.unsure` where nothing
+ * can say whether it left. So the write cannot fail
  * because a mail server is down, and "what became of that letter?" is a query.
  *
  * {@link post} selects a sender by name from those the host lends: a
