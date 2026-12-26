@@ -105,7 +105,8 @@ export type CallLine = Comp & {
 /** What a line kept of a voice call says of it, from @yaks/session's
  * `voice_call` or, in a store its pass has yet to reach (call-move.ts), the
  * older `operator_call`. Whose words they are is said by the line's `notice`,
- * so a read of some components names that one too.
+ * which a `.fields=` read leaves out when it holds nothing: `asked` is read of
+ * a whole line (`*`), or one `get` answers with its `notice`.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
