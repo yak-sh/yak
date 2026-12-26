@@ -2,9 +2,10 @@ import { type Frame, subscriptions } from '@yaks/api'
 import { type Bundle, graph, mint } from '@yaks/graph'
 import { readDeletions } from '@yaks/graph/trash'
 import { appRoles, memberDoc } from './mod.ts'
+import { abilityQuery } from './ability.ts'
 import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
-import { equal, test } from '@yaks/testing'
+import { equal, test, throws } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 
 let ref = { type: 'string', ref: 'entity' }
@@ -13,6 +14,11 @@ let vocab = loadVocab([memberDoc, {
     team: { component: true, properties: { coach: ref } },
     player: { component: true, properties: { team: ref } },
     practice: { component: true, properties: { team: ref } },
+    scan: { component: true, properties: { of: ref } },
+    paper: {
+      component: true,
+      properties: { area: { type: 'string' }, file: ref },
+    },
   },
 }])
 let [
@@ -117,4 +123,35 @@ test("a role holder's write names the deleted rows their roles read", async () =
     roles: ['coach'],
   })
   equal([out.rows.map((b) => b.entity.eid), out.unread], [[mine], 1])
+})
+
+// Files two areas keep, each named by a paper of its area.
+let [filer, budget, songs, budgetScan] = Array.from({ length: 4 }, mint)
+await g.apply([
+  row(budget, { scan: {} }),
+  row(songs, { scan: {} }),
+  row(budgetScan, { scan: { of: budget } }),
+  row(mint(), { paper: { area: 'finance', file: budget } }),
+  row(mint(), { paper: { area: 'worship', file: songs } }),
+  row(filer, { app_role: { name: 'finance', level: 'viewer' } }),
+  ...['.scan&.papers.paper.area=finance', '.scan.of.papers.paper.area=finance']
+    .map((query) =>
+      row(mint(), { app_ability: { role: filer, act: 'read', query } })
+    ),
+])
+
+test('a role reads the files the rows it is given reference, and no others', async () => {
+  let seen = await g.read('.scan', {
+    person: mint(),
+    level: 'viewer',
+    roles: ['finance'],
+  })
+  equal(seen.map((b) => b.entity.eid).sort(), [budget, budgetScan].sort())
+})
+
+test('an ability query the store cannot screen rows by is refused', async () => {
+  await throws(
+    () => abilityQuery(vocab, '.scan&.scans.papers.paper.area=finance'),
+    'second',
+  )
 })

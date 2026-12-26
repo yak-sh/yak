@@ -345,8 +345,8 @@ The plural form walks the other way, to the entities that point at this one:
 The name is the component's plural — `.comments` are the entities whose
 `comment.target` names this row. When a component has two reference properties
 the name picks which one: `.tasks_project` are the projects that have tasks,
-`.tasks_assignee` the people who do; `.attachments` are the blobs a file row
-points at.
+`.tasks_assignee` the people who do; `.attachments_blob` are the uploads a file
+row points at.
 
     // the recipes nobody has said anything about
     await readOnce('.recipe&!comments&?doc')

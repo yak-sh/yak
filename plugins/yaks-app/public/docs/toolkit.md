@@ -390,7 +390,8 @@ one.
 - [library](https://yaks.app/docs/library.md): a public app that answers
   questions from a library of documents
 - [mail](https://yaks.app/docs/mail.md): sending and receiving email at an app's
-  own address, from its page, its worker or a wake
+  own address, running the app's own code when an email arrives, and who can
+  read email
 - [maps](https://yaks.app/docs/maps.md): a map of a place or of an app's rows
   from @yaks/maps, in the app's own colours, and place_find for where a place is
 - [memory](https://yaks.app/docs/memory.md): store_memory_save and
@@ -412,7 +413,8 @@ one.
   Pay and Google Pay through Stripe, on its checkout page or a form in your app
   (a paid plan; no PayPal or Venmo)
 - [sharing](https://yaks.app/docs/sharing.md): access settings, inviting people,
-  building installable apps, publishing and installing
+  custom roles that limit a team to its own rows and files, building installable
+  apps, publishing and installing
 - [speed](https://yaks.app/docs/speed.md): loading a page in one round trip, and
   measuring a slow page
 - [stats](https://yaks.app/docs/stats.md): page view counts for an app, by page,

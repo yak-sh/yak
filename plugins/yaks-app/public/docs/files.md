@@ -1345,6 +1345,11 @@ the link reads and an owner or editor uploads; on `open` anyone with the link
 does both, so a guest at a party can add their own photo without signing in; on
 `private` members read and an owner or editor uploads.
 
+In a `private` app, someone whose only role is a custom
+[app role](./sharing.md#teams-that-read-only-their-own-rows-and-files) reads an
+upload only where one of the role's abilities selects it, so private files for
+one team need no bucket of the app's own and no download route in `worker.js`.
+
 Check whether the person may upload before they pick a file, not after the
 upload fails:
 

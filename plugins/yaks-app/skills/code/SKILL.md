@@ -732,11 +732,14 @@ wrapper is internal), `compatibility_date`, `compatibility_flags`, `vars`,
 `d1_databases`, `r2_buckets`, `durable_objects.bindings` with local
 `class_name`, `migrations`, `vectorize`, `assets`, `vpc_services` and `ai` (both
 below). D1 databases, R2 buckets and Vectorize indexes belong to that app;
-yaks.app creates them at deploy and reuses them. A new Vectorize index also
-names its `dimensions` and `metric`, or a `preset`. `app_deploy` reports
-unsupported settings and names the bindings, and so does `app_list(app)`.
-`assets` takes `directory`, `not_found_handling`, `run_worker_first`, `public`
-and `html_redirect_exclude` (above, and [Files and Uploads](./files.md)), and
+yaks.app creates them at deploy and reuses them. Files people add need no R2
+bucket: `./api/blob` keeps them, read under the app's access and roles
+([Files and Uploads](./files.md#upload-and-read-permissions)), and a draft that
+binds a bucket cannot be previewed. A new Vectorize index also names its
+`dimensions` and `metric`, or a `preset`. `app_deploy` reports unsupported
+settings and names the bindings, and so does `app_list(app)`. `assets` takes
+`directory`, `not_found_handling`, `run_worker_first`, `public` and
+`html_redirect_exclude` (above, and [Files and Uploads](./files.md)), and
 `cache_worker`: on a public app, what the worker answers a signed-out visitor
 may be served from the edge cache, and `"cache_worker": false` turns that off,
 or a list of paths such as `["/p/*"]` keeps it to those. `kv_namespaces`,

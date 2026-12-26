@@ -303,7 +303,10 @@ made (app_publish with demo: false turns this off). member_add invites
 someone by email address — name the app and that one app is all they get, its
 page and its data and nothing else in the space, which is how a player joins
 one game.
-Leave the app out and they are added to the space itself, which reaches every
+For teams or jobs that each see only their own rows and files, define app roles
+with role_set and give them with member_add or member_roles: the store enforces
+them, so the worker checks nobody (guide page sharing). Leave the app out and
+they are added to the space itself, which reaches every
 app in it. Either way the invitation is mailed to them, and nothing is theirs
 until they accept it with the one click in that letter, signed in with that
 address; then they land on the page it names.
@@ -475,7 +478,8 @@ r2_buckets, durable_objects.bindings with local class_name, migrations,
 vectorize, vpc_services and ai. D1 databases, R2 buckets and Vectorize indexes belong to that app and
 are created at deploy; a new Vectorize index names dimensions and metric, or a
 preset. app_deploy reports unsupported settings and names the bindings, and
-so does app_list(app). Removing a binding keeps its resource and data until
+so does app_list(app). Files people add need no bucket: ./api/blob keeps them.
+Removing a binding keeps its resource and data until
 the app is erased from the trash.
 
 Durable Object deleted_classes migrations keep the retiring class's storage
@@ -579,7 +583,10 @@ sending requires a member who may write, even in an open app. What became of it
 lands back on the letter as delivered {at, via} or bounced {at, reason}. A
 letter written to the address lands in that app's store in the same shape — doc
 for the subject and body, mail {from, to, at, message_id, verified} for the
-envelope — and a page subscribed to it sees it arrive. A letter is a row in the
+envelope — and a page subscribed to it sees it arrive. An immediate builder runs the
+app's own worker for each letter as it arrives, so no schedule looks for mail
+(guide page mail). Only owners and editors read letters, in a private app too, so
+the app its teams use can take the mail itself. A letter is a row in the
 store like any other, and its from address is a value on that row. Mail is
 metered both ways against the space's plan, and a domain attached to the space
 or the app takes mail too (domains page). mail_list and store_mail_send are

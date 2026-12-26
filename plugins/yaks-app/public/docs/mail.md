@@ -3,13 +3,14 @@ doc:
   title: Email
 guide:
   slug: mail
-  brief: sending and receiving email at an app's own address, from its page, its worker or a wake
+  brief: sending and receiving email at an app's own address, running the app's own code when an email arrives, and who can read email
   description: >-
     Sending and receiving email from an app: the app's email address
     (<space>.<app>@yaks.app, and <app>@<space>.yaks.app at its subdomain),
     the rows that send an email and who may send
     one, the delivered and bounced rows that record the outcome, replies and
-    threading, how incoming email is stored with its attachments, the monthly
+    threading, how incoming email is stored with its attachments, running the app's
+    worker.js for each email that arrives, the monthly
     email limit, confirmed email subscriptions for notices declared with
     notice: true, unsubscribe links, and what yaks.app email does not support.
 ---
@@ -263,9 +264,12 @@ action to result in an email, it has two ways:
 ## Who can read an email
 
 An email is a row in the app's store, whether the app sent it or received it.
-Only the app's owners and editors read it, whatever the app's `access`: a
-visitor or a viewer of a `public` or `open` app reads no email, sent or
-received, and the app's own worker and agents read every one.
+Only the app's owners and editors read it, whatever the app's `access`. A viewer
+of a `private` app reads no email, sent or received, and neither does a person
+whose only [app roles](./sharing.md#app-roles-and-abilities) are viewer-level,
+nor a visitor to a `public` or `open` app. The app's own worker and agents read
+every one. So an app its teams use can receive email at its own address: it
+needs no second app to keep the mailbox private.
 
 The recipient row an email names is kept for the app's owners and editors too,
 when it is only an address. The platform marks an `email{address}` row that an
@@ -431,10 +435,90 @@ written, with no polling and no refresh:
 
     subscribe('.mail&?doc', draw)
 
+**The app's own code can run for each email that arrives**, with no page open
+and no schedule: see
+[Running code when an email arrives](#running-code-when-an-email-arrives).
+
 **Email to an address with no app is refused**, so the sender gets a bounce
 instead of the email being accepted and dropped. When a space exists but has no
 front page, the refusal says that the space has no front page, so the sender
 knows to write to `<space>.<app>@yaks.app` instead.
+
+## Running code when an email arrives
+
+A builder with `immediate: true` calls one of the app's commands once for each
+email its query matches, and `worker.js` answers the command. No `wake` has to
+look for new email. This example files each attachment under the team its
+subject starts with. The command and the component go in `vocab.json`:
+
+    { "$defs": {
+        "paper": { "properties": {
+          "team": { "type": "string" },
+          "file": { "type": "string", "ref": "entity", "death": "detach" } } },
+        "on_email": {
+          "tool": true,
+          "description": "File an email that arrived",
+          "worker": "/on-email",
+          "input": { "binding": { "type": "object" } },
+          "discoverable": false } } }
+
+`worker.js` is posted the email's id, reads the email and its attachments
+through `env.APP`, and answers the rows to keep. `paper.file` holds the upload's
+own eid (`attachment.blob`), so the bytes are neither copied nor sent anywhere:
+
+    let read = async (env, q) => {
+      let r = await env.APP.fetch('/query?q=' + encodeURIComponent(q))
+      if (!r.ok) throw new Error(await r.text())
+      return await r.json()
+    }
+
+    export default {
+      async fetch(request, env) {
+        let { pathname } = new URL(request.url)
+        if (!pathname.endsWith('/on-email')) {
+          return new Response('Not found', { status: 404 })
+        }
+        let { binding } = await request.json()
+        let id = binding.entities[0]
+        let [letter] = await read(env, `.entity.eid=${id}&.mail&?doc`)
+        let links = await read(env, `.edge.from=${id}&.contains&.edge`)
+        let ids = links.map(({ edge }) => edge.to)
+        let files = ids.length
+          ? await read(env, `.entity.eid=${ids.join(',')}&.attachment`)
+          : []
+        let team = (letter.doc?.title ?? '').split(':')[0].trim().toLowerCase()
+        return Response.json({
+          outputs: files.map(({ attachment }, i) => ({
+            slot: `file-${i}`,
+            inputs: [id],
+            components: {
+              doc: { title: attachment.name },
+              paper: { team, file: attachment.blob },
+            },
+          })),
+        })
+      },
+    }
+
+After the deploy, write the builder once, as an owner or editor. Name every
+address the app receives at, so email the app sends does not match:
+
+    let [command] = await query('.tool.name=on_email')
+    await apply({
+      entity: { eid: '$inbox' },
+      doc: { title: 'Each email that arrives' },
+      builder: {
+        query: '$t .mail.to=ada.hub@yaks.app,hub@ada.yaks.app',
+        to: command.entity.eid,
+        immediate: true,
+      },
+    })
+
+Check `mail.from` and `mail.verified` before acting on an email. How a builder
+records each run, and what a failed one leaves, is in
+[Backend Code](./code.md#handling-each-text-email-or-webhook-with-the-apps-own-code).
+To show each team only its own papers, give each team an app role
+([Teams that read only their own rows and files](./sharing.md#teams-that-read-only-their-own-rows-and-files)).
 
 ## Replies and threading
 

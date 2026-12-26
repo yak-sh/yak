@@ -332,6 +332,10 @@ report. Background turns also receive a brief with links to open tasks.
 A task that someone else, or an agent, assigns to a person with `filed.assignee`
 also appears once in that person's Updates, with a link to the task.
 
+A schedule is not needed to notice an email, a text or any other new row: the
+app's code can run as each one is written
+([Running code when an email arrives](./mail.md#running-code-when-an-email-arrives)).
+
 ## The Operator's subscriptions
 
 A person's Operator can also be woken by a change rather than a time, when they

@@ -3,11 +3,12 @@ doc:
   title: Access, Publishing and Installing
 guide:
   slug: sharing
-  brief: access settings, inviting people, building installable apps, publishing and installing
+  brief: access settings, inviting people, custom roles that limit a team to its own rows and files, building installable apps, publishing and installing
   description: >-
     Who may read and write an app (the public, open, private and friends
     access settings), inviting people with member_add to one app or the whole space,
-    roles, inviting a friend to yaks.app with your own invite,
+    custom app roles whose abilities are queries, so each team reads and writes
+    only its own rows and files (role_set, member_roles), inviting a friend to yaks.app with your own invite,
     letting the people an app's own rows list join it (join in
     vocab.json), a stranger's own copy of a private published app, kept by
     app_install(visit: true), building apps another space can use with its own
@@ -295,6 +296,31 @@ read and write abilities for `.team.coach=me`, `.player.team.team.coach=me` and
 `.practice.team.team.coach=me`. In a reference filter, `me` means the person
 asking. An assistant can have a read ability for every row and a write ability
 for `.practice`.
+
+#### Teams that read only their own rows and files
+
+In a `private` app, a person whose only role is a custom one reads the rows its
+read abilities select and no others, through the page, `env.STORE` and an agent
+alike. The store applies the role, so `worker.js` does not check each request.
+For papers kept as `paper{team, file}`, where `file` references an upload by its
+eid (`attachment.blob`), one role for each team opens the papers, the uploads
+they name and the uploads' names:
+
+    role_set(app: 'hub', name: 'finance', title: 'Finance', level: 'viewer',
+      abilities: [
+        { act: 'read', query: '.paper.team=finance' },
+        { act: 'read', query: '.blob&.papers.paper.team=finance' },
+        { act: 'read', query: '.attachment.blob.papers.paper.team=finance' },
+      ])
+    member_add(app: 'hub', email: 'ruth@example.com', roles: ['finance'])
+
+`.papers` are the `paper` rows that reference an upload
+([Query Syntax](./querying.md#following-references-and-back-references)).
+Someone on another team gets a 404 for the file at `./api/blob`, even with its
+address. A person on two teams holds both roles. An ability query may follow one
+such back-reference. Use `level: 'editor'` with write abilities for a team that
+also adds and changes its own rows. Do not also give these people the built-in
+viewer or editor role on the app, which reads every row.
 
 A person can use every ability granted by any of their roles. A write must match
 an allowed row in its stored state and in its new state. The app's normal write

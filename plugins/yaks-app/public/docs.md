@@ -457,14 +457,16 @@ keeping web articles with a worker route, and citations.
 ## Access, Publishing and Installing
 
 Who may read and write an app is its `access` and its guest list; `member_add`
-invites someone by email. A deployed app can be published under a name the whole
-platform shares, and anyone can install a copy into their own space. A copy
-shares nothing but the code, and stays on the version it was installed from
-until its owner updates it. A stranger at a private published app is served it
-with its seed, their first change gives their browser a store of its own, and
-installing keeps what they made there (`app_publish(demo: false)` turns it off).
+invites someone by email. Custom app roles (`role_set`) limit each team or job
+to the rows and files its queries select, enforced by the store. A deployed app
+can be published under a name the whole platform shares, and anyone can install
+a copy into their own space. A copy shares nothing but the code, and stays on
+the version it was installed from until its owner updates it. A stranger at a
+private published app is served it with its seed, their first change gives their
+browser a store of its own, and installing keeps what they made there
+(`app_publish(demo: false)` turns it off).
 
-Deeper: <https://yaks.app/docs/sharing.md> — access, members, publishing,
+Deeper: <https://yaks.app/docs/sharing.md> — access, members, roles, publishing,
 installing, pinning.
 
 ## Email
@@ -472,7 +474,8 @@ installing, pinning.
 Every app has a mailbox at `<space>.<app>@yaks.app`. Mail in both directions is
 rows in the store: sending is one `apply` with the recipient, the letter and a
 `deliver` request, and a letter that arrives is stored as an entity the page can
-subscribe to.
+subscribe to. A builder runs the app's own `worker.js` for each letter as it
+arrives, with no schedule and no second app.
 
 Deeper: <https://yaks.app/docs/mail.md> — the bundle that sends a letter, what
 comes back, how an arriving letter is stored, and the limits.

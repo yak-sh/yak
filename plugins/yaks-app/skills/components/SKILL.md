@@ -669,6 +669,11 @@ signed out or holding no role reads none, nor counts them. The platform's
 the app read sign-ups, never its viewers. `readers` keeps rows from readers
 only; who may write them is still `floor` and the app's access.
 
+`readers` separates viewers from editors and owners. To separate one team from
+another, so that each reads only its own rows and files, define an app role for
+each team
+([Teams that read only their own rows and files](./sharing.md#teams-that-read-only-their-own-rows-and-files)).
+
 **Only some rows: `readers` with queries.** Instead of a floor, `readers` can be
 an object mapping a floor to a query on the component's own properties. An
 entity wearing the component asks the highest floor whose query its own row

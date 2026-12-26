@@ -708,7 +708,11 @@ export let appPreviews = <E extends PreviewEnv>(
           ` with ${
             JSON.stringify({ space: space.slug, app: app.slug, released: true })
           }; or take ${bound.join(', ')} out of the draft's wrangler config ` +
-            'to preview it as a draft.',
+            'to preview it as a draft.' +
+            (bound.includes('r2_buckets')
+              ? ' Files people add need no bucket: ./api/blob keeps them, and ' +
+                'an app role limits who reads them (guide, page: sharing).'
+              : ''),
         ),
       )
     }

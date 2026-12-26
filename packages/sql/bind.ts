@@ -8370,6 +8370,8 @@ let ownerKeyed = (vocab: Vocab, opts: BindOpts, c: Clause): boolean => {
     return c.clauses.every((d) => ownerKeyed(vocab, opts, d))
   }
   if (c.kind != 'pred' || c.where || c.path[0] == 'kind') return false
+  // A reverse association reads the entities pointing at the owner.
+  if (vocab.assoc(c.path[0]) || vocab.turn(c.path) > 0) return false
   let hops = vocab.aim(c.path.join('.'), bare(c)), h = hops[0]
   return hops.length == 1 && h.comp != 'entity' &&
     !vocab.comp(h.comp)?.computed &&
