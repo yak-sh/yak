@@ -4,14 +4,14 @@
 // reader reads, so the picture is decorative (alt=""), and a person who asks
 // for less motion sees each loop's first frame.
 //
-// The files are public/mascot/<pose>.webp and <pose>-still.webp, each at 40,
+// The files are static/mascot/<pose>.webp and <pose>-still.webp, each at 40,
 // 80 and 120 px (`-1x`, none, `-3x`), so a screen of any density gets one it
 // shows pixel for pixel. A new round of drawings replaces them in place.
 //
 // While the Operator waits for the person, the yak sits on the new chat's
 // greeting at 128 px and now and then does something small (T-141047): his
-// rest frame is public/mascot/idle-rest-128.webp and each loop
-// idle-<loop>-128.webp, at 128, 256 and 384 px. public/idle.js plays them.
+// rest frame is static/mascot/idle-rest-128.webp and each loop
+// idle-<loop>-128.webp, at 128, 256 and 384 px. static/idle.js plays them.
 // Seated at rest, he is yaks.app's mark (T-144354): the header and footer of
 // every page, the dashboard's and the Operator's corner, and, drawn from the
 // same frame, the icons, the link preview (og.svg) and the connector's tile
@@ -95,7 +95,7 @@ export let MOVES: Record<
 }
 
 /** The yak waiting, `size` px across, with `className`: at rest, and with
- * public/idle.js every several seconds one of his loops (`IDLE`), or while a
+ * static/idle.js every several seconds one of his loops (`IDLE`), or while a
  * page names one in his `data-pose`, that pose. He is yaks.app's mark
  * wherever a page shows it (T-144354). He moves by himself (@yaks/ui
  * `MOVES`), so his loops neither keep the page again nor time a press. */

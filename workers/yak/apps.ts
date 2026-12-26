@@ -39,7 +39,7 @@ import { copyOf } from '@yaks/directory/directory-copy'
 //
 // A page's own breaks come back here too (T-32486), without the page asking:
 // every HTML response is rewritten on its way out to carry the reporter
-// script (public/report.js), every app response carries `Reporting-Endpoints`
+// script (@yaks/tracker/page), every app response carries `Reporting-Endpoints`
 // and `NEL` so the browser itself reports CSP violations, crashes,
 // deprecations and network errors, and both land on `POST /api/report`, which
 // writes the same `exception` entity a route that threw does, by the rules

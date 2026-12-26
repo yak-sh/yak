@@ -9,11 +9,7 @@
 // is made from the store.
 import type { Arrived, Filter } from '@yaks/api'
 import { refuse as refusing } from '@yaks/api/refuse'
-import { answering, type Passing } from '@yaks/api/routed'
-import type { Host } from '@yaks/host'
-import { REACH } from '@yaks/platform/names'
-import { chatPath, managePath, manifestPath } from '@yaks/platform/routes'
-import { BOX, type PageOptions } from './page-options.ts'
+import type { Passing } from '@yaks/api/routed'
 import type { Level } from '@yaks/member'
 import { writer } from '@yaks/member/app-authority'
 import type { Withholds } from '@yaks/model'
@@ -296,39 +292,13 @@ let letIn =
     return answer({ ...asked, held, at })
   }
 
-// The conversation's page on a host of the person's own (./page-door.ts),
-// loaded once somebody opens it: a store a kernel asks never draws one.
-let paged = (host: Host, options: PageOptions = {}): Passing[] => {
-  if (!host.config?.person) return []
-  let door: Promise<Passing[]> | undefined
-  let slug = options.slug ?? BOX
-  let at = managePath('operator', slug)
-  return [
-    chatPath(slug),
-    chatPath(slug) + '/*',
-    manifestPath(slug),
-    at,
-    at + '/*',
-    REACH + '/*',
-  ].map((path) => ({
-    method: '*',
-    path,
-    handle: async (request) =>
-      answering(
-        await (door ??= import('./page-door.ts').then((m) =>
-          m.pageDoor(host, options)
-        )),
-        request,
-      ),
-  }))
-}
-
-/** `/operator/<name>`, each answering the kernel for the space it names. */
+/** `/operator/<name>`, each answering the kernel for the space it names, and
+ * none where no kernel lends an Operator. */
 export let routes = (
-  host: Host,
-  options: Lending & { page?: PageOptions } = {},
+  _host: unknown,
+  options: Lending = {},
 ): Passing[] =>
-  !options.lent ? paged(host, options.page) : [
+  !options.lent ? [] : [
     ...Object.entries(kernels),
     ...Object.entries(seated).map(([name, answer]) =>
       [name, letIn(name, answer)] as const

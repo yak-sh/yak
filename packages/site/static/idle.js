@@ -6,7 +6,7 @@
 // what it is doing: mascot.ts `MOVES`), he holds that pose, thinking with his
 // light bulb or checking his list, its own loop playing over and over, and
 // takes up his waiting again once it is gone. Each pose has its own files
-// on his rest frame's canvas (public/mascot/<pose>-128.webp, -still-128), so
+// on his rest frame's canvas (static/mascot/<pose>-128.webp, -still-128), so
 // he stays the same size, seated in the same spot, whatever he does. A person who asks for less
 // motion keeps him at rest, or in the pose's still frame.
 //

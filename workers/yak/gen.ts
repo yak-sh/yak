@@ -313,7 +313,7 @@ let packaged = async (): Promise<Record<string, Uint8Array>> => {
   }
   let out: Record<string, Uint8Array> = {
     'assets/logo.png': io.readFileSync(
-      new URL('public/connector-512.png', HERE),
+      new URL('../../packages/site/static/connector-512.png', HERE),
     ),
     'assets/icon.png': io.readFileSync(new URL('public/yaks-app.png', HERE)),
   }

@@ -7931,6 +7931,12 @@ importers:
       '@yaks/client':
         specifier: 0.2.43
         version: link:../client
+      '@yaks/connections':
+        specifier: 0.2.43
+        version: link:../connections
+      '@yaks/connector':
+        specifier: 0.2.43
+        version: link:../connector
       '@yaks/copy':
         specifier: 0.2.43
         version: link:../copy
@@ -7940,6 +7946,12 @@ importers:
       '@yaks/directory':
         specifier: 0.2.43
         version: link:../directory
+      '@yaks/file':
+        specifier: 0.2.43
+        version: link:../file
+      '@yaks/friends':
+        specifier: 0.2.43
+        version: link:../friends
       '@yaks/html':
         specifier: 0.2.43
         version: link:../html
@@ -7949,9 +7961,15 @@ importers:
       '@yaks/markdown':
         specifier: 0.2.43
         version: link:../markdown
+      '@yaks/member':
+        specifier: 0.2.43
+        version: link:../member
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform
+      '@yaks/release':
+        specifier: 0.2.43
+        version: link:../release
       '@yaks/replay':
         specifier: 0.2.0
         version: link:../replay

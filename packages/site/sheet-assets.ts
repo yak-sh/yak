@@ -40,7 +40,7 @@ import { kitAssets, productSkin } from '@yaks/identity/skin-assets'
  * card holding them (a card's child shrinks), a card before what rides one
  * or sits in one (a report's gap). The style guide wears
  * the catalog and the gallery the kit shows its parts in. */
-export let WORN = [
+export let WORN: string[] = [
   'base',
   'Button',
   'Field',
@@ -130,7 +130,7 @@ export let worn: Composition = {
 }
 
 /** The site's kit stylesheets, by part. */
-export let kitSheets = () => sheets(worn)
+export let kitSheets = (): ReturnType<typeof sheets> => sheets(worn)
 
 /** The layer of yaks.app's each piece of the kit's sheet sits in: the theme
  * its tokens, the document its base, every part a component, but the side and

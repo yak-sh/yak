@@ -36,6 +36,11 @@ type Env = Host
 let refused = (status: number, message: string) =>
   Response.json({ error: 'Refused', message }, { status })
 
+// The page names its space's own host below this one, and an IP address has
+// nothing below it, so a page opened at one names them below `localhost`.
+let apexOf = ({ hostname, host, port }: URL): string =>
+  /^[\d.]+$|^\[/.test(hostname) ? `localhost${port && ':' + port}` : host
+
 /** The lines of a tab's page graph the Operator's store answers. */
 let ours = (line: string) =>
   talkAsked(line)?.space ?? draftsSpace(line) ?? cardsSpace(line)
@@ -247,7 +252,7 @@ export let pageDoor = (
   let page = async (_req: Request, who: Who, url: URL) => {
     let base = chatPath(slug)
     let open = decodeURIComponent(url.pathname.slice(base.length + 1)) || 'new'
-    let env: Env = { ORIGIN: url.origin, APEX: url.host }
+    let env: Env = { ORIGIN: url.origin, APEX: apexOf(url) }
     let from = Number(url.searchParams.get('from') ?? NaN)
     return await pages.chatPage(
       env,

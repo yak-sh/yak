@@ -8,29 +8,39 @@ import * as dashboard from '@yaks/dashboard/ui'
 import * as friends from '@yaks/friends/ui'
 import * as member from '@yaks/member/ui'
 import * as release from '@yaks/release/ui'
-import { gather } from '@yaks/ui/contributions'
+import { type Contributions, gather } from '@yaks/ui/contributions'
 import { dressed, page } from '@yaks/ui/routes'
 import * as base from '@yaks/ui/ui'
 import { ux } from '@yaks/ux/ui'
 import { asset } from '@yaks/platform/site-assets'
 
 /** What the guide shows: the ./ui facets of the packages yaks.app wears. */
-export let UI = gather([base, member, friends, dashboard, release, { ux }])
+export let UI: Contributions = gather([
+  base,
+  member,
+  friends,
+  dashboard,
+  release,
+  { ux },
+])
 
 let { allThemes, allSkins } = dressed(undefined, undefined, UI)
 
 /** The sheet of a theme's tokens. */
-export let themeSheet = (theme: string) => `_guide.theme.${theme}.css`
+export let themeSheet = (theme: string): string => `_guide.theme.${theme}.css`
 
 /** The sheet of the parts as a skin draws them (`base`, the kit's own). */
-export let skinSheet = (skin: string) => `_guide.skin.${skin}.css`
+export let skinSheet = (skin: string): string => `_guide.skin.${skin}.css`
 
 /** Every theme and skin the guide offers, by name. */
-export let THEMES = Object.keys(allThemes)
-export let SKINS = ['base', ...Object.keys(allSkins)]
+export let THEMES: string[] = Object.keys(allThemes)
+export let SKINS: string[] = ['base', ...Object.keys(allSkins)]
 
 /** Every sheet the guide links. */
-export let SHEETS = [...THEMES.map(themeSheet), ...SKINS.map(skinSheet)]
+export let SHEETS: string[] = [
+  ...THEMES.map(themeSheet),
+  ...SKINS.map(skinSheet),
+]
 
 /** The guide, dressed as the query asks. Public, and kept from search like
  * the site's style guide. */

@@ -594,7 +594,7 @@ let unhear = conversation.hear((told) => {
 })
 // The page graph opens its own socket again, and the conversation's row then
 // says whether to read it again (\`heed\`). Opening again may follow a deploy,
-// which the page takes at its next link (public/deploy.js).
+// which the page takes at its next link (@yaks/site static/deploy.js).
 let opened = false
 let unlive = conversation.connected((open) => {
   if (!open) return

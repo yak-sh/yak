@@ -1934,7 +1934,7 @@ test('/login/who answers whether the cookie signs somebody in', async () => {
       })
       assertEquals(r.headers.get('cache-control'), 'private, no-store')
       let answer = await r.json()
-      // No deploy is named where the runtime names none (public/deploy.js).
+      // No deploy is named where the runtime names none (@yaks/site static/deploy.js).
       assertEquals(answer.deploy, null)
       return answer.signedIn
     }

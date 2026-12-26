@@ -738,7 +738,7 @@ test('legacy app icon and manifest URLs still serve the app files', async () => 
   assertEquals(icon.status, 200)
   assertEquals(icon.headers.get('content-type'), 'image/png')
   let tile = await Deno.readFile(
-    new URL('./public/connector-512.png', import.meta.url),
+    new URL('../../packages/site/static/connector-512.png', import.meta.url),
   )
   assertEquals(new Uint8Array(await icon.arrayBuffer()), tile)
 

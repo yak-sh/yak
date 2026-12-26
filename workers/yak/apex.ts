@@ -650,7 +650,7 @@ export let routes = (env: Env): Passing[] => {
     // @yaks/ui's own guide, public like the site's style guide beside it.
     ...on(
       UI_GUIDE,
-      async (req) => (await import('./ui-guide.ts')).answer(req, env),
+      async (req) => (await import('@yaks/site/ui-guide')).answer(req, env),
       'GET',
     ),
     // The platform admin's directory, signed in and uncached like the review.

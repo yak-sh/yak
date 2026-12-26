@@ -1,4 +1,4 @@
-// What breaks in the platform's own pages: the reporter (public/report.js),
+// What breaks in the platform's own pages: the reporter (@yaks/tracker/page),
 // named first in every page's head (sheets.ts `links`), posts here, at the
 // apex's `/api/report`, and each break enters the tracker as a platform
 // defect tagged with the page it happened on and the browser that sent it

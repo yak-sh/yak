@@ -30,28 +30,25 @@ import {
   homeScript,
   homeStyle,
   layout,
-  nunito,
   skyScript,
   skyStyle,
 } from '@yaks/site/home/assets'
 import { playerStyle } from '@yaks/replay/assets'
 import {
   FEEDBACK_PILL,
-  kitSheet,
   nativeSkin,
-  pageSheet,
   sidecarScript,
   SKINS,
 } from '@yaks/identity/skins'
 import { nativeLooks } from '@yaks/identity/skin-assets'
 import { operatorChatScript } from '../../packages/operator/operator-chat-asset.ts'
-import { kit } from './sheet-assets.ts'
-import { SHEETS } from './ui-guide.ts'
+import { kit } from '@yaks/site/sheet-assets'
+import { SHEETS } from '@yaks/site/ui-guide'
 import { AGENT, MARKDOWN } from '../../plugins/yaks-app/docs.ts'
 import { docFile } from '../../plugins/yaks-app/files.ts'
 import { pageDocs } from '@yaks/operator/page-words'
 import { chatAssets } from '@yaks/operator/page-assets'
-import { pageAssets } from '@yaks/site/page-assets'
+import { pageAssets, pageFiles, pageSheets } from '@yaks/site/page-assets'
 import { SHARED } from '@yaks/site/page-imports'
 import {
   CLIENT_IMPORTS,
@@ -91,6 +88,8 @@ let paged = { external }
 /** The files of the site but those it draws (`drawn`). */
 export let ASSETS: Asset[] = [
   ...pageAssets,
+  ...pageFiles,
+  ...pageSheets,
   ...chatAssets,
   ...[...MARKDOWN, `${AGENT.path}.md`].map((path) => ({
     name: path.slice(1),
@@ -282,10 +281,6 @@ export let ASSETS: Asset[] = [
   { name: '_home.css', file: homeStyle, named: true },
   { name: '_layout.css', file: layout },
   {
-    name: '_nunito.css',
-    file: nunito,
-  },
-  {
     name: '_style-guide.css',
     body: () => "@import url('_ui.css');\n@import url('_layout.css');",
     named: true,
@@ -295,31 +290,10 @@ export let ASSETS: Asset[] = [
   { name: 'sky.js', file: skyScript, named: true },
   { name: '_sky.css', file: skyStyle, named: true },
   { name: 'door.js', file: doorScript, named: true },
-  {
-    name: '_connected-activity.css',
-    file: here('../../packages/connector/connected-activity.css'),
-  },
-  {
-    name: '_connections.css',
-    file: here('../../packages/connections/connections.css'),
-  },
   { name: 'style.css', named: true },
-  {
-    name: '_pages-layout.css',
-    file: here('../../packages/dashboard/pages.css'),
-  },
-  ...SKINS.map(({ name }) => ({
-    name: pageSheet(name),
-    named: true,
-    body: () =>
-      `@import url('${kitSheet(name)}');\n@import url('_pages-layout.css');`,
-  })),
   // The kit's own guide's sheets, drawn with the kit's (sheet-assets.ts).
   ...SHEETS.map((name) => ({ name, named: true })),
   ...[
-    'report.js',
-    'deploy.js',
-    'idle.js',
     'note.js',
     'cta.js',
     'saving.js',
@@ -329,8 +303,6 @@ export let ASSETS: Asset[] = [
     'township-dues.js',
     'carousel.js',
     'wander.js',
-    'favicon-32.png',
-    'apple-touch-icon.png',
   ].map((name) => ({ name, named: true })),
 ]
 

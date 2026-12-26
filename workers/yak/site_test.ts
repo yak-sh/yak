@@ -11,6 +11,7 @@
 // `sameAs` because yaks.app has no profile elsewhere to name. Each FAQ answer in
 // help.html's JSON-LD is the first paragraph of the section it names, verbatim,
 // with the list that paragraph opens.
+import { pageFiles } from '@yaks/site/page-assets'
 import { test } from '@yaks/testing'
 import {
   assert,
@@ -155,7 +156,13 @@ let images = new Map([
   'yaks-app.png',
 ].map((
   name,
-) => [name, Deno.readFileSync(new URL(`./public/${name}`, import.meta.url))]))
+) => [
+  name,
+  Deno.readFileSync(
+    pageFiles.find((f) => f.name == name)?.file ??
+      new URL(`./public/${name}`, import.meta.url),
+  ),
+]))
 
 test('every page wears the raster yak', () => {
   for (let page of branded) {
@@ -267,13 +274,12 @@ test('the connector icon is square, self-contained and on the ground', () => {
     assertEquals(/href="(?!data:)/.test(el[0]), false)
   }
   for (let icon of CONNECTOR.icons) {
-    let file = new URL(
-      `./public/${icon.src.slice(SITE_URL.length + 1)}`,
-      import.meta.url,
-    )
+    let name = icon.src.slice(SITE_URL.length + 1)
+    let file = pageFiles.find((f) => f.name == name)?.file ??
+      new URL(`./public/${name}`, import.meta.url)
     assert(
       Deno.statSync(file).size > 0,
-      `${icon.src} is not a file in public/`,
+      `${icon.src} is not a file of the site`,
     )
   }
   assertEquals(CONNECTOR.icons.map((i) => i.sizes), [['any'], ['512x512']])

@@ -421,7 +421,7 @@ synced everywhere, so it's never lost (M-59093).
 The pages workers/yak serves (the dashboard at /manage, sign-in, the gallery,
 integrations, pricing) are HTML strings rather than this Preact tree, but their
 parts are this kit's: they wear the `linen` theme and the `pencil` skin,
-composed for them at deploy into public/_ui.css (workers/yak/ sheet-assets.ts,
+composed for them at deploy into public/_ui.css (@yaks/site/sheet-assets,
 `WORN` names the parts they wear), and write the kit's class names
 (`Button Button-go`, `Card_Head`, `Rows_Item`, `Chip`). Their own CSS
 (style.css, pages.css) is page layout, with site.css for the face and the paints

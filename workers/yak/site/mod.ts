@@ -12,7 +12,7 @@
 // `sitePage`, drawing.ts). Those are made, not kept, as `_ui.css` is:
 // public/*.html is gitignored.
 import { site } from '@yaks/site'
-import { worn } from '../sheet-assets.ts'
+import { worn } from '@yaks/site/sheet-assets'
 import { COPY } from './copy.ts'
 
 /** Where the home app's files are kept. */

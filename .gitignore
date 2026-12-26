@@ -80,6 +80,17 @@ node_modules
 /workers/yak/public/door.js
 /workers/yak/public/edit.js
 /workers/yak/public/follow.js
+/workers/yak/public/report.js
+/workers/yak/public/deploy.js
+/workers/yak/public/idle.js
+/workers/yak/public/site.css
+/workers/yak/public/favicon-32.png
+/workers/yak/public/apple-touch-icon.png
+/workers/yak/public/connector-512.png
+/workers/yak/public/yak.webp
+/workers/yak/public/og.png
+/workers/yak/public/nunito-*.woff2
+/workers/yak/public/mascot/
 /workers/yak/public/frames.js
 /workers/yak/public/push.js
 /workers/yak/public/release.js

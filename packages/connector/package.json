@@ -46,7 +46,8 @@
     "./mcp-repl-browser": "./mcp-repl-browser.ts",
     "./attachment-text": "./attachment-text.ts",
     "./vocab/mcp-retirement.vocab.json": "./vocab/mcp-retirement.vocab.json",
-    "./tool-by-name": "./tool-by-name.ts"
+    "./tool-by-name": "./tool-by-name.ts",
+    "./*.css": "./*.css"
   },
   "runs": {
     "./mcp-repl": [

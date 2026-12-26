@@ -1,6 +1,8 @@
 // The files every platform page's document loads (./document.ts), said as data
 // for whoever builds or serves them (@yaks/web/assets).
+import * as io from '@yaks/file/io'
 import type { Asset } from '@yaks/web/assets'
+import { kitSheet, pageSheet, SKINS } from '@yaks/identity/skins'
 import { SHARED } from './page-imports.ts'
 
 let here = (path: string) => new URL(path, import.meta.url)
@@ -66,4 +68,47 @@ export let pageAssets: Asset[] = [
   // the admin's player and heatmap with the player's sheet.
   { name: '_replay.js', bundle: of('@yaks/replay/start'), named: true },
   { name: '_replay-record.js', bundle: of('@yaks/replay/record'), named: true },
+]
+
+let kept = (name: string, named = false): Asset => ({
+  name,
+  file: here('./static/' + name),
+  ...named ? { named } : {},
+})
+
+/** The files kept as they are: the page's classic scripts, its icons, its
+ * font and the yak (./mascot.ts). */
+export let pageFiles: Asset[] = [
+  // What breaks in a page is told to the tracker.
+  { name: 'report.js', file: of('@yaks/tracker/page'), named: true },
+  kept('deploy.js', true),
+  kept('idle.js', true),
+  kept('favicon-32.png', true),
+  kept('apple-touch-icon.png', true),
+  kept('connector-512.png'),
+  kept('yak.webp'),
+  kept('og.png'),
+  ...['latin', 'latin-ext', 'cyrillic', 'cyrillic-ext', 'vietnamese']
+    .map((subset) => kept(`nunito-${subset}.woff2`)),
+  ...[...io.readDirSync(here('./static/mascot/'))]
+    .map(({ name }) => kept('mascot/' + name)),
+]
+
+/** A page's stylesheets, one root for each skin, over the kit's
+ * (./sheet-assets.ts `kit`). */
+export let pageSheets: Asset[] = [
+  kept('site.css'),
+  { name: '_nunito.css', file: here('./nunito.css') },
+  {
+    name: '_connected-activity.css',
+    file: of('@yaks/connector/connected-activity.css'),
+  },
+  { name: '_connections.css', file: of('@yaks/connections/connections.css') },
+  { name: '_pages-layout.css', file: of('@yaks/dashboard/pages.css') },
+  ...SKINS.map(({ name }) => ({
+    name: pageSheet(name),
+    named: true,
+    body: () =>
+      `@import url('${kitSheet(name)}');\n@import url('_pages-layout.css');`,
+  })),
 ]

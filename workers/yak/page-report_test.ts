@@ -21,7 +21,7 @@ import { page } from './site/mod.ts'
 import { markup } from '@yaks/html'
 
 let reporter = await Deno.readTextFile(
-  new URL('./public/report.js', import.meta.url),
+  new URL('../../packages/tracker/page.js', import.meta.url),
 )
 let at = 'https://yaks.app/manage/ada/chat/new'
 

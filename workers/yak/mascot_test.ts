@@ -36,7 +36,9 @@ let srcset = (el: Element) => {
 
 let served = async (path: string) => {
   let name = new URL(path, 'https://yaks.fyi').pathname
-  let info = await Deno.stat(new URL(`./public${name}`, import.meta.url))
+  let info = await Deno.stat(
+    new URL(`../../packages/site/static${name}`, import.meta.url),
+  )
   assert(info.isFile, name)
 }
 
@@ -120,7 +122,7 @@ test('the waiting yak is drawn at the size it shows, at every density', async ()
   assert(page.includes('/idle.js'))
 })
 
-// public/idle.js run over the waiting yak, its timers stepped by hand.
+// @yaks/site static/idle.js run over the waiting yak, its timers stepped by hand.
 // `decoding` is how each loop's picture answers decode(), `loads` whether
 // the browser loads the loop at that object URL, and `net` whether the
 // network brings the file
@@ -209,7 +211,7 @@ let waiting = (
 }
 
 let code = await Deno.readTextFile(
-  new URL('./public/idle.js', import.meta.url),
+  new URL('../../packages/site/static/idle.js', import.meta.url),
 )
 
 test('he sits, then plays each of his loops once before any comes again', async () => {

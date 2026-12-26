@@ -1,4 +1,4 @@
-// A dashboard page hearing of a newer deploy (public/deploy.js), in a page
+// A dashboard page hearing of a newer deploy (@yaks/site static/deploy.js), in a page
 // whose clock is stepped by hand: it is held for the next link, never
 // reloaded.
 import { assert, assertEquals } from '@std/assert'
@@ -8,7 +8,7 @@ import { stays } from '@yaks/ui/navigate'
 import { page } from '@yaks/site/document'
 
 let code = await Deno.readTextFile(
-  new URL('./public/deploy.js', import.meta.url),
+  new URL('../../packages/site/static/deploy.js', import.meta.url),
 )
 let OLD = { id: 'old', at: '2026-11-06T10:00:00Z' }
 let NEW = { id: 'new', at: '2026-11-07T10:00:00Z' }

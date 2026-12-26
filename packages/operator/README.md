@@ -255,6 +255,13 @@ first. The host reads three things for it (`ChatHost`): the conversation, the
 lists the person's own servers offer, and whether the person is new and how they
 are alerted.
 
+A host of a person's own (`yak serve`) lists `@yaks/operator/page` beside
+`@yaks/operator` in its config, and adds it to `facets.routes` where the config
+names those. It answers the page at `/box/operator`, the doors the page asks and
+the files it loads, to the config's `person` alone.
+`with: { slug, title,
+operator }` names it.
+
 ## App Operator API
 
 `app-operator` handles app requests to `/api/operator/`: visitor chat, page

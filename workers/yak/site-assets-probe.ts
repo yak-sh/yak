@@ -5,7 +5,7 @@ import { once } from '@yaks/fp'
 import { APP_GUIDE_ASSETS } from '@yaks/platform/routes'
 import { CLIENT_MODULES } from '../../packages/store/client-modules.ts'
 import { ASSETS } from './assets.ts'
-import { kit } from './sheet-assets.ts'
+import { kit } from '@yaks/site/sheet-assets'
 
 export let PUBLIC = new URL('./public/', import.meta.url)
 export let CLIENT_SCRIPT = 'export const store = () => ({})\n'

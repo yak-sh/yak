@@ -54,7 +54,7 @@ export let trackedHit = (row: Bundle): Hit => {
 }
 
 // The place in a stack a person opens to fix it. A break reported from a
-// browser arrives as `<source>:<line>` already (public/report.js through
+// browser arrives as `<source>:<line>` already (@yaks/tracker/page through
 // apps.ts `broken`); one thrown in a page's own code arrives as a JS stack,
 // whose frames say the same with a column after them.
 //

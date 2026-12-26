@@ -182,7 +182,9 @@ test('the home page draws the yak as its logo, and loads what moves him', async 
   for (let strip of ['down', 'up', 'plop']) {
     for (let d of ['-1x', '', '-3x']) {
       assert(
-        (await Deno.stat(at(`./public/mascot/wander-${strip}-128${d}.webp`)))
+        (await Deno.stat(
+          at(`../../packages/site/static/mascot/wander-${strip}-128${d}.webp`),
+        ))
           .isFile,
       )
     }

@@ -1,4 +1,4 @@
-// A person's conversation page on their own host, from its `./routes` alone:
+// A person's conversation page on their own host, from the page plugin a host lists:
 // the page draws, words sent on it are read back, and nobody else is let in.
 import { compose } from '@yaks/cli/host'
 import { equal, ok, test } from '@yaks/testing'
@@ -7,8 +7,18 @@ import { operatorTalk } from './operator-talk.ts'
 import { derivedEid } from '@yaks/graph/identity'
 
 let person = crypto.randomUUID()
+let config = operatorConfig()
 let host = await compose(
-  { ...operatorConfig(), db: ':memory:', person } as never,
+  {
+    ...config,
+    db: ':memory:',
+    person,
+    plugins: [...config.plugins!, '@yaks/operator/page'],
+    facets: {
+      ...config.facets,
+      routes: ['@yaks/api', '@yaks/operator', '@yaks/operator/page'],
+    },
+  } as never,
   ['graph', 'web'] as never,
 )
 await host.graph.apply([{
@@ -25,6 +35,13 @@ test('the page draws for the person of the host', async () => {
   equal(page.status, 200, html.slice(0, 500))
   ok(html.includes('data-operator-mount'))
   ok(html.includes('What can I do for you, Ada?'))
+})
+
+test('the page draws at an IP address', async () => {
+  let page = await host.handler!(
+    new Request('http://127.0.0.1:5391/box/operator'),
+  )
+  equal(page.status, 200, await page.text())
 })
 
 test('words sent on the page are in the conversation it draws next', async () => {

@@ -33,7 +33,7 @@ import { links, preloads, styleHint } from './sheets.ts'
 export let script = (value: unknown): string =>
   JSON.stringify(value).replaceAll('<', '\\u003c')
 
-// The script that moves an open page onto a newer deploy (public/deploy.js),
+// The script that moves an open page onto a newer deploy (static/deploy.js),
 // told the deploy that drew it. None where the runtime names no deploy.
 let deployed = (env: Host) => {
   let v = versionOf(env.CF_VERSION_METADATA)
