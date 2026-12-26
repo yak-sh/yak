@@ -107,10 +107,12 @@ export let finish = (g: Group, reads: number, writes: number) => {
 /** Report the first nonempty window at once, then at most once per minute
  * while this object stays awake. Shape and invocation buckets have fixed caps;
  * `other` sums anything beyond them. `run` keeps a label across awaits, even
- * when another request runs on the same object before the first resumes. */
+ * when another request runs on the same object before the first resumes.
+ * `shown` is how many characters of each statement's shape it keeps. */
 export let profile = (
   emit: (summary: Summary) => void,
   now = Date.now,
+  shown?: number,
 ): {
   observe: Observe
   run: <T>(kind: string, work: () => T) => T
@@ -118,7 +120,7 @@ export let profile = (
 } => {
   let here = new AsyncLocalStorage<string>()
   let since: number | null = null
-  let total = group()
+  let total = group(shown)
   let operations = new Map<string, Group>()
   let reported = false
   let first = true
@@ -128,7 +130,7 @@ export let profile = (
     let kind = here.getStore() ?? 'unattributed'
     if (!operations.has(kind) && operations.size >= 15) kind = 'other'
     let one = operations.get(kind)
-    if (!one) operations.set(kind, one = group())
+    if (!one) operations.set(kind, one = group(shown))
     tally(one, sample, 24)
   }
   let flush = (at = now()) => {
@@ -146,7 +148,7 @@ export let profile = (
     }
     since = null
     first = false
-    total = group()
+    total = group(shown)
     operations = new Map()
   }
   return { observe, run: (kind, work) => here.run(kind, work), flush }

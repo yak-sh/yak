@@ -161,8 +161,8 @@ test('each store response reports the SQL it ran for that fetch', async () => {
   assert(measured > 0 && measured <= calls - before)
 })
 
-test('a Store row profile attributes SQL to the HTTP route', async () => {
-  let ctx = state()
+test('the directory says its rows by route and statement', async () => {
+  let ctx = state(PLATFORM_STORE)
   using _db = ctx.storage
   let exec = ctx.storage.sql.exec.bind(ctx.storage.sql)
   ctx.storage.sql.exec = (query, ...bindings) => {
@@ -193,22 +193,32 @@ test('a Store row profile attributes SQL to the HTTP route', async () => {
   let time = clock(Date.now())
   using logged = stub(console, 'log')
   let store = new Store(ctx, {}, undefined, { now: time.now })
-  let vouch = { ...headers(owner), 'x-store': 'yourname/vale.f52dc2' }
+  let vouch = {
+    ...headers(owner),
+    'x-store': PLATFORM_STORE,
+    'x-yak-kernel': '1',
+  }
   let request = (path: string, method = 'GET', body?: string) =>
     new Request(`http://store${path}`, { method, headers: vouch, body })
 
-  assertEquals(
-    (await store.fetch(request('/vocab', 'POST', SCHEMA))).status,
-    200,
-  )
-  await time.advance(1)
-  assertEquals((await store.fetch(request('/query?q=.recipe'))).status, 200)
+  // A component nothing has written has no table, and a read of it runs no SQL.
+  let row = JSON.stringify([{ entity: { eid: CAKE }, doc: { title: 'Cake' } }])
+  let wrote = await store.fetch(request('/apply', 'POST', row))
+  assertEquals(wrote.status, 200, await wrote.text())
+  assertEquals((await store.fetch(request('/query?q=.doc'))).status, 200)
+  let read = JSON.stringify({ q: '.doc' })
+  let answered = await store.fetch(request('/effects/read', 'POST', read))
+  assertEquals(answered.status, 200, await answered.text())
   await time.advance(60_000)
-  assertEquals((await store.fetch(request('/query?q=.recipe'))).status, 200)
+  assertEquals((await store.fetch(request('/query?q=.doc'))).status, 200)
 
   let reports = logged.calls
     .filter((call) => call.args[0] == 'yak store rows')
     .map((call) => JSON.parse(String(call.args[1])))
+  assert(
+    reports.flatMap((report) => report.operations)
+      .some((operation) => operation.kind == 'POST /effects/read'),
+  )
   let query = reports.flatMap((report) => report.operations)
     .find((operation) => operation.kind == 'GET /query')
   assert(query)
@@ -216,7 +226,7 @@ test('a Store row profile attributes SQL to the HTTP route', async () => {
   assert(query.total.rowsRead > 0)
   assertEquals(
     query.statements.every((entry: { shape: string }) =>
-      !entry.shape.includes('yourname/vale.f52dc2')
+      !entry.shape.includes(PLATFORM_STORE)
     ),
     true,
   )

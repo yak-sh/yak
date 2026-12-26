@@ -306,7 +306,13 @@ import {
   type Spec,
   type State as Held,
 } from '@yaks/durable-object/object'
-import { claimed, doors, type Effects, effects } from '@yaks/effects'
+import {
+  claimed,
+  doors,
+  type Effects,
+  effects,
+  PATHS as EFFECT_PATHS,
+} from '@yaks/effects'
 import { settling } from '@yaks/effects/tools'
 import { standDoor } from '@yaks/tools/stand'
 import { enqueue, onceOwed } from '@yaks/effects'
@@ -1097,6 +1103,10 @@ let routes = new Set([
   '/apply',
   '/query',
   READS,
+  USED,
+  '/eids',
+  '/embeddings/owed',
+  ...Object.values(EFFECT_PATHS),
 ])
 let mending = (request: Request, url: URL) =>
   request.method == 'POST' && url.pathname == MEND_PATH ||
@@ -2024,7 +2034,9 @@ export class Store extends Durable {
     // declared.
     let name = this.#get('name') ?? ''
     let declaration = meant(this.#get('vocab'))
-    if (name == 'yourname/vale.f52dc2' && !this.#profile) {
+    // The directory answers every door, so its rows are said by route and
+    // statement, a line a minute at most.
+    if (this.kind == 'directory' && !this.#profile) {
       this.#profile = profile(
         (summary) =>
           console.log(
@@ -2032,6 +2044,7 @@ export class Store extends Durable {
             JSON.stringify({ store: name, ...summary }),
           ),
         this.#now,
+        1000,
       )
     }
     let observe = this.#profile?.observe
@@ -4565,18 +4578,6 @@ export class Store extends Durable {
     ) return
     await this.clock.arm(at)
     this.#tellAlarm(at)
-    if (this.#profile) {
-      let held = await this.#ctx.storage.getAlarm()
-      console.log(
-        'yak store alarm',
-        JSON.stringify({
-          store: this.#name(),
-          reason,
-          requested: new Date(at).toISOString(),
-          held: held == null ? null : new Date(held).toISOString(),
-        }),
-      )
-    }
   }
 
   // The alarm for the instant a wake row names.
