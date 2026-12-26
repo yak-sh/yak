@@ -457,7 +457,7 @@ let checkout = async () => {
   return { dir, g, root, first, commit }
 }
 
-test('a landing reads only makers citing changed files in its repository', async () => {
+test('a landing reads only makers citing changed files in its repository, and tells what watches them', async () => {
   let { dir, g, root, first, commit } = await checkout()
   try {
     let { common } = (await locate(dir))!
@@ -467,6 +467,7 @@ test('a landing reads only makers citing changed files in its repository', async
     let other = crypto.randomUUID()
     let otherCode = fileOf(other, 'src/db.ts')
     let [unrelated, foreign] = [crypto.randomUUID(), crypto.randomUUID()]
+    let watch = crypto.randomUUID()
     let verified = { verified: {}, revision: { commit: first } }
     let verifiedCite = (from: string, to: string) => ({
       ...cite(from, to, verified),
@@ -475,6 +476,7 @@ test('a landing reads only makers citing changed files in its repository', async
     await g.apply([
       { entity: { eid: root }, repository: { common } },
       repository(other),
+      { entity: { eid: watch }, path_watch: { root, paths: ['src/**'] } },
       { entity: { eid: page }, file: { path: 'a.md', root } },
       { entity: { eid: code }, file: { path: 'src/db.ts', root } },
       { entity: { eid: elsewhere }, file: { path: 'b.md', root } },
@@ -513,11 +515,15 @@ test('a landing reads only makers citing changed files in its repository', async
       let [answer] = await runner(g, { tools }).call(asked)
       return String((answer.content as Bundle)?.body ?? '')
     }
+    let told = async () =>
+      ((await g.get([watch]))[0].path_landed as Bundle | undefined)?.commit
     let uncited = await landed(await commit('c.md', 'c\n'))
+    assertEquals(await told(), undefined)
     assert(!uncited.includes('cites'), uncited)
     assertEquals(askedMakers, [])
     let sha = await commit('src/db.ts', 'let cap = 2\n')
     let said = await landed(sha)
+    assertEquals(await told(), sha)
     assertEquals(askedMakers, [[[page], ['file']]])
     assert(said.includes('a.md ('), said)
     let id = short(edgeEid(page, 'cites', code)).slice(1)
