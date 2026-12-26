@@ -303,7 +303,8 @@
     "./lists-reader": "./lists-reader.ts",
     "./screen-door": "./screen-door.ts",
     "./screen-view": "./screen-view.ts",
-    "./settings-page": "./settings-page.ts"
+    "./settings-page": "./settings-page.ts",
+    "./tasks-page": "./tasks-page.ts"
   },
   "runs": {
     "./operator-chat": [
