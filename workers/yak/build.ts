@@ -15,6 +15,7 @@ import { recordTurn } from './operator-timing.ts'
 // already made are known by.
 import { chatApp, threadChat } from '@yaks/operator/operator-replies'
 import { type Live, living } from '@yaks/operator/operator-live-door'
+import { slices } from '@yaks/operator/operator-slice'
 import type { OperatorStore } from '@yaks/operator/operator-store'
 import type { Lent as Upkeep } from '@yaks/operator/operator-upkeep'
 import {
@@ -29,7 +30,7 @@ import {
   type Wire,
 } from '@yaks/durable-object'
 import { type DurableStorage, freely } from '@yaks/durable-object/sql'
-import { type Alarms, RETRY, tick } from '@yaks/durable-object/alarm'
+import { type Alarms, tick } from '@yaks/durable-object/alarm'
 import { measuring, phases } from '@yaks/durable-object/measured'
 import { Durable, type Spec } from '@yaks/durable-object/object'
 import { once } from '@yaks/fp'
@@ -138,10 +139,13 @@ export class Builder extends Durable {
   // The alarm's works and each frame a page's socket sends, named when they
   // held the object (bug 39d70e26).
   #measured = measuring(() => this.ceiling)
-  // When the Operator's work stops starting runs. While a run is going, a
-  // write starts more only within this slice, so a chain of runs doesn't go on
-  // inside one event; the alarm it arms opens the next.
-  #until = 0
+  // When the Operator's work stops starting runs.
+  #slices = slices({
+    ready: () => this.#work(),
+    arm: (at) => this.clock.arm(at),
+    hold: (work) => this.#ctx.waitUntil?.(work),
+    report: (e) => caught(e, { request: 'operator effects' }),
+  })
   // What this incarnation takes up from the one before it (`#stored`), and
   // the answers it is giving meanwhile.
   #life: Incarnation
@@ -783,22 +787,7 @@ export class Builder extends Durable {
           { tasksChanged },
           { opening },
         ] = await elapsed('operator_modules_wait', storeParts)
-        let drive = () => {
-          if (!store.fx.running().length && Date.now() >= this.#until) {
-            this.#until = Date.now() + SLICE
-          }
-          if (Date.now() >= this.#until) return
-          let until = this.#until
-          this.#ctx.waitUntil?.(
-            this.#work().then(() =>
-              store.fx.work(store.g, undefined, {
-                until,
-                hold: (run) => this.#beside(store, run),
-              })
-            )
-              .catch((e) => caught(e, { request: 'operator effects' })),
-          )
-        }
+        let drive = () => this.#slices.drive(store)
         // A running Operator takes new words beside its step. When a cold
         // write starts the Operator, the caller wakes it after receiving the
         // receipt. Keep a durable alarm in case that caller disappears.
@@ -1145,7 +1134,7 @@ export class Builder extends Durable {
             try {
               return await drain(
                 store,
-                this.#until = until,
+                this.#slices.open(until),
                 operator.watching,
                 (phase, run) =>
                   this.#measured(
@@ -1154,7 +1143,7 @@ export class Builder extends Durable {
                     () => this.timed(`drain ${phase}`, async () => await run()),
                     (rows) => read.add(phase, rows),
                   ),
-                (run) => this.#beside(store, run),
+                (run) => this.#slices.beside(store, run),
               )
             } finally {
               read.end('yak operator drain phases')
@@ -1183,30 +1172,6 @@ export class Builder extends Durable {
         this.#measured('yak operator alarm work', name, run),
     },
   })
-
-  // A run left going beside the object's other work. Once it ends, what it left
-  // ready starts within the slice, and the alarm takes up the rest: what waits
-  // past it, and once none is going, what a finished step leaves to tell.
-  #beside(store: OperatorStore, run: Promise<unknown>) {
-    let { g, fx } = store
-    let work = (async () => {
-      await run
-      let until = this.#until
-      if (Date.now() < until) {
-        await fx.work(g, undefined, {
-          until,
-          hold: (run) => this.#beside(store, run),
-        })
-      }
-      let now = Date.now()
-      let next = fx.running().length ? await fx.next(g, now) : now
-      if (next != null) await this.clock.arm(next)
-    })().catch(async (e) => {
-      caught(e, { request: 'operator effects' })
-      await this.clock.arm(Date.now() + RETRY)
-    }).catch((e) => caught(e, { request: 'operator effects' }))
-    this.#ctx.waitUntil?.(work)
-  }
 
   // The space this object is: its own name, or what its store says.
   async #space(): Promise<string | undefined> {
