@@ -1668,6 +1668,20 @@ let byVersion: Paging<Row> = {
   past: (last) => line`&.deploy.version>${last.deploy?.version ?? 0}`,
 }
 
+/** An app's writes a page at a time by when each was made, which the index on
+ * (app, at) holds: a page starts at the last one's moment, and `.after` passes
+ * over the rows of that moment already read. By eid every page read and sorted
+ * all of an app's writes. */
+export let byWritten: Paging<Row> = {
+  order: line`&.order=written.at`,
+  past: (last) => {
+    let at = last.written?.at
+    return line`${
+      sub(at ? line`&.written.at>=${at}` : NONE)
+    }&.after=${last.entity.eid}`
+  },
+}
+
 /** Directory decisions over supplied reads and writes. The binding client
  * above owns revisions, request caching and transport recovery. */
 export let directoryRows = (rows: {
@@ -1712,6 +1726,12 @@ export let directoryRows = (rows: {
   // is a stall; each page is a request of its own, and others are answered
   // between them.
   let inPages = (q: Built) => directoryPages(query, q, PAGED, byId)
+  // An app's writes, in eid order: a save writes many at one moment, and what
+  // reads them settles such a tie by the order it is handed them in.
+  let writes = async (q: Built) =>
+    (await directoryPages(query, q, 512, byWritten))
+      .sort((a, b) => a.entity.eid < b.entity.eid ? -1 : 1)
+      .map(writtenOf)
   // The commits releases name, by SHA. A commit is its content, so one read
   // once stands for good: an isolate keeps what it read (`COMMITS`).
   let commitsAt = async (shas: string[]) => {
@@ -3190,24 +3210,20 @@ export let directoryRows = (rows: {
     },
     // What was written into an app's files (drafts.ts): every row it keeps,
     // or one draft's alone. Never cached: a write reads its own draft back.
-    written: async (app: App, draft?: string) =>
-      (await directoryPages(
-        query,
+    written: (app: App, draft?: string) =>
+      writes(
         line`.written.app=${app.eid}${
           sub(draft ? line`&.written.draft=${draft}` : NONE)
         }&.fields=written.path,written.sha,written.was,written.size,written.at,written.draft,written.by,written.commit`,
-        512,
-      )).map(writtenOf),
+      ),
     // What every row an app's history keeps names, and no more: each write's
     // path, the shas it left and replaced, when, and in which draft. The
     // daily sweep marks from every app's whole history (written.ts
     // `pruned`), and the rest of a row is most of its weight.
-    marks: async (app: Pick<App, 'eid'>) =>
-      (await directoryPages(
-        query,
+    marks: (app: Pick<App, 'eid'>) =>
+      writes(
         line`.written.app=${app.eid}&.fields=written.path,written.sha,written.was,written.at,written.draft,written.commit`,
-        512,
-      )).map(writtenOf),
+      ),
     // An app's open drafts (written.ts `draftsOf`), each its `app_draft`
     // row. Never cached: a write chooses among them.
     drafts: async (app: Pick<App, 'eid'>) =>
