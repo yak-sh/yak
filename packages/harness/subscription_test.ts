@@ -179,6 +179,8 @@ test('a scheduled native turn selects a measured subscription, over pace when no
 
     // A provider's quota failure never moves the transcript onto the
     // ordinary model route, even while a different plan advertises room.
+    // Leave both under pace, with more weekly room on Claude.
+    await write(metered('codex', 35, true))
     shouldFail = true
     let exhausted = await fire('strong', 'code')
     equal(exhausted.filter((e) => e.ask).length, 1)
