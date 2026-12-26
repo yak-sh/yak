@@ -178,6 +178,7 @@
     "./operator-incarnation": "./operator-incarnation.ts",
     "./operator-reset": "./operator-reset.ts",
     "./operator-named": "./operator-named.ts",
+    "./operator-pages": "./operator-pages.ts",
     "./operator-old-door": "./operator-old-door.ts",
     "./operator-consent": "./operator-consent.ts",
     "./operator-conversation": "./operator-conversation.ts",

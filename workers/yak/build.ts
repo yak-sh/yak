@@ -56,17 +56,11 @@ import {
   tallying,
 } from '@yaks/workerd/hops'
 import { headed } from '@yaks/workerd/upgrade'
-import {
-  type Browsers,
-  browsers,
-  type Lent,
-} from '@yaks/operator/operator-browser'
-import { offered } from '@yaks/extension/wire'
+import { type Pages, pages } from '@yaks/operator/operator-pages'
 import { managePath } from '@yaks/platform/routes'
 import type { Reading } from '@yaks/operator/operator-reading'
 import { HEARD, WAKE, WARM } from '@yaks/store/door'
 import { WORKER_VERSION } from '@yaks/workerd/worker-version'
-import { type Tab, tabSaid, tabsState } from '@yaks/notify/whereabouts'
 import { COPY, copying } from './store-copy.ts'
 import { GRAPH, type Graphed } from './operator-graph.ts'
 import { operatorVectors } from './operator-vectors.ts'
@@ -75,7 +69,7 @@ import {
   bookmarks,
   RESTORING,
 } from '@yaks/durable-object/bookmarks'
-import { askedBy, OWED, paged, READY, SEATED, SPACE } from './build-door.ts'
+import { askedBy, OWED, READY, SEATED, SPACE } from './build-door.ts'
 import { everyoneAsked, marked } from '@yaks/operator/operator-kernel-marks'
 import { keyed, keysOn } from './platform-keys.ts'
 
@@ -87,7 +81,6 @@ import {
   standing,
 } from '@yaks/operator/operator-incarnation'
 import { emptied, wipedAnswer } from '@yaks/operator/operator-reset'
-import { tabStarts } from '@yaks/operator/operator-named'
 
 /**
  * The slice of a `DurableObjectState` this object needs: its SQLite, and its
@@ -111,25 +104,6 @@ export type State = Hibernation & Restartable & {
   // Work still going after an answer or an alarm returns: an object's own
   // keeps it running, and a test's platform waits on it (`settled`).
   waitUntil?(work: Promise<unknown>): void
-}
-
-// What a page reading the Operator's store says of its tab (@yaks/notify
-// `tabSaid`), none for any other frame.
-let tabOf = (data: string | ArrayBuffer) => {
-  try {
-    let said = JSON.parse(String(data))
-    let tab = tabSaid(said)
-    return tab && { tab, warm: said.warm === true }
-  } catch { /* not a tab's say */ }
-}
-
-// A page reading the Operator's store (operator-api.ts), where its tab is,
-// once it said, and who lends their browser through it, once it said that
-// (@yaks/operator/operator-browser).
-type Paged = {
-  read?: { person?: string; administrative?: boolean }
-  tab?: Tab
-  lends?: Lent
 }
 
 let storeParts = () =>
@@ -189,9 +163,9 @@ export class Builder extends Durable {
   // same one meanwhile: two drawings of one large conversation at once,
   // beside the Operator's turn, overran the isolate's memory (bug b61fedd7).
   #drawing = sharedReads()
-  // The browsers people lend the Operator, and the calls asked of them that
-  // wait for an answer: in memory, as the step waiting on one is.
-  #lent: Browsers<Wire>
+  // The pages on its sockets, and the browsers people lend the Operator
+  // through them.
+  #pages: Pages
 
   constructor(ctx: State, env: Env) {
     // What it opens is the Operator, whose works its alarm runs; what its
@@ -208,12 +182,27 @@ export class Builder extends Durable {
     // The Operator holds the overlay while it works so it sees refreshed
     // provider keys. Reads of its store need only the Worker bindings.
     this.#env = keysOn(env)
-    this.#lent = browsers(
-      () => ctx.getWebSockets(),
-      (ws) => (ws.deserializeAttachment() as Paged | null)?.lends ?? null,
-      (held) => this.#writes(held),
-      env.CLOCK,
-    )
+    this.#pages = pages({
+      sockets: () => ctx.getWebSockets(),
+      space: () => this.#space(),
+      stands: (held) => this.#writes(held),
+      present: async (said) =>
+        (await import('./whereabouts.ts')).present(this.#env, {
+          ...said,
+          channel: 'operator',
+        }),
+      working: () => !!this.#operator,
+      warm: async (person) => (await this.#work()).warm(person),
+      run: (name, work) =>
+        this.#measured(
+          'yak operator socket work',
+          name,
+          () => this.timed(name, work),
+        ),
+      hold: (work) => ctx.waitUntil?.(work),
+      report: (e) => caught(e, { request: 'operator warm' }),
+      clock: env.CLOCK,
+    })
   }
 
   /** The class serves one kind of the Worker's `stacks`, so none is kept. */
@@ -1013,7 +1002,7 @@ export class Builder extends Durable {
   #live(store: OperatorStore): Live {
     let frames = this.#frames!
     return {
-      browsers: this.#lent,
+      browsers: this.#pages.browsers,
       tell: (session, caption) => {
         // A step's frame is drawn behind the step, outside the drain's own
         // meter: 3.2M rows were read beside a `steps` phase that read 4,
@@ -1085,10 +1074,7 @@ export class Builder extends Durable {
     return standing({
       name: this.ctx.id?.name,
       // An older alarm can arrive without the object's name.
-      kept: async () => {
-        let { spaceOf } = await import('@yaks/operator/operator-root')
-        return spaceOf((await this.#stored()).store)
-      },
+      kept: () => this.#space(),
       at: (eid) => dirPart.directoryAt(this.#env).at(eid),
       arm: (at) => this.clock.arm(at),
       report: (error) => caught(error, { request: 'operator admission' }),
@@ -1101,11 +1087,8 @@ export class Builder extends Durable {
       put: (at) => this.ctx.storage.kv?.put('alarm-told', at),
     },
     tell: async (at) => {
-      let eid = this.ctx.id?.name
-      if (!eid && this.#store) {
-        let { spaceOf } = await import('@yaks/operator/operator-root')
-        eid = await spaceOf((await this.#store).store) ?? undefined
-      }
+      // Never opens the store only to say when its alarm is due.
+      let eid = this.ctx.id?.name ?? (this.#store && await this.#space())
       return eid
         ? await tellAlarm(childrenOf(this.#env.STORE), eid, eid, at)
         : true
@@ -1170,17 +1153,10 @@ export class Builder extends Durable {
       let { upkeep } = await import('@yaks/operator/operator-upkeep')
       return {
         serve: (request) => this.fetch(request),
-        // Only a page reading the Operator's store is heard on a socket.
-        admit: (ws) => paged(ws.deserializeAttachment()),
+        admit: this.#pages.admit,
         live: async () => (await this.#stored()).door,
-        frame: (ws, data, take) => this.#framed(ws, data, take),
-        closed: async (ws) => {
-          let { tab, read, lends } = ws.deserializeAttachment() as Paged
-          // The calls asked of a browser lent through it fail at once,
-          // rather than waiting out their time.
-          if (lends) this.#lent.gone(ws)
-          if (tab && read?.person) await this.#present(read.person, ws)
-        },
+        frame: this.#pages.frame,
+        closed: this.#pages.closed,
         works: {
           // The alarm drains owed work in this slice. A wake's extra arm is
           // for the caller that starts work outside an alarm.
@@ -1325,94 +1301,11 @@ export class Builder extends Durable {
     return this.ceiling.counted().read
   }
 
-  // Where `person` is on this Operator, across their tabs watching a
-  // conversation of theirs here (all but `closing`), each a socket of its
-  // store that said its tab, kept as their whereabouts (whereabouts.ts).
-  async #present(person: string, closing?: Wire) {
-    let tabs = this.#ctx.getWebSockets().filter((ws) => ws != closing)
-      .flatMap((ws) => {
-        let held = ws.deserializeAttachment() as Paged | null
-        return paged(held) && held!.tab && held!.read?.person == person
-          ? [held!.tab]
-          : []
-      })
-    let { store } = await this.#stored()
+  // The space this object is: its own name, or what its store says.
+  async #space(): Promise<string | undefined> {
+    if (this.ctx.id?.name) return this.ctx.id.name
     let { spaceOf } = await import('@yaks/operator/operator-root')
-    let place = this.ctx.id?.name ?? await spaceOf(store)
-    if (!place) return
-    let { present } = await import('./whereabouts.ts')
-    await present(this.#env, {
-      person,
-      channel: 'operator',
-      place,
-      state: tabsState(tabs),
-    })
-  }
-
-  // The person at a page's socket lends their browser through it: the
-  // Operator's calls to it go down that socket.
-  async #lends(ws: Wire, held: Paged, offer: Pick<Lent, 'screen'>) {
-    let { person, administrative } = held.read ?? {}
-    if (!person || held.lends) return
-    let space = this.ctx.id?.name
-    if (!space) {
-      let { spaceOf } = await import('@yaks/operator/operator-root')
-      space = await spaceOf((await this.#stored()).store)
-    }
-    if (!space) return
-    // Read again: the store may have kept a subscription on it meanwhile.
-    ws.serializeAttachment({
-      ...ws.deserializeAttachment() as Paged,
-      lends: {
-        person,
-        space,
-        ...offer,
-        ...administrative ? { administrative } : {},
-      },
-    })
-    this.#lent.lent(ws)
-  }
-
-  // A frame from a page reading the Operator's store. A page saying where its
-  // tab is (`{tab}`) says where its person is; one saying it lends their
-  // browser (@yaks/extension/wire `LENDS`) is sent the Operator's browser
-  // calls, and answers them. Any other is its sockets' to read.
-  async #framed(
-    ws: Wire,
-    data: string | ArrayBuffer,
-    take: () => Promise<boolean>,
-  ) {
-    let held = ws.deserializeAttachment() as Paged
-    let offer = offered(data)
-    if (offer) return await this.#lends(ws, held, offer)
-    if (this.#lent.heard(ws, data)) return
-    let said = tabOf(data), person = held.read?.person
-    if (!said || !person) return await take()
-    let { tab, warm } = said
-    let starts = tabStarts(said, !!this.#operator)
-    if (!warm) ws.serializeAttachment({ ...held, tab })
-    if (starts.warm) {
-      // Measured and timed as the object's other frames are, so a kill names
-      // it: a tab's say that computed 1.4 s of CPU just before an isolate was
-      // reset logged no line (bug 39d70e26).
-      this.#ctx.waitUntil?.(
-        this.#measured(
-          'yak operator socket work',
-          'warm',
-          () =>
-            this.timed(
-              'warm',
-              async () => await (await this.#work()).warm(person),
-            ),
-        ).catch((e) => caught(e, { request: 'operator warm' })),
-      )
-    }
-    if (!starts.present) return
-    await this.#measured(
-      'yak operator socket work',
-      'whereabouts',
-      () => this.timed('whereabouts', () => this.#present(person)),
-    )
+    return await spaceOf((await this.#stored()).store)
   }
 }
 
