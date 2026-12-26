@@ -377,6 +377,49 @@ test('a built integration takes over a custom one of its name that a space asked
   )
 })
 
+// Asked for by its owner before this package built it, with the same fields.
+let backblaze = async () => {
+  let s = await setup()
+  await s.g.apply([{
+    entity: { eid: integrationEid('backblaze-b2') },
+    integration: {
+      name: 'backblaze-b2',
+      title: 'Backblaze B2',
+      hosts: ['api.backblazeb2.com'],
+      fields: [
+        { name: 'key_id', label: 'keyID', shown: true },
+        { name: 'application_key', label: 'applicationKey' },
+      ],
+      owner: 'space',
+      built: null,
+    },
+  }], { trusted: true })
+  let eid = await s.needs({ app: undefined, integration: 'backblaze-b2' })
+  let paste = () =>
+    connect(s.c, eid, { fields: { key_id: 'id', application_key: 'shh' } })
+  let built = async () => s.g.apply(await install(s.g.read), { trusted: true })
+  let holds = async () => [
+    await credential(s.c, eid, 'key_id'),
+    await credential(s.c, eid, 'application_key'),
+    (await known(s.g.read, 'backblaze-b2'))?.built,
+  ]
+  return { paste, built, holds }
+}
+
+let pastedFirst = await backblaze()
+test('a Backblaze key pasted into a custom integration outlives the built one', async () => {
+  await pastedFirst.paste()
+  await pastedFirst.built()
+  assertEquals(await pastedFirst.holds(), ['id', 'shh', true])
+})
+
+let builtFirst = await backblaze()
+test('a Backblaze ask still standing takes its key once the integration is built', async () => {
+  await builtFirst.built()
+  await builtFirst.paste()
+  assertEquals(await builtFirst.holds(), ['id', 'shh', true])
+})
+
 test(
   'only the host marks an integration built, and need never writes over one',
   async () => {

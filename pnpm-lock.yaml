@@ -737,9 +737,15 @@ importers:
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       age-encryption:
         specifier: 0.4.0
         version: 0.4.0
+      aws4fetch:
+        specifier: 1.0.20
+        version: 1.0.20
     devDependencies:
       '@yaks/testing':
         specifier: 0.2.43

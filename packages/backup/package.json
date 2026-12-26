@@ -2,10 +2,19 @@
   "name": "@yaks/backup",
   "version": "0.2.43",
   "type": "module",
-  "exports": { ".": "./mod.ts" },
-  "runs": { ".": ["node", "worker"] },
+  "exports": { ".": "./mod.ts", "./s3": "./s3.ts", "./b2": "./b2.ts" },
+  "runs": {
+    ".": ["node", "worker"],
+    "./s3": ["node", "worker"],
+    "./b2": ["node"]
+  },
   "license": "Apache-2.0",
   "description": "Bounded, encrypted, versioned backup streams with verified restore.",
-  "dependencies": { "@yaks/fp": "0.2.43", "age-encryption": "0.4.0" },
+  "dependencies": {
+    "@yaks/fp": "0.2.43",
+    "@yaks/outside": "0.2.43",
+    "age-encryption": "0.4.0",
+    "aws4fetch": "1.0.20"
+  },
   "devDependencies": { "@yaks/testing": "0.2.43" }
 }

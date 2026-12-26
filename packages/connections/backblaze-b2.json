@@ -1,0 +1,26 @@
+{
+  "name": "backblaze-b2",
+  "visitors": "never",
+  "title": "Backblaze B2",
+  "tagline": "File storage, kept apart from Cloudflare.",
+  "site": "https://www.backblaze.com/cloud-storage",
+  "hosts": [
+    "api.backblazeb2.com"
+  ],
+  "api": {
+    "base": "https://api.backblazeb2.com/b2api/v4",
+    "docs": "https://www.backblaze.com/apidocs"
+  },
+  "fields": [
+    {
+      "name": "key_id",
+      "label": "keyID",
+      "shown": true
+    },
+    {
+      "name": "application_key",
+      "label": "applicationKey"
+    }
+  ],
+  "instructions": "1. Sign in to Backblaze and, under **B2 Cloud Storage** in the left menu, open **Application Keys**.\n2. If you were asked for the master key, click **Generate New Master Application Key**, then **Yes! Generate Master Key**. Otherwise click **Add a New Application Key** and allow only the bucket and access it needs.\n3. Paste the **keyID** and **applicationKey** here. The applicationKey is shown only once."
+}

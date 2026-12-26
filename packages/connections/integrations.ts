@@ -30,6 +30,7 @@ import { type Field, fieldsOf, KEY, loginFields } from './field.ts'
 export { type Field, fieldsOf, KEY }
 import { type Mint, withheldOf } from './mint.ts'
 import anthropic from './anthropic.json' with { type: 'json' }
+import backblazeB2 from './backblaze-b2.json' with { type: 'json' }
 import cloudflare from './cloudflare.json' with { type: 'json' }
 import canva from './canva.json' with { type: 'json' }
 import gmail from './gmail.json' with { type: 'json' }
@@ -211,6 +212,7 @@ export type Read = Reads<Bundle[] | Promise<Bundle[]>, []>
 // is.
 let SEEDS: Integration[] = [
   anthropic,
+  backblazeB2,
   canva,
   { ...cloudflare, mint: cloudflare.mint as Mint },
   discord,

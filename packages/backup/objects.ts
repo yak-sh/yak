@@ -1,5 +1,7 @@
 // Read and write bounded binary age objects by exact version and ciphertext digest.
 import { Decrypter, Encrypter } from 'age-encryption'
+import { type Clock, pause } from '@yaks/fp'
+import { CallFailed } from '@yaks/outside'
 import type { Destination, Root } from './types.ts'
 
 export const PART_BYTES = 4 * 1024 * 1024
@@ -42,10 +44,36 @@ export let sealer = (recipients: readonly string[]): Encrypter => {
   return age
 }
 
+// The waits before a part whose upload was lost goes up again.
+let PAUSES = [1_000, 4_000, 16_000]
+
+// A lost upload may still commit, and would then hide a second one of its
+// name, so each attempt has a name of its own. What was lost expires.
+let putting = async (
+  destination: Pick<Destination, 'put'>,
+  ciphertext: Uint8Array,
+  expiresAt: string,
+  clock: Clock,
+): Promise<{ name: string; version: string }> => {
+  for (let attempt = 0;; attempt++) {
+    let name = opaque()
+    try {
+      return {
+        name,
+        version: await destination.put(name, ciphertext, expiresAt),
+      }
+    } catch (e) {
+      if (!(e instanceof CallFailed) || attempt >= PAUSES.length) throw e
+      await pause(PAUSES[attempt], clock)
+    }
+  }
+}
+
 export let writing = (
   age: Encrypter,
   destination: Pick<Destination, 'put'>,
   expiresAt: string,
+  clock: Clock,
 ): Write =>
 async (bytes) => {
   if (bytes.length > PART_BYTES) {
@@ -55,8 +83,13 @@ async (bytes) => {
   if (ciphertext.length > CIPHERTEXT_BYTES) {
     throw new Error('backup part exceeds ciphertext limit')
   }
-  let name = opaque(), hash = await digest(ciphertext)
-  let version = await destination.put(name, ciphertext, expiresAt)
+  let hash = await digest(ciphertext)
+  let { name, version } = await putting(
+    destination,
+    ciphertext,
+    expiresAt,
+    clock,
+  )
   if (!version || version.length > 1024) {
     throw new Error('invalid backup version ID')
   }

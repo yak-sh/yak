@@ -62,6 +62,7 @@
     "npm:age-encryption@0.4.0": "0.4.0",
     "npm:ajv@^8.17.1": "8.20.0",
     "npm:automerge@0.9.2": "0.9.2",
+    "npm:aws4fetch@1.0.20": "1.0.20",
     "npm:blakejs@1.2.1": "1.2.1",
     "npm:bs58@6.0.0": "6.0.0",
     "npm:cjs-module-lexer@2.3.0": "2.3.0",
@@ -3821,8 +3822,10 @@
         "packageJson": {
           "dependencies": [
             "npm:@yaks/fp@0.2.43",
+            "npm:@yaks/outside@0.2.43",
             "npm:@yaks/testing@0.2.43",
-            "npm:age-encryption@0.4.0"
+            "npm:age-encryption@0.4.0",
+            "npm:aws4fetch@1.0.20"
           ]
         }
       },

@@ -308,28 +308,31 @@ a custom integration, yaks.app looks for an icon at its `site` and keeps the
 bytes in its blob store. The integration's `image` holds their content address.
 The owner can supply an HTTPS image URL to either connection tool or upload a
 replacement under Advanced on the Connections page. `anthropic` is built: a
-pasted API key, sent to `api.anthropic.com` alone, with no logo yet. `voipms` is
-built: a person's own phone number at voip.ms, its fields the account's sign-in
-email (`username`) and API password (`password`), sent to `voip.ms` alone.
-`elevenlabs` is built in-house: a pasted API key, sent to `api.elevenlabs.io`
-alone in its own `xi-api-key` header. It takes the place of Nango's listing of
-the same name, so a key kept through that listing is the same connection. Its
-`mcp` names ElevenLabs' own MCP server, which a connections page offers to sign
-in to instead: an integration's `mcp` is connected as any MCP server is
-(./mcp.ts), and `hostKey` finds the credential a server took for a host, which
-yaks.app's speech sends to `api.elevenlabs.io` as a bearer token. `robinhood` is
-built and is used only through its `mcp`: no key, no hosts, and no connection of
-its own, so `need` refuses it and a person signs in to its server. Its
-`mcp_tools` start the agentic card's purchases and balance on and every other
-tool off, the one returning the card number included. `lulu` is built: Lulu's
-print API, its fields the account's client `key` and `secret`, sent to
-`api.lulu.com` and `api.sandbox.lulu.com` alone. An app exchanges them for a
-token (Basic or form body, the egress swaps either) and every book it orders is
-charged to that Lulu account, and each app that prints books uses its own. Its
-logo is a plain mark, not Lulu's. `openrouter` is built: its sign-in needs no
-registered client, and its exchange answers an API key (`answers: 'key'`,
-@yaks/oauth), kept as the connection's grant. `gmail` is brokered by Nango's
-CASA-verified Google app
+pasted API key, sent to `api.anthropic.com` alone, with no logo yet.
+`backblaze-b2` is built: a B2 key pair, `key_id` and `application_key`, sent to
+`api.backblazeb2.com` alone. It has no `check`, since B2 takes the pair as Basic
+and a check sends a bearer token; `authorize` in @yaks/backup/b2 tests one.
+`voipms` is built: a person's own phone number at voip.ms, its fields the
+account's sign-in email (`username`) and API password (`password`), sent to
+`voip.ms` alone. `elevenlabs` is built in-house: a pasted API key, sent to
+`api.elevenlabs.io` alone in its own `xi-api-key` header. It takes the place of
+Nango's listing of the same name, so a key kept through that listing is the same
+connection. Its `mcp` names ElevenLabs' own MCP server, which a connections page
+offers to sign in to instead: an integration's `mcp` is connected as any MCP
+server is (./mcp.ts), and `hostKey` finds the credential a server took for a
+host, which yaks.app's speech sends to `api.elevenlabs.io` as a bearer token.
+`robinhood` is built and is used only through its `mcp`: no key, no hosts, and
+no connection of its own, so `need` refuses it and a person signs in to its
+server. Its `mcp_tools` start the agentic card's purchases and balance on and
+every other tool off, the one returning the card number included. `lulu` is
+built: Lulu's print API, its fields the account's client `key` and `secret`,
+sent to `api.lulu.com` and `api.sandbox.lulu.com` alone. An app exchanges them
+for a token (Basic or form body, the egress swaps either) and every book it
+orders is charged to that Lulu account, and each app that prints books uses its
+own. Its logo is a plain mark, not Lulu's. `openrouter` is built: its sign-in
+needs no registered client, and its exchange answers an API key
+(`answers: 'key'`, @yaks/oauth), kept as the connection's grant. `gmail` is
+brokered by Nango's CASA-verified Google app
 (`broker: {name: 'nango', integration: 'google-mail', managed: true}`). Its
 grant is the whole mailbox (`https://mail.google.com/`), the fixed scope Nango's
 app is verified for, and it sends its token to `gmail.googleapis.com` alone.

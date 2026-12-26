@@ -53,7 +53,12 @@ export let parts = async function* (
 export let inputLimit = (compression: Compression): number =>
   compression === 'gzip' ? PART_BYTES - 64 * 1024 : PART_BYTES
 
-let collect = async (stream: Bytes): Promise<Uint8Array> => {
+/** A stream's bytes in one array; past `limit` it throws what `over` makes. */
+export let collect = async (
+  stream: Bytes,
+  limit: number = PART_BYTES,
+  over: () => Error = () => new Error('backup compression exceeded part limit'),
+): Promise<Uint8Array> => {
   let chunks: Uint8Array[] = [], bytes = 0
   let reader = stream.getReader()
   try {
@@ -61,9 +66,9 @@ let collect = async (stream: Bytes): Promise<Uint8Array> => {
       let chunk = await reader.read()
       if (chunk.done) break
       bytes += chunk.value.length
-      if (bytes > PART_BYTES) {
+      if (bytes > limit) {
         await reader.cancel()
-        throw new Error('backup compression exceeded part limit')
+        throw over()
       }
       chunks.push(chunk.value)
     }

@@ -71,14 +71,15 @@ export let backup = async (
   options: Options,
 ): Promise<Root> => {
   let to = [...new Set(recipients)].sort()
-  let createdAt = new Date((options.clock ?? system).now()).toISOString()
+  let clock = { ...system, ...options.clock }
+  let createdAt = new Date(clock.now()).toISOString()
   let expiresAt = instant(options.expiresAt),
     retainUntil = instant(options.retainUntil ?? expiresAt)
   if (expiresAt <= createdAt || retainUntil < expiresAt) {
     throw new Error('invalid backup retention')
   }
   let age = sealer(to)
-  let write = writing(age, destination, retainUntil)
+  let write = writing(age, destination, retainUntil, clock)
   let list = listing(source, to, { ...options, expiresAt }, write, retainUntil)
   let page = paging(planting(write)),
     entries = 0,
@@ -91,7 +92,7 @@ export let backup = async (
     entries = counted(entries + 1)
     bytes = counted(bytes + row.bytes)
   }
-  let root = await writing(age, destination, minimum)(encode(
+  let root = await writing(age, destination, minimum, clock)(encode(
     {
       format: 2,
       source: source.id,

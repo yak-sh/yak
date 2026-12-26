@@ -22,6 +22,8 @@ export type Source = {
   entries: AsyncIterable<SourceEntry>
 }
 export type Destination = {
+  /** Throws @yaks/outside's `CallFailed` where the upload may or may not have
+   * committed: the writer uploads again under another name. */
   put(name: string, body: Uint8Array, expiresAt: string): Promise<string>
   get(name: string, version: string): Promise<Uint8Array>
 }
@@ -39,7 +41,7 @@ export type Reuse = {
   put(key: string, payload: Payload): Promise<void>
 }
 export type Options = {
-  clock?: Pick<Clock, 'now'>
+  clock?: Partial<Clock>
   expiresAt: string
   retainUntil?: string
   reuse?: Reuse

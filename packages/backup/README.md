@@ -90,6 +90,11 @@ or superseded, or fail; it must not fall back to the latest version. The adapter
 must cap reads at `CIPHERTEXT_BYTES` (5 MiB) before buffering. The writer only
 needs `put`; the restore process only needs `get`.
 
+`put` sends an upload once. Where it can't tell whether the upload committed, it
+throws `CallFailed` (`@yaks/outside`), and the writer uploads the part again
+under a new name. The same name would not be safe: the lost upload could commit
+late, hide the version that was recorded, and start its deletion.
+
 `expiresAt` is the minimum time through which the caller needs the complete
 backup. `retainUntil` is the time through which the destination must guarantee
 new parts and inventory pages remain readable; it defaults to `expiresAt`. The
@@ -97,6 +102,60 @@ adapter must reject an upload if its retention policy cannot provide the
 requested guarantee. `backup` uploads the root last, with the earliest expiry of
 the objects it references, then calls `anchor.record`. Unanchored uploads from a
 failed run are not backups. The destination owns their eventual expiry.
+
+## S3 storage
+
+`s3(at, host)` in `@yaks/backup/s3` is a destination over any S3-compatible
+bucket with versioning on. The service is data: its `endpoint`, `region`,
+`bucket`, `prefix` and `retention`. The host lends the key, asked for at each
+request.
+
+```ts
+import { s3 } from '@yaks/backup/s3'
+import { throws } from '@yaks/testing'
+
+let destination = s3({
+  endpoint: 'https://s3.us-west-004.backblazeb2.com',
+  region: 'us-west-004',
+  bucket: 'example-backups',
+  prefix: 'yaks/',
+  retention: { hideAfterDays: 18, deleteAfterDays: 7 },
+}, { key: () => ({ accessKeyId: 'id', secretAccessKey: 'secret' }) })
+await throws(
+  () => destination.put('part', new Uint8Array(), '2999-01-01T00:00:00.000Z'),
+  'keeps a version 25 days',
+)
+```
+
+Each request is signed over the SHA-256 of its body. `put` fails without a
+version ID in the answer, and `get` fails unless the answer names the version it
+asked for. No redirect is followed.
+
+`retention` repeats the bucket's lifecycle rule, since the writer's key can't
+read it. With 18 days to hiding and 7 more to deletion, a version nothing hides
+early is kept for at least 25 days. For nightly backups that means:
+
+- `retainUntil` can be at most 25 days after the backup starts.
+- With `expiresAt` 12 days out, a part is reused for 13 days and then written
+  again.
+- An erased file's last copy is gone within about 27 days of its upload, since
+  the rules run once a day.
+
+A write key can also hide a version, by deleting its name or uploading over it.
+A stolen one can therefore cut any version to 7 days from that moment, whatever
+`expiresAt` says. It can't delete one sooner. After such a theft, copy the last
+good backup out within the 7 days, and empty the reuse index, which may name
+versions that are about to go.
+
+## Setting up Backblaze B2
+
+`provision(key, setup, keep)` in `@yaks/backup/b2` makes the private bucket with
+its one lifecycle rule, then a key for each job, held to the bucket, one prefix
+and either `writeFiles` or `readFiles`. It signs in with each new key to check
+those limits before handing it to `keep`, and deletes a key that wasn't kept. An
+existing bucket set up otherwise is refused. The key it is given can make
+buckets and keys, so run it on an owner's machine and never give that key to the
+process that writes backups.
 
 ## Reusing parts
 
