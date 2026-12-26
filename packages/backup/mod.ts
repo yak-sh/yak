@@ -20,3 +20,9 @@ export type {
   Source,
   SourceEntry,
 } from './types.ts'
+export {
+  type Attempt,
+  type Candidate,
+  recover,
+  type Recovery,
+} from './recovery.ts'

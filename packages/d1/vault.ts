@@ -64,6 +64,20 @@ export type Trashed = {
 }
 
 /** A vault in D1, answering with promises. */
+export type StoredVaultRows = readonly (readonly [string, string])[]
+
+/** A stored value has the same digest as it did when it was retired. Never
+ * exclude by eid alone: another value might be current under that eid. */
+export let keptVaultRows = (
+  rows: StoredVaultRows,
+  omit: (kind: string, id: string) => boolean,
+  erased: ReadonlySet<string> = new Set(),
+): StoredVaultRows =>
+  rows.filter(([eid, v]) =>
+    eid == SALT ||
+    (!erased.has(eid) && !omit('credential', `${eid}/${sha256(v)}`))
+  )
+
 export type D1Vault = {
   salt: () => Promise<Uint8Array>
   /** Replace the salt with one from an export. Another isolate that has read
@@ -88,7 +102,7 @@ export type D1Vault = {
   /** Every stored row, the salt's included, as D1 keeps it: still sealed, in one SELECT. */
   rows: () => Promise<[string, string][]>
   /** Put stored rows back exactly as they were sealed. For an empty vault under the same key. */
-  restoreRows: (rows: readonly (readonly [string, string])[]) => Promise<void>
+  restoreRows: (rows: StoredVaultRows) => Promise<void>
   lock: <T>(eid: string, fn: () => Promise<T>) => Promise<T>
 }
 
@@ -537,6 +551,35 @@ export let d1Vault = <S extends Prepared<S>>(
       return found.map((r) => [r.k, r.v] as [string, string])
     },
     restoreRows: async (rows) => {
+      if (
+        !Array.isArray(rows) || rows.some((r) =>
+          !Array.isArray(r) ||
+          r.length !== 2 || typeof r[0] !== 'string' || !r[0] ||
+          typeof r[1] !== 'string' || !r[1]
+        ) ||
+        new Set(rows.map(([k]) => k)).size !== rows.length ||
+        !rows.some(([k]) => k == SALT)
+      ) {
+        throw new Error('invalid stored vault rows')
+      }
+      await setup()
+      for (let tableName of [VAULT, TRASH, ERASED, WRITES, LOCK]) {
+        if (
+          (await run(
+            select({ cols: [col('k')], from: table(tableName), limit: val(1) }),
+          )).length
+        ) {
+          throw new Error('vault target is not empty')
+        }
+      }
+      // Validate against the original key before sending anything to D1.
+      for (let [k, v] of rows) {
+        if (k == SALT) {
+          if (unbase64(await open(k, v)).length !== 32) {
+            throw new Error('invalid stored vault salt')
+          }
+        } else await unseal(k, v)
+      }
       let plans: Stmt[] = []
       for (let at = 0; at < rows.length; at += 25) {
         plans.push({
@@ -544,10 +587,9 @@ export let d1Vault = <S extends Prepared<S>>(
           into: VAULT,
           cols: ['k', 'v'],
           rows: rows.slice(at, at + 25).map(([k, v]) => [val(k), val(v)]),
-          upsert: [{ on: [col('k')], set: { v: col('v', 'excluded') } }],
         })
       }
-      if (plans.length) await run(plans)
+      await run(plans)
     },
     lock: (eid, fn) =>
       held(eid, async () => {

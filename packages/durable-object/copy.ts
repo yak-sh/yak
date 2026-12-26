@@ -440,13 +440,14 @@ export let arrived = <C = Cell>(
   t: Plan['tables'][number],
   rows: C[][],
   given: (c: C) => Expr = (c) => val(bound(c as Cell)),
+  strict = false,
 ): void => {
   driver.query({ t: 'pragma', name: 'foreign_keys', value: 'off' })
   unit(driver, () => {
     for (let row of rows) {
       driver.query({
         t: 'insert',
-        or: 'replace',
+        ...strict ? {} : { or: 'replace' },
         into: t.name,
         cols: t.key ? t.cols : [ROWID, ...t.cols],
         rows: [(t.key ? row.slice(1) : row).map(given)],

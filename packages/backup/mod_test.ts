@@ -87,11 +87,11 @@ let saving = (
     expiresAt,
     reuse: f.reuse,
   })
-let opening = (f: Fixture, root: Root, key = identity) =>
-  restore(root, expected, f.destination, f.anchor, key)
-let texts = async (f: Fixture, root: Root, key = identity) => {
+let opening = (f: Fixture, root: Root, key = identity, now = clock.now) =>
+  restore(root, expected, f.destination, f.anchor, key, undefined, now)
+let texts = async (f: Fixture, root: Root, key = identity, now = clock.now) => {
   let got = []
-  for await (let entry of (await opening(f, root, key)).entries) {
+  for await (let entry of (await opening(f, root, key, now)).entries) {
     got.push([
       entry.name,
       entry.count,
@@ -180,7 +180,8 @@ test('a second night reuses an exact version, not a deleted or changed entry', a
   equal(f.writes.at(-2)?.expiresAt, '2026-01-20T00:00:00.000Z')
   equal(f.writes.at(-1)?.expiresAt, '2026-01-15T00:00:00.000Z')
   equal(f.writes.length - before, 3) // changed payload, page, root
-  equal(await texts(f, root), [['same', 5, undefined, 'value'], [
+  let now = () => Date.parse('2026-01-02')
+  equal(await texts(f, root, identity, now), [['same', 5, undefined, 'value'], [
     'changed',
     5,
     undefined,
@@ -188,11 +189,11 @@ test('a second night reuses an exact version, not a deleted or changed entry', a
   ]])
   ok(f.reads.includes(original))
   equal(
-    (await opening(f, root)).inventory.createdAt,
+    (await opening(f, root, identity, now)).inventory.createdAt,
     '2026-01-02T00:00:00.000Z',
   )
   equal(
-    (await opening(f, root)).inventory.expiresAt,
+    (await opening(f, root, identity, now)).inventory.expiresAt,
     '2026-01-15T00:00:00.000Z',
   )
 })

@@ -9,7 +9,12 @@ import {
   table,
 } from '@yaks/sql'
 import { equal, ok, test, throws } from '@yaks/testing'
-import { backupState, BOOKMARK_HEADER, objectBackup } from './backup.ts'
+import {
+  backupState,
+  BOOKMARK_HEADER,
+  objectBackup,
+  restoreObject,
+} from './backup.ts'
 import { type Line, restored, snapshotLines } from './snapshot.ts'
 import { driver } from './sql.ts'
 import { durable } from './testing.ts'
@@ -147,4 +152,29 @@ test('a full or abandoned object never sends a complete copy', async () => {
     catalogue(d).some(({ name }) => name.startsWith('_yaks_snapshot')),
     false,
   )
+})
+
+test('an object restores rows and KV without arming its alarm or replacing a live target', async () => {
+  let { s } = seeded()
+  using target = durable()
+  try {
+    await s.put('release', 'kept')
+    await s.setAlarm(4321)
+    let take = () => objectBackup(s, { op: 'copy' })
+    let { alarm } = await restoreObject(target, (await take()).body!)
+    equal(alarm, 4321)
+    equal(await target.getAlarm(), null)
+    equal(target.kv.get('release'), 'kept')
+    equal(
+      driver(target).query(
+        select({ cols: [col('id')], from: table('note'), limit: lit(1) }),
+      ),
+      [{ id: 1 }],
+    )
+    let again = await take()
+    await throws(() => restoreObject(target, again.body!), 'not empty')
+    await again.body!.cancel()
+  } finally {
+    s[Symbol.dispose]()
+  }
 })

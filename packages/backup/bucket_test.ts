@@ -65,6 +65,8 @@ let vault = () => {
       destination,
       anchor,
       identity,
+      undefined,
+      () => start,
     )
     let read: [Version, string][] = [], missing: Reference[] = []
     let files: Record<string, string> = {}

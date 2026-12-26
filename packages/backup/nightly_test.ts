@@ -126,6 +126,7 @@ let opening = async (w: World, root = w.roots.at(-1)!) => {
         get: () => Promise.resolve(undefined),
       },
     } as Parameters<typeof restore>[5],
+    w.host.clock!.now!,
   )
   let got: Record<string, string> = {}
   for await (let entry of restored.entries) {

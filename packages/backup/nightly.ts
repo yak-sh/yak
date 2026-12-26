@@ -161,7 +161,7 @@ export let step = async (host: Nightly): Promise<Step> => {
       levels: [],
       entries: 0,
       bytes: 0,
-      minimum: after(createdAt, RETAIN_MS),
+      minimum: after(createdAt, USABLE_MS),
       missing: [],
       failures: 0,
     })

@@ -91,6 +91,7 @@ let fixture = () => {
       anchor,
       identity,
       evidence ? { destination: log, witness } : undefined,
+      clock.now,
     )
   return { time, log, receipts, witness, publish, night, open, anchor }
 }

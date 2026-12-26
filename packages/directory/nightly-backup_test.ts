@@ -133,6 +133,7 @@ let world = async (refused?: string) => {
         destination: s3({ ...to, prefix: 'yaks/erasures/' }, host),
         witness: host.witness.exclusions,
       },
+      host.clock!.now,
     )
     let names: string[] = []
     for await (let entry of restored.entries) {

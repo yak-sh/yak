@@ -128,7 +128,9 @@ export let exclusionsSince = async (
   }
   for (let seq = from + 1; seq <= through; seq++) {
     let receipt = await witness.get(ledger, seq)
-    if (!receipt) throw new Error(`backup exclusion ${seq} has no receipt`)
+    if (!receipt || receipt.seq !== seq) {
+      throw new Error(`backup exclusion ${seq} has no receipt`)
+    }
     let sealed = decode<Sealed>(await read(receipt.root))
     let event = checked(sealed?.event)
     if (
@@ -137,7 +139,13 @@ export let exclusionsSince = async (
     ) throw new Error(`backup exclusion ${seq} does not match its receipt`)
     for (let address of event.addresses) addresses.push(address)
     // What landed while these were read counts too.
-    if (seq == through) through = await tailOf(witness, ledger)
+    if (seq == through) {
+      let latest = await tailOf(witness, ledger)
+      if (latest < through) {
+        throw new Error('backup exclusion witness went backwards')
+      }
+      through = latest
+    }
   }
   return { through, addresses, omits: omitting(addresses) }
 }

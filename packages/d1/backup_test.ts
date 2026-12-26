@@ -9,7 +9,7 @@ import { opened, packed } from '@yaks/secrets/export'
 import { test } from '@yaks/testing'
 import { vaultEntries, type YakExport } from './backup.ts'
 import { d1 } from './testing.ts'
-import { d1Vault, vaultKey } from './vault.ts'
+import { d1Vault, keptVaultRows, vaultKey } from './vault.ts'
 
 let rawKey = async (): Promise<string> =>
   toBase64(
@@ -84,4 +84,22 @@ test('the yak entry refuses an export without VAULT_KEY, or none', async () => {
       keys: [],
     })).open()
   )
+})
+
+test('an exclusion matches the erased ciphertext, not a newer value under the same eid', async () => {
+  let key = vaultKey(await rawKey()), eid = crypto.randomUUID()
+  let source = d1Vault(d1(), key)
+  await source.salt()
+  await source.seal(eid, { handle: 'a', value: 'erased' })
+  let old = await source.rows()
+  await source.seal(eid, { handle: 'a', value: 'newer' })
+  let [past] = await source.trash()
+  let omit = (kind: string, id: string) =>
+    kind == 'credential' && id == `${eid}/${past.digest}`
+  let earlier = d1Vault(d1(), key), later = d1Vault(d1(), key)
+  await earlier.restoreRows(keptVaultRows(old, omit))
+  await later.restoreRows(keptVaultRows(await source.rows(), omit))
+  assertEquals(await earlier.read(eid), undefined)
+  assertEquals((await later.read(eid))?.value, 'newer')
+  await assertRejects(() => later.restoreRows(old), Error, 'not empty')
 })

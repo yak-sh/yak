@@ -130,6 +130,8 @@ test('an upload whose answer was lost goes up again under a new name', async () 
     over('read'),
     { read: () => Promise.resolve(pinned) },
     identity,
+    undefined,
+    account.clock.now,
   )
   for await (let entry of back.entries) {
     equal(await new Response(entry.body).text(), 'rows')
@@ -235,6 +237,8 @@ test('a night restores in its last day with a part reused from 13 days before', 
       over('read'),
       { read: () => Promise.resolve(root) },
       identity,
+      undefined,
+      account.clock.now,
     )
     for await (let entry of back.entries) {
       equal(await new Response(entry.body).text(), 'same')

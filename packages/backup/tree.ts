@@ -42,7 +42,13 @@ export let leaves = async function* (
   read: Read,
   tree: Tree | null,
 ): AsyncGenerator<Uint8Array> {
-  if (!tree) return
+  if (tree === null) return
+  if (
+    !tree || !Number.isSafeInteger(tree.height) || tree.height < 0 ||
+    tree.height > 64
+  ) {
+    throw new Error('invalid backup tree height')
+  }
   let bytes = await read(tree)
   if (tree.height === 0) {
     yield bytes

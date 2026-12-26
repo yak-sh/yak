@@ -107,6 +107,12 @@ export let reading = (
     throw new Error('invalid age identity')
   }
   return async (ref) => {
+    if (
+      !ref || !/^[0-9a-f]{48}$/.test(ref.name) ||
+      typeof ref.version != 'string' || !ref.version ||
+      ref.version.length > 1024 ||
+      !/^[0-9a-f]{64}$/.test(ref.digest)
+    ) throw new Error('invalid backup object address')
     let ciphertext = await destination.get(ref.name, ref.version)
     if (
       ciphertext.length > CIPHERTEXT_BYTES ||

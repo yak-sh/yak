@@ -24,9 +24,18 @@ let payload = async function* (
 let entriesOf = async function* (
   read: Read,
   catalog: Catalog,
+  now: () => number,
 ): AsyncGenerator<RestoredEntry> {
-  let entries = 0, bytes = 0
+  let entries = 0, bytes = 0, seen = new Set<string>()
   for await (let row of rowsOf(leaves(read, catalog.pages))) {
+    if (typeof row.name != 'string' || !row.name || seen.has(row.name)) {
+      throw new Error('invalid or duplicate backup entry name')
+    }
+    seen.add(row.name)
+    if (
+      instant(row.expiresAt) < instant(catalog.expiresAt) ||
+      instant(catalog.expiresAt) <= now()
+    ) throw new Error('backup expired or inconsistent retention')
     let stream = restoring(payload(read, row), row.bytes)
     try {
       yield {
@@ -45,9 +54,18 @@ let entriesOf = async function* (
     entries++
     bytes += row.bytes
   }
+  if (instant(catalog.expiresAt) <= now()) throw new Error('backup expired')
   if (entries !== catalog.entries || bytes !== catalog.bytes) {
     throw new Error('backup inventory totals mismatch')
   }
+}
+
+let instant = (value: string): number => {
+  let at = Date.parse(value)
+  if (!Number.isFinite(at) || new Date(at).toISOString() !== value) {
+    throw new Error('invalid backup timestamp')
+  }
+  return at
 }
 
 /** Open the anchored root. A backup with a cut needs `evidence` of what was
@@ -59,6 +77,7 @@ export let restore = async (
   anchor: Pick<Anchor, 'read'>,
   identity: string,
   evidence?: Evidence,
+  now: () => number = Date.now,
 ): Promise<Restored> => {
   let pinned = await anchor.read()
   if (!pinned || !same(pinned, root)) {
@@ -67,7 +86,7 @@ export let restore = async (
   let read = reading(identity, destination)
   let catalog = decode<Catalog>(await read(pinned))
   if (
-    catalog.format !== 2 || catalog.source !== expected.source ||
+    catalog?.format !== 2 || catalog.source !== expected.source ||
     (expected.compatibility !== undefined &&
       catalog.compatibility !== expected.compatibility)
   ) {
@@ -76,7 +95,20 @@ export let restore = async (
   let { pages: _, ...inventory } = catalog
   counted(inventory.entries)
   counted(inventory.bytes)
+  if (inventory.missing !== undefined) counted(inventory.missing)
+  let created = instant(inventory.createdAt),
+    expires = instant(inventory.expiresAt)
+  if (created > now() || expires <= created || expires <= now()) {
+    throw new Error('backup expired or invalid retention')
+  }
   let { cut } = inventory
+  if (
+    cut !== undefined && (!cut || typeof cut.ledger != 'string' ||
+      !cut.ledger || !Number.isSafeInteger(cut.through) || cut.through < 0 ||
+      !Number.isSafeInteger(cut.at) || cut.at < 0 || cut.at > created)
+  ) {
+    throw new Error('invalid backup cut')
+  }
   if (!cut != !evidence) {
     throw new Error(
       cut
@@ -89,6 +121,6 @@ export let restore = async (
   return {
     inventory,
     ...exclusions ? { exclusions } : {},
-    entries: entriesOf(read, catalog),
+    entries: entriesOf(read, catalog, now),
   }
 }

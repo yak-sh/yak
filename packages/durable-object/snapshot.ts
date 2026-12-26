@@ -37,6 +37,7 @@ import {
   val,
 } from '@yaks/sql'
 import { unit } from '@yaks/sqlite/unit'
+import { checkedPlan, emptySnapshotTarget } from './snapshot-plan.ts'
 import { mint } from '@yaks/graph'
 import { type Clock, fromBase64, pause, system, toBase64 } from '@yaks/fp'
 import { arrived, copied, ending, type Plan, plan, ROWID } from './copy.ts'
@@ -536,30 +537,76 @@ export let snapshotReader = (): {
   }
 }
 
+let cellOf = (value: unknown): boolean => {
+  if (value === null || typeof value == 'string' || Number.isFinite(value)) {
+    return true
+  }
+  if (!value || typeof value != 'object' || Object.keys(value).length !== 1) {
+    return false
+  }
+  if ('bytes' in value) return typeof value.bytes == 'string'
+  if ('int' in value) {
+    return typeof value.int == 'string' && /^-?\d{1,19}$/.test(value.int) &&
+      BigInt.asIntN(64, BigInt(value.int)) === BigInt(value.int)
+  }
+  return 'real' in value && typeof value.real == 'string' &&
+    (value.real === 'Infinity' || value.real === '-Infinity' ||
+      /^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(value.real) &&
+        Number.isFinite(Number(value.real)))
+}
+
 /** Make an empty database what a snapshot says, and answer what was kept
  * beside its tables. Throws for one that is not complete. */
 export let restored = async (
   driver: Driver,
   body: ReadableStream<Uint8Array>,
 ): Promise<{ at: number; beside?: unknown }> => {
+  emptySnapshotTarget(driver)
   let head: Extract<Line, { snapshot: 1 }> | undefined
   let tables = new Map<string, Table>(), had = new Map<string, number>()
+  let ended = false
   for await (let l of snapshotLines(body)) {
-    if ('snapshot' in l) {
-      head = l
-      copied(driver, l.plan)
-      for (let t of l.plan.tables) tables.set(t.name, t)
-    } else if ('rows' in l) {
-      let t = tables.get(l.table)
-      if (!t) throw new Error(`snapshot names no table ${l.table}`)
-      arrived(driver, t, l.rows, given)
-      had.set(t.name, (had.get(t.name) ?? 0) + l.rows.length)
-    } else {
-      let short = Object.entries(l.end).find(([t, n]) => (had.get(t) ?? 0) != n)
-      if (!head || short) throw new Error(`snapshot rows missing: ${short}`)
-      ending(driver, head.plan)
-      return { at: head.at, beside: head.beside }
+    if (!l || typeof l != 'object' || ended) {
+      throw new Error('invalid data after snapshot closing line')
     }
+    if (!head) {
+      if (
+        !('snapshot' in l) || l.snapshot !== 1 ||
+        !Number.isSafeInteger(l.at) || l.at < 0 || 'rows' in l || 'end' in l
+      ) {
+        throw new Error('invalid snapshot header')
+      }
+      head = { ...l, plan: checkedPlan(l.plan) }
+      copied(driver, head.plan)
+      for (let t of head.plan.tables) tables.set(t.name, t)
+    } else if ('rows' in l && !('end' in l) && !('snapshot' in l)) {
+      let t = tables.get(l.table)
+      if (!t) throw new Error('snapshot names an unknown table')
+      if (
+        !Array.isArray(l.rows) || !l.rows.length || l.rows.length > ROWS ||
+        l.rows.some((row) =>
+          !Array.isArray(row) ||
+          row.length !== t.cols.length + 1 || !row.every(cellOf)
+        )
+      ) {
+        throw new Error('invalid snapshot rows')
+      }
+      arrived(driver, t, l.rows, given, true)
+      had.set(t.name, (had.get(t.name) ?? 0) + l.rows.length)
+    } else if ('end' in l && !('rows' in l) && !('snapshot' in l)) {
+      if (
+        !l.end || typeof l.end != 'object' || Array.isArray(l.end) ||
+        Object.keys(l.end).length !== tables.size ||
+        [...tables.keys()].some((t) =>
+          !Object.hasOwn(l.end, t) || l.end[t] !== (had.get(t) ?? 0)
+        )
+      ) {
+        throw new Error('snapshot row counts mismatch')
+      }
+      ended = true
+    } else throw new Error('invalid snapshot line')
   }
-  throw new Error('snapshot ended before it was complete')
+  if (!head || !ended) throw new Error('snapshot ended before it was complete')
+  ending(driver, head.plan)
+  return { at: head.at, beside: head.beside }
 }

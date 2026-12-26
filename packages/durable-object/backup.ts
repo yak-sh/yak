@@ -172,3 +172,5 @@ let reportedBody = (
     },
   }, { highWaterMark: 0 })
 }
+
+export { restoreObject, type RestoreStorage } from './object-restore.ts'
