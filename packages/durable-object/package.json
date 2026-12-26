@@ -32,6 +32,7 @@
     "./server": "./server.ts",
     "./bookmarks": "./bookmarks.ts",
     "./copy-door": "./copy-door.ts",
+    "./snapshot": "./snapshot.ts",
     "./rewind": "./rewind.ts",
     "./answered": "./answered.ts",
     "./wake-refusals": "./wake-refusals.ts"

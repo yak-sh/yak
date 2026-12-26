@@ -653,6 +653,59 @@ equal(to.query(select({ cols: [col('body')], from: table('note') })), [
 `copying(sql, asked)` (`@yaks/durable-object/copy-door`) is an object's answer
 at `COPY`: the plan or the page a copy asks for. The object checks who asks.
 
+## Snapshots
+
+A **snapshot** is a database as it stood at one instant, read as a stream of
+bytes while the object goes on taking writes. `snapshot(driver, options)`
+(`@yaks/durable-object/snapshot`) resolves to `{ at, body }`, or `{ refused }`
+with the reason none was started. `restored(driver, body)` makes an empty
+database from the stream.
+
+```ts
+import { driver } from '@yaks/durable-object/sql'
+import { restored, snapshot } from '@yaks/durable-object/snapshot'
+import { col, select, table, val } from '@yaks/sql'
+import { equal } from '@yaks/testing'
+import { durable } from './testing.ts'
+
+let live = driver(durable()), copy = driver(durable())
+live.query({ t: 'create table', name: 'note', cols: [{ name: 'body' }] })
+let add = (body: string) =>
+  live.query({ t: 'insert', into: 'note', rows: [[val(body)]] })
+add('before')
+
+let taken = await snapshot(live, { beside: () => ({ mark: 1 }) })
+if (taken.refused != null) throw new Error(taken.refused)
+add('after')
+
+equal((await restored(copy, taken.body)).beside, { mark: 1 })
+equal(copy.query(select({ cols: [col('body')], from: table('note') })), [
+  { body: 'before' },
+])
+```
+
+`beside` is read in the same transaction as the tables. Pass what the object
+keeps outside them, such as its synchronous key-value storage. Asynchronous
+storage and the alarm cannot be read there.
+
+A database up to `whole` bytes is read in the turn that asks. A larger one is
+read a page at a time: triggers keep the original of each row a write changes,
+in the same database, until the stream ends. The triggers are made a few tables
+a turn, on the tables that hold rows, and `at` is when the last were made.
+`BOUNDS` holds the defaults and `bounds` overrides them.
+
+- A database without room for the most its originals may take, and `spare` bytes
+  more, is refused, as is one whose triggers cannot follow every write.
+- A snapshot whose originals pass `originals` bytes or `rows` rows, that takes
+  longer than `ms`, or whose schema changes is abandoned. The write that ended
+  it lands, and the stream fails with `Abandoned`, whose `why` says which.
+- A stream that fails or stops before its last line is not a copy. `restored`
+  throws for one.
+
+An object that takes snapshots calls `swept(driver)` as it starts, which removes
+what an interrupted one left, and `expired(driver)` from its alarm, which
+removes one whose time has passed and answers when to look again.
+
 ## Rewind pages
 
 `bookmarks(storage, request, tell, before?)` (`@yaks/durable-object/bookmarks`)
@@ -1198,6 +1251,7 @@ a bucket call or queue send may take), `/door` (the door to an object),
 | `job`, `jobs`                                           | Replayable work, run by a caller or the alarm       |
 | `queryMemory`, `queryJson`, `QueryPage`                 | Bounds the memory an object's reads hold            |
 | `plan`, `page`, `copied`, `arrived`, `ending`, `chunks` | Copy a database into another object                 |
+| `snapshot`, `restored`, `swept`, `expired`              | Read a database at one instant while it serves      |
 | `readCopy(driver, ask)`                                 | Answers one request of a copy                       |
 | `handoff(bucket, name)` (`/rewind`)                     | Pages of a rewind, kept outside the database        |
 | `bounded(ctx.storage, options?)`, `ceiling(options?)`   | Report a scan or a runaway, and stop the object     |

@@ -21,6 +21,7 @@ import {
   type Driver,
   type Drop,
   eq,
+  type Expr,
   fn,
   gt,
   le,
@@ -55,7 +56,13 @@ export type Plan = {
 /** How far a table has been read, and what it holds so far. */
 export type Copied = { rows: number; digest: number }
 
-const ROWID = '_rowid_'
+/** The column every rowid table answers its rowid as. */
+export const ROWID = '_rowid_'
+
+/** What a snapshot in progress names its tables and triggers by
+ * (./originals.ts). They are its own, and no copy holds them. */
+export const SNAPSHOT = '_yaks_snapshot'
+
 type Table = Plan['tables'][number]
 
 /** The cursor before a table's first copy page. */
@@ -65,7 +72,10 @@ let schema = (driver: Driver) =>
   driver.query(select({
     cols: [col('type'), col('name'), col('sql')],
     from: table('sqlite_schema'),
-  })).filter((o) => !reserved(String(o.name)) && o.sql != null)
+  })).filter((o) =>
+    !reserved(String(o.name)) && !String(o.name).startsWith(SNAPSHOT) &&
+    o.sql != null
+  )
 
 let virtual = (sql: unknown) => /^create\s+virtual\b/i.test(String(sql))
 
@@ -423,11 +433,13 @@ export let align = (driver: Driver, p: Plan): boolean => {
   return false
 }
 
-/** Rows into their table, under the rowids they have always had. */
-export let arrived = (
+/** Rows into their table, under the rowids they have always had. `given` says
+ * each cell as SQL; left out, a cell is one of {@link page}'s. */
+export let arrived = <C = Cell>(
   driver: Driver,
   t: Plan['tables'][number],
-  rows: Cell[][],
+  rows: C[][],
+  given: (c: C) => Expr = (c) => val(bound(c as Cell)),
 ): void => {
   driver.query({ t: 'pragma', name: 'foreign_keys', value: 'off' })
   unit(driver, () => {
@@ -437,7 +449,7 @@ export let arrived = (
         or: 'replace',
         into: t.name,
         cols: t.key ? t.cols : [ROWID, ...t.cols],
-        rows: [(t.key ? row.slice(1) : row).map((c) => val(bound(c)))],
+        rows: [(t.key ? row.slice(1) : row).map(given)],
       })
     }
   })
@@ -458,12 +470,18 @@ export let ending = (driver: Driver, p: Plan): void => {
       })
     }
     for (let sql of p.after) make(driver, sql)
+    // A table left empty has no counter yet, so one is written, not updated.
     for (let { name, seq } of p.sequences) {
       driver.query({
-        t: 'update',
-        table: 'sqlite_sequence',
-        set: { seq: val(seq) },
+        t: 'delete',
+        from: 'sqlite_sequence',
         where: eq(col('name'), val(name)),
+      })
+      driver.query({
+        t: 'insert',
+        into: 'sqlite_sequence',
+        cols: ['name', 'seq'],
+        rows: [[val(name), val(seq)]],
       })
     }
   })
