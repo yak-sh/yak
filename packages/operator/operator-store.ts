@@ -10,12 +10,12 @@ import type { Graph, Storage } from '@yaks/graph'
 import type { Vocab } from '@yaks/vocab'
 import type { Meta } from '@yaks/sqlite'
 import type { Extension } from '@yaks/sql'
-import type { Assembly } from '@yaks/host/assembly'
+import type { Assembly, Binding } from '@yaks/host/assembly'
 import type { Host, Meaning } from '@yaks/host'
 import { lent } from '@yaks/durable-object/compose'
 import type { Bells } from '@yaks/durable-object/rings'
 import { type Effects, effects } from '@yaks/effects'
-import { type Blobs, memoryBlobs } from '@yaks/blob'
+import { memoryBlobs } from '@yaks/blob'
 import { called, type Held, held } from '@yaks/id/graph'
 import { drawing } from '@yaks/tools/readable'
 import type { Embedder, Sleeper } from '@yaks/embedding'
@@ -80,31 +80,23 @@ export type OperatorStore = Graphed & {
   chatApps?: ChatApps
 }
 
-/** What a composition of the Operator's store is bound to: its storage, given
- * the clause compilers its plugins and `extend` add; where its bodies are
- * kept; the senders its letters leave through, by the name its config gives
- * (yaks.app's metered.ts `operatorPost`), and the chatters its chat answers are posted
- * through, by platform (yaks.app's chat.ts `chatters`); how the file is brought to its
- * schema; and its effects' options. */
+/** What a composition of the Operator's store is lent, wherever its rows are:
+ * the senders its letters leave through, by the name its config gives
+ * (yaks.app's metered.ts `operatorPost`), the chatters its chat answers are
+ * posted through, by platform (yaks.app's chat.ts `chatters`), and its
+ * effects' options. */
 export type Bound = {
-  storage: (extend: Extension[]) => Storage
-  blobs?: Blobs
-  extend?: Extension[]
   senders?: Host['senders']
   chatters?: Host['chatters']
   chatter?: Host['chatter']
-  fit?: () => void
   /** what its file keeps of the moves done to it, which say how its rows'
    * owners are read (./graph.ts `sighted`); none for a store kept nowhere */
   marks?: Pick<Meta, 'get'>
-  /** what makes its graph, where that is not one over `storage` here
-   * (./operator-remote.ts) */
-  graph?: Parameters<Assembly['bind']>[0]['graph']
   effects?: Parameters<typeof effects>[1]
   /** who holds the recorded calls it runs, and whether another holder is over:
    * this process and the host's own rule unless said */
   calls?: (host: Host) => Pick<
-    ReturnType<NonNullable<Parameters<Assembly['bind']>[0]['calls']>>,
+    ReturnType<NonNullable<Binding['calls']>>,
     'owner' | 'gone'
   >
   /** what @yaks/embedding is given beside its config: the embedder its vectors
@@ -118,15 +110,18 @@ export type Bound = {
   stack?: Host['stack']
 }
 
-/** The Operator's work graph, independent of its durable storage boundary:
- * `plan` bound to the storage `bound` lends. */
-export let operatorGraph = (plan: Assembly, bound: Bound): Graphed => {
+/** What every composition of the Operator's store lends its plan, whatever
+ * keeps its rows, and what it is once bound. */
+export let operatorBinding = (bound: Bound): {
+  host: Partial<Binding['host']>
+  options: NonNullable<Binding['options']>
+  calls: NonNullable<Binding['calls']>
+  effects: NonNullable<Parameters<typeof effects>[1]>
+  graphed: (host: Host) => Graphed
+} => {
   let doors: Lent | undefined
-  // The store is no process host: nothing it composes runs a duty, holds a
-  // secret or ends a process.
-  let { host } = plan.bind({
+  return {
     host: {
-      ...lent('operator', bound.blobs ?? memoryBlobs()),
       senders: bound.senders ?? {},
       chatters: bound.chatters ?? {},
       chatter: bound.chatter,
@@ -144,53 +139,84 @@ export let operatorGraph = (plan: Assembly, bound: Bound): Graphed => {
         : plugin == '@yaks/durable-object' && bound.bells
         ? { ...options, workers: bound.bells }
         : options,
-    storage: (_host, extend) => bound.storage(extend),
-    extend: () => bound.extend ?? [],
     // A wake's call is `wake_run`'s to run, as the person it is set for
     // (@yaks/wake), never the store's own runner's.
     calls: (host) => ({
       takes: (call) => !call.wake,
       ...bound.calls?.(host),
     }),
-    schema: () => bound.fit?.(),
-    ...bound.graph ? { graph: bound.graph } : {},
     // Several runs at once: a person's next words, an email and a tool call
     // are taken while a session waits on its model. Each incarnation owes its
     // start-up runs as it first works the pool, so it takes up what the one
     // before it left held (@yaks/session `session_recover`).
-    // What a package's effect writes back (a letter's outcome) is the
-    // store's own write.
-    effects: (host, disabled) =>
-      effects(host.vocab, {
-        depth: host.config.depth,
-        singleOwner: true,
-        startup: 'join',
-        defer: (handler) => handler != 'session_tool',
-        // A response's ten reads can use ten slots while its model and the
-        // next inbound message are still running.
-        max: 12,
-        disabled,
-        write: host,
-        // No request waits on the pool, so none counts its trips (hops.ts).
-        apart,
-        ...bound.effects,
-      }),
-  })
-  let known = naming(host.vocab, host.graph)
-  return {
-    g: host.graph,
-    fx: host.fx,
-    meaning: host.meaning,
-    vocab: host.vocab,
-    /** the chatter lent it for a platform (yaks.app's chat.ts `chatters`) */
-    chatter: (via: string) => host.chatters?.[via] ?? host.chatter?.(via),
-    known,
-    // A tool's answer as its reader reads it (@yaks/tools `drawing`).
-    readable: drawing(host.vocab, known),
-    over: host.over,
-    handler: host.handler,
-    lend: (lent) => void (doors = lent),
+    effects: {
+      startup: 'join',
+      defer: (handler) => handler != 'session_tool',
+      // A response's ten reads can use ten slots while its model and the
+      // next inbound message are still running.
+      max: 12,
+      // No request waits on the pool, so none counts its trips (hops.ts).
+      apart,
+      ...bound.effects,
+    },
+    graphed: (host) => {
+      let known = naming(host.vocab, host.graph)
+      return {
+        g: host.graph,
+        fx: host.fx,
+        meaning: host.meaning,
+        vocab: host.vocab,
+        /** the chatter lent it for a platform (yaks.app's chat.ts
+         * `chatters`) */
+        chatter: (via: string) => host.chatters?.[via] ?? host.chatter?.(via),
+        known,
+        // A tool's answer as its reader reads it (@yaks/tools `drawing`).
+        readable: drawing(host.vocab, known),
+        over: host.over,
+        handler: host.handler,
+        lend: (lent) => void (doors = lent),
+      }
+    },
   }
+}
+
+/** The Operator's work graph over any storage: `plan` bound to what `bound`
+ * lends. An object's own SQLite is bound by @yaks/durable-object `kept`
+ * instead (./operator-durable.ts). */
+export let operatorGraph = (
+  plan: Assembly,
+  bound: Bound & {
+    /** its storage, given the clause compilers its plugins and `extend` add */
+    storage: (extend: Extension[]) => Storage
+    extend?: Extension[]
+    /** what makes its graph, where that is not one over `storage` here
+     * (./operator-remote.ts) */
+    graph?: Binding['graph']
+  },
+): Graphed => {
+  let { host, options, calls, effects: pool, graphed } = operatorBinding(bound)
+  // The store is no process host: nothing it composes runs a duty, holds a
+  // secret or ends a process.
+  return graphed(
+    plan.bind({
+      host: { ...lent('operator', memoryBlobs()), ...host },
+      options,
+      calls,
+      storage: (_host, extend) => bound.storage(extend),
+      extend: () => bound.extend ?? [],
+      ...bound.graph ? { graph: bound.graph } : {},
+      // What a package's effect writes back (a letter's outcome) is the
+      // store's own write.
+      effects: (host, disabled) =>
+        effects(host.vocab, {
+          depth: host.config.depth,
+          singleOwner: true,
+          disabled,
+          write: host,
+          ...pool,
+        }),
+    }).host,
+  )
 }
 
 /**

@@ -14,9 +14,9 @@ import { add, bindStorage, statements } from '@yaks/sqlite'
 import type { ReadOpts } from '@yaks/graph'
 import { driver, type DurableStorage } from '@yaks/durable-object/sql'
 import { bounded } from '@yaks/durable-object/ceiling'
-import { storage } from '@yaks/durable-object/store'
+import { kept } from '@yaks/durable-object/compose'
 import type { effects } from '@yaks/effects'
-import { blobSchema, sqliteBlobs } from '@yaks/blob'
+import { blobSchema } from '@yaks/blob'
 import { prefixes } from '@yaks/id'
 import { REQUESTS } from './operator-request-move.ts'
 import { CHANNELS } from './channel-move.ts'
@@ -50,7 +50,7 @@ import { meaning } from '@yaks/embedding/graph'
 import { type Reader, sight } from './operator-access.ts'
 import {
   type Bound,
-  operatorGraph,
+  operatorBinding,
   type OperatorStore,
 } from './operator-store.ts'
 import {
@@ -202,7 +202,6 @@ export let operatorStores = ({ config, load, vocabFacets, embedder }: {
     let sql = driver(durable)
     let layout = bindStorage(sql, operatorVocab)
     let stood = false, fitted = false
-    let store!: ReturnType<typeof storage>
     let marks = meta(sql)
     let held = () => ({ statements: statements(sql), fields: meant })
     // Its vectors, drained once a write that queued a text has committed and
@@ -228,22 +227,11 @@ export let operatorStores = ({ config, load, vocabFacets, embedder }: {
         return model && share ? share(model) : model
       },
     })
-    let graphed = operatorGraph(plan, {
+    let { graphed, ...binding } = operatorBinding({
       embedding: { embedder, sleeper: swept },
       embedders: embedders(),
-      blobs: sqliteBlobs(statements(sql)),
-      storage: (extend) =>
-        store = storage(durable, operatorVocab, {
-          deferred: true,
-          derived,
-          number: NUMBERS,
-          extend,
-          over: searchSchema,
-          report: (error) => caught(error, { request: 'operator store' }),
-          schemaReady: () => stood,
-        }),
-      extend: [search(text, sql)],
       marks,
+      effects: options,
       ...lends,
       bells: lends.bells ?? {},
       stack: {
@@ -253,7 +241,21 @@ export let operatorStores = ({ config, load, vocabFacets, embedder }: {
           return lends.space ?? marks.get(SPACED) ?? ''
         },
       },
-      fit: () => {
+    })
+    let { host, store } = kept(plan, {
+      ...binding,
+      storage: durable,
+      me: 'operator',
+      store: {
+        deferred: true,
+        derived,
+        number: NUMBERS,
+        over: searchSchema,
+        report: (error) => caught(error, { request: 'operator store' }),
+        schemaReady: () => stood,
+      },
+      extend: (sql) => [search(text, sql)],
+      fit: (store) => {
         let print = prints.get(layout)
         if (!print) {
           prints.set(
@@ -301,15 +303,10 @@ export let operatorStores = ({ config, load, vocabFacets, embedder }: {
           })
         } else if (!left.length) marks.set(FITTED, print)
       },
-      // How a run ended is written while the object is stopped too, so a run
-      // that finished never runs again (@yaks/durable-object `bounded`).
-      effects: {
-        free: (write) => bounded(durable).free(write),
-        ...options,
-      },
     })
+    let made = graphed(host)
     return {
-      ...graphed,
+      ...made,
       ...swept ? { vectors: swept } : {},
       meaningFor: vectors && ((reader: Reader, share): Meaning => {
         let seen: ReadOpts = sight({ marks }, reader)
@@ -320,7 +317,7 @@ export let operatorStores = ({ config, load, vocabFacets, embedder }: {
           },
           vocab: operatorVocab,
           derived,
-          graph: graphed.g,
+          graph: made.g,
           embedders: embedders(share),
         }, { embedder })
         return (words, opts) =>

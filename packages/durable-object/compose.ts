@@ -11,6 +11,8 @@
  * - {@link lent} is what an object lends what it composes. It hosts no
  *   process, so nothing it composes runs a duty, ends a process or keeps a
  *   secret past the instance.
+ * - {@link kept} binds an assembly to an object's SQLite, for `composed` and
+ *   for a stack that opens its own.
  * - {@link composed} is the whole {@link Spec}: the graph over the object's
  *   SQLite (`./store.ts`) with its blobs beside it, `api({graph, subs})` as
  *   its door and `/ws` as its sockets, and its wakes and effects pool as the
@@ -63,9 +65,11 @@ import { graphDoor as wholeGraph } from '@yaks/effects/remote-graph'
 import { standDoor } from '@yaks/tools/stand'
 import { type Blobs, blobSchema, sqliteBlobs } from '@yaks/blob'
 import { ramVault } from '@yaks/secrets/vault'
-import { statements } from '@yaks/sqlite'
+import type { Extension, Stmt } from '@yaks/sql'
+import { type Opts, statements } from '@yaks/sqlite'
 import { soonest, tick } from '@yaks/wake'
-import { driver } from './sql.ts'
+import { bounded } from './ceiling.ts'
+import { driver, type DurableStorage } from './sql.ts'
 import { storage } from './store.ts'
 import type { Durable, Opened, Spec } from './object.ts'
 
@@ -259,52 +263,97 @@ let graphDoor =
     }
   }
 
-// `assembly` bound inside `object`: its storage, its blobs and its pool.
-let bound = (
-  object: Durable,
+/** How {@link kept} binds an assembly to an object's SQLite, each part beside
+ * what every object's has. */
+export type Keeping = Pick<Binding, 'options' | 'calls'> & {
+  storage: DurableStorage
+  /** Who the graph writes as where no request says. */
+  me: string
+  /** What the plugins are lent beside {@link lent}'s. */
+  host?: Partial<Binding['host']>
+  /** The store's own options, beside its extensions and derived words. */
+  store?: Opts
+  /** Clause compilers after the plugins'. */
+  extend?: (sql: Sql) => Extension[]
+  /** Bring the file to its schema, given the statements the graph's plugins
+   * need: the blobs' table, the store's and theirs, each open, by default. */
+  fit?: (store: Kept, stmts: Stmt[]) => void
+  effects?: Parameters<typeof effects>[1]
+}
+
+type Sql = ReturnType<typeof driver>
+
+/** The store an object's graph is kept in. */
+export type Kept = ReturnType<typeof storage>
+
+/** `assembly` bound to an object's SQLite: its rows, its blobs beside them,
+ * and its effects, which only the object works. */
+export let kept = (
   assembly: Assembly,
-  report: Spec['report'],
-  options: Composing,
-) => {
-  let { ctx } = object
-  let sql = driver(ctx.storage)
-  let store: ReturnType<typeof storage> | undefined
-  let arm = (at: number) =>
-    void object.clock.arm(at).catch((e) => report(e, 'arm'))
-  let host = lent(ctx.id?.name ?? 'object', sqliteBlobs(statements(sql)))
-  if (options.artifacts) host.artifacts = options.artifacts
-  if (ctx.id?.name) host.stack = { kind: object.kind ?? '', name: ctx.id.name }
-  host.report = (error, context) => {
-    report(error, context?.request ? 'request' : 'plugin')
+  { storage: durable, me, ...own }: Keeping,
+): ReturnType<Assembly['bind']> & { store: Kept } => {
+  let sql = driver(durable), store!: Kept
+  let install = (stmts: Stmt[]) => {
+    for (let stmt of blobSchema()) sql.query(stmt)
+    store.install()
+    for (let stmt of stmts) sql.query(stmt)
   }
   let made = assembly.bind({
-    host,
-    options: options.options,
+    host: { ...lent(me, sqliteBlobs(statements(sql))), ...own.host },
+    options: own.options,
+    ...own.calls ? { calls: own.calls } : {},
+    extend: () => own.extend?.(sql) ?? [],
     storage: (host: Host, extend) =>
-      store = storage(ctx.storage, host.vocab, {
+      store = storage(durable, host.vocab, {
         derived: host.derived,
+        ...own.store,
         extend,
       }),
-    schema: (_host, stmts) => {
-      for (let stmt of blobSchema()) sql.query(stmt)
-      store!.install()
-      for (let stmt of stmts) sql.query(stmt)
-    },
+    schema: (_host, stmts) => own.fit ? own.fit(store, stmts) : install(stmts),
     effects: (host, disabled) =>
       effects(host.vocab, {
         depth: host.config.depth,
         disabled,
         singleOwner: true,
         write: host,
-        page: options.work?.page,
         defer: true,
         // How a run ended is written while the object is stopped too, so a
         // run that finished never runs again (`./ceiling.ts`).
-        free: (write) => object.ceiling.free(write),
-        nudge: () => arm(Date.now()),
-        keep: (work) => ctx.waitUntil?.(work),
-        report: (error, { handler }) => report(error, `effect ${handler}`),
+        free: (write) => bounded(durable).free(write),
+        ...own.effects,
       }),
+  })
+  return { ...made, store }
+}
+
+// `assembly` bound inside `object`, its writes arming the object's alarm.
+let bound = (
+  object: Durable,
+  assembly: Assembly,
+  report: Spec['report'],
+  options: Composing,
+) => {
+  let { ctx } = object, name = ctx.id?.name
+  object.ceiling
+  let arm = (at: number) =>
+    void object.clock.arm(at).catch((e) => report(e, 'arm'))
+  let made = kept(assembly, {
+    storage: ctx.storage,
+    me: name ?? 'object',
+    host: {
+      ...options.artifacts ? { artifacts: options.artifacts } : {},
+      ...name ? { stack: { kind: object.kind ?? '', name } } : {},
+      report: (error, context) => {
+        report(error, context?.request ? 'request' : 'plugin')
+      },
+    },
+    options: options.options,
+    effects: {
+      page: options.work?.page,
+      nudge: () => arm(Date.now()),
+      keep: (work) => ctx.waitUntil?.(work),
+      report: (error, { handler }) => report(error, `effect ${handler}`),
+    },
   })
   if (made.host.vocab.comp('wake')) {
     let at = (e: { comp?: { at?: unknown } }) => {
