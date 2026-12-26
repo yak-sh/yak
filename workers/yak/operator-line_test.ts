@@ -775,6 +775,7 @@ test('the Operator lists the numbers of a connection saved before numbers were l
 
 test('numbers a silent provider kept from being listed are listed once it answers', () => {
   assertStringIncludes(String(silentRead), 'not listed yet')
+  assert(!String(silentRead).includes('getDIDsInfo'))
   assertEquals((silentRead as Error).name, 'Unsent')
   assertEquals([silentPass, heardPass, idlePass, idleAsked], [0, 1, 0, 0])
   assertEquals(

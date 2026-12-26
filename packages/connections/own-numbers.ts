@@ -514,7 +514,7 @@ export let ownNumbers = <E extends NumbersEnv>(
         if (error instanceof Denied) throw refuse('connection', error.message)
         if (error instanceof Unsent) {
           throw new Unsent(
-            `Their numbers are not listed yet: ${error.message}. The provider is slow, which passes; yaks.app asks it again every hour and keeps the list once it answers. Try again later.`,
+            'Their numbers are not listed yet: the phone company is slow to answer, which passes. yaks.app asks it again every hour and keeps the list once it answers. Try again later.',
             error.retry.after,
             error.detail,
             { cause: error },
