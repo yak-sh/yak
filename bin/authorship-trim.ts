@@ -28,6 +28,15 @@ type Saved = { eid: string; before: Fields; after: Fields | null }
 // Rows a transaction takes. Between two, the script rests as long as the last
 // one ran (at least PAUSE ms), so other writers and the checkpoint get turns.
 let WINDOW = 50, PAUSE = 50, SLOW = 1000
+// The limit can be lowered for a rehearsal, never raised for a live run.
+let LOCK_LIMIT = Math.min(
+  2000,
+  Number(Deno.env.get('TRIM_LOCK_LIMIT_MS') ?? 2000),
+)
+let MAX_WINDOWS = Number(Deno.env.get('TRIM_MAX_WINDOWS') ?? Infinity)
+if (!Number.isFinite(LOCK_LIMIT) || LOCK_LIMIT < 0 || !(MAX_WINDOWS > 0)) {
+  throw new Error('Invalid lock limit or window count')
+}
 
 let host = await compose(read(config), ['graph'])
 let keeps = (comp: string) => host.vocab.comp(comp)?.journal !== false
@@ -126,6 +135,11 @@ let window = async (
       commit: Math.round(done - wrote),
     })
   }
+  if (ms > LOCK_LIMIT) {
+    throw new Error(
+      `Stopped: write lock ${ms.toFixed(1)} ms exceeded ${LOCK_LIMIT} ms`,
+    )
+  }
   await new Promise((next) => setTimeout(next, Math.max(PAUSE, ms)))
 }
 
@@ -185,6 +199,7 @@ try {
     }
     let eids = [...held.keys()]
     for (let i = 0; i < eids.length; i += WINDOW) {
+      if (times.length >= MAX_WINDOWS) break
       await window(eids.slice(i, i + WINDOW), restore(held))
     }
   } else {
@@ -198,6 +213,7 @@ try {
       query = line`.authorship&.fields=entity&.limit=5000&.after=${last}`
     }
     for (let i = 0; i < eids.length; i += WINDOW) {
+      if (mode && times.length >= MAX_WINDOWS) break
       await window(eids.slice(i, i + WINDOW), trim)
     }
   }
