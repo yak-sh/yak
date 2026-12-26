@@ -396,6 +396,8 @@ let revealing = (vault?: Local): Reveal =>
 export let writer = (vocab: Vocab): Actor | null =>
   vocab.comp(PROCESS) ? { via: selfEid() } : null
 
+let packedWords = { reading: (vocab: Vocab) => blobRead(vocab, {}, true) }
+
 /**
  * Open the graph a config names, for the roles this process serves: import
  * those roles' facets and nothing else, open the database, build the graph, and
@@ -674,7 +676,7 @@ let composed = async (
       if (!m) throw new Error(`no branch ${mode.branch}`)
       return moded.moded(sql, vocab, { ...o, history }, m)
     }
-    let { vocab, derived: declaredReads, backed } = plan.words
+    let { derived: declaredReads } = plan.words
 
     if (!opened) {
       part?.('sqlite')
@@ -684,7 +686,6 @@ let composed = async (
       if (!opts.readOnly) add(opened, migrationSchema())
     } else part?.('migrations')
     let sql = opened
-    let layout = bindStorage(sql, vocab)
     // Facet imports may have awaited while another process announced work.
     // Refuse again on the retained connection before domain schema or factories.
     migrations(sql).ready()
@@ -710,9 +711,9 @@ let composed = async (
         '@yaks/blob: packed schema needs local SQLite scalars and a synchronous pack store',
       )
     }
-    let derived = packed
-      ? { ...declaredReads, ...blobRead(vocab, {}, true) }
-      : declaredReads
+    let words = packed ? plan.reading(packedWords) : plan.words
+    let { vocab, derived, backed } = words
+    let layout = bindStorage(sql, vocab)
     let schemaDerived = cutover ? derived : declaredReads
     let blobs = sqliteBlobs(
       statements(sql),
@@ -820,6 +821,7 @@ let composed = async (
     }
     let unforked = () => Promise.all([...forks.keys()].map(unfork))
     let built = plan.bind({
+      words,
       operations: platformOperations,
       options: (plugin, options) => {
         let lent = opts.options?.(plugin, options) ?? options

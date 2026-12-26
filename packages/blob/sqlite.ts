@@ -43,7 +43,7 @@ import {
   table,
   val,
 } from '@yaks/sql/core'
-import { packedAmong, unlist } from './packed.ts'
+import { PACKED, packedAmong, packing, unlist } from './packed.ts'
 import { bodies, type Body } from './props.ts'
 import { type Blobs, encode } from './store.ts'
 
@@ -113,24 +113,28 @@ export let dropSql = (
   layout: Layout = {},
 ): Stmt => {
   let l = named(layout)
-  let listed = array(shas)
   return {
     t: 'delete',
     from: l.table,
-    where: and(
-      among(col(l.key), listed),
-      ...held.map(({ comp, prop }) =>
-        not(among(
-          col(l.key),
-          select({
-            cols: [col(field(prop))],
-            from: table(comp),
-            where: among(col(field(prop)), listed),
-          }),
-        ))
-      ),
-    ),
+    where: unheld(col(l.key), shas, held),
   }
+}
+
+let unheld = (key: Expr, shas: string[], held: Body[]) => {
+  let listed = array(shas)
+  return and(
+    among(key, listed),
+    ...held.map(({ comp, prop }) =>
+      not(among(
+        key,
+        select({
+          cols: [col(field(prop))],
+          from: table(comp),
+          where: among(col(field(prop)), listed),
+        }),
+      ))
+    ),
+  )
 }
 
 /**
@@ -186,7 +190,14 @@ export let sqliteBlobs = (
         )
         let named = held.filter(({ comp }) => tables.has(comp))
         db.query(dropSql(shas, named, layout))
-        unlist(db, shas)
+        if (packing(db)) {
+          let gone = db.query(select({
+            cols: [col('sha')],
+            from: table(PACKED),
+            where: unheld(col('sha'), shas, named),
+          }))
+          unlist(db, gone.map((r) => String(r.sha)))
+        }
       })
     },
   }

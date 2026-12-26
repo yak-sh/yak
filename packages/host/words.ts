@@ -89,7 +89,12 @@ type Worded = {
 }
 /** A concrete host may compose only the words it explicitly configured.
  * Keywords supplied here likewise replace the plugins' keyword registrations. */
-export type WordsOpts = { implicit?: boolean; keywords?: Keywords[] }
+export type WordsOpts = {
+  implicit?: boolean
+  keywords?: Keywords[]
+  /** The value readers this store uses instead of the declared defaults. */
+  reading?: (vocab: Vocab) => Derived
+}
 let defaults: WordsOpts = {}
 let worded: Worded = { next: new WeakMap() }
 export let wordsOf = (
@@ -176,12 +181,18 @@ let spoken = (
     local: vocab.in({ label }),
   }))
   let tools = vocab.in({ label: '@yaks/tools' })
+  let reading = opts.reading?.(vocab)
   let derived: Derived = Object.assign(
     {},
     derivedIn(callsDerived(tools), tools, vocab),
     ...by.map(({ facet, local }) =>
-      facet.derived && derivedIn(facet.derived(local), local, vocab)
+      facet.derived && derivedIn(
+        facet.derived(local, reading && derivedIn(reading, vocab, local)),
+        local,
+        vocab,
+      )
     ),
+    reading,
   )
   return {
     docs,

@@ -26,5 +26,5 @@ export let description: string = manifest.description
 export let docs: VocabDoc[] = [sessionDoc]
 
 /** A transcript's status and cost. */
-export let derived = (vocab: Vocab): Derived =>
-  sessionDerived(vocab, blobRead(vocab))
+export let derived = (vocab: Vocab, reading: Derived = {}): Derived =>
+  sessionDerived(vocab, { ...blobRead(vocab), ...reading })

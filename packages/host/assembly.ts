@@ -48,7 +48,13 @@ import {
 import type { Duty, FacetName, Load, Meaning } from './facets.ts'
 import { type Composition, compositionAnatomy } from './anatomy.ts'
 import { common, ROLES } from './roles.ts'
-import { type Taken, taking, type Words, wordsOf } from './words.ts'
+import {
+  type Taken,
+  taking,
+  type Words,
+  wordsOf,
+  type WordsOpts,
+} from './words.ts'
 import { entered } from './documents.ts'
 import { lending } from './lending.ts'
 import { released } from './released.ts'
@@ -138,6 +144,8 @@ export type Binding = {
      * a claim a dead holder left `running` be taken again. */
     gone?: (holder: string) => boolean | Promise<boolean>
   }
+  /** Words composed for the bound store, when its value readers differ. */
+  words?: Words
   actor?: Actor | null
   process?: Comp
   readOnly?: boolean
@@ -151,6 +159,8 @@ export type Binding = {
 }
 export type Assembly = {
   words: Words
+  /** Recompose this vocabulary with the concrete store’s value readers. */
+  reading: (opts: WordsOpts) => Words
   /** The plugins whose graph facet says, under its options, that a store this
    * host writes requires it (GraphFacet `required`): what a writing host
    * records in the store beside its schema. */
@@ -352,7 +362,7 @@ export let assemble = (
   }
   part?.('vocabulary')
   let words = opts.words ?? wordsOf(vocabs, opts.docs)
-  let { docs, vocab, derived } = words
+  let { docs } = words
   let contributions = vocabs.map(([v, options, plugin, names, facets]) => {
     let docs = entered(v, names, plugin)
     return { docs, options, plugin, facets, effects: effectsIn(docs) }
@@ -396,8 +406,11 @@ export let assemble = (
 
   return {
     words,
+    reading: (choice) => wordsOf(vocabs, opts.docs, choice),
     required,
     bind: (binding) => {
+      let boundWords = binding.words ?? words
+      let { vocab } = boundWords
       let releases: (() => void | Promise<void>)[] = []
       let closing: Promise<void> | undefined
       let observed = binding.observed ?? opts.observed ?? compositionAnatomy(
@@ -489,7 +502,7 @@ export let assemble = (
         get vocab() {
           return g?.vocab ?? vocab
         },
-        derived,
+        derived: boundWords.derived,
         anatomy: () => {
           if (makeTools) host.tools
           return observed.read()
@@ -634,7 +647,7 @@ export let assemble = (
       let extend: Extension[] = []
       let history = graphs.map(([r, options]) => r.history?.(options))
         .find((h) => h)
-      store = binding.storage(host, extend, words, history)
+      store = binding.storage(host, extend, boundWords, history)
       part?.('extensions')
       extend.push(
         ...graphs.flatMap(([r, options]) => r.extend?.(host, options) ?? []),

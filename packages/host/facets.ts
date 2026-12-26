@@ -45,7 +45,7 @@ export type VocabFacet = {
   /** the JSON Schema keywords those documents use (@yaks/vocab `loadVocab`) */
   keywords?: Keywords[]
   /** properties the store computes rather than stores, written as SQL */
-  derived?: (vocab: Vocab) => Derived
+  derived?: (vocab: Vocab, reading?: Derived) => Derived
   /** the rows each computed component this plugin declares is read from
    * (@yaks/sql `Backing`), given the store's read overrides */
   backed?: (vocab: Vocab, derived: Derived) => Backings

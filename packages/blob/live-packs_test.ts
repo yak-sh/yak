@@ -76,3 +76,14 @@ test('a reference to a missing pack fails the live read', async () => {
   await throws(() => get('lost'), /the pack missing is missing/)
   equal(get('packed'), body)
 })
+
+test('dropping packed bytes leaves the address that a live row still names', async () => {
+  let held = [{ comp: 'post', prop: 'body' }]
+  await bytes.drop!([address(body), address('')], held)
+  equal(get('packed'), body)
+  equal(get('empty'), '')
+  await g.apply([{ entity: { eid: 'empty' }, post: { body: 'replacement' } }])
+  await bytes.drop!([address(body), address('')], held)
+  equal(await bytes.get(address('')), undefined)
+  equal(get('packed'), body)
+})
