@@ -1,11 +1,12 @@
 import { sha256 } from '@yaks/graph/sha256'
 import type { Bucket } from './object.ts'
+import type { Versions } from './version.ts'
 import { memoryMultipart, type Multipart } from './parts.ts'
 
 /** A bucket in memory, and what a test reads and sets of it. */
 export type MemoryBucket = {
   /** the binding a store is given */
-  bucket: Bucket & Multipart
+  bucket: Bucket & Multipart & Versions
   /** each object's bytes, by key */
   held: Map<string, Uint8Array>
   /** when each object landed, which a retention sweep reads: set one to make
@@ -64,11 +65,16 @@ export let memoryBucket = (now: () => number = ticks()): MemoryBucket => {
     at.set(key, now())
     return { key, size: bytes.length }
   }
-  let bucket: Bucket & Multipart = {
+  let landed = (key: string) => new Date(at.get(key) ?? 0)
+  let bucket: MemoryBucket['bucket'] = {
     head: (key) => {
       let found = read(key)
       return Promise.resolve(
-        found && { size: found.bytes.length, etag: found.etag },
+        found && {
+          size: found.bytes.length,
+          etag: found.etag,
+          uploaded: landed(key),
+        },
       )
     },
     get: (key, options) => {
@@ -83,6 +89,7 @@ export let memoryBucket = (now: () => number = ticks()): MemoryBucket => {
       return Promise.resolve({
         size: found.bytes.length,
         etag: found.etag,
+        uploaded: landed(key),
         // The bytes alone: these doors pass no HTTP metadata.
         body: new ReadableStream<Uint8Array>({
           start(controller) {
@@ -103,16 +110,27 @@ export let memoryBucket = (now: () => number = ticks()): MemoryBucket => {
       }
       return Promise.resolve()
     },
-    list: ({ prefix }) =>
-      Promise.resolve({
-        truncated: false,
-        objects: [...held].filter(([key]) => key.startsWith(prefix))
-          .map(([key, bytes]) => ({
-            key,
-            size: bytes.length,
-            uploaded: new Date(at.get(key) ?? now()),
-          })),
-      }),
+    // Keys in order, a page at a time, as R2 lists them.
+    list: ({ prefix, cursor, startAfter, limit = 1000 }) => {
+      let past = cursor ?? startAfter
+      let keys = [...held.keys()].filter((key) =>
+        key.startsWith(prefix) && (past == null || key > past)
+      ).sort()
+      let page = keys.slice(0, limit)
+      let truncated = keys.length > page.length
+      return Promise.resolve({
+        truncated,
+        ...truncated ? { cursor: page.at(-1) } : {},
+        objects: page.map((key) => ({
+          key,
+          size: held.get(key)!.length,
+          uploaded: landed(key),
+          get etag() {
+            return read(key)!.etag
+          },
+        })),
+      })
+    },
   }
   return { bucket, held, at, gets }
 }

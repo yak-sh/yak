@@ -14,6 +14,7 @@
     "./retirement": "./retirement.ts",
     "./retirement-graph": "./retirement-graph.ts",
     "./object": "./object.ts",
+    "./version": "./version.ts",
     "./backend": "./backend.ts",
     "./store": "./store.ts",
     "./pack": "./pack.ts",

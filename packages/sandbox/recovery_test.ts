@@ -2,6 +2,7 @@ import { equal, test, throws } from '@yaks/testing'
 import {
   chunks,
   filesystem,
+  type Head,
   KEEP_DAYS,
   recovery,
   RECOVERY_HOST,
@@ -782,4 +783,21 @@ test('a restored file the image already has is not kept again', async () => {
   } finally {
     await Deno.remove(made, { recursive: true })
   }
+})
+
+test('a workbench starts from an adopted archive, and never loses files to one', async () => {
+  let old = fixture()
+  await old.use(() =>
+    Promise.resolve(old.files.set('/workspace/report', 'kept'))
+  )
+  await old.save()
+  let head = old.state.get('workbench:head') as Head
+  let made = fixture()
+  made.objects.set(head.key, old.objects.get(head.key)!)
+  await made.adopt(head)
+  equal(
+    await made.use(() => Promise.resolve(made.files.get('/workspace/report'))),
+    'kept',
+  )
+  await throws(() => made.adopt(head), 'already has files')
 })

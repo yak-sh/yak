@@ -4,6 +4,7 @@ import { system } from '@yaks/fp'
 import { type Catalog, counted, type Listed, paging } from './inventory.ts'
 import { digest, encode, sealer, type Write, writing } from './objects.ts'
 import { compress, inputLimit, parts } from './streams.ts'
+import { Superseded } from './superseded.ts'
 import { planting } from './tree.ts'
 import type {
   Anchor,
@@ -62,6 +63,20 @@ let listing = (
   }
 }
 
+// An entry whose bytes went before they were read gives way to what it offers.
+let settling =
+  (list: (entry: SourceEntry) => Promise<Listed>) =>
+  async (entry?: SourceEntry): Promise<Listed | undefined> => {
+    while (entry) {
+      try {
+        return await list(entry)
+      } catch (e) {
+        if (!(e instanceof Superseded)) throw e
+        entry = e.entry
+      }
+    }
+  }
+
 /** Seal a complete inventory to age recipients, then publish its root to an independent anchor. */
 export let backup = async (
   source: Source,
@@ -80,13 +95,16 @@ export let backup = async (
   }
   let age = sealer(to)
   let write = writing(age, destination, retainUntil, clock)
-  let list = listing(source, to, { ...options, expiresAt }, write, retainUntil)
+  let list = settling(
+    listing(source, to, { ...options, expiresAt }, write, retainUntil),
+  )
   let page = paging(planting(write)),
     entries = 0,
     bytes = 0,
     minimum = retainUntil
   for await (let entry of source.entries) {
     let row = await list(entry)
+    if (!row) continue
     await page.add(row)
     if (row.expiresAt < minimum) minimum = row.expiresAt
     entries = counted(entries + 1)

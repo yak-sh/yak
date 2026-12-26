@@ -2,7 +2,8 @@ import { bucketCode, BucketUnavailable, patient } from '@yaks/blob'
 import { resolvers, sleep } from '@yaks/fp'
 import { script } from './recovery-script.ts'
 
-type Head = { key: string; size: number; at: string }
+/** A container's current archive. */
+export type Head = { key: string; size: number; at: string }
 type Part = { partNumber: number; etag: string }
 type State = {
   get<T>(key: string): Promise<T | undefined>
@@ -51,13 +52,17 @@ type Recovery = {
   idle(busy: () => Promise<boolean>, stop: () => Promise<void>): Promise<void>
   stop<T>(act: () => Promise<T>): Promise<T>
   purge(stop: () => Promise<unknown>): Promise<void>
+  adopt(head: Head): Promise<void>
   reset(): void
 }
 
 let quote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'"
 export let RECOVERY_HOST = 'workbench-recovery.internal'
 export let ARCHIVE_PATH = '/.yak-recovery/snapshot.tar.gz'
-let prefix = (id: string) => `workbench/${id}/`
+
+/** Where a container's archives are kept, by its object's id. */
+export let workbenchPrefix = (id: string): string => `workbench/${id}/`
+let prefix = workbenchPrefix
 let archiveName = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.tar\.gz$/
 
 type Download = {
@@ -378,6 +383,16 @@ export let recovery = (
         } while (cursor)
         await state.delete(HEAD)
         await state.delete(REPLACED)
+        prepared = undefined
+      }),
+    // An archive put here from a backup. Files the container already kept are
+    // never replaced by it.
+    adopt: (head) =>
+      locked(async () => {
+        if (await state.get<Head>(HEAD) || await box.live()) {
+          throw new Error('this workbench already has files')
+        }
+        await state.put(HEAD, head)
         prepared = undefined
       }),
     reset: () => {

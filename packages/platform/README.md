@@ -159,6 +159,11 @@ the other's names. Each is pure. Each name below is `@yaks/platform/<name>`.
   the sign-in link's and an invitation's paths
 - `cookie`: `COOKIE`, the cookie a platform session rides in, and
   `cookieValue(header, name?)`, one cookie out of a `Cookie` header
+- `backup`: `fileEntries(host)`, every file of the platform a backup keeps, as
+  [@yaks/backup](../backup/README.md) entries: the blob bucket, current
+  workbenches and private inference receipts. `leftOut(key)` says what it leaves
+  out: source maps, the platform's modules, one-day replies, uploads under way
+  and replaced workbench archives. Take them after the stores' entries
 - `bots`: which accounts and visitors are nobody's: `BOT`, the domain of the
   platform's own bot accounts, `ADMIN` and `DEMO`, its two addresses that are
   not throwaways, `isTestAddress` and `testIs`

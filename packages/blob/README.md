@@ -1016,6 +1016,16 @@ They work wherever the supplied driver and required standard web APIs work. The
 bundled filesystem adapter specifically requires Deno filesystem functions; use
 another Blobs implementation for Node, browsers or Workers without them.
 
+## Exact versions of a bucket's objects
+
+`@yaks/blob/version` reads a bucket that is being written to.
+`versions(bucket,
+prefix)` lists its objects in key order, a page at a time,
+each with its `size`, `etag` and `uploaded`. `standing(bucket, key)` answers the
+version a key holds now. `readVersion(bucket, version)` streams exactly that
+version, and throws `ObjectChanged` once the key holds another or `ObjectGone`
+once it holds none.
+
 ## File retirement
 
 `@yaks/blob/retirement` records unreferenced keys without deleting their bytes.

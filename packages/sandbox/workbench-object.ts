@@ -16,6 +16,7 @@ import { admitted, type Box, SLEEP, statusRead, TIMEOUT } from './cloudflare.ts'
 import {
   ARCHIVE_PATH,
   filesystem,
+  type Head,
   recovery,
   RECOVERY_HOST,
   snapshot,
@@ -276,6 +277,10 @@ export let workbenchObject = (
     async purge() {
       await this.files.purge(() => super.destroy())
       await this.meter.stopped()
+    }
+    /** Start from an archive a backup restored, on the next call. */
+    adopt(head: Head) {
+      return this.files.adopt(head)
     }
     override async onStop(...args: Parameters<SdkSandbox['onStop']>) {
       this.files.reset()

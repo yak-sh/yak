@@ -182,6 +182,14 @@ export class ObjectChanged extends Error {
   }
 }
 
+/** An object deleted between naming it and reading its bytes. */
+export class ObjectGone extends Error {
+  override name = 'ObjectGone'
+  constructor(key: string) {
+    super(`no object at ${key}`)
+  }
+}
+
 /** A stored object's length and validator, with its body read on demand. */
 export type Opened = {
   size: number
@@ -276,14 +284,14 @@ export let loadObject = (
 // A stream can fail after GET answered. Resume at the first byte not yet
 // delivered, and require the same validator so two versions never mix. Read
 // its first chunk before answering, while a failure can still become HTTP 500.
-let reading = async (
+export let reading = async (
   bucket: Pick<Bucket, 'get'>,
   key: string,
   head: { size: number; etag: string },
   range: { from: number; to: number } | undefined,
   pause: Pause,
   initial?: ReadableStreamDefaultReader<Uint8Array>,
-) => {
+): Promise<ReadableStream<Uint8Array>> => {
   let offset = range?.from ?? 0, end = range?.to ?? head.size - 1
   let reader = initial
   let cancelled = false, reason: unknown
@@ -303,7 +311,7 @@ let reading = async (
               await object?.body.cancel(reason)
               return { done: true, value: undefined } as const
             }
-            if (!object) throw new Error(`no object at ${key}`)
+            if (!object) throw new ObjectGone(key)
             if (object.etag != head.etag) {
               await object.body.cancel().catch(() => {})
               throw new ObjectChanged(key)

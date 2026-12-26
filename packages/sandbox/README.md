@@ -762,3 +762,17 @@ let disk = filesystem(
 )
 equal(await disk.run('save'), '42')
 ```
+
+## Backing up workbenches
+
+`./backup` copies each lent workbench's current archive and puts it into an
+account whose Durable Objects have other ids.
+
+- `workbenchEntries(bucket, lent, { WORKBENCH, CODER })`: backup entries
+  ([@yaks/backup](../backup/README.md)), one for each workbench, naming whom it
+  is lent to, in which group, and its container's class. Archives it replaced
+  are left out, and no container is woken. The last entry lists the ids whose
+  archives no `lent` row accounts for.
+- `restoreWorkbench(entry, bucket, { WORKBENCH, CODER })`: writes a restored
+  archive under its owner's id in this account and makes it current through the
+  object's `adopt(head)`, which refuses a workbench that already has files.

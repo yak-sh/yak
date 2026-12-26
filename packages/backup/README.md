@@ -80,6 +80,60 @@ records and verifies byte counts separately. Optional JSON `metadata` must fit
 with the entry in one inventory page. A source can expose a small-file pack as
 one entry and describe its members in `metadata` or in the body.
 
+An entry whose bytes were replaced or deleted before they were read throws
+`Superseded` from `open()` or its stream. The backup takes the entry it carries
+instead, or leaves that entry out where it carries none.
+
+## Copying a live bucket
+
+`bucketEntries(files)` in `@yaks/backup/bucket` makes entries of every object in
+a bucket that people keep writing to. `files` gives the `name` its objects are
+restored by and the `bucket`, whose `get` and `list` are those of Cloudflare's
+`R2Bucket`. An object is read only while its key still holds the version that
+was listed.
+
+```ts
+import { bucketEntries, filesOf, settledOf } from '@yaks/backup/bucket'
+import { memoryBucket } from '@yaks/blob/memory'
+import { equal } from '@yaks/testing'
+
+let { bucket } = memoryBucket()
+await bucket.put('notes/1', 'hello')
+
+let read: string[] = []
+for await (let entry of bucketEntries({ name: 'files', bucket })) {
+  let restored = { metadata: entry.metadata, body: await entry.open() }
+  let settled = await settledOf(restored)
+  if (settled) {
+    equal(settled.missing, [])
+    continue
+  }
+  for await (let { version, body } of filesOf(restored)) {
+    read.push(version.key, await new Response(body).text())
+  }
+}
+equal(read, ['notes/1', 'hello'])
+```
+
+After the first copy the bucket is listed again, and what landed or moved is
+copied, until a listing and everything it names were copied. A bucket that has
+not settled after `SETTLES` (8) listings fails the backup. Two options say what
+is named:
+
+- `names(key)`: the prefixes holding what the object at `key` names, such as the
+  pinned files of a release's index. They are listed again after a new one is
+  seen, since the first listing may have passed them.
+- `references()`: keys the rest of the backup names. One that is not in the
+  bucket is recorded as missing with what names it, and doesn't fail the backup.
+
+The last entry holds what settling found. A file copied and then replaced or
+deleted is still in the backup, so a restore puts back only the versions that
+`settled.stands(version)` accepts.
+
+An object over `SMALL` (256 KiB) is an entry of its own. Smaller ones share
+packs of at most 4 MB and 400 objects, each holding objects uploaded on one day,
+because one changed member resends its whole pack.
+
 ## Destination and retention
 
 A **destination** implements `put(name, ciphertext, expiresAt)` and

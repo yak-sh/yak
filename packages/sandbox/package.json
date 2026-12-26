@@ -10,6 +10,7 @@
     "./space": "./space.ts",
     "./awake": "./awake.ts",
     "./recovery": "./recovery.ts",
+    "./backup": "./backup.ts",
     "./bubblewrap": "./bubblewrap.ts",
     "./pve": "./pve.ts",
     "./effects": "./effects.ts",
@@ -35,6 +36,7 @@
   "license": "Apache-2.0",
   "description": "Containers and jails recorded separately from computers, with provisioning intentions and confirmed disposal in the graph.",
   "dependencies": {
+    "@yaks/backup": "0.2.43",
     "@yaks/blob": "0.2.43",
     "@yaks/builders": "0.2.43",
     "@yaks/durable-object": "0.2.43",

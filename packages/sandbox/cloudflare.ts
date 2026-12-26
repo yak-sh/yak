@@ -229,6 +229,11 @@ export let lending = async (
   within: string,
 ): Promise<Lent[]> => (await store.read(`.lent.within=${within}`)).map(lentOf)
 
+/** Every sandbox any group has lent. */
+export let everyLent = async (
+  store: Pick<Lending, 'read'>,
+): Promise<Lent[]> => (await store.read('.lent')).map(lentOf)
+
 /** Every linked machine's sandbox awake now, whichever group's, read past any
  * cache: which machine a container's own call is made for. */
 export let linkedAwake = async (

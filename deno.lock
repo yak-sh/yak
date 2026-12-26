@@ -3821,6 +3821,7 @@
       "packages/backup": {
         "packageJson": {
           "dependencies": [
+            "npm:@yaks/blob@0.2.43",
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/outside@0.2.43",
             "npm:@yaks/testing@0.2.43",
@@ -6197,6 +6198,7 @@
             "npm:@yaks/alias@0.2.43",
             "npm:@yaks/api@0.2.43",
             "npm:@yaks/archetype@0.2.43",
+            "npm:@yaks/backup@0.2.43",
             "npm:@yaks/blob@0.2.43",
             "npm:@yaks/browser@0.2.43",
             "npm:@yaks/builders@0.2.43",
@@ -6241,6 +6243,7 @@
             "npm:@yaks/push@0.2.43",
             "npm:@yaks/query@0.2.43",
             "npm:@yaks/ram@0.2.43",
+            "npm:@yaks/sandbox@0.2.43",
             "npm:@yaks/secrets@0.2.43",
             "npm:@yaks/session@0.2.43",
             "npm:@yaks/speech@0.2.43",
@@ -6596,6 +6599,7 @@
       "packages/sandbox": {
         "packageJson": {
           "dependencies": [
+            "npm:@yaks/backup@0.2.43",
             "npm:@yaks/blob@0.2.43",
             "npm:@yaks/builders@0.2.43",
             "npm:@yaks/durable-object@0.2.43",
