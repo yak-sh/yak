@@ -3,9 +3,9 @@
 // connection; and generates images into the store it was lent.
 
 import { test } from '@yaks/testing'
-import { assertEquals, assertRejects, assertThrows } from '@std/assert'
+import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
 import { Refused } from '@yaks/graph/errors'
-import { type Lent, listPrice, ModelError } from '@yaks/model'
+import { type Lent, listPrice, ModelError, modelReads } from '@yaks/model'
 import { CODEX, OPENAI } from './credential.ts'
 import {
   configuredImages,
@@ -67,6 +67,40 @@ test('codex signs in with the selected Codex login only, even with API credentia
   authMode = 'apikey'
   await assertRejects(ask, ModelError, 'selected Codex login')
   assertEquals(requests.length, 1)
+})
+
+test('codex reads the pictures its models see, and sends them as pictures', async () => {
+  let access = token('seat')
+  let sent: string[] = []
+  let { codex } = providers(
+    lent({
+      accountFile: () =>
+        Promise.resolve(JSON.stringify({
+          auth_mode: 'chatgpt',
+          tokens: { access_token: access, account_id: 'seat' },
+        })),
+      fetch: async (input, init) => {
+        sent.push(await new Request(input, init).text())
+        return Response.json({}, { status: 401 })
+      },
+    }),
+    { images: false },
+  )
+  let bytes = new Uint8Array([1, 2, 3])
+  let reads = await modelReads(codex, 'gpt-6.3-astra')
+  assert(reads['image/png'] > 526_365)
+  assertEquals(
+    await modelReads(codex.subscription!.model, 'gpt-6.3-astra'),
+    reads,
+  )
+  await assertRejects(() =>
+    codex({
+      account: '/home/codex',
+      model: 'gpt-6.3-astra',
+      items: [{ kind: 'image', bytes, mediaType: 'image/png', label: 'Ad' }],
+      tools: [],
+    }), ModelError)
+  assert(sent[0].includes('"image_url":"data:image/png;base64,AQID"'))
 })
 
 test('text model metadata comes from the credential catalogue and published model limits', async () => {

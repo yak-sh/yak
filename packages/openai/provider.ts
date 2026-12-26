@@ -181,44 +181,47 @@ let authOf = (
 export let subscription = (
   lent: Pick<Lent, 'accountFile' | 'fetch' | 'env' | 'observe' | 'clock'>,
   options: Pick<Options, 'web'>,
-): Model =>
-async (req) => {
-  let raw = req.account && await lent.accountFile?.(req.account, 'auth.json')
-  let saved: {
-    auth_mode?: string
-    tokens?: {
-      access_token?: string
-      account_id?: string
+): Model => {
+  let ask: Model = async (req) => {
+    let raw = req.account && await lent.accountFile?.(req.account, 'auth.json')
+    let saved: {
+      auth_mode?: string
+      tokens?: {
+        access_token?: string
+        account_id?: string
+      }
+    } | undefined
+    try {
+      if (raw) saved = JSON.parse(raw)
+    } catch {
+      throw new ModelError(
+        'no_credential',
+        'The selected Codex login is unreadable',
+      )
     }
-  } | undefined
-  try {
-    if (raw) saved = JSON.parse(raw)
-  } catch {
-    throw new ModelError(
-      'no_credential',
-      'The selected Codex login is unreadable',
-    )
+    let token = saved?.tokens?.access_token
+    let credential = saved?.auth_mode == 'chatgpt' && typeof token == 'string'
+      ? fromChatGPT(token)
+      : undefined
+    if (!credential || credential.account !== saved?.tokens?.account_id) {
+      throw new ModelError(
+        'no_credential',
+        'The selected Codex login is unavailable',
+      )
+    }
+    let { responses } = await import('./responses.ts')
+    return responses({
+      credential: () => credential,
+      account: accountEid(req.account!),
+      fetch: lent.fetch,
+      observe: lent.observe,
+      clock: lent.clock,
+      redact: true,
+      web: options.web ?? lent.env('HARNESS_WEB') != '0',
+    })({ ...req, serviceTier: undefined })
   }
-  let token = saved?.tokens?.access_token
-  let credential = saved?.auth_mode == 'chatgpt' && typeof token == 'string'
-    ? fromChatGPT(token)
-    : undefined
-  if (!credential || credential.account !== saved?.tokens?.account_id) {
-    throw new ModelError(
-      'no_credential',
-      'The selected Codex login is unavailable',
-    )
-  }
-  let { responses } = await import('./responses.ts')
-  return responses({
-    credential: () => credential,
-    account: accountEid(req.account!),
-    fetch: lent.fetch,
-    observe: lent.observe,
-    clock: lent.clock,
-    redact: true,
-    web: options.web ?? lent.env('HARNESS_WEB') != '0',
-  })({ ...req, serviceTier: undefined })
+  // What it reads is known before a login is: a host asks before each step.
+  return Object.assign(ask, { reads, converts: true as const })
 }
 
 /** `openai`, served over what the host lends: a GPT Image model's name
