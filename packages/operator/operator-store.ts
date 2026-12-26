@@ -110,6 +110,30 @@ export type Bound = {
   stack?: Host['stack']
 }
 
+/** The Operator's store as `host` composed it. `lend` hears what its routes
+ * are lent, which a host asked by people alone lends none of. */
+export let graphedOver = (
+  host: Host,
+  lend: Graphed['lend'] = () => {},
+): Graphed => {
+  let known = naming(host.vocab, host.graph)
+  return {
+    g: host.graph,
+    fx: host.fx,
+    meaning: host.meaning,
+    vocab: host.vocab,
+    /** the chatter lent it for a platform (yaks.app's chat.ts
+     * `chatters`) */
+    chatter: (via: string) => host.chatters?.[via] ?? host.chatter?.(via),
+    known,
+    // A tool's answer as its reader reads it (@yaks/tools `drawing`).
+    readable: drawing(host.vocab, known),
+    over: host.over,
+    handler: host.handler,
+    lend,
+  }
+}
+
 /** What every composition of the Operator's store lends its plan, whatever
  * keeps its rows, and what it is once bound. */
 export let operatorBinding = (bound: Bound): {
@@ -159,24 +183,7 @@ export let operatorBinding = (bound: Bound): {
       apart,
       ...bound.effects,
     },
-    graphed: (host) => {
-      let known = naming(host.vocab, host.graph)
-      return {
-        g: host.graph,
-        fx: host.fx,
-        meaning: host.meaning,
-        vocab: host.vocab,
-        /** the chatter lent it for a platform (yaks.app's chat.ts
-         * `chatters`) */
-        chatter: (via: string) => host.chatters?.[via] ?? host.chatter?.(via),
-        known,
-        // A tool's answer as its reader reads it (@yaks/tools `drawing`).
-        readable: drawing(host.vocab, known),
-        over: host.over,
-        handler: host.handler,
-        lend: (lent) => void (doors = lent),
-      }
-    },
+    graphed: (host) => graphedOver(host, (lent) => void (doors = lent)),
   }
 }
 

@@ -37,7 +37,9 @@ export type Stored = Pick<Operator, 'store' | 'named'> & { door: OperatorApi }
 
 /** What an object and its Worker lend the people asking. */
 export type PersonLent = {
-  open: () => Promise<Stored>
+  open: () => Promise<
+    Pick<Stored, 'store' | 'named'> & { door: Pick<OperatorApi, 'answer'> }
+  >
   /** the Operator at work, made when it is first asked for */
   work: () => Promise<Operator>
   /** the alarm a write armed */

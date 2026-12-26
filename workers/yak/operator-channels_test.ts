@@ -1325,7 +1325,7 @@ let stuckId = await receive(stuck, {
 }, 'Make our church an app from these photos.')
 await stuck.fx.work(stuck.g, undefined, { passes: 1 })
 await stuck.fx.idle()
-let recovering = conversation(
+let recovering = waitingWords(
   (await conversationOf(stuck, '/chat', stuckId)).waiting,
 )
 await drain(stuck)

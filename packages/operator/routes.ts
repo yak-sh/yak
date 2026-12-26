@@ -9,7 +9,11 @@
 // is made from the store.
 import type { Arrived, Filter } from '@yaks/api'
 import { refuse as refusing } from '@yaks/api/refuse'
-import type { Route } from '@yaks/api/routed'
+import { answering, type Passing } from '@yaks/api/routed'
+import type { Host } from '@yaks/host'
+import { REACH } from '@yaks/platform/names'
+import { chatPath, managePath, manifestPath } from '@yaks/platform/routes'
+import { BOX, type PageOptions } from './page-options.ts'
 import type { Level } from '@yaks/member'
 import { writer } from '@yaks/member/app-authority'
 import type { Withholds } from '@yaks/model'
@@ -42,10 +46,10 @@ export let filter =
     }
   }
 
-/** Whom the kernel says it asks for: nobody's word where none asks. */
+/** Whom the kernel says it asks for: where none asks, the host says who. */
 export let arrived =
   (_host?: unknown, { lent }: Lending = {}): Arrived => (request) =>
-    lent ? writer(request) : null
+    lent ? writer(request) : undefined
 
 /** A person let in by their seat, as the Operator is asked by them. */
 export type Asker = {
@@ -292,12 +296,39 @@ let letIn =
     return answer({ ...asked, held, at })
   }
 
+// The conversation's page on a host of the person's own (./page-door.ts),
+// loaded once somebody opens it: a store a kernel asks never draws one.
+let paged = (host: Host, options: PageOptions = {}): Passing[] => {
+  if (!host.config?.person) return []
+  let door: Promise<Passing[]> | undefined
+  let slug = options.slug ?? BOX
+  let at = managePath('operator', slug)
+  return [
+    chatPath(slug),
+    chatPath(slug) + '/*',
+    manifestPath(slug),
+    at,
+    at + '/*',
+    REACH + '/*',
+  ].map((path) => ({
+    method: '*',
+    path,
+    handle: async (request) =>
+      answering(
+        await (door ??= import('./page-door.ts').then((m) =>
+          m.pageDoor(host, options)
+        )),
+        request,
+      ),
+  }))
+}
+
 /** `/operator/<name>`, each answering the kernel for the space it names. */
 export let routes = (
-  _host: unknown,
-  options: { lent?: () => Lent | undefined },
-): Route[] =>
-  [
+  host: Host,
+  options: Lending & { page?: PageOptions } = {},
+): Passing[] =>
+  !options.lent ? paged(host, options.page) : [
     ...Object.entries(kernels),
     ...Object.entries(seated).map(([name, answer]) =>
       [name, letIn(name, answer)] as const
