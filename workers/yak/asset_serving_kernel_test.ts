@@ -349,7 +349,9 @@ test("a stranger reads a private app's offered release, never its others", async
 })
 
 // A signed-in person's app route is remembered by the isolate that read it,
-// and a release made in another isolate does not reach that memory.
+// and a release made in another isolate does not reach that memory. A write to
+// the directory forgets routes, and one read while it runs is not kept, so what
+// a deploy and a page view leave running settles before a route is remembered.
 test('a file a release added answers where the route before it is remembered', async () => {
   let k = await kernel()
   try {
@@ -373,14 +375,21 @@ test('a file a release added answers where the route before it is remembered', a
       (await (await at('/page/')).text())
         .match(/\/page\/api\/assets\/[0-9a-f]{64}\/main\.js/)![0]
     await ship('one')
-    assertEquals((await at(await script())).status, 200)
+    let one = await script()
+    await k.settled()
+    assertEquals((await at(one)).status, 200)
     // The route as this isolate remembers it, put back once the release is
     // made, as if another isolate had made it.
     let remember = remembered(k, JSON.stringify([space, 'page', person]))
-    let { value: before } = await remember(() => Promise.reject())
+    let held = () =>
+      remember(() => Promise.reject(new Error('the route is not remembered')))
+    let { value: before } = await held()
     await ship('two')
+    let two = await script()
+    await k.settled()
     await remember(() => Promise.resolve(before))
-    let got = await at(await script())
+    assertEquals((await held()).value.app?.source, before.app?.source)
+    let got = await at(two)
     assertEquals([got.status, await got.text()], [200, "export let v = 'two'"])
   } finally {
     await k.stop()
