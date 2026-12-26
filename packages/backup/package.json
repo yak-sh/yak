@@ -9,7 +9,8 @@
     "./bucket": "./bucket.ts",
     "./exclusions": "./exclusions.ts",
     "./paged-types": "./paged-types.ts",
-    "./nightly": "./nightly.ts"
+    "./nightly": "./nightly.ts",
+    "./state": "./state.ts"
   },
   "runs": {
     ".": ["node", "worker"],
@@ -17,7 +18,8 @@
     "./b2": ["node"],
     "./bucket": ["node", "worker"],
     "./exclusions": ["node", "worker"],
-    "./nightly": ["node", "worker"]
+    "./nightly": ["node", "worker"],
+    "./state": ["node", "worker"]
   },
   "license": "Apache-2.0",
   "description": "Bounded, encrypted, versioned backup streams with verified restore.",
