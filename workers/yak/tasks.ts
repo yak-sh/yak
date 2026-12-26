@@ -17,7 +17,16 @@ import {
   taskAdd,
   tasksOf,
 } from '@yaks/operator/operator-tasks-page'
-import { storeApply, storeQuery } from './build-door.ts'
+import {
+  storeApply,
+  storeQuery,
+  storeTaskCall,
+  storeTaskQuery,
+} from './build-door.ts'
+import { taskDetailQuery, taskPageQuery } from '@yaks/operator/operator-tasks'
+import { calledOf } from '@yaks/operator/operator-calling'
+import type { TaskDetail } from '@yaks/task/page'
+import type { TaskAdded } from '@yaks/operator/operator-tasks-page'
 import { deskFrame, FRAMED } from '@yaks/dashboard/frame'
 import { corner } from '@yaks/friends/sidecar-view'
 import type { Space } from '@yaks/platform/directory-types'
@@ -53,6 +62,8 @@ export let tasksPage = (
   let here = talkPath('tasks', space.slug)
   let side: Promise<Beside> | undefined
   let beside = () => side ??= sidebar()
+  // During a rolling deploy an older object ignores the page's marker or
+  // refuses a viewer. Old tabs still POST the same HTML form to the kernel.
   let read = (item?: string) =>
     storeQuery(
       env,
@@ -60,19 +71,39 @@ export let tasksPage = (
       who,
       operatorTasks({ space: space.eid, item }),
     ) as Promise<Bundle[]>
+  let ask = (q: string) =>
+    storeTaskQuery(env, space, who, q).catch((error) => {
+      if (error.status != 403) throw error
+      return undefined
+    })
   return tasksAt(req, href, {
     person: who.person,
     paths: pathsIn(space.slug, writes(who.role)),
-    list: async () => tasksOf(await read()),
+    list: async () => {
+      let found = await ask(taskPageQuery(who.person))
+      return found && !Array.isArray(found)
+        ? found as { rows: Bundle[]; more: number }
+        : tasksOf(await read())
+    },
     detail: async (item) => {
       // The frame's own read starts beside this one.
       if (!href.searchParams.has('popup')) beside().catch(() => {})
-      return detailOf(await read(item))
+      let found = await ask(taskDetailQuery(item))
+      return found === undefined || Array.isArray(found)
+        ? detailOf(await read(item))
+        : found as TaskDetail | null
     },
     add: who.administrative ? undefined : async (adding) => {
-      let { request, task } = addedOf(
-        await storeApply(env, space, who, [taskAdd(adding)]),
-      )
+      let { request, task } = await storeTaskCall(
+        env,
+        space,
+        who,
+        adding.id,
+        adding.title,
+      ).then((rows) => calledOf(rows) as TaskAdded, async (error) => {
+        if (error.status != 403) throw error
+        return addedOf(await storeApply(env, space, who, [taskAdd(adding)]))
+      })
       return url(
         env,
         writes(who.role)

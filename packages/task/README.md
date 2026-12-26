@@ -645,6 +645,11 @@ open tasks under what they are filed in, a search over those lists, and one
 task's detail. `TaskPaths` says where its links lead. `@yaks/task/rows` reads a
 row as a line of that page.
 
+`asksOf(has, person)` from `@yaks/task/queries` supplies the graph queries for
+assigned tasks, the open queue and its count, goals, and projects. `has` tests
+whether the store declares a component. A host can use the same queries as the
+browsing view under its own read policy.
+
 `tasksAt(request, url, host)` from `@yaks/task/door` answers the page's address:
 the lists, one entity at `?item=<eid>`, that entity alone with `&popup`, and the
 form that adds a task. The host says who is asking, reads and adds for them, and

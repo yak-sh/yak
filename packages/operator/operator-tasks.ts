@@ -1,16 +1,34 @@
-import type { Bundle, Comp, Graph } from '@yaks/graph'
-import { derivedEid, minted } from '@yaks/graph/identity'
-import { line, parse } from '@yaks/query'
+import {
+  answers,
+  type Bundle,
+  type Comp,
+  type Graph,
+  type ReadOpts,
+} from '@yaks/graph'
+import { derivedEid, minted, substitute } from '@yaks/graph/identity'
+import {
+  and,
+  batch,
+  eq,
+  fields,
+  line,
+  list,
+  ne,
+  parse,
+  stringify,
+  whole,
+} from '@yaks/query'
+import { asksOf, taskRows } from '@yaks/task/queries'
+import { runs } from '@yaks/task/tools'
 import { type Asked, handOver, type Offer, ready } from '@yaks/task'
 import { type Level, writes } from '@yaks/member'
-import { ownerOf, seenBy } from './operator-access.ts'
+import { ownerOf, seenBy, sight } from './operator-access.ts'
 import { SUMMARIES } from './operator-summary-move.ts'
 import { spaceOf, type Store } from './operator-root.ts'
 import type { Give } from './operator-given.ts'
 import { conversationTask } from './task-rows.ts'
 import type { TaskDetail } from '@yaks/task/page'
 import { taskPart, taskWord } from '@yaks/task/rows'
-import { taskText } from '@yaks/task/text'
 import { refuse } from '@yaks/tools/arguments'
 import { receive } from './operator-receive.ts'
 import type { OperatorStore } from './operator-store.ts'
@@ -49,17 +67,9 @@ export let opensItem = async (
   return !conversationTasks(links).has(item)
 }
 
-// The Tasks page and the Operator work from the same list. Only the store
-// can identify another person's old chat anchors. Read the work itself with
-// the reader's permissions.
-export let openTasks = async (
-  store: Pick<Graph, 'read'>,
-  reader: Pick<Graph, 'read'>,
-): Promise<Bundle[]> => {
-  let tasks = await reader.read(
-    line`.task.status=open,wip&(!decision|!decided)&.fields=doc.title,task.status,decision.question,blocked.on,filed&.order=queue`,
-  )
-  if (!tasks.length) return []
+// Read links as the store, not the page reader: the conversations they name
+// may be private, but their own tasks do not belong in the shared queue.
+let hiddenTasks = async (store: Pick<Graph, 'read'>) => {
   let [links, repairs] = await Promise.all([
     store.read(
       line`.contains&(.edge.to.works_for|.edge.to.operator_session)&.fields=edge.from,edge.to`,
@@ -70,9 +80,12 @@ export let openTasks = async (
   ])
   let hidden = conversationTasks(links)
   for (let link of repairs) hidden.add(String((link.edge as Comp).from))
-  let shown = tasks.filter((task) => !hidden.has(task.entity.eid))
+  return hidden
+}
+
+let agentNames = async (store: Pick<Graph, 'read'>, shown: Bundle[]) => {
   // Work an agent has under way names what it changes, so it is listed there.
-  let going = shown.filter((b) => (b.task as Comp).status == 'wip')
+  let going = shown.filter((b) => (b.task as Comp | undefined)?.status == 'wip')
     .map((b) => b.entity.eid)
   if (!going.length) return shown
   let changes = await store.read(
@@ -92,8 +105,51 @@ export let openTasks = async (
     let change = by.get(b.entity.eid) as Comp | undefined
     if (!change) return b
     let relayed = agents.get(String(change.session))
-    return { ...b, session_change: change, ...relayed ? { relayed } : {} }
+    return {
+      ...b,
+      session_change: { target: change.target },
+      ...relayed ? { relayed } : {},
+    }
   })
+}
+
+/** The shared Tasks view's ordinary queries, in order. App groups are
+ * already read by the space frame; the store's projects aren't shown here. */
+export let taskPageQuery = (person: string): string => {
+  let { needs, goals, tasks, count } = asksOf(() => true, person)
+  return [needs, goals, tasks, count].join('; ')
+}
+
+/** The Tasks view's answers as a space member, including a read-only seat. */
+export let taskPageRows = async (
+  store: OperatorStore,
+  person: string,
+  query: string,
+): Promise<{ rows: Bundle[]; more: number }> => {
+  let hidden = await hiddenTasks(store.g)
+  let { visibility } = sight(store, { person, member: true })
+  let entity = visibility.entity!
+  let opts: ReadOpts = hidden.size
+    ? {
+      visibility: {
+        ...visibility,
+        entity: and(
+          typeof entity == 'string' ? parse(entity) : entity,
+          ne('entity.eid', list(...hidden)),
+        ),
+      },
+    }
+    : { visibility }
+  let [needs, goals, tasks, count] = await answers(store.g, batch(query), opts)
+  let rows = taskRows(needs as Bundle[], goals as Bundle[], tasks as Bundle[])
+  return {
+    rows: await agentNames(store.g, rows),
+    more: Math.max(
+      0,
+      (count as { count: number }).count -
+        rows.filter((b) => b.task && !b.goal).length,
+    ),
+  }
 }
 
 /** The tasks an Operator may take up, in the order to take them
@@ -254,7 +310,7 @@ let workOf = async (
       line`.session_change.task=${item} .order=-session_change.at .limit=20`,
     ),
     graph.read(line`.commit.target=${item}&?commit&?created .limit=20`),
-    graph.get([item], ['claim']),
+    store.g.get([item], ['claim']),
   ])
   let of = (b: Bundle | undefined, name: string) =>
     (b?.[name] ?? {}) as Record<string, string | undefined>
@@ -295,32 +351,46 @@ let workOf = async (
   }
 }
 
-let detailOf = async (
+let DETAIL = [
+  'task',
+  'doc',
+  'filed',
+  'decision',
+  'decided',
+  'goal',
+  'blocked',
+  'completed',
+  'cancelled',
+  'memory',
+  'entry',
+  'content',
+  'comment',
+  'created',
+  'prompt',
+  'notice',
+]
+
+/** The ordinary query for a task or other entity opened from the page. */
+export let taskDetailQuery = (item: string): string =>
+  stringify(and(eq('entity.eid', item), fields(...DETAIL)))
+
+/** The eid named by exactly the detail query; no extra clauses are allowed. */
+export let taskDetailItem = (query: string): string | undefined => {
+  let item = /^\.entity\.eid=([a-f0-9-]+)&/.exec(query)?.[1]
+  return item && minted(item) && query == taskDetailQuery(item)
+    ? item
+    : undefined
+}
+
+/** The visible entity and the public work facts attached to it. */
+export let taskPageDetail = async (
   store: OperatorStore,
   who: Opener,
   item: string,
 ): Promise<TaskDetail | null> => {
   if (!minted(item)) return null
-  let reader = { person: who.person, member: true }
-  let graph = seenBy(store, reader)
-  let [row] = await graph.get([item], [
-    'task',
-    'doc',
-    'filed',
-    'decision',
-    'decided',
-    'goal',
-    'blocked',
-    'completed',
-    'cancelled',
-    'memory',
-    'entry',
-    'content',
-    'comment',
-    'created',
-    'prompt',
-    'notice',
-  ])
+  let graph = seenBy(store, { person: who.person, member: true })
+  let [row] = await graph.read(whole(taskDetailQuery(item)))
   if (!row || !await opensItem(store, who, row)) return null
   if (!row.task) return { row: (await store.readable([row]))[0] }
   let [[old], [arrived], [carried]] = await Promise.all([
@@ -355,7 +425,8 @@ let detailOf = async (
   }
 }
 
-let addFromPage = async (
+/** File the task and its Operator intake as one replayable write. */
+export let addFromPage = async (
   store: OperatorStore,
   who: Opener,
   form: TaskAdding,
@@ -371,22 +442,17 @@ let addFromPage = async (
     'tasks-page|' + JSON.stringify([space, person, id, text.trim()]),
   )
   let task = derivedEid(`tasks-page-task|${request}`)
-  let doc = taskText(text)
+  let rows = await runs().task_new!({
+    entity: { eid: id },
+    call: { args: { title: text, project: space } },
+  }, store.g)
+  let first = substitute(rows, store.g.vocab, new Map([['$task', task]]))
+    .map((row) => ({ ...row, $actor: { by: person } }))
   await receive(
     store,
     { space, person, channel: 'chat', task, about: task },
     text,
-    {
-      id: request,
-      title: doc.title,
-      first: [{
-        entity: { eid: task },
-        task: {},
-        doc,
-        filed: { project: space },
-        $actor: { by: person },
-      }],
-    },
+    { id: request, title: taskWord(taskPart(first[0], 'doc')?.title), first },
   )
   return { request, task }
 }
@@ -403,13 +469,9 @@ export let pageTasks = (
   add: (adding: TaskAdding) => Promise<TaskAdded>
 } => ({
   read: async (item) => {
-    if (item != null) return detailOf(store, who, item)
-    let graph = seenBy(store, { person: who.person, member: true })
-    let [tasks, goals] = await Promise.all([
-      openTasks(store.g, graph),
-      graph.read(line`.goal ?doc`),
-    ])
-    return [...goals, ...tasks]
+    if (item != null) return taskPageDetail(store, who, item)
+    return (await taskPageRows(store, who.person, taskPageQuery(who.person)))
+      .rows
   },
   add: async (adding) => {
     let filed = await addFromPage(store, who, adding)

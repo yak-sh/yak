@@ -13,7 +13,7 @@ import { operatorMemory } from './testing.ts'
 import { type Asker, operatorApi } from './operator-api.ts'
 import { worked } from './app-working.ts'
 import { line } from '@yaks/query'
-import { pageTasks } from './operator-tasks.ts'
+import { pageTasks, taskDetailQuery, taskPageQuery } from './operator-tasks.ts'
 import { conversationRead, historyIn, sentIn } from './operator-host.ts'
 import { handOver } from './operator-handover.ts'
 import { outdated } from './operator-outdated.ts'
@@ -36,6 +36,7 @@ import {
   taskAdd,
   tasksOf,
 } from './operator-tasks-page.ts'
+import type { TaskDetail } from '@yaks/task/page'
 import { taskItem } from '@yaks/task/rows'
 import type { Bundle } from '@yaks/graph'
 
@@ -294,6 +295,35 @@ test('a task is added on the Tasks page once, and nothing is written beside it',
   equal(await refused([other, change], kernel), 403)
 })
 
+test('the Tasks page runs only the shared queries and one replayable task_new', async () => {
+  let reader: Asker = { ...browser, taskSeat: 'viewer' }
+  let add = operatorCalling({
+    id: id(),
+    to: 'task_new',
+    args: { title: 'Sort the scores' },
+  })
+  equal(await refused(add, browser), 403)
+  equal(
+    await refused([...add, { entity: { eid: id() }, task: {} }], reader),
+    403,
+  )
+  equal((await post(reader, '/query', { q: '.task' })).status, 403)
+  let [first, again] = await Promise.all([
+    apply(add, reader),
+    apply(add, reader),
+  ])
+  equal(first, again)
+  let { task, request } = calledOf(first) as { task: string; request: string }
+  let [filed, arrived] = await store.g.get([task, request], [
+    'task',
+    'operator_arrival',
+    'doc',
+  ])
+  ok(filed.task)
+  equal((arrived.operator_arrival as { about: string }).about, task)
+  equal((arrived.doc as { body: string }).body, 'Sort the scores')
+})
+
 test('a task on the Tasks page shows the request behind it, the agent on it and what it released', async () => {
   let app = id()
   let talk = { agent: 'ChatGPT', conversation: 'c2' }
@@ -305,9 +335,16 @@ test('a task on the Tasks page shows the request behind it, the agent on it and 
       words: 'Can it have a map?',
     }, Date.now()) as Promise<{ task: string }>
   let { task } = await change()
-  let row = tasksOf(await page()).find((b) => b.entity.eid == task)!
+  let reader: Asker = { person: id(), space, taskSeat: 'viewer' }
+  let listed =
+    await (await post(reader, '/query', { q: taskPageQuery(reader.person) }))
+      .json() as { rows: Bundle[] }
+  let row = listed.rows.find((b) => b.entity.eid == task)!
   equal((row.session_change as { target: string }).target, app)
-  let going = detailOf(await page(task))!
+  let detail = async () =>
+    (await (await post(reader, '/query', { q: taskDetailQuery(task) }))
+      .json()) as TaskDetail
+  let going = await detail()
   equal(taskItem(going.row, ada)?.title, 'Unnamed work by ChatGPT')
   equal(going.requests, ['Can it have a map?'])
   equal(going.agents!.map((a) => [a.agent, a.now]), [['ChatGPT', true]])
@@ -315,7 +352,7 @@ test('a task on the Tasks page shows the request behind it, the agent on it and 
     did: 'app_deploy',
     release: { commit: 'b'.repeat(40), message: 'Add a map' },
   })
-  let done = detailOf(await page(task))!
+  let done = await detail()
   equal(done.releases, ['Add a map'])
   equal(done.agents!.map((a) => a.now), [false])
 })

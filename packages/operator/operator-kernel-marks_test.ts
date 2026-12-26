@@ -11,6 +11,7 @@ import {
   INSPECT,
   KEPT,
   marked,
+  TASKS,
 } from './operator-kernel-marks.ts'
 
 let kernel = new Headers({ [KEPT]: '1', [INSPECT]: '1' })
@@ -67,6 +68,18 @@ test('a viewer searches and uses the Tasks page, and asks nothing else', async (
   equal(await viewing(q(search + '; .task')), false)
   equal(await viewing(asks('/api/apply', [add, change])), false)
   equal(await viewing(asks('/api/apply', [change])), false)
+})
+
+test('only the kernel can vouch for a Tasks request', async () => {
+  let ask = (headers: Record<string, string>) =>
+    viewing(
+      new Request(
+        'https://builder/api/query',
+        { method: 'POST', headers, body: JSON.stringify({ q: '.task' }) },
+      ),
+    )
+  equal(await ask({ [TASKS]: '1' }), false)
+  equal(await ask({ [TASKS]: '1', 'x-yak-kernel': '1' }), true)
 })
 
 test('a chat line is its own person’s, and nobody else’s words are', () => {

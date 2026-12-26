@@ -13,6 +13,15 @@
 // (operator-host.ts `operatorFrames`).
 // A socket stands by its person's seat in the space (@yaks/durable-object/seats):
 // once they no longer write there it hears nothing more, and closes.
+import { TASKS } from './operator-kernel-marks.ts'
+import {
+  addFromPage,
+  taskDetailItem,
+  taskPageDetail,
+  taskPageQuery,
+  taskPageRows,
+} from './operator-tasks.ts'
+import { minted } from '@yaks/graph/identity'
 import { calledRow, type Calling, callingAsked } from './operator-calling.ts'
 import {
   type HistoryAsked,
@@ -150,6 +159,7 @@ export type Asker = {
   person: string
   space: string
   contentApp?: string
+  taskSeat?: Level
   /** the platform's admin inspecting the store, on the kernel's own word
    * (build-door.ts `INSPECT`): every row is read, whoever's it is */
   whole?: boolean
@@ -250,10 +260,31 @@ let bundlesIn = (body: string): Bundle[] => {
   }
 }
 
+// A page-only task_new is one title and a replay id. No plan, filing,
+// unrelated patches or caller-supplied identity may ride on this grant.
+let pageAdd = (bundles: Bundle[]): TaskAdding | undefined => {
+  let called = callingAsked(bundles)
+  if (
+    !called || bundles.length != 1 || called.to != 'task_new' ||
+    !minted(called.id) || called.talk
+  ) return
+  let { args, id } = called
+  return typeof args.title == 'string' && Object.keys(args).length == 1 &&
+      Object.keys(bundles[0].call as object).length == 2
+    ? { id, title: args.title }
+    : undefined
+}
+
 /** Whether a request is one a viewer of the space may make here: a site
  * search, the Tasks page, or a task added on it, and nothing else. */
 export let viewing = async (request: Request): Promise<boolean> => {
   let url = new URL(request.url)
+  if (
+    request.headers.get(TASKS) == '1' &&
+    request.headers.get('x-yak-kernel') == '1'
+  ) {
+    return url.pathname == '/api/query' || url.pathname == '/api/apply'
+  }
   if (url.pathname == '/api/apply') {
     return !!addAsked(bundlesIn(await request.clone().text()))
   }
@@ -524,11 +555,29 @@ export let operatorApi = (
     who: Asker,
     administrative: boolean,
   ): Promise<Response> => {
-    if (who.whole) return await as(who)(request)
+    if (who.whole && !who.taskSeat) return await as(who)(request)
     let said = request.method == 'POST'
       ? await request.clone().text()
       : new URL(request.url).searchParams.get('q') ?? ''
     let line = request.method == 'POST' ? lineIn(said) : said
+    if (who.taskSeat && !who.contentApp) {
+      let item = taskDetailItem(line)
+      if (item) {
+        return Response.json(
+          await taskPageDetail(store, {
+            ...who,
+            role: who.taskSeat,
+            administrative,
+          }, item),
+        )
+      }
+      if (line == taskPageQuery(who.person)) {
+        return Response.json(await taskPageRows(store, who.person, line))
+      }
+      return Response.json({ message: 'Not a Tasks page query.' }, {
+        status: 403,
+      })
+    }
     let reading = readingAsked(line)
     if (reading) return conversed(reading, who)
     if (!who.contentApp) {
@@ -689,6 +738,19 @@ export let operatorApi = (
     // here says the object has no such door (operator-page.ts `storeAnswer`).
     let missing = (message: string) =>
       Response.json({ error: 'Denied', message }, { status: 403 })
+    if (who.taskSeat) {
+      let adding = pageAdd(bundles)
+      if (!adding || who.contentApp || administrative) {
+        return missing('Not a Tasks page submission.')
+      }
+      let added = await addFromPage(
+        store,
+        { ...who, role: who.taskSeat },
+        adding,
+      )
+      await who.arming?.()
+      return Response.json([calledRow(adding.id, added)])
+    }
     let retry = retryAsked(bundles)
     if (retry) {
       let row = await retried(store, who, retry, administrative)

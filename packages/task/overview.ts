@@ -7,34 +7,15 @@
  */
 import { createElement as h, type JSX } from 'react'
 import { ErrorNotice, Loading } from '@yaks/ui/parts'
-import type { Answer, Asks, Props, View } from '@yaks/inspect'
-import type { Vocab } from '@yaks/vocab'
+import type { Answer, Props, View } from '@yaks/inspect'
 import { tasksSearch, tasksView } from './page.ts'
 import { taskPart, taskWord } from './rows.ts'
 
-/** How many rows each list reads. */
-export let LISTED = 100
+import { asksOf as queries, taskRows } from './queries.ts'
+import type { Vocab } from '@yaks/vocab'
 
-// Unfinished work, but for questions already answered.
-let OPEN = '.task.status=open,wip&(!decision|!decided)'
-
-/** What the page asks of a graph with this vocabulary, for `person`: the
- * lists of a package it does not load are left out. */
-export let asksOf = (vocab: Vocab, person?: string): Asks => {
-  let filed = !!vocab.comp('filed')
-  let shown = ['task', 'doc', 'decision', 'decided', 'blocked', 'filed']
-    .filter((name) => vocab.comp(name)).map((name) => `&?${name}`).join('')
-  let read = shown + (filed ? '&.order=queue' : '') + `&.limit=${LISTED}`
-  return {
-    tasks: OPEN + read,
-    count: `${OPEN}&.count`,
-    ...filed && person
-      ? { needs: `${OPEN}&.filed.assignee=${person}${read}` }
-      : {},
-    ...vocab.comp('goal') ? { goals: `.goal&?doc&.limit=${LISTED}` } : {},
-    ...vocab.comp('project') ? { projects: '.project&?doc' } : {},
-  }
-}
+export let asksOf = (vocab: Vocab, person?: string): Record<string, string> =>
+  queries((name) => !!vocab.comp(name), person)
 
 /** The page: what needs the person, the goals, and the open tasks. */
 export let TasksPage = ({ io }: Props): JSX.Element => {
@@ -45,9 +26,7 @@ export let TasksPage = ({ io }: Props): JSX.Element => {
   if (failed) return h(ErrorNotice, null, failed.error)
   if (!answers.every((a) => a.ready)) return h(Loading, null, 'Loading tasks…')
   let rows = (name: string) => got[name]?.rows ?? []
-  let seen = new Set<string>()
-  let all = [...rows('needs'), ...rows('goals'), ...rows('tasks')]
-    .filter((b) => !seen.has(b.entity.eid) && !!seen.add(b.entity.eid))
+  let all = taskRows(rows('needs'), rows('goals'), rows('tasks'))
   let left = (got.count?.count ?? 0) -
     all.filter((b) => b.task && !b.goal).length
   return h(

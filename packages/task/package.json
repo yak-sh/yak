@@ -12,6 +12,7 @@
     "./views": "./views.ts",
     "./page": "./page.ts",
     "./rows": "./rows.ts",
+    "./queries": "./queries.ts",
     "./door": "./door.ts"
   },
   "runs": {

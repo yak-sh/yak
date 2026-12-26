@@ -18,7 +18,7 @@ import type { HistoryAsked } from './operator-history.ts'
 import type { conversationRead } from './operator-host.ts'
 import type { Inspecting } from './operator-inspect.ts'
 import type { Joining } from './operator-join.ts'
-import { everyoneAsked, marked } from './operator-kernel-marks.ts'
+import { everyoneAsked, marked, TASKS } from './operator-kernel-marks.ts'
 import type { Pressing } from './operator-press.ts'
 import type { Reading } from './operator-reading.ts'
 import type { paintWith } from './operator-render.ts'
@@ -131,6 +131,10 @@ export let personDoor = (lent: PersonLent): PersonDoor => {
       person,
       space: spaceId,
       contentApp,
+      ...role && !contentApp && request.headers.get(TASKS) == '1' &&
+          request.headers.get('x-yak-kernel') == '1'
+        ? { taskSeat: role }
+        : {},
       search: async (q: string) => {
         let { operatorJump } = await import('./operator-jump.ts')
         return operatorJump(read.store, space, { person, role }, q)

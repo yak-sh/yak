@@ -32,7 +32,7 @@ export type TasksHost = {
   person: string
   paths: TaskPaths
   /** The open work and goals the person may see. */
-  list: () => Promise<Bundle[]>
+  list: () => Promise<Bundle[] | { rows: Bundle[]; more: number }>
   /** One entity, or null where the person may not open it. */
   detail: (item: string) => Promise<TaskDetail | null>
   /** Files a task on the id its form chose, once however often it is sent, and
@@ -80,13 +80,17 @@ export let tasksAt = async (
   }
   if (item != null && !minted(item) || popup && !item) return host.missing()
   if (!item) {
-    let [rows, groups] = await Promise.all([host.list(), host.groups()])
+    let [listed, groups] = await Promise.all([host.list(), host.groups()])
+    let { rows, more } = Array.isArray(listed)
+      ? { rows: listed, more: 0 }
+      : listed
     return host.frame({
       title: 'Tasks',
       item: false,
       status: draft?.error ? 400 : 200,
       content: tasksView(host.paths, host.person, rows, groups, {
         draft,
+        more,
         rest: host.rest,
       }),
     })

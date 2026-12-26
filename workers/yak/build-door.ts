@@ -5,6 +5,7 @@ import {
   INSPECT,
   KEPT,
   paged,
+  TASKS,
 } from '@yaks/operator/operator-kernel-marks'
 export { carried, INSPECT, KEPT, paged }
 import {
@@ -451,6 +452,35 @@ let storeDoor = async (
 /** What `q` answers in the space's Operator store, as `who` reads it. */
 export let storeQuery = (env: Env, space: Space, who: Who, q: string) =>
   storeDoor(env, space, who, 'query', { q }, { readOnly: true })
+
+/** The shared Tasks query, at the kernel's word about the page and seat. */
+export let storeTaskQuery = (env: Env, space: Space, who: Who, q: string) =>
+  storeDoor(env, space, who, 'query', { q }, { readOnly: true }, {
+    [TASKS]: '1',
+    'x-yak-kernel': '1',
+  })
+
+/** The Tasks form's replayable call, with the form's id. */
+export let storeTaskCall = (
+  env: Env,
+  space: Space,
+  who: Who,
+  id: string,
+  title: string,
+) =>
+  storeDoor(
+    env,
+    space,
+    who,
+    'apply',
+    operatorCalling({
+      id,
+      to: 'task_new',
+      args: { title },
+    }),
+    { replayable: true },
+    { [TASKS]: '1', 'x-yak-kernel': '1' },
+  ) as Promise<Bundle[]>
 
 /** The skills `space` keeps, as the caller reads its Operator's store. */
 export let storeSkills = async (
