@@ -78,6 +78,9 @@ one.
   output entities.
 - **@yaks/canvas**: Represents canvases, cards, viewports, and split layouts as
   graph components and supplies geometry functions for rendering them.
+- **@yaks/chat**: Chat platforms as plugins: a message said in a room, who said
+  it, and the reply, for any platform (Discord, Slack, …) that gives itself as
+  data.
 - **@yaks/cli**: The yak command line: it opens the graph a config file names,
   or connects to an MCP server, and turns every tool it finds there into a
   subcommand parsed through that tool's own input schema.
@@ -231,6 +234,9 @@ one.
 - **@yaks/persona**: Who is acting and with what instructions — the people a
   graph knows, the personas an agent runs with, the skills it loads on demand,
   and a persona rendered as one markdown document.
+- **@yaks/phone**: Phone numbers, provider selection, consent, texts and
+  delivery outcomes in the graph, through a provider supplied at the transport
+  boundary.
 - **@yaks/photo-filter**: Photo filters as data: color matrices read from CSS
   filter functions, drawn with WebGL on a live camera preview and on any stored
   photo, and kept as a setting on the photo's entity so the original upload

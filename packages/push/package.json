@@ -9,7 +9,8 @@
     "./worker": "./worker.js",
     "./vocab": "./vocab.ts",
     "./testing": "./testing.ts",
-    "./delivery": "./delivery.ts"
+    "./delivery": "./delivery.ts",
+    "./ui": "./ui.ts"
   },
   "runs": {
     ".": [
@@ -23,6 +24,9 @@
     ],
     "./vocab": [
       "browser"
+    ],
+    "./ui": [
+      "browser"
     ]
   },
   "license": "Apache-2.0",
@@ -30,11 +34,18 @@
   "dependencies": {
     "@yaks/outside": "0.2.43",
     "@yaks/graph": "0.2.43",
-    "@yaks/vocab": "0.2.43"
+    "@yaks/vocab": "0.2.43",
+    "@yaks/ui": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
     "@yaks/testing": "0.2.43",
-    "preact": "10.29.7"
+    "preact": "10.29.7",
+    "linkedom": "^0.18.12",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "peerDependencies": {
+    "react": "^18.3.0 || ^19.0.0"
   }
 }

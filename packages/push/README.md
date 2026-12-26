@@ -321,6 +321,14 @@ equal(
 )
 ```
 
+## On a page
+
+`PushDevice` of `@yaks/push/ui` is this browser's line on a card of alerts:
+whether it shows notifications, and the button that turns them on. It is drawn
+hidden, since only the browser knows; the page's script fills
+`[data-push-status]` and `[data-push-connect]` from `device()` and shows it.
+`AlertsCard` of [@yaks/notify](../notify) holds it.
+
 ## Testing
 
 `browser(endpoint)` of `@yaks/push/testing` is a browser with keys of its own:

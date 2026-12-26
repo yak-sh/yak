@@ -584,6 +584,12 @@ let [phone] = texts('ana', '(269) 555-0142', true)
 equal(phone.phone, { number: '+12695550142' })
 ```
 
+`TextsCard` of `@yaks/phone/ui` is where a person agrees, changes their number
+or stops texts, and finds the numbers to text and call: a card of
+[@yaks/ui](../ui/README.md)'s parts holding the fields `number`, `agreed` and
+`code`. The host gives the consent box's words and the form that holds the card,
+and its script answers `[data-reveal]` and `[data-stop-texts]`.
+
 ## Calls
 
 A provider that takes calls adds `caller(options)` and `line` beside its sender,
@@ -653,6 +659,7 @@ equal(JSON.parse(line.clear()), { event: 'clear' })
 | `@yaks/phone/number-release` | `returnNumber`, `finishRelease`, `releaseStatus`: giving a number back, retried until the carrier confirms |
 | `@yaks/phone/number-upkeep`  | `month`, `orders`, `minutes`, `allowed`, `pointed`: the monthly and hourly work on held numbers            |
 | `@yaks/phone/resale`         | `MARKUP`, `numberPrice`, `usage`, `uses`, `many`                                                           |
+| `@yaks/phone/ui`             | `TextsCard`, `shown`: where a person agrees to texts, and a number as they read it                         |
 | `@yaks/phone/consent-rows`   | `agreeing(words)`: the rows that agree to texts                                                            |
 
 ## Limits

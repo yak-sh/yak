@@ -193,6 +193,31 @@ time. An archived one comes back on new activity: a comment, a knock, a change
 of state or the end of a snooze (`activityAt`, the rule [@yaks/inbox](../inbox)
 files threads by).
 
+## Choosing how alerts arrive
+
+`AlertsCard` of `@yaks/notify/ui` is where a person chooses how alerts reach
+them, a card of [@yaks/ui](../ui/README.md)'s parts. The host says what is known
+now (`Alerts`): the way chosen, the way alerts go, the browsers allowed, the
+number and the address. With `push`, the site's public VAPID key, it also offers
+browser notifications. It posts `channel`, one of `ALERTING`. The host's form
+holds the card, so where the choice is sent is the host's.
+
+```ts
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { AlertsCard } from '@yaks/notify/ui'
+import { match } from '@yaks/testing'
+
+let card = renderToStaticMarkup(h(AlertsCard, {
+  title: 'Alerts',
+  about: 'Choose how Ada reaches you.',
+  by: 'email',
+  browsers: 0,
+  email: 'ana@example.com',
+}))
+match(card, /to ana@example\.com/)
+```
+
 ## Limits
 
 This package sends nothing: no push, text, email or Discord message, and it has

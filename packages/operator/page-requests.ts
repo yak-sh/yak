@@ -383,7 +383,7 @@ async (
     })
   }
   // The room of a chat server the Operator hears in full, chosen by the
-  // space's owner on its chat card (`chatCard`), and the page drawn again.
+  // space's owner on its chat card (@yaks/chat/ui `ChatCard`), and the page drawn again.
   if (q.has('chat') && req.method == 'POST') {
     let form = await req.formData()
     try {

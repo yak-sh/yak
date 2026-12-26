@@ -150,7 +150,7 @@ let READ = ['image/*', 'text/*', ...DOCUMENTS.map((d) => '.' + d)]
  * small line over the box: one press allows this browser's notifications
  * and chooses them as how the person is alerted, and Not now (`declined`)
  * puts it away for good, saying where it went: the Alerts setting
- * (`alertsCard`) stays one tap away. On an iPhone's browser the line says
+ * (@yaks/notify/ui `AlertsCard`) stays one tap away. On an iPhone's browser the line says
  * to add the page to the Home Screen instead, since Apple pushes only to a
  * page opened from there. Every line is hidden until the script knows what
  * this device can do, whether it already brings alerts (`on`: notifications

@@ -589,6 +589,9 @@ below takes it first.
 - `linked(host, platform, id)` is the person who linked an account, and
   `guestOf` the guest it speaks as until someone does.
 - `offers`, `reached` and `choose` are what a space's settings show and save.
+  `ChatCard` (`@yaks/chat/ui`) draws one offer: buttons that add the bot and
+  link the person's account, and the room heard in full on each server. The host
+  says where each form posts (`adds`, `hears`).
 
 ## Exports
 
@@ -611,6 +614,7 @@ below takes it first.
 | `@yaks/chat/reads`      | `recent`, `message`, `roomName`, `basicsOf`, `apiRead`             |
 | `@yaks/chat/people`     | `linked`, `guestOf`, `directTo`, `sayDirect`, `ownLinks`           |
 | `@yaks/chat/places`     | `offers`, `reached`, `choose`                                      |
+| `@yaks/chat/ui`         | `ChatCard`, `ChatOffer`                                            |
 | `@yaks/chat/accounts`   | `linkedAccounts`                                                   |
 | `@yaks/chat/speaking`   | `serves`, `speaker`, `platformBot`                                 |
 

@@ -5,11 +5,12 @@
 
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { test } from '@yaks/testing'
+import { createElement as h } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
 import { accountEid, messageEid, posting, roomEid, type Said } from '@yaks/chat'
 import { holds, registration, seeds } from '@yaks/connections'
-import { integrationLogo } from '@yaks/platform/routes'
+import { enabling, integrationLogo } from '@yaks/platform/routes'
 import { link } from '@yaks/edge'
 import type { Bundle } from '@yaks/graph'
 import { type Line, line } from '@yaks/query'
@@ -44,7 +45,7 @@ import {
 } from './chat.ts'
 import { guestId } from '@yaks/chat/people'
 import { type Server } from '@yaks/chat/places'
-import { chatCard } from '@yaks/operator/operator-settings-view'
+import { ChatCard, type ChatOffer } from '@yaks/chat/ui'
 import { chatRows } from './connections.ts'
 import { personRows } from './side.ts'
 import { CHAT_LINKS, chatLinksOf } from '@yaks/dashboard/account-rows'
@@ -72,9 +73,15 @@ await meta(env).apply(
   KERNEL,
 )
 let kept = await names()
-let card = renderToString(
-  chatCard(AT, '/manage/ana/connections', 'Kit', await offers(env, SPACE))[0],
-)
+let cardOf = (offer: ChatOffer) =>
+  renderToString(h(ChatCard, {
+    name: 'Kit',
+    offer,
+    adds: (i) => enabling('/manage/ana/connections', i.testing ? [i.name] : []),
+    back: AT,
+    hears: `${AT}?chat=1`,
+  }))
+let card = cardOf((await offers(env, SPACE))[0])
 
 test('Discord is offered once yaks.app keeps its bot, with the account a person links there', () => {
   assertEquals(botless, [])
@@ -107,12 +114,7 @@ let server = (rooms: [string, string][] | null, hears?: string): Server => ({
   ...hears ? { hears: roomEid('discord', hears) } : {},
 })
 let drawn = async (...servers: Server[]) =>
-  renderToString(
-    chatCard(AT, '/manage/ana/connections', 'Kit', [{
-      ...(await offers(env, SPACE))[0],
-      servers,
-    }])[0],
-  )
+  cardOf({ ...(await offers(env, SPACE))[0], servers })
 
 test("each server's channels are offered to hear in full, the chosen one picked", async () => {
   let card = await drawn(server([['1', 'general'], ['2', 'barn']], '2'))
@@ -135,7 +137,7 @@ test("each server's channels are offered to hear in full, the chosen one picked"
       option.hasAttribute('selected'),
     ]),
     [
-      ['', 'Only messages addressed to the Operator', false],
+      ['', 'Only messages addressed to Kit', false],
       ['1', '#general', false],
       ['2', '#barn', true],
     ],
