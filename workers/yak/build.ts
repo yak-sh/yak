@@ -30,7 +30,7 @@ import {
 } from '@yaks/durable-object'
 import { type DurableStorage, freely } from '@yaks/durable-object/sql'
 import { type Alarms, RETRY, tick } from '@yaks/durable-object/alarm'
-import { heaviest, meter } from '@yaks/durable-object/ceiling'
+import { measuring, phases } from '@yaks/durable-object/measured'
 import { Durable, type Spec } from '@yaks/durable-object/object'
 import { once } from '@yaks/fp'
 import { type Level, writes } from '@yaks/member'
@@ -118,10 +118,6 @@ let storeParts = () =>
     import('@yaks/operator/operator-upkeep'),
   ])
 
-// The rows an alarm work reads that are logged however briefly it ran: what
-// holds the object for most of a second over its own SQLite.
-let HEAVY = 100_000
-
 type Came = { arrived: number; cold: boolean; awake: number }
 
 export class Builder extends Durable {
@@ -144,6 +140,9 @@ export class Builder extends Durable {
   // lands (@yaks/operator/operator-conversations `settled`).
   #heard = new Set<() => void>()
   #revivals = 0
+  // The alarm's works and each frame a page's socket sends, named when they
+  // held the object (bug 39d70e26).
+  #measured = measuring(() => this.ceiling)
   // When the Operator's work stops starting runs. While a run is going, a
   // write starts more only within this slice, so a chain of runs doesn't go on
   // inside one event; the alarm it arms opens the next.
@@ -1183,7 +1182,7 @@ export class Builder extends Durable {
             // drain whose own rows were 394k logged no phase past HEAVY (bug
             // 39d70e26), so many light passes (a child's report each) add up
             // somewhere this names.
-            let phases: Record<string, { n: number; read: number }> = {}
+            let read = phases()
             try {
               return await drain(
                 store,
@@ -1194,19 +1193,12 @@ export class Builder extends Durable {
                     'yak operator drain phase',
                     phase,
                     () => this.timed(`drain ${phase}`, async () => await run()),
-                    (read) => {
-                      let at = phases[phase] ??= { n: 0, read: 0 }
-                      at.n++
-                      at.read += read
-                    },
+                    (rows) => read.add(phase, rows),
                   ),
                 (run) => this.#beside(store, run),
               )
             } finally {
-              let read = Object.values(phases).reduce((n, p) => n + p.read, 0)
-              if (read >= HEAVY) {
-                console.info('yak operator drain phases', { read, phases })
-              }
+              read.end('yak operator drain phases')
             }
           },
         },
@@ -1255,50 +1247,6 @@ export class Builder extends Durable {
       await this.clock.arm(Date.now() + RETRY)
     }).catch((e) => caught(e, { request: 'operator effects' }))
     this.#ctx.waitUntil?.(work)
-  }
-
-  // `run`, logged as `said` with `name` when it held the object half a second
-  // or read HEAVY rows: the alarm's works, and each frame a page's socket
-  // sends. A frame that computed 1.4 s before the jeff Builder's isolate was
-  // reset named nothing (bug 39d70e26), so its rows name it here. `read` is
-  // what its own statements read; `object` is what every statement on the
-  // object read meanwhile. Before, `read` was the object's, and a drain
-  // waiting on one tool call of a turn was logged with 758k rows that other
-  // requests and frames had read.
-  async #measured<T>(
-    said: string,
-    name: string,
-    run: () => T | Promise<T>,
-    tally?: (read: number) => void,
-  ): Promise<T> {
-    let start = Date.now(), before = this.#read()
-    let own = meter(true)
-    try {
-      return await this.ceiling.metered(() => run(), own)
-    } finally {
-      tally?.(own.read)
-      let ms = Date.now() - start, object = this.#read() - before
-      if (ms >= 500 || own.read >= HEAVY || object >= HEAVY) {
-        // What read its rows, by shape: a cold Operator's first socket
-        // frames each read about 0.5M rows and named none (bug 39d70e26).
-        let statements = own.read >= HEAVY ? heaviest(own) : []
-        console.info(said, {
-          name,
-          ms,
-          read: own.read,
-          bytes: own.bytes,
-          object,
-          ...statements.length ? { statements } : {},
-        })
-      }
-    }
-  }
-
-  // The rows the object's statements read so far. A window's count turned
-  // back to zero when the window did, and a frame across the turn logged
-  // `object` -33,885,881 (bug 39d70e26).
-  #read(): number {
-    return this.ceiling.counted().read
   }
 
   // The space this object is: its own name, or what its store says.

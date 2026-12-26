@@ -438,6 +438,12 @@ answers from `specify()` where the spec names the subclass's own members:
   "yak durable writes" by default. A subclass names work of its own with
   `this.billed(name, work)`; rows go to the innermost name.
 
+`measuring(() => object.ceiling)` (`./measured.ts`) runs a piece of work and
+logs it by name when it took half a second or read `HEAVY` rows, with the
+statements that read the most. The clock moves only on I/O, so work that only
+computed over the object's SQLite is found by its rows. `phases()` sums the rows
+of many light phases and names them when they are heavy together.
+
 Every entry opens first and wakes the sockets the object inherited: `fetch`,
 `alarm`, a socket's frame, and the subclass's own, `enter(name, work)`, which
 its RPC methods call. A failure is reported by its entry, and the alarm rings a
@@ -1166,8 +1172,8 @@ The object serves claims only to requests it trusts, which `composed` is told by
 storage that holds no socket imports `@yaks/durable-object/sql` (`driver`),
 `/store` (`storage`), `/resets` (the reset helpers), `/binding-waits` (how long
 a bucket call or queue send may take), `/door` (the door to an object),
-`/ceiling`, `/keys` or `/alarm` alone, without `sockets` and the `@yaks/api`
-dispatch it brings:
+`/ceiling`, `/measured`, `/keys` or `/alarm` alone, without `sockets` and the
+`@yaks/api` dispatch it brings:
 
 | Export                                                  | Purpose                                             |
 | ------------------------------------------------------- | --------------------------------------------------- |
