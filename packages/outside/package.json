@@ -5,9 +5,6 @@
   "exports": { ".": "./mod.ts", "./http": "./http.ts" },
   "runs": { ".": ["browser"], "./http": ["browser"] },
   "license": "Apache-2.0",
-  "asks": [
-    "Retry a temporary supplier outage and record it without treating it as a permanent failure."
-  ],
   "description": "Portable retries and outage observations for outside-service calls.",
   "dependencies": { "@yaks/fp": "0.2.43" }
 }
