@@ -719,9 +719,10 @@ there are as many as vectors.
 
 A row of `embedding` holds its vector as floats (`pack`) or as int8 codes with a
 short tail (`packCodes`), a quarter of the bytes. The blob's length says which,
-and every reader takes either (`vectorIn`, `widthOf`). The sweep stores floats.
-The native float scan passes over a row that holds codes, so whoever stores one
-stores its codes in `embedding_code` in the same transaction.
+and every reader takes either (`vectorIn`, `widthOf`). On shared storage the
+sweep stores codes; an exclusive store's sweep stores floats. The native float
+scan passes over a row that holds codes, so whoever stores one stores its codes
+in `embedding_code` in the same transaction.
 
 Exact scans trade broad-search latency for predictable writes. Narrow screens
 rank their admitted codes directly, then read only the best candidates' float
@@ -876,11 +877,11 @@ create table embedding (
 The primary key allows one stored vector per entity, including only one model at
 a time. It is named `owner`, as are `embedding_dirty`'s and `embedding_owed`'s:
 `@yaks/sqlite` takes a table keyed by an integer `entity` for a component table,
-and a vector is not a component. `vec` contains packed Float32 bytes, with
-dimension equal to byte length divided by four. `schema()` creates the table and
-its maintenance objects idempotently; it does not migrate incompatible existing
-definitions. `rekey(db)`, run before it, renames the key of tables made while it
-was named `entity`.
+and a vector is not a component. `vec` holds packed Float32 bytes or int8 codes
+with a short tail, and `widthOf` reads its dimension. `schema()` creates the
+table and its maintenance objects idempotently; it does not migrate incompatible
+existing definitions. `rekey(db)`, run before it, renames the key of tables made
+while it was named `entity`.
 
 The package assumes `@yaks/sqlite`'s integer `entity.id`, public `entity.eid`,
 component owner columns, and `tombstone` table. The vector data can be rebuilt
