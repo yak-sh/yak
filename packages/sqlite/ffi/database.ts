@@ -1,5 +1,5 @@
 // deno-lint-ignore-file no-explicit-any -- upstream @db/sqlite (./mod.ts)
-import ffi, { reentrant } from './ffi.ts'
+import ffi, { boxed } from './ffi.ts'
 import { fileURLToPath as fromFileUrl } from 'node:url'
 import {
   SQLITE3_OPEN_CREATE,
@@ -196,7 +196,7 @@ export class Database {
   }
 
   /** Whether SQL run here can call back into JavaScript (./ffi.ts
-   * `reentrant`). */
+   * `step_reentrant`). */
   reenters = false
 
   /** Retain a native callback installed on this connection until it closes. */
@@ -368,8 +368,8 @@ export class Database {
     if (params.length === 0) {
       const pErr = new BigUint64Array(1)
       this.reenters
-        ? reentrant.exec.call(
-          this.#handle,
+        ? ffi.exec_reentrant(
+          boxed(this.#handle),
           toCString(sql),
           null,
           null,

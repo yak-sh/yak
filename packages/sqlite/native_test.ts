@@ -287,6 +287,31 @@ test('native integers round-trip as numbers or bigints according to precision', 
   }
 })
 
+// A connection with a JavaScript function runs its SQL through symbols of
+// their own (./ffi/ffi.ts `step_reentrant`).
+test('SQL that calls a JavaScript function answers its rows, runs its scripts and tells its errors', () => {
+  let db = new Database(':memory:')
+  try {
+    db.function('twice', (n: number) => {
+      if (n == 3) throw new Error('no twice of three')
+      return n * 2
+    })
+    db.exec('create table t(a); insert into t values (twice(1)), (twice(2))')
+    assertEquals(db.prepare('select twice(a) as n from t').all(), [
+      { n: 4 },
+      { n: 8 },
+    ])
+    assertThrows(
+      () => db.prepare('select twice(?) as n').all(3),
+      Error,
+      'no twice of three',
+    )
+    assertThrows(() => db.exec('select twice(3)'), Error, 'no twice of three')
+  } finally {
+    db.close()
+  }
+})
+
 test('a statement that answers no columns runs every step it has', () => {
   let sql = open(':memory:')
   try {

@@ -1,4 +1,3 @@
-// deno-lint-ignore-file no-explicit-any -- a pointer's type is its caller's
 import { sqlitePath } from '../sqlitepath.ts'
 
 const symbols = {
@@ -598,9 +597,29 @@ const symbols = {
     result: 'pointer',
   },
 
-  // The addresses `reentrant` calls through.
-  step_at: { name: 'sqlite3_step', type: 'pointer' },
-  exec_at: { name: 'sqlite3_exec', type: 'pointer' },
+  // The calls that run SQL, for a connection whose SQL can call back into
+  // JavaScript. V8 calls a library's symbol straight from optimized code, and
+  // aborts the process ("Lazy deopt after a fast API call") when a callback
+  // made during that call invalidates the caller's code. Deno never makes that
+  // fast call for a symbol that takes a struct, and a struct of one pointer is
+  // passed as the pointer is. `boxed` makes one. A call through
+  // Deno.UnsafeFnPointer is safe too, but costs four times as much a row.
+  step_reentrant: {
+    name: 'sqlite3_step',
+    parameters: [{ struct: ['pointer'] }], // sqlite3_stmt *pStmt
+    result: 'i32',
+  },
+  exec_reentrant: {
+    name: 'sqlite3_exec',
+    parameters: [
+      { struct: ['pointer'] }, // sqlite3 *db
+      'buffer', // const char *sql
+      'pointer', // sqlite3_callback callback
+      'pointer', // void *arg
+      'buffer', // char **errmsg
+    ],
+    result: 'i32',
+  },
 } as const satisfies Deno.ForeignLibraryInterface
 
 let lib: Deno.DynamicLibrary<typeof symbols>['symbols']
@@ -620,20 +639,10 @@ if (init !== 0) {
   throw new Error(`Failed to initialize SQLite3: ${init}`)
 }
 
-/** The calls that run SQL, for a connection whose SQL can call back into
- * JavaScript. V8 calls a library's symbol straight from optimized code, and
- * aborts the process ("Lazy deopt after a fast API call") when a callback made
- * during that call invalidates the caller's code. A call through a pointer is
- * never made that way. It costs about a microsecond more. */
-export const reentrant = {
-  step: new Deno.UnsafeFnPointer(
-    lib.step_at as Deno.PointerObject<any>,
-    symbols.sqlite3_step,
-  ),
-  exec: new Deno.UnsafeFnPointer(
-    lib.exec_at as Deno.PointerObject<any>,
-    symbols.sqlite3_exec,
-  ),
-}
+/** A pointer as the one-field struct the reentrant symbols take. */
+export const boxed = (pointer: Deno.PointerValue): Uint8Array<ArrayBuffer> =>
+  new Uint8Array(
+    new BigUint64Array([Deno.UnsafePointer.value(pointer)]).buffer,
+  )
 
 export default lib

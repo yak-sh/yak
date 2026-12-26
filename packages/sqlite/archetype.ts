@@ -112,6 +112,31 @@ export let presence = (
   return owners
 }
 
+// `presence` for every owner past `lo` up to `hi`. Each table answers its ids
+// as one text: a row costs a call into the engine, and a span has one for
+// each component of each owner. The span bounds how long that text can be.
+let spanned = (
+  run: Run,
+  tables: string[],
+  owners: Map<number, string[]>,
+  lo: number,
+  hi: number,
+) => {
+  let c = col('entity', 'c')
+  for (let name of tables) {
+    let [row] = run(select({
+      cols: [as(fn('group_concat', c), 'ids')],
+      from: table(name, 'c'),
+      where: and(gt(c, val(lo)), le(c, val(hi))),
+    }))
+    if (row.ids == null) continue
+    for (let id of String(row.ids).split(',')) {
+      owners.get(Number(id))?.push(name)
+    }
+  }
+  return owners
+}
+
 // The descriptors a connection's units found or minted, by eid, as each one's
 // id, while no statement but theirs moved one (@yaks/sql `revision`): a unit
 // pointing entities at an archetype it has met asks the file nothing for it.
@@ -425,6 +450,19 @@ let owned = (which: Expr) =>
     where: and(isNull(col('entity', 'a')), which),
   })
 
+// The owners past `lo` up to `hi`, as {@link owned} finds them, in one row for
+// each pointer they hold.
+let pointing = (lo: number, hi: number) =>
+  select({
+    ...owned(and(gt(col('id', 'e'), val(lo)), le(col('id', 'e'), val(hi)))),
+    cols: [
+      as(col('eid', 'd'), 'assigned'),
+      as(col('tables', 'p'), 'pointed'),
+      as(fn('group_concat', col('id', 'e')), 'ids'),
+    ],
+    group: [col('archetype', 'e')],
+  })
+
 // Whether an owner's pointer ({@link owned}) describes `set`: the very
 // descriptor, or one written in another form (labels, before its words had
 // identities) of the same set, which stands until the migration rewrites it.
@@ -506,32 +544,47 @@ export function drift(driver: Driver, sample = 12): Drift {
     let hi = lo + WINDOW
     // A window's pointers and rows are read in one snapshot, so a writer
     // committing between the two is never counted as drift.
-    let [rows, owners] = unit(driver, () => {
-      let rows = run(
-        owned(and(gt(col('id', 'e'), val(lo)), le(col('id', 'e'), val(hi)))),
+    unit(driver, () => {
+      let held = run(pointing(lo, hi)).map((r) => ({
+        r,
+        ids: String(r.ids).split(',').map(Number),
+      }))
+      if (!held.length) return
+      let owners = spanned(
+        run,
+        tables,
+        new Map(held.flatMap(({ ids }) => ids.map((id) => [id, []]))),
+        lo,
+        hi,
       )
-      return [
-        rows,
-        rows.length
-          ? presence(
-            run,
-            tables,
-            new Map(rows.map((r) => [Number(r.id), [] as string[]])),
-            (c) => ({ where: and(gt(c, val(lo)), le(c, val(hi))) }),
-          )
-          : new Map<number, string[]>(),
-      ] as const
+      let astray: number[] = []
+      for (let { r, ids } of held) {
+        // Whether this pointer describes each set its owners hold.
+        let right = new Map<Archetype, boolean>()
+        for (let id of ids) {
+          let names = owners.get(id)!
+          let key = names.join('|')
+          let set = known.get(key) ?? cache.intern(names)
+          known.set(key, set)
+          let ok = right.get(set) ?? describes(driver, set, r)
+          right.set(set, ok)
+          if (!ok) astray.push(id)
+        }
+        out.checked += ids.length
+      }
+      out.drifted += astray.length
+      let some = astray.sort((a, b) => a - b)
+        .slice(0, Math.max(0, sample - out.sample.length))
+      if (!some.length) return
+      for (
+        let r of run(select({
+          cols: [col('eid')],
+          from: table('entity'),
+          where: oneOf(col('id'), some),
+          order: [col('id')],
+        }))
+      ) out.sample.push(String(r.eid))
     }, 'read')
-    for (let r of rows) {
-      let names = owners.get(Number(r.id))!
-      let key = names.join('|')
-      let set = known.get(key) ?? cache.intern(names)
-      known.set(key, set)
-      out.checked++
-      if (describes(driver, set, r)) continue
-      out.drifted++
-      if (out.sample.length < sample) out.sample.push(String(r.eid))
-    }
   }
   return out
 }

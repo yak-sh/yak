@@ -1,7 +1,7 @@
 // deno-lint-ignore-file no-explicit-any -- upstream @db/sqlite (./mod.ts)
 import type { Database } from './database.ts'
 import { readCstr, toCString, unwrap } from './util.ts'
-import ffi, { reentrant } from './ffi.ts'
+import ffi, { boxed } from './ffi.ts'
 import {
   SQLITE3_DONE,
   SQLITE3_ROW,
@@ -41,10 +41,6 @@ const {
   sqlite3_changes,
   sqlite3_column_int,
 } = ffi
-
-// Step a statement, the way that survives a callback where one can come.
-const step = (db: Database, handle: Deno.PointerValue): number =>
-  db.reenters ? reentrant.step.call(handle) : sqlite3_step(handle)
 
 /** Types that can be possibly serialized as SQLite bind values */
 export type BindValue =
@@ -295,6 +291,15 @@ export class Statement<TStatement extends object = Record<string, any>> {
     return sqlite3_bind_parameter_index(this.#handle, toCString(name))
   }
 
+  #boxed?: Uint8Array<ArrayBuffer>
+
+  // Step the statement, the way that survives a callback where one can come.
+  #step(): number {
+    return this.db.reenters
+      ? ffi.step_reentrant(this.#boxed ??= boxed(this.#handle))
+      : sqlite3_step(this.#handle)
+  }
+
   #begin(): void {
     sqlite3_reset(this.#handle)
     if (!this.#bound && !this.#hasNoArgs) {
@@ -448,7 +453,7 @@ export class Statement<TStatement extends object = Record<string, any>> {
   #runNoArgs(): number {
     const handle = this.#handle
     this.#begin()
-    const status = step(this.db, handle)
+    const status = this.#step()
     if (status !== SQLITE3_ROW && status !== SQLITE3_DONE) {
       unwrap(status, this.db.unsafeHandle)
     }
@@ -460,7 +465,7 @@ export class Statement<TStatement extends object = Record<string, any>> {
     const handle = this.#handle
     this.#begin()
     this.#bindAll(params)
-    const status = step(this.db, handle)
+    const status = this.#step()
     if (!this.#hasNoArgs && !this.#bound && params.length) {
       this.#bindRefs.clear()
     }
@@ -489,7 +494,7 @@ export class Statement<TStatement extends object = Record<string, any>> {
       };
       `,
     )(getColumn)
-    let status = step(this.db, handle)
+    let status = this.#step()
     while (status === SQLITE3_ROW) {
       result.push(
         getRowArray(
@@ -498,7 +503,7 @@ export class Statement<TStatement extends object = Record<string, any>> {
           this.parseJson ?? this.db.parseJson,
         ),
       )
-      status = step(this.db, handle)
+      status = this.#step()
     }
     if (status !== SQLITE3_DONE) {
       unwrap(status, this.db.unsafeHandle)
@@ -528,7 +533,7 @@ export class Statement<TStatement extends object = Record<string, any>> {
       };
       `,
     )(getColumn)
-    let status = step(this.db, handle)
+    let status = this.#step()
     while (status === SQLITE3_ROW) {
       result.push(
         getRowArray(
@@ -537,7 +542,7 @@ export class Statement<TStatement extends object = Record<string, any>> {
           this.parseJson ?? this.db.parseJson,
         ),
       )
-      status = step(this.db, handle)
+      status = this.#step()
     }
     if (!this.#hasNoArgs && !this.#bound && params.length) {
       this.#bindRefs.clear()
@@ -586,10 +591,10 @@ export class Statement<TStatement extends object = Record<string, any>> {
     this.#begin()
     const getRowObject = this.getRowObject()
     const result: T[] = []
-    let status = step(this.db, handle)
+    let status = this.#step()
     while (status === SQLITE3_ROW) {
       result.push(getRowObject(handle, int64, parseJson))
-      status = step(this.db, handle)
+      status = this.#step()
     }
     if (status !== SQLITE3_DONE) {
       unwrap(status, this.db.unsafeHandle)
@@ -608,10 +613,10 @@ export class Statement<TStatement extends object = Record<string, any>> {
     this.#bindAll(params)
     const getRowObject = this.getRowObject()
     const result: T[] = []
-    let status = step(this.db, handle)
+    let status = this.#step()
     while (status === SQLITE3_ROW) {
       result.push(getRowObject(handle, int64, parseJson))
-      status = step(this.db, handle)
+      status = this.#step()
     }
     if (!this.#hasNoArgs && !this.#bound && params.length) {
       this.#bindRefs.clear()
@@ -640,7 +645,7 @@ export class Statement<TStatement extends object = Record<string, any>> {
       }
     }
 
-    const status = step(this.db, handle)
+    const status = this.#step()
 
     if (!this.#hasNoArgs && !this.#bound && params.length) {
       this.#bindRefs.clear()
@@ -666,7 +671,7 @@ export class Statement<TStatement extends object = Record<string, any>> {
     const cc = sqlite3_column_count(handle)
     const arr = new Array(cc)
     sqlite3_reset(handle)
-    const status = step(this.db, handle)
+    const status = this.#step()
     if (status === SQLITE3_ROW) {
       for (let i = 0; i < cc; i++) {
         arr[i] = getColumn(handle, i, int64, parseJson)
@@ -718,7 +723,7 @@ export class Statement<TStatement extends object = Record<string, any>> {
       }
     }
 
-    const status = step(this.db, handle)
+    const status = this.#step()
 
     if (!this.#hasNoArgs && !this.#bound && params.length) {
       this.#bindRefs.clear()
@@ -744,7 +749,7 @@ export class Statement<TStatement extends object = Record<string, any>> {
     const columnNames = this.columnNames()
     const row: Record<string, unknown> = this.#rowObject
     sqlite3_reset(handle)
-    const status = step(this.db, handle)
+    const status = this.#step()
     if (status === SQLITE3_ROW) {
       for (let i = 0; i < columnNames?.length; i++) {
         row[columnNames[i]] = getColumn(handle, i, int64, parseJson)
@@ -779,10 +784,10 @@ export class Statement<TStatement extends object = Record<string, any>> {
     const getRowObject = this.getRowObject()
     const int64 = this.int64 ?? this.db.int64
     const parseJson = this.parseJson ?? this.db.parseJson
-    let status = step(this.db, this.#handle)
+    let status = this.#step()
     while (status === SQLITE3_ROW) {
       yield getRowObject(this.#handle, int64, parseJson)
-      status = step(this.db, this.#handle)
+      status = this.#step()
     }
     if (status !== SQLITE3_DONE) {
       unwrap(status, this.db.unsafeHandle)
