@@ -37,6 +37,7 @@ export let open = (path: string): Opened => {
     }
     return Object.assign(driver(run, { file: !memory }), {
       ...db.extension && { extension: (file: string) => db.extension!(file) },
+      ...db.scalar && { scalar: db.scalar },
       close: () => db.close(),
     })
   } catch (error) {

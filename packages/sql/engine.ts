@@ -25,6 +25,10 @@ export type Statement = {
   finalize: () => void
 }
 
+/** A scalar function supplied by an embedded SQLite host. */
+export type Scalar = (...args: Param[]) => Param
+export type Scalars = (name: string, read: Scalar) => void
+
 /** One open database. Foreign keys are enforced on it. */
 export type Handle = {
   isOpen: () => boolean
@@ -45,6 +49,8 @@ export type Handle = {
   chunk?: (bytes: number) => void
   /** Load a native extension, where the engine's library can. */
   extension?: (file: string) => void
+  /** Register a connection-local scalar, where the engine supports it. */
+  scalar?: Scalars
   close: () => void
 }
 

@@ -4,6 +4,7 @@
 import {
   absentDerived,
   type BindOpts,
+  type Derived,
   derivedOf,
   type Driver,
   revision,
@@ -23,7 +24,9 @@ import { bindStorage, identified } from './shape.ts'
 /** Read against the physical schema of this snapshot, not the one that was
  * standing when the command started. Never repair an older vocabulary's
  * dropped columns or indices: another process may have retired them. */
-export let options = <T extends BindOpts & { deferred?: boolean }>(
+export let options = <
+  T extends BindOpts & { deferred?: boolean; schemaDerived?: Derived },
+>(
   driver: Driver,
   vocab: Vocab,
   base: T,
@@ -89,7 +92,7 @@ export let options = <T extends BindOpts & { deferred?: boolean }>(
     // What a writer found when it last looked, where the schema has not
     // moved since (./survey.ts), or else a look at the file now.
     found = inspect
-      ? surveyed(driver, vocab, base.derived) ??
+      ? surveyed(driver, vocab, base.schemaDerived ?? base.derived) ??
         glance(driver, vocab, base.derived)
       : { lacking: [], absent: [], unindexed: [] }
     if (identified(vocab) && found.lacking.length) {

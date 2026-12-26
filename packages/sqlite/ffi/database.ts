@@ -559,8 +559,8 @@ export class Database {
         } else if (typeof result === 'bigint') {
           sqlite3_result_int64(ctx, result)
         } else if (typeof result === 'string') {
-          const buffer = new TextEncoder().encode(result)
-          sqlite3_result_text(ctx, buffer, buffer.byteLength, 0n)
+          const buffer = toCString(result)
+          sqlite3_result_text(ctx, buffer, buffer.byteLength - 1, -1n)
         } else if (result instanceof Uint8Array) {
           sqlite3_result_blob(ctx, result as BufferSource, result.length, -1n)
         } else {
@@ -734,8 +734,8 @@ export class Database {
         } else if (typeof result === 'bigint') {
           sqlite3_result_int64(ctx, result)
         } else if (typeof result === 'string') {
-          const buffer = new TextEncoder().encode(result)
-          sqlite3_result_text(ctx, buffer, buffer.byteLength, 0n)
+          const buffer = toCString(result)
+          sqlite3_result_text(ctx, buffer, buffer.byteLength - 1, -1n)
         } else if (result instanceof Uint8Array) {
           sqlite3_result_blob(ctx, result as BufferSource, result.length, -1n)
         } else {

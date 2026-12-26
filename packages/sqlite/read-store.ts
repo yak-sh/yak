@@ -1,7 +1,13 @@
 import { retained } from './purge.ts'
 import { trashed } from './trash-versions.ts'
 // The capabilities an installed store lends a read-only host.
-import { type BindOpts, type Driver, revision, worn } from '@yaks/sql'
+import {
+  type BindOpts,
+  type Derived,
+  type Driver,
+  revision,
+  worn,
+} from '@yaks/sql'
 import type { Vocab } from '@yaks/vocab'
 import { Refused } from '@yaks/graph/errors'
 import type { Store } from './mod.ts'
@@ -30,7 +36,7 @@ import { newest } from './watch.ts'
 export let storage = (
   driver: Driver,
   vocab: Vocab,
-  base: BindOpts & { history?: History } = {},
+  base: BindOpts & { history?: History; schemaDerived?: Derived } = {},
 ): Store => {
   vocab = bindStorage(driver, vocab)
   if (base.history) {
@@ -74,12 +80,13 @@ export let storage = (
     newest: (comp) => newest(driver, vocab, comp),
     worn: worn(vocab, base.derived),
     ddl: () => [
-      ...tabled(vocab, base.derived, !!driver.file),
+      ...tabled(vocab, base.schemaDerived ?? base.derived, !!driver.file),
       ...grown(vocab, standing(driver, vocab)),
       ...indexed(vocab, true),
     ],
     grown: () => grown(vocab, standing(driver, vocab)),
-    print: () => printed(vocab, base.derived, !!driver.file),
+    print: () =>
+      printed(vocab, base.schemaDerived ?? base.derived, !!driver.file),
     screen: (q, o) => {
       let compile = () => screened(driver, vocab, q, { ...opts(), ...o })
       // One reader's sight, or a moment of their own, is compiled alone.

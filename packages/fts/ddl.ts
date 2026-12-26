@@ -763,46 +763,56 @@ let body = (sql: string, name: string): string => {
   return sql.slice(sql.indexOf(at) + at.length).trim()
 }
 
-// Keep populated tails whose definitions still match. Empty tails from an
-// eager install and tails that need refilling can wait for the next window.
+// Whether this object already has the requested definition.
+let says = (db: Driver, sql: string, stmt: Stmt & { name: string }): boolean =>
+  body(sql, stmt.name) == body(
+    render(stmt, undefined, undefined, db.stored?.v).sql,
+    stmt.name,
+  )
+
+// Keep populated tails whose definitions still match, or whose old view and
+// triggers read equivalent text. The piece table and the index stay in place.
 let fitTail = (
   db: Driver,
   before: ReturnType<typeof catalogue>,
   ix: Index,
   derived: Derived,
   rebuild: boolean,
+  previousText?: Derived,
 ): void => {
   let fts = tailOf(ix), list = piecesOf(ix)
   if (!before.some(({ name }) => name == list || name.startsWith(fts))) return
+  let prior = previousText && tail(ix, previousText)
   let objects = tail(ix, derived).map((stmt) => {
     let kind: Drop['kind'] = stmt.t == 'create view'
       ? 'view'
       : stmt.t == 'create trigger'
       ? 'trigger'
       : 'table'
+    let old = stored(before, kind, stmt.name)
+    let match = old != null && says(db, old, stmt)
+    let was = kind != 'table' && prior?.find((s) => s.name == stmt.name)
     return {
       stmt,
       kind,
       name: stmt.name,
-      sql: stored(before, kind, stmt.name),
+      old,
+      match,
+      equivalent: was && old != null && says(db, old, was),
     }
   })
-  if (!objects.some(({ sql }) => sql != null)) return
-  let intact = !rebuild && objects.every(({ stmt, name, sql }) =>
-    sql != null &&
-    body(sql, name) ==
-      body(render(stmt, undefined, undefined, db.stored?.v).sql, name)
-  )
-  if (
-    intact && db.query(select({
-      cols: [lit(1)],
-      from: table(list),
-      limit: lit(1),
-    })).length
-  ) return
-  for (let { kind, name, sql } of objects.reverse()) {
-    if (sql != null) db.query({ t: 'drop', kind, name, ifExists: true })
+  if (!objects.some(({ old }) => old != null)) return
+  let intact = !rebuild && objects.every((o) => o.match || o.equivalent)
+  let stocked = intact && db.query(select({
+    cols: [lit(1)],
+    from: table(list),
+    limit: lit(1),
+  })).length
+  let replacing = stocked ? objects.filter((o) => !o.match) : objects
+  for (let { kind, name, old } of replacing.reverse()) {
+    if (old != null) db.query({ t: 'drop', kind, name, ifExists: true })
   }
+  if (stocked) erect(db, replacing.reverse().map(({ stmt }) => stmt))
 }
 
 // The names of any triggers that write into an index other than this package's
@@ -839,6 +849,10 @@ export type AdoptOpts = Omit<HealOpts, 'derived'> & {
   /** Check retained indexes for drift (default true). Schema installation can
    * keep unchanged indexes without reading their content. */
   heal?: boolean
+  /** An old registry that read exactly the same indexed text, supplied only
+   * for a representation change. Keep terms when standing definitions match
+   * this registry exactly; missing or unrelated definitions still refill. */
+  previousText?: Derived
 }
 
 /** An index to fill: its name, where it reads its content back from, its
@@ -927,6 +941,7 @@ export let adopt = (
     }
     let pending = opts.fill?.pending(fts)
     let mine = index(ix, derived, pending)
+    let prior = opts.previousText && index(ix, opts.previousText, pending)
     let changed = false
     let ours: ['view' | 'trigger', string][] = [
       ['view', viewOf(ix)],
@@ -941,7 +956,8 @@ export let adopt = (
           body(had, name) != body(now, name))
       ) {
         gone(kind, name)
-        changed = true
+        let previous = prior && text(prior, name)
+        if (!previous || body(had, name) != body(previous, name)) changed = true
       }
       // A rebuilt content table loses its triggers, but not its external
       // index. Refill that index before its replacement writers start.
@@ -949,7 +965,7 @@ export let adopt = (
     }
     if (!same) gone('table', fts)
     let rebuild = !same || opts.heal === false && changed
-    if (ix.trigram) fitTail(db, before, ix, derived, rebuild)
+    if (ix.trigram) fitTail(db, before, ix, derived, rebuild, opts.previousText)
     planned.push({ ix, mine, rebuild })
   }
   // Size every fill against its content view before installing any indexes.

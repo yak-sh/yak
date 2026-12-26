@@ -195,6 +195,7 @@ export let handle = (db: Database): Handle => {
         }
       },
     },
+    scalar: (name, read) => db.function(name, read),
     close: () => db.close(),
   }
   handles.set(db, made)

@@ -75,6 +75,12 @@ let handle = (db: DatabaseSync): Handle => {
         db.enableLoadExtension(false)
       }
     },
+    scalar: (name, read) =>
+      db.function(
+        name,
+        { varargs: true, useBigIntArguments: true },
+        (...args) => bound(read(...args)),
+      ),
     close: () => {
       if (db.isOpen) db.close()
     },

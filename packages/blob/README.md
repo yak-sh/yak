@@ -317,8 +317,18 @@ address (`packedText`) and rewrites a pack after a purge (`repack`). Two tables,
 `blob_pack` and `blob_packed` (`packSchema`), say which pack holds which text.
 
 A store opened with `kept: packedText(…)` asks there for what resolves text
-outside SQL: trash, history and undo. A live row's text is never only in a pack.
-@yaks/sqlite's [archive](../sqlite/README.md#archive) decides what goes.
+outside SQL: trash, history and undo. `packedScalar` registers a lookup on a
+local SQLite connection. `blobRead(vocab, {}, true)` uses that lookup only when
+`blob_text` does not contain the address. An unlisted address returns no value;
+a listed address with a missing pack or missing entry fails the read.
+
+The local CLI registers the lookup on each supported file connection, including
+read-only connections. The `@yaks/blob` plugin option `packed: true` also
+installs pack-aware FTS triggers and views. Leave it off until all readers and
+writers on the file use a compatible SQLite host and any pending index fills or
+table refits have finished. Bun and older binaries cannot write through these
+triggers. Enabling the option does not move data; a live move must wait until
+the pack-aware schema stands.
 
 ## Streaming files
 

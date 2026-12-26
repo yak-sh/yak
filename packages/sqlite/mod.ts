@@ -47,7 +47,7 @@ import { cardinality, population, torn } from './population.ts'
 import { relabelsVocab, type Vocab } from '@yaks/vocab'
 import { type And, bare, type Clause, type Pred } from '@yaks/query'
 import { type Filter, filter } from '@yaks/match'
-import { backingsIn, derivedIn } from '@yaks/sql'
+import { backingsIn, type Derived, derivedIn } from '@yaks/sql'
 import {
   type BindOpts,
   type Driver,
@@ -511,6 +511,9 @@ export type Store = {
  * as text through `doc_value`.
  */
 export type Opts = BindOpts & {
+  /** Stored view definitions can lag a connection's read expressions during
+   * a reader-first deployment. Defaults to the read registry. */
+  schemaDerived?: Derived
   /** Timers used while transaction entry waits for another writer. */
   clock?: Clock
   /** Maintain global populations after the first unscoped aggregate (default).
@@ -702,6 +705,9 @@ export let storage = (
           ...base.derived
             ? { derived: derivedIn(base.derived, vocab, next) }
             : {},
+          ...base.schemaDerived
+            ? { schemaDerived: derivedIn(base.schemaDerived, vocab, next) }
+            : {},
           ...base.backed
             ? { backed: backingsIn(base.backed, vocab, next) }
             : {},
@@ -743,8 +749,9 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
   let besideTables = besides.flatMap((s) =>
     s.t == 'create table' ? [s.name] : []
   )
+  let schemaDerived = base.schemaDerived ?? base.derived
   let printed = () => {
-    let own = printedOf(vocab, base.derived, !!driver.file)
+    let own = printedOf(vocab, schemaDerived, !!driver.file)
     return besides.length ? sha256(`${own};${VERSIONED}`) : own
   }
   // Whether this store keeps each entity's archetype pointer in step with
@@ -802,7 +809,7 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
   // count and length of what it makes, of what rests on the tables first
   // writes raised (./raise.ts), and of the `strays` beside them.
   let marked = (strays: string[]) => {
-    let { made, raised, on } = plan(vocab, base.derived, !!driver.file)
+    let { made, raised, on } = plan(vocab, schemaDerived, !!driver.file)
     let stand = raisedIn(driver, vocab)
     let answers = [
       ...made,
@@ -821,20 +828,20 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
   // own schema, what its host keeps beside it over component tables, and,
   // with history, the component's table of versions.
   let makes = () => {
-    let own = units(vocab, base.derived, !!driver.file, base.over?.(vocab))
+    let own = units(vocab, schemaDerived, !!driver.file, base.over?.(vocab))
     return besides.length ? joining(own, besides) : own
   }
   // Raise the tables of `given` the file lacks, keeping the survey and an
   // install receipt that stood before standing after.
   let raising = (given: Iterable<string>): string[] => {
-    let before = surveyed(driver, vocab, base.derived)
+    let before = surveyed(driver, vocab, schemaDerived)
     let receipt = installation(driver)
     let strays = receipt?.schema.split(' ').slice(2) ?? []
     let current = receipt?.schema == marked(strays)
     let stats = receipt?.statistics
     let had = stats && new Set(analyzable(driver))
     let made = raise(driver, vocab, given, makes())
-    raisedSurvey(driver, vocab, base.derived, before, made)
+    raisedSurvey(driver, vocab, schemaDerived, before, made)
     if (!made.length) return made
     // An install receipt that stood before stands after: what a first write
     // makes is no change an install answers for. Its statistics remember the
@@ -1588,7 +1595,7 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
           schema: mark(
             componentTables(
               driver,
-              plan(vocab, base.derived, !!driver.file).made,
+              plan(vocab, schemaDerived, !!driver.file).made,
             ),
           ),
           statistics: receipt?.statistics,
@@ -1606,7 +1613,7 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
           let tables = holds(
             driver,
             vocab,
-            retabled(driver, vocab, base.derived),
+            retabled(driver, vocab, schemaDerived),
           )
           erect(driver, tables)
           let after = (comp: string) =>
@@ -1659,7 +1666,7 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
               schema: mark(
                 componentTables(
                   driver,
-                  plan(vocab, base.derived, !!driver.file).made,
+                  plan(vocab, schemaDerived, !!driver.file).made,
                 ),
               ),
               statistics: receipt?.statistics,
@@ -1750,7 +1757,7 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
     // columns before creating their indexes. `schema()` alone describes a
     // fresh file; it cannot see what a standing table still lacks.
     ddl: () => [
-      ...tabled(vocab, base.derived, !!driver.file),
+      ...tabled(vocab, schemaDerived, !!driver.file),
       ...grown(vocab, standing(driver, vocab)),
       ...indexed(vocab, true),
     ],

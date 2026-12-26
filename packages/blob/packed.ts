@@ -15,7 +15,7 @@ import {
   col,
   type Driver,
   eq,
-  join,
+  left,
   lit,
   select,
   type Stmt,
@@ -55,7 +55,7 @@ export let packSchema = (): Stmt[] => [{
 /** Whether this file keeps packs: one no writer has opened since packs existed
  * does not, nor does a store whose host never packs. */
 export let packing = (driver: Run): boolean =>
-  catalogue(driver as Driver).some((o) => o.name == PACKED)
+  catalogue(driver as Driver).some((o) => o.type == 'table' && o.name == PACKED)
 
 /** The object holding the text packed under an address. */
 export let objectOf = (driver: Run, sha: string): string | undefined => {
@@ -63,9 +63,10 @@ export let objectOf = (driver: Run, sha: string): string | undefined => {
   let [row] = driver.query(select({
     cols: [col('object', 'p')],
     from: table(PACKED, 'k'),
-    joins: [join(table(PACKS, 'p'), eq(col('id', 'p'), col('pack', 'k')))],
+    joins: [left(table(PACKS, 'p'), eq(col('id', 'p'), col('pack', 'k')))],
     where: eq(col('sha', 'k'), val(sha)),
   }))
+  if (row && row.object == null) throw new Error(`no pack is listed for ${sha}`)
   return row && String(row.object)
 }
 

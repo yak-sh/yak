@@ -1,4 +1,5 @@
 import { statements } from '@yaks/sqlite/statements'
+import { unit } from '@yaks/sqlite/unit'
 import { freshFetch } from '@yaks/process/http'
 import * as process from '@yaks/process/system'
 import * as disk from '@yaks/file/io'
@@ -104,9 +105,8 @@ import type { Overrun } from './read_thread.ts'
 import { faults } from '@yaks/api/refuse'
 import { type Backend, backend } from '@yaks/blob/backend'
 import { artifactsAt, fileBlobs } from '@yaks/file/blobs'
-import { blobSchema, sqliteBlobs } from '@yaks/blob/sqlite'
-import { packedText, packSchema } from '@yaks/blob/packs'
-import type { Blobs } from '@yaks/blob'
+import { blobRead, blobSchema, sqliteBlobs } from '@yaks/blob/sqlite'
+import { packedScalar, packedText, packSchema } from '@yaks/blob/packs'
 import { childIn, type Config, dbOf, given, implied, used } from './config.ts'
 import { ALIAS, aliasEid } from '@yaks/alias'
 import { format } from '@yaks/id'
@@ -674,7 +674,7 @@ let composed = async (
       if (!m) throw new Error(`no branch ${mode.branch}`)
       return moded.moded(sql, vocab, { ...o, history }, m)
     }
-    let { vocab, derived, backed } = plan.words
+    let { vocab, derived: declaredReads, backed } = plan.words
 
     if (!opened) {
       part?.('sqlite')
@@ -689,20 +689,39 @@ let composed = async (
     // Refuse again on the retained connection before domain schema or factories.
     migrations(sql).ready()
     part?.('host')
-    let blobs = sqliteBlobs(statements(sql), {}, opts.reader?.statements)
-    let chosen = plugins.find(([name]) => name == '@yaks/blob')?.[1].store as
-      | Backend
-      | undefined
-    let selected: { store?: Blobs; waiting?: string } = chosen
-      ? backend(chosen, { blobs, files: fileBlobs })
-      : { store: artifactsAt(path) }
-    let artifacts = selected.store
-    if (!artifacts) throw new Error(`@yaks/blob: ${selected.waiting}`)
-    // This file's own, never part of `derived`: every graph of a vocabulary
-    // shares that one, and with it each statement compiled through it.
-    let kept = sql.file && artifacts.now
-      ? packedText(sql, artifacts.now)
+    let blob = plugins.find(([name]) => name == '@yaks/blob')?.[1]
+    let chosen = blob?.store as Backend | undefined
+    let binary = !chosen
+      ? { store: artifactsAt(path) }
+      : chosen.via != 'sqlite'
+      ? backend(chosen, { files: fileBlobs })
       : undefined
+    if (binary && !binary.store) {
+      throw new Error(`@yaks/blob: ${binary.waiting}`)
+    }
+    let readPack = sql.file ? binary?.store?.now : undefined
+    let packed = !!readPack && packedScalar(sql, readPack)
+    // The reader can ship before any existing trigger or view names its
+    // connection-local function. Turn on stored definitions only after the
+    // code is running on all of this file's readers and writers.
+    let cutover = !!sql.file && blob?.packed === true
+    if (cutover && !packed) {
+      throw new Error(
+        '@yaks/blob: packed schema needs local SQLite scalars and a synchronous pack store',
+      )
+    }
+    let derived = packed
+      ? { ...declaredReads, ...blobRead(vocab, {}, true) }
+      : declaredReads
+    let schemaDerived = cutover ? derived : declaredReads
+    let blobs = sqliteBlobs(
+      statements(sql),
+      {},
+      opts.reader?.statements,
+      { read: packed, write: cutover },
+    )
+    let artifacts = binary?.store ?? blobs
+    let kept = readPack && packedText(sql, readPack)
     let store: Store | undefined
     // What the file keeps beside the store's own schema over its component
     // tables, the search indexes among them, made with a component's table by
@@ -753,12 +772,14 @@ let composed = async (
     let doing: Host['duties'] | undefined
     let self = writer(vocab)
     // A graph with words of its own prints otherwise than its config does.
-    if (declared && !opts.docs?.length) {
-      lendPrint(vocab, layout, derived, declared.print)
+    if (declared && !opts.docs?.length && !cutover) {
+      lendPrint(vocab, layout, schemaDerived, declared.print)
     }
     // The store's print, digested by the platform before the store is bound,
     // so the schema below finds it made.
-    if (!opts.readOnly && !mode) await printing(layout, derived, !!sql.file)
+    if (!opts.readOnly && !mode) {
+      await printing(layout, schemaDerived, !!sql.file)
+    }
     // A web host warms when its server asks (@yaks/api `serve`): first what
     // its routes make ahead of a first request, then, once that is made, the
     // rest (`opts.warm`), so the first page answers before workers start.
@@ -942,6 +963,7 @@ let composed = async (
         host = built
         let o = {
           derived,
+          schemaDerived,
           backed,
           kept,
           extend,
@@ -984,7 +1006,7 @@ let composed = async (
           ...packSchema(),
           ...stmts,
         ]
-        let indexes = textSchema(text, derived, layout)
+        let indexes = textSchema(text, schemaDerived, layout)
         over = [...beside, ...indexes]
         let print = printOf(store!.print(), [...beside, ...indexes])
         let told = (error: unknown) =>
@@ -1001,7 +1023,12 @@ let composed = async (
                 ...add(sql, beside),
               ]
               if (text.length) {
-                adopt(sql, text, derived, { heal: false, fill: filler(sql) })
+                unit(sql, () =>
+                  adopt(sql, text, schemaDerived, {
+                    heal: false,
+                    fill: filler(sql),
+                    previousText: cutover ? declaredReads : undefined,
+                  }))
               }
               left.forEach(told)
               return !left.length
@@ -1019,7 +1046,7 @@ let composed = async (
           // What a reader's first look at the file finds, kept for every
           // opener after this one until the schema moves.
           try {
-            survey(sql, layout, derived)
+            survey(sql, layout, schemaDerived)
           } catch (error) {
             told(error)
           }
@@ -1255,11 +1282,12 @@ let composed = async (
         daily: text.length
           ? [{
             name: 'heal',
-            run: (d) => void heal(d, text, { derived, fill: filler(d) }),
+            run: (d) =>
+              void heal(d, text, { derived: schemaDerived, fill: filler(d) }),
           }]
           : [],
         chores: text.length
-          ? [{ name: 'pieces', run: (d) => pieces(d, text, derived) }]
+          ? [{ name: 'pieces', run: (d) => pieces(d, text, schemaDerived) }]
           : [],
         report,
       })

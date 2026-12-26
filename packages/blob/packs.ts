@@ -2,16 +2,16 @@
 // finds them. A pack is an object in the host's byte store; ./packed.ts keeps
 // which pack holds which text.
 //
-// The read is a function rather than SQL, since only some engines let SQL call
-// one (`bun:sqlite` does not). What resolves text outside SQL asks it: trash,
-// history and undo (@yaks/sql `kept`). Live rows, and the triggers and indexes
-// over them, always find their text in the table.
+// Hosts that can register SQLite functions use the same reader for live text,
+// while trash, history and undo can also ask for a packed value directly.
 
 import type { ArchivedText, Driver } from '@yaks/sql'
 import { sha256 } from '@yaks/graph/sha256'
 import { pack, unpack } from './pack.ts'
 import { objectOf, repointed, stalePack } from './packed.ts'
 import type { Blobs } from './store.ts'
+import { PACKED_TEXT } from './sqlite.ts'
+import type { Scalars } from '@yaks/sql/engine'
 
 export * from './packed.ts'
 
@@ -58,6 +58,21 @@ export let packedText = (
     let object = objectOf(driver, sha)
     return object && text(object, sha)
   }
+}
+
+/** Register on the very connection looking up the pack index, so a trigger
+ * or a snapshot reads the index in its own transaction. */
+export let packedScalar = (
+  db: Pick<Driver, 'query'> & { scalar?: Scalars },
+  read: ReadObject,
+): boolean => {
+  if (!db.scalar) return false
+  let kept = packedText(db, read)
+  db.scalar(
+    PACKED_TEXT,
+    (sha) => typeof sha == 'string' ? kept(sha) ?? null : null,
+  )
+  return true
 }
 
 /** Put these texts in a pack and read it back. Answers the pack's address once

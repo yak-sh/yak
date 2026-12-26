@@ -27,12 +27,14 @@ import {
   among,
   and,
   array,
+  as,
   catalogue,
   col,
   type Derived,
   eq,
   type Expr,
   field,
+  fn,
   not,
   type Row,
   select,
@@ -142,23 +144,24 @@ export let sqliteBlobs = (
   db: Statements,
   layout: Layout = {},
   read?: { query: (statement: Stmt) => Row[] | Promise<Row[]> },
+  packed: { read: boolean; write: boolean } = { read: false, write: false },
 ): Blobs => {
   let l = named(layout)
-  let row = (sha: string) =>
+  let live = textExpr(l)
+  let text = packed.read ? textExpr(l, true) : live
+  let row = (sha: string, resolve: typeof live) =>
     after(
       (db.inside && !db.inside() && read ? read : db).query(select({
-        cols: [col(l.value)],
-        from: table(l.table),
-        where: eq(col(l.key), val(sha)),
+        cols: [as(resolve(val(sha)), l.value)],
       })),
       (rows) => rows[0]?.[l.value],
     )
   return {
     transactional: true,
-    has: (sha) => after(row(sha), (value) => value != null),
+    has: (sha) => after(row(sha, packed.write ? text : live), (v) => v != null),
     get: (sha) =>
       after(
-        row(sha),
+        row(sha, text),
         (found) => found == null ? undefined : encode(String(found)),
       ),
     put: (sha, bytes) => {
@@ -190,24 +193,38 @@ export let sqliteBlobs = (
 }
 
 // The text an address stands for: one row of the blob table, found by its key.
-let textExpr = (l: Named) => (address: Expr): Expr =>
-  sub(select({
+export let PACKED_TEXT = 'yaks_packed_text'
+
+let textExpr = (l: Named, packed = false) => (address: Expr): Expr => {
+  let live = sub(select({
     cols: [col(l.value, '__b')],
     from: table(l.table, '__b'),
     where: eq(col(l.key, '__b'), address),
   }))
+  return packed ? fn('coalesce', live, fn(PACKED_TEXT, address)) : live
+}
 
 // The read expression for one property: the stored text, found by joining the
 // address its column holds to the blob table. It is written self-contained — it
 // names its own component table rather than assuming the query already joined
 // one — so the same expression serves a filter predicate, a dereferenced path,
 // and a whole-entity read.
-let readExpr = (l: Named, comp: string, prop: string) => (owner: Expr) =>
-  textExpr(l)(sub(select({
-    cols: [col(prop, '__c')],
-    from: table(comp, '__c'),
-    where: eq(col('entity', '__c'), owner),
-  })))
+let readExpr = (
+  text: (address: Expr) => Expr,
+  comp: string,
+  prop: string,
+  packed: boolean,
+) =>
+(owner: Expr): Expr => {
+  let address = col(prop, '__c')
+  let scan = (value: Expr) =>
+    sub(select({
+      cols: [value],
+      from: table(comp, '__c'),
+      where: eq(col('entity', '__c'), owner),
+    }))
+  return packed ? scan(text(address)) : text(scan(address))
+}
 
 /**
  * The read side, as @yaks/sql read overrides: one entry per content-addressed
@@ -234,16 +251,20 @@ let readExpr = (l: Named, comp: string, prop: string) => (owner: Expr) =>
  * Merge them with any overrides of your own — the registry is a plain object
  * keyed `comp.prop`.
  */
-export let blobRead = (vocab: Vocab, layout: Layout = {}): Derived => {
-  let l = named(layout)
+export let blobRead = (
+  vocab: Vocab,
+  layout: Layout = {},
+  packed = false,
+): Derived => {
+  let text = textExpr(named(layout), packed)
   return Object.fromEntries(
     bodies(vocab).map(({ comp, prop }) => [
       `${comp}.${prop}`,
       {
         tag: 'text' as const,
         stable: true,
-        expr: readExpr(l, comp, prop),
-        text: textExpr(l),
+        expr: readExpr(text, comp, prop, packed),
+        text,
       },
     ]),
   )

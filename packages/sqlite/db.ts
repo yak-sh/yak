@@ -14,6 +14,7 @@ import * as io from '@yaks/file/io'
 import { engine } from '#platform'
 import { type Driver, render, type Stmt } from '@yaks/sql'
 import { writing } from '@yaks/sql/core'
+import type { Scalars } from '@yaks/sql/engine'
 import { chunked, driver } from './native.ts'
 import { checkpoint, type Report } from './checkpoint.ts'
 
@@ -21,7 +22,7 @@ import { open as reader } from './read-db.ts'
 
 /** A database this process opened: its {@link Driver}, and the way to close
  * it. */
-export type Opened = Driver & { close: () => void }
+export type Opened = Driver & { scalar?: Scalars; close: () => void }
 
 // The WAL a file's connection keeps, and lets grow before a checkpoint, in
 // bytes: 16384 pages of 4 KiB.

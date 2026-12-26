@@ -1,3 +1,5 @@
+import type { Opened } from './db.ts'
+import type { Scalar } from '@yaks/sql/engine'
 // The {@link Driver} over one engine handle (@yaks/sql/engine), which the
 // platform supplies (./db.ts). Internal to this package: ./db.ts `open()` is
 // the door, and the handle never leaves it. The one other caller is
@@ -12,7 +14,6 @@ import { scope } from '@yaks/trace'
 import {
   call,
   col,
-  type Driver,
   eq,
   lit,
   type Param,
@@ -179,7 +180,7 @@ export let chunked = (db: Handle): void => {
 export let driver = (
   db: Handle,
   { lend = false, memory = false }: { lend?: boolean; memory?: boolean } = {},
-): Driver & { close: () => void } => {
+): Opened => {
   let run = runner(db)
   // Memory and temporary names have no file. For every other name ask SQLite:
   // the flags may still have made it a database in memory.
@@ -193,6 +194,7 @@ export let driver = (
   // The key of the template this connection holds under its savepoint, while
   // it is lent (`spares`).
   let lent: string | undefined
+  let extended = false
   let closed = false
   // How deep the templates being made here are nested.
   let making = 0
@@ -253,7 +255,7 @@ export let driver = (
         let at = key + '\n' + before.objects
         // A schema made inside another's making (the store's own, inside its
         // host's) is part of the outer template, which alone is lent.
-        let lending = lend && !making
+        let lending = lend && !making && !extended
         let kept = recall(at)
         let spare = lending ? spares.get(at)?.pop() : undefined
         if (spare || kept) {
@@ -278,6 +280,13 @@ export let driver = (
       },
     },
     // Asked of the connection held now: a lent one took its spare's place.
+    ...db.scalar && {
+      scalar: (name: string, read: Scalar) => {
+        if (lent) throw new Error('cannot register a scalar on a lent database')
+        db.scalar!(name, read)
+        extended = true
+      },
+    },
     ...db.extension && { extension: (file: string) => db.extension!(file) },
     // A lent connection goes back as its template, rolled back to the
     // savepoint it was lent at, with every statement it compiled kept.
