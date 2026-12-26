@@ -30,6 +30,7 @@
     "./graph": "./graph.ts",
     "./compose": "./compose.ts",
     "./server": "./server.ts",
+    "./backup": "./backup.ts",
     "./bookmarks": "./bookmarks.ts",
     "./copy-door": "./copy-door.ts",
     "./snapshot": "./snapshot.ts",

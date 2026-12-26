@@ -27,6 +27,13 @@ export type Bookmarked = {
   onNextSessionRestoreBookmark?: (bookmark: string) => Promise<string>
 }
 
+/** A backend's opaque storage bookmark, if it supports one. A caller decides
+ * whether that backend's bookmarks are sufficient proof of equality. */
+export let currentBookmark = async (
+  storage: Bookmarked,
+): Promise<string | undefined> =>
+  (await storage.getCurrentBookmark?.()) || undefined
+
 /** What `/restart` resets the object with: the reason the runtime logs, and
  * the words every other call in flight fails with. They are ones a caller's
  * door sends again (./resets.ts `evicted`), since the runtime sets no

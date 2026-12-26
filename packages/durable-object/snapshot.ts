@@ -319,29 +319,40 @@ let planned = (driver: Driver): Plan => {
  */
 export let snapshot = async (
   driver: Driver,
-  { beside, bounds, clock = system }: {
+  { beside, outside, finished, cleanup = driver, bounds, clock = system }: {
     beside?: () => unknown
+    outside?: () => Promise<unknown>
+    cleanup?: Driver
+    finished?: (whole: boolean) => void
     bounds?: Partial<Bounds>
     clock?: Clock
   } = {},
 ): Promise<Snapshot> => {
   let b = { ...BOUNDS, ...bounds }
   let at = clock.now(), id = mint()
-  let head = (p: Plan) => line({ snapshot: 1, at, plan: p, beside: beside?.() })
+  let head = (p: Plan) => {
+    let local = beside?.(), also = outside?.()
+    // Start the host's read in the cut, not in the stream's first pull.
+    also?.catch(() => {})
+    return also
+      ? also.then((beside) => line({ snapshot: 1, at, plan: p, beside }))
+      : line({ snapshot: 1, at, plan: p, beside: local })
+  }
   let room = (most: number) => sized(driver) + most + b.spare <= b.limit
 
   // The whole file, or nothing when it is more than one turn should hold.
   let whole = () =>
     unit(driver, () => {
       let p = planned(driver)
-      let held = [head(p)], n = held[0].length
+      let first = head(p), held: Uint8Array[] = [], n = 0
       let all = lines(driver, p, undefined, b.page, (read) => read())
       for (let l = all.next();; l = all.next()) {
         held.push(l.value)
         if ((n += l.value.length) > 2 * b.whole) return
         if (l.done) break
       }
-      return held
+      finished?.(true)
+      return { first, held }
     }, 'read')
 
   // The triggers go on a few tables a turn, keeping nothing, with the store's
@@ -378,20 +389,24 @@ export let snapshot = async (
       if (first) return { p, first, done, was: catalogue(driver) }
     }
   }
-  let over = () => unit(driver, () => swept(driver, id))
+  let over = () => unit(cleanup, () => swept(cleanup, id))
 
   try {
     let held = standing(driver)
     if (held && !held.over && held.until > at) {
       return { refused: 'another snapshot is under way' }
     }
-    if (held) unit(driver, () => swept(driver))
+    if (held) unit(cleanup, () => swept(cleanup))
     let small = sized(driver) <= b.whole ? whole() : undefined
-    if (small) return { at, body: streamed(small.values()) }
+    if (small) {
+      let first = await small.first
+      return { at, body: streamed([first, ...small.held].values()) }
+    }
     if (!room(SPREAD * b.originals)) {
       return { refused: FULL }
     }
     let { p, first, done, was } = await begin()
+    let header = await first
     let look = (): Cause | undefined => {
       let s = standing(driver)
       return s?.id != id
@@ -413,10 +428,11 @@ export let snapshot = async (
         return body()
       }, 'read')
     let all = function* () {
-      yield first
+      yield header
       let last = yield* lines(driver, p, done, b.page, read)
       // Swept before the last line goes out: a reader may stop at it.
       over()
+      finished?.(false)
       yield last
     }
     return { at, body: streamed(all(), over) }
@@ -451,7 +467,11 @@ let streamed = (
     cancel: over,
   }, { highWaterMark: 0 })
 
-let split = async function* (body: ReadableStream<Uint8Array>) {
+/** Decode a snapshot stream a line at a time. The consumer must require its
+ * closing line before treating any data as complete. */
+export let snapshotLines = async function* (
+  body: ReadableStream<Uint8Array>,
+): AsyncGenerator<Line> {
   let utf8 = new TextDecoder(), held: string[] = []
   for await (let chunk of body) {
     let [first, ...rest] = utf8.decode(chunk, { stream: true }).split('\n')
@@ -471,7 +491,7 @@ export let restored = async (
 ): Promise<{ at: number; beside?: unknown }> => {
   let head: Extract<Line, { snapshot: 1 }> | undefined
   let tables = new Map<string, Table>(), had = new Map<string, number>()
-  for await (let l of split(body)) {
+  for await (let l of snapshotLines(body)) {
     if ('snapshot' in l) {
       head = l
       copied(driver, l.plan)
