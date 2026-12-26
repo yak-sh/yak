@@ -27,7 +27,7 @@ import { slack } from '@yaks/slack'
 import { bound, caught, observer } from '@yaks/workerd/defects'
 import { recall } from '@yaks/workerd/hops'
 import type { Env } from './env.ts'
-import type { Who } from './session.ts'
+import type { Who } from '@yaks/platform/caller'
 
 let need = async () => ({
   ...await import('@yaks/connections'),

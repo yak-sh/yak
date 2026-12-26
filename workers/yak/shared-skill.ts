@@ -65,7 +65,7 @@ import { asCaller } from '@yaks/platform/caller'
 import { admin, type Args, type Ctx, inSpace, type Out, owns } from './tool.ts'
 import { refuse, str, text } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
-import type { Who } from './session.ts'
+import type { Who } from '@yaks/platform/caller'
 
 /** A skill the space keeps, as its Operator reads it back. */
 type Kept = SkillText & {

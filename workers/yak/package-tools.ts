@@ -10,7 +10,7 @@ import { load } from './gateway-load.ts'
 import { vocabFacets } from './vocab-load.ts'
 import { shared } from '@yaks/operator/operator-work'
 import { operatorWork } from './operator-tools.ts'
-import { titling } from './session.ts'
+import { titling } from '@yaks/identity/session'
 import { meta, storeOf } from './speaks.ts'
 import { type Args, type Ctx, inApp, inSpace, noApp } from './tool.ts'
 

@@ -108,7 +108,7 @@ import { directoryLinks } from '@yaks/dashboard/directory-jump'
 import { gauges } from '@yaks/billing/standing'
 import { budget, monthOf, spent } from '@yaks/billing/meter'
 import { split } from '@yaks/billing/budget'
-import type { Who } from './session.ts'
+import type { Who } from '@yaks/platform/caller'
 import { grantRows, GRANTS } from '@yaks/dashboard/agents'
 import {
   blockerRows,

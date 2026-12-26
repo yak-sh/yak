@@ -23,7 +23,7 @@ import { asking } from './asking.ts'
 import type { Directory } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import type { Who } from './session.ts'
+import type { Who } from '@yaks/platform/caller'
 import { caught } from '@yaks/workerd/defects'
 import { keepArtifact } from './sale-bindings.ts'
 

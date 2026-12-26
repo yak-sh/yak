@@ -15,7 +15,7 @@ import type { Env } from '../env.ts'
 import type { Stored } from '../graph.ts'
 import { keyed } from '../platform-keys.ts'
 import { platform, ready, served } from '../providers.ts'
-import type { Who } from '../session.ts'
+import type { Who } from '@yaks/platform/caller'
 
 // The first model an Operator would use that this Worker holds a key for.
 let artist = async (store: Stored) => {

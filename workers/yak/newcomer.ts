@@ -31,7 +31,7 @@ import {
   tallyEid,
 } from '@yaks/billing/newcomer-builds'
 import { spaceOf } from '@yaks/platform/directory-space'
-import type { SessionSeed } from './browser-sessions.ts'
+import type { SessionSeed } from '@yaks/identity/browser-session-rows'
 import { type Directory, idOf, stamp } from './directory.ts'
 import type { Preview, Space } from '@yaks/platform/directory-types'
 import type { Namespace } from '@yaks/durable-object/door'

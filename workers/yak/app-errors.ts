@@ -6,7 +6,7 @@ import type { Space } from '@yaks/platform/directory-types'
 import { caught } from '@yaks/workerd/defects'
 import { elapsed, recall, writing } from '@yaks/workerd/hops'
 import type { Env } from './env.ts'
-import type { Who } from './session.ts'
+import type { Who } from '@yaks/platform/caller'
 
 export let tracked = spaceTracker({ caught, elapsed, recall, writing })
 export let { errorsAt, metIn } = tracked

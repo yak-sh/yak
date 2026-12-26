@@ -12,7 +12,7 @@ import type { Env } from './env.ts'
 import { alertsRow, pushRow } from '@yaks/notify/alerts'
 import { consentRemoved } from '@yaks/phone'
 import { provePhone } from './phone-contact.ts'
-import { type Who } from './session.ts'
+import type { Who } from '@yaks/platform/caller'
 import { vouched } from '@yaks/platform/caller'
 import { personRows } from './side.ts'
 

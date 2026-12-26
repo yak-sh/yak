@@ -53,7 +53,7 @@ import { commandAt } from './app-command.ts'
 import { letter, occurrence } from '@yaks/tracker/refusals'
 import { caught, within } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
-import { type Who } from './session.ts'
+import type { Who } from '@yaks/platform/caller'
 import { nobody } from '@yaks/platform/caller'
 import { ADDRESS, MOUNT } from '@yaks/platform/routes'
 

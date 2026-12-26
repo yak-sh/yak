@@ -282,15 +282,15 @@ import { textable } from './phones.ts'
 import { place, RETRY, source, within } from '@yaks/workerd/rate'
 import {
   browsing,
-  type Caller,
   minted,
   sessionAt,
   sessionStart,
   signedOut,
 } from './session.ts'
+import type { Caller } from '@yaks/identity/session'
 import { browserOf } from '@yaks/identity/browser-cookie'
 import { domainOf } from '@yaks/platform/routes'
-import type { SessionSeed } from './browser-sessions.ts'
+import type { SessionSeed } from '@yaks/identity/browser-session-rows'
 import { confirmDoor, type Kind } from '@yaks/dashboard/confirm-kind'
 import { DASHBOARD, PENCIL } from '@yaks/dashboard/site-nav'
 import { versionOf } from '@yaks/directory/running'
@@ -316,7 +316,8 @@ import { Blocked, consentEid, shown } from '@yaks/phone'
 import { sendable, Undeliverable } from '@yaks/mail'
 import { codeIn, codeOf, credit, linkOf } from '@yaks/member/referral'
 import { qr } from '@yaks/dashboard/qr'
-import { asking, unauthorized, withAuth } from './asking.ts'
+import { asking, withAuth } from './asking.ts'
+import { unauthorized } from '@yaks/identity/asking'
 import { instrumentEid } from '@yaks/platform/instrument'
 import * as oidc from '@yaks/identity/oidc'
 import { REFUSED } from '@yaks/api/headers'

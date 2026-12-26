@@ -15,7 +15,7 @@ import { loadVocab } from '@yaks/vocab'
 import type { Directory } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { addressed } from '@yaks/platform/versions'
-import type { Who } from './session.ts'
+import type { Who } from '@yaks/platform/caller'
 import {
   anew,
   type AppDraft,

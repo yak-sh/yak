@@ -69,13 +69,9 @@ import {
   spaceBinned,
   spaceIndex,
 } from './pages.ts'
-import {
-  browsing,
-  sessionPerson,
-  sessionReading,
-  type Who,
-  whoIs,
-} from './session.ts'
+import { browsing, sessionReading, whoIs } from './session.ts'
+import { sessionPerson } from '@yaks/identity/session'
+import type { Who } from '@yaks/platform/caller'
 import { agentAnswer, appActs } from '@yaks/connector/app-agent'
 import { type Clock } from '@yaks/workerd/timing'
 import { asked, data as edgeData, shown } from './page-cache.ts'

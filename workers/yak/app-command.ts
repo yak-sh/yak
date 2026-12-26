@@ -18,7 +18,7 @@ import { callableTools } from '@yaks/connector/app-guide'
 import { remember } from '@yaks/selling/customers'
 import { caught } from '@yaks/workerd/defects'
 import { ledgerOf } from './visit.ts'
-import type { Who } from './session.ts'
+import type { Who } from '@yaks/platform/caller'
 
 export { toolsOf } from './declaration.ts'
 

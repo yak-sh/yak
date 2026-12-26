@@ -51,17 +51,19 @@ Each name is `@yaks/identity/<name>`.
   page), `signin-copy`, `signin-provider`, `oidc` (Continue with Google or
   Apple), `identity-routes`, `identity-ui`, `identity-consent`, `link`,
   `handoff`, `passkeys` and `passkey-browser`.
-- Callers and credentials: `token`, `grants` (`keyring` is what a sandbox host
-  lends @yaks/platform's workbench), `admission`, `authorization` (which
-  `Authorization` values must not reach app code), `socket-bearer` and
-  `socket-door`.
+- Callers and credentials: `asking` (who a request is from, by cookie, OAuth
+  token or grant), `session` (the session cookie's life), `token`, `grants`
+  (`keyring` is what a sandbox host lends @yaks/platform's workbench),
+  `admission`, `authorization` (which `Authorization` values must not reach app
+  code), `socket-bearer` and `socket-door`.
 - A browser: `attribution`, `attribution-effects`, `signed-in` and `place` (a
   signed-in browser in a person's words), and `site-data` (whose storage a
   hostname holds).
-- Directory rows and words: `browser-session-rows`, which hold or cancel a
-  person's browser sessions, `phone-contact`, which proves a new number by a
-  texted code, `confirm`, the emailed link that lets a person do what an agent
-  may only ask for, and `consent`, the words of the consent box.
+- Directory rows and words: `browser-session-rows` and `browser-sessions`, which
+  hold, weigh and cancel a person's browser sessions, `phone-contact`, which
+  proves a new number by a texted code, `confirm`, the emailed link that lets a
+  person do what an agent may only ask for, and `consent`, the words of the
+  consent box.
 - Account and profile pages: `account-view`, `account-browser`, `customer-view`,
   `profile-view`, `profile-browser`, `skins` and `skin-assets`. Their rows are
   `@yaks/dashboard/account-rows`.

@@ -4,7 +4,7 @@ import type { Directory } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { itsApp } from '@yaks/release/app-worker-grant'
-import type { Who } from './session.ts'
+import type { Who } from '@yaks/platform/caller'
 import { callService, serviceFrom, verifyService } from './service-call.ts'
 import { askService } from './service-consent.ts'
 

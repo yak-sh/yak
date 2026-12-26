@@ -4,7 +4,7 @@ import type { Host } from '@yaks/platform/host'
 import { pageReports } from '@yaks/serving/page-report'
 import { directory, fetch as directoryFetch } from './directory.ts'
 import { bound, type Env } from './env.ts'
-import { sessionPerson } from './session.ts'
+import { sessionPerson } from '@yaks/identity/session'
 
 type Bound =
   & Host

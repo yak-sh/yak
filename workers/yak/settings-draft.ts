@@ -1,7 +1,7 @@
 import { settingsDrafts } from '@yaks/connections/settings-drafts'
 import type { Directory } from './directory.ts'
 import type { Env } from './env.ts'
-import { type Who } from './session.ts'
+import type { Who } from '@yaks/platform/caller'
 import { vouched } from '@yaks/platform/caller'
 import { vaultOf } from '@yaks/connections/vault'
 

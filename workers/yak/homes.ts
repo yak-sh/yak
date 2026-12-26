@@ -18,7 +18,7 @@ import { appRoleStanding, type Directory } from './directory.ts'
 import type { App, Role, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import type { Reach } from './reach.ts'
-import type { Who } from './session.ts'
+import type { Who } from '@yaks/platform/caller'
 
 /** Whether an app keeps to its own store: one scoped to it, or a sandboxed
  * install. Neither borrows across the space. */

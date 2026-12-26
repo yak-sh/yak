@@ -31,7 +31,7 @@ import { seal } from '@yaks/platform/seal'
 import { GRANT } from '@yaks/platform/routes'
 import { granted, granting, owning } from '@yaks/release/app-worker-grant'
 import { grantEid, Store, vouchOf } from './graph.ts'
-import type { Who } from './session.ts'
+import type { Who } from '@yaks/platform/caller'
 import { vouched } from '@yaks/platform/caller'
 import { storeOf } from './speaks.ts'
 

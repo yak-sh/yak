@@ -12,7 +12,7 @@ import type { Directory, PhoneLine } from './directory.ts'
 import type { Env } from './env.ts'
 import { trashNumber, untrashNumber } from './erase.ts'
 import { keeping } from './numbers.ts'
-import type { Who } from './session.ts'
+import type { Who } from '@yaks/platform/caller'
 
 let gone = (now: number) => goesOn({ until: goes(now) }) ?? ''
 

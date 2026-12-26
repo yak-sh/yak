@@ -4469,6 +4469,9 @@ importers:
       '@yaks/member':
         specifier: 0.2.43
         version: link:../member
+      '@yaks/model':
+        specifier: 0.2.43
+        version: link:../model
       '@yaks/oauth':
         specifier: 0.2.43
         version: link:../oauth

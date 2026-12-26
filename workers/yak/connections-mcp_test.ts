@@ -17,7 +17,7 @@ import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { desk } from './desk-pages.ts'
 import { platform } from './testing.ts'
-import type { Who } from './session.ts'
+import type { Who } from '@yaks/platform/caller'
 
 let KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)))
 let p = platform('a probe secret', {

@@ -64,7 +64,8 @@ import {
 } from './directory.ts'
 import { freeBudgetOf } from '@yaks/billing/budget'
 import { opened } from './newcomer.ts'
-import { sessionAt, type Who } from './session.ts'
+import { sessionAt } from './session.ts'
+import type { Who } from '@yaks/platform/caller'
 import { recorded } from '@yaks/admin/action'
 import { drawn } from './render/mod.ts'
 import {

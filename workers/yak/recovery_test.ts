@@ -20,7 +20,7 @@ import { opened, restored } from '@yaks/secrets/export'
 import { clock, test } from '@yaks/testing'
 import { connecting, exportOf } from './connections.ts'
 import { directory, over } from './directory.ts'
-import type { Who } from './session.ts'
+import type { Who } from '@yaks/platform/caller'
 import { meta } from './speaks.ts'
 import { heldEid, preparedPlatform } from './testing.ts'
 

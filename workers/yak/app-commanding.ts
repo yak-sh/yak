@@ -11,7 +11,7 @@ import type { appStore } from './directory.ts'
 import type { Env } from './env.ts'
 import type { Stored } from './graph.ts'
 import { reaching } from '@yaks/store/store-graph'
-import type { Who } from './session.ts'
+import type { Who } from '@yaks/platform/caller'
 
 // A command's own graph acts are its store's to do.
 let elsewhere = () => Promise.reject(new Error('the store runs this command'))

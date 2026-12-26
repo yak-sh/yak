@@ -296,7 +296,7 @@ export type DeskPage = {
   bots?: boolean
   name?: string
   email?: string
-  sessions?: import('./browser-sessions.ts').BrowserSession[]
+  sessions?: import('@yaks/identity/browser-session-rows').BrowserSession[]
   /** the session the asking browser holds, among `sessions` */
   session?: string
   /** the days the Visits page counts */

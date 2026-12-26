@@ -13,7 +13,7 @@ import {
   toolCalled,
   toolStaged,
 } from '@yaks/operator/operator-measure'
-import type { Caller } from './session.ts'
+import type { Caller } from '@yaks/identity/session'
 import type { Ctx } from './tool.ts'
 import { foresee } from './unseen.ts'
 

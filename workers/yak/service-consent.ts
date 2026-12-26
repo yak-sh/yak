@@ -12,7 +12,8 @@ import { bound, type Env } from './env.ts'
 import { opened, seal } from '@yaks/platform/seal'
 import { held, send } from './pages.ts'
 import { page } from '@yaks/site/document'
-import { type Who, whoIs } from './session.ts'
+import type { Who } from '@yaks/platform/caller'
+import { whoIs } from './session.ts'
 import {
   connectService,
   offeredService,

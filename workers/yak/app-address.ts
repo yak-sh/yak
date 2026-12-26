@@ -5,7 +5,8 @@ import { directory } from './directory.ts'
 import * as dirPart from './directory.ts'
 import { resolveApp } from '@yaks/directory/app-address'
 import { bound, type Env } from './env.ts'
-import { asking, challenge } from './asking.ts'
+import { asking } from './asking.ts'
+import { challenge } from '@yaks/identity/asking'
 
 export let fetch = async (req: Request, env: Env): Promise<Response> => {
   let no = (status: number, code: string, message: string) =>

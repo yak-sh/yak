@@ -66,7 +66,8 @@ import { meta } from './speaks.ts'
 import { envDoor, fetchDoor, outbound } from './outbound.ts'
 import type { Asked } from './apps.ts'
 import { desk } from './desk-pages.ts'
-import { signedOut, type Who } from './session.ts'
+import { signedOut } from './session.ts'
+import type { Who } from '@yaks/platform/caller'
 import { vaultOf } from '@yaks/connections/vault'
 import {
   retainedCredentials,

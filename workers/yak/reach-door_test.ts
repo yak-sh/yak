@@ -102,7 +102,7 @@ import {
   matchesRow,
 } from '@yaks/operator/operator-matches'
 import { ALL } from '@yaks/dashboard/updates-across'
-import { sessionRow } from './browser-sessions.ts'
+import { sessionRow } from '@yaks/identity/browser-session-rows'
 import { referralEid } from '@yaks/member/referral'
 import { client } from '@yaks/client'
 import { loadVocab } from '@yaks/vocab'

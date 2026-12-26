@@ -511,7 +511,7 @@ import {
 import { type Reach, read, written } from './reach.ts'
 import { UNREAD as UNREAD_ROWS } from '@yaks/api/headers'
 import { readDeletions } from '@yaks/graph/trash'
-import { type Who } from './session.ts'
+import type { Who } from '@yaks/platform/caller'
 import { vouched, vouchedAs } from '@yaks/platform/caller'
 import { stamp, whereaboutsAsked } from './directory.ts'
 import type { Role } from '@yaks/platform/directory-types'

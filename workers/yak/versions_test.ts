@@ -20,7 +20,7 @@ import { type Namespace } from '@yaks/durable-object/door'
 import { carried } from '@yaks/release/app-worker-modules'
 import { upload } from '@yaks/release/app-worker-upload'
 import type { Env } from './env.ts'
-import type { Who } from './session.ts'
+import type { Who } from '@yaks/platform/caller'
 import { lasting } from './testing.ts'
 import { GRACE, type Pinner, record } from '@yaks/release/release-record'
 import {
