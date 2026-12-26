@@ -78,7 +78,12 @@ let delivered = async (once: boolean, answers: (() => object)[]) => {
     sent: keys.length,
     under: new Set(keys).size,
     heard,
-    outcome: row.delivered ? 'delivered' : (row.bounced as Comp) && 'bounced',
+    outcome: row.delivered
+      ? 'delivered'
+      : row.bounced
+      ? 'bounced'
+      : (row.deliver as Comp).unsure && (row.deliver as Comp).stopped &&
+        'unknown',
   }
 }
 
@@ -105,12 +110,12 @@ for (
     }],
     ['one that may have left is never sent again without a key', false, [
       dropped,
-    ], { sent: 1, under: 1, heard: [true], outcome: 'bounced' }],
+    ], { sent: 1, under: 1, heard: [true], outcome: 'unknown' }],
     ['nor after a 5xx', false, [down], {
       sent: 1,
       under: 1,
       heard: [true],
-      outcome: 'bounced',
+      outcome: 'unknown',
     }],
     ['a provider that takes a key once is asked under the same key', true, [
       down,
@@ -130,7 +135,7 @@ for (
         sent: 6,
         under: 1,
         heard: Array(6).fill(true),
-        outcome: 'bounced',
+        outcome: 'unknown',
       },
     ],
   ] as Case[]

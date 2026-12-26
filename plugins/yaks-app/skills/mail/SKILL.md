@@ -299,9 +299,13 @@ entity as one of two components:
 - `delivered{at}`: it was sent. The email's `mail.message_id` is then the
   Message-ID it was sent with, which other emails reference to reply in the same
   thread.
-- `bounced{at, reason}` records a refusal or a failure to confirm delivery. If
-  the provider may have accepted the email, check before sending another copy.
-  Keep provider diagnostics out of the message you show the person.
+- `bounced{at, reason}`: it did not go, or the send failed. Keep provider
+  diagnostics out of the message you show the person.
+
+An email can also end with neither: its send was cut off, or the provider never
+answered, and sending it again could deliver it twice. `deliver` then carries
+`unsure` and `stopped`. It may have arrived, so check with the recipient before
+sending another copy.
 
 Query them like any other component:
 

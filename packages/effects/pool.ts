@@ -1068,6 +1068,16 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
           event: { kind: 'created', entity: { eid }, name: EFFECT },
           slot: s,
         })
+        let told = s.run?.abandoned
+        if (!told) return
+        let [found] = await g.outside.get([String(row.target)])
+        let event = eventOf(eid, row, found)
+        try {
+          let write = ctx.writer(Number(row.generation ?? 0))
+          await told(event, g.outside, write)
+        } catch (e) {
+          ctx.report(e, { handler: s.id, event, slot: s })
+        }
       }
       if ('failed' in verdict) return abandon(verdict.failed)
       if ('next' in verdict) {

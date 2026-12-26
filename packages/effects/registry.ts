@@ -129,6 +129,9 @@ type DeclaredHandler = Handler & {
   /** A dependency this process knows is still unavailable. Runs deferred
    * with this reason stay pending without being claimed again. */
   waiting?: () => string | undefined
+  /** What to say of a run the pool gives up on without calling its handler,
+   * such as one cut off on its last attempt. It gets the run's event. */
+  abandoned?: Handler
 }
 
 /** Where a `fifo` effect's pending runs stand in its queue: a number for each

@@ -23,7 +23,7 @@ import type { Host } from '@yaks/host'
 import type { Built } from '@yaks/host/senders'
 import type { Options } from './options.ts'
 import type { Sender } from './send.ts'
-import { letterOf, owed, sending } from './send.ts'
+import { cutOff, letterOf, lost, owed, sending } from './send.ts'
 import { stash } from './stash.ts'
 import { post } from './transport.ts'
 export { post } from './transport.ts'
@@ -34,6 +34,12 @@ import { copying } from './copy.ts'
 /** Keep the request owed while its sender is unavailable. */
 export let waiting = (reason: string): Handler => (event, tx, write, attempt) =>
   after(letterOf(tx, event.entity), async (letter) => {
+    // A letter cut off keeps its run too: its sender, once it can send,
+    // says whether it may be repeated.
+    if (cutOff(letter, event.run)) {
+      if (attempt?.defer) return await attempt.defer(60_000, reason)
+      throw new Error(reason)
+    }
     if (!owed(letter)) return
     return await waitForSender(write, letter!, reason, attempt)
   })
@@ -78,5 +84,6 @@ export let effects = (
     return run(event, tx, write, attempt)
   }
   mail_post.waiting = () => transport().waiting
+  mail_post.abandoned = lost()
   return { ...work(host?.vocab), ...copying(options), mail_post }
 }

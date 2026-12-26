@@ -18,6 +18,7 @@ import { ram } from '@yaks/ram'
 import { effectDoc, effects as registry, type Handlers } from '@yaks/effects'
 import { docs } from '@yaks/doc'
 import { loadVocab } from '@yaks/vocab'
+import { deliveryProgress } from './delivery.ts'
 import { effects } from './effects.ts'
 import type { Transport } from './options.ts'
 import { mailbox } from './plugin.ts'
@@ -497,7 +498,7 @@ test("a host's report hears a refused letter's provider words, and the letter ke
 for (let once of [true, false]) {
   test(
     `a letter cut off after its handover ${
-      once ? 'goes again under its first key' : 'is not handed over again'
+      once ? 'goes again under its first key' : 'is left unknown, not bounced,'
     } where the sender ${once ? 'delivers' : 'does not deliver'} a key once`,
     async () => {
       let keys: (string | undefined)[] = []
@@ -525,13 +526,101 @@ for (let once of [true, false]) {
       let cut = await row()
       assert((cut.deliver as Comp).tried)
       assertEquals(cut.delivered, undefined)
-      await code(event, lent.tx, lent.write, attempt)
-      assertEquals(!!(await row()).delivered, once)
+      let again = () =>
+        Promise.resolve(code(event, lent.tx, lent.write, attempt))
+      if (once) await again()
+      else await assertRejects(again, Error, 'cut off')
+      let { deliver, delivered, bounced } = await row()
+      assertEquals(!!delivered, once)
+      assertEquals(bounced, undefined)
+      assertEquals(!!(deliver as Comp).unsure, !once)
+      assertEquals(!!(deliver as Comp).stopped, !once)
       assertEquals(keys, once ? [keys[0], keys[0]] : [keys[0]])
       assert(keys[0])
     },
   )
 }
+
+// The pool's own recovery: one worker hangs in the provider's call, and another
+// takes its run once the lease is up, or gives it up with no attempt left.
+for (let spent of [false, true]) {
+  test(
+    `a worker cut off mid-send${
+      spent ? ' on its last attempt' : ''
+    } leaves the letter unknown and reports it`,
+    async () => {
+      let called = Promise.withResolvers<void>()
+      let answer = Promise.withResolvers<object>()
+      let calls = 0
+      let sender: Sender = {
+        send: () => {
+          calls++
+          called.resolve()
+          return answer.promise
+        },
+      }
+      let first = await rig({ mail_post: sending({ sender, now: noon }) })
+      let wrote = first.apply([ana, letter('e-cut')])
+      await called.promise
+      if (spent) {
+        let [run] = await first.read(line`.effect.handler=mail_post`)
+        await first.apply([{ entity: run.entity, effect: { attempts: 6 } }], {
+          trusted: true,
+        })
+      }
+
+      let next = await proc(first.storage, {
+        mail_post: sending({ sender, now: noon }),
+      }, 3_600_000)
+      await next.fx.idle()
+      let row = await read(next, 'e-cut')
+      let ask = row.deliver as Comp
+      assertEquals([ask.unsure, ask.stopped], [noon(), noon()])
+      assertEquals([row.delivered, row.bounced], [undefined, undefined])
+      assertEquals(deliveryProgress(row, 'the mail service').state, 'failed')
+      assertEquals(next.reports.map((e) => (e as Error).message), [
+        ...spent ? ['mail_post: its process ended under it in attempt 6'] : [],
+        'A send was cut off: whether the message left is unknown',
+      ])
+      assertEquals(calls, 1)
+
+      answer.resolve({})
+      await wrote
+      await first.fx.idle()
+    },
+  )
+}
+
+test('a letter cut off past the day its key is kept is not handed over again', async () => {
+  let calls = 0
+  let hours = 0
+  let code = sending({
+    now: () => new Date(Date.parse(noon()) + hours * 3_600_000).toISOString(),
+    sender: { once: () => true, send: () => (calls++, Promise.resolve({})) },
+  })
+  let eid = 'cut-off-late'
+  lent.tx.patch([letter(eid)])
+  let event = {
+    kind: 'created',
+    name: 'deliver',
+    entity: { eid },
+    run: `run-${eid}`,
+  } as const
+  // Its claim lands; the outcome written after the answer never does.
+  await code(event, lent.tx, (b) => b, {
+    land: async (b: Bundle[]) => await lent.write(b),
+    last: () => false,
+    progressed: () => Promise.resolve(),
+  })
+  hours = 24
+  await assertRejects(
+    () => Promise.resolve(code(event, lent.tx, lent.write)),
+    Error,
+    'cut off',
+  )
+  assert(((await lent.tx.get([eid]))[0].deliver as Comp).stopped)
+  assertEquals(calls, 1)
+})
 
 test('a repeat the sender could not take keeps its key for the next', async () => {
   let keys: (string | undefined)[] = []

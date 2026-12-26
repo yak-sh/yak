@@ -110,6 +110,12 @@ senders reject that way for a connection never made and a 429. A dropped
 connection or a 5xx rejects as `Unsure`, since the letter may have left. A
 sender that makes one request gets these outcomes from `posted` (`./posted`).
 
+Where a letter may have left and nothing can repeat it (an `Unsure` rejection or
+a cut-off handover, with a sender that does not deliver a key once, past the 23
+hours, or out of tries), its outcome is unknown: it gets `deliver.unsure` and
+`deliver.stopped`, neither `delivered` nor `bounced`, and its run fails, so the
+host's reporter hears it in words that carry nothing of the letter.
+
 The handler records the outcome through a second `graph.apply()` call, trusted,
 since `delivered` and `bounced` are server-owned, so a failed send does not roll
 back the letter. Success writes `delivered{at}`, and the Message-ID the receipt
@@ -117,7 +123,8 @@ carries as `mail.message_id`, which a reply threads on. A rejection writes
 `bounced{at, reason}`, unless it was `Unsent`. An `Undeliverable` rejection, a
 provider's refusal of an address, bounces the letter with `refused: true` and
 ends the run; every other bounce also fails the run, so it reaches the host's
-reporter. A missing recipient or sender address bounces too.
+reporter. A missing recipient or sender address bounces too. None of this
+applies to a repeat of an earlier handover, which is unknown where it cannot go.
 
 Where the graph keeps no effect pool, `apply` waits for the send. With one, the
 run is written down with the letter and a worker does it, after an outage too.

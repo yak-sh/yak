@@ -78,7 +78,9 @@ export let deliveryProgress = (
   let what = row.text ? 'text' : 'email'
   let draft = ask?.withdrawn || !ask
   let checking = !!ask?.unsure
-  let failed = !!(row.bounced || ask?.stopped && !draft)
+  // Unsure and stopped, nothing is looking for it any more.
+  let unknown = checking && !!ask?.stopped
+  let failed = !!(row.bounced || ask?.stopped && !draft && !row.delivered)
   let done = !!(row.delivered || draft)
   let run = {
     state: failed ? 'failed' : done ? 'done' : 'pending',
@@ -95,7 +97,9 @@ export let deliveryProgress = (
       waiting: checking
         ? `We’re checking with ${service} to see if it went through. We won’t send it twice.`
         : `Waiting for ${service}. We’ll try again automatically.`,
-      failed: ask?.stopped
+      failed: unknown
+        ? `We couldn’t confirm whether ${service} sent it. We won’t send it again. Check with the recipient before sending another.`
+        : ask?.stopped
         ? `${service} didn’t take it. Automatic retries have stopped.`
         : `${service} didn’t confirm delivery. Check before sending again.`,
       done: row.delivered ? `Sent through ${service}.` : 'Kept as a draft.',
@@ -168,6 +172,27 @@ export let release = async (
     return attempt.defer(error.retry.after, error.message)
   }
   throw error
+}
+
+/** A message handed over that nothing can answer for: it may have left. The
+ * message says so (`deliver.unsure` and `stopped`), which keeps it from being
+ * handed over again, and the run fails so the host's reporter hears it, in
+ * words that carry nothing of the message. */
+export let unconfirmed = async (
+  write: Write,
+  { entity }: { entity: Bundle['entity'] },
+  at: string,
+  attempt?: Attempt,
+  cause?: unknown,
+): Promise<never> => {
+  await record(
+    write,
+    { entity, deliver: { unsure: at, stopped: at } },
+    attempt,
+  )
+  throw new Error('A send was cut off: whether the message left is unknown', {
+    cause,
+  })
 }
 
 export let waitForSender = async (

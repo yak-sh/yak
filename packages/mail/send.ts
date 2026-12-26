@@ -31,9 +31,10 @@ import {
   release,
   scheduled,
   unclaimed,
+  unconfirmed,
 } from './delivery.ts'
 import { after } from '@yaks/fp'
-import type { Handler, Write } from '@yaks/effects'
+import type { Handler, Handlers, Write } from '@yaks/effects'
 import { BODY, DOC, TITLE } from '@yaks/doc'
 import { at, within } from './addr.ts'
 import { human } from '@yaks/id'
@@ -107,23 +108,28 @@ export let owed = (letter: Bundle | undefined): boolean =>
 // one for a day (`Sender.once`), less an hour for clocks that disagree.
 let REPEATS = 23 * 3_600_000
 
-// When this run handed a letter over, where nothing says what came of it: it
-// was cut off between the sender's call and its outcome. A letter can owe two
-// runs, and one the other handed over may be on its way now.
-let handed = (
+/** When `run` handed a letter over, where nothing says what came of it: it was
+ * cut off between the sender's call and its outcome. A letter can owe two runs,
+ * and one the other handed over may be on its way now. */
+export let cutOff = (
   letter: Bundle | undefined,
   run: string | undefined,
-  now: number,
 ): string | undefined => {
   let ask = comp(letter, DELIVER)
   let tried = str(ask, 'tried')
-  return tried && run && str(ask, 'run') == run &&
-      now - Date.parse(tried) < REPEATS && comp(letter, MAIL) &&
-      !comp(letter, 'text') && !comp(letter, DELIVERED) &&
-      !comp(letter, BOUNCED)
+  return tried && run && str(ask, 'run') == run && !ask?.unsure &&
+      comp(letter, MAIL) && !comp(letter, 'text') &&
+      !comp(letter, DELIVERED) && !comp(letter, BOUNCED)
     ? tried
     : undefined
 }
+
+/** A run given up on without being called: a letter it had handed over is
+ * unknown, as one cut off and run again with no way to repeat it is. */
+export let lost = (now: () => string = clock): Handler => (event, tx, write) =>
+  after(letterOf(tx, event.entity), (letter) => {
+    if (cutOff(letter, event.run)) return unconfirmed(write, event, now())
+  })
 
 /** What a letter calls each entity its body names: the entity's id (`T-453`),
  * and its page at `mentions`, read from the store at send. One the store does
@@ -255,8 +261,11 @@ export let blind = (
  * letter still {@link owed} a send is touched, and `deliver.tried` is written
  * before the letter reaches the transport, so a crash between the send and its
  * outcome leaves a letter that is handed over again only by its own run
- * (`deliver.run`), to a sender that
- * delivers one key once (`Sender.once`), under the key of the first handover.
+ * (`deliver.run`), to a sender that delivers one key once (`Sender.once`),
+ * under the key of the first handover. A sender's `Unsure` rejection, or a
+ * cut-off handover, that cannot be repeated marks the letter unknown
+ * (`deliver.unsure` and `stopped`, neither `delivered` nor `bounced`) and
+ * fails the run.
  * A sender's `Unsent` rejection knows the letter never left: the
  * claim is given back and the run fails to be tried again, so a dropped
  * connection is a wait, not a bounce. A sender's `Undeliverable` rejection is
@@ -280,140 +289,152 @@ export let blind = (
  */
 export let sending = (
   { sender, now = clock, local, mentions, bcc, internal, report, files }: Post,
-): Handler =>
-(event, tx, write, attempt) =>
-  after(letterOf(tx, event.entity), (letter) => {
-    let time = Date.parse(now())
-    let before = handed(letter, event.run, time)
-    // Not a letter, not a request to send one, or one already settled.
-    if (!owed(letter) && !before) return
-    if (scheduled(letter, time)) {
-      return early(letter, attempt, time).then(() => {})
-    }
-    let mail = comp(letter, MAIL)!
-    let deliver = comp(letter, DELIVER)!
-    // What must stand before the provider is called, or be refused by a race,
-    // is written now: a worker's `write` waits for its answer.
-    let landing: Write = attempt?.land ?? write
-    let settle = (out: Comp, name: string) =>
-      record(
-        write,
-        { entity: event.entity, [name]: { at: now(), ...out } },
-        attempt,
-      )
-    // The provider's words go to the log. A log that fails is not the letter's
-    // outcome, so the outcome is written first and the failure is thrown after
-    // it, where the host's reporter hears it.
-    let told = async (error: unknown): Promise<unknown> => {
-      try {
-        await report?.(error)
-        return undefined
-      } catch (why) {
-        return why
+): Handlers[string] => {
+  let send: Handler = (event, tx, write, attempt) =>
+    after(letterOf(tx, event.entity), (letter) => {
+      let time = Date.parse(now())
+      let before = cutOff(letter, event.run)
+      // Not a letter, not a request to send one, or one already settled.
+      if (!owed(letter) && !before) return
+      if (scheduled(letter, time)) {
+        return early(letter, attempt, time).then(() => {})
       }
-    }
-    let fail = async (reason: string, error: unknown = new Error(reason)) => {
-      await settle({ reason }, BOUNCED)
-      // The outcome answers the owner; throwing also reaches the host's
-      // reporter. A later attempt sees the bounce and cannot resend.
-      throw error
-    }
-    let recipient = deliver.to == null ? '' : String(deliver.to)
-    if (!recipient) return fail('deliver.to names nobody')
-    return after(addressOf(tx, recipient), (to) => {
-      if (!to) return fail(`no address on file for ${recipient}`)
-      if (!str(mail, 'from')) return fail('the letter has no from address')
-      // Local delivery: the address is at a domain this graph owns, so the
-      // letter has arrived by being written. The envelope is stamped the same
-      // way a sent one is — a later address-book edit must never rewrite
-      // where this letter went.
-      if (local && at(local)(to)) {
-        return claim(landing, deliver, {
-          entity: event.entity,
-          [MAIL]: { to },
-          [DELIVER]: { waiting: null, stopped: null },
-          [DELIVERED]: { at: now() },
-        })
+      let mail = comp(letter, MAIL)!
+      let deliver = comp(letter, DELIVER)!
+      // What must stand before the provider is called, or be refused by a race,
+      // is written now: a worker's `write` waits for its answer.
+      let landing: Write = attempt?.land ?? write
+      let unknown = (cause?: unknown) =>
+        unconfirmed(landing, event, now(), attempt, cause)
+      // A sender keeps a key for a day: past it, a repeat could be a second one.
+      if (before && time - Date.parse(before) >= REPEATS) return unknown()
+      let settle = (out: Comp, name: string) =>
+        record(
+          write,
+          { entity: event.entity, [name]: { at: now(), ...out } },
+          attempt,
+        )
+      // The provider's words go to the log. A log that fails is not the letter's
+      // outcome, so the outcome is written first and the failure is thrown after
+      // it, where the host's reporter hears it.
+      let told = async (error: unknown): Promise<unknown> => {
+        try {
+          await report?.(error)
+          return undefined
+        } catch (why) {
+          return why
+        }
       }
-      let answered = mail.reply_to == null ? '' : String(mail.reply_to)
-      let stamp = before ?? now()
-      let tried = () =>
-        claim(landing, deliver, {
-          entity: event.entity,
-          [DELIVER]: {
-            tried: stamp,
-            run: event.run ?? null,
-            waiting: null,
-            stopped: null,
-          },
-        })
-      let body = str(comp(letter, DOC), BODY)
-      return after(
-        Promise.all([
-          answered ? threadOf(tx, answered) : '',
-          mail.public || mail.plain ? undefined : namesOf(tx, body, mentions),
-        ]),
-        async ([replyTo, names]) => {
-          let outgoing = blind(
-            message(letter!, to, replyTo || undefined, names),
-            mail.public ? [] : bcc,
-            internal,
-          )
-          // Read before the letter is claimed, so a store that cannot answer
-          // leaves it owed and the run is tried again.
-          let attachments: MailSource[] = []
-          try {
-            attachments = await files?.(tx, event.entity.eid) ?? []
-          } catch (err) {
-            if (err instanceof Undeliverable) return fail(err.message, err)
-            throw err
-          }
-          if (attachments.length) outgoing = { ...outgoing, attachments }
-          if (before ? !await sender.once?.(outgoing) : !await tried()) return
-          let receipt
-          try {
-            receipt = await sender.send({
-              ...outgoing,
-              id: event.entity.eid,
-              key: `${event.entity.eid}:${Date.parse(stamp)}`,
-            })
-          } catch (err) {
-            // An earlier handover may have left, so the letter keeps `tried`,
-            // and with it the key the next attempt repeats.
-            if (err instanceof Unsure || before && err instanceof Unsent) {
-              if (attempt && !attempt.last() && await sender.once?.(outgoing)) {
-                throw err
+      let fail = async (reason: string, error: unknown = new Error(reason)) => {
+        // Why a repeat cannot go says nothing of the first handover.
+        if (before) return unknown(error)
+        await settle({ reason }, BOUNCED)
+        // The outcome answers the owner; throwing also reaches the host's
+        // reporter. A later attempt sees the bounce and cannot resend.
+        throw error
+      }
+      let recipient = deliver.to == null ? '' : String(deliver.to)
+      if (!recipient) return fail('deliver.to names nobody')
+      return after(addressOf(tx, recipient), (to) => {
+        if (!to) return fail(`no address on file for ${recipient}`)
+        if (!str(mail, 'from')) return fail('the letter has no from address')
+        // Local delivery: the address is at a domain this graph owns, so the
+        // letter has arrived by being written. The envelope is stamped the same
+        // way a sent one is — a later address-book edit must never rewrite
+        // where this letter went.
+        if (local && at(local)(to)) {
+          return claim(landing, deliver, {
+            entity: event.entity,
+            [MAIL]: { to },
+            [DELIVER]: { waiting: null, stopped: null },
+            [DELIVERED]: { at: now() },
+          })
+        }
+        let answered = mail.reply_to == null ? '' : String(mail.reply_to)
+        let stamp = before ?? now()
+        let tried = () =>
+          claim(landing, deliver, {
+            entity: event.entity,
+            [DELIVER]: {
+              tried: stamp,
+              run: event.run ?? null,
+              waiting: null,
+              stopped: null,
+            },
+          })
+        let body = str(comp(letter, DOC), BODY)
+        return after(
+          Promise.all([
+            answered ? threadOf(tx, answered) : '',
+            mail.public || mail.plain ? undefined : namesOf(tx, body, mentions),
+          ]),
+          async ([replyTo, names]) => {
+            let outgoing = blind(
+              message(letter!, to, replyTo || undefined, names),
+              mail.public ? [] : bcc,
+              internal,
+            )
+            // Read before the letter is claimed, so a store that cannot answer
+            // leaves it owed and the run is tried again.
+            let attachments: MailSource[] = []
+            try {
+              attachments = await files?.(tx, event.entity.eid) ?? []
+            } catch (err) {
+              if (err instanceof Undeliverable) return fail(err.message, err)
+              throw err
+            }
+            if (attachments.length) outgoing = { ...outgoing, attachments }
+            if (before) {
+              if (!await sender.once?.(outgoing)) return unknown()
+            } else if (!await tried()) return
+            let receipt
+            try {
+              receipt = await sender.send({
+                ...outgoing,
+                id: event.entity.eid,
+                key: `${event.entity.eid}:${Date.parse(stamp)}`,
+              })
+            } catch (err) {
+              // A handover may have left, so the letter keeps `tried`, and with
+              // it the key the next attempt repeats.
+              if (err instanceof Unsure || before && err instanceof Unsent) {
+                if (
+                  attempt && !attempt.last() && await sender.once?.(outgoing)
+                ) {
+                  throw err
+                }
+                return unknown(err)
+              }
+              if (err instanceof Unsent) {
+                let lost = err.detail
+                  ? await told(new Error(err.detail, { cause: err }))
+                  : undefined
+                await release(landing, letter!, stamp, err, attempt)
+                if (lost) throw lost
+                return
+              }
+              if (err instanceof Undeliverable) {
+                let lost = err.detail
+                  ? await told(new Error(err.detail, { cause: err }))
+                  : undefined
+                await settle({
+                  reason: err.message.slice(0, 240),
+                  refused: true,
+                }, BOUNCED)
+                if (lost) throw lost
+                return
               }
               return fail(NOT_SENT, err)
             }
-            if (err instanceof Unsent) {
-              let lost = err.detail
-                ? await told(new Error(err.detail, { cause: err }))
-                : undefined
-              await release(landing, letter!, stamp, err, attempt)
-              if (lost) throw lost
-              return
-            }
-            if (err instanceof Undeliverable) {
-              let lost = err.detail
-                ? await told(new Error(err.detail, { cause: err }))
-                : undefined
-              await settle({
-                reason: err.message.slice(0, 240),
-                refused: true,
-              }, BOUNCED)
-              if (lost) throw lost
-              return
-            }
-            return fail(NOT_SENT, err)
-          }
-          // Keep the address used even if the address book changes later.
-          return record(write, {
-            entity: event.entity,
-            [MAIL]: { to, ...(receipt.id ? { message_id: receipt.id } : {}) },
-            [DELIVERED]: { at: now() },
-          }, attempt)
-        },
-      )
+            // Keep the address used even if the address book changes later.
+            return record(write, {
+              entity: event.entity,
+              [MAIL]: { to, ...(receipt.id ? { message_id: receipt.id } : {}) },
+              [DELIVERED]: { at: now() },
+            }, attempt)
+          },
+        )
+      })
     })
-  })
+  return Object.assign(send, { abandoned: lost(now) })
+}
