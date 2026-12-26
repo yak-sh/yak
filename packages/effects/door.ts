@@ -8,6 +8,7 @@
 // it and the workers share a store by having no handler in common: that pool
 // skips the runs it has no code for. A resource's slots are counted from the
 // rows too, so its handlers belong all to workers or all to such a pool.
+import { abandoned } from './abandon.ts'
 import { ending } from './cleanup.ts'
 import type {
   Access,
@@ -331,6 +332,15 @@ export let door = (g: Access, opts: Opts): Door => {
       let effect = { state: 'failed', error, next: null, ...FREED }
       if (await swap(run, was, { effect })) {
         tell(new Error(`${row.handler}: ${error}`), run, row)
+        let gen = Number(row.generation ?? 0) + 1
+        await abandoned(
+          s,
+          run,
+          row,
+          g.outside,
+          (bundles) => g.apply(marked(bundles, gen), { trusted: true }),
+          opts.report,
+        )
       }
       return
     }

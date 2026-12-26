@@ -368,6 +368,11 @@ Deleting an entity also erases the `created` and `changed` runs waiting on it,
 in the same transaction, since they would find no target. A `removed` run stays,
 as does a run that has started or that carries captured arguments.
 
+A run given up on without its handler being called, such as one cut off on its
+last attempt, is left `failed` and reported. A handler with an `abandoned`
+function is then told, with the run's event and a `write`, so it can record on
+the target that nothing more will happen.
+
 A run is the pool's bookkeeping rather than anyone's data, so `effect` is
 declared `journal: false` ([@yaks/vocab](../vocab/README.md#the-format)): a
 [journal](../journal/README.md) records nothing of a run, from the commit that

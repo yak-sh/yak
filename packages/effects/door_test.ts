@@ -19,7 +19,7 @@ import { clock, equal, ok, test, tick } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import { stringify } from '@yaks/vocab/wire'
 import { type Claimed, claimed, doors } from './door.ts'
-import { effects, type Handlers, type Opts } from './registry.ts'
+import { effects, type Handler, type Handlers, type Opts } from './registry.ts'
 import { pooledBlog } from './testing.ts'
 import { landing, remote, worker, type WorkerOpts } from './work.ts'
 
@@ -404,6 +404,32 @@ for (let [kind, kept] of Object.entries(stores)) {
     equal(await store.claim(ask('c', { version: 'v1' })), [])
     equal(((await runs('post_note'))[0].effect as Comp).state, 'failed')
     equal(errors.length, 1)
+  })
+
+  test(`a run given up on tells its handler at the store (${kind})`, async () => {
+    let { g, fx, store, time, get } = made({}, {
+      post_note: Object.assign(() => {}, {
+        abandoned: ((e, _tx, write) =>
+          write([{
+            entity: e.entity,
+            post: { title: 'Given up' },
+          }])) as Handler,
+      }),
+    })
+    fx.hire({
+      workers: { away: ['post_note'] },
+      ring: () => {},
+      graph: () => g,
+    })
+    await g.apply([post])
+    let { hold } = one(await store.claim(ask('a', { version: 'v1' })))
+    await time.advance(hold)
+    await store.claim(ask('b', { version: 'v1' }))
+    await time.advance(1000)
+    one(await store.claim(ask('b', { version: 'v1' })))
+    await time.advance(hold)
+    equal(await store.claim(ask('c', { version: 'v1' })), [])
+    equal(title(await get('p1')), 'Given up')
   })
 
   test(`a write landed before its worker died is read by the next claim (${kind})`, async () => {

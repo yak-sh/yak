@@ -151,6 +151,7 @@ import type { Write } from './write.ts'
 import { HOLD, LEASE, leaseEid, sleep, take } from './lease.ts'
 import { asked, type Perform, perform, retryOf } from './perform.ts'
 import { eventOf, final, FREED, judged, missed, said, stamp } from './run.ts'
+import { abandoned } from './abandon.ts'
 import { callRun } from './invocation.ts'
 import { capacity } from './capacity.ts'
 import { ending, finishedRun } from './cleanup.ts'
@@ -1068,16 +1069,8 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
           event: { kind: 'created', entity: { eid }, name: EFFECT },
           slot: s,
         })
-        let told = s.run?.abandoned
-        if (!told) return
-        let [found] = await g.outside.get([String(row.target)])
-        let event = eventOf(eid, row, found)
-        try {
-          let write = ctx.writer(Number(row.generation ?? 0))
-          await told(event, g.outside, write)
-        } catch (e) {
-          ctx.report(e, { handler: s.id, event, slot: s })
-        }
+        let write = ctx.writer(Number(row.generation ?? 0))
+        await abandoned(s, eid, row, g.outside, write, ctx.report)
       }
       if ('failed' in verdict) return abandon(verdict.failed)
       if ('next' in verdict) {
