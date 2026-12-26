@@ -16,8 +16,13 @@ let over =
   (env: Env, ...args: A): R =>
     run({
       env,
-      starter: lentStore(env),
-      directory: directoryOf(env.STORE),
+      // Opened when read: keeping a known sender's opt-out asks neither.
+      get starter() {
+        return lentStore(env)
+      },
+      get directory() {
+        return directoryOf(env.STORE)
+      },
       store: (space, app) => appStore(env.STORE, space, app, env),
       ask: (space) => kernelOf(env, space),
       phonedIn: (number) => phonedIn(env, number),

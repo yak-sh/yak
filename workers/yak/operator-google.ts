@@ -12,7 +12,9 @@ let over = <A extends unknown[], R>(
   run({
     env,
     connections: ctxOf(env),
-    meta: meta(env),
+    get meta() {
+      return meta(env)
+    },
     own: (ctx, space) => ownConnections(env, ctx, space),
     settling: (owners, names) => settling(env, owners, names),
   }, ...args)

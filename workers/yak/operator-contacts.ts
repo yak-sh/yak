@@ -11,7 +11,9 @@ let over = <A extends unknown[], R>(
 ) =>
 (env: Env, ...args: A): R =>
   run({
-    meta: meta(env),
+    get meta() {
+      return meta(env)
+    },
     secret: env.SESSION_SECRET,
     alert: (store, note) => alert(env, store, note),
     owedRows: async (space, letter) =>
