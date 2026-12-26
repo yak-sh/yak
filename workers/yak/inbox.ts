@@ -352,7 +352,7 @@ let signingUp = async (
     env,
     space,
     '/operator/receive',
-    { 'x-yak-kernel': '1', 'x-yak-person': person },
+    { 'x-yak-person': person },
     { verified: true },
     { signup },
   )
@@ -409,7 +409,7 @@ let guestMail = async (
     env,
     space,
     '/operator/guest',
-    { 'x-yak-kernel': '1', 'x-yak-person': await personOf(meta(env), from) },
+    { 'x-yak-person': await personOf(meta(env), from) },
     { verified: true, count },
     { channel: 'letter' },
   )
@@ -466,18 +466,8 @@ let replied = async (
 ): Promise<string | null> => {
   let thread = threadOf(m)
   if (!thread.length) return null
-  let { builderOf, SPACE } = await import('./build-door.ts')
-  let found = await builderOf(env, space.eid)(() =>
-    new Request('https://builder/operator/letter', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-yak-kernel': '1',
-        [SPACE]: space.eid,
-      },
-      body: JSON.stringify({ thread }),
-    })
-  )
+  let { kernelOf } = await import('./build-door.ts')
+  let found = await kernelOf(env, space.eid)('/operator/letter', { thread })
   if (found.status == 404) return null
   if (!found.ok) {
     throw new Error('Operator letter lookup failed: ' + await found.text())
@@ -501,7 +491,6 @@ let replied = async (
     space,
     '/operator/replied',
     {
-      'x-yak-kernel': '1',
       ...told ? {} : { 'x-yak-person': await personOf(meta(env), from) },
     },
     { reply: letter, heard: unproven, count },
@@ -571,35 +560,25 @@ let asked = async (
     ...(arrival.reply ? { reply: arrival.reply } : {}),
     ...(signed == null ? {} : { verified: signed }),
   })[0]
-  let { builderOf, SPACE } = await import('./build-door.ts')
-  let response = await builderOf(env, space.eid)(() =>
-    new Request('https://builder' + path, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        ...who,
-        [SPACE]: space.eid,
-      },
-      body: JSON.stringify({
-        say: said,
-        request: {
-          channel: extra.channel ?? 'email',
-          address: extra.address ?? author(mail).trim().toLowerCase(),
-          reply_to: messageId(mail),
-          files,
-          ...(extra.signup ? { signup: true } : {}),
-        },
-        options: {
-          id,
-          mail: received.mail,
-          title: head.get('subject') ?? '',
-          ...arrival.heard ? { heard: true } : {},
-        },
-        in_reply_to: head.get('in-reply-to') ?? undefined,
-        ...(extra.thread ? { thread: extra.thread } : {}),
-      }),
-    })
-  )
+  let { kernelOf } = await import('./build-door.ts')
+  let response = await kernelOf(env, space.eid)(path, {
+    say: said,
+    request: {
+      channel: extra.channel ?? 'email',
+      address: extra.address ?? author(mail).trim().toLowerCase(),
+      reply_to: messageId(mail),
+      files,
+      ...(extra.signup ? { signup: true } : {}),
+    },
+    options: {
+      id,
+      mail: received.mail,
+      title: head.get('subject') ?? '',
+      ...arrival.heard ? { heard: true } : {},
+    },
+    in_reply_to: head.get('in-reply-to') ?? undefined,
+    ...(extra.thread ? { thread: extra.thread } : {}),
+  }, who)
   if (!response.ok) {
     throw new Error('Operator email intake failed: ' + await response.text())
   }

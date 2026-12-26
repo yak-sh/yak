@@ -45,7 +45,6 @@ import {
   type Ticket,
   upgraded,
 } from './operator-calls.ts'
-import { SPACE } from './build-door.ts'
 import { bases } from './operator-persona.ts'
 import { settled } from '@yaks/operator/operator-persona'
 import { keyed } from './platform-keys.ts'
@@ -136,18 +135,11 @@ export let carriedDoor = async (
     carried: provider.name,
     ...attested ? { attested } : {},
   }
-  let { builderOf } = await import('./build-door.ts')
-  return builderOf(env, ticket.space)(() =>
-    new Request('http://builder/operator/carried', {
-      method: 'POST',
-      headers: {
-        'x-yak-kernel': '1',
-        [SPACE]: ticket.space,
-        'x-yak-person': ticket.person,
-        'x-yak-call': JSON.stringify(ticket),
-      },
-    })
-  )
+  let { kernelOf } = await import('./build-door.ts')
+  return kernelOf(env, ticket.space)('/operator/carried', {}, {
+    'x-yak-person': ticket.person,
+    'x-yak-call': JSON.stringify(ticket),
+  })
 }
 
 /**

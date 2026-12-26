@@ -880,7 +880,7 @@
     "stalled": {
       "$id": "urn:uuid:2b7303e7-d294-4eed-a5c6-c47b6a837064",
       "component": true,
-      "description": "An Operator conversation a yaks.app bug stopped before it finished, until the bug is fixed and it is taken up again (workers/yak/operator-rerun.ts).",
+      "description": "An Operator conversation a yaks.app bug stopped before it finished, until the bug is fixed and it is taken up again (packages/operator/operator-rerun.ts).",
       "properties": {
         "fault": {
           "$id": "urn:uuid:14002edb-8f8e-458f-b950-bb9b5422e4db",

@@ -1506,7 +1506,7 @@ let BY: Record<
 }
 
 // A conversation a yaks.app bug stopped, taken up again once the bug is fixed
-// (operator-rerun.ts), with what went wrong after these words.
+// (@yaks/operator/operator-rerun), with what went wrong after these words.
 let FIXED =
   'yaks.app had a problem that stopped this conversation before it finished, and that problem is now fixed. Carry on from where it stopped: check what already happened before you repeat anything, then finish what was asked. They have been told nothing of it, and what you answer stays in this chat, so tell them with notification_send what they should know of how it ended. What went wrong, for you alone: '
 
@@ -1645,7 +1645,7 @@ export let channels = (env: Env, g: Source): Record<string, Channel> => {
     // (@yaks/operator/app-operator).
     app: () => Promise.resolve({}),
     // And so is a conversation a fixed yaks.app bug had stopped, taken up
-    // again (operator-rerun.ts).
+    // again (@yaks/operator/operator-rerun).
     fixed: () => Promise.resolve({}),
     // An answer to feedback: the turn tells its person itself, or nobody.
     [SUPPORT_CHANNEL]: () => Promise.resolve({}),
@@ -2460,7 +2460,7 @@ export let handleChannels = (
       if (!row?.operator_handoff || row.completed) return
       let [{ sendHandoff }, { acrossSpaces }] = await Promise.all([
         import('@yaks/operator/operator-handoff-door'),
-        import('./operator-handoff.ts'),
+        import('./build-door.ts'),
       ])
       await sendHandoff(acrossSpaces(env), operator.store, row)
     },
@@ -2476,7 +2476,7 @@ export let handleChannels = (
       let silent = passes(answer.text)
       let [{ sendHandoffReport }, { acrossSpaces }] = await Promise.all([
         import('@yaks/operator/operator-handoff-door'),
-        import('./operator-handoff.ts'),
+        import('./build-door.ts'),
       ])
       await sendHandoffReport(acrossSpaces(env), request, {
         id: row.entity.eid,

@@ -47,18 +47,9 @@ export let {
       })
   },
   receive: async (env, space, person, request) => {
-    let { builderOf, SPACE } = await import('./build-door.ts')
-    return await builderOf(env, space.eid)(() =>
-      new Request('https://builder/operator/receive', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-yak-kernel': '1',
-          'x-yak-person': person,
-          [SPACE]: space.eid,
-        },
-        body: JSON.stringify(request),
-      })
-    )
+    let { kernelOf } = await import('./build-door.ts')
+    return await kernelOf(env, space.eid)('/operator/receive', request, {
+      'x-yak-person': person,
+    })
   },
 })

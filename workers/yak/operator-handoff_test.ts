@@ -1,4 +1,4 @@
-import { acrossSpaces } from './operator-handoff.ts'
+import { acrossSpaces } from './build-door.ts'
 import { askOperator } from './operator-testing.ts'
 import { assertEquals, assertMatch } from '@std/assert'
 import { test } from '@yaks/testing'

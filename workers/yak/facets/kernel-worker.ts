@@ -530,7 +530,11 @@ export let classes: Record<string, Deferred> = {
     WorkerEntrypoint,
     ['repair', 'rerun', 'trials'],
     async (_ctx, env) => {
-      let { reruns } = await import('../operator-rerun.ts')
+      let [{ reruns }, { directoryOf }, { kernelOf }] = await Promise.all([
+        import('@yaks/operator/operator-rerun'),
+        import('../directory.ts'),
+        import('../build-door.ts'),
+      ])
       return {
         repair: async (scope: string, rows: Bundle[]) =>
           (await import('../unseen.ts')).repairs(env, scope, rows),
@@ -539,7 +543,13 @@ export let classes: Record<string, Deferred> = {
           faults: string[],
           bug: string,
           said?: Explanation,
-        ) => reruns(env, space, { faults, bug, said }),
+        ) =>
+          reruns(
+            directoryOf(env.STORE),
+            (space) => kernelOf(env, space),
+            space,
+            { faults, bug, said },
+          ),
         trials: async (now: number) => {
           let [
             { directory, fetch },

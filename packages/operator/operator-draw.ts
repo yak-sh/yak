@@ -665,7 +665,7 @@ export type Seen = {
    * fetch it as it opens */
   whole?: boolean
   /** that a fault stopped it, and its fix takes it up again
-   * (yaks.app's operator-rerun.ts) */
+   * (operator-rerun.ts) */
   stalled?: boolean
   chat?: Record<string, ChatMark>
 } & Naming

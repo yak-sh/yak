@@ -72,8 +72,8 @@ import {
   TAKING,
   tellAnswer,
 } from './operator-channels.ts'
-import { acrossSpaces } from './operator-handoff.ts'
-import { reviewerTools } from './operator-proposal.ts'
+import { acrossSpaces } from './build-door.ts'
+import { reviewerTools } from '@yaks/operator/operator-proposal'
 import { operatorTexts, textPerson, textSend } from './operator-texts.ts'
 import { kept as kernelDir, whereaboutsShow } from './whereabouts.ts'
 import {
@@ -196,7 +196,12 @@ let hosted = (): Hosted =>
     TAKING,
     tellAnswer,
     acrossSpaces,
-    reviewerTools,
+    reviewerTools: (ctx, scope) =>
+      reviewerTools<Ctx>(
+        async () => (await import('./tools.ts')).TOOLS,
+        ctx,
+        scope,
+      ),
     operatorTexts,
     textPerson,
     textSend,

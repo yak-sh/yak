@@ -84,7 +84,7 @@ export let operatorDoors = (
   at: async (space) => await directoryOf(env.STORE).at(space) ?? null,
   seat: (space, person, administrative) =>
     directoryOf(env.STORE).seat(space, person, administrative),
-  across: async () => (await import('./operator-handoff.ts')).acrossSpaces(env),
+  across: async () => (await import('./build-door.ts')).acrossSpaces(env),
   bases: async () => (await import('./operator-persona.ts')).bases(env),
   copy: (entities) =>
     directory({ fetch: (req: Request) => dirFetch(req, env) }).apply({

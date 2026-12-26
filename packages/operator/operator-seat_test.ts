@@ -3,8 +3,15 @@
 import { QueryPage } from '@yaks/durable-object'
 import type { Space } from '@yaks/platform/directory-types'
 import { equal, ok, test, throws } from '@yaks/testing'
-import { type Access, admitted, kernelOnly, seated } from './operator-seat.ts'
-import { tooLarge } from './operator-seat.ts'
+import {
+  type Access,
+  admitted,
+  answerOf,
+  kernelAsk,
+  kernelOnly,
+  seated,
+  tooLarge,
+} from './operator-seat.ts'
 
 let space = { eid: 'sp', slug: 'ada', title: 'Ada’s 🌻' } as unknown as Space
 
@@ -120,4 +127,40 @@ test('a writer may ask anything, and an app’s panel only at its own paths, who
     await asks('viewer', true, 'recipes'),
     await asks('owner', false, 'recipes'),
   ], ['in', 'in', 403])
+})
+
+test('the kernel asks in its own word, whole on every try', async () => {
+  let ask = kernelAsk(async (make) => {
+    await make().text()
+    let again = make()
+    return Response.json({
+      path: new URL(again.url).pathname,
+      let: kernelOnly(again) == null,
+      space: again.headers.get('x-space-eid'),
+      person: again.headers.get('x-yak-person'),
+      body: await again.json(),
+    })
+  }, 'sp')
+  equal(
+    await answerOf(
+      await ask('/operator/ready', { on: 'funds' }, {
+        'x-yak-person': 'ada',
+        'x-space-eid': 'other',
+      }),
+    ),
+    {
+      path: '/operator/ready',
+      let: true,
+      space: 'sp',
+      person: 'ada',
+      body: { on: 'funds' },
+    },
+  )
+})
+
+test("a refusal is thrown as the caller's own, and a failure as the object's", async () => {
+  let said = (status: number) =>
+    answerOf(Response.json({ error: 'Refused', message: 'no' }, { status }))
+      .then(() => null, (e) => [e.code ?? e.status, e.message])
+  equal([await said(404), await said(503)], [['missing', 'no'], [503, 'no']])
 })

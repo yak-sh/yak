@@ -1422,20 +1422,10 @@ let toOperator = async (
     linked?: boolean
   },
 ) => {
-  let { KERNEL } = await need()
-  let { builderOf, SPACE } = await import('./build-door.ts')
-  let response = await builderOf(env, space.eid)(() =>
-    new Request('https://builder/operator/chat', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        ...KERNEL,
-        'x-yak-person': person,
-        [SPACE]: space.eid,
-      },
-      body: JSON.stringify(message),
-    })
-  )
+  let { kernelOf } = await import('./build-door.ts')
+  let response = await kernelOf(env, space.eid)('/operator/chat', message, {
+    'x-yak-person': person,
+  })
   if (!response.ok) {
     throw new Error(
       `${message.via} message intake failed: ${await response.text()}`,
@@ -1486,7 +1476,7 @@ let answerOf = async (
   press: Press,
   bot: Bot,
 ): Promise<Answer> => {
-  let { directoryOf, KERNEL } = await need()
+  let { directoryOf } = await need()
   let dir = directoryOf(env.STORE)
   let who = await linked(env, platform, press.author.id)
   let space: Space | null = null
@@ -1505,18 +1495,12 @@ let answerOf = async (
   if (!space || space.trashed) {
     return { text: 'This is not for anyone here any more.' }
   }
-  let { builderOf, SPACE } = await import('./build-door.ts')
-  let response = await builderOf(env, space.eid)(() =>
-    new Request('https://builder/operator/press', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        ...KERNEL,
-        [SPACE]: space!.eid,
-      },
-      body: JSON.stringify({ via: platform.name, press, who: who ?? null }),
-    })
-  )
+  let { kernelOf } = await import('./build-door.ts')
+  let response = await kernelOf(env, space.eid)('/operator/press', {
+    via: platform.name,
+    press,
+    who: who ?? null,
+  })
   if (!response.ok) {
     throw new Error(
       `${platform.title} press failed: ${await response.text()}`,

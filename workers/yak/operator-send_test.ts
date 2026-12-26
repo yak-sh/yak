@@ -1,6 +1,6 @@
 // session_send (@yaks/operator/operator-session-send): one tool, a session id
 // and a note.
-import { acrossSpaces } from './operator-handoff.ts'
+import { acrossSpaces } from './build-door.ts'
 import { PLATFORMS } from './chat.ts'
 import { assertEquals, assertRejects } from '@std/assert'
 import type { Bundle } from '@yaks/graph'

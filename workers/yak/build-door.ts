@@ -96,8 +96,11 @@ import { refuse, rejected } from '@yaks/tools/arguments'
 import type { Happened } from '@yaks/platform/directory-types'
 
 import {
+  answerOf,
   askedBy,
   CONTENT_APP,
+  type KernelAsk,
+  kernelAsk,
   NOBODY,
   NOT_A_WRITER,
   READY,
@@ -108,6 +111,7 @@ import {
   SPACE,
   WITHHOLDS,
 } from '@yaks/operator/operator-seat'
+import type { Across } from '@yaks/operator/operator-handoff-door'
 import { followed, OWED } from '@yaks/operator/operator-incarnation'
 import { recovery } from '@yaks/operator/operator-reset'
 
@@ -155,17 +159,7 @@ export let operatorReady = async (
   on: 'machine' | 'funds',
   person?: string,
 ) => {
-  let response = await builderOf(env, space)(() =>
-    new Request(`https://builder${READY}`, {
-      method: 'POST',
-      headers: {
-        'x-yak-kernel': '1',
-        [SPACE]: space,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({ on, person }),
-    })
-  )
+  let response = await kernelOf(env, space)(READY, { on, person })
   await response.body?.cancel()
   if (!response.ok) {
     throw new Error(`Operator readiness returned ${response.status}`)
@@ -190,6 +184,10 @@ export let builderOf = (env: Env, space: string) => {
   ): Promise<Response> =>
     followed(await ask(make, options), () => wake(env, space))
 }
+
+/** The kernel's word to this space's object (@yaks/operator/operator-seat). */
+export let kernelOf = (env: Env, space: string): KernelAsk =>
+  kernelAsk(builderOf(env, space), space)
 
 /** A space's store as its kernel reads and writes it, every row whole and each
  * write the store's own (@yaks/operator/operator-worker-door), for the code of
@@ -813,17 +811,10 @@ export let settingsAt = async (
   who: Who,
   set?: Settings,
 ): Promise<Space> => {
-  let response = await builderOf(env, space.eid)(() =>
-    new Request('https://builder/operator/settings', {
-      method: 'POST',
-      headers: {
-        'x-yak-kernel': '1',
-        'content-type': 'application/json',
-        ...who.role ? seated(space, who) : { [SPACE]: space.eid },
-        ...vouched(who),
-      },
-      body: JSON.stringify(set ? { set } : {}),
-    })
+  let response = await kernelOf(env, space.eid)(
+    '/operator/settings',
+    set ? { set } : {},
+    { ...who.role ? seated(space, who) : {}, ...vouched(who) },
   )
   if (!response.ok) throw await answered(response)
   return worn(space, await response.json())
@@ -836,27 +827,22 @@ export let resultDoor = async (
   reader: string,
   path: string,
   args: Record<string, unknown>,
-) => {
-  let response = await builderOf(env, space.eid)(() =>
-    new Request(`https://builder/result/${path}`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-yak-kernel': '1',
-        'x-yak-person': reader,
-        [SPACE]: space.eid,
-      },
-      body: JSON.stringify({ ...args, reader }),
-    })
+) =>
+  answerOf(
+    await kernelOf(env, space.eid)(`/result/${path}`, { ...args, reader }, {
+      'x-yak-person': reader,
+    }),
   )
-  if (!response.ok) {
-    let error = await answered(response)
-    throw response.status < 500
-      ? rejected(response.status, error.message)
-      : error
-  }
-  return response.json()
-}
+
+/** What an Operator reaches another space's through: the directory, and that
+ * space's object at its handoff door. */
+export let acrossSpaces = (env: Env): Across => ({
+  dir: () => directoryOf(env.STORE),
+  ask: async (to, kind, value) =>
+    answerOf(
+      await kernelOf(env, to)('/operator/handoff', { kind, ...value }),
+    ),
+})
 
 /** A file a call brought back, attached beside the result that says so: the
  * result is its reader's, which makes the file theirs
@@ -913,17 +899,7 @@ export let recordEvent = async (
     let dir = directory(bound(env.DIRECTORY, fetch, env))
     if ((await dir.bots([telling.by])).size) return
   }
-  let response = await builderOf(env, space)(() =>
-    new Request('https://builder/operator/tell', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-yak-kernel': '1',
-        [SPACE]: space,
-      },
-      body: JSON.stringify(telling),
-    })
-  )
+  let response = await kernelOf(env, space)('/operator/tell', telling)
   await response.body?.cancel()
   if (!response.ok) {
     throw new Error(`the Operator was not told (${response.status})`)

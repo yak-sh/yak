@@ -168,25 +168,18 @@ let news = async (req: Request, env: Env): Promise<Response> => {
   let at = await sell.platformOwner(req, env, 'a space is told of changes')
   if (at instanceof Response) return at
   let { dir, who } = at
-  let { builderOf, SPACE } = await import('./build-door.ts')
+  let { kernelOf } = await import('./build-door.ts')
   return newsDoor(req, {
     space: (slug) => dir.space(slug),
     apps: (space) => dir.apps(space),
     ask: async (space, say, request, id) => {
       let [owner] = await dir.owners(space)
       if (!owner) return false
-      let response = await builderOf(env, space.eid)(() =>
-        new Request('https://builder/operator/receive', {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            'x-yak-kernel': '1',
-            'x-yak-person': owner,
-            [SPACE]: space.eid,
-          },
-          body: JSON.stringify({ say, request, options: { id } }),
-        })
-      )
+      let response = await kernelOf(env, space.eid)('/operator/receive', {
+        say,
+        request,
+        options: { id },
+      }, { 'x-yak-person': owner })
       if (!response.ok) {
         throw Error(`the Operator refused the news (${response.status})`)
       }

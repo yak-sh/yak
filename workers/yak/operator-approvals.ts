@@ -67,18 +67,8 @@ export let approvalDoor = (req: Request, env: Env) =>
     space: (eid) => directoryOf(env.STORE).at(eid),
     page: (at, ...parts) => page(env, at, ...parts),
     answer: async (eid, asked) => {
-      let { builderOf, SPACE } = await import('./build-door.ts')
-      let answer = await builderOf(env, eid)(() =>
-        new Request('https://builder/operator/approval', {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            'x-yak-kernel': '1',
-            [SPACE]: eid,
-          },
-          body: JSON.stringify(asked),
-        })
-      )
+      let { kernelOf } = await import('./build-door.ts')
+      let answer = await kernelOf(env, eid)('/operator/approval', asked)
       if (!answer.ok) throw new Error(`approval: ${await answer.text()}`)
       return await answer.json() as Awaited<
         ReturnType<ReturnType<typeof pressing>>

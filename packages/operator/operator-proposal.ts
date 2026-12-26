@@ -5,10 +5,32 @@ import { PROPOSAL_REVIEW } from './operator-arrival.ts'
 import { decoded } from '@yaks/platform/file-rules'
 import { refuse } from '@yaks/tools/arguments'
 import { r2Objects } from '@yaks/platform/bucket'
+import type { App, Space } from '@yaks/platform/directory-types'
+import type { KernelAsk } from './operator-seat.ts'
 import type { OperatorStore } from './operator-store.ts'
 
 /** The Builder's door a review is queued at. */
 export let REVIEW_PATH: string = '/operator/' + PROPOSAL_REVIEW
+
+/** A pending proposal with the Operator as reviewer dispatches one durable
+ * conversation. Repeating the enqueue addresses the same request. */
+export let queueProposalReview = async (
+  dir: Pick<Directory, 'owners'>,
+  ask: KernelAsk,
+  space: Space,
+  app: Pick<App, 'eid'>,
+  proposal: string,
+): Promise<void> => {
+  let [person] = await dir.owners(space)
+  if (!person) throw new Error(`No owner for proposal review in ${space.slug}`)
+  let response = await ask(REVIEW_PATH, { person, app: app.eid, proposal })
+  if (!response.ok) {
+    throw new Error(
+      `Proposal review could not be queued: ${await response.text()}`,
+    )
+  }
+  await response.body?.cancel()
+}
 
 /** The Builder's kernel-only intake. The proposal and source are inputs for
  * a reviewer whose tool authority is fixed to this conversation's proposal. */

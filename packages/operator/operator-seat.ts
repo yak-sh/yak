@@ -6,6 +6,8 @@ import type { Withholds } from '@yaks/model'
 import { vouched, type Who } from '@yaks/platform/caller'
 import type { Space } from '@yaks/platform/directory-types'
 import { HEARD, WAKE, WARM } from '@yaks/store/door'
+import { answered } from '@yaks/store/meta'
+import { rejected } from '@yaks/tools/arguments'
 
 /** The header the kernel names the space with: the object's own name is that
  * eid, and this is how it learns it. */
@@ -25,6 +27,44 @@ export let NOT_A_WRITER = 'only a member who writes can build here'
 
 let no = (status: number, message: string) =>
   Response.json({ error: 'Refused', message }, { status })
+
+/** A space's object as its host reaches it: `make` is called again for each
+ * try. */
+export type OperatorDoor = (make: () => Request) => Promise<Response>
+
+/** The kernel asking a space's object at `path`, with `said` as any further
+ * headers. Its caller reads the answer, a refused one included. */
+export type KernelAsk = (
+  path: string,
+  body: unknown,
+  said?: Record<string, string>,
+) => Promise<Response>
+
+/** The kernel's word to `space`'s object, through `door`. */
+export let kernelAsk =
+  (door: OperatorDoor, space: string): KernelAsk => (path, body, said = {}) => {
+    let sent = JSON.stringify(body)
+    return door(() =>
+      new Request('https://builder' + path, {
+        method: 'POST',
+        headers: {
+          ...said,
+          'content-type': 'application/json',
+          'x-yak-kernel': '1',
+          [SPACE]: space,
+        },
+        body: sent,
+      })
+    )
+  }
+
+/** What the object answered, or its refusal thrown: the caller's own as it was
+ * said, anything else as the object failing. */
+export let answerOf = async (response: Response): Promise<unknown> => {
+  if (response.ok) return await response.json()
+  let error = await answered(response)
+  throw response.status < 500 ? rejected(response.status, error.message) : error
+}
 
 let KERNELS = [
   WAKE,

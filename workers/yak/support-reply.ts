@@ -205,18 +205,8 @@ let own = async (store: Pick<Meta, 'query'>, person: string) =>
  * conversation the feedback was filed in, or null when it was filed
  * elsewhere. */
 let deliver = async (env: Env, space: string, c: Carried) => {
-  let { builderOf, SPACE } = await import('./build-door.ts')
-  let r = await builderOf(env, space)(() =>
-    new Request('https://builder/operator/support', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-yak-kernel': '1',
-        [SPACE]: space,
-      },
-      body: JSON.stringify(c),
-    })
-  )
+  let { kernelOf } = await import('./build-door.ts')
+  let r = await kernelOf(env, space)('/operator/support', c)
   if (!r.ok) {
     await r.body?.cancel()
     throw new Error(`the Builder did not take the reply (${r.status})`)

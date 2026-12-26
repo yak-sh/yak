@@ -3,7 +3,7 @@
 // on the brief as the Operator in the person's conversation, the machine's
 // word about that run's task is the helper's report in its chat, and
 // operator_stop on the helper stops the run there.
-import { acrossSpaces } from './operator-handoff.ts'
+import { acrossSpaces } from './build-door.ts'
 import { PLATFORMS } from './chat.ts'
 import { workingFrom } from '@yaks/operator/operator-working'
 import { test } from '@yaks/testing'

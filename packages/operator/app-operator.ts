@@ -40,6 +40,7 @@ import { writes } from '@yaks/member'
 import { chatPath } from '@yaks/platform/routes'
 import { OPERATOR_CONTEXT_LIMIT } from './operator-door.ts'
 import { appUrl, type Host, url } from '@yaks/platform/host'
+import { kernelAsk, type OperatorDoor } from './operator-seat.ts'
 import { PAGE } from './operator-trust.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { recordInput, recordStatuses, recordThread } from './operator-record.ts'
@@ -49,8 +50,6 @@ import { blobKey } from '@yaks/serving/app-uploads'
 import { vouched, type Who } from '@yaks/platform/caller'
 import type { Sending } from './operator-send.ts'
 import type { Graph } from '@yaks/graph'
-
-type OperatorDoor = (request: () => Request) => Promise<Response>
 
 /** The app and Operator stores, caller directory, and attachment storage. */
 export type AppOperator = {
@@ -463,22 +462,11 @@ export let appNotice = async (
   key: string,
   say: string,
 ): Promise<Response> => {
-  let r = await builder(() =>
-    new Request('https://builder/operator/receive', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-yak-kernel': '1',
-        'x-yak-person': owner,
-        'x-space-eid': space.eid,
-      },
-      body: JSON.stringify({
-        say: `The app ${app.slug} says: ${say}`,
-        request: { channel: 'app', app: app.eid },
-        options: { id: derivedEid(`operator-app|${app.eid}|${key}`) },
-      }),
-    })
-  )
+  let r = await kernelAsk(builder, space.eid)('/operator/receive', {
+    say: `The app ${app.slug} says: ${say}`,
+    request: { channel: 'app', app: app.eid },
+    options: { id: derivedEid(`operator-app|${app.eid}|${key}`) },
+  }, { 'x-yak-person': owner })
   let body = await r.json() as { request?: string; message?: string }
   if (!r.ok) {
     throw new Error(

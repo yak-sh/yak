@@ -374,7 +374,7 @@ export let textedOperator = async (
   { signup = false, guest = false } = {},
 ) => {
   let { requestId } = await import('./operator-channels.ts')
-  let { builderOf, SPACE } = await import('./build-door.ts')
+  let { kernelOf } = await import('./build-door.ts')
   let { files, say } = await pictures(env, space, arrival)
   let group = !arrival.rcs && arrival.group?.length ? arrival.group : null
   let room = group
@@ -385,43 +385,36 @@ export let textedOperator = async (
     )
     : null
   let kernel = !!room || guest
-  let response = await builderOf(env, space.eid)(() =>
-    new Request(`https://builder/operator/${kernel ? 'guest' : 'receive'}`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-yak-person': room ?? person,
-        'x-yak-kernel': '1',
-        [SPACE]: space.eid,
+  let response = await kernelOf(env, space.eid)(
+    `/operator/${kernel ? 'guest' : 'receive'}`,
+    {
+      say,
+      request: {
+        channel: group
+          ? 'group'
+          : arrival.rcs
+          ? 'rcs'
+          : guest
+          ? 'texted'
+          : 'text',
+        address: arrival.from,
+        reply_to: arrival.to,
+        via: arrival.via,
+        files,
+        ...(group
+          ? {
+            group,
+            writer: person,
+            addressed: named(say, [space.operator, 'operator']),
+          }
+          : {}),
+        ...(signup && !group ? { signup: true } : {}),
       },
-      body: JSON.stringify({
-        say,
-        request: {
-          channel: group
-            ? 'group'
-            : arrival.rcs
-            ? 'rcs'
-            : guest
-            ? 'texted'
-            : 'text',
-          address: arrival.from,
-          reply_to: arrival.to,
-          via: arrival.via,
-          files,
-          ...(group
-            ? {
-              group,
-              writer: person,
-              addressed: named(say, [space.operator, 'operator']),
-            }
-            : {}),
-          ...(signup && !group ? { signup: true } : {}),
-        },
-        options: {
-          id: requestId(space.eid, `${arrival.via}:${arrival.id}`),
-        },
-      }),
-    })
+      options: {
+        id: requestId(space.eid, `${arrival.via}:${arrival.id}`),
+      },
+    },
+    { 'x-yak-person': room ?? person },
   )
   if (!response.ok) {
     throw new Error('Operator text intake failed: ' + await response.text())

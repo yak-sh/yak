@@ -23,6 +23,8 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { steered, topOf, transcript } from '@yaks/session'
 import type { Explanation } from '@yaks/tracker/resolution'
+import type { Directory } from '@yaks/directory/directory'
+import type { KernelAsk } from './operator-seat.ts'
 import type { OperatorStore } from './operator-store.ts'
 import type { Request } from './operator-receive.ts'
 import { lastAsked } from './operator-arrival.ts'
@@ -33,6 +35,26 @@ let comp = (b: Bundle | undefined, name: string) =>
 /** What a fixed bug hands back: the faults its reports of the space's
  * stopped work were filed under, the bug, and how it was fixed. */
 export type Rerun = { faults: string[]; bug: string; said?: Explanation }
+
+/** The kernel's side: a space the tracker names, by eid, whose Operator is
+ * asked to {@link rerun}; a space gone, or trashed, has nothing to run. */
+export let reruns = async (
+  dir: Pick<Directory, 'at'>,
+  ask: (space: string) => KernelAsk,
+  space: string,
+  asked: Rerun,
+): Promise<void> => {
+  let at = await dir.at(space)
+  if (!at || at.trashed) return
+  let response = await ask(space)('/operator/rerun', asked)
+  if (!response.ok) {
+    throw Error(
+      `the Operator refused a rerun (${response.status}): ${await response
+        .text()}`,
+    )
+  }
+  await response.body?.cancel()
+}
 
 /** Resume each conversation stalled on one of `faults` and return the new
  * requests. Naming a request by the bug and conversation makes retries safe. */

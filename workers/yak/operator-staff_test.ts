@@ -1,7 +1,7 @@
 // The person's own Operator sees what their other spaces' Operators are doing
 // (@yaks/operator/operator-staff): each space it asks answers from its own store, for a
 // person who owns both, and refuses anyone else.
-import { acrossSpaces } from './operator-handoff.ts'
+import { acrossSpaces } from './build-door.ts'
 import { assertEquals, assertMatch, assertRejects } from '@std/assert'
 import { test } from '@yaks/testing'
 import { platform } from './directory-rows-probe.ts'

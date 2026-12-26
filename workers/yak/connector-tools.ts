@@ -405,13 +405,21 @@ export let proposalHost = (ctx: Ctx): Proposing => ({
   release: () => lent({ ...ctx, buildApp: 'member' }),
   drafting: async () =>
     (await import('./draft-files.ts')).draftHost(ctx.env, ctx.dir),
-  queue: async (space, app, proposal) =>
-    await (await import('./operator-proposal.ts')).queueProposalReview(
-      ctx.env,
+  queue: async (space, app, proposal) => {
+    let [{ queueProposalReview }, { directoryAt }, { kernelOf }] = await Promise
+      .all([
+        import('@yaks/operator/operator-proposal'),
+        import('./directory.ts'),
+        import('./build-door.ts'),
+      ])
+    await queueProposalReview(
+      directoryAt(ctx.env),
+      kernelOf(ctx.env, space.eid),
       space,
       app,
       proposal,
-    ),
+    )
+  },
   only: ctx.contentApp,
   scope: ctx.proposalReview,
 })

@@ -10,7 +10,7 @@ import { lentStore } from './machine.ts'
 import { KERNEL } from '@yaks/store/meta'
 import { apart } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
-import { builderOf, SPACE } from './build-door.ts'
+import { kernelOf } from './build-door.ts'
 import { requestId } from './operator-channels.ts'
 import { phonedIn, textedOperator } from './operator-texts.ts'
 import { reachOf } from '@yaks/operator/operator-beyond'
@@ -194,27 +194,16 @@ export let signupArrived = async (
   if (formKeyword(arrival.text) || !arrival.text.trim()) return false
   formsWoken(env, space)
   person ??= await phonedIn(env, arrival.from)
-  let response = await builderOf(env, space.eid)(() =>
-    new Request('https://builder/operator/signup', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-yak-person': person,
-        'x-yak-kernel': '1',
-        [SPACE]: space.eid,
-      },
-      body: JSON.stringify({
-        say: arrival.text,
-        request: {
-          channel: 'signup',
-          address: arrival.from,
-          reply_to: arrival.to,
-          via: arrival.via,
-        },
-        options: { id: requestId(space.eid, `${arrival.via}:${arrival.id}`) },
-      }),
-    })
-  )
+  let response = await kernelOf(env, space.eid)('/operator/signup', {
+    say: arrival.text,
+    request: {
+      channel: 'signup',
+      address: arrival.from,
+      reply_to: arrival.to,
+      via: arrival.via,
+    },
+    options: { id: requestId(space.eid, `${arrival.via}:${arrival.id}`) },
+  }, { 'x-yak-person': person })
   if (!response.ok) {
     throw new Error('Operator sign-up intake failed: ' + await response.text())
   }
@@ -230,18 +219,9 @@ export let controlText = async (
   person?: string,
 ) => {
   person ??= await phonedIn(env, arrival.from)
-  let response = await builderOf(env, space.eid)(() =>
-    new Request('https://builder/operator/control', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-yak-kernel': '1',
-        'x-yak-person': person,
-        [SPACE]: space.eid,
-      },
-      body: JSON.stringify({ arrival }),
-    })
-  )
+  let response = await kernelOf(env, space.eid)('/operator/control', {
+    arrival,
+  }, { 'x-yak-person': person })
   if (!response.ok) {
     throw new Error('Operator text control: ' + await response.text())
   }

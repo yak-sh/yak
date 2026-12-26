@@ -92,19 +92,19 @@ address carries, withheld as capture withholds it (@yaks/tracker/report
 withheld it. The platform's `bug_settle` also hands each space whose Operator
 conversations the bug stopped (its occurrences tagged `rerun`) the faults they
 were filed under, through the kernel's `Reruns` entrypoint on the `KERNEL`
-binding, and the space runs them again (workers/yak/operator-rerun.ts). Each
-such space's reports are kept apart from the others' and never counted away, and
-the newest of each is retained. Missing bugs are refused with 404; malformed
-marks with 400. Platform-only `POST /errors` accepts immutable error captures
-with a separately signed `ingest: true` capability; ordinary read tickets cannot
-submit captures. Box reporters retain their outbox until this intake admits
-their records. Retrying a capture preserves its global eid and counts it once.
-`POST /app-errors` requires both admin and intake capabilities. It accepts
-`{app, eids, mark}` to add `notified` or `archived` to the app's occurrences.
-For an archive, the optional `fixed` array names the subset of `eids` verified
-as fixed. Only those occurrences receive `archived.reason` of `Fixed`.
-`remove: true` removes that mark, allowing an incorrectly archived occurrence to
-reopen without changing its report or delivery history.
+binding, and the space runs them again (packages/operator/operator-rerun.ts).
+Each such space's reports are kept apart from the others' and never counted
+away, and the newest of each is retained. Missing bugs are refused with 404;
+malformed marks with 400. Platform-only `POST /errors` accepts immutable error
+captures with a separately signed `ingest: true` capability; ordinary read
+tickets cannot submit captures. Box reporters retain their outbox until this
+intake admits their records. Retrying a capture preserves its global eid and
+counts it once. `POST /app-errors` requires both admin and intake capabilities.
+It accepts `{app, eids, mark}` to add `notified` or `archived` to the app's
+occurrences. For an archive, the optional `fixed` array names the subset of
+`eids` verified as fixed. Only those occurrences receive `archived.reason` of
+`Fixed`. `remove: true` removes that mark, allowing an incorrectly archived
+occurrence to reopen without changing its report or delivery history.
 
 `GET /scopes?scope=platform` answers an admin `{scopes: [space eid, …]}`: every
 space tracker the Worker has routed to, which the platform tracker keeps. A

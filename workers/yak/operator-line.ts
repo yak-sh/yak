@@ -1006,19 +1006,12 @@ export let lineDoor = async (
     await appArrived(env, app, { ...arrival, via }, person)
     return ok()
   }
-  let { builderOf, SPACE } = await import('./build-door.ts')
+  let { kernelOf } = await import('./build-door.ts')
   for (let space of spaces.filter((s) => !s.trashed)) {
-    let response = await builderOf(env, space.eid)(() =>
-      new Request('https://builder/operator/inbound', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-yak-kernel': '1',
-          [SPACE]: space.eid,
-        },
-        body: JSON.stringify({ line, number: arrival.to }),
-      })
-    )
+    let response = await kernelOf(env, space.eid)('/operator/inbound', {
+      line,
+      number: arrival.to,
+    })
     if (!response.ok) {
       throw new Error('Operator inbound lookup: ' + await response.text())
     }
@@ -1042,20 +1035,13 @@ export let lineArrived = async (
   person: string,
 ) => {
   let { requestId } = await import('./operator-channels.ts')
-  let { builderOf, SPACE } = await import('./build-door.ts')
+  let { kernelOf } = await import('./build-door.ts')
   let texted = { from: arrival.from, to: arrival.to }
   let asked = (space: Space, path: string, body: unknown, person = '') =>
-    builderOf(env, space.eid)(() =>
-      new Request('https://builder' + path, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-yak-kernel': '1',
-          [SPACE]: space.eid,
-          ...person ? { 'x-yak-person': person } : {},
-        },
-        body: JSON.stringify(body),
-      })
+    kernelOf(env, space.eid)(
+      path,
+      body,
+      person ? { 'x-yak-person': person } : {},
     )
   for (let space of spaces.filter((s) => !s.trashed)) {
     let found = await asked(space, '/operator/letter', { texted })
