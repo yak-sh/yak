@@ -56,13 +56,15 @@ for (let id of ids.filter((id) => id % 2)) {
 }
 let grown = bytes(db)
 let few = windows(db, { ...sizes, least: 1e6 })
-let took = windows(db), again = windows(db)
+// Once begun, a merge is finished even where what is left would not begin one.
+let begun = merge(db, fields, sizes)
+let took = windows(db, { ...sizes, least: 1e6 }), again = windows(db)
 let merged = bytes(db)
 
 test('merging gives back what deletes left in an index, over several windows', () => {
   ok(grown > full, `${grown} > ${full}`)
   ok(merged < full * 0.75, `${merged} < ${full} * 0.75`)
-  ok(took > 1, `${took} windows`)
+  ok(begun && took > 1, `${took} windows after the first`)
 })
 
 test('an index is left alone once merged, or while it has little to merge', () => {
