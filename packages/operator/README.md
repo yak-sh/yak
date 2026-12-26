@@ -122,6 +122,9 @@ Each name below is an export of `@yaks/operator`.
 - What the page asks: `page-requests` (words sent, files, settings and
   attachments), `store-answer` (its store's doors and sockets) and
   `conversation-read` (the conversation it opens on), each over its host.
+- A panel's way in: `panel-door` (the ticket an app's panel or the extension's
+  side panel bears, and the page, store and requests it opens, over the host's
+  directory, sessions and pages).
 - A TV paired by a code: `screen-pair` (the code and its row), `screen-door`
   (the TV's doors and the phone's, over the host's directory, sign-in and
   preview links), `screen-view` (their pages).

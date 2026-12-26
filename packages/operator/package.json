@@ -296,6 +296,7 @@
     "./waiting-words": "./waiting-words.ts",
     "./page/routes": "./page/routes.ts",
     "./panel-page": "./panel-page.ts",
+    "./panel-door": "./panel-door.ts",
     "./updates-pages": "./updates-pages.ts",
     "./dashboard-page": "./dashboard-page.ts",
     "./matches-page": "./matches-page.ts",
