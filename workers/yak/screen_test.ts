@@ -8,7 +8,7 @@ import { operators } from './operator-service-probe.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 import { LIFE } from '@yaks/identity/signin'
 import { code, LENGTH, LETTERS, shown, typed } from '@yaks/operator/screen-pair'
-import { screens, standing } from './screen.ts'
+import { screens, standing } from '@yaks/operator/screen-door'
 
 let runtime = platform(SECRET, { BUILDER: operators })
 let { env } = runtime

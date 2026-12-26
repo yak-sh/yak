@@ -300,7 +300,9 @@
     "./dashboard-page": "./dashboard-page.ts",
     "./matches-page": "./matches-page.ts",
     "./version-page": "./version-page.ts",
-    "./lists-reader": "./lists-reader.ts"
+    "./lists-reader": "./lists-reader.ts",
+    "./screen-door": "./screen-door.ts",
+    "./screen-view": "./screen-view.ts"
   },
   "runs": {
     "./operator-chat": [
