@@ -70,6 +70,8 @@ export let replayed = (answers: Answers): Engine => ({
       serialize: refuse,
       restore: refuse,
       extension: () => {},
+      // Scalar results are already in the recorded rows; no callback runs.
+      scalar: () => {},
       close: () => {
         open = false
       },

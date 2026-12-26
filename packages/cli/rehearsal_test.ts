@@ -1,6 +1,8 @@
 import { equal, test, throws } from '@yaks/testing'
 import type { Engine } from '@yaks/sql/engine'
-import type { Row } from '@yaks/sql'
+import { fn, render, type Row, select, val } from '@yaks/sql'
+import { packedScalar } from '@yaks/blob/packs'
+import { PACKED_TEXT } from '@yaks/blob/sqlite'
 import { type Answers, recorded, replayed } from './rehearsal.ts'
 
 // Counts up each time it is asked anything.
@@ -53,4 +55,25 @@ test('a replayed engine knows when it is in a transaction', () => {
   equal(db.inTransaction(), true)
   db.prepare('commit').all([])
   equal(db.inTransaction(), false)
+})
+
+test('replay accepts SQLite scalar registration without running the callback', () => {
+  let answers: Answers = new Map()
+  let { sql, params } = render(select({ cols: [fn(PACKED_TEXT, val('sha'))] }))
+  let live = recorded(counting(), answers).open('a.db')
+  let rows = live.prepare(sql).all(params)
+
+  let db = replayed(answers).open('a.db')
+  equal(
+    packedScalar({
+      ...db,
+      query: () => {
+        throw new Error('the replay must not look up a live pack')
+      },
+    }, () => {
+      throw new Error('the replay must not read a live pack')
+    }),
+    true,
+  )
+  equal(db.prepare(sql).all(params), rows)
 })
