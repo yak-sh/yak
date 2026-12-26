@@ -211,6 +211,17 @@ export let openedOf = (bytes: Uint8Array, version = ''): Opened => ({
     ),
 })
 
+/** The object at `sha` in `store`, to read as it streams, or whole where the
+ * store holds its bytes so. */
+export let openedIn = async (
+  store: Pick<Blobs, 'open' | 'get'>,
+  sha: string,
+): Promise<Opened | null> => {
+  if (store.open) return await store.open(sha)
+  let bytes = await store.get(sha)
+  return bytes ? openedOf(bytes) : null
+}
+
 /** View a bounded span of an opened object as a file in its own right. */
 export let sliceOf = (
   object: Opened | null | undefined,

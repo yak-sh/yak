@@ -5,6 +5,10 @@
 // here by the host itself, to the same doors (./operator-person-door.ts).
 import { attach, denoUpgrade, type Listening, type Passing } from '@yaks/api'
 import { queryMemory } from '@yaks/durable-object'
+import { openedIn, type Put, stage } from '@yaks/blob'
+import { attachedTo } from '@yaks/blob/attachment'
+import { contentType } from '@yaks/blob/identify'
+import { sentType } from '@yaks/blob/upload'
 import type { Host as Machine } from '@yaks/host'
 import type { Bundle } from '@yaks/graph'
 import { nobody, type Who } from '@yaks/platform/caller'
@@ -15,10 +19,12 @@ import { chatPath, managePath, manifestPath } from '@yaks/platform/routes'
 import { BROWSER_ZONE, timeZone } from '@yaks/dashboard/local-time'
 import { cardsSpace } from '@yaks/dashboard/update-rows'
 import { boxSpace, boxStore, heeding } from './box-conversation.ts'
+import { fileAnswer, formSent } from './chat-files.ts'
 import { wordsSent } from './chat-form.ts'
 import { chatPages, type Conversation } from './chat-page.ts'
 import { storeDoor } from './operator-api.ts'
 import { draftsSpace, operatorWrite } from './operator-drafts.ts'
+import type { File as Kept } from './operator-files.ts'
 import { conversationRead, operatorFrames } from './operator-host.ts'
 import { KEPT } from './operator-kernel-marks.ts'
 import { personDoor } from './operator-person-door.ts'
@@ -208,11 +214,45 @@ export let pageDoor = (
     return response
   }
 
-  let sent = async (req: Request, who: Who, url: URL) => {
-    let form = await req.formData()
-    if ([...form.values()].some((v) => v instanceof File && v.size)) {
-      return refused(400, 'Files cannot be sent on this host yet.')
+  // A sent file kept as an artifact of this host's, its type read off its
+  // first bytes, which is what a model is told it is.
+  let keepFile = async (
+    name: string,
+    type: string,
+    sent: Put,
+  ): Promise<Kept> => {
+    let { sha, size, head, keep, drop } = await stage(host.artifacts, sent)
+    try {
+      let mime = await contentType(
+        head,
+        sentType(type, name),
+        size <= head.length,
+      )
+      await keep()
+      return { name, mime, key: sha, size }
+    } finally {
+      await drop()
     }
+  }
+
+  // The file a message carried, as the conversation's links name it
+  // (`?attachment=<message>&file=<i>`). Every row here is the person's own.
+  let attachment = async (url: URL) => {
+    let q = url.searchParams, message = q.get('attachment')!
+    let file = (await attachedTo(graph, [message])).get(message)
+      ?.[Number(q.get('file'))]
+    if (!file) return refused(404, 'The requested attachment is missing.')
+    let kept = await openedIn(host.artifacts, file.address)
+    if (!kept) throw new Error('Attachment is missing: ' + file.name)
+    return fileAnswer(
+      file,
+      { size: kept.size, body: await kept.read() },
+      q.has('shown'),
+    )
+  }
+
+  let sent = async (req: Request, who: Who, url: URL) => {
+    let { form, files } = await formSent(req, keepFile)
     let request = String(form.get('request') || crypto.randomUUID())
     let { sending } = wordsSent(form, {
       space,
@@ -221,7 +261,7 @@ export let pageDoor = (
     })
     let answer = await written(
       who,
-      operatorSend(who.person!, sending(request, [])),
+      operatorSend(who.person!, sending(request, files)),
       { [KEPT]: '1' },
     )
     if (!answer.ok) return answer
@@ -251,6 +291,7 @@ export let pageDoor = (
     }
 
   let page = async (_req: Request, who: Who, url: URL) => {
+    if (url.searchParams.has('attachment')) return attachment(url)
     let base = chatPath(slug)
     let open = decodeURIComponent(url.pathname.slice(base.length + 1)) || 'new'
     let env: Env = { ORIGIN: url.origin, APEX: apexOf(url) }

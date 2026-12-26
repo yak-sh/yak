@@ -17,6 +17,8 @@ let person = crypto.randomUUID()
 let project = crypto.randomUUID()
 let persona = crypto.randomUUID()
 let instructions: string[] = []
+// The files the model was shown, by kind and name.
+let shown: Item[] = []
 
 let call = (name: string, args: unknown): Item => ({
   kind: 'call',
@@ -29,6 +31,7 @@ let model: Model = (req) => {
   let text = req.items.map((i) => 'text' in i ? i.text : '').join('\n')
   let ran = req.items.some((i) => i.kind == 'result')
   instructions.push(req.instructions ?? '')
+  shown.push(...req.items.filter((i) => i.kind == 'document'))
   let items: Item[] = text.includes('Count the cups')
     ? [{ kind: 'assistant', text: 'Four cups.' }]
     : ran
@@ -40,6 +43,8 @@ let model: Model = (req) => {
     ]
   return Promise.resolve({ id: crypto.randomUUID(), model: req.model, items })
 }
+
+model.reads = { 'application/pdf': 1024 }
 
 let provider = identityEid('provider', ['openai'])
 let served = identityEid('model', ['gpt-6-astra'])
@@ -106,6 +111,8 @@ hears.message({
 let form = new FormData()
 form.set('request', crypto.randomUUID())
 form.set('say', 'Is the kettle on?')
+let pdf = '%PDF-1.4 kettle'
+form.append('file', new File([pdf], 'manual.pdf'))
 let sent = await ask('/manage/box/operator', { method: 'POST', body: form })
 await sent.body?.cancel()
 
@@ -134,6 +141,14 @@ test('words sent on the page are answered in the person’s one session', () => 
   ok(instructions[0].includes('You keep the kitchen.'))
   ok(html.includes('Is the kettle on?'))
   ok(html.includes('The kettle is on.'), html.slice(-3000))
+})
+
+test('a file sent with the words is shown to the session’s model', () => {
+  let [file] = shown as { bytes: Uint8Array; filename: string }[]
+  equal([file?.filename, new TextDecoder().decode(file?.bytes)], [
+    'manual.pdf',
+    pdf,
+  ])
 })
 
 test('it called a tool, started a helper and set a schedule', async () => {

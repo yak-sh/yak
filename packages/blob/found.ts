@@ -2,7 +2,7 @@
 // or as a named span of an object several files share (a `Slice`), opened to
 // be read as they stream, or held whole where the store holds them so.
 
-import { type Opened, openedOf, sliceOf } from './object.ts'
+import { type Opened, openedIn, sliceOf } from './object.ts'
 import type { Blobs } from './store.ts'
 import { HEAD } from './stream.ts'
 import type { Read } from './upload.ts'
@@ -40,11 +40,9 @@ export let found = (
 
   // The file at `sha`, to read as it streams.
   let opened = async (sha: string): Promise<Opened | null> => {
-    if (!store.open) {
-      let bytes = await store.get(sha)
-      return bytes ? openedOf(bytes) : null
-    }
-    return await store.open(sha) ?? (await packed(sha))?.part ?? null
+    let whole = await openedIn(store, sha)
+    if (whole || !store.open) return whole
+    return (await packed(sha))?.part ?? null
   }
 
   // Its first bytes, all a type is read off: only those are read from a

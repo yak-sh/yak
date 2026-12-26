@@ -393,7 +393,7 @@ what is past it, rather than loading it:
 | A letter's files (@yaks/mail files.ts)                                | sent as base64 in one request                      | 18 MiB together, refused past it                      |
 | A logo (`./space-logo`)                                               | drawn into an SVG                                  | 1 MB, refused past it                                 |
 | A published file's request (@yaks/serving/public-files)               | none: it streams                                   | the space’s available storage                         |
-| Words framed in place (@yaks/operator page-requests.ts)               | drawn as a page                                    | 1 MiB; longer ones stream as text                     |
+| Words framed in place (@yaks/operator chat-files.ts)                  | drawn as a page                                    | 1 MiB; longer ones stream as text                     |
 | A Durable Object's answer (@yaks/durable-object `received`)           | sent again if a restart cuts it off                | `WHOLE`, 1 MiB; a larger one streams                  |
 | An outbound call's body (@yaks/egress, @yaks/connections)             | secrets substituted, sent again on an OAuth retry  | none yet                                              |
 | A store's sandbox `/apply` or a form's fields                         | parsed as rows                                     | the store's own limits; files go through `./api/blob` |

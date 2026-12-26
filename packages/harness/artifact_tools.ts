@@ -278,6 +278,13 @@ export let imageContext = async (
   return items
 }
 
+// What an input's files are attached to: the item its words came in
+// (@yaks/session/intake), else the input. A notice about an item brought none.
+let carriers = (b: Bundle): string[] => {
+  let item = !b.notice && (b.intake as Comp | undefined)?.item
+  return [...typeof item == 'string' ? [item] : [], b.entity.eid]
+}
+
 /** The files a person sent with their words (@yaks/blob/attachment), shown
  * beside the input they came with: each as it is where the model reads its
  * type at its size (@yaks/model `reads`) and it is among those a request still
@@ -291,7 +298,11 @@ export let sentContext = async (
 ): Promise<Map<string, Item[]>> => {
   let items = new Map<string, Item[]>()
   let inputs = window.map((b) => b.entity.eid)
-  let sent = await attachedTo(g, inputs)
+  let held = await attachedTo(g, window.flatMap(carriers))
+  let sent = new Map(window.flatMap((b) => {
+    let files = carriers(b).map((id) => held.get(id)).find(Boolean)
+    return files ? [[b.entity.eid, files] as const] : []
+  }))
   if (!sent.size) return items
   let reads = await modelReads(current.model, current.name)
   let readable = inputs.flatMap((input) => sent.get(input) ?? []).filter((f) =>

@@ -120,7 +120,8 @@ Each name below is an export of `@yaks/operator`.
   `page-assets` lists the files it loads, and `page-words` the words its graph
   holds.
 - What the page asks: `page-requests` (words sent, files, settings and
-  attachments), `store-answer` (its store's doors and sockets) and
+  attachments), `chat-files` (a sent form's files kept as they stream, and a
+  kept one shown), `store-answer` (its store's doors and sockets) and
   `conversation-read` (the conversation it opens on), each over its host.
 - A panel's way in: `panel-door` (the ticket an app's panel or the extension's
   side panel bears, and the page, store and requests it opens, over the host's

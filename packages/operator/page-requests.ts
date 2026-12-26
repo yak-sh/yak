@@ -2,7 +2,7 @@
 // (`RequestsHost`).
 import { calls } from './panel-page.ts'
 import { type Panelled, wordsSent } from './chat-form.ts'
-import { COUNT } from './chat-page.ts'
+import { fileAnswer, formSent } from './chat-files.ts'
 import { capturedOf, SNAPSHOT, SNAPSHOT_BYTES } from './operator-panel.ts'
 import { approvalPress, pressedOf, type Pressing } from './operator-press.ts'
 import { confirmedOf, contactConfirm } from './operator-consent.ts'
@@ -12,7 +12,6 @@ import { attachmentAt } from './operator-attachments.ts'
 import { browserPart, browserParts } from './operator-timing.ts'
 import { fromOurs } from '@yaks/platform/host'
 import { recording, recordTurn } from './operator-measure.ts'
-import { wordsPage } from '@yaks/ui/parts'
 import type { Bundle } from '@yaks/graph'
 import type { Space } from '@yaks/platform/directory-types'
 import { background, caught } from '@yaks/workerd/defects'
@@ -24,15 +23,12 @@ import { aboutPath } from '@yaks/dashboard/side-parts'
 import { BROWSER_ZONE, timeZone } from '@yaks/dashboard/local-time'
 import { SLUG } from '@yaks/platform/names'
 import { attachmentKey } from '@yaks/serving/space-file'
-import { parts } from '@yaks/blob/form'
 import { capped } from '@yaks/blob/reader'
-import { fromChunks, holding } from '@yaks/blob'
+import { holding } from '@yaks/blob'
 import { refuse } from '@yaks/tools/arguments'
-import { emptied } from './operator-box.ts'
 import { alertsRow, declinedRow, pushRow } from '@yaks/notify/alerts'
 import { ModelError } from '@yaks/model'
 import { CallError } from '@yaks/tools/errors'
-import { PICTURES, textual } from '@yaks/session/conversation-data'
 import { handledIn } from './operator-updates.ts'
 import { ASKED, ownTurn } from './operator-arrival.ts'
 import { and, eq, stringify, want } from '@yaks/query/core'
@@ -50,7 +46,7 @@ import type { StoreAnswers } from './store-answer.ts'
 export type RequestsEnv =
   & Host
   & Parameters<typeof recordTurn>[0]
-  & { BLOBS: Pick<Bucket, 'get' | 'head'> }
+  & { BLOBS: Pick<Bucket, 'get'> }
 
 /** What the host lends an Operator page's requests. */
 export type RequestsHost<E> = {
@@ -115,10 +111,6 @@ export type PageRequests<E> = (
   who: Who,
   panel?: Panelled,
 ) => Promise<Response | undefined>
-
-/** The most bytes of words drawn in place as a page (`wordsPage`), which
- * reads them whole. */
-let WORDS = 1024 * 1024
 
 // Where a page's read of its conversation starts (`from`), or what it ends
 // before (`before`), and how many entries it reads (`take`).
@@ -240,41 +232,9 @@ async (
         status: 404,
       })
     }
-    // A picture opens in place, as the conversation draws it, and words as
-    // plain text; anything else is saved. None is ever read as a page of
-    // yaks.app.
-    // Words drawn in place (`&shown`) come as a page of their own in the
-    // colors of the conversation around them (@yaks/ui `wordsPage`), read
-    // whole to be, so only up to `WORDS`; longer ones stream as plain text.
-    let key = attachmentKey(space, file.address)
-    let shows = PICTURES.includes(file.media_type)
-    let reads = textual(file.media_type)
-    let framing = reads && q.has('shown') &&
-      (await env.BLOBS.head(key) ?? { size: Infinity }).size <= WORDS
-    let kept = await env.BLOBS.get(key)
+    let kept = await env.BLOBS.get(attachmentKey(space, file.address))
     if (!kept) throw new Error('Operator attachment is missing: ' + file.name)
-    return new Response(
-      framing ? wordsPage(await new Response(kept.body).text()) : kept.body,
-      {
-        headers: {
-          'content-type': shows
-            ? file.media_type
-            : framing
-            ? 'text/html; charset=utf-8'
-            : reads
-            ? 'text/plain; charset=utf-8'
-            : 'application/octet-stream',
-          'content-disposition': `${
-            shows || reads ? 'inline' : 'attachment'
-          }; filename*=UTF-8''${encodeURIComponent(file.name)}`,
-          'x-content-type-options': 'nosniff',
-          'content-security-policy': framing
-            ? "sandbox; default-src 'none'; style-src 'unsafe-inline'"
-            : "sandbox; default-src 'none'",
-          'cache-control': 'private, no-store',
-        },
-      },
-    )
+    return fileAnswer(file, kept, q.has('shown'))
   }
   // A number a contact card in the chat agrees to texts at
   // (@yaks/operator/operator-contacts); the settings page writes its own through the
@@ -485,8 +445,6 @@ async (
     })
   }
   if (req.method == 'POST') {
-    let form = new FormData()
-    let files: Kept[] = [], empty: string[] = []
     let snapshot: Uint8Array | undefined
     let stamp = Date.now(), stages: string[] = []
     let stage = (name: string) => {
@@ -494,59 +452,23 @@ async (
       stages.push(`${name};dur=${now - stamp}`)
       stamp = now
     }
-    for await (let part of parts(req)) {
-      if (
-        panel && part.name == 'page_snapshot' && part.filename &&
-        part.type == 'image/jpeg'
-      ) {
+    let { form, files } = await formSent(
+      req,
+      (name, type, bytes) => host.keepFile(env, space, name, type, bytes),
+      async (part) => {
+        if (
+          !panel || part.name != 'page_snapshot' || !part.filename ||
+          part.type != 'image/jpeg'
+        ) return false
         snapshot = await capped(
           part.body,
           SNAPSHOT_BYTES,
           () => refuse('arguments', 'The page snapshot is too large.'),
         )
-        continue
-      }
-      if (part.filename && files.length == COUNT) {
-        throw refuse('arguments', `Send up to ${COUNT} files at a time.`)
-      }
-      if (part.name == 'file' && part.filename) {
-        let bytes = await holding({ stream: fromChunks(part.body) }, 0)
-        if (bytes instanceof Uint8Array && !bytes.length) {
-          empty.push(part.filename)
-          continue
-        }
-        // A file's bytes stream from the request, so it is kept before the
-        // next part is read.
-        files.push(
-          await host.keepFile(
-            env,
-            space,
-            part.filename,
-            part.type || 'application/octet-stream',
-            bytes,
-          ),
-        )
-      } else if (!part.filename) {
-        let bytes = await capped(
-          part.body,
-          1024 * 1024,
-          () => refuse('arguments', 'The message is too long.'),
-        )
-        form.set(part.name, new TextDecoder().decode(bytes))
-      }
-    }
+        return true
+      },
+    )
     stage('read')
-    // The page's box never holds an empty file; a form sent where no script
-    // runs can, and one with nothing else to send is told which it was.
-    if (
-      empty.length && !files.length && !form.has('connect_domain') &&
-      !String(form.get('say') ?? '').trim()
-    ) {
-      throw refuse(
-        'arguments',
-        `${emptied(empty)} Say what you want done or attach another document.`,
-      )
-    }
     let request = String(form.get('request') || crypto.randomUUID())
     // Words for the agent on the person's own machine (provider `machine`,
     // each turn handed to it whole), with the files kept for them: the first

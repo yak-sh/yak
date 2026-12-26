@@ -49,6 +49,36 @@ test('words sent on the page are in the conversation it draws next', async () =>
   ok(html.includes('Is the kettle on?'))
 })
 
+test('files sent on the page are drawn with their words and open', async () => {
+  let request = crypto.randomUUID()
+  let form = new FormData()
+  form.set('request', request)
+  form.set('say', 'Read these')
+  form.append('file', new File(['Bring chairs.'], 'notes.txt'))
+  // Past what is held whole on its way (@yaks/blob `PIECE`).
+  let large = new Uint8Array(9 * 1024 * 1024).fill(1)
+  form.append('file', new File([large], 'large.bin'))
+  let sent = await ask('/manage/box/operator', { method: 'POST', body: form })
+  equal(sent.status, 303, await sent.text())
+  let html = await (await ask(sent.headers.get('location')!)).text()
+  ok(html.includes('notes.txt') && html.includes('large.bin'))
+  let open = (file: number) =>
+    ask(`/box/operator/${request}?attachment=${request}&file=${file}`)
+  let notes = await open(0), rest = await open(1), none = await open(2)
+  equal(await notes.text(), 'Bring chairs.')
+  equal(notes.headers.get('content-type'), 'text/plain; charset=utf-8')
+  equal((await rest.arrayBuffer()).byteLength, large.length)
+  equal([none.status, await none.body?.cancel()], [404, undefined])
+})
+
+test('an empty file alone is refused by name', async () => {
+  let form = new FormData()
+  form.append('file', new File([], 'blank.txt'))
+  let sent = await ask('/manage/box/operator', { method: 'POST', body: form })
+  equal(sent.status, 400)
+  ok((await sent.text()).includes('blank.txt'))
+})
+
 test('a page of another site, or a tab of another person, is refused', async () => {
   let cross = await ask('/box/operator', {
     headers: { origin: 'https://elsewhere.test' },
