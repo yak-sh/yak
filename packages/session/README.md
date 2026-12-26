@@ -2156,16 +2156,17 @@ account a person's live session runs on (`reserved()`) is the operator's,
 whichever directory that is: it is left to them while another has room, and
 never given a run over its weekly pace. Nothing automatic starts on any account
 over its weekly pace; only realtime work (`using{realtime}`, a person waiting)
-may, never past a limit, and a step continuing its request may tip a few points
-over to finish, told so on its meter line. Spawned runs (@yaks/spawn) and native
-sessions both ask it: a native step on such a CLI takes its account from
-`accountUsing()` (react's `Deps.account`), which writes it into the ask's
-`using{account}` so the session keeps it, and so does every other request a
-host's CLI provider is asked (@yaks/model `Lent.signIn`). An account withdrawn
-from runs (`account{offered: false}`, as the operator's own `~/.claude` is) is
-never given one: where no offered account has room, the step is refused as a
-spent plan rather than signed in with the CLI's own login, and the session moves
-on to another provider with room.
+may, never past a limit, and a step continuing its request, or one whose
+session's cached prompt is still warm, may tip a few points over to finish, told
+so on its meter line. Spawned runs (@yaks/spawn) and native sessions both ask
+it: a native step on such a CLI takes its account from `accountUsing()` (react's
+`Deps.account`), which writes it into the ask's `using{account}` so the session
+keeps it, and so does every other request a host's CLI provider is asked
+(@yaks/model `Lent.signIn`). An account withdrawn from runs
+(`account{offered: false}`, as the operator's own `~/.claude` is) is never given
+one: where no offered account has room, the step is refused as a spent plan
+rather than signed in with the CLI's own login, and the session moves on to
+another provider with room.
 
 ```ts
 import { graph } from '@yaks/graph'

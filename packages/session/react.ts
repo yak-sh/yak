@@ -134,6 +134,7 @@ import {
   textOf,
   type TranscriptStatus,
   usingBefore,
+  warmPrefix,
 } from './state.ts'
 import {
   askingOf,
@@ -476,9 +477,10 @@ export type Deps = {
    * (./accounts.ts `accountUsing`), and that account's directory, sent as
    * the request's `account`; or, where no account has room, why (`spent`),
    * which fails the step as a spent plan. `continuing` where the step
-   * belongs to the request an earlier ask began; a fork or a resume is new
-   * work. `over` where that account runs over its weekly pace: the turn's
-   * meter line says so. */
+   * belongs to the request an earlier ask began, or the session's cached
+   * prompt is still warm; a fork is new work, and so is a resume once that
+   * cache has expired. `over` where that account runs over its weekly pace:
+   * the turn's meter line says so. */
   account?: (
     using: Comp | undefined,
     step?: { continuing: boolean },
@@ -2557,7 +2559,12 @@ export let react = async (
   }
   let subscription = !!using?.grade
   let step = { continuing: !!prior }
-  let signed = subscription ? await deps.account?.(using, step) : undefined
+  // An account keeps a warm conversation as it keeps a running step, whatever
+  // new words it was given: a move writes the whole of it again.
+  let routed = {
+    continuing: step.continuing || warmPrefix(entries, session, now()),
+  }
+  let signed = subscription ? await deps.account?.(using, routed) : undefined
   // Pool work waits for an account with room, as the same step: a session
   // started while every plan is spent starts once one has room, never fails
   // for it, and never spends paid credits instead. The queue says who goes
@@ -2600,7 +2607,7 @@ export let react = async (
     ])
   }
   // The account the step signs in with, kept on its ask for the steps after.
-  if (!subscription) signed = await deps.account?.(using, step)
+  if (!subscription) signed = await deps.account?.(using, routed)
   if (!subscription && using?.only && deps.attempt?.defer) {
     let waits = await queues(
       await askQueue(g, session, {

@@ -308,6 +308,22 @@ let second = async (
   }
 }
 
+test('new words to a session whose prompt is still warm stay on its account, as a running step does', async () => {
+  let routed = async (expires: string) => {
+    let continuing: boolean[] = []
+    await second(expires, {}, {
+      account: (using: object, step: { continuing: boolean }) => {
+        continuing.push(step.continuing)
+        return Promise.resolve({ using })
+      },
+    })
+    return continuing
+  }
+  // The first request, its step after a tool call, then the new words.
+  equal(await routed(WARM), [false, true, true])
+  equal(await routed(COLD), [false, true, false])
+})
+
 test('a request that starts after the cache has gone cold leaves out the earlier call and its result, and asks no model for it', async () => {
   let { sent, asks, dropped, entries, others } = await second(COLD)
   equal(dropped, GONE)

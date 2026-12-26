@@ -135,9 +135,18 @@ export let cachedSending = (
   session: string,
   now: number = Date.now(),
 ): Comp | undefined =>
-  (expiry(entries, session) ?? -Infinity) > now && !recut(entries)
+  warmPrefix(entries, session, now)
     ? newestAsk(entries)?.sending as Comp | undefined
     : undefined
+
+/** Whether the prefix a session's newest ask cached is still in its provider's
+ * prompt cache, for the next request to read. An unknown expiry is not warm:
+ * nothing says the cache is there. */
+export let warmPrefix = (
+  entries: Bundle[],
+  session: string,
+  now: number = Date.now(),
+): boolean => (expiry(entries, session) ?? -Infinity) > now && !recut(entries)
 
 // Whether a checkpoint was written since the newest ask.
 let recut = (entries: Bundle[]): boolean => {

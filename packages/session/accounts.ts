@@ -437,8 +437,8 @@ export let accountFull = async (
  * that account's plan is spent. Pace chose that account when the session
  * started; a request `continuing` there may tip a few points over pace to
  * finish, never on the operator's {@link reserved} account, and is told so
- * (`over`). A new request on the session (a fork,
- * a resume) keeps the account only while it is under pace.
+ * (`over`). New work on the session (a fork, a
+ * resume after its cache expired) keeps the account only while it is under pace.
  *
  * Where no offered account has room, the step is not asked: `spent` says why,
  * and the session moves on as from a spent plan. So does one with no offered

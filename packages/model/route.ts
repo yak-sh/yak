@@ -481,7 +481,8 @@ const RUN = 20
 
 // Work already running on an account may tip this many points of the week
 // over its pace to finish, and no further; on a `paced` account, none. Only a
-// step of the same request continues: a fork or a resume is new work.
+// step of the same request, or one whose cached prompt is still warm,
+// continues: a fork is new work, and so is a resume once that cache expires.
 const TIP = 5
 
 // An account's newest reading of a window, of the plan or of its limit on
@@ -639,6 +640,11 @@ let starts = (r: Reading) => Date.parse(r.resets!) - r.window * 60_000
 let fresh = (at: number, start: number, now: number) =>
   at >= start && at <= now + LATE && now - at < HOURS * 60_000
 
+// A window nothing has used yet has not started, so its reading says no reset.
+let unstarted = (r: Reading, now: number) =>
+  !r.resets && r.used == 0 &&
+  now - Date.parse(r.at ?? '') < HOURS * 60_000
+
 // A reading of the window now running, however old.
 let running = (r: Reading | undefined, now: number): r is Reading => {
   if (!r || !Number.isFinite(r.used) || r.used < 0 || r.used > 100) {
@@ -685,7 +691,9 @@ let capacity = (
   if (inReserve(a, week.used, now)) {
     return 'leaving the operator’s weekly reserve'
   }
-  let unread = windows.find((r): boolean => !current(r, now))
+  let unread = windows.find((r): boolean =>
+    !current(r, now) && !unstarted(r, now)
+  )
   if (unread) return `no current reading for its ${span(unread.window)} window`
   // Codex reports a credit balance, not an overage setting. It spends the
   // included windows first; the same window checks apply even with credits.
@@ -717,7 +725,7 @@ let capacity = (
  * an earlier step was `held` on may tip a few points over pace to finish
  * there, never on a `paced` account, and goes on nearly to the end of its
  * five hours and across its week's reset. New work on a held session (a fork, a
- * resume) stays only where its account is under pace and not `last`;
+ * resume after its cache expired) stays only where its account is under pace and not `last`;
  * otherwise it is routed as a new start: to an account under pace, or it
  * waits. A reset an account holds is room too ({@link weeks}), on a `paced`
  * or `last` account as on any other.
@@ -753,7 +761,7 @@ let capacity = (
  * // and never on a `paced` one: it moves to an account under pace, or waits.
  * equal(ask(60, 30, 'a'), 'b')
  * equal(ask(60, 50, 'a'), undefined)
- * // A fork or a resume is new work: it leaves a held account over pace,
+ * // A fork or a cold resume is new work: it leaves a held account over pace,
  * equal(ask(20, 46, 'b', false), 'a')
  * // and a `last` one while another is under pace.
  * equal(ask(20, 30, 'a', false), 'b')
@@ -772,6 +780,11 @@ let capacity = (
  * let later = '2026-11-18T00:00:00Z', just = '2026-11-14T00:00:00Z'
  * equal([going(92, later, true), going(92, later, false), going(98, later, true)], ['b', 'a', 'a'])
  * equal([going(59, just, true), going(59, just, false)], ['b', 'a'])
+ * // Five hours nothing has used yet report no reset, and are room.
+ * equal(subscriptionRoute({
+ *   offers, accounts, grade: 'strong', work: 'code', now,
+ *   readings: [week('b', 30), { ...week('b', 0), window: 300, resets: undefined }],
+ * })?.account, 'b')
  * // A held reset is a week of room, on the operator's account too, up to the
  * // operator's reserve.
  * let holding = (used: number) =>
