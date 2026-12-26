@@ -141,9 +141,16 @@ export let step = async (host: Nightly): Promise<Step> => {
     return { night: night.night, more: false, status: night.ended }
   }
   if (!night || night.ended) {
-    let recipients = [...new Set(await host.recipients())].sort()
-    sealer(recipients)
-    let cut = await host.cut()
+    let begin = async () => {
+      let recipients = [...new Set(await host.recipients())].sort()
+      sealer(recipients)
+      return { recipients, cut: await host.cut() }
+    }
+    let { recipients, cut } = await begin().catch(async (error) => {
+      let reason = `it could not begin: ${(error as Error).message}`
+      await host.tell({ night: today, status: 'failed', reason })
+      throw error
+    })
     let createdAt = new Date(clock.now()).toISOString()
     night = await save({
       night: today,

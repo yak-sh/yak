@@ -27,7 +27,7 @@ export let vaultEntries = (options: {
   yakExport: () => Promise<YakExport | null>
 }): VaultEntry[] => [
   {
-    name: 'rows',
+    name: 'vault/rows',
     compression: 'none',
     open: async () => {
       // Creating the salt row first puts it in the same read as the secrets.
@@ -37,7 +37,7 @@ export let vaultEntries = (options: {
     },
   },
   {
-    name: 'yak',
+    name: 'vault/yak',
     compression: 'none',
     open: async () => {
       let exported = await options.yakExport()

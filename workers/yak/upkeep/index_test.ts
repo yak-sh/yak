@@ -17,7 +17,15 @@ import {
 import { relayDoor } from '../relay-door.ts'
 import { graphOver } from '@yaks/store/store-graph'
 import { meta } from '../speaks.ts'
-import { appUpkeep, kills, pages, seats, trash, upkeep } from '../upkeep.ts'
+import {
+  appUpkeep,
+  backups,
+  kills,
+  pages,
+  seats,
+  trash,
+  upkeep,
+} from '../upkeep.ts'
 import worker, { Room } from './index.ts'
 
 type Bound = Parameters<typeof worker.fetch>[1]
@@ -66,6 +74,7 @@ let k = await fresh({}, (given: Env) => {
       ...upkeep(env),
       ...trash(env),
       ...kills(env),
+      ...backups(env),
       ...pages(env),
       ...asked,
       ...forApps,

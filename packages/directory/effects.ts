@@ -40,6 +40,8 @@ export type Lent = {
   trash?: Trash
   /** where the erasures a backup must leave out are published */
   erasures?: Erasures
+  /** the nightly backup */
+  backup?: Backup
   /** the edge purge a write owes */
   pages?: Pages
   /** what a seat moving asks for */
@@ -70,6 +72,13 @@ export type Erasures = {
   exclude(event: Exclusion): Promise<Ended>
   /** told of one still unsent after an hour */
   report?: (error: unknown) => void
+  clock?: Pick<Clock, 'now'>
+}
+
+/** The nightly backup as its host does it. */
+export type Backup = {
+  /** take tonight's one step on; `more` asks for another at once */
+  step(): Promise<Ended<{ more: boolean }>>
   clock?: Pick<Clock, 'now'>
 }
 
@@ -111,6 +120,7 @@ export let effects = (
     alarms,
     trash,
     erasures,
+    backup,
     pages,
     seats,
     lexicon,
@@ -125,6 +135,7 @@ export let effects = (
   ...alarms ? { check_alarms: checking(alarms) } : {},
   ...trash ? { collect_trash: collecting(trash) } : {},
   ...erasures ? { send_erasures: excluding(erasures) } : {},
+  ...backup ? { run_backup: backing(backup) } : {},
   ...lexicon ? telling(lexicon) : {},
   // A death is the whole space's. Retried until every sibling takes it: a
   // sibling still on older code answers it missing for a while.
@@ -194,6 +205,27 @@ let excluding = (
         )
       }
       await box.sent(id)
+    }
+  })
+
+// One run carries a night: each step is saved, then the run waits its turn for
+// the next. A step that fails goes on from what was saved for a day, after
+// which the night has ended, and the monitor hears of it from the night itself.
+let backing = ({ step, clock = system }: Backup) =>
+  maintenance(async ({ at }, _tx, _write, attempt) => {
+    try {
+      let { more } = await asked(() => step())
+      if (!more) return
+      if (!attempt?.defer) throw new Error('run_backup waits only pooled')
+      await attempt.progressed()
+      await attempt.defer(1, 'Copying the next part of the backup')
+    } catch (error) {
+      if (clock.now() - Date.parse(at ?? '') > 24 * HOUR) throw error
+      await attempt?.progressed()
+      throw Object.assign(
+        error instanceof Error ? error : new Error(String(error)),
+        { retry: { after: 300_000 } },
+      )
     }
   })
 

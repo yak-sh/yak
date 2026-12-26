@@ -241,6 +241,8 @@ export let classes: Record<string, Deferred> = {
       'due',
       'collect',
       'swept',
+      'step',
+      'exclude',
       'purge',
       'reseated',
       'ownersLeft',
@@ -253,15 +255,18 @@ export let classes: Record<string, Deferred> = {
       'effectFor',
     ],
     async (_ctx, env) => {
-      let [{ appUpkeep, kills, pages, seats, trash, upkeep }, { relayDoor }] =
-        await Promise.all([
-          import('../upkeep.ts'),
-          import('../relay-door.ts'),
-        ])
+      let [
+        { appUpkeep, backups, kills, pages, seats, trash, upkeep },
+        { relayDoor },
+      ] = await Promise.all([
+        import('../upkeep.ts'),
+        import('../relay-door.ts'),
+      ])
       return {
         ...upkeep(env),
         ...trash(env),
         ...kills(env),
+        ...backups(env),
         ...pages(env),
         ...seats(env),
         ...relayDoor(env),

@@ -1,0 +1,89 @@
+// What this Worker lends the nightly backup (@yaks/directory/nightly-backup):
+// its buckets, stores and vault, the platform space's recovery keys, and the
+// destination's key from the platform app's own connection.
+import type { S3 } from '@yaks/backup/s3'
+import { bucketObjects } from '@yaks/blob'
+import type { Versions } from '@yaks/blob/version'
+import { d1Vault, vaultKey } from '@yaks/d1'
+import type { BackupHost, Target } from '@yaks/directory/nightly-backup'
+import type { Line } from '@yaks/query'
+import { receipts } from '@yaks/tracker/backup'
+import { exported, recipientsOf } from './connections.ts'
+import { directoryAt } from './directory.ts'
+import type { Env } from './env.ts'
+import { keyed, workerKeys } from './platform-keys.ts'
+import { excluding, meta } from './speaks.ts'
+
+let need = <T>(value: T | null | undefined | '', what: string): T => {
+  if (value == null || value === '') {
+    throw new Error(`the backup has no ${what}`)
+  }
+  return value as T
+}
+
+let platform = async (env: Env) =>
+  need(await directoryAt(env).platform(), 'platform space')
+
+/** Where a copy goes, and who can open it. */
+export let backupTarget = async (env: Env): Promise<Target> => {
+  let keys = await keyed(env) as Env & {
+    BACKUP_B2_KEY_ID?: string
+    BACKUP_B2_APPLICATION_KEY?: string
+  }
+  return {
+    to: JSON.parse(need(env.BACKUP_TO, 'destination (BACKUP_TO)')) as S3,
+    key: () => ({
+      accessKeyId: need(keys.BACKUP_B2_KEY_ID, 'connection (BACKUP_B2)'),
+      secretAccessKey: need(
+        keys.BACKUP_B2_APPLICATION_KEY,
+        'connection (BACKUP_B2)',
+      ),
+    }),
+    recipients: async () => await recipientsOf(env, await platform(env)),
+    witness: need(env.BACKUP_WITNESS, 'witness (BACKUP_WITNESS)'),
+    clock: env.CLOCK,
+  }
+}
+
+/** Everything the nightly copy reads and writes. */
+export let backupHost = async (env: Env): Promise<BackupHost> => {
+  let dir = directoryAt(env)
+  let secret = need(env.TRACKER_SECRET, 'TRACKER_SECRET')
+  return {
+    ...await backupTarget(env),
+    stores: { STORE: env.STORE, BUILDER: need(env.BUILDER, 'BUILDER') },
+    files: {
+      // R2 lists each object with its etag, which `Bucket` leaves out.
+      BLOBS: env.BLOBS as unknown as Versions,
+      MODEL_RECEIPTS: need(
+        env.MODEL_RECEIPTS,
+        'MODEL_RECEIPTS',
+      ) as unknown as Versions,
+      WORKBENCH: need(env.WORKBENCH, 'WORKBENCH'),
+      CODER: env.CODER,
+      directory: dir,
+      lent: {
+        read: (line) =>
+          meta(env).query(line as unknown as Line, { live: true }),
+      },
+    },
+    vault: {
+      vault: d1Vault(
+        need(env.VAULT, 'VAULT'),
+        vaultKey(need(env.VAULT_KEY, 'VAULT_KEY')),
+      ),
+      yakExport: async () => {
+        let text = await exported(env, await platform(env))
+        return text == null
+          ? null
+          : { text, keys: Object.keys(workerKeys(env)) }
+      },
+    },
+    erasures: need(
+      excluding(env, dir),
+      'record of erasures (BACKUP_ERASURES)',
+    ),
+    state: bucketObjects(need(env.BACKUP_STATE, 'BACKUP_STATE')),
+    tell: receipts(need(env.TRACKER, 'TRACKER'), secret, env.CLOCK),
+  }
+}

@@ -22,7 +22,7 @@ import {
 import { connectionActs } from '@yaks/connections/connection-acts'
 import { connectionDoors } from '@yaks/connections/connection-doors'
 import { connectionApps } from '@yaks/connections/connection-apps'
-import { spaceExport } from '@yaks/connections/recovery'
+import { recoveryAt, spaceExport } from '@yaks/connections/recovery'
 import { passkeysOf, proved, relying } from '@yaks/identity/passkeys'
 import type { Directory } from '@yaks/platform/directory-client'
 import type { Space } from '@yaks/platform/directory-types'
@@ -89,6 +89,10 @@ export let { connectedEnv, rebind, carried, usedBy } = connectionApps(reads)
  * with none (@yaks/connections/recovery). */
 export let exported = (env: Env, space: Space): Promise<string | null> =>
   spaceExport(env, readOf(env), space, () => workerKeys(env))
+
+/** The recovery keys in effect for a space. */
+export let recipientsOf = async (env: Env, space: Space): Promise<string[]> =>
+  (await recoveryAt(env, readOf(env), space.eid)).recipients
 
 /** The space's keys as the file its recovery keys open, for an owner to keep
  * (@yaks/connections/recovery); null for anyone else, or a space with no key. */

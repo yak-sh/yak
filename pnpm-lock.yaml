@@ -2436,6 +2436,9 @@ importers:
       '@yaks/connector':
         specifier: 0.2.43
         version: link:../connector
+      '@yaks/d1':
+        specifier: 0.2.43
+        version: link:../d1
       '@yaks/dashboard':
         specifier: 0.2.43
         version: link:../dashboard
@@ -2535,6 +2538,9 @@ importers:
       '@yaks/rtc':
         specifier: 0.2.43
         version: link:../rtc
+      '@yaks/sandbox':
+        specifier: 0.2.43
+        version: link:../sandbox
       '@yaks/selling':
         specifier: 0.2.43
         version: link:../selling
@@ -2596,6 +2602,9 @@ importers:
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
+      age-encryption:
+        specifier: 0.4.0
+        version: 0.4.0
       linkedom:
         specifier: ^0.18.12
         version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)

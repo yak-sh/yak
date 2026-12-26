@@ -172,6 +172,21 @@
       },
       "description": "Publish the recorded erasures a restored backup must leave out, oldest first, until each is taken."
     },
+    "run_backup": {
+      "effect": true,
+      "created": [
+        "fired"
+      ],
+      "changed": [
+        "fired.at"
+      ],
+      "target": ".wake&.sweep.kind=backup",
+      "resource": {
+        "key": "nightly_backup",
+        "slots": 1
+      },
+      "description": "Make the night's backup of every store and file, a step at a time, each going on from what the last one saved."
+    },
     "collect_trash": {
       "effect": true,
       "created": [
@@ -244,6 +259,7 @@
           "type": "string",
           "enum": [
             "alarms",
+            "backup",
             "domains",
             "domain_zones",
             "git_collect",

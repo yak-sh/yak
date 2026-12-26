@@ -70,6 +70,11 @@ export let schedules: Wake[] = [{
   },
   sweep: { kind: 'alarms' },
 }, {
+  // Nothing is copied until `BACKUP` says so (../backup.ts).
+  entity: { eid: derivedEid('nightly backup') },
+  wake: { every: '@daily', note: "Back up every app's store and files" },
+  sweep: { kind: 'backup' },
+}, {
   entity: { eid: 'yak-meter' },
   wake: { every: '@hourly', note: 'Read yaks.app usage for this month' },
   sweep: { kind: 'meter' },

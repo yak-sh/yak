@@ -7,7 +7,15 @@ import { domainWork } from './domain-work.ts'
 import type { Env } from './env.ts'
 import { fresh, type Kernel } from './probe.ts'
 import { relayDoor } from './relay-door.ts'
-import { appUpkeep, kills, pages, seats, trash, upkeep } from './upkeep.ts'
+import {
+  appUpkeep,
+  backups,
+  kills,
+  pages,
+  seats,
+  trash,
+  upkeep,
+} from './upkeep.ts'
 import worker, { Room as UpkeepRoom } from './upkeep/index.ts'
 
 type Working = { fetch(request: Request): Promise<Response> }
@@ -96,6 +104,7 @@ export let bindStaff = (
       ...upkeep(env),
       ...trash(env),
       ...kills(env),
+      ...backups(env),
       ...pages(env),
       ...seats(env),
       ...appUpkeep(env),

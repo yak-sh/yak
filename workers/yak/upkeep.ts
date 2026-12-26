@@ -2,7 +2,7 @@
 // `Upkeep`): it needs the phone companies, the vault and the letters, whose
 // keys stay here. Each failure is answered as data, so another Worker may ask.
 import type { Upkeep } from '@yaks/billing/effects'
-import type { Kills, Trash } from '@yaks/directory/effects'
+import type { Backup, Erasures, Kills, Trash } from '@yaks/directory/effects'
 import type { AppUpkeep } from '@yaks/platform/app-upkeep'
 import type { Pages } from '@yaks/directory/pages-effects'
 import type { Seats } from '@yaks/directory/seats-effects'
@@ -89,6 +89,29 @@ export let kills = (env: Env): Kills => ({
     ended(async () => {
       let { swept } = await import('@yaks/directory/kills')
       return await swept(env, through, env.CLOCK?.now() ?? Date.now())
+    }, waits),
+})
+
+/** The nightly backup and the erasures it leaves out (@yaks/directory/effects
+ * `Backup`, `Erasures`). */
+export let backups = (env: Env): Backup & Pick<Erasures, 'exclude'> => ({
+  step: () =>
+    ended(async () => {
+      if (env.BACKUP != '1') return { more: false }
+      let [{ step }, { nightlyBackup }, { backupHost }] = await Promise.all([
+        import('@yaks/backup/nightly'),
+        import('@yaks/directory/nightly-backup'),
+        import('./backup.ts'),
+      ])
+      return await step(nightlyBackup(await backupHost(env)))
+    }, waits),
+  exclude: (event) =>
+    ended(async () => {
+      let [{ publisher }, { backupTarget }] = await Promise.all([
+        import('@yaks/directory/nightly-backup'),
+        import('./backup.ts'),
+      ])
+      await publisher(await backupTarget(env))(event)
     }, waits),
 })
 

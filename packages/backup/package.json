@@ -9,6 +9,7 @@
     "./bucket": "./bucket.ts",
     "./exclusions": "./exclusions.ts",
     "./paged-types": "./paged-types.ts",
+    "./paged": "./paged.ts",
     "./nightly": "./nightly.ts",
     "./state": "./state.ts"
   },
@@ -18,6 +19,7 @@
     "./b2": ["node"],
     "./bucket": ["node", "worker"],
     "./exclusions": ["node", "worker"],
+    "./paged": ["node", "worker"],
     "./nightly": ["node", "worker"],
     "./state": ["node", "worker"]
   },

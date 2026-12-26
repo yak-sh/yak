@@ -4,7 +4,7 @@
 // key: the kernel's `Upkeep` entrypoint does what needs one.
 import { upkeepWorker } from '@yaks/directory/upkeep-worker'
 import type { Upkeep } from '@yaks/billing/effects'
-import type { Kills, Trash } from '@yaks/directory/effects'
+import type { Backup, Erasures, Kills, Trash } from '@yaks/directory/effects'
 import type { Pages } from '@yaks/directory/pages-effects'
 import { type Relay, relayFor, type Relays } from '@yaks/directory/relay'
 import type { Seats } from '@yaks/directory/seats-effects'
@@ -24,6 +24,8 @@ type Env = Bindings & {
     & Upkeep
     & Trash
     & Kills
+    & Backup
+    & Pick<Erasures, 'exclude'>
     & Pages
     & Seats
     & Relay
@@ -41,6 +43,8 @@ let worker = upkeepWorker<Env>((env) => ({
   billing: { upkeep: env.UPKEEP },
   directory: {
     trash: env.UPKEEP,
+    erasures: env.UPKEEP,
+    backup: env.UPKEEP,
     kills: env.UPKEEP,
     pages: env.UPKEEP,
     seats: env.UPKEEP,

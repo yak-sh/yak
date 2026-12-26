@@ -1,3 +1,4 @@
+import type { Target } from '@yaks/directory/nightly-backup'
 import type { AiBindings } from '@yaks/workers-ai/bindings'
 import type { CodeEvaluate, Loader, Repls } from '@yaks/code-mode/worker-loader'
 import type { ScriptBill } from './script-spend.ts'
@@ -120,6 +121,17 @@ export type Env = AdSettings & AiBindings & {
   // '1' records each permanent erasure for a restored backup to leave out
   // (@yaks/directory/erasure-outbox); unset, none is recorded.
   BACKUP_ERASURES?: string
+  // '1' makes the nightly backup (backup.ts). It needs each of these, and
+  // `STORE_BACKUP` on the stores' hosts.
+  BACKUP?: string
+  STORE_BACKUP?: string
+  // The destination as JSON (@yaks/backup/s3 `S3`). Its key is the platform
+  // app's connection bound as BACKUP_B2.
+  BACKUP_TO?: string
+  // Progress, in a private bucket the backup never copies.
+  BACKUP_STATE?: Bucket
+  // What was erased and the last root, kept off Cloudflare and Backblaze.
+  BACKUP_WITNESS?: Target['witness']
   // Local loopback probes may supply x-yak-host; never set on a deploy.
   LOCAL_DEV?: string
   // The time the kernel keeps and its waits (@yaks/fp `Clock`); unset, the

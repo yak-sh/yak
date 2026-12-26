@@ -74,13 +74,16 @@ let staff: Record<Bell, {
   UPKEEP: {
     load: () => import('./upkeep/index.ts'),
     bound: async (env) => {
-      let [{ appUpkeep, kills, pages, seats, trash, upkeep }, { relayDoor }] =
-        await Promise.all([import('./upkeep.ts'), import('./relay-door.ts')])
+      let [
+        { appUpkeep, backups, kills, pages, seats, trash, upkeep },
+        { relayDoor },
+      ] = await Promise.all([import('./upkeep.ts'), import('./relay-door.ts')])
       return {
         UPKEEP: {
           ...upkeep(env),
           ...trash(env),
           ...kills(env),
+          ...backups(env),
           ...pages(env),
           ...seats(env),
           ...relayDoor(env),

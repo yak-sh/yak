@@ -18,6 +18,7 @@ let billing: Plug = { use: '@yaks/billing', facets: ['vocab', 'effects'] }
 let OWN = [
   'collect_trash',
   'send_erasures',
+  'run_backup',
   'report_kills',
   'check_alarms',
   'purge_pages',
@@ -146,7 +147,7 @@ export let upkeepWorker = <Env extends object>(
     billing: Billing
     directory: Pick<
       Directory,
-      'trash' | 'erasures' | 'kills' | 'pages' | 'seats'
+      'trash' | 'erasures' | 'backup' | 'kills' | 'pages' | 'seats'
     >
     relay: Relay
   },
@@ -175,6 +176,9 @@ export let upkeepWorker = <Env extends object>(
               report: (error) =>
                 (rest.report ?? console.error)(error, 'backup erasure'),
             } satisfies Directory['erasures'],
+          },
+          ...directory.backup && {
+            backup: { step: () => directory.backup!.step() },
           },
           alarms: {
             children: rest.children,

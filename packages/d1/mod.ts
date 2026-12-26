@@ -78,6 +78,7 @@ export {
   touched,
   upsertSql,
 } from '@yaks/sqlite'
+export { vaultEntries, type VaultEntry, type YakExport } from './backup.ts'
 export { storage, type Store } from './store.ts'
 export { type D1Vault, d1Vault, type Sealed, vaultKey } from './vault.ts'
 export type { Storage, Tx } from '@yaks/graph'
