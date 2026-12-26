@@ -466,3 +466,19 @@ test('a form arriving after the page binds shows Save and Enter saves its name',
   await p.binding.save()
   equal(p.sent, [{ form: 'name', body: [['name', 'Birch']] }])
 })
+
+test('a field drawn into a form already bound shows Save when it changes', async () => {
+  using p = page(
+    390,
+    stash(),
+    {},
+    '<html><body><main><form data-save="texts"><p>Texts go to Ana</p></form></main></body></html>',
+  )
+  p.$('form').innerHTML =
+    '<div class="Form_Field"><input name="number" value=""></div>'
+  await Promise.resolve()
+  p.type('number', '269-555-0142')
+  equal(p.binding.count, 1)
+  await p.binding.save()
+  equal(p.sent, [{ form: 'texts', body: [['number', '269-555-0142']] }])
+})

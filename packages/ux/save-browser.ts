@@ -529,12 +529,15 @@ export let bindSave = (
   }
   refresh()
   let Observer = doc.defaultView?.MutationObserver
-  let hasForm = (n: Node) =>
-    n.nodeType == 1 && ((n as Element).matches('form[data-save]') ||
-      !!(n as Element).querySelector('form[data-save]'))
+  // A form, or a field drawn into a form already bound: a page draws other
+  // fields in the same form as its rows move.
+  let BINDS = 'form[data-save],input[name],textarea[name],select[name]'
+  let binds = (n: Node) =>
+    n.nodeType == 1 && ((n as Element).matches(BINDS) ||
+      !!(n as Element).querySelector(BINDS))
   let observer = Observer && new Observer((records) => {
     if (
-      !records.some((r) => [...r.addedNodes, ...r.removedNodes].some(hasForm))
+      !records.some((r) => [...r.addedNodes, ...r.removedNodes].some(binds))
     ) return
     refresh()
   })
