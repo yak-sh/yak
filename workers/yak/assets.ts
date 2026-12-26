@@ -294,7 +294,6 @@ export let ASSETS: Asset[] = [
   // The kit's own guide's sheets, drawn with the kit's (sheet-assets.ts).
   ...SHEETS.map((name) => ({ name, named: true })),
   ...[
-    'note.js',
     'cta.js',
     'saving.js',
     'location.js',

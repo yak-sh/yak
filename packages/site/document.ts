@@ -288,10 +288,6 @@ ${
       ? `<script src="${file('idle.js')}" defer></script>`
       : ''
   }${
-    main.includes('data-note=')
-      ? `<script src="${file('note.js')}" defer></script>`
-      : ''
-  }${
     main.includes('data-save=') || main.includes('data-bind-save')
       ? `<script type="module" src="${module('_settings.js')}"></script>`
       : ''
