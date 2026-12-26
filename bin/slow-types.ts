@@ -75,13 +75,15 @@ type Diagnostic = {
   hint?: string
 }
 
-/// named({ line: 2, col: 11 }, 'let a = 1\nexport let b = () => 1') -> 'b'
-/** The word a diagnostic points at. */
-export let named = (
-  { line, col }: { line: number; col: number },
-  text: string,
-): string | undefined =>
-  text.split('\n')[line - 1]?.slice(col).match(/^[\w$]+/)?.[0]
+/// named(2, 'let a = 1\nexport let b = () => 1') -> 'b'
+/// named(3, 'export let b = (\n  c: string,\n  d = f(),\n) => 1') -> 'b'
+/** The top-level declaration a line is in. A diagnostic can point inside one,
+ * at a parameter, where the word there is not the name that is public. */
+export let named = (line: number, text: string): string | undefined =>
+  text.split('\n').slice(0, line).findLast((l) => DECLARED.test(l))
+    ?.match(DECLARED)?.[1]
+let DECLARED =
+  /^(?:export )?(?:default )?(?:declare )?(?:abstract |async )?(?:let|const|var|function\*?|class|interface|type|enum|namespace) ([\w$]+)/
 
 /// lintConfig({ name: '@yaks/a', version: '1.0.0', exports: { '.': './mod.ts' } }, '../../packages/a')
 ///   -> { name: '@yaks/a', version: '1.0.0', exports: { '.': './../../packages/a/mod.ts' }, lint: { rules: { tags: [], include: ['no-slow-types'] } } }
@@ -152,7 +154,7 @@ if (import.meta.main) {
           ({ filename, range: { start }, message, hint }) => {
             let path = relative(`${root}${member}`, new URL(filename).pathname)
             let names = files.get(path)
-            let name = named(start, source(path))
+            let name = named(start.line, source(path))
             if (names instanceof Set && !names.has(name ?? '')) return []
             return [
               `${member}/${path}:${start.line}:${start.col + 1} ${
