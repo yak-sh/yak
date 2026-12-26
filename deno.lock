@@ -7395,6 +7395,7 @@
             "npm:@yaks/key@0.2.43",
             "npm:@yaks/markdown@0.2.43",
             "npm:@yaks/match@0.2.43",
+            "npm:@yaks/mcp-client@0.2.43",
             "npm:@yaks/memory@0.2.43",
             "npm:@yaks/model@0.2.43",
             "npm:@yaks/persona@0.2.43",

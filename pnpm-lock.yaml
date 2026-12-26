@@ -9388,6 +9388,9 @@ importers:
       '@yaks/match':
         specifier: 0.2.43
         version: link:../match
+      '@yaks/mcp-client':
+        specifier: 0.2.43
+        version: link:../mcp-client
       '@yaks/memory':
         specifier: 0.2.43
         version: link:../memory

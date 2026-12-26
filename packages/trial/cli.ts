@@ -1170,4 +1170,156 @@ export let commands: CliCommand[] = [{
     if (won) context.note(won)
     return scored.some((s) => s.left) ? 1 : 0
   },
+}, {
+  name: 'trial_features',
+  noun: 'trial',
+  verb: 'features',
+  title: 'Measure feature recall with real agents',
+  description:
+    "Give a fresh agent each plain request of a file and score which features it reached for (./feature.ts), with the instructions and tools an MCP server hands a connected agent. Read-only calls are really made as the saved account; a call that would write is recorded and not sent. A sitting ends once its features were reached for, and a miss is sat again before it counts. Prints recall and tokens, and writes every sitting's calls and reply to `out`. It asks a model on the host's providers, so it spends plan use.",
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['asks', 'provider', 'model'],
+    properties: {
+      asks: {
+        type: 'string',
+        description:
+          'a JSON file: {asks: [{say, needs: [feature keys]}], features?: [{key, kind, name, asks}]}',
+      },
+      url: {
+        type: 'string',
+        description: 'the MCP server (https://yaks.app/mcp)',
+      },
+      as: {
+        type: 'string',
+        description: 'the saved account to sign in as (checks)',
+      },
+      provider: {
+        type: 'string',
+        description: 'the host provider asked, by name',
+      },
+      model: { type: 'string', description: 'the model asked, by name' },
+      effort: { type: 'string' },
+      only: {
+        type: 'string',
+        description: 'run only asks whose words hold this',
+      },
+      requests: {
+        type: 'integer',
+        minimum: 1,
+        description: 'model requests a sitting may make (default 4)',
+      },
+      again: {
+        type: 'integer',
+        minimum: 0,
+        description: 'how many times a miss is sat again (default 1)',
+      },
+      jobs: {
+        type: 'integer',
+        minimum: 1,
+        description: 'sittings at once (default 3)',
+      },
+      out: {
+        type: 'string',
+        description: 'where each sitting is written, a JSON line each',
+      },
+    },
+  },
+  positional: ['asks'],
+  run: async (args, host, context) => {
+    let { readTextFile, writeTextFile } = await import('@yaks/file/io')
+    let { here, hosted } = await import('@yaks/harness/local')
+    let { connected, sit, toolFeatures } = await import('./feature-run.ts')
+    let { coverage, featureOf, recall } = await import('./feature.ts')
+    type Ask = import('./feature.ts').Ask
+    type Feature = import('./feature.ts').Feature
+    let file = JSON.parse(await readTextFile(String(args.asks))) as {
+      asks: Ask[]
+      features?: Feature[]
+    }
+    let asks = file.asks.filter((a) =>
+      !args.only || a.say.includes(String(args.only))
+    )
+    let door = await connected(
+      String(args.url ?? 'https://yaks.app/mcp'),
+      String(args.as ?? 'checks'),
+    )
+    let { lent } = await here(hosted(host))
+    try {
+      let model = lent.providers?.[String(args.provider)]
+      if (!model) throw new Error(`no configured provider ${args.provider}`)
+      let declared = [...toolFeatures(door, {}), ...file.features ?? []]
+      let known = new Set(declared.map((f) => f.key))
+      let features = [
+        ...declared,
+        ...[...new Set(file.asks.flatMap((a) => a.needs))]
+          .filter((key) => !known.has(key)).map(featureOf),
+      ]
+      let covered = coverage(declared, file.asks)
+      context.out(
+        `coverage: ${covered.asked} of ${covered.total} declared features have a request`,
+      )
+      let sat: import('./feature-run.ts').Sat[] = []
+      let one = (ask: Ask) =>
+        sit({
+          door,
+          ask,
+          features,
+          model,
+          provider: String(args.provider),
+          name: String(args.model),
+          effort: args.effort == null ? undefined : String(args.effort),
+          requests: Number(args.requests ?? 4),
+          signal: host.stopping,
+        })
+      let queue = [...asks]
+      let work = async () => {
+        for (let ask = queue.shift(); ask; ask = queue.shift()) {
+          for (let n = 0; n <= Number(args.again ?? 1); n++) {
+            let s = await one(ask)
+            sat.push(s)
+            context.out(
+              `${s.missed.length ? 'miss' : 'hit '} ${ask.say.slice(0, 70)}${
+                s.missed.length ? `: ${s.missed.join(', ')}` : ''
+              } (${s.actions.map((a) => a.name).join(' ')})`,
+            )
+            if (!s.missed.length) break
+          }
+        }
+      }
+      await Promise.all(
+        Array.from({ length: Number(args.jobs ?? 3) }, work),
+      )
+      let tokens = (s: typeof sat[number], key: string) => s.usage[key] ?? 0
+      let r = recall(
+        features,
+        sat.map((s) => ({
+          ask: { say: s.say, needs: s.needs },
+          actions: s.actions,
+          tokens: tokens(s, 'input_tokens') + tokens(s, 'output_tokens'),
+        })),
+      )
+      context.out(
+        `recall ${args.provider}/${args.model}: ${r.reached} of ${r.needed} features reached over ${asks.length} requests, ${sat.length} sittings, ${r.tokens} tokens (${
+          sat.reduce((n, s) => n + tokens(s, 'cached_tokens'), 0)
+        } read from cache)`,
+      )
+      for (let m of r.missed) {
+        context.out(`missed in every sitting: ${m.keys.join(', ')}: ${m.say}`)
+      }
+      if (args.out) {
+        await writeTextFile(
+          String(args.out),
+          sat.map((s) => JSON.stringify({ ...s, model: args.model })).join(
+            '\n',
+          ) + '\n',
+        )
+      }
+      return 0
+    } finally {
+      await door.close()
+      await lent.release?.()
+    }
+  },
 }]

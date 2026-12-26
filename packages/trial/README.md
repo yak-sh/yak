@@ -57,6 +57,7 @@ equal(tally([row], [c]), {
 | `./measured`, `./grid`                                | [a round's results](#measured-round-results) and the [Trials page](#trials-page)'s table |
 | `./verdict`                                           | [the bar](#standing-suite-and-bar) a behavior round is held to                           |
 | `./contest`                                           | [qualitative cases](#qualitative-cases)                                                  |
+| `./feature`, `./feature-run`                          | [feature recall](#feature-recall) with real agents                                       |
 | `./ablate`, `./bearing`, `./map`                      | [behavior map and ablation](#behavior-map-and-ablation)                                  |
 | `./adopt`, `./adoption`                               | [adoptions](#adoptions)                                                                  |
 | `./recall`, `./recall-run`                            | [recall score](#recall-score)                                                            |
@@ -570,6 +571,43 @@ let tap = {
 let got = outcome([...rows, tap], rubric)
 equal([got.dimensions[0].call, got.win], ['better', true])
 ```
+
+## Feature recall
+
+Feature recall measures whether an agent handed a person's plain request reaches
+for the feature that answers it. It asks real models and a live MCP server, so
+it is run by hand or on a schedule and never by `deno task test` or CI. A miss
+informs whoever writes the docs and tool descriptions; it blocks nothing.
+
+A **feature** is something a host declares: a tool, a guide page, a package an
+app imports, a kit part. Its key is `<kind>:<name>` (`tool:role_set`,
+`guide:mail`, `package:@yaks/maps`, `part:@yaks/ui/Table`). An **ask** is one
+request in a person's words and the keys of the features it needs, one or
+several. A **sitting** is one agent's run at one ask.
+
+`./feature` is the pure half: `coverage` (features with at least one ask),
+`reached` (whether a sitting's calls reached for a feature), `recall` (over
+sittings, with an ask missed only when every sitting of it missed) and `due`
+(which asks to run now: those whose features read differently than at their last
+run, then the ones run longest ago).
+
+`./feature-run` is the half that asks. `connected(url, as)` opens an MCP server
+as a connected agent meets it: the instructions its `initialize` answers and its
+`tools/list`. `sit` runs a native session on them. A read-only tool is really
+called; a call that would write is recorded and answered `Done.`, so nothing is
+built. A sitting ends once every feature its ask needs was reached for, or at
+its request limit.
+
+```sh
+yak trial features plugins/yaks-app/asks.json --provider claude \
+  --model claude-haiku-5-5 --out .scratch/recall.jsonl
+```
+
+The file is `{asks: [{say, needs}], features?: [...]}`. The server's tools are
+features without being listed. The command prints coverage, each sitting's hit
+or miss with the tools it called, and recall with the tokens spent. `--out`
+keeps every sitting's calls and reply, a JSON line each, so a miss shows what
+the agent did instead.
 
 ## Behavior map and ablation
 

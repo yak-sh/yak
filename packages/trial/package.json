@@ -34,7 +34,9 @@
     "./adoption": "./adoption.ts",
     "./bearing": "./bearing.ts",
     "./voids": "./voids.ts",
-    "./map": "./map.ts"
+    "./map": "./map.ts",
+    "./feature": "./feature.ts",
+    "./feature-run": "./feature-run.ts"
   },
   "runs": {
     "./vocab": [
@@ -76,6 +78,7 @@
     "@yaks/inspect": "0.2.43",
     "@yaks/markdown": "0.2.43",
     "@yaks/match": "0.2.43",
+    "@yaks/mcp-client": "0.2.43",
     "@yaks/memory": "0.2.43",
     "@yaks/model": "0.2.43",
     "@yaks/persona": "0.2.43",
