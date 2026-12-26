@@ -90,6 +90,17 @@ test('a profile reports first costs promptly and later costs at most once per mi
   assertEquals(reports[1].total, { calls: 1, rowsRead: 7, rowsWritten: 1 })
 })
 
+test('a window that reads enough rows is reported before its minute', () => {
+  let reports: Summary[] = []
+  let p = profile((summary) => reports.push(summary), () => 100, { every: 50 })
+  let read = (rowsRead: number) => {
+    p.observe({ shape: 'select "a"', rowsRead, rowsWritten: 0 })
+    p.flush()
+  }
+  for (let rows of [1, 49, 1]) read(rows)
+  assertEquals(reports.map((r) => r.total.rowsRead), [1, 50])
+})
+
 test('interleaved async invocations keep their own SQL costs', async () => {
   let reports: Summary[] = []
   let p = profile((summary) => reports.push(summary))

@@ -2035,7 +2035,7 @@ export class Store extends Durable {
     let name = this.#get('name') ?? ''
     let declaration = meant(this.#get('vocab'))
     // The directory answers every door, so its rows are said by route and
-    // statement, a line a minute at most.
+    // statement: a line as it wakes, then one a minute or 20,000 rows.
     if (this.kind == 'directory' && !this.#profile) {
       this.#profile = profile(
         (summary) =>
@@ -2044,7 +2044,7 @@ export class Store extends Durable {
             JSON.stringify({ store: name, ...summary }),
           ),
         this.#now,
-        1000,
+        { shown: 1000, every: 20_000 },
       )
     }
     let observe = this.#profile?.observe
@@ -4603,9 +4603,12 @@ export class Store extends Durable {
   // alarm. `soonest` reads the earliest wake still ahead, and the
   // workers' bell says when their next run is due; a planting is recovered from recorded rows, never
   // re-derived on an incarnation.
-  #owed = async (now: number): Promise<number | null> =>
+  #owed = async (
+    now: number,
+    work?: number | null,
+  ): Promise<number | null> =>
     earliest(
-      await this.#work(now),
+      work === undefined ? await this.#work(now) : work,
       this.kind == 'directory' ? await nextDirect(this.#graph) : null,
       this.#credentialDraftsOwed() ? now : null,
       this.#eidsOwed(),
@@ -4634,7 +4637,7 @@ export class Store extends Durable {
       this.#unarmed = this.#unrung = false
       let work = await late(this.#graph, now) ? now : null
       work = earliest(work, await this.#work(now))
-      let owed = earliest(work, await this.#owed(now))
+      let owed = await this.#owed(now, work)
       await this.#arm(owed, 'recovery')
       if (work != null && lost && !this.#dormant) {
         defect(new Error('a store owed work and had lost its alarm'), {

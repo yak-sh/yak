@@ -7,6 +7,7 @@ import {
   type And,
   and,
   eq,
+  fields,
   le,
   limit,
   list,
@@ -62,6 +63,32 @@ export let firstPending = async (
     ),
     { unordered: true },
   ))[0]
+
+/** The most pending runs one look reads. */
+export let LOOK = 32
+
+/** What these handlers owe, ready or not: a page of their pending runs, and
+ * the handlers that may have one. A short page holds every run, so only its
+ * handlers do. `ready` seeks each handler it names once for every way a run
+ * can be ready, so asking this first makes an idle queue one short read. */
+export let owing = async (
+  g: Pick<Access, 'rows'>,
+  names: string[],
+): Promise<{ page: Record<string, unknown>[]; names: string[] }> => {
+  if (!names.length) return { page: [], names }
+  let page = await g.rows(
+    and(
+      eq('effect.state', 'pending'),
+      eq('effect.handler', list(...names)),
+      limit(LOOK),
+      fields('effect.handler', 'effect.next', 'effect.lease_expiry'),
+    ),
+    { unordered: true },
+  )
+  if (page.length == LOOK) return { page, names }
+  let owed = new Set(page.map((row) => String(row['effect.handler'])))
+  return { page, names: names.filter((name) => owed.has(name)) }
+}
 
 let due = or(absent('effect.next'), le('effect.next', time('now')))
 let free = or(

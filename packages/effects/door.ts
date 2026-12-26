@@ -35,7 +35,7 @@ import {
 import { decode, stringify } from '@yaks/vocab/wire'
 import { type Failure, retryOf } from './perform.ts'
 import { capacity } from './capacity.ts'
-import { except, firstPending, ready } from './ready.ts'
+import { except, firstPending, owing, ready } from './ready.ts'
 import { eventOf, final, FREED, judged, missed, said, stamp } from './run.ts'
 import { type PoolOpts, TRIES } from './pool.ts'
 import { late, LONG, type Times, times } from './times.ts'
@@ -384,9 +384,12 @@ export let door = (g: Access, opts: Opts): Door => {
     claim: async (ask) => {
       await inherit(ask)
       let left = ask.n ?? 1, looks = left + PAGE
-      let slots = [...new Set(ask.handlers)].flatMap((name) =>
-        opts.disabled?.includes(name) ? [] : slotOf(name) ?? []
+      let known = [...new Set(ask.handlers)].filter((name) =>
+        !opts.disabled?.includes(name) && slotOf(name)
       )
+      let { names } = await owing(g, known)
+      if (!names.length) return []
+      let slots = names.flatMap((name) => slotOf(name) ?? [])
       let rooms = slots.some((s) => s.effect?.resource)
         ? await capacity(g, slots, clock())
         : undefined

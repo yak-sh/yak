@@ -4,6 +4,7 @@ import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { clock, equal, test } from '@yaks/testing'
 import { effects } from './registry.ts'
+import { ringer } from './ring.ts'
 import { pooledBlog } from './testing.ts'
 
 let post = { entity: { eid: 'p1' }, post: { title: 'Hello' } }
@@ -149,3 +150,24 @@ for (let defer of [false, true]) {
     },
   )
 }
+
+test('an idle queue costs one read, however many workers a store has', async () => {
+  let { g, looked } = store()
+  let asked = 0
+  let bell = ringer({
+    workers: {
+      notes: ['post_note'],
+      gone: ['post_gone'],
+      swept: ['post_swept'],
+    },
+    ring: () => {},
+    graph: () => ({ rows: (...args) => (asked++, g.rows(...args)) }),
+  }, { now: () => 1_000_000, report: () => {} })
+  equal([await bell.next(), asked], [null, 1])
+  await g.apply([post])
+  await looked()
+  asked = 0
+  // One read says who owes work, and each worker that does is asked about.
+  await bell.heard()
+  equal(asked <= 3, true)
+})

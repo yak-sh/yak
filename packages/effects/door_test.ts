@@ -206,6 +206,9 @@ for (let [kind, kept] of Object.entries(stores)) {
       read: ((
         ...said: Parameters<typeof g.read>
       ) => (reads++, g.read(...said))) as typeof g.read,
+      rows: ((
+        ...said: Parameters<typeof g.rows>
+      ) => (reads++, g.rows(...said))) as typeof g.rows,
     })
     let all = ['post_note', 'print', 'queue_next']
     equal(await door.claim({ handlers: all, owner: 'w1', n: 8 }), [])

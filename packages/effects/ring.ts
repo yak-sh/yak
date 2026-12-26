@@ -5,8 +5,8 @@
 // or a worker that died, costs the run a wait and nothing else.
 import type { Access } from '@yaks/graph'
 import { backoff } from '@yaks/fp'
-import { and, eq, fields, gt, limit, list, order, time } from '@yaks/query'
-import { ready } from './ready.ts'
+import { and, eq, fields, gt, limit, order, time } from '@yaks/query'
+import { LOOK, owing, ready } from './ready.ts'
 
 /** The workers that run some of a store's effects for it. */
 export type Hired = {
@@ -34,11 +34,10 @@ export type Ringer = {
   next: () => Promise<number | null>
 }
 
+type Owing = Awaited<ReturnType<typeof owing>>
+
 // The longest a run nobody came for waits between two rings.
 let LONGEST = 60_000
-
-// The most pending runs one look reads.
-let PAGE = 32
 
 /** The bell over `hired`; a ring that fails goes to `report`. */
 export let ringer = (
@@ -63,18 +62,9 @@ export let ringer = (
   // When the first run held or put off comes free. A short page holds every
   // pending run; past a full one, each handler's `next` and `lease_expiry`
   // index says its own without a sort.
-  let soonest = async (names: string[], now: number) => {
+  let soonest = async ({ page, names }: Owing, now: number) => {
     let at = Infinity
-    let page = await graph().rows(
-      and(
-        eq('effect.state', 'pending'),
-        eq('effect.handler', list(...names)),
-        limit(PAGE),
-        fields('effect.next', 'effect.lease_expiry'),
-      ),
-      { unordered: true },
-    )
-    if (page.length < PAGE) {
+    if (page.length < LOOK) {
       for (let row of page) {
         for (let prop of ['effect.next', 'effect.lease_expiry']) {
           let due = Date.parse(String(row[prop]))
@@ -103,21 +93,36 @@ export let ringer = (
   }
 
   let staff = Object.entries(workers).filter(([, names]) => names.length)
+  let everyone = [...new Set(staff.flatMap(([, names]) => names))]
+  // What each worker's handlers owe, from one read of them all where it holds
+  // every run.
+  let looked = async (): Promise<(names: string[]) => Promise<Owing>> => {
+    let all = await owing(graph(), everyone)
+    return async (names) => {
+      if (all.page.length == LOOK) return await owing(graph(), names)
+      let page = all.page.filter((row) =>
+        names.includes(String(row['effect.handler']))
+      )
+      return { page, names: names.filter((name) => all.names.includes(name)) }
+    }
+  }
   return {
     heard: async () => {
-      let now = opts.now()
-      for (let [worker, names] of staff) {
-        if (!await waiting(names, now)) continue
+      let now = opts.now(), of = await looked()
+      for (let [worker, all] of staff) {
+        let { names } = await of(all)
+        if (!names.length || !await waiting(names, now)) continue
         rung.set(worker, { n: 1, due: Infinity, ...rung.get(worker), at: now })
         tell(worker)
       }
     },
     next: async () => {
-      let now = opts.now(), soon = Infinity
-      for (let [worker, names] of staff) {
-        let due = await soonest(names, now)
+      let now = opts.now(), soon = Infinity, of = await looked()
+      for (let [worker, all] of staff) {
+        let owed = await of(all)
+        let due = await soonest(owed, now)
         soon = Math.min(soon, due)
-        if (!await waiting(names, now)) {
+        if (!owed.names.length || !await waiting(owed.names, now)) {
           rung.delete(worker)
           continue
         }

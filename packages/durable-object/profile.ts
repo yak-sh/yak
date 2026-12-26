@@ -108,11 +108,13 @@ export let finish = (g: Group, reads: number, writes: number) => {
  * while this object stays awake. Shape and invocation buckets have fixed caps;
  * `other` sums anything beyond them. `run` keeps a label across awaits, even
  * when another request runs on the same object before the first resumes.
- * `shown` is how many characters of each statement's shape it keeps. */
+ * `shown` is how many characters of each statement's shape it keeps. A window
+ * that reads `every` rows is reported without waiting for its minute, so an
+ * object that sleeps sooner loses less than that. */
 export let profile = (
   emit: (summary: Summary) => void,
   now = Date.now,
-  shown?: number,
+  { shown, every = Infinity }: { shown?: number; every?: number } = {},
 ): {
   observe: Observe
   run: <T>(kind: string, work: () => T) => T
@@ -134,7 +136,10 @@ export let profile = (
     tally(one, sample, 24)
   }
   let flush = (at = now()) => {
-    if (since == null || (!first && at - since < 60_000)) return
+    if (
+      since == null ||
+      !first && at - since < 60_000 && total.total.rowsRead < every
+    ) return
     let all = finish(total, 10, 2)
     let byKind = [...operations].map(([kind, g]) => ({
       kind,
