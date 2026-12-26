@@ -8,7 +8,13 @@ export let deferredModel = (
   meta:
     & Pick<
       Model,
-      'mark' | 'vocab' | 'anchor' | 'lateResults' | 'hosted' | 'converts'
+      | 'mark'
+      | 'vocab'
+      | 'anchor'
+      | 'lateResults'
+      | 'hosted'
+      | 'converts'
+      | 'toolSearch'
     >
     & {
       warm?: true

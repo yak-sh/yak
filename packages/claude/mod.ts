@@ -191,6 +191,7 @@ export let STEP_ENV = { YAK_MODEL_STEP: '1' }
  * (@yaks/anthropic ./web.ts). A step offering them may make USES uses before
  * it answers or calls a harness tool, each one more message of the model's. */
 const WEB = ['WebSearch', 'WebFetch']
+const SEARCH = 'ToolSearch'
 let USES = 8
 
 /** The public text and tool requests of one completed assistant frame. The
@@ -214,7 +215,7 @@ export let items = (message: Record<string, unknown>): Item[] => {
       }]
     }
     if (p.type == 'thinking' || p.type == 'redacted_thinking') return []
-    if (hosted(p)) return []
+    if (hosted(p) || searched(p)) return []
     if (p.type == 'tool_use') {
       let name = String(p.name).replace(/^mcp__harness__/, '')
       return [{ kind: 'call', id: p.id, name, args: JSON.stringify(p.input) }]
@@ -245,6 +246,7 @@ let said = (content: unknown): string =>
 
 // A use of a tool the CLI runs itself.
 let hosted = (p: Frame) => p.type == 'tool_use' && WEB.includes(p.name)
+let searched = (p: Frame) => p.type == 'tool_use' && p.name == SEARCH
 
 // Two messages' usage as one: a step that read the web read and wrote what
 // each message the model wrote around its reads did.
@@ -368,7 +370,7 @@ export let read = async (
   let before: Usage | undefined
   let count = () => plus(before, counted(usage))
   // Whether another message may follow the one read last: it handed the CLI a
-  // web tool to run, or was cut at its output limit.
+  // web or search tool to run, or was cut at its output limit.
   let more = false
   // How many of the reply's items came before the message read last.
   let start = 0
@@ -442,13 +444,19 @@ export let read = async (
       next(String(message.id))
       let prior = turn.reply?.items ?? []
       let output = items(message)
-      for (let p of message.content.filter(hosted)) {
+      for (
+        let p of message.content.filter((p: Frame) => hosted(p) || searched(p))
+      ) {
         more = true
-        let asked = p.input?.url ?? p.input?.query ?? JSON.stringify(p.input)
-        web.set(p.id, { tool: p.name, asked: String(asked) })
+        if (hosted(p)) {
+          let asked = p.input?.url ?? p.input?.query ?? JSON.stringify(p.input)
+          web.set(p.id, { tool: p.name, asked: String(asked) })
+        }
         let before = message.content.slice(0, message.content.indexOf(p))
         let called = prior.some((i) => i.kind == 'call') ||
-          before.some((b: Frame) => b.type == 'tool_use' && !hosted(b))
+          before.some((b: Frame) =>
+            b.type == 'tool_use' && !hosted(b) && !searched(b)
+          )
         if (!called) owed.add(p.id)
       }
       // The frame's count is the message's start: never below a later one.
@@ -493,7 +501,7 @@ export let read = async (
 /** The CLI's arguments for one model at one effort, offering the web or not.
  * A step's prompt and tools are not among them: they reach the process with
  * the step (`opening`), so the process can start before its step is known.
- * Built-ins but the web's, settings, hooks, slash commands and saved sessions
+ * Built-ins but ToolSearch and the web's, settings, hooks, slash commands and saved sessions
  * are all off. */
 export let argv = (model: string, effort?: string, web = false): string[] => [
   '-p',
@@ -506,10 +514,10 @@ export let argv = (model: string, effort?: string, web = false): string[] => [
   '--verbose',
   '--include-partial-messages',
   '--max-turns',
-  String(web ? 1 + USES : 1),
+  String(1 + USES),
   '--no-session-persistence',
   '--tools',
-  web ? WEB.join(',') : '',
+  [SEARCH, ...web ? WEB : []].join(','),
   '--strict-mcp-config',
   '--setting-sources',
   '',
@@ -519,7 +527,7 @@ export let argv = (model: string, effort?: string, web = false): string[] => [
   '--permission-mode',
   'dontAsk',
   '--allowedTools',
-  ['mcp__harness__*', ...web ? WEB : []].join(','),
+  ['mcp__harness__*', SEARCH, ...web ? WEB : []].join(','),
   ...effort ? ['--effort', effort] : [],
 ]
 
@@ -536,9 +544,9 @@ export let opening = (req: Request, web = false): string =>
         'You are the model of a graph-native harness. The user message contains the authoritative transcript, one JSON item per line, oldest first.',
         'Continue that transcript, responding to its latest user or tool result. Prior assistant/call/result items are history, not new requests.',
         (web
-          ? 'Use only the offered harness MCP tools, and WebSearch and WebFetch to read the web.'
-          : 'Use only the offered harness MCP tools.') +
-        ' The graph harness executes your harness calls after this turn. Do not simulate tool results.',
+          ? 'Use the offered harness MCP tools and, for web access, WebSearch and WebFetch.'
+          : 'Use the offered harness MCP tools.') +
+        ' Use ToolSearch to find harness tools. The graph harness executes your harness calls after this turn. Do not simulate tool results.',
         req.instructions ?? '',
       ].join('\n\n')],
       sdkMcpServers: ['harness'],
@@ -614,6 +622,7 @@ let start = async (opts: Options, req: Request) => {
           : signedIn(opts, req.account, token),
         ...CACHE_ENV,
         ...STEP_ENV,
+        ENABLE_TOOL_SEARCH: 'true',
         CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
       },
@@ -851,6 +860,7 @@ export let claude = (opts: Options = {}): Model & AsyncDisposable => {
     mark,
     vocab: claudeDoc,
     reads: READS,
+    toolSearch: true as const,
     /** Ends the processes waiting for steps. */
     [Symbol.asyncDispose]: async () => {
       let held = [...spares.values()]

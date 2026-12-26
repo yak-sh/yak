@@ -73,12 +73,15 @@ graph history as JSON transcript data in one user message. Settings sources,
 hooks, slash commands, auto-memory and nonessential traffic are disabled. A
 plugin that managed settings enable loads all the same, so each step's
 environment holds `YAK_MODEL_STEP` (`STEP_ENV`), which tells such a plugin that
-the harness keeps this conversation. `--tools` disables built-ins but the web's.
-The harness is an SDK-hosted MCP server (`sdkMcpServers`): the CLI asks it for
-its tools over the same stdin and stdout, and it advertises exactly the
-request's tool definitions. It **never executes a tool**: a `tools/call` is
-never answered. On the completed assistant tool-use frame the adapter kills the
-child, returning neutral calls to the harness, whose ordinary loop persists and
+the harness keeps this conversation. `--tools` enables ToolSearch and, when
+allowed, the web tools. The harness is an SDK-hosted MCP server
+(`sdkMcpServers`): the CLI asks it for its tools over the same stdin and stdout,
+and it advertises exactly the request's tool definitions. Claude Code loads
+deferred MCP tools with ToolSearch, so discovering one does not change the tool
+catalog in the cached prefix. The adapter does not record ToolSearch as a
+harness call. The MCP server **never executes a tool**: a `tools/call` is never
+answered. On the completed assistant tool-use frame the adapter kills the child,
+returning neutral calls to the harness, whose ordinary loop persists and
 executes them. A call names its tool bare (`graph_query`) or as the CLI lists it
 (`mcp__harness__graph_query`); a call to a tool the step did not offer reaches
 the harness as asked, and the harness answers it with a refusal the model can

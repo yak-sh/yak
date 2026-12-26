@@ -753,6 +753,30 @@ test('a step reading the web is one reply: the CLI runs its web tools, and the r
   )
 })
 
+test('the CLI loads a tool without handing the search to the harness', async () => {
+  let of = (id: string, name: string) => ({
+    type: 'assistant',
+    message: { id, content: [{ type: 'tool_use', name, id, input: {} }] },
+  })
+  let { reply } = await read(req, [
+    of('search', 'ToolSearch'),
+    event({ type: 'message_delta', delta: { stop_reason: 'tool_use' } }),
+    {
+      type: 'user',
+      message: { content: [{ type: 'tool_result', tool_use_id: 'search' }] },
+    },
+    of('call', 'mcp__harness__graph_query'),
+    event({ type: 'message_delta', delta: { stop_reason: 'tool_use' } }),
+  ])
+  assertEquals(reply?.items, [{
+    kind: 'call',
+    name: 'graph_query',
+    id: 'call',
+    args: '{}',
+  }])
+  assertEquals(reply?.web, undefined)
+})
+
 test('a message cut at its output limit goes on in the next, as one reply', async () => {
   let message = (id: string, stop: string, ...content: Frame[]) => [
     event({
@@ -816,11 +840,11 @@ test('a message whose stream broke after its thinking is asked again', async () 
 test('the CLI offers its web tools only to a step that reads the web', () => {
   let after = (args: string[], flag: string) =>
     args.flatMap((a, i) => a == flag ? [args[i + 1]] : [])
-  assertEquals(after(argv('haiku'), '--tools'), [''])
+  assertEquals(after(argv('haiku'), '--tools'), ['ToolSearch'])
   let web = argv('haiku', undefined, true)
-  assertEquals(after(web, '--tools'), ['WebSearch,WebFetch'])
+  assertEquals(after(web, '--tools'), ['ToolSearch,WebSearch,WebFetch'])
   assertEquals(after(web, '--allowedTools'), [
-    'mcp__harness__*,WebSearch,WebFetch',
+    'mcp__harness__*,ToolSearch,WebSearch,WebFetch',
   ])
 })
 
@@ -829,7 +853,10 @@ test('a request without web access cannot enable the CLI web tools', async () =>
     await using model = claude({
       web: true,
       spawn: (_program, options) => {
-        assertEquals(options.args?.[options.args.indexOf('--tools') + 1], '')
+        assertEquals(
+          options.args?.[options.args.indexOf('--tools') + 1],
+          'ToolSearch',
+        )
         throw new Error('checked arguments')
       },
     })

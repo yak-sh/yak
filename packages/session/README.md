@@ -518,7 +518,8 @@ load, so a turn anchored past the load, or windowed or summarized past it, still
 sends them: the tools lead a provider's cached prefix, and a set that dropped
 one would change all of it. A runner holding many tools sends the few most turns
 use, and the rest cost a line each. A deferred tool runs whenever it is called;
-only what is sent changes.
+only what is sent changes. Providers with `toolSearch` receive the full
+authorized catalog and handle deferral themselves, without `tool_load`.
 
 While the provider still caches the newest ask's request, the next one leads
 with what that ask sent: its instructions, its tool definitions (`steady`,

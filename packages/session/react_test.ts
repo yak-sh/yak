@@ -806,6 +806,41 @@ test('a deferred tool is listed by tool_load and sent once a call loads it', asy
   )
 })
 
+test('provider tool search keeps the catalog unchanged after a deferred tool is used', async () => {
+  let g = world()
+  let shout = {
+    ...echo,
+    name: 'shout',
+    deferred: true,
+    run: (args: Record<string, unknown>) => String(args.text).toUpperCase(),
+  }
+  let hidden = {
+    ...echo,
+    name: 'hidden',
+    deferred: true,
+    withheld: 'not permitted',
+  }
+  let { model, asked } = scripted([{
+    id: 'r1',
+    model: 'fake-1',
+    items: [{ kind: 'call', id: 'c1', name: 'shout', args: '{"text":"hi"}' }],
+  }, says('r2', 'done')], false)
+  model.toolSearch = true
+  assertEquals(
+    await rest(g, ids.s, { model, tools: [echo, shout, hidden], mint }),
+    'settled',
+  )
+  assertEquals(asked[0].tools.map(({ name, deferred }) => [name, deferred]), [
+    ['echo', undefined],
+    ['shout', true],
+  ])
+  assertEquals(asked[1].tools, asked[0].tools)
+  assertEquals(
+    (await transcript(g, ids.s)).some((b) => textOf(b) == 'HI'),
+    true,
+  )
+})
+
 // A turn anchored on an ask long after the load reads no tool_load (a page of
 // the transcript holds 64 lines), yet sends the newest ask's tools: a set that
 // drops a tool changes the provider's whole cached prefix.

@@ -28,7 +28,13 @@ export let providers = (
   let dir = accountHome('claude', lent.env)
   let account = dir ? accountEid(dir) : undefined
   let web = options.web ?? lent.env('HARNESS_WEB') != '0'
-  let metadata = { vocab: claudeDoc, info: true, mark, reads: READS } as const
+  let metadata = {
+    vocab: claudeDoc,
+    info: true,
+    mark,
+    reads: READS,
+    toolSearch: true,
+  } as const
   return {
     claude: Object.assign(
       deferredModel(
@@ -60,7 +66,7 @@ export let providers = (
                   subscriptionOnly: true,
                 })
               ),
-            { vocab: claudeDoc, mark, reads: READS },
+            { vocab: claudeDoc, mark, reads: READS, toolSearch: true },
           ),
         },
       },

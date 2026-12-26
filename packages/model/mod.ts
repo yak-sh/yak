@@ -332,6 +332,8 @@ export let withheld = (
 export type Tool = {
   name: string
   description: string
+  /** Search for this tool on demand when the provider supports it. */
+  deferred?: boolean
   /** its arguments, as JSON Schema: an object, with no `oneOf`, `anyOf` or
    * `allOf` at its root, which Claude's API and MCP refuse; a choice between
    * arguments is said in the description and checked when the tool runs */
@@ -549,6 +551,8 @@ export type Model = ((req: Request) => Promise<Reply>) & {
   /** Takes a later output of a tool call it already has one for. Without it,
    * a call that finishes after its first output is told as user text. */
   lateResults?: true
+  /** Searches its whole offered catalog without changing the tool prefix. */
+  toolSearch?: true
   /** The media types it reads as they are, beside text, each with the most
    * raw bytes of one file it takes, or Infinity for no published byte cap.
    * A function selects the requested model's capabilities. Request-wide limits

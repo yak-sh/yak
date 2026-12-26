@@ -3,7 +3,7 @@ import { awaitedSince, taskContext } from './task-session.ts'
 import { compactAsk, summarizing } from './compact_ask.ts'
 import { answeredBy } from './cost.ts'
 import { archive, drop, leaving } from './dropping.ts'
-import { catalog, loading, schemas, steady } from './deferred.ts'
+import { catalog, LOAD, loading, schemas, steady } from './deferred.ts'
 import {
   checkpointOf,
   elide,
@@ -2721,13 +2721,22 @@ export let react = async (
     resetTools && (!preceding || seqOf(preceding) <= seqOf(resetTools))
       ? undefined
       : preceding
-  let priorTools = tools.some((t) => t.deferred)
+  let searching = providerModel.toolSearch === true
+  let priorTools = !searching && tools.some((t) => t.deferred)
     ? lastOffer === asked && anchorId
       ? heldTools
       : toolNames(await toolsSent(g, lastOffer))
     : []
-  let declared = schemas(tools, toolHistory, priorTools).map(
-    ({ name, description, parameters }) => ({ name, description, parameters }),
+  let visible = searching
+    ? tools.filter((t) => t.name !== LOAD)
+    : schemas(tools, toolHistory, priorTools)
+  let declared: Request['tools'] = visible.map(
+    ({ name, description, parameters, deferred }) => ({
+      name,
+      description,
+      parameters,
+      ...searching && deferred ? { deferred: true } : {},
+    }),
   )
   // The tools and the listing lead the conversation in the provider's cache,
   // so while it is warm for this model both stand as they were sent. A line
@@ -2945,7 +2954,7 @@ export let react = async (
     },
   })
   if (turnItems) {
-    let available = catalog(tools)
+    let available = searching ? '' : catalog(tools)
     if (available) {
       turnItems.push(message({
         kind: 'instruction',

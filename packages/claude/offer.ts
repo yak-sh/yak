@@ -38,6 +38,7 @@ export let offer = (tools: Tool[]) =>
           name: t.name,
           description: t.description,
           inputSchema: t.parameters,
+          ...t.deferred ? {} : { _meta: { 'anthropic/alwaysLoad': true } },
         })),
       })
     case 'ping':
