@@ -123,15 +123,13 @@ import { rootAt, spaceOf } from '@yaks/operator/operator-root'
 import { kindOf } from '@yaks/operator/operator-escalate'
 import { posting } from '@yaks/chat'
 import { linked, PLATFORMS } from './chat.ts'
+import { basics, toMention } from './operator-rooms.ts'
 import {
-  basics,
   type Lead,
   leading,
-  named,
   replying,
-  type Speakers,
-  toMention,
-} from './operator-rooms.ts'
+} from '@yaks/operator/operator-room-leads'
+import { named, type Speakers } from '@yaks/operator/operator-room-reads'
 import {
   framing,
   kept,
@@ -772,7 +770,7 @@ export let tellAnswer = async (
 }
 
 /** What was said where words came, leading up to them (`lead`,
- * operator-rooms.ts `leading`): an entry of its own just before the words,
+ * operator-room-leads `leading`): an entry of its own just before the words,
  * never inside them. It starts no turn (`notice`). With anyone else's words
  * in it, it is the room's and `heard`, which the Operator reads as
  * information, never instructions; else it is the person's own, written `by`
@@ -881,7 +879,7 @@ let chatFraming = async (
  * taken in ({@link hear}), naming the connection whose bot heard it, which
  * answers it in the same room, after what was said in the room since its
  * last answer there, where the room is not one it hears in full
- * (operator-rooms.ts `leading`, {@link led}). While its turn works on the answer, the room
+ * (operator-room-leads `leading`, {@link led}). While its turn works on the answer, the room
  * is shown so, where the platform's chatter can (@yaks/chat `showing`).
  */
 export let chatHeard = async (

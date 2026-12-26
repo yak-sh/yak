@@ -5,7 +5,7 @@
 // per other thread in the rooms its conversation was addressed in
 // (`threadsItem`), sent after the conversation and never kept in it, as the
 // whereabouts line is (@yaks/operator/operator-telling `turnItems`); and every room message read
-// back is marked with the thread it belongs to (operator-rooms.ts `marksOf`), so a turn tells
+// back is marked with the thread it belongs to (operator-room-reads.ts `marksOf`), so a turn tells
 // its own thread from another's.
 //
 // Both are made of what was said in the room, which everyone there read: a

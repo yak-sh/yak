@@ -79,7 +79,7 @@ export let requestAt = async (
 }
 
 /** Whom a step of a conversation acts for: its person, or, in a room the
- * space hears in full (chat.ts `arrived`), whose conversation is a guest's
+ * space hears in full (@yaks/chat/arrivals `arrived`), whose conversation is a guest's
  * standing for the room, the member who wrote its newest words, with that
  * member's tools (T-2089). A chat platform's words are kept as their writer's
  * only when their account there is linked to them; anyone else's are a

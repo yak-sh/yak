@@ -11,7 +11,17 @@
     "./effects": "./effects.ts",
     "./handed": "./handed.ts",
     "./listen": "./listen.ts",
-    "./voice": "./voice.ts"
+    "./voice": "./voice.ts",
+    "./accounts": "./accounts.ts",
+    "./host": "./host.ts",
+    "./speaking": "./speaking.ts",
+    "./reads": "./reads.ts",
+    "./chatters": "./chatters.ts",
+    "./bots": "./bots.ts",
+    "./people": "./people.ts",
+    "./places": "./places.ts",
+    "./arrivals": "./arrivals.ts",
+    "./bot-object": "./bot-object.ts"
   },
   "license": "Apache-2.0",
   "description": "Chat platforms as plugins: a message said in a room, who said it, and the reply, for any platform (Discord, Slack, …) that gives itself as data.",
@@ -25,7 +35,9 @@
     "@yaks/hook": "0.2.43",
     "@yaks/mail": "0.2.43",
     "@yaks/outside": "0.2.43",
-    "@yaks/phone": "0.2.43"
+    "@yaks/phone": "0.2.43",
+    "@yaks/session": "0.2.43",
+    "@yaks/tools": "0.2.43"
   },
   "devDependencies": {
     "@yaks/doc": "0.2.43",

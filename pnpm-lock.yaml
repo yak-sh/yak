@@ -1351,6 +1351,12 @@ importers:
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
+      '@yaks/session':
+        specifier: 0.2.43
+        version: link:../session
+      '@yaks/tools':
+        specifier: 0.2.43
+        version: link:../tools
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab

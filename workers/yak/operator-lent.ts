@@ -98,7 +98,7 @@ import { phoneNumbers, phoneSend } from './operator-line.ts'
 import { imageNew } from './operator-images.ts'
 import { voiceTools } from './operator-voices.ts'
 import { googleAccounts, googleTold, googleTools } from './operator-google.ts'
-import { apiCall, integrationsTold } from './operator-integrations.ts'
+import { apiCall, integrationsTold } from './operator-rooms.ts'
 import {
   finished as workFinished,
   fired as fireWith,

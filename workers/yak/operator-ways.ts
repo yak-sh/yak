@@ -15,7 +15,7 @@ import { shown } from '@yaks/phone'
 import type { chatRows } from './connections.ts'
 import { spaceNumbers } from './phones.ts'
 import { caught } from '@yaks/workerd/defects'
-import type { Place, Unset } from './chat.ts'
+import type { Place, Unset } from '@yaks/chat/places'
 
 /** Every way to reach a space's Operator, as its page lists them: its email
  * address, the number it is texted at and the one it answers calls on, and

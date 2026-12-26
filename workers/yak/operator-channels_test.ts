@@ -90,9 +90,10 @@ import type { Bundle } from '@yaks/graph'
 import type { Lines } from '@yaks/operator/operator-draw'
 import type { Binding } from '@yaks/cloudflare-mail'
 import { roomEid, type Said } from '@yaks/chat'
-import type { Reader } from './operator-rooms.ts'
+import type { Reader } from '@yaks/operator/operator-room-reads'
 import { PASS } from '@yaks/session/turn'
-import { guestId, guestOf } from './chat.ts'
+import { guestId } from '@yaks/chat/people'
+import { guestOf } from './chat.ts'
 
 let fixture = async () => {
   let p = platform('operator-intake')

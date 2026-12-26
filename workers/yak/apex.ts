@@ -128,7 +128,7 @@ let phoneDoor = async (
 ): Promise<Response | null> => {
   let [, via, door] = /^\/([^/]+)\/([^/]+)$/.exec(path) ?? []
   if (via && door == 'events') {
-    let event = await (await import('./chat.ts')).events(req, env, via)
+    let event = await (await import('./chat.ts')).events(env, req, via)
     if (event) return event
   }
   if (via && door == 'calls') {

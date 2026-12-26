@@ -15,7 +15,7 @@ import { meta } from './speaks.ts'
 import { callable, operatorModel, operatorService } from './operator-testing.ts'
 import { operatorContext } from './operator-lent.ts'
 import { listCommands, runCommand } from './declared.ts'
-import { apiCall, integrationsTold } from './operator-integrations.ts'
+import { apiCall, integrationsTold } from './operator-rooms.ts'
 import { spansOf, tallying, traced } from '@yaks/workerd/hops'
 import {
   eventBody,

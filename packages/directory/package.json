@@ -20,7 +20,6 @@
     "./app-transfer-tool": "./app-transfer-tool.ts",
     "./app-trash-tools": "./app-trash-tools.ts",
     "./build-queue": "./build-queue.ts",
-    "./chat-accounts": "./chat-accounts.ts",
     "./directory": "./directory.ts",
     "./directory-config": "./directory-config.ts",
     "./git-worker": "./git-worker.ts",

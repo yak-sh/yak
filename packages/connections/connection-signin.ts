@@ -580,7 +580,7 @@ export let connectionSignIn = <
   /** Begin linking the person's own account through `integration` (a chat
    * platform's user, `discord-account`) from Profile: a connection of theirs,
    * not a space's, so any member links themselves, and every space's Operator
-   * knows them there (chat.ts `linked`). The sign-in is held under `space`,
+   * knows them there (@yaks/chat/people `linked`). The sign-in is held under `space`,
    * their own, and returns to `back`. One they began and never finished is
    * begun again rather than another made. */
   let linkOwn = async (

@@ -643,7 +643,9 @@ grouped approximately by function, **not** by dependency order.
   (`Platform`: its socket as pure steps, how a reply is posted, its message
   limit), and `@yaks/chat/socket` holds any platform's socket over a wire its
   host opens, and `@yaks/chat/voice` keeps which voice rooms a bot is in and
-  when it joins or leaves one. Chat names no platform.
+  when it joins or leaves one. A host lends it a `ChatHost` to keep bots for
+  many spaces: what they hear, whose account wrote it and where it goes. Chat
+  names no platform.
 - **[@yaks/discord](./discord)** — Discord for @yaks/chat: its Gateway's
   handshake, heartbeat and resume as pure steps, messages read as said, replies
   posted with a bot's token, and its voice rooms joined and left.

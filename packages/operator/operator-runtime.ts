@@ -238,7 +238,7 @@ export type Options<Ctx> = {
   // (@yaks/durable-object `running`).
   timed?: <T>(name: string, work: () => Promise<T>) => Promise<T>
   // How it reads a chat room back through the bot that heard it, where not
-  // through the platform's API (operator-rooms.ts `readerOf`).
+  // through the platform's API (operator-room-reads.ts `readerOf`).
   reader?: RoomReader
   // Who holds the leases and calls it takes, and whether another holder is
   // known to be over. By default it is a new holder and every other is over, as
@@ -3237,7 +3237,7 @@ export type Operator = Listens & {
     space?: Space,
   ) => Promise<Shown>
   /** How it reads a chat room back, through the bot that heard it
-   * (operator-rooms.ts `Reader`). */
+   * (operator-room-reads.ts `Reader`). */
   reader: RoomReader
   /** Take interim text on the same conversation watch as model output. */
   hearing?: (

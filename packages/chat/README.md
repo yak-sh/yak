@@ -571,19 +571,48 @@ equal(
 equal(reading({ reads: ['rooms/{room}'] }, 'rooms/42'), { room: '42' })
 ```
 
+## A host's bots
+
+A host that keeps bots for many spaces lends this package a `ChatHost`
+(`@yaks/chat/host`): the platforms it loads, the graph its connections are kept
+in, its people and spaces, its credentials, and whoever answers. Every function
+below takes it first.
+
+- `chatters(host, from)` posts as the bot of a message's connection, and
+  `appChatters(host, at)` only into the servers of a connection the app uses.
+- `connected(host, connection)` starts the bot of a new connection listening and
+  names it in its servers; `quiet(host, bot)` stops one a space brought.
+- `Listening` (`@yaks/chat/bot-object`) is the object that holds one bot's
+  socket and its voice rooms, over a storage with an alarm, as a Durable Object
+  has. What it hears goes to `arrived`, `pressedOn` and `present`.
+- `events(host, request, via)` takes in a platform that delivers by HTTPS.
+- `linked(host, platform, id)` is the person who linked an account, and
+  `guestOf` the guest it speaks as until someone does.
+- `offers`, `reached` and `choose` are what a space's settings show and save.
+
 ## Exports
 
-| Import               | What it offers                                                     |
-| -------------------- | ------------------------------------------------------------------ |
-| `@yaks/chat`         | `Platform` and its types, `kept`, `framing`, `recounted`, `pieces` |
-| `@yaks/chat/vocab`   | the components above                                               |
-| `@yaks/chat/effects` | the `chat_post` effect                                             |
-| `@yaks/chat/handed`  | chatters whose credentials are in another process                  |
-| `@yaks/chat/client`  | `client`, `READ`, `parsed`                                         |
-| `@yaks/chat/socket`  | `holder`                                                           |
-| `@yaks/chat/listen`  | `listener`                                                         |
-| `@yaks/chat/voice`   | `voiceRooms`                                                       |
-| `@yaks/chat/events`  | `receive`                                                          |
+| Import                  | What it offers                                                     |
+| ----------------------- | ------------------------------------------------------------------ |
+| `@yaks/chat`            | `Platform` and its types, `kept`, `framing`, `recounted`, `pieces` |
+| `@yaks/chat/vocab`      | the components above                                               |
+| `@yaks/chat/effects`    | the `chat_post` effect                                             |
+| `@yaks/chat/handed`     | chatters whose credentials are in another process                  |
+| `@yaks/chat/client`     | `client`, `READ`, `parsed`                                         |
+| `@yaks/chat/socket`     | `holder`                                                           |
+| `@yaks/chat/listen`     | `listener`                                                         |
+| `@yaks/chat/voice`      | `voiceRooms`                                                       |
+| `@yaks/chat/events`     | `receive`                                                          |
+| `@yaks/chat/host`       | `ChatHost`, what a host lends its bots                             |
+| `@yaks/chat/bots`       | which bot speaks for a connection, and its servers and names       |
+| `@yaks/chat/bot-object` | `Listening`                                                        |
+| `@yaks/chat/arrivals`   | `events`, `arrived`, `pressedOn`, `carryDirect`, `linkedNow`       |
+| `@yaks/chat/chatters`   | `chatters`, `appChatters`                                          |
+| `@yaks/chat/reads`      | `recent`, `message`, `roomName`, `basicsOf`, `apiRead`             |
+| `@yaks/chat/people`     | `linked`, `guestOf`, `directTo`, `sayDirect`, `ownLinks`           |
+| `@yaks/chat/places`     | `offers`, `reached`, `choose`                                      |
+| `@yaks/chat/accounts`   | `linkedAccounts`                                                   |
+| `@yaks/chat/speaking`   | `serves`, `speaker`, `platformBot`                                 |
 
 The root also holds the text helpers (`since`, `chain`, `linked`, `mentionable`,
 `mentioned`, `posting`, `reading`, `setting`, `showing`, `confined`, `within`)

@@ -108,7 +108,7 @@ export type Request = {
   // number they called from (operator-calls.ts `Ticket`).
   attested?: boolean
   // On a chat platform, that the writer's account there is linked to a
-  // person here (chat.ts `linked`), not a guest's (`guestOf`).
+  // person here (@yaks/chat/people `linked`), not a guest's (`guestOf`).
   linked?: boolean
 }
 

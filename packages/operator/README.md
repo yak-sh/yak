@@ -118,14 +118,18 @@ Each name below is an export of `@yaks/operator`.
   `operator-words`, `operator-source`, `operator-start`, `operator-brief`,
   `operator-handoff`, `operator-maker`, `operator-memory`, `operator-replies`,
   `operator-safety`, `operator-odd`, `operator-route`, `operator-rooms`,
-  `operator-escalate`, `operator-sent`, `operator-settle`, `operator-wait`,
-  `operator-watches`, `operator-given`, `operator-tasks`, `operator-work`,
-  `operator-holding`, `operator-outdated`, `operator-update-title`,
-  `operator-heard-wakes`, `operator-machine`, `operator-machine-helper`,
-  `operator-answering`, `operator-listening`, `operator-models`,
-  `operator-offering`, `operator-reads`, `operator-telling`, `operator-receive`,
-  `operator-letters` (where a letter that arrived goes), `operator-texts` (what
-  the Operator texts its person), `operator-text-words`,
+  `operator-room-reads` (a chat room read back by its bot),
+  `operator-room-leads` (what leads up to words said there),
+  `operator-room-tools` (`chat_read`, `chat_send`, `chat_room_set`),
+  `operator-room-api`, `operator-room-lines`, `operator-integrations`
+  (`api_call`), `operator-escalate`, `operator-sent`, `operator-settle`,
+  `operator-wait`, `operator-watches`, `operator-given`, `operator-tasks`,
+  `operator-work`, `operator-holding`, `operator-outdated`,
+  `operator-update-title`, `operator-heard-wakes`, `operator-machine`,
+  `operator-machine-helper`, `operator-answering`, `operator-listening`,
+  `operator-models`, `operator-offering`, `operator-reads`, `operator-telling`,
+  `operator-receive`, `operator-letters` (where a letter that arrived goes),
+  `operator-texts` (what the Operator texts its person), `operator-text-words`,
   `operator-text-arrivals` (where a text that arrived goes), `operator-line`
   (texts from a person's own number), `operator-whole` (the page of a text cut
   to fit), `operator-trust`, `operator-acting`, `operator-chat-fork`,

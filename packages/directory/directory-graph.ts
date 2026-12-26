@@ -40,7 +40,7 @@ import {
   retiring,
 } from '@yaks/connections/mcp-retirement'
 import { type Host, spaceHost } from '@yaks/platform/host'
-import { linkedAccounts } from './chat-accounts.ts'
+import { linkedAccounts } from '@yaks/chat/accounts'
 import { mcpUnshared } from '@yaks/mail/letters'
 import {
   decide as decideAppTransfer,

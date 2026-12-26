@@ -452,7 +452,7 @@ export type Env = AdSettings & AiBindings & {
   // The objects listening on chat platforms' sockets, one per bot (chat.ts,
   // facets/kernel-worker.ts `Chats`). A test run binds none, so nothing
   // listens.
-  CHATS?: import('./chat.ts').Chats
+  CHATS?: import('@yaks/chat/bots').Chats
   // One object per REPL, running its cells as its facet (repl-object.ts,
   // facets/kernel-worker.ts `Repl`). A test run binds none, so code_mode
   // refuses a REPL.

@@ -5,15 +5,9 @@ import { equal, ok, test } from '@yaks/testing'
 import type { Comp } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { kept, messageEid, roomEid, type Said } from '@yaks/chat'
-import {
-  basics,
-  chatRead,
-  leading,
-  marksOf,
-  named,
-  type Reader,
-  replying,
-} from './operator-rooms.ts'
+import { basics, chatRead } from './operator-rooms.ts'
+import { leading, replying } from '@yaks/operator/operator-room-leads'
+import { marksOf, named, type Reader } from '@yaks/operator/operator-room-reads'
 import { operatorStore } from './operator-store.ts'
 import { intake } from '@yaks/session/intake'
 import { state } from './testing.ts'

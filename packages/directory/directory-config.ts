@@ -153,7 +153,7 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     },
     // The room of a chat connection's server its Operator hears in full
     // (chat.ts `choose`, `arrived`), and the servers a bot a space brought
-    // is in (chat.ts `serves`). The messages themselves are the Operator's
+    // is in (@yaks/chat/speaking `serves`). The messages themselves are the Operator's
     // to keep, not here.
     {
       use: '@yaks/chat',

@@ -256,7 +256,13 @@
     "./operator-updates-act": "./operator-updates-act.ts",
     "./operator-relay": "./operator-relay.ts",
     "./operator-alerting": "./operator-alerting.ts",
-    "./updates-desk": "./updates-desk.ts"
+    "./updates-desk": "./updates-desk.ts",
+    "./operator-room-reads": "./operator-room-reads.ts",
+    "./operator-room-leads": "./operator-room-leads.ts",
+    "./operator-room-lines": "./operator-room-lines.ts",
+    "./operator-room-tools": "./operator-room-tools.ts",
+    "./operator-room-api": "./operator-room-api.ts",
+    "./operator-integrations": "./operator-integrations.ts"
   },
   "runs": {
     "./operator-chat": [

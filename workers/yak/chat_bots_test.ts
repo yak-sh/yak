@@ -20,7 +20,8 @@ import { platform } from './testing.ts'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { within } from '@yaks/workerd/defects'
-import { choose, Listening, offers, serves } from './chat.ts'
+import { choose, Listening, offers } from './chat.ts'
+import { serves } from '@yaks/chat/speaking'
 
 let KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)))
 let TOKEN = 'MTA.own.bot'

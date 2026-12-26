@@ -34,7 +34,6 @@ import {
   choose,
   connected,
   directTo,
-  guestId,
   linked,
   offers,
   PLATFORMS,
@@ -42,8 +41,9 @@ import {
   recent,
   renamed,
   sayDirect,
-  type Server,
 } from './chat.ts'
+import { guestId } from '@yaks/chat/people'
+import { type Server } from '@yaks/chat/places'
 import { chatCard } from '@yaks/operator/operator-settings-view'
 import { chatRows } from './connections.ts'
 import { personRows } from './side.ts'

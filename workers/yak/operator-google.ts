@@ -7,7 +7,7 @@
 //
 // The outbox works after disconnect. Calling Google requires a connection. Where the
 // person connects what is not (Drive too, which has no tool of its own and is
-// reached through `api_call`, operator-integrations.ts) is said to the
+// reached through `api_call`, operator-integrations) is said to the
 // Operator on every ask (`googleTold`), so it offers to connect one when a
 // request needs it. Reading mail is offered only once the connection was
 // granted a scope that reads it (`READS`), or, for one that does not say, its
@@ -326,7 +326,7 @@ export let connectionTools = async (
 
 /** What the Operator is told of the person's Google accounts they have not
  * connected: where they connect each this deploy can connect. Each one
- * connected is said with every other service (operator-integrations.ts
+ * connected is said with every other service (operator-integrations
  * `integrationsTold`). */
 export let googleTold = async (env: Env, ctx: Ctx, space: Space) => {
   let result = await googleAccounts(env, ctx, space)
