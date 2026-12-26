@@ -931,10 +931,10 @@ test('an OAuth card opens its dialog for maintenance or a needed reconnect', asy
   assertEquals(keyed.button(keyed.dialog), null)
   for (let { tile } of [full, short, broken, keyed, needed]) {
     assertEquals(tile.querySelector('button, form, summary, a, input'), null)
-    // Whose account it is, then one line.
+    // Which account it is, then one line.
     assertEquals(
       tile.querySelector('.Connection_Account')?.textContent,
-      'Yak Barn · Ada Studio’s',
+      'Yak Barn',
     )
     assert(tile.querySelectorAll('.Card_Sub').length <= 2)
   }

@@ -12,6 +12,7 @@ import type { Shown } from './connections-page.ts'
 import {
   connections,
   connectionsViewOf,
+  face,
   offered,
   page,
   shown,
@@ -268,12 +269,25 @@ test('an inspected page’s card menus only open their items', () => {
   ])
 })
 
-test('every connection card says which account it is and whose, and which is the space’s mailbox', () => {
+test('every connection card says which account it is, who shares it, and which is the space’s mailbox', () => {
   let gmail = (eid: string, over: Partial<ReturnType<typeof shown>>) => ({
     ...shown('gmail'),
     eid,
     keyed: false,
     ...over,
+  })
+  let using = (app: string, title: string) => ({
+    app,
+    title,
+    slug: app,
+    binding: 'KEY',
+    direct: false,
+    anyone: false,
+    each: false,
+    calls: 0,
+    cap: null,
+    lends: null,
+    borrower: null,
   })
   let root = page(
     {
@@ -293,8 +307,20 @@ test('every connection card says which account it is and whose, and which is the
         }),
         gmail('mine', { own: true, account: 'ada@mail.test', mailable: false }),
         gmail('old', { mailable: false }),
-        shown('weather'),
+        {
+          ...shown('weather'),
+          apps: [using('hub', 'Grove • Ministry Hub')],
+        },
       ],
+      borrowed: [{
+        eid: 'lent',
+        integration: 'maps',
+        face: face('maps'),
+        keyed: true,
+        hosts: [],
+        lender: 'Hillside',
+        app: using('rota', 'Rota'),
+      }],
     }),
   )
   let card = (eid: string) =>
@@ -304,17 +330,18 @@ test('every connection card says which account it is and whose, and which is the
   let lines = (eid: string) =>
     [...card(eid).querySelectorAll('.Card_Sub')].map((p) => p.textContent)
   equal(lines('box'), [
-    'Waiting for menno@grove.test · Grove’s',
+    'Waiting for menno@grove.test',
     'Chosen as Grove’s mailbox. Connect it so the Operator and apps can send and receive email as menno@grove.test.',
   ])
-  equal(lines('office')[0], 'office@grove.test · Grove’s')
+  equal(lines('office')[0], 'office@grove.test')
   equal(
     lines('office')[1],
     'Grove’s mailbox: the Operator and apps send and receive email as this address.',
   )
-  equal(lines('mine')[0], 'ada@mail.test · Yours')
-  equal(lines('old')[0], 'Grove’s · sign in again to show which account')
-  equal(lines('weather')[0], 'Grove’s')
+  equal(lines('mine')[0], 'ada@mail.test')
+  equal(lines('old')[0], 'Sign in again to show which account')
+  equal(lines('weather'), ['For Grove • Ministry Hub'])
+  equal(lines('lent'), ['Shared by Hillside', 'For Rota'])
 })
 
 test('a card says Connected only once a call through it worked, and the service’s reason where it refused', () => {

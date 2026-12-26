@@ -1215,24 +1215,18 @@ let borrowing = (
   )
 }
 
-// Whose a connection is and which account, in a line: the address it is
-// connected as, or the one the space's mailbox waits for, then yours or the
-// space's.
-let accountOf = (c: Shown, space: string): Kids => {
-  let whose = c.own ? 'Yours' : `${space}’s`
+// Which account a connection is, in a line: the address it is connected as,
+// or the one the space's mailbox waits for. Whose it is goes unsaid: the page
+// is its space's, and a person's own stand under Yours.
+let accountOf = (c: Shown): Kids => {
   let as = c.title || c.account
-  let named = as ? [h('strong', { key: 'as' }, as), ' · ', whose] : null
   return c.mailbox && !c.mailbox.ready
-    ? [
-      'Waiting for ',
-      h('strong', { key: 'as' }, c.mailbox.address),
-      ' · ',
-      whose,
-    ]
-    : named ??
-      (usable(c) && !c.keyed
-        ? `${whose} · sign in again to show which account`
-        : whose)
+    ? ['Waiting for ', h('strong', { key: 'as' }, c.mailbox.address)]
+    : as
+    ? h('strong', null, as)
+    : usable(c) && !c.keyed
+    ? 'Sign in again to show which account'
+    : null
 }
 
 // What a space's mailbox does, in words its people follow.
@@ -1245,8 +1239,8 @@ let mailboxLine = (c: Shown, space: string) =>
 let menuId = (key: string) => `menu-${encodeURIComponent(key)}`
 
 // A card opens its dialog, `actions.open`, and its menu (a right-click, a
-// long press) offers the rest. It carries just the name, status, whose
-// account it is, and one line.
+// long press) offers the rest. It carries just the name, status, which
+// account it is or who shares it, and one line.
 let card = (
   env: Host,
   face: Pick<Face, 'name' | 'title' | 'logo' | 'image'> & { eid?: string },
@@ -2303,9 +2297,9 @@ export let connectionsView = (
       env,
       { ...one.face, eid: one.eid },
       one.each && !one.own
-        ? `Each person connects their own, from ${
-          one.apps.map((a) => a.title).join(', ') || 'the app'
-        }.`
+        ? one.apps.length
+          ? `For ${one.apps.map((a) => a.title).join(', ')}`
+          : one.face.tagline
         : one.lacking.length && reconnects(one)
         ? widerAccess(one)
         : one.mailbox
@@ -2322,7 +2316,7 @@ export let connectionsView = (
         : one.each && !one.own
         ? status('Each person connects their own')
         : standsAs(one),
-      one.each && !one.own ? undefined : accountOf(one, spaceName),
+      one.each && !one.own ? undefined : accountOf(one),
     )
   let grid = (cards: Kids[]) => cards.length ? h(Cards, null, cards) : null
   let group = (title: Kids, ...kids: Kids[]) =>
@@ -2349,10 +2343,11 @@ export let connectionsView = (
       card(
         env,
         { ...b.face, eid: b.eid },
-        `${b.app.title} borrows ${b.lender}’s`,
+        `For ${b.app.title}`,
         b.eid,
         ofBorrowed(b),
         status('Borrowed', 'positive'),
+        `Shared by ${b.lender}`,
       )
     ),
   ]
