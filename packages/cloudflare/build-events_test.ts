@@ -4,6 +4,7 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { within } from '@yaks/workerd/defects'
 import {
+  assert,
   assertEquals,
   assertInstanceOf,
   assertRejects,
@@ -18,6 +19,7 @@ import {
   type Env,
   rebuild,
   type Rows,
+  uploaded,
 } from './build-events.ts'
 import { deployed, failure } from './builds.ts'
 
@@ -279,6 +281,11 @@ test('builds: only the production build that uploaded this Worker starts it', as
   })
   assertEquals(started, 1)
   assertEquals(acked, 3)
+  // One that failed after its upload still put this Worker live.
+  let failed = built('main', since, until)
+  failed.type = failed.type!.replace('succeeded', 'failed')
+  assert(uploaded(failed, 'yak', version))
+  assertEquals(uploaded(failed, 'yak', '2026-12-01T19:00:00.000Z'), false)
 })
 
 test('builds: a failed build of a branch that deploys nothing is not filed', () => {
@@ -621,6 +628,17 @@ test('builds: triggers that failed are named, and the version that went live is 
       reason: failed.reason.replace('"yak"', '"yak-out"'),
     }),
     'production did not deploy',
+  )
+})
+
+test('builds: a container left on its last version does not deny the deploy', () => {
+  assertEquals(
+    deployed(failure([
+      '--- deploy yak',
+      'error: Uncaught (in promise) Error: onnx/wrangler.toml keeps serving its last version: docker push failed three times',
+      'Failed: error occurred while running deploy command',
+    ])),
+    'production deployed all but that; staging did not',
   )
 })
 

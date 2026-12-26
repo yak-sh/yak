@@ -114,7 +114,10 @@ let registry = async (
 }
 
 /** Ensure one source-addressed image exists, independently of Worker uploads.
- * `pull` also authenticates Docker for a later build that reads this image. */
+ * `pull` also authenticates Docker for a later build that reads this image.
+ * `base` names the image of the Dockerfile's `base` stage, kept in the same
+ * repository: held, it stands in for the stage, so the large layers under a
+ * change of code are neither built nor pushed again. */
 export let imaged = async (
   {
     wrangler,
@@ -122,6 +125,7 @@ export let imaged = async (
     dockerfile,
     ref,
     name,
+    base,
     dry = false,
     pull = false,
     go = run,
@@ -133,6 +137,7 @@ export let imaged = async (
     dockerfile?: string
     ref?: string
     name?: string
+    base?: string
     dry?: boolean
     pull?: boolean
     go?: Run
@@ -162,29 +167,43 @@ export let imaged = async (
   if (checked.status == 'rejected') throw checked.reason
   if (checked.value) return from
   if (!pull) await login()
-  await must(go, [
-    ...BUILD,
-    '-t',
-    from,
-    ...dockerfile ? ['-f', dockerfile] : [],
-    ...system.env.get('WRANGLER_CI_OVERRIDE_NETWORK_MODE_HOST')
-      ? ['--network', 'host']
-      : [],
-    context,
-  ])
-  if (dry) return from
+  let build = (tag: string, ...rest: string[]) =>
+    must(go, [
+      ...BUILD,
+      '-t',
+      tag,
+      ...dockerfile ? ['-f', dockerfile] : [],
+      ...system.env.get('WRANGLER_CI_OVERRIDE_NETWORK_MODE_HOST')
+        ? ['--network', 'host']
+        : [],
+      ...rest,
+      context,
+    ])
   // The push is what timed out; a second or third try resumes it, since the
   // layers that made it already exist.
-  let push = async () => void await must(go, ['docker', 'push', from])
-  return await call({
-    service: 'cloudflare',
-    name: 'container push',
-    // The image is named by its source, so a second push is the same one.
-    replay: { kind: 'idempotent' },
-    attempts: 3,
-    transient: () => true,
-  }, push).then(() => from, (e) => {
-    if (!(e instanceof CallFailed)) throw e
-    throw new Error(`docker push ${from} failed three times`)
-  })
+  let push = (tag: string) =>
+    call({
+      service: 'cloudflare',
+      name: 'container push',
+      // The image is named by its source, so a second push is the same one.
+      replay: { kind: 'idempotent' },
+      attempts: 3,
+      transient: () => true,
+    }, async () => void await must(go, ['docker', 'push', tag])).catch((e) => {
+      if (!(e instanceof CallFailed)) throw e
+      throw new Error(`docker push ${tag} failed three times`)
+    })
+  let under = base && `${REGISTRY}/${account_id}/${base}`
+  let stands = !!under && await has(under, password)
+  // Built here, the stage is in the builder's cache for the image over it.
+  if (under && !stands) {
+    await build(under, '--target', 'base')
+    if (!dry) await push(under)
+  }
+  await build(
+    from,
+    ...stands ? ['--build-context', `base=docker-image://${under}`] : [],
+  )
+  if (!dry) await push(from)
+  return from
 }

@@ -1,7 +1,7 @@
 // The Workers deployed with the main one: their order, and which upload.
 import { test } from '@yaks/testing'
 import type { CommandOutput } from '@yaks/process/command'
-import { assert, assertEquals } from '@std/assert'
+import { assert, assertEquals, assertRejects } from '@std/assert'
 import { Buffer } from 'node:buffer'
 import { dirname, join, relative } from 'node:path'
 import { parse } from 'smol-toml'
@@ -93,8 +93,10 @@ test("a sibling's images are its Dockerfiles and their build contexts", async ()
         '[[env.staging.containers]]\nimage = "registry.example/x:1"\n' +
         '[[env.lab.containers]]\nimage = "../box"\n',
     )
-    for (let path of ['w/Dockerfile', 'ctx/a.ts', 'ctx/lib/b.ts']) write(path)
-    for (let path of ['box/Dockerfile', 'box/run.sh']) write(path)
+    for (let path of ['ctx/a.ts', 'ctx/lib/b.ts', 'box/run.sh']) write(path)
+    for (let path of ['w/Dockerfile', 'box/Dockerfile']) {
+      write(path, 'FROM deno\nCOPY . .')
+    }
     assertEquals(Object.keys(images('w/wrangler.toml', root)).sort(), [
       'box/Dockerfile',
       'box/run.sh',
@@ -109,6 +111,14 @@ test("a sibling's images are its Dockerfiles and their build contexts", async ()
         'ctx/lib/b.ts',
       ),
       false,
+    )
+    // Nor is a file no line of the Dockerfile copies.
+    write('w/Dockerfile', 'FROM deno\nCOPY *.ts ./')
+    write('ctx/README.md')
+    assertEquals(
+      Object.keys(images('w/wrangler.toml', root))
+        .filter((path) => path.startsWith('ctx/')),
+      ['ctx/a.ts'],
     )
     // A sibling's static assets are part of its upload, so its digest.
     write(
@@ -290,11 +300,12 @@ let checkCompilerImages = async () => {
     write('esbuild/Dockerfile', 'FROM deno\nCOPY . .')
     write('compiler/compile.ts', 'compiler')
     write('esbuild/index.ts', 'catalog v1')
-    let names: string[] = []
+    let names: string[] = [], bases: (string | undefined)[] = []
     let ensure = (
       options: Parameters<typeof imaged>[0],
     ) => {
       names.push(options.name!)
+      bases.push(options.base)
       return Promise.resolve('registry.cloudflare.com/account/' + options.name)
     }
     let compile = async () => {
@@ -334,6 +345,22 @@ let checkCompilerImages = async () => {
       names[4] != names[5],
       'each Dockerfile/context pair has its own image',
     )
+    assertEquals(bases.filter(Boolean), [], 'no base stage, no base image')
+    // The base stage is named apart from the code copied over it.
+    write(
+      'esbuild/Dockerfile',
+      'FROM deno AS base\nCOPY lock ./\nFROM base\nCOPY *.ts ./',
+    )
+    write('compiler/lock', 'lock v1')
+    await compile()
+    write('compiler/compile.ts', 'compiler v3')
+    await compile()
+    assert(names[6] != names[8])
+    assert(bases[6])
+    assertEquals(bases[6], bases[8])
+    write('compiler/lock', 'lock v2')
+    await compile()
+    assert(bases[8] != bases[10])
   } finally {
     Deno.removeSync(root, { recursive: true })
   }
@@ -694,6 +721,31 @@ let checkSiblingPreparation = async () => {
         },
       )
       assert(ensured)
+      // An image that cannot be made leaves the version serving, and says so;
+      // a Worker with nothing serving fails its deploy.
+      let kept: string[] = []
+      let unmade = (serves: boolean) =>
+        uploadSibling(
+          at(root),
+          {
+            ...prepared,
+            serves,
+            args: prepared.args.filter((arg) =>
+              arg != '--containers-rollout=none'
+            ),
+          },
+          () => Promise.reject(Error('nothing to upload')),
+          {
+            wrangler: [],
+            ensure: () => Promise.reject(Error('push failed')),
+            keeps: (why) => kept.push(why),
+          },
+        )
+      assertEquals(await unmade(true), 0)
+      assertEquals(kept, [
+        'outbound/wrangler.toml keeps serving its last version: push failed',
+      ])
+      await assertRejects(() => unmade(false), Error, 'push failed')
       assertEquals(
         [...Deno.readDirSync(join(root, 'outbound'))].map((file) => file.name)
           .toSorted(),

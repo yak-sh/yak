@@ -196,6 +196,10 @@ export let failure = (lines: string[]): Failure => {
   return { step, reason: at < 0 ? label : statement(lines, at) }
 }
 
+/** What a deploy says of a Worker whose new image could not be made, once
+ * everything else is live. */
+export let KEPT = 'keeps serving its last version'
+
 /** What a failure left deployed: staging deploys after production, so its
  * failure leaves production's deploy standing, and the kernel's triggers are
  * applied after its version went live. */
@@ -204,6 +208,8 @@ export let deployed = ({ step, reason }: Failure): string =>
     ? 'production deployed; staging did not'
     : PARTIAL.exec(reason)?.[1] == 'yak'
     ? 'the kernel went live without all its triggers; nothing after it deployed'
+    : reason.includes(KEPT)
+    ? 'production deployed all but that; staging did not'
     : 'production did not deploy'
 
 /// deployed({ step: 'deploy staging', reason: '' }) -> 'production deployed; staging did not'

@@ -88,3 +88,33 @@ test('an image push is sent again, three times at most', async () => {
   equal(await push(false, false, true), [3, 'pushed'])
   equal(await push(false, false, false, true), [3, true])
 })
+
+test('a base stage is pushed once under its own name, then stands in for the stage', async () => {
+  let repo = 'registry.cloudflare.com/0f9613dfd3f0451df0bd0f12a1372ea3/'
+  let held = new Set<string>(), calls: string[][] = []
+  let ensure = (name: string) =>
+    imaged({
+      wrangler: ['wrangler'],
+      name,
+      base: 'app:base-one',
+      context: '/packages',
+      has: (ref) => Promise.resolve(held.has(ref)),
+      go: (cmd) => {
+        calls.push(cmd)
+        if (cmd[1] == 'push') held.add(cmd[2])
+        return Promise.resolve({ ok: true, out: credentials })
+      },
+    })
+  let pushed = () => calls.filter((c) => c[1] == 'push').map((c) => c[2])
+  await ensure('app:inputs-one')
+  equal(pushed(), [repo + 'app:base-one', repo + 'app:inputs-one'])
+  calls = []
+  await ensure('app:inputs-two')
+  equal(pushed(), [repo + 'app:inputs-two'])
+  let [build, ...others] = calls.filter((c) => c[1] == 'build')
+  equal(others, [])
+  equal(
+    build[build.indexOf('--build-context') + 1],
+    `base=docker-image://${repo}app:base-one`,
+  )
+})

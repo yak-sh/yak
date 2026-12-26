@@ -14,14 +14,17 @@ import {
 } from './bundle.ts'
 import { environment, envs, type Reads, sole } from './deployed.ts'
 import type { Door, Owners } from './door.ts'
+import { KEPT } from './builds.ts'
 import { imaged } from './image.ts'
 import { bare, kept, UPDATE_MODE, without } from './steps.ts'
 import {
+  baseDigest,
   type Containers,
   contents,
   imageInputs,
   images,
   inputsOf,
+  recipeOf,
   sameServing,
   served,
   servingOf,
@@ -86,19 +89,9 @@ export let siblingImages = async (
   let refs = new Map<string, string>()
   for (let part of [parsed, ...Object.values(parsed.env ?? {})]) {
     for (let container of part.containers ?? []) {
-      let image = container.image
-      if (!image) continue
-      let dockerfile = join(dirname(path), image)
-      try {
-        if (io.statSync(dockerfile).isDirectory) {
-          dockerfile = join(dockerfile, 'Dockerfile')
-        }
-      } catch {
-        continue
-      }
-      let context = container.image_build_context
-        ? join(dirname(path), container.image_build_context)
-        : dirname(dockerfile)
+      let recipe = recipeOf(path, container)
+      if (!recipe) continue
+      let { dockerfile, context } = recipe
       let descriptor = JSON.stringify({
         dockerfile: relative(root, dockerfile),
         context: relative(root, context),
@@ -109,11 +102,12 @@ export let siblingImages = async (
           descriptor,
           imageInputs(path, root, [container]),
         )
+        let repo = `${prefix}-${dirname(config).replaceAll('/', '-')}`
+        let base = baseDigest(recipe, root)
         ref = await ensure({
           wrangler,
-          name: `${prefix}-${
-            dirname(config).replaceAll('/', '-')
-          }:inputs-${digest}`,
+          name: `${repo}:inputs-${digest}`,
+          base: base && `${repo}:base-${base}`,
           dockerfile,
           context,
         })
@@ -136,6 +130,8 @@ export type PreparedSibling = {
   refresh?: string[]
   bundle?: Bundle
   owners?: Owners
+  /** Whether a version of it serves now. */
+  serves?: boolean
   remove: () => void
 }
 
@@ -282,7 +278,15 @@ export let prepareSibling = async (
         annotated[message + 1].slice(0, 40),
       )
     } else annotated.push('--message', siblingMessage(digest))
-    return { args: annotated, config, started, bundle, owners, remove }
+    return {
+      args: annotated,
+      config,
+      started,
+      bundle,
+      owners,
+      serves: Array.isArray(deployments) && deployments.length > 0,
+      remove,
+    }
   } catch (error) {
     remove()
     throw error
@@ -290,22 +294,36 @@ export let prepareSibling = async (
 }
 
 /** Upload only a changed, successfully prepared sibling. Image preparation
- * remains on this side of the deploy guard. */
+ * remains on this side of the deploy guard. A sibling whose image cannot be
+ * made keeps the version it serves, and `keeps` is told why, so one container
+ * does not hold back every other Worker; without a version serving, or anyone
+ * to tell, the failure is the deploy's. */
 export let uploadSibling = async (
   door: Pick<Door, 'root' | 'image' | 'hosts'>,
-  { args, config, started, code, refresh, bundle, owners }: PreparedSibling,
+  { args, config, started, code, refresh, bundle, owners, serves }:
+    PreparedSibling,
   run: (args: string[], unpinned?: boolean) => Promise<number>,
-  { wrangler = WRANGLER, ensure = imaged }: {
+  { wrangler = WRANGLER, ensure = imaged, keeps }: {
     wrangler?: string[]
     ensure?: typeof imaged
+    keeps?: (why: string) => void
   } = {},
 ): Promise<number> => {
   if (code != null) return code
   if (refresh) return await run(refresh, true)
   if (!bundle && args.includes('--dry-run')) return await run(args, true)
-  let image = /(^| )--containers-rollout[= ]none( |$)/.test(args.join(' '))
-    ? { config, remove: () => {} }
-    : await siblingImages(door, config, ensure, wrangler)
+  let image
+  try {
+    image = /(^| )--containers-rollout[= ]none( |$)/.test(args.join(' '))
+      ? { config, remove: () => {} }
+      : await siblingImages(door, config, ensure, wrangler)
+  } catch (error) {
+    if (!serves || !keeps) throw error
+    let why = `${config} ${KEPT}: ${(error as Error).message}`
+    console.log(why)
+    keeps(why)
+    return 0
+  }
   let annotated = [...args]
   let result: number
   let artifact: string | undefined

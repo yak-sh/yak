@@ -602,8 +602,14 @@ workers/yak/wrangler.ts is one.
   again. Its message carries their digest: the config, the modules, the assets,
   the files of its container images, the flags and the pinned Wrangler. The main
   Worker's serving version is deployed again under the new commit instead.
-- A container image is named by its source and built only when the registry has
-  none under that name (`./image` `imaged`).
+- A container image is named by its Dockerfile and the files that copies, and
+  built only when the registry has none under that name (`./image` `imaged`). A
+  Dockerfile's stage named `base` is an image of its own, named the same way
+  (`./upload` `baseDigest`), so put large layers there: a change to the code
+  copied over it neither builds nor pushes them again.
+- A sibling whose image cannot be made keeps the version it serves while
+  everything else goes live. The deploy then fails, naming it, so it is
+  reported.
 - The main Worker's version is uploaded serving nothing, put live, then given
   its triggers. When the door's probe gets no answer or a 5xx, Durable Objects
   take the new code at once rather than on their deferred schedule.

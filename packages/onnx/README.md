@@ -67,4 +67,6 @@ equal(bad instanceof InvalidImage, true)
 ## Where it runs
 
 yaks.app runs this code in a private Cloudflare Container. Its image
-(`Dockerfile`) keeps ONNX Runtime and libvips outside the app Worker.
+(`Dockerfile`) keeps ONNX Runtime and libvips outside the app Worker. Its `base`
+stage holds the models and npm packages; the stage over it names each file of
+ours the server loads, so a module it starts to import is added there.

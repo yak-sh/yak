@@ -41,6 +41,7 @@
     "./release": "./release.ts",
     "./confirm": "./confirm.ts",
     "./toolchain": "./toolchain.ts",
+    "./upload": "./upload.ts",
     "./build-events": "./build-events.ts"
   },
   "license": "Apache-2.0",

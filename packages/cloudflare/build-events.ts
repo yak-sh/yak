@@ -13,7 +13,7 @@
 // gives each commit one rebuild. Deploy hook events omit the commit, so they
 // only report their failure. The log's checkout or the host's retry note
 // names their commit when available. A build that uploaded the Worker handling
-// its event is handed to the host's `started`.
+// its event, failed later or not, is handed to the host's `started`.
 
 import type { Bundle } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
@@ -243,7 +243,8 @@ let reportBuild = async (env: Env, rows: Rows, event: Broke) => {
   })
 }
 
-/** Whether this production build uploaded the Worker handling its event. */
+/** Whether this production build uploaded the Worker handling its event. One
+ * that failed after the upload (at staging, or on one container's image) did. */
 export let uploaded = (
   build: Built,
   worker: string,
@@ -252,7 +253,7 @@ export let uploaded = (
   let payload = build.payload
   let branch = payload?.buildTriggerMetadata?.branch
   if (
-    build.type != 'cf.workersBuilds.worker.build.succeeded' ||
+    !/\.build\.(succeeded|failed)$/.test(build.type ?? '') ||
     build.source?.workerName != worker || branch && branch != PRODUCTION
   ) return false
   let version = Date.parse(timestamp ?? '')
@@ -278,7 +279,8 @@ export let builds = async (
       } finally {
         await recovery
       }
-    } else if (
+    }
+    if (
       uploaded(
         m.body,
         env.WORKER_NAME ?? 'yak',

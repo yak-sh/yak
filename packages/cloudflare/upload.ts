@@ -4,7 +4,7 @@ import * as io from '@yaks/file/io'
 import { once } from '@yaks/fp'
 import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
-import { dirname, join, relative } from 'node:path'
+import { dirname, join, matchesGlob, relative } from 'node:path'
 import { parse } from 'smol-toml'
 import { messageOf, type Reads, sole, type Version } from './deployed.ts'
 import { WRANGLER_VERSION } from './wrangler.ts'
@@ -55,9 +55,9 @@ export let served = (
 }
 
 /** The container images a config names. */
-export type Containers = {
-  containers?: { image?: string; image_build_context?: string }[]
-}
+export type Containers = { containers?: Container[] }
+
+type Container = { image?: string; image_build_context?: string }
 
 let dockerRules = (file: string): string[] =>
   io.readTextFileSync(file).split(/\r?\n/)
@@ -87,15 +87,89 @@ let dockerRoots = (file: string): string[] | undefined => {
   return roots
 }
 
-/** The files each container's image is built from, by path from `root`. */
-export let imageInputs = (
+// A Dockerfile's instructions, each on one line, comments left out.
+let instructions = (text: string): string[] =>
+  text.split(/\r?\n/).filter((line) => !/^\s*#/.test(line)).join('\n')
+    .replace(/\\[ \t]*\n/g, ' ').split('\n')
+    .map((line) => line.trim()).filter(Boolean)
+
+/** What a Dockerfile's text takes from its build context, as the sources its
+ * COPY and ADD lines name, or nothing said (undefined) when a line reads the
+ * context in a way this does not follow, so all of it counts. */
+export let copied = (text: string): string[] | undefined => {
+  let out: string[] = []
+  for (let line of instructions(text)) {
+    if (
+      /^RUN\s/i.test(line) && /--mount=(?!\S*(type=(?!bind)|from=))/.test(line)
+    ) {
+      return
+    }
+    let said = line.match(/^(?:COPY|ADD)\s+((?:--\S+\s+)*)(.*)$/i)
+    if (!said || /--from=/.test(said[1])) continue
+    if (/^\[|\$|<<|"/.test(said[2])) return
+    let sources = said[2].split(/\s+/).slice(0, -1)
+    out.push(...sources.filter((source) => !/^\w+:\/\//.test(source)))
+  }
+  return out.map((source) =>
+    source.replace(/^(\.?\/)+/, '').replace(/\/$/, '') || '.'
+  )
+}
+
+/// copied('FROM a\nCOPY --chmod=1 a/*.ts ./b/ \\\n  ./c/') -> ['a/*.ts', 'b']
+/// copied('COPY --from=x /y ./\nADD https://h.test/z ./z\nCOPY . .') -> ['.']
+/// copied('COPY $FILES ./') -> undefined
+
+/** The Dockerfile's text through its stage named `base`, or undefined without
+ * one that a later stage starts from. */
+export let baseStage = (text: string): string | undefined => {
+  let lines = text.split('\n')
+  let from = lines.findIndex((line) => /^FROM\s.*\sAS\s+base\s*$/i.test(line))
+  let next = lines.findIndex((line, i) => i > from && /^FROM\s/i.test(line))
+  return from < 0 || next < 0 ? undefined : lines.slice(0, next).join('\n')
+}
+
+/** An image to build: its Dockerfile and its build context, as paths. */
+export type Recipe = { dockerfile: string; context: string }
+
+/** The image the config at `path` builds for a container, or undefined when
+ * the container names one in a registry. */
+export let recipeOf = (
   path: string,
+  { image, image_build_context: context }: Container,
+): Recipe | undefined => {
+  if (!image) return
+  let dockerfile = join(dirname(path), image)
+  try {
+    if (io.statSync(dockerfile).isDirectory) {
+      dockerfile = join(dockerfile, 'Dockerfile')
+    }
+  } catch {
+    return
+  }
+  return {
+    dockerfile,
+    context: context ? join(dirname(path), context) : dirname(dockerfile),
+  }
+}
+
+// The files of the context that `text` copies, and the ignore file.
+let contextInputs = (
+  { dockerfile, context }: Recipe,
   root: string,
-  all: NonNullable<Containers['containers']>,
+  text: string,
 ): Record<string, Uint8Array> => {
   let out: Record<string, Uint8Array> = {}
   let add = (file: string) => {
     out[relative(root, file)] = io.readFileSync(file)
+  }
+  let sources = copied(text)
+  let taken = (file: string) => {
+    let at = relative(context, file)
+    return !sources ||
+      sources.some((source) =>
+        source == '.' || at == source || at.startsWith(source + '/') ||
+        matchesGlob(at, source) || matchesGlob(at, source + '/**')
+      )
   }
   let walk = (at: string, restricted: boolean, left = new Set<string>()) => {
     for (let entry of io.readDirSync(at)) {
@@ -103,43 +177,60 @@ export let imageInputs = (
       let file = join(at, entry.name)
       if (entry.isDirectory && (!restricted || entry.name != 'node_modules')) {
         walk(file, restricted)
-      } else if (entry.isFile) add(file)
+      } else if (entry.isFile && taken(file)) add(file)
     }
   }
-  for (let { image, image_build_context: context } of all) {
-    if (!image) continue
-    let file = join(dirname(path), image)
-    let stat
-    try {
-      stat = io.statSync(file)
-    } catch {
-      continue
-    }
-    if (stat.isDirectory) file = join(file, 'Dockerfile')
-    add(file)
-    let at = context ? join(dirname(path), context) : dirname(file)
-    let ignore = file + '.dockerignore'
-    let roots: string[] | undefined
-    let left: Set<string> | undefined
-    try {
-      io.statSync(ignore)
-      add(ignore)
-      roots = dockerRoots(ignore)
-      left = dockerLeft(ignore)
-    } catch (e) {
-      if (!io.isNotFound(e)) throw e
-    }
-    for (let name of roots ?? ['']) {
-      walk(join(at, name), roots != null, left)
-    }
+  let ignore = dockerfile + '.dockerignore'
+  let roots: string[] | undefined
+  let left: Set<string> | undefined
+  try {
+    io.statSync(ignore)
+    add(ignore)
+    roots = dockerRoots(ignore)
+    left = dockerLeft(ignore)
+  } catch (e) {
+    if (!io.isNotFound(e)) throw e
+  }
+  for (let name of roots ?? ['']) {
+    walk(join(context, name), roots != null, left)
   }
   return out
 }
 
+/** The files each container's image is made of, by path from `root`: its
+ * Dockerfile and what that copies. A file of the context the image never holds
+ * (a README, a test) is no input, so changing it names no new image. */
+export let imageInputs = (
+  path: string,
+  root: string,
+  all: Container[],
+): Record<string, Uint8Array> => {
+  let out: Record<string, Uint8Array> = {}
+  for (let container of all) {
+    let recipe = recipeOf(path, container)
+    if (!recipe) continue
+    let bytes = io.readFileSync(recipe.dockerfile)
+    out[relative(root, recipe.dockerfile)] = bytes
+    let text = new TextDecoder().decode(bytes)
+    Object.assign(out, contextInputs(recipe, root, text))
+  }
+  return out
+}
+
+/** The digest of an image's `base` stage: its text and what it copies, so it
+ * changes only when the large layers under the code do. */
+export let baseDigest = (recipe: Recipe, root: string): string | undefined => {
+  let text = baseStage(io.readTextFileSync(recipe.dockerfile))
+  return text == null
+    ? undefined
+    : uploadDigest(text, contextInputs(recipe, root, text))
+}
+
 /** What the container images a config builds are made of, by path from
- * `root`: each `[[containers]]` Dockerfile and every file of its build
- * context (the Dockerfile's directory unless the config names one). An image
- * named by registry reference adds nothing; the config itself names it. */
+ * `root`: each `[[containers]]` Dockerfile and every file it copies from its
+ * build context (the Dockerfile's directory unless the config names one). An
+ * image named by registry reference adds nothing; the config itself names
+ * it. */
 export let images = (
   config: string,
   root: string,

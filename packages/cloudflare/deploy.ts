@@ -484,6 +484,7 @@ export let wrangle = async (door: Door, args: string[]): Promise<number> => {
   let inspected = early(
     Promise.resolve().then(() => look ? look.first() : true),
   )
+  let kept: string[] = []
   // Prepare every sibling now; only its turn in `runWrangler` releases its
   // upload.
   let uploads = new Map(
@@ -499,7 +500,10 @@ export let wrangle = async (door: Door, args: string[]): Promise<number> => {
             owners: (await serving).owners,
           }),
         async (prepared) =>
-          uploadSibling(door, await prepared, run, { wrangler }),
+          uploadSibling(door, await prepared, run, {
+            wrangler,
+            keeps: (why) => kept.push(why),
+          }),
         () => made.all,
       )
       return [configOf(args), { start: start.resolve, work }] as const
@@ -577,5 +581,7 @@ export let wrangle = async (door: Door, args: string[]): Promise<number> => {
   if (!code && live && !look?.declined() && !await live.warmed) {
     await warm(live.version)
   }
+  // Everything else is live. The door still fails, so the build is reported.
+  if (!code && kept.length) throw new Error(kept.join('; '))
   return code
 }
