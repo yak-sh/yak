@@ -5,8 +5,12 @@ import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { declared } from './directory-fixture.ts'
 import { operatorContext } from './operator-lent.ts'
-import { oracleOf } from '@yaks/operator/operator-oracles'
-import { oracleMap, oracleTopic } from './operator-oracles.ts'
+import {
+  oracleMap,
+  oracleOf,
+  oracleTopic,
+} from '@yaks/operator/operator-oracles'
+import { oracles } from './operator-lent.ts'
 import { operatorStore } from './operator-store.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
 
@@ -46,8 +50,8 @@ let current = await app()
 let ctx = await operatorContext(env, { person }, space)
 
 test('a reused app slug gets its own oracle without taking the old topic or its learned contents', async () => {
-  await oracleMap(ctx, g, space)
-  equal(await oracleTopic(ctx, g, current), oracleOf(person, current))
+  await oracleMap(oracles, ctx, g, space)
+  equal(await oracleTopic(oracles, ctx, g, current), oracleOf(person, current))
   let [kept] = await g.get([oldTopic])
   equal(kept.content, { body: 'What the old recipe box learned.' })
   let [fresh] = await g.get([oracleOf(person, current)])
@@ -57,7 +61,7 @@ test('a reused app slug gets its own oracle without taking the old topic or its 
     body: 'Recipe box. https://home.yaks.app/recipes/',
   })
   let before = await g.read(line`.topic&*`)
-  await oracleMap(ctx, g, space)
+  await oracleMap(oracles, ctx, g, space)
   equal(await g.read(line`.topic&*`), before)
 })
 
@@ -70,8 +74,8 @@ test('the map describes the current space and another space resolves by slug', a
     }],
   }, owner)
   let their = await operatorContext(env, { person }, space)
-  let map = await oracleMap(their, g, space)
+  let map = await oracleMap(oracles, their, g, space)
   equal(map.includes('app home/recipes'), true)
   equal(map.includes('space away'), false)
-  equal(await oracleTopic(their, g, 'away'), oracleOf(person, away))
+  equal(await oracleTopic(oracles, their, g, 'away'), oracleOf(person, away))
 })

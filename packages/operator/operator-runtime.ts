@@ -1,5 +1,11 @@
 import { named } from './operator-named.ts'
-import { TOPIC, topicOf } from './operator-oracles.ts'
+import {
+  oracleContext,
+  oracleMap,
+  oracleTopic,
+  TOPIC,
+  topicOf,
+} from './operator-oracles.ts'
 import { reviewInstructions } from './operator-proposal.ts'
 import { steering } from './operator-steering.ts'
 import { handoffsTool } from './operator-handoff-door.ts'
@@ -398,9 +404,7 @@ export let runtime = <
     bases,
     heldBases,
     spaced,
-    oracleContext,
-    oracleMap,
-    oracleTopic,
+    oracles,
     appConnections,
     phones,
     connections,
@@ -2783,14 +2787,15 @@ export let runtime = <
       catalogued,
       whoseOf,
       appMap: async ({ ctx, space, apps }) =>
-        await oracleMap(await ctx, g, await space, {
+        await oracleMap(oracles, await ctx, g, await space, {
           reach: apps,
           shapes: !options.latencyTrial,
         }),
       oracle: {
-        topic: async ({ ctx }, said) => await oracleTopic(await ctx, g, said),
+        topic: async ({ ctx }, said) =>
+          await oracleTopic(oracles, await ctx, g, said),
         context: async ({ ctx }, topic) =>
-          await oracleContext(await ctx, g, topic),
+          await oracleContext(oracles, await ctx, g, topic),
       },
       visible: async ({ here, apps }, space) =>
         (await visible(here, apps, space)).map((app) => described(app, env)),

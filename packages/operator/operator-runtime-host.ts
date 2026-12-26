@@ -699,17 +699,8 @@ export type Host<
     env: Env,
     share?: Promise<string | undefined>,
   ) => Promise<Bundle[]>
-  oracleContext: (ctx: Ctx, g: Graph, eid: string) => Promise<string>
-  oracleMap: (
-    ctx: Ctx,
-    g: Graph,
-    space: Space,
-    { reach, shapes }?: {
-      reach?: Promise<Reach[]>
-      shapes?: boolean
-    },
-  ) => Promise<string>
-  oracleTopic: (ctx: Ctx, g: Graph, said: string) => Promise<string>
+  /** what the topics of spaces and apps are read from */
+  oracles: import('./operator-oracles.ts').OracleHost<Ctx, Reach>
   appConnections: (
     ctx: Ctx,
   ) => Required<Pick<ApprovalTurn, 'ours' | 'named' | 'connections'>>

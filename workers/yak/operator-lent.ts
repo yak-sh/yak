@@ -38,7 +38,7 @@ import {
 } from './operator-context.ts'
 import { NAMING } from '@yaks/operator/operator-conversations'
 import { inReach } from './declared.ts'
-import { described, listed } from './standing.ts'
+import { appEntry, described, holds, listed } from './standing.ts'
 import { connected, reaching } from './agent.ts'
 import { coded } from './agent-code.ts'
 import { connectedCatalogue, connectedTools } from './connected-mcp.ts'
@@ -109,12 +109,26 @@ import {
 } from '@yaks/operator/operator-schedules'
 import { browserTools, PICTURE } from './operator-browser.ts'
 import { based, bases, heldBases, spaced } from './operator-persona.ts'
-import { oracleContext, oracleMap, oracleTopic } from './operator-oracles.ts'
+import type { OracleHost } from '@yaks/operator/operator-oracles'
+import { instructions } from '../../plugins/yaks-app/guide.ts'
+import { told } from './memory.ts'
+import type { Reach } from './reach.ts'
 import { appConnections } from './connection-tools.ts'
 
 export type { Operator, Wakes } from '@yaks/operator/operator-runtime'
 export { operatorContext } from './operator-context.ts'
 export type Options = RuntimeOptions<Ctx>
+
+/** What the Operator's topics of spaces and apps are read from: the person's
+ * reach, what each app says about itself, a space's memories and the guide. */
+export let oracles: OracleHost<Ctx, Reach> = {
+  reach: (ctx) => inReach(ctx),
+  listed: (ctx, reach, scope) => listed(ctx, reach, scope),
+  holds: (kinds) => holds(kinds),
+  entry: (ctx, space, app) => appEntry(ctx, space, app),
+  told: (ctx, space) => told(ctx.env, space),
+  guide: (ctx) => instructions(ctx.env),
+}
 
 type Hosted = Runtime<Env, Ctx>
 let made: Hosted | undefined
@@ -248,9 +262,7 @@ let hosted = (): Hosted =>
     bases,
     heldBases,
     spaced,
-    oracleContext,
-    oracleMap,
-    oracleTopic,
+    oracles,
     appConnections,
     phones: () => import('./phones.ts'),
     connections: () => import('./connections.ts'),

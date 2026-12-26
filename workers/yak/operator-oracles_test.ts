@@ -13,8 +13,13 @@ import { directoryOf, stamp } from './directory.ts'
 import { operatorMemory, operatorModel, promptOf } from './operator-testing.ts'
 import { operating, operatorContext } from './operator-lent.ts'
 import { drain } from '@yaks/operator/operator-drain'
-import { oracleOf } from '@yaks/operator/operator-oracles'
-import { oracleContext, oracleMap, oracleTopic } from './operator-oracles.ts'
+import {
+  oracleContext,
+  oracleMap,
+  oracleOf,
+  oracleTopic,
+} from '@yaks/operator/operator-oracles'
+import { oracles } from './operator-lent.ts'
 import { NOTES } from '@yaks/serving/files'
 import { staged } from '@yaks/release/release-files'
 import { r2RawObjects } from '@yaks/platform/bucket'
@@ -219,11 +224,16 @@ await meta(env).apply([{
   doc: { body: 'Use metric units throughout this space.' },
 }], KERNEL)
 await release('Use millilitres for liquids.')
-await oracleMap(ctx, store.g, space)
-let refreshed = await oracleContext(ctx, store.g, app.eid)
+await oracleMap(oracles, ctx, store.g, space)
+let refreshed = await oracleContext(oracles, ctx, store.g, app.eid)
 test('the compact map names app kinds and commands while the oracle supplies the properties', async () => {
-  let map = await oracleMap(ctx, store.g, space, { shapes: false })
-  let topic = await oracleTopic(ctx, store.g, short(oracleOf(owner, app.eid)))
+  let map = await oracleMap(oracles, ctx, store.g, space, { shapes: false })
+  let topic = await oracleTopic(
+    oracles,
+    ctx,
+    store.g,
+    short(oracleOf(owner, app.eid)),
+  )
   assertEquals(topic, oracleOf(owner, app.eid))
   assertStringIncludes(
     map,
@@ -241,7 +251,7 @@ await store.g.apply([
   },
   link(oracleOf(owner, space.eid), 'contains', hidden),
 ])
-let spaceContext = await oracleContext(ctx, store.g, space.eid)
+let spaceContext = await oracleContext(oracles, ctx, store.g, space.eid)
 
 test('consulting again refreshes sources without replacing what the oracle learned', () => {
   assertStringIncludes(refreshed, 'Use millilitres for liquids.')
@@ -261,7 +271,7 @@ test('the space oracle knows its preferences and outlines only apps in reach', (
 
 test('an oracle can only open a topic within the current reach', async () => {
   await assertRejects(
-    () => oracleContext(ctx, store.g, crypto.randomUUID()),
+    () => oracleContext(oracles, ctx, store.g, crypto.randomUUID()),
     Error,
     'outside your reach',
   )
@@ -303,13 +313,13 @@ test('the context names entities by short id, never a full uuid', () => {
   assertEquals(said.filter((l) => UUID.test(l)), [])
 })
 
-let resolved = await oracleTopic(ctx, store.g, app.eid)
+let resolved = await oracleTopic(oracles, ctx, store.g, app.eid)
 await store.g.apply([{
   entity: { eid: app.eid },
   topic: { name: 'legacy recipes' },
   content: { body: 'Learned with an unknown reader.' },
 }], { trusted: true })
-let current = await oracleContext(ctx, store.g, app.eid)
+let current = await oracleContext(oracles, ctx, store.g, app.eid)
 
 test('an existing session topic resolves to its reader’s fresh projection', () => {
   assertEquals(resolved, oracleOf(owner, app.eid))
@@ -320,7 +330,7 @@ test('an existing session topic resolves to its reader’s fresh projection', ()
 let old = operatorMemory()
 let durable = { ...old, marks: { get: () => undefined } }
 let before = owned(durable)
-await oracleContext(ctx, old.g, app.eid)
+await oracleContext(oracles, ctx, old.g, app.eid)
 let after = owned(durable)
 test('compiling an oracle leaves a durable store’s unfinished ownership pass in effect', () => {
   assertEquals([before, after], [false, false])
@@ -334,8 +344,8 @@ await dir.apply({
   }],
 }, { 'x-yak-person': owner, 'x-yak-role': 'owner' })
 let secondContext = await operatorContext(env, { person: second }, space)
-let secondMap = await oracleMap(secondContext, store.g, space)
-let secondOracle = await oracleContext(secondContext, store.g, app.eid)
+let secondMap = await oracleMap(oracles, secondContext, store.g, space)
+let secondOracle = await oracleContext(oracles, secondContext, store.g, app.eid)
 let projectionDoor = operatorApi(store, state(), {
   seat: () => Promise.resolve(null),
 })

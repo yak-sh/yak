@@ -1,6 +1,6 @@
 ---
 # What yaks.app is to the Operator, and how it reaches its topics and their
-# oracles (workers/yak/operator-oracles.ts).
+# oracles (@yaks/operator/operator-oracles).
 doc:
   title: 'yaks.app'
 ---
