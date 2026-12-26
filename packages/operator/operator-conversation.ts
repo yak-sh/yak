@@ -301,6 +301,7 @@ let gathered = (b: Beside, sent: Beside): Beside => {
     helpers: [...helpers.values()],
     ...b.ids || sent.ids ? { ids: { ...b.ids, ...sent.ids } } : {},
     ...b.files || sent.files ? { files: { ...b.files, ...sent.files } } : {},
+    ...b.calls || sent.calls ? { calls: { ...b.calls, ...sent.calls } } : {},
     ...kept('person', sent, b),
     ...kept('called', sent, b),
     ...kept('opens', sent, b),

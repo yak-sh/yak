@@ -313,6 +313,27 @@ test('recognized voice text updates one caller bubble and the final line takes i
   equal(p.box.querySelector('#row-voice-input') === provisional, true)
 })
 
+test('a call that comes after the page was drawn keeps the line where it began', () => {
+  using p = page([asked])
+  let began = entry('began', 2, {
+    voice_call: { call: 'voice', via: 'browser', began: true },
+    content: { body: 'They began a voice call in chat.' },
+    channel: { name: 'browser' },
+    notice: {},
+  })
+  p.talk.heard(
+    frame('task-1', [asked, began], names, 1, {
+      calls: { began: { via: 'Voice', seconds: 5, notes: [] } },
+    }).operator,
+  )
+  equal(
+    p.box.querySelector('#row-began')?.textContent?.includes(
+      'Voice call, under a minute',
+    ),
+    true,
+  )
+})
+
 test('words that go on with a turn grow its bubble while the Operator talks, and stay in it once kept', () => {
   using p = page([asked])
   let spoke = (
