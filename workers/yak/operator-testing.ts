@@ -52,10 +52,10 @@ import {
   conversationRead,
   historyIn,
   inspectIn,
-  operatorDoors,
   operatorFrames,
   sentIn,
-} from './operator-host.ts'
+} from '@yaks/operator/operator-host'
+import { operatorDoors } from './operator-host.ts'
 import type { Frame } from '@yaks/api'
 import { SYSTEM_CHANNELS } from '@yaks/operator/operator-source'
 import { attachedOf, type File } from '@yaks/operator/operator-files'

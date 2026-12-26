@@ -4,7 +4,11 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { operatorApi } from '@yaks/operator/operator-api'
 import { operatorStore } from './operator-store.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
-import { conversationOf, operatorFrames, standingAt } from './operator-host.ts'
+import {
+  conversationOf,
+  operatorFrames,
+  standingAt,
+} from '@yaks/operator/operator-host'
 import { rows } from '@yaks/operator/operator-view'
 import { namer } from '@yaks/session/conversation-data'
 import { recentOf } from '@yaks/operator/operator-glance'

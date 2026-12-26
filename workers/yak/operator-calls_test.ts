@@ -57,7 +57,7 @@ import { line as q } from '@yaks/query'
 import { operating } from './operator-lent.ts'
 import { handleChannels, requestId } from './operator-channels.ts'
 import { rootOf } from '@yaks/operator/operator-root'
-import { answering, conversationOf, workOf } from './operator-host.ts'
+import { answering, conversationOf, workOf } from '@yaks/operator/operator-host'
 import {
   ANSWERED,
   ASKED,

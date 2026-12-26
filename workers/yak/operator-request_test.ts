@@ -18,7 +18,7 @@ import { handleChannels } from './operator-channels.ts'
 import { connected } from './located.ts'
 import { BROWSER_ZONE } from '@yaks/dashboard/local-time'
 import { CHANNEL as PLATFORM, SPEAKS } from '@yaks/mail/platform-news'
-import { answering } from './operator-host.ts'
+import { answering } from '@yaks/operator/operator-host'
 import type { Ctx } from './tools.ts'
 
 let store = operatorMemory()

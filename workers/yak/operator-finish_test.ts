@@ -11,7 +11,7 @@ import { platform } from './directory-probe.ts'
 import { directoryOf } from './directory.ts'
 import { chatted, operatorMemory } from './operator-testing.ts'
 import { operating } from './operator-lent.ts'
-import { conversationRead } from './operator-host.ts'
+import { conversationRead } from '@yaks/operator/operator-host'
 import { within } from '@yaks/workerd/defects'
 
 type Event = Record<string, unknown>

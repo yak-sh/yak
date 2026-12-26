@@ -2,6 +2,7 @@
 // (@yaks/operator/operator-docs): a phone call's notes are the caller's, found
 // by their search, and their Update points to them; notes kept before only
 // in an Update are moved into a doc once.
+import { channels } from './operator-host.ts'
 import { equal, test } from '@yaks/testing'
 import type { Bundle, Comp } from '@yaks/graph'
 import { textSearch } from '@yaks/graph/tools'
@@ -22,7 +23,7 @@ import { notesOf } from './operator-calls.ts'
 import { notification } from '@yaks/operator/operator-updates'
 import { seenBy } from '@yaks/operator/operator-access'
 import { rootOf } from '@yaks/operator/operator-root'
-import { conversationOf } from './operator-host.ts'
+import { conversationOf } from '@yaks/operator/operator-host'
 import { parseHTML } from 'linkedom'
 import { line } from '@yaks/query'
 
@@ -189,7 +190,9 @@ test('recovered notes sourced from a call line open at that call', async () => {
     doc: { title: 'Notes of the Discord call', body: NOTES },
     output: { source: began.entity.eid },
   }], { trusted: true })
-  let { html } = await conversationOf(store, '/at', rootOf(space.eid, person))
+  let { html } = await conversationOf(store, '/at', rootOf(space.eid, person), {
+    channels,
+  })
   let { document } = parseHTML(`<div>${html}</div>`)
   let summaries = [...document.querySelectorAll('details')].filter((d) =>
     d.querySelector('summary')?.textContent?.includes(' · Notes')

@@ -2,13 +2,7 @@
 // these lazy: a page read need not load delivery code or start the Operator.
 import type { Bundle } from '@yaks/graph'
 import { refuse } from '@yaks/tools/arguments'
-import {
-  type ChannelPictures,
-  conversationOf as drawing,
-  conversationRead as reading,
-  frameOf as frame,
-  operatorFrames as frames,
-} from '@yaks/operator/operator-host'
+import type { ChannelPictures } from '@yaks/operator/operator-host'
 import { threadChat } from '@yaks/operator/operator-replies'
 import type { OperatorStore } from '@yaks/operator/operator-store'
 import type { Lent } from '@yaks/operator/routes'
@@ -17,8 +11,7 @@ import type { Env } from './env.ts'
 import type { Ticket } from './operator-calls.ts'
 import type { Operator } from './operator-lent.ts'
 
-export * from '@yaks/operator/operator-host'
-
+/** The rooms and call names a conversation's drawing asks this Worker for. */
 export let channels: ChannelPictures = {
   rooms: async (store, entries) =>
     (await import('./operator-rooms.ts')).roomsBy(store, entries),
@@ -27,46 +20,6 @@ export let channels: ChannelPictures = {
     return (via) => PLATFORMS.get(via)?.title
   },
 }
-
-export let conversationOf: typeof drawing = (store, at, open, options) =>
-  drawing(store, at, open, { ...options, channels })
-
-export let frameOf: typeof frame = (
-  store,
-  session,
-  from,
-  named,
-  called,
-  opens,
-  threaded,
-  space,
-  deferred,
-  paint,
-) =>
-  frame(
-    store,
-    session,
-    from,
-    named,
-    called,
-    opens,
-    threaded,
-    space,
-    deferred,
-    paint,
-    channels,
-  )
-
-export let operatorFrames: typeof frames = (store, named, place, paint) =>
-  frames(store, named, place, paint, channels)
-
-export let conversationRead: typeof reading = (
-  operator,
-  held,
-  args,
-  threaded,
-  paint,
-) => reading(operator, held, args, threaded, paint, channels)
 
 /** What a space's object lends its store's `/operator/*` routes
  * (@yaks/operator/routes): the Operator `work` makes, the alarm its writes arm,

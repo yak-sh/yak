@@ -14,7 +14,7 @@ import {
   conversationOf,
   conversationRead,
   operatorFrames,
-} from './operator-host.ts'
+} from '@yaks/operator/operator-host'
 import type { Operator } from './operator-lent.ts'
 import type { Lines, OpenedFold } from '@yaks/operator/operator-draw'
 import { mountTalk } from '@yaks/operator/operator-conversation-browser'

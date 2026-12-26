@@ -180,7 +180,7 @@ import { publicKey } from '@yaks/push'
 import { ModelError } from '@yaks/model'
 import { CallError } from '@yaks/tools/errors'
 import { conversationSearch, paneOf } from '@yaks/operator/operator-view'
-import type { HelperPage } from './operator-host.ts'
+import type { HelperPage } from '@yaks/operator/operator-host'
 import { outcomeOf } from '@yaks/operator/operator-root'
 import { inputOf } from '@yaks/session/intake'
 import {

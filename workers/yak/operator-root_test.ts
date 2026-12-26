@@ -19,7 +19,7 @@ import { drain } from '@yaks/operator/operator-drain'
 import { operating } from './operator-lent.ts'
 import { handleChannels } from './operator-channels.ts'
 import { rootOf } from '@yaks/operator/operator-root'
-import { conversationOf, frameOf, workOf } from './operator-host.ts'
+import { conversationOf, frameOf, workOf } from '@yaks/operator/operator-host'
 
 // A person's messages reach their one conversation with the Operator, which
 // forks for the work: a word back at once, and the outcome when the fork

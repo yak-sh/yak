@@ -5,7 +5,7 @@ import type { Bundle } from '@yaks/graph'
 import { toolEid } from '@yaks/tools/result'
 import { operatorStore } from './operator-store.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
-import { conversationOf } from './operator-host.ts'
+import { conversationOf } from '@yaks/operator/operator-host'
 import { rootOf } from '@yaks/operator/operator-root'
 
 let store = await operatorStore(durable())

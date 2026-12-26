@@ -20,7 +20,7 @@ import {
   overheard,
   sentRows,
 } from './operator-testing.ts'
-import { frameOf } from './operator-host.ts'
+import { frameOf } from '@yaks/operator/operator-host'
 import { drain } from '@yaks/operator/operator-drain'
 import { operating } from './operator-lent.ts'
 import { giving, handleChannels } from './operator-channels.ts'

@@ -28,7 +28,7 @@ import { settingsIn } from '@yaks/operator/operator-persona'
 import { operatorMemory } from './operator-testing.ts'
 import { FRESH, LAPSE } from '@yaks/durable-object/seats'
 import { type Asker, operatorApi } from '@yaks/operator/operator-api'
-import { operatorFrames } from './operator-host.ts'
+import { operatorFrames } from '@yaks/operator/operator-host'
 import type { Lines } from '@yaks/operator/operator-draw'
 import { state } from './testing.ts'
 

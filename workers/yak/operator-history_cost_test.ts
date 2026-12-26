@@ -5,7 +5,7 @@ import { storage } from '@yaks/sqlite'
 import { sessionDerived } from '@yaks/session/status'
 import { TAKE } from '@yaks/ux/conversation'
 import { stepping } from '../../packages/sqlite/testing.ts'
-import { conversationOf, frameOf } from './operator-host.ts'
+import { conversationOf, frameOf } from '@yaks/operator/operator-host'
 import { NUMBERS, operatorVocab } from './operator-store.ts'
 import { operatorMemory } from './operator-testing.ts'
 

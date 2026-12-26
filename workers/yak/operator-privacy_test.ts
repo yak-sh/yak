@@ -3,7 +3,6 @@ import {
   type Inspecting,
   operatorInspect,
 } from '@yaks/operator/operator-inspect'
-import { historyIn, inspectIn } from './operator-host.ts'
 import { calledIn } from '@yaks/operator/operator-called'
 import { whole } from '@yaks/query'
 import { test } from '@yaks/testing'
@@ -23,9 +22,11 @@ import {
 import { attachmentAt } from '@yaks/operator/operator-attachments'
 import {
   conversationRead,
+  historyIn,
+  inspectIn,
   operatorFrames,
   operatorRequest,
-} from './operator-host.ts'
+} from '@yaks/operator/operator-host'
 import { seenBy } from '@yaks/operator/operator-access'
 import { chatPage, operatorAnswer } from './operator-page.ts'
 import { fixesOf, operatorFixes } from '@yaks/dashboard/dashboard'

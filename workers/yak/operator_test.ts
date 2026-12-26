@@ -18,7 +18,7 @@ import {
   frameOf,
   operatorRead,
   workOf,
-} from './operator-host.ts'
+} from '@yaks/operator/operator-host'
 import { sentRows } from './operator-testing.ts'
 import { TOOLS } from './tools.ts'
 import { operatorContext } from './operator-lent.ts'

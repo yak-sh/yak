@@ -1,3 +1,4 @@
+import { channels } from './operator-host.ts'
 import { receive } from '@yaks/operator/operator-receive'
 import { spacedAt } from '@yaks/operator/operator-root'
 import { askOperator } from './operator-testing.ts'
@@ -46,7 +47,11 @@ import {
   keepFile,
 } from './operator-channels.ts'
 import { operating, operatorContext } from './operator-lent.ts'
-import { answering, conversationOf, operatorRequest } from './operator-host.ts'
+import {
+  answering,
+  conversationOf,
+  operatorRequest,
+} from '@yaks/operator/operator-host'
 import { drain } from '@yaks/operator/operator-drain'
 import { type OperatorStore } from '@yaks/operator/operator-store'
 import { inputOf } from '@yaks/session/intake'
@@ -1793,7 +1798,9 @@ test("a member's conversation lists the room their words came from as one line",
     ql`.entry.session&.intake&.limit=1&.fields=entry.session`,
   )
   let session = String((one.entry as { session: string }).session)
-  let page = await conversationOf(porch, '/manage/clerk/operator', session)
+  let page = await conversationOf(porch, '/manage/clerk/operator', session, {
+    channels,
+  })
   let doc = parseHTML(`<div>${page.html}</div>`).document
   let rows = [...doc.querySelectorAll('.Transcript_Row')]
   let rooms = rows.filter((row) =>

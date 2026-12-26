@@ -5,7 +5,7 @@ import type { Reply } from '@yaks/model'
 import { statusOf } from '@yaks/session'
 import { platform } from './directory-rows-probe.ts'
 import { calls, operatorModel, operatorService } from './operator-testing.ts'
-import { historyIn } from './operator-host.ts'
+import { historyIn } from '@yaks/operator/operator-host'
 import { calledOf } from '@yaks/operator/operator-calling'
 import { entry } from './defects-runtime.ts'
 

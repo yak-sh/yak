@@ -19,7 +19,7 @@ import { handleChannels, hear } from './operator-channels.ts'
 import { SUPPORT_CHANNEL } from '@yaks/operator/operator-trust'
 import { breakTask } from '@yaks/operator/task-rows'
 import { rerun } from '@yaks/operator/operator-rerun'
-import { conversationOf } from './operator-host.ts'
+import { conversationOf } from '@yaks/operator/operator-host'
 import { within } from '@yaks/workerd/defects'
 import { faultOf } from '@yaks/tracker'
 

@@ -13,7 +13,7 @@ import { directoryOf, META } from './directory.ts'
 import { platform } from './testing.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { rootOf } from '@yaks/operator/operator-root'
-import { historyIn } from './operator-host.ts'
+import { historyIn } from '@yaks/operator/operator-host'
 import { COOKIE } from '@yaks/platform/cookie'
 import { sign } from '@yaks/identity/token'
 

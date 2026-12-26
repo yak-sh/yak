@@ -8,7 +8,11 @@ import type { Lines } from '@yaks/operator/operator-draw'
 import { covers } from '@yaks/operator/operator-talk'
 import { operatorRender, paintWith } from '@yaks/operator/operator-render'
 import type { Paint, StepPicture } from '@yaks/operator/operator-picture'
-import { conversationOf, operatorFrames, standingAt } from './operator-host.ts'
+import {
+  conversationOf,
+  operatorFrames,
+  standingAt,
+} from '@yaks/operator/operator-host'
 import { operatorMemory, talking } from './operator-testing.ts'
 
 // A conversation past a page's first read: a step, the person's words, then
