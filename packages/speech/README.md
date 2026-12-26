@@ -677,6 +677,65 @@ let card = renderToStaticMarkup(h(VoiceCard, {
 match(card, /name="voice_speed"/)
 ```
 
+## A call's conversation
+
+A **call** is a conversation on a **line** (`Line`): what its frames mean, and
+the frames that play audio and stop it. `Line` of [@yaks/phone](../phone) fits.
+`converse` runs one around a model that reads and writes: each turn it hears
+goes to `ask`, and what is written back is spoken a sentence at a time.
+`talking` runs one on a talking model, which calls its `names.ask` tool for what
+it does not know. Both answer a `Call`: the host hands it the answer with
+`answered`, and `ended` resolves once the call is over.
+
+The host lends the rest (`Around`): the socket, `charge` and `done` for what the
+call used, `hangup`, and `report` for every failure. A line that drops is
+reported lost only when no stream opens again for the same `call` in this
+process within `RESUMED` milliseconds; `dropped(call)` says when it dropped.
+
+```ts
+import { converse } from '@yaks/speech/converse'
+import { equal } from '@yaks/testing'
+
+let hear: Record<string, (event: { data?: unknown }) => void> = {}
+let asked: string[] = [], ended: string[] = []
+let turn = (_text: string) => {}
+let call = converse({
+  call: 'c1',
+  hello: '',
+  stream: {
+    wire: {
+      send: () => {},
+      close: () => {},
+      addEventListener: (type, f) => void (hear[type] = f),
+    },
+    line: {
+      format: { encoding: 'mulaw', rate: 8000 },
+      frame: (data) => data == 'bye' ? { stop: true } : {},
+      play: () => '',
+      clear: () => '',
+    },
+  },
+  listen: (told) => {
+    turn = (text) => told.end({ speaker: 0, text })
+    let spent = () => ({ seconds: 0, dollars: 0 })
+    return { send: () => {}, spent, close: spent }
+  },
+  say: () => Promise.resolve(new Response('audio').body!),
+  ask: async (text) => void asked.push(text),
+  charge: async () => {},
+  done: async (used) => void ended.push(used.ended),
+  hangup: async () => {},
+  report: (error) => {
+    throw error
+  },
+})
+turn('Is it ready?')
+equal([asked, call.waiting()], [['Is it ready?'], true])
+hear.message({ data: 'bye' })
+await call.ended
+equal(ended, ['stop'])
+```
+
 ## Phone system bridge
 
 `@yaks/speech/service` connects an Asterisk AudioSocket line to OpenAI's talking
@@ -716,14 +775,17 @@ await throws(
 
 ## Exports
 
-| import                  | has                                                                                          |
-| ----------------------- | -------------------------------------------------------------------------------------------- |
-| `@yaks/speech`          | the providers, speaking, hearing, talking, calls, voices, audio, `speechFrom`, `SpeechError` |
-| `@yaks/speech/voices`   | sorting and filtering voices by language                                                     |
-| `@yaks/speech/vocab`    | the `speech` component's vocabulary                                                          |
-| `@yaks/speech/ui`       | `VoiceCard`, `CallsCard`                                                                     |
-| `@yaks/speech/service`  | `call`, `service`: the AudioSocket phone bridge                                              |
-| `@yaks/speech/provider` | `providers`, `hosts`, `available`: ElevenLabs sound effects as a model provider              |
+| import                  | has                                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------- |
+| `@yaks/speech`          | the providers, speaking, hearing, talking, calls, voices, audio, `speechFrom`, `SpeechError`      |
+| `@yaks/speech/call`     | `carry`: a call's line, its timing, charges and end; `Around`, `Call`, `Line`, `plain`, `dropped` |
+| `@yaks/speech/converse` | `converse`: a call around a model that reads and writes                                           |
+| `@yaks/speech/talking`  | `talking`: a call a talking model hears and speaks                                                |
+| `@yaks/speech/voices`   | sorting and filtering voices by language                                                          |
+| `@yaks/speech/vocab`    | the `speech` component's vocabulary                                                               |
+| `@yaks/speech/ui`       | `VoiceCard`, `CallsCard`                                                                          |
+| `@yaks/speech/service`  | `call`, `service`: the AudioSocket phone bridge                                                   |
+| `@yaks/speech/provider` | `providers`, `hosts`, `available`: ElevenLabs sound effects as a model provider                   |
 
 `@yaks/speech/vocab` exports `docs`, the vocabulary documents a graph loads:
 

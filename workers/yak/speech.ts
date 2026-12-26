@@ -34,20 +34,17 @@ import {
   DEEPGRAM,
   design,
   ELEVENLABS,
-  type Fired,
   type Format,
   GOOGLE,
   hear,
   heard,
   inTheirLanguage,
   keep,
-  type Keyed,
   type Open,
   OPENAI,
   openaiLiveBackend,
   OPENROUTER,
   type Provider,
-  type Socket,
   speak,
   speakerOf,
   SpeechError,
@@ -64,7 +61,8 @@ import type { Ctx as Connecting } from '@yaks/connections'
 import type { Bundle } from '@yaks/graph'
 import type { Answer } from './apps.ts'
 import type { Observe } from '@yaks/outside'
-import { bound, caught, observed, observer } from '@yaks/workerd/defects'
+import { caught, observed, observer } from '@yaks/workerd/defects'
+import { upgrading } from '@yaks/workerd/socket'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Ctx } from './tool.ts'
 import type { Namespace } from '@yaks/durable-object/door'
@@ -1037,64 +1035,6 @@ let aimed = (provider: Provider, api: string): Provider => ({
 
 // What a failure in a socket's listener is reported with.
 let SPEAK = { request: 'speech speak' }
-
-type Tags = Record<string, string>
-
-/** A socket the runtime hands a Worker, which carries frames once accepted. */
-export type Upgraded = Socket & { accept: () => void }
-
-/** `socket`, each of its listeners run, and reporting with `tags`, in the
- * invocation that opened it: its events come from the runtime after the
- * request was answered. */
-export let tied = (socket: Socket, tags: Tags): Socket => ({
-  send: (data) => socket.send(data),
-  close: (code, reason) => socket.close(code, reason),
-  addEventListener: (type, f) => socket.addEventListener(type, bound(f, tags)),
-})
-
-/**
- * A provider's stream as Workers open one: a fetch with `Upgrade`, which also
- * carries the key as the request's Authorization rather than subprotocols,
- * its events tied to the invocation with `tags`. What is sent before it opens
- * waits in @yaks/speech's stream.
- */
-export let upgrading =
-  (tags: Tags): Open => (url: string, { authorization }: Keyed) => {
-    let on: Record<string, ((event: Fired) => void)[]> = {}
-    let fire = (type: string, event: Fired = {}) =>
-      on[type]?.forEach((f) => f(event))
-    let ws: Upgraded | undefined
-    // Closed before it opened: closed as it opens.
-    let closed: [number?, string?] | undefined
-    fetch(url.replace(/^wss:/, 'https:'), {
-      headers: { upgrade: 'websocket', authorization },
-    }).then(async (res) => {
-      let socket = (res as Response & { webSocket?: Upgraded }).webSocket
-      if (!socket) {
-        let said = await res.text().catch(() => '')
-        return fire('error', {
-          status: res.status,
-          reason: `it answered ${res.status} ${said.slice(0, 300)}`.trim(),
-        })
-      }
-      socket.accept()
-      if (closed) return socket.close(...closed)
-      ws = socket
-      for (let type of ['message', 'close', 'error'] as const) {
-        socket.addEventListener(
-          type,
-          (event) => fire(type, event as Fired),
-        )
-      }
-      fire('open')
-    }).catch(() => fire('error'))
-    return tied({
-      send: (data) => ws?.send(data),
-      close: (code, reason) =>
-        ws ? ws.close(code, reason) : void (closed = [code, reason]),
-      addEventListener: (type, f) => void (on[type] ??= []).push(f),
-    }, tags)
-  }
 
 // What a recording posted past `most` bytes is told.
 let posted = (most: number) =>

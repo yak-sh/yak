@@ -21,8 +21,8 @@ import {
   setupOf,
   speechDoor,
   unread,
-  upgrading,
 } from './speech.ts'
+import { upgrading } from '@yaks/workerd/socket'
 import type { Asked } from './apps.ts'
 import { connect, grant, integrationEid, need } from '@yaks/connections'
 import type { D1Like } from '@yaks/d1'

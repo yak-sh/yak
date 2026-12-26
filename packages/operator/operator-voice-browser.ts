@@ -198,7 +198,7 @@ let start = async (
   }
   // End stops the microphone and the Operator's voice and removes the
   // controls at once. The server still listens a moment for the caller's
-  // last words before it hangs up (operator-calls.ts `drain`), so the socket
+  // last words before it hangs up (@yaks/speech/call `drain`), so the socket
   // is left for it to close, and closed here only if it never does.
   let end = () => {
     if (!live || wire?.readyState != WebSocket.OPEN) return release()

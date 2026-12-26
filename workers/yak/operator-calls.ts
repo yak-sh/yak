@@ -8,12 +8,12 @@
 //
 // The Operator's setup (speech.ts `setupOf`: its voice, which names the
 // provider, and the model that answers) says how the call runs, the same for
-// every provider. Around the Operator's own model (`converse`), the provider
-// hears the caller a turn at a time, each turn goes to their one conversation
-// as the `voice` channel, and what the Operator writes is spoken a sentence
-// at a time as it is written (`typed`). With a model that hears and speaks
-// itself (`talking`), the call's audio goes to that model, which answers
-// small talk itself and asks the Operator, through the same conversation,
+// every provider. Around the Operator's own model (@yaks/speech/converse), the
+// provider hears the caller a turn at a time, each turn goes to their one
+// conversation as the `voice` channel, and what the Operator writes is spoken
+// a sentence at a time as it is written (`typed`). With a model that hears and speaks
+// itself (@yaks/speech/talking), the call's audio goes to that model, which
+// answers small talk itself and asks the Operator, through the same conversation,
 // for anything it does or knows. Every line said on it is kept in that
 // conversation too, starting no turn (@yaks/operator/operator-runtime `note`): the caller's as
 // theirs, and the model's as the Operator's own words.
@@ -37,7 +37,6 @@
 // and the stream opened again charges only its own.
 import { receive } from '@yaks/operator/operator-receive'
 import { speakers, type Speaking } from '@yaks/operator/operator-speakers'
-import { type Clock, system } from '@yaks/fp'
 import { mint } from '@yaks/graph'
 import { PLATFORM, SLUG } from '@yaks/platform/names'
 import { browserLanguages } from '@yaks/copy'
@@ -52,39 +51,37 @@ import {
   pageWords,
   type VoiceState,
 } from '@yaks/operator/operator-voice'
-import { voiceFeedback } from '@yaks/operator/operator-voice-feedback'
 import type { PageContext } from '@yaks/operator/operator-panel'
 import { headed } from '@yaks/workerd/upgrade'
 import { PROTOCOL } from '@yaks/identity/socket-bearer'
 import { protocolled } from '@yaks/identity/socket-door'
 import type { Bundle, Comp } from '@yaks/graph'
 import { line as q } from '@yaks/query'
-import { CallError } from '@yaks/tools'
 import { named } from '@yaks/session/turn'
-import type { Frame, Line, Ring } from '@yaks/phone'
+import type { Line, Ring } from '@yaks/phone'
 import {
   type Backend,
   connect,
   type Eagerness,
-  first,
   type Fragment,
   heardAs,
-  Lost,
-  perSecond,
   type Provider,
   type Setup,
-  type Socket,
-  sounds,
-  spokenProse,
-  type Talk as Talker,
   talk,
-  type Talked,
   talkerOf,
-  type Told,
-  type Turns,
   turns,
   written,
 } from '@yaks/speech'
+import {
+  type Around,
+  type Call,
+  dropped,
+  MINUTES,
+  RESUMED,
+} from '@yaks/speech/call'
+import { converse, type Conversing } from '@yaks/speech/converse'
+import { type Talking, talking } from '@yaks/speech/talking'
+import { tied, type Upgraded, upgrading } from '@yaks/workerd/socket'
 import { type Directory, directoryOf } from './directory.ts'
 import { seatsAs } from '@yaks/member/space-people'
 import type { Space } from '@yaks/platform/directory-types'
@@ -105,9 +102,6 @@ import {
   setupOf,
   speaking,
   speechOf,
-  tied,
-  type Upgraded,
-  upgrading,
 } from './speech.ts'
 import type { Operator } from './operator-lent.ts'
 import { ownerOf } from '@yaks/operator/operator-access'
@@ -119,38 +113,9 @@ import { meta } from './speaks.ts'
 import { bases, settled } from '@yaks/operator/operator-persona'
 import { keyed } from './platform-keys.ts'
 
-/** The longest a call lasts, in minutes. */
-export let MINUTES = 10
-
-// A stream opened this long after the ring is the call's own, opened again
-// when its object restarted mid-call; a line that dropped is lost once its
-// stream has not opened again for this long.
-let RESUMED = 15_000
-
 // A line back within this many milliseconds was gone too briefly for the
 // caller to notice, and the call goes on without a word about it.
 let NOTICED = 3000
-
-// The calls whose line dropped in this object before they ended, and when:
-// each reported as lost unless its stream opens again first.
-let away = new Map<
-  string,
-  { at: number; cancel: () => void }
->()
-
-// A line the provider carries streams audio all the while, silence included;
-// one that sent nothing for this many milliseconds was let go without a
-// close, as the socket of a stream whose request ended before it was
-// answered never closes.
-let QUIET = 10_000
-
-// The call each line in this object carries, by the provider's name for the
-// call: a line opened again for it ends the one it replaced.
-let carried = new Map<string, () => void>()
-
-/** How often a call charges its line and what it heard since it last did, in
- * milliseconds. */
-export let CHARGED = 10_000
 
 /** What the Operator says when a call's stream comes back mid-call. */
 export let BACK = "Sorry, I lost you for a moment. I'm back."
@@ -352,160 +317,6 @@ export let streamDoor = async (req: Request, env: Env, now = Date.now()) => {
   })
 }
 
-/** Text as it is said aloud: no Markdown, and a link named rather than
- * read out. */
-export let plain = (text: string) =>
-  text
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/https?:\/\/\S+/g, 'the link')
-    .replace(/^\s*(#+|[-*]|\d+\.)\s+/gm, '')
-    .replace(/[*_`~]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-
-// A sentence ends at its stop and the space after it; what is left waits for
-// more words.
-let SENTENCE = /^(.+?[.!?])(?:["')\]]*)\s+/s
-
-/** A call in progress, as the Operator's host speaks to it. */
-export type Call = {
-  id?: string
-  /** words the Operator wrote while answering this call's caller */
-  typed: (text: string) => void
-  /** the Operator's model stopped writing for a step, such as a tool call:
-   * what it wrote is said now rather than after the step */
-  paused: (willCall?: boolean) => void | Promise<void>
-  /** the Operator's answer, once its turn ended */
-  answered: (text: string) => void
-  /** whether the caller is waiting on an answer */
-  waiting: () => boolean
-  /** the call ended */
-  ended: Promise<void>
-  /** on a line many share, `name` began speaking */
-  spoke?: (name: string) => void
-  /** the caller began sharing their `camera` or `screen`, or none: stopped */
-  seeing?: (source?: string) => void
-  /** nothing proves who hears it ({@link vouched}): answers are texted */
-  unproven?: boolean
-}
-
-/** How long one of the caller's turns waited, in milliseconds from their
- * last word: for the first sound played back, and for the first of the
- * answer itself (not an acknowledgement). */
-export type Timed = { first?: number; answer?: number; asked?: true }
-
-/** What every call needs from the world around it. */
-export type Around = {
-  /** the call, as the provider names it */
-  call: string
-  /** the phone provider's side of the call, the socket its audio streams
-   * over and how it speaks; none on a call a talking model's own line
-   * carries, whose audio never passes here */
-  stream?: { wire: Socket; line: Line }
-  /** the caller's words, given to the Operator */
-  ask: (text: string) => Promise<void>
-  /** on a line many share, the account there that began speaking */
-  spoke?: (account: string) => void
-  /** what is said when the call is answered */
-  hello: string
-  /** what the call used since it was last charged: seconds of the line and
-   * the dollars of what it heard, every CHARGED and as it ends */
-  charge: (used: { seconds: number; heard: number }) => Promise<void>
-  /** what the call used in all, how its turns were timed, and what ended
-   * it (`stop`, `close 1000`, `error`, `quiet`, `left`, `again`, `ended`
-   * or `us`),
-   * once it ends */
-  done: (
-    call: { seconds: number; heard: number; turns: Timed[]; ended: string },
-  ) => Promise<void>
-  /** hang the call up; false where its provider no longer held it */
-  hangup: () => Promise<boolean | void>
-  minutes?: number
-  /** Time for the last microphone frames to be transcribed after End. */
-  drain?: number
-  /** how often it charges, in milliseconds: CHARGED */
-  every?: number
-  /** how long a dropped line waits for its stream to open again before the
-   * call is reported lost, in milliseconds: RESUMED */
-  back?: number
-  /** how long a line sends nothing before the call is lost, in
-   * milliseconds: QUIET */
-  quiet?: number
-  /** the caller's browser opened the line: nobody opens it again, and one
-   * that never sent a frame was left before the call was answered */
-  browser?: boolean
-  report?: (error: unknown) => void
-  /** the clock its timers and turns run on: the runtime's */
-  time?: Clock
-}
-
-// What a call hears with: it closes its stream, never waiting on the turns
-// it was still hearing.
-type Heard = Omit<Turns, 'end'>
-
-/** A call heard and spoken around the Operator's own model. */
-export type Talk = Around & {
-  /** audio heard a turn at a time */
-  listen: (told: Told) => Heard
-  /** text spoken as raw samples in the line's format */
-  say: (
-    text: string,
-    signal?: AbortSignal,
-  ) => Promise<ReadableStream<Uint8Array>>
-  /** Each line spoken to the caller, or heard from them. */
-  note?: (
-    text: string,
-    said: boolean,
-    key?: string,
-    parts?: Fragment[],
-  ) => Promise<void>
-  hearing?: Told['hearing']
-  /** what is said, one after another, when a caller's turn has had no
-   * answer for `wait` milliseconds */
-  ack?: string[]
-  /** how long a caller waits in silence before an acknowledgement: WAIT */
-  wait?: number
-}
-
-/** The Operator's own tools, as another model working for the caller calls
- * them (@yaks/operator/operator-offering `tools`). */
-export type Tools = Awaited<ReturnType<Operator['tools']>>
-
-/** A call a model hears and speaks itself, asking the Operator. */
-export type Talking = Around & {
-  /** its stream, opened on `opens`: the call's `hello`, the model's first
-   * words, said before it hears the caller (@yaks/speech `talk`) */
-  talk: (told: Talked, opens: string) => Talker
-  /** Raw speech for feedback on a line we carry. */
-  say?: Talk['say']
-  /** its status tools beside `ask`, each answered by reading */
-  looks?: Look[]
-  /** the Operator's own tools, for a larger model the talking model hands
-   * hard requests to on its provider's side (`BACKEND`) */
-  tools?: Tools
-  /** each line said on the call, the caller's or (`said`) the model's, for
-   * their conversation, settled once it is kept there */
-  note: NonNullable<Talk['note']>
-  hearing?: Talked['hearing']
-  /** the model's words so far in the line it is saying, `key` the line's,
-   * which its kept line (`note`) is given too */
-  saying?: (text: string, key: string, start?: number) => void
-  /** that someone asked for notes of the call (`TAKE_NOTES`), kept so they
-   * are written once it ends */
-  notes?: () => Promise<void>
-  /** Pass the words heard in the browser through to its chat tools. */
-  verbatim?: boolean
-  activity?: (state: VoiceState) => void
-  failed?: () => void
-}
-
-// The least audio sent to the line at once: a tenth of a second in its
-// format.
-let chunkOf = (format: Line['format']) =>
-  format.rate / 10 * (format.encoding == 'linear16' ? 2 : 1)
-
-let GOODBYE = 'I have to go now. Call me back any time.'
-
 /** What the Operator says to fill a wait the caller would notice, a
  * different line each time. */
 export let ACKS = [
@@ -514,10 +325,6 @@ export let ACKS = [
   'Just a moment, please.',
   'Bear with me.',
 ]
-
-// How long a caller hears nothing after their turn before an
-// acknowledgement fills it: a quick answer comes with none.
-let WAIT = 2000
 
 let CALL = { request: 'operator call' }
 
@@ -538,389 +345,6 @@ export let APART = {
   kept: 'The answer is in your chat on yaks dot app.',
   unsent:
     'I could not text you the answer. It is in your chat on yaks dot app.',
-}
-
-// The codes a socket closes with on purpose: done, going away, or none given.
-let CLEAN = [1000, 1001, 1005]
-
-// What a caller hears when their request fails on our side, a different
-// line each time it fails again, never the error's own words.
-let SORRY = [
-  "Hmm, I'm sorry, something went wrong on our end and I couldn't do that. It's been reported.",
-  "I'm sorry, I'm still running into errors with that. Someone is looking into it.",
-  'Apologies, that failed again on our side. You could try me again a little later, or send it as a text.',
-]
-let sorry = (n: number) => SORRY[Math.min(n, SORRY.length - 1)]
-
-// What a talking model is given when the Operator could not be asked, for
-// it to tell the caller in its own words.
-let FAILED =
-  'That failed because of an error on our side, which has been reported. Tell them so in a sentence of plain words, without anything technical, and do not ask them to repeat it.'
-
-// Nothing on a call is refused to the caller: a refusal there is a write of
-// ours the platform would not take, and is reported like any failure.
-let reporter = (o: Around) => o.report ?? ((e: unknown) => defect(e, CALL))
-
-// A socket's events come from the runtime after the call's request was
-// answered: each listener runs, and reports, in the call's invocation.
-let held = (socket: Socket) => tied(socket, CALL)
-
-// What every call shares: the caller's audio taken off the wire (`hear`),
-// audio played to them, each turn timed from their last word, the time
-// limit, what it used charged as it goes (`heard` answers what hearing has
-// cost so far), and the call ended once (`close`). The provider says a call
-// stopped when it ends, but not that it says so before it closes the line,
-// so a line closed cleanly ends the call quietly. One that fails, or closes
-// any other way before the call ended, is a stream the call lost, unless the
-// provider opens it again: it does when the object carrying it restarts, as
-// every deploy restarts it, and the call says it is back, ending the line it
-// replaced if this object still carries it. A line that goes quiet is lost
-// the same way: the stream its provider opened again may have been given
-// up before it was answered, whose socket never closes. A browser that gives
-// up its socket before it is answered (End pressed, the page left) leaves
-// one the same way, but it never sent a frame and opens no other: the
-// caller left, and the call ends without a loss. So does a line that went
-// quiet after it said it was put aside (`away`): a browser whose page was
-// hidden, which may stop its microphone (as a phone's browser does), the
-// caller having left the page. A restarted
-// object's wait dies with it; a stream it cannot open again is refused at
-// the door, which reports it.
-let carry = (
-  o: Around,
-  hear: (audio: Uint8Array) => void,
-  heard: () => number,
-  close: () => void,
-) => {
-  let report = reporter(o)
-  let wire = o.stream && held(o.stream.wire)
-  let line = o.stream?.line
-  let time = o.time ?? system
-  away.get(o.call)?.cancel()
-  away.delete(o.call)
-  if (wire) carried.get(o.call)?.()
-  let lost = (error: Error) =>
-    away.set(o.call, {
-      at: time.now(),
-      cancel: time.after(o.back ?? RESUMED, () => {
-        away.delete(o.call)
-        report(error)
-      }),
-    })
-  let started = time.now(), over = false
-  let timers: (() => void)[] = []
-  let later = (ms: number, f: () => void) => timers.push(time.after(ms, f))
-  let turns: Timed[] = []
-  let turn: { at: number; timed: Timed } | undefined
-  let finished: () => void
-  let ended = new Promise<void>((resolve) => finished = resolve)
-  let used = { seconds: 0, heard: 0 }
-  let charge = () => {
-    let last = used
-    used = { seconds: (time.now() - started) / 1000, heard: heard() }
-    return o.charge({
-      seconds: used.seconds - last.seconds,
-      heard: used.heard - last.heard,
-    }).catch(report)
-  }
-  let charging = () =>
-    later(o.every ?? CHARGED, () => {
-      charge()
-      charging()
-    })
-  charging()
-  // A call whose line the talking model carries is hung up once this side
-  // lets it go, unless it ended: the caller would be left talking to a
-  // model with no Operator behind it. Its stream may close uncleanly as the
-  // caller hangs up, so `dropped` is reported only where the call was still
-  // held, or hanging it up could not say.
-  let finish = (ended = 'us', dropped?: Error) => {
-    if (over) return
-    over = true
-    if (carried.get(o.call) == again) carried.delete(o.call)
-    for (let cancel of timers) cancel()
-    close()
-    try {
-      wire?.close(1000)
-    } catch {
-      // Already closed by the other side.
-    }
-    if (!wire && ended != 'ended') {
-      o.hangup().then((held) => {
-        if (dropped && held !== false) report(dropped)
-      }, (error) => {
-        if (dropped) report(dropped)
-        report(error)
-      })
-    }
-    Promise.all([charge(), o.done({ ...used, turns, ended }).catch(report)])
-      .finally(finished)
-  }
-  let again = () => finish('again')
-  let heardAt = time.now(), sent = false, aside = false
-  let listening = (ms: number) =>
-    later(ms, () => {
-      let left = heardAt + (o.quiet ?? QUIET) - time.now()
-      if (left > 0) return listening(left)
-      if (o.browser && !sent) return finish('left')
-      if (aside) return finish('away')
-      lost(new Error(`A call's line went quiet before it ended`))
-      finish('quiet')
-    })
-  if (wire) {
-    carried.set(o.call, again)
-    listening(o.quiet ?? QUIET)
-  }
-  let draining = false
-  wire?.addEventListener('message', (event) => {
-    heardAt = time.now()
-    sent = true
-    if (draining || over) return
-    let frame: Frame = line!.frame(String(event.data))
-    if (frame.away !== undefined) aside = frame.away
-    if (frame.audio) hear(frame.audio)
-    if (frame.speaker) o.spoke?.(frame.speaker)
-    if (frame.stop && o.drain) {
-      draining = true
-      hear(new Uint8Array(line!.format.rate * 2))
-      return later(o.drain, () => finish('stop'))
-    }
-    if (frame.stop) finish('stop')
-  })
-  wire?.addEventListener('close', ({ code }) => {
-    if (!over && !CLEAN.includes(code ?? 1005)) {
-      lost(new Error(`A call's line closed with ${code} before it ended`))
-    }
-    finish(`close ${code ?? 1005}`)
-  })
-  wire?.addEventListener('error', () => {
-    if (!over) lost(new Error(`A call's line failed before it ended`))
-    finish('error')
-  })
-  // The first sound of a turn's answer, timed from the caller's last word;
-  // `answer` false for an acknowledgement.
-  let timed = (answer: boolean) => {
-    if (!turn) return
-    let ms = time.now() - turn.at
-    turn.timed.first ??= ms
-    if (answer) turn.timed.answer ??= ms
-  }
-  // When the audio given to the line so far has played: it plays as fast as
-  // it is spoken, from when it reaches the line or the end of what came
-  // before, whichever is later.
-  let rate = line && perSecond(line.format)
-  let ends = 0
-  return {
-    report,
-    ended,
-    finish,
-    later,
-    over: () => over,
-    /** the caller's turn ended `ago` seconds before now */
-    stopped: (ago = 0) => {
-      turn = { at: time.now() - ago * 1000, timed: {} }
-      turns.push(turn.timed)
-    },
-    /** what played since the turn ended was an acknowledgement, and the
-     * turn asked the Operator */
-    acked: () => {
-      if (!turn) return
-      delete turn.timed.answer
-      turn.timed.asked = true
-    },
-    /** audio played to the caller, the answer's unless `answer` is false */
-    play: (audio: Uint8Array, answer = true, audible = true) => {
-      if (!audio.length || over || !wire) return
-      wire.send(line!.play(audio))
-      if (rate) {
-        ends = Math.max(ends, time.now()) +
-          Math.round(audio.length / rate * 1000)
-      }
-      if (audible) timed(answer)
-    },
-    /** when what was given to the line has played: now, where nothing
-     * plays or the line is the talking model's own */
-    ends: () => Math.max(ends, time.now()),
-    /** audio began playing on a line the talking model carries */
-    plays: (answer: boolean) => !over && timed(answer),
-    /** stop what is playing */
-    clear: () => {
-      ends = 0
-      wire?.send(line!.clear())
-    },
-    /** at the time limit, `goodbye` said and the call hung up */
-    limit: (goodbye: () => void) =>
-      later((o.minutes ?? MINUTES) * 60_000, () => {
-        goodbye()
-        later(6000, () => o.hangup().catch(report))
-      }),
-  }
-}
-
-/**
- * One call's conversation, heard and spoken around the Operator's own model:
- * the caller's turns given to the Operator, and what it writes spoken back a
- * sentence at a time, what it wrote before a tool said before the tool runs.
- * A turn with nothing said for `wait` is acknowledged, said then, so in the
- * voice the Operator has then; a caller who starts talking stops whatever is
- * playing.
- */
-export let converse = (o: Talk): Call => {
-  let asked = false, streamed = false, buffer = '', failed = 0
-  // The caller's turns, and whether anything was said since the last ended.
-  let turn = 0, spoke = false, acks = 0
-  // Each barge-in starts a new generation; speech of an older one is dropped.
-  let generation = 0
-  let chain = Promise.resolve()
-  let stream: Heard | undefined
-  // The call's greeting plays before the caller is heard: what they say
-  // over it, a hello or the sound of picking up, starts no turn, which
-  // would stop the greeting and have the Operator answer with its own.
-  let opens = o.stream && plain(o.hello)
-    ? first(o.stream.line.format)
-    : undefined
-  let chunk = o.stream ? chunkOf(o.stream.line.format) : 800
-  let c = carry(
-    o,
-    (audio) => stream?.send(opens ? opens.heard(audio) : audio),
-    () => stream?.spent().dollars ?? 0,
-    () => {
-      feedback.clear()
-      stream?.close()
-    },
-  )
-  let queue = (play: (mine: number) => Promise<void>) => {
-    let mine = generation
-    chain = chain.then(() =>
-      mine == generation && !c.over() ? play(mine) : undefined
-    ).catch(c.report)
-  }
-  // `lead` is told the audio as it is given to the line, and that it all was.
-  let speak = (
-    text: string,
-    answer = true,
-    lead?: typeof opens,
-    signal?: AbortSignal,
-  ) => {
-    let words = plain(text)
-    if (!words || c.over()) return
-    spoke = true
-    queue(async (mine) => {
-      let held = new Uint8Array(0)
-      let started = false
-      let send = () => {
-        if (!held.length) return
-        lead?.said(held)
-        let audible = !o.stream || sounds(held, o.stream.line.format)
-        c.play(held, answer, audible)
-        if (audible) feedback.played(signal != undefined)
-        if (audible && !started) {
-          started = true
-          let text = spokenProse(words)
-          if (text) o.note?.(text, true).catch(c.report)
-        }
-        held = new Uint8Array(0)
-      }
-      try {
-        let reader = (await o.say(words, signal)).getReader()
-        while (true) {
-          let next = await reader.read()
-          if (mine != generation || c.over() || signal?.aborted) {
-            await reader.cancel()
-            return
-          }
-          if (next.done) break
-          let more = new Uint8Array(held.length + next.value.length)
-          more.set(held)
-          more.set(next.value, held.length)
-          held = more
-          if (held.length >= chunk) send()
-        }
-        send()
-      } catch (error) {
-        if (!signal?.aborted) throw error
-      } finally {
-        lead?.done()
-      }
-    })
-  }
-  let feedback = voiceFeedback(
-    (words, signal) => speak(words, false, undefined, signal),
-    c.report,
-    o.time,
-  )
-  let ack = o.ack ?? []
-  stream = o.listen({
-    start: () => {
-      generation++
-      feedback.clear()
-      c.clear()
-    },
-    hearing: o.hearing,
-    end: ({ text, key }) => {
-      if (!text || c.over()) return
-      c.stopped()
-      feedback.begin()
-      asked = true
-      streamed = false
-      buffer = ''
-      spoke = false
-      let mine = ++turn
-      if (ack.length) {
-        c.later(o.wait ?? WAIT, () => {
-          if (mine != turn || spoke || !asked) return
-          speak(ack[acks++ % ack.length], false)
-        })
-      }
-      let heard = o.note?.(text, false, key)
-      let requested = heard
-        ? heard.catch(c.report).then(() => o.ask(text))
-        : o.ask(text)
-      requested.catch((error) => {
-        c.report(error)
-        asked = false
-        feedback.clear()
-        speak(sorry(failed++))
-      })
-    },
-    lost: (why) => {
-      c.report(
-        new Lost(`A call's speech stream was lost: ${why.message}`, why),
-      )
-      c.finish()
-    },
-  })
-  c.limit(() => speak(GOODBYE))
-  speak(o.hello, false, opens)
-  return {
-    typed: (text) => {
-      if (!asked) return
-      streamed = true
-      buffer += text
-      let m
-      while ((m = SENTENCE.exec(buffer))) {
-        speak(m[1])
-        buffer = buffer.slice(m[0].length)
-      }
-    },
-    paused: (willCall) => {
-      if (!asked) return
-      if (buffer.trim()) speak(buffer, !willCall)
-      buffer = ''
-      if (willCall) {
-        c.acked()
-        return spoke ? chain.then(feedback.before) : feedback.before()
-      }
-    },
-    answered: (text) => {
-      feedback.done()
-      if (streamed) speak(buffer)
-      else speak(text)
-      buffer = ''
-      asked = streamed = false
-    },
-    waiting: () => asked,
-    ended: c.ended,
-  }
 }
 
 /** The one tool a talking model has: the Operator, given what the caller
@@ -1069,283 +493,16 @@ export let backed = (name: string, now: Date, zone?: string) =>
     clockItem(zone, now.getTime())
   } The clock was read at the start of the call. For the current time, use the ask tool for a fresh reading.`
 
-/**
- * One call's conversation with a model that hears and speaks itself: the
- * caller's audio goes to it and its audio to them, and what it asks of the
- * Operator (`ASK`) goes to their one conversation, the Operator's answer
- * given back for it to say. An answer that comes with nothing asked, such as
- * a helper's outcome, it says as it comes. Its stream opens on the call's
- * `hello`, the one greeting a call has: the model says it and hears the
- * caller only once it has, so a hello of theirs said over it, or the sound
- * of the line picking up, is not answered with a second.
- */
-export let talking = (o: Talking): Call => {
-  let pending: ((text: string) => void)[] = []
-  let talker: Talker | undefined
-  // On a line many share, who spoke last, whose words what is heard is kept
-  // as.
-  let who: string | undefined
-  // What the response under way heard and said, kept in the conversation in
-  // the order it was said: once the response ends, or before what it asks
-  // the Operator (`all`), so the caller's words come before the request made
-  // of them. What it says of an answer is what the caller heard of it. A
-  // line it said is kept once its audio has played (`due`), and the lines
-  // after it wait for it, so the chat shows its words as they are heard.
-  let time = o.time ?? system
-  let lines: {
-    text: string
-    said: boolean
-    key?: string
-    due?: number
-    parts?: Fragment[]
-  }[] = []
-  let kept = Promise.resolve()
-  let waiting: (() => void) | undefined
-  // The keys of its lines kept, whose captions are over.
-  let settled = new Set<string>()
-  let keep = (all = true) => {
-    waiting?.()
-    waiting = undefined
-    let now = time.now()
-    let at = all || c.over() ? -1 : lines.findIndex((l) => (l.due ?? 0) > now)
-    for (let l of lines.splice(0, at < 0 ? lines.length : at)) {
-      if (l.key) settled.add(l.key)
-      kept = o.note(l.text, l.said, l.key, l.parts)
-    }
-    if (lines.length) {
-      waiting = time.after(lines[0].due! - now, () => void keep(false))
-    }
-    return kept
-  }
-  // The words it is saying, captioned in the chat as the audio carrying
-  // them plays: each part once what reached the line before it has played.
-  let says = 0, saying: string | undefined
-  let captions: (() => void)[] = []
-  let caption = (text: string, start?: number) => {
-    if (!o.saying) return
-    let key = saying ??= `said ${++says}`
-    let show = () => {
-      if (!settled.has(key)) o.saying!(text, key, start)
-    }
-    let wait = c.ends() - time.now()
-    if (wait > 0) captions.push(time.after(wait, show))
-    else show()
-  }
-  let c = carry(
-    o,
-    (audio) => talker?.send(audio),
-    () => talker?.spent().dollars ?? 0,
-    () => {
-      feedback.clear()
-      keep()
-      talker?.close()
-    },
-  )
-  let generation = 0
-  let speak = async (text: string, signal: AbortSignal) => {
-    if (c.over()) return
-    let stream = o.stream
-    if (!stream || !o.say) return talker?.say(text)
-    let mine = generation
-    let reader = (await o.say(text, signal)).getReader()
-    let noted = false
-    while (true) {
-      let next = await reader.read()
-      if (next.done) {
-        if (!noted && !signal.aborted) {
-          throw new Error('Speech synthesis returned no audible feedback')
-        }
-        return
-      }
-      if (c.over() || mine != generation || signal.aborted) {
-        return reader.cancel()
-      }
-      let audible = sounds(next.value, stream.line.format)
-      c.play(next.value, false, audible)
-      if (audible && !noted) {
-        noted = true
-        feedback.played(true)
-        line(text, true)
-      }
-    }
-  }
-  let feedback = voiceFeedback(speak, c.report, time, c.ends)
-  let asking = false, latest = ''
-  let activity = (state: VoiceState) => {
-    if (!c.over()) o.activity?.(state)
-  }
-  let working = async <T>(read: () => Promise<T>, speaking = true) => {
-    activity('working')
-    let work = speaking ? feedback.work() : undefined
-    try {
-      if (work) await work.ready
-      return await read()
-    } finally {
-      if (work) await work.done()
-      if (!asking) activity('listening')
-    }
-  }
-  let line = (
-    text: string,
-    said: boolean,
-    key?: string,
-    parts?: Fragment[],
-  ) => {
-    lines.push({
-      text,
-      said,
-      key,
-      ...said ? { due: c.ends() } : {},
-      ...parts?.length ? { parts } : {},
-    })
-    if (said || o.activity || o.hearing) void keep(false)
-  }
-  let looks = new Map((o.looks ?? []).map((l) => [l.name, l]))
-  // What the caller asked, in their words, put to the Operator: its answer
-  // comes through `answered`.
-  let ask = async (input: string) => {
-    c.acked()
-    asking = true
-    let answer!: (text: string) => void
-    let answered = new Promise<string>((resolve) => answer = resolve)
-    pending.push(answer)
-    try {
-      await keep()
-      await o.ask(input)
-    } catch (error) {
-      let at = pending.indexOf(answer)
-      if (at >= 0) pending.splice(at, 1)
-      asking = pending.length > 0
-      c.report(error)
-      return FAILED
-    }
-    return await answered
-  }
-  talker = o.talk({
-    over: () => {
-      generation++
-      feedback.clear()
-      c.clear()
-      for (let cancel of captions.splice(0)) cancel()
-    },
-    stopped: (ago) => {
-      generation++
-      c.stopped(ago)
-      feedback.begin()
-      activity('working')
-    },
-    hearing: o.hearing &&
-      ((text, key, start) =>
-        o.hearing!(text && who ? `${who}: ${text}` : text, key, start)),
-    heard: (text, key, parts) => {
-      latest = text
-      line(who ? `${who}: ${text}` : text, false, key, parts)
-    },
-    saying: caption,
-    said: (text, parts) => {
-      line(text, true, saying, parts)
-      saying = undefined
-      captions = []
-    },
-    done: () => {
-      void keep(false)
-      if (!asking) activity('listening')
-    },
-    audio: (bytes) => {
-      let audible = !!o.stream && sounds(bytes, o.stream.line.format)
-      c.play(bytes, !asking, audible)
-      if (audible) feedback.played()
-    },
-    plays: () => {
-      c.plays(!asking)
-      feedback.played()
-    },
-    ended: () => c.finish('ended'),
-    call: (name, args, speaking) =>
-      working(async () => {
-        if (name == TAKE_NOTES.name) {
-          if (!o.notes) return `There is no tool called ${name}.`
-          return await o.notes().then(
-            () =>
-              'Noted. Keep listening: the notes are written from what is said once the call ends.',
-            (error) => {
-              c.report(error)
-              return FAILED
-            },
-          )
-        }
-        let look = looks.get(name)
-        if (look) {
-          return await look.read().catch((error) => {
-            c.report(error)
-            return FAILED
-          })
-        }
-        if (name != ASK.name) {
-          if (!o.tools) return `There is no tool called ${name}.`
-          return await keep().then(() => o.tools!.run(name, JSON.parse(args)))
-            .catch((error) => {
-              // A tool's refusal of what it was asked is its answer.
-              if (error instanceof CallError) return error.message
-              c.report(error)
-              return FAILED
-            })
-        }
-        let { request } = JSON.parse(args) as { request?: string }
-        let input = o.verbatim && latest ? latest : String(request ?? '')
-        return { text: await ask(input), from: 'the Operator' }
-      }, speaking !== false && name != TAKE_NOTES.name),
-    delegate: (request, speaking) =>
-      working(async () => ({
-        text: await ask(request),
-        from: 'the Operator',
-      }), speaking),
-    lost: (why) => {
-      let error = new Lost(`A call's talk stream was lost: ${why.message}`, why)
-      if (!o.stream && why.code != undefined) {
-        return c.finish(`close ${why.code}`, error)
-      }
-      c.report(error)
-      try {
-        if (!c.over()) o.failed?.()
-      } finally {
-        c.finish()
-      }
-    },
-    refused: (why) =>
-      c.report(
-        new Error(`A call's talk model refused what it was sent: ${why}`),
-      ),
-  }, o.hello)
-  c.limit(() => talker?.say(GOODBYE))
-  return {
-    typed: () => {},
-    paused: () => {},
-    answered: (text) => {
-      let next = pending.shift()
-      asking = pending.length > 0
-      if (next) return next(plain(text))
-      // Said as it comes.
-      talker?.say(plain(text), 'the Operator')
-    },
-    waiting: () => pending.length > 0,
-    ended: c.ended,
-    spoke: (name) => {
-      who = name
-      if (!c.over()) talker?.tell(`${name} is speaking.`)
-    },
-    seeing: (source) => {
-      if (!c.over()) talker?.see?.(source)
-    },
-  }
-}
-
 // A tool a talking model is given.
 type Tool = Setup['tools'][number]
 
 // The calls this object carries, by space and person: one each.
-let live = new Map<string, Call>()
+let live = new Map<string, Live>()
 let keyOf = (space: string, person: string) => `${space} ${person}`
+
+/** A call as this object keeps it: the provider's name for it, and whether
+ * nothing proves who hears it ({@link vouched}), so answers are texted. */
+export type Live = Call & { id: string; unproven?: true }
 
 /** The call a person is on with this space's Operator, if any. */
 export let callOf = (space: string, person: string) =>
@@ -1381,7 +538,7 @@ export let stepped = async (
 ) => (await waitingOn(store, session))?.paused(willCall)
 
 /** A client socket as Workers open one, its events run in the call's
- * invocation (speech.ts `upgrading`). */
+ * invocation (@yaks/workerd/socket). */
 export let upgraded = upgrading(CALL)
 
 // The WebSocket pair the runtime makes, declared structurally as build.ts does.
@@ -1444,11 +601,11 @@ export let calling = async (
     proven ? ticket : { ...ticket, first: undefined },
     space.operator ?? 'your Operator',
     Date.now(),
-    away.get(ticket.call)?.at,
+    dropped(ticket.call),
   )
   let turn = 0
   let key = keyOf(space.eid, ticket.person)
-  let call: Call | undefined
+  let call: Live | undefined
   // In a voice room, who spoke last: the words asked of the Operator are
   // theirs, as a room's are their writer's, and the call is told their name.
   // An ask, or a line kept, that may carry someone else's words is `heard`
@@ -1513,6 +670,7 @@ export let calling = async (
     call: ticket.call,
     ...room ? { spoke: room.spoke } : {},
     hello: opens.hello,
+    report: (error: unknown) => defect(error, CALL),
     minutes: opens.minutes,
     drain: o.drain,
     ...ticket.browser ? { browser: true } : {},
@@ -1739,16 +897,18 @@ export let calling = async (
     /** the browser connects to the talking model itself (`connect`) */
     sees,
     begin: (made: Call) => {
-      // What the Operator writes as it works is as private as its answer.
-      if (!proven) made = { ...made, unproven: true, typed: () => {} }
-      call = made
-      made.id = ticket.call
-      live.set(key, made)
+      call = {
+        ...made,
+        id: ticket.call,
+        // What the Operator writes as it works is as private as its answer.
+        ...proven ? {} : { unproven: true, typed: () => {} },
+      }
+      live.set(key, call)
     },
     /** what a talking model is set up with: who it is, and its tools */
     how,
     /** A call heard by a transcriber and spoken through text-to-speech. */
-    converses: (more: Pick<Talk, 'stream' | 'listen' | 'say'>) => {
+    converses: (more: Pick<Conversing, 'stream' | 'listen' | 'say'>) => {
       if (opens.began) note('', { began: true })
       return converse({
         ...around,
@@ -1765,6 +925,11 @@ export let calling = async (
       return talking({
         ...around,
         ...more,
+        names: {
+          ask: ASK.name,
+          notes: TAKE_NOTES.name,
+          answers: 'the Operator',
+        },
         verbatim: !!ticket.browser,
         activity: o.activity,
         failed: o.failed,
@@ -2062,7 +1227,9 @@ let openCall = async (
         }
         : {},
     })
-    let stream = { wire, line }
+    // The wire's events come from the runtime after the call's request was
+    // answered: each runs, and reports, in the call's invocation.
+    let stream = { wire: tied(wire, CALL), line }
     let say = saying(
       env,
       seen,
@@ -2225,9 +1392,7 @@ export let voiced = async (
   texted: () => Promise<{ id?: string }>,
 ) => {
   let call = callOf(request.space, request.person)
-  let on = call && (!request.call || !call.id || call.id == request.call)
-    ? call
-    : undefined
+  let on = call && (!request.call || call.id == request.call) ? call : undefined
   if (on && !on.unproven) {
     on.answered(text)
     return {}

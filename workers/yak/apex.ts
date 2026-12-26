@@ -439,7 +439,8 @@ export let routes = (env: Env): Passing[] => {
     ...on(SPEECH_SETUP, async (req) => {
       let at = await sell.platformOwner(req, env, 'a speech setup is checked')
       if (at instanceof Response) return at
-      let { speechOn, upgrading } = await import('./speech.ts')
+      let { speechOn } = await import('./speech.ts')
+      let { upgrading } = await import('@yaks/workerd/socket')
       let { speechSetup } = await import('@yaks/speech/speech-setup')
       return speechSetup(req, {
         on: speechOn(env),

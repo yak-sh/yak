@@ -102,7 +102,7 @@ export type Request = {
   answer?: string
   from_space?: string
   // The call whose talking model asked, in its words for the caller rather
-  // than the caller's own (operator-calls.ts `talking`).
+  // than the caller's own (@yaks/speech/talking).
   call?: string
   // On the `voice` channel, that the carriers vouched the caller holds the
   // number they called from (operator-calls.ts `Ticket`).

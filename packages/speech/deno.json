@@ -1,7 +1,9 @@
 {
   "publish": {
     "exclude": [
-      "**/*_test.ts"
+      "**/*_test.ts",
+      "testing.ts",
+      "call_fixture.ts"
     ]
   }
 }

@@ -3,6 +3,10 @@
   "version": "0.2.43",
   "exports": {
     ".": "./mod.ts",
+    "./call": "./call.ts",
+    "./converse": "./converse.ts",
+    "./talking": "./talking.ts",
+    "./testing": "./testing.ts",
     "./provider": "./provider.ts",
     "./service": "./service.ts",
     "./vocab": "./vocab.ts",
@@ -45,6 +49,7 @@
     "@yaks/model": "0.2.43",
     "@yaks/outside": "0.2.43",
     "@yaks/query": "0.2.43",
+    "@yaks/tools": "0.2.43",
     "@yaks/ui": "0.2.43",
     "@yaks/vocab": "0.2.43",
     "lucide": "1.31.0",

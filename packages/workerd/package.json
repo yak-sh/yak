@@ -14,6 +14,7 @@
     "./fetch": "./fetch.ts",
     "./gzip": "./gzip.ts",
     "./upgrade": "./upgrade.ts",
+    "./socket": "./socket.ts",
     "./defects": "./defects.ts",
     "./ended": "./ended.ts",
     "./hops": "./hops.ts",

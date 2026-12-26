@@ -1,11 +1,11 @@
 // Calls a talking model's own line carries (operator-carried.ts): its
-// webhook door's refusals, and one call joined without its audio.
-import { equal, test, until } from '@yaks/testing'
-import { OPENAI, type Socket, talk } from '@yaks/speech'
+// webhook door's refusals.
+import { equal, test } from '@yaks/testing'
+import { OPENAI } from '@yaks/speech'
 import { platform } from './directory-rows-probe.ts'
 import { stamp } from './directory.ts'
 import { endpoints } from './endpoints.ts'
-import { type Around, talking, type Ticket } from './operator-calls.ts'
+import type { Ticket } from './operator-calls.ts'
 import { carriedDoor } from './operator-carried.ts'
 
 let KEY = 'a probe key'
@@ -142,107 +142,3 @@ test(
   'a forged verstat vouches nobody on a line whose config does not say its attestation is proven',
   vouching(),
 )
-
-// One carried call: the Operator's conversation around a stream joined to
-// the call, its socket a stand-in a test speaks into.
-let carried = (
-  hangup: () => Promise<boolean> = () => Promise.resolve(true),
-) => {
-  let on: Record<string, ((e: { data?: unknown; code?: number }) => void)[]> =
-    {}
-  let sent: unknown[] = []
-  let socket: Socket = {
-    send: (data) => void sent.push(JSON.parse(String(data))),
-    close: () => {},
-    addEventListener: (type, f) => void (on[type] ??= []).push(f),
-  }
-  let done: Parameters<Around['done']>[0][] = []
-  let hungUp = 0, asked: string[] = [], reported: unknown[] = []
-  let call = talking({
-    call: 'rtc_1',
-    talk: (told, opens) =>
-      talk({
-        provider: OPENAI,
-        key: 'k1',
-        call: 'rtc_1',
-        instructions: 'Be the Operator.',
-        told,
-        opens,
-        open: () => socket,
-      }),
-    note: () => Promise.resolve(),
-    ask: (text) => Promise.resolve(void asked.push(text)),
-    hello: 'Hi.',
-    charge: () => Promise.resolve(),
-    done: (call) => Promise.resolve(void done.push(call)),
-    hangup: () => (hungUp++, hangup()),
-    report: (e) => void reported.push(e),
-  })
-  on.open.forEach((h) => h({}))
-  let tell = (...events: object[]) =>
-    events.forEach((e) =>
-      on.message.forEach((h) => h({ data: JSON.stringify(e) }))
-    )
-  let close = (code: number) => on.close.forEach((h) => h({ code }))
-  return { call, sent, done, reported, hungUp: () => hungUp, tell, close }
-}
-
-test('a carried call says hello on the line, times its turns by when the model starts playing, and ends with the call', async () => {
-  let c = carried()
-  equal(c.sent, [{
-    type: 'response.create',
-    response: {
-      instructions:
-        'Say only the message below, without reading its source label aloud:\nHi.',
-      tool_choice: 'none',
-    },
-  }])
-  c.tell(
-    { type: 'input_audio_buffer.speech_started' },
-    { type: 'input_audio_buffer.speech_stopped' },
-    { type: 'output_audio_buffer.started' },
-  )
-  c.close(1000)
-  await c.call.ended
-  equal(c.done[0].ended, 'ended')
-  equal(typeof c.done[0].turns[0].answer, 'number')
-  // The call ended on the line: nothing is left to hang up.
-  equal([c.hungUp(), c.reported], [0, []])
-})
-
-test('a carried call whose stream drops is hung up, not left with a model alone', async () => {
-  let c = carried()
-  c.close(1006)
-  await c.call.ended
-  await until(() => c.reported.length == 1)
-  equal(c.hungUp(), 1)
-  equal(
-    (c.reported[0] as Error).message,
-    "A call's talk stream was lost: the stream closed: 1006",
-  )
-})
-
-test('a carried call whose stream closes uncleanly as the caller hangs up is not reported lost', async () => {
-  let c = carried(() => Promise.resolve(false))
-  c.close(1006)
-  await c.call.ended
-  await new Promise((r) => setTimeout(r))
-  equal([c.hungUp(), c.reported, c.done[0].ended], [1, [], 'close 1006'])
-})
-
-test('a carried call whose stream drops is reported when hanging up fails, and a model’s error always is', async () => {
-  let c = carried(() => Promise.reject(new Error('unreachable')))
-  c.close(1006)
-  await until(() => c.reported.length == 2)
-  let gone = carried(() => Promise.resolve(false))
-  gone.tell({ type: 'error', error: { message: 'Broken.' } })
-  await until(() => gone.reported.length == 1)
-  equal(
-    [...c.reported, ...gone.reported].map((e) => (e as Error).message),
-    [
-      "A call's talk stream was lost: the stream closed: 1006",
-      'unreachable',
-      "A call's talk stream was lost: Broken.",
-    ],
-  )
-})

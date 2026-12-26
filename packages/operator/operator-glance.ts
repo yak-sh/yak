@@ -2,7 +2,7 @@
 // newest of the person's conversation, the work the Operator has going for
 // them and how far it got, what waits on them in their Updates, and their
 // apps. It is told the newest of the conversation as the call starts
-// (operator-calls.ts `talking`), and looks up any of it with its status tools
+// (@yaks/speech/talking), and looks up any of it with its status tools
 // (`looks`). All of it is read: every action stays with the Operator,
 // which the voice asks (operator-calls.ts `ASK`).
 import { line } from '@yaks/query'

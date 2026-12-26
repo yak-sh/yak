@@ -32,7 +32,8 @@ import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { reserved } from './model-spend.ts'
 import { modelAccess } from './models.ts'
-import { paused, speechOf, tied, upgrading } from './speech.ts'
+import { paused, speechOf } from './speech.ts'
+import { tied, upgrading } from '@yaks/workerd/socket'
 import { keyed } from './platform-keys.ts'
 
 let LISTEN = { request: 'speech listen' }

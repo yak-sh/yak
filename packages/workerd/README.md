@@ -68,6 +68,7 @@ These subpaths serve a Worker made from a config:
 | `@yaks/workerd/shared`      | `inFlight`, `sharing`, `refreshing`: a read under way shared within its invocation, and its answer kept as a value after                                                                                                                                                        |
 | `@yaks/workerd/timing`      | `clock`, `timed`: a request's stopwatch, and its stages on the answer as `Server-Timing`                                                                                                                                                                                        |
 | `@yaks/workerd/waits`       | `waiting`, `watching`: what a request stands on now and what it waited on, so a stalled answer names where it stands                                                                                                                                                            |
+| `@yaks/workerd/socket`      | `upgrading`: opens a WebSocket to an outside service; `tied`: runs a socket's events in the invocation that opened it                                                                                                                                                           |
 | `@yaks/workerd/stalls`      | `answering`, `stalled`: an invocation's bindings, each call of which answers within its wait or fails with its stall filed in the tracker                                                                                                                                       |
 | `@yaks/workerd/bounded-env` | `boundedEnv`: a Worker's bindings, each bucket and queue call bounded, once however often it is asked                                                                                                                                                                           |
 
@@ -382,6 +383,16 @@ try {
 It creates a `WebSocketPair`, accepts the server half, and returns
 `{ socket, response }`, with HTTP 101 and the client half on the response. It
 throws if the runtime does not provide `WebSocketPair`.
+
+## Opening a WebSocket to a service
+
+`upgrading(tags)`, from `@yaks/workerd/socket`, answers a function that opens a
+socket to a URL through `fetch` with `Upgrade`, which can send an
+`authorization` header where `new WebSocket` cannot. A service that refuses the
+upgrade fires `error` with its `status` and words. The socket's events run in
+the invocation that opened it, and their failures report with `tags`;
+`tied(socket, tags)` does the same for a socket already open. Hold what you send
+until `open`: earlier frames are dropped.
 
 ## When the graph lives in a Durable Object
 
