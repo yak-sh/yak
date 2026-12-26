@@ -587,9 +587,10 @@ several. A **sitting** is one agent's run at one ask.
 
 `./feature` is the pure half: `coverage` (features with at least one ask),
 `reached` (whether a sitting's calls reached for a feature), `recall` (over
-sittings, with an ask missed only when every sitting of it missed) and `due`
-(which asks to run now: those whose features read differently than at their last
-run, then the ones run longest ago).
+sittings: a feature missed in any sitting is missed, since a miss counts the
+first time and a hit is what is sat again before it is trusted) and `due` (which
+asks to run now: those whose features read differently than at their last run,
+then the ones run longest ago).
 
 `./feature-run` is the half that asks. `connected(url, as)` opens an MCP server
 as a connected agent meets it: the instructions its `initialize` answers and its
@@ -607,7 +608,9 @@ The file is `{asks: [{say, needs}], features?: [...]}`. The server's tools are
 features without being listed. The command prints coverage, each sitting's hit
 or miss with the tools it called, and recall with the tokens spent. `--out`
 keeps every sitting's calls and reply, a JSON line each, so a miss shows what
-the agent did instead.
+the agent did instead. Each names `shown`, a hash of the exact instructions and
+tool list its agent was given, written beside it as `<out>.<shown>.json`, so a
+request can be shown to flip when that text changes.
 
 ## Behavior map and ablation
 

@@ -1176,7 +1176,7 @@ export let commands: CliCommand[] = [{
   verb: 'features',
   title: 'Measure feature recall with real agents',
   description:
-    "Give a fresh agent each plain request of a file and score which features it reached for (./feature.ts), with the instructions and tools an MCP server hands a connected agent. Read-only calls are really made as the saved account; a call that would write is recorded and not sent. A sitting ends once its features were reached for, and a miss is sat again before it counts. Prints recall and tokens, and writes every sitting's calls and reply to `out`. It asks a model on the host's providers, so it spends plan use.",
+    "Give a fresh agent each plain request of a file and score which features it reached for (./feature.ts), with the instructions and tools an MCP server hands a connected agent. Read-only calls are really made as the saved account; a call that would write is recorded and not sent. A sitting ends once its features were reached for, a miss counts the first time, and a hit is sat again (`runs`) before its features are called found. Prints recall and tokens, and writes every sitting's calls and reply to `out`. It asks a model on the host's providers, so it spends plan use.",
   inputSchema: {
     type: 'object',
     additionalProperties: false,
@@ -1210,10 +1210,11 @@ export let commands: CliCommand[] = [{
         minimum: 1,
         description: 'model requests a sitting may make (default 4)',
       },
-      again: {
+      runs: {
         type: 'integer',
-        minimum: 0,
-        description: 'how many times a miss is sat again (default 1)',
+        minimum: 1,
+        description:
+          'sittings a request gets while it hits (default 2); a miss ends them',
       },
       jobs: {
         type: 'integer',
@@ -1276,7 +1277,7 @@ export let commands: CliCommand[] = [{
       let queue = [...asks]
       let work = async () => {
         for (let ask = queue.shift(); ask; ask = queue.shift()) {
-          for (let n = 0; n <= Number(args.again ?? 1); n++) {
+          for (let n = 0; n < Number(args.runs ?? 2); n++) {
             let s = await one(ask)
             sat.push(s)
             context.out(
@@ -1284,7 +1285,7 @@ export let commands: CliCommand[] = [{
                 s.missed.length ? `: ${s.missed.join(', ')}` : ''
               } (${s.actions.map((a) => a.name).join(' ')})`,
             )
-            if (!s.missed.length) break
+            if (s.missed.length) break
           }
         }
       }
@@ -1306,9 +1307,17 @@ export let commands: CliCommand[] = [{
         } read from cache)`,
       )
       for (let m of r.missed) {
-        context.out(`missed in every sitting: ${m.keys.join(', ')}: ${m.say}`)
+        context.out(`missed: ${m.keys.join(', ')}: ${m.say}`)
       }
       if (args.out) {
+        // The exact text the agent was given, by the hash each sitting names.
+        await writeTextFile(
+          `${args.out}.${door.shown}.json`,
+          JSON.stringify({
+            instructions: door.instructions,
+            tools: door.tools,
+          }),
+        )
         await writeTextFile(
           String(args.out),
           sat.map((s) => JSON.stringify({ ...s, model: args.model })).join(

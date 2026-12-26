@@ -116,9 +116,9 @@ let named = (pkg: string, a: Action) =>
 export type Sitting = { ask: Ask; actions: readonly Action[]; tokens: number }
 
 /** Recall over runs: of the features their asks needed, how many were reached,
- * the tokens spent, and each miss as its ask and the keys not reached. An ask
- * run more than once misses a feature only when every run missed it, since
- * agents vary. */
+ * the tokens spent, and each miss as its ask and the keys not reached. A feature
+ * missed in any run of an ask is missed: a miss counts the first time, and a
+ * hit is what is repeated before it is trusted. */
 export let recall = (
   features: readonly Feature[],
   sittings: readonly Sitting[],
@@ -141,7 +141,7 @@ export let recall = (
     let keys = ask.needs.filter((key) => by.has(key))
     needed += keys.length
     let lost = keys.filter((key) =>
-      !runs.some((r) => reached(by.get(key)!, r.actions))
+      runs.some((r) => !reached(by.get(key)!, r.actions))
     )
     if (lost.length) missed.push({ say: ask.say, keys: lost })
   }

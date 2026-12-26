@@ -19,6 +19,8 @@ import { type Ask, type Feature, reached } from './feature.ts'
 /** What a door hands an agent, and its tools really called. */
 export type Door = {
   instructions: string
+  /** a hash of the exact instructions and tool list the agent is given */
+  shown: string
   tools: (Tool & { readOnly: boolean })[]
   call: (name: string, args: Record<string, unknown>) => Promise<string>
   close: () => Promise<void>
@@ -36,8 +38,15 @@ export let connected = async (url: string, as?: string): Promise<Door> => {
     server.instructions(),
     server.list(),
   ])
+  let digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(JSON.stringify([instructions ?? '', listed])),
+  )
+  let shown = [...new Uint8Array(digest).slice(0, 8)]
+    .map((b) => b.toString(16).padStart(2, '0')).join('')
   return {
     instructions: instructions ?? '',
+    shown,
     tools: listed.map((t) => ({
       name: t.name,
       description: t.description ?? t.name,
@@ -72,6 +81,8 @@ export let toolFeatures = (
 /** What one sitting came to. */
 export type Sat = {
   say: string
+  /** the door's `shown`: the text this sitting's agent was given */
+  shown: string
   needs: readonly string[]
   reached: string[]
   missed: string[]
@@ -141,6 +152,7 @@ export let sit = async (o: {
   let got = needs.filter((f) => reached(f, made)).map((f) => f.key)
   return {
     say: o.ask.say,
+    shown: o.door.shown,
     needs: o.ask.needs,
     reached: got,
     missed: o.ask.needs.filter((key) => !got.includes(key)),
