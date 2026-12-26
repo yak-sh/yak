@@ -58,6 +58,8 @@ export let upkeep = (env: Env): Upkeep => ({
       await minutes(host, now)
       await allowed(host, now)
       await pointed(host)
+      let { relisted } = await import('./operator-line.ts')
+      await relisted(env)
       let { expireReferences } = await import('@yaks/selling/reference-files')
       await expireReferences(env.BLOBS, now.getTime())
       let { forgotten } = await import('@yaks/visits/arrivals')

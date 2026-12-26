@@ -1412,9 +1412,10 @@ the space's rows from its host.
 - `google-tools`: the tools a person's Google Calendar and Gmail connections
   give their Operator (`calendar_events`, `calendar_add`, `gmail_read`,
   `gmail_draft`, `gmail_label`).
-- A person's own phone numbers: `own-numbers`, which lists an account's numbers,
-  points their callbacks and opens the account that sends from one, and
-  `own-number-door`, which hears their texts.
+- A person's own phone numbers: `own-numbers`, which lists an account's numbers
+  (`relisted` does so later for a connection whose provider did not answer when
+  it was saved), points their callbacks and opens the account that sends from
+  one, and `own-number-door`, which hears their texts.
 - `machine`: the rows that let the machine linked to a space send through a
   connection. The door it calls is `@yaks/serving/machine-link`.
 - `calls`: how many calls went out through a `uses` link this month, and the

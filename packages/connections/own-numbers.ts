@@ -23,6 +23,7 @@
 // calls from Cloudflare's, which change: the person enters 0.0.0.0 there,
 // which lets any address call with the API password.
 import { type Bundle, type Comp, identityEid } from '@yaks/graph'
+import { Unsent } from '@yaks/host/senders'
 import { writes } from '@yaks/member'
 import {
   type Account,
@@ -39,12 +40,13 @@ import type { Space } from '@yaks/platform/directory-types'
 import { apex } from '@yaks/platform/host'
 import { opened, seal } from '@yaks/platform/seal'
 import { line as q } from '@yaks/query'
+import { SECRET } from '@yaks/secrets'
 import type { Meta } from '@yaks/store/meta'
 import { refuse } from '@yaks/tools/arguments'
 import { caught, observer } from '@yaks/workerd/defects'
 import { refusedFor } from './answers.ts'
 import type { ConnectionEnv, ConnectionReads } from './connection-reads.ts'
-import { CONNECTION, credential, known } from './mod.ts'
+import { CONNECTION, credential, known, REFUSED } from './mod.ts'
 
 /** A number a connection's account holds, as kept beside it. */
 export type Owned = {
@@ -97,6 +99,10 @@ export type OwnNumbers<E extends NumbersEnv> = {
   numbersOf: (env: E, connection: string) => Promise<Owned[]>
   /** The same, listed now where the connection was saved before they were. */
   numbersListed: (env: E, held: OwnLine) => Promise<Owned[]>
+  /** List the numbers of every working connection that has none kept, as when
+   * its provider did not answer while it was saved; how many it listed. One
+   * whose provider does not answer now is asked again the next time. */
+  relisted: (env: E) => Promise<number>
   /** The 10DLC campaign texts from `number` to many people are registered
    * under, a person's own or one a space bought; null while none is. */
   campaignOf: (env: E, number: string) => Promise<string | null>
@@ -450,6 +456,35 @@ export let ownNumbers = <E extends NumbersEnv>(
     }
   }
 
+  let relisted: OwnNumbers<E>['relisted'] = async (env) => {
+    let phones = await owned(env)
+    let names = Object.keys(phones)
+    if (!names.length) return 0
+    let rows = await meta(env).query(
+      q`.${CONNECTION}.integration=${names}&.${SECRET}.value&!${REFUSED}&*`,
+      { live: true },
+    )
+    let n = 0
+    for (let line of rows) {
+      let connection = line.entity.eid
+      let via = String(comp(line, CONNECTION).integration)
+      if ((await numbersOf(env, connection)).length) continue
+      try {
+        let account = await accountOn(env, { line, via, own: phones[via] })
+        if (!account) continue
+        await listed(env, via, connection, await account.lines())
+        n++
+      } catch (error) {
+        if (error instanceof Denied) await refusing(env, line, error.message)
+        // The call to the provider counted its silence (@yaks/outside).
+        else if (!(error instanceof Unsent)) {
+          caught(error, { request: 'list connection numbers', connection })
+        }
+      }
+    }
+    return n
+  }
+
   // Whether a connection held by `owner` may text for `space`.
   let speaks = async (env: E, space: Space, owner: string) =>
     owner == space.eid ||
@@ -477,10 +512,19 @@ export let ownNumbers = <E extends NumbersEnv>(
         await listed(env, held.via, connection, await account.lines())
       } catch (error) {
         if (error instanceof Denied) throw refuse('connection', error.message)
+        if (error instanceof Unsent) {
+          throw new Unsent(
+            `Their numbers are not listed yet: ${error.message}. The provider is slow, which passes; yaks.app asks it again every hour and keeps the list once it answers. Try again later.`,
+            error.retry.after,
+            error.detail,
+            { cause: error },
+          )
+        }
         throw error
       }
       return numbersOf(env, connection)
     },
+    relisted,
     campaignOf: async (env, number) => {
       let held = await host.directory(env).heldLine(number)
       if (held?.line.campaign) return held.line.campaign

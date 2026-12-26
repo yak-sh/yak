@@ -30,6 +30,7 @@ export let {
   repliesOf,
   lined,
   pointed,
+  relisted,
   unlining,
   accountFor,
 } = numbers

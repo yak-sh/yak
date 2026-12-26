@@ -37,6 +37,7 @@ import {
   numbersOf,
   phoneNumbers,
   phoneSend,
+  relisted,
   repliesOf,
 } from './operator-line.ts'
 import type { Ctx } from './tool.ts'
@@ -458,6 +459,20 @@ await answerText(env, space, {
   reply_to: '+12695550111',
 }, 'Legacy signup answer')
 let legacyAnswer = of('sendSMS').at(-1)!
+// While voip.ms does not answer, neither a read nor the hourly pass lists them;
+// the first pass it answers does.
+unavailable = () => Promise.resolve(new Response(null, { status: 503 }))
+let silentRead = await assertRejects(() => Promise.resolve(numbered.run({})))
+let silentPass = await relisted(env)
+unavailable = undefined
+let heardPass = await relisted(env)
+let passKept = await numbersOf(env, connection.entity.eid)
+let askedAfterPass = asked.length
+let idlePass = await relisted(env)
+let idleAsked = asked.length - askedAfterPass
+await local.apply(
+  retained.map((row) => ({ entity: row.entity, own_number: null })),
+)
 let pointedBeforeRead = of('setSMS').length
 let legacyListed = JSON.parse(await numbered.run({}) as string) as {
   number: string
@@ -756,6 +771,16 @@ test('the Operator lists the numbers of a connection saved before numbers were l
   assertEquals(legacyListed.map((n) => n.number).sort(), all)
   assertEquals(legacyKept.map((n) => n.number).sort(), all)
   assertEquals(pointedByRead, 0)
+})
+
+test('numbers a silent provider kept from being listed are listed once it answers', () => {
+  assertStringIncludes(String(silentRead), 'not listed yet')
+  assertEquals((silentRead as Error).name, 'Unsent')
+  assertEquals([silentPass, heardPass, idlePass, idleAsked], [0, 1, 0, 0])
+  assertEquals(
+    passKept.map((n) => n.number).sort(),
+    ['+12695550100', '+12695550111', '+12695550122'],
+  )
 })
 
 test("an inbound customer callback claiming a member's phone stays a sign-up without their seat", async () => {
