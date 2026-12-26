@@ -22,8 +22,12 @@ let EMPTY = 0n, GONE = 1n
 
 export type Marks = {
   add(text: string): void
+  /** `add` for a mark already computed, as a checkpoint replays it. */
+  addMark(value: bigint): void
   has(text: string): boolean
   delete(text: string): void
+  /** `delete` for a mark already computed. */
+  deleteMark(value: bigint): void
   /** Each mark held, in no order. */
   all(): Iterable<bigint>
   holds(mark: bigint): boolean
@@ -52,16 +56,20 @@ export let marks = (): Marks => {
     for (let value of old) if (value > GONE) put(value)
   }
   let holds = (value: bigint) => slots[at(value)] == value
+  let addMark = (value: bigint) => {
+    if (used * 3 > slots.length * 2) grow()
+    put(value)
+  }
+  let deleteMark = (value: bigint) => {
+    let i = at(value)
+    if (slots[i] != EMPTY) slots[i] = GONE
+  }
   return {
-    add: (text) => {
-      if (used * 3 > slots.length * 2) grow()
-      put(mark(text))
-    },
+    add: (text) => addMark(mark(text)),
+    addMark,
     has: (text) => holds(mark(text)),
-    delete: (text) => {
-      let i = at(mark(text))
-      if (slots[i] != EMPTY) slots[i] = GONE
-    },
+    delete: (text) => deleteMark(mark(text)),
+    deleteMark,
     all: function* () {
       for (let value of slots) if (value > GONE) yield value
     },

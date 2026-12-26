@@ -29,14 +29,19 @@ let DAY = 86_400_000
 // The connections a Worker's request holds at once.
 let LANES = 6
 
-type Member = { key: string; size: number; etag: string; uploaded: string }
-let memberOf = ({ key, size, etag, uploaded }: Version): Member => ({
+export type Member = {
+  key: string
+  size: number
+  etag: string
+  uploaded: string
+}
+export let memberOf = ({ key, size, etag, uploaded }: Version): Member => ({
   key,
   size,
   etag,
   uploaded: uploaded.toISOString(),
 })
-let versionOf = (member: Member): Version => ({
+export let versionOf = (member: Member): Version => ({
   ...member,
   uploaded: new Date(member.uploaded),
 })

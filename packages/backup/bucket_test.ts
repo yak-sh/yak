@@ -7,12 +7,14 @@ import {
   bucketEntries,
   type Files,
   filesOf,
+  pagedFiles,
   type Reference,
   settledOf,
   SMALL,
 } from './bucket.ts'
 import { backup, type Payload, restore, type Root } from './mod.ts'
 import type { Version } from '@yaks/blob/version'
+import type { Checkpoints } from './paged-types.ts'
 
 let identity = await generateIdentity()
 let recipient = await identityToRecipient(identity)
@@ -281,4 +283,56 @@ test('a large file is sent as it is read', async () => {
   ok(pinned)
   equal(pulled, chunks)
   ok(ahead <= 8 * MB, `${ahead} bytes were held`)
+})
+
+// Checkpoints as storage keeps them: JSON, so a value that is not JSON fails.
+let checkpoints = () => {
+  let kept = new Map<string, string>()
+  let work: Checkpoints = {
+    get: <T>(name: string) =>
+      Promise.resolve(
+        kept.has(name) ? JSON.parse(kept.get(name)!) as T : undefined,
+      ),
+    put: <T>(name: string, value: T) =>
+      Promise.resolve(void kept.set(name, JSON.stringify(value))),
+  }
+  return work
+}
+
+test('a paged copy restores what bucketEntries does, one page at a time', async () => {
+  let big = 'x'.repeat(SMALL + 1)
+  let { bucket, held } = await filled({
+    a: 'one',
+    b: 'old',
+    c: big,
+    d: 'four',
+    e: 'five',
+  })
+  let source = pagedFiles({ name: 'f', bucket }, 2)
+  let work = checkpoints()
+  let files: Record<string, string> = {}
+  let read: [Version, string][] = []
+  let cursor: string | undefined
+  let pages = 0
+  for (;;) {
+    let page = await source.page(cursor, work)
+    pages++
+    for (let entry of page.entries) {
+      let body = await entry.open()
+      let settled = await settledOf({ body, metadata: entry.metadata })
+      if (settled) {
+        for (let [version, text] of read) {
+          if (settled.stands(version)) files[version.key] = text
+        }
+        continue
+      }
+      for await (let file of filesOf({ body, metadata: entry.metadata })) {
+        read.push([file.version, await new Response(file.body).text()])
+      }
+    }
+    if (!page.next) break
+    cursor = page.next
+  }
+  ok(pages > 5)
+  equal(files, texts(held))
 })
