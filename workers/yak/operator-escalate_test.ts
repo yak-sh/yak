@@ -1146,8 +1146,7 @@ test("a reply by text, kept as its writer's item, is raised with the person the 
     },
     {
       entity: { eid: sent },
-      operator_text: { person },
-      text: { from: ours, to: number },
+      text: { from: ours, to: number, for: person },
       doc: { body: 'When could you see him?' },
     },
     {

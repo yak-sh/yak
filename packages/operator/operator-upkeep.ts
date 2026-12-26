@@ -120,6 +120,11 @@ export let upkeep = (
       )
       return filed(REQUESTS, () => requestBackfill(store))()
     },
+    // How its people's own numbers are used, and whom each text was sent for,
+    // in @yaks/phone's words.
+    phones: pass(async () =>
+      (await import('./phone-move.ts')).phoneBackfill(store)
+    ),
     // What a conversation raised, in @yaks/session's `escalation`.
     escalations: pass(async () =>
       (await import('./operator-escalation-move.ts')).escalationBackfill(store)
@@ -210,12 +215,15 @@ export let opening = async (store: OperatorStore): Promise<void> => {
     { sessionBackfill },
     { requestBackfill },
     { ATTACHMENTS },
+    { phoneBackfill },
   ] = await Promise.all([
     import('./operator-summary-move.ts'),
     import('./operator-session-move.ts'),
     import('./operator-request-move.ts'),
     import('./attachment-move.ts'),
+    import('./phone-move.ts'),
   ])
+  await all('operator phones', () => phoneBackfill(store))
   await all('operator summaries', () => summaryBackfill(store))
   // The attachment pass reads the files older rows list, so it goes first.
   if (!marked(store, ATTACHMENTS)) return

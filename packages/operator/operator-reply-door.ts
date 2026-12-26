@@ -139,7 +139,9 @@ export let operatorReply = async (
     })
   }
   let member = String(
-    comp(letter, texted ? 'operator_text' : 'operator_letter')!.person,
+    texted
+      ? comp(letter, 'text')!.for
+      : comp(letter, 'operator_letter')!.person,
   )
   let options = args.options as Receiving
   let id = options?.id ?? crypto.randomUUID()

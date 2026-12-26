@@ -70,7 +70,6 @@ import { attemptState, seqOf } from '@yaks/session/status'
 import { drawnFiles, keptOf } from './operator-files.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Sending } from './operator-send.ts'
-import { phoneTexts } from './phone-move.ts'
 import { channeled } from './channel-move.ts'
 import { escalationsMoved } from './operator-escalation-move.ts'
 import {
@@ -2655,7 +2654,6 @@ export let inspectIn = async (
 
 /** Every row an older release wrote moved now, for a caller that needs them. */
 export let caughtUp = async (store: Store): Promise<void> => {
-  await phoneTexts(store.g)
   await channeled(store.g, store.marks)
   await escalationsMoved(store)
 }

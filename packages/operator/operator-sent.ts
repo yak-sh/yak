@@ -108,9 +108,7 @@ export let senderFor = (
 let stored = async (g: Graph, person: string, eid: string) => {
   let [row] = await g.get([eid])
   if (!row?.text || !row.deliver) return
-  let author = row.operator_text
-    ? (row.operator_text as Comp).person
-    : (row.deliver as Comp).to
+  let author = (row.text as Comp).for ?? (row.deliver as Comp).to
   return author == person ? row : undefined
 }
 
@@ -145,7 +143,7 @@ let receipt = (row: Bundle) => {
     id,
     to,
     ...(row.text as Comp).cut ? { cut: CUT } : {},
-    ...row.operator_text ? { from } : {},
+    ...(row.text as Comp).for ? { from } : {},
     delivery: deliveryProgress(row, 'the texting service'),
     ...(row.deliver as Comp).withdrawn ? { draft: row.doc } : {},
   })
@@ -186,17 +184,9 @@ export let textOutbox = (
         text: {
           to,
           at: new Date().toISOString(),
-          ...line ? { from: line.from, via: line.via } : {},
+          ...line ? { from: line.from, via: line.via, for: person } : {},
           ...cut ? { cut } : {},
         },
-        ...line
-          ? {
-            operator_text: {
-              person,
-              ...context?.session ? { session: context.session } : {},
-            },
-          }
-          : {},
         deliver: { to: line?.recipient ?? person },
         $was: { text: { '': null } },
       }

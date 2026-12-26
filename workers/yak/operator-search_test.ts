@@ -39,7 +39,7 @@ await store.g.apply([
   ...[
     ['wake', 'for'],
     ['operator_letter', 'person'],
-    ['operator_text', 'person'],
+    ['text', 'for'],
     ['deliver', 'to'],
     ['draft', 'by'],
   ].map(([comp, by]) => one({ [comp]: { [by]: person } })),

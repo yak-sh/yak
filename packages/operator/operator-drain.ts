@@ -16,7 +16,6 @@ import {
   SLICE,
   tick as pause,
 } from '@yaks/durable-object/alarm'
-import { phoneTexts } from './phone-move.ts'
 import { channeled } from './channel-move.ts'
 import { wakesJudged } from './operator-heard-wakes.ts'
 import { watchRecords } from './operator-watches.ts'
@@ -72,7 +71,6 @@ export let drain = async (
   let upkeepAt = upkeepWait == null
     ? null
     : Date.now() + Math.max(1000, upkeepWait)
-  await around('phone texts', () => phoneTexts(g))
   await around('channels', () => channeled(g, marks))
   // A firing is the store's own write, as every other write the Operator
   // keeps of itself is. None fires until each set before steered turns marked

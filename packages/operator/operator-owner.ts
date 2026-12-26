@@ -59,6 +59,7 @@ export const OWNED: [string, string, string?][] = [
   // Retired, kept on a wake until contraction (./vocab.ts).
   ['operator_ask', 'person'],
   ['operator_letter', 'person'],
+  // Retired, kept until its store has moved it (./phone-move.ts).
   ['operator_text', 'person'],
   ['operator_contact', 'person'],
   ['operator_approval', 'person'],
@@ -69,6 +70,12 @@ export const OWNED: [string, string, string?][] = [
   ...ASSIGNED.map((
     name,
   ): [string, string, string] => [name, 'assignee', 'filed']),
+]
+/** What names its person only where the property is there: a memory of theirs,
+ * and a text sent for them, beside texts that name nobody. */
+export const NAMED: [string, string][] = [
+  ['operator_memory', 'person'],
+  ['text', 'for'],
 ]
 /** What is nobody's to read as a person: the store's own tally of what every
  * person's conversations spent (@yaks/spend). */
@@ -120,10 +127,10 @@ let paths = (person: string) => {
   let writer = or(
     ...WORKING.map((c) => eq(`created.via.${c}.person`, person)),
   )
-  let memory = eq('operator_memory.person', person)
+  let own = NAMED.map(([name, by]) => `${name}.${by}`)
   return {
     claimed: and(
-      or(absent('operator_memory.person'), memory),
+      ...own.map((at) => or(absent(at), eq(at, person))),
       ...UNREAD.map(absent),
       ...names.map((path) => path.claimed),
       or(
@@ -133,7 +140,7 @@ let paths = (person: string) => {
       ),
     ),
     named: or(
-      memory,
+      ...own.map((at) => eq(at, person)),
       ...names.map((path) => path.named),
       and(made, writer),
     ),
@@ -190,7 +197,7 @@ export let visibleOwner = (
 let NAMING = [
   ...new Set([
     ...OWNED.flatMap(([name, , comp = name]) => [name, comp]),
-    'operator_memory',
+    ...NAMED.map(([name]) => name),
     ...UNREAD,
   ]),
 ]
@@ -219,9 +226,11 @@ let ref = (b: Bundle | undefined, comp: string, prop: string) => {
 // nobody.
 let named = (b: Bundle | undefined): (string | null)[] => {
   if (!b || dead(b)) return []
-  let memory = ref(b, 'operator_memory', 'person')
   return [
-    ...memory ? [minted(memory) ? memory : null] : [],
+    ...NAMED.flatMap(([name, by]) => {
+      let v = ref(b, name, by)
+      return v ? [minted(v) ? v : null] : []
+    }),
     ...UNREAD.flatMap((name) => b[name] ? [null] : []),
     ...OWNED.flatMap(([name, by, comp = name]) => {
       if (!b[name]) return []

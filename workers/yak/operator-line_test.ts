@@ -259,7 +259,7 @@ await receive(
 )
 await service.drain()
 let [sent] = of('sendSMS').concat(of('sendMMS'))
-let [kept] = await store.g.read('.operator_text&*')
+let [kept] = await store.g.read('.text.for&*')
 let [fork] = await store.g.read(ql`.spawned.parent=${rootOf(eid, person)}`)
 let ofFork = await conversationOf(store, '/at', fork.entity.eid)
 
@@ -647,7 +647,7 @@ test("a fork's text goes from the person's own number, signed as their assistant
   )
   let text = kept.text as Record<string, unknown>
   assertEquals([
-    (kept.operator_text as { person: string }).person,
+    text.for,
     text.from,
     text.to,
   ], [

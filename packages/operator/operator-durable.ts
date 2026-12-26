@@ -20,6 +20,7 @@ import { blobSchema } from '@yaks/blob'
 import { prefixes } from '@yaks/id'
 import { REQUESTS } from './operator-request-move.ts'
 import { CHANNELS } from './channel-move.ts'
+import { PHONES } from './phone-move.ts'
 import { ESCALATIONS } from './operator-escalation-move.ts'
 import { CLOSED } from './operator-chat-move.ts'
 import { SUMMARIES } from './operator-summary-move.ts'
@@ -306,6 +307,7 @@ export let operatorStores = ({ config, load, vocabFacets, embedder }: {
             [NUMBERED]: 'done',
             [CHANNELS]: 'done',
             [ESCALATIONS]: 'done',
+            [PHONES]: 'done',
             [SUMMARIES]: 'done',
             [CLOSED]: 'done',
             [SESSIONS]: 'done',

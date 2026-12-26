@@ -110,7 +110,7 @@ export let operatorLines = <E extends NumbersEnv, C extends LineCtx>(
   /**
    * The Operator's `phone_send`: a text to anyone, for the person it works
    * for, from their own connected number. It is kept in its store
-   * (`operator_text`), so a text back from that number comes into their
+   * (`text{for}`), so a text back from that number comes into their
    * conversation.
    */
   let phoneSend = (
@@ -233,8 +233,11 @@ export let operatorLines = <E extends NumbersEnv, C extends LineCtx>(
     dir: LineCtx['dir'],
     row: Bundle,
   ): Promise<Texter | undefined> => {
-    let { person } = row.operator_text as { person: string }
-    let { from, via } = row.text as { from: string; via: string }
+    let { from, via, for: person } = row.text as {
+      from: string
+      via: string
+      for: string
+    }
     let route = senderFor(row)
     let changed = {
       send: () =>
@@ -340,7 +343,7 @@ export let operatorLines = <E extends NumbersEnv, C extends LineCtx>(
     if (!from) throw new Error(`No number to answer ${to} from`)
     let { phone, paid } = await lineFor(env, space, from, request.via)
     let control = request.channel == 'control'
-    let person = String(comp(sent, 'operator_text').person ?? '')
+    let person = String(comp(sent, 'text').for ?? '')
     let me = person ? await host.directory(env).known(person) : null
     let body = control || introduced
       ? text
@@ -370,7 +373,7 @@ export let operatorLines = <E extends NumbersEnv, C extends LineCtx>(
   /**
    * The Operator's `phone_numbers`: the numbers on the phone account the
    * person it works for connected, and how it uses each, which it sets when
-   * asked. The setting is its own `operator_line` row; writing it there by any
+   * asked. The setting is its store's `own_number` row; writing it there by any
    * other means does the same (`pointed`, through operator_line_point).
    */
   let phoneNumbers = (
@@ -487,12 +490,12 @@ export let operatorLines = <E extends NumbersEnv, C extends LineCtx>(
           let was = used.find((u) => u.number == number.number)
           let row = (u: Used): Bundle => ({
             entity: {
-              eid: identityEid('operator_line', [connection, u.number]),
+              eid: identityEid('own_number', [connection, u.number]),
             },
-            operator_line: u,
+            own_number: u,
           })
           let written =
-            (await store.g.read(q`.operator_line.connection=${connection}`))
+            (await store.g.read(q`.own_number.connection=${connection}`))
               .length
           await store.g.apply([
             // A connection saved before numbers were listed keeps using its

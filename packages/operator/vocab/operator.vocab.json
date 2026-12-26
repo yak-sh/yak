@@ -1318,7 +1318,7 @@
     "operator_text": {
       "$id": "urn:uuid:1247f96a-4a7a-4dc0-abae-e1e36e0022a3",
       "component": true,
-      "description": "A text the Operator sent for a person from their own number to someone else, beside its `text{from, to, at, message_id, via}` and `doc{body}`: a text back from that number comes into that person's conversation.",
+      "description": "Retired: @yaks/phone's `text{for}`, which each store's copies move to (phone-move.ts). The person a text the Operator sent from their own number was sent for.",
       "properties": {
         "person": {
           "$id": "urn:uuid:4dfae2e0-e95c-4837-b2ce-412c51c36acd",
@@ -1332,33 +1332,13 @@
           "ref": "session",
           "death": "keep",
           "description": "The session that sent it."
-        },
-        "from": {
-          "$id": "urn:uuid:aca4dc00-165e-476b-a866-3bf306f0838b",
-          "type": "string",
-          "description": "The person's own number it went from, in E.164 form."
-        },
-        "to": {
-          "$id": "urn:uuid:094497e7-3df2-467e-a158-e8e6dcc49b6f",
-          "type": "string",
-          "description": "The number it went to, in E.164 form."
-        },
-        "at": {
-          "$id": "urn:uuid:ed1d01df-257b-4096-9cd1-487e9ad85026",
-          "type": "string",
-          "format": "date-time"
-        },
-        "message_id": {
-          "$id": "urn:uuid:1828ddbf-f2e0-428d-8cc4-47b0c5adca46",
-          "type": "string",
-          "description": "The provider's id for it."
         }
       }
     },
     "operator_line": {
       "$id": "urn:uuid:9cacc77d-3961-443a-934b-05849fb8d6d9",
       "component": true,
-      "description": "One of the numbers a person's own connected phone account holds (own_number in the directory), as the person chose for their Operator: outbound, its phone_send texts go from it; inbound, texts that reach it come to the Operator. Each is on only when true, and the two are independent. Its own setting, written by phone_numbers or any write to its store.",
+      "description": "Retired: the `outbound` and `inbound` of @yaks/phone's `own_number`, which each store's copies move to (phone-move.ts). How the Operator uses one of the numbers a person's own phone account holds.",
       "properties": {
         "connection": {
           "$id": "urn:uuid:2a7595f6-f5c9-4a49-8577-3ba57969981d",
@@ -1385,7 +1365,7 @@
           "description": "Whether texts that reach it come to the Operator: on, its SMS callback is pointed at yaks.app; off, its callback is left as the person had it, or put back."
         }
       },
-      "$comment": "operator-line.ts"
+      "$comment": "phone-move.ts"
     },
     "operator_handoff": {
       "$id": "urn:uuid:49ba6d3b-0bfb-4d6d-9b02-0242a4c4fe47",
@@ -1580,13 +1560,13 @@
     "operator_line_point": {
       "effect": true,
       "created": [
-        "operator_line"
+        "own_number"
       ],
       "changed": [
-        "operator_line.inbound"
+        "own_number.inbound"
       ],
       "removed": [
-        "operator_line"
+        "own_number"
       ],
       "tries": 3,
       "description": "Point the SMS callback of each of a connection's numbers taken inbound at yaks.app, and put back the callback of each that no longer is (operator-line.ts `pointed`)."

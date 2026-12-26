@@ -278,7 +278,9 @@ let repliedTo = async (
   let [sent] = await store.g.get([answers.about])
   let kind = kindOf(row)
   let member = String(
-    part<Comp | undefined>(sent, `operator_${kind}`)?.person ?? '',
+    (kind == 'text'
+      ? part<Comp | undefined>(sent, 'text')?.for
+      : part<Comp | undefined>(sent, 'operator_letter')?.person) ?? '',
   )
   if (!member || member == person) {
     throw refuse(

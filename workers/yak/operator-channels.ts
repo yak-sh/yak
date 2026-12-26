@@ -104,7 +104,6 @@ import { CallError } from '@yaks/tools/errors'
 import { fullFiles } from './usage.ts'
 import type { Operator } from './operator-lent.ts'
 import { counted, reached } from '@yaks/workerd/hops'
-import { phoneTexts } from '@yaks/operator/phone-move'
 import {
   intakeFailure,
   type OperatorStore,
@@ -1834,9 +1833,8 @@ export let textOf = async (
   { from, to }: { from: string; to: string },
   now = Date.now(),
 ) => {
-  await phoneTexts(store.g)
   let [row] = await store.g.read(
-    line`.operator_text&.delivered&.text.to=${from}&.text.from=${to}&.order=-text.at&.limit=1&*`,
+    line`.text.for&.delivered&.text.to=${from}&.text.from=${to}&.order=-text.at&.limit=1&*`,
   )
   let at = Date.parse(String(part<Comp>(row, 'text')?.at ?? ''))
   return row && now - at <= REPLYING ? row : undefined
@@ -2324,7 +2322,7 @@ export let handleChannels = (
       let [row] = await g.get([event.entity.eid])
       let line = part<{ connection?: string; number?: string } | undefined>(
         row ?? event.before,
-        'operator_line',
+        'own_number',
       )
       if (!line?.connection) return
       let { pointed } = await import('./operator-line.ts')

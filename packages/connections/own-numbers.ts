@@ -2,10 +2,11 @@
 // provider whose phone offers that (@yaks/phone `Own`), through the
 // integration of the same name. Connecting lists every number the account
 // holds as an `own_number` row beside the connection (`lined`) and changes
-// none of them. How an Operator uses each is its own setting, an
-// `operator_line{connection, number, outbound, inbound}` row in its store
-// (`chosen`): inbound, the number's callback is pointed here (`pointed`), and
-// put back as it was once it is no longer.
+// none of them. How an Operator uses each is its own setting, the
+// `own_number{connection, number, outbound, inbound}` row in its own store
+// (`chosen`), since two spaces can use one number differently: inbound, the
+// number's callback is pointed here (`pointed`), and put back as it was once
+// it is no longer.
 //
 // A callback is signed by nothing, so its ticket is the host's own seal naming
 // the connection and the number (./own-number-door.ts hears it).
@@ -165,7 +166,7 @@ export type OwnNumbers<E extends NumbersEnv> = {
   ) => Promise<{ connection?: string; number?: string } | null>
 }
 
-let OWN = 'own_number', LINE = 'operator_line'
+let OWN = 'own_number'
 
 let comp = (b: Bundle | undefined, name: string) => (b?.[name] ?? {}) as Comp
 
@@ -178,8 +179,8 @@ export let labelled = (n: { number: string; label?: string }): string =>
  * and its `account` is used both ways until the person chooses. */
 export let chosen = async (g: Settings, line: Bundle): Promise<Used[]> => {
   let connection = line.entity.eid
-  let used = (await g.read(q`.${LINE}.connection=${connection}&*`))
-    .map((b) => comp(b, LINE) as Used)
+  let used = (await g.read(q`.${OWN}.connection=${connection}&*`))
+    .map((b) => comp(b, OWN) as Used)
   let account = String(comp(line, CONNECTION).account ?? '')
   return used.length || !account.startsWith('+')
     ? used

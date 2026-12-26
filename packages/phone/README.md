@@ -84,14 +84,18 @@ equal(shown('+12695550142'), '(269) 555-0142')
 
 - `phone{number}` is a number in E.164 form (`+12695550142`) on the entity it
   reaches. On a person it is their mobile.
-- `own_number{connection, number, sms, label, callback, campaign}` is a number a
-  person's own account at a provider holds, as the host listed it when they
-  connected it (`Own`): whether it texts, what the account calls it, the URL its
-  texts went to before the host pointed them at itself, which they go back to
-  when it stops, and the 10DLC campaign id its texts to many people are
-  registered under. US carriers block those texts from a local number with no
-  campaign, so `campaign` is absent until the provider approves one. Its eid is
-  derived from `connection` and `number`, and it goes with its connection.
+- `own_number{connection, number, sms, label, callback, campaign, outbound,
+  inbound}`
+  is a number a person's own account at a provider holds, as the host listed it
+  when they connected it (`Own`): whether it texts, what the account calls it,
+  the URL its texts went to before the host pointed them at itself, which they
+  go back to when it stops, and the 10DLC campaign id its texts to many people
+  are registered under. US carriers block those texts from a local number with
+  no campaign, so `campaign` is absent until the provider approves one. Its eid
+  is derived from `connection` and `number`, and it goes with its connection. An
+  agent that uses the number keeps a row of its own for it in its own store:
+  `outbound`, it texts from it; `inbound`, texts that reach it come to the
+  agent.
 - `keyword_replies{start, stop, help}` is the words a number answers carrier
   keywords with, as its 10DLC campaign registers them, on the row that holds the
   number beside its `campaign`: the opt-in confirmation to JOIN, START or YES,
@@ -102,9 +106,10 @@ equal(shown('+12695550142'), '(269) 555-0142')
   shown, at `at`, by the Operator of `space` when one is named. Its eid is
   derived from `person` (`consentEid`), so a person has one consent; stopping
   texts removes it and leaves the number.
-- `text{from, to, at, message_id, rcs, via}` is one text message, its words in
-  @yaks/doc's `doc{body}`. A text that arrived carries the number it came from,
-  the number or RCS agent it reached, and the provider's id. A text that also
+- `text{from, to, at, message_id, rcs, via, for}` is one text message, its words
+  in @yaks/doc's `doc{body}`. `for` is the person an agent sent it for, from
+  their own number. A text that arrived carries the number it came from, the
+  number or RCS agent it reached, and the provider's id. A text that also
   carries @yaks/mail's `deliver{to}` asks to be sent to the `phone{number}` of
   `deliver.to`; its outcome is `delivered{at}` or `bounced{at, reason}`, the
   words a letter's outcome uses, so a host loads @yaks/mail's vocabulary beside

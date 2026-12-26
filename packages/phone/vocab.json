@@ -12,7 +12,7 @@
       "$id": "urn:uuid:e29a5cd9-71c6-4eb6-87c7-1409e45aa1ee",
       "component": true,
       "type": "object",
-      "description": "a phone number, as a component of what it reaches \u2014 on a person, their mobile, beside the `email{address}` they wear",
+      "description": "a phone number, as a component of what it reaches — on a person, their mobile, beside the `email{address}` they wear",
       "properties": {
         "number": {
           "$id": "urn:uuid:f00536ce-3037-4020-b595-28fe70177404",
@@ -78,6 +78,16 @@
           "examples": [
             "CX7Y2ZQ"
           ]
+        },
+        "outbound": {
+          "$id": "urn:uuid:df9d5662-0c17-4a1d-91f7-cf66a291ea87",
+          "type": "boolean",
+          "description": "whether the agent of the store that keeps this row texts from it; off unless true. Each agent's store keeps its own row for the number, apart from the listing beside the connection"
+        },
+        "inbound": {
+          "$id": "urn:uuid:68645a8c-e074-4ac8-9b61-ddf5112df7ad",
+          "type": "boolean",
+          "description": "whether texts that reach it come to the agent of the store that keeps this row; off unless true. On, its callback is pointed at the host; off, it is left as the person had it, or put back"
         }
       }
     },
@@ -212,6 +222,13 @@
           "$id": "urn:uuid:95e871b7-a5f6-45b2-ba6e-4bb278c72459",
           "type": "string",
           "description": "The transport that carried the message, scoping its opaque message_id."
+        },
+        "for": {
+          "$id": "urn:uuid:44451334-c9d8-4719-8581-55cebc584e20",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "the person it was sent for, when an agent sent it from that person's own number to someone else: a text back from that number is theirs"
         }
       }
     },

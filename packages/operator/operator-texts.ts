@@ -200,7 +200,7 @@ export let texting = <E extends NumbersEnv & Host, C extends TextCtx>(
       let eid = await spaceOf(store)
       let space = eid && await dir.at(eid)
       if (!space) throw new Error('Operator text has no space')
-      let own = row.operator_text as Comp | undefined
+      let own = (row.text as Comp).for
       let provider = own
         ? await host.outboundPhone(
           env,

@@ -10,6 +10,9 @@ export let BOUNDARIES = [
   'yak/store/credential-drafts/1',
   'yak/store/directory-index/1',
   'yak/store/operator-memory-owners/1',
+  // How an Operator uses a person's own numbers, and whom each text was sent
+  // for, in @yaks/phone's words (@yaks/operator/phone-move, T-11479).
+  'yak/store/operator-phones/1',
   'yak/store/operator-chat-words/1',
   'yak/store/directory-phone/1',
   'yak/store/phone-provider/1',
