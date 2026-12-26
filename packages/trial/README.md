@@ -629,12 +629,12 @@ whether a request exists, not whether an agent passed it.
 Every sitting is also kept in the graph as it returns:
 `sitting{say, door, model, shown, hash, needs, missed, pages, actions, reply, requests, at}`
 with its `usage`, so a miss shows what the agent called and read. `hash` covers
-the request and what the agent is shown of each feature it needs. `--due <n>`
-sits only the requests never sat at that door on that model, or whose hash
-differs from their last sitting's, then the `n` sat longest ago, so every
-feature is seen again within a known number of runs. `--file <project>` files
-one task per missed feature and door, `recall_miss{feature, door, sitting}`,
-where none is open.
+the request, what the agent is shown of each feature it needs and, for a
+connected agent, the server's instructions. `--due <n>` sits only the requests
+never sat at that door on that model, or whose hash differs from their last
+sitting's, then the `n` sat longest ago, so every feature is seen again within a
+known number of runs. `--file <project>` files one task per missed feature and
+door, `recall_miss{feature, door, sitting}`, where none is open.
 
 ```sh
 yak trial features plugins/yaks-app/asks.json --provider claude \

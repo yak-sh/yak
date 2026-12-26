@@ -253,8 +253,15 @@ export let featureCommand: Run = async (args, host, context) => {
     }
     let results: unknown[] = []
     let says = new Map(corpus.features.map((f) => [f.key, f.says]))
+    // What every sitting at the open door is shown before its request: the
+    // connector's instructions. A change there makes every request due.
+    let opening = ''
     let hashOf = (a: Pick<Ask, 'say' | 'needs'>) =>
-      fingerprint([a.say, a.needs.map((key) => says.get(key) ?? key)])
+      fingerprint([
+        opening,
+        a.say,
+        a.needs.map((key) => says.get(key) ?? key),
+      ])
     let project = args.file == null
       ? undefined
       : (await host.graph.address([String(args.file)])).get(
@@ -316,6 +323,7 @@ export let featureCommand: Run = async (args, host, context) => {
             `connected tool loading: ${offer.loading} (${offer.shown})`,
           )
         }
+        opening = offer ? await fingerprint(offer.instructions) : ''
         let ask = (
           door: Door,
           ask: Ask,
