@@ -56,7 +56,11 @@ let making =
       entity: { eid: 'p1' },
       post: { title: `worded: ${title(applied.find((b) => b.post))}` },
     }])
+    let nap = { dormant: false }
     let go = async (path: string, init?: RequestInit) => {
+      if (nap.dormant) {
+        return Response.json({ error: 'NotFound', ...nap }, { status: 404 })
+      }
       let request = new Request(`http://store${path}`, init)
       let url = new URL(request.url)
       try {
@@ -84,7 +88,7 @@ let making =
     let runs = (handler: string) =>
       g.read(`.effect.handler=${handler}` as '.post')
     let get = async (eid: string) => (await g.get([eid]))[0]
-    return { g, fx, time, store, hire, runs, get, errors }
+    return { g, fx, time, store, hire, runs, get, errors, nap }
   }
 let ask = (owner: string, more = {}) => ({
   handlers: ['post_note'],
@@ -561,6 +565,26 @@ for (let [kind, kept] of Object.entries(stores)) {
     await w.work()
     equal([(await row()).state, last], ['failed', [false, true]])
     equal(errors.length, 2)
+  })
+
+  test(`a worker whose store goes dormant ends at once, and its run waits there (${kind})`, async () => {
+    let { g, hire, runs, get, time, errors, nap } = made()
+    await g.apply([post])
+    let calls = 0
+    let w = hire({
+      post_note: (_e, _tx, write) => {
+        nap.dormant = calls++ == 0
+        return void write([{ entity: { eid: 'p1' }, post: { body: 'noted' } }])
+      },
+    })
+    // The clock never moves, so a worker that waited to ask again would hang.
+    equal([await w.work(), errors], [1, []])
+    nap.dormant = false
+    equal((await runs('post_note')).length, 1)
+    await time.advance(60_001)
+    equal(await w.work(), 1)
+    equal([((await get('p1')).post as Comp).body, errors], ['noted', []])
+    equal(await runs('post_note'), [])
   })
 
   test(`a deferred run waits without spending an attempt (${kind})`, async () => {

@@ -21,6 +21,7 @@ import {
   type Answer,
   type Claimed,
   type Door,
+  dormant,
   type Landing,
   lapsed,
   PATHS,
@@ -229,7 +230,8 @@ export type WorkerOpts = {
 
 export type Worker = {
   /** Take ready runs until there are none, and settle once every run taken
-   * has been answered; how many it took. An aborted signal takes no more. */
+   * has been answered; how many it took. An aborted signal takes no more, and
+   * neither does a store that has gone dormant. */
   work: (signal?: AbortSignal) => Promise<number>
 }
 
@@ -271,7 +273,7 @@ export let worker = (
       if (over || lost.signal.aborted) return
       cancel = time.after(Math.max(1, Math.floor(c.hold / 3)), () => {
         renewing = store.renew(c.run, c.token).catch((err) => {
-          if (lapsed(err, c.run)) lost.abort(err)
+          if (lapsed(err, c.run) || dormant(err)) lost.abort(err)
           else tell(err)
         }).then(beat)
       })
@@ -355,7 +357,7 @@ export let worker = (
           await store.answer(c.run, c.token, answer)
           return
         } catch (err) {
-          if (lapsed(err, c.run)) return
+          if (lapsed(err, c.run) || dormant(err)) return
           if (n == 5) return tell(err)
           await pause(backoff(n))
         }
@@ -432,6 +434,8 @@ export let worker = (
           await Promise.race([...going, heard])
           cancel()
         }
+      } catch (err) {
+        if (!dormant(err)) throw err
       } finally {
         await Promise.all(going)
       }

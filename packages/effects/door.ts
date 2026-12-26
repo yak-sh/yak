@@ -127,6 +127,14 @@ export type Landing =
 export let lapsed = (err: unknown, run: Eid): boolean =>
   err instanceof Stale && err.eid == run && err.comp == 'effect'
 
+/// dormant(Object.assign(new Error('in the trash'), { dormant: true })) -> true
+/// dormant(new Error('no route')) -> false
+/** Whether `err` is a store saying it sleeps, as an app's does in the trash.
+ * It takes nothing until it is woken, and its runs wait there: one a worker
+ * held is ready again once its claim lapses. */
+export let dormant = (err: unknown): boolean =>
+  err instanceof Error && 'dormant' in err && err.dormant === true
+
 // The most runs one claim looks at, past those it takes: settling a backlog
 // of spent ones is several claims' work.
 let PAGE = 32

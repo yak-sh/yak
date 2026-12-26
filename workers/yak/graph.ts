@@ -1733,10 +1733,11 @@ export class Store extends Durable {
   }
 
   // Asleep in the trash: the caller is told the call that wakes it, at the
-  // address the kernel says the app has now (door.ts `Served.at`).
+  // address the kernel says the app has now (door.ts `Served.at`). A worker
+  // reads `dormant` and leaves its runs for the restore (@yaks/effects/door).
   #missing(request: Request) {
     let message = inTrash(request.headers.get('x-yak-at'))
-    return json({ error: 'NotFound', message }, 404)
+    return json({ error: 'NotFound', message, dormant: true }, 404)
   }
 
   async #start(request?: Request) {

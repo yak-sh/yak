@@ -460,23 +460,30 @@ export let died = (
   }`
 
 /// named({ name: 'c', file: 'w/c_test.ts', failed: [{ name: 'a', file: 'w/a_test.ts' }, { name: 'b' }] })
-///   -> '\nERRORS\n\na => ./w/a_test.ts\n\nb\n\nc => ./w/c_test.ts\n'
-/// named({ name: 'c', failed: [{ name: 'a' }] }, true) -> '\nERRORS\n\na\n'
+///   -> '\nERRORS\n\na => ./w/a_test.ts\n\nb\n\nc => ./w/c_test.ts\n\nFAILED | ended before its report\n'
+/// named({ name: 'c', failed: [{ name: 'a' }] }, true) -> '\nERRORS\n\na\n\nFAILED | ended before its report\n'
 /// named({ name: 'c', failed: [] }, true) -> ''
+/// named({ name: 'c', failed: [] }, false, 'timed out') -> '\nERRORS\n\nc\ntimed out\n\nFAILED | ended before its report\n'
 /** The failures of a runtime that ended before its closing report, in that
  * report's own words: each test that failed, then the one it ended on, each
  * by its file where the runtime said it. A reader of the run's log
  * (bench/ci.ts `failing`) then knows what failed and where, as from a report
  * that came. A runtime the run `stopped`, because another stalled or the run
  * lost its parent, did not fail on the test it was on, so that one is not
- * named: named, it files a bug against whoever pushed last. */
+ * named: named, it files a bug against whoever pushed last. `why` is the error
+ * of the one it ended on, and a closing line keeps what another runtime says
+ * next from being read as part of it. */
 export let named = (
   { name, file, failed }: Pick<Progress, 'name' | 'file' | 'failed'>,
   stopped = false,
+  why = '',
 ) => {
   let said = [...failed, ...stopped ? [] : [{ name, file }]]
     .map((f) => f.file ? `${f.name} => ./${f.file}` : f.name)
-  return said.length ? `\nERRORS\n\n${said.join('\n\n')}\n` : ''
+  if (why && !stopped) said.push(`${said.pop()}\n${why}`)
+  return said.length
+    ? `\nERRORS\n\n${said.join('\n\n')}\n\nFAILED | ended before its report\n`
+    : ''
 }
 
 /// failures('a ... ok (1ms)\n\nERRORS\n\nb => ./a_test.ts\nError: no\n\n\nFAILED | 1 passed | 1 failed (2ms)\n', '') -> 'ERRORS\n\nb => ./a_test.ts\nError: no\n\n'
@@ -1113,6 +1120,7 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
       let said = named(
         progress[i],
         ending && i != stuck && !stopped.has(i),
+        i == stuck ? ended : why,
       )
       report(Deno.stdout, new TextEncoder().encode(said))
     }
@@ -1141,6 +1149,8 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
   let stopped = new Set<number>()
   // The platform that stalled, when that is why the run is ending.
   let stuck: number | undefined
+  // What it said as it ended the run.
+  let ended = ''
   // Ends the run: every platform ends, then each says what it said, so the
   // failure that came before a hang is in the report.
   let end = (why?: string, stalledAt?: number) => {
@@ -1148,6 +1158,7 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
     ending = true
     stuck = stalledAt
     if (why) {
+      ended = why
       console.error(why)
       failed.push(why)
     } else {

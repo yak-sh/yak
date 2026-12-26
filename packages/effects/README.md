@@ -583,6 +583,11 @@ Once a claim has lapsed and been retaken, or its run has been answered, every
 verb but `claim` throws `Stale` and writes nothing. A run is therefore delivered
 at least once and answered once.
 
+A store that sleeps, as an app's does in the trash, refuses every verb with
+`dormant: true` in its answer. A worker told so ends at once and reports
+nothing: the run it held stays in the store, ready again once the store is awake
+and the claim has lapsed.
+
 `doors(() => fx)` gives those verbs as POST handlers by path, for @yaks/api's
 `trusted` option. `remote(go)` from `@yaks/effects/work` reaches them over HTTP,
 and `worker(store, handlers).work()` takes runs until none is ready:
