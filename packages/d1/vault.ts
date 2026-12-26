@@ -85,6 +85,10 @@ export type D1Vault = {
   /** Permanently erase the active secrets and all saved versions of these eids. */
   erase: (eids: string[]) => Promise<void>
   all: () => Promise<[string, Sealed][]>
+  /** Every stored row, the salt's included, as D1 keeps it: still sealed, in one SELECT. */
+  rows: () => Promise<[string, string][]>
+  /** Put stored rows back exactly as they were sealed. For an empty vault under the same key. */
+  restoreRows: (rows: readonly (readonly [string, string])[]) => Promise<void>
   lock: <T>(eid: string, fn: () => Promise<T>) => Promise<T>
 }
 
@@ -525,6 +529,25 @@ export let d1Vault = <S extends Prepared<S>>(
           [r.k, JSON.parse(await open(r.k, r.v))] as [string, Sealed]
         ),
       )
+    },
+    rows: async () => {
+      let found = await run(
+        select({ cols: [col('k'), col('v')], from: table(VAULT) }),
+      )
+      return found.map((r) => [r.k, r.v] as [string, string])
+    },
+    restoreRows: async (rows) => {
+      let plans: Stmt[] = []
+      for (let at = 0; at < rows.length; at += 25) {
+        plans.push({
+          t: 'insert',
+          into: VAULT,
+          cols: ['k', 'v'],
+          rows: rows.slice(at, at + 25).map(([k, v]) => [val(k), val(v)]),
+          upsert: [{ on: [col('k')], set: { v: col('v', 'excluded') } }],
+        })
+      }
+      if (plans.length) await run(plans)
     },
     lock: (eid, fn) =>
       held(eid, async () => {
