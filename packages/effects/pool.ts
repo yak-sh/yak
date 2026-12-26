@@ -1610,21 +1610,26 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         )
         if (blocked) at = now + RECHECK
       }
-      if (other.length > 1) {
+    }
+    // Only a handler that owes a later run is asked for its earliest: one
+    // deferred run otherwise cost a read for every handler registered.
+    let left = other
+    while (left.length) {
+      let name = left[0]
+      if (left.length > 1) {
         let [scheduled] = await g.rows(
           and(
             eq(`${EFFECT}.state`, 'pending'),
-            available(other, waiting),
+            available(left, waiting),
             scheduledAt,
             window(1),
-            fields('entity.eid'),
+            fields(`${EFFECT}.handler`),
           ),
           { unordered: true, now },
         )
-        if (!scheduled) return Number.isFinite(at) ? Math.max(now, at) : null
+        if (!scheduled) break
+        name = String(scheduled[`${EFFECT}.handler`])
       }
-    }
-    for (let name of other) {
       let [run] = await g.rows(
         and(
           eq(`${EFFECT}.state`, 'pending'),
@@ -1638,6 +1643,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       )
       let next = Date.parse(String(run?.[`${EFFECT}.next`]))
       if (next < at) at = next
+      left = left.filter((other) => other != name)
     }
     return Number.isFinite(at) ? Math.max(now, at) : null
   }

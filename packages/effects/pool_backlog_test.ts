@@ -370,7 +370,7 @@ for (let at of [0, 60_000]) {
   })
 }
 
-let idleCost = async (count: number) => {
+let alarmCost = async (count: number, scheduled = false) => {
   let names = Array.from({ length: count }, (_, i) => `post_note_${i}`)
   let vocab = loadVocab([...pooledBlog.docs, {
     $defs: Object.fromEntries(names.map((name) => [name, {
@@ -385,6 +385,12 @@ let idleCost = async (count: number) => {
     await f.g.apply([
       run('failed', names[0], { state: 'failed', next: later }),
       run('unhandled', 'post_note', { next: later }),
+      ...scheduled
+        ? [
+          run('second', names[0], { next: new Date(120_000).toISOString() }),
+          run('first', names[1], { next: later }),
+        ]
+        : [],
     ], { trusted: true })
     f.fx.handle(Object.fromEntries(names.map((name) => [name, () => {}])))
     f.reset()
@@ -395,8 +401,14 @@ let idleCost = async (count: number) => {
   }
 }
 
-let few = await idleCost(2), many = await idleCost(40)
+let few = await alarmCost(2), many = await alarmCost(40)
 test('an idle alarm checks the queue at the same cost with many handlers', () => {
   assertEquals([few.at, many.at], [null, null])
   assert(many.reads <= few.reads + 1, JSON.stringify({ few, many }))
+})
+
+let sparse = await alarmCost(2, true), wide = await alarmCost(40, true)
+test('the next alarm finds the earliest retry without reading each idle handler', () => {
+  assertEquals([sparse.at, wide.at], [60_000, 60_000])
+  assert(wide.reads <= sparse.reads + 2, JSON.stringify({ sparse, wide }))
 })
