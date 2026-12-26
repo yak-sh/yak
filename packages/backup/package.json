@@ -7,7 +7,8 @@
     "./s3": "./s3.ts",
     "./b2": "./b2.ts",
     "./bucket": "./bucket.ts",
-    "./exclusions": "./exclusions.ts"
+    "./exclusions": "./exclusions.ts",
+    "./paged-types": "./paged-types.ts"
   },
   "runs": {
     ".": ["node", "worker"],

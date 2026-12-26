@@ -19,6 +19,8 @@ export type SourceEntry = {
   /** For a live source that can take a fresh cut on a cache miss: the
    * revision of the stream actually read to completion, if proven. */
   copiedRevision?(): string | undefined
+  /** Recognize a source-local failure that can be recorded without the entry. */
+  unavailable?(error: unknown): string | undefined
 }
 export type Source = {
   id: string
