@@ -1,18 +1,27 @@
 // The Operator's voices: ElevenLabs (@yaks/speech's `ELEVENLABS`) speaking a
 // line in any voice the account has, listing those voices, and designing or
 // cloning new ones, for voice auditions and voiced lines. It asks with the
-// person's own ElevenLabs (@yaks/serving/speech-account `ownKey`): a key they or their space
-// pasted, or the sign-in of ElevenLabs' MCP server they connected in the
-// space, whose account pays; else with yaks.app's own key (platform-keys.ts),
+// person's own ElevenLabs (@yaks/serving/speech-account `ownKey`): a key they
+// or their space pasted, or the sign-in of ElevenLabs' MCP server they
+// connected in the space, whose account pays; else with the host's own key,
 // charged to the space's budget (`speaking`). Designing and adding voices
 // take their own account only (`making`).
 //
 // What it makes is kept as Operator files in the space's files
-// (@yaks/operator/operator-kept `keepFile`) and attached beside the call that made
-// them (`madeFiles`), as an image made is (operator-images.ts): shown to the
-// person, listed among their files, and put in an app by library_add.
+// (operator-kept.ts `keepFile`) and attached beside the call that made them
+// (`madeFiles`), as an image made is: shown to the person, listed among their
+// files, and put in an app by library_add.
 import type { Put } from '@yaks/blob'
 import { ModelError } from '@yaks/model'
+import type { Role, Space } from '@yaks/platform/directory-types'
+import {
+  making,
+  type SpeechAccount,
+  type SpeechEnv,
+  voicing,
+} from '@yaks/serving/speech-account'
+import { attachmentId } from '@yaks/serving/space-file'
+import type { Tool } from '@yaks/session'
 import {
   clone,
   design,
@@ -22,20 +31,39 @@ import {
   SpeechError,
   voices,
 } from '@yaks/speech'
-import type { Tool } from '@yaks/session'
-import type { Space } from '@yaks/platform/directory-types'
-import type { Env } from './env.ts'
-import { attachmentBytes } from './build-door.ts'
-import { keepFile } from './channels-host.ts'
-import { madeFiles } from '@yaks/operator/operator-kept'
-import { type File } from '@yaks/operator/operator-files'
-import { attachmentId } from '@yaks/serving/space-file'
-import type { OperatorStore } from '@yaks/operator/operator-store'
-import { keyed } from './platform-keys.ts'
-import { making, voicing } from '@yaks/serving/speech-account'
-import { ownKey, speaking } from './speech.ts'
-import { type Ctx } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
+import type { AttachmentReads } from './operator-attachment-reads.ts'
+import type { File } from './operator-files.ts'
+import { madeFiles } from './operator-kept.ts'
+import type { OperatorStore } from './operator-store.ts'
+
+/** Who a voice tool is asked for, and the directory that knows their role. */
+export type VoicesAsker =
+  & Parameters<SpeechAccount<SpeechEnv>['ownKey']>[1]
+  & {
+    person: string
+    dir: { role: (space: Space, person: string) => Promise<Role | null> }
+  }
+
+/** What a host lends the voice tools: its speech account, and the space's
+ * files. */
+export type VoicesHost<E extends SpeechEnv> =
+  & Pick<SpeechAccount<E>, 'ownKey' | 'speaking'>
+  & Pick<
+    AttachmentReads<E, { person: string; role: Role | null }>,
+    'attachmentBytes'
+  >
+  & {
+    /** `env` with the host's own provider keys on it */
+    keyed: (env: E) => Promise<E>
+    keepFile: (
+      env: E,
+      space: Space,
+      name: string,
+      mime: string,
+      bytes: Put,
+    ) => Promise<File>
+  }
 
 // Spoken at once: about two minutes of speech.
 let MAX_TEXT = 2000
@@ -44,18 +72,19 @@ let CONNECT =
   'Speaking through ElevenLabs needs the person’s own ElevenLabs account: they sign in to it, or paste its key, at their space’s connections.'
 
 /** The voice tools a member's Operator holds, asked for `ctx.person`. */
-export let voiceTools = (
-  env: Env,
-  ctx: Pick<Ctx, 'person' | 'dir'>,
+export let voiceTools = <E extends SpeechEnv>(
+  host: VoicesHost<E>,
+  env: E,
+  ctx: VoicesAsker,
   space: Space,
   store: Pick<OperatorStore, 'g'>,
 ): Tool[] => {
   // ElevenLabs with the person's own key, else the platform's, or refused.
   let on = async () => {
     let got = await voicing(
-      await keyed(env),
+      await host.keyed(env),
       ELEVENLABS,
-      await ownKey(env, ctx, space, ELEVENLABS),
+      await host.ownKey(env, ctx, space, ELEVENLABS),
     )
     if (!got) throw refuse('connection', CONNECT)
     return got
@@ -74,7 +103,7 @@ export let voiceTools = (
     }
   }
   let kept = (name: string, mime: string, bytes: Put) =>
-    keepFile(env, space, name, mime, bytes)
+    host.keepFile(env, space, name, mime, bytes)
 
   return [
     {
@@ -142,7 +171,7 @@ export let voiceTools = (
           : undefined
         let file = await told(async () => {
           let { provider, key, own } = await on()
-          let said = await speaking(env, space, text, {
+          let said = await host.speaking(env, space, text, {
             provider,
             ...own ? { key } : {},
             voice,
@@ -270,7 +299,7 @@ export let voiceTools = (
           }
           let samples = await Promise.all(recordings.map(async (r) =>
             new Blob([
-              await attachmentBytes(env, space, r, {
+              await host.attachmentBytes(env, space, r, {
                 person: ctx.person,
                 role: await ctx.dir.role(space, ctx.person),
               }),

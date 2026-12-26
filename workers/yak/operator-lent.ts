@@ -72,7 +72,7 @@ import {
 } from './channels-host.ts'
 import { fire, tellAnswer } from '@yaks/operator/operator-hearing'
 import { fromWhom, speaker } from '@yaks/operator/operator-writers'
-import { acrossSpaces } from './build-door.ts'
+import { acrossSpaces, attachmentBytes } from './build-door.ts'
 import { reviewerTools } from '@yaks/operator/operator-proposal'
 import { operatorTexts, textPerson, textSend } from './operator-texts.ts'
 import { kept as kernelDir, whereaboutsShow } from './whereabouts.ts'
@@ -93,7 +93,9 @@ import {
 import { PLATFORMS } from './chat.ts'
 import { phoneNumbers, phoneSend } from './operator-line.ts'
 import { imageNew } from './operator-images.ts'
-import { voiceTools } from './operator-voices.ts'
+import { voiceTools } from '@yaks/operator/operator-voices'
+import { keyed } from './platform-keys.ts'
+import { ownKey, speaking } from './speech.ts'
 import { googleAccounts, googleTold, googleTools } from './operator-google.ts'
 import { apiCall, integrationsTold } from './operator-rooms.ts'
 import {
@@ -245,7 +247,11 @@ let hosted = (): Hosted =>
     phoneNumbers,
     phoneSend,
     imageNew,
-    voiceTools,
+    voiceTools: (...asked) =>
+      voiceTools(
+        { keyed, ownKey, speaking, keepFile, attachmentBytes },
+        ...asked,
+      ),
     googleAccounts,
     googleTold,
     googleTools,

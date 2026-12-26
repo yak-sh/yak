@@ -108,6 +108,8 @@ Each name below is an export of `@yaks/operator`.
   `operator-timing-browser`, `operator-activity`, `operator-activity-view`,
   `operator-reply-view`, `operator-approval-card`, `operator-contact-card`,
   `operator-copy-browser`, `entry-actions`, `entry-actions-browser`.
+- `operator-voices`: the tools that list, speak in, design and clone ElevenLabs
+  voices, over the speech account and files a host lends (`VoicesHost`).
 - Operator tools and turns: `operator-api-page`, `operator-door`,
   `operator-browser`, `operator-pages`, `operator-lend-browser`,
   `operator-page-image`, `operator-go`, `operator-go-tool`, `operator-go-step`,

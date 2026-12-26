@@ -42,6 +42,7 @@
     "./operator-model-worker": "./operator-model-worker.ts",
     "./operator-remote": "./operator-remote.ts",
     "./operator-worker-door": "./operator-worker-door.ts",
+    "./operator-voices": "./operator-voices.ts",
     "./operator-voice": "./operator-voice.ts",
     "./operator-voice-view": "./operator-voice-view.ts",
     "./operator-drafts": "./operator-drafts.ts",

@@ -1,4 +1,4 @@
-// The Operator's voices (operator-voices.ts), with ElevenLabs stood in for:
+// The Operator's voices (@yaks/operator/operator-voices), with ElevenLabs stood in for:
 // refused until the person connects their own ElevenLabs account, then a line
 // voiced with its key, charging the space nothing, and kept as an Operator
 // file beside its call, and voices listed.
@@ -11,7 +11,11 @@ import { directoryOf, stamp } from './directory.ts'
 import { endpoints } from './endpoints.ts'
 import { filesOf, keptOf } from '@yaks/operator/operator-files'
 import { operatorMemory } from './operator-testing.ts'
-import { voiceTools } from './operator-voices.ts'
+import { voiceTools as toolsOf } from '@yaks/operator/operator-voices'
+import { attachmentBytes } from './build-door.ts'
+import { keepFile } from './channels-host.ts'
+import { keyed } from './platform-keys.ts'
+import { ownKey, speaking } from './speech.ts'
 import { platform } from './testing.ts'
 import { connect, integrationEid, need } from '@yaks/connections'
 import type { D1Like } from '@yaks/d1'
@@ -62,8 +66,9 @@ await store.g.apply([
   },
   { entity: { eid: call }, entry: { session } },
 ], { trusted: true })
+let host = { keyed, ownKey, speaking, keepFile, attachmentBytes }
 let tools = Object.fromEntries(
-  voiceTools(env, { person, dir }, space, store).map((t) => [t.name, t]),
+  toolsOf(host, env, { person, dir }, space, store).map((t) => [t.name, t]),
 )
 let ctx = {
   session,
@@ -151,7 +156,7 @@ test('a line is voiced with the sign-in of the ElevenLabs MCP server they connec
     key: 'their-token',
   })
   let theirs = Object.fromEntries(
-    voiceTools(env, { person: someone, dir }, space, store).map((
+    toolsOf(host, env, { person: someone, dir }, space, store).map((
       t,
     ) => [t.name, t]),
   )
