@@ -8,12 +8,8 @@ import * as yaml from 'yaml'
 import type { Stash } from '@yaks/draft'
 import { directoryOf } from './directory.ts'
 import { platform } from './directory-probe.ts'
-import {
-  type Beside,
-  chatPage,
-  operatorAnswer,
-  storeAnswer,
-} from './operator-page.ts'
+import { type Beside } from '@yaks/operator/talk-side'
+import { chatPage, operatorAnswer, storeAnswer } from './operator-page.ts'
 import { type StoreDoor } from '@yaks/platform/routes'
 import { REACH } from '@yaks/dashboard/page-graph'
 import { talkAsked, talkRow, type Told } from '@yaks/operator/operator-talk'

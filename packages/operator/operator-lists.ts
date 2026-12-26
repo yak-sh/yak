@@ -121,3 +121,13 @@ export let needCount = (
   lists: Listed[],
   updates: { needs: boolean }[],
 ): number => waitsOf(lists) + updates.filter((u) => u.needs).length
+
+/** What `person`'s servers offer `space`'s Operator page, in two steps: how
+ * many lists it reaches and where their ids open, from the directory, and
+ * `read`, which asks every server at once and gives each list in its order.
+ * A page draws without waiting on `read` (./chat-page.ts). */
+export type Listing = {
+  size: number
+  mentions?: string
+  read: (wait?: number) => Promise<Listed[]>
+}

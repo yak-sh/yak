@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-// What the chat is doing now (yaks.app's operator-page.ts `talkPage`), at the top of the
+// What the chat is doing now (./talk-page.ts), at the top of the
 // pane at the page's right (yaks.app's frame.ts `Aside`): what the conversation is
 // doing, and the helpers it set going, each with its title, how it stands
 // and, while it works, its step and how long it has taken, or once it ended,

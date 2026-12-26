@@ -6036,6 +6036,9 @@ importers:
       '@yaks/wake':
         specifier: 0.2.43
         version: link:../wake
+      '@yaks/web':
+        specifier: 0.2.43
+        version: link:../web
       '@yaks/workerd':
         specifier: 0.2.43
         version: link:../workerd

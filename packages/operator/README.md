@@ -108,6 +108,11 @@ Each name below is an export of `@yaks/operator`.
   `operator-timing-browser`, `operator-activity`, `operator-activity-view`,
   `operator-reply-view`, `operator-approval-card`, `operator-contact-card`,
   `operator-copy-browser`, `entry-actions`, `entry-actions-browser`.
+- The chat's page: `chat-page` (a conversation as a page, over the reads its
+  host lends), `talk-page` (the frame every Operator page stands in, and what a
+  phone installs), `talk-side` (its side), `talk-beside` (the lists beside a
+  conversation), `operator-ways` (the card of ways to reach the Operator) and
+  `chat-script` (what the page runs).
 - Calls: `operator-call-doors` (a ring on the host's number, and the stream its
   provider opens with a sealed ticket), `operator-calls` (the call itself, by
   phone, browser or voice room), `operator-call-words` (its ticket, greeting,
@@ -243,6 +248,11 @@ let billing = destination({ kind: 'manage', tab: 'billing' })!
 equal(goPath(billing, 'ada'), '/manage/ada/billing')
 equal(destination({ kind: 'manage', tab: 'nowhere' }), undefined)
 ```
+
+`chatPages(host)` (`./chat-page`) draws the page itself, whole or its frame
+first. The host reads three things for it (`ChatHost`): the conversation, the
+lists the person's own servers offer, and whether the person is new and how they
+are alerted.
 
 ## App Operator API
 

@@ -4155,7 +4155,7 @@ export let directoryRows = (rows: {
       (await one(line`.entity.eid=${person}`))?.operator_alerts?.channel ??
         null,
     // When this person answered Not now to alerts offered on a device, or
-    // null (operator-page.ts `alertsOffer`).
+    // null (@yaks/operator/chat-page `alertsOffer`).
     alertsDeclined: async (person: string): Promise<string | null> =>
       (await one(line`.entity.eid=${person}`))?.operator_alerts?.declined ??
         null,

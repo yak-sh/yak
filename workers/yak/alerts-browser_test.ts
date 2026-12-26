@@ -3,7 +3,7 @@ import { assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { renderToStaticMarkup as render } from 'react-dom/server'
 import { LONG_WORK, offer } from '@yaks/operator/alerts-browser'
-import { alertsOffer } from './operator-page.ts'
+import { alertsOffer } from '@yaks/operator/chat-page'
 
 // The offer in the conversation, on a linkedom page, with a browser that can
 // be allowed and has not been: hidden until the Operator starts long work,

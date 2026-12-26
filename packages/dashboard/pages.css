@@ -739,10 +739,10 @@
       grid-template-columns: 8rem minmax(0, 1fr);
     }
   }
-  /* The Operator's chat app (operator-page.ts `chatPage`), in the frame
+  /* The Operator's chat app (@yaks/operator/chat-page), in the frame
      (frame.ts): one conversation filling the column, read down it with the
      box to write in held at the foot of the window, and at its right the
-     person's lists that do not wait on them (talk-beside.ts). Each pane scrolls within the
+     person's lists that do not wait on them (@yaks/operator/talk-beside). Each pane scrolls within the
      window; the whole side scrolls together (`.Sidebar_Scroll`). */
   .Talk_Back,
   .Talk_Show {
@@ -1067,7 +1067,7 @@
   .Update_Day {
     display: contents;
   }
-  /* A new chat's ways to start (operator-page.ts `chatPage`), just over the
+  /* A new chat's ways to start (@yaks/operator/chat-page), just over the
      box, which sits at the foot as in any chat. */
   .Talk_Starts {
     display: flex;
@@ -1087,7 +1087,7 @@
     min-height: var(--control-height);
     padding-block: .35rem;
   }
-  /* The offer of alerts over the box (operator-page.ts `alertsOffer`), one
+  /* The offer of alerts over the box (@yaks/operator/chat-page `alertsOffer`), one
      small line. Once
      taken, its word that alerts are on stands in the offer's place a few
      seconds, then fades and gives the room back (alerts-browser.ts). */

@@ -283,7 +283,13 @@
     "./operator-room-api": "./operator-room-api.ts",
     "./operator-integrations": "./operator-integrations.ts",
     "./operator-contacts": "./operator-contacts.ts",
-    "./operator-signup": "./operator-signup.ts"
+    "./operator-signup": "./operator-signup.ts",
+    "./talk-page": "./talk-page.ts",
+    "./talk-side": "./talk-side.ts",
+    "./talk-beside": "./talk-beside.ts",
+    "./operator-ways": "./operator-ways.ts",
+    "./chat-page": "./chat-page.ts",
+    "./chat-script": "./chat-script.ts"
   },
   "runs": {
     "./operator-chat": [
@@ -293,7 +299,6 @@
   "license": "Apache-2.0",
   "description": "A space's Operator, the agent that answers its people: the channels words reach it by, whose authority they carry, its tools, its settings and the chat beside an app.",
   "dependencies": {
-    "@yaks/outside": "0.2.43",
     "@yaks/alias": "0.2.43",
     "@yaks/anthropic": "0.2.43",
     "@yaks/api": "0.2.43",
@@ -321,6 +326,7 @@
     "@yaks/esbuild": "0.2.43",
     "@yaks/extension": "0.2.43",
     "@yaks/feedback": "0.2.43",
+    "@yaks/forms": "0.2.33",
     "@yaks/fp": "0.2.43",
     "@yaks/friends": "0.2.43",
     "@yaks/fts": "0.2.43",
@@ -340,11 +346,13 @@
     "@yaks/mail": "0.2.43",
     "@yaks/markdown": "0.2.43",
     "@yaks/mcp": "0.2.43",
+    "@yaks/mcp-client": "0.2.43",
     "@yaks/member": "0.2.43",
     "@yaks/memory": "0.2.43",
     "@yaks/model": "0.2.43",
     "@yaks/notify": "0.2.43",
     "@yaks/openai": "0.2.43",
+    "@yaks/outside": "0.2.43",
     "@yaks/persona": "0.2.43",
     "@yaks/phone": "0.2.43",
     "@yaks/platform": "0.2.43",
@@ -381,13 +389,12 @@
     "@yaks/ux": "0.2.43",
     "@yaks/vocab": "0.2.43",
     "@yaks/wake": "0.2.43",
+    "@yaks/web": "0.2.43",
     "@yaks/workerd": "0.2.43",
-    "@yaks/yaml": "0.2.43",
     "@yaks/workflow": "0.2.43",
+    "@yaks/yaml": "0.2.43",
     "lucide": "1.31.0",
-    "react-dom": "19.3.0",
-    "@yaks/mcp-client": "0.2.43",
-    "@yaks/forms": "0.2.33"
+    "react-dom": "19.3.0"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

@@ -39,15 +39,15 @@ import { vapidKey } from '@yaks/push'
 import { toolEid } from '@yaks/tools/result'
 import { type Comp, identityEid } from '@yaks/graph'
 import {
-  aboutPath,
   chatFrame,
   chatPage,
-  installing,
   operatorAnswer,
   operatorBody,
   storeAnswer,
   updatesPage,
 } from './operator-page.ts'
+import { aboutPath } from '@yaks/dashboard/side-parts'
+import { installing } from '@yaks/operator/talk-page'
 import { NAMES, pick } from '@yaks/persona'
 import { shown } from '@yaks/phone'
 import { mailFrom } from '@yaks/platform/host'

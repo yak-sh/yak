@@ -73,7 +73,7 @@ export let besideScreen = (
 
 /** How words written on a yaks.app page reach the Operator: after the
  * address of the page they were sent from, and the app open beside the chat
- * there (yaks.app's operator-page.ts `chatPage`) at the tab in front of them (`pane`),
+ * there (./chat-page.ts) at the tab in front of them (`pane`),
  * which the person's own words on the page leave out. */
 export let onPage = (page: string, app?: string, pane?: string) =>
   `In the chat on their yaks.app page ${page}${

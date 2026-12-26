@@ -24,8 +24,8 @@ import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { nothingHere } from './pages.ts'
 import { page } from '@yaks/site/document'
-import type { Beside } from './operator-page.ts'
-import { talkSide } from './talk-sidebar.ts'
+import type { Beside } from '@yaks/operator/talk-side'
+import { talkSide } from '@yaks/operator/talk-side'
 import type { Who } from './session.ts'
 
 // Where the page's links lead in `space`, for a person who may write there or

@@ -280,35 +280,6 @@ export let dropped = (at: {
     dropping(),
   )
 
-// The button's half. Constant code, no interpolation, and nothing is written
-// to the page but a class: the words come from the span beside the button
-// rather than an attribute of its own, so there is one copy of them on the
-// page and nothing to keep in step. A copy turns its glyph to a check for a
-// moment (`Copy-copied`). Where the clipboard is refused — an insecure origin,
-// a browser that asks first — the words are selected instead, so the person's
-// own copy keystroke lands.
-export let copying = () =>
-  run(`
-for (let go of document.querySelectorAll('.Copy_Go')) {
-  let said = go.previousElementSibling, box = go.parentElement, done
-  go.hidden = false
-  go.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(said.textContent)
-      box.classList.add('Copy-copied')
-      clearTimeout(done)
-      done = setTimeout(() => box.classList.remove('Copy-copied'), 2000)
-    } catch (_) {
-      let range = document.createRange()
-      range.selectNodeContents(said)
-      let sel = getSelection()
-      sel.removeAllRanges()
-      sel.addRange(range)
-    }
-  }, { signal })
-}
-`)
-
 export type { Picked }
 
 import type { SideFacts } from '@yaks/dashboard/side-tree'

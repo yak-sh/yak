@@ -24,7 +24,7 @@ import {
 import type { Space } from '@yaks/platform/directory-types'
 import { paid } from '@yaks/platform/plans'
 import type { Env } from './env.ts'
-import type { Beside } from './operator-page.ts'
+import type { Beside } from '@yaks/operator/talk-side'
 import { pilled, standing } from './gallery-row.ts'
 import { buyDomain, renewDomain } from './billing.ts'
 import { payments } from './payments.ts'
@@ -565,7 +565,7 @@ export let manage = async (
   if (at.manifest) {
     let open = req.method == 'GET' || req.method == 'HEAD'
     if (!open || !writes(who.role) || space.trashed) return nothingHere(env)
-    let { installing } = await import('./operator-page.ts')
+    let { installing } = await import('@yaks/operator/talk-page')
     return installing(space)
   }
   // The Operator is open to every member who may change the space; its own
@@ -1326,7 +1326,7 @@ let waitingIn = async (
   }
 }
 
-// What the chat app's side holds (operator-page.ts `Beside`), asked at once:
+// What the chat app's side holds (@yaks/operator/talk-side `Beside`), asked at once:
 // the spaces its selector offers, the apps here this person may open, what
 // they are called, whether they are the platform's admin, every way to
 // reach its Operator, and, for a document's load (`counted`), how many of

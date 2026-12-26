@@ -1,7 +1,7 @@
 // Alerts on the device a person is holding (operator-alerting.ts): allowing a
 // browser's notifications (@yaks/push/browser), the offer in the conversation
 // that does it in one press once the Operator starts long work
-// (operator-page.ts `alertsOffer`), the installed page's icon showing how
+// (./chat-page.ts `alertsOffer`), the installed page's icon showing how
 // many things need them, and the notifications this device still shows of
 // things they read or answered since, taken away as the page is seen. Apple
 // delivers web push only to a page added to an iPhone's Home Screen, after a

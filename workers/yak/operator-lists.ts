@@ -1,6 +1,7 @@
+import type { Listing } from '@yaks/operator/operator-lists'
 // The lists the MCP servers a person connected offer, drawn with no model
 // turn (D-153799, The chair): those that wait on them in their Updates from
-// the Operator, the others beside their conversation (talk-beside.ts). Each is a row on the directory (`doc{title}` +
+// the Operator, the others beside their conversation (@yaks/operator/talk-beside). Each is a row on the directory (`doc{title}` +
 // `mcp_list{server, tool, args, waits, ord}`, directory-vocab.ts, set by
 // `mcp_connect`'s `lists`), and is read by one call each time the page is
 // drawn, all at once. The page knows nothing of what the rows are beyond the
@@ -213,16 +214,6 @@ let served = async (
 let said = (rows: Bundle[]) =>
   rows.flatMap((b) => String(comp(b, 'content').body ?? '').split('\n'))
     .map((l) => l.trim()).filter(Boolean)
-
-/** What `person`'s servers offer `space`'s Operator page, in two steps: how
- * many lists it reaches and where their ids open, from the directory, and
- * `read`, which asks every server at once and gives each list in its order.
- * A page draws without waiting on `read` (operator-page.ts `chatPage`). */
-export type Listing = {
-  size: number
-  mentions?: string
-  read: (wait?: number) => Promise<Listed[]>
-}
 
 export let listingOf = async (
   env: Env,

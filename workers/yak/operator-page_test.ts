@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { installing } from './operator-page.ts'
+import { installing } from '@yaks/operator/talk-page'
 
 test('an Operator keeps its space icon for installation, not as a yaks.app tab icon', async () => {
   let sha = 'a'.repeat(64)

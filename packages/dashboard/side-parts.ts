@@ -48,7 +48,7 @@ let named = (s: Picked) => s.title || s.slug
 // The space selector over `all`, holding `here`: each space opens at `to`,
 // `more` follow the list (a new space, the space's site), and `about` leads the line under each space's name
 // (the dashboard's side, and the Operator's chat app, which names each
-// space's Operator: operator-page.ts `chatPage`), and `ask` heads the list
+// space's Operator: @yaks/operator/chat-page), and `ask` heads the list
 // (the connect dialog asks where a connection goes: desk-pages.ts `to`).
 // `counted` badges each space in the list with how many of the person's
 // Updates wait on them there (the Operator's), as `counts` says once it has.
