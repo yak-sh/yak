@@ -396,16 +396,16 @@ An email sent to the app's address is stored in the app's store as one entity:
               to: 'yourname.recipes@yaks.app',
               at: '2024-08-27T15:49:44.000Z',
               message_id: '…',
-              verified: 1 } }
+              verified: true } }
 
 - `doc.title` is the subject and `doc.body` the body text. An HTML-only email is
   stored as its text: the markup is _removed_, not sanitized, so a body is
   always plain text and never markup.
 - `mail.at` is the email's own `Date:` header, or the moment it arrived when it
   had none.
-- `mail.verified` is the receiving server's DKIM verdict: `1` signed, `0` a
-  check that failed, and `null` when nobody checked. An unsigned email is
-  stored, never dropped.
+- `mail.verified` is the receiving server's DKIM verdict, a boolean: `true`
+  signed, `false` a check that failed, and absent when nobody checked. An
+  unsigned email is stored, never dropped.
 
 **The sender is stored as data, never as the row's author.** The email row is
 written by the platform itself, with no person on it, so `created.by` is null,
