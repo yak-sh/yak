@@ -455,7 +455,10 @@ export let exact = (e: Expr): Expr => {
 /** Remove the file's snapshot if it was given up or its time has passed, and
  * answer when to look again, in epoch milliseconds: null when none stands. An
  * object asks from its alarm, for a stream nobody finished reading. */
-export let expired = (driver: Driver, now = Date.now()): number | null => {
+export let expired = (
+  driver: Driver,
+  now: number = Date.now(),
+): number | null => {
   let held = standing(driver)
   if (!held) return null
   if (!held.over && held.until > now) return held.until
