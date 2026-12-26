@@ -1,6 +1,5 @@
 // The kernel's door to a space's Builder, the object its Operator runs in:
 // its request protocol, independent of the Durable Object itself.
-import { attachmentReads } from '@yaks/operator/operator-attachment-reads'
 import {
   carried,
   INSPECT,
@@ -454,11 +453,25 @@ let storeDoor = async (
 export let storeQuery = (env: Env, space: Space, who: Who, q: string) =>
   storeDoor(env, space, who, 'query', { q }, { readOnly: true })
 
-/** A person's Operator attachments by id (@yaks/operator/operator-attachment-reads). */
-export let { attachmentBytes, attachmentStream } = attachmentReads<Env, Who>({
-  bucket: (env) => env.BLOBS,
-  query: (...asked) => storeQuery(...asked),
-})
+// Loaded as an attachment is read: its package brings most of @yaks/session,
+// which a door that only wakes or asks a store never runs.
+let attachments = async () =>
+  (await import('@yaks/operator/operator-attachment-reads'))
+    .attachmentReads<Env, Who>({
+      bucket: (env) => env.BLOBS,
+      query: (...asked) => storeQuery(...asked),
+    })
+
+/** A person's Operator attachment by its id
+ * (@yaks/operator/operator-attachment-reads). */
+export let attachmentBytes = async (
+  ...asked: [env: Env, space: Space, id: string, who: Who]
+) => (await attachments()).attachmentBytes(...asked)
+
+/** The same attachment, with its length and a streaming body. */
+export let attachmentStream = async (
+  ...asked: [env: Env, space: Space, id: string, who: Who]
+) => (await attachments()).attachmentStream(...asked)
 
 /** The shared Tasks query, at the kernel's word about the page and seat. */
 export let storeTaskQuery = (env: Env, space: Space, who: Who, q: string) =>
