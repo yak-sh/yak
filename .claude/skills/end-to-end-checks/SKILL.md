@@ -461,7 +461,7 @@ page again, change it with `eval` and measure again, reading the first
 half's `yak-interaction` measures with an `eval` before the `open`. `--cpu`
 holds a slow runner steady.
 
-Saying something in checks' own chat (`/checks`), as the person, with
+Saying something in checks' own chat (`/checks/operator`), as the person, with
 the keyboard open. A draft is kept across visits, so clear the field first:
 
 ```json
