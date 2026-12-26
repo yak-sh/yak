@@ -6,7 +6,7 @@
 // streamed both ways to `/<via>/stream`, which carries a sealed ticket to the
 // space's Builder object, where the Operator runs (`answering`).
 //
-// The Operator's setup (speech.ts `setupOf`: its voice, which names the
+// The Operator's setup (@yaks/speech/choices `setupOf`: its voice, which names the
 // provider, and the model that answers) says how the call runs, the same for
 // every provider. Around the Operator's own model (@yaks/speech/converse), the
 // provider hears the caller a turn at a time, each turn goes to their one
@@ -93,16 +93,15 @@ import { clockItem, timePolicy } from '@yaks/dashboard/local-time'
 import { safetyStance } from '@yaks/operator/operator-safety'
 import { countedSpend } from './meter.ts'
 import { phoneAt, platformAt } from './phones.ts'
+import { CALL_MODELS, realtimeSetup, setupOf } from '@yaks/speech/choices'
 import {
-  CALL_MODELS,
   isOn,
+  onHere,
   passed,
   paused,
-  realtimeSetup,
-  setupOf,
-  speaking,
   speechOf,
-} from './speech.ts'
+} from '@yaks/serving/speech-account'
+import { speaking } from './speech.ts'
 import type { Operator } from './operator-lent.ts'
 import { ownerOf } from '@yaks/operator/operator-access'
 import { requestId } from '@yaks/operator/operator-letters'
@@ -191,7 +190,8 @@ export let reached = async (
   if (!space) return null
   // The provider its voice speaks through, as its persona says.
   let voiced = provider ??
-    setupOf(env, await settingsAt(env, space, { person, role: null })).provider
+    setupOf(onHere(env), await settingsAt(env, space, { person, role: null }))
+      .provider
   if (await paused(env, voiced)) return null
   return { person, space, first: name?.trim().split(/\s+/)[0] || undefined }
 }
@@ -1086,8 +1086,8 @@ export let answering = async (
   space = await settled(operator.store.g, bases(meta(env)), seen)
   let browser = ticket.browser
   let setup = browser
-    ? realtimeSetup(env, space, ticket.languages)
-    : setupOf(env, space, ticket.languages)
+    ? realtimeSetup(onHere(env), space, ticket.languages)
+    : setupOf(onHere(env), space, ticket.languages)
   let speech = setup && await speechOf(env, setup.provider)
   let refused = async () => {
     let { spaceNow } = await import('./model-spend.ts')
@@ -1364,7 +1364,7 @@ export let saying = (
 ) =>
 async (text: string, signal?: AbortSignal) => {
   env = await keyed(env)
-  let now = setupOf(env, {
+  let now = setupOf(onHere(env), {
     ...await settled(g, bases(meta(env)), space),
     voice_model: first.model,
   })

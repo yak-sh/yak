@@ -650,7 +650,7 @@ export let reachDoor = async (
         }
         let [{ checked }, voices] = await Promise.all([
           import('@yaks/operator/operator-persona'),
-          import('./speech.ts'),
+          import('@yaks/speech/choices'),
         ])
         return Response.json([
           await settingsOf(seat, checked(setting.set, voices)),

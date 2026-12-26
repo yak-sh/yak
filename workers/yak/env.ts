@@ -317,7 +317,7 @@ export type Env = AdSettings & AiBindings & {
   // numbers it sent from before, which still hear replies and STOP and answer
   // them, and send nothing new.
   PHONE_SENDER?: { via: string; number?: string; retiring?: string[] }
-  // Speech (speech.ts, T-140123): each provider's key is yaks.app's own,
+  // Speech (@yaks/serving/speech-account, T-140123): each provider's key is yaks.app's own,
   // read by name, DEEPGRAM_API_KEY for Deepgram, OPENAI_VOICE_KEY for OpenAI
   // (its "yaks.app voice" project, held to $10 a month while it is a pilot,
   // T-140668) and ELEVENLABS_API_KEY for ElevenLabs: a connection of the
@@ -330,11 +330,11 @@ export type Env = AdSettings & AiBindings & {
   OPENAI_VOICE_KEY?: string
   ELEVENLABS_API_KEY?: string
   // The signing secret of the webhook a provider whose own line carries
-  // calls rings when one comes in (speech.ts LINES, operator-carried.ts).
+  // calls rings when one comes in (@yaks/serving/speech-account LINES, operator-carried.ts).
   OPENAI_CALLS_SECRET?: string
   // `true` once a call from outside the trunk that forges its SIP headers is
   // refused (T-9003). Until then a call on the line vouches nobody from its
-  // headers (speech.ts LINES, operator-carried.ts).
+  // headers (@yaks/serving/speech-account LINES, operator-carried.ts).
   OPENAI_CALLS_ATTESTS?: string
   // The relay that holds a chat platform's voice rooms (@yaks/discord-voice,
   // chat-voice.ts): its `https://` address and the bearer its joins carry,

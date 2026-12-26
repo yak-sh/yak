@@ -8,12 +8,12 @@ export let choicesFor = async (
   env: Env,
   space: Space,
 ): Promise<ReadSettings> => {
-  let [{ offered }, { keyed }] = await Promise.all([
+  let [{ offered }, { speechKeyed }] = await Promise.all([
+    import('@yaks/speech/choices'),
     import('./speech.ts'),
-    import('./platform-keys.ts'),
   ])
   let { setup: { voice, pace }, voices, paces } = offered(
-    await keyed(env),
+    await speechKeyed(env),
     space,
   )
   return { ...wearing(space), offer: { setup: { voice, pace }, voices, paces } }

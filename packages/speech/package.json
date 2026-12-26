@@ -14,7 +14,8 @@
     "./voices": "./voices.ts",
     "./effects": "./effects.ts",
     "./hearing": "./hearing.ts",
-    "./speech-setup": "./speech-setup.ts"
+    "./speech-setup": "./speech-setup.ts",
+    "./choices": "./choices.ts"
   },
   "runs": {
     ".": [

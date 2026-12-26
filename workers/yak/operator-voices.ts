@@ -1,7 +1,7 @@
 // The Operator's voices: ElevenLabs (@yaks/speech's `ELEVENLABS`) speaking a
 // line in any voice the account has, listing those voices, and designing or
 // cloning new ones, for voice auditions and voiced lines. It asks with the
-// person's own ElevenLabs (speech.ts `ownKey`): a key they or their space
+// person's own ElevenLabs (@yaks/serving/speech-account `ownKey`): a key they or their space
 // pasted, or the sign-in of ElevenLabs' MCP server they connected in the
 // space, whose account pays; else with yaks.app's own key (platform-keys.ts),
 // charged to the space's budget (`speaking`). Designing and adding voices
@@ -32,7 +32,8 @@ import { type File } from '@yaks/operator/operator-files'
 import { attachmentId } from '@yaks/serving/space-file'
 import type { OperatorStore } from '@yaks/operator/operator-store'
 import { keyed } from './platform-keys.ts'
-import { making, ownKey, speaking, voicing } from './speech.ts'
+import { making, voicing } from '@yaks/serving/speech-account'
+import { ownKey, speaking } from './speech.ts'
 import { type Ctx } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 

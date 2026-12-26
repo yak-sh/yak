@@ -130,14 +130,17 @@ let exchange = async (
 }
 
 /** Exchange a service account assertion and reuse its short-lived token until
- * expiry. Reading the option on each call picks up vault rotations. */
+ * a minute before it ends. Reading the option on each call picks up vault
+ * rotations. It holds the token, never the promise of one: callers may be
+ * different requests of a Worker, which can't wait on each other's work, so
+ * two that ask before the first token lands exchange once each. */
 export let authorizing = (
   fetch: typeof globalThis.fetch,
   key: () => string | undefined,
   now: () => number,
   heard?: Heard,
 ): () => Promise<Token> => {
-  let held: { digest: string; token: Promise<Token>; until: number } | undefined
+  let held: { digest: string; token: Token } | undefined
   return async () => {
     let raw = key()
     if (!raw) {
@@ -150,19 +153,11 @@ export let authorizing = (
     )
     let digest = toBase64url(new Uint8Array(hash))
     let at = now()
-    if (held?.digest == digest && held.until > at) return held.token
-    let current = {
-      digest,
-      until: Infinity,
-      token: exchange(fetch, raw, at, heard),
+    if (held?.digest == digest && held.token.expires - 60_000 > at) {
+      return held.token
     }
-    held = current
-    current.token.then(
-      ({ expires }) => current.until = expires - 60_000,
-      () => {
-        if (held == current) held = undefined
-      },
-    )
-    return current.token
+    let token = await exchange(fetch, raw, at, heard)
+    held = { digest, token }
+    return token
   }
 }

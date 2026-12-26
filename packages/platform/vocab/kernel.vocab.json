@@ -330,7 +330,7 @@
           "description": "When the recording was handed to the speech provider. One with this and no outcome may have been heard and charged, so only asking again hears it again."
         }
       },
-      "$comment": "hearings.ts"
+      "$comment": "@yaks/serving/app-hearing"
     },
     "heard": {
       "$id": "urn:uuid:e17a527f-cd74-4640-a250-73662cc0a3f5",

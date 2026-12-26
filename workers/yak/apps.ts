@@ -131,11 +131,13 @@ let DOORS = /* @__PURE__ */ new Map<string, () => Promise<Answer>>([
   ['pdf', async () => (await import('./document-search.ts')).pdf],
   ['ai', async () => (await import('./models.ts')).modelRun],
   ['speech', async () => {
-    let [{ speechDoor }, { listenDoor }] = await Promise.all([
+    let [{ speechDoor }, { listens }, { speechHost }] = await Promise.all([
+      import('@yaks/serving/app-speech'),
+      import('@yaks/serving/app-listen'),
       import('./speech.ts'),
-      import('./listen.ts'),
     ])
-    return async (asked) => await listenDoor(asked) ?? await speechDoor(asked)
+    let listen = listens(speechHost), speech = speechDoor(speechHost)
+    return async (asked) => await listen(asked) ?? await speech(asked)
   }],
   ['rtc', async () => {
     let [{ rtcDoor }, { ledger }] = await Promise.all([

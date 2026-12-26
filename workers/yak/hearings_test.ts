@@ -1,5 +1,5 @@
 // A recording an app keeps at ./api/blob, heard whole through
-// ./api/speech/hear (hearings.ts) with Deepgram stood in for: the store hears
+// ./api/speech/hear (@yaks/serving/app-hearing) with Deepgram stood in for: the store hears
 // it as an effect, writes each turn with its speaker and seconds, and charges
 // its minutes once; a file past what the provider hears, or a budget that
 // can't cover it, is refused in words that say so; a failed hearing is asked
@@ -13,7 +13,7 @@ import { endpoints } from './endpoints.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import { budget } from '@yaks/billing/meter'
 import { ADA, as, platform, seeded, visit } from './serving-probe.ts'
-import { unread } from './speech.ts'
+import { unread } from '@yaks/serving/speech-account'
 import { shaOf } from '@yaks/blob/upload-address'
 import { useOf } from '@yaks/blob/upload'
 

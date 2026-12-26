@@ -42,7 +42,7 @@ import { funnelSearch, funnelView } from '@yaks/visits/admin-funnel-view'
 // beside what it was told, never sent.
 // The Calls page is where the admin picks how every Operator's calls are
 // answered (@yaks/speech/ui `CallsCard`): its form posts to a door of its
-// own (speech.ts `callsDoor`), so the desk itself still only reads.
+// own (@yaks/admin/calls), so the desk itself still only reads.
 //
 // Only an owner of the `yak` space sees any of it, signed in by the platform's
 // session cookie; anybody else is told nothing is here, and an agent reads the
@@ -667,9 +667,11 @@ export let answer = async (
     }
   }
   if (rest == 'calls') {
-    let { calls, platformCalls } = await import('./speech.ts')
+    let { calls } = await import('@yaks/speech/choices')
+    let { platformCalls } = await import('@yaks/admin/calls')
+    let { speechKeyed } = await import('./speech.ts')
     let { CallsCard } = await import('@yaks/speech/ui')
-    let offer = calls(await withPlatformKeys(env), await platformCalls(env))
+    let offer = calls(await speechKeyed(env), await platformCalls(meta(env)))
     return desk(
       d,
       'Calls',

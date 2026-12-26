@@ -1,5 +1,5 @@
 // A page's microphone heard through an app's ./api/speech/listen door
-// (listen.ts), with the page's socket and Deepgram's stream stood in for: its
+// (@yaks/serving/app-listen), with the page's socket and Deepgram's stream stood in for: its
 // turns told back as they end with their speakers and seconds, its minutes
 // charged to the space, a stream opened again told from where it resumes,
 // and a space whose budget is spent told so.
@@ -9,7 +9,8 @@ import { equal, test, until } from '@yaks/testing'
 import type { Asked } from './apps.ts'
 import { platform } from './directory-rows-probe.ts'
 import { stamp } from './directory.ts'
-import { listens } from './listen.ts'
+import { listens } from '@yaks/serving/app-listen'
+import { speechHost } from './speech.ts'
 import { budget } from '@yaks/billing/meter'
 
 type Heard = { data?: unknown; code?: number }
@@ -81,7 +82,7 @@ let listening = async (query: string, dollars = 1) => {
   let space = async () => (await p.dir.at(eid))!
   let page = socket(), deepgram = socket(), opened: string[] = []
   let reported: unknown[] = []
-  let door = listens({
+  let door = listens(speechHost, {
     upgrade: (() => ({
       socket: page.s,
       response: new Response('upgraded'),

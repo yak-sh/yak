@@ -103,7 +103,8 @@ import {
 import { browserTools, PICTURE } from './operator-browser.ts'
 import { APP_CULTURE } from '../../plugins/yaks-app/content.ts'
 import { PERSONA } from './content.ts'
-import { choices } from './speech.ts'
+import { choices } from '@yaks/speech/choices'
+import { onHere } from '@yaks/serving/speech-account'
 import type { OracleHost } from '@yaks/operator/operator-oracles'
 import { instructions } from '../../plugins/yaks-app/guide.ts'
 import { told } from './memory.ts'
@@ -256,7 +257,7 @@ let hosted = (): Hosted =>
     browserTools,
     PICTURE,
     shippedPersona: { files: PERSONA, culture: APP_CULTURE },
-    choices,
+    choices: (env, space) => choices(onHere(env), space),
     oracles,
     appConnections,
     phones: () => import('./phones.ts'),

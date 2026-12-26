@@ -25,7 +25,7 @@
 // whatever headers reach its SIP address. Those headers are untrusted: the
 // project id in that address is not a lock, and OpenAI calls the headers
 // untrusted caller metadata. So nothing is vouched from them until the
-// line's config says its attestation is proven (speech.ts LINES). The project
+// line's config says its attestation is proven (@yaks/serving/speech-account LINES). The project
 // id is kept as a secret is: never in this repo, a log or a page.
 import { ours, refusal } from '@yaks/hook'
 import { addressed } from '@yaks/phone'
@@ -36,7 +36,8 @@ import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { defect } from '@yaks/workerd/defects'
 import { phoneAt } from './phones.ts'
-import { LINES, passed, setupOf, speechOf } from './speech.ts'
+import { setupOf } from '@yaks/speech/choices'
+import { LINES, onHere, passed, speechOf } from '@yaks/serving/speech-account'
 import type { Operator } from './operator-lent.ts'
 import {
   calling,
@@ -170,7 +171,7 @@ export let carrying = async (
   }
   joined.add(ticket.call)
   space = await settled(operator.store.g, bases(meta(env)), space)
-  let setup = setupOf(env, space)
+  let setup = setupOf(onHere(env), space)
   let t = lined(provider)!
   let own = setup.provider == provider && t.models.includes(setup.model)
   let how = {

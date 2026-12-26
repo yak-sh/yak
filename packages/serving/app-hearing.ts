@@ -1,7 +1,7 @@
 // A recording the app keeps at ./api/blob, heard whole at any length its
 // provider takes (@yaks/speech `hear.bytes`). ./api/speech/hear asks with the
 // file's address, and the app's store hears it as an effect, the way it reads
-// a document (documents.ts): each turn lands as a `heard_turn` row, then
+// a document (@yaks/documents): each turn lands as a `heard_turn` row, then
 // `heard` on the upload's entity, or `failed` with why. A page watching that
 // entity sees it done; asking again for a file heard answers what was heard
 // and charges nothing.
@@ -15,33 +15,32 @@ import { type Comp, token } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { heard } from '@yaks/speech'
 import type { Listen } from '@yaks/speech/hearing'
-import type { Asked } from './apps.ts'
 import { blobPrefix } from '@yaks/blob/blob-prefix'
 import { shaOf } from '@yaks/blob/upload-address'
-import { appStore, directoryOf } from './directory.ts'
-import type { Stored } from './graph.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import { size } from '@yaks/fp'
 import { unaffordable } from '@yaks/billing/standing'
+import { fixed } from '@yaks/blob'
+import { useOf } from '@yaks/blob/upload'
+import type { App, Space } from '@yaks/platform/directory-types'
+import type { Asked } from './api-answers.ts'
+import { blobKey } from './app-uploads.ts'
 import {
-  appKey,
-  hearing,
   paused,
+  speechAccount,
+  type SpeechEnv,
+  type SpeechHost,
   speechProvider,
   type Voicing,
   voicing,
-} from './speech.ts'
-import { blobKey } from '@yaks/serving/app-uploads'
-import { fixed } from '@yaks/blob'
-import { useOf } from '@yaks/blob/upload'
-import { keyed } from './platform-keys.ts'
+} from './speech-account.ts'
 
 /// guessed(16_000 * 60) -> 60
 /** The seconds a recording of `bytes` is held as before it is heard: as long
  * as it would be at 128 kbit/s, a meeting's MP3 or a phone's M4A. What it
- * holds past that is charged once heard all the same (model-spend.ts
+ * holds past that is charged once heard all the same (@yaks/billing/model-spend
  * `onHold`). */
-export let guessed = (bytes: number) => bytes / 16_000
+export let guessed = (bytes: number): number => bytes / 16_000
 
 /**
  * `./api/speech/hear` posted `{"blob": address}`: the upload's entity, which
@@ -49,9 +48,14 @@ export let guessed = (bytes: number) => bytes / 16_000
  * (202). Refused with words that say why: an address the app keeps no file
  * at, a file past what the provider hears, a budget that can't cover it.
  */
-export let asking = async (asked: Asked, address: unknown, on: Voicing) => {
+export let asking = async <E extends SpeechEnv>(
+  host: SpeechHost<E>,
+  asked: Asked<E>,
+  address: unknown,
+  on: Voicing,
+): Promise<Response> => {
   let { space, app, json } = asked
-  let env = await keyed(asked.env)
+  let env = await host.keyed(asked.env)
   let sha = shaOf(address)
   if (!sha) {
     return json(
@@ -60,7 +64,7 @@ export let asking = async (asked: Asked, address: unknown, on: Voicing) => {
       'post {"blob": "<the url ./api/blob answered for the recording>"}',
     )
   }
-  let graph = metaOf(appStore(env.STORE, space, app, env), KERNEL)
+  let graph = metaOf(host.store(env, space, app), KERNEL)
   let recording = await useOf(sha)
   let [row] = await graph.query(line`.entity.eid=${recording}&*`, {
     trusted: true,
@@ -87,7 +91,7 @@ export let asking = async (asked: Asked, address: unknown, on: Voicing) => {
   if (!on.own) {
     let why = await paused(env, on.provider)
     if (why) return json(503, 'speech_off', why)
-    let paying = await directoryOf(env.STORE).withBudget(space)
+    let paying = await host.directory(env).withBudget(space)
     let short = unaffordable(paying, 'models', heard(hear, guessed(head.size)))
     if (short) return json(402, 'limit', short)
   }
@@ -115,41 +119,46 @@ export let asking = async (asked: Asked, address: unknown, on: Voicing) => {
 
 /** What @yaks/speech's `speech_hear` listens through: this app's uploads and
  * its space's speech provider, charged to the space. */
-export let listening =
-  (at: Stored): Listen => async ({ sha, type, request }) => {
-    let { STORE, BLOBS } = at.env
-    if (!STORE || !BLOBS || !at.app) throw new Error('Hearing has no storage')
-    let env = await keyed(at.env as typeof at.env & { STORE: typeof STORE })
-    let found = at.context ?? await directoryOf(STORE).appAt(at.app)
-    if (!found) throw new Error('Hearing has no account')
-    let provider = typeof request.provider == 'string'
-      ? speechProvider(request.provider)
-      : undefined
-    let person = typeof request.person == 'string' ? request.person : undefined
-    let own = request.own && provider
-      ? await appKey(env, found.app, provider, person, found.space.eid)
-      : undefined
-    if (request.own && !own) {
-      return { refused: 'The speech connection is unavailable.' }
-    }
-    let on = await voicing(env, provider, own)
-    if (!on) return { refused: 'Speech is unavailable on yaks.app.' }
-    let key = blobPrefix(found.space, found.app) + sha
-    let [head, file] = await Promise.all([BLOBS.head(key), BLOBS.get(key)])
-    if (!head || !file) return { refused: 'The recording is no longer kept.' }
-    let { bytes, speakers } = on.provider.hear
-    if (head.size > bytes) {
-      return { refused: `Speech hears a recording of up to ${size(bytes)}.` }
-    }
-    let got = await hearing(
-      env,
-      found.space,
-      // A provider sent the recording as it stands is told its length.
-      fixed(file.body, head.size).body,
-      type,
-      guessed(head.size),
-      person,
-      on,
-    )
-    return { ...got, speakers }
+export let listening = <E extends SpeechEnv>(
+  host: SpeechHost<E>,
+  at: { env: E; app: string; context?: { space: Space; app: App } },
+): Listen =>
+async ({ sha, type, request }) => {
+  let { appKey, hearing } = speechAccount(host)
+  let env = await host.keyed(at.env)
+  let found = at.context ?? await host.directory(env).appAt(at.app)
+  if (!found) throw new Error('Hearing has no account')
+  let provider = typeof request.provider == 'string'
+    ? speechProvider(request.provider)
+    : undefined
+  let person = typeof request.person == 'string' ? request.person : undefined
+  let own = request.own && provider
+    ? await appKey(env, found.app, provider, person, found.space.eid)
+    : undefined
+  if (request.own && !own) {
+    return { refused: 'The speech connection is unavailable.' }
   }
+  let on = await voicing(env, provider, own)
+  if (!on) return { refused: 'Speech is unavailable on yaks.app.' }
+  let key = blobPrefix(found.space, found.app) + sha
+  let [head, file] = await Promise.all([
+    env.BLOBS.head(key),
+    env.BLOBS.get(key),
+  ])
+  if (!head || !file) return { refused: 'The recording is no longer kept.' }
+  let { bytes, speakers } = on.provider.hear
+  if (head.size > bytes) {
+    return { refused: `Speech hears a recording of up to ${size(bytes)}.` }
+  }
+  let got = await hearing(
+    env,
+    found.space,
+    // A provider sent the recording as it stands is told its length.
+    fixed(file.body, head.size).body,
+    type,
+    guessed(head.size),
+    person,
+    on,
+  )
+  return { ...got, speakers }
+}

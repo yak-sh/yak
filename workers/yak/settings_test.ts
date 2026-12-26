@@ -8,7 +8,7 @@ import { desk } from './desk-pages.ts'
 import { createElement as h } from 'react'
 import { spacePageView } from '@yaks/dashboard/space-pages-view'
 import { operatorSettingsView } from '@yaks/operator/operator-settings-view'
-import { offered } from './speech.ts'
+import { offered } from '@yaks/speech/choices'
 import { KEY } from '@yaks/connections'
 
 let drafts = () => {
@@ -114,7 +114,7 @@ let operator = `<html><body>${
       pa: true,
       beyond: [],
       address: 'ada@yaks.app',
-      offer: offered({}, {}),
+      offer: offered(() => false, {}),
       key: null,
       chats: [],
     }, {

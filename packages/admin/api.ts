@@ -515,7 +515,7 @@ export let tellNews = (
 
 /** How every yaks.app Operator's calls are answered: the model that answers,
  * who takes a hard request it hands off, and the model that says its answers
- * aloud where it does not talk (workers/yak/speech.ts `callsDoor`); none is
+ * aloud where it does not talk (./calls.ts `callsDoor`); none is
  * the quickest on yaks.app, the Operator itself, and the quickest speaker. */
 export type Calls = {
   voice_model: string | null

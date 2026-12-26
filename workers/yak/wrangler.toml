@@ -205,7 +205,7 @@ TELNYX_PUBLIC_KEY = "RA8+wmOD4ivICcJNznDMWuA8DoM+StbPtYr0srTKaKI="
 # in, is retiring: replies and STOP to it are still answered from it.
 PHONE_SENDER = { via = "telnyx", number = "+18557292688", retiring = ["+18663141594"] }
 
-# Speech's pilot (speech.ts, T-140123): Deepgram's credit below which every
+# Speech's pilot (@yaks/serving/speech-account, T-140123): Deepgram's credit below which every
 # request to hear or speak is refused. It started at $200 and the pilot may
 # spend $5 of it until Jeff has seen what speech buys.
 SPEECH_FLOOR = "195"

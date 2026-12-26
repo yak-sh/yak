@@ -110,7 +110,7 @@ export type Asking = {
   // (./operator-approval-answer.ts).
   confirm?: string
   // The model that answers these words, where not the Operator's own (a
-  // call's, speech.ts `setupOf`); one its provider does not serve is
+  // call's, @yaks/speech/choices `setupOf`); one its provider does not serve is
   // answered by the Operator's own.
   model?: string
   provider?: string

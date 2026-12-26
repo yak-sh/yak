@@ -52,7 +52,8 @@ import {
 import { parseHTML } from 'linkedom'
 import { operators } from './operator-service-probe.ts'
 import { personaFor } from '@yaks/operator/operator-model'
-import { setupOf } from './speech.ts'
+import { setupOf } from '@yaks/speech/choices'
+import { onHere } from '@yaks/serving/speech-account'
 import { sourceWords } from '@yaks/operator/operator-source'
 
 let NUMBER = '+18663141594', JEFF = '+12695550142', ANA = '+12695550143'
@@ -297,7 +298,7 @@ let held = async (attested: boolean) => {
     ...attested ? { attested } : {},
   }
   let c = await callOn(p.env, operator, space, ticket, () => undefined, {
-    setup: { ...setupOf(p.env, space), talks: true },
+    setup: { ...setupOf(onHere(p.env), space), talks: true },
     perMinute: 0,
     hangup: () => Promise.resolve(),
     line: 'telnyx',
@@ -458,7 +459,13 @@ test('a voice the Operator sets on its persona during a call is heard on its nex
   let c = calling(['One moment.'], {
     time,
     wait: 20,
-    say: saying(p.env, space, store.g, line.format, setupOf(p.env, space)),
+    say: saying(
+      p.env,
+      space,
+      store.g,
+      line.format,
+      setupOf(onHere(p.env), space),
+    ),
   })
   await until(() => c.played() == 1)
   c.end('Please speak in Pandora.')

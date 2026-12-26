@@ -79,7 +79,11 @@
     "./space-attachments": "./space-attachments.ts",
     "./agent-page": "./agent-page.ts",
     "./interaction": "./interaction.ts",
-    "./interaction-browser": "./interaction-browser.ts"
+    "./interaction-browser": "./interaction-browser.ts",
+    "./speech-account": "./speech-account.ts",
+    "./app-speech": "./app-speech.ts",
+    "./app-listen": "./app-listen.ts",
+    "./app-hearing": "./app-hearing.ts"
   },
   "runs": {
     "./framed-draft": [
@@ -134,7 +138,10 @@
     "entities": "6.0.1",
     "es-module-lexer": "2.3.2",
     "idiomorph": "0.8.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "@yaks/speech": "0.2.43",
+    "@yaks/hook": "0.2.43",
+    "@yaks/vertex-ai": "0.2.36"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

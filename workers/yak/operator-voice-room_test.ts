@@ -12,7 +12,8 @@ import { opened } from '@yaks/platform/seal'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { calling, type Ticket } from './operator-calls.ts'
-import { setupOf } from './speech.ts'
+import { setupOf } from '@yaks/speech/choices'
+import { onHere } from '@yaks/serving/speech-account'
 import { handleChannels } from './channels-host.ts'
 import { drain } from '@yaks/operator/operator-drain'
 import { callable, operatorMemory, operatorModel } from './operator-testing.ts'
@@ -245,7 +246,7 @@ test("a talking call's model knows the conversation as its session opens, and is
     ticket,
     () => undefined,
     {
-      setup: { ...setupOf(env, space), talks: true },
+      setup: { ...setupOf(onHere(env), space), talks: true },
       perMinute: 0,
       hangup: () => Promise.resolve(),
       line: 'discord',
@@ -312,7 +313,7 @@ test('a voice room call with lines and a notes request yields notes when it ends
     addEventListener: (type, f) => void (type == 'message' && on.push(f)),
   }
   let c = await calling(env, operator, space, ticket, () => undefined, {
-    setup: setupOf(env, space),
+    setup: setupOf(onHere(env), space),
     perMinute: 0,
     hangup: () => Promise.resolve(),
     line: 'discord',

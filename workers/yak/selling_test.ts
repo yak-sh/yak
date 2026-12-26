@@ -22,7 +22,9 @@ import { added, asked } from './examples/shop/cart.js'
 import { delivered } from '@yaks/stripe/testing'
 import { paymentDoor } from './payment-doors.ts'
 import * as sell from './sell.ts'
-import { CALL_MODELS, callsDoor, platformCalls } from './speech.ts'
+import { answer } from './apex.ts'
+import { platformCalls } from '@yaks/admin/calls'
+import { CALL_MODELS } from '@yaks/speech/choices'
 import { BASE } from '@yaks/model/app-models'
 import { REACH, TAB_PERSON } from '@yaks/dashboard/page-graph'
 import { packed, type Quote } from '@yaks/host/payments'
@@ -744,9 +746,9 @@ test('the fee is whole basis points, and never more than the sale', async () => 
 // ---- how every Operator's calls are answered -------------------------------
 
 // The same owner's door as the fee's, onto the base persona every Operator
-// wears (speech.ts `callsDoor`).
+// wears (@yaks/admin/calls).
 let callsAt = (env: Env, init: RequestInit = {}) =>
-  callsDoor(new Request('https://yaks.app/api/operator-calls', init), env)
+  answer(new Request('https://yaks.app/api/operator-calls', init), env)
 let answering = (cookie: string, body: string): RequestInit => ({
   method: 'POST',
   headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
@@ -785,7 +787,7 @@ test("how every Operator's calls are answered is an owner's to set, on the base 
   // Nor is a speaker of a provider not on here.
   let flash = `${sonnet}&voice_speaker=eleven_flash_v2_5`
   assertEquals((await callsAt(env, answering(cookie, flash))).status, 400)
-  assertEquals(await platformCalls(env), {
+  assertEquals(await platformCalls(meta(env)), {
     voice_model: CALL_MODELS[1],
     voice_backend: 'operator',
     voice_speaker: null,

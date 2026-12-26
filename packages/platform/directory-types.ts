@@ -79,21 +79,21 @@ export type Space = Metered & {
   publicName?: boolean
   // What its Operator is called (names.ts `calledOf`).
   operator: string
-  // The voice its Operator speaks in on a call (speech.ts `VOICES`), or none
+  // The voice its Operator speaks in on a call (@yaks/speech/choices `VOICES`), or none
   // for the provider's own.
   voice?: string | null
-  // How fast its Operator speaks (speech.ts `PACES`), or none for Normal.
+  // How fast its Operator speaks (@yaks/speech/choices `PACES`), or none for Normal.
   voice_speed?: string | null
-  // The model that answers its calls (speech.ts `setupOf`), the platform's
+  // The model that answers its calls (@yaks/speech/choices `setupOf`), the platform's
   // choice on the base persona (operator-persona.ts), or none for the
   // quickest on here.
   voice_model?: string | null
   // The larger model its talking model hands a hard request to, on the
-  // provider's side (speech.ts `BACKENDS`), the platform's choice too, or
+  // provider's side (@yaks/speech/choices `BACKENDS`), the platform's choice too, or
   // none for its Operator.
   voice_backend?: string | null
   // The model that says its answers aloud where the model that answers does
-  // not talk (speech.ts `SPEAKERS`), the platform's choice too, or none for
+  // not talk (@yaks/speech/choices `SPEAKERS`), the platform's choice too, or none for
   // the quickest of its voice's provider's.
   voice_speaker?: string | null
   // How long, in seconds, its Operator's conversations ask the model's

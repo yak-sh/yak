@@ -7610,6 +7610,9 @@ importers:
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
+      '@yaks/hook':
+        specifier: 0.2.43
+        version: link:../hook
       '@yaks/host':
         specifier: 0.2.43
         version: link:../host
@@ -7649,6 +7652,9 @@ importers:
       '@yaks/session':
         specifier: 0.2.43
         version: link:../session
+      '@yaks/speech':
+        specifier: 0.2.43
+        version: link:../speech
       '@yaks/store':
         specifier: 0.2.43
         version: link:../store
@@ -7673,6 +7679,9 @@ importers:
       '@yaks/ux':
         specifier: 0.2.43
         version: link:../ux
+      '@yaks/vertex-ai':
+        specifier: 0.2.36
+        version: link:../vertex-ai
       '@yaks/visits':
         specifier: 0.2.43
         version: link:../visits

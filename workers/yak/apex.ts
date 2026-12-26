@@ -69,6 +69,7 @@ import { DOOR as REPLAY } from '@yaks/replay/privacy'
 import { releaseAsset, releaseScript } from '@yaks/web/release-assets'
 import { paymentDoor } from './payment-doors.ts'
 import * as sell from './sell.ts'
+import { meta } from './speaks.ts'
 import * as support from './support-door.ts'
 import { SUPPORT } from './support.ts'
 import { POSTER_SOURCE, posterSource } from '@yaks/blob/stream-posters'
@@ -429,10 +430,19 @@ export let routes = (env: Env): Passing[] => {
     ...on('/api/space-fee', (req) => sell.fees(req, env, true)),
     ...on('/api/house', (req) => sell.houses(req, env)),
     ...on(NEWS, (req) => news(req, env)),
-    // How every Operator's calls are answered (speech.ts `callsDoor`).
+    // How every Operator's calls are answered (@yaks/admin/calls).
     ...on(
       '/api/operator-calls',
-      async (req) => (await import('./speech.ts')).callsDoor(req, env),
+      async (req) => {
+        let { callsDoor } = await import('@yaks/admin/calls')
+        let { speechKeyed } = await import('./speech.ts')
+        return callsDoor(req, {
+          meta: meta(env),
+          on: () => speechKeyed(env),
+          owner: (req) => sell.platformOwner(req, env, 'calls are set'),
+          stamp: (...write) => dirPart.stamp(env, ...write),
+        })
+      },
     ),
     // What a speech provider answers a session's setup, asked with yaks.app's
     // own key (@yaks/speech/speech-setup).

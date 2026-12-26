@@ -9,6 +9,7 @@ import type { Lent as Platform } from '@yaks/platform/effects'
 import type { Lent as Selling } from '@yaks/selling/effects'
 import type { Lent as Speech } from '@yaks/speech/effects'
 import type { Lent as Workflow } from '@yaks/workflow/effects'
+import type { Env } from './env.ts'
 import type { Stored } from './graph.ts'
 import { noticing } from './notices.ts'
 
@@ -75,8 +76,20 @@ let selling = (at: Stored): Selling => ({
 })
 
 let speech = (at: Stored): Speech => ({
-  listen: async (asked) =>
-    await (await import('./hearings.ts')).listening(at)(asked),
+  listen: async (asked) => {
+    let { STORE, BLOBS } = at.env
+    if (!STORE || !BLOBS || !at.app) throw new Error('Hearing has no storage')
+    let [{ listening }, { speechHost }] = await Promise.all([
+      import('@yaks/serving/app-hearing'),
+      import('./speech.ts'),
+    ])
+    return await listening(speechHost, {
+      // Its bindings are all optional; the two it can't do without are here.
+      env: at.env as Env,
+      app: at.app,
+      context: at.context,
+    })(asked)
+  },
 })
 
 let workflow = (at: Stored): Workflow => ({

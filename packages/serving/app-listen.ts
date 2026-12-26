@@ -2,8 +2,8 @@
 // as it is spoken, onto @yaks/speech `turns`. The page opens a WebSocket,
 // sends raw samples in the format it named, and is told each turn as it
 // ends: who said it and its seconds into the recording. Asked by whoever may
-// ask the app's models (models.ts `modelAccess`), and charged to the space's
-// one budget as hearing a recording is (speech.ts `charged`), a minute held
+// ask the app's models (`SpeechHost.denied`), and charged to the space's
+// one budget as hearing a recording is (speech-account.ts `hearing`), a minute held
 // at a time.
 //
 // Nothing of a stream is kept here. A page that loses its socket, or is told
@@ -26,15 +26,18 @@ import {
   turns,
 } from '@yaks/speech'
 import { workerUpgrade } from '@yaks/workerd'
-import type { Answer } from './apps.ts'
+import type { Answer } from './api-answers.ts'
 import { defect } from '@yaks/workerd/defects'
 import type { Space } from '@yaks/platform/directory-types'
-import type { Env } from './env.ts'
-import { reserved } from './model-spend.ts'
-import { modelAccess } from './models.ts'
-import { paused, speechOf } from './speech.ts'
+import { type Ledger, reserved } from '@yaks/billing/model-spend'
+import {
+  paused,
+  type SpeechEnv,
+  type SpeechHost,
+  type SpeechKeys,
+  speechOf,
+} from './speech-account.ts'
 import { tied, upgrading } from '@yaks/workerd/socket'
-import { keyed } from './platform-keys.ts'
 
 let LISTEN = { request: 'speech listen' }
 
@@ -51,7 +54,7 @@ let ENDS = 10_000
  *
  * ```ts
  * import { equal } from '@yaks/testing'
- * import { formatOf } from './listen.ts'
+ * import { formatOf } from '@yaks/serving/app-listen'
  * let of = (q: string) => formatOf(new URLSearchParams(q))
  * equal(of(''), { encoding: 'linear16', rate: 16000 })
  * equal(of('encoding=mulaw&rate=8000'), { encoding: 'mulaw', rate: 8000 })
@@ -77,10 +80,10 @@ let ms = (seconds: number) => Math.round(seconds * 1000) / 1000
 
 // A stream's minutes charged to `space`, a minute held at a time: each held
 // before it is heard, refused in the directory's own transaction once the
-// budget can't cover it (model-spend.ts `reserved`), and each settled at what
+// budget can't cover it (@yaks/billing/model-spend `reserved`), and each settled at what
 // was heard in it.
 let minutes = (
-  env: Env,
+  ledger: Ledger,
   space: Space,
   stream: Stream,
   report: (error: unknown) => void,
@@ -91,7 +94,7 @@ let minutes = (
   let asking: Promise<void> | undefined
   let hold = () =>
     asking ??= reserved(
-      env,
+      ledger,
       space,
       (left) => minute <= left ? { dollars: minute } : null,
       mint(),
@@ -165,7 +168,9 @@ let typeOf = (data: unknown) => {
  */
 export let listen = async (
   o: {
-    env: Env
+    /** the host's keys */
+    env: SpeechKeys
+    ledger: Ledger
     space: Space
     page: Socket
     query: URLSearchParams
@@ -174,9 +179,8 @@ export let listen = async (
     /** how a failure is reported: to the tracker */
     report?: (error: unknown) => void
   },
-) => {
-  let { space, page } = o
-  let env = await keyed(o.env)
+): Promise<void> => {
+  let { env, space, page } = o
   let time = o.time ?? system
   let report = o.report ?? ((error: unknown) => defect(error, LISTEN))
   let at = Number(o.query.get('at') ?? 0)
@@ -271,7 +275,7 @@ export let listen = async (
     : 'Speech is unavailable on yaks.app.'
   if (why || !on) return failed('speech_off', why!)
   let chosen = meeting(on.provider.turns)
-  meter = minutes(env, space, chosen, report)
+  meter = minutes(o.ledger, space, chosen, report)
   try {
     await meter.hold()
   } catch (error) {
@@ -317,25 +321,35 @@ export let listen = async (
  * not ask the app's models. `upgrade` and `open` are the runtime's: the
  * socket a page is answered with, and the provider's stream.
  */
-export let listens = (
+export let listens = <E extends SpeechEnv>(
+  host: SpeechHost<E>,
   { upgrade = workerUpgrade, open = upgrading(LISTEN), report }: {
     upgrade?: Upgrade
     open?: Open
     report?: (error: unknown) => void
   } = {},
-): Answer =>
+): Answer<E> =>
 async (asked) => {
   let { env, req, path, space, json } = asked
   if (path != '/speech/listen') return null
   if (req.headers.get('upgrade') != 'websocket') {
     return json(426, 'expected_websocket')
   }
-  let denied = await modelAccess(asked)
+  let denied = await host.denied(asked)
   if (denied) return denied
+  let keyed = await host.keyed(env)
   let { socket, response } = upgrade(req)
   let page = tied(socket as unknown as Socket, LISTEN)
   let query = new URL(req.url).searchParams
-  listen({ env, space, page, query, open, report })
+  listen({
+    env: keyed,
+    ledger: host.ledger(env),
+    space,
+    page,
+    query,
+    open,
+    report,
+  })
     .catch((error) => {
       ;(report ?? ((e: unknown) => defect(e, LISTEN)))(error)
       try {
@@ -346,6 +360,3 @@ async (asked) => {
     })
   return response
 }
-
-/** The door, on the runtime's sockets. */
-export let listenDoor = listens()

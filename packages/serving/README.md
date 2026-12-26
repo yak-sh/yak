@@ -80,6 +80,15 @@ the timings it takes (`interaction`, `interaction-browser`).
   it costs the space, and the close of a call whose lease lapsed, over a host
   that lends its directory, stores and spend ledger. The calls to Cloudflare
   Realtime are @yaks/rtc's.
+- `speech-account`: what a host hears and speaks through: which providers' keys
+  it holds, a space's own key where it has one, the balance below which speech
+  pauses, and each space charged, over a host that lends its keys, spend ledger,
+  directory, stores and connections (`SpeechHost`). An Operator's calls speak
+  through it too. The providers are @yaks/speech's
+- `app-speech`: an app's `./api/speech/` doors: speak, hear, voices, design and
+  voice
+- `app-listen`: `./api/speech/listen`, a page's microphone heard as it is spoken
+- `app-hearing`: a recording the app keeps, heard whole in its store
 - `api-answers`: what the doors under an app's `/api/` are asked, and their
   refusals.
 - `store-api`: an app's rows read and written, who is asking, its page reports

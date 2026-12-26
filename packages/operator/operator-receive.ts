@@ -76,7 +76,7 @@ export type Request = {
   // first words to yaks.app, unless they had signed up before.
   signup?: boolean
   // The model that answers it, where not the Operator's own (a call's,
-  // speech.ts `setupOf`).
+  // @yaks/speech/choices `setupOf`).
   model?: string
   provider?: string
   // What in their Updates the words answer, on the `update` channel

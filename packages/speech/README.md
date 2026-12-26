@@ -524,6 +524,19 @@ equal(inLanguage(list, ['es']).map((v) => v.id), ['sol'])
 equal(byLanguageTag(list).map(([tag]) => tag).sort(), ['', 'es'])
 ```
 
+`@yaks/speech/choices` holds what a host offers for its calls. Each function is
+told which providers are on, and knows nothing of keys: `setupOf(on, picked)`
+answers how a call is heard, answered and spoken once some of it is picked,
+`offered` what a settings page shows, and `calls` what `CallsCard` shows.
+
+```ts
+import { setupOf } from '@yaks/speech/choices'
+import { equal } from '@yaks/testing'
+
+let setup = setupOf((p) => p.name == 'openai', { voice_speed: 'relaxed' })
+equal([setup.provider.name, setup.talks, setup.speed], ['openai', true, 1])
+```
+
 ## Sound effects
 
 `@yaks/speech/provider` is the `ProviderFacet` (@yaks/model) a host's config
@@ -775,17 +788,18 @@ await throws(
 
 ## Exports
 
-| import                  | has                                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------------------- |
-| `@yaks/speech`          | the providers, speaking, hearing, talking, calls, voices, audio, `speechFrom`, `SpeechError`      |
-| `@yaks/speech/call`     | `carry`: a call's line, its timing, charges and end; `Around`, `Call`, `Line`, `plain`, `dropped` |
-| `@yaks/speech/converse` | `converse`: a call around a model that reads and writes                                           |
-| `@yaks/speech/talking`  | `talking`: a call a talking model hears and speaks                                                |
-| `@yaks/speech/voices`   | sorting and filtering voices by language                                                          |
-| `@yaks/speech/vocab`    | the `speech` component's vocabulary                                                               |
-| `@yaks/speech/ui`       | `VoiceCard`, `CallsCard`                                                                          |
-| `@yaks/speech/service`  | `call`, `service`: the AudioSocket phone bridge                                                   |
-| `@yaks/speech/provider` | `providers`, `hosts`, `available`: ElevenLabs sound effects as a model provider                   |
+| import                  | has                                                                                                  |
+| ----------------------- | ---------------------------------------------------------------------------------------------------- |
+| `@yaks/speech`          | the providers, speaking, hearing, talking, calls, voices, audio, `speechFrom`, `SpeechError`         |
+| `@yaks/speech/call`     | `carry`: a call's line, its timing, charges and end; `Around`, `Call`, `Line`, `plain`, `dropped`    |
+| `@yaks/speech/converse` | `converse`: a call around a model that reads and writes                                              |
+| `@yaks/speech/talking`  | `talking`: a call a talking model hears and speaks                                                   |
+| `@yaks/speech/voices`   | sorting and filtering voices by language                                                             |
+| `@yaks/speech/choices`  | the voices, paces and models a host offers for its calls, and `setupOf`, told which providers are on |
+| `@yaks/speech/vocab`    | the `speech` component's vocabulary                                                                  |
+| `@yaks/speech/ui`       | `VoiceCard`, `CallsCard`                                                                             |
+| `@yaks/speech/service`  | `call`, `service`: the AudioSocket phone bridge                                                      |
+| `@yaks/speech/provider` | `providers`, `hosts`, `available`: ElevenLabs sound effects as a model provider                      |
 
 `@yaks/speech/vocab` exports `docs`, the vocabulary documents a graph loads:
 

@@ -26,7 +26,7 @@ import type { Env } from './env.ts'
 import { COOKIE } from '@yaks/platform/cookie'
 import { sign } from '@yaks/identity/token'
 import { referralEid } from '@yaks/member/referral'
-import { CALL_MODELS } from './speech.ts'
+import { CALL_MODELS } from '@yaks/speech/choices'
 
 let SECRET = 'secret'
 let EMPTY: Census = {
