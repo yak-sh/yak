@@ -296,7 +296,7 @@ let STANDING: Record<
 > = {
   connected: ['Connected', 'positive'],
   connecting: ['Connecting…'],
-  untried: ['Saved'],
+  untried: ['Saved', 'positive'],
   unconnected: ['Not Connected', 'negative'],
 }
 
