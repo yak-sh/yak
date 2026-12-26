@@ -25,6 +25,7 @@ export { PlanError, receiptEid, TAB } from '@yaks/billing/model-spend'
 type Env = { STORE: Namespace }
 
 export let ledger = (env: Env): Ledger => ({
+  source: env.STORE,
   query: (line, opts) => meta(env).query(line, opts),
   withBudget: (space) => directoryOf(env.STORE).withBudget(space),
   current: (row: Bundle) => spaceOf(row as unknown as Row),

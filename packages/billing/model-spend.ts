@@ -10,7 +10,7 @@ import { type Bundle, type Comp, type Eid, mint, token } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
 import { ModelError } from '@yaks/model'
-import { left, monthOf } from './meter.ts'
+import { left, monthOf, usesFreeBudget } from './meter.ts'
 import { BudgetError } from './meter.ts'
 import { beyondPlan, planName, tooManyCalls, unaffordable } from './standing.ts'
 import type { Space } from '@yaks/platform/directory-types'
@@ -41,11 +41,46 @@ export type SpendWrite = (mutation: { entities: Bundle[] }) => Promise<Bundle[]>
 
 /** Read the paying space and commit its receipt and spend atomically. */
 export type Ledger = Pick<Meta, 'query'> & {
+  /** The directory it reads, the same object at every call. */
+  source: object
   withBudget: (space: Space) => Promise<Space>
   current: (row: Bundle) => Space
   write: SpendWrite
   unpaid: (refusal: PlanRefusal) => void
 }
+
+/** How long the Free plan's allowance, once read, is quoted on (ms). */
+export let QUOTED = 60_000
+
+// The Free plan's allowance as each directory last gave it.
+let allowances = new WeakMap<
+  object,
+  { at: number; dollars: Space['freeMonthly'] }
+>()
+
+// The space with its budget as the directory holds it now.
+let budgeted = async (ledger: Ledger, space: Space, now: Date) => {
+  let read = await ledger.withBudget(space)
+  if (usesFreeBudget(read)) {
+    allowances.set(ledger.source, {
+      at: now.getTime(),
+      dollars: read.freeMonthly,
+    })
+  }
+  return read
+}
+
+// The space to quote a hold on. A kept allowance saves a trip before every
+// hold and decides nothing: the directory checks its own in the hold's
+// transaction, and a refusal is quoted again on a fresh reading.
+let quotable = async (ledger: Ledger, space: Space, now: Date) => {
+  let kept = usesFreeBudget(space) && allowances.get(ledger.source)
+  let age = kept ? now.getTime() - kept.at : -1
+  return kept && age >= 0 && age < QUOTED
+    ? { ...space, freeMonthly: kept.dollars }
+    : await budgeted(ledger, space, now)
+}
+
 export let receiptEid = (call: string): Eid =>
   derivedEid('generated-media-spend|' + call)
 let read = async (ledger: Ledger, eid: string) =>
@@ -260,7 +295,7 @@ export let reserved = async <T extends { dollars: number }>(
 > => {
   let eid = receiptEid(call)
   let month = monthOf(now)
-  let reading = await ledger.withBudget(space)
+  let reading = await quotable(ledger, space, now)
   for (let attempt = 0;; attempt++) {
     let tally = visitor && what == 'models'
       ? await tallied(ledger, space.eid, visitor, now)
@@ -282,7 +317,7 @@ export let reserved = async <T extends { dollars: number }>(
       // The caller's reading may be older than a settlement that freed
       // dollars, or an upgrade; a fresh one decides.
       if (attempt == 0) {
-        reading = await spaceNow(ledger, space.eid)
+        reading = await spaceNow(ledger, space.eid, now)
         continue
       }
       if (!plan) throw new BudgetError(no)
@@ -361,7 +396,7 @@ export let reserved = async <T extends { dollars: number }>(
       if (attempt >= HOLDS) {
         throw new BudgetError((error as Error).message)
       }
-      reading = await spaceNow(ledger, space.eid)
+      reading = await spaceNow(ledger, space.eid, now)
     }
   }
 }
@@ -505,10 +540,14 @@ export let charge = async (
 let HOLDS = 3
 
 // The paying space as the directory holds it now.
-export let spaceNow = async (ledger: Ledger, eid: string): Promise<Space> => {
+export let spaceNow = async (
+  ledger: Ledger,
+  eid: string,
+  now: Date = new Date(),
+): Promise<Space> => {
   let row = await read(ledger, eid)
   if (!row?.space) throw new Error('The paying space is missing')
-  return ledger.withBudget(ledger.current(row))
+  return budgeted(ledger, ledger.current(row), now)
 }
 
 // A hold the directory refused for the budget (./meter.ts-graph
