@@ -23,7 +23,7 @@ import type {
 export let RUN_MS: number = 86_400_000
 
 // Asked before each entry, so a run that is too old stops early.
-let fresh = (cut: Cut | undefined, now: number) => {
+export let fresh = (cut: Cut | undefined, now: number) => {
   if (!cut) return
   if (
     !cut.ledger || !Number.isSafeInteger(cut.through) || cut.through < 0 ||
@@ -50,7 +50,7 @@ let copy = async (
   return { tree: await tree.finish(), bytes, expiresAt }
 }
 
-let listing = (
+export let listing = (
   source: Source,
   recipients: string[],
   options: Options,
@@ -82,7 +82,7 @@ let listing = (
 }
 
 // An entry whose bytes went before they were read gives way to what it offers.
-let settling =
+export let settling =
   (list: (entry: SourceEntry) => Promise<Listed>) =>
   async (entry?: SourceEntry): Promise<Listed | undefined> => {
     while (entry) {
@@ -94,6 +94,12 @@ let settling =
       }
     }
   }
+
+/** Seal a catalog as a backup's root. */
+export let rooted = (
+  write: Write,
+  catalog: Omit<Catalog, 'format'>,
+): Promise<Root> => write(encode({ format: 2, ...catalog } satisfies Catalog))
 
 /** Seal a complete inventory to age recipients, then publish its root to an independent anchor. */
 export let backup = async (
@@ -132,19 +138,16 @@ export let backup = async (
     bytes = counted(bytes + row.bytes)
   }
   fresh(cut, clock.now())
-  let root = await writing(age, destination, minimum, clock)(encode(
-    {
-      format: 2,
-      source: source.id,
-      compatibility: source.compatibility,
-      createdAt,
-      expiresAt: minimum,
-      entries,
-      bytes,
-      ...cut ? { cut } : {},
-      pages: await page.finish(),
-    } satisfies Catalog,
-  ))
+  let root = await rooted(writing(age, destination, minimum, clock), {
+    source: source.id,
+    compatibility: source.compatibility,
+    createdAt,
+    expiresAt: minimum,
+    entries,
+    bytes,
+    ...cut ? { cut } : {},
+    pages: await page.finish(),
+  })
   await anchor.record(root)
   return root
 }

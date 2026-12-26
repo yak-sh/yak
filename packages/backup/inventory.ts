@@ -26,7 +26,12 @@ let brackets = (rows: Uint8Array[], size: number): Uint8Array => {
 
 export let paging = (
   tree: Plant,
-): { add(row: Listed): Promise<void>; finish(): Promise<Tree | null> } => {
+): {
+  add(row: Listed): Promise<void>
+  /** Write the rows held as a page now, so none is only in memory. */
+  flush(): Promise<void>
+  finish(): Promise<Tree | null>
+} => {
   let rows: Uint8Array[] = [], bytes = 2
   let flush = async () => {
     if (!rows.length) return
@@ -46,6 +51,7 @@ export let paging = (
       bytes += row.length + (rows.length ? 1 : 0)
       rows.push(row)
     },
+    flush,
     finish: async () => {
       await flush()
       return await tree.finish()

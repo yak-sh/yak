@@ -15,8 +15,9 @@ let branch = async (write: Write, children: Tree[]): Promise<Tree> => {
   return { ...await write(encode(children)), height }
 }
 
-export let planting = (write: Write): Plant => {
-  let levels: Tree[][] = []
+/** `levels` is the unfinished tree. A caller that keeps it between leaves can go
+ * on from it later. */
+export let planting = (write: Write, levels: Tree[][] = []): Plant => {
   let add = async (tree: Tree): Promise<void> => {
     let level = levels[tree.height] ??= []
     level.push(tree)

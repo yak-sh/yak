@@ -69,6 +69,9 @@ export type Inventory = {
   entries: number
   bytes: number
   cut?: Cut
+  /** How many entries could not be copied. The entry named `backup/missing`
+   * lists each with its reason; an earlier backup may still hold it. */
+  missing?: number
 }
 export type RestoredEntry = {
   name: string
