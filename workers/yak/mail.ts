@@ -65,7 +65,9 @@ export type Bounce = { reason: string; refused: boolean }
 let LOOKS = [0, 25, 50, 100, 200, 400, 800, 1600, 3200]
 
 /** What became of a letter, read back for a few seconds: its bounce, or null
- * once it left, or while it is still on its way. */
+ * once it left, or while it is still on its way. One nothing can say left, and
+ * no longer looked for (`deliver.unsure` and `stopped`), reads as a bounce
+ * that was not the address's own. */
 export let bounce = async (
   store: Meta,
   eid: string,
@@ -74,8 +76,12 @@ export let bounce = async (
   for (let wait of LOOKS) {
     await new Promise<void>((done) => clock.after(wait, done))
     let [row] = await store.query(
-      line`.entity.eid=${eid}&.mail ?delivered ?bounced`,
-    ) as { delivered?: object; bounced?: Partial<Bounce> }[]
+      line`.entity.eid=${eid}&.mail ?deliver ?delivered ?bounced`,
+    ) as {
+      deliver?: { unsure?: string; stopped?: string }
+      delivered?: object
+      bounced?: Partial<Bounce>
+    }[]
     if (row?.bounced) {
       return {
         reason: String(row.bounced.reason ?? ''),
@@ -83,6 +89,9 @@ export let bounce = async (
       }
     }
     if (!row || row.delivered) return null
+    if (row.deliver?.unsure && row.deliver.stopped) {
+      return { reason: '', refused: false }
+    }
   }
   return null
 }

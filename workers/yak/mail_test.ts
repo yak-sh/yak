@@ -143,7 +143,12 @@ let outbox = (refuse?: string) => {
   return {
     sent,
     send: (l: Record<string, unknown>) => {
-      if (refuse) return Promise.reject(new Error(refuse))
+      // The binding names each refusal by a `code`; one without may have sent.
+      if (refuse) {
+        return Promise.reject(
+          Object.assign(new Error(refuse), { code: 'E_DELIVERY_FAILED' }),
+        )
+      }
       for (let k of ['from', 'to', 'subject']) {
         if (!l[k] || typeof l[k] != 'string') {
           return Promise.reject(new Error(`send: ${k} is required`))
@@ -930,10 +935,16 @@ let binding = () => {
     sent,
     MAIL_VIA: 'binding',
     MAIL: {
-      send: (m) =>
-        [m.to].flat().some((to) => to.endsWith('@refused.example'))
+      send: (m) => {
+        let at = (domain: string) =>
+          [m.to].flat().some((to) => to.endsWith(domain))
+        if (at('@dropped.example')) {
+          return Promise.reject(new Error('Network connection lost.'))
+        }
+        return at('@refused.example')
           ? Promise.reject(new Undeliverable(`refused ${m.to}`))
-          : Promise.resolve(void sent.push(m)).then(() => ({})),
+          : Promise.resolve(void sent.push(m)).then(() => ({}))
+      },
     } satisfies Binding,
   }
 }
@@ -955,7 +966,8 @@ test('a platform letter is a directory row for each reader, sent by yak-letters'
 })
 
 // What the sign-in door reads back: the bounce, and whether it was the
-// address's own, or nothing for a letter that left.
+// address's own, or nothing for a letter that left. One that may have left
+// and is not sent again is read as ours.
 test('a bounce is read back, naming a refused address', async () => {
   let { at, store } = directory(binding())
   let [gone] = await mail(at)({ ...two, to: 'ann@example.com' })
@@ -965,4 +977,6 @@ test('a bounce is read back, naming a refused address', async () => {
     reason: 'refused ann@refused.example',
     refused: true,
   })
+  let [dropped] = await mail(at)({ ...two, to: 'ann@dropped.example' })
+  assertEquals(await bounce(store, dropped), { reason: '', refused: false })
 })
