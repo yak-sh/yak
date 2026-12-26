@@ -45,11 +45,21 @@ let wholes = async (graph: Graph, eids: string[]): Promise<Bundle[]> => {
   return want.flatMap((eid) => found.has(eid) ? [found.get(eid)!] : [])
 }
 
+// What to pass when the id names nothing: the id of a transcript entry or a
+// memory, which search finds by its words. A session (S-n) and a short number
+// (T-12) are ids people reasonably have, and neither is one of those.
+let nothingIs = (id: string): string =>
+  /^S-\d+$/i.test(id)
+    ? `nothing is ${id}: that is a session, not an entry. Pass the id of one transcript entry in it; search finds one by its words`
+    : /^[A-Z]-\d+$/i.test(id)
+    ? `nothing is ${id}: a short number is not an id here. Pass the entity's full id, or search finds it by its words`
+    : `nothing is ${id}: pass the id of a transcript entry or a memory; search finds one by its words`
+
 // The one entity a call names, whole, or a refusal saying there is none.
 let named = async (graph: Graph, call: Bundle): Promise<Bundle> => {
   let id = str(argsOf(call).id)
   let [b] = await wholes(graph, [id])
-  if (!b) throw new Refused(`nothing is ${id}`)
+  if (!b) throw new Refused(nothingIs(id))
   return b
 }
 
