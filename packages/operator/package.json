@@ -295,6 +295,8 @@
     "./chat-form": "./chat-form.ts",
     "./waiting-words": "./waiting-words.ts",
     "./page/routes": "./page/routes.ts",
+    "./page/vocab": "./page/vocab.ts",
+    "./page/effects": "./page/effects.ts",
     "./panel-page": "./panel-page.ts",
     "./panel-door": "./panel-door.ts",
     "./updates-pages": "./updates-pages.ts",

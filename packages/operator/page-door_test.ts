@@ -1,23 +1,18 @@
 // A person's conversation page on their own host, from the page plugin a host lists:
 // the page draws, words sent on it are read back, and nobody else is let in.
 import { compose } from '@yaks/cli/host'
+import { at } from '@yaks/harness/testing'
 import { equal, ok, test } from '@yaks/testing'
-import { operatorConfig } from './operator-config.ts'
 import { operatorTalk } from './operator-talk.ts'
 import { derivedEid } from '@yaks/graph/identity'
 
 let person = crypto.randomUUID()
-let config = operatorConfig()
+let config = at()
 let host = await compose(
   {
     ...config,
-    db: ':memory:',
     person,
-    plugins: [...config.plugins!, '@yaks/operator/page'],
-    facets: {
-      ...config.facets,
-      routes: ['@yaks/api', '@yaks/operator', '@yaks/operator/page'],
-    },
+    plugins: [...config.plugins!, '@yaks/api', '@yaks/operator/page'],
   } as never,
   ['graph', 'web'] as never,
 )

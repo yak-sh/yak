@@ -7,7 +7,6 @@ import { attach, denoUpgrade, type Listening, type Passing } from '@yaks/api'
 import { queryMemory } from '@yaks/durable-object'
 import type { Host as Machine } from '@yaks/host'
 import type { Bundle } from '@yaks/graph'
-import { derivedEid } from '@yaks/graph/identity'
 import { nobody, type Who } from '@yaks/platform/caller'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Host } from '@yaks/platform/host'
@@ -15,6 +14,7 @@ import { calledOf, REACH, TAB_PERSON } from '@yaks/platform/names'
 import { chatPath, managePath, manifestPath } from '@yaks/platform/routes'
 import { BROWSER_ZONE, timeZone } from '@yaks/dashboard/local-time'
 import { cardsSpace } from '@yaks/dashboard/update-rows'
+import { boxSpace, boxStore, heeding } from './box-conversation.ts'
 import { wordsSent } from './chat-form.ts'
 import { chatPages, type Conversation } from './chat-page.ts'
 import { storeDoor } from './operator-api.ts'
@@ -25,7 +25,6 @@ import { personDoor } from './operator-person-door.ts'
 import { operatorReading, readingOf } from './operator-reading.ts'
 import { seated } from './operator-seat.ts'
 import { operatorSend } from './operator-send.ts'
-import { graphedOver } from './operator-store.ts'
 import { talkAsked } from './operator-talk.ts'
 import { installing } from './talk-page.ts'
 import { BOX, type PageOptions } from './page-options.ts'
@@ -53,7 +52,7 @@ export let pageDoor = (
   let said = host.config.person
   if (!said) return []
   let { graph } = host
-  let eid = derivedEid(`operator-space|${said}`)
+  let eid = boxSpace(said)
   let space = {
     eid,
     slug,
@@ -77,7 +76,7 @@ export let pageDoor = (
     return own ? { person, role: 'owner' } : nobody
   }
 
-  let store = graphedOver(host)
+  let store = boxStore(host, eid)
   let named = async (person: string) => {
     let [row] = await graph.get([person], ['doc'])
     return (row?.doc as { title?: string } | undefined)?.title ?? null
@@ -93,6 +92,8 @@ export let pageDoor = (
       }),
   )
   let door = storeDoor(store, { talks: frames.talks })
+  let unheed = heeding(host, frames)
+  if (unheed) host.defer(unheed)
   let memory = {}
   let later = () =>
     Promise.reject(new Error('No Operator is at work on this host'))

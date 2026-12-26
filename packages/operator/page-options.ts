@@ -9,5 +9,8 @@ export type PageOptions = {
   slug?: string
   title?: string
   operator?: string
+  /** the persona the conversation wears, by eid or id; it is filed in the
+   * project that persona is at home in */
+  persona?: string
   upgrade?: Upgrade
 }

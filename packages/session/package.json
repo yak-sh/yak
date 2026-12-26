@@ -49,6 +49,7 @@
     "./reply": "./reply.ts",
     "./send": "./send.ts",
     "./begin": "./begin.ts",
+    "./conversation-task": "./conversation-task.ts",
     "./opened": "./opened.ts",
     "./instructions": "./instructions.ts",
     "./checkout": "./checkout.ts",

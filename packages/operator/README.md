@@ -273,12 +273,20 @@ are alerted.
 pages beside it the same way, each over the reads its own host type names
 (`UpdatesHost`, `DashboardHost`, `MatchesHost`, `VersionHost`).
 
-A host of a person's own (`yak serve`) lists `@yaks/operator/page` beside
-`@yaks/operator` in its config, and adds it to `facets.routes` where the config
-names those. It answers the page at `/box/operator`, the doors the page asks and
-the files it loads, to the config's `person` alone.
-`with: { slug, title,
-operator }` names it.
+A host of a person's own (`yak serve`) lists `@yaks/operator/page` in its
+config, and adds it to `facets.routes` where the config names those. It lists no
+`@yaks/operator`: that package's graph rules are for a store many people read,
+and hide every row from a caller who names no person. The page answers at
+`/box/operator`, with the doors it asks and the files it loads, to the config's
+`person` alone. `with: { slug, title, operator, persona }` names it and the
+persona its conversation wears.
+
+`box-conversation` is that conversation: one session on the host, filed in the
+project its persona is at home in. The page keeps the person's words as an
+arrival, the `operator_arrive` effect gives them to the session, and the host's
+own harness (`@yaks/harness`) answers, with its tools, helpers and schedules.
+The same session opens in `yak session tui`. The page hears each step from the
+host's commits, whichever process made them.
 
 ## App Operator API
 

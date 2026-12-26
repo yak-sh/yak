@@ -108,15 +108,19 @@ let isolation = async (
  * with instead of the host's tools. */
 export let effects = (
   host: Host,
-  options: Record<string, unknown> & Pick<Opts, 'env' | 'http'> & {
-    isolation?: IsolationConfig
-    publicContact?: PublicContact
-  } = {},
+  options:
+    & Record<string, unknown>
+    & Pick<Opts, 'env' | 'http' | 'providers'>
+    & {
+      isolation?: IsolationConfig
+      publicContact?: PublicContact
+    } = {},
 ): Handlers => {
   // The providers the config names load before the first run is answered.
   let made = here(hosted(host), {
     env: options.env,
     http: options.http,
+    providers: options.providers,
     compactAt: typeof options.compactAt == 'number'
       ? options.compactAt
       : undefined,
