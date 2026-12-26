@@ -66,7 +66,8 @@ export type Aging = {
   query: string
   days?: number
   now?: () => number
-  /** the most rows one step reads, and characters one pack holds */
+  /** the most rows one step reads, and characters one pack holds: each pack
+   * is one write lock, 1.4 s at worst for 8 Mi on the box's graph */
   rows?: number
   size?: number
   /** the shortest text worth a pack's entry */
@@ -150,7 +151,7 @@ let staying = (
 /** One step: the next rows old enough, and each text only such rows name moved
  * to a pack. Undefined once every row old enough has been read. */
 export let age = async (o: Aging): Promise<Aged | undefined> => {
-  let { driver, rows = 5000, size = 8 << 20, least = 512 } = o
+  let { driver, rows = 5000, size = 4 << 20, least = 512 } = o
   let before = new Date((o.now ?? Date.now)() - (o.days ?? DAYS) * DAY)
     .toISOString()
   let from = meta(driver).get(CURSOR) ?? '1970-01-01T00:00:00.000Z'
