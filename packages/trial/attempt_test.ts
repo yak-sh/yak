@@ -330,3 +330,21 @@ test('a recall question is asked on the harness by the person whose history it i
   equal(asking.asked, [['start', 'how many?', USER], ['idle'], ['close']])
   equal(transcript.length, 1)
 })
+
+test('the request limiter passes native tool search capability to the harness', async () => {
+  let searched = Object.assign((r: typeof req) => {
+    equal(r.tools[0]?.deferred, true)
+    return answers(r)
+  }, { toolSearch: true as const })
+  let { model } = limited({ model: searched, spec })
+  equal(model.toolSearch, true)
+  await model({
+    ...req,
+    tools: [{
+      name: 'later',
+      description: 'Later',
+      parameters: {},
+      deferred: true,
+    }],
+  })
+})

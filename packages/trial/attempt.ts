@@ -128,7 +128,10 @@ export let limited = (
       throw new ModelError(error.code, error.message)
     }
   }
-  return { model, held }
+  return {
+    model: Object.assign(model, { toolSearch: o.model.toolSearch }),
+    held,
+  }
 }
 
 export type Held = {

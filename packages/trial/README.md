@@ -597,7 +597,15 @@ as a connected agent meets it: the instructions its `initialize` answers and its
 `tools/list`. `sit` runs a native session on them. A read-only tool is really
 called; a call that would write is recorded and answered `Done.`, so nothing is
 built. A sitting ends once every feature its ask needs was reached for, or at
-its request limit.
+its request limit. Loading a tool without calling it does not count as using it.
+
+The default, `--tool_loading deferred`, uses Claude Code's `ToolSearch` on the
+Claude provider and the harness's `tool_load` catalogue on other providers. The
+Claude arm uses Claude Code's default 4,096-character MCP instruction limit. The
+harness catalogue is a comparison arm, not a reproduction of ChatGPT's private
+request format. Use `--tool_loading upfront` to run the original control with
+the full instructions and every tool definition available at once. Both arms use
+the same live connector catalogue.
 
 ```sh
 yak trial features plugins/yaks-app/asks.json --provider claude \
@@ -608,9 +616,11 @@ The file is `{asks: [{say, needs}], features?: [...]}`. The server's tools are
 features without being listed. The command prints coverage, each sitting's hit
 or miss with the tools it called, and recall with the tokens spent. `--out`
 keeps every sitting's calls and reply, a JSON line each, so a miss shows what
-the agent did instead. Each names `shown`, a hash of the exact instructions and
-tool list its agent was given, written beside it as `<out>.<shown>.json`, so a
-request can be shown to flip when that text changes.
+the agent did instead. Each names `shown`, a hash of the instructions, tool
+catalogue and loading mode given to the harness, written beside it as
+`<out>.<shown>.json`. Each step records inline and deferred definition counts at
+the provider boundary and input tokens reported by the provider. A step may
+include the provider's own search and follow-up calls.
 
 ## Behavior map and ablation
 

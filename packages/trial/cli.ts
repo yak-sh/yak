@@ -1221,6 +1221,12 @@ export let commands: CliCommand[] = [{
         minimum: 1,
         description: 'sittings at once (default 3)',
       },
+      tool_loading: {
+        type: 'string',
+        enum: ['deferred', 'upfront'],
+        description:
+          'discover tools on demand (default), or offer every definition upfront',
+      },
       out: {
         type: 'string',
         description: 'where each sitting is written, a JSON line each',
@@ -1231,7 +1237,9 @@ export let commands: CliCommand[] = [{
   run: async (args, host, context) => {
     let { readTextFile, writeTextFile } = await import('@yaks/file/io')
     let { here, hosted } = await import('@yaks/harness/local')
-    let { connected, sit, toolFeatures } = await import('./feature-run.ts')
+    let { choices, connected, offering, sit, toolFeatures } = await import(
+      './feature-run.ts'
+    )
     let { coverage, featureOf, recall } = await import('./feature.ts')
     type Ask = import('./feature.ts').Ask
     type Feature = import('./feature.ts').Feature
@@ -1250,6 +1258,13 @@ export let commands: CliCommand[] = [{
     try {
       let model = lent.providers?.[String(args.provider)]
       if (!model) throw new Error(`no configured provider ${args.provider}`)
+      let offer = await offering(
+        door,
+        args.tool_loading == 'upfront' ? 'upfront' : 'deferred',
+        model,
+        String(args.provider),
+      )
+      context.out(`tool loading: ${offer.loading} (${offer.shown})`)
       let declared = [...toolFeatures(door, {}), ...file.features ?? []]
       let known = new Set(declared.map((f) => f.key))
       let features = [
@@ -1265,6 +1280,7 @@ export let commands: CliCommand[] = [{
       let one = (ask: Ask) =>
         sit({
           door,
+          offer,
           ask,
           features,
           model,
@@ -1297,7 +1313,7 @@ export let commands: CliCommand[] = [{
         features,
         sat.map((s) => ({
           ask: { say: s.say, needs: s.needs },
-          actions: s.actions,
+          actions: choices(s.actions),
           tokens: tokens(s, 'input_tokens') + tokens(s, 'output_tokens'),
         })),
       )
@@ -1310,13 +1326,9 @@ export let commands: CliCommand[] = [{
         context.out(`missed: ${m.keys.join(', ')}: ${m.say}`)
       }
       if (args.out) {
-        // The exact text the agent was given, by the hash each sitting names.
         await writeTextFile(
-          `${args.out}.${door.shown}.json`,
-          JSON.stringify({
-            instructions: door.instructions,
-            tools: door.tools,
-          }),
+          `${args.out}.${offer.shown}.json`,
+          JSON.stringify(offer),
         )
         await writeTextFile(
           String(args.out),

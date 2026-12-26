@@ -30,6 +30,7 @@ let plugins = [
   '@yaks/blob',
   '@yaks/doc',
   '@yaks/effects',
+  '@yaks/process',
   '@yaks/task',
   '@yaks/session',
   '@yaks/tools',

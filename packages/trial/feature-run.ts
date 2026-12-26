@@ -19,8 +19,6 @@ import { type Ask, type Feature, reached } from './feature.ts'
 /** What a door hands an agent, and its tools really called. */
 export type Door = {
   instructions: string
-  /** a hash of the exact instructions and tool list the agent is given */
-  shown: string
   tools: (Tool & { readOnly: boolean })[]
   call: (name: string, args: Record<string, unknown>) => Promise<string>
   close: () => Promise<void>
@@ -38,15 +36,8 @@ export let connected = async (url: string, as?: string): Promise<Door> => {
     server.instructions(),
     server.list(),
   ])
-  let digest = await crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(JSON.stringify([instructions ?? '', listed])),
-  )
-  let shown = [...new Uint8Array(digest).slice(0, 8)]
-    .map((b) => b.toString(16).padStart(2, '0')).join('')
   return {
     instructions: instructions ?? '',
-    shown,
     tools: listed.map((t) => ({
       name: t.name,
       description: t.description ?? t.name,
@@ -65,6 +56,49 @@ export let connected = async (url: string, as?: string): Promise<Door> => {
   }
 }
 
+/** On-demand discovery or the control that sends every tool upfront. */
+export type ToolLoading = 'upfront' | 'deferred'
+
+/** The connector catalogue, instructions and discovery mode used in a sitting. */
+export type Offer = Pick<Door, 'instructions' | 'tools'> & {
+  loading: 'upfront' | 'native-search' | 'tool-load'
+  shown: string
+}
+
+// Claude Code's default MCP server instruction limit. The CLI adapter puts
+// these instructions in its system prompt, so apply the limit before that.
+let CLAUDE_INSTRUCTIONS = 4096
+
+/** Deferral changes what the model sees, not which tools it can discover or call. */
+export let offering = async (
+  door: Pick<Door, 'instructions' | 'tools'>,
+  loading: ToolLoading,
+  model: Pick<Model, 'toolSearch'>,
+  provider?: string,
+): Promise<Offer> => {
+  let offer: Omit<Offer, 'shown'> = {
+    loading: loading == 'upfront'
+      ? 'upfront'
+      : model.toolSearch
+      ? 'native-search'
+      : 'tool-load',
+    instructions: loading == 'deferred' && provider == 'claude'
+      ? [...door.instructions].slice(0, CLAUDE_INSTRUCTIONS).join('')
+      : door.instructions,
+    tools: door.tools.map((tool) => ({
+      ...tool,
+      deferred: loading == 'deferred',
+    })),
+  }
+  let digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(JSON.stringify(offer)),
+  )
+  let shown = [...new Uint8Array(digest).slice(0, 8)]
+    .map((b) => b.toString(16).padStart(2, '0')).join('')
+  return { ...offer, shown }
+}
+
 /** The door's tools as features, each with the asks written for it. */
 export let toolFeatures = (
   door: Pick<Door, 'tools'>,
@@ -81,7 +115,7 @@ export let toolFeatures = (
 /** What one sitting came to. */
 export type Sat = {
   say: string
-  /** the door's `shown`: the text this sitting's agent was given */
+  /** the `shown` hash of the instructions, catalogue and loading mode */
   shown: string
   needs: readonly string[]
   reached: string[]
@@ -90,12 +124,19 @@ export type Sat = {
   reply: string
   requests: number
   usage: Record<string, number>
+  /** Each harness step, including any model-side search within that step. */
+  steps: { inline: number; deferred: number; input?: number }[]
 }
+
+/** Discovery alone is not a connector action, with or without native search. */
+export let choices = (actions: Action[]): Action[] =>
+  actions.filter((a) => a.name != 'tool_load')
 
 /** One agent's sitting at an ask. A failure that may pass (a spent plan
  * window) is thrown, never scored. */
 export let sit = async (o: {
   door: Door
+  offer: Offer
   ask: Ask
   features: readonly Feature[]
   model: Model
@@ -112,7 +153,7 @@ export let sit = async (o: {
   let needs = o.features.filter((f) => o.ask.needs.includes(f.key))
   let actions: Action[] = []
   let chosen = () => needs.every((f) => reached(f, actions))
-  let tools = o.door.tools.map(({ readOnly, ...tool }) => ({
+  let tools = o.offer.tools.map(({ readOnly, ...tool }) => ({
     ...tool,
     run: async (args: Action['args']) => {
       actions.push({ name: tool.name, args, ok: true })
@@ -121,12 +162,25 @@ export let sit = async (o: {
         : await o.door.call(tool.name, args)
     },
   }))
-  let model: Model = async (req) => {
+  let steps: Sat['steps'] = []
+  let failed: { error: unknown } | undefined
+  let ask: Model = async (req) => {
     if (chosen()) throw new ModelError('behavior_limit', 'chosen')
-    return await o.model(req)
+    let reply = await o.model({ ...req, web: false }).catch((error) => {
+      failed = { error }
+      throw error
+    })
+    let deferred = req.tools.filter((tool) => tool.deferred).length
+    steps.push({
+      inline: req.tools.length - deferred,
+      deferred,
+      input: reply.usage?.input_tokens,
+    })
+    return reply
   }
+  let model: Model = Object.assign(ask, { toolSearch: o.model.toolSearch })
   let said = await attempt({
-    instructions: o.door.instructions,
+    instructions: o.offer.instructions,
     prompt: o.ask.say,
     spec: {
       tools: [],
@@ -146,13 +200,21 @@ export let sit = async (o: {
     effort: o.effort,
     signal: o.signal,
   })
+  if (failed) throw failed.error
+  if (!steps.length) {
+    throw new Error(
+      `No model reply for ${o.provider}/${o.name}: ${
+        said.trace?.incomplete ?? 'no completed step'
+      }`,
+    )
+  }
   // The transcript's calls include those refused before a tool ran (arguments
   // its schema does not take), which still show what the agent chose.
   let made = said.trace?.actions.length ? said.trace.actions : actions
-  let got = needs.filter((f) => reached(f, made)).map((f) => f.key)
+  let got = needs.filter((f) => reached(f, choices(made))).map((f) => f.key)
   return {
     say: o.ask.say,
-    shown: o.door.shown,
+    shown: o.offer.shown,
     needs: o.ask.needs,
     reached: got,
     missed: o.ask.needs.filter((key) => !got.includes(key)),
@@ -160,5 +222,6 @@ export let sit = async (o: {
     reply: said.reply,
     requests: said.trace?.requests ?? 0,
     usage: (said.usage ?? {}) as Record<string, number>,
+    steps,
   }
 }
