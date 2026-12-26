@@ -8,7 +8,7 @@ import { line, whole } from '@yaks/query'
 import type { Answer } from '@yaks/code-mode'
 import { builderOf } from './build-door.ts'
 import type { Env } from './env.ts'
-import { GRAPH, type Graphed } from './operator-graph.ts'
+import { GRAPH, type Graphed } from '@yaks/operator/operator-graph'
 import { refuse } from '@yaks/tools/arguments'
 
 /** How long a REPL lasts after its last cell. */

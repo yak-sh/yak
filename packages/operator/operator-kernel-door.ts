@@ -1,0 +1,127 @@
+/**
+ * What the kernel alone asks a space's object about its store: that something
+ * a conversation waited on is ready, that what a subscription watches or a
+ * seat moved, and the platform's admin's reads and writes. The object checks
+ * the kernel's word before any of them (./operator-seat.ts `kernelOnly`).
+ *
+ * @module
+ */
+import type { queryMemory } from '@yaks/durable-object'
+import { constrained } from '@yaks/api/log'
+import { HEARD } from '@yaks/store/door'
+import { refusing, stopped } from '@yaks/workerd/defects'
+import { WORKER_VERSION } from '@yaks/workerd/worker-version'
+import { GRAPH, type Graphed } from './operator-graph.ts'
+import { READY, SEATED } from './operator-seat.ts'
+import type { OperatorStore } from './operator-store.ts'
+
+/** What an object lends its kernel's door. */
+export type KernelDoor = {
+  open: () => Promise<{
+    store: OperatorStore
+    door: { reseat: () => unknown }
+  }>
+  /** the alarm its last write armed */
+  armed: () => Promise<void> | undefined
+  arm: (at: number) => unknown
+  /** bounds what the admin's reads hold in memory */
+  reads: ReturnType<typeof queryMemory>
+  /** the version the object runs, which can be older than the one deployed */
+  version?: string
+}
+
+let done = (status = 204) => new Response(null, { status })
+
+let ready = async (request: Request, { open, armed }: KernelDoor) => {
+  let { on, person } = await request.json() as {
+    on: 'machine' | 'funds'
+    person?: string
+  }
+  let { store } = await open()
+  let { resumeWaiting } = await import('./operator-wait.ts')
+  await resumeWaiting(store.g, on, { person })
+  await armed()
+  return done()
+}
+
+// An app a subscription watches committed: each subscription over the space
+// looks again a beat later. Nobody watching is said with 410, so the app
+// stops telling.
+let heard = async (_: Request, { open, arm }: KernelDoor) => {
+  let { store } = await open()
+  let { heard } = await import('./operator-schedules.ts')
+  let at = await heard(store, false)
+  if (at != null) await arm(at)
+  return done(at == null ? 410 : 204)
+}
+
+// A seat in the space moved (@yaks/directory/seats-effects): what reads its
+// members looks again, and each page's socket holds its person's seat as it is
+// now. A socket never reads its seat on a frame, so this is how one taken
+// away closes it.
+let seated = async (_: Request, { open, arm }: KernelDoor) => {
+  let { store, door } = await open()
+  let { heard } = await import('./operator-schedules.ts')
+  let [at] = await Promise.all([heard(store, false), door.reseat()])
+  if (at != null) await arm(at)
+  return done()
+}
+
+// A query, or bundles applied as the admin, through the store's own rules,
+// journal and trash.
+let graphed = async (
+  request: Request,
+  { open, reads, version }: KernelDoor,
+) => {
+  let headers = version ? { [WORKER_VERSION]: version } : undefined
+  let asked = await request.json() as Graphed
+  let { store: { g } } = await open()
+  try {
+    if (asked.bundles) {
+      let by = { by: asked.by }
+      return Response.json(
+        await g.apply(
+          asked.bundles.map((b) => ({ ...b, $actor: by })),
+          { check: asked.check },
+        ),
+      )
+    }
+    let { parse, whole } = await import('@yaks/query')
+    let { aggregate, reduced } = await import('@yaks/graph/read')
+    let line = whole(asked.q ?? '')
+    let op = aggregate(parse(line))
+    return await reads(
+      async () =>
+        Response.json(
+          op ? reduced(op, await g.rows(line)) : await g.read(line),
+          { headers },
+        ),
+      { admission: 'page', signal: request.signal },
+    )
+  } catch (error) {
+    if (stopped(error)) throw error
+    // A constraint the admin's bundles broke is theirs to mend, as at
+    // `/apply` (@yaks/api/log `constrained`).
+    return Response.json({
+      error: 'Refused',
+      message: error instanceof Error ? error.message : String(error),
+    }, { status: refusing(constrained(error), { request: 'operator graph' }) })
+  }
+}
+
+let DOORS: Record<
+  string,
+  (request: Request, lent: KernelDoor) => Promise<Response>
+> = { [READY]: ready, [HEARD]: heard, [SEATED]: seated, [GRAPH]: graphed }
+
+/** The answer to one of these, nothing for any other request. */
+export let kernelDoor = async (
+  request: Request,
+  lent: KernelDoor,
+): Promise<Response | undefined> => {
+  if (request.method != 'POST') return
+  let { pathname } = new URL(request.url)
+  if (Object.hasOwn(DOORS, pathname)) {
+    return await DOORS[pathname](request, lent)
+  }
+}

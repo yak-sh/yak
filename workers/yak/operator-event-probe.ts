@@ -5,7 +5,7 @@ import { rootOf } from '@yaks/operator/operator-root'
 import { notification } from '@yaks/operator/operator-updates'
 import { type Telling } from '@yaks/platform/directory-types'
 import { SPACE } from './build-door.ts'
-import { GRAPH, type Graphed } from './operator-graph.ts'
+import { GRAPH, type Graphed } from '@yaks/operator/operator-graph'
 
 type At = {
   builder: (space: string) => { fetch: (req: Request) => Promise<Response> }

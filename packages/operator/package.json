@@ -180,6 +180,8 @@
     "./operator-named": "./operator-named.ts",
     "./operator-pages": "./operator-pages.ts",
     "./operator-slice": "./operator-slice.ts",
+    "./operator-graph": "./operator-graph.ts",
+    "./operator-kernel-door": "./operator-kernel-door.ts",
     "./operator-old-door": "./operator-old-door.ts",
     "./operator-consent": "./operator-consent.ts",
     "./operator-conversation": "./operator-conversation.ts",

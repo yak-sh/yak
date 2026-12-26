@@ -20,7 +20,8 @@ A space's Operator runs in one Durable Object, and the object's decisions live
 here: `operator-seat` admits a request by the kernel's word or the person's
 seat, `operator-incarnation` says when owed work starts and whether an alarm
 rings, `operator-reset` empties and restores the object, `operator-named` names
-the work it runs, `operator-slice` says when it stops starting runs, and
+the work it runs, `operator-slice` says when it stops starting runs,
+`operator-kernel-door` answers what the kernel alone asks of its store, and
 `operator-old-door` takes a line posted to `/api/build`.
 
 ## The Operator store

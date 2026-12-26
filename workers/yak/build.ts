@@ -42,7 +42,6 @@ import { onceRead, restart, type Restartable } from '@yaks/directory/running'
 import * as dirPart from './directory.ts'
 import type { Env } from './env.ts'
 import { caught, refusing, stopped } from '@yaks/workerd/defects'
-import { constrained } from '@yaks/api/log'
 import { refuse } from '@yaks/api/refuse'
 import {
   elapsed,
@@ -55,17 +54,17 @@ import { headed } from '@yaks/workerd/upgrade'
 import { type Pages, pages } from '@yaks/operator/operator-pages'
 import { managePath } from '@yaks/platform/routes'
 import type { Reading } from '@yaks/operator/operator-reading'
-import { HEARD, WAKE, WARM } from '@yaks/store/door'
-import { WORKER_VERSION } from '@yaks/workerd/worker-version'
+import { WAKE, WARM } from '@yaks/store/door'
 import { COPY, copying } from './store-copy.ts'
-import { GRAPH, type Graphed } from './operator-graph.ts'
+import { GRAPH } from '@yaks/operator/operator-graph'
+import { kernelDoor } from '@yaks/operator/operator-kernel-door'
 import { operatorVectors } from './operator-vectors.ts'
 import {
   type Bookmarked,
   bookmarks,
   RESTORING,
 } from '@yaks/durable-object/bookmarks'
-import { askedBy, OWED, READY, SEATED, SPACE } from './build-door.ts'
+import { askedBy, OWED, SPACE } from './build-door.ts'
 import { everyoneAsked, marked } from '@yaks/operator/operator-kernel-marks'
 import { keyed, keysOn } from './platform-keys.ts'
 
@@ -302,17 +301,14 @@ export class Builder extends Durable {
     arrived: number,
     cold: boolean,
   ): Promise<Response> {
-    if (url.pathname == READY && request.method == 'POST') {
-      let { on, person } = await request.json() as {
-        on: 'machine' | 'funds'
-        person?: string
-      }
-      let { store } = await this.#stored()
-      let { resumeWaiting } = await import('@yaks/operator/operator-wait')
-      await resumeWaiting(store.g, on, { person })
-      await this.#arming
-      return new Response(null, { status: 204 })
-    }
+    let kernels = await kernelDoor(request, {
+      open: () => this.#stored(),
+      armed: () => this.#arming,
+      arm: (at) => this.clock.arm(at),
+      reads: this.#reads,
+      version: this.#env.CF_VERSION_METADATA?.id,
+    })
+    if (kernels) return kernels
     // What the space's workers claim its runs through, and read its rows whole
     // by: the kernel's alone. A space in the trash starts nothing.
     if (
@@ -368,27 +364,6 @@ export class Builder extends Durable {
       // read holds no 204 (T-11101).
       return this.#life.wake(() => this.#stored())
     }
-    // An app a subscription watches committed (graph.ts `#herald`): each
-    // subscription over the space looks again a beat later. Nobody watching
-    // the space is said with 410, so the app stops telling.
-    if (url.pathname == HEARD && request.method == 'POST') {
-      let { store } = await this.#stored()
-      let { heard } = await import('@yaks/operator/operator-schedules')
-      let at = await heard(store, false)
-      if (at != null) await this.clock.arm(at)
-      return new Response(null, { status: at == null ? 410 : 204 })
-    }
-    // A seat in the space moved (@yaks/directory/seats-effects): what
-    // reads its members looks again, as on `HEARD`, and each page's socket
-    // holds its person's seat as it is now. A socket never reads its seat
-    // on a frame, so this is how one taken away closes it.
-    if (url.pathname == SEATED && request.method == 'POST') {
-      let { store, door } = await this.#stored()
-      let { heard } = await import('@yaks/operator/operator-schedules')
-      let [at] = await Promise.all([heard(store, false), door.reseat()])
-      if (at != null) await this.clock.arm(at)
-      return new Response(null, { status: 204 })
-    }
     if (url.pathname == '/revive') {
       this.#revivals++
       // A restore puts back an alarm nothing scheduled.
@@ -424,50 +399,6 @@ export class Builder extends Durable {
       // The platform's admin's, through the kernel (sweep.ts): a read of the
       // file as it stands, made by no Operator, counted and never stopped.
       return copying(freely(this.#ctx.storage), await request.json())
-    }
-    // The platform's admin reading or writing the Operator's store, through
-    // the kernel (sweep.ts `graphing`): a query, or bundles applied as the
-    // admin, through the store's own rules, journal and trash.
-    // The answer names the version this object runs, which can be older than
-    // the one deployed.
-    if (url.pathname == GRAPH) {
-      let running = this.#env.CF_VERSION_METADATA?.id
-      let headers = running ? { [WORKER_VERSION]: running } : undefined
-      let asked = await request.json() as Graphed
-      let { store } = await this.#stored()
-      try {
-        if (asked.bundles) {
-          let by = { by: asked.by }
-          return Response.json(
-            await store.g.apply(
-              asked.bundles.map((b) => ({ ...b, $actor: by })),
-              { check: asked.check },
-            ),
-          )
-        }
-        let { parse, whole } = await import('@yaks/query')
-        let { aggregate, reduced } = await import('@yaks/graph/read')
-        let line = whole(asked.q ?? '')
-        let op = aggregate(parse(line))
-        return await this.#reads(
-          async () =>
-            Response.json(
-              op
-                ? reduced(op, await store.g.rows(line))
-                : await store.g.read(line),
-              { headers },
-            ),
-          { admission: 'page', signal: request.signal },
-        )
-      } catch (error) {
-        if (stopped(error)) throw error
-        // A constraint the admin's bundles broke is theirs to mend, as at
-        // `/apply` (@yaks/api/log `constrained`).
-        return no(
-          refusing(constrained(error), { request: 'operator graph' }),
-          error instanceof Error ? error.message : String(error),
-        )
-      }
     }
     // What the store's plugins answer its kernel by routes of their own
     // (@yaks/operator/routes says who is asking).
