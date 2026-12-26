@@ -8,7 +8,7 @@
 // The copy is int8. Each vector is held as one signed byte per coordinate, its
 // coordinates over its own largest in 127 steps, and one float that scales
 // them back. A search scans every code, keeps the best {@link RESCORE} the
-// graph lets stand, reads those few vectors' float rows, and ranks them by
+// graph lets stand, reads those few vectors' rows, and ranks them by
 // their exact cosine. Scaling each vector by its own largest coordinate is the
 // calibration that suits an embedding model's unit vectors: Qwen3-Embedding's
 // largest coordinate is ~3.8 times its root mean square, and no one dimension
@@ -29,12 +29,10 @@
 // are all in the set or in the build number.
 //
 // Shared storage is a file on a box that other processes write too, and its
-// copy loads from the codes kept beside the floats (./coded.ts), a fifth of
-// their bytes, once every vector has them under one model. Triggers journal
-// every vector written, whoever writes it (./ddl.ts `JOURNAL`), and a search
-// first folds in what the journal names past the last change its copy read,
-// coding those vectors from their floats. A copy further behind than
-// {@link FOLLOW} changes, or behind what the sweep trimmed, loads again. So
+// rows are codes already (./coded.ts). Triggers journal every vector written,
+// whoever writes it (./ddl.ts `JOURNAL`), and a search first folds in what the
+// journal names past the last change its copy read, reading those vectors'
+// rows. A copy further behind than {@link FOLLOW} changes, or behind what the sweep trimmed, loads again. So
 // once a copy is held, a search reads only the few vectors it rescores: the
 // native scan it replaces read every code, 7 s of them from disk when the
 // box's page cache had let the file go.
@@ -72,10 +70,9 @@ import {
   tally,
   val,
 } from '@yaks/sql'
-import { BUILD, CODE, DIRTY, JOURNAL, TABLE } from './ddl.ts'
+import { BUILD, DIRTY, JOURNAL, TABLE } from './ddl.ts'
 import { scores, simd } from './scan.ts'
-import { admitted, current, few, installed, only } from './native.ts'
-import { complete } from './coded.ts'
+import { admitted, current, few, installed } from './native.ts'
 import type { Near } from './near.ts'
 import { code, cosine, vectorIn, widthOf } from './vector.ts'
 
@@ -234,23 +231,6 @@ let keep = (h: Held, owner: number, bytes: Uint8Array): boolean => {
   return true
 }
 
-// Hold `owner`'s vector as the codes stored for it (./coded.ts), scaled by
-// their own length: their cosine is the vector's, give or take a step.
-let kept = (h: Held, owner: number, bytes: Uint8Array): boolean => {
-  if (bytes.byteLength != h.dim) {
-    lose(h, owner)
-    return true
-  }
-  let i = slot(h, owner)
-  if (i == null) return false
-  let codes = new Int8Array(bytes.buffer, bytes.byteOffset, h.dim)
-  h.codes.set(codes, i * h.dim)
-  let sum = 0
-  for (let x of codes) sum += x * x
-  h.scales[i] = sum ? 1 / Math.sqrt(sum) : 0
-  return true
-}
-
 // What the dirty set names, as each entity's vector stands now: its bytes
 // under `model`, or null where it has none (deleted, or another model's).
 let d = at('d'), e = at('e')
@@ -288,15 +268,18 @@ let clear = (db: Statements): number => {
 }
 
 // Every vector under `model`, a page at a time, into a copy made to their
-// count; null where they will not fit.
+// count; null where they will not fit. Shared storage's newest change is read
+// first, so whatever is written while the pages are read is a change past it,
+// which the next search folds in.
 let load = (db: Statements, model: string): Held | null => {
   let was = copies.get(db)
   if (was) drop(was)
+  let shared = db.ownership == 'shared'
   let h: Held = {
     model,
     dim: 0,
-    shared: false,
-    n: current(db).n,
+    shared,
+    n: shared ? newest(db) : current(db).n,
     size: 0,
     ids: new Int32Array(0),
     scales: new Float32Array(0),
@@ -312,11 +295,12 @@ let load = (db: Statements, model: string): Held | null => {
     limit: lit(1),
   }))
   h.dim = first ? widthOf(first.vec as Uint8Array) : 0
-  if (!grow(h, tally(db, TABLE, eq(col('model'), val(model))))) {
-    drop(h)
-    copies.delete(db)
-    over.add(db)
-    return null
+  // On shared storage with room to spare where it fits, so the first vector
+  // written after the load does not copy them all during a search: 108-150 ms
+  // for the box's 551k, of the 700 a prompt's recall has (T-7729).
+  let count = tally(db, TABLE, eq(col('model'), val(model)))
+  if (!(shared && grow(h, spare(count))) && !grow(h, count)) {
+    return refuse(db, h)
   }
   for (let after = 0;;) {
     let rows = db.query(select({
@@ -370,56 +354,6 @@ let newest = (db: Statements): number =>
     }))[0]?.n ?? 0,
   )
 
-// Shared storage's vectors under `model`, from their codes: the journal's
-// newest change read first, so whatever is written while the pages are read
-// is a change past it, which the next search folds in. Null where some vector
-// has no codes yet or there are two models' vectors, which the native scan
-// answers until the sweep has coded them.
-let loadCodes = (db: Statements, model: string): Held | null => {
-  if (!complete(db) || only(db) != model) return null
-  let was = copies.get(db)
-  if (was) drop(was)
-  let h: Held = {
-    model,
-    dim: 0,
-    shared: true,
-    n: newest(db),
-    size: 0,
-    ids: new Int32Array(0),
-    scales: new Float32Array(0),
-    codes: new Int8Array(0),
-    slot: new Map(),
-  }
-  touch(h)
-  copies.set(db, h)
-  let [first] = db.query(select({
-    cols: [as(fn('length', col('code')), 'bytes')],
-    from: table(CODE),
-    limit: lit(1),
-  }))
-  h.dim = Number(first?.bytes ?? 0)
-  // With room to spare where it fits, so the first vector written after the
-  // load does not copy them all during a search: 108-150 ms for the box's
-  // 551k, of the 700 a prompt's recall has (T-7729).
-  let count = tally(db, CODE)
-  if (!grow(h, spare(count)) && !grow(h, count)) return refuse(db, h)
-  for (let after = 0;;) {
-    let rows = db.query(select({
-      cols: [col('owner'), col('code')],
-      from: table(CODE),
-      where: gt(col('owner'), val(after)),
-      order: [col('owner')],
-      limit: lit(PAGE),
-    }))
-    for (let r of rows) {
-      if (!kept(h, Number(r.owner), r.code as Uint8Array)) return refuse(db, h)
-    }
-    if (rows.length < PAGE) break
-    after = Number(rows[rows.length - 1].owner)
-  }
-  return h
-}
-
 // A copy of shared storage brought to the journal's newest change: each owner
 // it names as its vector stands now, coded from its floats, or forgotten where
 // it has none under the copy's model. Null where the copy has to load again:
@@ -460,14 +394,14 @@ let followed = (db: Statements, model: string): Held | null => {
   let had = copies.get(db)
   let h = had?.model == model ? follow(db, had) : null
   if (over.has(db)) return null
-  return h ?? loadCodes(db, model)
+  return h ?? load(db, model)
 }
 
 /**
  * This process's copy of `db`'s vectors under `model`, loaded if it has none
  * or its copy is from an older build, and brought up to date; null where the
  * vectors are not held: more than {@link HELD} of them ({@link SHARED} on
- * shared storage), or a shared file whose codes or journal are not there yet.
+ * shared storage), or a shared file whose journal is not there yet.
  */
 export let hold = (db: Statements, model: string): Held | null => {
   if (over.has(db)) return null

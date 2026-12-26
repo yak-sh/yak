@@ -1,12 +1,12 @@
-// On shared storage a native search scans each vector's int8 codes once every
-// vector has them, and answers what reading every float answers.
+// On shared storage a native search scans the vectors' int8 codes once no row
+// is floats, and answers what reading every row answers.
 import { equal, ok, test } from '@yaks/testing'
 import { assertThrows } from '@std/assert'
 import { col, eq, insert, select, type Statements, table, val } from '@yaks/sql'
 import { open } from '@yaks/sqlite/db'
 import { statements } from '@yaks/sqlite'
 import { SPINE, TOMBSTONE } from '../sqlite/testing.ts'
-import { CODE, schema, TABLE, UNCODED } from './ddl.ts'
+import { FLOATS, schema, TABLE } from './ddl.ts'
 import { complete, heal } from './coded.ts'
 import { install, prepare } from './native.ts'
 import { nearest } from './near.ts'
@@ -37,7 +37,7 @@ let point = (id: number) =>
 let ids = Array.from({ length: 900 }, (_, i) => i + 1)
 let vecs = new Map(ids.map((id) => [id, point(id)]))
 db.query(insert('entity', ...ids.map((id) => ({ id, eid: `v-${id}` }))))
-// Stored the way another writer stores them: no codes.
+// Stored the way another writer stores them: as floats.
 db.atomic(() => {
   for (let id of ids) {
     db.query(
@@ -60,31 +60,28 @@ let watched: Statements = {
     return db.query(s)
   },
 }
-// The same database without the extension: every float read.
+// The same database without the extension: every row read.
 let plain: Statements = { ...db, facilities: undefined }
 let names = (d: Statements, id: number) =>
   nearest(d, vecs.get(id)!, { model, limit: 8, without: `v-${id}` })
     .map((n) => n.entity)
-let codes = () =>
-  db.query(select({ cols: [col('owner')], from: table(CODE) })).length
 
-test('vectors with no codes are scanned as floats until healed', () => {
+test('float rows are read, never scanned as codes, until healed', () => {
   ok(!complete(db))
   scans = []
   equal(names(watched, 5), names(plain, 5))
-  equal(scans, [TABLE])
+  equal(scans, [])
   while (heal(db, 200));
-  equal(codes(), ids.length)
   ok(complete(db))
 })
 
-test('a search over complete codes answers what the floats answer', () => {
+test('a scan of the codes answers what reading every row answers', () => {
   scans = []
   for (let id of [1, 77, 450, 899]) equal(names(watched, id), names(plain, id))
-  ok(scans.every((s) => s == CODE) && scans.length >= 4, scans.join())
+  ok(scans.every((s) => s == TABLE) && scans.length >= 4, scans.join())
 })
 
-test('a changed or deleted vector loses its codes, and the sweep codes its own', () => {
+test('a float row written later is found, and the sweep stores codes', () => {
   db.query({
     t: 'update',
     table: TABLE,
@@ -92,7 +89,6 @@ test('a changed or deleted vector loses its codes, and the sweep codes its own',
     where: eq(col('owner'), val(1)),
   })
   db.query({ t: 'delete', from: TABLE, where: eq(col('owner'), val(3)) })
-  equal(codes(), ids.length - 2)
   ok(!complete(db))
   vecs.set(1, vecs.get(2)!)
   equal(names(watched, 2), names(plain, 2))
@@ -101,7 +97,7 @@ test('a changed or deleted vector loses its codes, and the sweep codes its own',
   ok(complete(db))
   scans = []
   equal(names(watched, 3), names(plain, 3))
-  equal(scans, [CODE])
+  equal(scans, [TABLE])
 })
 
 test('the test database is removed', () => {
@@ -109,7 +105,7 @@ test('the test database is removed', () => {
   Deno.removeSync(dir, { recursive: true })
 })
 
-// A store of three vectors, none coded, as an older writer left it.
+// A store of three float rows, as an older writer left it.
 let small = () => {
   let base = statements(open(':memory:'))
   for (let s of [SPINE, TOMBSTONE, ...schema('shared')]) base.query(s)
@@ -139,31 +135,28 @@ test('a refused coding pass leaves its vectors to the next', () => {
   }
   assertThrows(() => heal(d, 2), Error, 'entry refused')
   equal(heal(d, 2), 2)
-  equal(owners(d, CODE), [1, 2])
+  equal(owners(d, FLOATS), [3])
   equal(heal(d, 2), 1)
   ok(complete(d))
 })
 
-test('vectors stored before the uncoded set are noted once, in the unit that makes it', () => {
+test('float rows stored before the set are noted once, in the unit that makes it', () => {
   let d = small()
-  equal(owners(d, UNCODED), [1, 2, 3])
-  d.query({ t: 'delete', from: UNCODED, where: eq(col('owner'), val(3)) })
+  equal(heal(d, 1), 1)
+  d.query({ t: 'delete', from: FLOATS, where: eq(col('owner'), val(3)) })
   for (let s of schema('shared')) d.query(s)
-  equal(owners(d, UNCODED), [1, 2])
+  equal(owners(d, FLOATS), [2])
   for (
     let s of [
-      { t: 'drop', kind: 'trigger', name: `${UNCODED}_vector_insert` } as const,
+      { t: 'drop', kind: 'trigger', name: `${FLOATS}_ai` } as const,
       ...schema('shared'),
     ]
   ) d.query(s)
-  equal(owners(d, UNCODED), [1, 2, 3])
+  equal(owners(d, FLOATS), [2, 3])
 })
 
-test('an owner noted with no vector standing is forgotten', () => {
+test('a deleted float row is forgotten', () => {
   let d = small()
-  while (heal(d));
-  d.query(insert(UNCODED, { owner: 9 }))
-  ok(!complete(d))
-  equal(heal(d), 1)
+  d.query({ t: 'delete', from: TABLE })
   ok(complete(d))
 })

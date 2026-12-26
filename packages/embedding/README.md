@@ -451,11 +451,11 @@ error, and the work stays queued.
 
 `drain(db, fields, embedder, { batch?, signal? })` sweeps pass after pass until
 nothing is owed, registering the native scan or folding the pass into the
-vectors held in memory after each (below), then codes every vector that has no
-int8 codes (Native scans), and returns `{ fresh, refused }`: the service's loop
-is a drain and a wait, and a host with nothing standing between requests (a
-Durable Object sleeps) drains once a write commits. An aborted `signal` stops it
-after the pass it is in.
+vectors held in memory after each (below), then turns any float rows on shared
+storage into int8 codes (Native scans), and returns `{ fresh, refused }`: the
+service's loop is a drain and a wait, and a host with nothing standing between
+requests (a Durable Object sleeps) drains once a write commits. An aborted
+`signal` stops it after the pass it is in.
 
 A model that does not answer is an outage the drains ride out: its texts stay
 owed, are still found by their words, and are embedded by the first drain after
@@ -684,10 +684,9 @@ It ranks by cosine similarity over current stored vectors, among the entities a
 screen admits, excluding tombstones immediately. A copy of the vectors held in
 memory answers where the process holds one (below). Where it holds none, a
 screen admitting at most 5000 entities, or an eighth of the corpus, reads only
-its admitted int8 codes on shared storage, and broader local SQLite searches
-scan the corpus with sqlite-vector. Candidates are rescored from their current
-float vectors before the final cut. Missing codes or mixed models use the
-ordinary float reader for a selective screen.
+the vectors it admits, and broader local SQLite searches scan the corpus with
+sqlite-vector. Candidates are rescored from their current rows before the final
+cut.
 
 A screen whose store holds its ids (@yaks/sql `Selection.held`, a read-only
 @yaks/sqlite store's) is ranked among those, without reading the screen.
@@ -697,36 +696,31 @@ another ranking; it receives the same screen.
 
 ## Native scans
 
-The native `vector_full_scan` reads each vector's int8 codes on shared storage,
-and the float vectors where some vector has none yet. The scan keeps the nearest
-it draws itself, so SQLite sorts those few and never every stored vector, and
-the corpus is counted only where a screen or a short draw needs its size. The
-screen and exclusion of deleted entities are asked of the nearest the scan draws
-(eight times the pool under a screen), not of every stored vector; too few
-admitted draws eight times as many, up to the whole corpus, so the pool is the
-one a screened scan would give. The pool is ranked by its float vectors. Writes
-are visible immediately, including those made by another connection. There is no
-quantized index or rebuild on the write path.
-
-The codes live in `embedding_code`, one row per vector: each coordinate over the
-vector's largest in 127 steps, whose cosine is the vector's within a step. A row
-takes 384 bytes at 384 dimensions where the floats take 1,536 and only two fit a
-4 KB page, so a scan of uncached pages reads about a fifth as much from disk.
-The sweep codes each vector it stores, triggers delete a vector's codes when it
-changes or goes, and `drain` codes whatever has none (`heal`: vectors another
-writer stored, or stored before the table existed). A search uses the codes once
-there are as many as vectors.
+The native `vector_full_scan` reads the vectors' int8 codes on shared storage,
+and their floats elsewhere. The scan keeps the nearest it draws itself, so
+SQLite sorts those few and never every stored vector, and the corpus is counted
+only where a screen or a short draw needs its size. The screen and exclusion of
+deleted entities are asked of the nearest the scan draws (eight times the pool
+under a screen), not of every stored vector; too few admitted draws eight times
+as many, up to the whole corpus, so the pool is the one a screened scan would
+give. The pool is then ranked from its rows. Writes are visible immediately,
+including those made by another connection. There is no quantized index or
+rebuild on the write path.
 
 A row of `embedding` holds its vector as floats (`pack`) or as int8 codes with a
-short tail (`packCodes`), a quarter of the bytes. The blob's length says which,
-and every reader takes either (`vectorIn`, `widthOf`). On shared storage the
-sweep stores codes; an exclusive store's sweep stores floats. The native float
-scan passes over a row that holds codes, so whoever stores one stores its codes
-in `embedding_code` in the same transaction.
+short tail (`packCodes`): each coordinate over the vector's largest in 127
+steps, whose cosine is the vector's within a step. The blob's length says which,
+and every reader takes either (`vectorIn`, `widthOf`). At 384 dimensions codes
+take 385 bytes where floats take 1,536 and only two fit a 4 KB page.
+
+On shared storage the sweep stores codes; an exclusive store's sweep stores
+floats. An int8 scan would misread a float row, so triggers note the owners of
+float rows in `embedding_floats`, whoever writes them. While it names any, a
+search reads rows instead of scanning, and `drain` turns them into codes
+(`heal`).
 
 Exact scans trade broad-search latency for predictable writes. Narrow screens
-rank their admitted codes directly, then read only the best candidates' float
-vectors.
+read and rank only the vectors they admit.
 
 `installNative(db)` loads the storage adapter's vector facility once on a
 writable database. `prepare(db)` registers its vector shape before read-only
@@ -782,9 +776,9 @@ vector's codes, then tests the best against the graph a few at a time until
 `RESCORE` (100, or the limit where that is more) stand: an entity that is
 buried, or one the rest of the query does not admit, is passed over for the
 next. Where the rate so far says a screen admits too few to find by walking the
-ranking, the screen is read whole instead. The float rows of those that stand
-are read in the same statement, and they are ranked by their exact cosine, cut
-to the floor and the limit.
+ranking, the screen is read whole instead. The rows of those that stand are read
+in the same statement, and they are ranked by their exact cosine, cut to the
+floor and the limit.
 
 Scaling each vector by its own largest coordinate suits an embedding model's
 unit vectors: Qwen3-Embedding's largest coordinate is about 3.8 times its root
@@ -843,15 +837,14 @@ equal(best(), ['b2'])
 ```
 
 Shared storage, a database file other processes write too, loads its copy from
-`embedding_code` once every vector has codes under one model, scaling each
-vector's codes by their own length. Triggers append every vector written,
-changed or deleted to `embedding_change`, whoever writes it, and a search first
-folds in the changes past the last one its copy read, coding those vectors from
-their floats. A copy more than `FOLLOW` (4096) changes behind, or behind what
-the sweep trimmed (`absorb` keeps the newest `FOLLOW`), loads again. At 551k
-vectors of 384 dimensions a load takes 5 to 6 s and holds 263 MB, an eighth of
-it spare, so a vector written after the load is held without copying the rest.
-At 314k a search over them takes 150–180 ms and reads only the rows it rescores.
+the same rows. Triggers append every vector written, changed or deleted to
+`embedding_change`, whoever writes it, and a search first folds in the changes
+past the last one its copy read, reading those vectors' rows. A copy more than
+`FOLLOW` (4096) changes behind, or behind what the sweep trimmed (`absorb` keeps
+the newest `FOLLOW`), loads again. At 551k vectors of 384 dimensions a load
+takes 5 to 6 s and holds 263 MB, an eighth of it spare, so a vector written
+after the load is held without copying the rest. At 314k a search over them
+takes 150–180 ms and reads only the rows it rescores.
 
 A vector costs its width in bytes and 40 beside it: 1,064 bytes at 1024
 dimensions, so 24,000 vectors hold 24 MB. Every copy in the process shares

@@ -1,7 +1,7 @@
 // Cosine ranking over canonical vectors. A copy held in memory (./held.ts)
 // selects the candidates where there is one; the native engine, on a shared
 // file whose copy is not held yet. Every candidate is scored from its current
-// float vector before the final cut.
+// row before the final cut.
 //
 // A {@link Screen} is the other half of "nearest": nearest among what. The
 // eight nearest entities of any kind are the wrong eight for `.near=X&.memory`

@@ -44,7 +44,7 @@ import { fill, filling } from './fill.ts'
 import { pack, packCodes, unit } from './vector.ts'
 import { prepare } from './native.ts'
 import { absorb } from './held.ts'
-import { heal, put as code } from './coded.ts'
+import { heal } from './coded.ts'
 
 /** How many queued entities one sweep takes by default. */
 export let BATCH = 64
@@ -252,7 +252,7 @@ let stored = (
 ): boolean => {
   let fresh = (k: string) => col(k, 'excluded')
   let units = unit(vec)
-  let wrote = db.query({
+  return db.query({
     t: 'insert',
     into: TABLE,
     cols: ['owner', 'model', 'hash', 'vec'],
@@ -282,8 +282,6 @@ let stored = (
     }],
     returning: [col('owner')],
   }).length > 0
-  if (wrote) code(db, source.owner, units)
-  return wrote
 }
 
 // Delete one entity's vector: it has no text to make one from, or its text
@@ -458,10 +456,10 @@ export type Drained = { fresh: number; refused: Swept['refused'] }
 
 /**
  * Sweep pass after pass until nothing is owed, folding each pass into the
- * vectors this process holds (./held.ts `absorb`), then code every vector that
- * has no codes (./coded.ts), and stop. A
- * host with nothing standing between requests (a Durable Object sleeps) runs
- * this when a write asks; the service (./service.ts) runs it, then waits. An
+ * vectors this process holds (./held.ts `absorb`), then turn any float rows on
+ * shared storage into codes (./coded.ts), and stop. A host with nothing
+ * standing between requests (a Durable Object sleeps) runs this when a write
+ * asks; the service (./service.ts) runs it, then waits. An
  * aborted `signal` stops it after the pass it is in. An embedder that cannot
  * be reached throws, and what it took stays owed.
  */

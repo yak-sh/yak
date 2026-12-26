@@ -13,6 +13,7 @@ import {
   gt,
   insert,
   render,
+  scan,
   select,
   type Statements,
   type Stmt,
@@ -27,7 +28,7 @@ import { absorb, FOLLOW, hold, RESCORE } from './held.ts'
 import { heal } from './coded.ts'
 import { install, prepare } from './native.ts'
 import { nearest, type NearOpts } from './near.ts'
-import { pack, unit, unpack } from './vector.ts'
+import { pack, packCodes, unit, unpack, vectorIn } from './vector.ts'
 
 let model = 'clusters'
 let DIM = 32
@@ -244,6 +245,14 @@ let filed = () => {
   heal(db, N)
   let held: Statements = { ...db, ownership: 'shared' }
   let rows = read(corpus())
+  for (let r of scan(rows, TABLE)) {
+    rows.query({
+      t: 'update',
+      table: TABLE,
+      set: { vec: val(packCodes(vectorIn(r.vec as Uint8Array))) },
+      where: eq(col('owner'), val(Number(r.owner))),
+    })
+  }
   let write = (s: Stmt) => {
     held.query(s)
     rows.query(s)
@@ -283,7 +292,9 @@ test('one search of shared storage scans the codes in place, and a second loads 
     ownership: 'shared',
     query: (s) => {
       let rows = base.query(s)
-      if (rows.length > 1 && rows[0].code) paged += rows.length
+      if (rows.length > 1 && rows[0].vec && rows.length == N) {
+        paged += rows.length
+      }
       return rows
     },
   }
@@ -309,7 +320,6 @@ test('a copy behind changes the journal no longer keeps loads again', () => {
     set: { vec: val(pack(queries[2])) },
     where: eq(col('owner'), val(9)),
   })
-  heal(held, N)
   same()
   assertEquals(top(held, queries[1])[0], 'v-7')
 })
@@ -329,16 +339,16 @@ test("trimming keeps the journal's newest changes, and a copy past them loads ag
   ))
   absorb(held)
   assertEquals(changes(held), FOLLOW)
-  heal(held, N)
   same()
   assertEquals(top(held, queries[1])[0], 'v-7')
 })
 
-test('shared storage holds no copy until every vector has its codes', () => {
+test('shared storage holds a copy whichever form its rows are in', () => {
   let db: Statements = { ...corpus('shared'), ownership: 'shared' }
-  assertEquals(hold(db, model), null)
-  heal(db, N)
   assertEquals(hold(db, model)?.size, N)
+  let before = queries.map((q) => top(db, q))
+  heal(db, N)
+  assertEquals(queries.map((q) => top(db, q)[0]), before.map((t) => t[0]))
 })
 
 test('a screen whose ids its store holds is ranked among them, and not read', () => {

@@ -1,8 +1,8 @@
 // Canonical vectors, the changes copies held in memory follow, and the
 // embedding queue. An exclusive store notes each changed owner in a set its
-// one process clears; shared storage keeps each vector's int8 codes, which a
-// copy loads from (a fifth of the bytes the floats take), and a journal of
-// every vector written, which each process's copy reads on from (./held.ts).
+// one process clears; shared storage keeps vectors as int8 codes, the owners of
+// any still stored as floats, and a journal of every vector written, which each
+// process's copy reads on from (./held.ts).
 
 import {
   col,
@@ -10,9 +10,11 @@ import {
   eq,
   exists,
   type Expr,
+  fn,
   lit,
   not,
   NOW,
+  op,
   select,
   type Statements,
   type Stmt,
@@ -31,16 +33,10 @@ export let BUILD = 'embedding_build'
 /** Vectors changed since the exclusive reader refreshed its cache. */
 export let DIRTY = 'embedding_dirty'
 
-/** Each vector's int8 codes, on shared storage. A row is the codes of the
- * vector its owner holds now: triggers delete it when that vector changes or
- * goes, so the table only ever lacks codes, and a scan uses it once it has as
- * many rows as the vectors (./coded.ts). */
-export let CODE = 'embedding_code'
-
-/** The owners of the vectors that have no codes, kept by triggers on both
- * tables whoever writes them, so asking whether every vector has its codes
- * reads one row rather than counting both tables (./coded.ts). */
-export let UNCODED = 'embedding_uncoded'
+/** The owners of the vectors shared storage still holds as floats, kept by
+ * triggers whoever writes them, so asking whether every vector is codes reads
+ * one row (./coded.ts). */
+export let FLOATS = 'embedding_floats'
 
 /** Every vector written or deleted on shared storage, in the order the writes
  * committed: each process's copy reads on from the last change it folded in
@@ -74,22 +70,6 @@ let triggers = (['insert', 'update', 'delete'] as const).map((
     upsert: [{ on: [col('owner')] }],
   }],
 }))
-
-// A vector's codes go with the vector they were made from, whoever writes it.
-let stale = (event: 'update' | 'delete'): CreateTrigger => ({
-  t: 'create trigger',
-  name: `${CODE}_stale_${event}`,
-  ifNot: true,
-  timing: 'after',
-  event,
-  ...event == 'update' ? { of: ['vec'] } : {},
-  on: TABLE,
-  body: [{
-    t: 'delete',
-    from: CODE,
-    where: eq(col('owner'), col('owner', 'old')),
-  }],
-})
 
 // Each vector written, changed or deleted, journaled in the statement that
 // wrote it.
@@ -213,36 +193,12 @@ let tracked = (): Stmt[] => [{
 let coded = (): Stmt[] => [
   {
     t: 'create table',
-    name: CODE,
-    ifNot: true,
-    cols: [
-      {
-        name: 'owner',
-        type: 'integer',
-        pk: true,
-        ref: { table: 'entity', cols: ['id'] },
-      },
-      { name: 'code', type: 'blob', notNull: true },
-    ],
-  },
-  {
-    // What counting the codes reads: a few bytes a row, not the codes.
-    t: 'create index',
-    name: `${CODE}_owner`,
-    on: CODE,
-    cols: [col('owner')],
-    ifNot: true,
-  },
-  stale('update'),
-  stale('delete'),
-  {
-    t: 'create table',
-    name: UNCODED,
+    name: FLOATS,
     ifNot: true,
     cols: [{ name: 'owner', type: 'integer', pk: true }],
   },
   seed,
-  ...uncoded,
+  ...floats,
   {
     // Autoincrement, so a number is never handed out twice: a copy that has
     // read to change n reads on from n + 1, and a first change past that says
@@ -258,68 +214,49 @@ let coded = (): Stmt[] => [
   ...journaled,
 ]
 
-// An owner's codes, or its vector, stand.
-let holds = (name: string, owner: Expr) =>
-  exists(select({
-    cols: [lit(1)],
-    from: table(name),
-    where: eq(col('owner'), owner),
-  }))
-
-// Note an owner as uncoded once, when `when` holds.
-let note = (owner: Expr, when: Expr): Write => ({
-  t: 'insert',
-  into: UNCODED,
-  cols: ['owner'],
-  q: select({ cols: [owner], where: when }),
-  upsert: [{ on: [col('owner')] }],
-})
+// Whether a stored vector is floats: codes have a length floats never do
+// (./vector.ts `packCodes`).
+let isFloats = (vec: Expr) =>
+  op('!=', op('%', fn('length', vec), lit(4)), lit(1))
 
 let forget = (owner: Expr): Write => ({
   t: 'delete',
-  from: UNCODED,
+  from: FLOATS,
   where: eq(col('owner'), owner),
 })
 
-let keep = (
-  on: string,
-  event: 'insert' | 'delete',
-  body: Write,
+// The set follows each vector as the statement that wrote it left it.
+let floats = (['insert', 'update', 'delete'] as const).map((
+  event,
 ): CreateTrigger => ({
   t: 'create trigger',
-  name: `${UNCODED}_${on == TABLE ? 'vector' : 'code'}_${event}`,
+  name: `${FLOATS}_a${event[0]}`,
   ifNot: true,
   timing: 'after',
   event,
-  on,
-  body: [body],
-})
+  ...event == 'update' ? { of: ['vec'] } : {},
+  on: TABLE,
+  body: event == 'delete' ? [forget(col('owner', 'old'))] : [
+    forget(col('owner', 'new')),
+    {
+      t: 'insert',
+      into: FLOATS,
+      cols: ['owner'],
+      q: select({
+        cols: [col('owner', 'new')],
+        where: isFloats(col('vec', 'new')),
+      }),
+    },
+  ],
+}))
 
-// A new vector is uncoded until its codes come, a vector that goes is
-// forgotten, and codes that go while their vector stands (the vector changed,
-// ./stale) leave it uncoded again.
-let uncoded = [
-  keep(
-    TABLE,
-    'insert',
-    note(col('owner', 'new'), not(holds(CODE, col('owner', 'new')))),
-  ),
-  keep(TABLE, 'delete', forget(col('owner', 'old'))),
-  keep(CODE, 'insert', forget(col('owner', 'new'))),
-  keep(
-    CODE,
-    'delete',
-    note(col('owner', 'old'), holds(TABLE, col('owner', 'old'))),
-  ),
-]
-
-// A store whose vectors predate the triggers notes every one that has no
-// codes, once: in the unit that makes the triggers, and only while they are
-// missing. The guard is the outer side of a cross join, so a store that has
-// them reads its catalogue, not its vectors.
+// A store whose vectors predate the triggers notes its floats once: in the
+// unit that makes the triggers, and only while they are missing. The guard is
+// the outer side of a cross join, so a store that has them reads its
+// catalogue, not its vectors.
 let seed: Write = {
   t: 'insert',
-  into: UNCODED,
+  into: FLOATS,
   cols: ['owner'],
   q: select({
     cols: [col('owner', 'e')],
@@ -331,16 +268,12 @@ let seed: Write = {
         where: not(exists(select({
           cols: [lit(1)],
           from: table('sqlite_master'),
-          where: eq(col('name'), val(uncoded[0].name)),
+          where: eq(col('name'), val(floats[0].name)),
         }))),
       }),
     },
     joins: [{ how: 'cross', src: table(TABLE, 'e') }],
-    where: not(exists(select({
-      cols: [lit(1)],
-      from: table(CODE, 'c'),
-      where: eq(col('owner', 'c'), col('owner', 'e')),
-    }))),
+    where: isFloats(col('vec', 'e')),
   }),
   upsert: [{ on: [col('owner')] }],
 }

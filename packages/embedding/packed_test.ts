@@ -10,7 +10,7 @@ import { line } from '@yaks/query'
 import { col, eq, scan, tally, val } from '@yaks/sql'
 import { open } from '@yaks/sqlite/db'
 import { unit } from '@yaks/sqlite/unit'
-import { compact } from './compact.ts'
+import { heal } from './coded.ts'
 import { TABLE } from './ddl.ts'
 import { pack, vectorIn } from './vector.ts'
 
@@ -83,7 +83,7 @@ let shelved = async (packed: boolean) => {
   }
 }
 
-test('packed text makes the vectors live text makes, and a compaction keeps the answers', async () => {
+test('packed text makes the vectors live text makes, and coding its float rows keeps the answers', async () => {
   let live = await shelved(false), kept = await shelved(true)
   try {
     equal(kept.made, live.made)
@@ -101,7 +101,7 @@ test('packed text makes the vectors live text makes, and a compaction keeps the 
       })
     }
     equal(await near(), answer)
-    await compact(sql)
+    equal(await heal(sql), 3)
     equal(
       scan(sql, TABLE).every((r) =>
         vectorIn(r.vec as Uint8Array) instanceof Int8Array

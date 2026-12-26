@@ -1,7 +1,6 @@
-// Exact sqlite-vector scans over stored vectors, or over their int8 codes once
-// every vector has them (./coded.ts), the pool then scored from the floats
-// (./near.ts). Native distance work stays inside the engine; no derived index
-// is rebuilt under the graph lock.
+// Exact sqlite-vector scans over stored vectors: int8 codes on shared storage
+// (./coded.ts), floats elsewhere. Native distance work stays inside the engine;
+// no derived index is rebuilt under the graph lock.
 import {
   and,
   as,
@@ -22,10 +21,9 @@ import {
   table,
   val,
 } from '@yaks/sql'
-import { BUILD, CODE, DIRTY, TABLE } from './ddl.ts'
+import { BUILD, DIRTY, TABLE } from './ddl.ts'
 import { coded, pack, widthOf } from './vector.ts'
-import { complete } from './coded.ts'
-import { sparse } from './sparse.ts'
+import { complete, has } from './coded.ts'
 
 /** Explicit one-time installation: back up the database before calling this
  * on shared storage. The adapter loads its vector facility, which adds the
@@ -127,8 +125,8 @@ export let state = (db: Statements): State => ({
   dirty: db.ownership == 'exclusive' ? tally(db, DIRTY) : 0,
 })
 
-// The shapes registered on one connection: the floats', and the codes'.
-type Conn = { dim: number; codes: number }
+// The dimension registered on one connection.
+type Conn = { dim: number }
 let conns = new WeakMap<Statements, Conn>()
 
 // This connection's state, loading the extension the first time, or null
@@ -139,7 +137,7 @@ let conn = (db: Statements): Conn | null => {
   if (had) return had
   if (!db.facilities?.vector || !installed(db)) return null
   install(db)
-  let made = { dim: 0, codes: 0 }
+  let made = { dim: 0 }
   conns.set(db, made)
   return made
 }
@@ -162,26 +160,11 @@ let init = (db: Statements, c: Conn, dim: number): boolean => {
       'vector_init',
       TABLE,
       'vec',
-      `type=FLOAT32,dimension=${dim},distance=COSINE`,
+      `type=${has(db) ? 'INT8' : 'FLOAT32'},dimension=${dim},distance=COSINE`,
     )
     c.dim = dim
   }
   return c.dim == dim
-}
-
-// The codes' table set up the same way, at the floats' dimension.
-let initCodes = (db: Statements, c: Conn, dim: number): boolean => {
-  if (!c.codes) {
-    ask(
-      db,
-      'vector_init',
-      CODE,
-      'code',
-      `type=INT8,dimension=${dim},distance=COSINE`,
-    )
-    c.codes = dim
-  }
-  return c.codes == dim
 }
 
 /** Register the vector shape once, before read-only connections use it. */
@@ -231,9 +214,9 @@ export let few = (
  * of them: about one in eight of the drawn has to be admitted. */
 export let WIDEN = 8
 
-/** Native candidates: the nearest pool the screen admits, by the floats or by
- * the codes, which the floats then rank. Small screens rank only admitted
- * codes, or read their floats when the codes are incomplete. */
+/** Native candidates: the nearest pool the screen admits. Null where the row
+ * reader answers instead: a small screen, two models' vectors, or shared
+ * storage with float rows left, which an int8 scan would misread. */
 export let candidates = (
   db: Statements,
   query: Float32Array,
@@ -242,19 +225,13 @@ export let candidates = (
   let c = conn(db)
   if (!c) return null
   if (only(db) != opts.model || !init(db, c, query.length)) return null
-  let codes = complete(db) && initCodes(db, c, query.length)
+  let codes = has(db)
+  if (codes && !complete(db)) return null
   // Counting reads an index whole, so it waits until something turns on it.
   let counted: number | undefined
   let corpus = () => counted ??= tally(db, TABLE)
-  if (opts.within && few(db, opts.within, corpus())) {
-    return codes ? sparse(db, query, opts.within, pool(opts.need)) : null
-  }
-  // The codes, where every vector has them: a fifth of the bytes to read.
-  // The float scan passes over a row that holds codes (./vector.ts
-  // `packCodes`), so whoever stores such a row stores its codes here with it.
-  let [name, column, probe] = codes
-    ? [CODE, 'code', coded(query)]
-    : [TABLE, 'vec', pack(query)]
+  if (opts.within && few(db, opts.within, corpus())) return null
+  let probe = codes ? coded(query) : pack(query)
   let v = (name: string) => col(name, 'v')
   let r = (name: string) => col(name, 'r')
   // The scan keeps its own nearest `draw`: streamed, every stored vector is a
@@ -264,7 +241,7 @@ export let candidates = (
       cols: [as(v('id'), 'owner'), as(v('distance'), 'distance')],
       from: call(
         'vector_full_scan',
-        [lit(name), lit(column), val(probe), val(draw)],
+        [lit(TABLE), lit('vec'), val(probe), val(draw)],
         'v',
       ),
     })
