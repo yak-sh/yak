@@ -946,6 +946,17 @@ and role headers.
 - `work: { passes: 1, page: 10 }` limits each alarm to one pass over ten
   candidates. Pending effects run on another alarm.
 
+## What held a request
+
+An object runs one piece of work at a time, and its clock stands still while
+that work computes, so a request that waited says so only by arriving late.
+
+- `./held`: `held()` keeps what the object ran lately and the rows each piece
+  read, so a late request names the work that held it. `lateness` is how late a
+  request arrived, and `filled` whether the rows read account for the wait.
+- `./stage`: `once()` runs a start once and holds every caller that arrives
+  before it finishes. `timed` reports a start, settle or replay that was slow.
+
 ## Hibernation, and why `wake()`
 
 A socket accepted with `ctx.acceptWebSocket` can remain connected while the

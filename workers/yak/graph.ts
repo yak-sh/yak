@@ -543,7 +543,7 @@ import {
 } from '@yaks/workerd/defects'
 import { stalled as fileStall } from '@yaks/workerd/stalls'
 import { standing, tagged, waiting as waitingOn } from '@yaks/workerd/waits'
-import { filled, held, lateness, type Ran } from './lib/held.ts'
+import { filled, held, lateness, type Ran } from '@yaks/durable-object/held'
 import { mask } from '@yaks/query/core'
 import {
   ambient,
@@ -559,7 +559,7 @@ import {
   waited,
   WAITS,
 } from '@yaks/workerd/hops'
-import { once, timed } from './lib/stage.ts'
+import { once, timed } from '@yaks/durable-object/stage'
 import { headed } from '@yaks/workerd/upgrade'
 import { RULES } from './mover.ts'
 import {
@@ -666,7 +666,7 @@ type Uses = Record<string, string>
 // one said stands for those behind it for as long again and more. One that
 // only arrived late is the directory's when the directory took nothing else
 // on for this long before it, and one piece of work read enough rows to fill
-// that quiet (lib/held.ts `filled`): otherwise the time was the caller's, or
+// that quiet (@yaks/durable-object/held `filled`): otherwise the time was the caller's, or
 // the network's.
 let SLOW = 1_000
 let SLOW_TOLD = 5_000
@@ -695,7 +695,7 @@ let REWIND_WAIT = 5_000
 let ACROSSED = ['/query', '/apply', '/vocab.json', '/api/vocab']
 
 // What a request or a subscription asked, as what this object ran says it
-// (lib/held.ts): the query lines of its address, values hidden, so a stall
+// (@yaks/durable-object/held): the query lines of its address, values hidden, so a stall
 // names the query that read the rows and never what a person typed. A batch
 // of reads (`/reads`) carries many; `ABOUT` keeps the said line short.
 let ABOUT = 320
@@ -1236,7 +1236,7 @@ export class Store extends Durable {
   #pending: Tally = new Map()
   // Its requests' traces (@yaks/timing/traced), steered at `/trace`.
   #traces!: RequestTraces
-  // What this object ran lately and the rows each read (lib/held.ts), so a
+  // What this object ran lately and the rows each read (@yaks/durable-object/held), so a
   // request it held long says what held it (`#slow`).
   #lately = held()
   #doing = new AsyncLocalStorage<Ran>()
@@ -1667,7 +1667,7 @@ export class Store extends Durable {
     }
   }
 
-  // A start, a settle or a replay (lib/stage.ts) is a phase of the store's
+  // A start, a settle or a replay (@yaks/durable-object/stage) is a phase of the store's
   // trace (store_trace), and one that took a second or more says so in the
   // Workers log too, where a run nobody traced is still seen. `log` is off for
   // a settle, whose time is its replay's, already logged.
@@ -4784,7 +4784,7 @@ export class Store extends Durable {
   }
 
   // One piece of work, named `what` among what this object ran lately
-  // (lib/held.ts), with what it was `about`: the rows it reads count to it,
+  // (@yaks/durable-object/held), with what it was `about`: the rows it reads count to it,
   // and so do those of what it sets off, until that names itself.
   async #ran<T>(
     what: string,
@@ -4919,7 +4919,7 @@ export class Store extends Durable {
       if (entry == 'socket') return flushed('ws message')
       if (entry == 'socket close') return profiled('ws close')
       if (!entry.startsWith('ws ')) return work()
-      // The frame's kind names the message it is (lib/held.ts).
+      // The frame's kind names the message it is (@yaks/durable-object/held).
       let doing = this.#doing.getStore()
       if (doing) doing.what = doing.entry = entry
       return profiled(entry)
@@ -4927,7 +4927,7 @@ export class Store extends Durable {
   })
 
   // Each job an alarm runs is its own piece of work in what this object ran
-  // lately (lib/held.ts), so a request it held names the job.
+  // lately (@yaks/durable-object/held), so a request it held names the job.
   #alarmJob = <T>(job: string, run: () => T | Promise<T>): Promise<T> =>
     this.#ran(
       `alarm ${job}`,
@@ -4959,7 +4959,7 @@ export class Store extends Durable {
   ) => {
     let input = decode(data)
     let message = 'value' in input ? input.value : null
-    // What a subscription asked, for what this object ran (lib/held.ts).
+    // What a subscription asked, for what this object ran (@yaks/durable-object/held).
     let doing = this.#doing.getStore()
     if (
       doing && message && typeof message == 'object' &&
@@ -6611,7 +6611,7 @@ export class Store extends Durable {
 
   // A directory request this object held a second or more: what it waited
   // on, how late it arrived, and what this object ran meanwhile
-  // (lib/held.ts). Lateness from before this incarnation began is the
+  // (@yaks/durable-object/held). Lateness from before this incarnation began is the
   // runtime's, starting it. A request that arrives late waited behind other
   // work, which only the work itself can name, since the object's clock stands
   // still while it computes. It is this object's stall only when the object

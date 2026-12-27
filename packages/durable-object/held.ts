@@ -36,6 +36,16 @@ export type During = {
   statement?: string
 }
 
+/** An object's recent work, as {@link held} keeps it. */
+export type Lately = {
+  begin: (what: string, at: number) => Ran
+  read: (one: Ran, rows: number, at: number, shape?: () => string) => void
+  end: (one: Ran, at: number) => void
+  quiet: (from: number, to: number, except?: Ran) => number
+  busiest: (from: number, to: number, except?: Ran) => number
+  during: (from: number, to: number, except?: Ran) => During
+}
+
 /** How many pieces of work an object remembers, and how many clock ticks
  * of their reads. */
 let KEEP = 128
@@ -91,7 +101,7 @@ export let HEAVY = 512
  * assertEquals(work.busiest(50, 1400), 9000)
  * ```
  */
-export let held = (keep = KEEP) => {
+export let held = (keep = KEEP): Lately => {
   let ran: Ran[] = []
   // Rows read by clock tick: the clock stands still while the object
   // computes, so one piece of work's reads in one stretch are one tick.
@@ -190,7 +200,11 @@ export let filled = (ms: number, rows: number): boolean => rows >= ms * RATE
  * assertEquals(lateness(NaN, 2500, 3000), { arrived: 0, unborn: 0, late: 0 })
  * ```
  */
-export let lateness = (sent: number, born: number, received: number) => {
+export let lateness = (
+  sent: number,
+  born: number,
+  received: number,
+): { arrived: number; unborn: number; late: number } => {
   let arrived = Number.isFinite(sent) ? Math.max(0, received - sent) : 0
   let unborn = Math.min(arrived, Math.max(0, born - (received - arrived)))
   return { arrived, unborn, late: arrived - unborn }
