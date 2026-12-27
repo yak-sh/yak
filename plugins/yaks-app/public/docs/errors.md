@@ -448,8 +448,9 @@ app_new, app_install or an app rename.
 
 What changes as soon as it is in the trash: its address answers nothing on the
 web, its commands stop being offered and its views leave your resource list, it
-is nobody's front page even if it was one, email to its mailbox bounces, and its
-wakes stop firing. What does not change: anything it saved.
+is nobody's front page even if it was one, it receives no email
+(<https://yaks.app/docs/mail.md>), and its wakes stop firing. What does not
+change: anything it saved.
 
 `app_restore` takes it out of the trash and restores all of that. A wake that
 came due while it was in the trash fires once, the same way any missed period is

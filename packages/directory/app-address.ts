@@ -53,15 +53,32 @@ let vacancy = (work: Addressing, space: Space, slug: string) =>
   })
 
 // What a caller asking for an address an app holds is answered: that app,
-// and where to build instead. Nothing was made, and the app stays.
-let occupied = (work: Addressing, space: Space, app: App, free: string) =>
+// and where to build instead. Nothing was made, and the app stays. An app being
+// renamed there (`renaming`) can still take the address over, once the app
+// that holds it is renamed aside: letters reach one or the other throughout.
+let occupied = (
+  work: Addressing,
+  space: Space,
+  app: App,
+  free: string,
+  renaming: boolean,
+) =>
   refusalWords(
     `app ${app.slug} exists in ${space.slug}: ${app.title} (${app.eid}), ` +
       `${
         appUrl(space, app, work.site)
       }. Nothing was made or changed. Build at ` +
-      `${free}, which is free; an app is never deleted, moved or replaced to ` +
-      `take its slug. To change ${app.slug}, `,
+      `${free}, which is free; an app is never deleted` +
+      `${renaming ? '' : ', moved'} or replaced to take its slug. `,
+    ...(renaming
+      ? [
+        `If the person wants this app to take over ${app.slug}'s address and ` +
+        'its email, rename that app aside first with ',
+        commandRef('app_set', { app: app.slug, slug: free }),
+        ', then repeat this rename; no letter is lost. ',
+      ]
+      : []),
+    `To change ${app.slug}, `,
     ...(app.installed
       ? [
         'use ',
@@ -81,10 +98,11 @@ export let occupiedAt = async (
   space: Space,
   app: App,
   slug: string,
+  renaming = false,
 ): Promise<CallError> =>
   refuse(
     'conflict',
-    occupied(work, space, app, await vacancy(work, space, slug)),
+    occupied(work, space, app, await vacancy(work, space, slug), renaming),
   )
 
 // Taking an address supersedes redirects and any legacy trash reservation.
@@ -103,7 +121,7 @@ export let taking = async (
     : await work.directory.app(space, slug)
   if (taken && taken.eid != by) {
     if (!taken.trashed) {
-      throw await occupiedAt(work, space, taken, slug)
+      throw await occupiedAt(work, space, taken, slug, by != null)
     }
     await work.trash.discard(space, taken, who)
   }

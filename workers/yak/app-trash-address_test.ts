@@ -1,6 +1,7 @@
 // Trash retains an app's resources while its address belongs to the next app.
 // Address and dormancy decisions use independent rows and marks in memory.
 // Each case is a space of its own.
+import { mailedTo } from '@yaks/mail/mailboxes'
 import { test } from '@yaks/testing'
 import {
   assert,
@@ -135,6 +136,7 @@ let held = await fixture('held', { reuse: true })
 
 let fronted = await fixture('fronted')
 let binned = await fixture('binned')
+let mailed = await fixture('mailed', { reuse: true })
 
 let text = async (blobs: ReturnType<typeof r2Objects>, key: string) =>
   new TextDecoder().decode((await blobs.get(key))!)
@@ -306,4 +308,38 @@ test('an address an app holds makes nothing and names that app and a free one', 
   await refused('app_set', { app: 'other', slug: 'notes' })
   assertEquals((await dir.app(space, 'notes'))!.eid, standing.eid)
   assertEquals((await dir.apps(space)).filter((a) => !a.trashed).length, 2)
+})
+
+test('three renames give one app another’s email address, and trash takes it away', async () => {
+  let { dir, ctx, slug, space } = mailed
+  let naming = { domain: 'yaks.app', slug: /^[a-z0-9-]+$/ }
+  let reached = () =>
+    Promise.all(
+      [`${slug}.notes@yaks.app`, `notes@${slug}.yaks.app`].map(async (at) => {
+        let box = await mailedTo(at, dir, naming)
+        return box && (box.app?.eid ?? 'space')
+      }),
+    )
+  let rename = (app: string, to: string) =>
+    call(ctx, 'app_set', { space: slug, app, slug: to })
+  await call(ctx, 'app_new', { space: slug, slug: 'hub', title: 'Hub' })
+  let old = (await dir.app(space, 'notes'))!.eid
+  let hub = (await dir.app(space, 'hub'))!.eid
+  await assertRejects(
+    () => rename('hub', 'notes'),
+    Error,
+    'app_set(app: "notes", slug: "notes-2")',
+  )
+  assertEquals(await reached(), [old, old])
+  await rename('notes', 'notes-2')
+  assertEquals(await reached(), [old, old])
+  await rename('hub', 'notes')
+  assertEquals(await reached(), [hub, hub])
+  await rename('notes', 'hub')
+  assertEquals(await reached(), [hub, hub])
+  await rename('notes-2', 'notes')
+  assertEquals(await reached(), [old, old])
+  await call(ctx, 'app_delete', { space: slug, app: 'notes' })
+  // At the space's subdomain a name no app has is the space's own mailbox.
+  assertEquals(await reached(), [null, 'space'])
 })

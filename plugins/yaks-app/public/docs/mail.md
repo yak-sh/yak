@@ -68,6 +68,25 @@ space is renamed, its old addresses still reach it, the same way a link to its
 old path still opens: email to them keeps arriving until another space or app
 takes the name, and new email is sent from the new address.
 
+To have one app take over another's address, rename the app that holds it aside,
+then rename the new app to that name. Here `hub` takes over the address of
+`inbox`:
+
+    app_set(app: 'inbox', slug: 'inbox-old')   email to inbox still reaches the old app
+    app_set(app: 'hub', slug: 'inbox')         email to inbox now reaches the new app
+    app_set(app: 'inbox', slug: 'hub')         optional: the new app is hub again, and
+                                               email to inbox still reaches it
+
+Every email sent during these renames is delivered, to one app or the other.
+Emails the old app already received stay in it. To undo the move, rename the old
+app back to `inbox`; if the new app still has that name, rename it first.
+Renaming an app to a name another app has is refused and changes nothing.
+
+An app in the trash receives no email. An email to `<space>.<app>@yaks.app`
+bounces, and one to `<app>@<space>.yaks.app` reaches the space's own mailbox, as
+any name there that is not an app's does. Rename the old app aside before
+deleting it, and delete it only after the new app has taken the name.
+
 ## Sending email
 
 Sending an email takes three things, written in one `apply` call:
