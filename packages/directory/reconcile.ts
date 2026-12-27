@@ -229,7 +229,8 @@ let CREDENTIALS = [
 ]
 
 /** The changes that close a directory whose latest access changes cannot be
- * read: nobody holds a seat, a link or a sign-in, and every app is private.
+ * read: nobody holds a seat, a link, an offer or a sign-in, every app is
+ * private and no tunnel reaches a machine.
  * `verified` names the seats known to stand. What is taken out is answered in
  * `held`, to be put back once somebody has verified it. */
 export let closing = async (
@@ -251,6 +252,15 @@ export let closing = async (
   let apps = (await every(['app'])).filter((b) =>
     (b.app as Comp).access != 'private'
   )
+  // An offer nobody has answered could still be accepted.
+  for (let offer of ['app_transfer', 'domain_transfer']) {
+    seats.push(
+      ...(await every([offer])).filter((b) => !b[`${offer}_answer`]),
+    )
+  }
+  // A tunnel is worn by its space, so it is closed by its mark.
+  let tunnels = (await every(['tunnel'])).filter((b) => !b.tunnel_trashed)
+  let at = new Date().toISOString()
   let rows = await graph.storage.get(
     [...seats, ...apps].map((b) => b.entity.eid),
   )
@@ -265,6 +275,10 @@ export let closing = async (
         ...apps.map((b) => ({
           entity: { eid: b.entity.eid },
           app: { access: 'private' },
+        })),
+        ...tunnels.map((b) => ({
+          entity: { eid: b.entity.eid },
+          tunnel_trashed: { at },
         })),
       ],
       deleted: seats.map((b) => b.entity.eid),

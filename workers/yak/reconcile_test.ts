@@ -3,6 +3,7 @@
 import {
   type Changes,
   changes,
+  closing,
   type Copy,
   replay,
   tallied,
@@ -96,4 +97,30 @@ test("the composed directory's later changes land on its earlier copy", async ()
     (await was.graph.read(line`._change.target=${app}&._change.component=app`))
       .length >= 2,
   )
+
+  // Closed, an unanswered offer goes, and a tunnel shuts without its space.
+  let offer = id()
+  await was.graph.apply([
+    {
+      entity: { eid: offer },
+      app_transfer: {
+        app,
+        from: space.eid,
+        to: space.eid,
+        giver: bo,
+        recipient: cy,
+      },
+    },
+    {
+      entity: { eid: space.eid },
+      tunnel: { id: 'made-up', service: 'made-up' },
+    },
+  ], { trusted: true })
+  await replay(was.graph, (await closing(was)).changes)
+  let shut = new Map(
+    (await was.graph.get([offer, space.eid, later]))
+      .map((b) => [b.entity.eid, b]),
+  )
+  ok(shut.get(offer)!.tombstone && shut.get(later)!.tombstone)
+  ok(shut.get(space.eid)!.space && shut.get(space.eid)!.tunnel_trashed)
 })
