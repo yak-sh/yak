@@ -8,6 +8,7 @@ import { type Ent, statusOf, vocab } from '../../types.ts'
 import { statusChanges } from '../../client.ts'
 import { FLOOR, textOf } from '../../twin.ts'
 import {
+  acceptedOnly,
   base,
   commentCount,
   crewed,
@@ -493,10 +494,12 @@ export let Boards = ({ e }: { e: Ent }) => {
 // project page is a working view; the full history lives on its boards.
 export let Tasks = ({ e }: { e: Ent }) => {
   let query = vocab.prop('filed', 'project') && vocab.prop('task', 'status')
-    ? `.filed.project->${e.eid}&.task&.task.status=open,wip`
+    ? acceptedOnly(`.filed.project->${e.eid}&.task&.task.status=open,wip`) +
+      '&*'
     : ''
   let cut = useCut(query)
-  let ids = useQueryEids(query)
+  // Sent as written: a query with alternatives has no re-serialized line.
+  let ids = useQueryEids(query, true)
     .map(ent)
     .sort((a, b) =>
       statuses.findIndex((s) => s == statusOf(a)) -

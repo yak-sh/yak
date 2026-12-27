@@ -51,7 +51,7 @@ export let team: Vocab = loadVocab(
   [
     docDoc,
     edgeDoc,
-    pick(kernelDoc, ['completed', 'cancelled', 'decided']),
+    pick(kernelDoc, ['completed', 'cancelled', 'decided', 'proposed']),
     taskDoc,
     projectDoc,
     doc,

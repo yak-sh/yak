@@ -28,6 +28,7 @@ import {
   type View,
 } from '@yaks/inspect'
 import { TASK } from './comp.ts'
+import { isProposal } from './proposal.ts'
 import { statusOf } from './words.ts'
 
 /** How many comments a task's page reads. */
@@ -51,7 +52,7 @@ let standing = (io: Io, e: Bundle): ReactNode[] => {
   let assignee = str(e, 'filed', 'assignee')
   let on = str(e, 'blocked', 'on')
   return [
-    status,
+    status == 'open' && isProposal(e) ? 'proposed' : status,
     priority != null ? ` · P${priority}` : null,
     project ? [' · in ', mention(io, project)] : null,
     assignee ? [' · for ', mention(io, assignee)] : null,

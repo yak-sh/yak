@@ -14,7 +14,16 @@ import { memo } from 'react'
 import { and, parse } from '@yaks/query'
 import { statusChanges, subChanges } from '../client.ts'
 import { Fault } from './Fault.tsx'
-import { ent, mutate, myActor, myMode, reveal, rows, shown } from '../live.ts'
+import {
+  acceptedOnly,
+  ent,
+  mutate,
+  myActor,
+  myMode,
+  reveal,
+  rows,
+  shown,
+} from '../live.ts'
 import { type Ent, idOf, statusOf, vocab } from '../types.ts'
 import { navigate } from './nav.tsx'
 import { bringBack, setAside } from './Snoozing.tsx'
@@ -132,7 +141,9 @@ define([
     Render: ({ e }) => (
       <QueryList
         eid={e.eid}
-        query={`.task.status=open,wip&.filed.project->${e.eid}`}
+        query={acceptedOnly(
+          `.task.status=open,wip&.filed.project->${e.eid}`,
+        )}
       />
     ),
   },
@@ -354,16 +365,21 @@ define([
 // The decision verbs a proposed, undecided thing offers: approve or decline,
 // writing `decided {verdict}`. `by` is the server's to derive from the
 // client's actor — a human clicking IS the person. Approving an OPEN task
-// arms dispatch (the sweep may spawn a coder within seconds), so its label
-// says so. Shared by the entity menu and the proposal icon (Show.tsx).
+// makes it ready, so an agent may start it, and its label says so; declining
+// a task cancels it, as task_decide does. Shared by the entity menu and the proposal icon (Show.tsx).
 export let decisionActions = (e: Ent): Action[] => {
   if (!e.proposed || e.decided || statusOf(e) == 'cancelled') return []
   let decide = (verdict: string) => () =>
-    mutate({ eid: e.eid, name: 'decided', comp: { verdict } })
+    mutate(
+      { eid: e.eid, name: 'decided', comp: { verdict } },
+      ...e.task && verdict == 'declined'
+        ? [{ eid: e.eid, name: 'cancelled', comp: {} }]
+        : [],
+    )
   let dispatches = !!e.task && statusOf(e) == 'open'
   return [
     {
-      label: dispatches ? 'approve · dispatches a coder' : 'approve',
+      label: dispatches ? 'approve · an agent may start it' : 'approve',
       run: decide('approved'),
     },
     { label: 'decline', run: decide('declined') },

@@ -18,7 +18,7 @@ import {
   want,
   whole,
 } from '@yaks/query'
-import { asksOf, taskRows } from '@yaks/task/queries'
+import { asksOf, leftOut, taskRows } from '@yaks/task/queries'
 import { runs } from '@yaks/task/tools'
 import { type Asked, handOver, type Offer, ready } from '@yaks/task'
 import { type Level, writes } from '@yaks/member'
@@ -122,8 +122,8 @@ export let taskPageQuery = (
   person: string,
   has: Has = () => true,
 ): string => {
-  let { needs, goals, tasks, count } = asksOf(has, person)
-  return [needs, goals, tasks, count].filter(Boolean).join('; ')
+  let { needs, goals, tasks, proposals, count } = asksOf(has, person)
+  return [needs, goals, tasks, proposals, count].filter(Boolean).join('; ')
 }
 
 /** The Tasks view's answers as a space member, including a read-only seat. The
@@ -156,10 +156,7 @@ export let taskPageRows = async (
     0
   return {
     rows: await agentNames(store.g, rows),
-    more: Math.max(
-      0,
-      count - rows.filter((b) => b.task && !b.goal).length,
-    ),
+    more: leftOut(count, rows),
   }
 }
 
@@ -187,7 +184,7 @@ export let tasksChanged = (
     !changes.some((b) =>
       b.task || 'blocked' in b || 'filed' in b || 'requires' in b ||
       'snoozed' in b || 'started' in b || 'completed' in b ||
-      'cancelled' in b
+      'cancelled' in b || 'decided' in b
     )
   ) return
   // Work put down, freed or back from a snooze is handed over again.
@@ -368,6 +365,7 @@ let DETAIL = [
   'filed',
   'decision',
   'decided',
+  'proposed',
   'goal',
   'blocked',
   'completed',

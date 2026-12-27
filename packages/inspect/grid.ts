@@ -26,7 +26,7 @@
  */
 
 import { createElement as h, Fragment, type JSX, type ReactNode } from 'react'
-import { conjoin, order as ordered, stringify } from '@yaks/query'
+import { conjoin, type Order, order as ordered, stringify } from '@yaks/query'
 import { Pager, Table } from '@yaks/ui'
 import { sortRows, type SortValue } from '@yaks/ux'
 import type { Bundle, Io } from './host.ts'
@@ -122,23 +122,30 @@ export let unfold = (
 /**
  * The line for the page of `base`'s rows the table `id` shows: run by its
  * order (or `order`, when the table names none, with no value `last` when
- * asked), after the last row of the page before, `size` of them.
+ * asked, then by any `then` the query names after it), after the last row of the page before, `size` of them.
  *
  * ```ts
+ * import { order as ordered } from '@yaks/query'
  * import { paged } from './grid.ts'
  * let io = { state: () => ({ entity: { eid: 't' }, table: { order: '-task.status', after: ['e9'] } }) }
  * paged(io, 't', '.task') // '.task&.order=-task.status&.after=e9&.limit=50'
  * paged({ state: () => undefined }, 't', '.task', { order: 'doc.title', last: true })
  * // '.task&.order[last]=doc.title&.limit=50'
+ * paged({ state: () => undefined }, 't', '.task', {
+ *   order: 'filed.project',
+ *   then: [ordered('-created.at')],
+ * })
+ * // '.task&.order=filed.project&.order=-created.at&.limit=50'
  * ```
  */
 export let paged = (
   io: Pick<Io, 'state'>,
   id: string,
   base: string,
-  { order, last, size = SIZE }: {
+  { order, last, then = [], size = SIZE }: {
     order?: string
     last?: boolean
+    then?: Order[]
     size?: number
   } = {},
 ): string => {
@@ -147,6 +154,7 @@ export let paged = (
   return conjoin(
     base,
     by ? stringify(ordered(by, !g.order && !!last)) : '',
+    ...(g.order ? [] : then.map((o) => stringify(o))),
     g.after?.length ? `.after=${g.after.at(-1)}` : '',
     `.limit=${size}`,
   )

@@ -1,10 +1,10 @@
 // Find work a resting transcript can do instead of waiting for an unattended
-// dependency. Decisions, explicit outside blockers and a person's queue remain
+// dependency. Decisions, proposals nobody accepted, explicit outside blockers and a person's queue remain
 // external waits; an agent's queue is work the transcript can take.
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import { human } from '@yaks/id'
-import { settled, statusOf } from '@yaks/task'
+import { isProposal, settled, statusOf } from '@yaks/task'
 import { awaitedBy } from './awaits.ts'
 import { currentStatus } from './react.ts'
 
@@ -23,7 +23,7 @@ export type Work = {
 }
 
 let external = async (g: Graph, row: Bundle) => {
-  if (row.decision || row.blocked) return true
+  if (row.decision || row.blocked || isProposal(row)) return true
   let assignee = comp(row, 'filed')?.assignee
   return !!assignee && !!g.vocab.comp('person') &&
     !!(await g.get([String(assignee)], ['person']))[0]?.person

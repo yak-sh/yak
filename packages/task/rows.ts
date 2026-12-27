@@ -5,6 +5,7 @@
  * @module
  */
 import type { Bundle, Comp } from '@yaks/graph'
+import { isProposal } from './proposal.ts'
 import { stateOf } from './words.ts'
 
 /** What tasks are grouped under, such as an app or a project. `also` holds the
@@ -24,6 +25,8 @@ export type TaskItem = {
   state?: string
   domains?: string[]
   needs?: boolean
+  /** an idea nobody has accepted yet */
+  proposed?: boolean
 }
 
 /** A component of a row, where it has it. */
@@ -63,18 +66,21 @@ export let taskItem = (row: Bundle, person: string): TaskItem | undefined => {
   let status = taskPart(row, 'task')?.status
   // Work an agent has not named yet is told apart by whose it is.
   let agent = taskWord(taskPart(row, 'relayed')?.agent)
-  let needs = filed?.assignee == person && (status == 'open' || status == 'wip')
+  let proposed = isProposal(row)
+  let needs = !proposed && filed?.assignee == person &&
+    (status == 'open' || status == 'wip')
   return {
     eid,
     title: title || (agent ? `Unnamed work by ${agent}` : 'Task'),
     kind: 'task',
-    state: stateOf(taskWord(status), !!row.blocked),
+    state: stateOf(taskWord(status), !!row.blocked, proposed),
     domains: [
       filed?.domain,
       taskPart(row, 'session_change')?.target,
       filed?.project,
     ].flatMap((v) => taskWord(v) ?? []),
     needs,
+    ...(proposed ? { proposed } : {}),
   }
 }
 

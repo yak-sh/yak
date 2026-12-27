@@ -3082,6 +3082,15 @@ export let useHold = (...holds: (Hold | false | null | undefined | '')[]) => {
   }, [])
 }
 
+// A board of work leaves out the proposals nobody has accepted (@yaks/task
+// proposal.ts), open or snoozed, unless its own query speaks of them. Settled
+// ones keep their place among what is done and cancelled.
+export let acceptedOnly = (q: string): string =>
+  !q.trim() || /\bproposed\b/.test(q) || !vocab.comp('proposed') ||
+    !vocab.prop('decided', 'verdict')
+    ? q
+    : `${q}&(!proposed|.decided.verdict=approved|.completed|.cancelled)`
+
 // A board TILE renders status counts and nothing else, so it subscribes to the
 // COUNTS — never the members (T-22509: the Everything board streamed ~4.4k task
 // rows into every canvas showing its tile). The server maintains
@@ -3100,7 +3109,7 @@ export let boardTallyLine = (e: Ent): string | undefined => {
   } catch {
     return undefined
   }
-  return `${q}&.tally=task.status`
+  return `${acceptedOnly(q)}&.tally=task.status`
 }
 export let boardTallyName = (e: Ent) => `tally:${e.eid}`
 

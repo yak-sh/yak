@@ -167,7 +167,7 @@ test('a pending proposal keeps deletion named as deletion', () => {
     task: { eid: 'design' },
     filed: { eid: 'design', priority: 1 },
   }
-  assertEquals(labels().includes('approve · dispatches a coder'), true)
+  assertEquals(labels().includes('approve · an agent may start it'), true)
   assertEquals(labels().includes('decline'), true)
 
   design = { ...design, cancelled: { eid: 'design' } }

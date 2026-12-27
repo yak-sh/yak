@@ -297,6 +297,7 @@ yak task update T-42 done
 | `task_new`        | Creates one task, a plan, or a chain of steps, with its links. |
 | `task_list`       | Reads the tasks a query matches.                               |
 | `task_update`     | Updates one task or several, including body edits and filing.  |
+| `task_decide`     | Accepts or declines proposed tasks, several at once.           |
 | `decision_new`    | Asks a decision.                                               |
 | `decision_answer` | Answers a decision.                                            |
 | `decision_record` | Records a decision the caller made itself, already answered.   |
@@ -315,7 +316,10 @@ import { listing, marked } from '@yaks/task/tools'
 import { taskText } from '@yaks/task/text'
 import { equal } from '@yaks/testing'
 
-equal(listing(), '.task&.task.status=open&*')
+equal(
+  listing(),
+  '.task&.task.status=open&(!proposed|.decided.verdict=approved)&*',
+)
 equal(listing('.filed.project=P-1', 5), '.task&.filed.project=P-1&.limit=5&*')
 equal(marked.done, { completed: {}, cancelled: null })
 equal(taskText('Buy the cake'), {
@@ -397,6 +401,34 @@ option:
 
 ```sh
 yak task new "Take donations" --steps "Connect Stripe" --steps "Verify the bank"
+```
+
+### Propose a task
+
+An agent's own idea is filed with `proposed: true`, which puts @yaks/kernel's
+`proposed` mark on the task; tasks and steps written with it take the mark too,
+and a row can say otherwise. A proposed task is open, but `ready`, the default
+`task_list` and the Tasks page's open work leave it out until someone accepts
+it. `task_decide` writes the kernel's `decided{verdict}`, the mark a design
+takes, and a declined task is also cancelled:
+
+```sh
+yak task new 'Cache the map tiles' --proposed
+yak task decide T-42 T-43
+yak task decide T-44 --verdict declined
+```
+
+Nothing refuses to start a proposal. Starting or claiming one accepts it, as
+whoever did so. `ACCEPTED` is the filter a list of open work adds, `PROPOSALS`
+the query for those still waiting, and `isProposal(row)` the same question of a
+row in hand.
+
+```ts
+import { ACCEPTED, PROPOSALS } from '@yaks/task'
+import { equal } from '@yaks/testing'
+
+equal(ACCEPTED, '(!proposed|.decided.verdict=approved)')
+equal(PROPOSALS, '.task.status=open&.proposed&!decided')
 ```
 
 ### Say whose words a task came from
@@ -481,10 +513,10 @@ contents.
 ### Listing and lookup
 
 `task_list` always includes `.task`, combines it with the caller's query using
-`&`, and defaults to `.task.status=open`. A call that names no limit, as an
-argument or in its query, is answered the 20 newest and a line saying how many
-match. Every store reads that computed status from the vocabulary, as described
-above.
+`&`, and defaults to the open tasks, leaving out proposals nobody has accepted.
+A call that names no limit, as an argument or in its query, is answered the 20
+newest and a line saying how many match. Every store reads that computed status
+from the vocabulary, as described above.
 
 The tools can write `doc` and `filed` without importing their packages because
 bundles are plain data. Load `@yaks/doc` and `@yaks/project` to keep those
@@ -646,9 +678,9 @@ task's detail. `TaskPaths` says where its links lead. `@yaks/task/rows` reads a
 row as a line of that page.
 
 `asksOf(has, person)` from `@yaks/task/queries` supplies the graph queries for
-assigned tasks, the open queue and its count, goals, and projects. `has` tests
-whether the store declares a component. A host can use the same queries as the
-browsing view under its own read policy.
+assigned tasks, the open queue and its count, proposals, goals, and projects.
+`has` tests whether the store declares a component. A host can use the same
+queries as the browsing view under its own read policy.
 
 `tasksAt(request, url, host)` from `@yaks/task/door` answers the page's address:
 the lists, one entity at `?item=<eid>`, that entity alone with `&popup`, and the
@@ -674,15 +706,15 @@ it runs on Deno, Node, browsers and Cloudflare Workers.
 
 ## Exports
 
-| Import path        | Exports                                                                                                                                                                                                                                                                                                                                                                      |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@yaks/task`       | `taskDoc`, `tasks`, `settled`, `statusOf`, `statusComps`, `stateOf`, `gated`, `ready`, `offered`, `handOver`, `openDeps`, `dependencies`, `dependents`, `done`, `answer`, `answerAs`, `asked`, `waiting`, `showing`, `shown`; types `Choice`, `Decision`, `DepOpts`, `Offer`, `Shown`; constants `TASK`, `CANCELLED`, `BLOCKED`, `REQUIRES`, `CONTAINS`, `DECISION_SETTLED`. |
-| `@yaks/task/vocab` | `taskDoc` and `docs`.                                                                                                                                                                                                                                                                                                                                                        |
-| `@yaks/task/graph` | `plugins()`, the task plugin in an array.                                                                                                                                                                                                                                                                                                                                    |
-| `@yaks/task/tools` | `runs()`, `marked`, `listing()`.                                                                                                                                                                                                                                                                                                                                             |
-| `@yaks/task/text`  | `taskText()`.                                                                                                                                                                                                                                                                                                                                                                |
-| `@yaks/task/form`  | `DecisionForm`, `answerPlace`.                                                                                                                                                                                                                                                                                                                                               |
-| `@yaks/task/views` | `views`, `inspectViews()`, `places`.                                                                                                                                                                                                                                                                                                                                         |
-| `@yaks/task/page`  | `tasksView`, `taskDetail`, `tasksSearch`, `taskActions`, `TaskPaths`, `TaskDetail`, `TaskDraft`.                                                                                                                                                                                                                                                                             |
-| `@yaks/task/rows`  | `taskItem`, `grouped`, `taskPart`, `taskWord`, `TaskItem`, `TaskGroup`.                                                                                                                                                                                                                                                                                                      |
-| `@yaks/task/door`  | `tasksAt`, `PRIVATE`, `TasksHost`, `TasksDrawn`.                                                                                                                                                                                                                                                                                                                             |
+| Import path        | Exports                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@yaks/task`       | `taskDoc`, `tasks`, `settled`, `statusOf`, `statusComps`, `stateOf`, `gated`, `ready`, `offered`, `handOver`, `ACCEPTED`, `PROPOSALS`, `isProposal`, `decide`, `openDeps`, `dependencies`, `dependents`, `done`, `answer`, `answerAs`, `asked`, `waiting`, `showing`, `shown`; types `Choice`, `Decision`, `DepOpts`, `Offer`, `Shown`; constants `TASK`, `CANCELLED`, `BLOCKED`, `REQUIRES`, `CONTAINS`, `DECISION_SETTLED`. |
+| `@yaks/task/vocab` | `taskDoc` and `docs`.                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `@yaks/task/graph` | `plugins()`, the task plugin in an array.                                                                                                                                                                                                                                                                                                                                                                                     |
+| `@yaks/task/tools` | `runs()`, `marked`, `listing()`.                                                                                                                                                                                                                                                                                                                                                                                              |
+| `@yaks/task/text`  | `taskText()`.                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `@yaks/task/form`  | `DecisionForm`, `answerPlace`.                                                                                                                                                                                                                                                                                                                                                                                                |
+| `@yaks/task/views` | `views`, `inspectViews()`, `places`.                                                                                                                                                                                                                                                                                                                                                                                          |
+| `@yaks/task/page`  | `tasksView`, `taskDetail`, `tasksSearch`, `taskActions`, `TaskPaths`, `TaskDetail`, `TaskDraft`.                                                                                                                                                                                                                                                                                                                              |
+| `@yaks/task/rows`  | `taskItem`, `grouped`, `taskPart`, `taskWord`, `TaskItem`, `TaskGroup`.                                                                                                                                                                                                                                                                                                                                                       |
+| `@yaks/task/door`  | `tasksAt`, `PRIVATE`, `TasksHost`, `TasksDrawn`.                                                                                                                                                                                                                                                                                                                                                                              |

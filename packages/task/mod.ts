@@ -69,6 +69,7 @@ export * from './words.ts'
 export * from './comp.ts'
 export * from './deps.ts'
 export * from './ready.ts'
+export * from './proposal.ts'
 export * from './plugin.ts'
 
 export {

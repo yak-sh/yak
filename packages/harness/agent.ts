@@ -1,5 +1,6 @@
 import { after } from '@yaks/fp'
 import { type Built, line, sub } from '@yaks/query'
+import { ACCEPTED } from '@yaks/task'
 import { CallError } from '@yaks/tools/errors'
 import { inputText, senders } from './input_text.ts'
 import { dispatchStatus } from '@yaks/session/admission'
@@ -989,7 +990,9 @@ export let agent = <H extends Host>(opts: Opts<H>): Agent<H> => {
     control: (session, action) => runtimeAction(a, session, action),
     children: admitted((session: Eid) => children(h.g, session)),
     tasks: admitted(async (options?: ListPage) =>
-      await h.g.read(page(line`.task.status=open,wip`, options))
+      await h.g.read(
+        page(line`.task.status=open,wip&${sub(ACCEPTED)}`, options),
+      )
     ),
     entrySource: (session, eid, request) =>
       entrySource(h.g, session, eid, request),

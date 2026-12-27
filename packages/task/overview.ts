@@ -11,7 +11,7 @@ import type { Answer, Props, View } from '@yaks/inspect'
 import { tasksSearch, tasksView } from './page.ts'
 import { taskPart, taskWord } from './rows.ts'
 
-import { asksOf as queries, taskRows } from './queries.ts'
+import { asksOf as queries, leftOut, taskRows } from './queries.ts'
 import type { Vocab } from '@yaks/vocab'
 
 export let asksOf = (vocab: Vocab, person?: string): Record<string, string> =>
@@ -32,9 +32,12 @@ export let TasksPage = ({ io }: Props): JSX.Element => {
   if (failed) return h(ErrorNotice, null, failed.error)
   if (!answers.every((a) => a.ready)) return h(Loading, null, 'Loading tasks…')
   let rows = (name: string) => got[name]?.rows ?? []
-  let all = taskRows(rows('needs'), rows('goals'), rows('tasks'))
-  let left = (got.count?.count ?? 0) -
-    all.filter((b) => b.task && !b.goal).length
+  let all = taskRows(
+    rows('needs'),
+    rows('goals'),
+    rows('tasks'),
+    rows('proposals'),
+  )
   return h(
     'article',
     { id: PAGE },
@@ -46,7 +49,7 @@ export let TasksPage = ({ io }: Props): JSX.Element => {
         eid: b.entity.eid,
         title: taskWord(taskPart(b, 'doc')?.title) || 'Untitled project',
       })),
-      { more: Math.max(0, left) },
+      { more: leftOut(got.count?.count ?? 0, all) },
     ),
   )
 }

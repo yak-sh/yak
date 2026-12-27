@@ -1,6 +1,7 @@
 // Which tasks can be started now. A task is ready when it is open (not
-// finished, started, claimed or snoozed), is no question for a person, nothing
-// outside the graph blocks it, and all it `requires` or `contains` has settled.
+// finished, started, claimed or snoozed), is no question for a person, is no
+// proposal still waiting to be accepted (./proposal.ts), nothing outside the
+// graph blocks it, and all it `requires` or `contains` has settled.
 //
 // This is the one definition. A caller narrows it with its own query (a
 // board's filing, a page's limit) and names the order it wants work taken up
@@ -9,11 +10,12 @@
 import type { Bundle, Eid, Graph } from '@yaks/graph'
 import { EDGE } from '@yaks/edge'
 import { type And, and, line, parse } from '@yaks/query'
+import { accepted } from './proposal.ts'
 import { settled, statusComps, statusOf } from './words.ts'
 
 // What a task waits on is read apart ({@link waiting}), from the few links of
 // the tasks in hand.
-let READY = parse('.task.status=open&!decision&!blocked')
+let READY = '.task.status=open&!decision&!blocked'
 
 /** A graph these questions are asked of. */
 export type Asked = Pick<Graph, 'read' | 'get' | 'vocab'>
@@ -76,7 +78,9 @@ export let ready = async (
   query: And = and(),
   all: Asked = graph,
 ): Promise<Bundle[]> => {
-  let rows = await graph.read(and(...READY.clauses, ...query.clauses))
+  let rows = await graph.read(
+    and(...parse(accepted(graph.vocab, READY)).clauses, ...query.clauses),
+  )
   let held = await waiting(all, rows.map((b) => b.entity.eid))
   return rows.filter((b) => !held.has(b.entity.eid))
 }

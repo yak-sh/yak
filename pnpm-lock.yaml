@@ -7104,6 +7104,9 @@ importers:
       '@yaks/sql':
         specifier: 0.2.43
         version: link:../sql
+      '@yaks/task':
+        specifier: 0.2.43
+        version: link:../task
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
@@ -7135,9 +7138,6 @@ importers:
       '@yaks/sqlite':
         specifier: 0.2.43
         version: link:../sqlite
-      '@yaks/task':
-        specifier: 0.2.43
-        version: link:../task
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing

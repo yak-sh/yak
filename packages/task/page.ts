@@ -187,10 +187,13 @@ export let tasksView = (
   let needs = items.filter((item) => item.needs)
   let goals = items.filter((item) => item.kind == 'goal')
   let tasks = grouped(
-    items.filter((item) => item.kind == 'task' && !item.needs),
+    items.filter((item) =>
+      item.kind == 'task' && !item.needs && !item.proposed
+    ),
     groups,
     rest,
   )
+  let proposals = grouped(items.filter((item) => item.proposed), groups, rest)
   return [
     section(paths, 'Needs you', needs),
     section(paths, 'Goals', goals),
@@ -202,6 +205,9 @@ export let tasksView = (
     more
       ? h(Rows.More, null, `${more.toLocaleString('en-US')} more open tasks`)
       : null,
+    ...proposals.map(([title, tasks]) =>
+      section(paths, `Proposed · ${title}`, tasks)
+    ),
   ]
 }
 

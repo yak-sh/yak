@@ -21,6 +21,7 @@ import Folder from 'lucide/dist/esm/icons/folder.mjs'
 // @ts-types="@yaks/ui/lucide"
 import Bookmark from 'lucide/dist/esm/icons/bookmark.mjs'
 import type { Bundle, Io } from '@yaks/inspect'
+import { accepted } from '@yaks/task'
 
 type Edge = { from: string; to: string }
 
@@ -44,8 +45,9 @@ export type Waiting = {
 let str = (b: Bundle, comp: string, prop: string): string =>
   String((b[comp] as Record<string, unknown> | undefined)?.[prop] ?? '')
 
-// Open work assigned to one person.
-let asked = (owner: string) => `.task.status=open,wip&.filed.assignee=${owner}`
+// Open work assigned to one person, but for ideas nobody has accepted.
+let asked = (owner: string, io: Io) =>
+  accepted(io.vocab, `.task.status=open,wip&.filed.assignee=${owner}`)
 
 // What waits on a task: the open work that requires it, by name.
 let blockers = (io: Io, ids: string[]): Map<string, string[]> => {
@@ -106,7 +108,7 @@ export let home = {
   updates: (owner: string, io: Io): Waiting[] | undefined => {
     let tasks = io.ask({
       tasks: `${
-        asked(owner)
+        asked(owner, io)
       }&.order=queue&?doc&?decision&?deadline&?created&?task`,
     }).tasks
     // A refused read is said, never drawn as nothing waiting.
@@ -123,7 +125,7 @@ export let home = {
     away?: Set<string>,
   ): number | undefined => {
     let but = away?.size ? `&.entity.eid!=${[...away].join(',')}` : ''
-    let got = io.ask({ asks: `${asked(e.entity.eid)}${but}&.count` }).asks
+    let got = io.ask({ asks: `${asked(e.entity.eid, io)}${but}&.count` }).asks
     return got?.ready && !got.error ? got.count : undefined
   },
 }

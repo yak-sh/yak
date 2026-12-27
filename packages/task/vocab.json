@@ -166,7 +166,7 @@
         "done": "Added to its to-do list",
         "icon": "make"
       },
-      "description": "Create one task, an atomic batch, or a chain of steps. Rows inherit filing; id ($name), parent and requires connect trees/dependencies; steps chain in order. check previews without saving. Returns applied bundles.",
+      "description": "Create one task, an atomic batch, or a chain of steps. Rows inherit filing; id ($name), parent and requires connect trees/dependencies; steps chain in order. proposed files an idea of your own, which waits to be accepted. check previews without saving. Returns applied bundles.",
       "input": {
         "from": {
           "type": "array",
@@ -230,6 +230,10 @@
         "low_risk": {
           "type": "boolean",
           "description": "Small, clear coding work (a UI tweak, copy, a bug with a known cause, a test fix) a small model can do; false removes the mark."
+        },
+        "proposed": {
+          "type": "boolean",
+          "description": "An idea you had yourself, filed for someone to accept or decline before anything starts it. Never something a person asked for, a bug, or a customer’s request: file those as they are."
         },
         "deadline": {
           "type": [
@@ -298,6 +302,10 @@
               "low_risk": {
                 "type": "boolean",
                 "description": "Small, clear coding work (a UI tweak, copy, a bug with a known cause, a test fix) a small model can do; false removes the mark."
+              },
+              "proposed": {
+                "type": "boolean",
+                "description": "This one is an idea of your own; false where the rest are and it is not."
               },
               "deadline": {
                 "type": [
@@ -370,6 +378,10 @@
                 "type": "boolean",
                 "description": "Small, clear coding work (a UI tweak, copy, a bug with a known cause, a test fix) a small model can do; false removes the mark."
               },
+              "proposed": {
+                "type": "boolean",
+                "description": "This one is an idea of your own; false where the rest are and it is not."
+              },
               "deadline": {
                 "type": [
                   "string",
@@ -409,7 +421,7 @@
         "done": "Checked its to-do list",
         "icon": "list"
       },
-      "description": "Return whole tasks matching query, always narrowed by .task. Without a query, selects .task.status=open. Filters use .component.property=value; bare words search text.",
+      "description": "Return whole tasks matching query, always narrowed by .task. Without a query, selects open tasks, leaving out proposals nobody accepted (.proposed&!decided lists those). Filters use .component.property=value; bare words search text.",
       "input": {
         "query": {
           "type": "string",
@@ -423,7 +435,7 @@
       },
       "watch": [
         ".task",
-        ["%{query}", ".task.status=open"],
+        ["%{query}", ".task.status=open&(!proposed|.decided.verdict=approved)"],
         ".limit=%{limit}",
         "*"
       ],
@@ -747,6 +759,60 @@
         "task",
         "status"
       ]
+    },
+    "task_decide": {
+      "tool": true,
+      "asks": [
+        "Go ahead with the first two ideas and drop the third."
+      ],
+      "destructive": false,
+      "idempotent": true,
+      "noun": "task",
+      "verb": "decide",
+      "example": "T-12 T-13 --verdict declined",
+      "title": "Decide proposed tasks",
+      "step": {
+        "doing": "Deciding on proposed work…",
+        "done": "Decided on proposed work",
+        "icon": "edit"
+      },
+      "description": "Accept or decline proposed tasks, several at once. An accepted one is ready to start; a declined one is cancelled. by records a person's explicit decision; otherwise the caller decides. Returns applied bundles.",
+      "input": {
+        "tasks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "ref": "task"
+          },
+          "description": "Proposed tasks: each its id (T-12), #… handle, eid or exact title."
+        },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "approved",
+            "declined"
+          ],
+          "default": "approved",
+          "description": "Decision (default approved)."
+        },
+        "by": {
+          "type": "string",
+          "ref": "entity",
+          "description": "Person whose explicit decision is recorded."
+        }
+      },
+      "required": [
+        "tasks"
+      ],
+      "positional": [
+        "tasks..."
+      ]
+    },
+    "proposal_started": {
+      "rule": true,
+      "match": ".task .proposed .started, +!decided, +decided.verdict=approved",
+      "description": "Starting a proposed task accepts it, as whoever started it."
     },
     "shows": {
       "$id": "urn:uuid:4f5dd093-a1a2-40e8-a4e7-b89a487c4705",

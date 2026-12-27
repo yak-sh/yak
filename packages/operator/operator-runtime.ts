@@ -756,6 +756,7 @@ export let runtime = <
     'task_new',
     'task_list',
     'task_update',
+    'task_decide',
     'comment_new',
     'decision_new',
     'decision_record',

@@ -24,6 +24,7 @@ import { answer, check, type Choice, shows } from './decision.ts'
 import { type Edit, edited, type Runs, type TextEdit } from '@yaks/graph/tools'
 import { Arguments } from '@yaks/graph/errors'
 import { conjoin, type Line, line, parse, whole } from '@yaks/query'
+import { ACCEPTED, accepted, decide } from './proposal.ts'
 import { taskText } from './text.ts'
 import { linking } from '@yaks/edge'
 import { type Lending, requested, type Requesting } from './request.ts'
@@ -67,17 +68,19 @@ export let marked: Record<string, Record<string, Comp | null>> = {
 /**
  * The query a listing runs, with `.task` always part of it.
  *
- * The default is `.task.status=open,wip`. A caller's own query is passed
+ * The default is the open tasks but for proposals nobody accepted. A caller's own query is passed
  * through as typed and narrowed to tasks as a whole (`.a|.b` lists the tasks
  * that are either), and every task comes back whole (`*`): a listing shows
  * tasks, not the words it matched.
  */
+let OPEN = `.task.status=open&${ACCEPTED}`
+
 // A caller's own query, narrowed: `conjoin` groups it, and refuses one whose
 // groups or quotes do not close, so it cannot reach past the narrowing.
 export let listing = (query?: unknown, limit?: unknown): Line =>
   whole(conjoin(
     '.task',
-    String(query ?? '').trim() || '.task.status=open',
+    String(query ?? '').trim() || OPEN,
     limit == null ? '' : line`.limit=${Number(limit)}`,
     '*',
   ))
@@ -94,13 +97,13 @@ let WINDOWED = new Set(['limit', 'count', 'distinct', 'tally'])
 let listed = async (call: Bundle, graph: Graph): Promise<Bundle[]> => {
   let { query, limit } = argsOf(call)
   let said = String(query ?? '').trim()
+  let asked = said || accepted(graph.vocab, '.task.status=open')
   let clauses = said ? parse(said).clauses : []
   if (limit != null || clauses.some((c) => WINDOWED.has(c.kind))) {
-    return await graph.read(listing(said, limit))
+    return await graph.read(listing(asked, limit))
   }
   let newest = graph.vocab.prop('created', 'at') &&
     !clauses.some((c) => c.kind == 'order')
-  let asked = said || '.task.status=open'
   // Asked together: a full page is the ordinary case, and needs both.
   let [found, rows] = await Promise.all([
     graph.read(
@@ -186,7 +189,7 @@ let chain = (
 ): Args[] => {
   let ids = steps.map((_, i) => `$step-${i + 1}`)
   return steps.map((step, i) => ({
-    ...picked(defaults, [...PLACES, 'from']),
+    ...picked(defaults, [...PLACES, 'from', 'proposed']),
     ...(typeof step == 'string' ? { title: step } : step),
     id: ids[i],
     ...(parent ? { parent } : {}),
@@ -259,6 +262,7 @@ let plans = (args: Args): Bundle[] => {
         entity: { eid },
         task: {},
         ...fields(task),
+        ...(task.proposed ? { proposed: {} } : {}),
         doc: taskText(
           task.title,
           typeof task.body == 'string' ? task.body : undefined,
@@ -465,6 +469,13 @@ export let runs = (host: Lending = {}, lent: Requesting = {}): Runs => ({
     citing(call, graph, host, lent, (call) => plans(argsOf(call))),
 
   task_list: listed,
+
+  task_decide: (call): Bundle[] => {
+    let { tasks, verdict = 'approved', by } = argsOf(call)
+    return (tasks as string[]).map((eid) =>
+      decide(eid, String(verdict), by as string | undefined)
+    )
+  },
 
   task_update: (call, graph) =>
     citing(call, graph, host, lent, (call) => updates(call, graph)),

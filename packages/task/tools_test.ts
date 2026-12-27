@@ -56,7 +56,10 @@ test('task_new keeps a request in full under a short title', async () => {
 })
 
 test('a listing always says .task, and open unless told otherwise', () => {
-  assertEquals(listing(), '.task&.task.status=open&*')
+  assertEquals(
+    listing(),
+    '.task&.task.status=open&(!proposed|.decided.verdict=approved)&*',
+  )
   assertEquals(listing('.filed.project=P-19'), '.task&.filed.project=P-19&*')
   assertEquals(listing('hobbit', 5), '.task&hobbit&.limit=5&*')
 })

@@ -591,6 +591,11 @@
         "claim": "wip"
       }
     },
+    "proposal_claimed": {
+      "rule": true,
+      "match": ".task .proposed .claim, +!decided, +decided.verdict=approved",
+      "description": "Claiming a proposed task accepts it, as whoever claimed it."
+    },
     "conflict": {
       "$id": "urn:uuid:e87275ea-fcfd-4da4-a6b7-1c9d8a7e35de",
       "component": true,

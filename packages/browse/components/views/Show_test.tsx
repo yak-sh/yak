@@ -983,7 +983,8 @@ test('Runs and Tasks ask only their typed memberships, not every reverse ref', (
     ])))
     assertEquals(sent.flatMap((f) => f.subscribe ?? []), [
       `.filed.project[cut]->${target}&.fields=entity.eid`,
-      `.filed.project->${target}&.task&.task.status=open,wip&*`,
+      `.filed.project->${target}&.task&.task.status=open,wip` +
+      '&(!proposed|.decided.verdict=approved|.completed|.cancelled)&*',
     ])
     free()
     free = () => {}

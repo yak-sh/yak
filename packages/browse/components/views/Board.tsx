@@ -4,6 +4,7 @@ import { vocab } from '../../types.ts'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type Change, type Ent, statusOf } from '../../types.ts'
 import {
+  acceptedOnly,
   boardTally,
   byPriority,
   byWarmth,
@@ -73,7 +74,7 @@ export let columnLine = (q: string, status: string, limit: number): string => {
     'proposed.at',
     'decided.verdict',
   ].join(',')
-  return q + '&.task&.task.status=' + status +
+  return acceptedOnly(q) + '&.task&.task.status=' + status +
     (orderOf(preds) ? '' : '&.order=filed.priority') +
     '&.limit=' + Math.min(bound ?? Infinity, limit) + fields
 }

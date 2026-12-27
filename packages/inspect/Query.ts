@@ -234,13 +234,13 @@ let Answered = ({ io, text, ast, columns, choose, kept }: {
 }) => {
   let id = key('query', text)
   let own = windowOf(ast).limit != null
-  let run = ast.clauses.find((c): c is Order => c.kind == 'order')
+  let [run, ...then] = ast.clauses.filter((c): c is Order => c.kind == 'order')
   let order = run?.value
   let base = runBy(text)
   let got = io.ask(
     own ? { rows: { query: whole(text), typed: true } } : {
       rows: {
-        query: whole(paged(io, id, base, { order, last: run?.last })),
+        query: whole(paged(io, id, base, { order, last: run?.last, then })),
         typed: true,
       },
       total: { query: conjoin(base, '.count'), once: true, typed: true },

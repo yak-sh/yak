@@ -65,7 +65,8 @@ let STATES: Record<string, string> = {
 }
 
 /** Where a task stands, as a person reads it: its status, or Blocked while
- * something outside the graph stops unfinished work.
+ * something outside the graph stops unfinished work, or Proposed while it waits
+ * to be accepted (./proposal.ts).
  *
  * ```ts
  * import { equal } from '@yaks/testing'
@@ -74,9 +75,16 @@ let STATES: Record<string, string> = {
  * equal(stateOf('wip'), 'In progress')
  * equal(stateOf('open', true), 'Blocked')
  * equal(stateOf('done', true), 'Done')
+ * equal(stateOf('open', false, true), 'Proposed')
  * ```
  */
-export let stateOf = (status?: string | null, blocked = false): string =>
-  blocked && (status == 'open' || status == 'wip')
+export let stateOf = (
+  status?: string | null,
+  blocked = false,
+  proposed = false,
+): string =>
+  proposed && (status ?? 'open') == 'open'
+    ? 'Proposed'
+    : blocked && (status == 'open' || status == 'wip')
     ? 'Blocked'
     : STATES[status ?? 'open'] ?? 'Open'
