@@ -1,9 +1,12 @@
-// History's archetypes: an indexed table of the component memberships each
-// version write already knows. A past or branch read names its owners here,
-// rather than asking every component view whether it holds them.
+// History's archetypes. What an entity holds now, its archetype pointer says;
+// `$archetype$versions` says what it held and lost: on main, one row for each
+// component removed from an entity, `$to` its latest removal, left where the
+// entity takes the component back. So a past read's candidates are what the
+// pointer names and what was lost since, and each component's own versions say
+// whether it stood then. A branch has no pointer of its own, so its rows name
+// every component it wrote, held or removed.
 import {
   and,
-  as,
   col,
   type CreateIndex,
   type Delete,
@@ -11,17 +14,15 @@ import {
   eq,
   exists,
   fn,
-  from,
-  iff,
   type Insert,
   left,
   lit,
   type Mode,
+  ne,
   not,
   oneOf,
   op,
   or,
-  over,
   select,
   type Stmt,
   table,
@@ -73,65 +74,42 @@ export let shapeDdl: Stmt[] = [{
   cols: ['entity', 'component', BRANCH, TO].map((c) => col(c)),
 }]
 
-// Repair a missing historical index once. Adjacent value versions are one
-// membership span: editing a property's value does not change an archetype.
-let copied = (comp: string): Insert => {
-  let key = [col('entity'), col(BRANCH)]
-  let order = [fn('coalesce', col(FROM), lit(0))]
-  let starts = select({
-    cols: [
-      ...key,
-      col(FROM),
-      col(TO),
-      as(
-        iff(
-          op('is', over(fn('lag', col(TO)), key, order), col(FROM)),
-          lit(0),
-          lit(1),
-        ),
-        'start',
-      ),
-    ],
-    from: table(beside(comp)),
-  })
-  let spans = select({
-    cols: [
-      ...key,
-      col(FROM),
-      col(TO),
-      as(over(fn('sum', col('start')), key, order), 'span'),
-    ],
-    from: from(starts, 'starts'),
-  })
-  return {
-    t: 'insert',
-    into: SHAPES,
-    cols: columns,
+// Repair a missing index from the versions: each component an entity has
+// versions of and none open is lost at the last one's end, and a branch's rows
+// are its own.
+let copied = (comp: string): Insert[] => {
+  let into = { t: 'insert' as const, into: SHAPES, cols: columns }
+  return [{
+    ...into,
     q: select({
       cols: [
         col('entity'),
         lit(comp),
-        col(BRANCH),
-        iff(
-          eq(fn('count', col(FROM)), fn('count', lit(1))),
-          fn('min', col(FROM)),
-          lit(null),
-        ),
-        iff(eq(fn('min', col(TO)), lit(0)), lit(0), fn('max', col(TO))),
+        lit(0),
+        lit(null),
+        fn('max', col(TO)),
       ],
-      from: from(spans, 'spans'),
-      group: [...key, col('span')],
+      from: table(beside(comp)),
+      where: eq(col(BRANCH), lit(0)),
+      group: [col('entity')],
+      having: ne(fn('min', col(TO)), lit(0)),
     }),
-  }
+  }, {
+    ...into,
+    q: select({
+      cols: [col('entity'), lit(comp), col(BRANCH), col(FROM), col(TO)],
+      from: table(beside(comp)),
+      where: ne(col(BRANCH), lit(0)),
+    }),
+  }]
 }
 export let shapeSeeds = (
   comps: string[],
   made: (name: string) => boolean,
-): Stmt[] =>
-  comps.filter((comp) => made(SHAPES) || made(beside(comp))).map(copied)
+): Stmt[] => made(SHAPES) ? comps.flatMap(copied) : []
 
-/** A row's membership changed. Property edits keep its open span; only a
- * birth or removal writes the history of its archetype. */
+/** A row's membership changed. Main keeps only what is lost, so there a birth
+ * writes nothing; a branch keeps each component's open row and its removal. */
 export let shaped = (
   comp: string,
   owners: number[],
@@ -145,6 +123,19 @@ export let shaped = (
     eq(col('component'), lit(comp)),
     eq(col(BRANCH), val(branch)),
   )
+  if (!branch) {
+    return present ? [] : [
+      { t: 'delete', from: SHAPES, where: own },
+      {
+        t: 'insert',
+        into: SHAPES,
+        cols: columns,
+        rows: owners.map((
+          id,
+        ) => [val(id), lit(comp), lit(0), lit(null), val(tx)]),
+      },
+    ]
+  }
   if (present) {
     return [{
       t: 'insert',
@@ -194,23 +185,53 @@ export let shaped = (
       set: { [TO]: val(tx) },
       where: and(own, eq(col(TO), lit(0))),
     },
-    // A removal is recorded where no open row was there to close: a first
-    // branch removal must shadow the main row, and main's open rows may have
-    // been cleared by code that no longer keeps them.
+    // A first branch removal must shadow the main row even if the branch never
+    // opened its own membership span.
     {
       t: 'insert',
       or: 'ignore',
       into: SHAPES,
       cols: columns,
-      rows: owners.map((id) => [
-        val(id),
-        lit(comp),
-        val(branch),
-        branch ? val(tx) : lit(null),
-        val(tx),
-      ]),
+      rows: owners.map((
+        id,
+      ) => [val(id), lit(comp), val(branch), val(tx), val(tx)]),
     },
   ]
+}
+
+/** Where clearing main's open rows has reached, in `server_meta`: the last
+ * entity taken, or `done`. Main kept a row for what an entity still holds
+ * until its archetype pointer answered that. */
+export let SHEDDING = 'history:shedding'
+
+/** Clear one page of main's open rows: those of the entities past `after`,
+ * `limit` rows at most read. Answers the last entity taken, or null where none
+ * is left. */
+export let shedPage = (
+  driver: Driver,
+  after: number,
+  limit: number,
+): number | null => {
+  let page = driver.query(select({
+    cols: [col('entity')],
+    from: table(SHAPES),
+    where: op('>', col('entity'), val(after)),
+    order: [col('entity')],
+    limit: lit(limit),
+  }))
+  if (!page.length) return null
+  let upto = Number(page.at(-1)!.entity)
+  driver.query({
+    t: 'delete',
+    from: SHAPES,
+    where: and(
+      op('>', col('entity'), val(after)),
+      op('<=', col('entity'), val(upto)),
+      eq(col(BRANCH), lit(0)),
+      eq(col(TO), lit(0)),
+    ),
+  })
+  return upto
 }
 
 /** The tables these owners may have held at this time: what main's pointer

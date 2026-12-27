@@ -80,7 +80,6 @@ import {
   mirrored,
   shaped,
   shapeDdl,
-  SHAPES,
   shapeSeeds,
   TO,
 } from './history-shapes.ts'
@@ -234,10 +233,11 @@ export let besideDdl = (
   })
 }
 
-/** The revision of which tables of versions stand, part of the print of every
- * store with history: code that made one for every word finds a store this
- * code made as one it never installed, and makes them. */
-export let VERSIONED = 'history 2'
+/** The revision of what a store's history keeps, part of the print of every
+ * store with history, so a store another revision installed is installed again:
+ * 2 makes a table of versions only beside a live one, 3 owes the clearing of
+ * main's open archetype rows (./history-shapes.ts `SHEDDING`). */
+export let VERSIONED = 'history 3'
 
 /** Whether this file holds a table, named as `vocab` lays it out, whatever
  * words the connection is bound to. */
@@ -384,9 +384,9 @@ export let unseeded = (
   made: (table: string) => boolean,
 ): string[] => comps.filter((comp) => keeps(vocab, comp) && made(beside(comp)))
 
-/** The memberships a store repairs at once where its table of them was
- * made beside tables of versions that stood: what {@link seeds} copies of
- * them, less the components a paced beginning seeds itself. */
+/** What a store repairs at once where its table of lost components was made
+ * beside tables of versions that stood: what {@link seeds} copies of them,
+ * less the components a paced beginning seeds itself. */
 export let reshapes = (
   comps: string[],
   made: (table: string) => boolean,
@@ -395,7 +395,7 @@ export let reshapes = (
 /**
  * One page of a paced beginning's first versions: the live rows of `comp`
  * past entity `after`, up to `limit`, each as its open version from no
- * transaction, with its membership, where main has neither yet. History is
+ * transaction, where main has none yet. History is
  * kept from the beginning on, so a row a write changed or removed before its
  * page was taken keeps only what that write made: its past begins there.
  * Answers how many rows it took, and the last entity, or null where it took
@@ -430,16 +430,14 @@ export let seedPage = (
     op('>', col('entity', 'live'), val(after)),
     op('<=', col('entity', 'live'), val(upto)),
   )
-  let none = (name: string, also: Expr[] = []) =>
-    not(exists(select({
-      cols: [lit(1)],
-      from: table(name, 'held'),
-      where: and(
-        eq(col('entity', 'held'), col('entity', 'live')),
-        eq(col(BRANCH, 'held'), lit(0)),
-        ...also,
-      ),
-    })))
+  let none = not(exists(select({
+    cols: [lit(1)],
+    from: table(beside(comp), 'held'),
+    where: and(
+      eq(col('entity', 'held'), col('entity', 'live')),
+      eq(col(BRANCH, 'held'), lit(0)),
+    ),
+  })))
   let cols = stored(vocab, comp)
   driver.query({
     t: 'insert',
@@ -454,20 +452,7 @@ export let seedPage = (
         lit(0),
       ],
       from: table(comp, 'live'),
-      where: and(page, none(beside(comp))),
-    }),
-  })
-  driver.query({
-    t: 'insert',
-    into: SHAPES,
-    cols: ['entity', 'component', BRANCH, FROM, TO],
-    q: select({
-      cols: [col('entity', 'live'), lit(comp), lit(0), lit(null), lit(0)],
-      from: table(comp, 'live'),
-      where: and(
-        page,
-        none(SHAPES, [eq(col('component', 'held'), lit(comp))]),
-      ),
+      where: and(page, none),
     }),
   })
   return { taken, last: taken == limit ? upto : null }

@@ -10,6 +10,7 @@ import {
   exists,
   type Expr,
   field,
+  fn,
   isNull,
   lit,
   not,
@@ -182,33 +183,24 @@ export let chronicle = (
         })
       }
     }
-    // Adjacent versions are one span of membership.
-    let held: [number | null, number][] = []
-    for (
-      let r of driver.query(select({
-        cols: [as(col(FROM), 'since'), as(col(TO), 'until')],
-        from: table(to),
-        where: mine,
-        order: [col(FROM)],
-      }))
-    ) {
-      let from = r.since == null ? null : Number(r.since)
-      let until = Number(r.until), was = held.at(-1)
-      if (was && was[1] == from) was[1] = until
-      else held.push([from, until])
-    }
-    if (held.length) {
+    // What the entity no longer holds, it lost as its last version ended.
+    if (!live) {
       shapes.push({
         t: 'insert',
         into: SHAPES,
         cols: ['entity', 'component', BRANCH, FROM, TO],
-        rows: held.map(([from, until]) => [
-          val(id),
-          lit(comp),
-          lit(0),
-          from == null ? lit(null) : lit(from),
-          lit(until),
-        ]),
+        q: select({
+          cols: [
+            col('entity'),
+            lit(comp),
+            lit(0),
+            lit(null),
+            fn('max', col(TO)),
+          ],
+          from: table(to),
+          where: mine,
+          group: [col('entity')],
+        }),
       })
     }
   }

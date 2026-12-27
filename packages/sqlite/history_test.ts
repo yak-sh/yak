@@ -28,6 +28,7 @@ import {
   historySchema,
   type Mode,
   moded,
+  SHEDDING,
   storage,
 } from './mod.ts'
 
@@ -267,15 +268,28 @@ let shapeRows = () =>
       order: [col('entity'), col('component'), col('$branch'), col('$to')],
     }),
   )
+let everyPast = async () => {
+  let tip = Number(d.query(history.tip)[0].id)
+  let found: unknown[] = []
+  for (let at = 0; at <= tip; at++) {
+    found.push(await seen({ at }).get(['p1', 'p2', 'p3', 'd1', 'd2']))
+  }
+  return found
+}
 let originalShapes = shapeRows()
+let originalPast = await everyPast()
 d.query({ t: 'drop', kind: 'table', name: '$archetype$versions' })
 meta(d).del(SCHEMA)
 store.install()
 let repairedShapes = shapeRows()
+let repairedPast = await everyPast()
 store.install()
 let repeatedShapes = shapeRows()
 test('historical archetypes rebuild from older versions and installation is idempotent', () => {
-  equal(repairedShapes, originalShapes)
+  // A repair leaves out what main lost and holds again, which its pointer names.
+  let rows = new Set(originalShapes.map((r) => JSON.stringify(r)))
+  equal(repairedShapes.filter((r) => !rows.has(JSON.stringify(r))), [])
+  equal(repairedPast, originalPast)
   equal(repeatedShapes, repairedShapes)
 })
 
@@ -313,7 +327,8 @@ test('a store whose open archetype rows are gone reads its past, and records wha
   equal(fullBranch, whole)
 })
 
-// A store that has its open rows: a removal closes the one there, and adds none.
+// Main keeps one row for a component an entity lost, dated by its latest
+// removal: what it held between is its versions' to say.
 let spans = open(':memory:')
 spans.query(CLOCK)
 let spanning = storage(spans, vocab, { history })
@@ -338,11 +353,56 @@ let pageSpans = spans.query(select({
   where: and(eq(col('component'), lit('page')), eq(col('$branch'), lit(0))),
   order: [col('$to')],
 }))
-test('a removal closes the open archetype row a store still has, and adds no other', () =>
-  equal(pageSpans, [
-    { $from: wrote[0], $to: wrote[1] },
-    { $from: wrote[2], $to: wrote[4] },
-  ]))
+let pageThen: unknown[] = []
+for (let at of wrote) {
+  let then = graph({
+    storage: moded(spans, vocab, { history }, { at }),
+    vocab,
+  })
+  pageThen.push((await then.get(['r1']))[0].page)
+}
+test('main keeps one row for a component lost twice, and each past still reads right', () => {
+  equal(pageSpans, [{ $from: null, $to: wrote[4] }])
+  equal(pageThen, [
+    { title: 'one' },
+    undefined,
+    { title: 'two' },
+    { title: 'three' },
+    undefined,
+  ])
+})
+
+// As a file from when main kept a row for what each entity still holds: the
+// next install owes their clearing, and maintain() takes it a page at a time.
+let openRows = () =>
+  shapeRows().filter((r) => r.$branch == 0 && r.$to == 0).length
+for (let comp of ['page', 'pinned', 'tombstone']) {
+  d.query({
+    t: 'insert',
+    into: '$archetype$versions',
+    cols: ['entity', 'component', '$branch', '$from', '$to'],
+    q: select({
+      cols: [col('entity'), lit(comp), lit(0), col('$from'), lit(0)],
+      from: table(`${comp}$versions`),
+      where: and(eq(col('$branch'), lit(0)), eq(col('$to'), lit(0))),
+    }),
+  })
+}
+let before = { open: openRows(), past: await everyPast() }
+meta(d).del(SHEDDING)
+meta(d).del(SCHEMA)
+store.install()
+while (meta(d).get(SHEDDING) != 'done') {
+  if (!store.maintain(() => true)) break
+}
+let shed = { open: openRows(), rows: shapeRows(), past: await everyPast() }
+test('open rows main once kept are cleared, and every past reads the same', () => {
+  ok(before.open > 0)
+  equal(shed.open, 0)
+  equal(shed.rows, repairedShapes)
+  equal(before.past, originalPast)
+  equal(shed.past, originalPast)
+})
 
 test('a past whole read asks no unrelated component view for presence', async () => {
   let statements: string[] = []

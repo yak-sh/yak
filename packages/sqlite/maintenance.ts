@@ -21,6 +21,7 @@ import {
 import type { Vocab } from '@yaks/vocab'
 import { backfill, classify, pointable, presence, strays } from './archetype.ts'
 import { beside, SEEDING, type Seeding, seedPage } from './history.ts'
+import { SHEDDING, shedPage } from './history-shapes.ts'
 import { needless } from './ddl.ts'
 import { meta } from './meta.ts'
 import { componentTables, objects } from './physical.ts'
@@ -118,8 +119,8 @@ export let maintenance = (driver: Driver, vocab: Vocab) => {
     let owing = marks.get(SEEDING)
     if (owing) {
       let { comps, after } = JSON.parse(owing) as Seeding
-      // Each row's version and its membership, with every index of both: a
-      // unit takes a page of rows, across as many components as it reaches.
+      // Each row's version, with every index of it: a unit takes a page of
+      // rows, across as many components as it reaches.
       let indexes =
         objects(driver, { type: 'index', tbl_name: beside(comps[0]) }).length
       if (!admit((seedRows + 2) * (indexes + 3))) return false
@@ -133,6 +134,16 @@ export let maintenance = (driver: Driver, vocab: Vocab) => {
         }
         if (comps.length) marks.set(SEEDING, JSON.stringify({ comps, after }))
         else marks.del(SEEDING)
+      })
+      return true
+    }
+    let shed = marks.get(SHEDDING)
+    if (shed != null && shed != 'done') {
+      // A row and its key, for a page and the rest of its last entity's.
+      if (!admit((PAGE + 64) * 2)) return false
+      unit(driver, () => {
+        let last = shedPage(driver, Number(shed), PAGE)
+        marks.set(SHEDDING, last == null ? 'done' : String(last))
       })
       return true
     }

@@ -192,6 +192,7 @@ import {
   versionedIn,
   within,
 } from './history.ts'
+import { SHAPES, SHEDDING } from './history-shapes.ts'
 import { versionTables } from './version-tables.ts'
 import { sha256 } from '@yaks/graph/sha256'
 export {
@@ -649,6 +650,10 @@ let versioned = (
   let stand = versionedIn(driver, vocab)
   for (let s of paced ? reshapes(stand, made) : seeds(vocab, stand, made)) {
     driver.query(s)
+  }
+  // An index from when main kept open rows owes their clearing to maintain().
+  if (meta(driver).get(SHEDDING) == null) {
+    meta(driver).set(SHEDDING, made(SHAPES) ? 'done' : '0')
   }
   let comps = paced ? unseeded(vocab, stand, made) : []
   if (comps.length) {
@@ -1912,3 +1917,4 @@ export { branch, branching, branchOf, seeding, Unseeded } from './branches.ts'
 export { moded } from './mode.ts'
 export { chronicle, type Past, type Span } from './chronicle.ts'
 export { versions } from './lent.ts'
+export { SHEDDING, shedPage } from './history-shapes.ts'
