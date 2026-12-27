@@ -7,7 +7,8 @@
     "./vocab": "./vocab.ts",
     "./graph": "./graph.ts",
     "./tools": "./tools.ts",
-    "./views": "./views.ts"
+    "./views": "./views.ts",
+    "./board": "./board.ts"
   },
   "runs": {
     "./vocab": [
@@ -28,6 +29,7 @@
     "@yaks/id": "0.2.43",
     "@yaks/inspect": "0.2.43",
     "@yaks/query": "0.2.43",
+    "@yaks/reach": "0.2.43",
     "@yaks/sql": "0.2.43",
     "@yaks/task": "0.2.43",
     "@yaks/tools": "0.2.43",

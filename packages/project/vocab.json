@@ -46,6 +46,21 @@
           "type": "array",
           "items": { "type": "string" },
           "description": "the components its Table shows as columns, by name and in order; none shows the components every row carries"
+        },
+        "hosts": {
+          "$id": "urn:uuid:1475e425-1d4d-4f5d-91ae-cd820acc4421",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "host": { "type": "string" },
+              "as": { "type": "string" },
+              "query": { "type": "string" },
+              "args": { "type": "object" }
+            },
+            "required": ["host"]
+          },
+          "description": "other graphs `board_read` reads beside this one, each {host, as, query, args}: the host asked through its /mcp door, the account to ask as, what to ask it where that differs from `query` (`me` is that account's person), and what else its task_list takes, such as yaks.app's space"
         }
       }
     },
@@ -169,6 +184,28 @@
         }
       },
       "description": "work on it is suspended. A separate component, so the phase underneath is untouched and resuming means removing this one"
+    },
+    "board_read": {
+      "tool": true,
+      "noun": "board",
+      "verb": "read",
+      "title": "Read a board",
+      "description": "List what a board's query finds, here and on the other graphs its hosts name, as one list. A row from another graph names it in _stores and is numbered there (T-12@yaks.app); a graph that does not answer is named in a line.",
+      "input": {
+        "board": {
+          "type": "string",
+          "ref": "board",
+          "description": "Board: its id (B-4), eid or name."
+        },
+        "limit": {
+          "type": "number",
+          "description": "Maximum rows from each graph (default 50).",
+          "short": "n"
+        }
+      },
+      "required": ["board"],
+      "positional": ["board"],
+      "readOnly": true
     },
     "board_check": {
       "tool": true,

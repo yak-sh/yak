@@ -89,6 +89,8 @@ export let remote = async (
     credential?: Selection['credential']
     state?: string
     config?: string
+    /** what carries the request: the network's by default */
+    fetch?: (request: Request) => Response | Promise<Response>
   } = {},
 ): Promise<Bundle[]> => {
   let origin = new URL(options.url ?? 'https://yaks.app')
@@ -114,6 +116,7 @@ export let remote = async (
           agent: !!options.via,
         }),
     via: options.via,
+    fetch: options.fetch,
   })
   let reply = await ask('tools/call', { name, arguments: args }) as Result
   if (reply.isError) throw new CallError('remote', saidBy(reply).text)

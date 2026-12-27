@@ -267,6 +267,10 @@ ok(!mayHold(filter, 'b4f19c02-4b00-4000-8000-000000000002'))
 - `homeOf(bundle)`: the remote member `entity`, and so `num`, came from. Code
   that only draws bundles imports it from `@yaks/reach/home`, which loads none
   of the routing.
+- `sideBySide(sources, silent)` from `@yaks/reach/side`: lists from several
+  graphs that share no rows, such as each graph's own tasks, asked at once and
+  left unjoined. A row from another graph names it in `_stores`, and one that
+  fails is told to `silent`.
 - `borrowed(line, uses)`, `borrows(line, uses)` and
   `withBorrowedDocs(own, homes)`: for a page that uses components another graph
   declares. `uses` maps each borrowed word to where it lives, `borrowed` lists

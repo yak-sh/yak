@@ -125,6 +125,7 @@
     "@yaks/kernel": "0.2.43",
     "@yaks/mcp": "0.2.43",
     "@yaks/persona": "0.2.43",
+    "@yaks/project": "0.2.43",
     "@yaks/provenance": "0.2.43",
     "@yaks/ram": "0.2.43",
     "@yaks/session": "0.2.43",
@@ -132,8 +133,8 @@
     "@yaks/sql": "0.2.43",
     "@yaks/task": "0.2.43",
     "@yaks/testing": "0.2.43",
-    "smol-toml": "^1.9.1",
-    "react": "19.3.0"
+    "react": "19.3.0",
+    "smol-toml": "^1.9.1"
   },
   "peerDependencies": {
     "react": "^18.3.0 || ^19.0.0"

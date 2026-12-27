@@ -213,10 +213,32 @@ equal(store.read('.filed .order=queue').map((b) => b.entity.eid), [
 db.close()
 ```
 
+## Reading a board beside other graphs
+
+`board_read{board, limit}` (`@yaks/project/tools`) lists what a board's query
+finds. A board may also name other graphs in `board{hosts}`, such as
+`{host: 'yaks.app', as: 'jeff', query: '.filed.assignee=me', args: {space:
+'acme'}}`:
+each is asked its `task_list` through its `/mcp` door, as that account, and
+`args` go to that call. `query` is what that graph is asked where the board's
+own query names something only this graph knows, such as a person's eid; `me` is
+the account's own person.
+
+The answer is one list, and nothing is copied. A row from another graph says so
+in `_stores`, and a `yak` answer numbers it with that graph
+(`T-12@yaks.app/acme`). A query saying `.order=queue` merges the lists by rank,
+priority and age, each graph's own order kept. `limit` is how many rows each
+graph may give (50), so one graph's long list never crowds out another's. A
+graph that does not answer within ten seconds leaves its rows out and is named
+in a line.
+
+A host lends the way to ask: `remote`, which `yak` has wherever its graph keeps
+connections.
+
 ## Two checks
 
-`@yaks/project/tools` implements the two read-only tools this package declares,
-both with the verb `check` so [@yaks/tools](../tools/README.md) finds them:
+`@yaks/project/tools` also implements two read-only checks, both with the verb
+`check` so [@yaks/tools](../tools/README.md) finds them:
 
 - `board_check` reports saved board queries that name unknown properties or task
   statuses. The hook refuses a bad query when it is written, but a vocabulary
@@ -229,8 +251,8 @@ both with the verb `check` so [@yaks/tools](../tools/README.md) finds them:
   everything filed under one, along `contains` edges (set `through` in config
   for other relations).
 
-`runs(host, options)` returns both, where `host` is the process that opened the
-graph, giving its vocabulary.
+`runs(host, options)` returns every tool, where `host` is the process that
+opened the graph, giving its vocabulary.
 
 ```ts
 import { edgeDoc, edgeKeywords, edges } from '@yaks/edge'
@@ -271,6 +293,7 @@ match(said, {
 | `@yaks/project/vocab` | the vocabulary documents, `docs`                                                                                                                                    |
 | `@yaks/project/graph` | `plugins(host)`, `extend`, `QUEUE` and `QUIET`                                                                                                                      |
 | `@yaks/project/tools` | `runs(host, options)`                                                                                                                                               |
+| `@yaks/project/board` | `queued`, the merge of queue-ordered lists, and `homeName`                                                                                                          |
 | `@yaks/project/views` | `places`, the Projects and Saved searches sidebar pages; `home`, the owner's Updates (open work assigned to them, in queue order, with a count); `ranking`, `queue` |
 
 ```ts

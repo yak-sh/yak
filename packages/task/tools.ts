@@ -17,9 +17,9 @@
 // the door for arbitrary vocabulary.
 
 import type { Bundle, Comp, Graph } from '@yaks/graph'
-import { argsOf, TOLD, who } from '@yaks/graph/call'
+import { argsOf, personOf, TOLD, who } from '@yaks/graph/call'
 import { human } from '@yaks/id'
-import { reduced } from '@yaks/graph/read'
+import { reduced, withPerson } from '@yaks/graph/read'
 import { answer, check, type Choice, shows } from './decision.ts'
 import { type Edit, edited, type Runs, type TextEdit } from '@yaks/graph/tools'
 import { Arguments } from '@yaks/graph/errors'
@@ -108,17 +108,21 @@ let listed = async (call: Bundle, graph: Graph): Promise<Bundle[]> => {
   let said = String(query ?? '').trim()
   let asked = said || accepted(graph.vocab, '.task.status=open')
   let clauses = said ? parse(said).clauses : []
+  // `me` is the person the call is for, whose eid differs from graph to graph.
+  let person = personOf(call) ?? null
+  let bound = (line: Line) =>
+    /\bme\b/.test(said) ? withPerson(graph.vocab, parse(line), person) : line
   if (limit != null || clauses.some((c) => WINDOWED.has(c.kind))) {
-    return await graph.read(listing(asked, limit))
+    return await graph.read(bound(listing(asked, limit)))
   }
   let newest = graph.vocab.prop('created', 'at') &&
     !clauses.some((c) => c.kind == 'order')
   // Asked together: a full page is the ordinary case, and needs both.
   let [found, rows] = await Promise.all([
-    graph.read(
+    graph.read(bound(
       listing(newest ? conjoin(asked, '.order=-created.at') : asked, PAGE),
-    ),
-    graph.rows(whole(conjoin('.task', asked, '.count'))),
+    )),
+    graph.rows(bound(whole(conjoin('.task', asked, '.count')))),
   ])
   let { count } = reduced('count', rows) as { count: number }
   if (count <= found.length) return found

@@ -9,7 +9,8 @@
     "./moved": "./moved.ts",
     "./vocab": "./vocab.ts",
     "./graph": "./graph.ts",
-    "./views": "./views.ts"
+    "./views": "./views.ts",
+    "./side": "./side.ts"
   },
   "runs": {
     "./home": [

@@ -1662,6 +1662,9 @@ importers:
       '@yaks/persona':
         specifier: 0.2.43
         version: link:../persona
+      '@yaks/project':
+        specifier: 0.2.43
+        version: link:../project
       '@yaks/provenance':
         specifier: 0.2.43
         version: link:../provenance
@@ -7114,6 +7117,9 @@ importers:
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
+      '@yaks/reach':
+        specifier: 0.2.43
+        version: link:../reach
       '@yaks/sql':
         specifier: 0.2.43
         version: link:../sql
