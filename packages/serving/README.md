@@ -73,6 +73,8 @@ the timings it takes (`interaction`, `interaction-browser`).
   lends its directory, its sessions and the grants its workers and agents hold.
 - `provider-names` and `app-providers`: the model providers a host's configs
   name, and their calls on the platform's keys or an app's own connections
+- `store-models` and `app-inference`: the models an app's store runs, and those
+  calls handed to a hosted executor, charged to the app's space
 - `app-serving`: an app served at its address, over a host that lends its own
   pages, its apps' workers and the doors under `/api/`.
 - `app-doors`: every door under an app's `/api/` before its store's, and who may

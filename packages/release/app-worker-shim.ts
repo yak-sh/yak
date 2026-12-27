@@ -27,7 +27,7 @@ export let SELF: string = 'x-yak-app-grant'
 // `ai` is the name the app's config gives the models its space may spend on
 // (app-worker-config.ts `ai`), and it is a door for the same reason:
 // `env.AI.run(model, input)` is the app itself posting `./api/ai/run`, which
-// meters the call against the space's budget (models.ts). The Cloudflare account's
+// meters the call against the space's budget (@yaks/serving/store-models). The Cloudflare account's
 // own Workers AI binding is never on an app's script.
 /** The header the kernel starts an app's worker with, ahead of a person
  * opening the app (app-warm.ts): the wrapper answers it before the app's

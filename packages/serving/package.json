@@ -88,7 +88,9 @@
     "./app-hearing": "./app-hearing.ts",
     "./join": "./join.ts",
     "./provider-names": "./provider-names.ts",
-    "./app-providers": "./app-providers.ts"
+    "./app-providers": "./app-providers.ts",
+    "./app-inference": "./app-inference.ts",
+    "./store-models": "./store-models.ts"
   },
   "runs": {
     "./framed-draft": [

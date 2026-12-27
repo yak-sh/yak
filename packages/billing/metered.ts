@@ -46,7 +46,7 @@ export let charging = (
 // A model call is counted where it happens, like a letter and for the same
 // reason: nothing in the analytics knows which space asked. The budget is
 // read before the call and the call weighed after it, by its model's price in
-// the catalogue (models.ts). Each call reserves its bounded maximum first.
+// the catalogue (@yaks/serving/store-models). Each call reserves its bounded maximum first.
 
 /**
  * The door an app reaches its models' own API through: the own door of the

@@ -367,13 +367,13 @@ export let images = [
   { provider: VERTEX, models: [NANO_BANANA] },
 ]
 
-/** The model providers an app's store is lent (models.ts), the same way: by
+/** The model providers an app's store is lent (@yaks/serving/store-models), the same way: by
  * the provider name each serves under, the first serving a model no row says
  * the provider of. A provider named bare is the app's own, called on the
  * app's connection to the integration named as it serves and refused where
  * the app has none; one given options of the Worker's is the platform's,
  * which pays. A `{"secret": NAME}` among them is a credential, which a call
- * the hosted executor makes (inference.ts) carries as a sentinel, exchanged
+ * the hosted executor makes (@yaks/serving/app-inference) carries as a sentinel, exchanged
  * on the way to the provider's `hosts`; a `{"binding": NAME}` is what the
  * Worker holds that is no credential (a setting, a binding), carried as it
  * is. `mock` answers free placeholders, so a store's builders or studio run a

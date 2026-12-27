@@ -710,11 +710,12 @@ both projects in
 [OpenAI's Data controls](https://platform.openai.com/settings/organization/data-controls).
 Photo requests go to OpenAI on those projects, with Responses storage and web
 search disabled, through the hosted executor where it is bound, so a kernel
-deploy doesn't cut one off (inference.ts `lending`, `confidential`). The
-executor is given no photo bytes: the frozen request names each original, and
-the kernel's `read` reads it again from the app's files as the call runs, so a
-photo past its expiry or erased is gone for a call still waiting too
-(model-inputs.ts `reread`). The existing `using.zdr` field selects that route.
+deploy doesn't cut one off (@yaks/serving/app-inference `lending`,
+`confidential`). The executor is given no photo bytes: the frozen request names
+each original, and the kernel's `read` reads it again from the app's files as
+the call runs, so a photo past its expiry or erased is gone for a call still
+waiting too (model-inputs.ts `reread`). The existing `using.zdr` field selects
+that route.
 
 When nobody holds the key and the platform cannot issue it, request the key with
 `connection_need` on that space and app.

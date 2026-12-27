@@ -197,7 +197,7 @@ export let vale = async (
 }
 
 /** The hosted executor run in this process against `env`'s kernel
- * (inference.ts `hosting`), its private requests and receipts kept in the
+ * (@yaks/serving/app-inference `hosting`), its private requests and receipts kept in the
  * app's own bucket and its provider calls sent on `send`: `dispatched` holds
  * what it was handed, `workflows` its runs, and `quiet` waits until neither
  * it nor the stores have work left. */
