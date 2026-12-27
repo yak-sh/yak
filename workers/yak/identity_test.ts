@@ -39,7 +39,7 @@ import {
 import { COOKIE, cookieValue } from '@yaks/platform/cookie'
 import { verify } from '@yaks/identity/token'
 import { SENDS } from '@yaks/identity/signin'
-import { NO_MAIL, NO_MAILBOX, NOT_EMAIL } from './identity.ts'
+import { NO_MAIL, NO_MAILBOX, NOT_EMAIL } from '@yaks/identity/signin-door'
 import { INVITE_CODE } from '@yaks/dashboard/site-nav'
 import { ours } from '@yaks/identity/authorization'
 import { chatPath, dashboardPath, managePath } from '@yaks/platform/routes'

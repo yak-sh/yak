@@ -4472,6 +4472,9 @@ importers:
       '@yaks/api':
         specifier: 0.2.43
         version: link:../api
+      '@yaks/billing':
+        specifier: 0.2.43
+        version: link:../billing
       '@yaks/client':
         specifier: 0.2.43
         version: link:../client
@@ -4544,9 +4547,15 @@ importers:
       '@yaks/ux':
         specifier: 0.2.43
         version: link:../ux
+      '@yaks/visits':
+        specifier: 0.2.43
+        version: link:../visits
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab
+      '@yaks/web':
+        specifier: 0.2.43
+        version: link:../web
       '@yaks/workerd':
         specifier: 0.2.43
         version: link:../workerd
