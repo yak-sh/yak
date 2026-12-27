@@ -103,7 +103,8 @@
     "./whereabouts": "./whereabouts.ts",
     "./located": "./located.ts",
     "./people-reach": "./people-reach.ts",
-    "./newcomer": "./newcomer.ts"
+    "./newcomer": "./newcomer.ts",
+    "./closing": "./closing.ts"
   },
   "runs": {
     "./restore-local": ["node"],

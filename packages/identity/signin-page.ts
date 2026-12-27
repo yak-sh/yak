@@ -42,6 +42,10 @@ export let EXPIRED =
 /** What a sign-in that began at an app and took too long is told. */
 export let LAPSED = 'That sign-in page has expired. Sign in again.'
 
+/** What a page says when the failure is ours: the words of what failed go to
+ * the tracker, never to a person. */
+export let OUR_FAULT = 'something went wrong on our side'
+
 /** Why a code's letter never left, and whether the tracker heard of it. */
 export type Failed = { why: string; told: boolean }
 
