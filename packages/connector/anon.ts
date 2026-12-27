@@ -68,7 +68,7 @@ export let openly = (t: Pick<Tool, 'security'>): boolean =>
  * saying `oauth2`, and refused if called.
  *
  * Nothing here is reachable anyway: the door meets a call for any of them with
- * the 401 and its challenge before this server sees it (mcp.ts `stranger`).
+ * the 401 and its challenge before this server sees it (./connector-door.ts `stranger`).
  * The sentence is said again here so a later path that let one through could
  * not answer anything else.
  */

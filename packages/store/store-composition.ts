@@ -804,7 +804,7 @@ export let compositionOf = <E extends ComposingEnv, C extends Composing<E>>(
     undo: lent.guide().undo,
     // How a read narrows to one app, which the query grammar cannot say: `.in=`
     // is the platform's clause (`scope`). Signed out there is no reach to
-    // narrow, so the anonymous server (mcp.ts) says nothing of it.
+    // narrow, so the anonymous server (@yaks/connector/connector-door) says nothing of it.
     narrow: lent.guide().narrow,
   })
 

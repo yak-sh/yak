@@ -1,7 +1,7 @@
 // The object a call that outlasts its caller runs in (outlast.ts, index.ts
 // `Outlast`): one per caller, tool and target. It runs the tool as the door
 // would, as the person and through the credential the door verified, with
-// the directory opened afresh as mcp.ts opens it.
+// the directory opened afresh as @yaks/connector/connector-door opens it.
 import { CallError } from '@yaks/tools/errors'
 import { graph, mint } from '@yaks/graph'
 import { storage } from '@yaks/durable-object/store'

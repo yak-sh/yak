@@ -441,7 +441,7 @@ test("app_errors answers from the tracker while the app's store wakes", async ()
 })
 
 // The connector begins reading what a write's answer will tell as soon as the
-// write knows its space (mcp.ts `ahead`), and the answer is handed that
+// write knows its space (@yaks/connector/connector-door `ahead`), and the answer is handed that
 // reading: the space's breaks are asked for once (T-124082).
 test("a write's answer reads its space's breaks once", async () => {
   let { env, asked, send } = tracker()

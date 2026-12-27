@@ -96,7 +96,7 @@ export let PAGES: Page[] = [
 // a paragraph a page can be written from — because the first ask ("can you
 // make me a recipe box?") is answered before anyone thinks to open a guide,
 // and an agent that has to guess at the data reaches for localStorage.
-// It lives HERE, beside the guide's own pages: the connector (mcp.ts) returns
+// It lives HERE, beside the guide's own pages: the connector (@yaks/connector/connector-door) returns
 // it as the MCP server's instructions, and the Operator's oracles read it
 // (operator-oracles.ts), so the agent somebody brings and the agent we are
 // are taught one page.

@@ -64,9 +64,9 @@ export type Prompt = {
   arguments: Arg[]
   // The person's own message, out of what they filled in — and out of what
   // they already have, for a message that is about that: the apps in reach
-  // (mcp.ts `extend`), or null when nobody has signed in (preauth.ts).
+  // (@yaks/connector/connector-door `extend`), or null when nobody has signed in (preauth.ts).
   // `more` is any hole the door fills from what it read itself, such as the
-  // app a person picked for `work-on` (mcp.ts).
+  // app a person picked for `work-on` (@yaks/connector/connector-door).
   say: (
     a: Record<string, string>,
     made: Made[] | null,

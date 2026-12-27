@@ -33,6 +33,7 @@
     "./refusal-loop": "./refusal-loop.ts",
     "./kit-advice": "./kit-advice.ts",
     "./connector-calls": "./connector-calls.ts",
+    "./connector-door": "./connector-door.ts",
     "./connector-activity": "./connector-activity.ts",
     "./connector-news": "./connector-news.ts",
     "./connector-serving": "./connector-serving.ts",

@@ -16,7 +16,7 @@
 // never a person, never a Ctx (tools.ts) — and all it holds is `Site`, the
 // address it answers at. No store, no directory, no blob and no stream is in
 // reach of it, so nothing here can forget to check who is asking. What it
-// cannot answer it answers `null`, and mcp.ts either serves that method off
+// cannot answer it answers `null`, and ./connector-door.ts either serves that method off
 // the anonymous door (anon.ts — the tools a stranger may call, which do read
 // data: the gallery, and one public app at a time) or meets the caller with
 // the 401 and its `WWW-Authenticate` challenge, the line an MCP client follows
@@ -24,7 +24,7 @@
 // was for every protected method.
 //
 // And everything public is served signed in too: tools.ts lifts each `Says`
-// into an ordinary tool and mcp.ts's resources open with these `DOCS`, so the
+// into an ordinary tool and ./connector-door.ts's resources open with these `DOCS`, so the
 // public surface is a subset of the full one by construction, never a second
 // surface that could drift from it.
 //

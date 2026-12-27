@@ -70,6 +70,9 @@ approved calls. `app-guide` builds that guide from one release and caller, and
   over the declarations, app workers and customer record a host lends
 - `capture`: what a connector answers a fixed corpus of MCP requests, to diff
   one checkout's against another's
+- `connector-door`: the connector itself (`connectorDoor`): `/mcp` for a person
+  who signed in and for a stranger, its stream and its notices, over the
+  directory, sign-in, tools and guide a host lends
 - `code-tools`: code_mode over a door's tools (`codeTools`): a script's nested
   calls run as its caller, over the reach, kept results, REPLs and evaluator a
   host lends

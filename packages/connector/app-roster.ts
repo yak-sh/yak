@@ -397,7 +397,7 @@ export let appRoster = <C extends RosterCtx>(
    * again, holding the caller's reach as it is now.
    *
    * The door already walked the reach before it asks for this, so it rides in
-   * (mcp.ts `door`). A caller without one — the builder — reads it here.
+   * (./connector-door.ts `door`). A caller without one — the builder — reads it here.
    * A listing of one space (an Operator's app map) keeps the lines it read
    * beside those of the caller's other apps: unkept, every fresh isolate read
    * them app by app again, 1 to 2 s of a turn's context (bug 52444713).

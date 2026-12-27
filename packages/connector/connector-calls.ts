@@ -138,7 +138,7 @@ export let callsOf = <C extends Calling>(host: CallingHost<C>): Calls<C> => {
    * What is unseen in the space it worked in (unseen.ts) rides on the sentence —
    * every break not yet served, once, then the month's ceiling, then what
    * yaks.app changed that bears on its apps (unseen.ts `news`). It rode on the
-   * door before (mcp.ts `call`) and rides on the tool now, because the door no
+   * door before (./connector-door.ts `call`) and rides on the tool now, because the door no
    * longer knows what a space is.
    *
    * Only a call that writes carries it. Serving the block marks each break

@@ -259,7 +259,7 @@ package each area goes to; the move for your area is the one to do or to follow.
 - **The connector**: the tools Claude and ChatGPT call. A new tool is declared
   in the owning package's vocab and run by its `./tools` facet, listed in a
   store's config, or, where it works across a person's spaces, declared as
-  `named` in that vocab and named in `config.ts` `connector`; the older tools are in `tools.ts` and the door in `mcp.ts`,
+  `named` in that vocab and named in `config.ts` `connector`; the older tools are in `tools.ts` and the door is `@yaks/connector/connector-door`,
   both moving to each owner's `./tools` and @yaks/mcp (T-163667);
   `plugins/yaks-app/` owns the connector prompts and guide.
 - **An app's own MCP server**: `app-mcp.ts` answers `<app>/mcp` for every app,
@@ -683,7 +683,7 @@ from that:
   none. A default that opens something is a leak waiting for a stale row.
 - **Finding a screenshot's source.** A screenshot names a person's conversation, and the search for it stays inside that person's own spaces: list the spaces they are a member of (`member` rows with `member.person` set to them), search those, and stop at the first match. Never read another person's conversation or store to find it, even when a wider search would be quicker.
 - **An agent is an actor of its own** (M-31958). A connector's token or the
-  CLI's grant is held by an agent writing for the person (mcp.ts sets `agent`,
+  CLI's grant is held by an agent writing for the person (@yaks/connector/connector-door sets `agent`,
   the client's name), so the apps it makes and the deploys it puts live are
   stamped `by` its `acts_for{person}` row (instrument.ts `agentEid`, session.ts
   `acting`), its session in `via`, never as the person's own act. What it says

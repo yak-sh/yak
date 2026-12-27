@@ -56,7 +56,7 @@ export let appActing = <E>(
   let store = host.store(env, space, app)
   // Signed in and refused, it is the owner's to grant, so the sentence says
   // so; nobody reaches this door signed out, since the agent door has an
-  // identity before it has a call (mcp.ts).
+  // identity before it has a call (./connector-door.ts).
   let no = (what: string): never => {
     throw refuse('access', who.person ? MEMBER[what] : SAYS[what])
   }
