@@ -599,6 +599,19 @@ html {
   min-width: 0;
   overflow: hidden;
 }
+/* The facts of a row another graph holds (views/Elsewhere.tsx). */
+.Row_Meta {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--half-gap);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.Row_Meta > .Id {
+  margin-left: auto;
+}
 .Row > .Show_Meta > .Show_Blocked {
   min-width: 0;
   overflow: hidden;

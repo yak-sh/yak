@@ -35,7 +35,7 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { Runs } from '@yaks/graph/tools'
 import type { Vocab } from '@yaks/vocab'
 import { BOARD, FILED, PROJECT } from './comp.ts'
-import { type BoardHost, homeName, queued } from './board.ts'
+import { type BoardHost, homeName, merged } from './board.ts'
 import { unroutable } from './guard.ts'
 
 /** The configuration `@yaks/project`'s checks accept. */
@@ -109,7 +109,8 @@ export type Lending = {
 
 // How long another graph has to answer before the board is drawn without it.
 let PATIENCE = 10_000
-let ROWS = 50
+/** How many rows each graph gives a board's read unless asked for more. */
+export let ROWS = 50
 
 // One host's list, from its own `task_list`: every task graph has one, and it
 // reads where that graph keeps its tasks.
@@ -131,6 +132,23 @@ let asked = async (
   )
   if (!answer) throw new Error(`no answer in ${PATIENCE / 1000} seconds`)
   return answer
+}
+
+/** A board's other graphs, each with the way to ask it for `most` rows and one
+ * more, which says whether it holds more. `key` is what it is asked. */
+export let others = (
+  lent: Lending,
+  board: Comp,
+  most: number,
+  via?: string,
+): { at: string; key: string; rows: () => Promise<Bundle[]> }[] => {
+  let query = String(board.query ?? '').trim()
+  if (!query) return []
+  return ((board.hosts ?? []) as BoardHost[]).map((at) => ({
+    at: homeName(at),
+    key: JSON.stringify([at, at.query ?? query, most]),
+    rows: () => asked(lent, at, at.query ?? query, most + 1, via),
+  }))
 }
 
 // What a board's query finds, here and on the hosts it names.
@@ -157,24 +175,18 @@ let boardRead = async (
         : whole(narrowed),
     )
   }
-  let hosts = (saved.hosts ?? []) as BoardHost[]
+  let hosts = others(lent, saved, most, who(call)?.via)
   let silent: string[] = []
-  let lists = await sideBySide([
-    { rows: local },
-    ...hosts.map((at) => ({
-      at: homeName(at),
-      rows: () => asked(lent, at, at.query ?? query, most + 1, who(call)?.via),
-    })),
-  ], (error, at) => {
-    silent.push(`${at} did not answer: ${(error as Error).message}`)
-    lent.report?.(error)
-  })
-  let ordered = parse(query).clauses.some((c) =>
-    c.kind == 'order' && c.value == 'queue'
+  let lists = await sideBySide(
+    [{ rows: local }, ...hosts],
+    (error, at) => {
+      silent.push(`${at} did not answer: ${(error as Error).message}`)
+      lent.report?.(error)
+    },
   )
   let cut = lists.map((rows) => rows.slice(0, most))
   let more = lists.flatMap((rows, i) =>
-    rows.length > most ? [i ? homeName(hosts[i - 1]) : 'this graph'] : []
+    rows.length > most ? [i ? hosts[i - 1].at : 'this graph'] : []
   )
   let said = [
     ...silent,
@@ -183,7 +195,7 @@ let boardRead = async (
       : [],
   ]
   return [
-    ...ordered ? queued(cut) : cut.flat(),
+    ...merged(query, cut),
     ...said.length
       ? [{
         entity: { eid: '$said' },

@@ -8,6 +8,7 @@ import {
   byWarmth,
   capable,
   ent,
+  row,
   type SubscriptionRead,
   subWindow,
 } from '../../live.ts'
@@ -16,7 +17,7 @@ import { block, Button, Cards, Notice, Rows } from '@yaks/ui'
 import { Answer } from '@yaks/ux'
 import { menuAt } from '../nav.tsx'
 import { rankingOffer } from '../offers.ts'
-import { useFilteredQuery, usePassOf } from '../Filter.tsx'
+import { useFilteredQuery, useFilterLine, usePassOf } from '../Filter.tsx'
 import { dragData } from '../drag.ts'
 import { usePinned, usePinTargets } from '../subscriptions.ts'
 import { useCut, usePage } from '../useQuery.ts'
@@ -25,6 +26,14 @@ import { Id } from './Inline.tsx'
 import { Entity } from '../Entity.tsx'
 import { slot, tileLink, type TileProps, tileTitle } from '../Tile.tsx'
 import { answeredOf, retryOf } from '../answered.ts'
+import type { Bundle } from '@yaks/graph'
+import {
+  type Away,
+  beside,
+  Elsewhere,
+  Unanswered,
+  useHosted,
+} from './Elsewhere.tsx'
 
 // A canvas as a linear list — every pinned card's target, one summary row
 // each, id chips linking through. The mobile answer to a spatial plane.
@@ -68,18 +77,24 @@ export let List = ({ e }: { e: Ent }) => {
 // in, so the page scrolling asks for next lands below the rows already shown.
 // Capped loudly — a "+N more" row, never silent truncation.
 export let BoardList = ({ e }: { e: Ent }) => (
-  <QueryList eid={e.eid} query={String(e.board?.query ?? '')} />
+  <QueryList
+    eid={e.eid}
+    query={String(e.board?.query ?? '')}
+    away={useHosted(e)}
+  />
 )
 
 // Saved boards, searches and built-in listings share filtering, paging and
 // row faces. `grid` lays the rows out as cards side by side (Grid.Tile), as
-// many to a line as fit, one to a line on a phone.
+// many to a line as fit, one to a line on a phone. `away` is what other graphs
+// hold of the same board (./Elsewhere.tsx), listed among these rows.
 export let QueryList = (
-  { eid, query: saved, grid = false, empty = 'No results.' }: {
+  { eid, query: saved, grid = false, empty = 'No results.', away }: {
     eid: string
     query: string
     grid?: boolean
     empty?: string
+    away?: Away
   },
 ) => {
   let root = useRef<HTMLDivElement>(null)
@@ -183,13 +198,30 @@ export let QueryList = (
       return undefined
     }
   }, [eid, saved, page.eids])
+  let filter = useFilterLine(eid)
+  // Other graphs' rows join once this graph's first page is in, so nothing is
+  // pushed down by the rows the box answers with.
+  let { listed, held } = useDerived(
+    () =>
+      beside(
+        saved,
+        filter,
+        rows ?? [],
+        page.ready || rows?.length ? away : undefined,
+        !page.ready || more > 0,
+        (eid) => row(eid).value as Bundle | undefined,
+      ),
+    [saved, filter, rows, away, page.ready, more > 0],
+  )
   let loadMore = (
     <Button type='button' mod='quiet' onClick={grow}>
-      Load more{total != null && ` (${more} remaining)`}
+      Load more{total != null && ` (${more + held} remaining)`}
     </Button>
   )
-  let answered = answeredOf(rows ?? [], {
-    ready: page.ready,
+  let answered = answeredOf(listed, {
+    // A board empty here may still have rows elsewhere.
+    ready: page.ready &&
+      (!away || listed.length > 0 || away.answer !== undefined),
     subscription: boardRead,
   })
   let Frame = grid ? Cards : Rows
@@ -202,6 +234,7 @@ export let QueryList = (
   return (
     <>
       {cut && <Notice role='status'>{cut}</Notice>}
+      {away && <Unanswered away={away} />}
       <Frame elRef={root} mod={!grid && 'ruled'} aria-busy={!page.ready}>
         <Answer
           answered={answered}
@@ -210,19 +243,23 @@ export let QueryList = (
           failed='The list could not load.'
           retry={retryOf(boardRead)}
         >
-          {(eids) => (
+          {(listed) => (
             <>
-              {eids.map((eid) =>
-                grid ? <Entity key={eid} eid={eid} view='Grid.Tile' /> : (
-                  // a feed row dragged onto a canvas spawns the entity as a card
-                  <Rows.Item
-                    key={eid}
-                    draggable={capable('canvas')}
-                    onDragStart={(ev: DragEvent) => dragData(ev, eid, 'Full')}
-                  >
-                    <Entity eid={eid} view='Feed.List.Tile' />
-                  </Rows.Item>
-                )
+              {listed.map((eid) =>
+                typeof eid != 'string'
+                  ? <Elsewhere key={eid.entity.eid} b={eid} away={away!} />
+                  : grid
+                  ? <Entity key={eid} eid={eid} view='Grid.Tile' />
+                  : (
+                    // a feed row dragged onto a canvas spawns the entity as a card
+                    <Rows.Item
+                      key={eid}
+                      draggable={capable('canvas')}
+                      onDragStart={(ev: DragEvent) => dragData(ev, eid, 'Full')}
+                    >
+                      <Entity eid={eid} view='Feed.List.Tile' />
+                    </Rows.Item>
+                  )
               )}
               {page.ready && more > 0 && (grid ? loadMore : (
                 <Rows.More>

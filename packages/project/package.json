@@ -8,13 +8,17 @@
     "./graph": "./graph.ts",
     "./tools": "./tools.ts",
     "./views": "./views.ts",
-    "./board": "./board.ts"
+    "./board": "./board.ts",
+    "./routes": "./routes.ts"
   },
   "runs": {
     "./vocab": [
       "browser"
     ],
     "./views": [
+      "browser"
+    ],
+    "./board": [
       "browser"
     ]
   },
@@ -24,6 +28,7 @@
   ],
   "description": "A portfolio: the projects work is filed under, the boards that are saved filters over it, the ventures being built, and where a project lands its source.",
   "dependencies": {
+    "@yaks/api": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/id": "0.2.43",

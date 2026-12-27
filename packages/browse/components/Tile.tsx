@@ -23,7 +23,11 @@ export type TileProps = {
 
 // A task's or a board's line, in Browse's own look: `Row`, not the kit's
 // `Tile`, so neither restyles the other.
-export let TileFrame = block('div', 'Row', { Head: 'span', Title: 'span' })
+export let TileFrame = block('div', 'Row', {
+  Head: 'span',
+  Title: 'span',
+  Meta: 'span',
+})
 
 let Part = el('span', 'TileSlot')
 export let TileSlot = (

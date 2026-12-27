@@ -1062,6 +1062,9 @@ importers:
       '@yaks/process':
         specifier: 0.2.43
         version: link:../process
+      '@yaks/project':
+        specifier: 0.2.43
+        version: link:../project
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
@@ -1192,9 +1195,6 @@ importers:
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform
-      '@yaks/project':
-        specifier: 0.2.43
-        version: link:../project
       '@yaks/provenance':
         specifier: 0.2.43
         version: link:../provenance
@@ -7102,6 +7102,9 @@ importers:
 
   packages/project:
     dependencies:
+      '@yaks/api':
+        specifier: 0.2.43
+        version: link:../api
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp

@@ -1,6 +1,8 @@
 // A board read beside other graphs: what its `hosts` name, and the one order
-// their lists are merged in. Pure, so any host asks them however it can.
+// their lists are merged in. Pure, so any host asks them however it can, and a
+// page merges them the same way.
 import type { Bundle, Comp } from '@yaks/graph'
+import { parse } from '@yaks/query'
 
 /** Another graph a board is read on (`board{hosts}`). */
 export type BoardHost = {
@@ -67,3 +69,26 @@ export let queued = (lists: Bundle[][]): Bundle[] => {
     out.push(lists[next][at[next]++])
   }
 }
+
+/** A board's lists, one per graph, as `board_read` and the board's page list
+ * them: merged by the queue's order where the query asks for it, else one graph
+ * after another.
+ *
+ * ```ts
+ * import { merged } from '@yaks/project/board'
+ * import { equal } from '@yaks/testing'
+ *
+ * let row = (eid: string, priority: number) => ({
+ *   entity: { eid },
+ *   filed: { priority },
+ * })
+ * let lists = [[row('a', 2)], [row('r', 1)]]
+ * let ids = (query: string) => merged(query, lists).map((b) => b.entity.eid)
+ * equal(ids('.task&.order=queue'), ['r', 'a'])
+ * equal(ids('.task'), ['a', 'r'])
+ * ```
+ */
+export let merged = (query: string, lists: Bundle[][]): Bundle[] =>
+  parse(query).clauses.some((c) => c.kind == 'order' && c.value == 'queue')
+    ? queued(lists)
+    : lists.flat()

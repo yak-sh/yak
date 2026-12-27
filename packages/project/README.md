@@ -235,6 +235,12 @@ in a line.
 A host lends the way to ask: `remote`, which `yak` has wherever its graph keeps
 connections.
 
+A board's page lists those rows too. `@yaks/project/routes` serves
+`GET /board/hosts?board=<eid>`, each host's rows asked the same way, and the
+page merges them with this graph's own (`merged` in `@yaks/project/board`).
+Asking a yaks.app space wakes its store, so an answer is kept for five minutes,
+and a failure for one, however many times the page is opened.
+
 ## Two checks
 
 `@yaks/project/tools` also implements two read-only checks, both with the verb
